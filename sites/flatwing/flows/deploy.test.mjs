@@ -84,6 +84,10 @@ function folder(t, { runtime = true, lindenhof = LINDENHOF, answers = ANSWERS, p
   mkdirSync(join(root, "js/ui"), { recursive: true });
   writeFileSync(join(root, "js/ui/partner_config.js"), replaced(lindenhof, answers));
   writeFileSync(join(root, "agent-manifest.json"), JSON.stringify({ allowed_peers: peers }));
+  for (const file of ["js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css"]) {
+    mkdirSync(join(root, file, ".."), { recursive: true });
+    writeFileSync(join(root, file), "");
+  }
   if (runtime) {
     mkdirSync(join(root, "runtime"));
     writeFileSync(join(root, "runtime/action-transport.js"), "export {};\n");
