@@ -57,6 +57,17 @@ const NOT_A_NUMBER = /^(?:WBS|DIN|EnEV|KfW|DE)-/i;
 // What the answers site takes as a listing number (check_unit), with a digit in it.
 export const isNumber = (text) => /^(?=.*\d)[A-Za-z0-9-]{4,20}$/.test(text);
 
+// An answer card's code (BH-029, BH-032), as typed or inside a pasted listing.
+export const CARD_CODE = /^FW-[A-Z0-9]{4}$/;
+const LINKS = /\S*(?:https?:\/\/|www\.)\S*|\S+\.[a-z]{2,}\/\S*/gi;
+
+/** The one card code of a pasted listing. Never one from inside a link, and no guess between two. */
+export function cardCode(listing) {
+  const words = thisFlat(listing).replace(LINKS, " ").toUpperCase().match(/(?<![\w-])FW-[A-Z0-9]{4}(?![\w-])/g);
+  const codes = new Set(words);
+  return codes.size === 1 ? [...codes][0] : undefined;
+}
+
 /** ref: what a company is asked by. adNumber: what an answer card belongs to. A portal's number never goes to a company. */
 function numbersOf(listing) {
   const text = thisFlat(listing); // not the numbers of the other offers on the page
@@ -162,6 +173,15 @@ export function addText(state, text) {
 export function isQuestion(state, text) {
   const { notice } = addText(state, text);
   return notice === NOTHING || (notice !== CANNOT_OPEN && /^[^\n]*\?\s*$/.test(text));
+}
+
+// How a question begins, in English and in German. "Am" and "An" are left out: they begin street names.
+const ASKS = /^(?:can|may|is|are|does|do|will|would|could|should|how|what|when|where|which|who|why|has|have|darf|kann|ist|sind|gibt|hat|haben|wie|was|wann|wo|welche[rsn]?|wer|warum|muss|müssen|dürfen|können|wird)\s+\S/iu;
+
+/** Without a key, a question goes to all flats: one line that is no link, address or listing and reads as a question. */
+export function forAllFlats(state, text) {
+  const line = text.trim();
+  return addText(state, text).notice === NOTHING && !line.includes("\n") && (line.endsWith("?") || ASKS.test(line));
 }
 
 /** Change one flat now and in every step Undo can go back to, so that Undo never brings back an old lookup. */

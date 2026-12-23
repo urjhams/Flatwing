@@ -3,12 +3,12 @@ import { markQuestionBox } from "../../agents/marks.js";
 import { connect } from "../../agents/page_link.js";
 import { askAll } from "../ask_all.js";
 import * as berlin from "../berlin.js";
-import { climb } from "../ladder.js";
+import { climb, NEEDS_CONNECTION } from "../ladder.js";
 import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { addText, askAgain, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addText, askAgain, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { FIXED, meant } from "./views/all.js";
 import { fitView } from "./views/fit.js";
 import { flatView } from "./views/flat.js";
@@ -177,9 +177,16 @@ function render() {
   else if (held?.id === "ai-key") $("ai-key")?.focus();
   else if (held?.dataset?.action || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset);
   else if (held?.id === "all") $("all")?.focus();
+  if (flat) reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
 }
 
 const first = () => ranking(state).find((r) => !r.out)?.id;
+// What was just opened is brought into view: the flat's tab in its row (every redraw puts the row back to its
+// start), or the pressed fact's panel.
+const OPEN_TAB = '.tabs [aria-current="true"]';
+const reveal = (selector, options) => $("pages").querySelector?.(selector)?.scrollIntoView?.(options);
+const offline = () => globalThis.navigator?.onLine === false;
+
 const update = (next) => {
   if (next === state) return;
   const before = first();
@@ -257,10 +264,15 @@ const climbFor = async (flat, fact, consent) => {
 const openFlat = () => state.flats.find((f) => f.id === state.at);
 const today = () => new Date().toISOString().slice(0, 10);
 
-async function openLadder(fact) {
+async function openLadder(fact, code) {
   const flat = openFlat();
   const { consent, unchecked, owner } = await climbFor(flat, fact, false);
-  if (state.at === flat.id) update(openAsk(state, { fact, consent, unchecked, owner }));
+  if (state.at !== flat.id) return;
+  const said = offline() ? NEEDS_CONNECTION : null;
+  const { notice } = state;
+  const next = openAsk(state, { fact, consent, unchecked, owner, code, said });
+  update(code ? { ...next, notice } : next); // a card opened by a paste keeps what the page said about the paste
+  reveal(".pan", { block: "nearest" });
 }
 
 let sending = false; // one request at a time
@@ -285,16 +297,16 @@ async function send() {
 }
 
 // An answer card by the code from the chat (BH-029). Only the code and the listing number leave.
-const CODE = /^FW-[A-Z0-9]{4}$/;
 function typeCode() {
   const code = $("code").value.trim().toUpperCase();
-  update(onCard(state, CODE.test(code) ? { code, said: null } : { said: "A code looks like FW-7K2M. Nothing was sent." }));
+  update(onCard(state, CARD_CODE.test(code) ? { code, said: null } : { said: "A code looks like FW-7K2M. Nothing was sent." }));
 }
 
 async function sendCode() {
   if (sending) return say("A question is still on its way.");
   const { fact, code } = state.card;
   const flat = openFlat();
+  if (offline()) return update(onCard(state, { said: NEEDS_CONNECTION }));
   const asked = round;
   sending = true;
   update(onCard(state, { sending: "card", said: null }));
@@ -342,6 +354,7 @@ async function sendGuide() {
   if (sending) return say("A question is still on its way.");
   if (!state.after) return;
   const { group, activity } = state.after;
+  if (offline()) return update(onAfter(state, { group, activity, said: NEEDS_CONNECTION }));
   sending = true;
   update(onAfter(state, { group, activity, sending: true }));
   const mine = state.after;
@@ -364,8 +377,7 @@ const forAll = async (fact, more) => askAll(state.flats, fact, {
   owners: await checkedList(), listings: Object.fromEntries(state.flats.map((f) => [f.id, f.text])), demands: state.wants, ...more,
 });
 
-async function askEveryFlat(fixed) {
-  const typed = fixed ? "" : $("all").value.trim();
+async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim()) {
   if (!fixed && !typed) return say("Type a yes or no question first.");
   // Words that are one of the offered questions ask that one, and the page says so. Anything else goes by message as typed.
   const known = fixed ? FIXED.find(([fact]) => fact === fixed) : meant(typed);
@@ -374,7 +386,7 @@ async function askEveryFlat(fixed) {
   const id = ++questionsAsked;
   const asked = round;
   const { cards } = known ? await forAll(fact) : { cards: [] };
-  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: changed, sending: null }));
+  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null }));
 }
 
 async function sendOne(domain) {
@@ -413,7 +425,21 @@ async function copyMessage(ref, fact) {
 function add(text) {
   $("q").value = ""; // the box is free for the next flat
   goSays("Paste");
+  const before = state.next;
   update(addText(state, text));
+  // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
+  const code = state.next !== before && cardCode(openFlat().text ?? "");
+  if (code) openLadder("genuine", code);
+}
+
+/** A question typed into the box is asked of all flats, as if typed into the box of that screen (BH-026). */
+function askFromBox(question) {
+  if (!state.flats.length) return say("Add a flat first, then I can ask about it.");
+  $("q").value = "";
+  goSays("Paste");
+  update(open(state, "list"));
+  $("all").value = question.slice(0, 200); // that box takes no more
+  askEveryFlat();
 }
 
 /** The box holds the pasted text on one line; give back the lines if nothing was changed. */
@@ -450,8 +476,11 @@ document.addEventListener("submit", async (event) => {
   const box = $("q");
   if (box.value.trim()) {
     const text = pasted !== null && oneLine(pasted) === box.value ? pasted : box.value;
-    return AssistantMount.keyed && isQuestion(state, text) ? askAssistant(text) : add(text);
+    if (AssistantMount.keyed && isQuestion(state, text)) return askAssistant(text);
+    return forAllFlats(state, text) ? askFromBox(text.trim()) : add(text);
   }
+  // DS-05: on All flats the empty box shows a question, and its arrow asks that one.
+  if (state.at === "list") return askEveryFlat("pets");
   try {
     fill(box, await navigator.clipboard.readText());
   } catch {
@@ -491,8 +520,13 @@ document.addEventListener("click", (event) => {
   else if (action === "undo") update(undo(state));
   else if (action === "look") lookFrom(id);
   else if (action === "sky") world.toggleNight();
-  else if (action === "panel") update(openPanel(state, id));
-  else if (action === "offer") update(openFit(state));
+  else if (action === "panel") {
+    update(openPanel(state, id));
+    reveal(".pan", { block: "nearest" });
+  } else if (action === "offer") {
+    update(openFit(state));
+    reveal(".pan", { block: "nearest" });
+  }
   else if (action === "ask") openLadder(id);
   else if (action === "shut") update(openPanel(state, null));
   else if (action === "send") send();

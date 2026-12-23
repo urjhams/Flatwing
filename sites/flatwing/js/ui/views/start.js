@@ -15,7 +15,7 @@ export function startView(state) {
   const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)}</small></button>`).join("");
   // The flats the visitor added or changed are still there after coming back here.
   const back = state.flats.some((f) => !f.sample) ? `<button class="lnk" data-action="list">Your flats</button>` : "";
-  const again = state.history.length ? `<button class="lnk" data-action="restart">Start over</button>` : "";
+  const again = state.history.length || Object.keys(state.plans ?? {}).length ? `<button class="lnk" data-action="restart">Start over</button>` : "";
   return `<div class="brand">${WINGS(34)}Flatwing</div>
 <h1>One of these windows is yours.</h1><p>Show me a flat. I'll fly over and tell you what the listing leaves out.</p>
 ${state.notice ? `<p role="status">${esc(state.notice)}</p>` : ""}
