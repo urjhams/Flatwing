@@ -246,7 +246,6 @@ test("Start over is there when only a floor plan was added, and it clears the pl
   assert.match(startView({ ...plain, plans: { marzahn: { rooms: [] } } }), /data-action="restart"/);
 });
 
-// BH-007
 test("the open flat's tab is scrolled into view", async (t) => {
   const page = await visit(t);
   await page.click("open", "marzahn");

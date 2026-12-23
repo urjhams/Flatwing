@@ -22,6 +22,7 @@ export function createBridge({ canvas, meta, onLabels, load = () => import("../w
   let night = true, reported = null, sky = null, sheet = 0;
   let at = null, layer = null, sign = null; // what the world was last told: the flat, its layer, the floor sign
   const told = new Map(); // and the floor plan of each flat
+  let cityView = false; // All flats shows the city
 
   const paint = () => { if (sky && !canvas.hidden) meta.content = sky; };
 
@@ -30,8 +31,10 @@ export function createBridge({ canvas, meta, onLabels, load = () => import("../w
     const open = state.flats.find((f) => f.id === state.at);
     const flat = open?.sample ? open : null;
     canvas.hidden = !ready || Boolean(open && !flat);
-    if (state.at === null && at !== null) { world.home(); at = layer = null; }
+    if (state.at === null && (at !== null || cityView)) { world.home(); at = layer = null; cityView = false; }
     if (flat && flat.id !== at) { world.flyTo(flat.id); at = flat.id; layer = null; }
+    else if (flat && cityView) world.look("house"); // back from All flats
+    if (flat) cityView = false;
 
     const floor = (flat && state.panel === "offer" && checkFlat(flat)?.floor) || null;
     const next = floor && JSON.stringify([flat.id, floor]);
@@ -53,6 +56,8 @@ export function createBridge({ canvas, meta, onLabels, load = () => import("../w
       world.showLayer(name, name ? placesOf(flat) : undefined);
       layer = name;
     }
+    // Last: taking a layer away moves the camera to the house.
+    if (state.at === "list" && !cityView) { world.look("city"); cityView = true; }
     paint();
   }
 

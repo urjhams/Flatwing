@@ -16,6 +16,7 @@ import { esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { DOCK_BOX, START_BOX, startView } from "./views/start.js";
 import { createBridge } from "./world_bridge.js";
+import { playWall, stopSound } from "./sound.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
@@ -66,17 +67,67 @@ const $ = (id) => document.getElementById(id);
 let state = createState();
 let pasted = null; // a pasted listing with its line breaks, which the one-line box would lose
 // The 3D (world_bridge.js calls mountWorld). On a phone it is told how much of the screen the sheet covers.
-const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawName });
+const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames });
 
-/** The name the world gives for the house, drawn over it. The world calls this after every picture. */
-function drawName(labels) {
-  const tag = $("name");
-  if (!tag?.style) return;
-  const house = state.flats.find((f) => f.id === state.at)?.sample && labels.find((l) => l.kind === "house" && l.front);
-  tag.style.opacity = house ? "1" : "0";
-  if (!house) return;
-  if (tag.textContent !== house.title) tag.textContent = house.title;
-  tag.style.transform = `translate(${house.left}px, ${house.top}px) translate(-50%, -100%)`;
+// The names in the picture: the house, the pins on the map, the floor the city does not know, the rooms. The world
+// sends them after every picture with their place on the screen (js/world/labels.js). They are drawn as the prototype
+// draws them: a name that would cover another one is left out, unless it has to be shown.
+const TAG_STYLE = { roof: "roof", house: "roof big1", street: "st", yard: "yd", size: "dim" };
+const tags = new Map(); // one element for each name; the house has its own in index.html
+
+/** Where a name goes, or null when there is no room for it. boxes: what the names before it take. */
+function placeOf({ title, small = "", kind, left, top, first, edge }, boxes) {
+  const screen = globalThis.innerWidth ?? Infinity;
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  const pinned = edge && top < 118; // its place is above the screen: it stays at the top edge
+  const x = pinned ? clamp(left, screen >= 860 ? 540 : 86, screen - 86) : left, y = pinned ? 118 : top;
+  const width = kind === "size" ? 60 : 24 + Math.max(title.length, small.length) * 7.6, height = small ? 42 : 28;
+  const beside = kind === "left" || kind === "right", above = kind === "roof" || kind === "house";
+  const from = kind === "right" ? 26 : kind === "left" ? -26 - width : -width / 2;
+  const shift = !beside && x > 0 && x < screen ? clamp(0, 10 - (x + from), screen - 10 - (x + from + width)) : 0;
+  const box = [x + from + shift, y - (above ? height : height / 2)];
+  box.push(box[0] + width, box[1] + height);
+  if (box[2] < 0 || box[0] > screen || box[1] < 60) return null;
+  if (!first && boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return null;
+  boxes.push(box);
+  const across = kind === "right" ? "26px" : kind === "left" ? "calc(-100% - 26px)" : "-50%";
+  return { shift, transform: `translate(${x + shift}px, ${y}px) translate(${across}, ${above ? "-120%" : "-50%"})` };
+}
+
+function tagFor(id) {
+  let tag = tags.get(id);
+  if (!tag) {
+    tag = document.createElement("div");
+    tag.setAttribute("aria-hidden", "true");
+    document.body.appendChild(tag);
+    tags.set(id, tag);
+  }
+  return tag;
+}
+
+/** The world calls this after every picture. Only a sample has a detailed picture with names in it. */
+function drawNames(labels) {
+  const house = $("name");
+  if (!house?.style) return;
+  const shown = state.flats.find((f) => f.id === state.at)?.sample ? labels.filter((l) => l.front) : [];
+  const boxes = [], used = new Set();
+  for (const label of shown) {
+    const place = placeOf(label, boxes);
+    if (!place) continue;
+    const tag = label.id === "house" ? house : tagFor(label.id);
+    used.add(tag);
+    tag.className = `tag ${TAG_STYLE[label.kind] ?? ""}`;
+    if (tag === house) {
+      if (tag.textContent !== label.title) tag.textContent = label.title;
+    } else {
+      const html = esc(label.title) + (label.small ? `<small>${esc(label.small)}</small>` : "");
+      if (tag.innerHTML !== html) tag.innerHTML = html;
+    }
+    tag.style.opacity = "1";
+    tag.style.transform = place.transform;
+    tag.style.setProperty?.("--a", `${-place.shift}px`); // the arrow stays on the place
+  }
+  for (const tag of [house, ...tags.values()]) if (!used.has(tag)) tag.style.opacity = "0";
 }
 
 // Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
@@ -133,8 +184,25 @@ function refocus({ action, id, field }) {
   ($("pages").querySelector(same) ?? $("pages").querySelector('[aria-current="true"]'))?.focus();
 }
 
+// The wall that is heard (sound.js). A redraw makes new buttons, so the pressed one is marked again.
+let heard = null;
+function markHeard() {
+  for (const button of $("pages").querySelectorAll?.('[data-action="listen"]') ?? []) button.setAttribute("aria-pressed", String(button.dataset.id === heard));
+}
+function listen(side, db) {
+  if (heard !== side && playWall(side, db)) heard = side;
+  else hush();
+  markHeard();
+}
+function hush() {
+  heard = null;
+  stopSound();
+}
+
 function render() {
   const land = state.at === null;
+  // All flats keeps its place over a redraw: the answers to a question stay where they were brought into view.
+  const scrolled = state.at === "list" && viewOf === `${state.at}/${state.panel}` ? $("pages").querySelector?.(".page")?.scrollTop : 0;
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
@@ -166,9 +234,11 @@ function render() {
     viewOf = `${state.at}/${state.panel}`;
     view = "house";
     paintViews();
+    hush(); // the panel was closed, or another screen is open
   }
+  markHeard();
   if ($("views")) $("views").hidden = !flat?.sample;
-  if (!flat?.sample && $("name")?.style) $("name").style.opacity = "0";
+  if (!flat?.sample) drawNames([]);
   tellSheet();
   world.update(state); // last: it puts the colour of the sky back into theme-color
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
@@ -178,6 +248,7 @@ function render() {
   else if (held?.dataset?.action || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset);
   else if (held?.id === "all") $("all")?.focus();
   if (flat) reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
+  if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
 }
 
 const first = () => ranking(state).find((r) => !r.out)?.id;
@@ -344,7 +415,8 @@ function readReply() {
   const read = read_reply(text, { flat: flat.id, fact, date: today(), company: flat.company });
   $("reply").value = "";
   update(replied(state, flat.id, fact, read, today()));
-  update(onCard(state, { said: read.why }));
+  const marked = read.why && (read.signs.length || read.ask.length); // a warning sign or a question was added
+  update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why }));
 }
 
 // What a move needs, from the registration guide (BH-021). Only the three choices leave.
@@ -433,13 +505,19 @@ function add(text) {
 }
 
 /** A question typed into the box is asked of all flats, as if typed into the box of that screen (BH-026). */
-function askFromBox(question) {
+async function askFromBox(question) {
   if (!state.flats.length) return say("Add a flat first, then I can ask about it.");
   $("q").value = "";
   goSays("Paste");
   update(open(state, "list"));
   $("all").value = question.slice(0, 200); // that box takes no more
-  askEveryFlat();
+  await askEveryFlat();
+  showAnswers();
+}
+
+/** The answers to a question from the bottom box open below the fold: their first card comes to the top. */
+function showAnswers() {
+  if (state.at === "list") reveal(".pan", { block: "start" });
 }
 
 /** The box holds the pasted text on one line; give back the lines if nothing was changed. */
@@ -466,12 +544,16 @@ async function askAssistant(question) {
   say(AssistantMount.FAILED);
 }
 
+// The assistant's model builds its own forms and fields: what happens in them is never the visitor using the page.
+const fromAssistant = (event) => Boolean(event.target?.closest?.("#agent-app"));
+
 // "toggle" does not bubble, so it is caught on its way down.
 document.addEventListener("toggle", async ({ target }) => {
   if (target.id === "key-line" && target.open && !(await AssistantMount.load())) say(AssistantMount.FAILED);
 }, true);
 document.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (fromAssistant(event)) return;
   if (event.target?.id === "key-form") return saveKey();
   const box = $("q");
   if (box.value.trim()) {
@@ -480,7 +562,7 @@ document.addEventListener("submit", async (event) => {
     return forAllFlats(state, text) ? askFromBox(text.trim()) : add(text);
   }
   // DS-05: on All flats the empty box shows a question, and its arrow asks that one.
-  if (state.at === "list") return askEveryFlat("pets");
+  if (state.at === "list") return askEveryFlat("pets").then(showAnswers);
   try {
     fill(box, await navigator.clipboard.readText());
   } catch {
@@ -529,6 +611,7 @@ document.addEventListener("click", (event) => {
   }
   else if (action === "ask") openLadder(id);
   else if (action === "shut") update(openPanel(state, null));
+  else if (action === "listen") listen(id, Number(button.dataset.db));
   else if (action === "send") send();
   else if (action === "decline") update(onCard(state, { declined: true, said: "Nothing was sent." }));
   else if (action === "register") askGuide();
@@ -549,6 +632,7 @@ document.addEventListener("click", (event) => {
   else if (action === "dismiss") update(dismiss(state, state.at, id));
 });
 document.addEventListener("change", (event) => {
+  if (fromAssistant(event)) return;
   const { field } = event.target.dataset ?? {};
   if (!field) return;
   const next = event.target.dataset.planSize === undefined ? correct(state, state.at, field, event.target.value) : listedSize(state, state.at, event.target.value);
