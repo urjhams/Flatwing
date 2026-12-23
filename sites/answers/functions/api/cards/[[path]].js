@@ -147,6 +147,9 @@ export async function onRequest({ request, env }) {
   const path = url.pathname.slice('/api/cards'.length);
   if (path === '' && request.method === 'GET') return read(request, url.searchParams, env.DB);
   if (path === '' && request.method === 'POST') {
+    // Another site's page can send this type only after a preflight, which is not answered.
+    const type = (request.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+    if (type !== 'application/json') return fail('Please send the card as JSON.', 415);
     if (await overLimit(request, env.DB, 'make')) return fail('Too many cards made from this address today. Please try again tomorrow.', 429);
     return create(request, env.DB);
   }

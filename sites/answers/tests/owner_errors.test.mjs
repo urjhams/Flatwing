@@ -70,3 +70,10 @@ test('the delete button is off while a request runs, so a second tap sends nothi
   assert.match($('result').innerHTML, /gelöscht/);
   assert.equal($('delete').disabled, false);
 });
+
+test('the owner page sends the card as JSON', () => {
+  let type;
+  const $ = open(async (path, init) => { type = init.headers['Content-Type']; return Response.json({}, { status: 500 }); });
+  $('make').fire('click');
+  assert.equal(type, 'application/json');
+});

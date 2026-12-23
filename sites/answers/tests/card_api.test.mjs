@@ -80,3 +80,13 @@ test('the shared read takes a listing number given in groups', async () => {
   // Only digits lose their spaces: a label is never joined to the number.
   assert.equal((await read(store, code, 'ID 160384221')).status, 400);
 });
+
+test('a card is made only from a request that says it is JSON, and a refused one does not count', async () => {
+  const store = d1();
+  for (const type of ['', 'text/plain', 'application/x-www-form-urlencoded', 'text/plain; application/json']) {
+    assert.equal((await make(store, '160384221', type)).status, 415, type);
+  }
+  assert.deepEqual(store.column('SELECT code FROM cards'), []);
+  assert.deepEqual(store.column('SELECT n FROM hits'), []);
+  assert.equal((await make(store, '160384221', 'Application/JSON; charset=utf-8')).status, 201);
+});
