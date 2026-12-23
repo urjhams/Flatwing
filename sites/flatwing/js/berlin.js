@@ -53,7 +53,52 @@ export async function findAddress(text, get) {
   const filter = [`str_name ILIKE ${quote(a.street)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, a.plz && `plz=${quote(a.plz)}`].filter(Boolean).join(" AND ");
   const [metres, degrees] = await Promise.all([ask(url("adressen_berlin:adressen_berlin", filter, 6)), ask(url("adressen_berlin:adressen_berlin", filter, 6, "&srsName=EPSG:4326"))]);
   const degree = new Map(degrees.features.map((f) => [f.properties.adressid, f.geometry.coordinates]));
-  return metres.features.map((f) => ({ ...describe(f), lonLat: degree.get(f.properties.adressid) })).filter((x) => a.suffix || !/\d[A-Z],/.test(x.label) || metres.features.length === 1);
+  const found = metres.features.map((f) => ({ ...describe(f), lonLat: degree.get(f.properties.adressid) }));
+  // Without a letter, the plain number wins. When there are only lettered houses, they are the choice.
+  const plain = found.filter((x) => !/\d[A-Z],/.test(x.label));
+  return a.suffix || !plain.length ? found : plain;
+}
+
+const POSTCODE_ONLY = /^\s*(?:Berlin[,\s]+)?(1[0-4]\d{3})(?:[,\s]+Berlin)?\s*$/i;
+const NEEDS_HOUSE_NUMBER = ["noise", "kitas", "school", "wohnlage", "heat", "built", "protectedArea", "parking", "summer", "crime", "commute"];
+const WEEK = 7 * 86_400_000;
+const UNREAD = "The city's address register could not be read. Try again later.";
+
+/**
+ * The addresses for what a visitor typed, or what can still be said when there is no single house:
+ * { matches, reason?, plz?, district?, open? }. `cache`, if given, has get(key) and set(key, text), like a Map.
+ */
+export async function lookupAddress(text, get, cache) {
+  const plz = POSTCODE_ONLY.exec(text)?.[1];
+  const address = !plz && parseAddress(text);
+  if (!plz && !address) return { matches: [], reason: "This is not an address. Type a street with a house number, or a postcode." };
+  const key = `address:${plz || JSON.stringify(address).toLowerCase()}`;
+  const kept = cache?.get(key);
+  const old = kept && JSON.parse(kept);
+  if (old && Date.now() - old.at < WEEK) return old.out;
+  const out = plz ? await postcode(plz, get) : await house(text, get);
+  if (!out.reason) cache?.set(key, JSON.stringify({ at: Date.now(), out }));
+  return out;
+}
+
+async function house(text, get) {
+  try {
+    const matches = await findAddress(text, get);
+    return matches.length ? { matches } : { matches, reason: "The city's address register has no such address." };
+  } catch {
+    return { matches: [], reason: UNREAD };
+  }
+}
+
+async function postcode(plz, get) {
+  const name = "adressen_berlin:adressen_berlin";
+  const district = await figure(layer(name), null, async () => {
+    const { features } = await limited(get)(url(name, `plz=${quote(plz)}`, 5000));
+    return [...new Set(features.map((f) => f.properties.ort_name))];
+  });
+  if (!district.value) return { matches: [], plz, reason: UNREAD };
+  if (!district.value.length) return { matches: [], plz, reason: "The city's address register has no such postcode." };
+  return { matches: [], plz, district, open: NEEDS_HOUSE_NUMBER };
 }
 
 /** Latitude and longitude to the city's own metres (EPSG:25833). Within 1 cm of the register on 14 addresses. */
