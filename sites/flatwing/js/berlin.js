@@ -11,6 +11,25 @@ const near = (p, metres) => `DWITHIN(geom,POINT(${p[0]} ${p[1]}),${metres},meter
 const inside = (p) => `INTERSECTS(geom,POINT(${p[0]} ${p[1]}))`;
 const quote = (s) => `'${s.replaceAll("'", "''")}'`;
 
+const LIMIT = 15_000;
+/** `get` with a time limit: a source that never answers fails like one that is down. */
+const limited = (get) => (address) => {
+  let timer;
+  const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("late")), LIMIT)));
+  return Promise.race([get(address), late]).finally(() => clearTimeout(timer));
+};
+
+const layer = (name) => `City of Berlin, layer ${name}, ${WFS}`;
+const dated = (date) => (date ? { date } : { date: null, reason: "date not known" });
+/** One city figure. When its source fails, the value is null and the reason says so. It never rejects. */
+const figure = async (source, date, read) => {
+  try {
+    return { value: await read(), source, ...dated(date) };
+  } catch (error) {
+    return { value: null, source, reason: error.message === "late" ? "the source did not answer in time" : "the source could not be read" };
+  }
+};
+
 /** Read "Turmstr. 21, 10559 Berlin" as {street, number, suffix, plz}, or null. */
 export function parseAddress(text) {
   const plz = /\b(1[0-4]\d{3})\b/.exec(text)?.[1] || null;
@@ -30,8 +49,9 @@ const describe = ({ properties: p, geometry }) => ({
 export async function findAddress(text, get) {
   const a = parseAddress(text);
   if (!a) return [];
+  const ask = limited(get);
   const filter = [`str_name ILIKE ${quote(a.street)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, a.plz && `plz=${quote(a.plz)}`].filter(Boolean).join(" AND ");
-  const [metres, degrees] = await Promise.all([get(url("adressen_berlin:adressen_berlin", filter, 6)), get(url("adressen_berlin:adressen_berlin", filter, 6, "&srsName=EPSG:4326"))]);
+  const [metres, degrees] = await Promise.all([ask(url("adressen_berlin:adressen_berlin", filter, 6)), ask(url("adressen_berlin:adressen_berlin", filter, 6, "&srsName=EPSG:4326"))]);
   const degree = new Map(degrees.features.map((f) => [f.properties.adressid, f.geometry.coordinates]));
   return metres.features.map((f) => ({ ...describe(f), lonLat: degree.get(f.properties.adressid) })).filter((x) => a.suffix || !/\d[A-Z],/.test(x.label) || metres.features.length === 1);
 }
@@ -48,23 +68,26 @@ export function toMetres(lat, lon) {
 /** The register address closest to a pin, within 60 m, as findAddress returns it. */
 export async function addressAt(lat, lon, get) {
   const p = toMetres(lat, lon);
-  const { features } = await get(url("adressen_berlin:adressen_berlin", near(p, 60), 40));
+  const { features } = await limited(get)(url("adressen_berlin:adressen_berlin", near(p, 60), 40));
   const best = features.map((f) => ({ f, d: far(p, f.geometry.coordinates) })).sort((a, b) => a.d - b.d)[0]?.f;
   return best ? { ...describe(best), lonLat: [lon, lat] } : null;
 }
 
 /** What the city knows about the block and its surroundings. A value is null where nothing applies. */
 export async function buildingPassport(at, get) {
-  const one = async (layer, filter) => (await get(url(layer, filter, 1))).features[0]?.properties ?? null;
-  const [heat, age, protect, parking, summer] = await Promise.all([
-    one("waermeplanung:bc_endenergie_hauptquelle", near(at, 3)), one("ua_gebaeudealter:ua_gebaeudealter_baualter", near(at, 3)),
-    one("erhaltungsverordnungsgebiete:erhaltgeb_em", inside(at)), one("parkraumbewirtschaftung:parkzonen", inside(at)), one("ua_klimabewertung_2022:bj_ua_phk_biokl_siedl_2022", near(at, 3)),
-  ].map((p) => p.catch(() => null)));
-  return {
-    heat: heat && { main: heat.hauptenergiequell, gas: heat.ant_gas, district: heat.ant_fernw, oil: heat.ant_oel, electric: heat.ant_elektr },
-    built: age?.ueberw_dekade_woh_neu ?? null, protectedArea: protect?.gebietsname ?? null,
-    parking: parking && { hours: parking.zeiten, fee: parking.gebuehr }, summer: summer?.phk_gesamt ?? null,
-  };
+  const ask = limited(get);
+  const one = (name, filter, date, pick) => figure(layer(name), date, async () => {
+    const p = (await ask(url(name, filter, 1))).features[0]?.properties;
+    return p ? pick(p) ?? null : null;
+  });
+  const [heat, built, protectedArea, parking, summer] = await Promise.all([
+    one("waermeplanung:bc_endenergie_hauptquelle", near(at, 3), null, (p) => ({ main: p.hauptenergiequell, gas: p.ant_gas, district: p.ant_fernw, oil: p.ant_oel, electric: p.ant_elektr })),
+    one("ua_gebaeudealter:ua_gebaeudealter_baualter", near(at, 3), null, (p) => p.ueberw_dekade_woh_neu),
+    one("erhaltungsverordnungsgebiete:erhaltgeb_em", inside(at), null, (p) => p.gebietsname),
+    one("parkraumbewirtschaftung:parkzonen", inside(at), null, (p) => ({ hours: p.zeiten, fee: p.gebuehr })),
+    one("ua_klimabewertung_2022:bj_ua_phk_biokl_siedl_2022", near(at, 3), "2022", (p) => p.phk_gesamt),
+  ]);
+  return { heat, built, protectedArea, parking, summer };
 }
 
 const segment = ([px, py], [ax, ay], [bx, by]) => {
@@ -77,8 +100,12 @@ const distance = (point, geometry) => Math.min(...rings(geometry).flatMap((r) =>
 const contains = ([x, y], geometry) => rings(geometry).some((r) => r.reduce((odd, [ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd; }, false));
 const far = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
 
-/** Quiet and loud side of the building at this address, in dB at night, or null. */
-export async function nightNoise(at, get) {
+/** Quiet and loud side of the building at this address, in dB at night, as calculated by the city. */
+export function nightNoise(at, get) {
+  return figure(layer("ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic"), "2022", () => wallNoise(at, limited(get)));
+}
+
+async function wallNoise(at, get) {
   const buildings = (await get(url("alkis_gebaeude:gebaeude", near(at, 30), 40))).features;
   if (!buildings.length) return null;
   const homes = buildings.filter((b) => !NOT_A_HOME.test(b.properties.bezgfk || ""));
@@ -90,12 +117,16 @@ export async function nightNoise(at, get) {
   return { quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine)), points: mine.length };
 }
 
-export async function kitas(at, get) {
-  return (await get(url("kita:kita", near(at, 500), 200))).features.length;
+export function kitas(at, get) {
+  return figure(layer("kita:kita"), null, async () => (await limited(get)(url("kita:kita", near(at, 500), 200))).features.length);
 }
 
-/** The public primary school whose catchment holds the address, or null when the register does not give one clear answer. */
-export async function primarySchool(at, get) {
+/** The public primary school whose catchment holds the address. The value is null when the register does not give one clear answer. */
+export function primarySchool(at, get) {
+  return figure(layer("schulen:schulen_esb and schulen:schulen, school year 2026/27"), "2026/27", () => catchment(at, limited(get)));
+}
+
+async function catchment(at, get) {
   const zone = (await get(url("schulen:schulen_esb", inside(at), 1))).features[0]?.properties.esb;
   if (!zone) return null;
   const school = (await get(url("schulen:schulen", `bsn=${quote(`${zone.slice(0, 2)}G${zone.slice(2)}`)}`, 1))).features[0];
@@ -105,21 +136,24 @@ export async function primarySchool(at, get) {
   return metres > 2500 ? null : { name: school.properties.schulname, metres };
 }
 
-export async function rentArea(at, get) {
-  return (await get(url("wohnlagenadr2026:wohnlagenadr2026", near(at, 12), 1))).features[0]?.properties.wol ?? null;
+export function rentArea(at, get) {
+  return figure(layer("wohnlagenadr2026:wohnlagenadr2026"), "2026", async () => (await limited(get)(url("wohnlagenadr2026:wohnlagenadr2026", near(at, 12), 1))).features[0]?.properties.wol ?? null);
 }
 
 /** Minutes door to door by public transport, from the community API that reads the VBB timetable. */
-export async function commute(lonLat, toStop, when, get) {
+export function commute(lonLat, toStop, when, get) {
+  return figure("VBB timetable, read through https://v6.bvg.transport.rest", when.slice(0, 10), () => fastest(lonLat, toStop, when, limited(get)));
+}
+
+async function fastest(lonLat, toStop, when, get) {
   const q = new URLSearchParams({ "from.latitude": lonLat[1], "from.longitude": lonLat[0], "from.address": "Home", to: toStop, departure: when, results: "3", remarks: "false" });
   const { journeys } = await get(`https://v6.bvg.transport.rest/journeys?${q}`);
   const trips = journeys.map(({ legs }) => ({ minutes: Math.round((Date.parse(legs.at(-1).plannedArrival) - Date.parse(legs[0].plannedDeparture)) / 60000), lines: legs.filter((l) => l.line).map((l) => l.line.name) }));
   return trips.sort((a, b) => a.minutes - b.minutes)[0] ?? null;
 }
 
-/** All facts at once. One source that fails leaves its own fact null and never stops the others. */
+/** All facts at once. One source that fails leaves its own fact empty and never stops the others. */
 export async function factsAt(address, get) {
-  const safe = (p) => p.catch(() => null);
-  const [noise, kitaCount, school, wohnlage] = await Promise.all([nightNoise(address.at, get), kitas(address.at, get), primarySchool(address.at, get), rentArea(address.at, get)].map(safe));
+  const [noise, kitaCount, school, wohnlage] = await Promise.all([nightNoise(address.at, get), kitas(address.at, get), primarySchool(address.at, get), rentArea(address.at, get)]);
   return { noise, kitas: kitaCount, school, wohnlage, area: address.area };
 }
