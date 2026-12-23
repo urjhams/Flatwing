@@ -250,7 +250,7 @@ function wordSigns(texts, listed, confirmed) {
   for (const { text, from, key, underOthers } of texts) {
     const all = read(text);
     // A mixed offer: long stays with a viewing beside short stays that are paid through a booking site
-    const live = (s) => Boolean(s) && !s.warns && !F.no(s.words);
+    const live = (s) => Boolean(s) && !s.warns && !s.clauses.some((c) => c.negated && (F.longStay(c.words) || F.viewing(c.words)));
     const longViewing = all.some((s, i) => live(s) && F.longStay(s.words) && (F.viewing(s.words) || (live(all[i + 1]) && F.viewing(all[i + 1].words))));
     all.forEach((s, i) => {
       const quote = text.slice(s.start, s.end).trim();
