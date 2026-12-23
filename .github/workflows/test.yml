@@ -1,0 +1,22 @@
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Twice in a row: a test that fails sometimes is a bug (PLAN.md).
+      - name: sites/flatwing
+        working-directory: sites/flatwing
+        run: npm test && npm test
+      - name: packages/plan-reader
+        working-directory: packages/plan-reader
+        run: npm ci && npm test && npm test
