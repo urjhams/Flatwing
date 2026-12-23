@@ -6,6 +6,7 @@ node_modules/
 .wrangler/
 .DS_Store
 sites/flatwing/js/vendor/
+sites/flatwing/plan-reader/
 # Copies of the kit's browser runtime in the spike sites. Copy it in again to run them (spike/README.md).
 spike/**/runtime/
 __pycache__/
