@@ -1,0 +1,263 @@
+// Where the camera stands for every view, and how it gets there. No three.js in here: the state is plain numbers.
+// Every number comes from prototype/app.js (PORT, shot, go, fly, look) and prototype/world.js (draw).
+//
+// State: yaw, pitch, dist   where the camera stands around the flat (radians, metres)
+//        lx, lz             what it looks at, metres east and south of the flat
+//        offx, offy         the picture moved on the screen, in pixels, to make room for the panel
+//        haze               1 hides the city      glass  1 shows the house as glass
+//        clear              1 sinks the houses in front      flat  1 is inside the flat
+//        lift               height of the walls of the flat, 0 to 1      wave  how far the city has grown, metres
+//        day                0 night, 1 day (see sky.js)
+import { isTall, flatTurn } from "./houses.js";
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const mix = (a, b, k) => a + (b - a) * k;
+export const ease = (k) => 1 - Math.pow(1 - k, 3);
+export const inout = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+export const soft = (k) => k * k * k * (k * (k * 6 - 15) + 10);
+/** The same direction as `to`, reached from `from` by the shorter way round. */
+export const turnTo = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/** Milliseconds. */
+export const TIMES = {
+  arriveHere: 5200, // first flight, to the house the start page shows
+  arriveThere: 7400, // first flight, to another house
+  between: 3000, // from one flat to another
+  look: 1300, layer: 1500, city: 1500, close: 1000, settle: 900, land: 1800, plan: 1700, sheet: 550,
+  sky: 1500,
+};
+/** In the first flight the night ends after this share of the time, and takes this share. */
+export const DAWN = { after: 0.44, takes: 0.5 };
+/** How much faster everything moves after a tap. */
+export const RUSH = 3.2;
+/** At this share of a flight between two houses the haze is complete and the next house takes the place. */
+export const SWAP = 0.42;
+export const GROWN = 900;
+
+/** Which view shows which layer best. */
+export const LAYER_VIEW = {
+  night: "house", sun: "sun", rooms: "flat", work: "work", food: "near", kids: "near", green: "near",
+  safety: "area", money: "stack", ghost: "stack",
+};
+
+/** The part of the page that is free for the picture. `sheet` is the height of the panel on a phone, in pixels. */
+export function screenOf({ width, height, sheet = 0 }) {
+  const wide = width >= 860, covered = wide ? 0 : Math.min(sheet, height * 0.6);
+  return {
+    width, height, wide,
+    free: [(wide ? width - 470 : width) / height, (height - covered - (wide ? 40 : 90)) / height],
+    offx: wide ? -215 : 0, offy: wide ? 0 : covered / 2 - 26,
+  };
+}
+
+const LENS = 0.536; // twice the tangent of half the camera's 30 degrees: metres seen per metre away
+
+/**
+ * The end position of a view.
+ * more: plan { w, d } and side (view "flat"), reach in metres ("near"), stop and end as [east, north] ("work"),
+ * area as a list of [east, north] ("area").
+ */
+export function shot(view, house, screen, { plan, side, reach = 240, stop, end, area } = {}) {
+  const [across, up] = screen.free, tall = isTall(house), narrow = LENS * Math.min(across * 1.1, up);
+  const rest = { glass: 0, flat: 0, clear: 0, lx: 0, lz: 0, haze: 0, offx: screen.offx, offy: screen.offy };
+  const fit = (r, pitch) => Math.max((2 * r) / (LENS * across), (2 * r * Math.sin(pitch) + 40) / (LENS * up));
+
+  if (view === "land") return {
+    ...rest, yaw: house.yaw, pitch: 0.36, dist: screen.wide ? 300 : 330, glass: 1,
+    offx: screen.wide ? -screen.width * 0.2 : 0, offy: screen.wide ? -20 : screen.height * 0.16,
+  };
+  if (view === "city") return { ...rest, yaw: house.yaw, pitch: 0.55, dist: Math.max(170 / (LENS * across), 170 / (LENS * up)) * (tall ? 1.35 : 1) };
+  if (view === "flat" && plan) return {
+    ...rest, yaw: flatTurn(house, side) - 0.16, pitch: 1.02, glass: 1, flat: 1, clear: 1,
+    dist: Math.max((plan.w + 4.6) / (LENS * across), (plan.d + 3.4) / (LENS * up)),
+  };
+  if (view === "sun") return { ...rest, yaw: house.yaw, pitch: 0.55, dist: (tall ? 210 : 128) / narrow };
+  if (view === "near") return { ...rest, yaw: house.yaw, pitch: 0.82, dist: fit(reach, 0.82) };
+  if (view === "work" && stop && end) return {
+    ...rest, yaw: Math.atan2(-end[0], end[1]), pitch: 0.4, dist: fit(Math.hypot(...stop) * 1.05, 0.5), lx: stop[0] * 0.75, lz: -stop[1] * 0.75,
+  };
+  if (view === "area" && area?.length) {
+    const x = area.map((p) => p[0]), y = area.map((p) => p[1]);
+    const cx = (Math.min(...x) + Math.max(...x)) / 2, cy = (Math.min(...y) + Math.max(...y)) / 2;
+    return { ...rest, yaw: 0, pitch: 1.02, dist: fit(Math.max(Math.max(...x) - cx, Math.max(...y) - cy) * 1.12, 1.02), lx: cx, lz: -cy };
+  }
+  // the house: also for a view whose data is not there yet
+  return { ...rest, yaw: house.yaw, pitch: tall ? 0.42 : 0.6, dist: ((tall ? 104 : 46) * (view === "stack" ? 1.15 : 1)) / narrow, glass: 1, clear: 1 };
+}
+
+/** Where the camera goes to look at the side of the house that is heard, "street" or "yard". */
+export const heardFrom = (side, house) => (side === "yard" ? { yaw: house.yaw + Math.PI * 0.86, pitch: 0.86 } : { yaw: house.yaw, pitch: 0.6 });
+
+/** The first flight when the start page already shows the house: a turn, a little up, and down to it. */
+export function flightHere(k, a, b) {
+  const s = soft(k), up = Math.sin(Math.PI * k), now = {};
+  for (const key of ["offx", "offy", "glass", "clear", "lx", "lz", "haze"]) now[key] = mix(a[key], b[key], s);
+  return {
+    ...now, flat: mix(a.flat, 0, Math.min(1, s * 2)), yaw: mix(a.yaw, turnTo(a.yaw, b.yaw), s) - up * 0.34,
+    pitch: mix(a.pitch, b.pitch, s) + up * 0.07, dist: mix(a.dist, b.dist, s) + up * 34,
+  };
+}
+
+/**
+ * A flight to another house, never a cut: the camera leaves in the true direction of the next house, haze closes
+ * in, the next neighbourhood comes out of the haze while the camera still moves, and it slows down to a stand.
+ * toward is that direction as [east, north], of length 1.
+ */
+export function flightThere(k, a, b, toward, night = false) {
+  const [east, north] = toward, high = Math.max(a.dist * 1.05, 430), all = soft(k);
+  const now = { yaw: mix(a.yaw, turnTo(a.yaw, b.yaw), all), offx: mix(a.offx, b.offx, all), offy: mix(a.offy, b.offy, all) };
+  if (k < SWAP) {
+    const u = k / SWAP, s = soft(u);
+    return {
+      ...now, lx: a.lx + east * 250 * u * u, lz: a.lz - north * 250 * u * u, dist: mix(a.dist, high, s), pitch: mix(a.pitch, 0.42, s),
+      haze: mix(a.haze, 1, soft(clamp((u - 0.44) / 0.56))), flat: a.flat * (1 - Math.min(1, u * 2.4)), clear: a.clear * (1 - s), glass: mix(a.glass, night ? a.glass : 0, s),
+    };
+  }
+  const u = (k - SWAP) / (1 - SWAP), s = soft(u), left = Math.pow(1 - u, 2.2);
+  return {
+    ...now, lx: b.lx - east * 310 * left, lz: b.lz + north * 310 * left, dist: mix(high, b.dist, s), pitch: mix(0.42, b.pitch, s),
+    haze: 1 - soft(clamp(u / 0.46)), flat: 0, clear: b.clear * soft(clamp((u - 0.45) / 0.55)), glass: b.glass * soft(clamp((u - 0.4) / 0.6)),
+  };
+}
+
+/** The true direction from one neighbourhood to the next. */
+export function towards(from, to) {
+  const east = to.km[0] - from.km[0], north = to.km[1] - from.km[1], length = Math.hypot(east, north) || 1;
+  return [east / length, north / length];
+}
+
+/** The state as a camera in the scene: x is east, y is up, z is south. */
+export function eyeOf(s, house) {
+  const x = house.at[0] + s.lx, z = -house.at[1] + s.lz;
+  const y = house.z + mix(house.top * 0.1 * (1 - s.glass), 0.4, s.flat), level = Math.cos(s.pitch) * s.dist;
+  return {
+    target: [x, y, z],
+    position: [x + Math.sin(s.yaw) * level, Math.max(3, y + Math.sin(s.pitch) * s.dist), z + Math.cos(s.yaw) * level],
+    near: Math.max(0.5, s.dist * 0.02), far: s.dist + 13000,
+  };
+}
+
+/**
+ * Moves the state. It has its own clock, which a tap makes faster during a flight, so the turn from night to day
+ * stays with the flight. Call tick() on every frame with the time; it says if the picture is a new one.
+ * calm (reduced motion): every change is there at once.
+ */
+export function createCamera({ calm = false, state = {} } = {}) {
+  const s = { yaw: 0, pitch: 0.4, dist: 300, lx: 0, lz: 0, offx: 0, offy: 0, haze: 0, glass: 0, clear: 0, flat: 0, lift: 1, wave: GROWN, day: 0, ...state };
+  const moves = new Map();
+  let clock = 0, last = null, flight = null, next = null, fresh = true, zoom = 1, spin = 0, sway = null;
+
+  function go(to, ms = 1100, curve = inout, delay = 0) {
+    if (calm) { Object.assign(s, to); fresh = true; return; }
+    for (const key in to) moves.set(key, { from: null, to: to[key], start: clock + delay, ms, curve });
+  }
+  function setNight(night, ms = TIMES.sky, delay = 0) { go({ day: night ? 0 : 1 }, ms, inout, delay); }
+  function look(target, ms = TIMES.look) {
+    if (flight) { next = { target, ms }; return; } // the flight moves the camera: this view begins where it lands
+    const to = typeof target === "function" ? target() : target;
+    zoom = 1; spin = 0;
+    go({ ...to, yaw: turnTo(s.yaw, to.yaw) }, ms, soft);
+  }
+  function endFlight(landed) {
+    const f = flight, view = next;
+    flight = next = null;
+    if (landed && view) look(view.target, view.ms);
+    f?.done(landed);
+  }
+
+  return {
+    state: s,
+    go,
+    get flying() { return !!flight; },
+    get busy() { return !!flight || moves.size > 0; },
+
+    /**
+     * To the end position of a view (or a function that gives it), from wherever the camera is now. During a flight
+     * it waits for the landing. The last one asked for counts, and another flight or stop() forgets it.
+     */
+    look,
+
+    setNight,
+
+    /**
+     * from, to: houses. target: end position, or a function that gives it (the panel may move meanwhile).
+     * dawn: the night ends during this flight. onHouse(to) is called once, when the next house must be shown.
+     * ready: says if that house is built. Until then the flight waits inside the haze, where nothing can be seen.
+     * Resolves to true on arrival, to false when another flight takes over or stop() is called.
+     */
+    fly({ from, to, target, ms = TIMES.between, night = false, dawn = false, ready = () => true, onHouse = () => {} }) {
+      endFlight(false);
+      const end = typeof target === "function" ? target : () => target, same = from.id === to.id;
+      zoom = 1; spin = 0; sway = null;
+      if (calm) {
+        if (!same) onHouse(to);
+        Object.assign(s, end(), { lift: 1, wave: GROWN }, dawn && { day: 1 });
+        fresh = true;
+        return Promise.resolve(true);
+      }
+      for (const key of [...moves.keys()]) if (key !== "day") moves.delete(key);
+      if (dawn) setNight(false, ms * DAWN.takes, ms * DAWN.after);
+      s.wave = GROWN;
+      return new Promise((done) => { flight = { a: { ...s }, end, to, ms, night, toward: towards(from, to), same, shown: same, ready, onHouse, start: clock, rush: 1, done }; });
+    },
+
+    /** A tap during a flight. */
+    faster() { if (flight) flight.rush = RUSH; },
+
+    /** Ends every movement where it is. */
+    stop() { moves.clear(); spin = 0; sway = null; endFlight(false); },
+
+    /** The slow swing of the start page, around the place where the camera stands. */
+    sway(on) { sway = on && !calm ? { from: null, t: 0 } : null; },
+
+    /** The finger is down: the picture stops turning by itself. */
+    hold() { spin = 0; },
+    /** A drag, in pixels. */
+    turnBy(dx, dy) {
+      if (flight) return;
+      moves.delete("yaw"); moves.delete("pitch");
+      spin = -dx * 0.0055; s.yaw += spin; s.pitch = clamp(s.pitch + dy * 0.004, 0.16, 1.5); fresh = true;
+    },
+    /** Two fingers or the wheel: k above 1 goes further away. */
+    zoomBy(k) {
+      if (flight) return;
+      const next = clamp(zoom * k, 0.45, 2.2);
+      moves.delete("dist"); s.dist *= next / zoom; zoom = next; fresh = true;
+    },
+    /** The panel or the window has another size: same view, new place, the visitor's zoom stays. */
+    refit(target, ms = TIMES.sheet) { if (!flight) go({ offx: target.offx, offy: target.offy, dist: target.dist * zoom }, ms, ease); },
+
+    tick(time) {
+      const passed = last === null ? 0 : Math.max(0, time - last);
+      last = time;
+      clock += passed * (flight?.rush ?? 1);
+      if (flight && !flight.shown && clock >= flight.start + SWAP * flight.ms && !flight.ready()) clock = flight.start + SWAP * flight.ms - 0.001;
+      for (const [key, m] of moves) {
+        if (clock < m.start) continue;
+        m.from ??= s[key];
+        const k = clamp((clock - m.start) / m.ms);
+        s[key] = k === 1 ? m.to : mix(m.from, m.to, m.curve(k));
+        fresh = true;
+        if (k === 1) moves.delete(key);
+      }
+      if (flight) {
+        const f = flight, k = clamp((clock - f.start) / f.ms);
+        if (!f.shown && k >= SWAP) { f.shown = true; s.lift = 1; f.onHouse(f.to); }
+        const b = f.end();
+        Object.assign(s, f.same ? flightHere(k, f.a, b) : flightThere(k, f.a, b, f.toward, f.night));
+        fresh = true;
+        if (k === 1) endFlight(true);
+      }
+      if (Math.abs(spin) > 0.0004) { s.yaw += spin; spin *= 0.93; fresh = true; }
+      if (sway && !flight && !moves.has("yaw")) {
+        sway.from ??= s.yaw;
+        sway.t += Math.min(50, passed) / 1000;
+        s.yaw = sway.from + Math.sin(sway.t * 0.11) * 0.22;
+        fresh = true;
+      }
+      const changed = fresh;
+      fresh = false;
+      return changed;
+    },
+  };
+}
