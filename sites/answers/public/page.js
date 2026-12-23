@@ -24,6 +24,7 @@ export function start({ document, location, fetch }) {
     return /^[\d\s]+$/.test(typed) ? typed.replace(/\s/g, '') : typed;
   };
   const update = () => {
+    $('delete').disabled = busy;
     $('make').disabled = busy || !$('share').checked || !Object.keys(answers).length || !(card || LISTING.test(number()));
   };
   const show = (markup) => {
@@ -92,6 +93,7 @@ export function start({ document, location, fetch }) {
   });
 
   $('delete').addEventListener('click', () => {
+    if ($('delete').disabled) return;
     send('DELETE', `/api/cards/${card.code}`, undefined, () => {
       $('form').hidden = true;
       show('<p>Die Karte ist gelöscht.</p>');

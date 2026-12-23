@@ -55,3 +55,18 @@ test('only the question stands between the title and the button; the explanation
     assert.match(below, words);
   }
 });
+
+test('the delete button is off while a request runs, so a second tap sends nothing', async () => {
+  let calls = 0;
+  let finish;
+  const $ = open(() => { calls++; return new Promise((resolve) => { finish = resolve; }); }, OWN);
+  $('delete').fire('click');
+  assert.equal($('delete').disabled, true);
+  $('delete').fire('click');
+  assert.equal(calls, 1);
+  finish(Response.json({ deleted: true }));
+  for (let i = 0; i < 100 && !$('result').innerHTML; i++) await nextTurn();
+  await nextTurn();
+  assert.match($('result').innerHTML, /gelöscht/);
+  assert.equal($('delete').disabled, false);
+});
