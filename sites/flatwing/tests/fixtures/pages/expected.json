@@ -1,0 +1,10 @@
+{
+  "a_howoge.txt": {"street": "Ahornstraße", "number": 21, "suffix": "B", "plz": "13053", "district": "Neu-Hohenschönhausen", "rent": 1170, "service": 328.4, "warm": 1498.4, "size": 79, "rooms": 3, "floor": 3, "floors": 6, "energy": 61.2, "heating": "district heating"},
+  "b_degewo.txt": {"street": "Lindenbogen", "number": 18, "suffix": null, "plz": "12687", "rent": 742.3, "service": 76.4, "heat": 46.4, "warm": 865.1, "size": 41.35, "rooms": 1, "floor": 2, "floors": 8, "heating": "district heating"},
+  "c_gesobau.txt": {"street": "Erlenstraße", "number": 77, "suffix": null, "plz": "13158", "district": "Wilhelmsruh", "rent": 1088.4, "service": 157.3, "heat": 96.4, "warm": 1342.1, "size": 66.2, "rooms": 2, "floor": 4, "energy": 54.5, "heating": "district heating"},
+  "d_wbm.txt": {"street": "Libellenweg", "number": 5, "suffix": null, "plz": "13591", "rent": 702, "service": 276.5, "warm": 978.5, "size": 70.2, "rooms": 3, "floor": 1, "heating": "district heating", "says": "quiet"},
+  "e_stadtundland.txt": {"street": "Fichtelweg", "number": 42, "suffix": null, "plz": "12629", "rent": 421.3, "service": 113, "heat": 84, "warm": 618.3, "size": 57.1, "rooms": 3, "floor": 1, "heating": "district heating"},
+  "f_no_address.txt": {"plz": "13158", "district": "Wilhelmsruh", "rent": 890, "service": 160, "warm": 1050, "size": 64, "rooms": 2.5, "floor": 2, "floors": 4},
+  "g_value_above.txt": {"street": "Bachweg", "number": 9, "suffix": null, "plz": "12099", "district": "Tempelhof", "rent": 690, "service": 140, "warm": 830, "size": 54, "rooms": 2, "floor": 3},
+  "h_ads.txt": {"plz": "10318", "district": "Karlshorst", "price": 690, "service": 140, "heat": 80, "warm": 910, "size": 72, "rooms": 3, "floor": 5, "says": "quiet"}
+}
