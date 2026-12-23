@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Flatwing Antworten: Für Vermieter</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="page.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<h1>Für Vermieter</h1>
+<p>Beantworten Sie die häufigsten Fragen einmal. Sie bekommen einen Code für Ihre Anzeige. Die Antworten sind Ihre Angaben: Niemand prüft, wem die Wohnung gehört.</p>
+<section id="delete" hidden>
+  <button type="button" id="delete-button">Karte löschen</button>
+  <p id="delete-result" role="status"></p>
+</section>
+<form id="card" autocomplete="off">
+  <p><label>Nummer Ihrer Anzeige <input id="listing" name="listing" required minlength="4" maxlength="20" pattern="[A-Za-z0-9\-]{4,20}"></label></p>
+  <div id="questions"></div>
+  <p><label class="consent"><input type="checkbox" role="switch" id="consent"> <span id="consent-label"></span></label></p>
+  <button id="make" disabled>Code erstellen</button>
+  <p id="problem" role="alert"></p>
+</form>
+<section id="made" hidden aria-live="polite">
+  <h2>Ihr Code: <span id="code"></span></h2>
+  <p>Schreiben Sie nur den Code in Ihre Anzeige. Bei WG-Gesucht und ImmoScout24 schreiben Sie ihn lieber selbst in den Chat.</p>
+  <p>Privater Link zum Löschen. Er wird nur jetzt angezeigt, bitte speichern:</p>
+  <p><code id="private"></code></p>
+  <p>Die Karte gilt bis <span id="expires"></span>.</p>
+</section>
+<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+  <h2 id="assistant-heading">Fragen Sie Flatwing Antworten</h2>
+  <p>Der Assistent liest eine Karte und legt nach Ihrer Zustimmung eine an.</p>
+  <p class="assistant-note">Ihre Nachrichten und die Daten dieser Seite gehen an den KI-Anbieter, den Sie unten in den Einstellungen wählen. Vor allem, was sich nicht zurücknehmen lässt, werden Sie gefragt.</p>
+  <p id="assistant-status" role="status">Der Assistent wird geladen. Bleibt diese Meldung stehen, nutzen Sie die Seite direkt.</p>
+  <div id="agent-app">
+    <div data-ns-slot="header"></div>
+    <div class="assistant-panels">
+      <div data-ns-slot="chat"></div>
+      <div data-ns-slot="agents"></div>
+    </div>
+    <div data-ns-slot="settings"></div>
+  </div>
+</section>
+</body>
+</html>

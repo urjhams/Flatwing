@@ -1,0 +1,7 @@
+{
+  // Throwaway spike. Only ever run with "wrangler dev"; never deployed.
+  "name": "flatwing-relay-spike",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "ai": { "binding": "AI", "remote": true }
+}

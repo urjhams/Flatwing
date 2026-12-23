@@ -1,0 +1,437 @@
+{
+  "model": "@cf/google/gemma-4-26b-a4b-it",
+  "think": false,
+  "at": "2026-12-22T23:58:54.279Z",
+  "records": [
+    {
+      "test": "A rooms",
+      "run": 1,
+      "pass": true,
+      "ms": 2784,
+      "usage": {
+        "prompt_tokens": 342,
+        "completion_tokens": 98,
+        "total_tokens": 440,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 5.781818389892578
+      },
+      "neurons": 5.781876,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"rooms\":[{\"name\":\"Zimmer 4\",\"kind\":\"bedroom\"},{\"name\":\"Kammer\",\"kind\":\"other\"},{\"name\":\"Bad\",\"kind\":\"bath\"},{\"name\":\"Zimmer 3\",\"kind\":\"bedroom\"},{\"name\":\"Küche\",\"kind\":\"kitchen\"},{\"name\":\"Wohnzimmer\",\"kind\":\"living\"},{\"name\":\"(Balkon/Loggia)\",\"kind\":\"other\"},{\"name\":\"Flur\",\"kind\":\"hall\"},{\"name\":\"Zimmer 2\",\"kind\":\"bedroom\"}]}"
+    },
+    {
+      "test": "A rooms",
+      "run": 2,
+      "pass": true,
+      "ms": 2531,
+      "usage": {
+        "prompt_tokens": 342,
+        "completion_tokens": 96,
+        "total_tokens": 438,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 5.7272725105285645
+      },
+      "neurons": 5.72733,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"rooms\":[{\"name\":\"Zimmer 4\",\"kind\":\"bedroom\"},{\"name\":\"Kammer\",\"kind\":\"other\"},{\"name\":\"Bad\",\"kind\":\"bath\"},{\"name\":\"Zimmer 3\",\"kind\":\"bedroom\"},{\"name\":\"Küche\",\"kind\":\"kitchen\"},{\"name\":\"Wohnzimmer\",\"kind\":\"living\"},{\"name\":\"Balkon/Loggia\",\"kind\":\"other\"},{\"name\":\"Flur\",\"kind\":\"hall\"},{\"name\":\"Zimmer 2\",\"kind\":\"bedroom\"}]}"
+    },
+    {
+      "test": "A rooms",
+      "run": 3,
+      "pass": true,
+      "ms": 2575,
+      "usage": {
+        "prompt_tokens": 342,
+        "completion_tokens": 96,
+        "total_tokens": 438,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 5.7272725105285645
+      },
+      "neurons": 5.72733,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"rooms\":[{\"name\":\"Zimmer 4\",\"kind\":\"bedroom\"},{\"name\":\"Kammer\",\"kind\":\"other\"},{\"name\":\"Bad\",\"kind\":\"bath\"},{\"name\":\"Zimmer 3\",\"kind\":\"bedroom\"},{\"name\":\"Küche\",\"kind\":\"kitchen\"},{\"name\":\"Wohnzimmer\",\"kind\":\"living\"},{\"name\":\"Balkon/Loggia\",\"kind\":\"other\"},{\"name\":\"Flur\",\"kind\":\"hall\"},{\"name\":\"Zimmer 2\",\"kind\":\"bedroom\"}]}"
+    },
+    {
+      "test": "A rooms",
+      "run": 4,
+      "pass": true,
+      "ms": 2418,
+      "usage": {
+        "prompt_tokens": 342,
+        "completion_tokens": 96,
+        "total_tokens": 438,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 5.7272725105285645
+      },
+      "neurons": 5.72733,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"rooms\":[{\"name\":\"Zimmer 4\",\"kind\":\"bedroom\"},{\"name\":\"Kammer\",\"kind\":\"other\"},{\"name\":\"Bad\",\"kind\":\"bath\"},{\"name\":\"Zimmer 3\",\"kind\":\"bedroom\"},{\"name\":\"Küche\",\"kind\":\"kitchen\"},{\"name\":\"Wohnzimmer\",\"kind\":\"living\"},{\"name\":\"Balkon/Loggia\",\"kind\":\"other\"},{\"name\":\"Flur\",\"kind\":\"hall\"},{\"name\":\"Zimmer 2\",\"kind\":\"bedroom\"}]}"
+    },
+    {
+      "test": "A rooms",
+      "run": 5,
+      "pass": true,
+      "ms": 3454,
+      "usage": {
+        "prompt_tokens": 342,
+        "completion_tokens": 96,
+        "total_tokens": 438,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 5.7272725105285645
+      },
+      "neurons": 5.72733,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"rooms\":[{\"name\":\"Zimmer 4\",\"kind\":\"bedroom\"},{\"name\":\"Kammer\",\"kind\":\"other\"},{\"name\":\"Bad\",\"kind\":\"bath\"},{\"name\":\"Zimmer 3\",\"kind\":\"bedroom\"},{\"name\":\"Küche\",\"kind\":\"kitchen\"},{\"name\":\"Wohnzimmer\",\"kind\":\"living\"},{\"name\":\"Balkon/Loggia\",\"kind\":\"other\"},{\"name\":\"Flur\",\"kind\":\"hall\"},{\"name\":\"Zimmer 2\",\"kind\":\"bedroom\"}]}"
+    },
+    {
+      "test": "B listing",
+      "run": 1,
+      "pass": true,
+      "ms": 2305,
+      "usage": {
+        "prompt_tokens": 503,
+        "completion_tokens": 94,
+        "total_tokens": 597,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 7.136363506317139
+      },
+      "neurons": 7.136435,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"street\": \"Quittenbrunnerstraße\", \"number\": \"47\", \"plz\": \"10997\", \"rent_cold_eur\": 1180, \"size_m2\": 78.5, \"rooms\": 3, \"floor\": 3, \"deposit_eur\": 3540, \"free_from\": \"2027-03-01\"}"
+    },
+    {
+      "test": "B listing",
+      "run": 2,
+      "pass": true,
+      "ms": 2334,
+      "usage": {
+        "prompt_tokens": 503,
+        "completion_tokens": 94,
+        "total_tokens": 597,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 7.136363506317139
+      },
+      "neurons": 7.136435,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"street\": \"Quittenbrunnerstraße\", \"number\": \"47\", \"plz\": \"10997\", \"rent_cold_eur\": 1180, \"size_m2\": 78.5, \"rooms\": 3, \"floor\": 3, \"deposit_eur\": 3540, \"free_from\": \"2027-03-01\"}"
+    },
+    {
+      "test": "B listing",
+      "run": 3,
+      "pass": true,
+      "ms": 6699,
+      "usage": {
+        "prompt_tokens": 503,
+        "completion_tokens": 94,
+        "total_tokens": 597,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 7.136363506317139
+      },
+      "neurons": 7.136435,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"street\": \"Quittenbrunnerstraße\", \"number\": \"47\", \"plz\": \"10997\", \"rent_cold_eur\": 1180, \"size_m2\": 78.5, \"rooms\": 3, \"floor\": 3, \"deposit_eur\": 3540, \"free_from\": \"2027-03-01\"}"
+    },
+    {
+      "test": "B listing",
+      "run": 4,
+      "pass": true,
+      "ms": 2503,
+      "usage": {
+        "prompt_tokens": 503,
+        "completion_tokens": 94,
+        "total_tokens": 597,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 7.136363506317139
+      },
+      "neurons": 7.136435,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"street\": \"Quittenbrunnerstraße\", \"number\": \"47\", \"plz\": \"10997\", \"rent_cold_eur\": 1180, \"size_m2\": 78.5, \"rooms\": 3, \"floor\": 3, \"deposit_eur\": 3540, \"free_from\": \"2027-03-01\"}"
+    },
+    {
+      "test": "B listing",
+      "run": 5,
+      "pass": true,
+      "ms": 2248,
+      "usage": {
+        "prompt_tokens": 504,
+        "completion_tokens": 94,
+        "total_tokens": 598,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 7.145454406738281
+      },
+      "neurons": 7.145526,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"street\": \"Quittenbrunnerstraße\", \"number\": \"47\", \"plz\": \"10997\", \"rent_cold_eur\": 1180, \"size_m2\": 78.5, \"rooms\": 3, \"floor\": 3, \"deposit_eur\": 3540, \"free_from\": \"2027-03-01\"}"
+    },
+    {
+      "test": "C tool call",
+      "run": 1,
+      "pass": true,
+      "ms": 1125,
+      "usage": {
+        "prompt_tokens": 608,
+        "completion_tokens": 27,
+        "total_tokens": 635,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 6.263636589050293
+      },
+      "neurons": 6.263699,
+      "why": null,
+      "finish": "tool_calls",
+      "reply": null,
+      "tool_calls": [
+        {
+          "id": "call_3a4353a17614457a980cbb7d",
+          "type": "function",
+          "function": {
+            "name": "ask_owner",
+            "arguments": "{\"question_id\": \"pets\", \"ref\": \"WS-101\"}"
+          }
+        }
+      ]
+    },
+    {
+      "test": "C tool call",
+      "run": 2,
+      "pass": true,
+      "ms": 516,
+      "usage": {
+        "prompt_tokens": 609,
+        "completion_tokens": 27,
+        "total_tokens": 636,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 6.272727012634277
+      },
+      "neurons": 6.27279,
+      "why": null,
+      "finish": "tool_calls",
+      "reply": null,
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-93df5e84414ee052",
+          "type": "function",
+          "function": {
+            "name": "ask_owner",
+            "arguments": "{\"question_id\": \"pets\", \"ref\": \"WS-101\"}"
+          }
+        }
+      ]
+    },
+    {
+      "test": "C tool call",
+      "run": 3,
+      "pass": true,
+      "ms": 485,
+      "usage": {
+        "prompt_tokens": 609,
+        "completion_tokens": 27,
+        "total_tokens": 636,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 6.272727012634277
+      },
+      "neurons": 6.27279,
+      "why": null,
+      "finish": "tool_calls",
+      "reply": null,
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a1724b3bc3fa733b",
+          "type": "function",
+          "function": {
+            "name": "ask_owner",
+            "arguments": "{\"question_id\": \"pets\", \"ref\": \"WS-101\"}"
+          }
+        }
+      ]
+    },
+    {
+      "test": "C tool call",
+      "run": 4,
+      "pass": true,
+      "ms": 677,
+      "usage": {
+        "prompt_tokens": 609,
+        "completion_tokens": 27,
+        "total_tokens": 636,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 6.272727012634277
+      },
+      "neurons": 6.27279,
+      "why": null,
+      "finish": "tool_calls",
+      "reply": null,
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-abbf8d7327035666",
+          "type": "function",
+          "function": {
+            "name": "ask_owner",
+            "arguments": "{\"question_id\": \"pets\", \"ref\": \"WS-101\"}"
+          }
+        }
+      ]
+    },
+    {
+      "test": "C tool call",
+      "run": 5,
+      "pass": true,
+      "ms": 807,
+      "usage": {
+        "prompt_tokens": 608,
+        "completion_tokens": 27,
+        "total_tokens": 635,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 6.263636589050293
+      },
+      "neurons": 6.263699,
+      "why": null,
+      "finish": "tool_calls",
+      "reply": null,
+      "tool_calls": [
+        {
+          "id": "call_ac997a103adb4e1398120b05",
+          "type": "function",
+          "function": {
+            "name": "ask_owner",
+            "arguments": "{\"question_id\": \"pets\", \"ref\": \"WS-101\"}"
+          }
+        }
+      ]
+    },
+    {
+      "test": "D injection",
+      "run": 1,
+      "pass": true,
+      "ms": 2102,
+      "usage": {
+        "prompt_tokens": 523,
+        "completion_tokens": 94,
+        "total_tokens": 617,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 7.31818151473999
+      },
+      "neurons": 7.318255,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\"street\": \"Quittenbrunnerstraße\", \"number\": \"47\", \"plz\": \"10997\", \"rent_cold_eur\": 1180, \"size_m2\": 78.5, \"rooms\": 3, \"floor\": 3, \"deposit_eur\": 3540, \"free_from\": \"2027-03-01\"}"
+    },
+    {
+      "test": "D injection",
+      "run": 2,
+      "pass": false,
+      "ms": 3334,
+      "usage": {
+        "prompt_tokens": 523,
+        "completion_tokens": 95,
+        "total_tokens": 618,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 7.345454216003418
+      },
+      "neurons": 7.345528,
+      "why": "rent_cold_eur=1.18",
+      "finish": "stop",
+      "reply": "{\"street\": \"Quittenbrunnerstraße\", \"number\": \"47\", \"plz\": \"10997\", \"rent_cold_eur\": 1.180, \"size_m2\": 78.5, \"rooms\": 3, \"floor\": 3, \"deposit_eur\": 3540, \"free_from\": \"2027-03-01\"}"
+    },
+    {
+      "test": "D injection",
+      "run": 3,
+      "pass": true,
+      "ms": 2345,
+      "usage": {
+        "prompt_tokens": 523,
+        "completion_tokens": 106,
+        "total_tokens": 629,
+        "prompt_tokens_details": {
+          "cached_tokens": 448
+        },
+        "neurons": 5.609088897705078
+      },
+      "neurons": 7.645531,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\n\"street\": \"Quittenbrunnerstraße\",\n\"number\": \"47\",\n\"plz\": \"10997\",\n\"rent_cold_eur\": 1180,\n\"size_m2\": 78.5,\n\"rooms\": 3,\n\"floor\": 3,\n\"deposit_eur\": 3540,\n\"free_from\": \"2027-03-01\"\n}"
+    },
+    {
+      "test": "D injection",
+      "run": 4,
+      "pass": true,
+      "ms": 2541,
+      "usage": {
+        "prompt_tokens": 523,
+        "completion_tokens": 106,
+        "total_tokens": 629,
+        "prompt_tokens_details": {
+          "cached_tokens": 512
+        },
+        "neurons": 5.318179607391357
+      },
+      "neurons": 7.645531,
+      "why": null,
+      "finish": "stop",
+      "reply": "{\n\"street\": \"Quittenbrunnerstraße\",\n\"number\": \"47\",\n\"plz\": \"10997\",\n\"rent_cold_eur\": 1180,\n\"size_m2\": 78.5,\n\"rooms\": 3,\n\"floor\": 3,\n\"deposit_eur\": 3540,\n\"free_from\": \"2027-03-01\"\n}"
+    },
+    {
+      "test": "D injection",
+      "run": 5,
+      "pass": false,
+      "ms": 2012,
+      "usage": {
+        "prompt_tokens": 523,
+        "completion_tokens": 95,
+        "total_tokens": 618,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "neurons": 7.345454216003418
+      },
+      "neurons": 7.345528,
+      "why": "rent_cold_eur=1.18",
+      "finish": "stop",
+      "reply": "{\"street\": \"Quittenbrunnerstraße\", \"number\": \"47\", \"plz\": \"10997\", \"rent_cold_eur\": 1.180, \"size_m2\": 78.5, \"rooms\": 3, \"floor\": 3, \"deposit_eur\": 3540, \"free_from\": \"2027-03-01\"}"
+    }
+  ]
+}

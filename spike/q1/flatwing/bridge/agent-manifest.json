@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "flatwing"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

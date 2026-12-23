@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lindenhof Homes (demo)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="page.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<h1>Lindenhof Homes</h1>
+<p><strong>Lindenhof Homes and its flats are invented for a demo.</strong></p>
+<h2>Our flats</h2>
+<ul id="flats"></ul>
+<h2>Book a viewing (demo, nothing real happens)</h2>
+<form id="booking">
+  <label>Flat <select name="ref"></select></label>
+  <label>Time <select name="slot"></select></label>
+  <button>Book a viewing</button>
+</form>
+<p id="booking-result" role="status"></p>
+<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+  <h2 id="assistant-heading">Ask Lindenhof Homes</h2>
+  <p>The assistant says whether we manage a flat, and books a demo viewing after you confirm.</p>
+  <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
+  <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+  <div id="agent-app">
+    <div data-ns-slot="header"></div>
+    <div class="assistant-panels">
+      <div data-ns-slot="chat"></div>
+      <div data-ns-slot="agents"></div>
+    </div>
+    <div data-ns-slot="settings"></div>
+  </div>
+</section>
+</body>
+</html>

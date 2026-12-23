@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flatwing spike</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="page.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<h1>Flatwing (spike)</h1>
+<p>Sample listings are invented. The buttons need no AI model and no key.</p>
+<ul id="flats"></ul>
+<p>
+  <button id="ask-ws-102" data-ref="WS-102">Ask Lindenhof about WS-102</button>
+  <button id="ask-ws-101" data-ref="WS-101">Ask Lindenhof about WS-101</button>
+</p>
+<p id="answer" role="status"></p>
+<p><a id="lindenhof-link">Lindenhof Homes' own page</a></p>
+<h2>What do I need to register there?</h2>
+<form id="register-form">
+  <label>Citizenship
+    <select name="group">
+      <option value="non_eu">Other country</option>
+      <option value="eu">EU or EEA</option>
+      <option value="ch">Switzerland</option>
+    </select>
+  </label>
+  <label>Main activity
+    <select name="activity">
+      <option value="employee">Employee</option>
+      <option value="student">Student</option>
+      <option value="self_employed">Self-employed</option>
+      <option value="other">Other</option>
+    </select>
+  </label>
+  <button id="ask-register">What do I need to register there?</button>
+</form>
+<div id="register" class="reply" role="status"></div>
+<h2>Does this listing carry an answer card?</h2>
+<form id="card-form">
+  <label>Card code <input name="code" placeholder="FW-7K2M" autocomplete="off"></label>
+  <label>Listing number <input name="listing" autocomplete="off"></label>
+  <button id="ask-card">Does this listing carry an answer card?</button>
+</form>
+<p id="card" class="reply" role="status"></p>
+<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+  <h2 id="assistant-heading">Ask Flatwing</h2>
+  <p>The assistant shows the flats here and asks Lindenhof Homes about one after you agree.</p>
+  <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
+  <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+  <div id="agent-app">
+    <div data-ns-slot="header"></div>
+    <div class="assistant-panels">
+      <div data-ns-slot="chat"></div>
+      <div data-ns-slot="agents"></div>
+    </div>
+    <div data-ns-slot="settings"></div>
+  </div>
+</section>
+</body>
+</html>
