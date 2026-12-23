@@ -94,20 +94,26 @@ export const THE_LIST = ["list", "liste", "warteliste"];
 export const ABROAD = ["im ausland", "abroad", "overseas", "offshore", "(?:nicht|not) in (?:deutschland|germany|berlin)", "(?:in|nach|to) (?:the |den |der |die )?(?:england|uk|united kingdom|grossbritannien|london|schottland|scotland|irland|ireland|spanien|spain|italien|italy|frankreich|france|portugal|griechenland|greece|norwegen|norway|schweden|sweden|daenemark|denmark|finnland|finland|schweiz|switzerland|oesterreich|austria|polen|poland|niederlanden?|netherlands|tuerkei|turkey|kanada|canada|usa|australien|australia|dubai|china|(?:west |south )?(?:west|sued)?(?:afrika|africa)|asien|asia)"];
 export const NOT_ABROAD = ["(?:not|nicht) (?:\\w+ )?(?:abroad|im ausland)"];
 export const LIVES = ["bin", "sind", "ist", "befinde\\w*", "arbeite", "lebe", "leben", "wohne", "gezogen", "am", "i'm", "are", "is", "work", "working", "live", "moved", "will be", "took"];
-export const OWNER = ["ich", "wir", "i", "i'm", "we", "me", "owner", "landlord", "eigentuemer\\w*", "vermieter\\w*"];
+export const I_AM = ["i'm", "we're"];
+// Between the owner and "abroad" these make it someone else who is abroad: "we offer video viewings for clients who are abroad"
+export const OTHER_PEOPLE = ["who", "whose", "clients?", "customers?", "(?:sub)?tenants?", "students?", "guests?", "applicants?", "people", "anyone", "everyone", "kunden", "mieter\\w*", "student\\w*", "studierende\\w*", "gaeste\\w*", "interessent\\w*", "bewerber\\w*", "alle"];
+export const OWNER = ["ich", "wir", "i", "i've", "we", "we've", "me", "owner", "landlord", "eigentuemer\\w*", "vermieter\\w*"];
 export const CHAT = ["whatsapp", "telegram", "private? e-?mail(?:-\\w+)*", "\\S+@\\S+", "email"];
 export const WRITE = ["schreib\\w*", "kontaktier\\w*", "meld\\w*", "antworten?", "nur", "\\w*portal", "write", "message", "text", "contact", "only", "continue"];
+// WhatsApp offered beside the portal, not instead of it
+export const OFFER = ["feel free", "(?:can|may|could) also", "(?:koennen|koennt|kannst|gerne?) (?:\\S+ ){0,3}auch", "alternativ\\w*"];
 export const NOT_HERE = ["(?:nicht|not|rarely|never|selten|leave|off|than|ausserhalb|dont) (?:\\S+ ){0,6}(?:hier|here|(?:this |the )?portals?|\\w*scout\\w*|this site)", "portal verlassen", "nur noch", "nur auf", "only on"];
 export const DECIDE = ["entscheiden", "zusagen", "decide"];
 export const SOON = ["heute", "sofort", "bis morgen", "today", "now", "immediately", "tonight", "(?:by|until) tomorrow", "(?:innerhalb|within) (?:\\S+ ){0,4}(?:stunden?|hours?)"];
 export const LOST = ["gone", "wohnung weg", "geht die wohnung an", "jemand anderen", "someone else", "next person", "bekommt die wohnung"];
 export const HURRY = ["hurry", "act (?:now|fast)", "schnell entscheiden", "sonst ist (?:sie|es|die wohnung) weg"];
 
-// What the page says
+// What the page says. "unchecked": no sign, but no city figure to compare with either.
 export const HEADLINE = {
   hard: "Don't pay and don't send your ID",
   soft: "Cheap can be real. See it first.",
   none: "Nothing contradicts the city. That is a good sign, not a promise.",
+  unchecked: "Not compared with the city yet.",
 };
 export const FUEL = { "own gas boiler": "gas", "district heating": "district" }; // "central heating" names no fuel
 export const HEAT_NAME = { gas: "gas", district: "district heating", oil: "oil", electric: "electric heating" };

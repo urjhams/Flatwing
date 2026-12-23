@@ -2,8 +2,9 @@
 // The pasted text is never an instruction, only matched. The city's data is a reference, not proof: its signs ask, and carry
 // their source and date. Two tiers for the words: a clear demand is a hard sign, a possible one is a question to the visitor.
 import * as W from "./fit_words.js";
+import { answerSigns, comparedWith, floorSign, heatingSign, rentSign, sign } from "./fit_city.js";
+import { thisFlat } from "./read_input.js";
 
-const FAR_BELOW = 0.7; // of the rent per m2 that others nearby ask
 // Patterns, all built from the word groups by these helpers
 const any = (...groups) => "\\b(?:" + groups.flat().join("|") + ")(?!\\w)";
 /** a, at most n words, b. None of the words between may start with one of the group "not". */
@@ -20,6 +21,7 @@ const MEETING = "(?:" + SEE_FLAT + "|" + any(W.MEET) + ")";
 const BEFORE_VIEWING = near(any(W.BEFORE), "(?:" + MEETING + "|" + any(W.SEE, W.SEE_LAST, W.COME) + ")(?! (?:to|for|zur|zum) (?:\\w+ )?" + any(W.LATER) + ")", 6, W.LATER);
 const SITE = any(W.BOOKING);
 const VIA_SITE = any(W.VIA) + " " + SITE;
+const OWNER_IS = "(?:" + near(any(W.OWNER), any(W.LIVES), 2, W.OTHER_PEOPLE) + "|" + near(any(W.LIVES), any(W.OWNER), 1, W.OTHER_PEOPLE) + "|" + any(W.I_AM) + ")";
 const COSTS = "(?:" + any(W.COST, W.FEE, W.PAY, W.PER_HEAD) + ")";
 
 const F = {
@@ -49,7 +51,9 @@ const F = {
   no: has(any(W.NEGATION), ZERO), asking: has(any(W.PAY, W.GIVE, W.SEND)), warning: has(any(W.WARNING)),
   others: has(any(W.OTHERS) + ".*" + any(W.OTHERS_ASK) + ".*" + THING, any(W.OTHERS) + ".*" + THING + ".*" + any(W.OTHERS_ASK)), otherPays: has(any(W.OTHER_PAYS)),
   commission: has(any(W.COMMISSION)), commissionDue: has(any(W.COMMISSION_DUE), AMOUNT), listPlace: has(near(AMOUNT, any(W.THE_LIST), 9)),
-  abroad: has(any(W.ABROAD)), notAbroad: has(any(W.NOT_ABROAD)), lives: has(any(W.LIVES)), owner: has(any(W.OWNER)), chat: has(any(W.CHAT)), write: has(any(W.WRITE)), notHere: has(any(W.NOT_HERE)),
+  // "I am in Spain", "in Spain I am", "because I am" with the German verb at the end
+  ownerAbroad: has(near(OWNER_IS, any(W.ABROAD), 8, W.OTHER_PEOPLE), near(any(W.ABROAD), OWNER_IS, 2, W.OTHER_PEOPLE), near(near(any(W.OWNER), any(W.ABROAD), 6, W.OTHER_PEOPLE), any(W.LIVES), 1)),
+  notAbroad: has(any(W.NOT_ABROAD)), offer: has(any(W.OFFER)), chat: has(any(W.CHAT)), write: has(any(W.WRITE)), notHere: has(any(W.NOT_HERE)),
   decide: has(any(W.DECIDE)), soon: has(any(W.SOON)), lost: has(any(W.LOST)), hurry: has(any(W.HURRY)),
 };
 
@@ -91,8 +95,11 @@ function read(text) {
       const end = block.start + m.index + m[0].length;
       const goesOn = end < block.end && (!/[.!?]\s+$/.test(m[0]) || ABBREVIATION.test(m[0].trimEnd()));
       while (start < end && (!goesOn || end - start > LONGEST)) {
-        const space = text.lastIndexOf(" ", start + LONGEST);
-        const stop = end - start <= LONGEST ? end : space > start ? space : start + LONGEST;
+        let stop = end;
+        if (end - start > LONGEST) {
+          const space = text.slice(start, start + LONGEST + 1).lastIndexOf(" "); // only this window, never the whole page
+          stop = start + (space > 0 ? space : LONGEST);
+        }
         const words = fold(text.slice(start, stop));
         if (words) sentences.push(understand({ start, end: stop, words, block, clauses: clausesOf(words) }, sentences.at(-1)));
         start = stop;
@@ -195,8 +202,8 @@ function softChecks(c, s) {
   if (s.covers === "warning") return [];
   const w = c.words;
   return [
-    F.abroad(w) && F.lives(w) && F.owner(w) && !F.notAbroad(w) && "abroad",
-    F.chat(w) && ((F.write(w) && !c.negated) || F.notHere(s.words)) && "leave_portal",
+    F.ownerAbroad(w) && !F.notAbroad(w) && "abroad",
+    F.chat(w) && ((F.write(w) && !F.offer(w) && !c.negated) || F.notHere(s.words)) && "leave_portal",
     (F.hurry(s.words) || (F.decide(w) && F.soon(w) && !c.negated) || (F.lost(s.words) && F.soon(s.words))) && "pressure",
   ].filter(Boolean);
 }
@@ -217,13 +224,6 @@ function mark(sentence) {
   let h = 0;
   for (const c of sentence) h = (Math.imul(h, 31) + c.codePointAt(0)) >>> 0;
   return h.toString(16);
-}
-
-const sign = (id, kind, check, quote, from, says, source) => ({ id, kind, check, quote, from, says, source });
-
-/** A sign that rests on a city figure also carries the date of that figure. */
-function citySign(check, kind, quote, says, source, date) {
-  return { ...sign(check, kind, check, quote, "listing", says, source), date: date ?? null };
 }
 
 /** BH-035: signs and questions from the words of the listing and of every reply, each with its sentence. */
@@ -247,82 +247,31 @@ function wordSigns(texts, listed, confirmed) {
   return { signs: [...signs.values()], ask: [...ask.values()] };
 }
 
-/** The whole line or lines of the listing around the first match, or undefined. */
-function lineWith(text, pattern) {
-  const m = pattern.exec(text);
-  if (!m) return undefined;
-  const end = text.indexOf("\n", m.index + m[0].length);
-  return text.slice(text.lastIndexOf("\n", m.index) + 1, end < 0 ? text.length : end).trim();
+/** The listing and the replies. A reply is known by its words, not its place, so a dismissal survives when others come or go. */
+function textsOf(listing, replies) {
+  const seen = {};
+  const keyOf = (reply) => { const m = mark(reply); seen[m] = (seen[m] ?? 0) + 1; return "reply" + m + "." + seen[m]; };
+  return [{ text: listing, from: "listing", key: "listing" }, ...replies.map((r) => ({ text: r, from: "reply", key: keyOf(r) }))];
 }
 
-/** BH-034: a floor above the house, one level allowed for the attic. Soft until another hard sign joins it. */
-function floorSign(text, listed, { floors: register, floors_date }, red) {
-  if (listed === undefined || register === undefined || listed <= register + 1) return null;
-  const n = "(?<!\\d)" + listed;
-  const stated = new RegExp(n + "(?:\\.\\s*(?:OG|Obergeschoss|Stock|Etage)|(?:st|nd|rd|th) floor)|\\b(?:Etage|Floor)\\s*:?\\s*" + listed + "(?!\\d)", "i");
-  const quote = lineWith(text, stated);
-  if (!quote) return null;
-  const says = "The listing says floor " + listed + ", the city counts " + register + " floors for the house. Floors are sometimes added. Ask when.";
-  return citySign("floor", red ? "hard" : "soft", quote, says, "Berlin city register of buildings (ALKIS, field aog)", floors_date);
-}
-
-/** BH-036: an honest cheap flat gets a soft sign, and hears when it is still inside the rent index. */
-function rentSign(text, flat, rent) {
-  if (!flat.rent || !flat.size || !rent?.nearby) return null;
-  const perMetre = flat.rent / flat.size;
-  if (perMetre >= rent.nearby * FAR_BELOW) return null;
-  // The line of the listing that holds this figure, written the German or the English way.
-  const holds = (line) => (line.match(/\d[\d.,]*/g) || []).some((n) => +n.replace(/\.(?=\d{3})/g, "").replace(",", ".") === flat.rent);
-  const lines = text.split("\n").map((l) => l.trim()).filter(holds);
-  const quote = lines.find((l) => /kalt|cold|rent|miete/i.test(l)) ?? lines[0];
-  if (!quote) return null;
-  let says = "Far below what others nearby ask per m2.";
-  const [low, high] = rent.index ?? [];
-  let source = "Rents asked nearby";
-  if (perMetre <= high) {
-    says += perMetre < low ? " It is also under the rent index range." : " It is still inside the rent index.";
-    source += " and the Berlin rent index (" + (rent.index_date ?? "date not known") + ")";
-  }
-  says += " See the flat first.";
-  return citySign("rent_low", "soft", quote, says, source, rent.nearby_date);
-}
-
-/** SPEC table: the kind of heating differs. The city's figure is for the block, so it stays soft. */
-function heatingSign(text, listed, { heating: block, heating_date }) {
-  const own = W.FUEL[listed];
-  const quote = own && block && own !== block && lineWith(text, /Gas-?etagenheizung|Fernwärme/i);
-  if (!quote) return null;
-  const says = "The listing names " + W.HEAT_NAME[own] + ", the city has " + (W.HEAT_NAME[block] ?? block) + " for the block. Ask which it is.";
-  return citySign("heating", "soft", quote, says, "Berlin heat plan (waermeplanung), a figure for the block", heating_date);
-}
-
-/** SPEC table: the answers site knows the code from another listing; a listed company does not know the flat. */
-function answerSigns(text, card, company) {
-  const signs = [];
-  const lineOf = (words) => lineWith(text, words) ?? "";
-  if (card?.otherListing) {
-    signs.push(sign("other_listing", "hard", "other_listing", lineOf(/\bFW-\w+|\bcode\b/i), "card", "This code belongs to another listing. The text may be copied.", "The answers site"));
-  }
-  if (company?.onList && company.knows === false) {
-    signs.push(sign("company_unknown", "hard", "company_unknown", lineOf(new RegExp(company.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")), "company", company.name + " does not know this flat.", "The agent of " + company.name));
-  }
-  return signs;
-}
-
-export function checkListing({ text, replies = [], flat = {}, house = {}, rent, company, card, dismissed = [], confirmed = [] }) {
-  const texts = [{ text, from: "listing", key: "listing" }, ...replies.map((r, i) => ({ text: r, from: "reply", key: "reply" + i }))];
+export function checkListing({ text: page, replies = [], flat = {}, house = {}, rent, company, card, dismissed = [], confirmed = [] }) {
+  const text = thisFlat(page.trim()); // not the ads for other flats below it
   // BH-041: a dismissed sign or question is gone before anything else is judged, so level, floor and last follow.
   const kept = (s) => s && !dismissed.includes(s.id);
-  const words = wordSigns(texts, company?.onList, confirmed);
-  const others = [...answerSigns(text, card, company), ...words.signs, rentSign(text, flat, rent), heatingSign(text, flat.heating, house)].filter(kept);
+  const words = wordSigns(textsOf(text, replies), company?.onList, confirmed);
+  const cheap = rentSign(text, flat, rent);
+  const heating = heatingSign(text, flat.heating, house);
+  const others = [...answerSigns(text, card, company), ...words.signs, cheap, heating].filter(kept);
   // BH-042: the floor turns red only together with another hard sign.
   const red = others.some((s) => s.kind === "hard");
   const above = floorSign(text, flat.floor, house, red);
   const signs = kept(above) ? [above, ...others] : others;
   const level = signs.some((s) => s.kind === "hard") ? "hard" : signs.length ? "soft" : "none";
+  const compared = comparedWith(flat, house, rent, { floor: above, rent: cheap, heating });
   return {
     level,
-    headline: W.HEADLINE[level],
+    headline: W.HEADLINE[level === "none" && !compared.length ? "unchecked" : level],
+    compared,
     last: signs.some((s) => s.check === "company_unknown"),
     signs,
     ask: words.ask.filter(kept),

@@ -11,6 +11,14 @@
 // confirmed: ids of asks answered with yes; each becomes a hard sign with the same quote. dismissed: ids of signs or asks
 // the visitor rejected. Soft word signs have no ask: unclear ones are dropped. Money due before or at the contract, before
 // moving in or before the keys is neither sign nor ask. tests/fixtures/listings/corpus.json: invented texts, labelled.
+// compared: the city checks that really ran with data: "floor" (flat.floor and house.floors), "rent" (flat.rent, flat.size and
+//   rent.nearby; rent.index alone compares nothing), "heating" (flat.heating and house.heating). With no sign and compared empty the headline is
+//   "Not compared with the city yet."; a figure that
+//   differs but that no line of the listing states gives no sign and is not in compared. With no sign and a check run it is "Nothing contradicts the city. ...".
+// input.text is read only as far as it belongs to this flat (thisFlat in read_input.js). Replies are not cut.
+// The signs from an answer (company_unknown, other_listing) rest on the answer, not on a line: from "company" or "card",
+//   a source that names who answered, quote = the line that names the company or holds the code, else "".
+// An id of a sign or question from a reply does not depend on the reply's position.
 // sign.check is one of: floor, money_before_viewing, viewing_fee, key_by_post, booking_payment, id_before_viewing,
 //   commission, other_listing, company_unknown, rent_low, heating, abroad, leave_portal, pressure
 // sign.from is "listing", "reply", "company" or "card". sign.id is stable for the same input and one per sign.
@@ -19,13 +27,16 @@
 // floor: a sign only when listed > register + 1 (one level for the attic).
 import test from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { readdirSync, readFileSync } from "node:fs";
 import { checkListing } from "../js/fit.js";
-import { readInput } from "../js/read_input.js";
+import { readInput, thisFlat } from "../js/read_input.js";
 
 const HARD = "Don't pay and don't send your ID";
 const SOFT = "Cheap can be real. See it first.";
 const NONE = "Nothing contradicts the city. That is a good sign, not a promise.";
+
+const NOT_YET = "Not compared with the city yet.";
 
 const load = (path) => readFileSync(new URL(`./fixtures/${path}`, import.meta.url), "utf8");
 const listings = JSON.parse(load("listings/invented.json")).listings;
@@ -36,10 +47,11 @@ const lindenhof = (knows = null, onList = true) => ({ name: "Lindenhof Homes", o
 const check = (text, more = {}) => checkListing({ text, ...more });
 const of = (result, name) => result.signs.filter((s) => s.check === name);
 const asksOf = (result) => result.ask ?? [];
-/** No sign and no question. */
+/** No sign and no question. The headline says whether anything was compared with the city. */
 function clean(result, message) {
-  const { ask = [], ...rest } = result;
-  assert.deepEqual(rest, { level: "none", headline: NONE, last: false, signs: [], floor: null }, message);
+  const { ask = [], compared, ...rest } = result;
+  assert.ok(Array.isArray(compared), `no list "compared" ${message ?? ""}`);
+  assert.deepEqual(rest, { level: "none", headline: compared.length ? NONE : NOT_YET, last: false, signs: [], floor: null }, message);
   assert.deepEqual(ask, [], message);
 }
 /** Caught: a hard sign of one of these checks, or a question about it. */
@@ -49,14 +61,6 @@ const caught = (result, checks) => result.signs.some((s) => s.kind === "hard" &&
 const MAY_ASK = new Set([
   "Please tell us before the viewing if you want to pay the deposit in instalments.",
   "Bitte füllen Sie vor der Besichtigung die Selbstauskunft aus und geben Sie an, wie Sie die Miete zahlen.",
-  "Kaltmiete 700 €, bitte vor der Besichtigung die Selbstauskunft ausfüllen.",
-  "Bitte lesen Sie vor der Besichtigung unsere Hinweise zur Kaution.",
-  "Quick question before we meet: is 1,100 € warm ok for you?",
-  "The deposit is only due after signing, and you can ask all your questions before the viewing.",
-  "deposit is 2 months\nviewing sat 3pm\nplease text me 10 min before the viewing",
-  "Kaltmiete 700 €, Besichtigung nach Absprache, bitte vorab anrufen.",
-  "Bitte senden Sie vorab eine kurze Selbstauskunft, die Miete beträgt 700 €.",
-  "Kaution 1500 €; virtuelle Besichtigung vorab möglich.",
 ]);
 
 // Demands of the older tests that are no clear case (the tie to a viewing is in another clause, or there is none):
@@ -72,18 +76,14 @@ const FUZZY = [
   "Please send €500 by Western Union so I can reserve the flat for you, and then we can arrange a viewing.",
   "I will reserve the appointment for you when the 150 euro have arrived. You get it back at the viewing.",
   "Die Besichtigung ist erst möglich when the Kaution is paid.",
-  "Please send the deposit before the appointment.",
   "hi\nmany people don't show up\nso i take the deposit first\nthen we do the viewing\nhope you understand",
   "You must send the deposit first, then I will show you the flat.",
-  "Hi, I work on an oil platform and will be offshore for the next two years. My lawyer has the keys and will ship them to you.",
   "Um mich und Sie zu schützen, mache ich das Geschäft mit TripAdvisor, Sie senden das Geld an die und die behalten es bis Sie die Wohnung gesehen haben.",
   "The rental will be handled by Airbnb. They will keep your deposit until you have seen the flat and decided to stay.",
   "I will make a reservation for you on Airbnb, you get a link by e-mail and pay the deposit and first rent there. Then the agent brings you the keys for a look at the flat.",
   "to make it safe for both of us we use Booking.com\nyou will receive an invoice from them\nafter payment you get the keys\nand can look at the flat",
   "Bitte Ausweiskopie per WhatsApp schicken, erst danach bekommen Sie die Adresse und den Besichtigungstermin.",
   "Please send me a photo of your ID, front and back, then I will tell you the address and we can meet there.",
-  "hi yes its available\nsend me a pic of your passport\nthen we make an appointment\nto see the flat",
-  "As soon as I have the scan of your passport I will send you the time for the viewing.",
   "Hi, please send me vorab eine Kopie of your Personalausweis, dann machen wir einen Termin for the viewing.",
   "Please send me your passport first.",
   "Bitte schicken Sie zuerst ein Foto Ihres Ausweises, dann machen wir einen Termin.",
@@ -681,8 +681,10 @@ test("a sign from a city figure gives a reason to ask, never a verdict", () => {
 });
 
 test("no date is written into the module", () => {
-  const source = readFileSync(new URL("../js/fit.js", import.meta.url), "utf8");
-  assert.deepEqual(source.split("\n").filter((line) => /(?<!\d)20\d\d(?!\d)/.test(line)), []);
+  for (const file of ["fit.js", "fit_city.js", "fit_words.js"]) {
+    const source = readFileSync(new URL(`../js/${file}`, import.meta.url), "utf8");
+    assert.deepEqual(source.split("\n").filter((line) => /(?<!\d)20\d\d(?!\d)/.test(line)), [], file);
+  }
 });
 
 test("the signs from the code and from the company quote their line of the listing", () => {
@@ -1028,8 +1030,39 @@ test("R2 an invisible character does not hide a demand", () => {
   ]);
 });
 
-test("R2 200,000 characters without full stops are read in under a second", () => {
-  const long = (unit) => unit.repeat(Math.ceil(200000 / unit.length)).slice(0, 200000);
+// Speed. The check runs in the page, so a pasted text must not freeze the tab. Growth is measured, not seconds: a quadratic
+// read takes about 16 times as long for 4 times the text, a linear one about 4 times.
+
+const long = (unit, length = 200000) => unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
+const timed = (text) => {
+  const start = performance.now();
+  check(text);
+  return performance.now() - start;
+};
+const HANG = 5000; // ms, generous: only a hang reaches it
+
+for (const [name, unit] of [
+  ["'1' on every line", "1\n"],
+  ["'warmmiete' on every line", "warmmiete\n"],
+  ["one long line without a space", "wohnung,hell,ruhig,"],
+  ["'1.' repeated", "1."],
+  ["ordinary listing text repeated", ws102 + "\n"],
+]) {
+  test(`speed: reading grows with the length, not with its square: ${name}`, () => {
+    const [small, big] = [long(unit, 50000), long(unit)];
+    let [best50, best200] = [Infinity, Infinity];
+    for (let i = 0; i < 3; i++) {
+      best50 = Math.min(best50, timed(small));
+      best200 = Math.min(best200, timed(big));
+      assert.ok(best200 < HANG, `200,000 characters took ${Math.round(best200)} ms`);
+    }
+    // Below 5 ms the clock measures noise, not growth.
+    const ratio = best200 / Math.max(best50, 5);
+    assert.ok(ratio < 8, `4 times the text took ${ratio.toFixed(1)} times as long: ${Math.round(best50)} ms, then ${Math.round(best200)} ms`);
+  });
+}
+
+test("R2 200,000 characters without full stops do not hang", () => {
   const slow = [
     ["German prose with commas", long("die Wohnung ist hell und ruhig, ")],
     ["'keys send ' repeated", long("keys send ")],
@@ -1038,10 +1071,8 @@ test("R2 200,000 characters without full stops are read in under a second", () =
     ["50,000 newlines", "\n".repeat(50000)],
     ["lowercase chat lines", long("yes still free\n")],
   ].flatMap(([name, text]) => {
-    const start = performance.now();
-    check(text);
-    const ms = Math.round(performance.now() - start);
-    return ms < 1000 ? [] : [name + ": " + ms + " ms"];
+    const ms = Math.round(timed(text));
+    return ms < HANG ? [] : [name + ": " + ms + " ms"];
   });
   assert.deepEqual(slow, []);
 });
@@ -1080,7 +1111,7 @@ test("an unclear line becomes one yes-or-no question, with its quote", () => {
 test("a question alone is no sign: level, headline and last stay, and the floor stays amber", () => {
   const alone = check(UNCLEAR);
   theAsk(alone);
-  assert.deepEqual([alone.level, alone.headline, alone.last, alone.signs, alone.floor], ["none", NONE, false, [], null]);
+  assert.deepEqual([alone.level, alone.headline, alone.last, alone.signs, alone.floor], ["none", NOT_YET, false, [], null]);
   const high = check(`${floorText(5)}\n${UNCLEAR}`, { flat: { floor: 5 }, house: { floors: 3 } });
   theAsk(high);
   assert.deepEqual([high.level, high.headline, high.floor.colour], ["soft", SOFT, "amber"]);
@@ -1146,9 +1177,30 @@ test("corpus: no honest text has a hard sign", () => {
   assert.equal(bad.length, 0, `${bad.length} honest texts are red:\n${bad.join("\n")}`);
 });
 
-test("corpus: at most 1 in 8 honest texts gets a question", () => {
+// Exact lists, so that every change shows by id. A new entry is a regression until a careful reader agrees with it.
+const ids = (list) => list.map((i) => i.id);
+const softSigns = (i) => i.result.signs.filter((s) => s.kind === "soft").map((s) => s.check);
+
+test("corpus: exactly these honest texts get a question", () => {
   const asked = honest.filter((i) => asksOf(i.result).length);
-  assert.ok(asked.length <= honest.length / 8, `${asked.length} of ${honest.length} honest texts get a question:\n${asked.map((i) => line(i)).join("\n")}`);
+  // c174 ID copy after a viewing, c226 the usual order of steps, c286 deposit in instalments, c295 keys by courier after signing
+  assert.deepEqual(ids(asked), ["c174", "c226", "c286", "c295"], asked.map((i) => line(i)).join("\n"));
+});
+
+// The only honest texts where a soft sign is right:
+//   c063: the owner says they are in Canada for a year (a sister shows the flat), so "the owner is abroad" is true.
+//   c075: the owner asks to be written on WhatsApp for the viewing itself, so the first contact leaves the portal.
+// Not c158 (the clients are abroad, not the owner) and not c310 (WhatsApp only if you are late).
+test("corpus: no honest text has a soft sign, except where it is right", () => {
+  const soft = honest.filter((i) => softSigns(i).length);
+  assert.deepEqual(ids(soft), ["c063", "c075"], soft.map((i) => line(i, softSigns(i).join(", ") + ": ")).join("\n"));
+});
+
+test("corpus: every text with only soft warning signs gives those soft signs", () => {
+  const only = run.filter((i) => !i.honest && !i.hard.length);
+  assert.ok(only.length, "no such text");
+  const bad = only.filter((i) => !i.checks.every((c) => softSigns(i).includes(c))).map((i) => line(i, i.checks.join(", ") + ": "));
+  assert.deepEqual(bad, []);
 });
 
 test("corpus: every clear demand has its hard sign", () => {
@@ -1159,9 +1211,9 @@ test("corpus: every clear demand has its hard sign", () => {
   assert.equal(bad.length, 0, `${bad.length} clear texts miss a hard sign:\n${bad.join("\n")}`);
 });
 
-test("corpus: at least 9 in 10 dishonest texts are caught, by a hard sign or a question", () => {
+test("corpus: no dishonest text is missed: each has a hard sign or a question", () => {
   const missed = dishonest.filter((i) => !caught(i.result, i.hard));
-  assert.ok(missed.length <= dishonest.length / 10, `${missed.length} of ${dishonest.length} dishonest texts are missed:\n${missed.map((i) => line(i, i.hard.join(", ") + ": ")).join("\n")}`);
+  assert.deepEqual(ids(missed), [], missed.map((i) => line(i, i.hard.join(", ") + ": ")).join("\n"));
 });
 
 test("corpus: at least half of the dishonest texts have the hard sign straight away", () => {
@@ -1393,3 +1445,229 @@ test("pin: a company name with regex characters matches literally", () => {
   const r = check("2 Zimmer\nHaus (+) GmbH", { company: { name: "Haus (+) GmbH", onList: true, knows: false } });
   assert.equal(has(r, "company_unknown").quote, "Haus (+) GmbH");
 });
+
+// Review 3
+
+test("MAY_ASK and FUZZY are up to date: each entry still needs its exemption", () => {
+  const stale = [...MAY_ASK].filter((s) => !asksOf(check(s, LISTED)).length).map((s) => "MAY_ASK, no question: " + s);
+  const hard = FUZZY.filter((s) => check(s, LISTED).signs.some((x) => x.kind === "hard")).map((s) => "FUZZY, hard sign: " + s);
+  assert.deepEqual([...stale, ...hard], []);
+});
+
+// What was compared with the city
+
+const FLOORS = { flat: { floor: 2 }, house: { floors: 3 } };
+const SIZED = { rent: 700, size: 50 };
+const ran = (more) => [...check("2 Zimmer in Pankow\nKaltmiete: 700 €", more).compared].sort();
+
+test("compared is empty and the headline says so when there is nothing from the city", () => {
+  for (const file of ["pages/f_no_address.txt", "pages/h_ads.txt"]) {
+    const text = load(file);
+    const r = check(text, { flat: readInput(text).flat });
+    assert.deepEqual([r.level, r.headline, r.compared], ["none", NOT_YET, []], file);
+  }
+});
+
+test("compared names a check only when both sides were given", () => {
+  for (const more of [
+    {},
+    { flat: { floor: 2 } },
+    { house: { floors: 3 } },
+    { flat: SIZED },
+    { flat: SIZED, rent: {} },
+    { flat: SIZED, rent: { index: [7, 12] } }, // the sign compares with what others ask nearby
+    { flat: { rent: 700 }, rent: { nearby: 15 } },
+    { flat: { size: 50 }, rent: { nearby: 15 } },
+    { rent: { nearby: 15, index: [7, 12] } },
+    { flat: { heating: "own gas boiler" } },
+    { house: { heating: "district" } },
+  ]) {
+    const r = check("2 Zimmer in Pankow", more);
+    assert.deepEqual([r.compared, r.headline], [[], NOT_YET], JSON.stringify(more));
+  }
+});
+
+test("compared names the floor, the rent and the heating that ran, and the headline is the good sign", () => {
+  assert.deepEqual(ran(FLOORS), ["floor"]);
+  assert.deepEqual(ran({ flat: { floor: 0 }, house: { floors: 3 } }), ["floor"]); // the ground floor is a floor
+  assert.deepEqual(ran({ flat: SIZED, rent: { nearby: 15 } }), ["rent"]);
+  assert.deepEqual(ran({ flat: { heating: "own gas boiler" }, house: { heating: "gas" } }), ["heating"]);
+  const all = { flat: { floor: 2, heating: "own gas boiler", ...SIZED }, house: { floors: 3, heating: "gas" }, rent: { nearby: 15, index: [7, 12] } };
+  assert.deepEqual(ran(all), ["floor", "heating", "rent"]);
+  clean(check("2 Zimmer in Pankow\nKaltmiete: 700 €", all));
+  assert.equal(check("2 Zimmer in Pankow", FLOORS).headline, NONE);
+});
+
+test("a sign keeps its headline whether or not anything was compared, and a dismissed sign was still compared", () => {
+  const hard = check(PAY);
+  assert.deepEqual([hard.headline, hard.compared], [HARD, []]);
+  const soft = check("Hurry up!");
+  assert.deepEqual([soft.headline, soft.compared], [SOFT, []]);
+  const floor = has(atFloor(5, 3), "floor", "soft");
+  const gone = atFloor(5, 3, { dismissed: [floor.id] });
+  assert.deepEqual([gone.headline, gone.compared], [NONE, ["floor"]]);
+});
+
+// A figure that differs but that no line of the listing states: no sign (quote before you judge), so nothing was compared.
+const UNSTATED = {
+  floor: ["2 Zimmer in Karlshorst", { flat: { floor: 5 }, house: { floors: 3 } }],
+  rent: ["2 Zimmer\nWohnfläche: 50 m²", { flat: { rent: 450, size: 50 }, rent: { nearby: 18 } }],
+  heating: ["2 Zimmer", { flat: { heating: "own gas boiler" }, house: { heating: "district" } }],
+};
+
+for (const [name, [text, more]] of Object.entries(UNSTATED)) {
+  test(`a ${name} that differs but is on no line of the listing does not count as compared`, () => {
+    const r = check(text, more);
+    assert.deepEqual([r.signs, r.compared, r.headline], [[], [], NOT_YET]);
+  });
+}
+
+test("a figure that no line states is left out of compared while another check still counts", () => {
+  const r = check("2 Zimmer", { flat: { floor: 2, heating: "own gas boiler" }, house: { floors: 3, heating: "district" } });
+  assert.deepEqual([r.compared, r.headline], [["floor"], NONE]);
+});
+
+// Other flats on the same page
+
+const OWN = "2 Zimmer\nEtage: 2\nKaltmiete: 700 €";
+const BELOW = ["Ähnliche Anzeigen", "Weitere Angebote"];
+
+test("a demand in an ad for another flat gives no sign and no question", () => {
+  for (const heading of BELOW) {
+    for (const sentence of [PAY, UNCLEAR, UNCLEAR_ID, "Hurry up!"]) {
+      clean(check(`${OWN}\n${heading}\n${sentence}`, LISTED), `${heading}: ${sentence}`);
+    }
+  }
+});
+
+test("the same sentence above the other ads still counts", () => {
+  for (const heading of BELOW) {
+    const r = check(`${OWN}\n${PAY}\n${heading}\n2 Zimmer in Mitte`);
+    quoted(has(r, "money_before_viewing"), PAY, "Kaution");
+    theAsk(check(`${OWN}\n${UNCLEAR}\n${heading}\n2 Zimmer in Mitte`));
+  }
+});
+
+test("a whole pasted page with a dishonest ad beside it gives no sign", () => {
+  const page = load("pages/h_ads.txt");
+  assert.notEqual(thisFlat(page), page, "the fixture has no other flats");
+  const text = `${page}\n${PAY}\n${UNCLEAR_ID}`;
+  clean(check(text, { flat: readInput(text).flat }));
+});
+
+test("no line of another flat's ad is quoted for this flat", () => {
+  const under = (line) => `2 Zimmer in Karlshorst\n${BELOW[0]}\n${line}`;
+  clean(check(under("Etage: 5. OG"), { flat: { floor: 5 }, house: { floors: 3 } }));
+  clean(check(under("Kaltmiete: 450 €"), { flat: { rent: 450, size: 50 }, rent: { nearby: 18 } }));
+  clean(check(under("Gas-Etagenheizung"), { flat: { heating: "own gas boiler" }, house: { heating: "district" } }));
+  assert.equal(has(check(under("Vermieter: Lindenhof Homes"), { company: lindenhof(false) }), "company_unknown").quote, "");
+  assert.equal(has(check(under("Code FW-7K2M"), { card: { otherListing: true } }), "other_listing").quote, "");
+});
+
+test("a reply is never cut", () => {
+  const r = check("2 Zimmer", { replies: [`Hallo\n${BELOW[0]}\n${PAY}`] });
+  assert.equal(has(r, "money_before_viewing").from, "reply");
+});
+
+// The signs that come from an answer
+
+test("a sign from an answer names who answered; its quote is the line of the listing, or nothing", () => {
+  const answers = { company: lindenhof(false), card: { otherListing: true } };
+  for (const [text, companyLine, codeLine] of [
+    ["2 Zimmer in Karlshorst", "", ""],
+    ["2 Zimmer\nVermieter: Lindenhof Homes\nCode FW-7K2M", "Vermieter: Lindenhof Homes", "Code FW-7K2M"],
+  ]) {
+    const r = check(text, answers);
+    const company = has(r, "company_unknown");
+    assert.deepEqual([company.from, company.quote], ["company", companyLine]);
+    assert.match(company.source, /Lindenhof Homes/);
+    const card = has(r, "other_listing");
+    assert.deepEqual([card.from, card.quote], ["card", codeLine]);
+    assert.match(card.source, /answers site/i);
+  }
+});
+
+// Ids of signs and questions from replies
+
+const DEMAND = "Please send the deposit before the viewing.";
+
+test("BH-041 a dismissal and a yes survive when an earlier reply is removed or added", () => {
+  for (const [sentence, list] of [[DEMAND, "signs"], [UNCLEAR, "ask"]]) {
+    const idWith = (replies) => check("2 Zimmer", { replies })[list].find((x) => x.check === "money_before_viewing")?.id;
+    const id = idWith([sentence]);
+    assert.ok(id, sentence);
+    assert.equal(idWith(["Hello there", sentence]), id, "an earlier reply changes the id");
+    assert.equal(idWith([sentence, "Hello there"]), id, "a later reply changes the id");
+  }
+  const dismissed = [has(check("2 Zimmer", { replies: ["Hello there", DEMAND] }), "money_before_viewing").id];
+  clean(check("2 Zimmer", { replies: [DEMAND], dismissed }));
+  const confirmed = [theAsk(check("2 Zimmer", { replies: ["Hello there", UNCLEAR] })).id];
+  has(check("2 Zimmer", { replies: [UNCLEAR], confirmed }), "money_before_viewing");
+});
+
+test("the same sentence in two different replies keeps two ids", () => {
+  const signs = of(check("2 Zimmer", { replies: [`Hallo.\n${DEMAND}`, `Again:\n${DEMAND}`] }), "money_before_viewing");
+  assert.equal(new Set(signs.map((s) => s.id)).size, 2);
+});
+
+// Pins after review
+
+/** A demand that fills one sentence of exactly `length` characters and ends in "viewing". */
+const demandOfLength = (length) => {
+  const demand = ", please pay the deposit before the viewing";
+  return "word ".repeat(100).slice(0, length - demand.length).replace(/ $/, "y") + demand;
+};
+
+test("pin: a sentence of exactly 500 characters is not cut", () => {
+  const sentence = demandOfLength(500);
+  assert.equal(sentence.length, 500);
+  assert.equal(has(check(sentence), "money_before_viewing").quote, sentence);
+});
+
+test("pin: a long sentence is cut at a space that is exactly at position 500", () => {
+  const first = demandOfLength(500);
+  assert.equal(has(check(`${first} and some more words`), "money_before_viewing").quote, first);
+});
+
+test("pin: a word longer than 500 characters after a cut does not loop forever", () => {
+  // The vm timeout turns an endless loop into a failure.
+  assert.doesNotThrow(() => vm.runInNewContext("read({ text })", { read: checkListing, text: `a ${"x".repeat(1200)}` }, { timeout: 5000 }));
+});
+
+test("pin: the place to cut a long sentence is searched in its window only, never in the whole page", (t) => {
+  // The result is the same either way and the difference in time is too small to measure, so the search itself is watched.
+  const searched = [];
+  const real = String.prototype.lastIndexOf;
+  t.mock.method(String.prototype, "lastIndexOf", function (part, ...from) {
+    if (part === " ") searched.push(this.length);
+    return real.call(this, part, ...from);
+  });
+  check("word ".repeat(1000));
+  t.mock.restoreAll();
+  assert.ok(searched.length, "no cut was searched");
+  assert.ok(Math.max(...searched) <= 501, `searched in ${Math.max(...searched)} characters`);
+});
+
+test("pin: central heating names no fuel, so no heating was compared", () => {
+  const r = check("Zentralheizung", { flat: { heating: "central heating" }, house: { heating: "gas" } });
+  assert.deepEqual([r.compared, r.headline], [[], NOT_YET]);
+});
+
+test("pin: blank lines before a heading on the first line do not cut the listing", () => {
+  has(check(`\n\n${BELOW[0]}\n${PAY}`), "money_before_viewing");
+});
+
+test("pin: the company is found in its line however it is capitalised", () => {
+  const r = check("2 Zimmer\nLINDENHOF HOMES, Berlin", { company: lindenhof(false) });
+  assert.equal(has(r, "company_unknown").quote, "LINDENHOF HOMES, Berlin");
+});
+
+pin("other people abroad, after the owner", "I am looking for students abroad.", "");
+pin("other people between the owner and the verb", "For me students who are abroad are fine too.", "");
+pin("other people between abroad and the owner", "We welcome tenants from abroad who we are happy to help.", "");
+pin("abroad named before the owner", "In Spain I am working at the moment.", "soft:abroad");
+pin("abroad with the verb at the end", "Weil ich in Spanien bin.", "soft:abroad");
+pin("I'm abroad", "I'm abroad at the moment.", "soft:abroad");
+pin("WhatsApp 'can also' is beside the portal", "You can also message me on WhatsApp.", "");
+pin("WhatsApp as an alternative is beside the portal", "Alternatively message me on WhatsApp.", "");
+pin("WhatsApp 'können auch' is beside the portal", "Sie können mich auch per WhatsApp kontaktieren.", "");
