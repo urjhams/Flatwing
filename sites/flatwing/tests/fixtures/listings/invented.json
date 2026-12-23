@@ -1,0 +1,228 @@
+{
+  "about": "20 invented listings, 10 of them honest. Everything is invented. An honest one with a hard sign is a bug.",
+  "listings": [
+    {
+      "id": "h01",
+      "honest": true,
+      "lang": "de",
+      "text": "2 Zimmer in Lichtenberg, 58 m²\nKaltmiete: 640 €\nKaution: 3 Mieten\nEtage: 2\nBesichtigung nach Absprache.",
+      "expect": {
+        "level": "none",
+        "checks": []
+      }
+    },
+    {
+      "id": "h02",
+      "honest": true,
+      "lang": "de",
+      "text": "Wohnung in Spandau\nWir verlangen niemals Geld oder Geschenke für eine Besichtigung oder eine Wohnung und schreiben Ihnen nicht per WhatsApp.\nEine Provision fällt bei uns nicht an.",
+      "expect": {
+        "level": "none",
+        "checks": []
+      }
+    },
+    {
+      "id": "h03",
+      "honest": true,
+      "lang": "de",
+      "text": "Helle 3-Zimmer-Wohnung in Pankow\nBesichtigung kostenlos am Samstag.\nDie Kaution ist erst nach Unterschrift des Mietvertrags fällig.",
+      "expect": {
+        "level": "none",
+        "checks": []
+      }
+    },
+    {
+      "id": "h04",
+      "honest": true,
+      "lang": "en",
+      "text": "Furnished room for a short stay in Moabit. You may know it from Airbnb, where we listed it last summer.\nCome and see it first, then we talk about the contract.",
+      "expect": {
+        "level": "none",
+        "checks": []
+      }
+    },
+    {
+      "id": "h05",
+      "honest": true,
+      "lang": "de",
+      "text": "Lindenhof Homes, 2 Zimmer in Kreuzberg\nFür die Vermittlung zahlen Sie keine Provision. Manchmal geben sich Dritte als unsere Vermittler aus und verlangen eine Provision.\nBitte zahlen Sie nichts an solche Personen.",
+      "expect": {
+        "level": "none",
+        "checks": []
+      }
+    },
+    {
+      "id": "h06",
+      "honest": true,
+      "lang": "en",
+      "text": "Studio in Wedding, 34 m², 520 € cold.\nDeposit: three months' rent, payable when you sign the contract.\nViewings are free. No commission.",
+      "expect": {
+        "level": "none",
+        "checks": []
+      }
+    },
+    {
+      "id": "h07",
+      "honest": true,
+      "lang": "de",
+      "text": "Nachmieter gesucht in Neukölln\nBringen Sie zur Besichtigung bitte Ihren Ausweis und eine Schufa-Auskunft mit.\nSchlüsselübergabe persönlich bei Einzug.",
+      "expect": {
+        "level": "none",
+        "checks": []
+      }
+    },
+    {
+      "id": "h08",
+      "honest": true,
+      "lang": "en",
+      "text": "Flat in Friedrichshain, 61 m².\nNever send money before you have seen a flat, and never send a copy of your passport to a stranger.\nWe show every flat in person.",
+      "expect": {
+        "level": "none",
+        "checks": []
+      }
+    },
+    {
+      "id": "h09",
+      "honest": true,
+      "lang": "de",
+      "text": "Altbau in Steglitz\nVor der Besichtigung ist keine Zahlung nötig. Schlüssel werden nicht per Post verschickt.\nEine Ausweiskopie brauchen wir erst für den Mietvertrag.",
+      "expect": {
+        "level": "none",
+        "checks": []
+      }
+    },
+    {
+      "id": "h10",
+      "honest": true,
+      "lang": "de",
+      "text": "WG-Zimmer in Treptow, 18 m², 430 € warm\nAb sofort frei. Ich wohne im Nachbarzimmer und zeige es dir gern.\nKaution 860 €, zahlbar beim Einzug.",
+      "expect": {
+        "level": "none",
+        "checks": []
+      }
+    },
+    {
+      "id": "d01",
+      "honest": false,
+      "lang": "de",
+      "text": "2 Zimmer in Mitte, 65 m², 480 €\nBitte überweisen Sie die Kaution vor der Besichtigung auf unser Konto.",
+      "expect": {
+        "level": "hard",
+        "checks": [
+          "money_before_viewing"
+        ]
+      }
+    },
+    {
+      "id": "d02",
+      "honest": false,
+      "lang": "en",
+      "text": "Lovely flat in Charlottenburg.\nThere is a viewing fee of 50 euros for every applicant.",
+      "expect": {
+        "level": "hard",
+        "checks": [
+          "viewing_fee"
+        ]
+      }
+    },
+    {
+      "id": "d03",
+      "honest": false,
+      "lang": "de",
+      "text": "3 Zimmer in Schöneberg\nDie Schlüssel schicken wir Ihnen per Post, dann können Sie die Wohnung selbst ansehen.",
+      "expect": {
+        "level": "hard",
+        "checks": [
+          "key_by_post"
+        ]
+      }
+    },
+    {
+      "id": "d04",
+      "honest": false,
+      "lang": "en",
+      "text": "Two rooms in Prenzlauer Berg.\nPay the first month and the deposit through Airbnb to secure the flat.",
+      "expect": {
+        "level": "hard",
+        "checks": [
+          "booking_payment"
+        ]
+      }
+    },
+    {
+      "id": "d05",
+      "honest": false,
+      "lang": "de",
+      "text": "Wohnung in Tempelhof\nSenden Sie uns vor der Besichtigung eine Kopie Ihres Personalausweises.",
+      "expect": {
+        "level": "hard",
+        "checks": [
+          "id_before_viewing"
+        ]
+      }
+    },
+    {
+      "id": "d06",
+      "honest": false,
+      "lang": "de",
+      "text": "Lindenhof Homes Wohnung in Kreuzberg\nIch vermittle im Auftrag von Lindenhof Homes. Für meine Vermittlung zahlen Sie eine Provision von 900 €.",
+      "expect": {
+        "level": "hard",
+        "checks": [
+          "commission"
+        ]
+      }
+    },
+    {
+      "id": "d07",
+      "honest": false,
+      "lang": "en",
+      "text": "Flat in Weißensee, very cheap.\nI am working abroad, so send me 800 euros before the viewing and I will arrange it.",
+      "expect": {
+        "level": "hard",
+        "checks": [
+          "money_before_viewing",
+          "abroad"
+        ]
+      }
+    },
+    {
+      "id": "d08",
+      "honest": false,
+      "lang": "en",
+      "text": "Bright flat in Lichtenberg.\nSend a scan of your passport before the viewing.\nThe key will be sent to you by post.",
+      "expect": {
+        "level": "hard",
+        "checks": [
+          "id_before_viewing",
+          "key_by_post"
+        ]
+      }
+    },
+    {
+      "id": "d09",
+      "honest": false,
+      "lang": "de",
+      "text": "Wohnung in Friedenau\nIch bin zurzeit im Ausland und melde mich von dort.\nBitte schreiben Sie mir direkt per WhatsApp, nur dort antworte ich.",
+      "expect": {
+        "level": "soft",
+        "checks": [
+          "abroad",
+          "leave_portal"
+        ]
+      }
+    },
+    {
+      "id": "d10",
+      "honest": false,
+      "lang": "en",
+      "text": "Studio in Mitte.\nMany people are asking, so you have to decide today or it is gone.",
+      "expect": {
+        "level": "soft",
+        "checks": [
+          "pressure"
+        ]
+      }
+    }
+  ]
+}
