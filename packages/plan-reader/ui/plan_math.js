@@ -1,5 +1,6 @@
 // What the plan step works out about a picture and a flat. No DOM, so it can be tested in Node.
 import { flatten } from "../flatten.js";
+import { clearEdge, squareCorners } from "../square.js";
 import { toFlat } from "../to_flat.js";
 import { pullIn, snap } from "./corner_math.js";
 
@@ -8,7 +9,9 @@ import { pullIn, snap } from "./corner_math.js";
  * with the reason: "corners", "plan", "photo", "size" or "levels".
  */
 export function readPicture(image, { kind, corners, size }) {
-  const exact = kind === "photo" && snap(image, corners), sheet = exact ? flatten(image, pullIn(exact) ?? exact) : image, listed = size > 0 ? size : NaN;
+  // The walls put the corners right (square.js). Before and after, each corner goes to the edge of the paper where one is near.
+  const paper = (c) => snap(image, c), exact = kind === "photo" && paper(corners), square = exact && paper(squareCorners(image, exact).corners);
+  const flat0 = square && flatten(image, pullIn(square) ?? square), sheet = exact ? flat0 && clearEdge(flat0) : image, listed = size > 0 ? size : NaN;
   if (!sheet) return { no: "corners" };
   const read = toFlat(sheet, listed), flat = read && joined(read, sheet);
   const any = flat ?? (listed > 0 ? null : toFlat(sheet, 60)); // without a bar and a size there is no scale, but there can be rooms
