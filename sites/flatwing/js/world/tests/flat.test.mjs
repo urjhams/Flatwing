@@ -1,0 +1,95 @@
+// The flat in its house, and the floor that is not there.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { T, createRooms, edges, hex, sizeOf } from "./stage.mjs";
+import { HOMES, flatTurn } from "../houses.js";
+import { KREUZBERG_FLAT } from "../sample_flat.js";
+import plans from "../../../../../prototype/plans.json" with { type: "json" };
+import { CITY, near, sameNumbers } from "./helpers.mjs";
+
+const plan = plans.kreuz, { things } = KREUZBERG_FLAT;
+const houseOf = (id = "kreuzberg") => ({ house: HOMES[id], g: new T.Group(), spot: new T.Group(), flat: null, layer: null, sign: null });
+const open = (side = "bottom", what = things) => { const rooms = createRooms(), h = houseOf(); rooms.put(h, plan, side, what); return { rooms, h, ...h.flat }; };
+/** Measured on the drawing, not in the city: the house is turned, the drawing is not. */
+function onPlan(o, measure) { let spot = o; while (spot.parent) spot = spot.parent; const turn = spot.rotation.y; spot.rotation.y = 0; const got = measure(o); spot.rotation.y = turn; return got; }
+const lies = (o, [x0, z0, x1, z1], y0, y1, what) => { const e = onPlan(o, edges); sameNumbers([...e.x, ...e.z, ...e.y], [x0, x1, z0, z1, y0, y1], what, 1e-6); };
+const inside = { day: 1, glass: 1, flat: 1, lift: 1 };
+
+// BH-006
+test("the walls of the plan stand 1.5 m high, a window is a low wall with a pane on it, a door is open", () => {
+  const { walls } = open(), parts = [...walls.children], windows = plan.open.filter((o) => o.kind === "window"), solid = plan.walls.filter((r) => r[2] - r[0] > 0.03 && r[3] - r[1] > 0.03);
+  assert.equal(parts.length, solid.length + 2 * windows.length);
+  for (const r of solid) { const o = parts.shift(); lies(o, r, 0, 1.5, "wall"); assert.deepEqual([hex(o.material.color), o.castShadow, o.receiveShadow], ["#ffffff", true, true]); }
+  for (const { r, axis } of windows) {
+    const low = parts.shift(), pane = parts.shift(), size = onPlan(pane, sizeOf);
+    lies(low, r, 0, 0.72, "under the window"); sameNumbers(edges(pane).y, [0.72, 1.44], "pane", 1e-6);
+    near(size[axis ? 0 : 2], 0.1, "a thin pane"); near(size[axis ? 2 : 0], axis ? r[3] - r[1] : r[2] - r[0], "as wide as the window", 1e-6);
+    assert.deepEqual([hex(pane.material.color), pane.material.opacity, pane.castShadow], ["#a9d3f2", 0.55, false]);
+  }
+});
+
+const colours = ({ g }) => { const parts = [...g.children]; return plan.rooms.map((room) => { const mine = room.floor.map((r) => { const o = parts.shift(); lies(o, r, -0.16, 0, room.name); return hex(o.material.color); }); assert.equal(new Set(mine).size, 1); return mine[0]; }); };
+const wanted = (street, yard) => plan.rooms.map(({ sides }) => (sides.includes(street) ? "#ffc79c" : sides.includes(yard) ? "#b5dfcb" : "#eae7e0"));
+// BH-008
+test("rooms to the street are orange, rooms to the yard green, and another street turns the flat and colours them again", () => {
+  const { rooms, h } = open("bottom");
+  assert.deepEqual(colours(h.flat), wanted("bottom", "top")); near(h.spot.rotation.y, flatTurn(HOMES.kreuzberg, "bottom"), "turn");
+  for (const [street, yard] of [["left", "right"], ["top", "bottom"], ["right", "left"]]) {
+    rooms.turn(h, street); assert.deepEqual(colours(h.flat), wanted(street, yard), street); near(h.spot.rotation.y, flatTurn(HOMES.kreuzberg, street), street);
+  }
+  const empty = houseOf(); rooms.turn(empty, "top"); near(empty.spot.rotation.y, flatTurn(HOMES.kreuzberg, "top"), "without a flat only the house's middle turns");
+});
+
+test("the furniture stands where the prototype puts it: beds, wood, cushions on the bed", () => {
+  const { furniture } = open(), COLOUR = { w: "#b99b72", l: "#fbfaf6", p: "#fbfaf6", s: "#d8c9ab" };
+  assert.equal(furniture.children.length, things.length);
+  things.forEach(([kind, x, y, w, d, high, from = 0], i) => { lies(furniture.children[i], [x, y, x + w, y + d], from, from + high, kind); assert.equal(hex(furniture.children[i].material.color), COLOUR[kind]); });
+  const odd = open("bottom", [["?", 0, 0, 1, 1]]).furniture.children[0]; lies(odd, [0, 0, 1, 1], 0, 0.5, "a thing nobody knows"); assert.equal(hex(odd.material.color), COLOUR.s);
+  assert.equal(open("bottom", undefined).furniture.children.length, things.length);
+});
+
+test("the walls rise first, then the furniture", () => {
+  const { rooms, h } = open(), { walls, furniture } = h.flat, at = (lift) => { rooms.update({ ...inside, lift }, h); return [walls.scale.y, furniture.scale.y, furniture.visible]; };
+  assert.deepEqual(at(0), [0.001, 0.001, false]); assert.deepEqual(at(0.375), [0.375, 0.001, false]); assert.deepEqual(at(1), [1, 1, true]);
+  const [, half] = at(0.6875); near(half, 0.5, "half way");
+});
+
+test("the flat is seen when the house is glass or lit from inside, not when the cost takes its place", () => {
+  const { rooms, h, g, floors } = open(), see = (s, stack = false) => { h.layer = stack ? { stack } : null; rooms.update({ ...inside, ...s }, h); return g.visible; };
+  assert.deepEqual([see({}), see({ glass: 0 }), see({ glass: 0, day: 0 }), see({}, true)], [true, false, true, false]);
+  see({ day: 0 }); near(floors[0].mesh.material.emissiveIntensity, 0.38, "the floors glow at night"); see({ day: 1 }); assert.equal(floors[0].mesh.material.emissiveIntensity, 0);
+});
+
+test("a new plan takes the place of the old one, and none leaves the house empty", () => {
+  const { rooms, h, g } = open();
+  rooms.put(h, { walls: [], rooms: [{ floor: [[0, 0, 2, 3]] }] }, "bottom");
+  assert.deepEqual([h.spot.children.includes(g), h.spot.children.length, h.flat.g.children.length], [false, 1, 3], "one floor, no walls, no things");
+  rooms.remove(h); assert.deepEqual([h.spot.children.length, h.flat], [0, null]);
+});
+
+// BH-034, BH-042, reference 17_does_it_fit
+test("the floor the city does not know floats above the real house: amber, red when it is more than a question, gone without a reason", () => {
+  const rooms = createRooms(), h = houseOf("karlshorst"), roofs = CITY.houses.karlshorst.roofs, facts = { listed: 5, register: 3 };
+  for (const [colour, fill, line] of [[undefined, "#ffb52e", "#9a6200"], ["amber", "#ffb52e", "#9a6200"], ["red", "#e2562b", "#b8371a"]]) {
+    rooms.sign(h, { ...facts, colour });
+    const parts = h.g.children[0].children, faces = parts.filter((o) => o.isMesh), lines = parts.filter((o) => o.isLineSegments);
+    assert.deepEqual([h.g.children.length, faces.length, lines.length], [1, roofs.length, roofs.length], "one sign, on every part of the house");
+    faces.forEach((o, i) => { const e = edges(o), x = roofs[i].map((p) => p[0]), y = roofs[i].map((p) => p[1]); sameNumbers([...e.y, ...e.x, ...e.z], [17.6, 20.4, Math.min(...x), Math.max(...x), -Math.max(...y), -Math.min(...y)], "sign", 1e-5); });
+    assert.deepEqual([hex(faces[0].material.color), hex(lines[0].material.color), faces[0].material.depthWrite, faces[0].material.fog], [fill, line, false, false]);
+    assert.deepEqual([h.sign.listed, h.sign.top], [5, 20.4]);
+  }
+  const { surface, edges: rim } = h.sign, see = (s, stack) => { h.layer = stack ? { stack } : null; rooms.update({ ...inside, flat: 0, ...s }, h); return h.sign.g.visible; };
+  assert.equal(see({}), true); sameNumbers([surface.opacity, rim.opacity], [0.34, 1], "sign");
+  see({ flat: 0.5 }); sameNumbers([surface.opacity, rim.opacity], [0.17, 0.5], "it fades on the way into the flat");
+  assert.deepEqual([see({ flat: 1 }), see({}, true)], [false, false]);
+  let freed = 0; surface.addEventListener("dispose", () => freed++);
+  for (const none of [null, { listed: 2, register: 3 }, { listed: 5 }]) { rooms.sign(h, facts); rooms.sign(h, none); assert.deepEqual([h.sign, h.g.children.length], [null, 0]); }
+  assert.equal(freed, 1);
+});
+
+test("dispose gives every surface back", () => {
+  const { rooms, g } = open(), all = new Set(); let freed = 0;
+  g.traverse((o) => { if (o.isMesh) all.add(o.material).add(o.geometry); });
+  for (const o of all) o.addEventListener("dispose", () => freed++);
+  rooms.dispose(); assert.equal(freed, all.size);
+});
