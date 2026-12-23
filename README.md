@@ -4,7 +4,7 @@ A companion for people who look for a flat in Berlin, built for the Open Agentic
 
 You give it the listings you found: a link, an address, the listing text, a picture of the floor plan. It shows what the city's open data says about each place, checks whether the listing fits the house, and gets the answers nobody has given yet: from the owner's own agent, from an answer card, or with a message you send yourself. The city's data is a reference, not proof: it gives a reason to ask, never a verdict. The decision stays with you.
 
-**State on 23 December 2026: work in progress.** Checkpoint 0 of [PLAN.md](PLAN.md) is done: the open questions are answered ([REPORT.md](REPORT.md)). The product page does not exist yet. What works today:
+**State on 23 December 2026: work in progress.** Seven of the eight open questions of checkpoint 0 in [PLAN.md](PLAN.md) are answered ([REPORT.md](REPORT.md)). The test on a real phone is still open, and so is the work listed in [PARKED.md](PARKED.md). The product page does not exist yet. What works today:
 
 | Part | Where | What it does |
 |---|---|---|
@@ -26,10 +26,10 @@ Node.js 22 or newer.
 
 ## What is invented
 
-The sample listings, their rents, the companies "Lindenhof Homes" and "Spree Heat" and all texts in the test fixtures are invented. City figures are real and name their source and date.
+The sample listings, their rents, the companies "Lindenhof Homes" and "Spree Heat" and all texts in the test fixtures are invented. City figures are real. Each names its source. Some still lack the date of that source: see PARKED.md.
 
 ## Credits and licence
 
-- `prototype/p2.jpg` and `sites/flatwing/tests/fixtures/plans/p2.jpg`: "Grundriss Plattenbau P2" by Martin Püschel, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Grundriss_Plattenbau_P2.JPG), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), unchanged. This picture keeps its own licence.
-- Berlin open data: Geoportal Berlin. The sources and their dates are named where a figure is shown.
+- `prototype/p2.jpg` and `sites/flatwing/tests/fixtures/plans/p2.jpg`: "Grundriss Plattenbau P2" by Martin Püschel, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Grundriss_Plattenbau_P2.JPG), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Changed: enlarged from 651 x 510 to 977 x 766 pixels and saved again. This picture keeps its own licence.
+- Berlin open data: Geoportal Berlin. The source is named where a figure is shown.
 - No licence is chosen for this repository yet. Until one is, all rights stay with the author.

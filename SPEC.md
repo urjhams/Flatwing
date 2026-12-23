@@ -28,7 +28,7 @@ Stage 1 is pass or fail. Stage 2 has four criteria with equal weight. A tie goes
 |---|---|---|
 | Technological Implementation | Structured answers between sites change a ranking that code owns, in both directions | A call to a site we did not build. A shared action that others can call |
 | Design | Thirty tabs become one flight, from the city at night into your own bedroom | Any Berlin address works, and a whole pasted page, not only the samples |
-| Potential Impact | It works today with a landlord who has no agent, and an owner without a website gets one from a card in the listing | The answer card. The open-source plan reader. Berlin facts as a shared action. Real numbers in section 12 |
+| Potential Impact | It works today with a landlord who has no agent, and an owner without a website gets one from an answer card | The answer card. The open-source plan reader. Berlin facts as a shared action. Real numbers in section 12 |
 | Quality of the Idea | The seeker's questions build the web that is missing: a listing can carry its own agent, and a listing that lies is caught by the city's own data | The next visitor gets the answer without writing to anyone. The floor that does not exist floats above the house |
 
 **The test for every feature:** if all agents were switched off, would the judge notice? If a feature is only pretty and no agent needs it, it comes after the ones where the answer is yes.
@@ -110,6 +110,7 @@ Tested on 22 December: 60 addresses, spread evenly over the register. 59 had a n
 
 - **The city's data is a reference, not proof.** It gives a reason to ask, never a verdict. The source and its date stand next to every city figure.
 - **Red only for clear cases, a question for the rest (decided 23 December).** Code cannot read every sentence a person can write. A hard sign from words needs a clear case: one clause asks the reader to pay or send, names the thing (money, a copy of the ID, the key by a carrier, payment through a booking site) and ties it to before a viewing. A line that might be such a demand, and is not a warning or a plain "we never ask for", becomes a question to the visitor next to the line: "Does this line ask you to pay before you have seen the flat?" Yes makes it a hard sign, no removes it. A question alone changes nothing in the ranking. Measured on texts nobody tuned for: no honest text red, at least 9 in 10 dishonest texts caught by a sign or a question.
+- **Other flats on the page.** A pasted page often shows other offers under a heading such as "Ähnliche Anzeigen". A demand there is never a sign for this flat. A clear one becomes the question "This line stands under other offers on the page. Does it belong to your flat?"
 - **Quote before you judge.** A hard sign stands next to the line of the listing it comes from, and the visitor can say "that is not what it says". Then it is gone. A sign without a line from this listing is never shown. The one exception are the two signs that come from an answer and not from words: "the company does not know this flat" and "this code belongs to another listing". They show who answered, and the line that names the company or holds the code where there is one. The page adds the date of that answer.
 - One hard sign: "Don't pay and don't send your ID", with the reason. Only soft signs: "Cheap can be real. See it first." None, and at least one city figure was compared: "Nothing contradicts the city. That is a good sign, not a promise." None, and nothing could be compared yet: "Not compared with the city yet."
 - **Show it, don't only say it.** A floor the city does not know floats above the real house: amber on its own, red once a hard sign joins it. WS-102 also asks for a deposit before the viewing, so there it is red from the start, and "not ours" comes on top.
@@ -192,7 +193,7 @@ Two rules hold the design together:
 
 | Module | State today | Work |
 |---|---|---|
-| `sites/flatwing/js/decide.js`, `berlin.js`, `read_input.js` | Their tests pass (the count is in `REPORT.md`). `read_input.js` ignores other flats on a pasted page | Extend, test first |
+| `sites/flatwing/js/decide.js`, `berlin.js`, `read_input.js` | Their tests pass (CI runs them on every push). `read_input.js` ignores other flats on a pasted page | Extend, test first |
 | `prototype/read_plan.js`, `to_flat.js` | Work, no tests, dense prototype code | Rewrite into `packages/plan-reader`, test first, against the fixtures |
 | `prototype/world.js` | Works in Chrome with software graphics, no tests | Port in pieces: city, light, layers, flat, camera. Keep the numbers that make it look the way it does |
 | `prototype/app.js` | One file, scripted partners, keyword question box | Do not port as it is. Rebuild on the kit's page with the same screens |

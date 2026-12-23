@@ -33,7 +33,9 @@ An agent fetched these terms pages once, before decision 6 of UPDATE.md arrived.
 
 ## Review of pull request 1
 
-Four lenses (security, correctness, tests, documents), each finding checked by a second reviewer: 42 found, 2 refuted. Fixed test first: slow patterns on hostile text in `fit.js` and `read_input.js`, a warm rent read as cold, a labelled floor losing against a floor in the prose, an ad for another flat on the page turning this flat red, a headline that claimed a comparison with the city that never ran, false soft signs on honest texts, a speed test that depended on the machine, corpus tests that hid single regressions. Fixed on the public spike: the owner page told people to put the code into the listing, a typed code got the label "by the person who runs this listing", no notice that the page is a test, a font loaded from Google.
+Four lenses (security, correctness, tests, documents), each finding checked by a second reviewer: 42 found, 2 refuted. Fixed test first: slow patterns on hostile text in `fit.js` and `read_input.js`, a warm rent read as cold, a labelled floor losing against a floor in the prose, an ad for another flat on the page turning this flat red, a headline that claimed a comparison with the city that never ran, false soft signs on honest texts, a speed test that depended on the machine, corpus tests that hid single regressions. Not fixed and parked with its tests: a warm rent that is read as the cold rent. Three tries each broke other honest rent lines, which a comparison of old and new code on 35,000 generated lines showed, so the reading is back to what it was. The same comparison confirms that no field other than the floor reads differently from before the review, and that no clear demand is lost.
+
+Fixed on the public spike: the owner page told people to put the code into the listing, a typed code got the label "by the person who runs this listing", no notice that the page is a test, a font loaded from Google.
 
 ## Decided without asking
 
@@ -50,7 +52,7 @@ Created: Pages `flatwing-spike`, `lindenhof-spike`, `answers-spike` and the D1 d
 ## Open, and what Quân must do
 
 1. Phone visit, five minutes: the flight test, and one plan photo on the demo page above (camera, four corners, "Copy result"). If you like, one ImmoScout24 and one Kleinanzeigen page in your "Flatwing reading tests" page.
-2. `live-demo.md` (DS-06), `lock.md` and the prototype still say the code goes into the listing. They are yours: decision 5 says chat. SPEC is updated.
+2. `live-demo.md` (DS-06), `completion-bar.md` (BH-029), `lock.md` and the prototype still say the code goes into the listing. They are yours: decision 5 says chat. SPEC is updated.
 3. The licence. The repository is public without one. `p2.jpg` keeps CC BY-SA 3.0 whatever you choose.
 4. Otari key as `CONFORMANCE_OTARI_API_KEY`: the official check skipped its one real model request on all three sites.
 5. Say when the spike sites can go. The answers spike has no limit per address.

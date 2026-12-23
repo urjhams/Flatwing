@@ -16,6 +16,8 @@ Its browser runtime is not committed here. Copy it into a site before serving it
 
     cp -R ../agentic-web/skills/agentify-website/runtime spike/q1/flatwing/runtime    # same for q1/lindenhof and answers-site/public
 
+The database id in `answers-site/wrangler.jsonc` is the real one of the spike. It is no secret: it gives no access without a login to the account.
+
 Prove all of it against the public addresses:
 
     cd spike/q1 && node prove.mjs --flatwing https://flatwing-spike.pages.dev --lindenhof https://lindenhof-spike.pages.dev --answers https://answers-spike.pages.dev

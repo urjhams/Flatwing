@@ -8,4 +8,4 @@
 
 The model test of question 2 is in `spike/model/results-*.json`.
 
-The mutation drills ran in scratch copies and left no file. Their counts in `REPORT.md` are as the drill agents reported them.
+The mutation drills ran in scratch copies and left no file, so their counts are not claimed here. What they found unpinned became tests under "Pins after review" in `sites/flatwing/tests/`.
