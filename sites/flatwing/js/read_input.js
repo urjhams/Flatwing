@@ -6,8 +6,14 @@ const DISTRICTS = "Adlershof,Alt-Hohenschönhausen,Alt-Treptow,Altglienicke,Baum
 const PORTALS = [["immobilienscout24.de", "ImmoScout24"], ["immowelt.de", "Immowelt"], ["kleinanzeigen.de", "Kleinanzeigen"], ["wg-gesucht.de", "WG-Gesucht"], ["inberlinwohnen.de", "inberlinwohnen"], ["degewo.de", "degewo"], ["gewobag.de", "Gewobag"], ["howoge.de", "HOWOGE"], ["gesobau.de", "GESOBAU"], ["wbm.de", "WBM"], ["stadtundland.de", "STADT UND LAND"]];
 
 // Below this line a portal shows other flats. Their floors and rents must never be taken for this one.
-const OTHER_FLATS = /^.*(?:Ähnliche (?:Objekte|Angebote|Wohnungen|Anzeigen|Immobilien)|Weitere (?:Angebote|Objekte|Wohnungen|Anzeigen)|Das könnte (?:dich|Sie|dir|Ihnen)|Andere Nutzer|Similar (?:homes|flats|properties|listings)).*$/im;
+export const OTHER_FLATS = /^.*(?:Ähnliche (?:Objekte|Angebote|Wohnungen|Anzeigen|Immobilien)|Weitere (?:Angebote|Objekte|Wohnungen|Anzeigen)|Das könnte (?:dich|Sie|dir|Ihnen)|Andere Nutzer|Similar (?:homes|flats|properties|listings)).*$/im;
 const ABOUT_FLOOR = /\b(?:Etagen?|Stock(?:werke?)?|Geschosse?|Floor)\b/i;
+
+/** The part of a pasted page that belongs to this flat. */
+export function thisFlat(text) {
+  const others = OTHER_FLATS.exec(text);
+  return others && others.index > 0 ? text.slice(0, others.index) : text;
+}
 
 const plain = (s) => s.toLowerCase().replaceAll("ä", "ae").replaceAll("ö", "oe").replaceAll("ü", "ue").replaceAll("ß", "ss").replace(/[^a-z0-9]+/g, " ");
 const district = (text) => {
@@ -34,7 +40,9 @@ function readMap(url) {
 function levels(text) {
   const pair = /\bEtage\s*:?\s*(\d{1,2})\s*(?:von|\/)\s*(\d{1,2})/i.exec(text);
   if (pair) return { floor: +pair[1], floors: +pair[2] };
-  const one = /(\d{1,2})\.\s*(?:OG|Obergeschoss|Stock|Etage)/i.exec(text) || /\bEtage\s*:?\s*(\d{1,2})\b/i.exec(text);
+  // The labelled field (at the start of a line, or with a colon) counts before any floor named in the prose.
+  const field = /(?:^[^\S\n]*Etage\s*:?|(?<!\d\.\s?)\bEtage\s*:)\s*(\d{1,2})\b/im.exec(text);
+  const one = field || /(\d{1,2})\.\s*(?:OG|Obergeschoss|Stock|Etage)/i.exec(text) || /\bEtage\s*:?\s*(\d{1,2})\b/i.exec(text);
   const house = /\b(?:Etagenzahl|Etagen(?:anzahl)?|Anzahl der (?:Etagen|Geschosse)|Geschosse)\s*:?\s*(\d{1,2})\b/i.exec(text) || /(\d{1,2})[- ]?(?:geschossig|stöckig)/i.exec(text);
   return { floor: one ? +one[1] : /\bErdgeschoss\b|\bEG\b/.test(text) ? 0 : undefined, floors: house ? +house[1] : undefined };
 }
@@ -45,10 +53,17 @@ const COSTS = /^(?:Netto-?\s?)?(?:Kaltmiete|Grundmiete|Nebenkosten|Betriebskoste
 const FIELDS = /^(?:Zimmer|Anzahl|Wohnfläche|Fläche|Größe|Etage|Baujahr|Objekt)/i;
 const COMPANY = /\b(?:AG|KG|eG|UG|GmbH|mbH|Impressum|Anbieter|Postfach|Tel(?:efon)?|Fax)\b/;
 
-/** The value beside a label: on its line, on the line below or on the line above, whichever way the page is built. */
-function beside(lines, label, value, known) {
+/** The value beside a label: on its line, on the line below or on the line above, whichever way the page is built.
+ *  `other` is the opposite kind of rent ("warm" or "kalt"): a figure that it claims is not taken. */
+function beside(lines, label, value, known, other) {
   const starts = new RegExp(`^(?:${label})`, "i"), same = new RegExp(`(?:${label})[^\\d\\n]{0,25}${value}`, "i"), before = new RegExp(`${value}[^\\S\\n]*(?:${label})`, "i"), alone = new RegExp(`^[+\\s]*(?:ca\\.\\s*)?${value}$`, "i");
-  for (const line of lines) { const m = same.exec(line) || before.exec(line); if (m) return m[1]; }
+  // Claimed: the other word stands between label and figure, or right after the figure without a figure of its own.
+  const between = new RegExp(`\\b${other}(?:miete)?\\b`, "i"), after = new RegExp(`^\\s*\\(?${other}(?:\\b|miete\\b(?![^\\d\\n]{0,25}\\d))`, "i");
+  const claimed = (m) => other && (between.test(m[0]) || after.test(m.input.slice(m.index + m[0].length)));
+  for (const line of lines) {
+    const labelled = same.exec(line), m = labelled && !claimed(labelled) ? labelled : before.exec(line);
+    if (m) return m[1];
+  }
   for (let i = 0; i < lines.length; i++) {
     if (!starts.test(lines[i])) continue;
     const above = i > 0 && alone.exec(lines[i - 1]), below = i + 1 < lines.length && alone.exec(lines[i + 1]);
@@ -105,13 +120,14 @@ export function readInput(text) {
       if (d) out.place.district = d;
     }
   }
-  const all = t.replace(/https?:\/\/\S+/g, " ").trim(), others = OTHER_FLATS.exec(all);
-  const rest = (others && others.index > 0 ? all.slice(0, others.index) : all).trim();
+  const rest = thisFlat(t.replace(/https?:\/\/\S+/g, " ").trim()).trim();
   if (rest) {
     const coords = /(-?\d{1,2}\.\d{4,})\s*,\s*(-?\d{1,2}\.\d{4,})/.exec(rest);
     if (coords) out.place.coords = [+coords[1], +coords[2]];
     // A number and its unit often stand on two lines. Free prose is left for the AI step.
-    const lines = rest.replace(/([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").split(/\n|;|•|\|/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+    const lines = rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").split(/\n|;|•|\|/).map((l) => l.replace(/\s+/g, " ").trim())
+      // "kalt/warm" does not say which one the figure is: without the label it is a lone price, and the visitor is asked.
+      .map((l) => l.replace(/^\D*?\b(?:kalt ?\/ ?warm|warm ?\/ ?kalt)\b\D*(?=\d)/i, "")).filter(Boolean);
     const at = flatAddress(lines);
     if (at) out.place.address = at.address;
     const postcode = lines.findIndex((l) => /\b1[0-4]\d{3}\s+\p{L}/u.test(l) && !COMPANY.test(l));
@@ -120,17 +136,17 @@ export function readInput(text) {
     const near = at ? at.i : postcode;
     const d = (near >= 0 && district(lines.slice(Math.max(0, near - 1), near + 2).join("\n"))) || (at?.address.plz ? null : district(rest));
     if (d) out.place.district = d;
-    const cost = (...labels) => firstOf(labels, (l) => beside(lines, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS));
+    const cost = (labels, other) => firstOf(labels, (l) => beside(lines, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS, other));
     const flat = {
-      rent: cost("Netto-?\\s?kaltmiete", "Kaltmiete", "Grundmiete", "kalt\\b"),
-      service: cost("Nebenkosten", "Betriebskosten(?! \\(warm\\))", "(?<!inkl\\.? )\\bNK\\b"),
-      heat: cost("Heizkosten", "Betriebskosten \\(warm\\)"),
-      warm: cost("Warmmiete", "Gesamtmiete", "Miete inkl\\.? NK", "warm\\b"),
+      rent: cost(["Netto-?\\s?kaltmiete", "Kaltmiete", "Grundmiete", "kalt\\b"], "warm"),
+      service: cost(["Nebenkosten", "Betriebskosten(?! \\(warm\\))", "(?<!inkl\\.? )\\bNK\\b"]),
+      heat: cost(["Heizkosten", "Betriebskosten \\(warm\\)"]),
+      warm: cost(["Warmmiete", "Gesamtmiete", "Miete inkl\\.? NK", "warm\\b"], "kalt"),
       size: firstOf(["Wohnfläche", "Größe", "Fläche"], (l) => beside(lines, l, "(\\d{2,3}(?:[.,]\\d{1,2})?)\\s*(?:m²|m2|qm)(?:.*)", FIELDS)) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:m²|m2|qm)/i.exec(rest)?.[1]),
       rooms: firstOf(["Zimmer|Zi\\b|rooms?"], () => lines.map((l) => /(?<![\d.,])(\d(?:[.,][05]0?)?)\s?-?\s?(?:Zimmer|Zi\b|rooms?)/i.exec(l) || /^(?:Anzahl (?:der )?)?Zimmer:\s*(\d(?:[.,][05]0?)?)$/i.exec(l)).find(Boolean)?.[1] ?? beside(lines, "(?:Anzahl (?:der )?)?Zimmer$", "(\\d(?:[.,][05]0?)?)", FIELDS) ?? lines.map((l) => /^Zimmer\s*(\d(?:[.,]5)?)$/i.exec(l)?.[1]).find(Boolean)),
       ...levels(rest),
       // Only the energy a home uses up itself. Primary energy is another figure and must not pass for it.
-      energy: firstOf(["(?:End)?energie(?:bedarf|verbrauch)[^:]*:?"], (l) => { const own = lines.filter((x) => !/Primärenergie/i.test(x)); return /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*kWh/i.exec(own.join("\n"))?.[1] ?? beside(own, l, "(\\d{2,3}(?:[.,]\\d{1,2})?)", /energie/i); }),
+      energy: firstOf(["(?:End)?energie(?:bedarf|verbrauch)[^:]{0,60}:?"], (l) => { const own = lines.filter((x) => !/Primärenergie/i.test(x)); return /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*kWh/i.exec(own.join("\n"))?.[1] ?? beside(own, l, "(\\d{2,3}(?:[.,]\\d{1,2})?)", /energie/i); }),
       heating: /Gas-?etagenheizung/i.test(rest) ? "own gas boiler" : /Fernwärme/i.test(rest) ? "district heating" : /Zentralheizung/i.test(rest) ? "central heating" : undefined,
       says: /\bruhig/i.test(rest) ? "quiet" : undefined,
     };
