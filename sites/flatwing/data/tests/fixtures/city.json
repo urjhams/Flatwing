@@ -1,0 +1,138 @@
+{
+ "_note": "Stand-in answers in the shape of the city's WFS and the journeys service. Made up for the tests, not recorded city data.",
+ "gebaeude": [
+  {
+   "properties": {
+    "bezgfk": "Wohnhaus"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5,
+       0
+      ],
+      [
+       15,
+       0
+      ],
+      [
+       15,
+       10
+      ],
+      [
+       5,
+       10
+      ],
+      [
+       5,
+       0
+      ]
+     ]
+    ]
+   }
+  }
+ ],
+ "aa_fp_gesamt2022": [
+  {
+   "properties": {
+    "x": 4,
+    "y": 5,
+    "ges_n": 61.2
+   }
+  },
+  {
+   "properties": {
+    "x": 16,
+    "y": 5,
+    "ges_n": 36.4
+   }
+  }
+ ],
+ "kita": [
+  {},
+  {},
+  {}
+ ],
+ "schulen_esb": [
+  {
+   "properties": {
+    "esb": "0109"
+   }
+  }
+ ],
+ "schulen": [
+  {
+   "properties": {
+    "schulname": "Sample school"
+   },
+   "geometry": {
+    "coordinates": [
+     516,
+     0
+    ]
+   }
+  }
+ ],
+ "wohnlagenadr2026": [
+  {
+   "properties": {
+    "wol": "mittel"
+   }
+  }
+ ],
+ "bc_endenergie_hauptquelle": [
+  {
+   "properties": {
+    "hauptenergiequell": "Gas",
+    "ant_gas": 76,
+    "ant_fernw": 14,
+    "ant_oel": 10,
+    "ant_elektr": 0
+   }
+  }
+ ],
+ "ua_gebaeudealter_baualter": [
+  {
+   "properties": {
+    "ueberw_dekade_woh_neu": "bis 1900"
+   }
+  }
+ ],
+ "erhaltgeb_em": [
+  {
+   "properties": {
+    "gebietsname": "Sample area"
+   }
+  }
+ ],
+ "parkzonen": [
+  {
+   "properties": {
+    "zeiten": "Mo-Sa",
+    "gebuehr": "3"
+   }
+  }
+ ],
+ "bj_ua_phk_biokl_siedl_2022": [
+  {
+   "properties": {
+    "phk_gesamt": "ungünstig"
+   }
+  }
+ ],
+ "journeys": [
+  {
+   "legs": [
+    {
+     "plannedDeparture": "2027-01-12T08:30:00+01:00",
+     "plannedArrival": "2027-01-12T08:43:00+01:00",
+     "line": {
+      "name": "U8"
+     }
+    }
+   ]
+  }
+ ]
+}
