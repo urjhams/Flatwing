@@ -3,6 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { addressAt, kitas, toMetres } from "../../js/berlin.js";
 
+// The real timers, taken before a test replaces setTimeout. Without a time limit in the code the silent call
+// below never settles: the guard ends the wait with a failure instead of letting the whole run hang.
+const realTimeout = setTimeout, realClear = clearTimeout;
+
 // Latitude and longitude to EPSG:25833. The reference values come from the Krueger series, another
 // method than the one in berlin.js. The first two are also the usual UTM check values.
 const METRES = [
@@ -51,7 +55,9 @@ test("a source that never answers is told apart from one that is down", async (t
   const silent = kitas([0, 0], () => new Promise(() => {}));
   await new Promise(setImmediate);
   t.mock.timers.tick(60_000);
-  assert.equal((await silent).reason, "the source did not answer in time");
+  let guard;
+  const answer = await Promise.race([silent, new Promise((_, reject) => { guard = realTimeout(() => reject(new Error("the call never settled: there is no time limit")), 3000); })]).finally(() => realClear(guard));
+  assert.equal(answer.reason, "the source did not answer in time");
   const down = await kitas([0, 0], async () => { throw new Error("down"); });
   assert.equal(down.reason, "the source could not be read");
 });
