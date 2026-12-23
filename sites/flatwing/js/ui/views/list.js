@@ -68,7 +68,8 @@ const row = (flat, place, out, wants) => {
   const month = flat.facts.monthly_eur;
   const warn = checkFlat(flat)?.level === "hard" ? "Don't pay yet" : "";
   const why = goesLast(flat) || !out ? reason(flat, wants) : "Ruled out";
-  const sub = [warn, why, !out && flat.size ? `${esc(flat.size)} m²` : ""].filter(Boolean).join(", ");
+  // The size is short and comes first, so a line that wraps or is cut loses the least important part last.
+  const sub = [!out && flat.size ? `${esc(flat.size)} m²` : "", warn, why].filter(Boolean).join(", ");
   return `<button class="flat${out ? " out" : ""}" data-action="open" data-id="${flat.id}"><span class="no">${out ? "-" : place}</span><span><b>${esc(flat.name)}</b><span class="s">${sub}</span></span>${month ? `<span class="p">${eur(month.value)}<small>a month</small></span>` : ""}</button>`;
 };
 

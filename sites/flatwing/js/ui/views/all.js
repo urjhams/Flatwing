@@ -2,7 +2,7 @@
 // the answers as they come and a message for every other flat. The behaviour is in ../../../flows/ask_all.test.mjs.
 import { write_message } from "../../message.js";
 import { messageNumber } from "../store.js";
-import { day, esc } from "./html.js";
+import { day, esc, WINGS } from "./html.js";
 import { QUESTIONS } from "./owner.js";
 
 // A whole question, from its first word to its last: a single word such as "dog" or "viewing" in another question means nothing.
@@ -35,20 +35,47 @@ function card({ domain, name, sentence }, sending) {
   return `<p><b>Ask ${esc(name)}?</b></p><p class="sent out">${esc(sentence)}</p>${buttons}`;
 }
 
+/** One flat's row: its name, who is asked and how, and what happens to it (reference 12_ask_all, not animated). */
+function lane(state, flat) {
+  const { fact, fixed, cards, sending } = state.all;
+  const got = fixed ? flat.got?.[fact] : undefined;
+  const to = cards.find((c) => c.refs.includes(flat.ref));
+  const unknown = flat.company?.knows === false;
+  const open = (rest) => `<section class="lane${unknown ? " no" : ""}" data-flat="${flat.id}">${rest}</section>`;
+  const line = (text) => `<div class="src" style="grid-column:1/-1">${esc(text)}</div>`;
+  const gone = unknown ? `<p>${esc(flat.company.name)} does not know this flat.</p>` : "";
+  // An answered flat's row is the answer itself, with its source.
+  if (got) return open(`<p><b>${esc(flat.name)}: ${esc(words(fact, got.value))}</b></p>${line([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? line(got.note) : ""}${gone}`);
+  const [who, how] = to ? [to.name, "has an agent"] : ["By message", "you send it"];
+  const why = !fixed ? "Sites answer only the offered questions." : !flat.ref ? "Its listing has no flat number, so no site can be asked." : "No answer from a site.";
+  const next = !to ? `${why} It gets a message to copy.`
+    : sending === to.domain ? `Being asked with flat number ${flat.ref}...` : `Asked at the company's site with flat number ${flat.ref}, once you agree.`;
+  return open(`<b>${esc(flat.name)}</b><span class="way"><i>${WINGS(30)}</i></span><em>${esc(who)}<small>${how}</small></em>${gone}${line(next)}`);
+}
+
+/** How many flats are asked where, once the visitor agrees: one consent for each company stays. */
+function asking(cards, flats, byMessage) {
+  if (!cards.length) return "";
+  const many = (n) => `${n} ${n === 1 ? "flat" : "flats"}`;
+  const at = cards.map((c, i) => {
+    const n = flats.filter((f) => c.refs.includes(f.ref)).length;
+    return `${i ? n : `${many(n)} ${n === 1 ? "is" : "are"} asked`} at ${c.name}`;
+  }).join(" and ");
+  const rest = byMessage ? ` ${many(byMessage)} ${byMessage === 1 ? "gets" : "get"} a message to copy.` : "";
+  return `<p class="say">${esc(`If you agree, ${at}.${rest}`)}</p>`;
+}
+
 function result(state) {
   const { fact, fixed, cards, notes, sending } = state.all;
   const got = (flat) => (fixed ? flat.got?.[fact] : undefined);
-  const answers = state.flats.filter(got).map((flat) => {
-    const { value, label, by, date, note } = got(flat);
-    return `<p><b>${esc(flat.name)}: ${esc(words(fact, value))}</b></p><p class="src">${esc([label, by, day(date)].filter(Boolean).join(", "))}</p>${note ? `<p>${esc(note)}</p>` : ""}`;
-  });
   // Every flat with no answer and no card waiting gets the message.
   const messages = state.flats.filter((flat) => !got(flat) && !cards.some((c) => c.refs.includes(flat.ref))).map((flat) => {
     const { german, meaning } = write_message({ ref: messageNumber(flat) }, fact);
     return `<span class="lab">Message for ${esc(flat.name)}</span><p class="sent out">${esc(german)}</p><p class="src">${esc(meaning)}</p><button class="big q" data-action="all-copy" data-id="${flat.id}">Copy the message</button>`;
   });
   const waiting = cards.length ? `<p class="src">Only the flat numbers and the question are sent. Your budget, your other flats and which one is first stay here.</p>` : "";
-  return `${notes.map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${waiting}${cards.map((c) => card(c, sending)).join("")}${answers.join("")}${messages.join("")}`;
+  const rows = `<div class="all3">${state.flats.map((flat) => lane(state, flat)).join("")}</div>`;
+  return `${notes.map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${rows}${asking(cards, state.flats.filter((f) => !got(f)), messages.length)}${waiting}${cards.map((c) => card(c, sending)).join("")}${messages.join("")}`;
 }
 
 export const allView = (state) => `<div class="lead"><h2>One question for all flats</h2></div>

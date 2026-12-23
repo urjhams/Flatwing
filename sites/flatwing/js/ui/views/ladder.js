@@ -29,10 +29,10 @@ const fold = (title, open, body) => `<details${open ? " open" : ""}><summary cla
 /** A card belongs to a listing number, so only a flat that has one can take a code (BH-029). */
 function codeBox(flat, { code, sending, said }) {
   if (sending === "card") return `<p role="status">Asking the answers site...</p>`;
-  if (code) return cardConsent(flat, code);
+  if (code && cardNumber(flat)) return cardConsent(flat, code);
   // What the page says about a code, or a number that was just typed, is followed by the field for it.
   const open = flat.numberTyped || /\bcode\b|\bcard\b|answers site/i.test(said ?? "");
-  if (!cardNumber(flat)) return fold("A code from the chat? First type the listing number", open, `<input id="adno" autocomplete="off" aria-label="Listing number">
+  if (!cardNumber(flat)) return fold("A code from the chat? First type the listing number", open || Boolean(code), `${code ? `<p class="say" role="status">The number of the listing is needed for the card ${esc(code)}.</p>` : ""}<input id="adno" autocomplete="off" aria-label="Listing number">
 <button class="big q" data-action="adno">Use this number</button>`);
   return fold("A code from the chat? (FW-XXXX)", open, `<input id="code" autocomplete="off" autocapitalize="characters" aria-label="A code from the chat? (FW-XXXX)">
 <button class="big q" data-action="code">Open the card</button>`);
@@ -80,10 +80,12 @@ export function ladderView(state, flat) {
     ? `<p><b>${esc(words[got.value] ?? got.value)}</b></p>${src([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? `<p>${esc(got.note)}</p>` : ""}`
     : lookedUp(flat, fact);
   const unchecked = card.unchecked ? `<p>${esc(card.unchecked.domain)}: ${esc(card.unchecked.label)}. Flatwing does not ask it or open it.</p>` : "";
-  const site = card.code || card.sending === "card" ? "" : card.sending ? `<p role="status">Asking ${esc(card.owner.name)}...</p>` : card.consent && !settled && !card.declined ? consent(flat, card) : "";
+  // A code on a listing without a number waits for the number: nothing of the card can be sent yet.
+  const code = cardNumber(flat) ? card.code : undefined;
+  const site = code || card.sending === "card" ? "" : card.sending ? `<p role="status">Asking ${esc(card.owner.name)}...</p>` : card.consent && !settled && !card.declined ? consent(flat, card) : "";
   const { german, meaning } = write_message({ ref: messageNumber(flat) }, fact);
   // The message is the main step when no site or card is waiting to be asked and no answer is in yet.
-  const first = !site && !card.code && !card.sending && !settled;
+  const first = !site && !code && !card.sending && !settled;
   const message = `<p class="sent out">${esc(german)}</p>${src(meaning)}
 <button class="big ${first ? "a" : "q"}" data-action="copy">Copy the message</button>`;
   const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>

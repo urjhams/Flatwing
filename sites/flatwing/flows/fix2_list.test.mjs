@@ -14,17 +14,17 @@ const list = (state = createState()) => open(state, "list");
 // BH-025
 test("BH-025: each row says in one line why the flat stands there, from the demands and the figures there are", () => {
   const state = list();
-  assert.equal(subline(state, "kreuzberg"), "Short commute, high monthly cost, 72 m²");
-  assert.equal(subline(state, "marzahn"), "Low monthly cost, 72 m²");
-  assert.equal(subline(state, "karlshorst"), "Don't pay yet, Low monthly cost, 72 m²");
+  assert.equal(subline(state, "kreuzberg"), "72 m², Short commute, high monthly cost");
+  assert.equal(subline(state, "marzahn"), "72 m², Low monthly cost");
+  assert.equal(subline(state, "karlshorst"), "72 m², Don't pay yet, Low monthly cost");
 });
 
 test("BH-025: the line follows the demands the visitor chose", () => {
   const bikes = list(setWeight(setWeight(setWeight(createState(), "commute", 0), "cost", 0), "bike", 1));
-  assert.equal(subline(bikes, "marzahn"), "Few bike thefts, 72 m²");
-  assert.equal(subline(bikes, "kreuzberg"), "Many bike thefts, 72 m²");
+  assert.equal(subline(bikes, "marzahn"), "72 m², Few bike thefts");
+  assert.equal(subline(bikes, "kreuzberg"), "72 m², Many bike thefts");
   const none = list(setWeight(setWeight(createState(), "commute", 0), "cost", 0));
-  assert.equal(subline(none, "marzahn"), "Bedroom side unknown, 72 m²");
+  assert.equal(subline(none, "marzahn"), "72 m², Bedroom side unknown");
 });
 
 test("BH-042: a flat its company does not know says so in its row", () => {
