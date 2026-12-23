@@ -67,3 +67,16 @@ test('a card that expires during the day is deleted when the next card is made',
   const fresh = (await make(store)).data.code;
   assert.deepEqual(store.column('SELECT code FROM cards'), [fresh]);
 });
+
+test('the shared read takes a listing number given in groups', async () => {
+  const store = d1();
+  const { code } = (await make(store, '160384221')).data;
+  for (const ref of ['160 384 221', ' 160384221 ', ['160', '384', '221'].join(String.fromCharCode(160))]) {
+    const { status, data } = await read(store, code, ref);
+    assert.equal(status, 200, ref);
+    assert.equal(data.known, true, ref);
+    assert.equal(data.ref, '160384221');
+  }
+  // Only digits lose their spaces: a label is never joined to the number.
+  assert.equal((await read(store, code, 'ID 160384221')).status, 400);
+});

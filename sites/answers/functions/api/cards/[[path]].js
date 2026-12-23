@@ -129,7 +129,9 @@ async function read(request, params, db) {
   const share = (data, status) => reply(data, status, { 'Access-Control-Allow-Origin': '*' });
   if (await overLimit(request, db, 'read')) return share({ error: 'Too many cards read from this address today. Please try again tomorrow.' }, 429);
   const code = (params.get('code') ?? '').trim().toUpperCase(); // as typed from a chat
-  const ref = params.get('ref') ?? '';
+  // Spaces between digits are grouping, as on the owner's page. Cards are stored without them.
+  const typed = (params.get('ref') ?? '').trim();
+  const ref = /^[\d\s]+$/.test(typed) ? typed.replace(/\s/g, '') : typed;
   // What is no listing number is not repeated.
   if (!LISTING.test(ref)) return share({ error: 'Please give the listing number only.' }, 400);
   const card = await db.prepare('SELECT listing, answers, consent_time FROM cards WHERE code = ? AND expires > ?')
