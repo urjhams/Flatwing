@@ -1,6 +1,7 @@
 // The owner's page when the request fails, and while one is running.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { start } from '../public/page.js';
 
@@ -44,3 +45,13 @@ for (const [name, fetch, message] of [
     });
   }
 }
+
+// BH-027
+test('only the question stands between the title and the button; the explanation follows it', () => {
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const [above, below] = html.split('id="make"');
+  assert.deepEqual([...above.matchAll(/<p\b[^>]*>/g)].map((m) => m[0]), ['<p class="en" lang="en">', '<p id="edit" hidden>']);
+  for (const words of [/Für Ihr Wohnungsinserat/, /Die Karte gilt 30 Tage/, /Ihr Name und Ihre Adresse/, /private Adresse/]) {
+    assert.match(below, words);
+  }
+});
