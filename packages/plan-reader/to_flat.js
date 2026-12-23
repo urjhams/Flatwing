@@ -22,7 +22,7 @@ export function toFlat(image, size, names = []) {
     size, scale, w: +((bx[2] - bx[0] + 1) / ppm).toFixed(2), d: +((bx[3] - bx[1] + 1) / ppm).toFixed(2), ms: Math.round(performance.now() - t0), turn: read.turn, px: { ppm, cx, cy, w, h },
     walls: read.rects.map(M),
     rooms: list.map((r) => { const n = names.find(([, x, y]) => lab[Math.round(y * h) * w + Math.round(x * w)] === r.id); return { id: r.id, name: n?.[0] ?? null, m2: +r.m2.toFixed(1), at: [(r.at[0] - cx) / ppm, (r.at[1] - cy) / ppm].map((v) => +v.toFixed(2)), floor: cover(r.id), sides: [] }; }),
-    open: open.filter((o) => !o.seam).map((o) => { const [p, q] = o.touch, inside = (v) => ids.has(v); let kind = "door", side = null; if (inside(p) !== inside(q) && o.out) { side = o.axis ? (inside(p) ? "right" : "left") : inside(p) ? "bottom" : "top"; const m = [(o.r[0] + o.r[2]) / 2, (o.r[1] + o.r[3]) / 2], gap = { left: m[0] - bx[0], right: bx[2] - m[0], top: m[1] - bx[1], bottom: bx[3] - m[1] }[side]; if (gap < 0.16 * (side === "left" || side === "right" ? bx[2] - bx[0] : bx[3] - bx[1])) kind = "window"; else side = null; } return { r: M(o.r), axis: o.axis, kind, side, rooms: o.touch.filter(inside) }; }),
+    open: open.filter((o) => !o.seam).map((o) => { const [p, q] = o.touch, inside = (v) => ids.has(v); let kind = "door", side = null; if (inside(p) !== inside(q) && o.out) { side = o.axis ? (inside(p) ? "right" : "left") : inside(p) ? "bottom" : "top"; if (o.lined) kind = "window"; else side = null; } return { r: M(o.r), axis: o.axis, kind, side, rooms: o.touch.filter(inside) }; }),
   };
   for (const o of flat.open) if (o.side) for (const id of o.rooms) { const r = flat.rooms.find((q) => q.id === id); if (r && !r.sides.includes(o.side)) r.sides.push(o.side); }
   return flat;
