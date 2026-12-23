@@ -1,6 +1,6 @@
 // Mounts the assistant. From the kit's templates/site.js; only the import, GREETING,
 // DIALOGS and reviewDetails are filled in.
-import { checkBooking } from "./page.js";
+import { checkBooking, NOT_CHECKED } from "./page.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -188,8 +188,12 @@ export class AssistantMount {
     try {
       details = AssistantMount.reviewDetails(item.action, item.arguments) || {};
     } catch (error) {
-      // The dialog then opens the exact call, and the visitor decides.
       console.error("Could not add details to the confirmation dialog", error);
+      // With arguments to check, the site's check is at fault and the booking cannot work.
+      // Without them, the dialog opens the exact call, and the visitor decides.
+      if (item.arguments) {
+        details = { refusal: NOT_CHECKED };
+      }
     }
     return {
       ...AssistantMount.DIALOGS[item.action],

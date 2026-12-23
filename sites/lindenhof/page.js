@@ -2,6 +2,8 @@
 // It is a demo: nothing is sent or stored.
 import { UNITS } from "./unit-data.js";
 
+export const NOT_CHECKED = "The viewing could not be checked, so nothing was booked.";
+
 export function checkBooking({ ref, slot }) {
   const unit = UNITS.get(ref);
   if (!unit) return { ok: false, reason: `Lindenhof Homes does not manage ${ref}.` };
@@ -10,7 +12,13 @@ export function checkBooking({ ref, slot }) {
 }
 
 export function bookViewing({ ref, slot }) {
-  const check = checkBooking({ ref, slot });
+  let check;
+  try {
+    check = checkBooking({ ref, slot });
+  } catch (error) {
+    console.error("Could not check the viewing", error);
+    return { ok: false, reason: NOT_CHECKED };
+  }
   if (!check.ok) return check;
   document.querySelector("#booking-result").textContent = `Demo viewing booked: ${ref}, ${slot}. Nobody was told.`;
   return { ok: true, ref, slot, demo: true };
