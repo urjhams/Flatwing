@@ -47,3 +47,11 @@ test("a failing check opens no dialog for the assistant's booking", async t => {
   assert.equal(opened, 0);
   assert.equal(refusal, SENTENCE);
 });
+
+test("the runtime's action status line is at least 14 px", () => {
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  assert.match(css, /#agent-app \.ns-action-status\s*\{\s*font-size:\s*14px !important;/);
+  for (const px of [10, 11, 12, 13]) {
+    for (const space of ["", " "]) assert.ok(css.includes(`[style*="font-size:${space}${px}px"]`), `${px}px, "${space}"`);
+  }
+});
