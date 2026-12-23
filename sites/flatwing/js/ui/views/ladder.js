@@ -1,0 +1,87 @@
+// The ladder of one dashed button: what was looked up, the owner's site behind a consent card, and always
+// the message and a place for the reply (BH-009 to BH-015). The behaviour is in ../../../flows/ladder.test.mjs.
+import { LABELS } from "../../ladder.js";
+import { write_message } from "../../message.js";
+import { thisFlat } from "../../read_input.js";
+import { cardNumber, checkFlat, messageNumber } from "../store.js";
+import { day, esc } from "./html.js";
+import { icon } from "./icons.js";
+import { QUESTIONS } from "./owner.js";
+import { askRow, signRow } from "./signs.js";
+
+const src = (text) => `<p class="src">${esc(text)}</p>`;
+
+function consent(flat, { consent: { sentence }, owner }) {
+  return `<p><b>Ask ${esc(owner.name)}?</b></p><p class="sent out">${esc(sentence)}</p>
+${src(`Only the flat number ${flat.ref} is sent. On our checked list: ${owner.source}, ${day(owner.date)}. Nothing is sent before you agree.`)}
+<button class="big" data-action="send">Send it</button><button class="big q" data-action="decline">Do not send</button>`;
+}
+
+function cardConsent(flat, code) {
+  return `<p><b>Open the answer card?</b></p><p class="sent out">${esc(code)}, listing ${esc(cardNumber(flat))}</p>
+${src("Only this code and the listing number are sent to Flatwing's answers site. Nothing is sent before you agree.")}
+<button class="big" data-action="card-send">Send it</button><button class="big q" data-action="card-decline">Do not send</button>`;
+}
+
+/** A card belongs to a listing number, so only a flat that has one can take a code (BH-029). */
+function codeBox(flat, { code, sending }) {
+  if (!cardNumber(flat)) return `<label class="lab" for="adno">A code from the chat? First type the listing number</label><input id="adno" autocomplete="off">
+<button class="big q" data-action="adno">Use this number</button>`;
+  if (sending === "card") return `<p role="status">Asking the answers site...</p>`;
+  if (code) return cardConsent(flat, code);
+  return `<label class="lab" for="code">A code from the chat? (FW-XXXX)</label><input id="code" autocomplete="off" autocapitalize="characters">
+<button class="big q" data-action="code">Open the card</button>`;
+}
+
+// The lines of a listing that speak about a question. They are shown as the listing's words, never counted as an answer.
+const ABOUT = {
+  side: /schlafzimmer|schlafraum|hofseite|zum (?:innen)?hof|zur stra(?:ß|ss)e|stra(?:ß|ss)enseite|bedroom|courtyard|\byard\b/i,
+  pets: /haustier|tierhaltung|\bkatzen?\b|\bhunde?\b|\bpets?\b|\bcats?\b|\bdogs?\b/i,
+  viewings: /besichtig|viewing/i,
+  heating: /heizung|fernwärme|\bheating\b/i,
+};
+
+/** What was looked up (SPEC section 3, step 1). */
+function lookedUp(flat, fact) {
+  // Whether the flat is on offer is the thing in question: its own listing cannot tell.
+  if (fact === "genuine") return "<p>A listing cannot show this about itself. The city's data does not answer it.</p>";
+  if (!flat.text) return "<p>There is no listing text for this flat, and the city's data does not answer this.</p>";
+  const lines = thisFlat(flat.text).split("\n").map((l) => l.trim()).filter((l) => ABOUT[fact]?.test(l)).slice(0, 3);
+  return lines.length
+    ? `<p>The listing says:</p>${lines.map((l) => `<p>“${esc(l.slice(0, 200))}”</p>`).join("")}${src("Flatwing does not count this as an answer. The city's data does not answer it.")}`
+    : "<p>Flatwing found no line about this in the listing text. The city's data does not answer it.</p>";
+}
+
+/** What was said in the replies to this question, with the signs and questions their words raise now (BH-041). */
+function replied(flat, fact) {
+  const mine = (flat.replies ?? []).filter((r) => r.fact === fact);
+  if (!mine.length) return "";
+  const { signs, ask } = checkFlat(flat);
+  const theirs = (s) => s.from === "reply" && mine.some((r) => r.words.includes(s.quote));
+  const quotes = mine.filter((r) => r.clear).map((r) => `<p>The owner wrote: “${esc(r.words)}”</p>${src(`${LABELS.message}, ${day(r.date)}`)}`).join("");
+  const rows = signs.filter(theirs).map(signRow(flat)).join("") + ask.filter(theirs).map(askRow).join("");
+  return quotes + (rows ? `<div class="fit">${rows}</div>` : "");
+}
+
+export function ladderView(state, flat) {
+  const card = state.card;
+  if (state.panel !== "ask" || card?.flat !== flat.id) return "";
+  const { fact } = card;
+  const [, title, , words] = QUESTIONS.find(([id]) => id === fact) ?? [fact, "Which floor?", null, {}]; // no button: an agent asked
+  const got = flat.got?.[fact];
+  // A claim or a kept quote leaves the question open: only then is the owner's site still worth asking.
+  const settled = got && (flat.closed?.[fact] || got.source === "site" || got.source === "card");
+  const answer = got
+    ? `<p><b>${esc(words[got.value] ?? got.value)}</b></p>${src([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? `<p>${esc(got.note)}</p>` : ""}`
+    : lookedUp(flat, fact);
+  const unchecked = card.unchecked ? `<p>${esc(card.unchecked.domain)}: ${esc(card.unchecked.label)}. Flatwing does not ask it or open it.</p>` : "";
+  const site = card.code || card.sending === "card" ? "" : card.sending ? `<p role="status">Asking ${esc(card.owner.name)}...</p>` : card.consent && !settled && !card.declined ? consent(flat, card) : "";
+  const { german, meaning } = write_message({ ref: messageNumber(flat) }, fact);
+  return `<div class="pan"><header><b>${title}</b><button class="x" data-action="shut" aria-label="Close">${icon("no")}</button></header>
+${answer}${replied(flat, fact)}${unchecked}${card.said ? `<p class="say" role="status">${esc(card.said)}</p>` : ""}${site}
+${codeBox(flat, card)}
+<span class="lab">Ask the owner with this message</span><p class="sent out">${esc(german)}</p>${src(meaning)}
+<button class="big q" data-action="copy">Copy the message</button>
+<label class="lab" for="reply">Paste the reply here</label><textarea id="reply" rows="3"></textarea>
+<button class="big" data-action="read">Read it</button></div>`;
+}

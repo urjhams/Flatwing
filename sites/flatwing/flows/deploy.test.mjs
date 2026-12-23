@@ -1,0 +1,138 @@
+// Slice PG-18: a deploy replaces the two addresses in js/ui/partner_config.js, and scripts/check_deploy.mjs
+// <folder> stops a folder that would reach no partner. The folders are small ones built here.
+//
+//   <folder>/runtime/                 the kit's runtime, copied in before the deploy
+//   <folder>/js/ui/partner_config.js  the public addresses, each on its own line
+//   <folder>/agent-manifest.json      allowed_peers holds both partner addresses
+//   exit 0, or exit 1 with one plain sentence
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const RUNTIME = `data:text/javascript,
+export const sameOriginAsset = (base, path) => new URL(path, base + "/").href;
+export class ActionBridgeClient {
+  constructor(url, domain) { return globalThis.__kit.open(url, domain); }
+}`;
+const CONFIG = new URL("../js/ui/partner_config.js", import.meta.url);
+const SCRIPT = fileURLToPath(new URL("../scripts/check_deploy.mjs", import.meta.url));
+const OTHER = { lindenhof: "https://lindenhof.pages.dev", answers: "https://answers.pages.dev" };
+
+const MANIFEST = { actions: { bridge: "bridge/action-bridge.html" } };
+const LINDENHOF = "https://lindenhof-spike.pages.dev";
+const ANSWERS = "https://answers-spike.pages.dev";
+const CARD = { ref: "WS-103", known: false };
+
+/** A page on `hostname`, with a stand-in network and bridge. Lists every address asked for. */
+function visit(t, hostname) {
+  const seen = { fetched: [], opened: [] };
+  const before = { fetch: globalThis.fetch, location: globalThis.location };
+  globalThis.location = { hostname };
+  globalThis.fetch = async (url) => {
+    seen.fetched.push(String(url));
+    return { ok: true, status: 200, json: async () => structuredClone(MANIFEST) };
+  };
+  globalThis.__kit = {
+    open(url, domain) {
+      seen.opened.push(url);
+      return { connect: async () => {}, request: async () => (domain === "answers.example" ? { ...CARD } : { units: [] }), dispose() {} };
+    },
+  };
+  t.after(() => {
+    globalThis.fetch = before.fetch;
+    if (before.location === undefined) delete globalThis.location;
+    else globalThis.location = before.location;
+    delete globalThis.__kit;
+  });
+  return seen;
+}
+
+const written = () => (existsSync(CONFIG) ? readFileSync(CONFIG, "utf8") : "");
+
+/** The repository's config with other addresses in it, as a deploy writes it. */
+const replaced = (lindenhof, answers) => written().replaceAll(LINDENHOF, lindenhof).replaceAll(ANSWERS, answers);
+
+registerHooks({
+  resolve: (specifier, context, next) => (specifier.endsWith("runtime/action-transport.js") ? { url: RUNTIME, shortCircuit: true } : next(specifier, context)),
+  load: (url, context, next) => (url.endsWith("/js/ui/partner_config.js") ? { format: "module", source: replaced(OTHER.lindenhof, OTHER.answers), shortCircuit: true } : next(url, context)),
+});
+
+test("the repository holds the two public addresses, each once and on its own line", () => {
+  const lines = written().split("\n");
+  const own = [LINDENHOF, ANSWERS].map((address) => lines.filter((line) => line.includes(address)));
+  assert.deepEqual(own.map((found) => found.length), [1, 1], "one line for each address");
+  assert.notEqual(own[0][0], own[1][0]);
+});
+
+test("the page asks the addresses that the deploy wrote into partner_config.js", async (t) => {
+  const seen = visit(t, "flatwing.pages.dev");
+  const { partners } = await import("../js/ui/partners.js");
+  await assert.doesNotReject(partners.ask({ domain: "lindenhof.example", refs: ["WS-101"] }));
+  await assert.doesNotReject(partners.card({ code: "FW-7K2M", ref: "WS-103" }));
+  assert.deepEqual(seen.fetched, [`${OTHER.lindenhof}/agent-manifest.json`, `${OTHER.answers}/agent-manifest.json`]);
+});
+
+/** A folder as it would be deployed; `runtime: false` leaves the kit's runtime out. */
+function folder(t, { runtime = true, lindenhof = LINDENHOF, answers = ANSWERS, peers = [lindenhof, answers] } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "flatwing-deploy-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "js/ui"), { recursive: true });
+  writeFileSync(join(root, "js/ui/partner_config.js"), replaced(lindenhof, answers));
+  writeFileSync(join(root, "agent-manifest.json"), JSON.stringify({ allowed_peers: peers }));
+  if (runtime) {
+    mkdirSync(join(root, "runtime"));
+    writeFileSync(join(root, "runtime/action-transport.js"), "export {};\n");
+  }
+  return root;
+}
+
+const check = (root) => spawnSync(process.execPath, [SCRIPT, root], { encoding: "utf8", timeout: 20_000 });
+
+function passes(root) {
+  const run = check(root);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+}
+
+const EM_DASH = String.fromCharCode(8212);
+
+function stops(root, about) {
+  const run = check(root);
+  const said = (run.stdout + run.stderr).trim();
+  assert.equal(run.status, 1, said);
+  assert.equal(said.split("\n").length, 1, `one sentence, not: ${said}`);
+  assert.match(said, /^[A-Z].*\.$/, "a plain sentence");
+  assert.ok(!said.includes(EM_DASH) && !said.includes("Error:"), said);
+  assert.match(said, about);
+}
+
+test("a folder with the runtime, two public addresses and both allowed peers passes", (t) => {
+  passes(folder(t));
+  passes(folder(t, OTHER));
+});
+
+test("a folder without runtime/ is stopped", (t) => stops(folder(t, { runtime: false }), /runtime/i));
+
+test("an empty or a local address in partner_config.js is stopped", async (t) => {
+  const bad = ["", "http://localhost:8081", "http://127.0.0.1:8081", "http://lindenhof.localhost:8081"];
+  for (const address of bad) {
+    for (const key of ["lindenhof", "answers"]) {
+      await t.test(`${key}: "${address}"`, (t) => {
+        const root = folder(t, { [key]: address, peers: [LINDENHOF, ANSWERS, address] });
+        stops(root, /address|partner_config/i);
+      });
+    }
+  }
+});
+
+test("allowed_peers without both partner addresses is stopped", async (t) => {
+  const cases = { none: [], "only Lindenhof": [LINDENHOF], "only the answer cards": [ANSWERS] };
+  for (const [name, peers] of Object.entries(cases)) {
+    await t.test(name, (t) => stops(folder(t, { peers }), /allowed_peers/));
+  }
+  await t.test("the old addresses after a deploy changed them", (t) => stops(folder(t, { ...OTHER, peers: [LINDENHOF, ANSWERS] }), /allowed_peers/));
+});

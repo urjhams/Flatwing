@@ -1,0 +1,536 @@
+// Thin: puts the views into the page, turns clicks into store actions and asks the outside world.
+import { markQuestionBox } from "../../agents/marks.js";
+import { connect } from "../../agents/page_link.js";
+import { askAll } from "../ask_all.js";
+import * as berlin from "../berlin.js";
+import { climb } from "../ladder.js";
+import { write_message } from "../message.js";
+import { read_reply } from "../reply.js";
+import { AssistantMount } from "./assistant.js";
+import { partners } from "./partners.js";
+import { addText, askAgain, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { FIXED, meant } from "./views/all.js";
+import { fitView } from "./views/fit.js";
+import { flatView } from "./views/flat.js";
+import { esc } from "./views/html.js";
+import { listView } from "./views/list.js";
+import { DOCK_BOX, START_BOX, startView } from "./views/start.js";
+import { createBridge } from "./world_bridge.js";
+import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan } from "./plan.js";
+
+// Every call has a time limit: a source that never answers fails like one that is down.
+const get = async (url) => {
+  const reply = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!reply.ok) throw new Error(`the city answered ${reply.status}`);
+  return reply.json();
+};
+
+const NOT_A_HOME = /garage|lager|schuppen|umform|carport/i;
+// berlin.js has no call for the floors of a house, so the page reads the city's register of buildings itself.
+// Only a building that holds the address counts: the floors of a neighbour would be a wrong sign.
+async function floorsAt([x, y]) {
+  const filter = encodeURIComponent(`INTERSECTS(geom,POINT(${x} ${y}))`);
+  const { features } = await get(`https://gdi.berlin.de/services/wfs/alkis_gebaeude?service=WFS&version=2.0.0&request=GetFeature&typeNames=alkis_gebaeude:gebaeude&outputFormat=application/json&count=10&cql_filter=${filter}`);
+  const floors = features.filter((f) => !NOT_A_HOME.test(f.properties.bezgfk ?? "")).map((f) => f.properties.aog).filter(Boolean);
+  return floors.length ? { floors: Math.max(...floors) } : null;
+}
+
+const ALEXANDERPLATZ = "900100003";
+/** The next Tuesday at 08:30. */
+function tuesday() {
+  const day = new Date();
+  day.setDate(day.getDate() + ((9 - day.getDay()) % 7 || 7));
+  day.setHours(8, 30, 0, 0);
+  return day.toISOString();
+}
+// A City figure as it comes; a bare value gets its source here. A source that fails leaves its own figure empty.
+const figure = (ask, source, date = null) => ask.then(
+  (r) => (r && typeof r === "object" && "source" in r ? r : { value: r, source, date }),
+  () => ({ value: null, source, reason: "the source could not be read" }),
+);
+const city = {
+  findAddress: (text) => berlin.findAddress(text, get),
+  addressAt: (lat, lon) => berlin.addressAt(lat, lon, get),
+  /** What the city knows about one address: one promise for each key of flat.city. */
+  facts: (a) => ({
+    house: figure(floorsAt(a.at), "Berlin city register of buildings (ALKIS, field aog)"),
+    noise: figure(berlin.nightNoise(a.at, get), "Berlin noise map 2022, calculated for each wall", "2022"),
+    kitas: figure(berlin.kitas(a.at, get), "Berlin Kita register"),
+    school: figure(berlin.primarySchool(a.at, get), "Berlin school catchment 2026/27", "2026/27"),
+    commute: figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
+    ...(berlin.crime ? { crime: berlin.crime(a.area, get) } : {}),
+    heat: berlin.buildingPassport(a.at, get).then((passport) => passport.heat),
+  }),
+};
+const $ = (id) => document.getElementById(id);
+let state = createState();
+let pasted = null; // a pasted listing with its line breaks, which the one-line box would lose
+// The 3D (world_bridge.js calls mountWorld). On a phone it is told how much of the screen the sheet covers.
+const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawName });
+
+/** The name the world gives for the house, drawn over it. The world calls this after every picture. */
+function drawName(labels) {
+  const tag = $("name");
+  if (!tag?.style) return;
+  const house = state.flats.find((f) => f.id === state.at)?.sample && labels.find((l) => l.kind === "house" && l.front);
+  tag.style.opacity = house ? "1" : "0";
+  if (!house) return;
+  if (tag.textContent !== house.title) tag.textContent = house.title;
+  tag.style.transform = `translate(${house.left}px, ${house.top}px) translate(-50%, -100%)`;
+}
+
+// Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
+let view = "house", viewOf = "";
+function paintViews() {
+  for (const button of document.querySelectorAll?.("#views button") ?? []) button.setAttribute("aria-pressed", String(button.dataset.id === view));
+}
+function lookFrom(name) {
+  world.look(name);
+  // Without a floor plan there is no flat to walk into: the world stays at the house.
+  if (name === "flat" && !state.plans?.[state.at]) say("Add a plan to walk into the flat.");
+  else view = name;
+  paintViews();
+}
+
+// The start screen has its own question box; every other screen has it at the bottom of the sheet.
+const goSays = (text) => { if (state.at === null) $("go").textContent = text; };
+let docked = false;
+function placeBox(land) {
+  const dock = $("dock");
+  if (land) {
+    docked = false;
+    if (dock) dock.innerHTML = "";
+    $("land").innerHTML = startView(state);
+  } else if (dock && !docked) {
+    docked = true;
+    $("land").innerHTML = startView(state).replace(START_BOX, "");
+    dock.innerHTML = DOCK_BOX;
+  }
+}
+const tellSheet = () => world.sheet(state.at !== null && globalThis.innerWidth < 860 ? $("sheet")?.offsetHeight ?? 0 : 0);
+document.addEventListener("pointerdown", () => world.tap());
+// The floor plan step (plan.js): its style and code are fetched when it is first opened.
+const loadPlan = () => {
+  document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: PLAN_CSS }));
+  return import(new URL(`${PLAN_READER}ui/plan_step.js`, document.baseURI).href);
+};
+const makeStep = () => createStep({ load: loadPlan, box: () => document.createElement("div"), onFlat: (id, reading) => update(takePlan(state, id, reading)) });
+let planStep = makeStep();
+// The assistant's answers (assistant.js) are one element for the whole visit: each redraw puts it back in its place.
+const talk = $("assistant");
+globalThis.addEventListener?.("resize", tellSheet);
+
+// Without the 3D, a quiet drawing stands where it would be (BH-024).
+const picture = (name) => `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Drawing of a house: ${esc(name)}">
+<path d="M0 252h390" stroke="#aab4c8" stroke-width="10"/><path fill="#c3cbdc" d="M40 170h70v77H40zM282 150h66v97h-66z"/>
+<path fill="#8b97b3" d="M135 110h120v137H135z"/><path fill="#6d7995" d="M127 112l68-42 68 42z"/>
+<path fill="#eef1f7" d="M152 130h22v26h-22zM216 130h22v26h-22zM152 174h22v26h-22zM184 214h22v33h-22zM216 174h22v26h-22z"/><path fill="#ffb52e" d="M184 130h22v26h-22z"/></svg>`;
+
+// A redraw takes the pressed button with it: the keyboard goes to its successor, not to the top of the page.
+function refocus({ action, id, field }) {
+  if (state.at === null) return $("q").focus();
+  const same = field ? `[data-field="${field}"]` : `[data-action="${action}"]${id ? `[data-id=${JSON.stringify(id)}]` : ""}`;
+  ($("pages").querySelector(same) ?? $("pages").querySelector('[aria-current="true"]'))?.focus();
+}
+
+function render() {
+  const land = state.at === null;
+  const held = document.activeElement;
+  const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
+  const question = $("all")?.value; // and while the question for all flats is typed
+  const picked = ["group", "activity"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
+  const own = { open: $("key-line")?.open, key: $("ai-key")?.value }; // the open key line and a key that is being typed
+  const read = $("ns-msgs")?.scrollTop; // how far the answers were read
+  document.body.className = land ? "night land" : "work";
+  document.querySelector('meta[name="theme-color"]').content = land ? "#050a1f" : "#e9edf3";
+  const moved = land ? true : !docked; // the box is drawn anew: what was typed goes into the new one
+  placeBox(land);
+  if (moved && typed) {
+    $("q").value = typed;
+    goSays("Go");
+  }
+  if (land && own.open) {
+    $("key-line").open = true;
+    $("ai-key").value = own.key;
+  }
+  $("pages").innerHTML = land ? "" : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView(state), state)}</div>`;
+  document.querySelector(land ? "#land .answers" : "#pages .answers")?.append?.(talk);
+  if (read) $("ns-msgs").scrollTop = read;
+  if (question && $("all")) $("all").value = question;
+  for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
+  const flat = state.flats.find((f) => f.id === state.at);
+  const sky = $("sky"); // behind the sheet
+  if (sky) sky.innerHTML = flat ? picture(flat.name) : "";
+  markQuestionBox(document); // a new box comes with the start screen and with the sheet
+  if (viewOf !== `${state.at}/${state.panel}`) {
+    viewOf = `${state.at}/${state.panel}`;
+    view = "house";
+    paintViews();
+  }
+  if ($("views")) $("views").hidden = !flat?.sample;
+  if (!flat?.sample && $("name")?.style) $("name").style.opacity = "0";
+  tellSheet();
+  world.update(state); // last: it puts the colour of the sky back into theme-color
+  const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
+  if (host) planStep.show(host, flat);
+  if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(); // in the plan step, the answers or the box, which stay
+  else if (held?.id === "ai-key") $("ai-key")?.focus();
+  else if (held?.dataset?.action || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset);
+  else if (held?.id === "all") $("all")?.focus();
+}
+
+const first = () => ranking(state).find((r) => !r.out)?.id;
+const update = (next) => {
+  if (next === state) return;
+  const before = first();
+  state = catchUp(next); // a floor plan that waited for the city's noise figure
+  render();
+  // A new first place is said in the live region (BH-022).
+  const winner = state.at !== null && first() !== before ? state.flats.find((f) => f.id === first()) : null;
+  $("isle").textContent = state.notice || (winner ? `${winner.name} is now your first choice` : "");
+  if (winner) $("isle").classList.add("on");
+  askTheCity();
+};
+
+const say = (text) => {
+  $("isle").textContent = text;
+  $("isle").classList.add("on");
+};
+
+// Asked from the state, not from a press: a flat that Undo brings back is looked up too.
+const asking = new Set();
+function askTheCity() {
+  for (const flat of state.flats) {
+    if (flat.looking && !flat.matches && !asking.has(flat.id)) lookUp(flat);
+    else if (flat.address && !flat.city) askFacts(flat);
+  }
+}
+
+async function lookUp(flat) {
+  asking.add(flat.id);
+  try {
+    const matches = flat.query ? await city.findAddress(flat.query) : [await city.addressAt(...flat.coords)].filter(Boolean);
+    asking.delete(flat.id);
+    keepTyping(found(state, flat.id, matches));
+  } catch {
+    asking.delete(flat.id);
+    const next = failed(state, flat.id);
+    if (next === state) return; // removed while the register was answering
+    update(next);
+    say(OFFLINE);
+  }
+}
+
+/** A redraw from the city must not take back what is being typed into a field. */
+function keepTyping(next) {
+  const field = document.activeElement?.dataset?.field;
+  const typed = field && document.activeElement.value;
+  const reply = $("reply")?.value; // a reply that was pasted but not read yet
+  update(next);
+  if (reply && $("reply")) $("reply").value = reply;
+  const input = field && $("pages").querySelector(`[data-field="${field}"]`);
+  if (input) input.value = typed;
+}
+
+/** Each figure is shown as soon as it is there: a slow source never holds back the others. */
+async function askFacts(flat) {
+  keepTyping(learned(state, flat.id, {}, true));
+  const asked = Object.entries(city.facts(flat.address));
+  await Promise.all(asked.map(async ([key, answer]) => {
+    const value = await answer;
+    keepTyping(learned(state, flat.id, { [key]: value }, true));
+  }));
+  keepTyping(learned(state, flat.id, {}, false));
+}
+
+// The ladder of a dashed button. The checked list is read when it is first needed.
+let list;
+const checkedList = () => (list ??= get(new URL("../../data/owners.json", import.meta.url)).then((read) => (Array.isArray(read) ? read : [])).catch(() => {
+  list = undefined; // read again next time
+  return [];
+}));
+const climbFor = async (flat, fact, consent) => {
+  const owners = await checkedList();
+  const result = await climb(flat, fact, { owners, listing: flat.text, consent, ask: (request) => partners.ask(request) });
+  return { ...result, owner: owners.find((o) => o.domain === result.consent?.domain) };
+};
+const openFlat = () => state.flats.find((f) => f.id === state.at);
+const today = () => new Date().toISOString().slice(0, 10);
+
+async function openLadder(fact) {
+  const flat = openFlat();
+  const { consent, unchecked, owner } = await climbFor(flat, fact, false);
+  if (state.at === flat.id) update(openAsk(state, { fact, consent, unchecked, owner }));
+}
+
+let sending = false; // one request at a time
+let round = 0; // counts up at Start over: an answer to a question from before it is dropped
+async function send() {
+  if (sending) return say("A question is still on its way.");
+  if (cardIsStale(state)) return update(askAgain(state));
+  const { fact, owner } = state.card;
+  const flat = openFlat();
+  sending = true;
+  const asked = round;
+  update(onCard(state, { sending: true, said: null }));
+  const result = await climbFor(flat, fact, true);
+  sending = false;
+  if (asked !== round) return;
+  const said = result.noAnswer
+    ?? (result.company ? `${owner.name} does not know flat ${flat.ref}. "Really on offer?" shows why this matters.`
+      : result.answer ? null : `${owner.name} has no answer to this. Nothing changed.`);
+  update(siteSaid(state, flat.id, fact, result));
+  if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { sending: false, said }));
+  else if (said) say(said);
+}
+
+// An answer card by the code from the chat (BH-029). Only the code and the listing number leave.
+const CODE = /^FW-[A-Z0-9]{4}$/;
+function typeCode() {
+  const code = $("code").value.trim().toUpperCase();
+  update(onCard(state, CODE.test(code) ? { code, said: null } : { said: "A code looks like FW-7K2M. Nothing was sent." }));
+}
+
+async function sendCode() {
+  if (sending) return say("A question is still on its way.");
+  const { fact, code } = state.card;
+  const flat = openFlat();
+  const asked = round;
+  sending = true;
+  update(onCard(state, { sending: "card", said: null }));
+  // The page keeps the time limit too (BH-013), as climb() does for a site.
+  let timer, said;
+  try {
+    const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("no answer in time")), 10_000)));
+    const reply = await Promise.race([partners.card({ code, ref: cardNumber(flat) }), late]);
+    if (asked === round) {
+      const next = cardSaid(state, flat.id, reply, today());
+      said = next.said;
+      update(next.state);
+    }
+  } catch {
+    said = "The answers site did not answer. Nothing changed.";
+  }
+  clearTimeout(timer);
+  sending = false;
+  if (asked !== round) return;
+  if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { code: null, sending: false, said }));
+  else if (said) say(said);
+}
+
+function typeNumber() {
+  const number = $("adno").value.replace(/\s/g, "");
+  if (!isNumber(number)) return say("That does not look like a listing number.");
+  update(listingNumber(state, state.at, number));
+}
+
+function readReply() {
+  const { fact } = state.card;
+  const flat = openFlat();
+  const text = $("reply").value;
+  if (!text.trim()) return say("Paste the reply first.");
+  const read = read_reply(text, { flat: flat.id, fact, date: today(), company: flat.company });
+  $("reply").value = "";
+  update(replied(state, flat.id, fact, read, today()));
+  update(onCard(state, { said: read.why }));
+}
+
+// What a move needs, from the registration guide (BH-021). Only the three choices leave.
+const askGuide = () => update(onAfter(state, { group: $("group").value || "non_eu", activity: $("activity").value || "employee" }));
+
+async function sendGuide() {
+  if (sending) return say("A question is still on its way.");
+  if (!state.after) return;
+  const { group, activity } = state.after;
+  sending = true;
+  update(onAfter(state, { group, activity, sending: true }));
+  const mine = state.after;
+  // The page keeps the time limit too (BH-013), as for the answer card.
+  let timer, result;
+  try {
+    const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("no answer in time")), 10_000)));
+    result = { reply: await Promise.race([partners.register({ step: "anmeldung", group, activity }), late]) };
+  } catch {
+    result = { said: "Ankommen registration guide did not answer. Nothing changed." };
+  }
+  clearTimeout(timer);
+  sending = false;
+  if (state.after === mine) update(onAfter(state, { group, activity, ...result }));
+}
+
+// One question for all flats (ask_all.js): a card for each partner, and one call for each card agreed to.
+let questionsAsked = 0;
+const forAll = async (fact, more) => askAll(state.flats, fact, {
+  owners: await checkedList(), listings: Object.fromEntries(state.flats.map((f) => [f.id, f.text])), demands: state.wants, ...more,
+});
+
+async function askEveryFlat(fixed) {
+  const typed = fixed ? "" : $("all").value.trim();
+  if (!fixed && !typed) return say("Type a yes or no question first.");
+  // Words that are one of the offered questions ask that one, and the page says so. Anything else goes by message as typed.
+  const known = fixed ? FIXED.find(([fact]) => fact === fixed) : meant(typed);
+  const fact = fixed || (known?.[0] ?? typed); // an agent may name a fact that has no button
+  const changed = !fixed && known && typed !== known[3] ? [`You typed "${typed}". Only this is asked: "${known[3]}"`] : [];
+  const id = ++questionsAsked;
+  const asked = round;
+  const { cards } = known ? await forAll(fact) : { cards: [] };
+  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: changed, sending: null }));
+}
+
+async function sendOne(domain) {
+  if (sending) return say("A question is still on its way.");
+  const { id, fact, cards } = state.all;
+  const card = cards.find((c) => c.domain === domain);
+  if (!card) return;
+  const others = () => state.all.cards.filter((c) => c.domain !== domain);
+  const asked = round;
+  sending = true;
+  const now = (await forAll(fact)).cards.find((c) => c.domain === domain);
+  if (asked !== round) return void (sending = false);
+  if (JSON.stringify(now) !== JSON.stringify(card)) {
+    // BH-015: the card would read differently now, so it is shown again before anything is sent.
+    sending = false;
+    return update(onAll(state, { cards: state.all.cards.flatMap((c) => (c !== card ? [c] : now ? [now] : [])), notes: ["Something changed since you read the card. Nothing was sent."] }));
+  }
+  update(onAll(state, { sending: domain }));
+  const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });
+  sending = false;
+  if (asked !== round) return;
+  const theirs = (said) => card.refs.includes(state.flats.find((f) => f.id === said.flat)?.ref);
+  update(partnerSaid(state, fact, answers.filter(theirs), companies));
+  if (state.all?.id === id) update(onAll(state, { sending: null, cards: others(), notes: [...state.all.notes, ...notes] }));
+}
+
+async function copyMessage(ref, fact) {
+  try {
+    await navigator.clipboard.writeText(write_message({ ref }, fact).german);
+    say("Message copied");
+  } catch {
+    say("I could not copy it. Select the message and copy it.");
+  }
+}
+
+function add(text) {
+  $("q").value = ""; // the box is free for the next flat
+  goSays("Paste");
+  update(addText(state, text));
+}
+
+/** The box holds the pasted text on one line; give back the lines if nothing was changed. */
+// Each run of space is looked at once: a pattern around the line break took seconds on a long run.
+const oneLine = (text) => text.replace(/\s+/g, (space) => (space.includes("\n") ? " " : space));
+function fill(box, text) {
+  pasted = text;
+  box.value = oneLine(text);
+  goSays(box.value.trim() ? "Go" : "Paste");
+}
+
+async function saveKey() {
+  const key = $("ai-key").value.trim();
+  $("ai-key").value = "";
+  say(await AssistantMount.useKey(key));
+}
+
+async function askAssistant(question) {
+  $("q").value = "";
+  goSays("Paste");
+  talk?.scrollIntoView?.({ block: "nearest" }); // the answers stand at the top of the sheet's page
+  if (await AssistantMount.ask(question)) return;
+  fill($("q"), question); // nothing that was typed is lost
+  say(AssistantMount.FAILED);
+}
+
+// "toggle" does not bubble, so it is caught on its way down.
+document.addEventListener("toggle", async ({ target }) => {
+  if (target.id === "key-line" && target.open && !(await AssistantMount.load())) say(AssistantMount.FAILED);
+}, true);
+document.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (event.target?.id === "key-form") return saveKey();
+  const box = $("q");
+  if (box.value.trim()) {
+    const text = pasted !== null && oneLine(pasted) === box.value ? pasted : box.value;
+    return AssistantMount.keyed && isQuestion(state, text) ? askAssistant(text) : add(text);
+  }
+  try {
+    fill(box, await navigator.clipboard.readText());
+  } catch {
+    // The browser said no: the visitor pastes into the box.
+  }
+  box.focus();
+});
+document.addEventListener("paste", (event) => {
+  if (event.target.id !== "q" || event.target.value) return;
+  event.preventDefault();
+  fill(event.target, event.clipboardData.getData("text"));
+});
+document.addEventListener("input", (event) => {
+  if (event.target.id === "q") goSays(event.target.value.trim() ? "Go" : "Paste");
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && event.target.id === "all") askEveryFlat();
+});
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  const { action, id } = button.dataset;
+  $("isle").classList.remove("on");
+  if (action === "open") update(open(state, id));
+  else if (action === "list") update(open(state, "list"));
+  else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
+  else if (action === "choose") update(choose(state, id));
+  else if (action === "home") update(open(state, null)); // the start screen; the flats stay
+  else if (action === "restart") {
+    round++;
+    planStep = makeStep();
+    update(startOver(state));
+  }
+  else if (action === "street") update(turnPlan(state, state.at, id));
+  else if (action === "sleep") update(sleepIn(state, state.at, Number(id)));
+  else if (action === "remove") update(open(removeFlat(state, id), "list"));
+  else if (action === "undo") update(undo(state));
+  else if (action === "look") lookFrom(id);
+  else if (action === "sky") world.toggleNight();
+  else if (action === "panel") update(openPanel(state, id));
+  else if (action === "offer") update(openFit(state));
+  else if (action === "ask") openLadder(id);
+  else if (action === "shut") update(openPanel(state, null));
+  else if (action === "send") send();
+  else if (action === "decline") update(onCard(state, { declined: true, said: "Nothing was sent." }));
+  else if (action === "register") askGuide();
+  else if (action === "register-send") sendGuide();
+  else if (action === "register-decline") update(onAfter(state, { ...state.after, said: "Nothing was sent." }));
+  else if (action === "code") typeCode();
+  else if (action === "card-send") sendCode();
+  else if (action === "card-decline") update(onCard(state, { code: null, said: "Nothing was sent." }));
+  else if (action === "copy") copyMessage(messageNumber(openFlat()), state.card.fact);
+  else if (action === "adno") typeNumber();
+  else if (action === "all") askEveryFlat(id);
+  else if (action === "all-send") sendOne(id);
+  else if (action === "all-decline") update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), notes: ["Nothing was sent."] }));
+  else if (action === "all-copy") copyMessage(messageNumber(state.flats.find((f) => f.id === id)), state.all.fact);
+  else if (action === "read") readReply();
+  else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));
+  else if (action === "confirm") update(confirm(state, state.at, id));
+  else if (action === "dismiss") update(dismiss(state, state.at, id));
+});
+document.addEventListener("change", (event) => {
+  const { field } = event.target.dataset ?? {};
+  if (!field) return;
+  const next = event.target.dataset.planSize === undefined ? correct(state, state.at, field, event.target.value) : listedSize(state, state.at, event.target.value);
+  if (next !== state) return update(next);
+  render(); // the field shows the old figure again
+  say("That is not a number, so nothing changed.");
+});
+
+// The actions of agents (agents/site-actions.js). A question goes the way of the buttons: it shows the consent
+// card, and only the visitor's press sends it.
+connect({
+  get: () => state,
+  update: keepTyping,
+  askOne: (id, fact) => (keepTyping(open(state, id)), openLadder(fact)),
+  askEvery: (fact) => (keepTyping(open(state, "list")), askEveryFlat(fact)),
+});
+render();
+world.start(state); // after the box and the samples are on the screen (BH-001)
+AssistantMount.resume(); // last too: the first picture never waits for the runtime

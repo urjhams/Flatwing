@@ -1,0 +1,250 @@
+// Slice PG-02 in the running page: what the visitor does in the box and on the buttons, and what the page then shows.
+//
+//   js/ui/dom.js   has no exports. It draws into index.html's elements and listens on the document.
+//
+// The document, the clipboard and the city's server below are stand-ins: no browser and no network.
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
+const LISTING = "Schöne Wohnung\nTurmstraße 21\n10559 Berlin\nWarmmiete: 900 €";
+const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a1", str_name: "Turmstraße", hnr: 21, plz: "10559", ort_name: "Mitte", plr_nr: "01100101" } };
+const TWIN = { ...HOUSE, properties: { ...HOUSE.properties, adressid: "a2", plz: "12623", ort_name: "Mahlsdorf" } };
+
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+const soon = () => new Promise((done) => setImmediate(done));
+
+const element = () => {
+  const on = new Set();
+  return { innerHTML: "", textContent: "", value: "", focused: false, classList: { add: (c) => on.add(c), remove: (c) => on.delete(c) }, focus() { this.focused = true; } };
+};
+
+let visits = 0;
+/** Open the page. `features` is what the register answers, `hold` keeps the answer back until release(). */
+async function visit(t, { features = [HOUSE], status = 200, hold = false, clipboard = null } = {}) {
+  const elements = { land: element(), pages: element(), isle: element(), q: element(), go: element() };
+  // Drawing the start screen again gives a new, empty box.
+  let start = "";
+  Object.defineProperty(elements.land, "innerHTML", {
+    get: () => start,
+    set: (html) => {
+      start = html;
+      elements.q.value = "";
+      elements.go.textContent = "Paste";
+    },
+  });
+  const meta = { content: "" };
+  const listeners = {};
+  const document = {
+    body: { className: "night land" },
+    getElementById: (id) => elements[id],
+    querySelector: () => meta,
+    addEventListener: (type, listener) => (listeners[type] = listener),
+  };
+  const navigator = { clipboard: { readText: async () => { if (clipboard === null) throw new Error("not allowed"); return clipboard; } } };
+  const asked = [];
+  let release;
+  const held = new Promise((done) => (release = done));
+  const fetch = async (url) => {
+    asked.push(url);
+    if (hold) await held;
+    return { ok: status === 200, status, json: async () => ({ features }) };
+  };
+
+  for (const [name, value] of Object.entries({ document, navigator, fetch })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import(`../js/ui/dom.js?visit=${++visits}`);
+
+  const event = (more) => ({ prevented: false, preventDefault() { this.prevented = true; }, ...more });
+  const page = {
+    ...elements,
+    body: document.body,
+    meta,
+    asked,
+    release: async () => { release(); await soon(); },
+    shown: () => words(elements.land.innerHTML + elements.pages.innerHTML),
+    async submit() {
+      await listeners.submit(event({}));
+      await soon();
+    },
+    async add(text) {
+      elements.q.value = text;
+      await page.submit();
+    },
+    paste(text) {
+      const paste = event({ target: Object.assign(elements.q, { id: "q" }), clipboardData: { getData: () => text } });
+      listeners.paste(paste);
+      if (!paste.prevented) elements.q.value += text.replace(/\n/g, ""); // what the browser does by itself
+      return paste;
+    },
+    type(text) {
+      elements.q.value = text;
+      listeners.input({ target: Object.assign(elements.q, { id: "q" }) });
+    },
+    /** Press a button that is on the page now. */
+    async press(match) {
+      const all = [...(elements.land.innerHTML + elements.pages.innerHTML + '<button data-action="home" aria-label="Start again"></button>').matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
+      const found = all.find(([, attrs, inside]) => match.test(`${attrs} ${words(inside)}`));
+      assert.ok(found, `a button ${match} is on the page`);
+      const dataset = Object.fromEntries([...found[1].matchAll(/data-(action|id)="([^"]*)"/g)].map(([, key, value]) => [key, value]));
+      listeners.click({ target: { closest: () => ({ dataset }) } });
+      await soon();
+    },
+  };
+  return page;
+}
+
+// BH-001
+test("opening the page shows the box and the samples and asks nobody", async (t) => {
+  const page = await visit(t);
+  assert.match(page.shown(), /Link, address or text|One of these windows is yours\./);
+  for (const sample of ["Kreuzberg", "Karlshorst", "Marzahn"]) assert.ok(page.shown().includes(sample), sample);
+  assert.equal(page.pages.innerHTML, "", "no flat is open");
+  assert.match(page.body.className, /\bland\b/);
+  assert.equal(page.asked.length, 0);
+});
+
+test("a sample opens its flat, a tab leads to another and the home button leads back", async (t) => {
+  const page = await visit(t);
+  await page.press(/data-id="marzahn"/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Marzahn<\/button>/);
+  assert.match(page.body.className, /\bwork\b/);
+  assert.doesNotMatch(page.body.className, /\bland\b/);
+  const barByDay = page.meta.content;
+
+  await page.press(/data-id="karlshorst"/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Karlshorst<\/button>/);
+
+  await page.press(/data-action="home"/);
+  assert.equal(page.pages.innerHTML, "");
+  assert.match(page.body.className, /\bland\b/);
+  assert.notEqual(page.meta.content, barByDay, "the browser's bar follows the screen");
+});
+
+// BH-004
+test("an added address is on the page at once, and the answer of the city fills it in", async (t) => {
+  const page = await visit(t, { hold: true });
+  await page.add("Turmstr. 21, 10559 Berlin");
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Turmstr\. 21<\/button>/);
+  assert.match(page.shown(), /looking it up/);
+  assert.ok(page.asked.length >= 1, "the city's register is asked");
+
+  await page.release();
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Turmstr\. 21<\/button>/);
+  assert.doesNotMatch(page.shown(), /looking it up/);
+});
+
+// BH-004
+test("going back while the city answers keeps what is being typed on the start screen", async (t) => {
+  const page = await visit(t, { hold: true });
+  await page.add("Turmstr. 21, 10559 Berlin");
+  await page.press(/data-action="home"/);
+  page.type("Sonnenallee 1");
+
+  await page.release();
+  assert.equal(page.q.value, "Sonnenallee 1");
+  assert.equal(page.pages.innerHTML, "", "the visitor is still on the start screen");
+});
+
+// BH-004, BH-016
+test("a city that cannot answer is named, and the flat stays usable", async (t) => {
+  const page = await visit(t, { status: 503 });
+  await page.add("Turmstr. 21, 10559 Berlin");
+  assert.match(page.isle.textContent, /needs a connection/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Turmstr\. 21<\/button>/);
+  await page.press(/data-id="marzahn"/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Marzahn<\/button>/);
+});
+
+// BH-017
+test("an address that exists twice is asked about, and one press settles it", async (t) => {
+  const page = await visit(t, { features: [HOUSE, TWIN] });
+  await page.add("Turmstr. 21");
+  assert.match(page.shown(), /Which one do you mean\?/);
+  await page.press(/Mahlsdorf/);
+  assert.doesNotMatch(page.shown(), /Which one do you mean\?|looking it up/);
+});
+
+// BH-017
+test("an address that does not exist gives the reason on the start screen", async (t) => {
+  const page = await visit(t, { features: [] });
+  await page.add("Nirgendweg 999");
+  assert.match(page.shown(), /register does not know this address/);
+  assert.match(page.isle.textContent, /register does not know this address/, "and it is announced");
+  assert.equal(page.pages.innerHTML, "");
+});
+
+test("a pin in a map link is looked up too", async (t) => {
+  const page = await visit(t, { hold: true });
+  await page.add("https://www.google.com/maps/@52.5262,13.3425,17z");
+  assert.match(page.shown(), /looking it up/);
+  assert.ok(page.asked.length >= 1);
+  await page.release();
+  assert.doesNotMatch(page.shown(), /looking it up/);
+});
+
+test("a link to a portal is never opened, and the page says what to do", async (t) => {
+  for (const host of ["www.immobilienscout24.de", "www.kleinanzeigen.de"]) {
+    await t.test(host, async (t) => {
+      const page = await visit(t);
+      await page.add(["https:/", host, "made-up-by-hand"].join("/"));
+      assert.ok(page.shown().includes(CANNOT_OPEN));
+      assert.equal(page.isle.textContent, CANNOT_OPEN);
+      assert.equal(page.asked.length, 0, "nothing is fetched");
+    });
+  }
+});
+
+test("a listing pasted into the box keeps its lines, so the address is found", async (t) => {
+  const page = await visit(t);
+  assert.ok(page.paste(LISTING).prevented);
+  assert.equal(page.q.value, LISTING.replace(/\n/g, " "), "the box shows it on one line");
+  assert.equal(page.go.textContent, "Go");
+  await page.submit();
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Turmstraße 21<\/button>/);
+});
+
+test("the Paste button fills the box from the clipboard, and Go adds it", async (t) => {
+  const page = await visit(t, { clipboard: LISTING });
+  await page.submit(); // the box is empty: the button says Paste
+  assert.equal(page.q.value, LISTING.replace(/\n/g, " "));
+  assert.equal(page.go.textContent, "Go");
+  assert.ok(page.q.focused);
+  assert.equal(page.pages.innerHTML, "", "nothing is added before Go");
+
+  await page.submit();
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Turmstraße 21<\/button>/);
+});
+
+test("when the browser keeps the clipboard shut, the box is ready for the visitor", async (t) => {
+  const page = await visit(t);
+  await page.submit();
+  assert.equal(page.q.value, "");
+  assert.ok(page.q.focused);
+});
+
+test("the button says Go when there is text in the box and Paste when there is none", async (t) => {
+  const page = await visit(t);
+  page.type("Turmstr. 21");
+  assert.equal(page.go.textContent, "Go");
+  page.type("  ");
+  assert.equal(page.go.textContent, "Paste");
+});
+
+test("what the visitor changed after pasting is what gets added", async (t) => {
+  const page = await visit(t);
+  page.paste(LISTING);
+  page.type("Sonnenallee 1");
+  await page.submit();
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Sonnenallee 1<\/button>/);
+});
+
+test("pasting next to what is already typed is left to the browser", async (t) => {
+  const page = await visit(t);
+  page.type("Turmstr. 21, ");
+  assert.ok(!page.paste("10559 Berlin").prevented);
+  assert.equal(page.q.value, "Turmstr. 21, 10559 Berlin");
+});

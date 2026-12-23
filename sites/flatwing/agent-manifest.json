@@ -1,0 +1,86 @@
+{
+  "brand": "Flatwing Assistant",
+  "networks": [
+    {
+      "name": "flatwing",
+      "front_man": "flatwing_guide",
+      "hocon": "./flatwing.network.json",
+      "description": "Compare flats with what the city knows, check a listing and write to an owner.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Which of my flats comes first, and why?",
+        "Short commute does not matter to me. Show me the ranking again.",
+        "What does the city know about Turmstraße 21, 10559 Berlin?",
+        "Does the Karlshorst listing fit its house?",
+        "Write a message that asks whether the Kreuzberg bedroom faces the yard.",
+        "Can you pay the deposit for the flat for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "flatwing",
+    "front_man": "flatwing_guide",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2563eb"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "flatwing",
+        "front_man": "flatwing_guide",
+        "aliases": [
+          "flatwing",
+          "flatwing_guide"
+        ],
+        "url": "flatwing"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./agents/site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_comparison",
+      "show_on_map",
+      "add_listing",
+      "set_demand",
+      "ask_owner",
+      "check_listing",
+      "write_message",
+      "ask_all",
+      "note_reply",
+      "address_facts"
+    ]
+  }
+}
