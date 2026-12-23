@@ -1,4 +1,4 @@
-// The answer cards: POST /api/cards, PUT and DELETE /api/cards/:code with X-Edit-Key.
+// The answer cards: GET /api/cards?code=&ref= (the shared read), POST /api/cards, PUT and DELETE /api/cards/:code with X-Edit-Key.
 // Nothing about the caller is read, stored or logged.
 import { CONSENT_VERSION, QUESTIONS } from '../../../public/questions.js';
 
@@ -96,8 +96,22 @@ async function changeOrDelete(request, db, code) {
   return meta.changes ? reply({ code }) : noCard();
 }
 
+// The shared read. A deleted, old, unknown or malformed code all answer the same.
+async function read(params, db) {
+  const code = params.get('code') ?? '';
+  const ref = params.get('ref') ?? '';
+  const card = await db.prepare('SELECT listing, answers, consent_time FROM cards WHERE code = ? AND expires > ?')
+    .bind(code, new Date().toISOString()).first();
+  if (!card) return reply({ ref, known: false });
+  if (card.listing !== ref) return reply({ ref, other_listing: true });
+  // consent_time is the time of the last change, so it dates the answers.
+  return reply({ ref, known: true, answers: JSON.parse(card.answers), as_of: card.consent_time, by: 'card' });
+}
+
 export async function onRequest({ request, env }) {
-  const path = new URL(request.url).pathname.slice('/api/cards'.length);
+  const url = new URL(request.url);
+  const path = url.pathname.slice('/api/cards'.length);
+  if (path === '' && request.method === 'GET') return read(url.searchParams, env.DB);
   if (path === '' && request.method === 'POST') return create(request, env.DB);
   if (path.startsWith('/') && ['PUT', 'DELETE'].includes(request.method)) {
     return changeOrDelete(request, env.DB, path.slice(1));

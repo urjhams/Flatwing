@@ -1,4 +1,27 @@
-// What the bridge offers to other sites. Not built yet (PA-04).
-export function registerActions() {
-  throw new Error('not built');
+// What other agent sites may read: one card, only for someone who has its code and
+// listing number. It asks this site's own function.
+async function checkUnit({ code, ref }) {
+  const response = await fetch('/api/cards?' + new URLSearchParams({ code, ref }), { credentials: 'omit', cache: 'no-store' });
+  if (!response.ok) throw new Error('The card store answered ' + response.status + '.');
+  return response.json();
+}
+
+export function registerActions(actions) {
+  actions.register({
+    name: 'check_unit',
+    description: 'Read the answer card that the person who runs a flat listing made, by its card code (such as FW-7K2M) and the listing number (ref). known true gives the fixed answers and their date. other_listing true means the code belongs to another listing. known false means there is no card. The answers are claims, not checked. Changes nothing.',
+    effect: 'read',
+    availability: 'bridge',
+    callerOrigins: ['*'],
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['code', 'ref'],
+      properties: {
+        code: { type: 'string', description: 'The card code, such as FW-7K2M.' },
+        ref: { type: 'string', description: 'The number of the listing the code is meant for.' },
+      },
+    },
+    execute: checkUnit,
+  });
 }
