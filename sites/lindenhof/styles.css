@@ -56,7 +56,7 @@ h1 { max-width: 6em; margin: 0; font-size: min(60px, 15.5vw); font-weight: 700; 
 #booking-result:empty { margin: 0; }
 
 .assistant > p { max-width: 40em; margin: 16px 0 0; }
-.assistant .assistant-note { color: var(--muted); font-size: 16px; }
+.assistant .assistant-note { color: var(--muted); font-size: 17px; }
 .assistant > #assistant-status { padding: 14px 16px; border-radius: 6px; background: var(--leaf); }
 
 @media (min-width: 860px) {
@@ -122,7 +122,7 @@ h1 { max-width: 6em; margin: 0; font-size: min(60px, 15.5vw); font-weight: 700; 
 #agent-app .ns-w-multi label,
 #agent-app .ns-w-toggle { font-weight: 400; }
 /* The runtime sizes radio and multi-choice options but not the checkbox label. */
-#agent-app .ns-w-toggle { font-size: 13px; }
+#agent-app .ns-w-toggle { font-size: 17px; }
 /* The runtime spaces its buttons with gap. A site's button margin pushes Send below the input. */
 #agent-app button { margin: 0; }
 /* Chat choices are buttons with a light background. A site's button color can hide their
