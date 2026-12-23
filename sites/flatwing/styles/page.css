@@ -115,7 +115,7 @@ h3{font-size:17px;margin:14px 4px 10px}
 /* the city's tiles only: the words under an owner's answer are a sentence and wrap */
 .tile[data-action=panel] em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* a shop's name is said in full, as on the map and in the panel */
-.tile[data-id=food] em{white-space:normal;overflow-wrap:anywhere}
+.tile[data-id=food] em,.tile[data-id=green] em{white-space:normal;overflow-wrap:anywhere}
 #dock{flex:none;padding:6px 12px calc(env(safe-area-inset-bottom,0px) + 10px)}#dock:empty{display:none}
 #dock .bar{position:sticky;bottom:0;height:56px;width:auto}#dock .bar input{color:var(--ink);font-size:17px}#dock .bar input::placeholder{color:var(--ink2)}#dock .ib,#dock .go{width:44px;height:44px;min-width:44px;border-radius:22px}
 /* the panels of the night, the trip and safety (prototype/index.html) */
