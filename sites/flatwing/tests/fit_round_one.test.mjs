@@ -15,3 +15,23 @@ for (const text of [
     assert.deepEqual(seen(read(text)), ["none", [], ["booking_payment"]]);
   });
 }
+
+// BH-035: the sign says that the company is not on our list
+test("a confirmed commission with no listed company says to ask who it is for", () => {
+  const text = "I act for Sunyard Estates and you pay me a commission of 900 euros.";
+  const [{ id }] = read(text).ask;
+  const [s] = read(text, { confirmed: [id] }).signs;
+  assert.equal(s.says, "A commission is asked. Ask who it is for before you pay anything.");
+});
+
+// BH-035: what stays hard beside a booking site
+for (const [why, text] of Object.entries({
+  "the deposit of the long stay is asked through the site": "Long-term rental with viewing. Short stays are also possible. For long-term rentals pay the deposit through Airbnb.",
+  "the clause that asks for the deposit names the long stay": "Long-term rental with viewing. Short stays are also possible, but for long-term rentals pay the deposit through Airbnb.",
+  "the long stay has no viewing": "Short stays are paid through Booking.com. Long-term rental on request.",
+  "the long-stay viewing is refused": "Short stays are paid through Booking.com. We do not offer long-term viewings.",
+})) {
+  test(`stays a hard sign: ${why}`, () => {
+    assert.deepEqual(seen(read(text)), ["hard", ["booking_payment"], []]);
+  });
+}
