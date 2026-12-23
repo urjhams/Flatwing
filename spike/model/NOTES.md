@@ -1,4 +1,4 @@
-# Workers AI spike notes (docs read 2026-12-23, nothing called)
+# Workers AI spike notes: documentation read and measured results (2026-12-23)
 
 ## Model
 - `@cf/google/gemma-4-26b-a4b-it` exists. Vision: yes. Function calling: yes. Reasoning: yes. Context 256,000 tokens. Batch, zero data retention.
@@ -48,7 +48,7 @@ https://developers.cloudflare.com/workers-ai/get-started/rest-api/
 
 ## Run
 ```sh
-cd /Users/quandinh/Documents/GitHub/Flatwing/spike/model
+cd spike/model
 node run.mjs --dry
 CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... node run.mjs --runs 5
 ```

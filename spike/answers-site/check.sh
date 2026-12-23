@@ -15,12 +15,17 @@ created=$(post '{"listing":"4711","answers":{"pets":"yes","floor":"2","still_fre
 CODE=$(printf '%s' "$created" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p')
 TOKEN=$(printf '%s' "$created" | sed -n 's/.*"edit_token":"\([^"]*\)".*/\1/p')
 step create '"code":"FW-.*HTTP 201' "$(printf '%s' "$created" | sed 's/"edit_token":"[^"]*"/"edit_token":"<redacted>"/')"
-step read '"known":true.*"pets":"yes".*HTTP 200' "$(req "$BASE/api/cards/$CODE?listing=4711")"
+step read '"known":true.*"pets":"yes".*"source":"answer card".*HTTP 200' "$(req "$BASE/api/cards/$CODE?listing=4711")"
 step other_listing '^\{"known":false,"reason":"other_listing"\} HTTP 200' "$(req "$BASE/api/cards/$CODE?listing=9999")"
 step unknown_code '^\{"known":false\} HTTP 200' "$(req "$BASE/api/cards/FW-ZZZZ?listing=4711")"
 step no_consent 'consent.*HTTP 400' "$(post '{"listing":"4711","answers":{"pets":"yes"},"consent_version":"1"}')"
 step free_text 'not an allowed code.*HTTP 400' "$(post '{"listing":"4711","answers":{"pets":"call me on Tuesday"},"consent":true,"consent_version":"1"}')"
 step delete '"deleted":true.*HTTP 200' "$(req -X DELETE -H "X-Edit-Token: $TOKEN" "$BASE/api/cards/$CODE")"
 step read_after_delete '^\{"known":false\} HTTP 200' "$(req "$BASE/api/cards/$CODE?listing=4711")"
+page=$(curl -sS --max-time 10 "$BASE/" | tr '\n' ' ')
+has() { if printf '%s' "$page" | grep -q -- "$1"; then echo yes; else echo no; fi; }
+step page_test_notice '^yes$' "$(has '<body> *<p><strong>Dies ist eine Testseite')"
+step page_code_in_chat '^yes$' "$(has 'Schreiben Sie den Code selbst in den Chat')"
+step page_not_in_listing '^no$' "$(has 'nur den Code in Ihre Anzeige')"
 echo "failed steps: $fails"
 [ "$fails" -eq 0 ]

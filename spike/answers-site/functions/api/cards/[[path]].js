@@ -113,7 +113,7 @@ export async function onRequest({ request, env }) {
         answers: JSON.parse(card.answers),
         as_of: card.consent_time,
         expires: card.expires,
-        source: 'by the person who runs this listing',
+        source: 'answer card',
       });
     }
     if (request.method === 'DELETE' && CODE.test(code)) {

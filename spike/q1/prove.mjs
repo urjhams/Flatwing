@@ -2,7 +2,7 @@
 //   node prove.mjs --flatwing <url> --lindenhof <url> --answers <url> [--log <lindenhof request log>]
 // Works against local and public addresses. The new Chrome profile has no key, so nothing
 // here can use a model. --log (local only) also proves that a decline sends no request.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -48,10 +48,7 @@ const RECORD = `if (window === window.top) {
 }`;
 
 const PORT = 9402;
-const scratch = process.env.PROVE_TMP || "/private/tmp/claude-501/s/392298985215/scratchpad";
-let base = scratch;
-try { mkdirSync(scratch, { recursive: true }); } catch { base = os.tmpdir(); }
-const profile = mkdtempSync(path.join(base, "prove-chrome-"));
+const profile = mkdtempSync(path.join(process.env.PROVE_TMP || os.tmpdir(), "prove-chrome-"));
 if (await ChromeLauncher.answers(PORT)) throw new Error(`Port ${PORT} is already in use.`);
 const chrome = new OnlineChrome(ChromeLauncher.locate(null), PORT, profile, path.join(profile, "chrome.log"));
 let cdp;
@@ -158,7 +155,7 @@ async function cards() {
   const { code, edit_token } = await response.json();
   console.log(`made card ${code} for listing ${listing}`);
   try {
-    const known = /^pets: cats only, floor: 2, still free: yes \(by the person who runs this listing, \d{4}-\d\d-\d\d\)$/;
+    const known = /^pets: cats only, floor: 2, still free: yes \(by message, not checked: the code was typed in by hand, \d{4}-\d\d-\d\d\)$/;
     let ok = false, tries = 0;
     // A card store may show a new card late elsewhere, so try again for up to 90 seconds.
     while (!ok && Date.now() - created < 90000) {

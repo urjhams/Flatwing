@@ -28,5 +28,5 @@ export async function askCard(code, listing) {
     return;
   }
   const answers = Object.entries(reply.answers).map(([key, value]) => `${key}: ${value}`.replaceAll("_", " "));
-  output.textContent = `${answers.join(", ")} (by the person who runs this listing, ${new Date(reply.as_of).toLocaleDateString("sv-SE")})`;
+  output.textContent = `${answers.join(", ")} (by message, not checked: the code was typed in by hand, ${new Date(reply.as_of).toLocaleDateString("sv-SE")})`;
 }
