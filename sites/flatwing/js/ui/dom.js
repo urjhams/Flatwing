@@ -109,7 +109,10 @@ function tagFor(id) {
 function drawNames(labels) {
   const house = $("name");
   if (!house?.style) return;
-  const shown = state.flats.find((f) => f.id === state.at)?.sample ? labels.filter((l) => l.front) : [];
+  // On All flats the world shows the city and names the house it marks: only a house that is still in the list.
+  const named = state.at === "list" ? (l) => state.flats.some((f) => f.name === l.title)
+    : () => state.flats.find((f) => f.id === state.at)?.sample;
+  const shown = labels.filter((l) => l.front && named(l));
   const boxes = [], used = new Set();
   for (const label of shown) {
     const place = placeOf(label, boxes);
@@ -135,10 +138,11 @@ let view = "house", viewOf = "";
 function paintViews() {
   for (const button of document.querySelectorAll?.("#views button") ?? []) button.setAttribute("aria-pressed", String(button.dataset.id === view));
 }
+let marked = null; // the sample the world is at, which All flats marks
 function lookFrom(name) {
   world.look(name);
   // Without a floor plan there is no flat to walk into: the world stays at the house.
-  if (name === "flat" && !state.plans?.[state.at]) say("Add a plan to walk into the flat.");
+  if (name === "flat" && !state.plans?.[state.at === "list" ? marked : state.at]) say("Add a plan to walk into the flat.");
   else view = name;
   paintViews();
 }
@@ -190,13 +194,14 @@ function markHeard() {
   for (const button of $("pages").querySelectorAll?.('[data-action="listen"]') ?? []) button.setAttribute("aria-pressed", String(button.dataset.id === heard));
 }
 function listen(side, db) {
-  if (heard !== side && playWall(side, db)) heard = side;
+  if (heard !== side && playWall(side, db)) world.hear((heard = side));
   else hush();
   markHeard();
 }
 function hush() {
   heard = null;
   stopSound();
+  world.hear(null);
 }
 
 // The folds of a panel (views/ladder.js) and the fields in them. A redraw makes them anew, closed and empty: while the
@@ -207,6 +212,7 @@ const titleOf = (fold) => fold.querySelector("summary").textContent;
 let drawn = ""; // what the last redraw showed
 
 function render() {
+  restored = null; // the field is drawn anew: taking the old one away must not apply what stood in it
   const same = drawn === (drawn = `${state.at}/${state.panel}/${state.card?.fact}`);
   const opened = same ? foldsShown().filter((f) => f.open).map(titleOf) : [];
   const filled = same ? FOLD_FIELDS.map((id) => [id, $(id)?.value]) : [];
@@ -242,15 +248,19 @@ function render() {
   const sky = $("sky"); // behind the sheet
   if (sky) sky.innerHTML = flat ? picture(flat.name) : "";
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
+  const city = state.at === "list" && state.flats.some((f) => f.sample); // All flats shows it with a sample marked
+  if (state.at === null) marked = null; // the world is back at its first house
+  marked = flat?.sample ? flat.id : marked ?? state.flats.find((f) => f.sample)?.id;
   if (viewOf !== `${state.at}/${state.panel}`) {
     viewOf = `${state.at}/${state.panel}`;
-    view = "house";
+    view = city ? "city" : "house";
     paintViews();
     hush(); // the panel was closed, or another screen is open
   }
   markHeard();
-  if ($("views")) $("views").hidden = !flat?.sample;
-  if (!flat?.sample) drawNames([]);
+  if ($("views")) $("views").hidden = !flat?.sample && !city;
+  // A redraw of All flats keeps the names: the picture stands still and sends none again.
+  if (!flat?.sample && !(city && same)) drawNames([]);
   tellSheet();
   world.update(state); // last: it puts the colour of the sky back into theme-color
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
@@ -318,7 +328,24 @@ function keepTyping(next) {
   const typed = field && document.activeElement.value;
   update(next); // a pasted reply that was not read yet is kept by render()
   const input = field && $("pages").querySelector(`[data-field="${field}"]`);
-  if (input) input.value = typed;
+  if (input && input.value !== typed) {
+    input.value = typed;
+    restored = input;
+  }
+}
+
+// A figure put back by script sends no "change" unless more is typed: it is taken when the field is left, or on Enter.
+let restored = null;
+function takeRestored({ target }) {
+  if (target === restored) takeField(target);
+}
+function takeField(input) {
+  restored = null;
+  const { field, planSize } = input.dataset;
+  const next = planSize === undefined ? correct(state, state.at, field, input.value) : listedSize(state, state.at, input.value);
+  if (next !== state) return update(next);
+  render(); // the field shows the old figure again
+  say("That is not a number, so nothing changed.");
 }
 
 /** Each figure is shown as soon as it is there: a slow source never holds back the others. */
@@ -506,10 +533,14 @@ async function copyMessage(ref, fact) {
 }
 
 function add(text) {
-  $("q").value = ""; // the box is free for the next flat
-  goSays("Paste");
   const before = state.next;
-  update(addText(state, text));
+  const added = addText(state, text);
+  // Text the page refuses stays in the box, to be put right.
+  if (added.next !== before) {
+    $("q").value = ""; // the box is free for the next flat
+    goSays("Paste");
+  }
+  update(added);
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
   const code = state.next !== before && cardCode(openFlat().text ?? "");
   if (code) openLadder("genuine", code);
@@ -590,11 +621,14 @@ document.addEventListener("input", (event) => {
   if (event.target.id === "q") goSays(event.target.value.trim() ? "Go" : "Paste");
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && event.target.id === "all") askEveryFlat();
+  if (event.key !== "Enter") return;
+  if (event.target.id === "all") askEveryFlat();
+  else takeRestored(event);
 });
+document.addEventListener("focusout", takeRestored);
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
-  if (!button) return;
+  if (!button || button.closest?.("#agent-app")?.id === "agent-app") return; // as fromAssistant(), for presses
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
@@ -644,12 +678,7 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("change", (event) => {
   if (fromAssistant(event)) return;
-  const { field } = event.target.dataset ?? {};
-  if (!field) return;
-  const next = event.target.dataset.planSize === undefined ? correct(state, state.at, field, event.target.value) : listedSize(state, state.at, event.target.value);
-  if (next !== state) return update(next);
-  render(); // the field shows the old figure again
-  say("That is not a number, so nothing changed.");
+  if (event.target.dataset?.field) takeField(event.target);
 });
 
 // The actions of agents (agents/site-actions.js). A question goes the way of the buttons: it shows the consent

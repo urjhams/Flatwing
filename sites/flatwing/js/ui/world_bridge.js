@@ -88,6 +88,8 @@ export function createBridge({ canvas, meta, onLabels, load = () => import("../w
     update(next) { state = next; apply(); },
     /** The camera height: "flat", "house" or "city". */
     look(name) { world?.look(name); },
+    /** The wall that is heard: "yard", "street" or null. Its noise bars beat and the camera turns to it. */
+    hear(side) { world?.hear?.(side); },
     toggleNight() { night = !night; world?.setNight(night); },
     tap() { world?.faster(); },
     sheet(pixels) {
