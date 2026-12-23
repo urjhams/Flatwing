@@ -22,3 +22,13 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: the builder ran studio.py delegate
 - Commit: ea92eb2
 - Status: active
+
+## D-005 · 2026-12-23 · A later answer that is weaker or unclear never moves got, facts, open or the ranking; it is kept apart as a quote (flat.apart). An empty reply keeps nothing. An answer from a company's own check_unit counts as clear in any words.
+- Why: SPEC section 3 trust order site, card, message; the core lane's fixer and its test disagreed (CF-23), ruled by the lead on 23 December
+- Commit: 739b549
+- Status: active
+
+## D-006 · 2026-12-23 · Word rules and plan heuristics get at most two fix rounds per lane in checkpoint 1; what a third review still finds goes to PARKED.md with its input, not into more rules.
+- Why: Three lanes (core, plan reader) showed the same pattern on 23 December: each fix of a wording or shape rule brought one new regression; Quân's decision D1 puts the product page first
+- Commit: 739b549
+- Status: active
