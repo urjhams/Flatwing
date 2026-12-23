@@ -32,3 +32,8 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Three lanes (core, plan reader) showed the same pattern on 23 December: each fix of a wording or shape rule brought one new regression; Quân's decision D1 puts the product page first
 - Commit: 739b549
 - Status: active
+
+## D-007 · 2026-12-23 · A mixed offer (short stays through a booking site beside long stays with a viewing) is a question, not a hard sign. A commission is a hard sign only in the name of a company on the list in data/owners.json, otherwise a question.
+- Why: Quân's decision 2 of 23 December; the word rules in fit.js stay as they are except for these two
+- Commit: 85379db
+- Status: active

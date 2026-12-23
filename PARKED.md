@@ -47,3 +47,12 @@ Three tries are used: two rounds of word rules, then a fresh two-tier build with
 ## Official check
 
 - The one real model request was skipped on all three public sites: no `CONFORMANCE_OTARI_API_KEY`.
+
+## Checkpoint 1, left open after the review rounds (23 December)
+
+- **A visitor's own flat gets no rent comparison (BH-036).** `berlin.js` has no source for asking rents or the rent index by address, so the page says "The rent is not compared". Needed: a figure with source and date from the data lane.
+- **Commission field values that still raise a question:** "Provision: Nein Kaution: 1800 €", "Provision: Nein / Kaution: 3 Kaltmieten", "Provision: - Kaution: 1800 €", "Provision: k.A.", "Provision: nicht fällig". A "no" value must end before "/" or the next label. Two rounds of rule fixes are used (D-006).
+- **A mixed offer whose clause does not name the stay** ("Short stays are also possible, pay the deposit through Airbnb." beside a long stay with a viewing) is a question now, although the deposit may be meant for the long stay. A refusal in its own clause ("Long-term viewings, sadly, not possible") may read as mixed.
+- **Lindenhof answers "not known" for `ws-101` and for a padded `WS-101 `.** The fixture both sides share demands it. Quân decides whether the company's site should trim and ignore case.
+- **Partner sites, security lows:** the day's salt for the caller hashes sits in the same D1 database as the hashes; the owner page has no content security policy for `/`; `copy-runtime.mjs` copies whatever the kit checkout holds (no pinned commit).
+- **Core, from the last review:** once a clear reply is pasted for pets, viewings or floor, the page no longer offers to ask the company's site; dates such as "am 8. Jan. um 15 Uhr" or "8.1. ab 15 Uhr" still count as unclear.
