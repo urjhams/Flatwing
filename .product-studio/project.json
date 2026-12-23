@@ -3,7 +3,7 @@
   "project": {
     "name": "Flatwing",
     "created_at": "2026-12-23T13:00:13+00:00",
-    "updated_at": "2026-12-23T13:37:34+00:00"
+    "updated_at": "2026-12-23T19:39:51+00:00"
   },
   "state": "event",
   "audit": {
@@ -15,7 +15,7 @@
       "gates": {
         "test_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
         "smoke_cmd": "node --test \"sites/**/*.test.mjs\"",
-        "setup_cmd": "npm ci --prefix packages/plan-reader --no-audit --no-fund"
+        "setup_cmd": "npm ci --prefix packages/plan-reader --no-audit --no-fund && { [ ! -f sites/flatwing/package-lock.json ] || npm ci --prefix sites/flatwing --no-audit --no-fund; }"
       },
       "review": {
         "mutation": "required",
@@ -25,7 +25,8 @@
           "security",
           "taste",
           "tests"
-        ]
+        ],
+        "fixer_rounds": 3
       },
       "merge": {
         "max_diff_lines": 800
@@ -68,6 +69,9 @@
           "www.berlin.de",
           "download.geofabrik.de"
         ]
+      },
+      "testing": {
+        "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\""
       }
     }
   },
@@ -90,7 +94,7 @@
         "taste",
         "tests"
       ],
-      "fixer_rounds": 2,
+      "fixer_rounds": 3,
       "timing": "checkpoint",
       "leaf_doubt": "next_slice",
       "mutation": "required",
@@ -99,7 +103,7 @@
       "ui_proof": "off"
     },
     "testing": {
-      "fast_cmd": "",
+      "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\"",
       "e2e_trigger": []
     },
     "lead": {
@@ -120,7 +124,7 @@
       "format_cmd": "",
       "smoke_cmd": "node --test \"sites/**/*.test.mjs\"",
       "live_cmd": "",
-      "setup_cmd": "npm ci --prefix packages/plan-reader --no-audit --no-fund",
+      "setup_cmd": "npm ci --prefix packages/plan-reader --no-audit --no-fund && { [ ! -f sites/flatwing/package-lock.json ] || npm ci --prefix sites/flatwing --no-audit --no-fund; }",
       "citations": "off"
     },
     "merge": {
