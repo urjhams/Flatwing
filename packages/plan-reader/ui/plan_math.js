@@ -110,6 +110,22 @@ export function without(flat, gone) {
 }
 
 /**
+ * Which rooms stay left out when the same picture is read again, with another size: those that lie mostly on rooms left out before.
+ * The place in the picture tells, because metres and numbers can change with the size, and a room can be cut or run together with
+ * the next. Empty when it would be all of them, because one room always counts.
+ */
+export function stillOut(before, gone, now) {
+  const inPicture = ({ px }, rooms) => rooms.flatMap((r) => r.floor).map((r) => r.map((v, k) => v * px.ppm + (k % 2 ? px.cy : px.cx)));
+  const left = inPicture(before, before.rooms.filter((r) => gone.has(r.id)));
+  const shared = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const out = now.rooms.filter((r) => {
+    const floor = inPicture(now, [r]);
+    return floor.reduce((s, a) => s + left.reduce((t, b) => t + shared(a, b), 0), 0) > 0.5 * floor.reduce((s, a) => s + area(a), 0);
+  });
+  return new Set(out.length < now.rooms.length ? out.map((r) => r.id) : []);
+}
+
+/**
  * Puts a room together that the reader cut in two. In a grainy photo a crumb on one wall and a crumb on the wall across look like
  * the two ends of a wall with a wide door. A real opening of that width has a wall that runs up to it on both sides, so one that
  * starts flat on a crossing wall is none. There must be bare paper in it: on curled paper a real wall can break up for the reader, and

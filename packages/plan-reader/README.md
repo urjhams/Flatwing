@@ -16,4 +16,13 @@ A scale bar counts only with stretches of equal length, and one stretch is taken
 
 **Limits.** Walls drawn as thin lines and slanted walls can run two rooms together. A stairwell in the drawing counts as a room. Flats on two levels are refused. Photos need the four corners.
 
-Tests: `node --test tests/*.test.mjs`
+## The plan step for a page
+
+`ui/plan_step.js` is the whole step as one component: choose a picture, set four corners on a photo with a magnifier above the finger, read, tap a stairwell away. `ui/plan_step.css` belongs to it. `demo/index.html` shows it, also at https://flatwing-spike.pages.dev/plan-reader/demo/ while the spike sites are up.
+
+```js
+import { mountPlanStep } from "./ui/plan_step.js";
+mountPlanStep(container, { size: 78, onFlat: (flat) => {} });
+```
+
+Tests: `npm install && npm test`. The one package, jpeg-js, is needed only by the tests.

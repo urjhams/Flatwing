@@ -1,6 +1,6 @@
 // The plan step: a picture in, a flat in metres out. Everything happens in the page, nothing is sent. The look is in plan_step.css.
 import { guessCorners, mountCorners } from "./corners.js";
-import { fromCamera, readPicture, total, without } from "./plan_math.js";
+import { fromCamera, readPicture, stillOut, total, without } from "./plan_math.js";
 
 const MOST = 1100; // the longest side of the picture that is read, as in flatten()
 const MAX_BYTES = 30e6;
@@ -43,6 +43,7 @@ const pixels = (c) => c.getContext("2d").getImageData(0, 0, c.width, c.height);
  */
 export function mountPlanStep(container, { size, onFlat } = {}) {
   let picture = null, kind = null, corners = null, desk = null, shot = false, flat = null, gone = new Set(), ms = 0, note = "", busy = false, turn = 0, tool = null, watch = null;
+  let last = null; // the last good reading. When the same picture is read again, the rooms tapped away stay away
   const top = h("div"), bottom = h("div"), head = h("div", { className: "ps-head" }), kinds = h("div", { className: "ps-kinds", role: "group", "aria-label": "What is in the picture?" });
   const stage = h("div", { className: "ps-stage" }), acts = h("div", { className: "ps-acts" }), stop = h("p", { className: "ps-stop", role: "alert", hidden: true }), stay = h("p", { className: "ps-stay" });
   stay.innerHTML = LOCK; stay.append("The picture stays on this device.");
@@ -151,7 +152,9 @@ export function mountPlanStep(container, { size, onFlat } = {}) {
     const got = work();
     busy = false;
     if (typeof got === "string") { forget(); showPicture(); return refuse(got); }
-    flat = got; gone = new Set();
+    const how = String([kind, kind === "photo" ? corners : ""]);
+    gone = last?.picture === picture && last.how === how ? stillOut(last.flat, last.gone, got) : new Set();
+    flat = got; last = { picture, how, flat, gone };
     showFlat(); focus(); tell();
   }
 
