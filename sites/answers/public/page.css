@@ -25,3 +25,5 @@ h1+.en{margin-top:8px}
 .code{font-size:34px;font-weight:700;text-align:center;background:rgba(255,181,46,.24);border-radius:18px;padding:12px 0}
 .address{overflow-wrap:anywhere;user-select:all;background:rgba(112,116,130,.14);border-radius:17px;padding:11px 15px}
 :focus-visible{outline:3px solid #ffb52e;outline-offset:2px}
+/* Once the card is made or deleted, the how-to lines are done; what is stored stays. */
+#form[hidden]~.about .how{display:none}
