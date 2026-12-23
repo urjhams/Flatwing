@@ -10,24 +10,54 @@
 <script type="module" src="site.js"></script>
 </head>
 <body>
-<h1>Lindenhof Homes</h1>
-<p><strong>Lindenhof Homes and its flats are invented for a demo.</strong></p>
-<h2>Our flats</h2>
-<h3>Flat WS-101</h3>
-<ul>
-  <li>Building: LH-1</li>
-  <li>Floor: 2</li>
-  <li>Bedroom: to the street</li>
-  <li>Pets: one cat is fine, ask us before you bring a dog</li>
-  <li>Viewings: Thursday 7 January 17:30, Saturday 9 January 11:00</li>
-</ul>
-<h2>Book a viewing (demo, nothing real happens)</h2>
-<form id="booking">
-  <label>Flat <select name="ref"><option>WS-101</option></select></label>
-  <label>Time <select name="slot"><option>Thursday 7 January 17:30</option><option>Saturday 9 January 11:00</option></select></label>
-  <button>Book a viewing</button>
-</form>
-<p id="booking-result" role="status"></p>
+<header class="opening">
+  <div class="opening-words">
+    <nav aria-label="On this page">
+      <a href="#flats">Our flats</a>
+      <a href="#viewing">Book a viewing</a>
+      <a href="#assistant">Ask us</a>
+    </nav>
+    <h1>Lindenhof Homes</h1>
+    <p class="notice"><strong>Lindenhof Homes and its flats are invented for a demo.</strong></p>
+  </div>
+  <!-- A drawn house front, cropped on purpose: it shows no real building and no number of floors. -->
+  <svg class="house-front" aria-hidden="true" focusable="false">
+    <defs>
+      <pattern id="windows" width="112" height="148" patternUnits="userSpaceOnUse">
+        <rect class="wall" width="112" height="148"/>
+        <rect class="frame" x="28" y="20" width="56" height="92"/>
+        <path class="glass" d="M33 25h21v24H33zM58 25h21v24H58zM33 53h21v54H33zM58 53h21v54H58z"/>
+        <rect class="sill" x="22" y="112" width="68" height="7"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#windows)"/>
+  </svg>
+</header>
+<main>
+<div class="offer">
+  <section id="flats" class="flats" aria-labelledby="flats-heading">
+    <h2 id="flats-heading">Our flats</h2>
+    <article class="flat">
+      <h3>Flat WS-101</h3>
+      <ul>
+        <li><span class="fact">Building:</span> <span>LH-1</span></li>
+        <li><span class="fact">Floor:</span> <span>2</span></li>
+        <li><span class="fact">Bedroom:</span> <span>to the street</span></li>
+        <li><span class="fact">Pets:</span> <span>one cat is fine, ask us before you bring a dog</span></li>
+        <li><span class="fact">Viewings:</span> <span>Thursday 7 January 17:30, Saturday 9 January 11:00</span></li>
+      </ul>
+    </article>
+  </section>
+  <section id="viewing" class="viewing" aria-labelledby="viewing-heading">
+    <h2 id="viewing-heading">Book a viewing <span class="demo">(demo, nothing real happens)</span></h2>
+    <form id="booking">
+      <label>Flat <select name="ref"><option>WS-101</option></select></label>
+      <label>Time <select name="slot"><option>Thursday 7 January 17:30</option><option>Saturday 9 January 11:00</option></select></label>
+      <button>Book a viewing</button>
+    </form>
+    <p id="booking-result" role="status"></p>
+  </section>
+</div>
 <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
   <h2 id="assistant-heading">Ask Lindenhof Homes</h2>
   <p>The assistant says whether we manage a flat, and books a demo viewing after you confirm.</p>
@@ -42,5 +72,6 @@
     <div data-ns-slot="settings"></div>
   </div>
 </section>
+</main>
 </body>
 </html>
