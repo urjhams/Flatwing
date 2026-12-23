@@ -18,7 +18,11 @@ export function start({ document, location, fetch }) {
   const answers = {};
   let busy = false;
 
-  const number = () => $('listing').value.replace(/\s/g, '');
+  // Spaces between digits are grouping. Any other inner space may part a label from the number: then it is refused.
+  const number = () => {
+    const typed = $('listing').value.trim();
+    return /^[\d\s]+$/.test(typed) ? typed.replace(/\s/g, '') : typed;
+  };
   const update = () => {
     $('make').disabled = busy || !$('share').checked || !Object.keys(answers).length || !(card || LISTING.test(number()));
   };

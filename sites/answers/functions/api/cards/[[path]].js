@@ -28,6 +28,14 @@ function newCode() {
   return 'FW-' + out;
 }
 
+// One IPv6 line usually holds a whole /64, so the /64 counts as one address. IPv4, also written as IPv6, stays as it is.
+function caller(ip) {
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [head, tail] = ip.split('::').map((part) => (part ? part.split(':') : []));
+  const groups = tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head;
+  return Array.from({ length: 4 }, (_, i) => parseInt(groups[i] ?? '0', 16).toString(16)).join(':');
+}
+
 // Counts this call and says whether the address is over today's limit. Older days are deleted.
 async function overLimit(request, db, kind) {
   const day = new Date().toISOString().slice(0, 10);
@@ -38,7 +46,7 @@ async function overLimit(request, db, kind) {
     await db.prepare('DELETE FROM hits WHERE day < ?').bind(day).run();
   }
   const today = await db.prepare('SELECT salt FROM salts WHERE day = ?').bind(day).first('salt');
-  const who = await sha256(today + (request.headers.get('CF-Connecting-IP') ?? ''));
+  const who = await sha256(today + caller(request.headers.get('CF-Connecting-IP') ?? ''));
   const count = await db.prepare('INSERT INTO hits (day, who, kind, n) VALUES (?, ?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1 RETURNING n')
     .bind(day, who, kind).first('n');
   return count > PER_DAY[kind];
@@ -83,7 +91,8 @@ async function create(request, db) {
   const insert = db.prepare('INSERT OR IGNORE INTO cards (code, listing, answers, consent_version, consent_time, expires, key_hash) VALUES (?, ?, ?, ?, ?, ?, ?)');
   for (let i = 0; i < 5; i++) { // a taken code is drawn again
     const code = newCode();
-    const { meta } = await insert.bind(code, listing, JSON.stringify(answers), CONSENT_VERSION, time, expires, keyHash).run();
+    // Stored and compared in capitals: a phone capitalises the first letter only.
+    const { meta } = await insert.bind(code, listing.toUpperCase(), JSON.stringify(answers), CONSENT_VERSION, time, expires, keyHash).run();
     if (meta.changes === 1) {
       // After # the key never reaches a server log.
       const private_address = `${new URL(request.url).origin}/#code=${code}&key=${key}`;
@@ -118,14 +127,14 @@ async function changeOrDelete(request, db, code) {
 async function read(request, params, db) {
   const share = (data, status) => reply(data, status, { 'Access-Control-Allow-Origin': '*' });
   if (await overLimit(request, db, 'read')) return share({ error: 'Too many cards read from this address today. Please try again tomorrow.' }, 429);
-  const code = params.get('code') ?? '';
+  const code = (params.get('code') ?? '').trim().toUpperCase(); // as typed from a chat
   const ref = params.get('ref') ?? '';
   // What is no listing number is not repeated.
   if (!LISTING.test(ref)) return share({ error: 'Please give the listing number only.' }, 400);
   const card = await db.prepare('SELECT listing, answers, consent_time FROM cards WHERE code = ? AND expires > ?')
     .bind(code, new Date().toISOString()).first();
   if (!card) return share({ ref, known: false });
-  if (card.listing !== ref) return share({ ref, other_listing: true });
+  if (card.listing !== ref.toUpperCase()) return share({ ref, other_listing: true });
   // consent_time is the time of the last change, so it dates the answers.
   return share({ ref, known: true, answers: JSON.parse(card.answers), as_of: card.consent_time, by: 'card' });
 }
