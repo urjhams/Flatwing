@@ -3,7 +3,7 @@
   "project": {
     "name": "Flatwing",
     "created_at": "2026-12-23T13:00:13+00:00",
-    "updated_at": "2026-12-23T13:32:34+00:00"
+    "updated_at": "2026-12-23T13:37:34+00:00"
   },
   "state": "event",
   "audit": {
@@ -13,7 +13,9 @@
   "overrides": {
     "profile": {
       "gates": {
-        "test_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\""
+        "test_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
+        "smoke_cmd": "node --test \"sites/**/*.test.mjs\"",
+        "setup_cmd": "npm ci --prefix packages/plan-reader --no-audit --no-fund"
       },
       "review": {
         "mutation": "required",
@@ -42,6 +44,25 @@
           "dash.cloudflare.com",
           "pages.dev",
           "workers.dev",
+          "gdi.berlin.de",
+          "v6.bvg.transport.rest",
+          "www.berlin.de",
+          "download.geofabrik.de"
+        ]
+      },
+      "isolation": {
+        "allowed_domains": [
+          "github.com",
+          "api.github.com",
+          "developer.apple.com",
+          "appstoreconnect.apple.com",
+          "registry.npmjs.org",
+          "api.cloudflare.com",
+          "dash.cloudflare.com",
+          "pages.dev",
+          "*.pages.dev",
+          "workers.dev",
+          "*.workers.dev",
           "gdi.berlin.de",
           "v6.bvg.transport.rest",
           "www.berlin.de",
@@ -97,9 +118,9 @@
       "build_cmd": "",
       "test_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
       "format_cmd": "",
-      "smoke_cmd": "",
+      "smoke_cmd": "node --test \"sites/**/*.test.mjs\"",
       "live_cmd": "",
-      "setup_cmd": "",
+      "setup_cmd": "npm ci --prefix packages/plan-reader --no-audit --no-fund",
       "citations": "off"
     },
     "merge": {
@@ -230,7 +251,17 @@
         "api.github.com",
         "developer.apple.com",
         "appstoreconnect.apple.com",
-        "registry.npmjs.org"
+        "registry.npmjs.org",
+        "api.cloudflare.com",
+        "dash.cloudflare.com",
+        "pages.dev",
+        "*.pages.dev",
+        "workers.dev",
+        "*.workers.dev",
+        "gdi.berlin.de",
+        "v6.bvg.transport.rest",
+        "www.berlin.de",
+        "download.geofabrik.de"
       ],
       "private_guard": "prose"
     },
