@@ -44,6 +44,7 @@ async function overLimit(request, db, kind) {
   if (meta.changes === 1) { // the first call of the day
     await db.prepare('DELETE FROM salts WHERE day < ?').bind(day).run();
     await db.prepare('DELETE FROM hits WHERE day < ?').bind(day).run();
+    await db.prepare('DELETE FROM cards WHERE expires <= ?').bind(new Date().toISOString()).run();
   }
   const today = await db.prepare('SELECT salt FROM salts WHERE day = ?').bind(day).first('salt');
   const who = await sha256(today + caller(request.headers.get('CF-Connecting-IP') ?? ''));
