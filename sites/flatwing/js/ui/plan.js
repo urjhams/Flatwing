@@ -10,6 +10,31 @@ export const PLAN_CSS = `${PLAN_READER}ui/plan_step.css`;
 
 const NOT_LOADED = "The floor plan step could not be loaded. Reload the page to try again.";
 
+// The pictures that must be shown with a credit, by the SHA-256 of the file: a file's name alone proves nothing.
+const CREDITS = {
+  // tests/fixtures/plans/p2.jpg, the demo's plan. Its licence asks for the author, the licence and the change.
+  "6ac716cfaf38efa531512016c0b57a25898d38a58ee94b3aa3824b19ebb716ab": `<p class="src">Grundriss Plattenbau P2 by <a href="https://commons.wikimedia.org/wiki/File:Grundriss_Plattenbau_P2.JPG" target="_blank" rel="noopener">Martin Püschel, Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Enlarged from the original.</p>`,
+};
+
+/** The credit of a chosen picture, or "" when none is known for it. */
+async function creditOf(file) {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return CREDITS[[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")] ?? "";
+}
+
+/** Shows the credit under the plan step, in the place the step leaves for the page. The picture chosen last counts. */
+function creditUnder(step) {
+  for (const type of ["change", "drop"]) {
+    step.element.addEventListener?.(type, async (event) => {
+      const file = event.target.files?.[0] ?? event.dataTransfer?.files?.[0];
+      if (!file) return;
+      step.picked = file;
+      const credit = await creditOf(file).catch(() => "");
+      if (step.picked === file && step.mounted?.bottom) step.mounted.bottom.innerHTML = credit;
+    });
+  }
+}
+
 /**
  * One plan step for each flat, in an element of its own that outlives the redraws of the page.
  * load: () => the plan step's module. box: () => a new element. onFlat: (flatId, reading or null).
@@ -29,6 +54,7 @@ export function createStep({ load, box, onFlat }) {
         // The rooms tapped away go along: the drawing still counts them when it numbers its rooms.
         const told = (reading, about) => onFlat(flat.id, about?.gone?.length && reading ? { ...reading, gone: about.gone } : reading ?? null);
         step.mounted = mountPlanStep(step.element, { size: flat.size, onFlat: told });
+        creditUnder(step);
       } catch {
         step.element.textContent = NOT_LOADED;
       }
@@ -151,12 +177,12 @@ export function planView(state, flatId) {
   return `<div class="edge">${rooms}${sleep}${street}${note && `<p>${note}</p>`}</div>${hint}`;
 }
 
-const OWNER = "<h3>What only the owner knows</h3>"; // views/owner.js
+const LEAD = /<div class="lead">[\s\S]*?<\/div>/; // the headline of views/flat.js, it holds no other div
 
 /** The flat page with the place for the plan step while the tile "Add plan" (views/city.js) is open. */
 export function withPlan(html, state) {
   const flat = state.flats.find((f) => f.id === state.at);
   const open = state.panel === "rooms";
   const panel = open ? `<div class="pan"><header><b>Floor plan</b><button class="lnk" data-action="open" data-id="${flat.id}">Close</button></header><div id="planstep"></div>${planView(state, flat.id)}</div>` : "";
-  return html.replace(OWNER, () => panel + OWNER);
+  return open ? html.replace(LEAD, () => panel) : html;
 }

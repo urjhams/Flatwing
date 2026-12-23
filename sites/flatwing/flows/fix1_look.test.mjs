@@ -35,7 +35,7 @@ test("an open fact's panel stands in the headline's place, above the tiles, as i
 
 // BH-003
 test("every city tile carries its whole source and date, and the style lets that line wrap", () => {
-  const lines = [...view(null).matchAll(/<small class="src">([^<]*)<\/small>/g)].map((m) => m[1]);
+  const lines = [...view(null).matchAll(/<small class="src">(.*?)<\/small>/g)].map((m) => m[1].replace(/<\/?span>/g, ""));
   assert.deepEqual(lines, ["Noise map, 2022", "Our calculation, 22 Dec 2026", "VBB timetable, 22 Dec 2026", "OpenStreetMap, 22 Dec 2026",
     "Kita register, 22 Dec 2026", "Police Berlin, 2025", "OSM, 22 Dec 2026", "Averages, 2024/25"]);
   const src = declared(".tile .src");

@@ -107,10 +107,20 @@ const bedroom = (flat) => flat.facts.night_db?.value;
 // The rooms a flat is let with: the kitchen counts here as in the reference, a hall or a bath does not.
 const roomCount = (plan) => plan.rooms.filter((r) => !/hall|flur|diele|bath|bad|toilet|wc/i.test(r.name ?? "")).length;
 
-/** The two walls of the house as cards, without sound. The bedroom is named only when an answer gave its side. */
+/** The two walls of the house as cards, each with its sound button. The bedroom is named only when an answer gave its side. */
 function walls(flat, { quiet, loud }) {
-  const card = (name, db) => `<div class="wall${bedroom(flat) === db ? " on" : ""}"><span>${name} wall</span><b>${db}<small> dB</small></b><em>${bedroom(flat) === db ? "bedroom" : "at night"}</em></div>`;
-  return `<div class="side">${card(flat.sample ? "Yard" : "Quiet", quiet)}${card(flat.sample ? "Street" : "Loud", loud)}</div>`;
+  // The button lies over its whole card, as in the prototype. Its action is wired in dom.js.
+  const card = (id, name, db) => `<div class="wall${bedroom(flat) === db ? " on" : ""}"><span>${name} wall</span><b>${db}<small> dB</small></b><em>${bedroom(flat) === db ? "bedroom" : "at night"}</em><button data-action="listen" data-id="${id}" data-db="${db}" aria-pressed="false" aria-label="Listen to the ${name.toLowerCase()} side, ${db} dB">${icon("play")}</button></div>`;
+  return `<div class="side">${card("yard", flat.sample ? "Yard" : "Quiet", quiet)}${card("street", flat.sample ? "Street" : "Loud", loud)}</div>`;
+}
+
+/** The shops around the flat, the nearest first. A sample's are those of its map (sample_places.js). */
+function shopRows(flat, known) {
+  const mapped = flat.sample ? PLACES[flat.id]?.shops : undefined;
+  // The shop the tile names keeps the tile's figure, so that the two never differ.
+  const all = mapped ? mapped.map(([name, east, north]) => ({ name, metres: known.find((s) => s.name === name)?.metres ?? Math.round(Math.hypot(east, north)) })) : [...known];
+  const rows = all.sort((a, b) => a.metres - b.metres).slice(0, 4);
+  return `<div class="near">${rows.map((s) => `<div><span>${esc(s.name)}</span><b>${s.metres} m</b></div>`).join("")}</div>`;
 }
 
 /** The way to Alex as a line of stops. Only a sample's stops are known (sample_places.js); else the lines and the end. */
@@ -131,14 +141,14 @@ function tripLine(flat, { minutes, lines = [] }) {
 // [id, name, the key of its figure, the short name of its source, its icon, the figure on the tile, the label under it, the panel]
 const TILES = [
   ["night", "Night noise", "noise", "Noise map", "moon", (v, city, flat) => (bedroom(flat) === undefined ? `${v.quiet} or ${v.loud} dB` : `${bedroom(flat)} dB`), (city, flat) => (bedroom(flat) === undefined ? "at night" : "bedroom"),
-    (city, flat) => shown(city.noise, (v) => walls(flat, v) + line("Calculated by the city for each wall, at night, outside."))],
+    (city, flat) => shown(city.noise, (v) => walls(flat, v) + line("Calculated by the city for each wall, at night, outside. The sound is generated, the difference in loudness is true."))],
   ["sun", "Sun", "sun", "Our calculation", "sun", (v) => `${v.street} h`, () => "street side",
     (city) => shown(city.sun, (v) => line(`<b>Street side: ${v.street} h</b>`) + line(`<b>Yard side: ${v.yard} h</b>`))],
   ["rooms"], // the plan step, not a figure of the city (plan.js)
   ["work", "To Alex", "commute", "VBB timetable", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),
     (city, flat) => shown(city.commute, (v) => tripLine(flat, v) + line(`<b>${v.minutes} min to Alexanderplatz</b>, on a Tuesday at 08:30.`) + (v.lines?.length ? line(`Lines: ${esc(v.lines.join(", "))}.`) : ""))],
   ["food", "Groceries", "shops", "OpenStreetMap", "cart", (v) => v[0] && `${v[0].metres} m`, (city) => city.shops?.value?.[0]?.name ?? "next shop",
-    (city) => shown(city.shops, (v) => v.map((s) => line(`<b>${esc(s.name)}: ${s.metres} m</b>, straight line.`)).join(""))],
+    (city, flat) => shown(city.shops, (v) => shopRows(flat, v) + line("In a straight line."))],
   ["kids", "Kitas", "kitas", "Kita register", "child", (v) => `${v} ${v === 1 ? "Kita" : "Kitas"}`, () => "within 500 m",
     (city) => shown(city.kitas, (v) => line(`<b>${v} Kitas within 500 m</b>`)) + shown(city.school, (v) => line(`Primary school of the catchment: <b>${esc(v.name)}, ${v.metres} m</b>`))],
   ["safety", "Safety", "crime", "Police Berlin", "shield", (v, city) => againstBerlin(city), () => "Berlin's rate",
@@ -166,8 +176,9 @@ function tile(flat, city, open, [id, name, key, short, glyph, text, under]) {
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
   // The monthly cost is worked out, not read: its short line says from what (moneyOf).
-  const from = found && !waits ? (short ? `${short}, ${esc(brief(figure.date))}` : figure.short) : "";
-  return `<button class="tile${waits ? " wait" : ""}" data-action="panel" data-id="${id}" aria-pressed="${open === id}" aria-label="${name}: ${esc(value)}, ${label}${from ? `, ${from}` : ""}">${icon(glyph)}<b${value.includes(" or ") ? ' class="two"' : ""}>${esc(value)}</b><em>${label}</em>${from ? `<small class="src">${from}</small>` : ""}</button>`;
+  const [source, date] = !found || waits ? [""] : short ? [short, esc(brief(figure.date))] : [figure.short];
+  const from = date ? `${source}, ${date}` : source;
+  return `<button class="tile${waits ? " wait" : ""}" data-action="panel" data-id="${id}" aria-pressed="${open === id}" aria-label="${name}: ${esc(value)}, ${label}${from ? `, ${from}` : ""}">${icon(glyph)}<b${value.includes(" or ") ? ' class="two"' : ""}>${esc(value)}</b><em>${label}</em>${from ? `<small class="src">${date ? `${source}, <span>${date}</span>` : source}</small>` : ""}</button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
