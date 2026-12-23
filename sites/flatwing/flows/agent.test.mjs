@@ -26,7 +26,7 @@ const json = (path) => JSON.parse(read(path));
 // SPEC section 4: action and effect. read_floor_plan is P1 and may come later.
 const EFFECTS = {
   get_comparison: "read", show_on_map: "read", add_listing: "write", set_demand: "write", ask_owner: "irreversible",
-  check_listing: "read", write_message: "read", ask_all: "irreversible", note_reply: "write", address_facts: "read",
+  check_listing: "read", write_message: "read", ask_all: "irreversible", note_reply: "irreversible", address_facts: "read",
 };
 
 async function registered(path) {

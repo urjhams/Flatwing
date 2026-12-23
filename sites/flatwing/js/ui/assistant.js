@@ -32,8 +32,9 @@ export class AssistantMount {
   static GREETING = "Ask me about your flats: which one comes first and why, what the city knows, or what to write to an owner.";
 
   /**
-   * The confirmation dialog's words for each irreversible action. Neither action sends anything by itself: where a
-   * company can be asked, the page then shows its own consent card.
+   * The confirmation dialog's words for each irreversible action. None sends anything by itself: where a company can
+   * be asked, the page then shows its own consent card. note_reply is here because an agent supplies the reply, and
+   * only the visitor knows whether an owner wrote it.
    */
   static DIALOGS = {
     ask_owner: {
@@ -47,6 +48,12 @@ export class AssistantMount {
       sentence: "The page opens this question for every flat. If a company can be asked, you see what would be sent and decide there.",
       confirm: "Open the questions",
       decline: "Don't ask",
+    },
+    note_reply: {
+      title: "Is this the owner's reply?",
+      sentence: "Confirm only if the owner wrote these words to you. A clear answer changes your ranking.",
+      confirm: "Note the reply",
+      decline: "Don't note it",
     },
   };
 
@@ -103,11 +110,13 @@ export class AssistantMount {
   static async useKey(key) {
     if (!key) return "Paste your key first.";
     await AssistantMount.booting;
-    // The kit knows each provider by the start of its key. A key goes to its own provider only.
+    // The kit knows each provider by the start of its key. A key goes to its own provider only, so without the
+    // kit's list nothing is kept: the runtime would send a key with no router to its default one.
     const kit = await import(new URL("runtime/ui.js", SITE).href).catch(() => null);
-    const provider = kit?.providerForApiKey(key);
-    if (kit && !provider) return "I can't tell which provider this key is from. Nothing was saved.";
-    const setup = { key, model: provider?.model ?? "", router: provider?.router ?? "" };
+    if (!kit) return "The assistant could not load, so your key was not saved.";
+    const provider = kit.providerForApiKey(key);
+    if (!provider) return "I can't tell which provider this key is from. Nothing was saved.";
+    const setup = { key, model: provider.model, router: provider.router };
     try {
       for (const [name, item] of Object.entries(TAB)) sessionStorage.setItem(item, setup[name]);
     } catch {
@@ -284,7 +293,10 @@ export class AssistantMount {
       return { Question: question, Flats: flats.map((flat) => flat.name).join(", ") };
     }
     const flat = flats.find((one) => one.id === args.flat);
-    return flat ? { Question: question, Flat: flat.name } : { refusal: "There is no such flat on the page. Read the flats with get_comparison." };
+    if (!flat) return { refusal: "There is no such flat on the page. Read the flats with get_comparison." };
+    const details = { Question: question, Flat: flat.name };
+    if (action !== "note_reply") return details;
+    return typeof args.reply === "string" ? { ...details, Reply: args.reply } : { refusal: "Give the reply, word for word." };
   }
 
   /**

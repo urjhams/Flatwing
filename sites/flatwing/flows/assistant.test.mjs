@@ -30,10 +30,13 @@ const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, pro
 let visits = 0;
 const loads = [];
 const STAND_IN = "data:text/javascript,export const boot = (...args) => globalThis.__boot(...args);";
+// A key is kept only when the kit's list names its provider.
+const STAND_IN_UI = 'data:text/javascript,export const providerForApiKey = (key) => key.startsWith("otk_") ? { router: "https://api.otari.ai/api/v1", model: "a-model" } : null;';
 registerHooks({
   resolve(specifier, context, next) {
     if (specifier.includes("runtime/")) loads.push(specifier);
     if (specifier.endsWith("runtime/index.js")) return { url: STAND_IN, shortCircuit: true };
+    if (specifier.endsWith("runtime/ui.js")) return { url: STAND_IN_UI, shortCircuit: true };
     const found = next(specifier, context);
     // Each visit gets its own assistant, as a fresh page does.
     return specifier.endsWith("/assistant.js") ? { ...found, url: `${found.url}?visit=${visits}` } : found;
@@ -312,10 +315,10 @@ registerActions({ register: (a) => a.effect === "irreversible" && irreversible.p
 
 // BH-028
 test("every irreversible page action is confirmed in a dialog with the visitor's words", async (t) => {
-  assert.deepEqual(irreversible, ["ask_owner", "ask_all"]);
+  assert.deepEqual(irreversible, ["ask_owner", "ask_all", "note_reply"]);
   const page = await visit(t, { stored: true });
   assert.equal(page.runtime.boots.length, 1, "the runtime is loaded");
-  const args = { ask_owner: { flat: "kreuzberg", fact: "pets" }, ask_all: { fact: "pets" } };
+  const args = { ask_owner: { flat: "kreuzberg", fact: "pets" }, ask_all: { fact: "pets" }, note_reply: { flat: "kreuzberg", fact: "pets", reply: "ja" } };
   for (const action of irreversible) {
     for (const yes of [true, false]) {
       let settled = false;

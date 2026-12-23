@@ -139,7 +139,7 @@ const ACTIONS = [
     input({ flat: FLAT, question: text(`One of ${FACTS.join(", ")}, or the visitor's own question in German.`) }), writeMessage],
   ["ask_all", "irreversible", "Ask about one fact for all flats. Where a company can be asked, the visitor sees a consent card first. Returns the answers the page already has, and a German message for each other flat.",
     input({ fact: FACT }), askEvery],
-  ["note_reply", "write", "Read the reply an owner sent to the visitor. A clear answer goes into the ranking with its quote. An unclear one changes nothing.",
+  ["note_reply", "irreversible", "Read the reply an owner sent to the visitor. The visitor sees the reply and confirms it first. A clear answer goes into the ranking with its quote. An unclear one changes nothing.",
     input({ flat: FLAT, fact: text(`The question that was asked: one of ${FACTS.join(", ")}.`), reply: text("The reply, word for word.") }), noteReply],
 ];
 
