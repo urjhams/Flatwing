@@ -1,22 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import jpeg from "jpeg-js";
 import { readPng } from "./png.mjs";
 import { fakeBrowser } from "./fake_dom.mjs";
 import { flatten } from "../flatten.js";
-import { clearEdge, squareCorners } from "../square.js";
 import * as math from "../ui/plan_math.js";
 import { mountPlanStep } from "../ui/plan_step.js";
+import { at, isSlanted, photoOf, photos, plans } from "./slanted_shared.mjs";
 
 // When walls that should be parallel still lean by more than 1 degree after the correction, the areas would be wrong, so none are
 // shown. The check is isSlanted(flattenedPicture), exported by ui/plan_math.js. The reading function says { no: "slanted" }.
 const SENTENCE = "The picture is still slanted. Move the corners.";
-const at = (p) => new URL(`../fixtures/${p}`, import.meta.url), json = (p) => JSON.parse(readFileSync(at(p), "utf8"));
-const plans = json("plans/truth.json"), photos = json("photos/photos.json");
-const photoOf = (name) => jpeg.decode(readFileSync(at(`photos/${name}.jpg`)), { useTArray: true });
-const isSlanted = (image) => { assert.equal(typeof math.isSlanted, "function", "isSlanted() in ui/plan_math.js is not built"); return math.isSlanted(image); };
-
 /** A scan seen at a slant: the two walls that far apart at the sides (or top and bottom) each lean by `degrees`, towards each other. */
 function keystone(image, axis, degrees) {
   const { width: w, height: h, data } = image;
@@ -38,23 +31,6 @@ for (const name of Object.keys(plans)) test(`walls that are parallel within a fr
 for (const name of Object.keys(plans)) test(`walls that lean towards each other by 2 degrees each are slanted: ${name}`, () => {
   const image = readPng(at(`plans/${name}.png`));
   for (const axis of [0, 1]) assert.equal(isSlanted(keystone(image, axis, 2)), true, axis ? "the walls from left to right" : "the walls from top to bottom");
-});
-
-// BH-044
-test("flat sheets with exact corners, and with careless corners after the correction, give areas and no sentence", () => {
-  // the same seeded offsets as careless.test.mjs: up to 60 px in a photo 1200 px wide
-  let seed = 11; const off = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 120;
-  for (const [name, p] of Object.entries(photos)) {
-    const careless = p.corners.map(([x, y]) => [x + off(), y + off()]); // drawn for every photo, so that each one keeps its offsets
-    if (p.kind === "curl") continue; // curled paper is the known limit
-    const photo = photoOf(name), { size } = plans[p.plan];
-    for (const [how, corners] of [["exact", p.corners], ["careless", careless]]) {
-      const got = math.readPicture(photo, { kind: "photo", corners, size });
-      assert.equal(got.no, undefined, `${name}, ${how}`);
-      assert.ok(got.flat.rooms.length > 0, `${name}, ${how}`);
-      assert.equal(isSlanted(clearEdge(flatten(photo, squareCorners(photo, corners).corners))), false, `${name}, ${how}`);
-    }
-  }
 });
 
 // One corner far from the sheet. The correction cannot make up for it: the true edges of the sheet still differ by 3 degrees or
