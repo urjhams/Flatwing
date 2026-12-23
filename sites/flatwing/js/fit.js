@@ -272,7 +272,11 @@ function wordSigns(texts, listed, confirmed) {
       const mixed = longViewing && s.clauses.some((c) => !c.negated && F.shortStay(c.words)); // "no short lets" offers none
       facts.forEach((f, n) => {
         const check = clear(f);
-        if (check === "booking_payment" && mixed && !F.longStay(s.clauses[n].words)) question(check);
+        const soften = check === "booking_payment" && mixed && !F.longStay(s.clauses[n].words);
+        // D-007 softens only the booking site: what the clause still fails without it stays red
+        const other = soften && clear({ ...f, paysThroughSite: false });
+        if (other) add(other, "hard");
+        else if (soften) question(check);
         else if (check) add(check, "hard");
       });
       for (const c of s.clauses) for (const check of softChecks(c, s)) add(check, "soft");
