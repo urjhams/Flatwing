@@ -1,0 +1,125 @@
+// Facts about a Berlin address from the city's open geodata server. No key, no AI.
+// Every call takes `get`, a function that fetches a URL and returns parsed JSON, so tests can replace it.
+const WFS = "https://gdi.berlin.de/services/wfs";
+
+const url = (layer, filter, count, extra = "") => {
+  const service = layer.split(":")[0];
+  return `${WFS}/${service}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${layer}&outputFormat=application/json&count=${count}&cql_filter=${encodeURIComponent(filter)}${extra}`;
+};
+const NOT_A_HOME = /garage|lager|schuppen|umform|carport/i;
+const near = (p, metres) => `DWITHIN(geom,POINT(${p[0]} ${p[1]}),${metres},meters)`;
+const inside = (p) => `INTERSECTS(geom,POINT(${p[0]} ${p[1]}))`;
+const quote = (s) => `'${s.replaceAll("'", "''")}'`;
+
+/** Read "Turmstr. 21, 10559 Berlin" as {street, number, suffix, plz}, or null. */
+export function parseAddress(text) {
+  const plz = /\b(1[0-4]\d{3})\b/.exec(text)?.[1] || null;
+  const line = text.trim().replace(/[,\s]*\b1[0-4]\d{3}\b.*$/s, "").replace(/[,\s]+Berlin\s*$/i, "");
+  const m = /^(\p{L}.*?)\s+(\d{1,4})\s?([a-zA-Z])?$/su.exec(line);
+  if (!m) return null;
+  const street = m[1].replace(/(s)tr\.?$/iu, "$1traße").replace(/(s)tr\.(?=\s)/iu, "$1traße").replace(/(s)trasse/iu, "$1traße").replace(/\s+/g, " ").trim();
+  return { street, number: +m[2], suffix: m[3]?.toUpperCase() || null, plz };
+}
+
+const describe = ({ properties: p, geometry }) => ({
+  id: p.adressid, label: `${p.str_name} ${p.hnr}${p.hnr_zusatz || ""}, ${p.plz} ${p.ort_name}`,
+  district: p.ort_name, area: p.plr_nr.slice(0, 6), at: geometry.coordinates,
+});
+
+/** The addresses in the city's register that match. Two or more means the page must ask which one. */
+export async function findAddress(text, get) {
+  const a = parseAddress(text);
+  if (!a) return [];
+  const filter = [`str_name ILIKE ${quote(a.street)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, a.plz && `plz=${quote(a.plz)}`].filter(Boolean).join(" AND ");
+  const [metres, degrees] = await Promise.all([get(url("adressen_berlin:adressen_berlin", filter, 6)), get(url("adressen_berlin:adressen_berlin", filter, 6, "&srsName=EPSG:4326"))]);
+  const degree = new Map(degrees.features.map((f) => [f.properties.adressid, f.geometry.coordinates]));
+  return metres.features.map((f) => ({ ...describe(f), lonLat: degree.get(f.properties.adressid) })).filter((x) => a.suffix || !/\d[A-Z],/.test(x.label) || metres.features.length === 1);
+}
+
+/** Latitude and longitude to the city's own metres (EPSG:25833). Within 1 cm of the register on 14 addresses. */
+export function toMetres(lat, lon) {
+  const a = 6378137, f = 1 / 298.257222101, k = 0.9996, e = f * (2 - f), ep = e / (1 - e), rad = Math.PI / 180;
+  const p = lat * rad, l = (lon - 15) * rad, s = Math.sin(p), c = Math.cos(p), t = Math.tan(p);
+  const N = a / Math.sqrt(1 - e * s * s), T = t * t, C = ep * c * c, A = l * c;
+  const M = a * ((1 - e / 4 - (3 * e ** 2) / 64 - (5 * e ** 3) / 256) * p - ((3 * e) / 8 + (3 * e ** 2) / 32 + (45 * e ** 3) / 1024) * Math.sin(2 * p) + ((15 * e ** 2) / 256 + (45 * e ** 3) / 1024) * Math.sin(4 * p) - ((35 * e ** 3) / 3072) * Math.sin(6 * p));
+  return [500000 + k * N * (A + ((1 - T + C) * A ** 3) / 6 + ((5 - 18 * T + T * T + 72 * C - 58 * ep) * A ** 5) / 120), k * (M + N * t * ((A * A) / 2 + ((5 - T + 9 * C + 4 * C * C) * A ** 4) / 24 + ((61 - 58 * T + T * T + 600 * C - 330 * ep) * A ** 6) / 720))];
+}
+
+/** The register address closest to a pin, within 60 m, as findAddress returns it. */
+export async function addressAt(lat, lon, get) {
+  const p = toMetres(lat, lon);
+  const { features } = await get(url("adressen_berlin:adressen_berlin", near(p, 60), 40));
+  const best = features.map((f) => ({ f, d: far(p, f.geometry.coordinates) })).sort((a, b) => a.d - b.d)[0]?.f;
+  return best ? { ...describe(best), lonLat: [lon, lat] } : null;
+}
+
+/** What the city knows about the block and its surroundings. A value is null where nothing applies. */
+export async function buildingPassport(at, get) {
+  const one = async (layer, filter) => (await get(url(layer, filter, 1))).features[0]?.properties ?? null;
+  const [heat, age, protect, parking, summer] = await Promise.all([
+    one("waermeplanung:bc_endenergie_hauptquelle", near(at, 3)), one("ua_gebaeudealter:ua_gebaeudealter_baualter", near(at, 3)),
+    one("erhaltungsverordnungsgebiete:erhaltgeb_em", inside(at)), one("parkraumbewirtschaftung:parkzonen", inside(at)), one("ua_klimabewertung_2022:bj_ua_phk_biokl_siedl_2022", near(at, 3)),
+  ].map((p) => p.catch(() => null)));
+  return {
+    heat: heat && { main: heat.hauptenergiequell, gas: heat.ant_gas, district: heat.ant_fernw, oil: heat.ant_oel, electric: heat.ant_elektr },
+    built: age?.ueberw_dekade_woh_neu ?? null, protectedArea: protect?.gebietsname ?? null,
+    parking: parking && { hours: parking.zeiten, fee: parking.gebuehr }, summer: summer?.phk_gesamt ?? null,
+  };
+}
+
+const segment = ([px, py], [ax, ay], [bx, by]) => {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+};
+const rings = (g) => (g.type === "MultiPolygon" ? g.coordinates : [g.coordinates]).map((poly) => poly[0]);
+const distance = (point, geometry) => Math.min(...rings(geometry).flatMap((r) => r.slice(1).map((b, i) => segment(point, r[i], b))));
+const contains = ([x, y], geometry) => rings(geometry).some((r) => r.reduce((odd, [ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd; }, false));
+const far = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
+
+/** Quiet and loud side of the building at this address, in dB at night, or null. */
+export async function nightNoise(at, get) {
+  const buildings = (await get(url("alkis_gebaeude:gebaeude", near(at, 30), 40))).features;
+  if (!buildings.length) return null;
+  const homes = buildings.filter((b) => !NOT_A_HOME.test(b.properties.bezgfk || ""));
+  if (!homes.length) return null;
+  const home = homes.map((b) => ({ b, d: contains(at, b.geometry) ? 0 : distance(at, b.geometry) })).sort((x, y) => x.d - y.d)[0].b;
+  const points = (await get(url("ua_stratlaerm_2022:aa_fp_gesamt2022", near(at, 90), 2000))).features.map((f) => f.properties);
+  const mine = points.filter((p) => p.ges_n != null && distance([p.x, p.y], home.geometry) <= 1.6).map((p) => p.ges_n);
+  if (!mine.length) return null;
+  return { quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine)), points: mine.length };
+}
+
+export async function kitas(at, get) {
+  return (await get(url("kita:kita", near(at, 500), 200))).features.length;
+}
+
+/** The public primary school whose catchment holds the address, or null when the register does not give one clear answer. */
+export async function primarySchool(at, get) {
+  const zone = (await get(url("schulen:schulen_esb", inside(at), 1))).features[0]?.properties.esb;
+  if (!zone) return null;
+  const school = (await get(url("schulen:schulen", `bsn=${quote(`${zone.slice(0, 2)}G${zone.slice(2)}`)}`, 1))).features[0];
+  if (!school) return null;
+  const metres = far(at, school.geometry.coordinates);
+  // A catchment code that points to a school across town is a shared catchment, so do not name a school.
+  return metres > 2500 ? null : { name: school.properties.schulname, metres };
+}
+
+export async function rentArea(at, get) {
+  return (await get(url("wohnlagenadr2026:wohnlagenadr2026", near(at, 12), 1))).features[0]?.properties.wol ?? null;
+}
+
+/** Minutes door to door by public transport, from the community API that reads the VBB timetable. */
+export async function commute(lonLat, toStop, when, get) {
+  const q = new URLSearchParams({ "from.latitude": lonLat[1], "from.longitude": lonLat[0], "from.address": "Home", to: toStop, departure: when, results: "3", remarks: "false" });
+  const { journeys } = await get(`https://v6.bvg.transport.rest/journeys?${q}`);
+  const trips = journeys.map(({ legs }) => ({ minutes: Math.round((Date.parse(legs.at(-1).plannedArrival) - Date.parse(legs[0].plannedDeparture)) / 60000), lines: legs.filter((l) => l.line).map((l) => l.line.name) }));
+  return trips.sort((a, b) => a.minutes - b.minutes)[0] ?? null;
+}
+
+/** All facts at once. One source that fails leaves its own fact null and never stops the others. */
+export async function factsAt(address, get) {
+  const safe = (p) => p.catch(() => null);
+  const [noise, kitaCount, school, wohnlage] = await Promise.all([nightNoise(address.at, get), kitas(address.at, get), primarySchool(address.at, get), rentArea(address.at, get)].map(safe));
+  return { noise, kitas: kitaCount, school, wohnlage, area: address.area };
+}

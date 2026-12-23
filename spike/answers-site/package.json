@@ -1,0 +1,11 @@
+{
+  "name": "flatwing-answers-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev --port 8791"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

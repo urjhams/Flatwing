@@ -1,0 +1,76 @@
+{
+  "brand": "Flatwing Antworten",
+  "networks": [
+    {
+      "name": "flatwing_answers",
+      "front_man": "answers_assistant",
+      "hocon": "./flatwing_answers.network.json",
+      "description": "Read the answer card of a flat listing, or make one for your own listing.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Gibt es eine Antwortkarte FW-7K2M für die Anzeige 4711, und sind Haustiere erlaubt?",
+        "Lege eine Karte für meine Anzeige 4711 an: Haustiere ja, 2. Etage, noch frei.",
+        "Was bedeutet es, wenn der Code zu einer anderen Anzeige gehört?",
+        "Wem gehört die Wohnung in Anzeige 4711?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "flatwing_answers",
+    "front_man": "answers_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2563eb"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "flatwing_answers",
+        "front_man": "answers_assistant",
+        "aliases": [
+          "flatwing_answers",
+          "answers_assistant"
+        ],
+        "url": "flatwing_answers"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "check_unit",
+      "make_card"
+    ]
+  }
+}

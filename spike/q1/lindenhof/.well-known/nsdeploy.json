@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "lindenhof_homes",
+      "front_man": "lindenhof_assistant",
+      "aliases": [
+        "lindenhof_homes",
+        "lindenhof_assistant"
+      ],
+      "url": "lindenhof_homes"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

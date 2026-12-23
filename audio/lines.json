@@ -1,0 +1,46 @@
+{
+  "name": "Flatwing",
+  "speech_model": "eleven_v3",
+  "sound_model": "eleven_text_to_sound_v3",
+  "takes": 3,
+  "voices": { "companion": "PUT_VOICE_ID", "owner": "PUT_VOICE_ID" },
+  "speech": [
+    { "id": "hello", "voice": "companion", "lang": "en", "priority": 1, "where": "Landing page, only after a tap on the companion", "text": "Hi, I'm {name}. Show me a flat, and I'll tell you what the listing leaves out." },
+    { "id": "got_address", "voice": "companion", "lang": "en", "priority": 2, "where": "An address or a map pin was understood", "text": "An address, good. That already tells me the whole building." },
+    { "id": "got_link", "voice": "companion", "lang": "en", "priority": 2, "where": "A portal link was pasted", "text": "I may not open their pages. Copy the listing and paste it here. I'll keep the link." },
+    { "id": "got_plan", "voice": "companion", "lang": "en", "priority": 1, "where": "A floor plan was given, while the walls rise", "text": "A floor plan! One moment, I'm putting up the walls." },
+    { "id": "level", "voice": "companion", "lang": "en", "priority": 1, "where": "First tap on Hear the night. Sets the visitor's volume", "text": "Open the window. I'm about as loud as someone standing next to you, so set your volume by me." },
+    { "id": "street", "voice": "companion", "lang": "en", "priority": 1, "where": "Before the street side plays", "text": "This is the street side at night." },
+    { "id": "yard", "voice": "companion", "lang": "en", "priority": 1, "where": "Before the yard side plays", "text": "And this is the yard side." },
+    { "id": "kreuzberg", "voice": "companion", "lang": "en", "priority": 2, "where": "Sample flat Kreuzberg, floor plan known", "text": "The bedroom faces the yard, the living room faces the street. You sleep in the quiet and live in the sun." },
+    { "id": "karlshorst", "voice": "companion", "lang": "en", "priority": 2, "where": "Sample flat Karlshorst", "text": "Fifth floor, it says. This house has three." },
+    { "id": "marzahn", "voice": "companion", "lang": "en", "priority": 2, "where": "Sample flat Marzahn", "text": "The cheapest of the three. But nobody said which side the bedroom is on." },
+    { "id": "one_question", "voice": "companion", "lang": "en", "priority": 1, "where": "The deciding question appears", "text": "One question decides this, and only the owner knows. Shall I ask?" },
+    { "id": "changed", "voice": "companion", "lang": "en", "priority": 1, "where": "An answer moved the first place", "text": "That changes your first place." },
+    { "id": "stays", "voice": "companion", "lang": "en", "priority": 2, "where": "An answer left the first place alone", "text": "Your first place stays where it is." },
+    { "id": "no_answer", "voice": "companion", "lang": "en", "priority": 2, "where": "The owner's site did not answer", "text": "No answer from them. I'll leave it open. I won't guess." },
+    { "id": "done", "voice": "companion", "lang": "en", "priority": 1, "where": "No open question can change the first place", "text": "Nothing left to ask. Go and see it." },
+
+    { "id": "owner_missing", "voice": "owner", "lang": "en", "priority": 1, "where": "Lindenhof answers about WS-102", "text": "We do not rent out WS-102. Please don't send anyone your documents." },
+    { "id": "owner_cat", "voice": "owner", "lang": "en", "priority": 1, "where": "Lindenhof answers about pets in WS-101", "text": "One cat is fine. Ask us before you bring a dog." },
+    { "id": "owner_ours", "voice": "owner", "lang": "en", "priority": 2, "where": "Lindenhof answers about WS-101", "text": "Yes, WS-101 is ours." },
+    { "id": "owner_heat", "voice": "owner", "lang": "en", "priority": 2, "where": "Spree Heat answers about LH-1", "text": "The heating in that building is running." },
+
+    { "id": "de_free", "voice": "companion", "lang": "de", "priority": 2, "where": "Say it at the viewing", "text": "Ist die Wohnung noch frei?", "caption": "Is the flat still available?" },
+    { "id": "de_side", "voice": "companion", "lang": "de", "priority": 2, "where": "Say it at the viewing", "text": "Auf welcher Seite liegt das Schlafzimmer, zum Hof oder zur Straße?", "caption": "Which side is the bedroom on, the yard or the street?" },
+    { "id": "de_costs", "voice": "companion", "lang": "de", "priority": 2, "where": "Say it at the viewing", "text": "Welche Kosten kommen zur Kaltmiete dazu?", "caption": "Which costs come on top of the cold rent?" },
+    { "id": "de_heating", "voice": "companion", "lang": "de", "priority": 2, "where": "Say it at the viewing", "text": "Womit wird geheizt, und wie hoch waren die Heizkosten im letzten Jahr?", "caption": "How is it heated, and how high were the heating costs last year?" },
+    { "id": "de_kitchen", "voice": "companion", "lang": "de", "priority": 2, "where": "Say it at the viewing", "text": "Bleibt die Küche drin, oder muss ich eine mitbringen?", "caption": "Does the kitchen stay, or do I have to bring one?" },
+    { "id": "de_term", "voice": "companion", "lang": "de", "priority": 2, "where": "Say it at the viewing", "text": "Ist der Mietvertrag unbefristet?", "caption": "Is the lease open-ended?" },
+    { "id": "de_register", "voice": "companion", "lang": "de", "priority": 2, "where": "Say it at the viewing", "text": "Kann ich mich dort anmelden?", "caption": "Can I register my address there?" },
+    { "id": "de_bike", "voice": "companion", "lang": "de", "priority": 2, "where": "Say it at the viewing", "text": "Wo kann ich mein Fahrrad abstellen?", "caption": "Where can I keep my bike?" }
+  ],
+  "sound": [
+    { "id": "night_road", "priority": 1, "seconds": 20, "loop": true, "where": "Hear the night, both sides", "text": "City street at night heard from an open second floor window, steady light traffic, cars passing on wet asphalt, no voices, no horns, no music" },
+    { "id": "night_rail", "priority": 2, "seconds": 20, "loop": true, "where": "Hear the night, flats where rail is the main source", "text": "Night in a residential street, a tram passes on steel rails every few seconds, soft rumble, no bells, no voices, no music" },
+    { "id": "flight", "priority": 1, "seconds": 7, "where": "The first flight over the city", "text": "Smooth quiet flight over a city at dawn, soft air rushing past, gentle rise and then a slow landing, no music, no voices" },
+    { "id": "wing_out", "priority": 1, "seconds": 1.5, "where": "A question leaves for the owner", "text": "Two quick soft wing beats of a small bird taking off, close and dry" },
+    { "id": "walls", "priority": 1, "seconds": 2.5, "where": "The floor plan stands up", "text": "Small wooden model pieces clicking into place one after another, quick, light, ending with one soft knock" },
+    { "id": "wing_back", "priority": 2, "seconds": 1.5, "where": "An answer comes back", "text": "A small bird lands softly on wood, one wing beat, then quiet" }
+  ]
+}

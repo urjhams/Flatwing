@@ -1,0 +1,28 @@
+# Plan reader
+
+Turns a picture of a floor plan into walls, doors, windows and rooms in metres. Plain JavaScript, no AI, no network, no packages. It runs on the visitor's device in under a second.
+
+```js
+import { toFlat } from "./to_flat.js";
+import { flatten } from "./flatten.js";
+
+const flat = toFlat(imageData, 78);                       // a scan or a screenshot, listed size in m²
+const flat2 = toFlat(flatten(photoData, corners), 78);    // a phone photo, four corners: top left, top right, bottom right, bottom left
+```
+
+`flat.rooms` has the area of each room, `flat.walls` and `flat.open` are boxes in metres, `flat.scale` is `"bar"` when a scale bar under the plan gave the size and `"size"` when the listed size did. The answer is `null` when no rooms are found.
+
+A scale bar counts only with stretches of equal length, and one stretch is taken as one metre. If the rooms then come out far from the listed size, the listed size is used.
+
+**Limits.** Walls drawn as thin lines and slanted walls can run two rooms together. A stairwell in the drawing counts as a room. Flats on two levels are refused. Photos need the four corners.
+
+## The plan step for a page
+
+`ui/plan_step.js` is the whole step as one component: choose a picture, set four corners on a photo with a magnifier above the finger, read, tap a stairwell away. `ui/plan_step.css` belongs to it. `demo/index.html` shows it, also at https://flatwing-spike.pages.dev/plan-reader/demo/ while the spike sites are up.
+
+```js
+import { mountPlanStep } from "./ui/plan_step.js";
+mountPlanStep(container, { size: 78, onFlat: (flat) => {} });
+```
+
+Tests: `npm install && npm test`. The one package, jpeg-js, is needed only by the tests.

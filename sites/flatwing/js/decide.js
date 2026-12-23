@@ -1,0 +1,104 @@
+// The decision engine. No AI and no network: the same input always gives the same answer.
+//
+// A flat has facts ({value}) and open questions. An open question has an owner and a few possible
+// answers, and each answer settles one or more facts at once: which side the bedroom faces decides
+// the noise and the sun together. A gate is a yes/no fact that rules a flat out.
+
+/** What a person can care about. `good` scores 1, `bad` scores 0, in between is a straight line. */
+export const DEMANDS = {
+  quiet: { label: "Quiet nights", parts: [{ fact: "night_db", good: 38, bad: 60 }] },
+  sun: { label: "Sun in the room", parts: [{ fact: "sun_h", good: 7, bad: 0 }] },
+  commute: { label: "Short commute", parts: [{ fact: "commute_min", good: 10, bad: 45 }] },
+  cost: { label: "Low monthly cost", parts: [{ fact: "monthly_eur", good: 650, bad: 1600 }] },
+  late: { label: "Safe late at night", parts: [{ fact: "street_robbery", good: 30, bad: 500 }] },
+  breakins: { label: "Few break-ins", parts: [{ fact: "break_ins", good: 90, bad: 450 }] },
+  bike: { label: "Bike stays mine", parts: [{ fact: "bike_theft", good: 150, bad: 1300 }] },
+  child: { label: "Small child", parts: [{ fact: "kitas_500m", good: 8, bad: 0 }, { fact: "school_m", good: 200, bad: 1500 }] },
+  groceries: { label: "Groceries nearby", parts: [{ fact: "supermarket_m", good: 150, bad: 900 }] },
+};
+export const GATES = ["genuine", "heating"];
+
+const clamp = (x) => Math.max(0, Math.min(1, x));
+export const utility = (part, value) => clamp((value - part.bad) / (part.good - part.bad));
+const needed = (weights) => Object.entries(weights).filter(([, w]) => w).flatMap(([k]) => DEMANDS[k].parts.map((p) => p.fact));
+
+/** Score from 0 to 100. A fact that has no figure is left out, never guessed. */
+function score(values, weights) {
+  let sum = 0;
+  let total = 0;
+  for (const [key, weight] of Object.entries(weights)) {
+    const each = weight ? DEMANDS[key].parts.filter((p) => values[p.fact] != null).map((p) => utility(p, values[p.fact])) : [];
+    if (!each.length) continue;
+    sum += weight * (each.reduce((a, b) => a + b, 0) / each.length);
+    total += weight;
+  }
+  return total ? (sum / total) * 100 : 50;
+}
+
+const known = (flat) => Object.fromEntries(Object.entries(flat.facts).map(([k, f]) => [k, f.value]));
+const isGate = (question) => question.options.some((o) => GATES.some((g) => g in o.sets));
+const matters = (question, weights) => { const n = needed(weights); return question.options.some((o) => Object.keys(o.sets).some((f) => n.includes(f))); };
+const failed = (values) => GATES.some((g) => values[g] === false);
+
+/** Every way these questions could be answered, as a list of picked options. */
+const outcomes = (list) => list.reduce((all, q) => all.flatMap((done) => q.options.map((o) => [...done, { q, o }])), [[]]);
+
+/** Lowest, highest and middle score of a flat, and whether a gate rules it out. */
+export function rate(flat, weights) {
+  const base = known(flat);
+  const all = outcomes(flat.open.filter((q) => !isGate(q) && matters(q, weights))).map((picks) => score(Object.assign({}, base, ...picks.map((p) => p.o.sets)), weights));
+  const low = Math.min(...all);
+  const high = Math.max(...all);
+  return { id: flat.id, low, high, mid: (low + high) / 2, out: failed(base) };
+}
+
+/** Best first. Flats that a gate rules out come last. Ties keep the order the flats were added. */
+export function rank(flats, weights) {
+  return flats.map((flat) => rate(flat, weights)).sort((a, b) => a.out - b.out || b.mid - a.mid);
+}
+
+/** The same flats with some questions answered, as {questionId: optionId}. The input is not changed. */
+export function settle(flats, flatId, answers, by) {
+  return flats.map((flat) => {
+    if (flat.id !== flatId) return flat;
+    const facts = { ...flat.facts };
+    let open = flat.open;
+    for (const [id, optionId] of Object.entries(answers)) {
+      const question = open.find((q) => q.id === id);
+      const option = question?.options.find((o) => o.id === optionId);
+      if (!option) throw new Error(`${flatId} has no open question ${id} with the answer ${optionId}`);
+      for (const [fact, value] of Object.entries(option.sets)) facts[fact] = { ...facts[fact], value, by };
+      open = open.filter((q) => q !== question);
+    }
+    return { ...flat, facts, open };
+  });
+}
+
+/**
+ * The questions still worth asking, most useful first, one entry per owner and flat.
+ * It is useful when at least one possible answer changes which flat comes first. What the visitor
+ * can look up alone (owner "you") comes before bothering anyone, and "is it genuine" before the rest.
+ */
+export function questions(flats, weights) {
+  const top = rank(flats, weights).find((r) => !r.out)?.id;
+  const list = [];
+  for (const flat of flats) {
+    if (rate(flat, weights).out) continue;
+    const open = flat.open.filter((q) => isGate(q) || matters(q, weights));
+    for (const owner of new Set(open.map((q) => q.owner))) {
+      const mine = open.filter((q) => q.owner === owner);
+      const gates = mine.filter(isGate);
+      const pass = gates.map((q) => ({ q, o: q.options.find((o) => !failed(o.sets)) }));
+      // A gate that fails settles the matter, so it counts once, whatever the other answers are.
+      const cases = [...gates.map((q) => [{ q, o: q.options.find((o) => failed(o.sets)) }]), ...outcomes(mine.filter((q) => !isGate(q))).map((p) => [...pass, ...p])];
+      const changes = [];
+      for (const picks of cases) {
+        const after = rank(settle(flats, flat.id, Object.fromEntries(picks.map((p) => [p.q.id, p.o.id]))), weights).find((r) => !r.out)?.id;
+        if (after !== top) changes.push({ if: picks.map((p) => p.o.says).filter(Boolean), first: after ?? null });
+      }
+      if (changes.length) list.push({ flat: flat.id, owner, asks: mine.map((q) => q.id), share: changes.length / cases.length, changes, aboutTop: flat.id === top });
+    }
+  }
+  const early = (q) => (q.owner === "you" ? 2 : q.asks.includes("genuine") ? 1 : 0);
+  return list.sort((a, b) => b.aboutTop - a.aboutTop || early(b) - early(a) || b.share - a.share);
+}

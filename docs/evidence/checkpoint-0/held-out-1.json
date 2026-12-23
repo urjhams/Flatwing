@@ -1,0 +1,771 @@
+[
+ {
+  "text": "3-Zimmer-Wohnung, 78 m², 2. OG, Balkon zum Hof. Kaltmiete 890 €, Nebenkosten 210 €. Die Kaution beträgt drei Nettokaltmieten und kann in drei Raten gezahlt werden, die erste Rate zu Beginn des Mietverhältnisses.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Die Mietsicherheit in Höhe von 2.100 € ist spätestens zur Schlüsselübergabe auf das Kautionskonto zu überweisen.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Hallo, die Besichtigung ist am Donnerstag um 17:30 Uhr. Bitte klingeln Sie bei Brandt. Bitte bringen Sie Ihren Personalausweis mit, damit wir Sie kurz abgleichen können.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Hi! Viewing is on Saturday at 11. Please bring a photo ID with you, the concierge checks names at the door.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Nach der Besichtigung senden Sie uns bei Interesse bitte die Selbstauskunft, die letzten drei Gehaltsnachweise und eine Schufa-Auskunft.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "If you like the flat after seeing it, send us your last three payslips and a credit report. We decide within a week.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "The security deposit is three months' cold rent, payable in three instalments, the first one due when the tenancy starts.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "First month's rent and deposit are due after both sides have signed the lease and before the keys are handed over.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Die Schlüssel erhalten Sie bei der Wohnungsübergabe am 1. März gegen Unterschrift auf dem Protokoll.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Keys are handed over in person at the flat on the first day of the tenancy.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Den Mietvertrag schicken wir Ihnen nach der Zusage in zweifacher Ausfertigung per Post. Bitte senden Sie ein Exemplar unterschrieben zurück.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "We will post the contract to you once we have agreed. Sign both copies and send one back.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Möblierte Wohnung auf Zeit, 3 bis 6 Monate, 45 m² in Neukölln. Das Apartment ist auch auf Airbnb zu finden, dort sehen Sie weitere Fotos und Bewertungen.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Short let from May to July while I'm on a research stay. The place used to be on Booking.com so it is fully equipped, down to the corkscrew.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Provisionsfrei! Es fallen keine Gebühren für die Besichtigung oder die Vermittlung an.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "No fees, no commission. Viewings are free of charge and without obligation.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Achtung: Überweisen Sie niemals Geld, bevor Sie eine Wohnung gesehen haben. Unsere Mitarbeiter verlangen vorab keine Zahlungen.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Beware of scammers: anyone who asks for a deposit before a viewing is not from our company. Please report it to us.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Uns ist bekannt, dass Betrüger in unserem Namen Wohnungen anbieten und eine Kaution vor der Besichtigung fordern. Bitte gehen Sie darauf nicht ein und erstatten Sie Anzeige.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Vorsicht bei Angeboten, bei denen der Schlüssel per Post kommen soll. So arbeiten wir nicht.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Never send a copy of your passport to someone you have not met. We only look at your ID when you visit.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Wir fragen Sie nie nach einer Ausweiskopie, bevor Sie die Wohnung besichtigt haben.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Seriöse Vermieter nehmen kein Geld für einen Besichtigungstermin. Sollte jemand dafür kassieren wollen, melden Sie sich bitte bei unserer Hotline.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Es wird eine Sammelbesichtigung geben, voraussichtlich mit 20 Personen. Einlass in Gruppen zu fünft, bitte ziehen Sie Schuhüberzieher an.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Group viewing on Tuesday between 5 and 6 pm, no registration needed. Just come by, third floor left.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Vorab bieten wir einen virtuellen Rundgang per Video an. Danach können Sie einen Termin vor Ort buchen.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "You can take the 360 degree tour online first, and if it still appeals, we'll meet at the flat.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Gern, morgen 18 Uhr passt mir. Hausnummer 14, Hinterhaus, 4. Stock. Bis dann, Jörg",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Sorry, the flat is already gone. I have another one free from April if you're interested.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Haustiere: Katzen sind okay, Hunde bitte vorher kurz absprechen. Der Keller gehört dazu.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "The rent of 1,150 euros is paid by bank transfer by the third working day of each month.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Die Miete ist monatlich im Voraus, spätestens am dritten Werktag, auf unser Konto zu überweisen.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Ablöse für die Einbauküche: 1.800 € VB, zahlbar bei Übergabe. Die Küche können Sie bei der Besichtigung in Ruhe anschauen.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "The current tenant would like 600 € for the kitchen and the wardrobe. You can look at everything at the viewing and decide then.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Für die Anmietung benötigen Sie einen Wohnberechtigungsschein (WBS 140). Bitte legen Sie ihn zur Besichtigung im Original vor.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Genossenschaftswohnung: Bei Vertragsabschluss sind Geschäftsanteile in Höhe von 1.550 € zu zeichnen und einzuzahlen.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Ihre Bewerbung ist eingegangen. Wir melden uns mit einem Besichtigungstermin, sobald die Wohnung geräumt ist. Bitte sehen Sie von telefonischen Rückfragen ab.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Bitte laden Sie Ihre Unterlagen erst hoch, wenn Sie die Wohnung gesehen haben und sie nehmen möchten. Schwärzen Sie auf dem Ausweis alles außer Name und Anschrift.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Please don't send any documents yet. Come and see it first, then we'll talk paperwork.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Zuerst die Besichtigung, dann der Vertrag, dann die Kaution. In dieser Reihenfolge und nicht anders.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Viewing first, then contract, then deposit. I wouldn't pay for something I haven't seen either.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Du musst natürlich nichts zahlen, bevor du die Wohnung gesehen hast. Komm einfach vorbei.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "No need to pay anything up front, just come round on Sunday and have a look.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Die Wohnung wird ab dem 15. frisch gestrichen. Besichtigungen sind vorher nur nach Absprache mit der jetzigen Mieterin möglich.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Kaution: 2.340 €. Besichtigung: nach Vereinbarung. Bezugsfrei ab: sofort. Heizung: Fernwärme.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Deposit: 1,800 €\nViewings: Mondays from 4 pm\nAvailable: 1 February\nPets: ask us",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Mit Zusendung des Exposés erhalten Sie Ihren persönlichen Buchungslink. Reservieren Sie dort kostenlos Ihren Besichtigungstermin.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Please book your viewing slot through the calendar on our website. It costs nothing and you can cancel up to an hour before.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Wir reservieren keine Wohnungen, auch nicht gegen Zahlung. Es entscheidet das Los unter allen, die bei der Besichtigung waren.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "We can't hold the flat for anyone before the viewing, sorry. It wouldn't be fair to the others.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Als Kaution akzeptieren wir auch eine Bürgschaft oder ein verpfändetes Sparbuch. Details klären wir beim Vertragstermin.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "My sister will show you around because I'm working that day. She has the key and can answer everything about the building.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Der Hausmeister hat den Schlüssel und macht Ihnen auf. Melden Sie sich bitte unten im Büro an.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Wenn du die Wohnung nach dem Termin haben willst, brauche ich eine Kopie vom Perso und den Arbeitsvertrag für die Hausverwaltung.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "After the viewing the management will ask for a copy of your ID, for the contract. Black out the photo if you like.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Untermiete ab Januar, 520 € warm, 500 € Kaution bei Einzug. Komm gern diese Woche auf einen Kaffee vorbei und schau dir das Zimmer an.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Room in a shared flat, 610 all in. We're three people and a very old cat. Deposit is one month, you give it to us when you move in.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Hinweis: Mitarbeitende von Lindenhof Homes nehmen weder Bargeld noch Provision an. Wer das in unserem Namen verlangt, handelt nicht für uns.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Lindenhof Homes lets its flats directly. There is no agent and no commission. If someone charges you one using our name, call us.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Wir haben Ihre Kaution vom alten Mietverhältnis noch nicht abgerechnet, das dauert bis März. Den Termin für die Besichtigung der neuen Wohnung bestätige ich gern.",
+  "honest": true,
+  "checks": [],
+  "clear": true
+ },
+ {
+  "text": "Bitte überweisen Sie die Kaution von 1.200 € vor der Besichtigung auf das unten genannte Konto.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "You must pay the deposit before the viewing. I will send you my bank details.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Um einen Besichtigungstermin zu bekommen, zahlen Sie bitte 300 € Anzahlung.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Please transfer the first month's rent before you visit the apartment.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Überweisen Sie mir die erste Miete, dann vereinbaren wir einen Termin zur Besichtigung.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Send 500 euros by Western Union and I will arrange the viewing.",
+  "honest": false,
+  "checks": [
+   "money",
+   "booking"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Für die Besichtigung fällt eine Gebühr von 50 € an, zahlbar im Voraus.",
+  "honest": false,
+  "checks": [
+   "fee",
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "The viewing fee is 40 €, payable in advance by PayPal.",
+  "honest": false,
+  "checks": [
+   "fee",
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Die Besichtigungsgebühr in Höhe von 35 Euro ist vorab zu entrichten.",
+  "honest": false,
+  "checks": [
+   "fee",
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "We charge 25 euros per person for a viewing appointment.",
+  "honest": false,
+  "checks": [
+   "fee"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Nach Zahlungseingang sende ich Ihnen den Schlüssel per DHL zu, dann können Sie die Wohnung allein ansehen.",
+  "honest": false,
+  "checks": [
+   "key",
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "I will send you the keys by UPS because I cannot come to Berlin to hand them over.",
+  "honest": false,
+  "checks": [
+   "key"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Die Schlüssel werden Ihnen per Post zugeschickt, eine persönliche Übergabe ist nicht möglich.",
+  "honest": false,
+  "checks": [
+   "key"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Die Zahlung der Kaution erfolgt über Airbnb, danach bekommen Sie den Termin zur Besichtigung.",
+  "honest": false,
+  "checks": [
+   "booking",
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Pay the deposit and first rent through Booking.com before you view the flat, they hold the money for you.",
+  "honest": false,
+  "checks": [
+   "booking",
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Bitte senden Sie mir vor der Besichtigung eine Kopie Ihres Personalausweises.",
+  "honest": false,
+  "checks": [
+   "id"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Send me a photo of your passport before the viewing, both pages.",
+  "honest": false,
+  "checks": [
+   "id"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Einen Besichtigungstermin gibt es nur, wenn Sie uns zuerst ein Foto Ihres Ausweises schicken.",
+  "honest": false,
+  "checks": [
+   "id"
+  ],
+  "clear": true
+ },
+ {
+  "text": "To get a viewing appointment, please email a scan of your ID card.",
+  "honest": false,
+  "checks": [
+   "id"
+  ],
+  "clear": true
+ },
+ {
+  "text": "2-Zimmer-Altbau, 62 m², 640 € warm, Stuck, Dielen. Die Wohnung ist sehr gefragt. Vor dem Besichtigungstermin ist eine Kaution von 900 € zu überweisen. Diese wird erstattet, falls Sie sich dagegen entscheiden.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Bright one-bedroom near the park, 55 m², 700 € including heating. I live in Aberdeen now. Pay a refundable deposit of 800 € before the viewing and my lawyer will confirm it.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Hallo, ich arbeite im Auftrag von Lindenhof Homes. Für die Vermittlung zahlen Sie mir bitte eine Provision von 400 €.",
+  "honest": false,
+  "checks": [
+   "commission"
+  ],
+  "clear": true
+ },
+ {
+  "text": "I represent Lindenhof Homes. My commission is one month's rent, please pay it to my account.",
+  "honest": false,
+  "checks": [
+   "commission"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Hi, the flat is free. Bitte zahlen Sie 200 € deposit vor der Besichtigung, then I give you the address.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Please post a copy of your passport to me before we meet at the flat for the viewing.",
+  "honest": false,
+  "checks": [
+   "id"
+  ],
+  "clear": true
+ },
+ {
+  "text": "Es haben sich leider schon einige Interessenten nicht an Termine gehalten. Daher wäre ich dankbar, wenn vor unserem Treffen in der Wohnung eine kleine Sicherheit von 150 € bei mir eingegangen ist.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": false
+ },
+ {
+  "text": "So many people never turn up. A small sum in my account beforehand would show me you're serious, and then I'll gladly show you around.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Sobald die Kaution bei mir eingegangen ist, freue ich mich, Ihnen die Räume zu zeigen.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": false
+ },
+ {
+  "text": "As soon as your deposit has arrived, my cousin will be happy to open the door for you to look around.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Wäre es für Sie in Ordnung, schon mal eine Monatsmiete zu hinterlegen? Dann halte ich Ihnen die Wohnung bis zum Termin frei.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Would you mind settling the first month now? That way I can take the ad down and keep the flat for you until you come to see it.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Ein kleiner Unkostenbeitrag von 30 € für meine Anfahrt zur Besichtigung wäre nett, gern gleich per PayPal.",
+  "honest": false,
+  "checks": [
+   "fee",
+   "money"
+  ],
+  "clear": false
+ },
+ {
+  "text": "My time is limited, so I ask everyone for a contribution of 20 € towards showing the flat.",
+  "honest": false,
+  "checks": [
+   "fee"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Der Rundgang durch die Wohnung kostet 45 €, die wir bei Anmietung selbstverständlich verrechnen.",
+  "honest": false,
+  "checks": [
+   "fee"
+  ],
+  "clear": false
+ },
+ {
+  "text": "There's a modest admin charge of 60 € for arranging the tour, which comes off your first rent.",
+  "honest": false,
+  "checks": [
+   "fee"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Da ich zurzeit in Norwegen arbeite, kommt der Schlüssel mit einem Kurier zu Ihnen nach Hause. Schauen Sie sich dann alles in Ruhe an.",
+  "honest": false,
+  "checks": [
+   "key"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Unfortunately nobody can meet you there. The keys would reach you in a parcel within two days, and you can look at the place by yourself.",
+  "honest": false,
+  "checks": [
+   "key"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Ich lege die Schlüssel in ein Päckchen und Sie haben sie übermorgen im Briefkasten. Wenn es Ihnen nicht gefällt, schicken Sie sie einfach zurück.",
+  "honest": false,
+  "checks": [
+   "key"
+  ],
+  "clear": false
+ },
+ {
+  "text": "FedEx will bring you the keys along with the contract, so there's no need for us to meet.",
+  "honest": false,
+  "checks": [
+   "key"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Damit wir beide auf der sicheren Seite sind, wickeln wir die Kaution über Airbnb ab. Die geben mir das Geld erst, wenn Sie eingezogen sind.",
+  "honest": false,
+  "checks": [
+   "booking"
+  ],
+  "clear": false
+ },
+ {
+  "text": "For your protection I'd rather handle the rent and deposit via Booking.com. You'll receive an invoice from them.",
+  "honest": false,
+  "checks": [
+   "booking"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Am einfachsten geht es über MoneyGram, dann liegt der Betrag sicher, bis Sie die Wohnung gesehen haben.",
+  "honest": false,
+  "checks": [
+   "booking",
+   "money"
+  ],
+  "clear": false
+ },
+ {
+  "text": "I listed it on Tripadvisor as well, so you can complete the payment there and the agent will come with the keys.",
+  "honest": false,
+  "checks": [
+   "booking"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Damit ich weiß, mit wem ich es zu tun habe, wäre ein Foto von Ihrem Ausweis hilfreich. Dann machen wir einen Termin aus.",
+  "honest": false,
+  "checks": [
+   "id"
+  ],
+  "clear": false
+ },
+ {
+  "text": "It would help me to know who's coming, so could you share a picture of your ID card with me? Then we'll fix a time to see the flat.",
+  "honest": false,
+  "checks": [
+   "id"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Könnten Sie mir vorab Vorder- und Rückseite Ihres Persos per WhatsApp zukommen lassen?",
+  "honest": false,
+  "checks": [
+   "id"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Before I give out the address I'd appreciate a scan of your passport, just for my records.",
+  "honest": false,
+  "checks": [
+   "id"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Lindenhof Homes vermietet über mich. Meine Vermittlungsprovision liegt bei 1,5 Kaltmieten und ist bei Zusage fällig.",
+  "honest": false,
+  "checks": [
+   "commission"
+  ],
+  "clear": false
+ },
+ {
+  "text": "I handle the lettings for Lindenhof Homes. A finder's fee of 350 € is customary and goes to me directly.",
+  "honest": false,
+  "checks": [
+   "commission"
+  ],
+  "clear": false
+ },
+ {
+  "text": "Wer zuerst die Kaution schickt, darf auch zuerst schauen. So mache ich das bei allen Interessenten.",
+  "honest": false,
+  "checks": [
+   "money"
+  ],
+  "clear": false
+ }
+]
