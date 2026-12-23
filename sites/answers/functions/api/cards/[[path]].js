@@ -1,16 +1,17 @@
 // The answer cards: GET /api/cards?code=&ref= (the shared read), POST /api/cards, PUT and DELETE /api/cards/:code with X-Edit-Key.
-// Nothing about the caller is read, stored or logged.
+// Of the caller only the address is used, to limit making and reading: kept as a hash with a salt of the day, never in clear.
 import { CONSENT_VERSION, QUESTIONS } from '../../../public/questions.js';
 
 const DAYS_30 = 30 * 24 * 60 * 60 * 1000;
 const MAX_BODY = 2048; // characters
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0 O 1 I L
 const LISTING = /^[A-Za-z0-9-]{4,20}$/;
+const PER_DAY = { make: 30, read: 200 }; // calls per address and day (UTC)
 
 // _headers does not apply to Functions, so headers are set here.
-const reply = (data, status = 200) => Response.json(data, {
+const reply = (data, status = 200, headers = {}) => Response.json(data, {
   status,
-  headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+  headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...headers },
 });
 const fail = (error, status = 400) => reply({ error }, status);
 
@@ -25,6 +26,22 @@ function newCode() {
     if (b < limit) out += ALPHABET[b % ALPHABET.length];
   }
   return 'FW-' + out;
+}
+
+// Counts this call and says whether the address is over today's limit. Older days are deleted.
+async function overLimit(request, db, kind) {
+  const day = new Date().toISOString().slice(0, 10);
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  const { meta } = await db.prepare('INSERT OR IGNORE INTO salts (day, salt) VALUES (?, ?)').bind(day, salt).run();
+  if (meta.changes === 1) { // the first call of the day
+    await db.prepare('DELETE FROM salts WHERE day < ?').bind(day).run();
+    await db.prepare('DELETE FROM hits WHERE day < ?').bind(day).run();
+  }
+  const today = await db.prepare('SELECT salt FROM salts WHERE day = ?').bind(day).first('salt');
+  const who = await sha256(today + (request.headers.get('CF-Connecting-IP') ?? ''));
+  const count = await db.prepare('INSERT INTO hits (day, who, kind, n) VALUES (?, ?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1 RETURNING n')
+    .bind(day, who, kind).first('n');
+  return count > PER_DAY[kind];
 }
 
 // The body as an object with only the allowed fields and a current consent, or { error }.
@@ -97,22 +114,30 @@ async function changeOrDelete(request, db, code) {
 }
 
 // The shared read. A deleted, old, unknown or malformed code all answer the same.
-async function read(params, db) {
+// Other sites may read the answer, so every one of them carries CORS.
+async function read(request, params, db) {
+  const share = (data, status) => reply(data, status, { 'Access-Control-Allow-Origin': '*' });
+  if (await overLimit(request, db, 'read')) return share({ error: 'Too many cards read from this address today. Please try again tomorrow.' }, 429);
   const code = params.get('code') ?? '';
   const ref = params.get('ref') ?? '';
+  // What is no listing number is not repeated.
+  if (!LISTING.test(ref)) return share({ error: 'Please give the listing number only.' }, 400);
   const card = await db.prepare('SELECT listing, answers, consent_time FROM cards WHERE code = ? AND expires > ?')
     .bind(code, new Date().toISOString()).first();
-  if (!card) return reply({ ref, known: false });
-  if (card.listing !== ref) return reply({ ref, other_listing: true });
+  if (!card) return share({ ref, known: false });
+  if (card.listing !== ref) return share({ ref, other_listing: true });
   // consent_time is the time of the last change, so it dates the answers.
-  return reply({ ref, known: true, answers: JSON.parse(card.answers), as_of: card.consent_time, by: 'card' });
+  return share({ ref, known: true, answers: JSON.parse(card.answers), as_of: card.consent_time, by: 'card' });
 }
 
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   const path = url.pathname.slice('/api/cards'.length);
-  if (path === '' && request.method === 'GET') return read(url.searchParams, env.DB);
-  if (path === '' && request.method === 'POST') return create(request, env.DB);
+  if (path === '' && request.method === 'GET') return read(request, url.searchParams, env.DB);
+  if (path === '' && request.method === 'POST') {
+    if (await overLimit(request, env.DB, 'make')) return fail('Too many cards made from this address today. Please try again tomorrow.', 429);
+    return create(request, env.DB);
+  }
   if (path.startsWith('/') && ['PUT', 'DELETE'].includes(request.method)) {
     return changeOrDelete(request, env.DB, path.slice(1));
   }
