@@ -280,7 +280,7 @@ function wordSigns(texts, listed, confirmed) {
       if (check) question(check);
     });
   }
-  return { signs: [...signs.values()], ask: [...ask.values()] };
+  return { signs: [...signs.values()], ask: [...ask.values()].filter((a) => !signs.has(a.id)) };
 }
 
 /** The listing and the replies. A reply is known by its words, not its place, so a dismissal survives when others come or go. */

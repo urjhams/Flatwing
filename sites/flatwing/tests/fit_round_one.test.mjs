@@ -35,3 +35,13 @@ for (const [why, text] of Object.entries({
     assert.deepEqual(seen(read(text)), ["hard", ["booking_payment"], []]);
   });
 }
+
+// BH-035: one sentence, one id: a red sign is not asked about as well
+for (const text of [
+  "Short stays are paid through Booking.com, for long stays with a viewing pay the deposit through Airbnb.",
+  "For long stays with a viewing pay the deposit through Airbnb, short stays are paid through Booking.com.",
+]) {
+  test(`a sign and no question for the same sentence: ${text}`, () => {
+    assert.deepEqual(seen(read(text)), ["hard", ["booking_payment"], []]);
+  });
+}
