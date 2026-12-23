@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Flatwing prototype</title>
+<meta name="claude:search" content="Phone-first prototype of a flat hunting companion for Berlin. You start above the city at night, paste a flat, fly to its house, and the city turns to day. Every fact about a flat is a button that shows itself on the 3D map: noise, sun, shops, Kitas, trains, safety, costs. What the city cannot know, a small bird asks the owner's site, or writes a message the owner can answer with one tap. Looks like a maps app with a sheet at the bottom.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#050a1f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>/*CSS*/</style></head><body class="night land">
+<div id="sky"></div><canvas id="c" aria-label="3D view of the house and its neighbourhood. Drag to turn."></canvas><div id="tags" aria-hidden="true"></div>
+<header id="top"><button class="round glass" id="home" aria-label="Start again"><svg width="28" height="28" viewBox="0 0 40 40" aria-hidden="true"><path class="wl" d="M3 13c9-1 14 3 17 10-5 3-14 1-17-10z" fill="#ffb52e"/><path class="wr" d="M37 13c-9-1-14 3-17 10 5 3 14 1 17-10z" fill="#ffb52e"/><path d="M20 23c-2 4-2 7 0 10 2-3 2-6 0-10z" fill="#f59a12"/></svg></button><div id="seg" class="seg glass" role="group" aria-label="View"></div><button class="round glass" id="sky-btn"></button></header>
+<div id="isle" role="status" aria-live="polite"></div>
+<main id="land"><div class="brand"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><path class="wl" d="M3 13c9-1 14 3 17 10-5 3-14 1-17-10z" fill="#ffb52e"/><path class="wr" d="M37 13c-9-1-14 3-17 10 5 3 14 1 17-10z" fill="#ffb52e"/><path d="M20 23c-2 4-2 7 0 10 2-3 2-6 0-10z" fill="#f59a12"/></svg>Flatwing</div>
+<h1>One of these windows is yours.</h1><p>Show me a flat. I'll fly over and tell you what the listing leaves out.</p>
+<form id="ask-bar" class="bar glass" autocomplete="off"><button type="button" class="ib" id="plus" aria-label="Add a photo or a floor plan" aria-expanded="false"></button><label class="vh" for="q">Link, address or listing text</label><input id="q" name="q" placeholder="Link, address or text" enterkeyhint="go"><button class="go" id="go"></button></form>
+<div id="menu" class="menu glass" hidden></div><div class="tries"><span>Or visit one of ours</span><div id="tries"></div></div></main>
+<section id="sheet" aria-label="Your flats"><div id="grab"><i></i></div><div id="pages"></div></section>
+<div id="site" class="site" hidden aria-live="polite"></div><div id="bird" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 40 40" aria-hidden="true"><path class="wl" d="M3 13c9-1 14 3 17 10-5 3-14 1-17-10z" fill="#ffb52e"/><path class="wr" d="M37 13c-9-1-14 3-17 10 5 3 14 1 17-10z" fill="#ffb52e"/><path d="M20 23c-2 4-2 7 0 10 2-3 2-6 0-10z" fill="#f59a12"/></svg></div>
+<form id="say" class="say-bar glass" autocomplete="off"><button type="button" class="ib" id="who" aria-label="Which AI answers" aria-expanded="false"></button><label class="vh" for="s">Ask about this flat</label><input id="s" placeholder="Can I bring my cat?" enterkeyhint="send"><button class="go i" aria-label="Ask"></button></form><div id="whom" class="menu glass" hidden></div>
+<div id="own" hidden></div><input type="file" id="file" accept="image/*" hidden><script>/*JS*/</script></body></html>

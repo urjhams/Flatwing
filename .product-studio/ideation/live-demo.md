@@ -1,0 +1,69 @@
+# Live demo
+
+Under 2 minutes, on the real site, no slides, in Quân's own voice.
+
+## Opening (15 seconds)
+
+"Last time I looked for a flat in Berlin I had about thirty tabs open. Listings, maps, trains, noise, Kitas. Now I have three flats and one page. And one of the three does not exist."
+
+## Tap path
+
+| Step | Tap or action | What the screen shows | The line spoken |
+|---|---|---|---|
+| DS-01 | Open the address, tap Kreuzberg | One flight from the night city to the house by day, then the grid of facts | "This is the house. The real one, with its real street." |
+| DS-02 | Night, then listen to both sides | Bars on the street wall, loud, then almost quiet | "Same house, same night. The noise map knows both walls. It doesn't know where my bed is." |
+| DS-03 | Go to Marzahn, add its floor plan | The walls stand up from the drawing, bedroom and living room take their side | "So I give it the floor plan. No AI needed for this part, it reads the walls." |
+| DS-04 | Karlshorst, "Really on offer?" | A red floor floats above the house. "5th floor. The city counts 3." "A deposit before the viewing." "Don't pay and don't send your ID" | "A great price. For a floor the city has never seen, and they want money first." |
+| DS-05 | All flats, the arrow on "Can I bring my cat?", Ask all three | Three birds leave. Kreuzberg: one cat is fine. Karlshorst: "Not ours", last place. Marzahn: a message is ready | "One question, three doors. The company confirms it: not theirs." |
+| DS-06 | On a second phone, Ms Weber makes an answer card and puts the code in her listing. Paste that listing in a fresh browser | "Her listing carries the answer card." The answers are there | "Ms Weber has no website. Her listing carries her agent." |
+| DS-07 | Type a real Berlin address | A fourth flat with its street enters the ranking | "Any address in Berlin." |
+| DS-08 | "Go and see it", then "What do I need to register there?" | The answer from a site by another team, with its source | "And that answer comes from somebody else's agent." |
+
+## Seeded data
+
+| Item | Value | Where it lives |
+|---|---|---|
+| Three sample listings | WS-101, WS-102, WS-103 | sites/flatwing/js/flats.js |
+| Lindenhof's flats | WS-101 street, WS-102 and WS-103 missing | sites/lindenhof |
+| Ms Weber's flat | WS-103, no card at the start. A second sample text has the code | sites/answers |
+| Building status | LH-1 running | sites/spree-heat |
+| Floor plan for Marzahn | Grundriss Plattenbau P2, credit shown | sites/flatwing |
+
+## Reset to demo state
+
+| Step | Action | Check |
+|---|---|---|
+| DS-00 | Tap the bird, then "Start over" | Night city, three samples, nothing answered |
+
+## How judges see it
+
+- Judges see it: by URL
+- URL: https://flatwing.pages.dev
+- Live since: not yet
+- Checked from another network: not yet
+
+## Fallback
+
+- Triggers when: a partner site or the free model does not answer within 10 seconds
+- Fallback shown: who did not answer, and the message to send by hand
+- Line spoken when switching: "That site is not answering, so I send the same question myself."
+
+## Real versus mocked
+
+| Part | Real or mocked | One honest sentence |
+|---|---|---|
+| City, transport and police figures | real | Open data, with the source in each panel |
+| Reading the floor plan | real | Code finds the walls. The room names come from the drawing, a model or the visitor |
+| Calls between the sites | real | Separate websites on separate addresses |
+| Ankommen registration guide | real | Built by another team in the challenge |
+| The answer card | real | It is stored and served to any site that brings the code and the listing number |
+| The number of floors | real | From the city's building register |
+| Lindenhof Homes, Spree Heat and Ms Weber | mocked | Invented, because we know of no Berlin landlord with such an agent yet |
+| The three sample listings | mocked | Invented, placed at real spots so the figures are real |
+| Sound | mocked | Generated, but the loudness gap follows the city's figures |
+
+## Stranger test
+
+| Who | Date | What they said back | Pass or fail |
+|---|---|---|---|
+| Someone who has searched for a flat in Berlin | not yet | not yet | not yet |
