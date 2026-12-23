@@ -1,12 +1,15 @@
 // What the plan step works out about a picture and a flat. No DOM, so it can be tested in Node.
 import { flatten } from "../flatten.js";
+import { isSlanted } from "../slant.js";
 import { clearEdge, squareCorners } from "../square.js";
 import { toFlat } from "../to_flat.js";
 import { pullIn, snap } from "./corner_math.js";
 
+export { isSlanted };
+
 /**
  * Reads a picture the way the plan step does. `kind` is "scan" or "photo", a photo needs its four `corners`. Gives { flat }, or { no }
- * with the reason: "corners", "plan", "photo", "size" or "levels".
+ * with the reason: "corners", "plan", "slanted", "photo", "size" or "levels".
  */
 export function readPicture(image, { kind, corners, size }) {
   // The walls put the corners right (square.js). Before and after, each corner goes to the edge of the paper where one is near.
@@ -16,6 +19,7 @@ export function readPicture(image, { kind, corners, size }) {
   const read = toFlat(sheet, listed), flat = read && joined(read, sheet);
   const any = flat ?? (listed > 0 ? null : toFlat(sheet, 60)); // without a bar and a size there is no scale, but there can be rooms
   if (!any || !isPlan(any)) return { no: "plan" };
+  if (kind === "photo" && isSlanted(sheet)) return { no: "slanted" }; // areas of a slanted sheet are wrong, so none are shown
   if (kind === "scan" && isShaded(sheet)) return { no: "photo" };
   if (!flat) return { no: "size" };
   return twoLevels(flat, sheet) ? { no: "levels" } : { flat };

@@ -40,10 +40,11 @@ export function readPlan(image) {
   for (let y = 0; y + k <= h; y++) for (let x = 0; x + k <= w; x++) { const s = S[(y + k) * (w + 1) + x + k] - S[y * (w + 1) + x + k] - S[(y + k) * (w + 1) + x] + S[y * (w + 1) + x]; if (s === k * k) { D[y * (w + 1) + x]++; D[y * (w + 1) + x + k]--; D[(y + k) * (w + 1) + x]--; D[(y + k) * (w + 1) + x + k]++; } }
   const wall = new Uint8Array(N); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * (w + 1) + x; D[i] += (x ? D[i - 1] : 0) + (y ? D[i - w - 1] : 0) - (x && y ? D[i - w - 2] : 0); wall[y * w + x] = D[i] > 0 ? 1 : 0; }
   // drop crumbs, such as the dashes of a balcony
-  const seen = new Uint8Array(N), stack = [], pieces = []; for (let i = 0; i < N; i++) { if (!wall[i] || seen[i]) continue; const part = []; stack.push(i); seen[i] = 1; let x0 = w, x1 = 0, y0 = h, y1 = 0; while (stack.length) { const p = stack.pop(), x = p % w, y = (p / w) | 0; part.push(p); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); for (const q of [x && p - 1, x < w - 1 && p + 1, y && p - w, y < h - 1 && p + w]) if (q !== false && q >= 0 && wall[q] && !seen[q]) { seen[q] = 1; stack.push(q); } } pieces.push({ box: [x0, y0, x1, y1], ink: part.length }); const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    // the needle of a north arrow: small, about as wide as high, and mostly empty box, which no straight stroke of wall is
-    const needle = Math.max(bw, bh) <= usual * 4 && Math.min(bw, bh) > Math.max(bw, bh) * 0.7 && part.length < bw * bh * 0.6;
-    if (needle || (part.length < usual * usual * 1.7 && part.length < w * h * 0.0006)) for (const p of part) wall[p] = 0; }
+  const seen = new Uint8Array(N), stack = [], pieces = []; for (let i = 0; i < N; i++) { if (!wall[i] || seen[i]) continue; const part = []; stack.push(i); seen[i] = 1; let x0 = w, x1 = 0, y0 = h, y1 = 0; while (stack.length) { const p = stack.pop(), x = p % w, y = (p / w) | 0; part.push(p); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); for (const q of [x && p - 1, x < w - 1 && p + 1, y && p - w, y < h - 1 && p + w]) if (q !== false && q >= 0 && wall[q] && !seen[q]) { seen[q] = 1; stack.push(q); } } pieces.push({ box: [x0, y0, x1, y1], ink: part.length, part });
+    if (part.length < usual * usual * 1.7 && part.length < w * h * 0.0006) for (const p of part) wall[p] = 0; }
+  // The scale bar under a plan is as thick as a wall. It must not become one, and it gives the true size.
+  const bar = scaleBar(pieces);
+  for (const p of apart(pieces, bar, usual)) for (const q of p.part) wall[q] = 0;
   // cover the walls with rectangles, the largest one from each corner first
   const left = wall.slice(), rects = [], full = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!wall[y * w + x]) return false; return true; };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -53,14 +54,28 @@ export function readPlan(image) {
     for (let b = r[1]; b <= r[3]; b++) for (let a = r[0]; a <= r[2]; a++) left[b * w + a] = 0;
     if (Math.min(r[2] - r[0], r[3] - r[1]) >= 2) rects.push(r);
   }
-  // The scale bar under a plan is as thick as a wall. It must not become one, and it gives the true size.
-  const bar = scaleBar(pieces);
   if (bar) {
     const [x0, y0, x1, y1] = bar.box, within = (r) => r[0] >= x0 - 2 && r[1] >= y0 - 2 && r[2] <= x1 + 2 && r[3] <= y1 + 2;
     for (let i = rects.length - 1; i >= 0; i--) if (within(rects[i])) rects.splice(i, 1);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) wall[y * w + x] = 0;
   }
   return { rects, wall, faint: lum.map((v) => (v < cut + (255 - cut) * 0.6 ? 1 : 0)), usual, k, cut, w, h, turn, bar: bar && { step: bar.step, steps: bar.steps } };
+}
+
+/**
+ * Small pieces that stand apart from the flat, such as the needle of a north arrow: they lie wholly beyond all larger walls on one
+ * side. A corner of the flat between two windows can lie there too, but it is level with the outer line of those walls.
+ */
+function apart(pieces, bar, usual) {
+  const small = (p) => Math.max(p.box[2] - p.box[0], p.box[3] - p.box[1]) < usual * 4;
+  const inBar = (p) => !!bar && p.box.every((v, k) => (k < 2 ? v >= bar.box[k] : v <= bar.box[k]));
+  const large = pieces.filter((p) => !small(p) && !inBar(p));
+  if (!large.length) return [];
+  const flat = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...large.map((p) => p.box[k])));
+  return pieces.filter((p) => small(p) && [0, 1].some((k) => {
+    const m = 1 - k, level = [m, m + 2].some((i) => Math.abs(p.box[i] - flat[i]) <= usual / 2);
+    return (p.box[k] > flat[k + 2] || p.box[k + 2] < flat[k]) && !level;
+  }));
 }
 
 /** Black and white stretches of equal length on one line, touching nothing: a scale bar. `step` is one stretch in pixels. */
@@ -83,11 +98,11 @@ export function scaleBar(pieces) {
 
 /**
  * Doors, windows and rooms. An opening is a gap between two wall ends that lie on one line.
- * Openings on the outside are windows (or the front door), the others are doors.
+ * An opening on the outside with thin lines across it is a window, every other opening is a door, so the front door too.
  */
 export function openings({ rects, usual, wall, faint, w, h }, maxGap, doorMax = maxGap * 0.42) {
   const thick = usual * 2.4, out = [];
-  // A window beside a balcony door can be wider than any single window. It counts when thin lines run all the way across.
+  // Thin lines all the way across make a window. A window beside a balcony door can be wider than any single opening, and only so it counts.
   const lined = (axis, r) => { const c = 1 - axis; let have = 0; for (let p = r[axis]; p <= r[axis + 2]; p++) for (let m = r[c]; m <= r[c + 2]; m++) if (faint[(axis ? p : m) * w + (axis ? m : p)]) { have++; break; } return have > (r[axis + 2] - r[axis]) * 0.8; };
   for (const axis of [0, 1]) {
     const c = 1 - axis, ends = rects.filter((r) => r[c + 2] - r[c] + 1 <= thick && r[c + 2] - r[c] > 3);
@@ -109,7 +124,7 @@ export function openings({ rects, usual, wall, faint, w, h }, maxGap, doorMax = 
       if (d > 0 && d < usual) { const r = []; r[axis] = dir > 0 ? from : from - d + 1; r[axis + 2] = dir > 0 ? from + d - 1 : from; r[c] = a[c]; r[c + 2] = a[c + 2]; out.push({ axis, r, seam: true }); continue; }
       if (d >= doorMax || d < doorMax * 0.42 || mid.filter((m) => hit(from + dir * (d + 2), m)).length < 2) continue;
       const r = []; r[axis] = dir > 0 ? from : from - d + 1; r[axis + 2] = dir > 0 ? from + d - 1 : from; r[c] = a[c]; r[c + 2] = a[c + 2];
-      if (!out.some((o) => o.axis === axis && Math.min(o.r[axis + 2], r[axis + 2]) - Math.max(o.r[axis], r[axis]) > 4 && Math.min(o.r[c + 2], r[c + 2]) - Math.max(o.r[c], r[c]) > -4)) out.push({ axis, r });
+      if (!out.some((o) => o.axis === axis && Math.min(o.r[axis + 2], r[axis + 2]) - Math.max(o.r[axis], r[axis]) > 4 && Math.min(o.r[c + 2], r[c + 2]) - Math.max(o.r[c], r[c]) > -4)) out.push({ axis, r, lined: lined(axis, r) });
     }
   }
   return out;

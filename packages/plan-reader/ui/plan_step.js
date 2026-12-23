@@ -13,6 +13,7 @@ const NO = {
   levels: "This picture shows two levels, and only one can be read at a time. Cut it to one level and choose it again.",
   desk: "This is a sheet with a desk around it. Choose “A photo of a sheet” and check the four corners.",
   photo: "This looks like a photo, and a photo needs its corners. Choose “A photo of a sheet” and put the four corners on the paper.",
+  slanted: "The picture is still slanted. Move the corners.",
   corners: "The four corners do not make a sheet. Move them onto its corners and read it again.",
 };
 const LIMITS = "Thin or slanted walls can run two rooms together or cut one in two, and a stairwell counts as a room until you tap it away.";
