@@ -199,7 +199,17 @@ function hush() {
   stopSound();
 }
 
+// The folds of a panel (views/ladder.js) and the fields in them. A redraw makes them anew, closed and empty: while the
+// same question of the same flat is shown, they stay as the visitor left them.
+const FOLD_FIELDS = ["reply", "adno", "code"];
+const foldsShown = () => [...($("pages").querySelectorAll?.("details") ?? [])];
+const titleOf = (fold) => fold.querySelector("summary").textContent;
+let drawn = ""; // what the last redraw showed
+
 function render() {
+  const same = drawn === (drawn = `${state.at}/${state.panel}/${state.card?.fact}`);
+  const opened = same ? foldsShown().filter((f) => f.open).map(titleOf) : [];
+  const filled = same ? FOLD_FIELDS.map((id) => [id, $(id)?.value]) : [];
   const land = state.at === null;
   // All flats keeps its place over a redraw: the answers to a question stay where they were brought into view.
   const scrolled = state.at === "list" && viewOf === `${state.at}/${state.panel}` ? $("pages").querySelector?.(".page")?.scrollTop : 0;
@@ -222,6 +232,8 @@ function render() {
     $("ai-key").value = own.key;
   }
   $("pages").innerHTML = land ? "" : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView(state), state)}</div>`;
+  for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
+  for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
   document.querySelector(land ? "#land .answers" : "#pages .answers")?.append?.(talk);
   if (read) $("ns-msgs").scrollTop = read;
   if (question && $("all")) $("all").value = question;
@@ -247,6 +259,7 @@ function render() {
   else if (held?.id === "ai-key") $("ai-key")?.focus();
   else if (held?.dataset?.action || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset);
   else if (held?.id === "all") $("all")?.focus();
+  else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus();
   if (flat) reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
 }
@@ -303,9 +316,7 @@ async function lookUp(flat) {
 function keepTyping(next) {
   const field = document.activeElement?.dataset?.field;
   const typed = field && document.activeElement.value;
-  const reply = $("reply")?.value; // a reply that was pasted but not read yet
-  update(next);
-  if (reply && $("reply")) $("reply").value = reply;
+  update(next); // a pasted reply that was not read yet is kept by render()
   const input = field && $("pages").querySelector(`[data-field="${field}"]`);
   if (input) input.value = typed;
 }
