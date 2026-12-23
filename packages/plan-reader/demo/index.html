@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flatwing plan reader</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../ui/plan_step.css">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<main id="step"></main>
+<template id="above">
+  <h1>Flatwing plan reader</h1>
+  <label class="size">Listed size <span><input id="size" type="text" inputmode="decimal" autocomplete="off"> m²</span></label>
+</template>
+<template id="below">
+  <div class="more">
+    <button class="ps-big" id="sample" type="button">Try the sample drawing</button>
+    <p id="took" hidden></p>
+    <button class="ps-big" id="copy" type="button" hidden>Copy result</button>
+    <textarea id="json" readonly hidden aria-label="The result as text"></textarea>
+    <!-- Whoever shows a third party's plan here names its author and licence in this line. -->
+    <p id="credit" hidden></p>
+  </div>
+</template>
+<script type="module">
+import { mountPlanStep } from "../ui/plan_step.js";
+import { total } from "../ui/plan_math.js";
+
+const $ = (id) => document.getElementById(id);
+let result = null;
+const step = mountPlanStep($("step"), { onFlat(flat, about) {
+  result = flat && {
+    rooms: flat.rooms.map((r) => r.m2), leftOut: about.gone.map((r) => r.m2), total: total(flat.rooms), scale: flat.scale, listed: flat.size || null,
+    kind: about.kind, corners: about.corners?.map((c) => c.map(Math.round)) ?? null, ms: about.ms, picture: [about.picture.width, about.picture.height], file: [about.picture.from.width, about.picture.from.height],
+  };
+  $("sample").hidden = !!result;
+  $("took").hidden = $("copy").hidden = !result;
+  $("json").hidden = true;
+  $("copy").textContent = "Copy result";
+  if (result) $("took").textContent = `Read in ${(about.ms / 1000).toFixed(2)} seconds.`;
+} });
+step.top.append($("above").content);
+step.bottom.append($("below").content);
+
+const listed = () => parseFloat($("size").value.replace(",", "."));
+$("size").addEventListener("input", () => { if (!result) step.setSize(listed()); });
+$("size").addEventListener("change", () => step.setSize(listed()));
+$("sample").addEventListener("click", async () => step.load(await (await fetch("../fixtures/own_with_bar.png")).blob(), { kind: "scan" }));
+$("copy").addEventListener("click", async () => {
+  const text = JSON.stringify(result), box = $("json");
+  let ok = false;
+  // The clipboard needs https or localhost. A phone that opens this page from a laptop has neither.
+  try { await navigator.clipboard.writeText(text); ok = true; } catch { box.hidden = false; box.value = text; box.focus(); box.select(); ok = document.execCommand("copy"); }
+  box.value = text; box.hidden = ok;
+  $("copy").textContent = ok ? "Copied" : "Select the text and copy it";
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+{
+ "1-five-rooms": {
+  "size": 80,
+  "rooms": [
+   27,
+   17.3,
+   12.1,
+   11.4,
+   9
+  ],
+  "note": "All rooms behind doors"
+ },
+ "2-studio": {
+  "size": 30,
+  "rooms": [
+   20,
+   5.8,
+   3.5
+  ],
+  "note": "One room, bath, hall"
+ },
+ "3-balcony": {
+  "size": 66,
+  "rooms": [
+   25.5,
+   15.3,
+   10.1,
+   9.7
+  ],
+  "note": "Wide window beside a balcony door, balcony is not a room"
+ },
+ "4-stairwell": {
+  "size": 52,
+  "rooms": [
+   14.7,
+   14.4,
+   10.4,
+   8.2,
+   7.8
+  ],
+  "note": "The stairwell of the house is drawn too and is not part of the flat"
+ },
+ "5-no-bar": {
+  "size": 53.4,
+  "rooms": [
+   31.4,
+   12.3,
+   9.7
+  ],
+  "note": "No scale bar, the listed size gives the scale"
+ }
+}
