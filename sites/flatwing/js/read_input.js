@@ -36,6 +36,47 @@ function readMap(url) {
   return { kind: "map", coords: at ? [+at[1], +at[2]] : null, rough: !pin && !!camera, address: parseAddress(named) };
 }
 
+// English floors, in digits and in words. A floor of a shop or a laundry in the house is not the flat's floor.
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
+const EN_FLOOR = new RegExp(`\\b(?:(\\d{1,2})(?:st|nd|rd|th)|(${ORDINALS.join("|")})|ground)[- ]floor\\b(?![- ](?:heating|plan))`, "gi");
+const THINGS = "(?:shops?|stores?|supermarket|market|bakery|caf[eé]|restaurant|bar|pub|gym|fitness|laundry|offices?|practice|doctor|dentist|pharmacy|kindergarten|daycare|bike|bicycle|storage|cellar|garage|(?:yoga|dance|music|(?<!of[- ]the[- ])art|pilates|tattoo|recording) studio|parking|lobby|entrance|mailbox(?:es)?|kiosk|hairdresser|salon|bank|clinic|florist)";
+const THING_BEFORE = new RegExp(`\\b${THINGS}(?![\\p{L}])`, "iu");
+// "Ground floor shop", "the ground floor has a bakery"
+const THING_AFTER = new RegExp(`^[^\\S\\n]*(?:of the (?:house|building)[^\\S\\n]*)?(?:(?:is|has|houses)[^\\S\\n]+)?(?:(?:a|an|the)[^\\S\\n]+)?(?:(?!(?:near|next|close|with|above|by|and|flat|apartment)\\b)\\w+[^\\S\\n]+)?${THINGS}(?![\\p{L}])`, "iu");
+// "flat with parking on the 4th floor", "flat close to shops on the 3rd floor": the thing only describes the flat.
+// "Next to the gym on the 6th floor" says where the gym is, so with "near" and the like an article keeps the thing.
+const BESIDE = new RegExp(`\\b(?:(?:(?:close|next) to|near)(?![^\\S\\n]+(?:a|an|the)\\b)|with(?=[^\\S\\n]+(?:(?:a|an|the)[^\\S\\n]+)?(?:bike|bicycle|storage|cellar|garage|parking|mailbox)))[^\\S\\n]+(?:(?:a|an|the)[^\\S\\n]+)?(?:${THINGS}(?![\\p{L}])[^\\S\\n]*(?:rooms?\\b[^\\S\\n]*)?)+`, "giu");
+const ON_THE = /(?:\b(?:is|located|situated|lies)\s+)?\b(?:on|in|at)\s+(?:the\s+)?$/i;
+const THE_FLAT = /\b(?:flat|apartment|apt|rooms?|bedrooms?|studio|maisonette|loft|penthouse|home|place|unit|it|we|you|sqm)\b|m²/i;
+
+/** The floor the English words give the flat. Two different ones and nobody can tell: none. */
+function englishFloor(text) {
+  const found = [];
+  for (const m of text.matchAll(EN_FLOOR)) {
+    // only what stands in the same part of the sentence, and near: a page without any full stop stays fast
+    let before = text.slice(Math.max(0, m.index - 80), m.index).split(/[.!?,](?=\s)|[;•|()\n]|\band(?= (?:the )?(?:flat|apartment)\b)/).at(-1);
+    // shops sit on the ground floor, so there the words stay as they are
+    const without = before.replace(BESIDE, "");
+    const beside = without !== before && !!(m[1] || m[2]) && THE_FLAT.test(without);
+    if (beside) before = without;
+    const after = text.slice(m.index + m[0].length, m.index + m[0].length + 60);
+    if (THING_BEFORE.test(before) || THING_AFTER.test(after)) continue;
+    // "Florist on the ground floor": what stands on a floor must be the flat, or nothing at all
+    const rest = before.replace(ON_THE, "");
+    // "furnished on the 3rd floor", "newly renovated on the 2nd floor" describe the flat, they are no thing
+    if (rest !== before && !/^\s*(?:(?:\w+ly\s+)?\w+ed\s+)?$/i.test(rest) && !THE_FLAT.test(rest)) continue;
+    const floor = m[1] ? +m[1] : m[2] ? ORDINALS.indexOf(m[2].toLowerCase()) + 1 : 0;
+    found.push({ floor, beside, bare: /^\s*(?:$|[.,;|•()])/.test(after), own: THE_FLAT.test(before) || /^\s*(?:flat|apartment)\b/i.test(after) });
+  }
+  // A floor after "with bike storage" may be the storage's, so it counts only if no other floor is named.
+  // "Ground floor access" names no floor of the flat, a bare "Ground floor." does.
+  const direct = found.filter((f) => !f.beside);
+  const counted = direct.some((f) => f.floor || f.own || f.bare) ? direct : found;
+  const own = counted.filter((f) => f.own);
+  const floors = new Set((own.length ? own : counted).map((f) => f.floor));
+  return floors.size === 1 ? [...floors][0] : undefined;
+}
+
 /** The floor of the flat and the number of floors the listing claims for the house. Ground floor is 0. */
 function levels(text) {
   const pair = /\bEtage\s*:?\s*(\d{1,2})\s*(?:von|\/)\s*(\d{1,2})/i.exec(text);
@@ -47,7 +88,12 @@ function levels(text) {
   const field = new Set(fields.map((m) => +m[1])).size === 1 && fields[0];
   const one = field || /(\d{1,2})\.\s*(?:OG|Obergeschoss|Stock|Etage)/i.exec(text) || /(?<!\b(?:je|jeder|pro|per)\s)\bEtage\s*:?\s*(\d{1,2})\b/i.exec(text);
   const house = /\b(?:Etagenzahl|Etagen(?:anzahl)?|Anzahl der (?:Etagen|Geschosse)|Geschosse)\s*:?\s*(\d{1,2})\b/i.exec(text) || /(\d{1,2})[- ]?(?:geschossig|stöckig)/i.exec(text);
-  return { floor: one ? +one[1] : /\bErdgeschoss\b|\bEG\b/.test(text) ? 0 : undefined, floors: house ? +house[1] : undefined };
+  // English: the field "floor: 2", else "5th floor" or "ground floor". "Floor plan" and "wooden floors" say nothing.
+  const labelledFloor = /(?:^|[,;|•(])[^\S\n]*floor[^\S\n]*:[^\S\n]*(\d{1,2})(?=[^\S\n]*(?:$|[.,;|•()/]|of\b))/im.exec(text)?.[1];
+  const of = /\b(?:top|\d{1,2}(?:st|nd|rd|th))[- ]floor of (\d{1,2})\b/i.exec(text);
+  const named = one?.[1] ?? labelledFloor;
+  const floor = named !== undefined ? +named : englishFloor(text) ?? (/\bErdgeschoss\b|\bEG\b/.test(text) ? 0 : undefined);
+  return { floor, floors: house || of ? +(house || of)[1] : undefined };
 }
 
 const EURO = "(?:€|EUR\\b|Euro\\b)";
@@ -55,6 +101,26 @@ const AMOUNT = "(?<![\\d.,])(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{2,5}(?:,\\
 const COSTS = /^(?:Netto-?\s?)?(?:Kaltmiete|Grundmiete|Nebenkosten|Betriebskosten|Heizkosten|Warmmiete|Gesamtmiete|Miete|Kaution)/i;
 const FIELDS = /^(?:Zimmer|Anzahl|Wohnfläche|Fläche|Größe|Etage|Baujahr|Objekt)/i;
 const COMPANY = /\b(?:AG|KG|eG|UG|GmbH|mbH|Impressum|Anbieter|Postfach|Tel(?:efon)?|Fax)\b/;
+
+// English listings. These wordings do not occur in a German one, so the German reading stays as it is.
+const EN_AMOUNT = "(?<![\\d.,])(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{2,5}(?:[.,]\\d{1,2})?)(?![.,]?\\d)";
+const EN_EURO = "(?:€|EUR\\b|euros?\\b)";
+// A price per area is no rent. "per month" and "/ Warm rent" after the figure are fine.
+const EN_END = `(?!\\s*${EN_EURO}?\\s*(?:(?:/|per\\b|a\\b)\\s*(?:m²|m2|m\\b|qm\\b|sqm\\b|sq\\b|square\\b)|m²|sqm\\b))`;
+const EN_MONTHLY = "(?:(?:/|per|a)\\s*month|monthly)";
+const labelled = (label) => new RegExp(`\\b(?:${label})\\s*(?:${EN_MONTHLY}\\s*)?[:=]?\\s*(?:(?:is|of|approx\\.|ca\\.)\\s*)?(?:(?:€|EUR)\\s*)?${EN_AMOUNT}${EN_END}`, "i");
+const COLD_LABEL = "cold rent|base rent|rent \\(cold\\)", WARM_LABEL = "warm rent|rent \\(warm\\)";
+const EN_COLD = [labelled(COLD_LABEL), new RegExp(`${EN_AMOUNT}\\s*${EN_EURO}\\s*cold\\b`, "i"), new RegExp(`€\\s*${EN_AMOUNT}\\s*cold\\b`, "i")];
+const EN_WARM = [labelled(WARM_LABEL), new RegExp(`${EN_AMOUNT}\\s*${EN_EURO}\\s*warm\\b`, "i")];
+// A pasted page often puts the label and its figure on lines of their own
+const EN_VALUE = `(?:(?:€|EUR)\\s*)?${EN_AMOUNT}(?:\\s*${EN_EURO})?(?:\\s*${EN_MONTHLY})?`;
+const EN_COSTS = new RegExp(`^(?:${COLD_LABEL}|${WARM_LABEL}|total rent|(?:additional|extra|service|heating|utility|operating|running) (?:costs?|charges?)|utilities|deposit)(?!\\w)`, "i");
+const englishNumber = (s) => /,\d{3}/.test(s) ? +s.replaceAll(",", "") : number(s);
+const englishAmount = (lines, patterns, label) => {
+  for (const pattern of patterns) for (const line of lines) { const m = pattern.exec(line); if (m) return englishNumber(m[1]); }
+  const found = beside(lines, `(?:${label})(?:\\s*${EN_MONTHLY})?\\s*:?$`, EN_VALUE, EN_COSTS);
+  return found === undefined ? undefined : englishNumber(found);
+};
 
 /** The value beside a label: on its line, on the line below or on the line above, whichever way the page is built. */
 function beside(lines, label, value, known) {
@@ -83,11 +149,23 @@ function flatAddress(lines) {
     const split = /^1[0-4]\d{3}\s/.test(next) && !/\b1[0-4]\d{3}\b/.test(l);
     const address = parseAddress(split ? `${l.replace(/,\s*$/, "")}, ${next}` : l);
     if (!address || address.number > 999) return; // a year, not a house number
+    if (/\b(?:cold|warm|base) rent\b|\brent \((?:cold|warm)\)/i.test(l)) return; // "Cold rent 500" is a price
     const around = lines.slice(Math.max(0, i - 2), i + (split ? 4 : 3)).join("\n");
     found.push({ address, company: address.plz !== null && COMPANY.test(around), i });
   });
   const own = found.filter((f) => !f.company);
   return own.find((f) => f.address.plz) || (found.some((f) => f.company) ? null : own[0]) || null;
+}
+
+/** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */
+export function readLink(text) {
+  // Without http a link is a host name with an ending, so "3.OG" is not one.
+  const link = /^(https?:\/\/)?((?:[a-z0-9äöü-]+\.)*[a-z0-9äöü-]{2,}\.[a-z]{2,}(?:[/?#:]\S*)?)$/i.exec(text.trim());
+  if (!link) return null;
+  let host;
+  try { host = new URL(`https://${link[2]}`).hostname; } catch { return null; }
+  const portal = PORTALS.some(([h]) => host === h || host.endsWith(`.${h}`));
+  return { kind: portal ? "portal" : "other", sentence: "I can't open this site. Copy the page and paste it here." };
 }
 
 /** What one pasted text tells about the place and the flat. Fields it does not find are left out. */
@@ -136,7 +214,7 @@ export function readInput(text) {
       service: cost("Nebenkosten", "Betriebskosten(?! \\(warm\\))", "(?<!inkl\\.? )\\bNK\\b"),
       heat: cost("Heizkosten", "Betriebskosten \\(warm\\)"),
       warm: cost("Warmmiete", "Gesamtmiete", "Miete inkl\\.? NK", "warm\\b"),
-      size: firstOf(["Wohnfläche", "Größe", "Fläche"], (l) => beside(lines, l, "(\\d{2,3}(?:[.,]\\d{1,2})?)\\s*(?:m²|m2|qm)(?:.*)", FIELDS)) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:m²|m2|qm)/i.exec(rest)?.[1]),
+      size: firstOf(["Wohnfläche", "Größe", "Fläche"], (l) => beside(lines, l, "(\\d{2,3}(?:[.,]\\d{1,2})?)\\s*(?:m²|m2|qm)(?:.*)", FIELDS)) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:m²|m2|qm)/i.exec(rest)?.[1]) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:sqm\b|sq\.? ?m\b|square met(?:re|er)s?\b)/i.exec(rest)?.[1]),
       rooms: firstOf(["Zimmer|Zi\\b|rooms?"], () => lines.map((l) => /(?<![\d.,])(\d(?:[.,][05]0?)?)\s?-?\s?(?:Zimmer|Zi\b|rooms?)/i.exec(l) || /^(?:Anzahl (?:der )?)?Zimmer:\s*(\d(?:[.,][05]0?)?)$/i.exec(l)).find(Boolean)?.[1] ?? beside(lines, "(?:Anzahl (?:der )?)?Zimmer$", "(\\d(?:[.,][05]0?)?)", FIELDS) ?? lines.map((l) => /^Zimmer\s*(\d(?:[.,]5)?)$/i.exec(l)?.[1]).find(Boolean)),
       ...levels(rest),
       // Only the energy a home uses up itself. Primary energy is another figure and must not pass for it.
@@ -144,8 +222,14 @@ export function readInput(text) {
       heating: /Gas-?etagenheizung/i.test(rest) ? "own gas boiler" : /Fernwärme/i.test(rest) ? "district heating" : /Zentralheizung/i.test(rest) ? "central heating" : undefined,
       says: /\bruhig/i.test(rest) ? "quiet" : undefined,
     };
+    const cold = englishAmount(lines, EN_COLD, COLD_LABEL);
+    if (cold !== undefined) flat.rent = cold;
+    // Beside an English cold rent, "650 € warm" is the warm rent, and the cold figure is never also the warm one.
+    const warm = englishAmount(lines, cold === undefined ? EN_WARM.slice(0, 1) : EN_WARM, WARM_LABEL);
+    if (warm !== undefined) flat.warm = warm;
+    else if (cold !== undefined && flat.warm === cold) flat.warm = undefined;
     // A price that stands alone near the top: the page does not say if it is with or without the extra costs, so the visitor is asked.
-    if (flat.rent === undefined) { const alone = new RegExp(`^${AMOUNT}\\s*${EURO}(?:\\s*VB)?$`, "i"), l = lines.find((x, i) => alone.test(x) && !COSTS.test(lines[i - 1] || "") && !COSTS.test(lines[i + 1] || "")); if (l) flat.price = number(alone.exec(l)[1]); }
+    if (flat.rent === undefined) { const alone = new RegExp(`^${AMOUNT}\\s*${EURO}(?:\\s*VB)?$`, "i"), named = (x = "") => COSTS.test(x) || EN_COSTS.test(x), l = lines.find((x, i) => alone.test(x) && !named(lines[i - 1]) && !named(lines[i + 1])); if (l) flat.price = number(alone.exec(l)[1]); }
     out.flat = Object.fromEntries(Object.entries(flat).filter(([, v]) => v !== undefined));
   }
   const p = out.place;

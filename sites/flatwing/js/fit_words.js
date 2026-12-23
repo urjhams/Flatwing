@@ -86,9 +86,22 @@ export const OTHERS_ASK = ["asks?", "asking", "wants?", "verlang\\w*", "\\w*ford
 export const OTHER_PAYS = ["(?:by|from|vom|von) (?:your |the |dem |ihrem )?(?:landlord|owner|employer|vermieter|eigentuemer|arbeitgeber)", "(?:landlord|owner|employer|vermieter|eigentuemer|arbeitgeber) (?:pays|covers|zahlt|traegt|uebernimmt)", "(?:zahlt|traegt|uebernimmt) (?:der|die|ihr) (?:vermieter|verkaeufer|eigentuemer|arbeitgeber)"];
 
 // A commission
+// "kurzfristig" alone also means "soon" ("zahlen Sie kurzfristig"), so it counts only as the adjective of a stay
+// A stay that is short, not a notice that is short. "Short-term viewings", "available short term", "zur kurzfristigen
+// Anmietung" and "kurzfristige Anmietung möglich" mean soon. A noun of a stay or "also available" makes it a stay.
+export const SHORT_STAY = [
+  "(?<!(?:available|free) (?:in the )?)short(?:er)?[- ](?:term(?! (?:availability|available|viewings?|mov(?:e|ing)|start))\\w*|stays?|lets?)",
+  "short(?:er)?[- ](?:stays?|lets?|term(?=[- ](?:rentals?|lets?|leases?|stays?|tenan\\w*|guests?|accommodation|bookings?|basis|contracts?)))",
+  "also available (?:in the )?short[- ]term",
+  "kurzaufenthalt\\w*", "kurzzeit\\w*",
+  "kurzfristige[nrms]? (?:(?!(?<=zur kurzfristigen )an(?:ver)?miet|(?:neu|wieder|nach)(?:ver)?miet|an(?:ver)?miet\\w* (?:\\S+ ){0,4}moeglich)\\w*miet(?:e|en|ung|verhaeltnis\\w*)|aufenthalt\\w*|buchung\\w*)",
+];
+export const LONG_STAY = ["long(?:er)?[- ](?:term\\w*|stays?|lets?)", "langzeit\\w*", "langfristig(?:e[nrms]?)? (?:\\w*miet\\w*|aufenthalt\\w*)"];
 export const COMMISSION = ["\\w*provision", "(?:vermittlungs|makler)gebuehr", "courtage", "commission", "(?:agency|finder'?s) fee"];
 export const COMMISSION_DUE = ["betraegt", "faellig", "\\w*zahl\\w*", "verlang\\w*", "berechne\\w*", "(?:monats|kalt)mieten?", "month'?s", "pay", "paid", "due", "charge", "\\d+\\S*"];
 export const THE_LIST = ["list", "liste", "warteliste"];
+// What a commission field holds when none is asked: "Provision: Nein", "Courtage: entfällt", "Commission: 0"
+export const NO_VALUE = ["nein", "no", "none", "keine", "entfaellt", "provisionsfrei", "0(?:,00)?(?: ?(?:€|eur|euro|%))?"];
 
 // Soft signs: ABROAD, PORTAL, PRESSURE
 export const ABROAD = ["im ausland", "abroad", "overseas", "offshore", "(?:nicht|not) in (?:deutschland|germany|berlin)", "(?:in|nach|to) (?:the |den |der |die )?(?:england|uk|united kingdom|grossbritannien|london|schottland|scotland|irland|ireland|spanien|spain|italien|italy|frankreich|france|portugal|griechenland|greece|norwegen|norway|schweden|sweden|daenemark|denmark|finnland|finland|schweiz|switzerland|oesterreich|austria|polen|poland|niederlanden?|netherlands|tuerkei|turkey|kanada|canada|usa|australien|australia|dubai|china|(?:west |south )?(?:west|sued)?(?:afrika|africa)|asien|asia)"];
@@ -130,6 +143,8 @@ export const HEADING_GOES_ON = [
 ];
 // A clear demand below a heading such as "Weitere Angebote": nobody can tell whose line it is
 export const UNDER_OTHER_FLATS = "This line stands under other offers on the page. Does it belong to your flat?";
+// What a commission sign says when the visitor confirms it and no company on our list is named
+export const COMMISSION_UNLISTED = "A commission is asked. Ask who it is for before you pay anything.";
 // check: [what a sign says, what a question asks]. The soft ones have no question.
 export const SAYS = {
   money_before_viewing: ["Money is asked before you have seen the flat. Pay nothing yet.", "Does this line ask you to pay before you have seen the flat?"],

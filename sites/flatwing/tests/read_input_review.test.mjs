@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import vm from "node:vm";
 import { readInput, thisFlat } from "../js/read_input.js";
+import { bestPair, finishes } from "./timing.mjs";
 
 // Pasted text is not ours: a long run of one kind of character must not freeze the page.
 const hostile = {
@@ -11,20 +11,19 @@ const hostile = {
   "'kalt/warm ' repeated on one line": (n) => "kalt/warm ".repeat(Math.ceil(n / 10)).slice(0, n),
   "'warm / kalt ' repeated on one line": (n) => "warm / kalt ".repeat(Math.ceil(n / 12)).slice(0, n),
 };
-const best = (text) => Math.min(...[0, 1, 2].map(() => { const from = performance.now(); readInput(text); return performance.now() - from; }));
 
 for (const [name, make] of Object.entries(hostile)) {
   test(`reading time grows with the length, not with its square: ${name}`, () => {
     readInput(make(1000));
     // Growth, not speed: four times the text gives about 4 for linear code and about 16 for quadratic code.
     // The floor of 5 ms keeps timer noise on very short runs from deciding.
-    const small = best(make(10_000)), large = best(make(40_000)), ratio = large / Math.max(small, 5);
+    const [small, large] = bestPair(readInput, make(10_000), make(40_000)), ratio = large / Math.max(small, 5);
     assert.ok(ratio < 8, `10,000 characters took ${small.toFixed(0)} ms, 40,000 took ${large.toFixed(0)} ms, ratio ${ratio.toFixed(1)}`);
   });
 
   test(`a very long paste does not hang: ${name}`, () => {
     // The vm timeout stops a reading that would otherwise run for minutes.
-    assert.doesNotThrow(() => vm.runInNewContext("read(text)", { read: readInput, text: make(200_000) }, { timeout: 5000 }));
+    assert.doesNotThrow(() => finishes("read(text)", { read: readInput, text: make(200_000) }, 5000));
   });
 }
 
@@ -280,7 +279,7 @@ const AS_BEFORE = [
   ["Kaltmiete: ca. 700 €", 700, undefined, undefined],
   ["Kaltmiete beträgt 700 €", 700, undefined, undefined],
   ["Die Warmmiete beträgt 850 € monatlich.", undefined, 850, undefined],
-  ["Cold rent: 700 €\nWarm rent: 850 €", undefined, 850, undefined], // known wrong, parked
+  ["Cold rent: 700 €\nWarm rent: 850 €", 700, 850, undefined], // decided 23 December: English listings are read (CO-07)
   ["Die Kaltmiete beträgt 690 € (warm auf Anfrage).", 690, undefined, undefined],
   ["Gesamtmiete aus Kaltmiete und NK: 890 €", 890, 890, undefined], // known wrong, parked
   ["Gesamtmiete inkl. Kaltmiete 890 €", 890, 890, undefined], // known wrong, parked
