@@ -148,7 +148,7 @@ function copy(t, head) {
   const root = temporary(t);
   cpSync(join(SITE, "copy-runtime.mjs"), join(root, "site/copy-runtime.mjs"), { recursive: true });
   put(root, "kit/skills/agentify-website/runtime/index.js");
-  put(root, "bin/git", `#!/bin/sh\necho "$@" > "${root}/asked"\n${head ? `echo ${head}` : "exit 128"}\n`);
+  put(root, "bin/git", `#!/bin/sh\ncase "$*" in *" status "*) exit 0;; esac\necho "$@" > "${root}/asked"\n${head ? `echo ${head}` : "exit 128"}\n`);
   chmodSync(join(root, "bin/git"), 0o755);
   const run = spawnSync(process.execPath, [join(root, "site/copy-runtime.mjs"), join(root, "kit")], {
     encoding: "utf8", timeout: 20_000, env: { ...process.env, PATH: `${join(root, "bin")}${delimiter}${process.env.PATH}` },
