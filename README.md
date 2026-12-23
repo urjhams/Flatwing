@@ -32,4 +32,4 @@ The sample listings, their rents, the companies "Lindenhof Homes" and "Spree Hea
 
 - `prototype/p2.jpg` and `sites/flatwing/tests/fixtures/plans/p2.jpg`: "Grundriss Plattenbau P2" by Martin Püschel, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Grundriss_Plattenbau_P2.JPG), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Changed: enlarged from 651 x 510 to 977 x 766 pixels and saved again. This picture keeps its own licence.
 - Berlin open data: Geoportal Berlin. The source is named where a figure is shown.
-- No licence is chosen for this repository yet. Until one is, all rights stay with the author.
+- The code and the texts of this repository are under the MIT licence, see `LICENSE`.

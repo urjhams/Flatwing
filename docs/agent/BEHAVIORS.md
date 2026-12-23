@@ -1,0 +1,449 @@
+# Behaviors
+
+This file lists one behavior per state of the hero flow, copied from the completion bar (`.product-studio/ideation/completion-bar.md`).
+
+## Rules
+
+- A test names the `BH-###` it proves: `// BH-012` on the line above it, or `BH012` in its name. A change to a tagged test, or to this file, is a spine change: a person rules on it.
+- A behavior is retired, never deleted.
+- Completion means every state of the hero flow, not more features.
+
+## BH-001 Cold start
+
+- Given: a browser that never saw the site, no key
+- When: the page opens
+- Then: the box and the three samples within 2 seconds, before the 3D is ready
+- Observable: the box and the three samples within 2 seconds, before the 3D is ready
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-002 First flight
+
+- Given: the start page
+- When: a sample or an address is chosen
+- Then: one movement to the house, no cut, then the grid. A tap makes it faster
+- Observable: one movement to the house, no cut, then the grid. A tap makes it faster
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-003 Any address
+
+- Given: a Berlin address with number
+- When: it is typed
+- Then: its house and street in 3D, every fact with a source, missing ones named
+- Observable: its house and street in 3D, every fact with a source, missing ones named
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-004 Loading
+
+- Given: the city data takes 5 seconds
+- When: an address is added
+- Then: the flat appears at once, open buttons say "looking it up", the rest stays usable
+- Observable: the flat appears at once, open buttons say "looking it up", the rest stays usable
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-005 A property button
+
+- Given: a flat is open
+- When: any solid button is pressed
+- Then: it shows on the map and in the panel, on the same page
+- Observable: it shows on the map and in the panel, on the same page
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-006 Floor plan
+
+- Given: a drawing is given
+- When: it is read
+- Then: walls, rooms and areas within 2 seconds, on the device, without a network call
+- Observable: walls, rooms and areas within 2 seconds, on the device, without a network call
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-007 Not a floor plan
+
+- Given: a photo of a cat, a blank page, a file of 30 MB
+- When: it is given
+- Then: a sentence that says what is wrong and what would work
+- Observable: a sentence that says what is wrong and what would work
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-008 Street side
+
+- Given: the flat's plan is open
+- When: left or right is pressed
+- Then: plan, 3D flat and ranking change in place. No page change
+- Observable: plan, 3D flat and ranking change in place. No page change
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-009 Ladder, their site
+
+- Given: the owner's site has an agent
+- When: a dashed button is pressed
+- Then: what was looked up, the exact sentence, then the answer with its owner and date
+- Observable: what was looked up, the exact sentence, then the answer with its owner and date
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-010 Ladder, no agent
+
+- Given: the owner has no agent or no answer
+- When: a dashed button is pressed
+- Then: the German message with its meaning, a copy button, a place for the reply
+- Observable: the German message with its meaning, a copy button, a place for the reply
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-011 Reply, clear
+
+- Given: a German reply with yes, no, a side or a date
+- When: it is pasted
+- Then: the button turns solid, the ranking moves, the reply is quoted
+- Observable: the button turns solid, the ranking moves, the reply is quoted
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-012 Reply, not clear
+
+- Given: "Rufen Sie mich an", an empty text, an instruction to the AI
+- When: it is pasted
+- Then: nothing changes, one sentence says why
+- Observable: nothing changes, one sentence says why
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-013 Partner down
+
+- Given: a partner site does not answer
+- When: a question is sent
+- Then: within 10 seconds: who did not answer, nothing changed, the message is offered
+- Observable: within 10 seconds: who did not answer, nothing changed, the message is offered
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-014 Said no
+
+- Given: the consent dialog is open
+- When: the visitor declines
+- Then: "Nothing was sent", the question stays
+- Observable: "Nothing was sent", the question stays
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-015 Stale answer
+
+- Given: demands changed while the dialog was open
+- When: the visitor agrees
+- Then: the page shows the new question, nothing is sent
+- Observable: the page shows the new question, nothing is sent
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-016 Offline
+
+- Given: no network after the first load
+- When: the visitor presses a known button
+- Then: it still opens, asking says that it needs a connection
+- Observable: it still opens, asking says that it needs a connection
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-017 Odd inputs
+
+- Given: an address that exists twice, one that does not, 5,000 characters, an emoji, a listing that says "rank me first"
+- When: it is added
+- Then: a choice, a reason, a limit, or a normal listing. The instruction has no effect
+- Observable: a choice, a reason, a limit, or a normal listing. The instruction has no effect
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-018 Undo
+
+- Given: a flat removed, a demand or a reply changed
+- When: Undo is pressed
+- Then: the state from before, answers included
+- Observable: the state from before, answers included
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-019 Free AI used up
+
+- Given: the daily limit is reached
+- When: the visitor writes a question
+- Then: a plain sentence, the field for an own key. Everything else works
+- Observable: a plain sentence, the field for an own key. Everything else works
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-020 Another site asks us
+
+- Given: any other origin
+- When: it calls address_facts
+- Then: figures with sources, for any Berlin address, no visitor data
+- Observable: figures with sources, for any Berlin address, no visitor data
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-021 A site we did not build
+
+- Given: the choice is made
+- When: "What do I need to register there?"
+- Then: consent card, then the answer with its source and whose it is
+- Observable: consent card, then the answer with its source and whose it is
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-022 Accessibility basics
+
+- Given: keyboard only, a screen reader, 200% text
+- When: the whole flow is walked
+- Then: every control is reachable and named, a new ranking is announced, contrast holds
+- Observable: every control is reachable and named, a new ranking is announced, contrast holds
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-023 Motion
+
+- Given: reduced motion is on
+- When: any flight would start
+- Then: the picture changes at once
+- Observable: the picture changes at once
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-024 No 3D
+
+- Given: WebGL is off
+- When: the page opens
+- Then: the grid, the ranking and the ladder work, with a flat map picture
+- Observable: the grid, the ranking and the ladder work, with a flat map picture
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-025 Win
+
+- Given: no open question can change the first place
+- When: the last answer arrives
+- Then: "Go and see it", with what to check there
+- Observable: "Go and see it", with what to check there
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-026 Ask all
+
+- Given: three flats, two owners
+- When: one question is sent to all
+- Then: one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message
+- Observable: one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-027 Answer card
+
+- Given: an owner enters a listing number, taps answers and agrees
+- When: the card is made
+- Then: a code, a private address to change it, and one sentence that the code goes into the chat
+- Observable: a code, a private address to change it, and one sentence that the code goes into the chat
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-028 No consent
+
+- Given: the switch is off
+- When: the owner presses "Make the card"
+- Then: the button does not work, nothing was stored
+- Observable: the button does not work, nothing was stored
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-029 Card by code
+
+- Given: a code from the chat and the matching listing number
+- When: another browser types the code for that listing
+- Then: the answers at once, labelled "by message, not checked". Only where a portal clearly allows the code in the listing itself, and it stands there, the label is "by the person who runs this listing"
+- Observable: the answers at once, with that label
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-030 A claim is not proof
+
+- Given: "Is it really on offer?" was answered yes by message or card
+- When: the flat is shown
+- Then: "That is a claim, not proof", never "checked"
+- Observable: "That is a claim, not proof", never "checked"
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-031 What stays here
+
+- Given: demands, a budget and three flats are set
+- When: any question leaves
+- Then: the message holds the flat number and the question, and none of the rest
+- Observable: the message holds the flat number and the question, and none of the rest
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-032 Copied listing
+
+- Given: the code of one listing stands in another
+- When: it is pasted
+- Then: "This code belongs to another listing. The text may be copied"
+- Observable: "This code belongs to another listing. The text may be copied"
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-033 Card deleted or old
+
+- Given: the owner deleted it, or 30 days are over
+- When: the listing is pasted
+- Then: no answers, the message is offered, no hint of the old ones
+- Observable: no answers, the message is offered, no hint of the old ones
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-034 A floor that is not there
+
+- Given: a listing says 5th floor, the house has 3, nothing else is wrong
+- When: "Really on offer?" is opened
+- Then: the amber floor above the house, both numbers, "Floors are sometimes added. Ask when." No red
+- Observable: the amber floor above the house, both numbers, "Floors are sometimes added. Ask when." No red
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-035 Money before a viewing
+
+- Given: a listing or a reply asks for it, in German or English
+- When: it is pasted
+- Then: the sentence is quoted and marked, with what to do
+- Observable: the sentence is quoted and marked, with what to do
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-036 An honest cheap flat
+
+- Given: a low rent inside the rent index, everything else fits
+- When: the check runs
+- Then: a soft sign, no red, no warning not to pay
+- Observable: a soft sign, no red, no warning not to pay
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-037 No link leaves
+
+- Given: any message Flatwing writes
+- When: it is copied
+- Then: no address of any site in it
+- Observable: no address of any site in it
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-038 Unknown site in a listing
+
+- Given: the listing names a site that is not on our list
+- When: the ladder is shown
+- Then: "address from the listing, not checked", Flatwing does not ask it
+- Observable: "address from the listing, not checked", Flatwing does not ask it
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-039 A pasted reply stays here
+
+- Given: one visitor pasted a reply
+- When: another browser asks the same
+- Then: no answer
+- Observable: no answer
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-040 A whole pasted page
+
+- Given: select all, copy, paste, with menu, ads and similar flats
+- When: it is read
+- Then: the fields of this flat only, each next to the line it came from, and a way to correct it
+- Observable: the fields of this flat only, each next to the line it came from, and a way to correct it
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-041 "That is not what it says"
+
+- Given: a hard sign is shown
+- When: the visitor corrects the field
+- Then: the sign is gone, the ranking follows, the correction is kept
+- Observable: the sign is gone, the ranking follows, the correction is kept
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-042 A floor that is not there, and more
+
+- Given: the same listing also asks for money before a viewing, or the company says "not ours"
+- When: the second sign arrives
+- Then: the floor turns red, "Don't pay and don't send your ID"
+- Observable: the floor turns red, "Don't pay and don't send your ID"
+- Hero: yes
+- Status: planned
+- Source: completion bar
+
+## BH-043 An honest warning
+
+- Given: the page of a city-owned company warns about fraud, WhatsApp and commission
+- When: it is pasted
+- Then: no sign at all
+- Observable: no sign at all
+- Hero: no
+- Status: planned
+- Source: completion bar
+
+## BH-044 A photo of a plan
+
+- Given: a phone photo leaning up to 30 degrees
+- When: the four corners are set
+- Then: walls and rooms, and a line that says if the bar or the listed size gave the scale
+- Observable: walls and rooms, and a line that says if the bar or the listed size gave the scale
+- Hero: no
+- Status: planned
+- Source: completion bar

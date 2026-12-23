@@ -1,0 +1,217 @@
+{
+  "modules": {
+    "review-loop": {
+      "files": {
+        ".claude/hooks/studio/_common.py": "09e5da1d9cb4f027f43ad136898d7dea9d70cc1110b75731e9dfba93307914f7",
+        ".claude/hooks/studio/guard_git.py": "30e83a2a05d4ac22932fec28df17051e05559480627a2e3b236e3fd15294d47d",
+        ".claude/hooks/studio/guard_merge.py": "4ce028a6f85400b74596bb008acb267aae2c910eabd3ede92c2f088f3ff7ae05",
+        ".claude/hooks/studio/guard_secrets.py": "c0bf22a82bfd98235aedf12fcd13a26f66059dfd687b96e8a50c70b077ce80cf",
+        ".claude/hooks/studio/friction_log.py": "260b57110f94929d9649f2e726826efd09559b7f0e7d499d364810235bfb3ec8",
+        "scripts/studio/merge_policy.py": "19fd5b3d4c060f89080c9ac16286264d956f55275540179e889a7fbb6f440a92",
+        "scripts/studio/verdict.py": "35288ef8b7aa5179d83e8db02c7922cbe0adad80e44d9fbbe59b1b661e9108c7",
+        "scripts/studio/land.py": "a34eea75240b5b05373bc954acb611281647985ece1ae7205616050b2218fed1",
+        "scripts/studio/planted_bugs.py": "6ed41915553e7d336a865a2c152e54af98ce9af3cf58ac1e587503868631bcb0",
+        "scripts/studio/mutation_check.py": "6b593f37e8ec9df04be54739f52fbe0290ba164c3626d7c72cb2b8d3e0aa2d57",
+        ".claude/agents/lens-correctness.md": "6b4cc535423e04eb8f15b00e1ca8f55ab436ea7fa80903849356b6f705534256",
+        ".claude/agents/lens-tests.md": "59816224a5273183aa8b6327edf32c75000e4bb237b62418a55a2f95ef0d6f13",
+        ".claude/agents/lens-security.md": "96d034a6ff54cebf0c58729488ef67f17dfc2cb6d04eaf15aac16aeb60668f11",
+        ".claude/agents/lens-taste.md": "7201070912aed5e327389310293b6a432f37460a3677d0bb2a27c4568a77cb46",
+        ".claude/agents/lens-demo-impact.md": "a149da7130ad1855518416ec79a99bac9028f3e3c7024fff9d263cfe88188ddf",
+        ".claude/agents/lens-correctness-tests.md": "534b6e6751ed6a0958c00580e721d9e67537c5656b4c431a47f9afd579611f5e",
+        ".claude/agents/lens-security-scope.md": "71307e7ed577368502b7a7d4ac6fef92269446a77f9000c16ed87486b361061f",
+        ".claude/agents/fixer.md": "3fcae07fa9038c36f75dfc03def0c4a05eb38f944e5e557c384ba015ff553cbe",
+        "docs/agent/pr-body.md": "09b1e739b0c1d81ca330ac45917dbf1e124089b144edec94dcfa9bf90440ab03"
+      },
+      "settings": {
+        "permissions": {
+          "deny": [
+            "Bash(gh pr merge:*)",
+            "Read(**/.env)",
+            "Read(**/.env.*)",
+            "Read(~/.ssh/**)",
+            "Read(~/Library/Keychains/**)",
+            "Read(**/*.p12)",
+            "Read(**/*.mobileprovision)",
+            "Read(**/AuthKey_*.p8)",
+            "Read(**/.local/keys*)",
+            "Edit(**/.env)",
+            "Edit(**/.env.*)",
+            "Edit(~/.ssh/**)",
+            "Edit(~/Library/Keychains/**)",
+            "Edit(**/*.p12)",
+            "Edit(**/*.mobileprovision)",
+            "Edit(**/AuthKey_*.p8)",
+            "Edit(**/.local/keys*)"
+          ],
+          "ask": [
+            "Bash(scripts/studio/land.py approved:*)",
+            "Bash(python3 scripts/studio/land.py approved:*)",
+            "Bash(scripts/studio/studio.py delegate:*)",
+            "Bash(python3 scripts/studio/studio.py delegate:*)",
+            "Bash(scripts/studio/land.py promote)",
+            "Bash(python3 scripts/studio/land.py promote)"
+          ],
+          "allow": [
+            "Bash(python3 scripts/studio/studio.py show:*)",
+            "Bash(python3 scripts/studio/studio.py friction)",
+            "Bash(python3 scripts/studio/studio.py audit)",
+            "Bash(python3 scripts/studio/verdict.py:*)",
+            "Bash(scripts/studio/land.py status:*)",
+            "Bash(scripts/studio/land.py summary)",
+            "Bash(python3 scripts/studio/land.py status:*)",
+            "Bash(python3 scripts/studio/land.py summary)",
+            "Bash(scripts/studio/land.py auto:*)",
+            "Bash(python3 scripts/studio/land.py auto:*)",
+            "Bash(scripts/studio/land.py commit:*)",
+            "Bash(python3 scripts/studio/land.py commit:*)",
+            "Bash(scripts/studio/land.py land:*)",
+            "Bash(python3 scripts/studio/land.py land:*)",
+            "Bash(scripts/studio/land.py checkpoint)",
+            "Bash(python3 scripts/studio/land.py checkpoint)"
+          ]
+        },
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/guard_git.py"
+                },
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/guard_merge.py"
+                }
+              ]
+            },
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/guard_secrets.py"
+                }
+              ]
+            },
+            {
+              "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/guard_secrets.py"
+                },
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/guard_merge.py"
+                }
+              ]
+            }
+          ],
+          "PermissionRequest": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/friction_log.py",
+                  "timeout": 10
+                }
+              ]
+            }
+          ],
+          "PermissionDenied": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/friction_log.py",
+                  "timeout": 10
+                }
+              ]
+            }
+          ],
+          "PostToolUseFailure": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/friction_log.py",
+                  "timeout": 10
+                }
+              ]
+            }
+          ]
+        },
+        "env": {
+          "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+        },
+        "set": {
+          "sandbox": {
+            "enabled": true,
+            "failIfUnavailable": false,
+            "network": {
+              "allowedDomains": [
+                "github.com",
+                "api.github.com",
+                "developer.apple.com",
+                "appstoreconnect.apple.com",
+                "registry.npmjs.org"
+              ]
+            }
+          },
+          "worktree": {
+            "baseRef": "head"
+          }
+        }
+      },
+      "needs": []
+    },
+    "team": {
+      "files": {
+        "docs/agent/TEAM.md": "f693865842a352893154a02d944df918476a32759e724cbbaf14923306991067",
+        "docs/agent/CODING_STANDARDS.md": "1496966ab8387165cca4e74eb593805744e36e953b75415bcd1b13a4a3fa2a89",
+        "docs/agent/CONTRACTS.md": "f4d44a943c261aea922d2e5e8dd009a561b8fc1959390a1a83e295e20dc36dd2",
+        "docs/agent/BEHAVIORS.md": "9ee9ba743345b79e1fae7b052cc86a538c6d7c3a24a91df87920b242ff978e27",
+        ".claude/agents/researcher.md": "0c46000e45cc87fd12bccfe6b94d86bfcae633f6fb498bb885b54823b6ff3725",
+        "scripts/studio/team_check.py": "314aee3afe5cefd0fdb360b6a8326f4b36ca255b60736f6f4b9403bdef79f565",
+        ".claude/hooks/studio/task_admission.py": "de39962ea4ceb9bb281e28d09fe933ff59c5f06aafced80f9fbd098a26255766"
+      },
+      "settings": {
+        "permissions": {},
+        "hooks": {
+          "TaskCreated": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/task_admission.py",
+                  "timeout": 30
+                }
+              ]
+            }
+          ]
+        },
+        "env": {},
+        "set": {}
+      },
+      "needs": [
+        "review-loop"
+      ]
+    },
+    "lane": {
+      "files": {
+        "docs/agent/handoff/core.md": "f8343cc50cd34e4d33e05e321ce97a17a709db6a75836115f3b72799bc9b438c",
+        "docs/agent/handoff/data.md": "db7556e342a5f4e43ffcc43444dd270a5e1d7d9fc85d135a178017a639824548",
+        "docs/agent/handoff/plan-reader.md": "67f82389afdb4f5bf9162e36ec9db260d9e3a1134685dbeeb38c7cca1dc5e400",
+        "docs/agent/handoff/world.md": "d653beb7618b13d53ba119cf105e21c5d1cf75bbb33795d38f69a3eae34f9088",
+        "docs/agent/handoff/page.md": "326084e00b0f0e95b4b3be195f02665f3691379a4c57c2c2f87bc1caa204be00",
+        "docs/agent/handoff/partners.md": "6c8739818e21e59ec108e5efda5ffbbe5a5404fbfe0904616efa43d35f4ecd83",
+        "docs/agent/handoff/lead.md": "1b2cec9ee4a77b37b39990dc8da4869caf4bbe269e2a7b3505cf95e24b0bef62"
+      },
+      "settings": {},
+      "needs": [
+        "team"
+      ]
+    }
+  }
+}

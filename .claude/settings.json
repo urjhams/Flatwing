@@ -1,0 +1,150 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge:*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(~/.ssh/**)",
+      "Read(~/Library/Keychains/**)",
+      "Read(**/*.p12)",
+      "Read(**/*.mobileprovision)",
+      "Read(**/AuthKey_*.p8)",
+      "Read(**/.local/keys*)",
+      "Edit(**/.env)",
+      "Edit(**/.env.*)",
+      "Edit(~/.ssh/**)",
+      "Edit(~/Library/Keychains/**)",
+      "Edit(**/*.p12)",
+      "Edit(**/*.mobileprovision)",
+      "Edit(**/AuthKey_*.p8)",
+      "Edit(**/.local/keys*)"
+    ],
+    "ask": [
+      "Bash(scripts/studio/land.py approved:*)",
+      "Bash(python3 scripts/studio/land.py approved:*)",
+      "Bash(scripts/studio/studio.py delegate:*)",
+      "Bash(python3 scripts/studio/studio.py delegate:*)",
+      "Bash(scripts/studio/land.py promote)",
+      "Bash(python3 scripts/studio/land.py promote)"
+    ],
+    "allow": [
+      "Bash(python3 scripts/studio/studio.py show:*)",
+      "Bash(python3 scripts/studio/studio.py friction)",
+      "Bash(python3 scripts/studio/studio.py audit)",
+      "Bash(python3 scripts/studio/verdict.py:*)",
+      "Bash(scripts/studio/land.py status:*)",
+      "Bash(scripts/studio/land.py summary)",
+      "Bash(python3 scripts/studio/land.py status:*)",
+      "Bash(python3 scripts/studio/land.py summary)",
+      "Bash(scripts/studio/land.py auto:*)",
+      "Bash(python3 scripts/studio/land.py auto:*)",
+      "Bash(scripts/studio/land.py commit:*)",
+      "Bash(python3 scripts/studio/land.py commit:*)",
+      "Bash(scripts/studio/land.py land:*)",
+      "Bash(python3 scripts/studio/land.py land:*)",
+      "Bash(scripts/studio/land.py checkpoint)",
+      "Bash(python3 scripts/studio/land.py checkpoint)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/guard_git.py"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/guard_merge.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/guard_secrets.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/guard_secrets.py"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/guard_merge.py"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/friction_log.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionDenied": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/friction_log.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/friction_log.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "TaskCreated": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/studio/task_admission.py",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": false,
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "api.github.com",
+        "developer.apple.com",
+        "appstoreconnect.apple.com"
+      ]
+    }
+  },
+  "worktree": {
+    "baseRef": "head"
+  }
+}

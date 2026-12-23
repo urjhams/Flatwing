@@ -1,0 +1,423 @@
+{
+  "spike": {
+    "what": "flatwing asks lindenhof about WS-102 across two public addresses, with no model key",
+    "pass_rule": "the answer \"not known\" shows on the page, and check_site.mjs passes for both addresses",
+    "status": "passed",
+    "lanes": [
+      "partners"
+    ]
+  },
+  "time": {
+    "hours": 60,
+    "build": 60,
+    "eval": 25,
+    "demo": 15
+  },
+  "lanes": [
+    {
+      "name": "core",
+      "owner": "agent",
+      "agent": "builder-core",
+      "mechanism": "workflow",
+      "test_cmd": "node --test \"sites/flatwing/tests/*.test.mjs\"",
+      "paths": [
+        "sites/flatwing/js/decide.js",
+        "sites/flatwing/js/ladder.js",
+        "sites/flatwing/js/reply.js",
+        "sites/flatwing/js/message.js",
+        "sites/flatwing/js/settle.js",
+        "sites/flatwing/js/fit.js",
+        "sites/flatwing/js/fit_city.js",
+        "sites/flatwing/js/fit_words.js",
+        "sites/flatwing/js/read_input.js",
+        "sites/flatwing/data/owners.json",
+        "sites/flatwing/tests/**"
+      ]
+    },
+    {
+      "name": "data",
+      "owner": "agent",
+      "agent": "builder-data",
+      "mechanism": "workflow",
+      "test_cmd": "node --test \"sites/flatwing/data/tests/*.test.mjs\"",
+      "paths": [
+        "sites/flatwing/js/berlin.js",
+        "sites/flatwing/js/flats.js",
+        "sites/flatwing/data/baked/**",
+        "sites/flatwing/data/tests/**",
+        "sites/flatwing/scripts/**"
+      ]
+    },
+    {
+      "name": "plan-reader",
+      "owner": "agent",
+      "agent": "builder-plan-reader",
+      "mechanism": "workflow",
+      "test_cmd": "node --test \"packages/plan-reader/tests/*.test.mjs\"",
+      "paths": [
+        "packages/plan-reader/**"
+      ]
+    },
+    {
+      "name": "world",
+      "owner": "agent",
+      "agent": "builder-world",
+      "mechanism": "workflow",
+      "test_cmd": "node --test \"sites/flatwing/js/world/tests/*.test.mjs\"",
+      "paths": [
+        "sites/flatwing/js/world/**"
+      ]
+    },
+    {
+      "name": "page",
+      "owner": "agent",
+      "agent": "builder-page",
+      "mechanism": "workflow",
+      "test_cmd": "node --test \"sites/flatwing/flows/*.test.mjs\"",
+      "paths": [
+        "sites/flatwing/index.html",
+        "sites/flatwing/owners.html",
+        "sites/flatwing/js/ui/**",
+        "sites/flatwing/styles/**",
+        "sites/flatwing/flows/**",
+        "sites/flatwing/agents/**",
+        "sites/flatwing/bridge/**",
+        "sites/flatwing/_headers"
+      ]
+    },
+    {
+      "name": "partners",
+      "owner": "agent",
+      "agent": "builder-partners",
+      "mechanism": "workflow",
+      "test_cmd": "node --test \"sites/lindenhof/tests/*.test.mjs\" \"sites/answers/tests/*.test.mjs\"",
+      "paths": [
+        "sites/lindenhof/**",
+        "sites/answers/**"
+      ]
+    },
+    {
+      "name": "lead",
+      "owner": "agent",
+      "agent": "lead",
+      "mechanism": "inline",
+      "test_cmd": "",
+      "paths": [
+        "README.md",
+        "REPORT.md",
+        "PARKED.md",
+        "ASSUMPTIONS.md",
+        "HANDOFF.md",
+        "docs/evidence/**",
+        "scripts/deploy/**",
+        "sites/flatwing/package.json",
+        "spike/**"
+      ]
+    }
+  ],
+  "slices": [
+    {
+      "id": "PR-06",
+      "behaviour": "Every photo with corners is read through squareCorners and clearEdge, a scan is not.",
+      "check": "tests: careless corners through the plan step, a scan unchanged (BH-044)",
+      "est_min": 30,
+      "owner": "plan-reader",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "careless-corners",
+      "status": "planned",
+      "gate_failures": 0,
+      "riskiest": true
+    },
+    {
+      "id": "PR-03",
+      "behaviour": "When walls that should be parallel still lean by more than 1 degree, no areas are shown as facts: \"The picture is still slanted. Move the corners.\" and the picture stays open.",
+      "check": "tests: a slanted result returns the sentence and no areas (BH-044)",
+      "est_min": 25,
+      "owner": "plan-reader",
+      "depends_on": [
+        "PR-06"
+      ],
+      "kept_by_builder": false,
+      "feature": "careless-corners",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "PR-04",
+      "behaviour": "A compass or north arrow outside the flat is not drawn as a wall.",
+      "check": "tests/plan.test.mjs: fixtures/plans/1-five-rooms.png has no wall at the arrow",
+      "est_min": 30,
+      "owner": "plan-reader",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "reader-bugs",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "PR-05",
+      "behaviour": "A wide window beside a balcony door is read as a window.",
+      "check": "tests/plan.test.mjs: the P2 plan has the window beside the balcony door",
+      "est_min": 30,
+      "owner": "plan-reader",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "reader-bugs",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "WO-01",
+      "behaviour": "The glow around the chosen house at night shows no speckles on the roofs: an opaque gradient that fades to black, drawn with additive blending.",
+      "check": "screenshot at 390 px against reference 01_open, then a real iPhone",
+      "est_min": 30,
+      "owner": "world",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "phone-fixes",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "WO-02",
+      "behaviour": "No frame over 50 ms while the scene is built: built in steps, or a still picture stays until it is ready.",
+      "check": "js/world/tests: longest build step under 50 ms in the frame meter (BH-001, BH-002)",
+      "est_min": 40,
+      "owner": "world",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "phone-fixes",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "WO-03",
+      "behaviour": "theme-color follows day and night, so the browser bars are light in the day view.",
+      "check": "flow test reads the meta tag after the sun button (BH-002)",
+      "est_min": 15,
+      "owner": "world",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "phone-fixes",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "PA-01",
+      "behaviour": "check_unit answers one or more flat numbers in one call: WS-101 known with its facts, WS-102 and WS-103 not known.",
+      "check": "sites/lindenhof/tests: contract test against the shared schema (BH-009, BH-026)",
+      "est_min": 40,
+      "owner": "partners",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "lindenhof",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "PA-02",
+      "behaviour": "Lindenhof has its own page that lists its flats and passes check_site.mjs.",
+      "check": "check_site.mjs --local-site --scripted-only PASS",
+      "est_min": 40,
+      "owner": "partners",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "lindenhof",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "PA-03",
+      "behaviour": "An owner makes a card with consent and gets a code and a private address; nothing is stored without consent.",
+      "check": "sites/answers/tests (BH-027, BH-028)",
+      "est_min": 40,
+      "owner": "partners",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "answers",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "PA-04",
+      "behaviour": "check_unit on answers returns the card for a matching code and listing number, \"belongs to another listing\" for another number, nothing after deletion or 30 days.",
+      "check": "sites/answers/tests (BH-029, BH-032, BH-033)",
+      "est_min": 40,
+      "owner": "partners",
+      "depends_on": [
+        "PA-03"
+      ],
+      "kept_by_builder": false,
+      "feature": "answers",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "PA-05",
+      "behaviour": "Making and reading cards is limited per address.",
+      "check": "a test that goes over the limit",
+      "est_min": 30,
+      "owner": "partners",
+      "depends_on": [
+        "PA-03"
+      ],
+      "kept_by_builder": false,
+      "feature": "answers",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-01",
+      "behaviour": "A dashed button climbs the ladder: looked up, their site, message, reply, and records which steps it took and the source and date of the answer.",
+      "check": "tests/ladder.test.mjs (BH-009, BH-010)",
+      "est_min": 40,
+      "owner": "core",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "ladder",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-02",
+      "behaviour": "settle() stores a structured answer and the ranking moves; button and agent use the same function.",
+      "check": "tests/settle.test.mjs (BH-009)",
+      "est_min": 30,
+      "owner": "core",
+      "depends_on": [
+        "CO-01"
+      ],
+      "kept_by_builder": false,
+      "feature": "ladder",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-03",
+      "behaviour": "write_message gives the German text and its meaning, asks for a number, and never holds a link.",
+      "check": "tests/message.test.mjs (BH-010, BH-037)",
+      "est_min": 30,
+      "owner": "core",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "messages",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-04",
+      "behaviour": "A clear pasted reply (yes, no, a side, a date, \"1\") settles the fact; an unclear one changes nothing and says why.",
+      "check": "tests/reply.test.mjs (BH-011, BH-012)",
+      "est_min": 40,
+      "owner": "core",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "messages",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-05",
+      "behaviour": "decide.js: a hard limit such as rent, a listing with only a postcode, a fact with no figure left out and named, 6 flats with 4 open facts under 50 ms.",
+      "check": "tests/decide.test.mjs",
+      "est_min": 40,
+      "owner": "core",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "ranking",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-06",
+      "behaviour": "One question for all flats is sorted by door: one call per partner with all its flat numbers, a message for a flat without an agent; what leaves holds the flat number and the question only.",
+      "check": "tests/ask_all.test.mjs (BH-026, BH-031)",
+      "est_min": 40,
+      "owner": "core",
+      "depends_on": [
+        "CO-01"
+      ],
+      "kept_by_builder": false,
+      "feature": "ask-all",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "DA-01",
+      "behaviour": "Every call in berlin.js returns { value, source, date }; a source that fails leaves its own figure empty.",
+      "check": "data/tests (BH-003)",
+      "est_min": 40,
+      "owner": "data",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "city-figures",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "DA-02",
+      "behaviour": "data/baked/crime.json holds the 143 police areas with all 17 groups and matches the four check rows of SPEC section 6.",
+      "check": "data/tests: the four rows",
+      "est_min": 40,
+      "owner": "data",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "baked",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "DA-03",
+      "behaviour": "Shops and parks are baked from OpenStreetMap with the credit.",
+      "check": "data/tests",
+      "est_min": 40,
+      "owner": "data",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "baked",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-07",
+      "behaviour": "English listings give the floor and the cold rent: \"5th floor\", \"cold rent 500 €\", \"Cold rent: 500 EUR\".",
+      "check": "tests/read_input_review.test.mjs, and the differential check against the old reader on generated lines",
+      "est_min": 40,
+      "owner": "core",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "input",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-08",
+      "behaviour": "A mixed offer (short stays through a booking site, long stays with a viewing) gives a question, not a hard sign. A commission is hard only in the name of a company on our list, otherwise a question.",
+      "check": "tests/fit.test.mjs, held-out honest texts stay without red (BH-035, BH-043)",
+      "est_min": 30,
+      "owner": "core",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "listing-check",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-09",
+      "behaviour": "A link to a portal is recognised and never opened: the result says \"I can't open this site. Copy the page and paste it here.\"",
+      "check": "tests/read_input.test.mjs with the two portal hosts (BH-017, BH-040)",
+      "est_min": 20,
+      "owner": "core",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "input",
+      "status": "planned",
+      "gate_failures": 0
+    }
+  ],
+  "spine_paths": [
+    "sites/answers/schema.sql",
+    "sites/flatwing/data/owners.json"
+  ]
+}

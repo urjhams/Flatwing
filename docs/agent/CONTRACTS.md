@@ -1,0 +1,75 @@
+# Contracts
+
+This file lists the interfaces lanes build against. The source is `SPEC.md` section 4. A model or stack swap stays behind a contract.
+
+## check_unit (shared read)
+
+- Owner lane: partners
+- Consumers: core (`settle()`), page, any other site
+- Shape: request `{ refs: ["WS-101", ...] }`, at most 8 refs. Lindenhof answers per ref `{ ref, known: true, building, bedroom: "street"|"yard", floor, pets, viewings, as_of }` or `{ ref, known: false }`. The answers site takes `{ code, ref }` and answers `{ ref, known: true, answers: {...codes}, as_of, by: "card" }`, `{ ref, known: false }`, or `{ ref, other_listing: true }`
+- Invariants: read only, `availability: "bridge"`, shared with `["*"]`. Only flat numbers and the code cross. Never a name, an email, a demand, the budget or the ranking. One call per partner per question
+- Fixture or mock: `sites/lindenhof/tests/fixtures/check_unit.json`, used by both sides
+- Change log: none
+
+## settle(fact, answer)
+
+- Owner lane: core
+- Consumers: page (the button), the agent in checkpoint 2
+- Shape: `settle(state, { flat, fact, value, source: "site"|"card"|"message"|"listing", by, date }) -> state`
+- Invariants: the only way a fact enters the ranking. Works with no model. A free answer is stored as a quote and never changes the ranking. "Really on offer?" answered yes by message or card stays a claim
+- Fixture or mock: `sites/flatwing/tests/fixtures/`
+- Change log: none
+
+## checkListing(input)
+
+- Owner lane: core
+- Consumers: page
+- Shape: as in `sites/flatwing/js/fit.js`: `{ level, headline, last, compared, signs, ask, floor }`
+- Invariants: red only for a clear case, a question for the rest. A floor alone never turns red. City data gives a reason to ask, never a verdict. A sign stands next to its line
+- Fixture or mock: `sites/flatwing/tests/fixtures/listings/`
+- Change log: none
+
+## City figure
+
+- Owner lane: data
+- Consumers: core, page, world
+- Shape: every call in `berlin.js` resolves to `{ value, source, date }`, or `{ value: null, source, reason }` when the source fails
+- Invariants: no bare value. A failing source leaves its own button empty and never blocks the others. Every call has a time limit. Never "measured" for noise
+- Fixture or mock: `sites/flatwing/data/tests/fixtures/`
+- Change log: none
+
+## Plan reader
+
+- Owner lane: plan-reader
+- Consumers: page, world (the 3D flat)
+- Shape: `mountPlanStep(container, { size, onFlat })`; `onFlat({ rooms: [{ name, area, side }], walls, doors, windows, scale: "bar"|"listed" })`, or a sentence when the picture is refused or still slanted
+- Invariants: on the device, no network. Areas are never shown as facts while walls that should be parallel lean by more than 1 degree
+- Fixture or mock: `packages/plan-reader/fixtures/`
+- Change log: none
+
+## World
+
+- Owner lane: world
+- Consumers: page
+- Shape: `mountWorld(canvas, { flats, onReady }) -> { flyTo(flat), setNight(bool), showLayer(name), setFlat(flat, plan), setFloorSign(flat, { listed, register, colour }), dispose() }`
+- Invariants: the page works without it (no WebGL: a flat map picture). Reduced motion: the picture changes at once. No frame over 50 ms after loading on a phone
+- Fixture or mock: the prototype's `world.js` stands in until the lane lands
+- Change log: none
+
+## Changing something
+
+| Blast radius | What to do |
+|---|---|
+| Local (inside one lane) | The lane continues. |
+| Contract | Pause the affected lanes. Update this file. Record the decision with `python3 scripts/studio/studio.py decide`. Resume. |
+| Foundation (stack or model) | Stop all lanes. Record the decision. Re-plan from the lead. |
+
+## Decision rules fixed in advance
+
+| If (test result) | Then (planned branch) |
+|---|---|
+| Correcting the corners by the drawing still fails the careless-corners test after two tries | Park it. Keep the refusal above 1 degree, and say on the page that a scan or a screenshot of the plan works best. It does not block checkpoint 1 |
+| A slice fails the same gate 3 times, and one fresh agent with another approach fails too | One entry in `PARKED.md` with the failing test. Its button is not on the page until it is done |
+| An honest test listing turns red | A bug of the highest kind. No release with it |
+| A partner site or the Ankommen guide does not answer within 10 seconds | A plain sentence that names who did not answer, nothing changes, the message is offered |
+| The World lane is not done at checkpoint 1 | The prototype's 3D stands in |

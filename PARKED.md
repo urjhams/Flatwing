@@ -9,7 +9,6 @@ Two polish rounds are used up (PLAN allows two per checkpoint). The tests pass. 
 - **Corners far off give a wrong result without a warning.** With every corner 16 px off at 390 px width, 13 of 75 readings are wrong and shown, 11 of them on curled paper. Up to 12 px, 72 of 75 are right. Tried: snapping each corner to the paper edges (`snap()`), rejecting bad sheet guesses. Not tried: refuse or ask again when walls come out slanted or the scale bar disappears. Test to write first: a sweep at 16 px in `tests/corners.test.mjs` that allows no wrong result without a sentence.
 - **The reader takes the north arrow for a wall** and reads openings in the bottom wall as doors, so some windows are not blue (plans 1, 3 and 4, also as clean scans). Areas are right. It matters once the street side is taken from windows. This is in `read_plan.js`, which is Quân's file: failing input `fixtures/plans/1-five-rooms.png`.
 - **`toFlat()` accepts pictures that are no plans and does not refuse two levels**, although the README says so. The plan step refuses both, direct callers are not protected.
-- **SPEC section 5 says `own_drawing.png` must give 19.8 m² in total.** 19.9 is the bedroom in that drawing, the labelled rooms add up to 72.3 m². Quân decides which is meant.
 - **Tuned on the same 15 photos.** No real camera photo yet. Not checked without a phone: Safari, the camera button, real EXIF, VoiceOver.
 
 ## `js/fit.js`: polite demands (`sites/flatwing`)
@@ -24,14 +23,12 @@ Three tries are used: two rounds of word rules, then a fresh two-tier build with
 - **Soft signs at the edges:** "We're moving to Spain, so the flat is free from March." gets the abroad sign (as "We are moving" always did). "Unfortunately I am now with my tenants abroad." and "Bitte schreiben Sie mir alternativ auf WhatsApp, das Portal funktioniert nicht." get none.
 - **"Alternatively, message me on WhatsApp."** with a comma still gives the soft sign for leaving the portal. Without the comma it does not.
 - **Words added in the repair** (c371 to c382) have thin pins: single words can be removed without a failing test.
-- **Questions for Quân from the test agent:** should a mixed offer (short stays through a booking site, long stays with a viewing) be hard? Should a commission get questions at all?
 
 ## Input reader (`sites/flatwing/js/read_input.js`)
 
 - **A warm rent can be read as the cold rent.** "Kaltmiete auf Anfrage, 700 € warm" and "Miete (kalt/warm): 700 €" give rent 700, and "550 € kalt, 700 € warm" mixes the two. The rent sign then compares warm with cold. Tried three times in the review of pull request 1: each rule for the word after or between label and figure broke other honest layouts ("Die Kaltmiete beträgt 690 € (warm auf Anfrage)." lost its cold rent), shown by comparing old and new code on 7,000 and then 35,000 generated lines. So the reading is back to what it was, and the five tests of this finding are in `tests/read_input_review.test.mjs` as `todo`: they run, fail and are reported, and do not stop the suite. The test "rent lines read as before" pins 107 lines, 37 of them marked "known wrong, parked". Next approach: read a rent line as pairs of label and amount instead of nearest words, and run the differential check before landing.
 - **An energy label longer than 200 characters on one line** loses its value. The bound keeps hostile input fast.
 
-- **English listings give no floor and no cold rent** ("5th floor", "Cold rent: 500 €"), so the floor and rent checks do nothing for them. Test first in `tests/read_input_review.test.mjs`.
 - **Heating words:** "Gas-Zentralheizung" loses the gas, "Keine Fernwärme" is read as district heating. The heating check can then say something wrong. Return the fuel apart from the kind.
 
 ## City figures without a date (`flats.js`, `berlin.js`)

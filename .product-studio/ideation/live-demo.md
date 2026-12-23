@@ -15,7 +15,7 @@ Under 2 minutes, on the real site, no slides, in Quân's own voice.
 | DS-03 | Go to Marzahn, add its floor plan | The walls stand up from the drawing, bedroom and living room take their side | "So I give it the floor plan. No AI needed for this part, it reads the walls." |
 | DS-04 | Karlshorst, "Really on offer?" | A red floor floats above the house. "5th floor. The city counts 3." "A deposit before the viewing." "Don't pay and don't send your ID" | "A great price. For a floor the city has never seen, and they want money first." |
 | DS-05 | All flats, the arrow on "Can I bring my cat?", Ask all three | Three birds leave. Kreuzberg: one cat is fine. Karlshorst: "Not ours", last place. Marzahn: a message is ready | "One question, three doors. The company confirms it: not theirs." |
-| DS-06 | On a second phone, Ms Weber makes an answer card and puts the code in her listing. Paste that listing in a fresh browser | "Her listing carries the answer card." The answers are there | "Ms Weber has no website. Her listing carries her agent." |
+| DS-06 | On a second phone, Ms Weber makes an answer card and writes the code in the chat. In a fresh browser, type that code for her listing | "Her answer card, by message, not checked." The answers are there | "Ms Weber has no website. Her card answers for her." |
 | DS-07 | Type a real Berlin address | A fourth flat with its street enters the ranking | "Any address in Berlin." |
 | DS-08 | "Go and see it", then "What do I need to register there?" | The answer from a site by another team, with its source | "And that answer comes from somebody else's agent." |
 
@@ -25,7 +25,7 @@ Under 2 minutes, on the real site, no slides, in Quân's own voice.
 |---|---|---|
 | Three sample listings | WS-101, WS-102, WS-103 | sites/flatwing/js/flats.js |
 | Lindenhof's flats | WS-101 street, WS-102 and WS-103 missing | sites/lindenhof |
-| Ms Weber's flat | WS-103, no card at the start. A second sample text has the code | sites/answers |
+| Ms Weber's flat | WS-103, no card at the start. The code comes from the chat and is typed in | sites/answers |
 | Building status | LH-1 running | sites/spree-heat |
 | Floor plan for Marzahn | Grundriss Plattenbau P2, credit shown | sites/flatwing |
 
