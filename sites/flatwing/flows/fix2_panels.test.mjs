@@ -37,8 +37,8 @@ test("an added address says quiet and loud on its sound buttons, not yard and st
 test("the groceries panel lists the nearest shops, nearest first, with the source once", () => {
   const panel = panelOf(state("food"));
   const rows = [...panel.matchAll(/<div><span>(.*?)<\/span><b>(\d+) m<\/b><\/div>/g)].map((m) => [m[1], +m[2]]);
-  // 202 is the figure the tile shows for EDEKA (flats.js), the others are worked out from sample_places.js.
-  assert.deepEqual(rows, [["Kraut &#38; Rüben, organic", 151], ["Eurogida", 193], ["EDEKA", 202], ["REWE", 236]]);
+  // All four are worked out from sample_places.js, as the map works them out.
+  assert.deepEqual(rows, [["Kraut &#38; Rüben, organic", 151], ["Eurogida", 193], ["EDEKA", 203], ["REWE", 236]]);
   assert.equal(panel.match(/OpenStreetMap/g).length, 1);
   assert.match(words(panel), /read 2026-12-22/);
 });

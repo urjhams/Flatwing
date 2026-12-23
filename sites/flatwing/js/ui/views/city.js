@@ -10,6 +10,9 @@ import { icon } from "./icons.js";
 const READ = "read 2026-12-22"; // the figures of the samples (flats.js)
 const ROWS = [["On the street", "Street robbery", "Straßenraub, Handtaschen-raub", "street_robbery"], ["At home", "Break-ins", "Wohnraumeinbruch", "break_ins"], ["Your things", "Bike theft", "Fahrraddiebstahl", "bike_theft"]];
 
+/** A sample's places (sample_places.js) as { name, metres }, the nearest first, rounded as the map rounds them. */
+const byDistance = (list) => list.map(([name, east, north]) => ({ name, metres: Math.round(Math.hypot(east, north)) })).sort((a, b) => a.metres - b.metres);
+
 /** A sample has its figures in flats.js, in the shape an added flat gets from the city. */
 function sample(flat) {
   const from = (key) => {
@@ -19,13 +22,14 @@ function sample(flat) {
   };
   const figure = (key, value) => (value == null ? undefined : { value, ...from(key) });
   const fact = (key) => flat.facts[key]?.value;
-  const { night, sun, line, shop, school } = flat.info;
+  const { night, sun, line, school } = flat.info;
+  const shops = PLACES[flat.id]?.shops; // one list for the tile, the panel and the map
   const year = (value) => figure("street_robbery", { years: { 2025: Object.fromEntries(ROWS.map(([, , group, key]) => [group, value(key)])) } });
   return {
     noise: figure("night", night && { quiet: night[0], loud: night[1] }),
     sun: figure("sun", sun && { yard: sun[0], street: sun[1] }),
     commute: figure("commute_min", fact("commute_min") && { minutes: fact("commute_min"), lines: [line] }),
-    shops: figure("supermarket_m", fact("supermarket_m") && [{ name: shop, metres: fact("supermarket_m") }]),
+    shops: figure("supermarket_m", shops && byDistance(shops)),
     kitas: figure("kitas_500m", fact("kitas_500m")),
     school: figure("school_m", fact("school_m") && { name: school, metres: fact("school_m") }),
     crime: fact("street_robbery") == null ? undefined : { area: year(fact), berlin: year((key) => BERLIN[key]) },
@@ -35,8 +39,7 @@ function sample(flat) {
 function parksOf(flat) {
   const parks = flat.sample && PLACES[flat.id]?.parks;
   if (!parks) return undefined;
-  const value = parks.map(([name, east, north]) => ({ name, metres: Math.round(Math.hypot(east, north)) })).sort((a, b) => a.metres - b.metres);
-  return { value, source: "OpenStreetMap contributors", date: "2026-12-22" }; // sample_places.js
+  return { value: byDistance(parks), source: "OpenStreetMap contributors", date: "2026-12-22" }; // sample_places.js
 }
 
 const warmOf = (flat) => (!flat.sample && flat.text ? fieldsOf(flat).warm : undefined);
@@ -114,12 +117,9 @@ function walls(flat, { quiet, loud }) {
   return `<div class="side">${card("yard", flat.sample ? "Yard" : "Quiet", quiet)}${card("street", flat.sample ? "Street" : "Loud", loud)}</div>`;
 }
 
-/** The shops around the flat, the nearest first. A sample's are those of its map (sample_places.js). */
-function shopRows(flat, known) {
-  const mapped = flat.sample ? PLACES[flat.id]?.shops : undefined;
-  // The shop the tile names keeps the tile's figure, so that the two never differ.
-  const all = mapped ? mapped.map(([name, east, north]) => ({ name, metres: known.find((s) => s.name === name)?.metres ?? Math.round(Math.hypot(east, north)) })) : [...known];
-  const rows = all.sort((a, b) => a.metres - b.metres).slice(0, 4);
+/** The shops around the flat, the nearest first. */
+function shopRows(shops) {
+  const rows = [...shops].sort((a, b) => a.metres - b.metres).slice(0, 4);
   return `<div class="near">${rows.map((s) => `<div><span>${esc(s.name)}</span><b>${s.metres} m</b></div>`).join("")}</div>`;
 }
 
@@ -148,7 +148,7 @@ const TILES = [
   ["work", "To Alex", "commute", "VBB timetable", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),
     (city, flat) => shown(city.commute, (v) => tripLine(flat, v) + line(`<b>${v.minutes} min to Alexanderplatz</b>, on a Tuesday at 08:30.`) + (v.lines?.length ? line(`Lines: ${esc(v.lines.join(", "))}.`) : ""))],
   ["food", "Groceries", "shops", "OpenStreetMap", "cart", (v) => v[0] && `${v[0].metres} m`, (city) => city.shops?.value?.[0]?.name ?? "next shop",
-    (city, flat) => shown(city.shops, (v) => shopRows(flat, v) + line("In a straight line."))],
+    (city) => shown(city.shops, (v) => shopRows(v) + line("In a straight line."))],
   ["kids", "Kitas", "kitas", "Kita register", "child", (v) => `${v} ${v === 1 ? "Kita" : "Kitas"}`, () => "within 500 m",
     (city) => shown(city.kitas, (v) => line(`<b>${v} Kitas within 500 m</b>`)) + shown(city.school, (v) => line(`Primary school of the catchment: <b>${esc(v.name)}, ${v.metres} m</b>`))],
   ["safety", "Safety", "crime", "Police Berlin", "shield", (v, city) => againstBerlin(city), () => "Berlin's rate",

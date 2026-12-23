@@ -169,10 +169,9 @@ test("a corrected floor takes the floor sign away", () => {
 // BH-041
 test("That is not what it says: the sign goes, the floor is amber again, and it stays so", () => {
   const state = pasted(listing({ more: PAY }), CITY({ nearby: 9 }));
-  const [button] = named(panel(state), "That is not what it says");
-  assert.ok(button, "a hard sign can be rejected");
   const money = checkListing({ text: PAY }).signs[0].id;
-  assert.equal(attr(button.attrs, "data-id"), money);
+  const button = named(panel(state), "That is not what it says").find((b) => attr(b.attrs, "data-id") === money); // the floor, red here too, stands first
+  assert.ok(button, "a hard sign can be rejected");
 
   const after = act("dismiss", state, money);
   const html = panel(after);

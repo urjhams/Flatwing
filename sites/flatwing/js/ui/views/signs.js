@@ -15,4 +15,7 @@ export const signRow = (flat) => (s) => {
   return `<div class="${hard ? "no" : "hm"}">${icon(hard ? "no" : "hm")}<span><b>${esc(s.says)}</b>${quoted(s.quote)}<small>${esc(source)}</small>${hard ? button("dismiss", s.id, "That is not what it says") : ""}</span></div>`;
 };
 
+// The same note as #about in index.html, which a flat screen hides so that it does not cover the moon button.
+export const SAMPLES_NOTE = `<details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents and their sizes are invented. The city figures shown for them are real, from open data about real houses.</p></details>`;
+
 export const askRow = (q) => `<div>${icon("ask")}<span>${quoted(q.quote)}<b>${esc(q.question)}</b>${button("confirm", q.id, "Yes")} ${button("dismiss", q.id, "No")}</span></div>`;

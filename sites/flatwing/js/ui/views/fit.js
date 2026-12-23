@@ -3,7 +3,7 @@ import { readInput, thisFlat } from "../../read_input.js";
 import { checkFlat, fieldsOf } from "../store.js";
 import { choice, tabs, undoButton } from "./flat.js";
 import { esc } from "./html.js";
-import { askRow, button, icon, signRow } from "./signs.js";
+import { askRow, button, icon, SAMPLES_NOTE, signRow } from "./signs.js";
 
 // The fields a visitor can correct: [field, label, the words a line with this figure usually holds].
 const FIELDS = [
@@ -35,11 +35,14 @@ function fieldRows(flat) {
   }).join("");
 }
 
-// The floor goes last: it is red only because of another sign, and that one is the first to answer.
-const rowsOf = (flat, { signs, ask }) => [...signs].sort((a, b) => (a.check === "floor") - (b.check === "floor")).map(signRow(flat)).join("") + ask.map(askRow).join("");
+// The floor goes first, as in the reference: it is the sign the house itself shows.
+const rowsOf = (flat, { signs, ask }) => [...signs].sort((a, b) => (b.check === "floor") - (a.check === "floor")).map(signRow(flat)).join("") + ask.map(askRow).join("");
 
-const verdictOf = (flat, result) => `<p class="${result.level === "hard" ? "stop" : "say"}"><b>${esc(result.headline)}</b></p>
-<div class="fit">${rowsOf(flat, result)}</div>`;
+// The signs, what they add up to, and right under it the one thing to do: ask.
+const verdictOf = (flat, result) => `<div class="fit">${rowsOf(flat, result)}</div>
+<p class="${result.level === "hard" ? "stop" : "say"}"><b>${esc(result.headline)}</b></p>`;
+
+const ASK = `<button class="big a" data-action="ask" data-id="genuine">Ask the owner</button>`;
 
 // No source gives the rents nearby for an address yet (BH-036), so the page does not leave that unsaid.
 const NO_RENTS = `<p class="src">The rent is not compared: Flatwing has no figure for rents asked nearby or for the rent index at this address.</p>`;
@@ -48,11 +51,11 @@ const NO_RENTS = `<p class="src">The rent is not compared: Flatwing has no figur
 function noListing(state, flat) {
   const result = checkFlat(flat);
   const found = result && (result.signs.length || result.ask.length) ? verdictOf(flat, result) : "";
-  return `${found}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}`;
+  return `${found}${ASK}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}`;
 }
 
 function check(state, flat) {
-  return `${verdictOf(flat, checkFlat(flat))}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? NO_RENTS : ""}${undoButton(state)}
+  return `${verdictOf(flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? NO_RENTS : ""}${undoButton(state)}
 <h3>Read from the listing</h3><p class="src">Wrong? Correct it here.</p>${fieldRows(flat)}`;
 }
 
@@ -67,6 +70,5 @@ export function fitView(state) {
   const flat = state.flats.find((f) => f.id === state.at);
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${choice(state)}<div class="pan"><header><b>Really on offer?</b><button class="x" data-action="open" data-id="${flat.id}" aria-label="Close">${icon("no")}</button></header>
 ${flat.text ? check(state, flat) : noListing(state, flat)}
-<button class="big q" data-action="ask" data-id="genuine">Ask the owner</button>
-${ELSEWHERE}</div>`;
+${ELSEWHERE}${SAMPLES_NOTE}</div>`;
 }

@@ -94,7 +94,7 @@ test("the headline says what matters about the flat, and follows the answer abou
 
 test("every fact is a button: solid when known, dashed when only the owner knows it", () => {
   const html = flatView(sample("kreuzberg"));
-  for (const [name, value] of [["Night noise", /39.*60/], ["Sun", /6\.8 h/], ["To Alex", /13 min/], ["Groceries", /202 m/], ["Kitas", /19/], ["Safety", /464|6\.3/]]) {
+  for (const [name, value] of [["Night noise", /39.*60/], ["Sun", /6\.8 h/], ["To Alex", /13 min/], ["Groceries", /151 m/], ["Kitas", /19/], ["Safety", /464|6\.3/]]) {
     const b = tile(html, name);
     assert.ok(!classes(b).includes("q"), `${name} is solid`);
     assert.match(b.text, value, name);
@@ -145,7 +145,7 @@ test("sun, the trip, groceries, Kitas and school of a sample stand with source a
   const work = panel("To Alex");
   nextTo(work, /13 ?min/, /VBB/, /20\d\d/);
   assert.match(work, /U8/);
-  nextTo(panel("Groceries"), /202 ?m\b/, /OpenStreetMap/, /20\d\d/);
+  nextTo(panel("Groceries"), /151 ?m\b/, /OpenStreetMap/, /20\d\d/);
   const kids = panel("Kitas");
   nextTo(kids, /\b19\b/, /Kita register/i, /20\d\d/);
   nextTo(kids, /516 ?m\b/, /school catchment/i, /2026\/27/);

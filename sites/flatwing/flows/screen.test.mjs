@@ -71,7 +71,7 @@ test("each tile is its icon, one figure and one short label", () => {
     ["night", "moon", "39 or 60 dB", "at night"], // nobody has said which side the bedroom is on
     ["sun", "sun", "6.8 h", "street side"],
     ["work", "train", "13 min", "U8 to Alex"],
-    ["food", "cart", "202 m", "EDEKA"],
+    ["food", "cart", "151 m", "Kraut & Rüben, organic"],
     ["kids", "child", "19 Kitas", "within 500 m"],
     ["safety", "shield", "6.3×", "Berlin's rate"], // 464 against 74, SPEC section 6
     ["green", "tree", "233 m", "Çetin-Mert-Park"],
