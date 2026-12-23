@@ -96,7 +96,7 @@ export function openings({ rects, usual, wall, faint, w, h }, maxGap, doorMax = 
       if (!next) continue;
       const lo = Math.min(a[c], next.b[c]), hi = Math.max(a[c + 2], next.b[c + 2]), r = []; r[axis] = a[axis + 2] + 1; r[axis + 2] = next.b[axis] - 1; r[c] = lo; r[c + 2] = hi;
       let ink = 0, n = 0; for (let y = r[1]; y <= r[3]; y++) for (let x = r[0]; x <= r[2]; x++) { n++; ink += wall[y * w + x]; } if (ink > n * 0.25 || (next.gap > maxGap && !lined(axis, r))) continue;
-      if (!out.some((o) => o.axis === axis && Math.min(o.r[axis + 2], r[axis + 2]) - Math.max(o.r[axis], r[axis]) > 4 && Math.abs(o.r[c] - r[c]) < thick)) out.push({ axis, r });
+      if (!out.some((o) => o.axis === axis && Math.min(o.r[axis + 2], r[axis + 2]) - Math.max(o.r[axis], r[axis]) > 4 && Math.abs(o.r[c] - r[c]) < thick)) out.push({ axis, r, lined: lined(axis, r) });
     }
   }
   // a door beside a crossing wall: from a wall end straight on until the next wall
