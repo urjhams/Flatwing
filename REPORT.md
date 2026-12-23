@@ -8,12 +8,12 @@
 |---|---|---|---|
 | 1 | Two sites, one structured answer, no key | **Passed in public** | https://flatwing-spike.pages.dev asks https://lindenhof-spike.pages.dev through `ActionBridgeClient`. WS-102: "Lindenhof Homes: not known". WS-101: all facts. Decline: 0 requests. Only `{"refs":["WS-102"]}` crosses. `check_site.mjs`: PASS on both, no FAIL, no WARN (`public-proof.txt`, `check-site.txt`) |
 | 2 | Free model | **Passed** | Gemma 4 on Workers AI, 5 runs each: rooms from `p2.jpg` 5 of 5, listing to fields 5 of 5, tool call 5 of 5 (`spike/model/results-*.json`). 6 to 7 neurons per call of about 600 tokens, the plan picture costs 253 tokens. A full call of 16,000 characters is about 40 neurons, so about 250 turns a day, not 150. One weakness: "1.180 €" was read as 1.18 twice in 5. Numbers must be parsed by code. An instruction inside the listing never took effect. Ran through `wrangler dev`, nothing was deployed for it |
-| 3 | Phone | **Open: needs the iPhone** | https://flatwing-spike.pages.dev/phone/ is the prototype with a frame meter |
+| 3 | Phone | **Passed on a real iPhone** | Safari, 5G, 23 December (Quân): load 456 ms. After the reset, Kreuzberg then Marzahn: 1580 frames in 26 s, longest 46 ms, none over 50 ms. Three things to fix in checkpoint 1 and to look at on the iPhone again: speckles on the roofs around the glowing house at night, one frame of 1321 ms while the scene is built, and browser bars that stay dark in the day view |
 | 4 | Ankommen from our address | **Passed in public** | Consent card, then deadline, documents and 6 source links from `get_requirements`, no model. Decline sends nothing. Guide down or silent: plain sentence after 10 s |
 | 5 | A card made a minute ago | **Passed in public** | https://answers-spike.pages.dev with D1: card made, read from the flatwing page 1.9 s later, other listing: "This code belongs to another listing. The text may be copied.", unknown code, delete. `check_site.mjs`: PASS |
 | 6 | Portal rules on a bare code | **Read, decided** | Passages below. Decided by UPDATE.md: the code goes into the chat on every portal |
 | 7 | A whole pasted page | **Passed for five city-owned companies** | Seven real pages of HOWOGE, degewo, GESOBAU, WBM and STADT UND LAND, all fields right (Quân's run). ImmoScout24 and Kleinanzeigen are untested: `h_ads.txt` is from memory and proves nothing about them |
-| 8 | Plan photo | **Passed with simulated photos** | 11 real plans as scans: 8 good, 2 with rooms run together, 1 on two levels refused. 15 simulated photos: 13 reach 75 percent with the bare reader, all 10 flat sheets, 3 of 5 curled (Quân's run). No real camera photo yet |
+| 8 | Plan photo | **Failed with a real photo** | 11 real plans as scans: 8 good, 2 with rooms run together, 1 on two levels refused. 15 simulated photos: 13 reach 75 percent with the bare reader, all 10 flat sheets, 3 of 5 curled (Quân's run). **Real iPhone photo of "Three rooms, balcony" on a Mac screen, 23 December: not passed.** True rooms 25.5 / 15.3 / 10.1 / 9.7 m², read 29.9 / 15.9 / 12.1 / 10.9: one of four within 12 percent. Rooms, order and scale from the bar were right. Cause: the corners were near the sheet's corners and not on them, so the slant was not fully removed. The fixture tests hid it because their corners are almost exact: with corners up to 20 px off in a 1200 px photo 24 of 30 pass, up to 40 px 20 of 30, up to 60 px 13 of 30. Phone photos are not claimed anywhere until this passes |
 
 ### Question 6: the passages
 
@@ -51,7 +51,7 @@ Created: Pages `flatwing-spike`, `lindenhof-spike`, `answers-spike` and the D1 d
 
 ## Open, and what Quân must do
 
-1. Phone visit, five minutes: the flight test, and one plan photo on the demo page above (camera, four corners, "Copy result"). If you like, one ImmoScout24 and one Kleinanzeigen page in your "Flatwing reading tests" page.
+1. Phone visit: done on 23 December, see questions 3 and 8. Still open if you like: one ImmoScout24 and one Kleinanzeigen page pasted by hand into your "Flatwing reading tests" page, and the result copied here. A link does not help: nobody who builds Flatwing may open those two sites.
 2. `live-demo.md` (DS-06), `completion-bar.md` (BH-029), `lock.md` and the prototype still say the code goes into the listing. They are yours: decision 5 says chat. SPEC is updated.
 3. The licence. The repository is public without one. `p2.jpg` keeps CC BY-SA 3.0 whatever you choose.
 4. Otari key as `CONFORMANCE_OTARI_API_KEY`: the official check skipped its one real model request on all three sites.

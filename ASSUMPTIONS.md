@@ -16,3 +16,11 @@ One line per choice the lead took without asking. Quân can overrule any of them
 - 23 Dec: fit.js: the date of a city figure comes in with the figure. Without a date the sign carries `date: null` and the page must say that the date is not known.
 - 23 Dec: The four corners for plan photos live in `packages/plan-reader/ui/` with a demo page, because the product page does not exist before checkpoint 1. The page's plan step mounts the same component.
 - 23 Dec: Question 2 ran through `wrangler dev` with the AI binding, not through a deployed relay. Nothing was created for it.
+
+## Checkpoint 1, setup (23 December)
+
+- Product Studio 3.10.0 is set up with state event and plan profile max. This machine's stored default said pro; PLAN.md describes workflows, opus for the World lane and the lenses, so max was taken. Change it with `python3 scripts/studio/studio.py set plan=pro`.
+- Search is the built-in one. No design tool: the reference and the taste board decide the look. The studio block is pinned in `AGENTS.md`.
+- The lanes of PLAN.md are in `.product-studio/team.json`, with one more for the lead's own files. Tests of the data lane live in `sites/flatwing/data/tests`, of the world lane in `sites/flatwing/js/world/tests`, browser flows in `sites/flatwing/flows`, because two lanes may not own one folder.
+- The delegate grant was not turned on by the agent. Its hour, its spending cap, its packages and its domains are Quân's to give.
+- The two portal links from the phone visit were not opened. ImmoScout24 and Kleinanzeigen forbid reading by a program.

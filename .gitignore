@@ -7,3 +7,4 @@ node_modules/
 .DS_Store
 # Copies of the kit's browser runtime in the spike sites. Copy it in again to run them (spike/README.md).
 spike/**/runtime/
+__pycache__/

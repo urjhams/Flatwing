@@ -1,0 +1,393 @@
+{
+  "version": "product-studio/v2",
+  "project": {
+    "name": "Flatwing",
+    "created_at": "2026-12-23T13:00:13+00:00",
+    "updated_at": "2026-12-23T13:05:42+00:00"
+  },
+  "state": "event",
+  "audit": {
+    "due": false,
+    "reason": ""
+  },
+  "overrides": {
+    "profile": {
+      "gates": {
+        "test_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\""
+      },
+      "review": {
+        "mutation": "required",
+        "lenses": [
+          "demo-impact",
+          "correctness",
+          "security",
+          "taste",
+          "tests"
+        ]
+      },
+      "merge": {
+        "max_diff_lines": 800
+      }
+    }
+  },
+  "profile": {
+    "retro": "graduate",
+    "learning": "off",
+    "constraints": "none",
+    "merge_policy": "trunk_gate",
+    "licences": "silent",
+    "rubric": "the event rubric, plus partner technology",
+    "guardrails": "off",
+    "integration": {
+      "mode": "trunk"
+    },
+    "review": {
+      "lenses": [
+        "demo-impact",
+        "correctness",
+        "security",
+        "taste",
+        "tests"
+      ],
+      "fixer_rounds": 2,
+      "timing": "checkpoint",
+      "leaf_doubt": "next_slice",
+      "mutation": "required",
+      "doubt": "off",
+      "sources": "off",
+      "ui_proof": "off"
+    },
+    "testing": {
+      "fast_cmd": "",
+      "e2e_trigger": []
+    },
+    "lead": {
+      "model": "fable",
+      "effort": "high",
+      "ultracode": true
+    },
+    "gates": {
+      "format": true,
+      "secrets_guard": true,
+      "git_guard": true,
+      "merge_guard": true,
+      "branch_first": true,
+      "friction_log": true,
+      "ci_required": false,
+      "build_cmd": "",
+      "test_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/*/tests/*.test.mjs\"",
+      "format_cmd": "",
+      "smoke_cmd": "",
+      "live_cmd": "",
+      "setup_cmd": "",
+      "citations": "off"
+    },
+    "merge": {
+      "max_diff_lines": 800,
+      "min_high_confidence": 2,
+      "method": "merge",
+      "integration_branch": "dev",
+      "release_branch": "",
+      "auto_to_default": false,
+      "sensitive_paths": [
+        "**/auth/**",
+        "**/*auth*.*",
+        "**/payment*/**",
+        "**/*payment*.*",
+        "**/billing/**",
+        "**/*billing*.*",
+        "**/*purchase*.*",
+        "**/*storekit*.*",
+        "**/migrations/**",
+        "**/*migration*.*",
+        "**/*.xcdatamodeld/**",
+        ".github/**",
+        ".gitlab-ci.yml",
+        ".circleci/**",
+        "**/ci_scripts/**",
+        "**/fastlane/**",
+        "**/.env*",
+        "**/*.pem",
+        "**/*.p8",
+        "**/*.p12",
+        "**/*.mobileprovision",
+        "**/*secret*",
+        "**/*credential*",
+        "**/Package.swift",
+        "**/Package.resolved",
+        "**/Podfile*",
+        "**/package.json",
+        "**/package-lock.json",
+        "**/pnpm-lock.yaml",
+        "**/yarn.lock",
+        "**/requirements*.txt",
+        "**/pyproject.toml",
+        "**/Cargo.toml",
+        "**/Cargo.lock",
+        "**/go.mod",
+        "**/go.sum",
+        "**/Gemfile*",
+        "**/build.gradle*",
+        "**/project.pbxproj",
+        "**/*.xctestplan",
+        "**/Dockerfile*",
+        "**/docker-compose*",
+        "**/*.tf",
+        "**/infra/**",
+        "**/*.entitlements",
+        "**/Info.plist",
+        "**/PrivacyInfo.xcprivacy",
+        "**/.claude/**",
+        ".mcp.json",
+        "scripts/studio/**",
+        ".product-studio/project.json",
+        "**/AGENTS.md",
+        "**/CLAUDE.md",
+        "**/.npmrc",
+        "**/.yarnrc*",
+        "**/npm-shrinkwrap.json",
+        "**/.gitattributes"
+      ],
+      "private_paths": [],
+      "spine_paths": [
+        "**/schema/**",
+        "**/schemas/**",
+        "**/*schema*.*",
+        "**/*.prisma",
+        "**/*.xcdatamodeld/**",
+        "**/migrations/**",
+        "**/*migration*.*",
+        "**/*cache*key*.*",
+        "**/persistence/**",
+        "**/*persistence*.*",
+        "**/auth/**",
+        "**/*auth*model*.*",
+        "**/*permission*.*",
+        "**/*.entitlements",
+        "**/Info.plist",
+        "**/PrivacyInfo.xcprivacy",
+        "**/AndroidManifest.xml",
+        "**/payment*/**",
+        "**/*payment*.*",
+        "**/billing/**",
+        "**/*billing*.*",
+        "**/*purchase*.*",
+        "**/*storekit*.*",
+        "**/openapi*.*",
+        "**/swagger*.*",
+        "**/*.proto"
+      ],
+      "ui_paths": [
+        "**/*View.swift",
+        "**/*Screen.swift",
+        "**/Views/**",
+        "**/UI/**",
+        "**/Components/**",
+        "**/DesignSystem/**",
+        "**/*.storyboard",
+        "**/*.xib",
+        "**/*.xcassets/**",
+        "**/*.tsx",
+        "**/*.jsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.css",
+        "**/*.scss",
+        "**/*.html"
+      ],
+      "protected_branches": [
+        "main",
+        "master",
+        "dev",
+        "develop"
+      ]
+    },
+    "isolation": {
+      "sandbox": "on",
+      "real_user_data": false,
+      "allowed_domains": [
+        "github.com",
+        "api.github.com",
+        "developer.apple.com",
+        "appstoreconnect.apple.com",
+        "registry.npmjs.org"
+      ],
+      "private_guard": "prose"
+    },
+    "budget": {
+      "paid_cap_usd": 0,
+      "paid_guard": false
+    },
+    "time_allocation": {
+      "build": 60,
+      "eval": 15,
+      "demo": 25
+    },
+    "pitch": {
+      "default": "live-demo",
+      "slides": "no",
+      "video": "only-if-required"
+    },
+    "research": "required",
+    "done_bar": [
+      "the hero flow passes the completion bar in every state",
+      "the live demo was rehearsed end to end by the evening of day 1 and passes the stranger test",
+      "the taste gate passed on the hero flow",
+      "fixtures are seeded, the demo runs with no network, and reset to demo state is one step",
+      "the fallback for the live part exists and was rehearsed",
+      "tracks were re-read on the morning and the evening of day 1",
+      "the default branch has the final work: the integration branch was promoted before submitting",
+      "the submission checklist is complete"
+    ],
+    "safety_floor": [
+      "demo-data-labelled-as-fake",
+      "needs-human-never-auto-merged",
+      "no-admin-bypass",
+      "no-force-push-to-shared-branches",
+      "no-install-without-asking",
+      "no-merge-with-failing-checks",
+      "secrets-out-of-repo"
+    ],
+    "revisit_when": "the event is over",
+    "version": "product-studio/v2",
+    "state": "event"
+  },
+  "capabilities": {
+    "plan_profile": "max",
+    "budget": {
+      "plan": "max",
+      "workflows": "allowed",
+      "concurrency": 4,
+      "divergers": 4,
+      "diverger_run": "parallel",
+      "lens_groups": [
+        [
+          "correctness"
+        ],
+        [
+          "tests"
+        ],
+        [
+          "security",
+          "scope"
+        ]
+      ],
+      "lens_run": "parallel",
+      "guard_pct": 80,
+      "roles": {
+        "idea-diverger": {
+          "tier": "strong",
+          "model": "opus",
+          "effort": "medium"
+        },
+        "idea-critic": {
+          "tier": "strong",
+          "model": "opus",
+          "effort": "high"
+        },
+        "idea-completer": {
+          "tier": "mid",
+          "model": "sonnet",
+          "effort": "high"
+        },
+        "domain-expert": {
+          "tier": "mid",
+          "model": "sonnet",
+          "effort": "high"
+        },
+        "lead": {
+          "tier": "strong",
+          "model": "opus",
+          "effort": "high"
+        },
+        "builder": {
+          "tier": "mid",
+          "model": "sonnet",
+          "effort": "medium"
+        },
+        "researcher": {
+          "tier": "mid",
+          "model": "sonnet",
+          "effort": "low"
+        },
+        "lens-correctness": {
+          "tier": "mid",
+          "model": "sonnet",
+          "effort": "medium"
+        },
+        "lens-tests": {
+          "tier": "mid",
+          "model": "sonnet",
+          "effort": "medium"
+        },
+        "lens-security": {
+          "tier": "mid",
+          "model": "sonnet",
+          "effort": "high"
+        },
+        "lens-taste": {
+          "tier": "strong",
+          "model": "opus",
+          "effort": "medium"
+        },
+        "lens-demo-impact": {
+          "tier": "mid",
+          "model": "sonnet",
+          "effort": "low"
+        },
+        "lens-doubt": {
+          "tier": "mid",
+          "model": "sonnet",
+          "effort": "high"
+        },
+        "fixer": {
+          "tier": "mid",
+          "model": "sonnet",
+          "effort": "medium"
+        }
+      },
+      "models": {
+        "strong": "opus",
+        "mid": "sonnet",
+        "small": "haiku"
+      }
+    },
+    "research": {
+      "provider": "builtin",
+      "tools": "WebSearch, WebFetch",
+      "fallback": "builtin"
+    },
+    "design": {
+      "tool": "none"
+    },
+    "stacking": "chained",
+    "tools": {
+      "clis": {
+        "git": true,
+        "gh": true,
+        "python3": true,
+        "node": true,
+        "xcodebuild": true,
+        "xcrun": true,
+        "swiftlint": true,
+        "swiftformat": false,
+        "claude": true
+      },
+      "gh_extensions": [],
+      "project_mcp_servers": [],
+      "stacking": "chained",
+      "registries": [
+        "registry.npmjs.org"
+      ]
+    },
+    "discovered_at": "2026-12-23T13:03:47+00:00"
+  },
+  "phase": {
+    "current": "team-forge",
+    "next": "review-loop"
+  },
+  "pin": {
+    "offered": true,
+    "accepted": true
+  }
+}
