@@ -1,6 +1,6 @@
 // One flat: (state) -> HTML, for the flat in state.at. The behaviour is in ../../../flows/start.test.mjs.
 import { checkFlat, fieldsOf, OFFLINE, ranking } from "../store.js";
-import { cityView } from "./city.js";
+import { cityPanel, cityView } from "./city.js";
 import { esc, eur } from "./html.js";
 import { ladderView } from "./ladder.js";
 import { ownerView } from "./owner.js";
@@ -57,7 +57,7 @@ export function flatView(state) {
   const hard = checkFlat(flat);
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}
-<div class="lead"><h2>${esc(headline(state, flat, hard))}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}</div>${guess}${choice(state)}
+${cityPanel(flat, state.panel) || `<div class="lead"><h2>${esc(headline(state, flat, hard))}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}</div>`}${guess}${choice(state)}
 ${hard?.level === "hard" ? `<p class="say">${esc(hard.headline)}. "Really on offer?" shows why.</p>` : ""}
 <h3>What the city knows</h3>${cityView(flat, state.panel, state.plans?.[flat.id])}
 ${ownerView(flat)}${ladderView(state, flat)}

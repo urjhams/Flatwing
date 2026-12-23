@@ -125,8 +125,9 @@ test("a figure nobody has is named on its tile, never guessed", () => {
   }
 });
 
-test("a source line and a label never wrap: they are cut with an ellipsis, and the tiles have one height", () => {
-  for (const [what, matches] of [["source line", (s) => /\.tile\b[^ ]* \.src$/.test(s)], ["label", (s) => /\.tile(?![.\w-])[^ ]* em$/.test(s)]]) {
+test("a label never wraps: it is cut with an ellipsis, and the tiles have one height", () => {
+  // The source line is not cut any more: source and date are shown whole (fix1_look.test.mjs).
+  for (const [what, matches] of [["label", (s) => /\.tile(?![.\w-])[^ ]* em$/.test(s)]]) {
     const style = declared(matches);
     for (const rule of ["white-space:nowrap", "overflow:hidden", "text-overflow:ellipsis"]) assert.ok(style.includes(rule), `the ${what} of a tile: ${rule}`);
   }
