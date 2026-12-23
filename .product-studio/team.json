@@ -117,9 +117,9 @@
   ],
   "slices": [
     {
-      "id": "PR-01",
-      "behaviour": "With the four corners up to 60 px off in a 1200 px photo, every flat sheet of the 15 fixture photos still reaches 75 percent, and no exact-corner result gets worse.",
-      "check": "tests/careless.test.mjs: fixed offsets, 15 photos (BH-044)",
+      "id": "PR-06",
+      "behaviour": "Every photo with corners is read through squareCorners and clearEdge, a scan is not.",
+      "check": "tests: careless corners through the plan step, a scan unchanged (BH-044)",
       "est_min": 30,
       "owner": "plan-reader",
       "depends_on": [],
@@ -130,27 +130,13 @@
       "riskiest": true
     },
     {
-      "id": "PR-02",
-      "behaviour": "After the first flattening the wall edges are fitted, the leftover slant moves the corners in the original photo, and the sheet is flattened again with a new width to height ratio.",
-      "check": "PR-01 passes (at most two tries, then parked)",
-      "est_min": 40,
-      "owner": "plan-reader",
-      "depends_on": [
-        "PR-01"
-      ],
-      "kept_by_builder": false,
-      "feature": "careless-corners",
-      "status": "planned",
-      "gate_failures": 0
-    },
-    {
       "id": "PR-03",
       "behaviour": "When walls that should be parallel still lean by more than 1 degree, no areas are shown as facts: \"The picture is still slanted. Move the corners.\" and the picture stays open.",
       "check": "tests: a slanted result returns the sentence and no areas (BH-044)",
       "est_min": 25,
       "owner": "plan-reader",
       "depends_on": [
-        "PR-01"
+        "PR-06"
       ],
       "kept_by_builder": false,
       "feature": "careless-corners",
@@ -390,6 +376,42 @@
       "depends_on": [],
       "kept_by_builder": false,
       "feature": "baked",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-07",
+      "behaviour": "English listings give the floor and the cold rent: \"5th floor\", \"cold rent 500 €\", \"Cold rent: 500 EUR\".",
+      "check": "tests/read_input_review.test.mjs, and the differential check against the old reader on generated lines",
+      "est_min": 40,
+      "owner": "core",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "input",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-08",
+      "behaviour": "A mixed offer (short stays through a booking site, long stays with a viewing) gives a question, not a hard sign. A commission is hard only in the name of a company on our list, otherwise a question.",
+      "check": "tests/fit.test.mjs, held-out honest texts stay without red (BH-035, BH-043)",
+      "est_min": 30,
+      "owner": "core",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "listing-check",
+      "status": "planned",
+      "gate_failures": 0
+    },
+    {
+      "id": "CO-09",
+      "behaviour": "A link to a portal is recognised and never opened: the result says \"I can't open this site. Copy the page and paste it here.\"",
+      "check": "tests/read_input.test.mjs with the two portal hosts (BH-017, BH-040)",
+      "est_min": 20,
+      "owner": "core",
+      "depends_on": [],
+      "kept_by_builder": false,
+      "feature": "input",
       "status": "planned",
       "gate_failures": 0
     }

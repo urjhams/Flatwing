@@ -30,9 +30,9 @@ Status values: planned, built, verified. Evidence is a test name plus a screensh
 | BH-024 | No 3D | WebGL is off | the page opens | the grid, the ranking and the ladder work, with a flat map picture | planned | |
 | BH-025 | Win | no open question can change the first place | the last answer arrives | "Go and see it", with what to check there | planned | |
 | BH-026 | Ask all | three flats, two owners | one question is sent to all | one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message | planned | |
-| BH-027 | Answer card | an owner enters a listing number, taps answers and agrees | the card is made | a code, a private address to change it, and one sentence on where the code goes | planned | |
+| BH-027 | Answer card | an owner enters a listing number, taps answers and agrees | the card is made | a code, a private address to change it, and one sentence that the code goes into the chat | planned | |
 | BH-028 | No consent | the switch is off | the owner presses "Make the card" | the button does not work, nothing was stored | planned | |
-| BH-029 | Card in the listing | a listing with a matching code and number | another browser pastes it | the answers at once, labelled "by the person who runs this listing" | planned | |
+| BH-029 | Card by code | a code from the chat and the matching listing number | another browser types the code for that listing | the answers at once, labelled "by message, not checked". Only where a portal clearly allows the code in the listing itself, and it stands there, the label is "by the person who runs this listing" | planned | |
 | BH-030 | A claim is not proof | "Is it really on offer?" was answered yes by message or card | the flat is shown | "That is a claim, not proof", never "checked" | planned | |
 | BH-031 | What stays here | demands, a budget and three flats are set | any question leaves | the message holds the flat number and the question, and none of the rest | planned | |
 | BH-032 | Copied listing | the code of one listing stands in another | it is pasted | "This code belongs to another listing. The text may be copied" | planned | |

@@ -24,3 +24,6 @@ One line per choice the lead took without asking. Quân can overrule any of them
 - The lanes of PLAN.md are in `.product-studio/team.json`, with one more for the lead's own files. Tests of the data lane live in `sites/flatwing/data/tests`, of the world lane in `sites/flatwing/js/world/tests`, browser flows in `sites/flatwing/flows`, because two lanes may not own one folder.
 - The delegate grant was not turned on by the agent. Its hour, its spending cap, its packages and its domains are Quân's to give.
 - The two portal links from the phone visit were not opened. ImmoScout24 and Kleinanzeigen forbid reading by a program.
+- Quân's fix for careless corners (`square.js`, `tests/careless.test.mjs`) was taken from `fix/square-corners` as it is. The lane's own careless-corners test and fix were stopped and dropped.
+- Decided by Quân on 23 December: MIT licence; the card code goes into the chat (lock, demo script, completion bar and prototype changed); a mixed offer and a commission outside a listed company are questions; English listings are read in checkpoint 1; `own_drawing.png` is 19.9 m² for the bedroom and 72.3 m² in all.
+- `.product-studio/reference/README.md` still calls screen 15 "The code for the listing". It was not in the list of files to change, so it stays.

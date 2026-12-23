@@ -4,7 +4,7 @@ Draft written 22 December 2026 for Quân to confirm. Commit it only when you agr
 
 ## Decision
 
-- Idea in one sentence: Flatwing flies you to each Berlin flat you found, shows what the city knows, catches a listing that does not fit its house, and gets the answer that decides from the owner's agent, a card in the listing, or a message.
+- Idea in one sentence: Flatwing flies you to each Berlin flat you found, shows what the city knows, catches a listing that does not fit its house, and gets the answer that decides from the owner's agent, an answer card, or a message.
 - Adopted from: SPEC.md
 - Project state: event
 - Track: Open Agentic Web Challenge
@@ -40,7 +40,7 @@ Draft written 22 December 2026 for Quân to confirm. Commit it only when you agr
 | Any Berlin address, pasted text, a floor plan as a drawing or a flat photo | Scraping portals, accounts, other cities |
 | The grid of facts on the 3D map, the first flight, the ranking | Applying for a flat, legal advice |
 | The ladder: look it up, ask their site, message and reply. One question for all flats | Alerts for new listings |
-| The answer card: made by the owner, with consent, proven by a code in the listing | Links sent to owners, accounts or profiles for owners |
+| The answer card: made by the owner, with consent, opened by a code that she writes in the chat. In the listing only where the portal clearly allows it | Links sent to owners, accounts or profiles for owners |
 | The check of a listing against the city's data | Calling anyone a fraud, scores in percent |
 | Lindenhof and Spree Heat on their own addresses, one site we did not build | Live voice |
 | address_facts for any agent on the web, the plan reader as a package | Hand-drawn plans |

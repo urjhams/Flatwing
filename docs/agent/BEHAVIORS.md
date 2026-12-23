@@ -7,7 +7,6 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - A test names the `BH-###` it proves: `// BH-012` on the line above it, or `BH012` in its name. A change to a tagged test, or to this file, is a spine change: a person rules on it.
 - A behavior is retired, never deleted.
 - Completion means every state of the hero flow, not more features.
-- BH-029 follows SPEC section 3 as decided on 23 December: a code from the chat is labelled "by message, not checked". The label "by the person who runs this listing" needs the code in the listing itself.
 
 ## BH-001 Cold start
 
@@ -273,8 +272,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: an owner enters a listing number, taps answers and agrees
 - When: the card is made
-- Then: a code, a private address to change it, and one sentence on where the code goes
-- Observable: a code, a private address to change it, and one sentence on where the code goes
+- Then: a code, a private address to change it, and one sentence that the code goes into the chat
+- Observable: a code, a private address to change it, and one sentence that the code goes into the chat
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -289,12 +288,12 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: planned
 - Source: completion bar
 
-## BH-029 Card in the listing
+## BH-029 Card by code
 
-- Given: a listing with a matching code and number
-- When: another browser pastes it
-- Then: the answers at once, labelled "by the person who runs this listing"
-- Observable: the answers at once, labelled "by the person who runs this listing"
+- Given: a code from the chat and the matching listing number
+- When: another browser types the code for that listing
+- Then: the answers at once, labelled "by message, not checked". Only where a portal clearly allows the code in the listing itself, and it stands there, the label is "by the person who runs this listing"
+- Observable: the answers at once, with that label
 - Hero: no
 - Status: planned
 - Source: completion bar
