@@ -218,3 +218,5 @@ body > dialog button { margin-right: 8px; }
 #agent-app .ns-w-multi { font-size: 14px; }
 /* A long agent name wraps instead of being cut. */
 #agent-app .ns-anode .ns-aname { white-space: normal; overflow: visible; text-overflow: clip; }
+/* A few runtime lines carry their size in a style attribute. */
+#agent-app [style*="font-size:10px"], #agent-app [style*="font-size:11px"], #agent-app [style*="font-size:12px"], #agent-app [style*="font-size:13px"] { font-size: 14px !important; }
