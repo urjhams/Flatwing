@@ -1,15 +1,19 @@
 // Sample flats. The listing text, the rent, the size and the reference are invented. Every other value
 // was read on 2026-12-22 from the sources in SOURCES, for real buildings that the page names only by
 // district. PIN is a real address with public facts only and no invented listing.
+const on = (date, source) => ({ source, date });
+/** For a source that gives no date of its own. */
+const undated = (source) => ({ source, date: null, reason: "date not known" });
+const police = on("2025", "Police Berlin 2025, per 100,000 residents");
 export const SOURCES = {
-  street_robbery: "Police Berlin 2025, per 100,000 residents", break_ins: "Police Berlin 2025, per 100,000 residents", bike_theft: "Police Berlin 2025, per 100,000 residents",
-  asking: "miet-check.de, average for the postcode", parking: "City of Berlin, parking zones",
-  night: "Berlin noise map 2022, calculated for each wall, night", sun: "Our own calculation from outlines and floors, middle floor, clear sky, 21 March",
-  heat: "Berlin heat plan, share of the block's use", age: "Berlin building age map", protect: "City of Berlin, protected areas", summer: "Berlin climate map 2022",
-  commute_min: "VBB timetable, to Alexanderplatz, Tue 08:30", supermarket_m: "OpenStreetMap, straight line", kitas_500m: "Berlin Kita register", school_m: "Berlin school catchment 2026/27",
-  index: "Berlin rent index 2026, for this age, area and size", rent: "The listing",
-  monthly_eur: "Rent, plus Berlin's average service charges and the average heating cost for this source",
-  genuine: "Property manager", side: "Property manager", heating: "Heat supplier",
+  street_robbery: police, break_ins: police, bike_theft: police,
+  asking: undated("miet-check.de, average for the postcode"), parking: undated("City of Berlin, parking zones"),
+  night: on("2022", "Berlin noise map 2022, calculated for each wall, night"), sun: undated("Our own calculation from outlines and floors, middle floor, clear sky, 21 March"),
+  heat: undated("Berlin heat plan, share of the block's use"), age: undated("Berlin building age map"), protect: undated("City of Berlin, protected areas"), summer: on("2022", "Berlin climate map 2022"),
+  commute_min: on("2026-12-22", "VBB timetable, to Alexanderplatz, Tue 08:30, date it was read"), supermarket_m: undated("OpenStreetMap, straight line"), kitas_500m: undated("Berlin Kita register"), school_m: on("2026/27", "Berlin school catchment 2026/27"),
+  index: on("2026", "Berlin rent index 2026, for this age, area and size"), rent: undated("The listing, an invented sample"),
+  monthly_eur: on("2024 and 2025", "Invented sample rent, plus Berlin's average service charges 2024 and the national average heating cost 2025 for this source"),
+  genuine: undated("Property manager"), side: undated("Property manager"), heating: undated("Heat supplier"),
 };
 export const BERLIN = { street_robbery: 74, break_ins: 272, bike_theft: 580 };
 
@@ -18,14 +22,16 @@ const SERVICE = 1.93;
 const HEATING = { gas: 16.5, district: 18.5 };
 export const monthly = (rent, size, heat) => Math.round(rent + size * SERVICE + (size * HEATING[heat]) / 12);
 
+const sourced = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value, ...SOURCES[key] }]));
+
 const flat = (id, name, listing, v) => ({
   id, name, ...listing,
   info: { asking: v.asking, parking: v.parking, night: v.night, sun: v.sun, heat: v.heat, age: v.age, protect: v.protect, summer: v.summer, index: v.index, line: v.line, shop: v.shopName, school: v.schoolName },
-  facts: {
-    commute_min: { value: v.commute }, supermarket_m: { value: v.shop }, kitas_500m: { value: v.kitas }, school_m: { value: v.school },
-    street_robbery: { value: v.rob }, break_ins: { value: v.brk }, bike_theft: { value: v.bike },
-    ...(listing.rent ? { monthly_eur: { value: monthly(listing.rent, listing.size, v.source) } } : {}),
-  },
+  facts: sourced({
+    commute_min: v.commute, supermarket_m: v.shop, kitas_500m: v.kitas, school_m: v.school,
+    street_robbery: v.rob, break_ins: v.brk, bike_theft: v.bike,
+    ...(listing.rent ? { monthly_eur: monthly(listing.rent, listing.size, v.source) } : {}),
+  }),
   open: [
     ...(listing.rent ? [] : [{ id: "rent", owner: "you", options: [{ id: "low", says: "the rent is low", sets: { monthly_eur: 650 } }, { id: "high", says: "the rent is high", sets: { monthly_eur: 1600 } }] }]),
     { id: "genuine", owner: "manager", options: [{ id: "yes", says: "", sets: { genuine: true } }, { id: "no", says: "the manager does not know this listing", sets: { genuine: false } }] },
