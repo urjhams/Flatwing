@@ -27,3 +27,6 @@ h1+.en{margin-top:8px}
 :focus-visible{outline:3px solid #ffb52e;outline-offset:2px}
 /* Once the card is made or deleted, the how-to lines are done; what is stored stays. */
 #form[hidden]~.about .how{display:none}
+/* Nor are they needed while a card is being changed. */
+#form:has(#edit:not([hidden]))~.about .how{display:none}
+.consent .terms{display:block;margin-bottom:6px}

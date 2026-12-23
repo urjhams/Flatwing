@@ -105,7 +105,7 @@ export function start({ document, location, fetch }) {
     $('delete').hidden = false;
     $('edit').hidden = false;
     $('edit').textContent = `Sie ändern Ihre Karte ${card.code}. Tippen Sie alle Antworten neu an, sie ersetzen die alten.`;
-    $('make').textContent = 'Änderungen speichern';
+    $('make').innerHTML = 'Änderungen speichern<small lang="en">Save changes</small>';
   }
   update();
 }

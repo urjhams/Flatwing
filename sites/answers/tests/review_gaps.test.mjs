@@ -136,3 +136,16 @@ test('the form is hidden once the card is made', async () => {
   for (let i = 0; i < 100 && !page.$('form').hidden; i++) await new Promise((resolve) => setTimeout(resolve, 5));
   assert.equal(page.$('form').hidden, true);
 });
+
+test('change mode hides the number and the how-to lines, and keeps the English line', () => {
+  const page = open('#code=FW-2222&key=ab');
+  assert.equal(page.$('number').hidden, true);
+  assert.equal(page.$('make').innerHTML, 'Änderungen speichern<small lang="en">Save changes</small>');
+  assert.ok(read('page.css').includes('#form:has(#edit:not([hidden]))~.about .how{display:none}'));
+});
+
+test('the consent terms are in German before they are in English', () => {
+  const label = read('index.html').match(/<label class="consent">[\s\S]*?<\/label>/)[0];
+  const german = label.indexOf('Leser meines Inserats dürfen diese Antworten 30 Tage lang sehen');
+  assert.ok(german >= 0 && german < label.indexOf('lang="en"'));
+});
