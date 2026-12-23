@@ -1,0 +1,10 @@
+[
+  {
+    "name": "Lindenhof Homes",
+    "domain": "lindenhof.example",
+    "source": "demo company",
+    "date": "2026-12-23",
+    "agent": true,
+    "demo": true
+  }
+]

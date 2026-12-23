@@ -55,8 +55,20 @@ const F = {
   ownerAbroad: has(near(OWNER_IS, any(W.ABROAD), 8, W.OTHER_PEOPLE), near(any(W.I_AM), any(W.ABROAD), 3, W.OTHER_PEOPLE), near(any(W.ABROAD), OWNER_IS, 2, W.OTHER_PEOPLE), near(near(any(W.OWNER), any(W.ABROAD), 6, W.OTHER_PEOPLE), any(W.LIVES), 1),
     near(any(W.OWNER), any(W.ABROAD) + " " + any(W.LIVES_THERE), 6)),
   notAbroad: has(near(any(["not", "nicht"]), any(W.ABROAD), 1)), offer: has(any(W.OFFER)), onlyChat: has(near(any(W.ONLY), any(W.CHAT), 3)), chat: has(any(W.CHAT)), write: has(any(W.WRITE)), notHere: has(any(W.NOT_HERE)),
+  shortStay: has(any(W.SHORT_STAY)), longStay: has(any(W.LONG_STAY)),
   decide: has(any(W.DECIDE)), soon: has(any(W.SOON)), lost: has(any(W.LOST)), hurry: has(any(W.HURRY)),
 };
+
+// A field that answers the commission with a no, and a field's name that stands on a line by itself
+const COMMISSION_FIELD = "(?:" + any(W.COMMISSION) + ")(?: (?:fuer|for)(?: \\w+){1,2}?)?";
+const NO_COMMISSION = new RegExp(COMMISSION_FIELD + " ?[:=]? ?(?:" + W.NO_VALUE.join("|") + ")(?=$| ?[;!(|•]| ?[.,](?!\\d))", "g");
+const LABEL_ALONE = new RegExp("^" + COMMISSION_FIELD + " ?:?$");
+
+/** Every commission these words name is answered with a no. */
+function saysNoCommission(words) {
+  const rest = words.replace(NO_COMMISSION, " ");
+  return rest !== words && !F.commission(rest);
+}
 
 /** The copy the patterns read. Quotes keep the original. */
 function fold(s) {
@@ -167,7 +179,7 @@ function factsOf({ words: w, warned, unsure, negated }, s, listed) {
     isHandedOver: F.inPerson(w) || F.goingBack(w), brings: F.bring(w),
     namesBookingSite: F.site(w), namesTransferSite: F.transfer(w), paysThroughSite: F.sitePay(w) && !F.past(w), pointsToSite: F.there(w), namesBill: F.bill(w),
     saysFirst: F.first(w) || (F.inAdvance(w) && F.deposit(w)), isAboutLater: F.later(w), isDueLater: F.atLater(w) || F.beforeLater(w) || F.monthly(w),
-    isCommissionDue: listed && !F.free(w) && F.commission(w) && F.commissionDue(w), mayBeCommission: listed && !F.free(w) && (F.commission(w) || F.listPlace(w)),
+    isCommissionDue: listed && !F.free(w) && F.commission(w) && F.commissionDue(w), mayBeCommission: !F.free(w) && (F.commission(w) || (listed && F.listPlace(w))),
     afterSeen: F.seen(s.words) && !F.refund(s.words), afterSigned: F.signed(s.words),
   });
 }
@@ -237,11 +249,16 @@ function wordSigns(texts, listed, confirmed) {
   const [signs, ask] = [new Map(), new Map()];
   for (const { text, from, key, underOthers } of texts) {
     const all = read(text);
+    // A mixed offer: long stays with a viewing beside short stays that are paid through a booking site
+    const live = (s) => Boolean(s) && !s.warns && !s.clauses.some((c) => c.negated && (F.longStay(c.words) || F.viewing(c.words)));
+    const longViewing = all.some((s, i) => live(s) && F.longStay(s.words) && (F.viewing(s.words) || (live(all[i + 1]) && F.viewing(all[i + 1].words))));
     all.forEach((s, i) => {
       const quote = text.slice(s.start, s.end).trim();
       const idOf = (check) => check + ":" + key + ":" + mark(quote);
-      const add = (check, kind) => signs.set(idOf(check), sign(idOf(check), kind, check, quote, from, W.SAYS[check][0], from === "reply" ? "A reply you pasted" : "The listing you pasted"));
+      const add = (check, kind) => signs.set(idOf(check), sign(idOf(check), kind, check, quote, from, check === "commission" && !listed ? W.COMMISSION_UNLISTED : W.SAYS[check][0], from === "reply" ? "A reply you pasted" : "The listing you pasted"));
       const facts = s.clauses.map((c) => factsOf(c, s, listed));
+      const field = LABEL_ALONE.test(s.words) && all[i + 1] ? s.words + " " + all[i + 1].words : s.words;
+      if (saysNoCommission(field)) for (const f of facts) f.isCommissionDue = f.mayBeCommission = false;
       const hard = facts.map(clear).filter(Boolean);
       if (underOthers) { // only a clear demand counts here, and only as a question
         for (const id of hard.map(idOf).filter((x) => !signs.has(x) && !ask.has(x))) {
@@ -251,14 +268,23 @@ function wordSigns(texts, listed, confirmed) {
         }
         return;
       }
-      for (const check of hard) add(check, "hard");
+      const question = (check) => confirmed.includes(idOf(check)) ? add(check, "hard") : ask.set(idOf(check), { id: idOf(check), check, quote, from, question: W.SAYS[check][1] });
+      const mixed = longViewing && s.clauses.some((c) => !c.negated && F.shortStay(c.words)); // "no short lets" offers none
+      facts.forEach((f, n) => {
+        const check = clear(f);
+        const soften = check === "booking_payment" && mixed && !F.longStay(s.clauses[n].words);
+        // D-007 softens only the booking site: what the clause still fails without it stays red
+        const other = soften && clear({ ...f, paysThroughSite: false });
+        if (other) add(other, "hard");
+        else if (soften) question(check);
+        else if (check) add(check, "hard");
+      });
       for (const c of s.clauses) for (const check of softChecks(c, s)) add(check, "soft");
       const check = hard.length ? null : unclear(sentenceFacts(facts, all.slice(Math.max(0, i - 3), i), all[i + 1]));
-      if (check && confirmed.includes(idOf(check))) add(check, "hard");
-      else if (check) ask.set(idOf(check), { id: idOf(check), check, quote, from, question: W.SAYS[check][1] });
+      if (check) question(check);
     });
   }
-  return { signs: [...signs.values()], ask: [...ask.values()] };
+  return { signs: [...signs.values()], ask: [...ask.values()].filter((a) => !signs.has(a.id)) };
 }
 
 /** The listing and the replies. A reply is known by its words, not its place, so a dismissal survives when others come or go. */
