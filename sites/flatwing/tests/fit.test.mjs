@@ -1062,6 +1062,30 @@ for (const [name, unit] of [
   });
 }
 
+for (const [name, make] of [
+  ["a long run of dots, then a letter", (n) => ".".repeat(n - 1) + "a"],
+  ["a long run of dots", (n) => ".".repeat(n)],
+  ["a long run of question marks", (n) => "?".repeat(n)],
+  ["a long run of commas", (n) => ",".repeat(n)],
+]) {
+  test(`speed: reading grows with the length, not with its square: ${name}`, () => {
+    const [small, big] = [make(50000), make(200000)];
+    let [best50, best200] = [Infinity, Infinity];
+    for (let i = 0; i < 3; i++) {
+      // The vm timeout stops a reading that would otherwise run for minutes.
+      for (const text of [small, big]) {
+        const start = performance.now();
+        assert.doesNotThrow(() => vm.runInNewContext("read({ text })", { read: checkListing, text }, { timeout: HANG }), `${text.length} characters did not finish in ${HANG} ms`);
+        const ms = performance.now() - start;
+        if (text === small) best50 = Math.min(best50, ms); else best200 = Math.min(best200, ms);
+      }
+    }
+    // Below 5 ms the clock measures noise, not growth.
+    const ratio = best200 / Math.max(best50, 5);
+    assert.ok(ratio < 8, `4 times the text took ${ratio.toFixed(1)} times as long: ${Math.round(best50)} ms, then ${Math.round(best200)} ms`);
+  });
+}
+
 test("R2 200,000 characters without full stops do not hang", () => {
   const slow = [
     ["German prose with commas", long("die Wohnung ist hell und ruhig, ")],
@@ -1532,9 +1556,11 @@ test("a figure that no line states is left out of compared while another check s
 const OWN = "2 Zimmer\nEtage: 2\nKaltmiete: 700 €";
 const BELOW = ["Ähnliche Anzeigen", "Weitere Angebote"];
 
-test("a demand in an ad for another flat gives no sign and no question", () => {
+// A clear demand under the heading is asked about instead, see "Review of the fixes".
+test("a demand in an ad for another flat gives no sign, an unclear one no question either", () => {
   for (const heading of BELOW) {
-    for (const sentence of [PAY, UNCLEAR, UNCLEAR_ID, "Hurry up!"]) {
+    assert.deepEqual(check(`${OWN}\n${heading}\n${PAY}`, LISTED).signs, [], heading);
+    for (const sentence of [UNCLEAR, UNCLEAR_ID, "Hurry up!"]) {
       clean(check(`${OWN}\n${heading}\n${sentence}`, LISTED), `${heading}: ${sentence}`);
     }
   }
@@ -1552,7 +1578,8 @@ test("a whole pasted page with a dishonest ad beside it gives no sign", () => {
   const page = load("pages/h_ads.txt");
   assert.notEqual(thisFlat(page), page, "the fixture has no other flats");
   const text = `${page}\n${PAY}\n${UNCLEAR_ID}`;
-  clean(check(text, { flat: readInput(text).flat }));
+  const r = check(text, { flat: readInput(text).flat });
+  assert.deepEqual([r.level, r.signs], ["none", []]);
 });
 
 test("no line of another flat's ad is quoted for this flat", () => {
@@ -1671,3 +1698,105 @@ pin("I'm abroad", "I'm abroad at the moment.", "soft:abroad");
 pin("WhatsApp 'can also' is beside the portal", "You can also message me on WhatsApp.", "");
 pin("WhatsApp as an alternative is beside the portal", "Alternatively message me on WhatsApp.", "");
 pin("WhatsApp 'können auch' is beside the portal", "Sie können mich auch per WhatsApp kontaktieren.", "");
+
+// Review of the fixes
+// The page is cut only at a line that is a heading by itself. Nothing on the page is dropped silently.
+
+const UNDER = "This line stands under other offers on the page. Does it belong to your flat?";
+const THIRD_FLOOR = { flat: { floor: 3 }, house: { floors: 5 } };
+
+for (const line of [
+  "Weitere Angebote auf Anfrage.",
+  "Andere Nutzer haben die Wohnung auch angefragt.",
+  "Das könnte Ihnen gefallen: ein ruhiger Hof.",
+  "Wir haben noch ähnliche Wohnungen im Bestand.",
+]) {
+  test(`a sentence that only has the words of a heading cuts nothing: ${line}`, () => {
+    const text = `Etage: 3\n${line}\n${PAY}`;
+    const r = check(text, THIRD_FLOOR);
+    quoted(has(r, "money_before_viewing"), text, "Kaution");
+    assert.deepEqual(r.ask, []);
+  });
+}
+
+for (const heading of ["Weitere Angebote", "Ähnliche Anzeigen:", "Weitere Angebote (12)", "Ähnliche Wohnungen in Berlin", "Das könnte Sie auch interessieren", "Similar listings"]) {
+  test(`a clear demand under the heading "${heading}" is a question, not a sign and not lost`, () => {
+    const text = `${OWN}\n${heading}\n${PAY}`;
+    const r = check(text);
+    assert.deepEqual([r.level, r.signs], ["none", []]);
+    const ask = theAsk(r);
+    assert.equal(asksOf(r).length, 1);
+    assert.deepEqual([ask.from, ask.question], ["listing", UNDER]);
+    assert.ok(ask.id, "no id");
+    quoted(ask, text, "Kaution");
+  });
+}
+
+test("a heading in the menu above the flat does not lose the demand", () => {
+  const r = check(`Startseite\nWeitere Angebote\n2 Zimmer\nEtage: 3\n${PAY}`, THIRD_FLOOR);
+  assert.equal(theAsk(r).question, UNDER);
+});
+
+test("a viewing fee under the heading is asked with its own check", () => {
+  const text = `${OWN}\n${BELOW[0]}\nThere is a viewing fee of 50 euros.`;
+  const r = check(text);
+  assert.deepEqual(r.signs, []);
+  const ask = theAsk(r, "viewing_fee");
+  assert.equal(ask.question, UNDER);
+  quoted(ask, text, "viewing fee");
+});
+
+test("a yes to a line under other offers makes it a hard sign, a no removes it", () => {
+  const input = { text: `${floorText(5)}\n${BELOW[1]}\n${PAY}`, flat: { floor: 5 }, house: { floors: 3 } };
+  const first = checkListing(input);
+  const ask = theAsk(first);
+  assert.deepEqual([first.level, first.floor.colour], ["soft", "amber"]);
+  const yes = checkListing({ ...input, confirmed: [ask.id] });
+  const sign = has(yes, "money_before_viewing");
+  assert.deepEqual([sign.quote, sign.from, yes.floor.colour], [ask.quote, "listing", "red"]);
+  assert.deepEqual(yes.ask, []);
+  const no = checkListing({ ...input, dismissed: [ask.id] });
+  assert.deepEqual([no.level, no.ask, of(no, "money_before_viewing")], ["soft", [], []]);
+});
+
+pin("review: 'auch nur per WhatsApp' leaves the portal", "Gerne antworte ich Ihnen auch nur per WhatsApp.", "soft:leave_portal");
+pin("review: an offer with 'nur' leaves the portal", "Gerne können Sie auch direkt nur per WhatsApp schreiben.", "soft:leave_portal");
+pin("review: an offer with 'ausschliesslich' leaves the portal", "Gerne antworte ich Ihnen auch ausschließlich per WhatsApp.", "soft:leave_portal");
+pin("review: 'may also only' leaves the portal", "You may also only contact me by email.", "soft:leave_portal");
+pin("review: an owner who describes the job with 'who' is abroad", "I am an engineer who works in Norway.", "soft:abroad");
+pin("review: an owner who works with people abroad is abroad", "I am a doctor working with people in Africa.", "soft:abroad");
+pin("review: clients who are abroad are other people", "We arrange viewings for clients who are still abroad.", "");
+
+for (const [line, demand, part] of [
+  ["Weitere Wohnungen im Haus sind schon vermietet", "Bitte überweisen Sie vor der Besichtigung eine Kaution von 500 €.", "Kaution"],
+  ["Ähnliche Wohnungen kosten hier mehr", "Bitte überweisen Sie vor der Besichtigung eine Kaution von 500 €.", "Kaution"],
+  ["Similar flats nearby cost much more", "Please pay the deposit before the viewing.", "deposit"],
+  ["Weitere Angebote auf Anfrage", "Bitte überweisen Sie vor der Besichtigung eine Kaution von 500 €.", "Kaution"],
+]) {
+  test(`review: a remark without a full stop is no heading: ${line}`, () => {
+    const text = `Etage: 3\n${line}\n${demand}`;
+    const r = check(text, THIRD_FLOOR);
+    quoted(has(r, "money_before_viewing"), text, part);
+    assert.deepEqual(r.ask, []);
+  });
+}
+
+pin("review: a remark without a full stop keeps the soft sign below it", "Nette Wohnung\nWeitere Angebote haben wir nicht\nIch bin im Ausland.", "soft:abroad");
+
+pin("review: an owner who is abroad with students", "I and my students are in Greece.", "soft:abroad");
+pin("review: an owner who is abroad with their people", "I am with my people in Asia.", "soft:abroad");
+pin("review: an owner who works with students abroad and lives there", "I work with students in Africa and live there.", "soft:abroad");
+
+// The writer who is abroad gives the soft sign. An honest line that only names a country gives none.
+pin("honest, no abroad sign: We're a small company with offices in Austria and Germany.", "We're a small company with offices in Austria and Germany.", "");
+pin("honest, no abroad sign: We're back in Berlin after two years in Spain.", "We're back in Berlin after two years in Spain.", "");
+pin("honest, no abroad sign: We're not in Spain, we live next door.", "We're not in Spain, we live next door.", "");
+pin("honest, no abroad sign: We're happy to send the lease to Austria.", "We're happy to send the lease to Austria.", "");
+pin("honest, no abroad sign: We're a family and lived in Italy before.", "We're a family and lived in Italy before.", "");
+pin("the writer is abroad: I am a student in Spain.", "I am a student in Spain.", "soft:abroad");
+pin("the writer is abroad: Ich bin Student und wohne in Spanien.", "Ich bin Student und wohne in Spanien.", "soft:abroad");
+pin("the writer is abroad: Wir sind alle im Ausland.", "Wir sind alle im Ausland.", "soft:abroad");
+pin("the writer is abroad: I am the landlord who lives in Spain.", "I am the landlord who lives in Spain.", "soft:abroad");
+pin("the writer is abroad: Currently we're in Italy and cannot show the flat.", "Currently we're in Italy and cannot show the flat.", "soft:abroad");
+pin("other people are abroad: We arrange viewings for tenants who are still abroad.", "We arrange viewings for tenants who are still abroad.", "");
+pin("other people are abroad: We arrange viewings for students who are still abroad.", "We arrange viewings for students who are still abroad.", "");

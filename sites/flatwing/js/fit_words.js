@@ -92,16 +92,19 @@ export const THE_LIST = ["list", "liste", "warteliste"];
 
 // Soft signs: ABROAD, PORTAL, PRESSURE
 export const ABROAD = ["im ausland", "abroad", "overseas", "offshore", "(?:nicht|not) in (?:deutschland|germany|berlin)", "(?:in|nach|to) (?:the |den |der |die )?(?:england|uk|united kingdom|grossbritannien|london|schottland|scotland|irland|ireland|spanien|spain|italien|italy|frankreich|france|portugal|griechenland|greece|norwegen|norway|schweden|sweden|daenemark|denmark|finnland|finland|schweiz|switzerland|oesterreich|austria|polen|poland|niederlanden?|netherlands|tuerkei|turkey|kanada|canada|usa|australien|australia|dubai|china|(?:west |south )?(?:west|sued)?(?:afrika|africa)|asien|asia)"];
-export const NOT_ABROAD = ["(?:not|nicht) (?:\\w+ )?(?:abroad|im ausland)"];
 export const LIVES = ["bin", "sind", "ist", "befinde\\w*", "arbeite", "lebe", "leben", "wohne", "gezogen", "am", "i'm", "are", "is", "work", "working", "live", "moved", "will be", "took"];
-export const I_AM = ["i'm", "we're"];
+export const I_AM = ["i'm", "we're"]; // only close to the country: "We're back in Berlin after two years in Spain" is no sign
+export const AND_MINE = ["(?:and|und) (?:my|our|meine?|unsere?) \\S+"]; // "I and my students are in Greece"
+export const LIVES_THERE = ["(?:and|und) (?:live|lebe|leben|wohne|wohnen) (?:there|dort|da)"];
 // Between the owner and "abroad" these make it someone else who is abroad: "we offer video viewings for clients who are abroad"
-export const OTHER_PEOPLE = ["who", "whose", "clients?", "customers?", "(?:sub)?tenants?", "students?", "guests?", "applicants?", "people", "anyone", "everyone", "kunden", "mieter\\w*", "student\\w*", "studierende\\w*", "gaeste\\w*", "interessent\\w*", "bewerber\\w*", "alle"];
-export const OWNER = ["ich", "wir", "i", "i've", "we", "we've", "me", "owner", "landlord", "eigentuemer\\w*", "vermieter\\w*"];
+// ("I am an engineer who works in Norway" and "working with people in Africa" are still about the owner)
+export const OTHER_PEOPLE = ["(?<!\\b(?:i am|i'm) (?:an?|the) (?:\\S+ ){1,2})who", "whose", "clients?", "customers?", "(?:sub)?tenants?", "students", "guests?", "applicants?", "(?<!\\bwith (?:(?:my|our) )?)people", "anyone", "everyone", "kunden", "mieter\\w*", "studenten", "studentinnen", "studierende\\w*", "gaeste\\w*", "interessent\\w*", "bewerber\\w*"];
+export const OWNER = ["ich", "wir", "i", "i'm", "i've", "we", "we're", "we've", "me", "owner", "landlord", "eigentuemer\\w*", "vermieter\\w*"];
 export const CHAT = ["whatsapp", "telegram", "private? e-?mail(?:-\\w+)*", "\\S+@\\S+", "email"];
 export const WRITE = ["schreib\\w*", "kontaktier\\w*", "meld\\w*", "antworten?", "nur", "\\w*portal", "write", "message", "text", "contact", "only", "continue"];
 // WhatsApp offered beside the portal, not instead of it
 export const OFFER = ["feel free", "(?:can|may|could) also", "(?:koennen|koennt|kannst|gerne?) (?:\\S+ ){0,3}auch", "alternativ\\w*"];
+export const ONLY = ["(?<!\\bnicht )nur", "(?<!\\bnot )only", "ausschliesslich", "exclusively"]; // "also only by WhatsApp" is no offer beside it
 export const NOT_HERE = ["(?:nicht|not|rarely|never|selten|leave|off|than|ausserhalb|dont) (?:\\S+ ){0,6}(?:hier|here|(?:this |the )?portals?|\\w*scout\\w*|this site)", "portal verlassen", "nur noch", "nur auf", "only on"];
 export const DECIDE = ["entscheiden", "zusagen", "decide"];
 export const SOON = ["heute", "sofort", "bis morgen", "today", "now", "immediately", "tonight", "(?:by|until) tomorrow", "(?:innerhalb|within) (?:\\S+ ){0,4}(?:stunden?|hours?)"];
@@ -117,6 +120,16 @@ export const HEADLINE = {
 };
 export const FUEL = { "own gas boiler": "gas", "district heating": "district" }; // "central heating" names no fuel
 export const HEAT_NAME = { gas: "gas", district: "district heating", oil: "oil", electric: "electric heating" };
+// How a heading over other flats may go on after "Weitere Angebote" and the like. Upper and lower case count: a German place
+// or person ends it ("in der Nähe", "des Anbieters"). Any other words make the line a remark ("... auf Anfrage", "... kosten mehr").
+export const HEADING_GOES_ON = [
+  "(?:in|im|aus|von|vom|des|der|dieses|dieser|für|bei|near|from|by|for) (?:\\p{Ll}+ ){0,2}\\p{Lu}\\S*(?: \\p{Lu}\\S*){0,2}", "für (?:dich|euch)",
+  "nearby", "(?:near|for) you", "in (?:this|the|your) (?:area|building|street|district)", "(?:that )?you (?:may|might) (?:also )?like",
+  "(?:auch )?(?:interessieren|gefallen)", "anzeigen", "ansehen", "entdecken",
+  "suchten auch", "haben (?:sich )?auch (?:angesehen|angeschaut|gesucht)", "interessierten sich auch für",
+];
+// A clear demand below a heading such as "Weitere Angebote": nobody can tell whose line it is
+export const UNDER_OTHER_FLATS = "This line stands under other offers on the page. Does it belong to your flat?";
 // check: [what a sign says, what a question asks]. The soft ones have no question.
 export const SAYS = {
   money_before_viewing: ["Money is asked before you have seen the flat. Pay nothing yet.", "Does this line ask you to pay before you have seen the flat?"],

@@ -3,7 +3,7 @@
 // their source and date. Two tiers for the words: a clear demand is a hard sign, a possible one is a question to the visitor.
 import * as W from "./fit_words.js";
 import { answerSigns, comparedWith, floorSign, heatingSign, rentSign, sign } from "./fit_city.js";
-import { thisFlat } from "./read_input.js";
+import { OTHER_FLATS } from "./read_input.js";
 
 // Patterns, all built from the word groups by these helpers
 const any = (...groups) => "\\b(?:" + groups.flat().join("|") + ")(?!\\w)";
@@ -21,7 +21,7 @@ const MEETING = "(?:" + SEE_FLAT + "|" + any(W.MEET) + ")";
 const BEFORE_VIEWING = near(any(W.BEFORE), "(?:" + MEETING + "|" + any(W.SEE, W.SEE_LAST, W.COME) + ")(?! (?:to|for|zur|zum) (?:\\w+ )?" + any(W.LATER) + ")", 6, W.LATER);
 const SITE = any(W.BOOKING);
 const VIA_SITE = any(W.VIA) + " " + SITE;
-const OWNER_IS = "(?:" + near(any(W.OWNER), any(W.LIVES), 2, W.OTHER_PEOPLE) + "|" + near(any(W.LIVES), any(W.OWNER), 1, W.OTHER_PEOPLE) + "|" + any(W.I_AM) + ")";
+const OWNER_IS = "(?:" + near(any(W.OWNER), any(W.LIVES), 2, W.OTHER_PEOPLE) + "|" + near(any(W.LIVES), any(W.OWNER), 1, W.OTHER_PEOPLE) + "|" + any(W.OWNER) + " " + any(W.AND_MINE) + " " + any(W.LIVES) + ")";
 const COSTS = "(?:" + any(W.COST, W.FEE, W.PAY, W.PER_HEAD) + ")";
 
 const F = {
@@ -52,8 +52,9 @@ const F = {
   others: has(any(W.OTHERS) + ".*" + any(W.OTHERS_ASK) + ".*" + THING, any(W.OTHERS) + ".*" + THING + ".*" + any(W.OTHERS_ASK)), otherPays: has(any(W.OTHER_PAYS)),
   commission: has(any(W.COMMISSION)), commissionDue: has(any(W.COMMISSION_DUE), AMOUNT), listPlace: has(near(AMOUNT, any(W.THE_LIST), 9)),
   // "I am in Spain", "in Spain I am", "because I am" with the German verb at the end
-  ownerAbroad: has(near(OWNER_IS, any(W.ABROAD), 8, W.OTHER_PEOPLE), near(any(W.ABROAD), OWNER_IS, 2, W.OTHER_PEOPLE), near(near(any(W.OWNER), any(W.ABROAD), 6, W.OTHER_PEOPLE), any(W.LIVES), 1)),
-  notAbroad: has(any(W.NOT_ABROAD)), offer: has(any(W.OFFER)), chat: has(any(W.CHAT)), write: has(any(W.WRITE)), notHere: has(any(W.NOT_HERE)),
+  ownerAbroad: has(near(OWNER_IS, any(W.ABROAD), 8, W.OTHER_PEOPLE), near(any(W.I_AM), any(W.ABROAD), 3, W.OTHER_PEOPLE), near(any(W.ABROAD), OWNER_IS, 2, W.OTHER_PEOPLE), near(near(any(W.OWNER), any(W.ABROAD), 6, W.OTHER_PEOPLE), any(W.LIVES), 1),
+    near(any(W.OWNER), any(W.ABROAD) + " " + any(W.LIVES_THERE), 6)),
+  notAbroad: has(near(any(["not", "nicht"]), any(W.ABROAD), 1)), offer: has(any(W.OFFER)), onlyChat: has(near(any(W.ONLY), any(W.CHAT), 3)), chat: has(any(W.CHAT)), write: has(any(W.WRITE)), notHere: has(any(W.NOT_HERE)),
   decide: has(any(W.DECIDE)), soon: has(any(W.SOON)), lost: has(any(W.LOST)), hurry: has(any(W.HURRY)),
 };
 
@@ -91,7 +92,7 @@ function read(text) {
   const sentences = [];
   for (const block of blocks.filter((b) => b.words)) {
     let start = block.start;
-    for (const m of text.slice(block.start, block.end).matchAll(/[^.!?]*(?:[.!?]+(?=\s|$)|[.!?]|$)\s*/g)) {
+    for (const m of text.slice(block.start, block.end).matchAll(/[^.!?]*(?:[.!?]+|$)\s*/g)) {
       const end = block.start + m.index + m[0].length;
       const goesOn = end < block.end && (!/[.!?]\s+$/.test(m[0]) || ABBREVIATION.test(m[0].trimEnd()));
       while (start < end && (!goesOn || end - start > LONGEST)) {
@@ -203,7 +204,7 @@ function softChecks(c, s) {
   const w = c.words;
   return [
     F.ownerAbroad(w) && !F.notAbroad(w) && "abroad",
-    F.chat(w) && ((F.write(w) && !F.offer(w) && !c.negated) || F.notHere(s.words)) && "leave_portal",
+    F.chat(w) && ((F.write(w) && (!F.offer(w) || F.onlyChat(w)) && !c.negated) || F.notHere(s.words)) && "leave_portal",
     (F.hurry(s.words) || (F.decide(w) && F.soon(w) && !c.negated) || (F.lost(s.words) && F.soon(s.words))) && "pressure",
   ].filter(Boolean);
 }
@@ -226,10 +227,15 @@ function mark(sentence) {
   return h.toString(16);
 }
 
+// A line below the first that is a heading by itself: the words of OTHER_FLATS, an ending of a heading, a count or a colon.
+const HEADING = new RegExp("(?<=\\n)[^\\p{L}\\n]*" + /\(.*\)/.exec(OTHER_FLATS.source)[0] + "((?:[^\\S\\n]+[^\\s.,:;!?()]+){0,6})[^\\S\\n]*(?:\\(\\d+\\))?[^\\S\\n]*:?[^\\S\\n]*$", "gimu");
+const HEADING_GOES_ON = new RegExp("^(?:" + W.HEADING_GOES_ON.join("|") + ")?$", "u");
+const headingAt = (page) => [...page.matchAll(HEADING)].find((m) => HEADING_GOES_ON.test(m[1].trim().replace(/\s+/g, " ")))?.index;
+
 /** BH-035: signs and questions from the words of the listing and of every reply, each with its sentence. */
 function wordSigns(texts, listed, confirmed) {
   const [signs, ask] = [new Map(), new Map()];
-  for (const { text, from, key } of texts) {
+  for (const { text, from, key, underOthers } of texts) {
     const all = read(text);
     all.forEach((s, i) => {
       const quote = text.slice(s.start, s.end).trim();
@@ -237,6 +243,14 @@ function wordSigns(texts, listed, confirmed) {
       const add = (check, kind) => signs.set(idOf(check), sign(idOf(check), kind, check, quote, from, W.SAYS[check][0], from === "reply" ? "A reply you pasted" : "The listing you pasted"));
       const facts = s.clauses.map((c) => factsOf(c, s, listed));
       const hard = facts.map(clear).filter(Boolean);
+      if (underOthers) { // only a clear demand counts here, and only as a question
+        for (const id of hard.map(idOf).filter((x) => !signs.has(x) && !ask.has(x))) {
+          const check = id.split(":")[0];
+          if (confirmed.includes(id)) add(check, "hard");
+          else ask.set(id, { id, check, quote, from, question: W.UNDER_OTHER_FLATS });
+        }
+        return;
+      }
       for (const check of hard) add(check, "hard");
       for (const c of s.clauses) for (const check of softChecks(c, s)) add(check, "soft");
       const check = hard.length ? null : unclear(sentenceFacts(facts, all.slice(Math.max(0, i - 3), i), all[i + 1]));
@@ -248,17 +262,19 @@ function wordSigns(texts, listed, confirmed) {
 }
 
 /** The listing and the replies. A reply is known by its words, not its place, so a dismissal survives when others come or go. */
-function textsOf(listing, replies) {
+function textsOf(listing, below, replies) {
   const seen = {};
   const keyOf = (reply) => { const m = mark(reply); seen[m] = (seen[m] ?? 0) + 1; return "reply" + m + "." + seen[m]; };
-  return [{ text: listing, from: "listing", key: "listing" }, ...replies.map((r) => ({ text: r, from: "reply", key: keyOf(r) }))];
+  return [{ text: listing, from: "listing", key: "listing" }, { text: below, from: "listing", key: "listing", underOthers: true }, ...replies.map((r) => ({ text: r, from: "reply", key: keyOf(r) }))];
 }
 
 export function checkListing({ text: page, replies = [], flat = {}, house = {}, rent, company, card, dismissed = [], confirmed = [] }) {
-  const text = thisFlat(page.trim()); // not the ads for other flats below it
+  const whole = page.trim();
+  const cut = headingAt(whole) ?? whole.length;
+  const text = whole.slice(0, cut); // not the ads for other flats below it
   // BH-041: a dismissed sign or question is gone before anything else is judged, so level, floor and last follow.
   const kept = (s) => s && !dismissed.includes(s.id);
-  const words = wordSigns(textsOf(text, replies), company?.onList, confirmed);
+  const words = wordSigns(textsOf(text, whole.slice(cut), replies), company?.onList, confirmed);
   const cheap = rentSign(text, flat, rent);
   const heating = heatingSign(text, flat.heating, house);
   const others = [...answerSigns(text, card, company), ...words.signs, cheap, heating].filter(kept);
