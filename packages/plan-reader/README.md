@@ -1,13 +1,15 @@
 # Plan reader
 
-Turns a picture of a floor plan into walls, doors, windows and rooms in metres. Plain JavaScript, no AI, no network, no packages. It runs on the visitor's device in under a second.
+Turns a picture of a floor plan into walls, doors, windows and rooms in metres. Plain JavaScript, no AI, no network, no packages. It runs on the visitor's device.
 
 ```js
 import { toFlat } from "./to_flat.js";
 import { flatten } from "./flatten.js";
+import { clearEdge, squareCorners } from "./square.js";
 
 const flat = toFlat(imageData, 78);                       // a scan or a screenshot, listed size in m²
-const flat2 = toFlat(flatten(photoData, corners), 78);    // a phone photo, four corners: top left, top right, bottom right, bottom left
+// a photo, four corners (top left, top right, bottom right, bottom left); the walls of the plan put careless corners right
+const flat2 = toFlat(clearEdge(flatten(photo, squareCorners(photo, corners).corners)), size);
 ```
 
 `flat.rooms` has the area of each room, `flat.walls` and `flat.open` are boxes in metres, `flat.scale` is `"bar"` when a scale bar under the plan gave the size and `"size"` when the listed size did. The answer is `null` when no rooms are found.
@@ -15,6 +17,8 @@ const flat2 = toFlat(flatten(photoData, corners), 78);    // a phone photo, four
 A scale bar counts only with stretches of equal length, and one stretch is taken as one metre. If the rooms then come out far from the listed size, the listed size is used.
 
 **Limits.** Walls drawn as thin lines and slanted walls can run two rooms together. A stairwell in the drawing counts as a room. Flats on two levels are refused. Photos need the four corners.
+
+**What works best.** A scan or a screenshot of the plan. A photo of a flat sheet with four corners works in our tests. A curled sheet does not. When walls that should be parallel still lean towards each other by more than 1 degree after the correction, the plan step shows no areas and asks to move the corners (`isSlanted()` in `ui/plan_math.js`). That check does not judge curled paper, where each wall bends its own way. A window is a gap in an outer wall with thin lines across it, a gap without them is a door. The plan step also moves each corner to the edge of the paper where one is near, before and after the walls put them right.
 
 ## The plan step for a page
 
