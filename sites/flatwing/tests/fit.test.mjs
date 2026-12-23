@@ -28,6 +28,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
+import { bestPair, bestTime, finishes } from "./timing.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { checkListing } from "../js/fit.js";
 import { readInput, thisFlat } from "../js/read_input.js";
@@ -233,8 +234,12 @@ test("a commission asked in the name of a company on our list is hard", () => {
   asks("commission", COMMISSION, { company: lindenhof() });
 });
 
-test("a commission is no sign when the company is not on our list, and \"no commission\" never is", () => {
-  harmless(COMMISSION.map(([s]) => s), { company: lindenhof(null, false) });
+test("a commission is only a question when the company is not on our list, and \"no commission\" never is", () => {
+  // Quân's decision of 23 December (CO-08): not on our list is a question, no longer nothing.
+  for (const [s] of COMMISSION) {
+    const r = check(s, { company: lindenhof(null, false) });
+    assert.deepEqual([r.level, r.signs, asksOf(r).map((a) => a.check)], ["none", [], ["commission"]], s);
+  }
   harmless(["Eine Provision fällt bei uns nicht an.", "No commission.", "Provisionsfrei."], { company: lindenhof() });
   has(check(COMMISSION[0][0], { company: lindenhof() }), "commission");
 });
@@ -1034,11 +1039,6 @@ test("R2 an invisible character does not hide a demand", () => {
 // read takes about 16 times as long for 4 times the text, a linear one about 4 times.
 
 const long = (unit, length = 200000) => unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
-const timed = (text) => {
-  const start = performance.now();
-  check(text);
-  return performance.now() - start;
-};
 const HANG = 5000; // ms, generous: only a hang reaches it
 
 for (const [name, unit] of [
@@ -1050,12 +1050,8 @@ for (const [name, unit] of [
 ]) {
   test(`speed: reading grows with the length, not with its square: ${name}`, () => {
     const [small, big] = [long(unit, 50000), long(unit)];
-    let [best50, best200] = [Infinity, Infinity];
-    for (let i = 0; i < 3; i++) {
-      best50 = Math.min(best50, timed(small));
-      best200 = Math.min(best200, timed(big));
-      assert.ok(best200 < HANG, `200,000 characters took ${Math.round(best200)} ms`);
-    }
+    const [best50, best200] = bestPair(check, small, big, HANG);
+    assert.ok(best200 < HANG, `200,000 characters took ${Math.round(best200)} ms`);
     // Below 5 ms the clock measures noise, not growth.
     const ratio = best200 / Math.max(best50, 5);
     assert.ok(ratio < 8, `4 times the text took ${ratio.toFixed(1)} times as long: ${Math.round(best50)} ms, then ${Math.round(best200)} ms`);
@@ -1070,16 +1066,8 @@ for (const [name, make] of [
 ]) {
   test(`speed: reading grows with the length, not with its square: ${name}`, () => {
     const [small, big] = [make(50000), make(200000)];
-    let [best50, best200] = [Infinity, Infinity];
-    for (let i = 0; i < 3; i++) {
-      // The vm timeout stops a reading that would otherwise run for minutes.
-      for (const text of [small, big]) {
-        const start = performance.now();
-        assert.doesNotThrow(() => vm.runInNewContext("read({ text })", { read: checkListing, text }, { timeout: HANG }), `${text.length} characters did not finish in ${HANG} ms`);
-        const ms = performance.now() - start;
-        if (text === small) best50 = Math.min(best50, ms); else best200 = Math.min(best200, ms);
-      }
-    }
+    const read = (text) => assert.doesNotThrow(() => finishes("read({ text })", { read: checkListing, text }, HANG), `${text.length} characters did not finish in ${HANG} ms`);
+    const [best50, best200] = bestPair(read, small, big);
     // Below 5 ms the clock measures noise, not growth.
     const ratio = best200 / Math.max(best50, 5);
     assert.ok(ratio < 8, `4 times the text took ${ratio.toFixed(1)} times as long: ${Math.round(best50)} ms, then ${Math.round(best200)} ms`);
@@ -1095,7 +1083,7 @@ test("R2 200,000 characters without full stops do not hang", () => {
     ["50,000 newlines", "\n".repeat(50000)],
     ["lowercase chat lines", long("yes still free\n")],
   ].flatMap(([name, text]) => {
-    const ms = Math.round(timed(text));
+    const ms = Math.round(bestTime(() => check(text), HANG));
     return ms < HANG ? [] : [name + ": " + ms + " ms"];
   });
   assert.deepEqual(slow, []);
