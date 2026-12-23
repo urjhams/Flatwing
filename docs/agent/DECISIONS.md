@@ -17,3 +17,8 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: PLAN.md, sections 'Checkpoint 1' and 'At every checkpoint'
 - Commit: fbdc656
 - Status: active
+
+## D-004 · 2026-12-23 · Delegate grant until 2026-12-26T18:00:00+01:00: paid cap 0 USD, packages three, wrangler, jpeg-js, domains registry.npmjs.org, api.cloudflare.com, dash.cloudflare.com, pages.dev, workers.dev, gdi.berlin.de, v6.bvg.transport.rest, www.berlin.de, download.geofabrik.de
+- Why: the builder ran studio.py delegate
+- Commit: ea92eb2
+- Status: active

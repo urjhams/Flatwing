@@ -3,7 +3,7 @@
   "project": {
     "name": "Flatwing",
     "created_at": "2026-12-23T13:00:13+00:00",
-    "updated_at": "2026-12-23T13:05:42+00:00"
+    "updated_at": "2026-12-23T13:32:34+00:00"
   },
   "state": "event",
   "audit": {
@@ -27,6 +27,26 @@
       },
       "merge": {
         "max_diff_lines": 800
+      },
+      "delegate": {
+        "until": "2026-12-26T18:00:00+01:00",
+        "paid_cap_usd": 0.0,
+        "packages": [
+          "three",
+          "wrangler",
+          "jpeg-js"
+        ],
+        "domains": [
+          "registry.npmjs.org",
+          "api.cloudflare.com",
+          "dash.cloudflare.com",
+          "pages.dev",
+          "workers.dev",
+          "gdi.berlin.de",
+          "v6.bvg.transport.rest",
+          "www.berlin.de",
+          "download.geofabrik.de"
+        ]
       }
     }
   },
@@ -249,6 +269,26 @@
       "secrets-out-of-repo"
     ],
     "revisit_when": "the event is over",
+    "delegate": {
+      "until": "2026-12-26T18:00:00+01:00",
+      "paid_cap_usd": 0.0,
+      "packages": [
+        "three",
+        "wrangler",
+        "jpeg-js"
+      ],
+      "domains": [
+        "registry.npmjs.org",
+        "api.cloudflare.com",
+        "dash.cloudflare.com",
+        "pages.dev",
+        "workers.dev",
+        "gdi.berlin.de",
+        "v6.bvg.transport.rest",
+        "www.berlin.de",
+        "download.geofabrik.de"
+      ]
+    },
     "version": "product-studio/v2",
     "state": "event"
   },
