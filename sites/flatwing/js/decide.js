@@ -39,22 +39,34 @@ const known = (flat) => Object.fromEntries(Object.entries(flat.facts).map(([k, f
 const isGate = (question) => question.options.some((o) => GATES.some((g) => g in o.sets));
 const matters = (question, weights) => { const n = needed(weights); return question.options.some((o) => Object.keys(o.sets).some((f) => n.includes(f))); };
 const failed = (values) => GATES.some((g) => values[g] === false);
+// With a rent limit, the rent of a flat whose listing names none can rule it out, whatever the demands are.
+const rules = (flat, q, limits) => limits?.rent != null && flat.rent == null && q.options.some((o) => "monthly_eur" in o.sets);
+// The cold rent is the listing's own, or else the answered figure (an answer leaves `by` on monthly_eur).
+const coldRent = (flat) => flat.rent ?? ("by" in (flat.facts.monthly_eur ?? {}) ? flat.facts.monthly_eur.value : undefined);
+const open = (flat, weights, limits) => flat.open.filter((q) => isGate(q) || matters(q, weights) || rules(flat, q, limits));
 
 /** Every way these questions could be answered, as a list of picked options. */
 const outcomes = (list) => list.reduce((all, q) => all.flatMap((done) => q.options.map((o) => [...done, { q, o }])), [[]]);
 
-/** Lowest, highest and middle score of a flat, and whether a gate rules it out. */
-export function rate(flat, weights) {
+/**
+ * Lowest, highest and middle score of a flat, and whether a gate or the rent limit rules it out.
+ * `missing` names the wanted facts that have no figure and that no open question can settle.
+ * A flat whose rent nobody knows is not over the limit. The listing's own monthly_eur is the full monthly cost, with service
+ * charges and heating, so it is never held against the limit.
+ */
+export function rate(flat, weights, limits = {}) {
   const base = known(flat);
   const all = outcomes(flat.open.filter((q) => !isGate(q) && matters(q, weights))).map((picks) => score(Object.assign({}, base, ...picks.map((p) => p.o.sets)), weights));
   const low = Math.min(...all);
   const high = Math.max(...all);
-  return { id: flat.id, low, high, mid: (low + high) / 2, out: failed(base) };
+  const missing = needed(weights).filter((f) => base[f] == null && !flat.open.some((q) => q.options.some((o) => f in o.sets)));
+  const rent = coldRent(flat);
+  return { id: flat.id, low, high, mid: (low + high) / 2, out: failed(base) || (limits.rent != null && rent > limits.rent), missing };
 }
 
-/** Best first. Flats that a gate rules out come last. Ties keep the order the flats were added. */
-export function rank(flats, weights) {
-  return flats.map((flat) => rate(flat, weights)).sort((a, b) => a.out - b.out || b.mid - a.mid);
+/** Best first. Flats that a gate or the rent limit rules out come last. Ties keep the order the flats were added. */
+export function rank(flats, weights, limits) {
+  return flats.map((flat) => rate(flat, weights, limits)).sort((a, b) => a.out - b.out || b.mid - a.mid);
 }
 
 /** The same flats with some questions answered, as {questionId: optionId}. The input is not changed. */
@@ -79,26 +91,77 @@ export function settle(flats, flatId, answers, by) {
  * It is useful when at least one possible answer changes which flat comes first. What the visitor
  * can look up alone (owner "you") comes before bothering anyone, and "is it genuine" before the rest.
  */
-export function questions(flats, weights) {
-  const top = rank(flats, weights).find((r) => !r.out)?.id;
+export function questions(flats, weights, limits) {
+  const top = rank(flats, weights, limits).find((r) => !r.out)?.id;
   const list = [];
   for (const flat of flats) {
-    if (rate(flat, weights).out) continue;
-    const open = flat.open.filter((q) => isGate(q) || matters(q, weights));
-    for (const owner of new Set(open.map((q) => q.owner))) {
-      const mine = open.filter((q) => q.owner === owner);
+    if (rate(flat, weights, limits).out) continue;
+    const asked = open(flat, weights, limits);
+    for (const owner of new Set(asked.map((q) => q.owner))) {
+      const mine = asked.filter((q) => q.owner === owner);
       const gates = mine.filter(isGate);
       const pass = gates.map((q) => ({ q, o: q.options.find((o) => !failed(o.sets)) }));
       // A gate that fails settles the matter, so it counts once, whatever the other answers are.
       const cases = [...gates.map((q) => [{ q, o: q.options.find((o) => failed(o.sets)) }]), ...outcomes(mine.filter((q) => !isGate(q))).map((p) => [...pass, ...p])];
       const changes = [];
       for (const picks of cases) {
-        const after = rank(settle(flats, flat.id, Object.fromEntries(picks.map((p) => [p.q.id, p.o.id]))), weights).find((r) => !r.out)?.id;
+        const after = rank(settle(flats, flat.id, Object.fromEntries(picks.map((p) => [p.q.id, p.o.id]))), weights, limits).find((r) => !r.out)?.id;
         if (after !== top) changes.push({ if: picks.map((p) => p.o.says).filter(Boolean), first: after ?? null });
       }
       if (changes.length) list.push({ flat: flat.id, owner, asks: mine.map((q) => q.id), share: changes.length / cases.length, changes, aboutTop: flat.id === top });
     }
   }
+  if (!list.length && top) list.push(...together(flats, weights, limits, top));
   const early = (q) => (q.owner === "you" ? 2 : q.asks.includes("genuine") ? 1 : 0);
   return list.sort((a, b) => b.aboutTop - a.aboutTop || early(b) - early(a) || b.share - a.share);
+}
+
+/**
+ * questions() tries one owner against the middle score of the other flats. Answers about two flats together can
+ * still move the first place (SPEC section 5: every combination). Then the first flat is listed with its worst
+ * answer, and every flat that can pass it with its best one.
+ */
+function together(flats, weights, limits, top) {
+  const tries = (flat, asked) => outcomes(asked).map((picks) => ({ picks, ...rate(settle([flat], flat.id, Object.fromEntries(picks.map((p) => [p.q.id, p.o.id])))[0], weights, limits) }));
+  const best = (a, b) => a.out - b.out || b.mid - a.mid;
+  const ends = flats.map((flat, i) => ({ flat, i, ...tries(flat, open(flat, weights, limits)).sort(best)[0] }));
+  const first = ends.find((e) => e.flat.id === top);
+  const low = Math.min(...tries(first.flat, open(first.flat, weights, limits)).map((t) => t.mid));
+  const rivals = ends.filter((e) => e !== first && !e.out && (e.mid > low || (e.mid === low && e.i < first.i))).sort(best);
+  if (!rivals.length) return [];
+  return [first, ...rivals].flatMap(({ flat }) => {
+    const asked = open(flat, weights, limits);
+    return [...new Set(asked.map((q) => q.owner))].map((owner) => {
+      const mine = asked.filter((q) => q.owner === owner);
+      const sorted = tries(flat, mine).sort(best);
+      const { picks } = flat.id === top ? sorted.at(-1) : sorted[0];
+      const change = { if: picks.map((p) => p.o.says).filter(Boolean), first: flat.id === top ? rivals[0].flat.id : flat.id };
+      return { flat: flat.id, owner, asks: mine.map((q) => q.id), share: 0, changes: [change], aboutTop: flat.id === top };
+    });
+  });
+}
+
+const ASKS = { genuine: "Is it really on offer?", side: "Which side does the bedroom face?", heating: "Is the building being heated?", rent: "How high is the rent?" };
+const FIGURES = {
+  night_db: "night noise", sun_h: "sun in the room", commute_min: "the commute", monthly_eur: "the monthly cost",
+  street_robbery: "street robbery", break_ins: "break-ins", bike_theft: "bike theft",
+  kitas_500m: "day-care places nearby", school_m: "the way to school", supermarket_m: "the way to a supermarket",
+};
+
+/** The win: no open question can change the first place. It says what to check when you see that flat. */
+export function verdict(flats, weights, limits) {
+  const first = rank(flats, weights, limits).find((r) => !r.out);
+  if (!first || questions(flats, weights, limits).length) return { done: false };
+  const flat = flats.find((f) => f.id === first.id);
+  const check = [
+    ...open(flat, weights, limits).map((q) => ({ about: q.id, says: ASKS[q.id] ?? `Still open: ${q.id}` })),
+    ...first.missing.map((fact) => ({ about: fact, says: `There is no figure for ${FIGURES[fact]}.` })),
+  ];
+  // A rent limit cannot rule out a flat whose cold rent nobody knows, so that is named as the thing to ask.
+  if (limits?.rent != null && coldRent(flat) == null) {
+    const says = "Ask for the cold rent. Without it your rent limit is not checked.";
+    const at = check.findIndex((c) => c.about === "rent");
+    check.splice(at < 0 ? check.length : at, at < 0 ? 0 : 1, { about: "rent", says });
+  }
+  return { done: true, flat: first.id, says: "Go and see it", check };
 }
