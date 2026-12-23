@@ -75,7 +75,7 @@ function consentCard(page) {
   assert.deepEqual(page.calls, [], "nothing is sent before the visitor agrees");
 }
 
-// BH-028
+// BH-009
 test("ask_owner shows the consent card and sends nothing until the visitor agrees", async (t) => {
   const page = await visit(t);
   await run("ask_owner", { flat: "kreuzberg", fact: "pets" });
@@ -97,7 +97,7 @@ test("ask_all shows the consent card and sends nothing until the visitor agrees"
   assert.ok(page.calls[0].refs.includes("WS-101"));
 });
 
-// BH-028
+// BH-014
 test("\"Do not send\" after an action sends nothing", async (t) => {
   const page = await visit(t);
   await run("ask_owner", { flat: "kreuzberg", fact: "pets" });

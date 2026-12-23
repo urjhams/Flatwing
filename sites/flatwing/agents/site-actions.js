@@ -1,5 +1,6 @@
 // The page's actions for agents (SPEC section 4). They use the same functions as the buttons, on the state of
-// the open page. A refusal is { ok: false, reason } and changes nothing.
+// the open page. A refusal is { ok: false, reason } and changes no
+// answer. It changes nothing at all, except that a reply with a warning is kept and marked.
 import { askAll } from "../js/ask_all.js";
 import { DEMANDS } from "../js/decide.js";
 import { write_message } from "../js/message.js";
@@ -112,7 +113,12 @@ function noteReply({ flat, fact, reply }) {
   const date = new Date().toISOString().slice(0, 10);
   const read = read_reply(reply, { flat, fact, date, company });
   const { quote, signs, ask: toAsk } = read;
-  if (!read.settle) return no(read.why, { quote, signs, ask: toAsk });
+  if (!read.settle) {
+    // Kept as a pasted reply is, so that what it asks for is marked on the page (BH-035).
+    const marked = signs.length || toAsk.length;
+    if (marked) page.update(replied(page.get(), flat, fact, read, date));
+    return no(marked ? "This reply does not clearly answer the question. It is kept, and its line is marked on the page." : read.why, { quote, signs, ask: toAsk });
+  }
   page.update(replied(page.get(), flat, fact, read, date));
   if (flatOf(flat).got?.[fact] === got?.[fact]) return no("This question already has an answer that counts more. The reply is kept beside it.", { quote, signs, ask: toAsk });
   return { ...comparison(), flat, fact, value: read.settle.value, quote, signs, ask: toAsk };
@@ -139,7 +145,7 @@ const ACTIONS = [
     input({ flat: FLAT, question: text(`One of ${FACTS.join(", ")}, or the visitor's own question in German.`) }), writeMessage],
   ["ask_all", "irreversible", "Ask about one fact for all flats. Where a company can be asked, the visitor sees a consent card first. Returns the answers the page already has, and a German message for each other flat.",
     input({ fact: FACT }), askEvery],
-  ["note_reply", "irreversible", "Read the reply an owner sent to the visitor. The visitor sees the reply and confirms it first. A clear answer goes into the ranking with its quote. An unclear one changes nothing.",
+  ["note_reply", "irreversible", "Read the reply an owner sent to the visitor. The visitor sees the reply and confirms it first. A clear answer goes into the ranking with its quote. An unclear one changes no answer and no ranking; a warning in it is marked on the page.",
     input({ flat: FLAT, fact: text(`The question that was asked: one of ${FACTS.join(", ")}.`), reply: text("The reply, word for word.") }), noteReply],
 ];
 

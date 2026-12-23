@@ -113,7 +113,7 @@ async function agentCallsNoteReply(t, args) {
   return { action, body, run, changed: () => state !== before };
 }
 
-// BH-028
+// BH-014
 test("note_reply is confirmed by the visitor, who sees the reply: a no records nothing", async (t) => {
   const call = await agentCallsNoteReply(t, { flat: "marzahn", fact: "side", reply: REPLY });
   assert.equal(call.action.effect, "irreversible", "the kit asks before a website_* tool only for this effect");
@@ -125,7 +125,7 @@ test("note_reply is confirmed by the visitor, who sees the reply: a no records n
   assert.equal(call.changed(), false);
 });
 
-// BH-028
+// BH-011
 test("note_reply runs after the visitor's yes", async (t) => {
   const call = await agentCallsNoteReply(t, { flat: "marzahn", fact: "side", reply: REPLY });
   const answer = call.run();
@@ -134,7 +134,6 @@ test("note_reply runs after the visitor's yes", async (t) => {
   assert.equal(call.changed(), true);
 });
 
-// BH-028
 test("note_reply for a flat that is not there is refused without a dialog", async (t) => {
   const call = await agentCallsNoteReply(t, { flat: "made-up", fact: "side", reply: REPLY });
   await assert.rejects(call.run(), /no such flat/);

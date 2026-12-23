@@ -82,7 +82,7 @@ async function askConsent(page) {
   assert.ifError(failed);
 }
 
-// BH-028
+// BH-014
 test("before a partner is contacted the visitor gets the consent card, their answer goes back unchanged and focus returns to the box", async (t) => {
   for (const decision of ["allow", "always", "decline"]) {
     const page = await mount(t);
@@ -136,7 +136,6 @@ async function dialogLines(page, action, args) {
   return lines;
 }
 
-// BH-028
 test("the dialog says in words which question goes about which flat", async (t) => {
   const state = createState();
   connect({ get: () => state });
@@ -147,7 +146,6 @@ test("the dialog says in words which question goes about which flat", async (t) 
   assert.deepEqual(await dialogLines(page, "ask_all", { fact: "side" }), [["Question", "Bedroom side?"], ["Flats", state.flats.map((f) => f.name).join(", ")]]);
 });
 
-// BH-028
 test("a question about a flat that is not on the page is refused, with no dialog to confirm", async (t) => {
   connect({ get: () => createState() });
   t.after(() => connect(null));

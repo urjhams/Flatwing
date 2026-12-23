@@ -313,7 +313,7 @@ test("with a key, an address typed in the box still adds a flat and is not sent 
 const irreversible = [];
 registerActions({ register: (a) => a.effect === "irreversible" && irreversible.push(a.name) });
 
-// BH-028
+// BH-014
 test("every irreversible page action is confirmed in a dialog with the visitor's words", async (t) => {
   assert.deepEqual(irreversible, ["ask_owner", "ask_all", "note_reply"]);
   const page = await visit(t, { stored: true });
