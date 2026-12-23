@@ -5,6 +5,7 @@ tests/fixtures/private/
 node_modules/
 .wrangler/
 .DS_Store
+sites/flatwing/js/vendor/
 # Copies of the kit's browser runtime in the spike sites. Copy it in again to run them (spike/README.md).
 spike/**/runtime/
 __pycache__/

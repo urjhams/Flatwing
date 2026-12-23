@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Flatwing world, test page</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#050a1f">
+<!-- For us, not for visitors. Serve the root of the repository and open /sites/flatwing/js/world/demo.html
+     A state can be opened directly, for screenshots:
+     ?go=kreuzberg|karlshorst|marzahn  &show=night|sun|rooms|work|food|kids|green|safety|money|ghost  &night  &sign=amber|red  &calm  &bare (no buttons)
+     &hear=yard|street (with show=night)   &late (the plan of Marzahn arrives during the flight, with go=marzahn)   &clear (the layers are cleared before the first flight)
+     The title says "ready" when the picture stands still, and "moving" when it does not. -->
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050a1f; font: 400 15px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #111318 }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100% }
+  .label { position: fixed; left: 0; top: 0; pointer-events: none; padding: 4px 10px 5px; border-radius: 14px; background: #ffffffe0; font-weight: 600; font-size: 14px; white-space: nowrap; text-align: center }
+  .label small { display: block; font-weight: 400; color: #565b66; font-size: 14px }
+  #bar { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 10px calc(env(safe-area-inset-bottom, 0px) + 10px); background: #ffffffc8 }
+  button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 13px; border: 0; border-radius: 22px; background: #70748224; color: #111318 }
+  #meter { position: fixed; z-index: 3; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px); background: #000c; color: #fff; font: 13px/1.35 ui-monospace, monospace; padding: 7px 9px; border-radius: 8px; white-space: pre }
+</style></head><body>
+<canvas id="c" aria-label="3D view of the house and its neighbourhood. Drag to turn."></canvas><div id="labels"></div><div id="bar"></div><div id="meter"></div>
+<script>
+  // The meter Quân used on his phone (spike/phone): it starts before the 3D is loaded and counts every frame. A tap starts it again.
+  const meter = document.getElementById("meter"), M = { note: "loading", last: 0, max: 0, over: 0, n: 0, start: performance.now(), worst: [] };
+  const show = () => { meter.textContent = M.note + "\nframes " + M.n + " in " + ((performance.now() - M.start) / 1000).toFixed(0) + " s\nmax " + M.max.toFixed(0) + " ms\nover 50 ms: " + M.over + (M.worst.length ? "\nworst " + M.worst.join(" ") : "") + "\n(tap to reset)"; };
+  (function count(t) {
+    if (M.last) { const d = t - M.last; M.n++; M.max = Math.max(M.max, d); if (d > 50) { M.over++; M.worst = [...M.worst, Math.round(d)].sort((a, b) => b - a).slice(0, 5); } }
+    M.last = t; requestAnimationFrame(count);
+  })(0);
+  setInterval(show, 500);
+  meter.onclick = () => { Object.assign(M, { last: 0, max: 0, over: 0, n: 0, start: performance.now(), worst: [] }); show(); };
+</script>
+<script type="module">
+  const ask = new URLSearchParams(location.search), note = (text) => { M.note = text; show(); };
+  // as the page has to do it: first its own picture is on the screen, then the 3D is loaded (BH-001)
+  await new Promise((painted) => requestAnimationFrame(() => requestAnimationFrame(painted)));
+  const [{ mountWorld }, { PLACES }, { FLATS }, { KREUZBERG_FLAT }] = await Promise.all([import("./index.js"), import("../../../../prototype/places.js"), import("../flats.js"), import("./sample_flat.js")]);
+  // the same split of the monthly cost as in the prototype
+  const cost = (f) => { const all = f.facts.monthly_eur.value, service = Math.round(f.size * 1.93); return [["Rent", f.rent, "#34405c"], ["Service charges", service, "#ffb52e"], ["Heating", all - f.rent - service, "#ee7a3a"]].map(([title, value, colour]) => ({ title, value, colour, share: value / all })); };
+  const flats = FLATS.map((f) => ({ id: f.id, name: f.name, places: { ...PLACES[f.id], cost: cost(f) } }));
+
+  const theme = document.querySelector("meta[name=theme-color]"), place = document.getElementById("labels"), pool = [];
+  function labels(list) { // all of them, also where they cover each other: the page chooses
+    list.forEach((l, i) => {
+      const d = pool[i] ??= place.appendChild(Object.assign(document.createElement("div"), { className: "label" }));
+      const small = document.createElement("small"); small.textContent = l.small;
+      d.replaceChildren(l.title, ...(l.small ? [small] : [])); d.hidden = !l.front;
+      d.style.transform = `translate(${l.left.toFixed(1)}px, ${l.top.toFixed(1)}px) translate(${l.kind === "right" ? "26px" : l.kind === "left" ? "calc(-100% - 26px)" : "-50%"}, ${["roof", "house"].includes(l.kind) ? "-120%" : "-50%"})`;
+    });
+    pool.slice(list.length).forEach((d) => (d.hidden = true));
+  }
+  const began = performance.now();
+  const world = mountWorld(document.getElementById("c"), {
+    flats, ...(ask.has("calm") && { calm: true }), onLabels: labels,
+    onSky({ night, themeColor }) { // the tag for older Safari, the two backgrounds for one that takes the colour of its bars from the page
+      theme.content = document.documentElement.style.backgroundColor = document.body.style.backgroundColor = themeColor; document.body.dataset.night = night;
+    },
+    onReady({ steps, frames, longest, slowest }) { note(`3D after ${Math.round(performance.now() - began)} ms\n${steps} steps in ${frames} frames, longest ${longest.toFixed(1)} ms\n(${slowest})`); },
+  });
+  window.world = world;
+  if (!world) note("no WebGL: mountWorld gave null");
+  else {
+    world.setFlat("kreuzberg", KREUZBERG_FLAT);
+    let side = "bottom";
+    const plans = await (await fetch("../../../../prototype/plans.json")).json(), wait = (ms) => new Promise((f) => setTimeout(f, ms));
+    // somebody flies to Marzahn and asks for the rooms, and the plan is read a moment later, in the air
+    const latePlan = async () => { world.setFlat("marzahn", null); const trip = world.flyTo("marzahn"); await wait(300); world.showLayer("rooms"); await wait(300); world.setFlat("marzahn", plans.p2); return trip; };
+    const isNight = () => document.body.dataset.night === "true", sign = (colour) => world.setFloorSign("karlshorst", colour && { listed: 5, register: 3, colour });
+    const all = [
+      ["Night / day", () => world.setNight(!isNight())],
+      ...flats.map((f) => [f.name, () => world.flyTo(f.id)]),
+      ...["night", "sun", "rooms", "work", "food", "kids", "green", "safety", "money"].map((name) => [name[0].toUpperCase() + name.slice(1), () => world.showLayer(name)]),
+      ["Hear the yard", () => world.hear("yard")], ["Hear the street", () => world.hear("street")], ["Hear nothing", () => world.hear(null)],
+      ["Marzahn, plan comes late", latePlan],
+      ["House", () => world.look("house")], ["City", () => world.look("city")],
+      ["Street top / bottom", () => { side = side === "top" ? "bottom" : "top"; world.setFlat("kreuzberg", { ...KREUZBERG_FLAT, street: side }); }],
+      ["5th floor, amber", () => { sign("amber"); world.showLayer("ghost"); }], ["5th floor, red", () => { sign("red"); world.showLayer("ghost"); }], ["No sign", () => { sign(null); world.showLayer(null); }],
+      ["Faster", () => world.faster()], ["Start page", () => world.home()], ["Dispose", () => world.dispose()],
+    ];
+    if (!ask.has("bare")) document.getElementById("bar").append(...all.map(([name, onclick]) => Object.assign(document.createElement("button"), { textContent: name, onclick })));
+    else meter.hidden = true;
+    if (ask.has("sign")) sign(ask.get("sign"));
+    if (ask.has("clear")) world.showLayer(null);
+    if (ask.has("late")) await latePlan(); else if (ask.has("go")) await world.flyTo(ask.get("go"));
+    if (ask.has("show")) world.showLayer(ask.get("show"));
+    if (ask.has("hear")) world.hear(ask.get("hear"));
+    if (ask.has("night")) world.setNight(true);
+    // Counted in pictures, not in time: a slow machine needs many seconds for the opening haze.
+    let still = 0;
+    (function watch() {
+      still = world.busy ? 0 : still + 1;
+      const now = still > 2 ? "ready" : "moving";
+      if (document.title !== now) document.title = now;
+      requestAnimationFrame(watch);
+    })();
+  }
+</script></body></html>

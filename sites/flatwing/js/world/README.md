@@ -1,0 +1,112 @@
+# World: the 3D city
+
+The city of the approved prototype in pieces, with the three faults fixed that Quân saw on his iPhone on 23 December. The page needs one function:
+
+```js
+// after the box, the samples and a still picture are on the screen: wait for two animation frames first (BH-001)
+const { mountWorld } = await import("./js/world/index.js");
+const world = mountWorld(canvas, { flats, onReady, onSky, onLabels, onHour });   // null without WebGL (BH-024)
+```
+
+**The page needs a still picture until `onReady`.** Reading three.js and starting WebGL are one piece each, and no step list can cut them. The steps after them are short on the clock, but the clock does not see how long the graphics card works. So the page shows its box, its samples and a still picture first, loads the world after that, and takes the still picture away in `onReady`, not before. `onReady({ steps, frames, longest, slowest })` also names the longest step.
+
+`three` is a bare name. The page maps it in an import map. Version 0.180.0 comes in two files that must lie side by side, because the first one imports the second: `three.module.js` and `three.core.js`. `demo.html` looks for them in `sites/flatwing/js/vendor/`.
+
+The library is three.js, MIT licence, version 0.180.0, from the npm registry: a dependency in `sites/flatwing/package.json`, pinned by the lockfile. It is not tracked in git. `sites/flatwing/copy-three.mjs` copies the two files and the licence from `node_modules` into `js/vendor/`. Run it before serving or deploying.
+
+## What the page can ask for
+
+In the contract (`docs/agent/CONTRACTS.md`, "World"):
+
+| Call | What happens |
+|---|---|
+| `flyTo(flat)` | A promise, true on arrival. The first flight from the start page ends the night, whatever was shown before. Another flight takes over. False when the flat has no house |
+| `setNight(night)` | From day to night or back in 1.5 s |
+| `showLayer(name, places)` | `night, sun, rooms, work, food, kids, green, safety, money, ghost`, or null for the house. False when there is no data for it: the picture is the house then. `places` is optional, for data that came later |
+| `setFlat(flat, plan)` | `plan` is what the plan reader returns, with `street` and `things` if known. Same rooms and another street: the flat turns in place. If "rooms" is open, the picture goes in and the walls rise. During a flight it goes in after the landing, and the walls stand already. Null takes it out |
+| `setFloorSign(flat, { listed, register, colour })` | `listed` counts from 0, the ground floor. The sign is there only if the house has no such floor. Amber, or red for `colour: "red"`. Null takes it away. `showLayer("ghost")` moves the camera to it |
+| `dispose()` | Ends everything and gives the memory back |
+
+Not in the contract yet, but the approved screens need them: `look("house" | "flat" | "city")` for the three buttons on top, `setSheet(pixels)` for the panel on a phone, `faster()` for a tap beside the canvas, `setHour(hour)` and `onHour` for the slider of the sun, `hear("street" | "yard" | null)` for the noise bars (with "night" open the camera goes to that side of the house), `busy` (false when the picture stands still), `home()` for the start page, and `onLabels(list)` for the names in the picture (`labels.js` says what is in the list; the page draws them and decides which ones fit).
+
+`onSky({ night, themeColor })` comes on every change: put `themeColor` into `<meta name="theme-color">`, and also into the `background-color` of `html` and `body`. Newer Safari versions are said to take the colour of their bars from the page and not from the tag. We found no document from Apple about it, so look at it on the iPhone. `demo.html` sets all three.
+
+A flat is `{ id, name, house, places }`. The three samples need no `house`. For any other address: `houseFrom()` in `houses.js`, with footprints and floors from the city. It gives null when the city has no height, and then there is no 3D for that flat. `places` is described in `shows.js`.
+
+## The pieces
+
+| File | What it does | three.js |
+|---|---|---|
+| `index.js` | `mountWorld`: what is built, drawn and shown when | yes |
+| `city.js` | ground, houses, windows, the flat's own house, the glow | yes |
+| `light.js` | haze, sky light, sun and moon with their shadows | yes |
+| `flat.js` | the flat in its house, and the floor that is not there | yes |
+| `layers.js` | what each button shows | yes |
+| `camera.js` | where the camera ends for every view, and how it flies | no |
+| `sky.js` | colours from night to day, haze, glow, theme colour | no |
+| `houses.js`, `homes.js` | the shape of a house, the three samples | no |
+| `fronts.js` | windows, walls and lines of a house | no |
+| `shows.js`, `labels.js` | the data behind each button, the names in the picture | no |
+| `steps.js` | builds in small steps within a budget for each frame | no |
+| `sample_flat.js` | the invented flat of the Kreuzberg sample | no |
+
+## Numbers that were carried over
+
+Nothing was tuned again. The tests compare our numbers with what the prototype's own lines compute: `tests/fixtures/make_prototype.mjs` and `make_city.mjs` run those lines and write the two JSON files.
+
+| Numbers | From |
+|---|---|
+| Sky, light, haze, glow, lamp | `prototype/world.js`: SKY, draw |
+| Houses, windows, shades, lines, shaders, the flat, all layers | `prototype/world.js`: home, patch, setFlat, layer |
+| Camera, flights, timings, drag and zoom | `prototype/app.js`: shot, go, fly, look; `prototype/world.js`: draw |
+| Pins, reach, sun path, names | `prototype/app.js`: showOnMap, solar, names |
+| Kreuzberg flat and its furniture | `prototype/plans.json`, `prototype/app.js`: FURN |
+
+New numbers: the amber of the floor sign (`#ffb52e` with edges `#9a6200`, both from the prototype's page), 8 ms of building per frame before the first picture and 4 ms after it, 3 s of patience with the graphics card.
+
+## The three faults from the iPhone
+
+1. **Teal specks around the glowing house.** The glow was a canvas gradient with an alpha down to 0. Taking such an alpha out of 8-bit colours again can run over, and then red is 0. Now the pixels are computed (`glowPixels` in `sky.js`), all of them solid, and the colour itself ends in black. The light is only added: `CustomBlending` with the factors of `AdditiveBlending` for the colour, and the alpha of the canvas left alone. With `AdditiveBlending` itself, solid pixels would make a dark square where the sky shines through the canvas.
+2. **One frame of 1321 ms.** The neighbourhood is built one house at a time, 739 steps for the first picture. Then the graphics card makes its shaders on its own time, and each part is drawn once into a single pixel, one part per frame, so that no frame has to send all of it. The shaders of the shadows cannot be made ahead, so each kind of shadow has a step of its own. This puts the first picture about 30 frames after the houses are built. The looks of the buttons are prepared right after it, in the same way. The other flats are built when the camera stands still, and only the flat somebody flies to is built in the air. If somebody flies to a house that is not ready, the flight waits inside the haze.
+3. **Dark bars by day.** `onSky` gives the colour of the top of the sky, `#050a1f` at night and `#b4d0ec` by day.
+
+**Not proved yet:** all three on a real iPhone, and how it looks in a browser. Open `demo.html` for that.
+
+## How to look at it
+
+From the root of the repository:
+
+```sh
+npm ci --prefix sites/flatwing --no-audit --no-fund
+node sites/flatwing/copy-three.mjs
+python3 -m http.server
+```
+
+Then open `/sites/flatwing/js/world/demo.html` on that server. The box on the top left counts frames from the first moment, a tap starts it again. States can be opened directly, the comment at the top of the page lists them, for example `?bare&go=karlshorst&show=ghost&sign=red`.
+
+| Look at | How |
+|---|---|
+| The night city | `?bare&night` and `?bare`: wait for the title "ready", then both show the same city |
+| Specks | the start page at night, and `?go=kreuzberg&night` |
+| First frame | reload, wait for "3D after ... ms", read "max" and "worst". The name in brackets is the longest step |
+| First tap on a button | `?go=kreuzberg`, tap the box to reset it, then "Night" |
+| The rooms, when the plan comes in the air | `?go=marzahn&late` ends inside the flat |
+| The side that is heard | `?go=kreuzberg&show=night&hear=yard`: the green bars are in front |
+| First flight after the layers were cleared | `?go=kreuzberg&clear` ends by day |
+| Bars of Safari | fly to a flat, then "Night / day": light by day, dark at night |
+| A view asked for in flight | press Marzahn and at once Food: the pins come after the landing, without a jump |
+| Reduced motion | `?calm&go=marzahn` |
+
+Tests: `node --test "sites/flatwing/js/world/tests/*.test.mjs"`, after the same `npm ci`. The copy is not needed for them.
+
+## Not ported
+
+- The bird that flies through the haze, the sheet, the panels, the sound of the noise and the choice of which names fit: they belong to the page.
+- The furniture for the sample plan `p2.jpg` in Marzahn. Its rooms stand there without furniture. `setFlat` takes `things`.
+- Growing houses: the ring that runs outward from the flat is in the shader (`wave`), but like in the prototype nothing starts it.
+
+## Limits
+
+- Every address that was opened stays in memory until `dispose()`, for a dense neighbourhood like Kreuzberg about 2.7 MB on the graphics card and the same again in the page.
+- `demo.html` reads `prototype/places.js`, so it works from the repository, not on the public site.
+- After `dispose()` three.js itself keeps a few small things (its shadow shaders and empty textures) until the canvas is gone.
