@@ -101,7 +101,7 @@ export const COMMISSION = ["\\w*provision", "(?:vermittlungs|makler)gebuehr", "c
 export const COMMISSION_DUE = ["betraegt", "faellig", "\\w*zahl\\w*", "verlang\\w*", "berechne\\w*", "(?:monats|kalt)mieten?", "month'?s", "pay", "paid", "due", "charge", "\\d+\\S*"];
 export const THE_LIST = ["list", "liste", "warteliste"];
 // What a commission field holds when none is asked: "Provision: Nein", "Courtage: entfällt", "Commission: 0"
-export const NO_VALUE = ["nein", "no", "none", "keine", "entfaellt", "provisionsfrei", "0(?:,00)?(?: ?(?:€|eur|euro|%))?"];
+export const NO_VALUE = ["nein", "no", "none", "keine", "entfaellt", "provisionsfrei", "0(?:,00)?(?: ?(?:€|eur|euro|%))?", "nicht erforderlich", "n/a", "[-–—](?=$| ?\\.(?!\\d))"];
 
 // Soft signs: ABROAD, PORTAL, PRESSURE
 export const ABROAD = ["im ausland", "abroad", "overseas", "offshore", "(?:nicht|not) in (?:deutschland|germany|berlin)", "(?:in|nach|to) (?:the |den |der |die )?(?:england|uk|united kingdom|grossbritannien|london|schottland|scotland|irland|ireland|spanien|spain|italien|italy|frankreich|france|portugal|griechenland|greece|norwegen|norway|schweden|sweden|daenemark|denmark|finnland|finland|schweiz|switzerland|oesterreich|austria|polen|poland|niederlanden?|netherlands|tuerkei|turkey|kanada|canada|usa|australien|australia|dubai|china|(?:west |south )?(?:west|sued)?(?:afrika|africa)|asien|asia)"];

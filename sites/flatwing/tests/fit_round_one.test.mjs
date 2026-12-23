@@ -45,3 +45,16 @@ for (const text of [
     assert.deepEqual(seen(read(text)), ["hard", ["booking_payment"], []]);
   });
 }
+
+// BH-043: a commission field that holds no value
+for (const text of ["Provision: -", "Provision: –", "Commission: n/a", "Provision: nicht erforderlich"]) {
+  test(`an empty commission field asks nothing: ${text}`, () => {
+    assert.deepEqual(seen(read(text)), ["none", [], []]);
+  });
+}
+
+// BH-035: a dash before a figure is no empty field
+test("a commission behind a dash is still asked about", () => {
+  assert.deepEqual(seen(read("Provision - 2 Monatsmieten")), ["none", [], ["commission"]]);
+  assert.deepEqual(seen(read("Provision - (2 Monatsmieten)")), ["none", [], ["commission"]]);
+});
