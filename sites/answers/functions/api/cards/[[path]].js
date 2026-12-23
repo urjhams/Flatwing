@@ -1,4 +1,106 @@
-// Not built yet (PA-03).
-export async function onRequest() {
-  throw new Error('not built');
+// The answer cards: POST /api/cards, PUT and DELETE /api/cards/:code with X-Edit-Key.
+// Nothing about the caller is read, stored or logged.
+import { CONSENT_VERSION, QUESTIONS } from '../../../public/questions.js';
+
+const DAYS_30 = 30 * 24 * 60 * 60 * 1000;
+const MAX_BODY = 2048; // characters
+const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0 O 1 I L
+const LISTING = /^[A-Za-z0-9-]{4,20}$/;
+
+// _headers does not apply to Functions, so headers are set here.
+const reply = (data, status = 200) => Response.json(data, {
+  status,
+  headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+});
+const fail = (error, status = 400) => reply({ error }, status);
+
+const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async (text) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+
+function newCode() {
+  const limit = 256 - (256 % ALPHABET.length); // rejection sampling, no modulo bias
+  let out = '';
+  while (out.length < 4) {
+    const [b] = crypto.getRandomValues(new Uint8Array(1));
+    if (b < limit) out += ALPHABET[b % ALPHABET.length];
+  }
+  return 'FW-' + out;
+}
+
+// The body as an object with only the allowed fields and a current consent, or { error }.
+async function readBody(request, fields) {
+  const text = await request.text();
+  if (text.length > MAX_BODY) return { error: 'The request is too large.' };
+  let body;
+  try { body = JSON.parse(text); } catch { return { error: 'The request is not valid JSON.' }; }
+  if (!body || typeof body !== 'object') return { error: 'The request is not a JSON object.' };
+  const allowed = [...fields, 'consent', 'consent_version'];
+  if (Object.keys(body).some((k) => !allowed.includes(k))) return { error: 'Unknown field. Free text is not accepted.' };
+  if (body.consent !== true || body.consent_version !== CONSENT_VERSION) {
+    return { error: 'Please agree to the current consent text first.' };
+  }
+  return body;
+}
+
+// At least one answer, and only fixed questions with their fixed codes.
+function validAnswers(answers) {
+  if (!answers || typeof answers !== 'object') return false;
+  const entries = Object.entries(answers);
+  return entries.length > 0 && entries.every(([key, code]) =>
+    Object.hasOwn(QUESTIONS, key) && typeof code === 'string' && Object.hasOwn(QUESTIONS[key][1], code));
+}
+
+async function create(request, db) {
+  const body = await readBody(request, ['listing', 'answers']);
+  if (body.error) return fail(body.error);
+  const { listing, answers } = body;
+  if (typeof listing !== 'string' || !LISTING.test(listing)) return fail('Please enter the listing number only.');
+  if (!validAnswers(answers)) return fail('Please choose from the given answers.');
+
+  const key = hex(crypto.getRandomValues(new Uint8Array(16)));
+  const keyHash = await sha256(key);
+  const now = Date.now();
+  const time = new Date(now).toISOString();
+  const expires = new Date(now + DAYS_30).toISOString();
+  await db.prepare('DELETE FROM cards WHERE expires <= ?').bind(time).run();
+  const insert = db.prepare('INSERT OR IGNORE INTO cards (code, listing, answers, consent_version, consent_time, expires, key_hash) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  for (let i = 0; i < 5; i++) { // a taken code is drawn again
+    const code = newCode();
+    const { meta } = await insert.bind(code, listing, JSON.stringify(answers), CONSENT_VERSION, time, expires, keyHash).run();
+    if (meta.changes === 1) {
+      // After # the key never reaches a server log.
+      const private_address = `${new URL(request.url).origin}/#code=${code}&key=${key}`;
+      return reply({ code, private_address }, 201);
+    }
+  }
+  return fail('No free code. Please try again.', 503);
+}
+
+// PUT and DELETE. A missing card, an old card and a wrong key all answer the same.
+async function changeOrDelete(request, db, code) {
+  const keyHash = await sha256(request.headers.get('X-Edit-Key') ?? '');
+  const time = new Date().toISOString();
+  const mine = 'code = ? AND key_hash = ? AND expires > ?';
+  const noCard = () => fail('No card found for this private address.', 404);
+
+  if (request.method === 'DELETE') {
+    const { meta } = await db.prepare(`DELETE FROM cards WHERE ${mine}`).bind(code, keyHash, time).run();
+    return meta.changes ? reply({ deleted: true }) : noCard();
+  }
+  const body = await readBody(request, ['answers']);
+  if (body.error) return fail(body.error);
+  if (!validAnswers(body.answers)) return fail('Please choose from the given answers.');
+  // The end date stays: a change does not make the card live longer.
+  const { meta } = await db.prepare(`UPDATE cards SET answers = ?, consent_version = ?, consent_time = ? WHERE ${mine}`)
+    .bind(JSON.stringify(body.answers), CONSENT_VERSION, time, code, keyHash, time).run();
+  return meta.changes ? reply({ code }) : noCard();
+}
+
+export async function onRequest({ request, env }) {
+  const path = new URL(request.url).pathname.slice('/api/cards'.length);
+  if (path === '' && request.method === 'POST') return create(request, env.DB);
+  if (path.startsWith('/') && ['PUT', 'DELETE'].includes(request.method)) {
+    return changeOrDelete(request, env.DB, path.slice(1));
+  }
+  return fail('Not found.', 404);
 }
