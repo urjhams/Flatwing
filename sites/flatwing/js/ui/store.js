@@ -339,7 +339,7 @@ export function cardSaid(state, flatId, reply, date) {
 }
 
 /** The listing number the visitor typed, for a listing that names none. */
-export const listingNumber = (state, flatId, adNumber) => stepFlat(state, flatId, (f) => ({ ...f, adNumber }));
+export const listingNumber = (state, flatId, adNumber) => stepFlat(state, flatId, (f) => ({ ...f, adNumber, numberTyped: true }));
 
 // The registration guide after the choice (views/after.js).
 export const onAfter = (state, after) => show(state, { notice: state.notice, after });

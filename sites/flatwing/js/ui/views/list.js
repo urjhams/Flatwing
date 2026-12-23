@@ -1,5 +1,5 @@
 // The list screen: (state) -> HTML. The behaviour is in ../../../flows/list.test.mjs.
-import { DEMANDS } from "../../decide.js";
+import { DEMANDS, utility } from "../../decide.js";
 import { checkFlat, goesLast, openQuestions, ranking } from "../store.js";
 import { registerForm, registerPanel } from "./after.js";
 import { allView } from "./all.js";
@@ -16,13 +16,18 @@ const ASKS = [
 
 const look = (flat) => `<button class="big" data-action="open" data-id="${flat.id}">Look at ${esc(flat.name)}</button>`;
 
+// The registration step while a question is still open: only once an owner or a card has answered something,
+// so the first screen keeps to the flats. It never goes away once it was used.
+const moveIn = (state) => (state.after || state.flats.some((f) => Object.keys(f.got ?? {}).length)
+  ? `<div class="pan"><p><b>Moving in?</b></p>${registerForm(state)}</div>${registerPanel(state)}` : "");
+
 /** The one thing to do next: the question that can still change the first place, or go and see it. */
 function note(state, flatOf) {
   const [question] = openQuestions(state);
   if (question) {
     const flat = flatOf(question.flat);
     const [, ask] = ASKS.find(([id]) => question.asks.includes(id));
-    return `<div class="note"><b>${ask(esc(flat.name))}</b><p>The answer could change which flat is in first place.</p>${look(flat)}</div>`;
+    return `<div class="note"><b>${ask(esc(flat.name))}</b><p>The answer could change which flat is in first place.</p>${look(flat)}</div>${moveIn(state)}`;
   }
   const top = ranking(state).find((r) => !r.out && !goesLast(flatOf(r.id)));
   if (!top) return `<div class="note"><b>No flat is left</b><p>${state.flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p></div>`;
@@ -38,10 +43,32 @@ function note(state, flatOf) {
 
 const want = (state) => ([key, weight]) => `<button class="pill" data-action="want" data-id="${key}" aria-pressed="${weight > 0}">${DEMANDS[key].label}</button>`;
 
-const row = (flat, place, out) => {
+// What a demand is called in a row when the flat does well or badly on it: [well, badly].
+const WHY = {
+  quiet: ["quiet nights", "loud nights"], sun: ["sunny room", "little sun"], commute: ["short commute", "long commute"],
+  cost: ["low monthly cost", "high monthly cost"], late: ["few street robberies", "many street robberies"],
+  breakins: ["few break-ins", "many break-ins"], bike: ["few bike thefts", "many bike thefts"],
+  child: ["close to Kitas and school", "far from Kitas and school"], groceries: ["shops close by", "shops far away"],
+};
+
+/** Why the flat stands where it does: its best and its worst wanted demand, on the ranking's own scale. */
+function reason(flat, wants) {
+  if (goesLast(flat)) return `${esc(flat.company.name)} says: not ours`;
+  const scored = Object.entries(wants).flatMap(([key, weight]) => {
+    const each = weight ? DEMANDS[key].parts.filter((p) => flat.facts[p.fact]?.value != null).map((p) => utility(p, flat.facts[p.fact].value)) : [];
+    return each.length ? [{ key, score: each.reduce((a, b) => a + b, 0) / each.length }] : [];
+  }).sort((a, b) => b.score - a.score);
+  const [best, worst] = [scored[0], scored.at(-1)];
+  const said = [best?.score >= 2 / 3 && WHY[best.key][0], worst?.score <= 1 / 3 && WHY[worst.key][1]].filter(Boolean).join(", ");
+  if (said) return said[0].toUpperCase() + said.slice(1);
+  return flat.open.some((q) => q.id === "side") ? "Bedroom side unknown" : "";
+}
+
+const row = (flat, place, out, wants) => {
   const month = flat.facts.monthly_eur;
   const warn = checkFlat(flat)?.level === "hard" ? "Don't pay yet" : "";
-  const sub = [warn, out ? "Ruled out" : flat.size ? `${esc(flat.size)} m²` : ""].filter(Boolean).join(", ");
+  const why = goesLast(flat) || !out ? reason(flat, wants) : "Ruled out";
+  const sub = [warn, why, !out && flat.size ? `${esc(flat.size)} m²` : ""].filter(Boolean).join(", ");
   return `<button class="flat${out ? " out" : ""}" data-action="open" data-id="${flat.id}"><span class="no">${out ? "-" : place}</span><span><b>${esc(flat.name)}</b><span class="s">${sub}</span></span>${month ? `<span class="p">${eur(month.value)}<small>a month</small></span>` : ""}</button>`;
 };
 
@@ -49,7 +76,7 @@ export function listView(state) {
   const flatOf = (id) => state.flats.find((f) => f.id === id);
   return `${tabs(state)}${note(state, flatOf)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}
 <div class="lead"><h2>What matters to you?</h2></div><div class="chips" role="group" aria-label="What matters to you">${Object.entries(state.wants).map(want(state)).join("")}</div>
-<div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out)).join("")}</div>
+<div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants)).join("")}</div>
 ${allView(state)}
 <button class="lnk" data-action="home">Add a flat</button> ${undoButton(state)}
 <details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents and their sizes are invented. The city figures shown for them are real, from open data about real houses.</p></details>`;

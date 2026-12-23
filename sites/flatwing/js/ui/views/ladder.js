@@ -14,23 +14,28 @@ const src = (text) => `<p class="src">${esc(text)}</p>`;
 function consent(flat, { consent: { sentence }, owner }) {
   return `<p><b>Ask ${esc(owner.name)}?</b></p><p class="sent out">${esc(sentence)}</p>
 ${src(`Only the flat number ${flat.ref} is sent. On our checked list: ${owner.source}, ${day(owner.date)}. Nothing is sent before you agree.`)}
-<button class="big" data-action="send">Send it</button><button class="big q" data-action="decline">Do not send</button>`;
+<button class="big a" data-action="send">Send it</button><button class="big q" data-action="decline">Do not send</button>`;
 }
 
 function cardConsent(flat, code) {
   return `<p><b>Open the answer card?</b></p><p class="sent out">${esc(code)}, listing ${esc(cardNumber(flat))}</p>
 ${src("Only this code and the listing number are sent to Flatwing's answers site. Nothing is sent before you agree.")}
-<button class="big" data-action="card-send">Send it</button><button class="big q" data-action="card-decline">Do not send</button>`;
+<button class="big a" data-action="card-send">Send it</button><button class="big q" data-action="card-decline">Do not send</button>`;
 }
 
+// Another way to ask, under a line the visitor opens: one main action is shown at a time.
+const fold = (title, open, body) => `<details${open ? " open" : ""}><summary class="lnk">${title}</summary>${body}</details>`;
+
 /** A card belongs to a listing number, so only a flat that has one can take a code (BH-029). */
-function codeBox(flat, { code, sending }) {
-  if (!cardNumber(flat)) return `<label class="lab" for="adno">A code from the chat? First type the listing number</label><input id="adno" autocomplete="off">
-<button class="big q" data-action="adno">Use this number</button>`;
+function codeBox(flat, { code, sending, said }) {
   if (sending === "card") return `<p role="status">Asking the answers site...</p>`;
   if (code) return cardConsent(flat, code);
-  return `<label class="lab" for="code">A code from the chat? (FW-XXXX)</label><input id="code" autocomplete="off" autocapitalize="characters">
-<button class="big q" data-action="code">Open the card</button>`;
+  // What the page says about a code, or a number that was just typed, is followed by the field for it.
+  const open = flat.numberTyped || /\bcode\b|\bcard\b|answers site/i.test(said ?? "");
+  if (!cardNumber(flat)) return fold("A code from the chat? First type the listing number", open, `<input id="adno" autocomplete="off" aria-label="Listing number">
+<button class="big q" data-action="adno">Use this number</button>`);
+  return fold("A code from the chat? (FW-XXXX)", open, `<input id="code" autocomplete="off" autocapitalize="characters" aria-label="A code from the chat? (FW-XXXX)">
+<button class="big q" data-action="code">Open the card</button>`);
 }
 
 // The lines of a listing that speak about a question. They are shown as the listing's words, never counted as an answer.
@@ -77,11 +82,16 @@ export function ladderView(state, flat) {
   const unchecked = card.unchecked ? `<p>${esc(card.unchecked.domain)}: ${esc(card.unchecked.label)}. Flatwing does not ask it or open it.</p>` : "";
   const site = card.code || card.sending === "card" ? "" : card.sending ? `<p role="status">Asking ${esc(card.owner.name)}...</p>` : card.consent && !settled && !card.declined ? consent(flat, card) : "";
   const { german, meaning } = write_message({ ref: messageNumber(flat) }, fact);
+  // The message is the main step when no site or card is waiting to be asked and no answer is in yet.
+  const first = !site && !card.code && !card.sending && !settled;
+  const message = `<p class="sent out">${esc(german)}</p>${src(meaning)}
+<button class="big ${first ? "a" : "q"}" data-action="copy">Copy the message</button>`;
+  const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>
+<button class="big" data-action="read">Read it</button>`;
   return `<div class="pan"><header><b>${title}</b><button class="x" data-action="shut" aria-label="Close">${icon("no")}</button></header>
 ${answer}${replied(flat, fact)}${unchecked}${card.said ? `<p class="say" role="status">${esc(card.said)}</p>` : ""}${site}
+${first ? `<span class="lab">Ask the owner with this message</span>${message}` : ""}
 ${codeBox(flat, card)}
-<span class="lab">Ask the owner with this message</span><p class="sent out">${esc(german)}</p>${src(meaning)}
-<button class="big q" data-action="copy">Copy the message</button>
-<label class="lab" for="reply">Paste the reply here</label><textarea id="reply" rows="3"></textarea>
-<button class="big" data-action="read">Read it</button></div>`;
+${first ? "" : fold("Ask the owner with this message", false, message)}
+${fold("Paste the reply here", flat.replies?.some((r) => r.fact === fact), reply)}</div>`;
 }
