@@ -1,0 +1,44 @@
+Public proof of questions 1, 4 and 5, run on 23 December 2026, 03:13 Berlin time, with spike/q1/prove.mjs (real headless Chrome, no model key).
+Sites: https://flatwing-spike.pages.dev https://lindenhof-spike.pages.dev https://answers-spike.pages.dev
+
+PASS WS-102, Allow
+  #answer: Lindenhof Homes: not known (as of 2026-12-23 03:12)  (843 ms after the click)
+  consent text: {"refs":["WS-102"]}; requests to partners: 3
+PASS WS-101, Allow
+  #answer: Lindenhof Homes: WS-101 is known. Building LH-1, bedroom to the street, floor 2, pets: one cat is fine, viewings: Tue and Thu 17:00 (as of 2026-12-23)  (427 ms after the click)
+  consent text: {"refs":["WS-101"]}; requests to partners: 3
+PASS WS-102, Decline
+  #answer: Nothing was sent  (56 ms after the click)
+  consent text: {"refs":["WS-102"]}; requests to partners: 0
+PASS Ankommen, Allow
+  #register: Answer from the Ankommen registration guide, a site by another team. | Deadline: Register within two weeks of moving in. Late or missing registration is an administrative offence with a fine of up to EUR 1,000. | Documents to bring | Completed and signed registration form (Meldeschein / Anmeldeformular) (Meldeschein (Anmeldeformular)) | National passport or passport substitute, with the eAT residence card if you have one (Nationalpass oder Passersatzpapiere, ggf. zusammen mit dem eAT) | Landlord's move-in confirmation (a rental contract does not replace it) (Wohnungsgeberbestätigung (Einzugsbestätigung des Wohnungsgebers)) | Sources | § 17 BMG - Einzelnorm (Bundesmeldegesetz) | Wohnsitz - Alleinige Wohnung oder Hauptwohnung anmelden - Service Berlin | § 23 BMG - Einzelnorm (Bundesmeldegesetz) | § 54 BMG - Einzelnorm (Bundesmeldegesetz) | § 24 BMG - Einzelnorm (Bundesmeldegesetz) | § 19 BMG - Einzelnorm (Bundesmeldegesetz) | The guide says it checked these sources on 2026-12-02.  (681 ms after the click)
+  source links (6), first: § 17 BMG - Einzelnorm (Bundesmeldegesetz) <https://www.gesetze-im-internet.de/bmg/__17.html>
+  consent text: {"step":"anmeldung","group":"non_eu","activity":"employee"}; requests to partners: 3
+PASS Ankommen, Decline
+  #register: Nothing was sent  (56 ms after the click)
+  consent text: {"step":"anmeldung","group":"non_eu","activity":"employee"}; requests to partners: 0
+PASS WS-102, Allow, Lindenhof down
+  #answer: Lindenhof Homes did not answer. Nothing changed.  (54 ms after the click)
+  consent text: {"refs":["WS-102"]}; requests to partners: 1
+PASS Ankommen, Allow, guide down
+  #register: Ankommen registration guide did not answer. Nothing changed.  (55 ms after the click)
+  consent text: {"step":"anmeldung","group":"non_eu","activity":"employee"}; requests to partners: 1
+PASS WS-102, Allow, Lindenhof never answers
+  #answer: Lindenhof Homes did not answer. Nothing changed.  (10022 ms after the click)
+  consent text: {"refs":["WS-102"]}; requests to partners: 1
+PASS Ankommen, Allow, guide never answers
+  #register: Ankommen registration guide did not answer. Nothing changed.  (10065 ms after the click)
+  consent text: {"step":"anmeldung","group":"non_eu","activity":"employee"}; requests to partners: 1
+made card FW-B26G for listing 92009263
+PASS card FW-B26G, its own listing (try 1)
+  #card: pets: cats only, floor: 2, still free: yes (by message, not checked: the code was typed in by hand, 2026-12-23)  (786 ms after the click)
+  consent text: {"code":"FW-B26G","listing":"92009263"}; requests to partners: 3
+  seconds from creating the card to the first successful read: 1.9 (includes page load and consent, 1 tries)
+PASS card FW-B26G, another listing
+  #card: This code belongs to another listing. The text may be copied.  (526 ms after the click)
+  consent text: {"code":"FW-B26G","listing":"9999"}; requests to partners: 3
+PASS card, unknown code
+  #card: No card with this code.  (421 ms after the click)
+  consent text: {"code":"FW-ZZZZ","listing":"92009263"}; requests to partners: 3
+removed the test card: 200
+All PASS

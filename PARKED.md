@@ -19,10 +19,23 @@ Three tries are used: two rounds of word rules, then a fresh two-tier build with
 - **Polite or indirect demands are missed too often.** Unseen dishonest texts caught by a sign or a question: 38 of 50, then 41 of 50 after the repair. Goal: 9 in 10. Every miss is in polite wording ("A small sum in my account beforehand would show me you're serious", "Sobald die Kaution bei mir eingegangen ist, freue ich mich, Ihnen die Räume zu zeigen"). Direct demands: 25 of 25. Known: misses hang on single words outside the word groups, so more words help only for the texts already seen. Next approach: in checkpoint 2 the `listing_reader` model proposes questions for lines the code passed, the visitor confirms, and nothing turns red without that yes. Failing test to start from: a fresh held-out set of 50 dishonest texts with the 9 in 10 rule. The two used sets are in the session scratch folder and are seen now.
 - **A question on an honest warning:** "Sollte jemand Sie auffordern, für einen Besichtigungstermin zu bezahlen, brechen Sie den Kontakt bitte ab" gets a question. So does "Wer Geld vorab überweist, bekommt es nie zurück." Should be nothing.
 - **Context across sentences:** after a sentence that names a booking site, an honest "überweisen Sie bitte ... auf das dort genannte Konto" can get a question (9 of 7,080 joined pairs).
-- **Speed at the limit:** "1." repeated to 200,000 characters takes about 1 second. Everything else tried is under 250 ms.
-- **8 mutations unpinned** of 334 after the repair, and the words added in the repair have no pins beyond the texts c371 to c382.
-- **`fit.js` is 331 lines**, the target was about 240. The floor, rent, heating, card and company parts could move to their own file.
+- **Two texts in `fit_city.js` have no test:** the words "date not known" for a missing rent index date, and the source text of the floor sign.
+- **"Alternatively, message me on WhatsApp."** with a comma still gives the soft sign for leaving the portal. Without the comma it does not.
+- **Words added in the repair** (c371 to c382) have thin pins: single words can be removed without a failing test.
 - **Questions for Quân from the test agent:** should a mixed offer (short stays through a booking site, long stays with a viewing) be hard? Should a commission get questions at all?
+
+## Input reader (`sites/flatwing/js/read_input.js`)
+
+- **English listings give no floor and no cold rent** ("5th floor", "Cold rent: 500 €"), so the floor and rent checks do nothing for them. Test first in `tests/read_input_review.test.mjs`.
+- **Heating words:** "Gas-Zentralheizung" loses the gas, "Keine Fernwärme" is read as district heating. The heating check can then say something wrong. Return the fuel apart from the kind.
+
+## City figures without a date (`flats.js`, `berlin.js`)
+
+- Several figures have a source and no date (parking, heat, age, protect, kitas), and `berlin.js` returns bare values. Decision 2 of UPDATE.md needs source and date next to every city figure. Belongs to the Data lane of checkpoint 1: every call returns `{ value, source, date }`.
+
+## Prototype
+
+- `prototype/index.html` loads its font from Google when it opens. The product page must serve the font itself or use the system font.
 
 ## Answers spike
 

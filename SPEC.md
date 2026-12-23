@@ -55,7 +55,7 @@ Two rules, and every other rule follows from them.
 | What | Trusted place | Label on the answer |
 |---|---|---|
 | A company's site and its agent | Our checked list `data/owners.json`: name, domain, source, date. Start with the city's six housing companies and berlinovo from their official pages. The demo companies are marked as demo. Only the builder edits it | "from the company's own site" |
-| A private owner's answers | The code of an answer card that stands in the listing itself, together with the same listing number | "by the person who runs this listing" |
+| A private owner's answers | The code of an answer card that stands in the listing itself, together with the same listing number. A code that came through the chat is a pasted reply: next row | "by the person who runs this listing" |
 | A reply that the visitor pastes | Nobody checked it | "by message, not checked" |
 | A site named in a listing that is not on our list | None. It can be opened by hand, Flatwing does not ask it | "address from the listing, not checked" |
 
@@ -69,8 +69,8 @@ The owner comes on her own, from the page "For owners". Nobody sends her there.
 
 1. She enters the number of her listing and taps answers to at most eight fixed questions. No free text.
 2. She agrees: readers of her listing may see these answers for 30 days. Off by default, no button works before it is on. The text says what is stored, what is not, and that she can change or delete it at any time.
-3. She gets a code, such as FW-7K2M, and puts it into her listing. She also gets a private address to change or delete the card. It is shown once.
-4. A visitor pastes that listing. Flatwing finds the code and the listing number in it and asks the site `answers`, which has the same shared read as Lindenhof: `check_unit`.
+3. She gets a code, such as FW-7K2M. By default she writes it herself in the chat to people who ask. She puts it into her listing only where the portal clearly allows it (see "Portal rules" below). She also gets a private address to change or delete the card. It is shown once.
+4. A visitor pastes that listing, or types the code from the chat. Flatwing takes the code and the listing number and asks the site `answers`, which has the same shared read as Lindenhof: `check_unit`.
 
 It works like proving that you own a domain: only the person who runs the listing can put the code there. From then on any Flatwing, and any other agentic site, gets the answers without writing to her. Her reason: a popular flat gets hundreds of messages that ask the same things.
 
@@ -110,8 +110,8 @@ Tested on 22 December: 60 addresses, spread evenly over the register. 59 had a n
 
 - **The city's data is a reference, not proof.** It gives a reason to ask, never a verdict. The source and its date stand next to every city figure.
 - **Red only for clear cases, a question for the rest (decided 23 December).** Code cannot read every sentence a person can write. A hard sign from words needs a clear case: one clause asks the reader to pay or send, names the thing (money, a copy of the ID, the key by a carrier, payment through a booking site) and ties it to before a viewing. A line that might be such a demand, and is not a warning or a plain "we never ask for", becomes a question to the visitor next to the line: "Does this line ask you to pay before you have seen the flat?" Yes makes it a hard sign, no removes it. A question alone changes nothing in the ranking. Measured on texts nobody tuned for: no honest text red, at least 9 in 10 dishonest texts caught by a sign or a question.
-- **Quote before you judge.** A hard sign stands next to the line of the listing it comes from, and the visitor can say "that is not what it says". Then it is gone. A sign without a line from this listing is never shown.
-- One hard sign: "Don't pay and don't send your ID", with the reason. Only soft signs: "Cheap can be real. See it first." None: "Nothing contradicts the city. That is a good sign, not a promise."
+- **Quote before you judge.** A hard sign stands next to the line of the listing it comes from, and the visitor can say "that is not what it says". Then it is gone. A sign without a line from this listing is never shown. The one exception are the two signs that come from an answer and not from words: "the company does not know this flat" and "this code belongs to another listing". They show who answered, and the line that names the company or holds the code where there is one. The page adds the date of that answer.
+- One hard sign: "Don't pay and don't send your ID", with the reason. Only soft signs: "Cheap can be real. See it first." None, and at least one city figure was compared: "Nothing contradicts the city. That is a good sign, not a promise." None, and nothing could be compared yet: "Not compared with the city yet."
 - **Show it, don't only say it.** A floor the city does not know floats above the real house: amber on its own, red once a hard sign joins it. WS-102 also asks for a deposit before the viewing, so there it is red from the start, and "not ours" comes on top.
 - Write what does not fit. Never call a person or a listing a fraud, and never give a percentage.
 - Two buttons at the end: how to search the pictures and a sentence of the text elsewhere, and where to report a listing.
@@ -192,7 +192,7 @@ Two rules hold the design together:
 
 | Module | State today | Work |
 |---|---|---|
-| `sites/flatwing/js/decide.js`, `berlin.js`, `read_input.js` | 30 tests pass. `read_input.js` ignores other flats on a pasted page | Extend, test first |
+| `sites/flatwing/js/decide.js`, `berlin.js`, `read_input.js` | Their tests pass (the count is in `REPORT.md`). `read_input.js` ignores other flats on a pasted page | Extend, test first |
 | `prototype/read_plan.js`, `to_flat.js` | Work, no tests, dense prototype code | Rewrite into `packages/plan-reader`, test first, against the fixtures |
 | `prototype/world.js` | Works in Chrome with software graphics, no tests | Port in pieces: city, light, layers, flat, camera. Keep the numbers that make it look the way it does |
 | `prototype/app.js` | One file, scripted partners, keyword question box | Do not port as it is. Rebuild on the kit's page with the same screens |
@@ -201,7 +201,7 @@ Two rules hold the design together:
 
 **The plan reader's fixtures** (`sites/flatwing/tests/fixtures/plans`): `own_drawing.png` must give 19.8 m² in total, 0.3 either way (the drawing says 19.9). `p2.jpg` is "Grundriss Plattenbau P2" by Martin Püschel, CC BY-SA 3.0, Wikimedia Commons: keep the credit wherever it is shown. Add three: a phone photo with shade, one turned by 4 degrees, one that is not a floor plan. The last must be refused with a sentence.
 
-**Phone photos (added 23 December).** The code is in `packages/plan-reader` with 10 tests. A photo is never read as it is: 18 of 18 simulated photos came out wrong, even at a lean of 4 degrees, because the desk around the sheet counts as ink. The visitor drags four corners onto the sheet, with a small magnifier above the finger, and `flatten.js` computes the slant away. `scaleBar()` finds the bar under a plan and takes one stretch as one metre. That is better than the listed size, which counts part of the balcony and made rooms about 13 percent too large in one plan. Show which of the two gave the scale. A curled sheet is the weak point: 3 of 5 passed, so ask for flat paper. Limits to say on the page: thin-line walls and slanted walls can merge two rooms, a stairwell in the drawing counts as a room (let the visitor tap it away), and a flat on two levels is refused.
+**Phone photos (added 23 December).** The code is in `packages/plan-reader` with its tests. A photo is never read as it is: 18 of 18 simulated photos came out wrong, even at a lean of 4 degrees, because the desk around the sheet counts as ink. The visitor drags four corners onto the sheet, with a small magnifier above the finger, and `flatten.js` computes the slant away. `scaleBar()` finds the bar under a plan and takes one stretch as one metre. That is better than the listed size, which counts part of the balcony and made rooms about 13 percent too large in one plan. Show which of the two gave the scale. A curled sheet is the weak point: 3 of 5 passed, so ask for flat paper. Limits to say on the page: thin-line walls and slanted walls can merge two rooms, a stairwell in the drawing counts as a room (let the visitor tap it away), and a flat on two levels is refused.
 
 The ranking engine (`decide.js`): a fact is known or open. Gates (`genuine`, `heating`) rule a flat out. A demand maps a fact to 0 to 1 on a straight line. Open facts are tried in every combination. The next question is the one whose answer can change the first place. Still to add, each with a test: a hard limit such as rent, a listing with only a postcode, a fact with no figure (left out and named, never guessed), and 6 flats with 4 open facts each in under 50 ms.
 
@@ -244,7 +244,7 @@ Rules: `INTERSECTS` or `DWITHIN` with EPSG:25833 points, because `BBOX` once ret
 
 Everything works without AI except the free question, reading a pasted listing or an unclear reply, translating the visitor's own question, and naming the rooms of an unlabelled plan.
 
-- Default: `relay` with `publisher_funded: true`, `mock: false`, on Workers AI `@cf/google/gemma-4-26b-a4b-it`. The free plan gives 10,000 neurons a day. My estimate is about 150 chat turns, not tested: measure it at checkpoint 0.
+- Default: `relay` with `publisher_funded: true`, `mock: false`, on Workers AI `@cf/google/gemma-4-26b-a4b-it`. The free plan gives 10,000 neurons a day. Measured at checkpoint 0: a call of about 600 tokens costs 6 to 7 neurons, a full call of 16,000 characters about 40, so about 250 full chat turns a day.
 - The site must stay free to use until judging ends on 18 January. When the daily amount is gone: a plain sentence, the field for an own key, and everything else still works.
 - Relay: `POST /v1/chat/completions` with streaming, drops any `Authorization` header from the browser, model allowlist, own `max_tokens`, a limit per address and per day, 429 with a plain sentence, CORS on every answer.
 - The visitor can use an own key and choose the model. Do not use Gemini's free tier for visitors in the EEA: its terms do not allow it.
