@@ -1,0 +1,172 @@
+{
+  "mutants": [
+    {
+      "id": "M01",
+      "file": "sites/flatwing/js/decide.js",
+      "find": "a.out - b.out || b.mid - a.mid);\n}",
+      "replace": "a.out - b.out || a.mid - b.mid);\n}"
+    },
+    {
+      "id": "M02",
+      "file": "sites/flatwing/js/decide.js",
+      "find": "sort((a, b) => a.out - b.out || b.mid - a.mid);\n}",
+      "replace": "sort((a, b) => b.mid - a.mid);\n}"
+    },
+    {
+      "id": "M03",
+      "file": "sites/flatwing/js/decide.js",
+      "find": "out: failed(base) || (",
+      "replace": "out: ("
+    },
+    {
+      "id": "M04",
+      "file": "sites/flatwing/js/decide.js",
+      "find": "limits.rent != null && rent > limits.rent",
+      "replace": "limits.rent != null && rent < limits.rent"
+    },
+    {
+      "id": "M05",
+      "file": "sites/flatwing/js/decide.js",
+      "find": "if (after !== top) changes.push",
+      "replace": "if (after === top) changes.push"
+    },
+    {
+      "id": "M06",
+      "file": "sites/flatwing/js/settle.js",
+      "find": "site: 3, card: 2, message: 1, listing: 0",
+      "replace": "site: 0, card: 2, message: 1, listing: 3"
+    },
+    {
+      "id": "M07",
+      "file": "sites/flatwing/js/settle.js",
+      "find": "const claim = sets?.genuine === true && source !== \"site\";",
+      "replace": "const claim = sets?.genuine === true && source === \"listing\";"
+    },
+    {
+      "id": "M08",
+      "file": "sites/flatwing/js/settle.js",
+      "find": "if ((heldClear && !clear) ||",
+      "replace": "if ((heldClear && clear) ||"
+    },
+    {
+      "id": "M09",
+      "file": "sites/flatwing/js/ladder.js",
+      "find": "const text = thisPart(listing);",
+      "replace": "const text = listing;"
+    },
+    {
+      "id": "M10",
+      "file": "sites/flatwing/js/ladder.js",
+      "find": "(PRIVATE.test(text) ? undefined :",
+      "replace": "(false ? undefined :"
+    },
+    {
+      "id": "M11",
+      "file": "sites/flatwing/js/ladder.js",
+      "find": "if (!consent) return { ...result,",
+      "replace": "if (consent === null) return { ...result,"
+    },
+    {
+      "id": "M12",
+      "file": "sites/flatwing/js/ladder.js",
+      "find": "{ true: \"yes\", false: \"no\" }[unit?.known]",
+      "replace": "{ true: \"yes\", false: \"yes\" }[unit?.known]"
+    },
+    {
+      "id": "M13",
+      "file": "sites/flatwing/js/ladder.js",
+      "find": "if (unit?.known === false) result.company",
+      "replace": "if (unit?.known === null) result.company"
+    },
+    {
+      "id": "M14",
+      "file": "sites/flatwing/js/ask_all.js",
+      "find": "if (consent.some((agreed) => cards.some(",
+      "replace": "if (false && consent.some((agreed) => cards.some("
+    },
+    {
+      "id": "M15",
+      "file": "sites/flatwing/js/ask_all.js",
+      "find": "if (!consent.some((agreed) => agreed.domain === to.domain)) return",
+      "replace": "if (!consent.length) return"
+    },
+    {
+      "id": "M16",
+      "file": "sites/flatwing/js/ask_all.js",
+      "find": "        companies.push({ flat: flat.id, ...company });\n",
+      "replace": ""
+    },
+    {
+      "id": "M17",
+      "file": "sites/flatwing/js/reply.js",
+      "find": "yard: whole(\"1\",",
+      "replace": "yard: whole(\"2\","
+    },
+    {
+      "id": "M18",
+      "file": "sites/flatwing/js/reply.js",
+      "find": "checkListing({ text: \"\", replies: [quote], company })",
+      "replace": "checkListing({ text: \"\", replies: [], company })"
+    },
+    {
+      "id": "M19",
+      "file": "sites/flatwing/js/message.js",
+      "find": ".filter((word) => WORD.test(word) || !ADDRESS.test(word))",
+      "replace": ".filter((word) => word)"
+    },
+    {
+      "id": "M20",
+      "file": "packages/plan-reader/read_plan.js",
+      "find": "m2: n / ppm / ppm,",
+      "replace": "m2: n / ppm,"
+    },
+    {
+      "id": "M21",
+      "file": "packages/plan-reader/read_plan.js",
+      "find": "const real = list.filter((r) => !r.edge && r.m2 >= least)",
+      "replace": "const real = list.filter((r) => r.m2 >= least)"
+    },
+    {
+      "id": "M22",
+      "file": "packages/plan-reader/to_flat.js",
+      "find": "let got = read.bar && measure(read.bar.step), scale = \"bar\";",
+      "replace": "let got = null, scale = \"bar\";"
+    },
+    {
+      "id": "M23",
+      "file": "packages/plan-reader/to_flat.js",
+      "find": "got.sum > size * 1.6",
+      "replace": "got.sum > size * 0.9"
+    },
+    {
+      "id": "M24",
+      "file": "packages/plan-reader/read_plan.js",
+      "find": "step = (line.at(-1).box[s + 2] - first.box[s] + 1) / all.length;",
+      "replace": "step = (line.at(-1).box[s + 2] - first.box[s] + 1) / line.length;"
+    },
+    {
+      "id": "M25",
+      "file": "packages/plan-reader/flatten.js",
+      "find": "if (new Set(turn).size > 1 || !turn[0]) return null;",
+      "replace": "if (!turn[0]) return null;"
+    },
+    {
+      "id": "M26",
+      "file": "sites/flatwing/js/berlin.js",
+      "find": "quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine))",
+      "replace": "quiet: Math.round(Math.max(...mine)), loud: Math.round(Math.min(...mine))"
+    },
+    {
+      "id": "M27",
+      "file": "sites/flatwing/js/berlin.js",
+      "find": "return metres > 2500 ? null :",
+      "replace": "return metres < 2500 ? null :"
+    },
+    {
+      "id": "M28",
+      "file": "sites/flatwing/js/flats.js",
+      "find": "Math.round(rent + size * SERVICE + (size * HEATING[heat]) / 12)",
+      "replace": "Math.round(rent + size * SERVICE + size * HEATING[heat])"
+    }
+  ]
+}
