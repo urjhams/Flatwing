@@ -21,10 +21,12 @@ const limited = (get) => (address) => {
 
 const layer = (name) => `City of Berlin, layer ${name}, ${WFS}`;
 const dated = (date) => (date ? { date } : { date: null, reason: "date not known" });
-/** One city figure. When its source fails, the value is null and the reason says so. It never rejects. */
-const figure = async (source, date, read) => {
+const NOTHING = "the source has no figure for this place";
+/** One city figure. When its source fails or has nothing here, the value is null and the reason says so. It never rejects. */
+const figure = async (source, date, read, nothing = NOTHING) => {
   try {
-    return { value: await read(), source, ...dated(date) };
+    const value = await read();
+    return value == null ? { value: null, source, date, reason: nothing } : { value, source, ...dated(date) };
   } catch (error) {
     return { value: null, source, reason: error.message === "late" ? "the source did not answer in time" : "the source could not be read" };
   }
@@ -40,6 +42,19 @@ export function parseAddress(text) {
   return { street, number: +m[2], suffix: m[3]?.toUpperCase() || null, plz };
 }
 
+const SHORT = 120;
+const RANGE = /(\d{1,4}\s?[a-z]?)\s?[-–\/]\s?\d{1,4}\s?[a-z]?(?![\p{L}\d])/iu;
+const AFTER_THE_NUMBER = /^(.*?(?:str\.|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|park|hof|steig|pfad|zeile|markt|linden).*?\d{1,4}(?:\s?[a-z](?!\p{L}))?)\s+[\p{L}\s.-]+$/iu;
+
+/** parseAddress for what a visitor types, which may also carry a house range, a floor or a district. */
+function typedAddress(text) {
+  if (text.length > SHORT) return parseAddress(text);
+  const clean = text.replace(/(str\.)(?=\d)/gi, "$1 ").replace(RANGE, "$1");
+  const parts = [clean, ...clean.split(/[,;(]|\b(?:D-)?1[0-4]\d{3}\b/).map((p) => p.trim().replace(AFTER_THE_NUMBER, "$1"))];
+  const found = parts.map(parseAddress).find(Boolean);
+  return found ? { ...found, plz: /\b(1[0-4]\d{3})\b/.exec(text)?.[1] || null } : null;
+}
+
 const describe = ({ properties: p, geometry }) => ({
   id: p.adressid, label: `${p.str_name} ${p.hnr}${p.hnr_zusatz || ""}, ${p.plz} ${p.ort_name}`,
   district: p.ort_name, area: p.plr_nr.slice(0, 6), at: geometry.coordinates,
@@ -47,11 +62,12 @@ const describe = ({ properties: p, geometry }) => ({
 
 /** The addresses in the city's register that match. Two or more means the page must ask which one. */
 export async function findAddress(text, get) {
-  const a = parseAddress(text);
+  const a = typedAddress(text);
   if (!a) return [];
   const ask = limited(get);
   const filter = [`str_name ILIKE ${quote(a.street)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, a.plz && `plz=${quote(a.plz)}`].filter(Boolean).join(" AND ");
-  const [metres, degrees] = await Promise.all([ask(url("adressen_berlin:adressen_berlin", filter, 6)), ask(url("adressen_berlin:adressen_berlin", filter, 6, "&srsName=EPSG:4326"))]);
+  // Every row, not the first few: a street name can be in many districts, each with 5, 5A, 5B and so on.
+  const [metres, degrees] = await Promise.all([ask(url("adressen_berlin:adressen_berlin", filter, 500)), ask(url("adressen_berlin:adressen_berlin", filter, 500, "&srsName=EPSG:4326"))]);
   const degree = new Map(degrees.features.map((f) => [f.properties.adressid, f.geometry.coordinates]));
   const found = metres.features.map((f) => ({ ...describe(f), lonLat: degree.get(f.properties.adressid) }));
   // Without a letter, the plain number wins. When there are only lettered houses, they are the choice.
@@ -59,7 +75,8 @@ export async function findAddress(text, get) {
   return a.suffix || !plain.length ? found : plain;
 }
 
-const POSTCODE_ONLY = /^\s*(?:Berlin[,\s]+)?(1[0-4]\d{3})(?:[,\s]+Berlin)?\s*$/i;
+// A Berlin postcode, not a sum of money or a size.
+const POSTCODE = /(?<!\d[.,]|(?:€|EUR)\s?)\b(1[0-4]\d{3})\b(?![.,]?\d)(?!\s*(?:€|EUR|m²|qm))/i;
 const NEEDS_HOUSE_NUMBER = ["noise", "kitas", "school", "wohnlage", "heat", "built", "protectedArea", "parking", "summer", "crime", "commute"];
 const WEEK = 7 * 86_400_000;
 const UNREAD = "The city's address register could not be read. Try again later.";
@@ -69,16 +86,33 @@ const UNREAD = "The city's address register could not be read. Try again later."
  * { matches, reason?, plz?, district?, open? }. `cache`, if given, has get(key) and set(key, text), like a Map.
  */
 export async function lookupAddress(text, get, cache) {
-  const plz = POSTCODE_ONLY.exec(text)?.[1];
-  const address = !plz && parseAddress(text);
+  const address = typedAddress(text);
+  const plz = !address && text.length <= SHORT && POSTCODE.exec(text)?.[1];
   if (!plz && !address) return { matches: [], reason: "This is not an address. Type a street with a house number, or a postcode." };
   const key = `address:${plz || JSON.stringify(address).toLowerCase()}`;
-  const kept = cache?.get(key);
-  const old = kept && JSON.parse(kept);
-  if (old && Date.now() - old.at < WEEK) return old.out;
+  const kept = recall(cache, key);
+  if (kept) return kept;
   const out = plz ? await postcode(plz, get) : await house(text, get);
-  if (!out.reason) cache?.set(key, JSON.stringify({ at: Date.now(), out }));
+  if (!out.reason) keep(cache, key, out);
   return out;
+}
+
+// A cache that is full, blocked or broken only costs one more request.
+function recall(cache, key) {
+  try {
+    const { at, out } = JSON.parse(cache.get(key));
+    return Date.now() - at < WEEK ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+function keep(cache, key, out) {
+  try {
+    cache?.set(key, JSON.stringify({ at: Date.now(), out }));
+  } catch {
+    // Not kept.
+  }
 }
 
 async function house(text, get) {
@@ -121,15 +155,15 @@ export async function addressAt(lat, lon, get) {
 /** What the city knows about the block and its surroundings. A value is null where nothing applies. */
 export async function buildingPassport(at, get) {
   const ask = limited(get);
-  const one = (name, filter, date, pick) => figure(layer(name), date, async () => {
+  const one = (name, filter, date, pick, nothing) => figure(layer(name), date, async () => {
     const p = (await ask(url(name, filter, 1))).features[0]?.properties;
     return p ? pick(p) ?? null : null;
-  });
+  }, nothing);
   const [heat, built, protectedArea, parking, summer] = await Promise.all([
     one("waermeplanung:bc_endenergie_hauptquelle", near(at, 3), null, (p) => ({ main: p.hauptenergiequell, gas: p.ant_gas, district: p.ant_fernw, oil: p.ant_oel, electric: p.ant_elektr })),
     one("ua_gebaeudealter:ua_gebaeudealter_baualter", near(at, 3), null, (p) => p.ueberw_dekade_woh_neu),
-    one("erhaltungsverordnungsgebiete:erhaltgeb_em", inside(at), null, (p) => p.gebietsname),
-    one("parkraumbewirtschaftung:parkzonen", inside(at), null, (p) => ({ hours: p.zeiten, fee: p.gebuehr })),
+    one("erhaltungsverordnungsgebiete:erhaltgeb_em", inside(at), null, (p) => p.gebietsname, "not in a protected area"),
+    one("parkraumbewirtschaftung:parkzonen", inside(at), null, (p) => ({ hours: p.zeiten, fee: p.gebuehr }), "not in a parking zone"),
     one("ua_klimabewertung_2022:bj_ua_phk_biokl_siedl_2022", near(at, 3), "2022", (p) => p.phk_gesamt),
   ]);
   return { heat, built, protectedArea, parking, summer };
@@ -187,7 +221,9 @@ export function rentArea(at, get) {
 
 /** Minutes door to door by public transport, from the community API that reads the VBB timetable. */
 export function commute(lonLat, toStop, when, get) {
-  return figure("VBB timetable, read through https://v6.bvg.transport.rest", when.slice(0, 10), () => fastest(lonLat, toStop, when, limited(get)));
+  // The date is the day the timetable was read, in Berlin, not the day of the trip.
+  const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  return figure("VBB timetable, read through https://v6.bvg.transport.rest, date it was read", read, () => fastest(lonLat, toStop, when, limited(get)));
 }
 
 async function fastest(lonLat, toStop, when, get) {
@@ -203,13 +239,13 @@ const CRIME_URL = "https://www.berlin.de/polizei/_assets/dienststellen/lka/fallz
 export async function crime(area, get) {
   const source = `Police Berlin, Kriminalitätsatlas, ${CRIME_URL}`;
   const table = limited(get)(new URL("../data/baked/crime.json", import.meta.url).href);
-  const read = (pick) => figure(source, "2025", async () => {
+  const read = (pick, nothing) => figure(source, "2025", async () => {
     const data = await table;
     const [name, years] = pick(data);
     return years ? { name, years: Object.fromEntries(Object.entries(years).map(([y, row]) => [y, Object.fromEntries(data.groups.map((g, i) => [g, row[i]]))])) } : null;
-  });
-  const [mine, city] = await Promise.all([read((d) => [d.areas[area]?.name, d.areas[area]?.years]), read((d) => ["Berlin", d.berlin])]);
-  return { area: mine.value || mine.reason ? mine : { ...mine, reason: "this police area is not in the table" }, berlin: city };
+  }, nothing);
+  const [mine, city] = await Promise.all([read((d) => [d.areas[area]?.name, d.areas[area]?.years], "this police area is not in the table"), read((d) => ["Berlin", d.berlin])]);
+  return { area: mine, berlin: city };
 }
 
 /** All facts at once. One source that fails leaves its own fact empty and never stops the others. */
