@@ -42,3 +42,18 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân, 24 December 2026: the three weakest things a judge would notice are to be taken care of; they were the demo script against the page, panels thinner than the approved screens, and the untested AI path
 - Commit: d0fae4e
 - Status: active
+
+## D-009 · 2026-12-24 · Scope stays Berlin, and every Berlin address must work like a sample: live 3D of the house and its neighbours from the city's register of buildings, built in the browser. All of Germany is not built: no national source gives noise per wall, school catchments or police areas (analysis of 24 December).
+- Why: Quân, 24 December 2026: agree to keep scope in Berlin only, as long as it work perfectly; the real case seemed not to work at all, only the samples
+- Commit: 38d5152
+- Status: active
+
+## D-010 · 2026-12-24 · A city tile shows its figure and one label, as in the approved prototype. The source and its date stand at the figure in the tile's opened panel, for every city figure. This replaces SPEC.md line 13 (source and date next to every figure in the tile).
+- Why: Quân, 24 December 2026: the panel visually looks not as correct like the prototype; he started the plan whose step 6 and decision 2 say this
+- Commit: 38d5152
+- Status: active
+
+## D-011 · 2026-12-24 · The three sample flats are ideal cases: each opens with its rooms and the side its rooms face, as sample data. An open bedroom question and an Add plan tile are shown by an added address. Demo steps DS-02 and DS-03 need new words from Quân.
+- Why: Quân, 24 December 2026: for the sample I think they should be the ideal cases with the flat information
+- Commit: 38d5152
+- Status: active
