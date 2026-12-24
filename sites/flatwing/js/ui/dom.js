@@ -551,7 +551,7 @@ async function sendAll() {
   const asked = round;
   sending = true;
   const now = (await forAll(fact)).cards;
-  if (asked !== round || state.all.id !== id) return void (sending = false);
+  if (asked !== round || state.all?.id !== id) return void (sending = false);
   const { cards } = state.all;
   const fresh = (card) => now.find((c) => c.domain === card.domain);
   if (cards.some((card) => JSON.stringify(fresh(card)) !== JSON.stringify(card))) {

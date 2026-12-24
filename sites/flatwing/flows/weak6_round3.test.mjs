@@ -194,3 +194,27 @@ for (const [how, before] of [
     assert.doesNotMatch(page.shown(), /Nothing was sent/);
   });
 }
+
+// BH-018
+test("Undo of a press takes its flight and cards away with its answers", LIMIT, async (t) => {
+  const page = await asksPets(t);
+  await page.click("all-send");
+  await page.click("undo");
+  assert.doesNotMatch(page.shown(), /No answer from a site|from the company's own site|Not ours/);
+  assert.doesNotMatch(page.html(), /class="lane|id="asked"/);
+  await page.click("all", "pets");
+  assert.match(page.html(), /data-action="all-send"/, "and it can be asked again");
+});
+
+// BH-018
+test("Undo right after the next press: nothing is sent for the panel that is gone, and asking works again", LIMIT, async (t) => {
+  let calls = 0;
+  const page = await asksPets(t, { ask: ({ domain }) => (calls++, UNITS[domain]) });
+  await page.click("all-send");
+  await page.click("all", "side");
+  await Promise.all([page.click("all-send"), page.click("undo")]);
+  assert.equal(calls, 1);
+  await page.click("all", "side");
+  await page.click("all-send");
+  assert.equal(calls, 2);
+});

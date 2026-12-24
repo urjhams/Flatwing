@@ -386,7 +386,9 @@ export function replied(state, flatId, fact, read, date) {
 export function undo(state) {
   const last = state.history.at(-1);
   if (!last) return state;
-  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1) });
+  // The panel of a press that is taken back goes too: its rows would say that no site answered.
+  const panel = last.press === undefined ? {} : { all: null };
+  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1), ...panel });
 }
 
 // The counter goes on, so a late answer from the register cannot land on a newer flat.
