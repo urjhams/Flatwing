@@ -1,0 +1,112 @@
+// Fix round 3 on the weak points: what the five lenses found on pull request 8 at its third head. The document, the
+// list of owners and the partners are stand-ins: no browser and no network.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { write_message } from "../js/message.js";
+import { partners } from "../js/ui/partners.js";
+import { allView } from "../js/ui/views/all.js";
+import { signRow } from "../js/ui/views/signs.js";
+
+const LIMIT = { timeout: 20_000 };
+const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+// A second company for the test only: the Marzahn sample names Frau Weber.
+const TWO = [...OWNERS, { name: "Frau Weber", domain: "weber.example", source: "demo company", date: "2026-12-23", agent: true, demo: true }];
+const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a1", str_name: "Turmstraße", hnr: 21, plz: "10559", ort_name: "Mitte", plr_nr: "01100101" } };
+const UNITS = { "lindenhof.example": [{ ref: "WS-101", known: true, pets: "yes", as_of: "2026-12-22" }, { ref: "WS-102", known: false }], "weber.example": [{ ref: "WS-103", known: true, pets: "no", as_of: "2026-12-22" }] };
+const SITE = /from the company's own site/g;
+
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const soon = async () => {
+  for (let i = 0; i < 40; i++) await new Promise((done) => setImmediate(done));
+};
+/** A wait that ends: a promise that never settles fails the test, it does not hang it. */
+const within = (promise) => {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("waited too long")), 2000)))]).finally(() => clearTimeout(timer));
+};
+const held = () => {
+  let release;
+  const reply = new Promise((done) => (release = done));
+  return { reply, release: (value) => release(value) };
+};
+
+/** Where on the page a selector finds its first element, as far as these tests need it: an id or a class. */
+const find = (html, selector) => {
+  const id = /^#([\w-]+)$/.exec(selector)?.[1];
+  const name = /^\.([\w-]+)$/.exec(selector)?.[1];
+  const at = id ? html.indexOf(`id="${id}"`) : name ? html.search(new RegExp(`class="(?:[^"]*\\s)?${name}(?:\\s[^"]*)?"`)) : -1;
+  return at < 0 ? -1 : html.lastIndexOf("<", at);
+};
+
+let visits = 0;
+async function visit(t, { ask = ({ domain }) => UNITS[domain], owners = OWNERS, buildings = [] } = {}) {
+  const element = () => ({ innerHTML: "", textContent: "", value: "", classList: { add() {}, remove() {}, toggle() {} }, focus() {}, querySelector: () => null });
+  const elements = {}, listeners = {}, revealed = [];
+  const get = (id) => (elements[id] ||= element());
+  get("pages").querySelector = (selector) => {
+    const html = get("pages").innerHTML, at = find(html, selector);
+    return at < 0 ? null : { focus() {}, scrollIntoView: (options) => revealed.push({ from: html.slice(at), options }) };
+  };
+  const meta = { content: "" };
+  const document = { body: { className: "" }, getElementById: get, querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const navigator = { clipboard: { writeText: async () => {}, readText: async () => "" } };
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? owners : { features: /gebaeude/.test(url) ? buildings : /adressen/.test(url) ? [HOUSE] : [] }) });
+  for (const [name, value] of Object.entries({ document, navigator, fetch })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  const real = { ...partners };
+  t.after(() => Object.assign(partners, real));
+  partners.ask = async (request) => within(Promise.resolve(ask(request)));
+  await import(`../js/ui/dom.js?weak6=${++visits}`);
+
+  const page = {
+    get,
+    revealed,
+    html: () => get("pages").innerHTML,
+    shown: () => words(get("pages").innerHTML),
+    async click(action, id) {
+      listeners.click({ target: { closest: () => ({ dataset: { action, id } }) } });
+      await soon();
+    },
+    async submit(text) {
+      get("q").value = text;
+      await listeners.submit({ preventDefault() {} });
+      await soon();
+    },
+  };
+  return page;
+}
+
+const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+const lanes = (html) => Object.fromEntries([...html.matchAll(/<section class="lane([^"]*)" data-flat="([^"]+)"([^>]*)>([\s\S]*?)<\/section>/g)]
+  .map(([, classes, id, attrs, inside]) => [id, { classes: classes.split(" ").filter(Boolean), attrs, inside, text: words(inside) }]));
+const ms = (lane, name) => Number(new RegExp(`--${name}:(-?\\d+)ms`).exec(lane.attrs)?.[1] ?? NaN);
+const messagesFor = (html) => [...html.matchAll(/<span class="lab">Message for ([^<]*)<\/span>/g)].map((m) => m[1]);
+const asksPets = async (t, more) => {
+  const page = await visit(t, more);
+  await page.click("list");
+  await page.click("all", "pets");
+  return page;
+};
+const CARD = { domain: "lindenhof.example", name: "Lindenhof Homes", refs: ["WS-101"], sentence: "Flat WS-101: Are pets allowed?" };
+const gone = { knows: false, name: "Lindenhof Homes" };
+
+// BH-026
+test("a flat its company does not know gets no message: the first message below the rows is Marzahn's", LIMIT, async (t) => {
+  const page = await asksPets(t);
+  await page.click("all-send");
+  assert.match(lanes(page.html()).karlshorst.text, /Not ours\./, "premise");
+  assert.deepEqual(messagesFor(page.html()), ["Marzahn"]);
+  assert.ok(!page.shown().includes(write_message({ ref: "WS-102" }, "pets").german));
+});
+
+// BH-026
+test("the button does not count a flat its company does not know and no card names", () => {
+  const flats = [{ id: "a", name: "A", ref: "WS-101" }, { id: "b", name: "B", ref: "WS-102", company: gone }, { id: "c", name: "C", ref: "WS-103" }];
+  const html = allView({ flats, all: { fact: "side", fixed: true, cards: [CARD], notes: [], sending: null, flight: null } });
+  assert.match(html, />Ask all two<\/button>/);
+  assert.match(words(html), /1 flat is asked at Lindenhof Homes\. 1 flat gets a message to copy\./);
+});
