@@ -135,6 +135,7 @@ test("the right code takes the sign of another listing away, with and without an
     state = store.cardSaid(state, "marzahn", { ref: "WS-103", known: true, answers, as_of: DAY, by: "card" }, DAY).state;
     assert.notEqual(store.checkFlat(flatOf(state, "marzahn")).level, "hard");
     assert.doesNotMatch(view(state, "marzahn"), new RegExp(HARD));
+    assert.doesNotMatch(flatView(store.open(state, "marzahn")), /class="tile [qa] bad"/, "the red tile, which says the warning, is gone too");
     assert.equal(store.checkFlat(flatOf(store.undo(state), "marzahn")).level, "hard", "Undo");
   }
 });
