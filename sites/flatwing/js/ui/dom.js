@@ -142,6 +142,27 @@ function drawNames(labels) {
   for (const tag of [house, ...tags.values()]) if (!used.has(tag)) tag.style.opacity = "0";
 }
 
+// The black pill says what is happening. With nothing to say it is not there: an empty one is a black shape over the
+// view switch.
+function say(text) {
+  $("isle").textContent = text ?? "";
+  $("isle").classList[text ? "add" : "remove"]("on");
+}
+
+// Night was switched on. The first flight after the start page ends that page's night by itself (js/world), so only a
+// press after a flight counts.
+let dark = false, flown = false;
+/** The moon. Night at a flat with two night figures opens its night panel, where the bars of both walls stand (DS-02). */
+function switchSky() {
+  world.toggleNight();
+  if (!flown) return;
+  dark = !dark;
+  const flat = openFlat();
+  if (!dark || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
+  update(openPanel(state, "night"));
+  reveal(".pan", { block: "nearest" });
+}
+
 // Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
 let view = "house", viewOf = "";
 let marked = null; // the flat the world is at, which All flats marks
@@ -363,7 +384,8 @@ function render() {
   paintSky(); // behind the sheet
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   const city = state.at === "list" && state.flats.some(in3D); // All flats shows it with a flat marked
-  if (state.at === null) marked = null; // the world is back at its first house
+  if (state.at === null) marked = null, dark = flown = false; // the world is back at its first house, at night
+  if (in3D(flat)) flown = true;
   marked = in3D(flat) ? flat.id : marked ?? state.flats.find((f) => f.sample)?.id;
   if (viewOf !== `${state.at}/${state.panel}`) {
     viewOf = `${state.at}/${state.panel}`;
@@ -402,15 +424,13 @@ const update = (next) => {
   render();
   // A new first place is said in the live region (BH-022).
   const winner = state.at !== null && first() !== before ? state.flats.find((f) => f.id === first()) : null;
-  $("isle").textContent = state.notice || (winner ? `${winner.name} is now your first choice` : "");
-  if (winner) $("isle").classList.add("on");
+  const text = state.notice || (winner ? `${winner.name} is now your first choice` : "");
+  // A notice alone stands on the page itself: the pill opens for a new first place, and closes when there is no text.
+  if (winner || !text) say(text);
+  else $("isle").textContent = text;
   askTheCity();
 };
 
-const say = (text) => {
-  $("isle").textContent = text;
-  $("isle").classList.add("on");
-};
 
 // Asked from the state, not from a press: a flat that Undo brings back is looked up too.
 const asking = new Set();
@@ -608,7 +628,7 @@ async function sendGuide() {
 }
 
 // One question for all flats (ask_all.js): a card for each partner, and one call for each card agreed to.
-let questionsAsked = 0;
+let questionsAsked = 0, undos = 0;
 const forAll = async (fact, more) => askAll(state.flats, fact, {
   owners: await checkedList(), listings: Object.fromEntries(state.flats.map((f) => [f.id, f.text])), demands: state.wants, ...more,
 });
@@ -622,7 +642,7 @@ async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), f
   const id = ++questionsAsked;
   const asked = round;
   const { cards } = known ? await forAll(fact) : { cards: [] };
-  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null, declined: [] }));
+  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null, declined: [], shut: false }));
 }
 
 /** The one press that agrees to every card shown: one call for each partner, each answer as it comes. */
@@ -630,10 +650,11 @@ async function sendAll() {
   if (sending) return say("A question is still on its way.");
   const { id, fact } = state.all;
   if (!state.all.cards.length) return;
-  const asked = round;
+  const asked = round, undone = undos;
   sending = true;
   const now = (await forAll(fact)).cards;
-  if (asked !== round || state.all?.id !== id) return void (sending = false);
+  // Undo at the same moment as the press: nothing is sent, and the cards stay to be pressed again.
+  if (asked !== round || undone !== undos || state.all?.id !== id) return void (sending = false);
   const { cards } = state.all;
   const fresh = (card) => now.find((c) => c.domain === card.domain);
   if (cards.some((card) => JSON.stringify(fresh(card)) !== JSON.stringify(card))) {
@@ -770,8 +791,10 @@ document.addEventListener("submit", async (event) => {
     }
     return forAllFlats(state, text) ? askFromBox(text.trim()) : add(text);
   }
-  // DS-05: on All flats the empty box shows a question, and its arrow asks that one.
+  // DS-05: on All flats the empty box shows a question, and its arrow asks that one. On one flat it asks it for that
+  // flat: the ladder, so nothing is sent before the visitor agrees.
   if (state.at === "list") return askEveryFlat("pets").then(showAnswers);
+  if (state.at !== null) return openLadder("pets");
   try {
     fill(box, await navigator.clipboard.readText());
   } catch {
@@ -816,9 +839,12 @@ document.addEventListener("click", (event) => {
   else if (action === "street") update(turnPlan(state, state.at, id));
   else if (action === "sleep") update(sleepIn(state, state.at, Number(id)));
   else if (action === "remove") update(open(removeFlat(state, id), "list"));
-  else if (action === "undo") update(undo(state));
+  else if (action === "undo") {
+    undos++;
+    update(undo(state));
+  }
   else if (action === "look") lookFrom(id);
-  else if (action === "sky") world.toggleNight();
+  else if (action === "sky") switchSky();
   else if (action === "panel") {
     update(openPanel(state, id));
     reveal(".pan", { block: "nearest" });
@@ -841,6 +867,7 @@ document.addEventListener("click", (event) => {
   else if (action === "adno") typeNumber();
   else if (action === "all") askEveryFlat(id);
   else if (action === "all-send") sendAll();
+  else if (action === "all-shut") update(onAll(state, { shut: true }));
   else if (action === "all-decline") {
     const declined = [...state.all.declined, ...(state.all.cards.find((c) => c.domain === id)?.refs ?? [])];
     update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), declined, notes: ["Nothing was sent."] }));

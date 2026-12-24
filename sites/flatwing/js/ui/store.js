@@ -378,10 +378,15 @@ const SAID = {
   offer: { yes: "still on offer", no: "not on offer" }, heat: { yes: "the heating works", no: "the heating does not work" },
 };
 
+// A company answers about pets in its own words. A card's "cats: yes" agrees with words that refuse nothing, and
+// its "no cats" with words that start with a no. Words that cannot be told apart this way are said to differ.
+const agrees = (key, words, value) => key === "cats" && !SAID[key][words]
+  && (value === "yes" ? !/\b(no|not|nein|kein\w*|nicht|never|only|nur)\b/i.test(words) : /^\s*(no|nein|keine)\b/i.test(words));
+
 /** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
 function outranked(flat, key, fact, value) {
   const held = flat.got?.[fact];
-  if (held?.source !== "site" || held.value === value) return null;
+  if (held?.source !== "site" || held.value === value || agrees(key, held.value, value)) return null;
   const site = held.by ? `${held.by}'s site` : "The company's site";
   return `The card says: ${SAID[key][value]}. ${site} said ${SAID[key][held.value] ?? `“${held.value}”`} on ${day(held.date)}, and that stands.`;
 }
@@ -438,7 +443,8 @@ export function undo(state) {
   const last = state.history.at(-1);
   if (!last) return state;
   // The panel of a press that is taken back goes too: its rows would say that no site answered.
-  const panel = last.press === undefined ? {} : { all: null };
+  // A newer press has its own panel and cards, which stay.
+  const panel = last.press === undefined || state.all?.id !== last.press ? {} : { all: null };
   return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1), ...panel });
 }
 

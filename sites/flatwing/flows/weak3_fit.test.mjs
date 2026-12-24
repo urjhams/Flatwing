@@ -42,7 +42,7 @@ test("the headline is larger than the quoted line and the rest", LIMIT, () => {
 
 // BH-036
 test("the rent sign shows the figures it compares, each with its source and date", LIMIT, () => {
-  const rent = words(rows(fit("karlshorst")).find((r) => /per m2/.test(r)));
+  const rent = words(rows(fit("karlshorst")).find((r) => /per m²/.test(r)));
   assert.match(rent, /This flat: 9\.58 € per m² \(690 € cold, 72 m²\)\. The sample listing, invented, date not known\./);
   assert.match(rent, /Others nearby ask: 16\.39 € per m²\. miet-check\.de, average for the postcode, 2026-12-22\./);
   assert.match(rent, /Rent index range: 6\.37 to 11\.93 € per m²\. Berlin rent index, 2026-12-22\./);
@@ -75,6 +75,7 @@ test("a card answer that loses to the company's site is said beside the answer t
   assert.equal(card(store.createState(), { side: "yard" }).said, null, "a card answer that is taken needs no sentence");
 });
 
+// BH-017
 test("several matches: nothing says it is being looked up while the choice is open", LIMIT, () => {
   const state = store.addText(store.createState(), "Turmstr. 21");
   const match = (id, plz) => ({ id, label: "Turmstraße 21, " + plz + " Berlin", at: [0, 0] });

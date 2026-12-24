@@ -78,7 +78,7 @@ test("DS-05 to DS-08: ask all, an answer card by code, an added address, then th
   await submit("");
   await press((b) => b.data.action === "all-send");
   assert.match(shown(), /Kreuzberg: Pets: yes from the company's own site, Lindenhof Homes/, "Kreuzberg is answered");
-  assert.match(shown(), /Lindenhof Homes does not know flat WS-102/);
+  assert.match(shown(), /Lindenhof Homes does not know this flat/);
   assert.equal(order().at(-1), "karlshorst", "last place");
   assert.ok(shown().includes(write_message({ ref: "WS-103" }, "pets").german), "a message is ready for Marzahn");
 

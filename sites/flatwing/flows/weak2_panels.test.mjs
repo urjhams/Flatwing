@@ -87,6 +87,7 @@ test("an added address gets the same ranks as a sample in its area", async () =>
   assert.deepEqual(safetyRows(html), safetyRows(panel("kreuzberg", "safety")));
 });
 
+// BH-003
 test("a rank among the lowest tenth is said so, and without a rank no line is made up", () => {
   const year = { "Straßenraub, Handtaschen-raub": 10 };
   const of = (rank) => cityPanel(added({ crime: { area: { value: { years: { 2025: year }, rank }, source: "Police", date: "2025" }, berlin: { value: { years: { 2025: year } } } } }), "safety");

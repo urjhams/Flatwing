@@ -45,9 +45,9 @@ const rows = (html) => Object.fromEntries([...html.matchAll(/<section class="lan
 test("BH-026: the question to all flats shows one row per flat with its name and what happens to it", () => {
   const got = rows(all({}));
   assert.deepEqual(Object.keys(got), ["kreuzberg", "karlshorst", "marzahn"]);
-  assert.match(got.kreuzberg, /Kreuzberg.*Lindenhof Homes has an agent.*flat number WS-101, once you agree/);
-  assert.match(got.karlshorst, /Karlshorst.*flat number WS-102/);
-  assert.match(got.marzahn, /Marzahn.*By message.*No answer from a site.*message/);
+  assert.match(got.kreuzberg, /Kreuzberg.*Lindenhof Homes has an agent$/);
+  assert.match(got.karlshorst, /Karlshorst.*Lindenhof Homes has an agent$/);
+  assert.match(got.marzahn, /Marzahn.*By message.*message/);
 });
 
 test("BH-026: above the consent cards one line says how many flats are asked where", () => {
