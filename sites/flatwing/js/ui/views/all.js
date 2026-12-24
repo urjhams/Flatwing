@@ -41,7 +41,7 @@ const COUNTS = ["", "one", "two", "three", "four", "five", "six", "seven", "eigh
 const askButton = (n) => `<button class="big a" data-action="all-send">${n === 1 ? "Ask one flat" : `Ask all ${COUNTS[n] ?? n}`}</button>`;
 
 // The birds (prototype/index.html, askAll): they leave one after another, and come home with the answers one by one.
-// Times in ms from the press.
+// A bird with no site to wait for comes straight back. Times in ms from the press.
 const LEAVE = 120, APART = 170, FLY = 1150, HOME_FROM = 1760, NEXT = 850;
 
 /**
@@ -53,8 +53,10 @@ function flight({ at, to, back }, flats, flat, answered) {
   const times = { out: LEAVE + flats.indexOf(flat) * APART - gone };
   if (answered) {
     const door = to[flat.id]?.domain;
+    const arrives = LEAVE + flats.indexOf(flat) * APART + FLY;
     const before = flats.slice(0, flats.indexOf(flat)).filter((f) => to[f.id]?.domain === door).length;
-    times.back = Math.max((back[door] ?? at) - at, HOME_FROM, LEAVE + flats.indexOf(flat) * APART + FLY) + before * NEXT - gone;
+    // A flat that only gets a message has no site to wait for: its bird turns as it reaches the end.
+    times.back = (door ? Math.max((back[door] ?? at) - at, HOME_FROM, arrives) + before * NEXT : arrives) - gone;
     times.home = times.back + NEXT;
   }
   const style = Object.entries(times).map(([name, ms]) => `--${name}:${Math.round(ms)}ms`).join(";");
@@ -71,7 +73,9 @@ function lane(state, flat) {
   // A flat whose number is on a card is still to be asked, also when it holds a claim.
   const got = fixed && !to ? flat.got?.[fact] : undefined;
   const unknown = unknownTo(flat);
-  const air = flown?.to[flat.id] ? flight(flown, state.flats, flat, !to && Boolean(got || unknown)) : { classes: "", style: "" };
+  // A bird leaves a flat that is asked at a site in this press, and one that gets a message and has a number.
+  const messaged = flown && !got && !unknown && flat.ref && !state.all.declined?.includes(flat.ref);
+  const air = flown?.to[flat.id] || messaged ? flight(flown, state.flats, flat, !to) : { classes: "", style: "" };
   const open = (rest) => `<section class="lane${unknown ? " no" : ""}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
   const line = (text) => `<div class="src said" style="grid-column:1/-1">${esc(text)}</div>`;
   const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) ? " Last place." : ""}</p>` : "";

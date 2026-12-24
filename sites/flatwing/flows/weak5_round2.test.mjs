@@ -135,17 +135,18 @@ test("both companies fail, one after the other: both notes show", LIMIT, async (
 });
 
 // BH-026, BH-014
-test("only a flat that is asked at a site in this press flies: the others keep a still row that says a message is ready", () => {
+test("a flat left out or with no flat number keeps a still row that says a message is ready, one with a message flies and returns", () => {
   const card = { domain: "lindenhof.example", name: "Lindenhof Homes", refs: ["WS-101"], sentence: "Flat WS-101: Are pets allowed?" };
   const flats = [{ id: "asked", name: "A", ref: "WS-101" }, { id: "left", name: "B", ref: "WS-103" }, { id: "bare", name: "C" }, { id: "other", name: "D", ref: "XY-1" }];
   const html = allView({ flats, all: { fact: "pets", fixed: true, cards: [card], notes: [], declined: ["WS-103"], sending: [card.domain], flight: { at: Date.now(), to: { asked: card }, back: {} } } });
   const rows = Object.fromEntries([...html.matchAll(/<section class="lane([^"]*)" data-flat="([^"]+)"([^>]*)>([\s\S]*?)<\/section>/g)].map(([, classes, id, attrs, inside]) => [id, { classes, attrs, text: words(inside) }]));
   assert.match(rows.asked.classes, /flies/);
-  for (const id of ["left", "bare", "other"]) {
+  for (const id of ["left", "bare"]) {
     assert.equal(rows[id].classes, "", `${id}: no flight`);
     assert.doesNotMatch(rows[id].attrs, /--out/);
-    assert.match(rows[id].text, /A message to copy is ready below\./);
   }
+  assert.equal(rows.other.classes.trim(), "flies lands", "its bird has a way back");
+  for (const id of ["left", "bare", "other"]) assert.match(rows[id].text, /A message to copy is ready below\./);
 });
 
 const map = async (t, geometry) => {

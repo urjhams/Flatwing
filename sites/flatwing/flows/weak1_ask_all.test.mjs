@@ -120,10 +120,10 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, an a
   assert.deepEqual(page.sent, [["ask", ["WS-101", "WS-102"]]], "sent at once, no animation is waited for");
   let rows = lanes(page.html());
   for (const id of ["marzahn", "karlshorst", "kreuzberg"]) {
-    // Marzahn gets a message: nothing is sent for it, so its row stands still.
-    assert.equal(rows[id].classes.includes("flies"), id !== "marzahn", `a bird leaves only a flat that is asked: ${id}`);
+    // Marzahn gets a message: nothing is sent for it, so its bird leaves and comes straight back.
+    assert.ok(rows[id].classes.includes("flies"), `three birds leave: ${id}`);
     assert.equal(rows[id].inside.match(/class="way"/g).length, 1, "one bird per flat");
-    assert.ok(!rows[id].classes.includes("lands"), "no answer yet");
+    assert.equal(rows[id].classes.includes("lands"), id === "marzahn", "no answer yet, only the message bird returns");
   }
   assert.equal(new Set([rows.karlshorst, rows.kreuzberg].map((r) => ms(r, "out"))).size, 2, "one after another");
   assert.match(rows.marzahn.text, /By message/);
@@ -141,7 +141,7 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, an a
     assert.ok(ms(rows[id], "home") > ms(rows[id], "back"), "after the flight home");
   }
   assert.ok(ms(rows.karlshorst, "back") !== ms(rows.kreuzberg, "back"), "the answers come one by one");
-  assert.ok(!rows.marzahn.classes.includes("lands"), "the message bird stays at By message");
+  assert.ok(rows.marzahn.classes.includes("lands"), "the message bird has returned");
   assert.equal(page.order().at(-1), "karlshorst", "last place");
   assert.deepEqual(amber(page.html()), [], "nothing left to ask");
 

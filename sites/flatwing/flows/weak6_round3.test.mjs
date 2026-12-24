@@ -110,3 +110,39 @@ test("the button does not count a flat its company does not know and no card nam
   assert.match(html, />Ask all two<\/button>/);
   assert.match(words(html), /1 flat is asked at Lindenhof Homes\. 1 flat gets a message to copy\./);
 });
+
+// BH-026
+test("the bird of a flat that gets a message leaves and comes straight back, and its row says the message is ready", LIMIT, async (t) => {
+  const reply = held();
+  const page = await asksPets(t, { ask: ({ domain }) => reply.reply.then(() => UNITS[domain]) });
+  await page.click("all-send");
+  const row = lanes(page.html()).marzahn;
+  assert.deepEqual(row.classes, ["flies", "lands"], "it leaves and returns, while the site has not answered");
+  assert.equal(ms(row, "back") - ms(row, "out"), 1150, "it turns as it reaches the end");
+  assert.ok(ms(row, "home") > ms(row, "back"));
+  assert.match(row.text, /By message you send it .*A message to copy is ready below\./);
+  reply.release();
+  await soon();
+});
+
+// BH-026, BH-014
+test("a flat left out, one with no flat number and one its company already does not know get no flight", () => {
+  const flats = [{ id: "asked", name: "A", ref: "WS-101" }, { id: "left", name: "B", ref: "WS-103" }, { id: "bare", name: "C" }, { id: "unknown", name: "D", ref: "WS-102", company: gone }, { id: "told", name: "E", ref: "XY-1" }];
+  const rows = lanes(allView({ flats, all: { fact: "pets", fixed: true, cards: [CARD], notes: [], declined: ["WS-103"], sending: [CARD.domain], flight: { at: Date.now(), to: { asked: CARD }, back: {} } } }));
+  assert.deepEqual(rows.told.classes, ["flies", "lands"], "premise: a flat that gets a message flies");
+  for (const id of ["left", "bare", "unknown"]) {
+    assert.deepEqual(rows[id].classes, [], id);
+    assert.doesNotMatch(rows[id].attrs, /--out/, id);
+  }
+});
+
+// BH-026, BH-013
+test("a site that does not answer: its flats' birds come home to the message", LIMIT, async (t) => {
+  const page = await asksPets(t, { ask: () => { throw new Error("down"); } });
+  await page.click("all-send");
+  const rows = lanes(page.html());
+  for (const id of ["kreuzberg", "karlshorst"]) {
+    assert.deepEqual(rows[id].classes, ["flies", "lands"], id);
+    assert.match(rows[id].text, /No answer from a site\. A message to copy is ready below\./);
+  }
+});
