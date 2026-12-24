@@ -1,0 +1,391 @@
+// The page's state and its actions, as pure functions. No DOM and no network.
+// The behaviour is in ../../flows/store.test.mjs.
+import { questions, rank, settle } from "../decide.js";
+import { settle as settleFact } from "../settle.js";
+import { checkListing } from "../fit.js";
+import { FLATS, monthly } from "../flats.js";
+import { readInput, readLink, thisFlat } from "../read_input.js";
+import { withListing } from "./samples.js";
+
+const LIMIT = 5000;
+const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
+const NOTHING = "I can't find an address or a listing in that. Paste an address or the whole listing.";
+const NO_ADDRESS = "The city's register does not know this address. Check the street and the number.";
+const OUTSIDE = "That place is outside Berlin. Flatwing only knows Berlin.";
+const CUT = "That text was very long. Only the first 5,000 characters were read.";
+export const OFFLINE = "I can't reach the city's register. It needs a connection.";
+const SOURCE = { "district heating": "district", "own gas boiler": "gas" };
+// Nobody has said yet that an added flat is on offer.
+const gate = (id, says) => ({
+  id, owner: "owner",
+  options: [{ id: "yes", says: "", sets: { [id]: true } }, { id: "no", says, sets: { [id]: false } }],
+});
+const GENUINE = gate("genuine", "the owner does not know this listing");
+// The heating is not asked for by itself on an added flat, but an answer about it counts.
+const HEATING = gate("heating", "the building is not being heated");
+const heated = (state, flatId, fact) => (fact !== "heating" ? state : {
+  ...state, flats: state.flats.map((f) => (f.id === flatId && !f.closed?.heating && !f.open.some((q) => q.id === "heating") ? { ...f, open: [...f.open, HEATING] } : f)),
+});
+// The bedroom is a question once the noise of both walls is known.
+const sideQuestion = ({ quiet, loud }) => ({
+  id: "side", owner: "owner",
+  options: [{ id: "yard", says: "the bedroom faces the quiet side", sets: { night_db: quiet } }, { id: "street", says: "the bedroom faces the street", sets: { night_db: loud } }],
+});
+
+/** An added flat whose walls are known now. An answer that came before the noise map counts from here on. */
+function withSide(flat, noise) {
+  if (!noise || flat.sample || flat.closed?.side || flat.open.some((q) => q.id === "side")) return flat;
+  const question = sideQuestion(noise);
+  const { quote, ...got } = flat.got?.side ?? {};
+  const sets = question.options.find((o) => o.id === got.value)?.sets;
+  if (!sets) return { ...flat, open: [...flat.open, question] };
+  return { ...flat, got: { ...flat.got, side: got }, closed: { ...flat.closed, side: question }, facts: { ...flat.facts, night_db: { value: sets.night_db, by: got.by } } };
+}
+
+// A listing's own numbers: the company's number of the flat, and the number of the ad.
+// The company's number stands beside a word for the flat (digits alone only where the word says "number" or "WE")
+// or on the provider's own line.
+const FLAT_NUMBER = [
+  /\b(?:[Ww]ohnung|[Ff]lat|[Uu]nit|[Aa]partment|WE)(?: number| no\.)?\s*[:#]?\s*([A-Z]{1,5}-\d{1,8})(?![\w-])/g,
+  /\b(?:Wohnungs?[- ]?(?:ID|Nr\.?|[Nn]ummer)|WE(?:[- ]?Nr\.?)?|(?:[Ff]lat|[Uu]nit|[Aa]partment) (?:number|no\.))\s*[:#]?\s*([A-Za-z0-9-]{4,20})(?![\w-])/g,
+];
+const PROVIDER_LINE = /^[ \t]*(?:Anbieter|Vermieter|Provider)\s*:.*$/gim;
+const CODE = /(?<![\w-])[A-Z]{1,5}-\d{1,8}(?![\w-])/g;
+const AD_NUMBER = /(?:\b(?:(?:Objekt|Anzeigen|Inserats?|Scout|Online)[- ]?(?:ID|Nr\.?|Nummer)|(?:listing|ad)[- ](?:ID|no\.|number))(?!\p{L})|(?<![\p{L}-])ID(?=\s*[:#]))\s*[:#]?\s*([A-Za-z0-9-]{4,20})(?![\w-])/giu;
+// A certificate, a standard, a law or a postcode, not a number of anything.
+const NOT_A_NUMBER = /^(?:WBS|DIN|EnEV|KfW|DE)-/i;
+// What the answers site takes as a listing number (check_unit), with a digit in it.
+export const isNumber = (text) => /^(?=.*\d)[A-Za-z0-9-]{4,20}$/.test(text);
+
+// An answer card's code (BH-029, BH-032), as typed or inside a pasted listing.
+export const CARD_CODE = /^FW-[A-Z0-9]{4}$/;
+const LINKS = /\S*(?:https?:\/\/|www\.)\S*|\S+\.[a-z]{2,}\/\S*/gi;
+
+/** The one card code of a pasted listing. Never one from inside a link, and no guess between two. */
+export function cardCode(listing) {
+  const words = thisFlat(listing).replace(LINKS, " ").toUpperCase().match(/(?<![\w-])FW-[A-Z0-9]{4}(?![\w-])/g);
+  const codes = new Set(words);
+  return codes.size === 1 ? [...codes][0] : undefined;
+}
+
+/** ref: what a company is asked by. adNumber: what an answer card belongs to. A portal's number never goes to a company. */
+function numbersOf(listing) {
+  const text = thisFlat(listing); // not the numbers of the other offers on the page
+  const counts = (number) => isNumber(number) && !NOT_A_NUMBER.test(number);
+  const link = /https?:\/\/\S+/.exec(text)?.[0];
+  const rest = text.replace(AD_NUMBER, " ").replace(/https?:\/\/\S+/g, " ");
+  const refs = new Set([
+    ...FLAT_NUMBER.flatMap((pattern) => [...rest.matchAll(pattern)].map((m) => m[1])),
+    ...(rest.match(PROVIDER_LINE) ?? []).flatMap((line) => line.match(CODE) ?? []),
+  ].filter(counts));
+  const ref = refs.size === 1 ? [...refs][0] : undefined; // two that cannot be told apart: the page asks
+  const adNumber = [...text.matchAll(AD_NUMBER)].map((m) => m[1]).find(counts)
+    ?? (link && readLink(link)?.kind === "portal" ? readInput(link).ref : undefined);
+  return { ...(ref && { ref }), ...(adNumber && { adNumber }) };
+}
+
+/** The number a card is made for, and the number that names the flat to its owner. */
+export const cardNumber = (flat) => flat.adNumber ?? flat.ref;
+export const messageNumber = (flat) => flat.ref ?? flat.adNumber;
+
+export const createState = () => ({ flats: FLATS.map(withListing), wants: { quiet: 1, sun: 1, commute: 1, cost: 1, bike: 0, late: 0 }, at: null, notice: null, choices: null, history: [], next: 1 });
+
+/** The new state, with the choice the visitor still has to make, if there is one. */
+const show = (state, changes) => {
+  const next = { ...state, notice: null, ...changes };
+  // "list" is the screen of all flats. If the open flat is gone, the page goes back to the start screen.
+  if (next.at !== "list" && !next.flats.some((f) => f.id === next.at)) next.at = null;
+  // The open flat asks first: another one may still be waiting for its choice.
+  const flat = next.flats.find((f) => f.matches && f.id === next.at) ?? next.flats.find((f) => f.matches);
+  return { ...next, choices: flat ? { flat: flat.id, matches: flat.matches } : null };
+};
+
+/** A step that Undo can take back. */
+const step = (state, changes, added) => show(state, { ...changes, history: [...state.history, { flats: state.flats, wants: state.wants, added }] });
+
+/** The monthly cost: the warm rent of the listing, moved by a corrected cold rent, or else worked out from the cold rent. */
+function costOf(read, now) {
+  if (now.warm !== undefined) return now.warm + (now.rent && read.rent ? now.rent - read.rent : 0);
+  const source = SOURCE[now.heating];
+  return now.rent && now.size && source ? monthly(now.rent, now.size, source) : undefined;
+}
+
+/** What the listing says, with the visitor's corrections on top. */
+export const fieldsOf = (flat) => ({ ...readInput(flat.text).flat, ...flat.fix });
+
+// A full stop after one of these ends no sentence.
+const ABBREVIATION = /(?<![\p{L}\d])(?:\d{1,2}|[a-z]|ca|inkl|incl|zzgl|bzw|ggf|evtl|mtl|max|min|str|tel|nr|approx|usw|dr)\.$/iu;
+
+/**
+ * The first 5,000 characters, back to the last end of a sentence or of a line: half a sentence can say the opposite.
+ * A line that goes on in a small letter is the same sentence, so no cut is made before it.
+ */
+function cut(text) {
+  const ends = [...text.slice(0, LIMIT + 1).matchAll(/[.!?](?=\s)|\n/g)].filter((m) =>
+    m[0] === "\n" ? !/^\s*\p{Ll}/u.test(text.slice(m.index + 1, m.index + 80)) : !ABBREVIATION.test(text.slice(Math.max(0, m.index - 12), m.index + 1)));
+  const last = ends.at(-1);
+  const end = last ? last.index + (last[0] === "\n" ? 0 : 1) : 0;
+  // The replace drops half an emoji left over at the cut.
+  return end > 0 ? text.slice(0, end) : text.slice(0, LIMIT).replace(/\p{Cs}$/u, "");
+}
+
+// A line goes to the city's register only when it reads like a street: a name, a phone number or a budget does not.
+const STREET = /(?:str\.|straße|strasse|weg|allee|platz|damm|ufer|chaussee|ring|park|hof|steig|stieg|pfad|zeile|markt|linden|gasse|brücke|promenade|tor|graben|heide|berg|aue|stern|hain|feld|see|winkel|höhe|blick|garten|kamp|horst|grund|bogen|gang|busch|wald|insel)(?!\p{L})|^(?:Avenue|Am|An|Alt|Auf|Im|In|Unter|Zum|Zur|Hinter|Vor|Bei|Straße)[\s-]/iu;
+// Without such an ending, only a short name in capitals that was typed by itself.
+const NAME = /^\p{Lu}[\p{L}.-]*(?:[\s-](?:\p{Lu}[\p{L}.-]*|der|den|am|an|zu|zum|von)){0,3}$/u;
+// A person or a sum of money, however much the rest looks like a street.
+const NOT_A_STREET = /(?<![\p{L}-])(?:herrn?|frau|budget)(?![\p{L}-])/iu;
+const streetLike = ({ street, plz }, typed) => !NOT_A_STREET.test(street) && !/[,:;@€]|\d{3}|\d\s+\d/.test(street) && street.split(" ").length <= 6 && Boolean(plz || STREET.test(street) || (typed && NAME.test(street)));
+
+export function addText(state, text) {
+  const long = text.length > LIMIT;
+  const kept = long ? cut(text) : text;
+  const typed = kept.trim();
+  const bareLink = /^(www\.|[\w-]+(\.[\w-]+)+\/)\S*$/i.test(typed);
+  const { kind, place, flat: says } = readInput(bareLink ? `https://${typed}` : typed);
+
+  const listed = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
+  const at = place.address && streetLike(place.address, kind === "text" && !listed) ? place.address : undefined;
+  if (place.outside && !at) return show(state, { notice: OUTSIDE });
+  if (!at && !listed && !place.coords) {
+    const link = kind === "listing" || kind === "map" || kind === "unknown";
+    return show(state, { notice: link ? CANNOT_OPEN : NOTHING });
+  }
+
+  const street = at && `${at.street} ${at.number}${at.suffix || ""}`;
+  // A typed address keeps the visitor's own spelling as its name; the register gets the full one.
+  const spelled = kind === "text" && !listed ? /^\p{L}[^\d\n,]*\d+\s?[a-z]?(?=,|\s+1\d{4}\b|$)/iu.exec(typed)?.[0] : undefined;
+  const cost = costOf(says, says);
+  const flat = {
+    id: `added-${state.next}`,
+    name: (at && spelled) || street || place.district || "Pasted listing",
+    ...(listed ? { text: kept, rent: says.rent, size: says.size, ...numbersOf(kept) } : {}),
+    // What the page still has to ask the city's register: findAddress(query), or addressAt(...coords).
+    ...(at ? { looking: true, query: [street, at.plz].filter(Boolean).join(", ") } : listed ? {} : { looking: true, coords: place.coords, rough: place.rough }),
+    info: {},
+    facts: cost ? { monthly_eur: { value: cost } } : {},
+    open: [GENUINE],
+  };
+  return step(state, { flats: [...state.flats, flat], next: state.next + 1, at: flat.id, panel: null, notice: long ? CUT : null }, flat.id);
+}
+
+/** With a key, the assistant gets what the page itself can do nothing with, and any one line that ends as a question. */
+export function isQuestion(state, text) {
+  const { notice } = addText(state, text);
+  return notice === NOTHING || (notice !== CANNOT_OPEN && /^[^\n]*\?\s*$/.test(text));
+}
+
+// How a question begins, in English and in German. "Am" and "An" are left out: they begin street names.
+const ASKS = /^(?:can|may|is|are|does|do|will|would|could|should|how|what|when|where|which|who|why|has|have|darf|kann|ist|sind|gibt|hat|haben|wie|was|wann|wo|welche[rsn]?|wer|warum|muss|müssen|dürfen|können|wird)\s+\S/iu;
+
+/** Without a key, a question goes to all flats: one line that is no link, address or listing and reads as a question. */
+export function forAllFlats(state, text) {
+  const line = text.trim();
+  return addText(state, text).notice === NOTHING && !line.includes("\n") && (line.endsWith("?") || ASKS.test(line));
+}
+
+/** Change one flat now and in every step Undo can go back to, so that Undo never brings back an old lookup. */
+const everywhere = (state, id, change) => {
+  const apply = (flats) => flats.flatMap((f) => (f.id === id ? change(f) : [f]));
+  return { flats: apply(state.flats), history: state.history.map((s) => ({ ...s, flats: apply(s.flats) })) };
+};
+
+// A lookup is not a step of the visitor, so it keeps the sentence that is on the page.
+const looked = (state, changes) => show(state, { notice: state.notice, ...changes });
+// A flat from a map link has no name of its own yet: it gets the house that was found.
+const settled = (state, id, address) => looked(state, everywhere(state, id, ({ looking, matches, ...flat }) => [{ ...flat, name: flat.coords ? address.label.split(",")[0] : flat.name, address }]));
+
+export function found(state, flatId, matches) {
+  const flat = state.flats.find((f) => f.id === flatId);
+  if (!flat) return state; // removed while the register was answering
+  if (matches.length === 1) return settled(state, flatId, matches[0]);
+  if (matches.length) return looked(state, everywhere(state, flatId, (f) => [{ ...f, matches }]));
+  // A pasted listing stays without its address. A bare address that does not exist goes.
+  if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: NO_ADDRESS });
+  const gone = everywhere(state, flatId, () => []);
+  return looked(state, { flats: gone.flats, history: gone.history.filter((s) => s.added !== flatId), notice: NO_ADDRESS });
+}
+
+/** The register could not be asked: the flat stops looking and says why. */
+export const failed = (state, flatId) => (state.flats.some((f) => f.id === flatId) ? looked(state, everywhere(state, flatId, ({ looking, ...flat }) => [{ ...flat, offline: true }])) : state);
+
+/** The figures of the city that the ranking reads. One without a value is left out, never guessed. */
+function factsOf({ commute, shops, kitas, school, crime }) {
+  const years = crime?.area?.value?.years;
+  const latest = years && years[Math.max(...Object.keys(years))];
+  const facts = [
+    ["commute_min", commute?.value?.minutes, commute], ["supermarket_m", shops?.value?.[0]?.metres, shops],
+    ["kitas_500m", kitas?.value, kitas], ["school_m", school?.value?.metres, school],
+    ["street_robbery", latest?.["Straßenraub, Handtaschen-raub"], crime?.area], ["break_ins", latest?.["Wohnraumeinbruch"], crime?.area], ["bike_theft", latest?.["Fahrraddiebstahl"], crime?.area],
+  ];
+  return Object.fromEntries(facts.filter(([, value]) => value != null).map(([key, value, from]) => [key, { value, source: from.source, date: from.date }]));
+}
+
+/** What the city said about an added flat (contract "City figure"), as it comes in. `asking`: more is on its way. */
+export const learned = (state, flatId, city, asking) =>
+  looked(state, everywhere(state, flatId, (flat) => {
+    const all = { ...flat.city, ...city };
+    return [withSide({ ...flat, city: all, asking, facts: { ...flat.facts, ...factsOf(all) } }, all.noise?.value)];
+  }));
+
+export function choose(state, matchId) {
+  const match = state.choices?.matches.find((m) => m.id === matchId);
+  return match ? settled(state, state.choices.flat, match) : state;
+}
+
+export const open = (state, flatId) => show(state, { at: flatId, panel: null });
+
+export const openPanel = (state, panel) => show(state, { panel });
+
+export const openFit = (state) => openPanel(state, "offer");
+
+// The heat plan's word for the main source of a block. One it cannot place is not compared.
+const HEAT = { gas: /gas/i, district: /fern/i, oil: /öl|\boil\b/i, electric: /strom|elektr/i };
+const fuelOf = (words = "") => {
+  const hits = Object.keys(HEAT).filter((fuel) => HEAT[fuel].test(words));
+  return hits.length === 1 ? hits[0] : undefined;
+};
+
+// A city figure is { value, source, date } (contract "City figure"); checkListing wants the dates beside the values.
+const houseOf = ({ house, heat } = {}) => ({ floors: house?.value?.floors, floors_date: house?.date, heating: fuelOf(heat?.value?.main), heating_date: heat?.date });
+const rentOf = ({ value, date } = {}) => value && { ...value, nearby_date: date, index_date: date };
+
+/** The listing, the replies and the answers about this flat against the city and the words (fit.js), or null without any. */
+export function checkFlat(flat) {
+  if (!flat.text && !flat.replies?.length && !flat.otherListing) return null;
+  const check = checkListing({
+    text: flat.text ?? "", flat: flat.text ? fieldsOf(flat) : { ...flat.fix }, house: houseOf(flat.city), rent: rentOf(flat.city?.rent),
+    dismissed: flat.dismissed, confirmed: flat.confirmed,
+    company: flat.company, replies: flat.replies?.map((r) => r.words), card: flat.otherListing && { otherListing: true },
+  });
+  // The sign from an answer shows the date of that answer (SPEC section 3).
+  return { ...check, signs: check.signs.map((s) => (s.check === "other_listing" ? { ...s, date: flat.otherListing } : s)) };
+}
+
+/** A step that changes one flat. */
+const stepFlat = (state, flatId, change) => step(state, { flats: state.flats.map((f) => (f.id === flatId ? change(f) : f)) });
+
+// "That is not what it says" and "No" take a sign or a question away; "Yes" makes a question a sign.
+export const dismiss = (state, flatId, id) => stepFlat(state, flatId, (f) => ({ ...f, dismissed: [...(f.dismissed ?? []), id] }));
+export const confirm = (state, flatId, id) => stepFlat(state, flatId, (f) => ({ ...f, confirmed: [...(f.confirmed ?? []), id] }));
+
+/** A number as people type it: 1,150 and 1.150 are thousands, 78,5 is a decimal, with or without € or m². */
+function typedNumber(text) {
+  const t = text.replace(/€|EUR|m²|qm|\s/gi, "");
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) return Number(t.replaceAll(",", ""));
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return Number(t.replaceAll(".", "").replace(",", "."));
+  return /^\d+([.,]\d{1,2})?$/.test(t) ? Number(t.replace(",", ".")) : NaN;
+}
+
+/** A field the visitor corrected. An empty value means the listing does not say; anything but a number changes nothing. */
+export function correct(state, flatId, field, value) {
+  const typed = String(value).trim();
+  const figure = typed ? typedNumber(typed) : undefined;
+  if (Number.isNaN(figure)) return state;
+  return stepFlat(state, flatId, (flat) => {
+    const fix = { ...flat.fix, [field]: figure };
+    const read = readInput(flat.text).flat;
+    const now = { ...read, ...fix };
+    const { monthly_eur, ...facts } = flat.facts;
+    // Where the heating does not say what it costs, a known month moves with the cold rent.
+    const before = { ...read, ...flat.fix };
+    const cost = costOf(read, now) ?? (monthly_eur && now.rent && before.rent ? monthly_eur.value + now.rent - before.rent : undefined);
+    return { ...flat, fix, rent: now.rent, size: now.size, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts };
+  });
+}
+
+export const setWeight = (state, demand, weight) => step(state, { wants: { ...state.wants, [demand]: weight } });
+
+export const removeFlat = (state, flatId) => step(state, { flats: state.flats.filter((f) => f.id !== flatId) });
+
+export const answer = (state, flatId, answers, by) => step(state, { flats: settle(state.flats, flatId, answers, by) });
+
+// The ladder of a dashed button. state.card is what the open one shows; it keeps the demands it was opened with.
+const demands = (state) => JSON.stringify(state.wants);
+export const openAsk = (state, card) => show(state, { panel: "ask", card: { ...card, flat: state.at, wants: demands(state) } });
+export const onCard = (state, changes) => show(state, { notice: state.notice, card: { ...state.card, ...changes } });
+export const cardIsStale = (state) => state.card.wants !== demands(state);
+/** BH-015: the demands changed while the card was open, so the question is shown again before anything is sent. */
+export const askAgain = (state) => show(state, { card: { ...state.card, wants: demands(state) }, notice: "Your demands changed, so nothing was sent. Here is the question again." });
+
+const change = (flats, flatId, more) => flats.map((f) => (f.id === flatId ? { ...f, ...more(f) } : f));
+
+/** What the owner's site said (ladder.js climb), as one step that Undo can take back. */
+export function siteSaid(state, flatId, fact, { answer, company }) {
+  if (!state.flats.some((f) => f.id === flatId) || !(answer || company)) return state;
+  const { flats } = answer ? settleFact(state, { ...answer, flat: flatId, fact }) : state;
+  return step(state, { flats: company ? change(flats, flatId, () => ({ company })) : flats });
+}
+
+// An answer card (CONTRACTS check_unit): its key, the fact of the page and the codes it may give.
+const CARD = { side: ["side", ["yard", "street"]], cats: ["pets", ["yes", "no"]], offer: ["genuine", ["yes", "no"]], heat: ["heating", ["yes", "no"]] };
+
+/**
+ * What the answers site said about a typed code, as one step that Undo can take back. A typed code is a message.
+ * `said` is the sentence for the visitor where there is nothing to take.
+ */
+export function cardSaid(state, flatId, reply, date) {
+  if (!state.flats.some((f) => f.id === flatId)) return { state, said: null };
+  // BH-032: the sign under "Really on offer?" (fit_city.js answerSigns).
+  if (reply.other_listing) return { state: step(state, { flats: change(state.flats, flatId, () => ({ otherListing: date })) }), said: "This code belongs to another listing. The text may be copied." };
+  if (!reply.known) return { state, said: "No card for this code and listing number, so no answers. You can ask with the message below." };
+  // The code belongs to this listing: the sign of an earlier, wrong code goes.
+  const wrong = state.flats.some((f) => f.id === flatId && f.otherListing);
+  const cleared = wrong ? { ...state, flats: change(state.flats, flatId, () => ({ otherListing: undefined })) } : state;
+  const answers = Object.entries(CARD).filter(([key, [, codes]]) => codes.includes(reply.answers[key]));
+  if (!answers.length) return { state: wrong ? step(state, { flats: cleared.flats }) : state, said: "The card has no answer to these questions." };
+  const { flats } = answers.reduce((now, [key, [fact]]) => settleFact(heated(now, flatId, fact), { flat: flatId, fact, value: reply.answers[key], source: "message", by: "answer card", date: reply.as_of }), cleared);
+  return { state: step(state, { flats }), said: null };
+}
+
+/** The listing number the visitor typed, for a listing that names none. */
+export const listingNumber = (state, flatId, adNumber) => stepFlat(state, flatId, (f) => ({ ...f, adNumber, numberTyped: true }));
+
+// The registration guide after the choice (views/after.js).
+export const onAfter = (state, after) => show(state, { notice: state.notice, after });
+
+// One question for all flats. state.all: { id, fact, fixed, cards, notes, sending } (views/all.js).
+export const onAll = (state, changes) => show(state, { notice: state.notice, all: { ...state.all, ...changes } });
+
+/** What one partner said about its flats, as one step that Undo can take back. */
+export function partnerSaid(state, fact, answers, companies) {
+  const flats = new Set([...answers, ...companies].map((said) => said.flat));
+  const next = [...flats].reduce((now, id) => siteSaid(now, id, fact, { answer: answers.find((a) => a.flat === id), company: companies.find((c) => c.flat === id) }), state);
+  return next === state ? state : { ...next, history: next.history.slice(0, state.history.length + 1) };
+}
+
+/** A pasted reply (reply.js). Its words are kept, also where settle() leaves a stronger answer as it is. */
+export function replied(state, flatId, fact, read, date) {
+  // Its signs and questions are read from the words each time (checkFlat), so a dismissal reaches every screen.
+  if (!read.settle && !read.signs.length && !read.ask.length) return state;
+  const { flats } = read.settle ? settleFact(heated(state, flatId, fact), read.settle) : state;
+  const reply = { fact, words: read.quote, clear: Boolean(read.settle), date };
+  return step(state, { flats: change(flats, flatId, (f) => ({ replies: [...(f.replies ?? []), reply] })) });
+}
+
+export function undo(state) {
+  const last = state.history.at(-1);
+  if (!last) return state;
+  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1) });
+}
+
+// The counter goes on, so a late answer from the register cannot land on a newer flat.
+export const startOver = (state) => ({ ...createState(), next: state.next });
+
+/** A flat its listed company does not know (SPEC section 3): a hard sign, and the flat goes last. */
+export const goesLast = (flat) => flat.company?.knows === false && Boolean(checkFlat(flat)?.last);
+
+export function ranking(state) {
+  const last = new Set(state.flats.filter(goesLast).map((f) => f.id));
+  return rank(state.flats, state.wants).sort((a, b) => last.has(a.id) - last.has(b.id));
+}
+
+/**
+ * The questions that can still change the first place (decide.js). A yes by message or card to "Really on offer?"
+ * stays a claim, so nothing more can be asked: it is checked at the flat. A flat that goes last cannot be first.
+ */
+export function openQuestions(state) {
+  const claimed = (f) => f.got?.genuine?.value === "yes";
+  const flats = state.flats.filter((f) => !goesLast(f)).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
+  return questions(flats, state.wants);
+}

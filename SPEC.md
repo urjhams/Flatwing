@@ -158,7 +158,7 @@ The spec asks for two agents. The official check accepts one, so a merge of the 
 | `check_listing` | read | own page | what fits the house and what does not, with sources |
 | `write_message` | read | own page | German text and its meaning, never a link |
 | `ask_all` | irreversible | own page | one answer or one message per flat |
-| `note_reply` | write | own page | the state, with the reply quoted under the button |
+| `note_reply` | irreversible | own page | the visitor confirms the reply in a dialog first; then the state, with the reply quoted under the button |
 | `address_facts` | read | `["*"]` | noise per side, kitas, school, transport, safety, for any Berlin address, with sources |
 | `read_floor_plan` | read | `["*"]`, P1 | rooms, areas, sides and doors in metres, from a drawing |
 

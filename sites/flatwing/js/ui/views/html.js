@@ -1,0 +1,5 @@
+// What the views share. Text from a listing is data, so it is escaped before it goes into HTML.
+export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const day = (date) => (date ? new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "date not known");
+export const eur = (n) => `${Math.round(n).toLocaleString("en-US")} €`;
+export const WINGS = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><path class="wl" d="M3 13c9-1 14 3 17 10-5 3-14 1-17-10z" fill="#ffb52e"/><path class="wr" d="M37 13c-9-1-14 3-17 10 5 3 14 1 17-10z" fill="#ffb52e"/><path d="M20 23c-2 4-2 7 0 10 2-3 2-6 0-10z" fill="#f59a12"/></svg>`;

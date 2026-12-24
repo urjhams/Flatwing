@@ -3,6 +3,9 @@
 // nothing is sent before the visitor has seen the sentence and context.consent is true.
 import { OTHER_FLATS } from "./read_input.js";
 
+/** BH-016: what every way of asking says without a network. */
+export const NEEDS_CONNECTION = "Asking needs a connection. Nothing was sent.";
+
 export const LABELS = {
   site: "from the company's own site",
   card: "by the person who runs this listing",
@@ -119,6 +122,8 @@ export async function climb(flat, fact, { owners = [], listing = "", open = {}, 
   const [field, question] = UNIT[fact];
   const sentence = `Flat ${flat.ref}: ${question}`;
   if (!consent) return { ...result, consent: { domain: owner.domain, sentence } };
+
+  if (globalThis.navigator?.onLine === false) return { ...result, noAnswer: NEEDS_CONNECTION };
 
   result.steps.push("site");
   try {

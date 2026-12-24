@@ -1,0 +1,74 @@
+// "Really on offer?": (state) -> HTML, the listing check of the flat in state.at. The behaviour is in ../../../flows/fit.test.mjs.
+import { readInput, thisFlat } from "../../read_input.js";
+import { checkFlat, fieldsOf } from "../store.js";
+import { choice, tabs, undoButton } from "./flat.js";
+import { esc } from "./html.js";
+import { askRow, button, icon, SAMPLES_NOTE, signRow } from "./signs.js";
+
+// The fields a visitor can correct: [field, label, the words a line with this figure usually holds].
+const FIELDS = [
+  ["rent", "Cold rent in €", /kalt|cold|rent|miete/i],
+  ["size", "Size in m²", /fläche|größe|m²|qm/i],
+  ["rooms", "Rooms", /zimmer|\bzi\b|room/i],
+  ["floor", "Floor", /etage|floor|stock|\bog\b|geschoss/i],
+];
+
+/** The line of the listing that holds this figure, best one that also names it. */
+function lineOf(lines, figure, names) {
+  const holds = lines.filter((l) => (l.match(/\d[\d.,]*/g) || []).some((n) => +n.replace(/\.(?=\d{3})/g, "").replace(",", ".") === figure));
+  return holds.find((l) => names.test(l)) ?? holds[0];
+}
+
+function fieldRows(flat) {
+  const read = readInput(flat.text).flat;
+  const now = fieldsOf(flat);
+  const lines = thisFlat(flat.text).split("\n").map((l) => l.trim());
+  // A price the listing gives without saying cold or warm: the visitor is asked (BH-040).
+  const unsaid = read.rent === undefined && read.price !== undefined && now.rent === undefined && now.warm !== read.price;
+  return FIELDS.map(([field, label, names]) => {
+    const price = field === "rent" && read.rent === undefined && read.price !== undefined;
+    const line = price ? lineOf(lines, read.price, /€/) : read[field] === undefined ? undefined : lineOf(lines, read[field], names);
+    const from = price && now.warm === read.price ? "Taken as the warm rent." : now[field] !== read[field] ? "You corrected this." : "";
+    const where = line ? `In the listing: ${esc(line)}` : "No line of the listing gives this.";
+    const ask = price && unsaid ? `<p class="src">It does not say if this is cold or warm.</p>${button("price", "rent", "It is the cold rent")} ${button("price", "warm", "It is the warm rent")}` : "";
+    return `<label class="size"><span>${label}<small class="hint">${from} ${where}</small></span><input data-field="${field}" value="${esc(now[field] ?? "")}" inputmode="decimal"></label>${ask}`;
+  }).join("");
+}
+
+// The floor goes first, as in the reference: it is the sign the house itself shows.
+const rowsOf = (flat, { signs, ask }) => [...signs].sort((a, b) => (b.check === "floor") - (a.check === "floor")).map(signRow(flat)).join("") + ask.map(askRow).join("");
+
+// The signs, what they add up to, and right under it the one thing to do: ask.
+const verdictOf = (flat, result) => `<div class="fit">${rowsOf(flat, result)}</div>
+<p class="${result.level === "hard" ? "stop" : "say"}"><b>${esc(result.headline)}</b></p>`;
+
+const ASK = `<button class="big a" data-action="ask" data-id="genuine">Ask the owner</button>`;
+
+// No source gives the rents nearby for an address yet (BH-036), so the page does not leave that unsaid.
+const NO_RENTS = `<p class="src">The rent is not compared: Flatwing has no figure for rents asked nearby or for the rent index at this address.</p>`;
+
+/** A flat added by its address only: there is no listing, but a reply can still carry a sign. */
+function noListing(state, flat) {
+  const result = checkFlat(flat);
+  const found = result && (result.signs.length || result.ask.length) ? verdictOf(flat, result) : "";
+  return `${found}${ASK}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}`;
+}
+
+function check(state, flat) {
+  return `${verdictOf(flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? NO_RENTS : ""}${undoButton(state)}
+<h3>Read from the listing</h3><p class="src">Wrong? Correct it here.</p>${fieldRows(flat)}`;
+}
+
+const ELSEWHERE = `<details><summary class="big q">Search the pictures and the text elsewhere</summary>
+<p>Pictures: save one and give it to an image search, such as Google Lens or TinEye.</p>
+<p>Text: copy one whole sentence, put it in quotation marks and search for it. If the same pictures or words show up with another address or price, ask why.</p></details>
+<details><summary class="big q">Where to report a listing</summary>
+<p>Tell the portal where you found it: use the report link on the listing.</p>
+<p>If you have already paid or sent your ID, go to the police. In Berlin you can also do that online, at the Internetwache.</p></details>`;
+
+export function fitView(state) {
+  const flat = state.flats.find((f) => f.id === state.at);
+  return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${choice(state)}<div class="pan"><header><b>Really on offer?</b><button class="x" data-action="open" data-id="${flat.id}" aria-label="Close">${icon("no")}</button></header>
+${flat.text ? check(state, flat) : noListing(state, flat)}
+${ELSEWHERE}${SAMPLES_NOTE}</div>`;
+}

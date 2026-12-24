@@ -1,0 +1,188 @@
+// The floor plan step inside the flat page (slice PG-11). The behaviour is in ../../flows/plan.test.mjs.
+// Reading the picture is packages/plan-reader's job. Here: its place in the page and what its result changes.
+import { settle } from "../settle.js";
+import { correct } from "./store.js";
+import { esc } from "./views/html.js";
+
+// Relative to the site root. The deploy copies packages/plan-reader to sites/flatwing/plan-reader/.
+export const PLAN_READER = "./plan-reader/";
+export const PLAN_CSS = `${PLAN_READER}ui/plan_step.css`;
+
+const NOT_LOADED = "The floor plan step could not be loaded. Reload the page to try again.";
+
+// The pictures that must be shown with a credit, by the SHA-256 of the file: a file's name alone proves nothing.
+const CREDITS = {
+  // tests/fixtures/plans/p2.jpg, the demo's plan. Its licence asks for the author, the licence and the change.
+  "6ac716cfaf38efa531512016c0b57a25898d38a58ee94b3aa3824b19ebb716ab": `<p class="src">Grundriss Plattenbau P2 by <a href="https://commons.wikimedia.org/wiki/File:Grundriss_Plattenbau_P2.JPG" target="_blank" rel="noopener">Martin Püschel, Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Enlarged from the original.</p>`,
+};
+
+/** The credit of a chosen picture, or "" when none is known for it. */
+async function creditOf(file) {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return CREDITS[[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")] ?? "";
+}
+
+/** Shows the credit under the plan step, in the place the step leaves for the page. The picture chosen last counts. */
+function creditUnder(step) {
+  for (const type of ["change", "drop"]) {
+    step.element.addEventListener?.(type, async (event) => {
+      const file = event.target.files?.[0] ?? event.dataTransfer?.files?.[0];
+      if (!file) return;
+      step.picked = file;
+      const credit = await creditOf(file).catch(() => "");
+      if (step.picked === file && step.mounted?.bottom) step.mounted.bottom.innerHTML = credit;
+    });
+  }
+}
+
+/**
+ * One plan step for each flat, in an element of its own that outlives the redraws of the page.
+ * load: () => the plan step's module. box: () => a new element. onFlat: (flatId, reading or null).
+ */
+export function createStep({ load, box, onFlat }) {
+  const steps = new Map();
+  return {
+    /** After every redraw while the plan of this flat is open. */
+    async show(host, flat) {
+      const known = steps.get(flat.id);
+      const step = known ?? { element: box() };
+      host.replaceChildren(step.element);
+      if (known) return step.mounted?.setSize(flat.size);
+      steps.set(flat.id, step);
+      try {
+        const { mountPlanStep } = await load();
+        // The rooms tapped away go along: the drawing still counts them when it numbers its rooms.
+        const told = (reading, about) => onFlat(flat.id, about?.gone?.length && reading ? { ...reading, gone: about.gone } : reading ?? null);
+        step.mounted = mountPlanStep(step.element, { size: flat.size, onFlat: told });
+        creditUnder(step);
+      } catch {
+        step.element.textContent = NOT_LOADED;
+      }
+    },
+  };
+}
+
+const OPPOSITE = { left: "right", right: "left", top: "bottom", bottom: "top" };
+const namedBedroom = (plan) => plan.rooms.find((r) => /bedroom|schlaf/i.test(r.name ?? ""));
+
+/** "street" or "yard", or nothing when the plan cannot say: no street yet, no bedroom, no window on either side. */
+function sideOf(plan) {
+  if (!plan?.street) return undefined;
+  const sides = (namedBedroom(plan) ?? plan.rooms.find((r) => r.id === plan.sleep))?.sides ?? [];
+  if (sides.includes(plan.street)) return "street";
+  return sides.includes(OPPOSITE[plan.street]) ? "yard" : undefined;
+}
+
+/** The flat with the question "side" as the plan answers it now. An answer of an earlier plan is taken back first. */
+function answered(flat, plan) {
+  let next = flat;
+  if (flat.got?.side?.source === "plan") {
+    const { side: question, ...closed } = flat.closed;
+    const { side, ...got } = flat.got;
+    const facts = { ...flat.facts };
+    for (const option of question.options) for (const name of Object.keys(option.sets)) delete facts[name];
+    next = { ...flat, facts, got, closed, open: [question, ...flat.open] };
+  }
+  const value = sideOf(plan);
+  // BH-012: an answer somebody gave stays. A plan never replaces it.
+  if (!value || next.got?.side) return next;
+  // A flat added by address gets this question with the city's noise figure (store.js, learned).
+  if (!next.open.some((q) => q.id === "side")) return next;
+  const noise = next.city?.noise; // of an added flat; a sample has its two figures in its question
+  if (noise?.value) {
+    const { source, date } = noise;
+    next = { ...next, facts: { ...next.facts, night_db: { source, date } } };
+  }
+  return settle({ flats: [next] }, { flat: flat.id, fact: "side", value, source: "plan", by: "your floor plan", date: new Date().toISOString().slice(0, 10) }).flats[0];
+}
+
+/** Keeps the reading and lets it answer. The steps Undo can go back to get the same answer, so Undo keeps it. */
+function keep(state, flatId, plan) {
+  const { [flatId]: _, ...plans } = state.plans ?? {};
+  const apply = (flats) => flats.map((f) => (f.id === flatId ? answered(f, plan) : f));
+  return { ...state, plans: plan ? { ...plans, [flatId]: plan } : plans, flats: apply(state.flats), history: state.history.map((s) => ({ ...s, flats: apply(s.flats) })) };
+}
+
+/** The city's figure can arrive after the plan was read: then the plan answers now. */
+export function catchUp(state) {
+  const waits = state.flats.find((f) => !f.got?.side && f.city?.noise?.value && sideOf(state.plans?.[f.id]));
+  return waits ? keep(state, waits.id, state.plans[waits.id]) : state;
+}
+
+/** True when both readings have this room in the same part of the drawing. */
+function samePlace(a, b, id) {
+  const at = (plan) => plan.rooms.find((r) => r.id === id)?.at.map((v, k) => v / (k ? plan.d : plan.w));
+  const was = at(a), is = at(b);
+  return Boolean(was && is) && was.every((v, k) => Math.abs(v - is[k]) < 0.02);
+}
+
+export function takePlan(state, flatId, reading) {
+  const before = state.plans?.[flatId];
+  // The plan step says "no reading" before it reads another picture. So a reading that follows one is of the same
+  // picture, with a room tapped away or another listed size: what the visitor said about it stays.
+  const said = reading && before ? { street: before.street, sleep: samePlace(before, reading, before.sleep) ? before.sleep : undefined } : {};
+  return keep(state, flatId, reading && { ...reading, ...said });
+}
+
+/** The listed size typed under the plan step: the step needs it to scale a plan that has no scale bar. */
+export function listedSize(state, flatId, value) {
+  const flat = state.flats.find((f) => f.id === flatId);
+  if (flat.text) return correct(state, flatId, "size", value);
+  const size = Number(String(value).replace(/m²|qm|\s/gi, "").replace(",", "."));
+  if (!(size > 0)) return state;
+  const flats = state.flats.map((f) => (f === flat ? { ...f, size } : f));
+  return { ...state, flats, notice: null, history: [...state.history, { flats: state.flats, wants: state.wants }] };
+}
+
+const change = (state, flatId, what) => (state.plans?.[flatId] ? keep(state, flatId, { ...state.plans[flatId], ...what }) : state);
+export const turnPlan = (state, flatId, street) => change(state, flatId, { street });
+export const sleepIn = (state, flatId, roomId) => change(state, flatId, { sleep: roomId });
+
+const button = (action, id, pressed, text) => `<button data-action="${action}" data-id="${esc(id)}" aria-pressed="${pressed}">${text}</button>`;
+const choices = (label, buttons) => `<p>${label}</p><div class="sw" role="group" aria-label="${label}">${buttons.join("")}</div>`;
+
+/** The numbers the drawing of the plan step gives its rooms: by size, also counting the rooms tapped away. */
+function numbers({ rooms, gone = [], scale }) {
+  const total = (list) => list.reduce((sum, r) => sum + r.m2, 0);
+  // Without a scale bar the rooms that stay have grown: back to the sizes of the drawing.
+  const grown = scale === "size" ? total(rooms) / (total(rooms) - total(gone)) : 1;
+  const all = [...rooms.map((r) => ({ id: r.id, m2: +(r.m2 / grown).toFixed(1) })), ...gone].sort((a, b) => b.m2 - a.m2 || a.id - b.id);
+  return new Map(all.map((r, i) => [r.id, i + 1]));
+}
+
+// A flat without a listed size has no field anywhere else when it was added by address.
+const sizeField = (flat) => (flat.sample || (flat.text && flat.size) ? "" : `<p><label>Listed size in m² <input data-field="size" data-plan-size inputmode="decimal" value="${esc(flat.size ?? "")}"></label></p>`);
+
+/** What the plan does not change in the ranking, in words. */
+function unchanged(flat, plan) {
+  if (!plan.street) return "";
+  if (flat.got?.side && flat.got.side.source !== "plan") return "You already have an answer about the bedroom side. It stays, whatever the plan shows.";
+  if (!sideOf(plan)) return "The plan does not show a bedroom window on that side or opposite, so the noise stays open.";
+  return flat.got?.side ? "" : "The city's noise figure for this house is not there, so the ranking does not change.";
+}
+
+/** What the page says under the plan step: the rooms, where the visitor sleeps and where the street is. */
+export function planView(state, flatId) {
+  const flat = state.flats.find((f) => f.id === flatId);
+  const hint = `${sizeField(flat)}<p class="src">For a photo: a scan or a screenshot of the plan works best.</p>`;
+  const plan = state.plans?.[flatId];
+  if (!plan) return hint;
+  const number = numbers(plan);
+  const list = [...plan.rooms].sort((a, b) => number.get(a.id) - number.get(b.id));
+  const name = (room) => esc(room.name ?? `Room ${number.get(room.id)}`);
+  const rooms = list.map((r) => `<p>${name(r)}: <b>${r.m2.toFixed(1)} m²</b></p>`).join("");
+  const sleep = namedBedroom(plan) ? "" : choices("Where do you sleep?", list.map((r) => button("sleep", r.id, plan.sleep === r.id, name(r))));
+  const street = choices("Which side of the plan is the street?", Object.keys(OPPOSITE).map((side) => button("street", side, plan.street === side, side[0].toUpperCase() + side.slice(1))));
+  const note = unchanged(flat, plan);
+  return `<div class="edge">${rooms}${sleep}${street}${note && `<p>${note}</p>`}</div>${hint}`;
+}
+
+const LEAD = /<div class="lead">[\s\S]*?<\/div>/; // the headline of views/flat.js, it holds no other div
+
+/** The flat page with the place for the plan step while the tile "Add plan" (views/city.js) is open. */
+export function withPlan(html, state) {
+  const flat = state.flats.find((f) => f.id === state.at);
+  const open = state.panel === "rooms";
+  const panel = open ? `<div class="pan"><header><b>Floor plan</b><button class="lnk" data-action="open" data-id="${flat.id}">Close</button></header><div id="planstep"></div>${planView(state, flat.id)}</div>` : "";
+  return open ? html.replace(LEAD, () => panel) : html;
+}

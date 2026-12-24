@@ -1,0 +1,28 @@
+// The start screen: (state) -> HTML. The behaviour is in ../../../flows/start.test.mjs.
+import { esc, eur, WINGS } from "./html.js";
+import { icon } from "./icons.js";
+
+// The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
+const box = (left, placeholder, go) => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}<label class="vh" for="q">Link, address or listing text</label><input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go">${go}</form>`;
+export const START_BOX = box("", "Link, address or text", `<button class="go" id="go">Paste</button>`);
+export const DOCK_BOX = box(
+  `<button type="button" class="ib" data-action="list" aria-label="What matters to you">${icon("sliders")}</button>`,
+  "Can I bring my cat?",
+  `<button class="go i" id="go" aria-label="Send">${icon("up")}</button>`,
+);
+
+export function startView(state) {
+  const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)}</small></button>`).join("");
+  // The flats the visitor added or changed are still there after coming back here.
+  const back = state.flats.some((f) => !f.sample) ? `<button class="lnk" data-action="list">Your flats</button>` : "";
+  const again = state.history.length || Object.keys(state.plans ?? {}).length ? `<button class="lnk" data-action="restart">Start over</button>` : "";
+  return `<div class="brand">${WINGS(34)}Flatwing</div>
+<h1>One of these windows is yours.</h1><p>Show me a flat. I'll fly over and tell you what the listing leaves out.</p>
+${state.notice ? `<p role="status">${esc(state.notice)}</p>` : ""}
+${START_BOX}
+<details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
+<form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><button class="pill" data-agent-check="key-save">Save</button></form>
+<p>The key stays in this browser tab. Your questions and what this page knows about your flats go to the company the key is from.</p></details>
+<div class="answers"></div>
+<div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${back} ${again}</div>`;
+}

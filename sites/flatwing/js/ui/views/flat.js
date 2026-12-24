@@ -1,0 +1,67 @@
+// One flat: (state) -> HTML, for the flat in state.at. The behaviour is in ../../../flows/start.test.mjs.
+import { checkFlat, fieldsOf, OFFLINE, ranking } from "../store.js";
+import { cityPanel, cityView } from "./city.js";
+import { esc, eur } from "./html.js";
+import { ladderView } from "./ladder.js";
+import { ownerView } from "./owner.js";
+import { SAMPLES_NOTE } from "./signs.js";
+
+const GRID = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>`;
+
+export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><button class="all" data-action="list" aria-label="All flats" aria-current="${state.at === "list"}">${GRID}</button>${ranking(state).map((r, i) => {
+  const flat = state.flats.find((f) => f.id === r.id);
+  return `<button data-action="open" data-id="${flat.id}" aria-current="${flat.id === state.at}"><i>${r.out ? "-" : i + 1}</i>${esc(flat.name)}</button>`;
+}).join("")}</nav>`;
+
+/** Undo is there once the visitor has done something (BH-018). */
+export const undoButton = (state) => (state.history.length ? `<button class="lnk" data-action="undo">Undo</button>` : "");
+
+export const choice = (state) => (state.choices?.flat === state.at
+  ? `<p class="say">Which one do you mean?</p>${state.choices.matches.map((m) => `<button class="big q" data-action="choose" data-id="${esc(m.id)}">${esc(m.label)}</button>`).join("")}`
+  : "");
+
+const isOut = (flat) => flat.facts.genuine?.value === false || flat.got?.genuine?.value === "no";
+
+/** What the facts mean for the person. It claims nothing that is still open. */
+function headline(state, flat, check) {
+  // "Not theirs" only where the named company does not know the flat. An owner who says it is let is not accused.
+  if (isOut(flat)) return flat.company?.knows === false ? "Not theirs. Leave this one." : "Already taken. Leave this one.";
+  if (check?.signs.some((s) => s.check === "floor" && s.kind === "hard")) return "The listing names a floor that isn't there.";
+  const night = flat.facts.night_db?.value;
+  const side = flat.got?.side?.value;
+  if (night >= 50) return side === "yard" ? "The bedroom is on the yard, and it is still loud there." : "The bedroom gets the street. Listen first.";
+  // The answer is there, the noise map is not: the side is said, and nothing about the noise.
+  if (night === undefined && (side === "yard" || side === "street")) return `The bedroom is on the ${side} side.`;
+  if (night !== undefined) {
+    const [yard, street] = flat.info.sun ?? [];
+    return street > yard ? "Sleep in the quiet. The sun is on the street side." : "Sleep in the quiet.";
+  }
+  const month = flat.facts.monthly_eur?.value;
+  const others = state.flats.filter((f) => f.id !== flat.id && !isOut(f) && f.facts.monthly_eur);
+  const cheapest = month !== undefined && others.length > 0 && others.every((f) => f.facts.monthly_eur.value > month);
+  return cheapest ? "The cheapest. But where is the bedroom?" : "So where is the bedroom?";
+}
+
+const ordinal = (n) => (n === 0 ? "ground floor" : `${n}${(n % 100 > 10 && n % 100 < 14) ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")} floor`);
+
+/** Size, floor and monthly cost, only what is known. A floor the city's register does not count is only what the listing says. */
+function facts(flat) {
+  const floor = flat.text ? fieldsOf(flat).floor : undefined;
+  const says = floor > flat.city?.house?.value?.floors ? ", it says" : "";
+  const month = flat.facts.monthly_eur;
+  return [flat.size && `${esc(flat.size)} m²`, floor !== undefined && `${ordinal(floor)}${says}`, month && `<b>${eur(month.value)}</b> a month, all in`].filter(Boolean).join(", ");
+}
+
+export function flatView(state) {
+  const flat = state.flats.find((f) => f.id === state.at);
+  const sub = facts(flat);
+  const hard = checkFlat(flat);
+  const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
+  return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}
+${cityPanel(flat, state.panel) || ladderView(state, flat) || `<div class="lead"><h2>${esc(headline(state, flat, hard))}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}</div>`}${guess}${choice(state)}
+${hard?.level === "hard" ? `<p class="say">${esc(hard.headline)}. "Really on offer?" shows why.</p>` : ""}
+<h3>What the city knows</h3>${cityView(flat, state.panel, state.plans?.[flat.id])}
+${ownerView(flat)}
+<button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}
+${SAMPLES_NOTE}`;
+}

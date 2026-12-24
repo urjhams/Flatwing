@@ -1,0 +1,27 @@
+// The page loads the floor plan step from ./plan-reader/, which is not tracked. Copy it in before serving or deploying:
+//   node sites/flatwing/copy-plan-reader.mjs
+import { cpSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { join, posix } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// What the page asks for by name: the step (js/ui/dom.js) and its style (js/ui/plan.js).
+const ENTRIES = ["ui/plan_step.js", "ui/plan_step.css"];
+const IMPORT = /^\s*(?:import|export)\s(?:[^;'"]*?\sfrom\s*)?["'](\.[^"']+)["']/gm;
+
+/** Every file under `root` the page can reach, from the two entries along their imports. Throws when one is not there. */
+export function pageFiles(root) {
+  const found = new Set(ENTRIES);
+  for (const file of found) {
+    const text = readFileSync(join(root, file), "utf8");
+    for (const [, path] of text.matchAll(IMPORT)) found.add(posix.join(posix.dirname(file), path));
+  }
+  return [...found];
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const from = fileURLToPath(new URL("../../packages/plan-reader/", import.meta.url));
+  const to = fileURLToPath(new URL("plan-reader/", import.meta.url));
+  const files = pageFiles(from);
+  rmSync(to, { recursive: true, force: true });
+  for (const file of files) cpSync(join(from, file), join(to, file));
+}

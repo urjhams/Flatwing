@@ -2,6 +2,9 @@
   "name": "flatwing-site",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/*.test.mjs" },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "prepare-deploy": "node copy-three.mjs && node copy-plan-reader.mjs && node scripts/check_deploy.mjs ."
+  },
   "dependencies": { "three": "0.180.0" }
 }
