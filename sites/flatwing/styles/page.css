@@ -105,6 +105,8 @@ h3{font-size:17px;margin:14px 4px 10px}
 /* the assistant: a quiet line under the question box, and the answers of the kit's runtime in the page's own look */
 #key-line{font-size:15px;color:#dbe3fb;margin-top:6px}#key-line summary{list-style:none;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;text-decoration:underline}#key-line summary::-webkit-details-marker{display:none}
 #key-form{display:flex;gap:8px}#key-form input{flex:1;height:48px;border:0;border-radius:17px;background:var(--fill);font-size:17px;padding:0 15px}#key-form input::placeholder{color:#d3dcf7;opacity:1}#key-form .pill{min-height:48px}#land #key-line p{font-size:15px;margin:9px 0 0}
+#key-form{flex-wrap:wrap}#key-form input{flex:1 1 190px;min-width:0}
+.free:empty{display:none}.free{margin-top:10px;font-size:15px;line-height:1.38;overflow-wrap:break-word}#land .free p,.free p{margin:0 0 9px;font-size:15px}.free .pill{min-height:44px}.free form{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:9px}.free form input{flex:1 1 230px;min-width:0;height:48px;border:0;border-radius:17px;background:var(--fill);color:inherit;font-size:17px;padding:0 15px}.night .free input::placeholder{color:#d3dcf7;opacity:1}#dock .free{margin:0 4px 8px;max-height:34dvh;overflow-y:auto}
 #agent-app{--ns-font:inherit;--ns-bg:transparent;--ns-fg:var(--ink);--ns-primary:#0a6cff!important;--ns-accent:#0a6cff;--ns-border:var(--line);--ns-msgbg:var(--fill);--ns-muted:var(--ink2);--ns-radius:22px;color:var(--ink);margin:10px 0 12px}
 #agent-app [data-ns-slot][hidden],#agent-app .ns-action-status,#agent-app #ns-newchat,#agent-app .ns-inputbar{display:none}
 #agent-app [data-ns-slot=chat]>.ns-chat{height:auto;min-height:0;border:0;border-radius:0}#agent-app .ns-msgs{max-height:34dvh;padding:0}.work #agent-app .ns-msgs{max-height:17dvh}#agent-app .ns-msg{font-size:17px;line-height:1.32;overflow-wrap:break-word}#agent-app .ns-turn-status-text{font-size:15px}
@@ -113,7 +115,7 @@ h3{font-size:17px;margin:14px 4px 10px}
 #agent-app .ns-msgs:has(.ns-consent-actions)>.ns-turn-status{display:none}
 .assistant-review{width:min(440px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border:0;border-radius:26px;padding:20px 18px 18px;background:#fff;color:#111318;--ink:#111318;--ink2:#565b66;--fill:rgba(112,116,130,.14);box-shadow:0 20px 70px rgba(0,0,0,.45)}.assistant-review::backdrop{background:rgba(8,12,30,.55)}
 .assistant-review h2{font-size:24px;outline:0}.assistant-review p{margin:9px 0 0}.assistant-review dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0}.assistant-review dt{color:var(--ink2)}.assistant-review dd{margin:0;font-weight:600;overflow-wrap:anywhere}.assistant-review summary{cursor:pointer;min-height:44px;line-height:44px;font-size:15px;color:var(--ink2)}.assistant-review pre{margin:0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.assistant-review .big.q{background:var(--fill)}
-@media(min-width:860px){#key-line,.land .answers{width:min(560px,46vw)}}
+@media(min-width:860px){#key-line,.land .answers,#land .free{width:min(560px,46vw)}}
 /* the flat screen (reference 02_flat): three views in the top bar, nine tiles of one height, the question box at the bottom */
 .seg[hidden]{display:none}body.work #about{display:none}.samples summary{list-style:none;display:flex;align-items:center}.samples summary::-webkit-details-marker{display:none}
 #name{transition:opacity .25s}

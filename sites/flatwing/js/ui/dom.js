@@ -289,8 +289,8 @@ function render() {
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
-  const picked = ["group", "activity", "free-key"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
-  const own = { open: $("key-line")?.open, key: $("ai-key")?.value }; // the open key line and a key that is being typed
+  const picked = ["group", "activity", "free-key", "free-model"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
+  const own = { open: $("key-line")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open key line and a key that is being typed
   const read = $("ns-msgs")?.scrollTop; // how far the answers were read
   document.body.className = land ? "night land" : "work";
   document.querySelector('meta[name="theme-color"]').content = land ? "#050a1f" : "#e9edf3";
@@ -303,6 +303,7 @@ function render() {
   if (land && own.open) {
     $("key-line").open = true;
     $("ai-key").value = own.key;
+    if (own.model) $("ai-model").value = own.model;
   }
   $("pages").innerHTML = land ? "" : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView(state), state)}</div>`;
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
@@ -656,10 +657,13 @@ function fill(box, text) {
   goSays(box.value.trim() ? "Go" : "Paste");
 }
 
-async function saveKey(field) {
-  const key = $(field).value.trim();
-  $(field).value = "";
-  say(await AssistantMount.useKey(key));
+/** `from` is "ai" for the fields of the start screen, "free" for those at a refusal. */
+async function saveKey(from) {
+  const key = $(`${from}-key`).value.trim();
+  const model = $(`${from}-model`)?.value?.trim();
+  $(`${from}-key`).value = "";
+  if ($(`${from}-model`)) $(`${from}-model`).value = "";
+  say(await AssistantMount.useKey(key, model));
   if (!AssistantMount.keyed || refused === null) return;
   offer(null);
   if (!$("q").value) fill($("q"), lastAsked); // one more press sends it with the key
@@ -686,8 +690,8 @@ document.addEventListener("toggle", async ({ target }) => {
 document.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (fromAssistant(event)) return;
-  if (event.target?.id === "key-form") return saveKey("ai-key");
-  if (event.target?.id === "free-key-form") return saveKey("free-key");
+  if (event.target?.id === "key-form") return saveKey("ai");
+  if (event.target?.id === "free-key-form") return saveKey("free");
   const box = $("q");
   if (box.value.trim()) {
     const text = pasted !== null && oneLine(pasted) === box.value ? pasted : box.value;

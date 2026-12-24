@@ -83,7 +83,7 @@ export class AssistantMount {
     return (AssistantMount.booting ??= AssistantMount.start());
   }
 
-  /** True once the visitor has a key: only then does a question from the box go to the assistant. */
+  /** True once the visitor has a key: their questions go to the assistant at once. Without one, see dom.js. */
   static keyed = false;
 
   /** On a visit with a stored key the runtime loads by itself. */
@@ -122,11 +122,12 @@ export class AssistantMount {
   }
 
   /**
-   * Use the visitor's key in this tab. The runtime starts again with it, so the page and its flats stay as they are.
+   * Use the visitor's key in this tab, with the model they named or else the provider's default. The runtime starts
+   * again with it, so the page and its flats stay as they are.
    *
    * :return: What to tell the visitor.
    */
-  static async useKey(key) {
+  static async useKey(key, model = "") {
     if (!key) return "Paste your key first.";
     await AssistantMount.booting;
     // The kit knows each provider by the start of its key. A key goes to its own provider only, so without the
@@ -135,7 +136,7 @@ export class AssistantMount {
     if (!kit) return "The assistant could not load, so your key was not saved.";
     const provider = kit.providerForApiKey(key);
     if (!provider) return "I can't tell which provider this key is from. Nothing was saved.";
-    const setup = { key, model: provider.model, router: provider.router };
+    const setup = { key, model: model || provider.model, router: provider.router };
     try {
       for (const [name, item] of Object.entries(TAB)) sessionStorage.setItem(item, setup[name]);
     } catch {

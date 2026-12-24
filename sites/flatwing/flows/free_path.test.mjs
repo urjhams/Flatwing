@@ -350,3 +350,48 @@ test("the line under the own key says where the text goes with a key and without
 test("the field at a refusal says where the text goes with that key", () => {
   assert.match(words(refusedView("Used up.")), /facts of your flats go to the company the key is from/);
 });
+
+// ---- the visitor's own model ----
+const save = async (page, key, model) => {
+  page.byId("ai-key").value = key;
+  page.byId("ai-model").value = model;
+  await page.fire("submit", page.byId("key-form"));
+};
+
+test("an optional model field stands next to each key field", () => {
+  for (const [html, id] of [[startView(createState()), "ai-model"], [refusedView("Used up."), "free-model"]]) {
+    const field = new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`).exec(html)?.[0];
+    assert.match(field ?? "", /placeholder="Model name \(optional\)"/, id);
+    assert.doesNotMatch(field, /required|data-agent-check|type="password"/);
+    assert.match(html, new RegExp(`<label[^>]*for="${id}"`));
+  }
+});
+
+test("a chosen model is kept with the key and is the one the runtime gets", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await save(page, KEY, "  my/chosen-model ");
+  assert.equal(page.boots.at(-1)[1].model, "my/chosen-model");
+  assert.equal(page.kept()["nsweb-byok-model"], "my/chosen-model");
+  assert.equal(page.byId("ai-model").value, "");
+});
+
+test("an empty model field sends the provider's default", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await save(page, KEY, "");
+  assert.equal(page.boots.at(-1)[1].model, "a-default-model");
+});
+
+test("a key the page does not recognise stays refused, also with a model", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await save(page, "zz_unknown", "my/chosen-model");
+  assert.deepEqual(page.boots, []);
+  assert.deepEqual(page.kept(), {});
+});
+
+test("the model field at a refusal is used too", { timeout: 5000 }, async (t) => {
+  const page = await refusedVisit(t);
+  page.byId("free-key").value = KEY;
+  page.byId("free-model").value = "my/chosen-model";
+  await page.fire("submit", page.byId("free-key-form"));
+  assert.equal(page.boots.at(-1)[1].model, "my/chosen-model");
+});

@@ -17,7 +17,7 @@ export const FREE_OFFER = `<p>Your question and the facts of the flats on this p
 
 /** The free relay's refusal, as written, and a key field right there, with the marks of the one above (BH-019). */
 export const refusedView = (sentence) => `<p>${esc(sentence)}</p><p>Everything that needs no AI still works.</p>
-<form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><button class="pill" data-agent-check="key-save">Save</button></form>
+<form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="free-model">Model name, optional</label><input id="free-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>With your key, your questions and the facts of your flats go to the company the key is from.</p>`;
 
 export function startView(state) {
@@ -30,7 +30,7 @@ export function startView(state) {
 ${state.notice ? `<p role="status">${esc(state.notice)}</p>` : ""}
 ${START_BOX}
 <details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
-<form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><button class="pill" data-agent-check="key-save">Save</button></form>
+<form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except a count per day.</p></details>
 <div class="answers"></div>
 <div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${back} ${again}</div>`;
