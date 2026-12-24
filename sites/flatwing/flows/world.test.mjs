@@ -25,7 +25,7 @@ const NIGHT = "#050a1f", DAY = "#b4d0ec";
 const idOf = (flat) => (typeof flat === "string" ? flat : flat?.id);
 
 /** A world that only writes down what it is asked. Like the real one, it has a house for the three samples only. */
-function standIn({ flight = async () => {} } = {}) {
+function standIn({ flight = async () => {}, lands = (id) => SAMPLES.includes(id) } = {}) {
   const calls = [];
   const made = { calls, options: null, canvas: null, mounts: 0 };
   const note = (name, ...args) => calls.push([name, ...args]);
@@ -37,7 +37,7 @@ function standIn({ flight = async () => {} } = {}) {
     sky(true);
     queueMicrotask(() => options.onReady?.({}));
     return {
-      flyTo: (flat) => { note("flyTo", flat); return flight().then(() => SAMPLES.includes(idOf(flat))); },
+      flyTo: (flat) => { note("flyTo", flat); return flight().then(() => lands(idOf(flat))); },
       setNight: (night) => { note("setNight", night); sky(night); },
       showLayer: (name, places) => { note("showLayer", name, places); return true; },
       setFlat: (flat, plan) => note("setFlat", flat, plan),
@@ -247,4 +247,58 @@ test("the page wires the world in: the import map first, the button, and no stat
   for (const call of ["createBridge(", ".start(", ".update(", ".toggleNight(", ".tap(", ".sheet("]) assert.ok(dom.includes(call), `dom.js calls ${call}`);
   for (const [name, code] of [["dom.js", dom], ["world_bridge.js", bridge]]) assert.doesNotMatch(code, /^import\b[^\n]*(world\/|"three")/m, `${name} does not wait for the 3D`);
   for (const [name, code] of [["dom.js", dom], ["world_bridge.js", bridge]]) assert.doesNotMatch(code, /(from|import\()\s*"[^"]*prototype\//, `${name} takes nothing from prototype/`);
+});
+
+// What the city's figures of an added address say about where things stand (js/berlin.js), and its house.
+const PLACED = {
+  shops: [["Shop", 40, 0]], kitas: [["Kita One", 30, 40, 40]], school: ["Sample school", 300, 400], parks: [["East park", 100, 0]],
+  commute: { legs: [["U5", "#0a4c9e", [["Home stop", 4, 10, 10], ["Alexanderplatz", 11, -900, 700]]]] },
+};
+const OUTLINE = [[0, 0], [10, 0], [10, 8], [0, 8]];
+const figureOf = (value, places) => ({ value, source: "test", date: "2026-12-24", ...(places && { places }) });
+const withCity = (state, city) => ({ ...state, flats: state.flats.map((f) => (f.id === "added-1" ? { ...f, city: { ...f.city, ...city } } : f)) });
+const figuresWith = (keys) => Object.fromEntries(keys.map((key) => [key, figureOf(1, PLACED[key])]));
+
+/** An added address whose house the register gave, open, in a world that can show it. */
+async function added() {
+  const page = await setUp({ lands: () => true });
+  const house = figureOf({ ground: { centre: [0, 0], outline: OUTLINE, floors: 4, around: [] } });
+  await page.go((s) => {
+    const next = addText(s, "Karl-Marx-Allee 90");
+    return open({ ...next, flats: next.flats.map((f) => (f.id === "added-1" ? { ...f, address: "Karl-Marx-Allee 90", looking: false, city: { house } } : f)) }, "added-1");
+  });
+  assert.equal(page.stand.of("flyTo").length, 1, "the added house is flown to");
+  return page;
+}
+
+// BH-005
+test("a pressed tile of an added flat shows its layer with the flat's places", async () => {
+  const page = await added();
+  await page.go((s) => withCity(s, figuresWith(["shops", "kitas", "school", "parks", "commute"])));
+  for (const tile of ["work", "food", "kids", "green"]) {
+    await page.go((s) => openPanel(s, tile));
+    const [name, places] = page.stand.of("showLayer").at(-1) ?? [];
+    assert.equal(name, tile);
+    const { shops, kitas, school, parks, trip } = places;
+    assert.deepEqual({ shops, kitas, school, parks, commute: trip }, PLACED, `${tile}: the places of this flat`);
+  }
+  await page.go((s) => open(s, "added-1"));
+  assert.equal(page.stand.of("showLayer").at(-1)[0], null);
+});
+
+// BH-005
+test("data that arrives after the tile was opened is shown, once, and other data does not move the picture", async () => {
+  const page = await added();
+  const shown = () => page.stand.of("showLayer");
+  for (const [tile, keys, key] of [["food", ["shops"], "shops"], ["green", ["parks"], "parks"], ["kids", ["kitas"], "kitas"], ["kids", ["school"], "school"], ["work", ["commute"], "trip"]]) {
+    await page.go((s) => openPanel(open(s, "added-1"), tile));
+    const before = shown().length;
+    await page.go((s) => withCity(s, figuresWith(keys)));
+    assert.equal(shown().length, before + 1, `${tile}: shown again with its places`);
+    assert.equal(shown().at(-1)[0], tile);
+    assert.ok(shown().at(-1)[1][key], `${tile}: ${key}`);
+    await page.go((s) => ({ ...s }));
+    await page.go((s) => withCity(s, { heat: figureOf("gas") }));
+    assert.equal(shown().length, before + 1, `${tile}: nothing of this tile changed`);
+  }
 });
