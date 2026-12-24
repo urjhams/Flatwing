@@ -2,7 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { elsewhere, lookupAddress } from "../js/berlin.js";
-import { addText, createState, startOver } from "../js/ui/store.js";
+import { addText, createState, found, learned, startOver } from "../js/ui/store.js";
+import { registerActions } from "../agents/site-actions.js";
+import { connect } from "../agents/page_link.js";
 import * as kept from "../js/world/kept.js";
 import { FREE_OFFER, startView } from "../js/ui/views/start.js";
 import { readFileSync } from "node:fs";
@@ -101,4 +103,22 @@ test("where Start over is offered, the page says that it also forgets the looked
   const note = /Start over also forgets the houses looked up in this browser\./;
   assert.doesNotMatch(words(startView(createState())), note, "no button, no sentence");
   assert.match(words(startView(addText(createState(), "Turmstr. 21, 10559 Berlin"))), note);
+});
+
+// No behavior in BEHAVIORS.md fits: whose walls a figure was calculated for.
+test("night noise taken from the house next door says so, and how far that is, to an agent", LIMIT, async (t) => {
+  const actions = new Map();
+  registerActions({ register: (a) => actions.set(a.name, a) });
+  const at = { id: "a1", label: "Turmstraße 21, 10559 Mitte", at: [389000, 5820000], lonLat: [13.34, 52.52], area: "011001" };
+  let state = found(addText(createState(), "Turmstraße 21, 10559 Berlin"), "added-1", [at]);
+  connect({ get: () => state, update: (next) => (state = next) });
+  t.after(() => connect(null));
+  const night = async (value) => {
+    state = learned(state, "added-1", { noise: { value, source: "City of Berlin", date: "2022" } });
+    const out = await actions.get("get_comparison").execute();
+    return out.ranking.find((r) => r.id === "added-1").figures.night_noise;
+  };
+  // The samples' night figures have another source, so this one carries its own behind the words.
+  assert.equal(await night({ quiet: 48, loud: 61 }), "48 to 61 dB (City of Berlin, 2022)");
+  assert.equal(await night({ quiet: 48, loud: 61, next: 12 }), "48 to 61 dB, from the house next door, 12 m from the address (City of Berlin, 2022)");
 });
