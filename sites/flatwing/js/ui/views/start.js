@@ -3,14 +3,17 @@ import { esc, eur, WINGS } from "./html.js";
 import { icon } from "./icons.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
-const box = (left, placeholder, go) => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}<label class="vh" for="q">Link, address or listing text</label><input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go">${go}</form>`;
+const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false">${go}</form>`;
 // What stands at the box before the visitor's first question goes to the free assistant (dom.js fills it).
 const FREE = `<div class="free" id="free-ask" aria-live="polite"></div>`;
-export const START_BOX = box("", "Link, address or text", `<button class="go" id="go">Paste</button>`) + FREE;
+// The start screen asks for one thing, and says so above the box.
+export const START_BOX = `<label class="ask" for="q">Berlin street and house number</label>` + box("", "e.g. Karl-Marx-Allee 90", `<button class="go" id="go">Paste</button>`) + FREE;
+const ENOUGH = "That is enough. Add the listing text for rent and checks. Portal links cannot be opened.";
 export const DOCK_BOX = FREE + box(
   `<button type="button" class="ib" data-action="list" aria-label="What matters to you">${icon("sliders")}</button>`,
   "Can I bring my cat?",
   `<button class="go i" id="go" aria-label="Send">${icon("up")}</button>`,
+  `<label class="vh" for="q">Link, address or listing text</label>`,
 );
 
 // The send control's words while what is in the box would go to the free assistant: pressing it is what sends.
@@ -25,15 +28,23 @@ export const refusedView = (sentence) => `<p>${esc(sentence)}</p><p>Everything t
 <form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="free-model">Model name, optional</label><input id="free-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>With your key, your questions and the facts of your flats go to the company the key is from.</p>`;
 
+/** What happens with what was typed, right under the box: it is looked up, or why it gave no flat. */
+function status({ waiting, notice, retry }) {
+  if (waiting) return `<p role="status">Looking it up</p>`;
+  if (!notice) return "";
+  const again = retry ? ` <button class="lnk" data-action="retry">Try ${esc(retry)} without the postcode</button>` : "";
+  return `<p role="status">${esc(notice)}${again}</p>`;
+}
+
 export function startView(state) {
   const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)}</small></button>`).join("");
   // The flats the visitor added or changed are still there after coming back here.
-  const back = state.flats.some((f) => !f.sample) ? `<button class="lnk" data-action="list">Your flats</button>` : "";
+  const back = state.flats.some((f) => !f.sample && f.id !== state.waiting) ? `<button class="lnk" data-action="list">Your flats</button>` : "";
   const again = state.history.length || Object.keys(state.plans ?? {}).length ? `<button class="lnk" data-action="restart">Start over</button>` : "";
   return `<div class="brand">${WINGS(34)}Flatwing</div>
 <h1>One of these windows is yours.</h1><p>Show me a flat. I'll fly over and tell you what the listing leaves out.</p>
-${state.notice ? `<p role="status">${esc(state.notice)}</p>` : ""}
 ${START_BOX}
+${status(state)}<p class="enough">${ENOUGH}</p>
 <details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except a count per day.</p></details>

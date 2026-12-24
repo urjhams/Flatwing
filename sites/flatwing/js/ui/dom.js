@@ -8,7 +8,7 @@ import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { addText, askAgain, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { FIXED, meant } from "./views/all.js";
 import { fitView } from "./views/fit.js";
 import { flatView } from "./views/flat.js";
@@ -412,17 +412,29 @@ function askTheCity() {
   }
 }
 
+// What the box held when the flat that is waited for was sent.
+let sent = "";
+/** The register answered: the box is cleared only when a flat was added from what still stands in it. */
+function answered(flatId, next) {
+  if (state.waiting !== flatId) return keepTyping(next);
+  $("isle").classList.remove("on");
+  const added = next.at === flatId;
+  if (added && $("q").value === sent) $("q").value = "";
+  keepTyping(next);
+  if (!added && next.at !== null) say(next.notice); // the start screen shows the sentence by its box
+}
+
 async function lookUp(flat) {
   asking.add(flat.id);
   try {
     const matches = flat.query ? await city.findAddress(flat.query) : [await city.addressAt(...flat.coords)].filter(Boolean);
     asking.delete(flat.id);
-    keepTyping(found(state, flat.id, matches));
+    answered(flat.id, found(state, flat.id, matches));
   } catch {
     asking.delete(flat.id);
     const next = failed(state, flat.id);
     if (next === state) return; // removed while the register was answering
-    update(next);
+    answered(flat.id, next);
     say(OFFLINE);
   }
 }
@@ -654,16 +666,21 @@ async function copyMessage(ref, fact) {
 }
 
 function add(text) {
+  const typed = $("q").value;
+  if (state.waiting && typed === sent) return; // pressed again while the register is still asked
   const before = state.next;
-  const added = addText(state, text);
-  // Text the page refuses stays in the box, to be put right.
-  if (added.next !== before) {
+  const added = addText(dropWaiting(state), text);
+  const opened = added.next !== before && !added.waiting;
+  if (added.waiting) sent = typed;
+  // Text the page refuses or still looks up stays in the box, to be put right.
+  if (opened) {
     $("q").value = ""; // the box is free for the next flat
     paintGo();
   }
   update(added);
+  if (added.waiting && state.at !== null) say("Looking it up");
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
-  const code = state.next !== before && cardCode(openFlat().text ?? "");
+  const code = opened && cardCode(openFlat().text ?? "");
   if (code) openLadder("genuine", code);
 }
 
@@ -777,6 +794,10 @@ document.addEventListener("click", (event) => {
   else if (action === "list") update(open(state, "list"));
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
+  else if (action === "retry") {
+    $("q").value = state.retry;
+    add(state.retry);
+  }
   else if (action === "home") update(open(state, null)); // the start screen; the flats stay
   else if (action === "restart") {
     round++;

@@ -78,7 +78,7 @@ test("a card answer that loses to the company's site is said beside the answer t
 test("several matches: nothing says it is being looked up while the choice is open", LIMIT, () => {
   const state = store.addText(store.createState(), "Turmstr. 21");
   const match = (id, plz) => ({ id, label: "Turmstraße 21, " + plz + " Berlin", at: [0, 0] });
-  const open = store.found(state, state.at, [match("a", "10559"), match("b", "12623")]);
+  const open = store.found(state, "added-1", [match("a", "10559"), match("b", "12623")]);
   const html = words(flatView(open));
   assert.match(html, /Which one do you mean\?/);
   assert.doesNotMatch(html, /looking it up|no figure/);

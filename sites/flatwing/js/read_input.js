@@ -200,6 +200,29 @@ export function listedStreet(text) {
   return lines.find((line, i) => houseless(line) && !COMPANY.test(lines.slice(Math.max(0, i - 2), i + 2).join("\n")));
 }
 
+// The endings a street's name has, for the forms a visitor types (typedForm).
+const ENDING = "(?:str\\.|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|gasse)";
+const HOUSE_NUMBER = "\\d{1,4}(?:\\s?[a-z](?![\\p{L}]))?";
+const SECOND = `(?:\\s?[-–/]\\s?${HOUSE_NUMBER})?`;
+const NUMBER_FIRST = new RegExp(`^(${HOUSE_NUMBER})${SECOND},?\\s+([^,\\d]*?${ENDING})(?=\\s*(?:,|$))`, "iu");
+const RANGE_AFTER = new RegExp(`(${ENDING}\\s*${HOUSE_NUMBER})\\s?[-–/]\\s?${HOUSE_NUMBER}(?![\\p{L}\\d])`, "iu");
+const DISTRICT_AFTER = new RegExp(`(\\d\\s?[a-z]?)(?:\\s*,\\s*|\\s+)(?:${DISTRICTS.join("|")})(?=\\s*(?:,|$)|\\s+1\\d{4}\\b)`, "iu");
+const FLOOR_AFTER = /(?<=\d\s?[a-z]?)(?:\s*,\s*|\s+)(?:(\d{1,2})\s?\.?\s?(?:OG|Obergeschoss|Stock|Etage)|(\d{1,2})(?:st|nd|rd|th)[- ]floor|(EG|Erdgeschoss|ground[- ]floor))(?![\p{L}\d])\.?/iu;
+
+/**
+ * One typed line in the order "street number": the number before the street is moved behind it, of a range the first
+ * number counts, and a district or a floor after the number is left out. The floor is given back beside the line.
+ */
+export function typedForm(line) {
+  let floor;
+  const out = line
+    .replace(FLOOR_AFTER, (_, german, english, ground) => ((floor = ground ? 0 : +(german ?? english)), ""))
+    .replace(NUMBER_FIRST, "$2 $1")
+    .replace(RANGE_AFTER, "$1")
+    .replace(DISTRICT_AFTER, "$1");
+  return { line: out, floor };
+}
+
 /** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */
 export function readLink(text) {
   // Without http a link is a host name with an ending, so "3.OG" is not one.

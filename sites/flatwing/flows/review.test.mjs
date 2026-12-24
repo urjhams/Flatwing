@@ -277,6 +277,8 @@ test("a lookup that fails for a removed flat changes nothing", () => {
 test("a flat that Undo brings back while it was looking is looked up again", async (t) => {
   const page = await visit(t, { hold: true });
   await page.add("Turmstr. 21, 10559 Berlin");
+  await page.press(/data-id="kreuzberg"/); // the flat is opened from its tab while it is looked up
+  await page.press(/data-id="added-1"/);
   await page.press(/Remove this flat/);
   await page.release();
   await page.press(/data-action="undo"/);
