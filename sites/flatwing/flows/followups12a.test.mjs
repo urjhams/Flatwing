@@ -112,10 +112,10 @@ test("houses older than 30 days are deleted when the cache is read or asked whet
 });
 
 // No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
-test("the start screen says under the address box how long looked-up houses are kept", LIMIT, () => {
-  const html = startView(createState());
-  const said = /Looked-up houses are kept in this browser for 30 days\./;
+test("how long looked-up houses are kept is said at Start over, not under the address box", LIMIT, () => {
+  const html = startView({ ...createState(), kept: true });
+  const said = /deleted on your first visit after 30 days\./;
   assert.match(html.replace(/<[^>]*>/g, " "), said);
-  assert.doesNotMatch(html, /Start over/, "a fresh start has no such button, so no sentence names it");
-  assert.ok(html.indexOf('id="q"') < html.search(said) && html.search(said) < html.indexOf('id="key-line"'));
+  assert.doesNotMatch(startView(createState()), /30 days|Start over/, "a fresh start has no such button, so no sentence names it");
+  assert.ok(html.indexOf('id="key-line"') < html.search(said));
 });

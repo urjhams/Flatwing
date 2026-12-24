@@ -41,6 +41,9 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;b
 /* wide screens: the sheet becomes a floating panel */
 @media(min-width:860px){#sheet{left:20px;right:auto;top:20px;bottom:20px;width:410px;height:auto;border-radius:36px;transform:translateX(var(--x,-470px))}body.work #sheet{--x:0px}#grab{height:16px;visibility:hidden}.page{overflow-y:auto;touch-action:auto}#top{left:450px;right:20px;top:20px}#isle{left:calc(50% + 215px);top:20px}.land #isle,.fly #isle{left:50%;top:22px}
 #land{padding:0 max(7vw,48px);background:linear-gradient(90deg,#050a1fe6,#050a1f8c 44%,#050a1f00 70%)}.brand{margin-top:34px;font-size:23px}.tries{margin-bottom:auto}h1{font-size:clamp(56px,5.6vw,84px);max-width:9.4em}#land p{font-size:21px;margin:18px 0 28px}.bar{width:min(560px,46vw);height:66px;border-radius:33px}.ib,.go{height:52px;min-width:52px;border-radius:26px}.menu{left:max(7vw,48px);bottom:auto;top:calc(50% + 150px)}#tries{width:min(560px,46vw)}}
+/* a status under the box lifts the start's text onto the lit house: on a phone the night comes up behind it, from above the
+   heading down. A border image takes no room and adds no scroll */
+@media(max-width:859px){#land:has([role=status]) h1{border-image:linear-gradient(#050a1f00,#050a1fcc 72px) fill 0//88px 100vw 100vh}}
 @media(min-width:860px) and (max-width:1100px){.bar,#tries{width:480px}}@media(max-width:350px){.seg button{min-width:0;padding:0 10px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
 

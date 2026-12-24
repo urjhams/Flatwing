@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { elsewhere, lookupAddress } from "../js/berlin.js";
 import { addText, createState, dropWaiting, open } from "../js/ui/store.js";
+import { readFileSync } from "node:fs";
+import { startView } from "../js/ui/views/start.js";
 
 const LIMIT = { timeout: 5000 };
 const NOWHERE = async () => ({ features: [] });
@@ -80,4 +82,25 @@ test("Go again with a floor for an address that is still looked up gives that fl
   const added = again.flats.filter((f) => !f.sample);
   assert.equal(added.length, 1);
   assert.equal(added[0].fix?.floor, 3);
+});
+
+const words = (html) => html.replace(/<[^>]*>/g, " ");
+
+// No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
+test("one sentence at Start over says it forgets the houses, and when they go without it", LIMIT, () => {
+  const note = /Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after 30 days\./;
+  const kept = startView({ ...createState(), kept: true });
+  assert.match(words(kept), note);
+  assert.ok(kept.indexOf('data-action="restart"') < kept.search(note), "at the button");
+  assert.doesNotMatch(words(startView(createState())), /30 days/, "nothing kept, nothing said");
+});
+
+// BH-022
+test("on a phone, a status at the box brings a shade of the night behind the start's text", LIMIT, () => {
+  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, "");
+  const rule = /@media\(max-width:859px\)\{#land:has\(\[role=status\]\) h1\{border-image:linear-gradient\(#050a1f00,#050a1f([0-9a-f]{2}) (\d+)px\) fill 0\/\/(\d+)px 100vw 100vh\}\}/.exec(css);
+  assert.ok(rule, "the shade");
+  const [, alpha, fade, above] = rule;
+  assert.ok(parseInt(alpha, 16) / 255 >= 0.75, "dark enough for a lit window behind the text");
+  assert.ok(+fade <= +above, "solid before the heading begins");
 });

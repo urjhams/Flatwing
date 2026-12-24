@@ -159,7 +159,7 @@ test("after a reload the start offers Start over while the browser holds looked-
   const store = storage();
   await kept.write("near", "1-2", { centre: AT, date: "2026-12-24", rows: [] }, { store });
   const page = await visit(t, { up: true }, { caches: store });
-  assert.match(page.shown(), /Start over also forgets the houses looked up in this browser\./);
+  assert.match(page.shown(), /Start over forgets the houses looked up in this browser;/);
   await page.press(/data-action="restart".*Start over/);
   assert.equal(store.entries.size, 0);
   assert.doesNotMatch(page.shown(), /Start over/);
