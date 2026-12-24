@@ -15,6 +15,9 @@ export function costOf({ rent, size, facts }) {
 const partsOf = (flat) => (!flat.sample && flat.text && fieldsOf(flat).warm !== undefined ? [] : costOf(flat));
 const placesOf = (flat) => ({ ...PLACES[flat.id], cost: partsOf(flat) });
 
+/** ms from the ask for a flight until the house of an added flat must be in the picture. Else the flat map shows until the landing. */
+export const PATIENCE = 6000;
+
 /**
  * A sample has its house in the world. An added flat has one when the register gave its ground (flat.city.house, from
  * js/world/near.js). Until then, and where there is none, the page keeps its flat picture: why() says the reason.
@@ -28,6 +31,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
   const told = new Map(); // and the floor plan of each flat
   let cityView = false; // All flats shows the city
   let shapes = null, register = null, off = false, trips = 0; // js/world/houses.js and near.js; no 3D in this browser; flights asked for
+  let late = null, timer = null, lost = false; // the added flat whose house is not in the picture in time, its limit, and the graphics card is gone
   const houses = new Map(), broken = new Set(); // of added flats: { ground, floor, house }, and the ones the world could not build
 
   /** The house of an added flat for the world, with the flat on the floor the listing gives or that was typed with the address. */
@@ -38,7 +42,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     return houses.get(flat.id).house;
   }
   /**
-   * Why this flat is not in 3D now, or null when it is: "address" no single house yet, "soon" on its way, "webgl" no 3D in
+   * Why this flat is not in 3D now, or null when it is: "address" no single house yet, "soon" on its way (also in a flight
+   * that takes too long), "webgl" no 3D in
    * this browser, "late", "failed" or "none" from the register (near.js), "floors" no number of floors, "broken" not built.
    */
   function why(flat) {
@@ -50,13 +55,29 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     if (!read.value) return read.why ?? "failed";
     if (!read.value.ground) return "floors";
     if (broken.has(flat.id)) return "broken";
-    return ready ? null : "soon";
+    return ready && !lost && late !== flat.id ? null : "soon";
   }
+  /** Slow machines are in the night or in the haze for long (index.js): at the limit the flat map takes over until the landing. */
+  function waitFor(flat, trip) {
+    endWait();
+    if (flat.sample) return;
+    timer = setTimeout(() => {
+      if (trip !== trips || world.shows?.(flat.id)) return;
+      late = flat.id; apply(); onChange();
+    }, PATIENCE);
+    timer?.unref?.(); // in node a flight that never ends keeps no test waiting
+  }
+  function endWait() { clearTimeout(timer); late = null; }
   function fly(flat) {
     const trip = ++trips;
+    waitFor(flat, trip);
     Promise.resolve(world.flyTo(flat.sample ? flat.id : { id: flat.id, name: flat.name, house: houseOf(flat) })).then((landed) => {
-      if (landed || trip !== trips || flat.sample) return; // there, or another flight took over
-      broken.add(flat.id); apply(); onChange();
+      if (trip !== trips) return; // another flight took over
+      const waited = late !== null;
+      endWait();
+      if (flat.sample || (landed && !waited)) return;
+      if (!landed) broken.add(flat.id);
+      apply(); onChange();
     });
     at = flat.id; layer = null;
     // The house and 150 m around it fly at once. The houses out to 300 m are asked for now and grow when they are there.
@@ -76,7 +97,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     const open = state.flats.find((f) => f.id === state.at);
     const flat = open && !why(open) ? open : null;
     canvas.hidden = !ready || Boolean(open && !flat);
-    if (state.at === null && (at !== null || cityView)) { trips++; world.home(); at = layer = null; cityView = false; }
+    if (state.at === null && (at !== null || cityView)) { trips++; endWait(); world.home(); at = layer = null; cityView = false; }
     const corrected = flat && !flat.sample && houses.has(flat.id) && houses.get(flat.id).house !== houseOf(flat);
     if (flat && (flat.id !== at || corrected)) fly(flat);
     else if (flat && cityView) world.look("house"); // back from All flats
@@ -112,6 +133,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     async start(first) {
       state = first;
       if (!canvas) return;
+      for (const [name, gone] of [["webglcontextlost", true], ["webglcontextrestored", false]]) canvas.addEventListener?.(name, () => { lost = gone; apply(); onChange(); });
       try {
         const [{ mountWorld }, ...loaded] = await Promise.all([load(), import("../world/houses.js"), import("../world/near.js")]);
         [shapes, register] = loaded;

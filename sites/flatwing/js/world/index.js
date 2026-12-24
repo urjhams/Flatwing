@@ -454,6 +454,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     look, widen, faster: () => camera.faster(),
     /** False when the picture stands still: it is there, no flight, view, haze, sun or bar is on its way. The start page still swings a little. */
     get busy() { return !dead && !broken && (!at || camera.busy || spreading(at) || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
+    /** True when the house of this flat can be seen: it is in the picture and the haze is open. */
+    shows(flat) { return !!at && at.house.id === idOf(flat) && camera.state.haze < 0.5; },
     /** The height of the panel on a phone, in pixels: the picture moves into the free part. */
     setSheet(pixels) { sheet = pixels; if (at && view !== "land") camera.refit(target()); },
     /** The hour in the layer "sun", 6.6 to 17.8. */
