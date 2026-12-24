@@ -129,3 +129,12 @@ Security and tests pass on the last head; correctness asks for the first item.
 ## Continuous integration
 
 - `.github/workflows/test.yml` runs only `sites/flatwing/tests/*.test.mjs` for the page, so the tests under `flows/` never run there. The file is outside what was delegated: Quân's to change, or to delegate.
+
+## Follow-ups to the page (pull request 14), lows of its last review round (24 December)
+
+- "Hauptstraße 5, 20095 Berlin" (a postcode outside Berlin's range with the word Berlin) is no longer refused, but the register is never asked and the page says it cannot find an address.
+- A pending bare address that the visitor has left is removed without a word when the register fails.
+- "Büro: Alsterufer 3" and "20354 Hamburg" above "2 Zimmer in Berlin Mitte", with no Berlin address in the text, still refuses the flat as Hamburg.
+- On a phone, with the relay's refusal standing, the heading "What the city knows" rests at the notice's top edge with its lower half faded.
+- The address rules are patterns over free text. Four review rounds each found another case; more exist. A list of German towns, or asking the register first and refusing only on its answer, would end this.
+- The official check's real model request was not repeated on the deployed commit: the test runs of 24 December had used up the free questions of this connection. Run it once after 01:00.
