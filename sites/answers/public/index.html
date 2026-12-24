@@ -39,6 +39,24 @@
       <p class="how">Sie bekommen eine private Adresse. Damit können Sie die Karte jederzeit ändern oder löschen.</p>
     </div>
   </main>
+  <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+    <h2 id="assistant-heading">Fragen Sie nach einer Antwortkarte</h2>
+    <p class="en" lang="en">Ask about an answer card</p>
+    <p>Der Assistent sagt Ihnen, was auf der Antwortkarte zu einer Inseratsnummer und einem Code steht. Er erstellt, ändert und löscht keine Karte.</p>
+    <p class="en" lang="en">The assistant says what the answer card for a listing number and a code holds. It makes, changes and deletes no card.</p>
+    <p>Ihre Nachrichten und die Daten dieser Seite gehen an den KI-Anbieter (LLM), den Sie in den Einstellungen unten wählen. Was sich nicht rückgängig machen lässt, bestätigen Sie vorher.</p>
+    <p class="en" lang="en">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
+    <p id="assistant-status" role="status">Der Assistent wird verbunden. Bleibt diese Zeile stehen, konnte er nicht geladen werden. Die Karte oben geht trotzdem.</p>
+    <div id="agent-app">
+      <div data-ns-slot="header"></div>
+      <div class="assistant-panels">
+        <div data-ns-slot="chat"></div>
+        <div data-ns-slot="agents"></div>
+      </div>
+      <div data-ns-slot="settings"></div>
+    </div>
+  </section>
   <script type="module" src="page.js"></script>
+  <script type="module" src="site.js"></script>
 </body>
 </html>
