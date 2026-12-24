@@ -294,6 +294,7 @@ function mapOf(flat) {
   const reach = Math.max(others.length ? 80 : 40, ...local.flat(2).map((metres) => Math.abs(metres) * 1.8));
   return mapSvg(flat.name, reach, others.map((ring) => shape("near", "#8b97b3", ring)).join("") + local.map((ring) => shape("own", "#ffb52e", ring)).join(""), [
     flat.address.label.split(",")[0],
+    ...(world.why(flat) === "soon" ? [NO_3D.soon] : []), // the flight takes long: this map stands in until the house does
     others.length ? "With the houses around it, north is up." : "Only this house is in the data: no neighbours, no streets.",
     `Berlin city register of buildings (ALKIS), read ${day(date)}`,
   ]);

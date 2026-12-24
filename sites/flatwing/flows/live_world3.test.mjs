@@ -1,0 +1,230 @@
+// An added address never leaves the visitor with an empty 3D area. The flight starts at the night city and waits inside the
+// haze until the house is built, and its clock goes on by at most 250 ms per frame: a machine that needs a second for a
+// frame is in the dark for most of a minute (seen in Chrome with software rendering, 24 December 2026). When the house is
+// not in the picture some seconds after the flight was asked for, the flat map stands there and says that the 3D is on its way.
+//
+//   js/world/index.js       shows(flat): the house of this flat can be seen
+//   js/ui/world_bridge.js   PATIENCE, and why(flat), which says "soon" again until the landing
+//   js/ui/dom.js            the sentence under the flat map
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { PATIENCE, createBridge } from "../js/ui/world_bridge.js";
+import { addText, createState, found, learned, open, openPanel } from "../js/ui/store.js";
+import { NO_3D } from "../js/ui/views/flat.js";
+import { page as link } from "../agents/page_link.js";
+import { houseFrom } from "../js/world/houses.js";
+import { buildingsAt } from "../js/world/near.js";
+import { ANSWERS, registerOf, within } from "../js/world/tests/answers.mjs";
+import { mountWorld, openPage, openWorld } from "../js/world/tests/stage.mjs";
+
+const LIMIT = { timeout: 60_000 };
+const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout }; // the stage has a clock of its own
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const FIGURE = await within(buildingsAt(ANSWERS.kreuzberg.at, registerOf(ANSWERS.kreuzberg).get));
+const ADDRESS = { id: "a1", label: "Oranienstraße 25, 10999 Kreuzberg", at: ANSWERS.kreuzberg.at };
+const placed = (state) => { const next = addText(state, "Oranienstraße 25, 10999 Berlin"); return found(next, next.flats.at(-1).id, [ADDRESS]); };
+const told = (state) => learned(state, state.flats.at(-1).id, { house: FIGURE }, false);
+
+/** The bridge with the real world on the stage. frame: how long this machine needs for one picture, in ms. */
+async function onStage(t, { reduced = false } = {}) {
+  const page = openPage({ reduced }), changes = [];
+  t.after(() => Object.assign(globalThis, real));
+  page.canvas.hidden = true;
+  let state = createState(), world;
+  const mount = (...all) => (world = mountWorld(...all));
+  const bridge = createBridge({ canvas: page.canvas, meta: {}, onLabels: () => {}, onChange: () => changes.push(1), load: async () => ({ mountWorld: mount }) });
+  await within(bridge.start(state));
+  await page.until(() => !page.canvas.hidden);
+  await page.play(3000);
+  t.after(() => world.dispose());
+  return { page, bridge, changes, world, why: () => bridge.why(state.flats.at(-1)), go(change) { state = change(state); bridge.update(state); } };
+}
+
+/* The real world */
+
+// BH-002, BH-024
+test("a machine that needs a second for each picture: the flat map stands there until the house does, then the 3D comes back", LIMIT, async (t) => {
+  const { page, world, changes, go, why } = await onStage(t);
+  go((s) => told(placed(s)));
+  const id = "added-1", from = page.now, seen = [];
+  assert.deepEqual([page.canvas.hidden, why()], [false, null], "the flight starts as always");
+  for (let i = 0; i < 400 && (!seen.length || world.busy || page.canvas.hidden); i++) {
+    await page.frame(1000);
+    seen.push({ ms: page.now - from, map: page.canvas.hidden, house: world.shows(id), why: why() });
+  }
+  const dark = seen.filter((s) => !s.house);
+  assert.ok(dark.length > 12, `premise: the house takes long here, ${dark.length} pictures`);
+  assert.deepEqual(dark.filter((s) => s.ms > PATIENCE && !s.map), [], "no empty picture after the limit");
+  assert.ok(seen.every((s) => (s.why === "soon") === s.map), "the page can say so");
+  assert.deepEqual([seen.at(-1).map, seen.at(-1).house, why()], [false, true, null], "it arrives");
+  assert.equal(changes.length, 3, "ready, the map, the 3D");
+});
+
+// BH-002
+test("a machine that keeps up never shows the flat map during the flight", LIMIT, async (t) => {
+  const { page, world, changes, go } = await onStage(t);
+  go((s) => told(placed(s)));
+  let hidden = 0;
+  for (let i = 0; i < 600; i++) { await page.frame(1000 / 60 * 2); hidden += page.canvas.hidden; }
+  assert.deepEqual([hidden, world.shows("added-1"), changes.length], [0, true, 1]);
+});
+
+test("the world says whose house can be seen: not in the haze, and not the one before", LIMIT, async (t) => {
+  t.after(() => Object.assign(globalThis, real));
+  const { page, world } = await openWorld([{ id: "kreuzberg", name: "K" }]);
+  assert.equal(world.shows("kreuzberg"), false, "the first picture comes out of the haze");
+  await page.play(3000);
+  assert.deepEqual([world.shows("kreuzberg"), world.shows("added-1")], [true, false]);
+  const flat = { id: "added-1", name: "A", house: houseFrom({ ...FIGURE.value.ground, id: "added-1", later: true }) };
+  const landed = world.flyTo(flat);
+  await page.play(2900); // the haze is closed, the old house still stands
+  assert.deepEqual([world.shows("kreuzberg"), world.shows(flat)], [false, false]);
+  await page.play(7000);
+  assert.equal(await within(landed), true);
+  assert.deepEqual([world.shows("kreuzberg"), world.shows(flat), world.shows("added-1")], [false, true, true]);
+  world.dispose();
+});
+
+/* The bridge, against a stand-in world whose flights end when the test says so */
+async function setUp(t) {
+  const timers = new Map(), calls = [], flights = [], heard = {}, changes = [];
+  let ids = 0;
+  Object.assign(globalThis, { setTimeout: (f, ms) => { timers.set(++ids, { f, ms }); return ids; }, clearTimeout: (id) => timers.delete(id) });
+  t.after(() => Object.assign(globalThis, real));
+  const canvas = { hidden: true, addEventListener: (name, f) => { heard[name] = f; } };
+  let shown = false, state = createState();
+  const load = async () => ({ mountWorld: (_, { onReady }) => {
+    queueMicrotask(() => onReady({}));
+    return new Proxy({}, { get: (_, name) => (...args) => {
+      calls.push([name, ...args]);
+      return name === "shows" ? shown : name === "flyTo" ? new Promise((done) => flights.push(done)) : true;
+    } });
+  } });
+  const bridge = createBridge({ canvas, meta: {}, load, onChange: () => changes.push(1) });
+  await within(bridge.start(state), 5000);
+  const soon = () => new Promise(setImmediate);
+  await soon();
+  return {
+    canvas, changes, flights, heard, soon,
+    of: (name) => calls.filter(([n]) => n === name).map(([, ...args]) => args),
+    why: (at = -1) => bridge.why(state.flats.at(at)),
+    show(value) { shown = value; },
+    waits: () => [...timers.values()].map(({ ms }) => ms),
+    async limit() { const due = [...timers.values()]; timers.clear(); for (const { f } of due) f(); await soon(); },
+    async go(change) { state = change(state); bridge.update(state); await soon(); },
+    async land(i, landed = true) { flights[i](landed); await soon(); },
+  };
+}
+
+// BH-024
+test("at the limit the canvas goes when the house cannot be seen, and stays when it can", LIMIT, async (t) => {
+  const page = await setUp(t);
+  await page.go((s) => told(placed(s)));
+  assert.deepEqual([page.waits(), page.canvas.hidden], [[PATIENCE], false]);
+  await page.limit();
+  assert.deepEqual([page.canvas.hidden, page.why(), page.changes.length], [true, "soon", 2]);
+  await page.go((s) => ({ ...s }));
+  assert.deepEqual([page.canvas.hidden, page.of("flyTo").length], [true, 1], "a redraw does not fly again");
+  await page.land(0);
+  assert.deepEqual([page.canvas.hidden, page.why(), page.changes.length, page.of("flyTo").length], [false, null, 3, 1]);
+
+  const seen = await setUp(t);
+  seen.show(true);
+  await seen.go((s) => told(placed(s)));
+  await seen.limit();
+  await seen.land(0);
+  assert.deepEqual([seen.canvas.hidden, seen.why(), seen.changes.length], [false, null, 1]);
+});
+
+test("a flight that lands in time ends the wait, a sample has none, and nothing late comes from a flight that is over", LIMIT, async (t) => {
+  const page = await setUp(t);
+  await page.go((s) => told(placed(s)));
+  await page.land(0);
+  assert.deepEqual([page.waits(), page.why()], [[], null]);
+  await page.go((s) => open(s, "kreuzberg"));
+  assert.deepEqual(page.waits(), []);
+
+  await page.go((s) => open(s, "added-1"));
+  await page.limit();
+  assert.equal(page.why(), "soon");
+  await page.go((s) => open(s, "kreuzberg"));
+  assert.deepEqual([page.canvas.hidden, page.why()], [false, null], "a sample has the canvas, and the next flight a new wait");
+  await page.go((s) => open(s, "added-1"));
+  await page.go((s) => open(s, null));
+  assert.deepEqual([page.waits(), page.canvas.hidden], [[], false], "the start page has its night city");
+  await page.land(2, false);
+  assert.equal(page.why(), null);
+});
+
+test("a house that cannot be built after the limit is said to be that, and an open layer comes back with the 3D", LIMIT, async (t) => {
+  const page = await setUp(t);
+  await page.go((s) => told(placed(s)));
+  await page.limit();
+  await page.land(0, false);
+  assert.deepEqual([page.canvas.hidden, page.why()], [true, "broken"]);
+
+  const layer = await setUp(t);
+  await layer.go((s) => openPanel(told(placed(s)), "sun"));
+  await layer.limit();
+  await layer.land(0);
+  assert.equal(layer.of("showLayer").at(-1)[0], "sun");
+});
+
+// BH-024
+test("the browser takes the graphics card away: the flat map stands there until it gives it back", LIMIT, async (t) => {
+  const page = await setUp(t);
+  await page.go((s) => told(placed(s)));
+  await page.land(0);
+  page.heard.webglcontextlost();
+  assert.deepEqual([page.canvas.hidden, page.why()], [true, "soon"]);
+  page.heard.webglcontextrestored();
+  assert.deepEqual([page.canvas.hidden, page.why(), page.changes.length], [false, null, 3]);
+});
+
+/* The running page */
+const WORLD = `export function mountWorld(canvas, options) {
+  queueMicrotask(() => options.onReady({}));
+  return new Proxy({}, { get: (_, name) => () => (name === "shows" ? false : name === "flyTo" ? new Promise((done) => { globalThis.slowWorld.land = done; }) : true) });
+}`;
+registerHooks({
+  resolve: (specifier, context, next) => (specifier === "../world/index.js" && context.parentURL.includes("/world_bridge.js")
+    ? { url: `data:text/javascript,${encodeURIComponent(WORLD)}`, shortCircuit: true }
+    : next(specifier, context)),
+});
+const POINT = { geometry: { type: "Point", coordinates: ANSWERS.kreuzberg.at }, properties: { adressid: "o25", str_name: "Oranienstraße", hnr: 25, plz: "10999", ort_name: "Kreuzberg", plr_nr: "02300314" } };
+
+// BH-024
+test("in the running page the flat map says in one sentence that the 3D is on its way, and stops saying it at the landing", LIMIT, async (t) => {
+  const slow = (globalThis.slowWorld = {}), limits = [], made = {}, listeners = {};
+  const element = () => ({ innerHTML: "", textContent: "", value: "", style: {}, classList: { add() {}, remove() {} }, focus() {}, setAttribute() {}, querySelector: () => null });
+  const get = (id) => (made[id] ||= element());
+  get("c").hidden = true;
+  const document = { body: { className: "", appendChild() {} }, activeElement: null, getElementById: get, querySelector: () => ({ content: "" }), createElement: element, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const fetch = async (url) => {
+    const u = String(url), answer = u.includes("propertyName=geom,aog,bezgfk") ? ANSWERS.kreuzberg : { features: u.includes("adressen_berlin") ? [POINT] : [], journeys: [], areas: {}, berlin: {}, groups: [] };
+    return { ok: true, status: 200, json: async () => answer };
+  };
+  const setTimeout = (f, ms, ...more) => (ms === PATIENCE ? limits.push(f) : real.setTimeout(f, ms, ...more));
+  for (const [name, value] of Object.entries({ document, fetch, setTimeout })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  const until = async (what) => { for (let i = 0; !what(); i++) { assert.ok(i < 1000, "it never happened"); await new Promise((done) => real.setTimeout(done, 5)); } };
+  await import("../js/ui/dom.js?slow");
+  await until(() => !get("c").hidden);
+  get("q").value = "Oranienstraße 25, 10999 Berlin";
+  listeners.submit({ target: {}, preventDefault() {} });
+  await until(() => slow.land && !link.get().flats.at(-1).asking);
+  assert.equal(limits.length, 1);
+  limits[0]();
+  const map = () => words(get("sky").innerHTML);
+  assert.equal(get("c").hidden, true);
+  assert.match(get("sky").innerHTML, /class="own"/, "the flat map");
+  assert.equal(map().split(NO_3D.soon).length, 2, map());
+  assert.match(map(), /Berlin city register of buildings \(ALKIS\), read/, "with its source");
+  slow.land(true);
+  await until(() => !get("c").hidden);
+  assert.ok(!map().includes(NO_3D.soon));
+});
