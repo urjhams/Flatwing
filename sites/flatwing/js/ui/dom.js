@@ -212,6 +212,8 @@ function paintFree() {
   // Written only when it changes: the slot is a live region, and each letter typed comes here. What was written is
   // kept: the browser's own reading of the slot differs from it, and writing again would fold what the visitor opened.
   if (slot && (slot.written !== html || !slot.innerHTML)) slot.innerHTML = slot.written = html;
+  const words = $("free-words");
+  if (words) words.textContent = offered === null ? "" : `Your words: “${offered}”`;
   paintGo();
 }
 /** What is in the box now: the line and the label stand for it, or go. */

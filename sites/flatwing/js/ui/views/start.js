@@ -6,10 +6,12 @@ import { icon } from "./icons.js";
 const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false">${go}</form>`;
 // What stands at the box before the visitor's first question goes to the free assistant (dom.js fills it).
 const FREE = `<div class="free" id="free-ask" aria-live="polite"></div>`;
+// The box shows one line and the free send control is wide: the whole sentence stands here before it is sent.
+const WORDS = `<p class="asked" id="free-words" aria-hidden="true"></p>`;
 // The start screen asks for one thing, and says so above the box.
-export const START_BOX = `<label class="ask" for="q">Berlin street and house number</label>` + box("", "e.g. Karl-Marx-Allee 90", `<button class="go" id="go">Paste</button>`) + FREE;
+export const START_BOX = `<label class="ask" for="q">Berlin street and house number</label>` + box("", "e.g. Karl-Marx-Allee 90", `<button class="go" id="go">Paste</button>`) + WORDS + FREE;
 const ENOUGH = "That is enough. Add the listing text for rent and checks. Portal links cannot be opened.";
-export const DOCK_BOX = FREE + box(
+export const DOCK_BOX = FREE + WORDS + box(
   `<button type="button" class="ib" data-action="list" aria-label="What matters to you">${icon("sliders")}</button>`,
   "Can I bring my cat?",
   `<button class="go i" id="go" aria-label="Send">${icon("up")}</button>`,

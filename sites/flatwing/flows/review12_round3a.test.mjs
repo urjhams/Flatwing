@@ -264,3 +264,17 @@ test("the notice says where the question goes, that it is free and that a count 
   assert.match(fold, /salted hash of their internet address, kept for one day/);
   assert.match(fold, /With your own key they go to that key's provider instead\./);
 });
+
+const LONG = "Is this a good street for a child who walks to school alone?";
+
+test("while the send control is the free one, the whole question stands in the page, and goes with the control", LIMIT, async (t) => {
+  for (const box of [START_BOX, DOCK_BOX]) assert.equal(box.match(/id="free-words"/g)?.length, 1);
+  assert.ok(DOCK_BOX.indexOf("free-words") < DOCK_BOX.indexOf("<form"), "above the box at the bottom, not behind it");
+  const page = await visit(t);
+  await page.type(LONG);
+  assert.equal(page.byId("free-words").textContent, `Your words: “${LONG}”`);
+  await page.type("");
+  assert.equal(page.byId("free-words").textContent, "");
+  assert.match(declared(".asked:empty"), /display:none/);
+  assert.match(declared(".asked"), /font-size:17px/);
+});
