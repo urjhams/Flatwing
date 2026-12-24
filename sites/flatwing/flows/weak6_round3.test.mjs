@@ -158,3 +158,16 @@ test("the two rents the sign compares are headline figures in ink, their sources
   assert.ok(+/font-size:([\d.]+)px/.exec(rule)?.[1] >= 17, rule);
   assert.match(rule, /color:var\(--ink\)/);
 });
+
+// No behavior in BEHAVIORS.md fits: that a flat number is not cut at its hyphen is a look of the taste board.
+test("flat numbers in the consent card and the rows do not break across lines", LIMIT, async (t) => {
+  const reply = held();
+  const page = await asksPets(t, { ask: ({ domain }) => reply.reply.then(() => UNITS[domain]) });
+  assert.match(page.html(), /<p class="sent out">Flats <span class="ref">WS-101,<\/span> <span class="ref">WS-102:<\/span> Are pets allowed\?<\/p>/);
+  assert.match(lanes(page.html()).kreuzberg.inside, /<span class="ref">WS-101,<\/span>/);
+  await page.click("all-send");
+  assert.match(lanes(page.html()).kreuzberg.inside, /<span class="ref">WS-101\.\.\.<\/span>/);
+  assert.match(css, /\.ref\{white-space:nowrap\}/);
+  reply.release();
+  await soon();
+});

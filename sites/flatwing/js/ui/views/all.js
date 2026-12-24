@@ -30,10 +30,13 @@ export function meant(typed) {
 
 const words = (fact, value) => QUESTIONS.find(([id]) => id === fact)?.[3][value] ?? (fact === "floor" ? `Floor ${value}` : value);
 
-function card({ domain, name, sentence }, sending) {
+/** A flat number stays on one line: the word that holds it does not break at its hyphen. */
+const unbroken = (text, refs) => text.split(/(\s+)/).map((word) => (refs.some((ref) => word.includes(ref)) ? `<span class="ref">${esc(word)}</span>` : esc(word))).join("");
+
+function card({ domain, name, sentence, refs }, sending) {
   const leave = sending?.includes(domain) ? `<p role="status">Asking ${esc(name)}...</p>`
     : `<button class="pill" data-action="all-decline" data-id="${esc(domain)}">Do not send</button>`;
-  return `<p><b>Ask ${esc(name)}?</b></p><p class="sent out">${esc(sentence)}</p>${leave}`;
+  return `<p><b>Ask ${esc(name)}?</b></p><p class="sent out">${unbroken(sentence, refs)}</p>${leave}`;
 }
 
 const COUNTS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
@@ -77,7 +80,7 @@ function lane(state, flat) {
   const messaged = flown && !got && !unknown && flat.ref && !state.all.declined?.includes(flat.ref);
   const air = flown?.to[flat.id] || messaged ? flight(flown, state.flats, flat, !to) : { classes: "", style: "" };
   const open = (rest) => `<section class="lane${unknown ? " no" : ""}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
-  const line = (text) => `<div class="src said" style="grid-column:1/-1">${esc(text)}</div>`;
+  const line = (text, refs = []) => `<div class="src said" style="grid-column:1/-1">${unbroken(text, refs)}</div>`;
   const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) ? " Last place." : ""}</p>` : "";
   const answer = got ? `${line([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? line(got.note) : ""}${gone}` : "";
   // An answered flat's row is the answer itself, with its source. While its bird flies, the way stays above it.
@@ -92,7 +95,7 @@ function lane(state, flat) {
   const message = flown ? "A message to copy is ready below." : "It gets a message to copy.";
   const next = !to ? [why, message].filter(Boolean).join(" ")
     : sending?.includes(to.domain) ? `Being asked with flat number ${flat.ref}...` : `Asked at the company's site with flat number ${flat.ref}, once you agree.`;
-  return open(`${head}${gone}${line(next)}`);
+  return open(`${head}${gone}${line(next, to ? [flat.ref] : [])}`);
 }
 
 /** How many flats are asked where, once the visitor agrees: one consent for each company stays. */

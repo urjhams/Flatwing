@@ -110,7 +110,7 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, an a
   assert.ok(buttons(page.html()).some((b) => b.text === "Do not send"), "a company can still be left out");
   const button = page.html().indexOf('data-action="all-send"');
   for (const said of ["Flats WS-101, WS-102: Are pets allowed?", "If you agree, 2 flats are asked at Lindenhof Homes. 1 flat gets a message to copy."]) {
-    const at = page.html().indexOf(said);
+    const at = page.html().replace(/<span class="ref">([^<]*)<\/span>/g, "$1").indexOf(said);
     assert.ok(at >= 0 && at < button, `what is sent is above the button: ${said}`);
   }
   assert.ok(page.html().lastIndexOf("</section>") < button, "the button is under the rows");
