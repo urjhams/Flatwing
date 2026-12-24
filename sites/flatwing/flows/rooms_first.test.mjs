@@ -241,12 +241,12 @@ test("an added address has House and City, and says that there is no city pictur
   assert.equal(app.switchHidden(), false);
   assert.deepEqual(app.tabs(), TWO);
   await app.press("look", "city");
-  assert.equal(app.said(), "The 3D views are there for the sample flats only, so far.");
+  assert.equal(app.said(), "The city's register has no building at this address, so there is no 3D view of it.");
   assert.equal(app.pressed(), "house", "nothing moved, so nothing says it did");
 
   await (await app.plan())(reading());
   assert.deepEqual(app.tabs(), ALL);
   await app.press("look", "flat");
-  assert.equal(app.said(), "The 3D views are there for the sample flats only, so far.");
+  assert.equal(app.said(), "The city's register has no building at this address, so there is no 3D view of it.");
   assert.equal(app.pressed(), "house");
 });
