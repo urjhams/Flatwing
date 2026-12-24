@@ -5,7 +5,7 @@ import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
 import { sunOf } from "../sun.js";
-import { BERLIN_ONLY } from "../berlin.js";
+import { BERLIN_ONLY, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
 import { withListing } from "./samples.js";
@@ -158,12 +158,11 @@ function cut(text) {
 }
 
 // A line goes to the city's register only when it reads like a street: a name, a phone number or a budget does not.
-const STREET = /(?:str\.|straße|strasse|weg|allee|platz|damm|ufer|chaussee|ring|park|hof|steig|stieg|pfad|zeile|markt|linden|gasse|brücke|promenade|tor|graben|heide|berg|aue|stern|hain|feld|see|winkel|höhe|blick|garten|kamp|horst|grund|bogen|gang|busch|wald|insel)(?!\p{L})|^(?:Avenue|Am|An|Alt|Auf|Im|In|Unter|Zum|Zur|Hinter|Vor|Bei|Straße)[\s-]/iu;
 // Without such an ending, only a short name in capitals that was typed by itself.
 const NAME = /^\p{Lu}[\p{L}.-]*(?:[\s-](?:\p{Lu}[\p{L}.-]*|der|den|am|an|zu|zum|von)){0,3}$/u;
 // A person or a sum of money, however much the rest looks like a street.
 const NOT_A_STREET = /(?<![\p{L}-])(?:herrn?|frau|budget)(?![\p{L}-])/iu;
-const streetLike = ({ street, plz }, typed) => !NOT_A_STREET.test(street) && !/[,:;@€]|\d{3}|\d\s+\d/.test(street) && street.split(" ").length <= 6 && Boolean(plz || STREET.test(street) || (typed && NAME.test(street)));
+const streetLike = ({ street, plz }, typed) => !NOT_A_STREET.test(street) && !/[,:;@€]|\d{3}|\d\s+\d/.test(street) && street.split(" ").length <= 6 && Boolean(plz || STREET_WORD.test(street) || (typed && NAME.test(street)));
 
 export function addText(state, text) {
   const long = text.length > LIMIT;
@@ -209,6 +208,9 @@ export function addText(state, text) {
     facts: cost ? { monthly_eur: { value: cost } } : {},
     open: [GENUINE],
   };
+  // The same address again while it is still looked up, after leaving the start: that flat is waited for, not added twice.
+  const pending = !listed && state.flats.find((f) => f.looking && !f.text && f.query === flat.query && String(f.coords) === String(flat.coords));
+  if (pending) return show(state, { ...everywhere(state, pending.id, (f) => [{ ...f, ...(flat.fix && { fix: flat.fix }) }]), ...(pending.matches ? { at: pending.id, panel: null, waiting: null } : { waiting: pending.id }) });
   // A listing has something to show at once. A bare address or a pin waits for the register, and the screen stays.
   const view = listed || !flat.looking ? { at: flat.id, panel: null, waiting: null } : { waiting: flat.id };
   return step(state, { flats: [...state.flats, flat], next: state.next + 1, ...view, notice: long ? CUT : missing }, flat.id);
@@ -265,13 +267,15 @@ export function found(state, flatId, matches) {
 }
 
 /**
- * The register could not be asked. A flat the visitor still waits for is not added, and the page says why.
- * Any other flat stops looking and says why itself.
+ * The register could not be asked. A flat the visitor still waits for is not added, and the page says why. A bare
+ * address the visitor went away from is not kept either. Any other flat stops looking and says why itself.
  */
 export const failed = (state, flatId) => {
-  if (!state.flats.some((f) => f.id === flatId)) return state;
+  const asked = state.flats.find((f) => f.id === flatId);
+  if (!asked) return state;
   // retry true: the box still holds what was typed, so "Try again" sends it once more.
   if (state.waiting === flatId) return looked(state, { ...without(state, flatId), waiting: null, notice: OFFLINE, retry: true });
+  if (!asked.text && state.at !== flatId) return looked(state, without(state, flatId));
   return looked(state, everywhere(state, flatId, ({ looking, ...flat }) => [{ ...flat, offline: true }]));
 };
 

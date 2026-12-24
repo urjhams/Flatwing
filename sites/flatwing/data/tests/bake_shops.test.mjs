@@ -1,4 +1,5 @@
 // The one-off bake of Berlin's supermarkets and grocery shops from OpenStreetMap (scripts/bake_shops.mjs).
+// Asked for by SPEC.md section 6 (shops from OpenStreetMap, baked, contributors credited).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bake, QUERY } from "../../scripts/bake_shops.mjs";
@@ -9,6 +10,7 @@ const ANSWER = { elements: [
   { type: "relation", tags: { shop: "supermarket", name: "No place" } },
 ] };
 
+// BH-003: every fact with a source. The list carries its date and its credit (SPEC.md section 8, data sources).
 test("the bake asks once, keeps name, kind and place only, and writes the date and the credit", async () => {
   const asked = [];
   const out = await bake(async (url, options) => {

@@ -235,6 +235,7 @@ test("the moon on All flats before any flight turns the start night to day, so t
 
 /* The favicon */
 
+// No behavior in BEHAVIORS.md fits: the mark in the browser's tab is part of the look (D-001).
 test("the page has its own mark as its favicon, from its own folder", () => {
   assert.match(index, /<link rel="icon" href="favicon\.svg" type="image\/svg\+xml">/);
   const file = new URL("../favicon.svg", import.meta.url);
