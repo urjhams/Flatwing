@@ -392,9 +392,12 @@ const SAID = {
 };
 
 // A company answers about pets in its own words. A card's "cats: yes" agrees with words that refuse nothing, and
-// its "no cats" with words that start with a no. Words that cannot be told apart this way are said to differ.
+// its "no cats" with a bare refusal. Words that cannot be told apart this way are said to differ.
+const PETS = "(?:cats?|pets?|animals?|Katzen|Haustiere|Tiere)";
+const NOT_ALLOWED = `(?:no ${PETS}(?: (?:are )?(?:allowed|permitted))?|keine ${PETS}(?: (?:erlaubt|gestattet))?|${PETS} (?:are )?not (?:allowed|permitted))`;
+const REFUSAL = new RegExp(`^\\s*(?:(?:no|nein)(?:[,.]?\\s*(?:sorry|leider(?: nicht)?))?|(?:(?:no|nein)[,.]\\s*)?${NOT_ALLOWED})[\\s.!]*$`, "i");
 const agrees = (key, words, value) => key === "cats" && !SAID[key][words]
-  && (value === "yes" ? !/\b(no|not|nein|kein\w*|nicht|never|only|nur)\b/i.test(words) : /^\s*(no|nein|keine)\b/i.test(words));
+  && (value === "yes" ? !/\b(no|not|nein|kein\w*|nicht|never|only|nur)\b/i.test(words) : REFUSAL.test(words));
 
 /** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
 function outranked(flat, key, fact, value) {

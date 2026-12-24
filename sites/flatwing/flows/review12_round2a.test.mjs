@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { elsewhere } from "../js/berlin.js";
-import { addText, createState } from "../js/ui/store.js";
+import { addText, cardSaid, createState, siteSaid } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5000 };
 const HOUSE = { geometry: { type: "Point", coordinates: [393000, 5819000] }, properties: { adressid: "k90", str_name: "Karl-Marx-Allee", hnr: 90, plz: "10243", ort_name: "Friedrichshain", plr_nr: "02100101" } };
@@ -78,4 +78,17 @@ test("a silent register keeps the typed address, says so and offers Try again, w
   assert.ok(page.asked.length > once, "the register was asked again");
   assert.match(page.pages.innerHTML, /data-id="added-2" aria-current="true"/);
   assert.equal(page.q.value, "");
+});
+
+// BH-012
+test("a site's sentence that only begins like a no does not agree with a card's no cats; a bare refusal does", () => {
+  const said = (words) => {
+    const site = siteSaid(createState(), "kreuzberg", "pets", { answer: { fact: "pets", value: words, source: "site", by: "Sample company", date: "2026-12-20" } });
+    assert.equal(site.flats[0].got?.pets?.value, words, "the site's words stand");
+    return cardSaid(site, "kreuzberg", { known: true, answers: { cats: "no" }, as_of: "2026-12-23" }, "2026-12-24").said;
+  };
+  for (const words of ["No problem, cats are welcome", "No worries, you may bring your cat", "Kein Problem, Katzen sind erlaubt", "Keine Sorge, Katzen sind willkommen", "No objection to cats", "No, but one cat is fine"])
+    assert.match(said(words) ?? "", /The card says: no cats\./, words);
+  for (const words of ["No", "no.", "Nein", "No, sorry", "Nein, leider nicht.", "No cats", "No pets allowed.", "Keine Katzen", "Keine Haustiere erlaubt", "Cats are not allowed", "No, cats are not allowed."])
+    assert.equal(said(words), null, words);
 });
