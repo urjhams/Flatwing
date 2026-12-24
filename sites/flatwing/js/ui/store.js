@@ -393,13 +393,18 @@ const SAID = {
   offer: { yes: "still on offer", no: "not on offer" }, heat: { yes: "the heating works", no: "the heating does not work" },
 };
 
-// A company answers about pets in its own words. A card's "cats: yes" agrees with words that refuse nothing, and
-// its "no cats" with a bare refusal. Words that cannot be told apart this way are said to differ.
-const PETS = "(?:cats?|pets?|animals?|Katzen|Haustiere|Tiere)";
-const NOT_ALLOWED = `(?:no ${PETS}(?: (?:are )?(?:allowed|permitted))?|keine ${PETS}(?: (?:erlaubt|gestattet))?|${PETS} (?:are )?not (?:allowed|permitted))`;
+// A company answers about pets in its own words. A card's "cats: yes" agrees only with words that allow them and
+// refuse nothing, its "no cats" only with a bare refusal. Words that cannot be told apart this way are said to differ.
+const PETS = "(?:cats?|pets?|animals?|Katzen?|Haustiere?|Haustierhaltung|Tiere|Tierhaltung)";
+const BANNED = "(?:forbidden|prohibited|banned|verboten|untersagt)";
+const NOT_ALLOWED = `(?:no ${PETS}(?: (?:are )?(?:allowed|permitted))?|keine ${PETS}(?: (?:erlaubt|gestattet))?|${PETS} (?:(?:are|is|sind|ist) )?(?:(?:not|nicht) (?:allowed|permitted|erlaubt|gestattet)|${BANNED}))`;
 const REFUSAL = new RegExp(`^\\s*(?:(?:no|nein)(?:[,.]?\\s*(?:sorry|leider(?: nicht)?))?|(?:(?:no|nein)[,.]\\s*)?${NOT_ALLOWED})[\\s.!]*$`, "i");
+const REFUSING = new RegExp(`\\b(?:no|not|nein|kein\\w*|nicht|never|only|nur|${BANNED})\\b|n['’]t\\b`, "i");
+const PET = new RegExp(`\\b${PETS}\\b`, "i");
+const ALLOWING = /\b(?:allowed|permitted|welcome|fine|ok|okay|erlaubt|gestattet|willkommen|may (?:bring|keep))\b/i;
+const allows = (words) => !REFUSING.test(words) && (/^\s*(?:yes|ja)[\s.!]*$/i.test(words) || (PET.test(words) && ALLOWING.test(words)));
 const agrees = (key, words, value) => key === "cats" && !SAID[key][words]
-  && (value === "yes" ? !/\b(no|not|nein|kein\w*|nicht|never|only|nur)\b/i.test(words) : REFUSAL.test(words));
+  && (value === "yes" ? allows(words) : REFUSAL.test(words));
 
 /** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
 function outranked(flat, key, fact, value) {
