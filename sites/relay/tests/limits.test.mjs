@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/worker.js';
+import { CALLS_A_DAY, BYTES_A_DAY, EVERYBODY } from '../src/limits.js';
 
 const LIMIT = { timeout: 5000 };
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -49,11 +50,18 @@ function env(DB = d1(), failure) {
   return e;
 }
 
-const ask = (e, ip = IP, content = 'Hello') => worker.fetch(new Request('https://relay.example/v1/chat/completions', {
+const bodyOf = (content) => JSON.stringify({ model: MODEL, messages: [{ role: 'user', content }], stream: true });
+const send = (e, ip, body) => worker.fetch(new Request('https://relay.example/v1/chat/completions', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
-  body: JSON.stringify({ model: MODEL, messages: [{ role: 'user', content }], stream: true }),
+  body,
 }), e);
+const ask = (e, ip = IP, content = 'Hello') => send(e, ip, bodyOf(content));
+// A body of exactly so many bytes, and one address for each number.
+const sized = (bytes) => bodyOf('a'.repeat(bytes - bodyOf('').length));
+const address = (i) => `10.0.${Math.floor(i / 256)}.${i % 256}`;
+const addressRows = (e) => e.DB.rows('hits').filter((r) => r.who !== EVERYBODY);
+const dayRow = (e) => e.DB.rows('hits').find((r) => r.who === EVERYBODY);
 
 async function refusal(response, status, sentence) {
   assert.equal(response.status, status);
@@ -85,7 +93,8 @@ test('the next UTC day passes again, and the old rows are gone', LIMIT, async (t
   await refusal(await ask(e), 429, SAY.address);
   t.mock.timers.setTime(Date.parse('2026-12-25T00:00:00Z'));
   assert.equal((await ask(e)).status, 200);
-  assert.deepEqual(e.DB.rows('hits').map((r) => [r.day, r.n]), [['2026-12-25', 1]]);
+  assert.deepEqual(addressRows(e).map((r) => [r.day, r.n]), [['2026-12-25', 1]]);
+  assert.deepEqual(e.DB.rows('hits').map((r) => r.day), ['2026-12-25', '2026-12-25']);
   assert.deepEqual(e.DB.rows('salts').map((r) => r.day), ['2026-12-25']);
 });
 
@@ -108,16 +117,16 @@ test('only a salted hash of the address and a count are stored, and the salt cha
   clock(t);
   const e = env();
   await ask(e, IP, 'a private question');
-  const [hit] = e.DB.rows('hits');
-  assert.deepEqual(Object.keys(hit), ['day', 'who', 'n']);
+  const [hit] = addressRows(e);
+  assert.deepEqual(Object.keys(hit), ['day', 'who', 'n', 'bytes']);
   assert.match(hit.who, /^[0-9a-f]{64}$/);
   assert.doesNotMatch(JSON.stringify([e.DB.rows('hits'), e.DB.rows('salts')]), /203\.0\.113|private/);
   const other = env();
   await ask(other);
-  assert.notEqual(other.DB.rows('hits')[0].who, hit.who, 'the hash has no salt');
+  assert.notEqual(addressRows(other)[0].who, hit.who, 'the hash has no salt');
   t.mock.timers.setTime(NOW + DAY);
   await ask(e);
-  assert.notEqual(e.DB.rows('hits')[0].who, hit.who, 'the same hash on the next day');
+  assert.notEqual(addressRows(e)[0].who, hit.who, 'the same hash on the next day');
 });
 
 test('a database that fails or is missing refuses the call and nothing reaches Workers AI', LIMIT, async () => {
@@ -138,4 +147,68 @@ test('Workers AI errors 3036 and 3040 give the used-up sentence', LIMIT, async (
   ]) {
     await refusal(await ask(env(d1(), new Error(message))), 429, SAY.usedUp);
   }
+});
+
+test('the limits of the whole relay are 240 calls and 4,000,000 bytes a day, under a key no hash can equal', LIMIT, () => {
+  assert.equal(CALLS_A_DAY, 240);
+  assert.equal(BYTES_A_DAY, 4_000_000);
+  assert.doesNotMatch(EVERYBODY, /^[0-9a-f]{64}$/);
+});
+
+test('call 241 of a day, each from another address, is 429 and does not reach Workers AI; the next day passes', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  for (let i = 0; i < 240; i++) assert.equal((await ask(e, address(i))).status, 200, `call ${i + 1}`);
+  await refusal(await ask(e, address(240)), 429, SAY.usedUp);
+  await refusal(await ask(e, address(241)), 429, SAY.usedUp);
+  assert.equal(e.ran, 240);
+  assert.equal(dayRow(e).n, 240, 'a refused call is not counted');
+  t.mock.timers.setTime(NOW + DAY);
+  assert.equal((await ask(e, address(240))).status, 200);
+  assert.deepEqual([dayRow(e).day, dayRow(e).n, dayRow(e).bytes], ['2026-12-25', 1, sized(dayRow(e).bytes).length]);
+  assert.equal(e.DB.rows('hits').filter((r) => r.day !== '2026-12-25').length, 0, 'old days are gone');
+});
+
+test('the call that would pass 4,000,000 bytes in a day is refused, one that just fits is not', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  for (let i = 0; i < 124; i++) assert.equal((await send(e, address(i), sized(32_000))).status, 200, `call ${i + 1}`);
+  assert.equal((await send(e, address(124), sized(31_000))).status, 200);
+  await refusal(await send(e, address(125), sized(1_001)), 429, SAY.usedUp);
+  assert.equal(e.ran, 125);
+  assert.deepEqual([dayRow(e).n, dayRow(e).bytes], [125, 3_999_000], 'a refused call adds nothing');
+  assert.equal((await send(e, address(126), sized(1_000))).status, 200);
+  assert.equal(dayRow(e).bytes, 4_000_000);
+  await refusal(await ask(e, address(127)), 429, SAY.usedUp);
+  assert.equal(e.ran, 126);
+  t.mock.timers.setTime(NOW + DAY);
+  assert.equal((await send(e, address(127), sized(32_000))).status, 200);
+});
+
+test('the bytes counted are bytes, not letters', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  const body = bodyOf('Grüße');
+  await send(e, IP, body);
+  assert.equal(dayRow(e).bytes, Buffer.byteLength(body));
+});
+
+test('calls over the limit of their address take nothing from the day of everybody', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  await useUp(e, IP);
+  for (let i = 0; i < 5; i++) await refusal(await ask(e), 429, SAY.address);
+  assert.equal(dayRow(e).n, 60);
+  assert.equal((await ask(e, IP2)).status, 200);
+});
+
+test('a database that fails only at the count of the whole day refuses the call', LIMIT, async (t) => {
+  clock(t);
+  const DB = d1();
+  const e = env({ ...DB, prepare: (query) => {
+    if (/bytes/.test(query)) throw new Error('D1_ERROR');
+    return DB.prepare(query);
+  } });
+  await refusal(await ask(e), 503, SAY.failed);
+  assert.equal(e.ran, 0);
 });

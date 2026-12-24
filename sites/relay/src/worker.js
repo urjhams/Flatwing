@@ -3,11 +3,11 @@
 // is one plain sentence as text/plain, which the chat shows as written. The browser's Authorization header
 // is never read, and nothing of a request is logged.
 
-import { overLimit } from './limits.js';
+import { overDay, overLimit } from './limits.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answers for
 const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
-const MAX_BYTES = 100_000;
+const MAX_BYTES = 32_000; // twice the 16,000 characters a site's call may have (SPEC.md section 8)
 const MAX_MESSAGES = 40;
 const SAY = {
   address: "You have used today's free questions from this connection. The rest of the page works without them. They are back tomorrow, or you can use your own AI key.",
@@ -26,7 +26,7 @@ const refuse = (status, sentence) => new Response(sentence, {
   headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
 });
 
-// The body as text, or null when it is over the limit. No more than that is read.
+// The body as text with its size in bytes, or null when it is over the limit. No more than that is read.
 async function bodyText(request) {
   const decoder = new TextDecoder();
   let text = '';
@@ -36,7 +36,7 @@ async function bodyText(request) {
     if (bytes > MAX_BYTES) return null;
     text += decoder.decode(part, { stream: true });
   }
-  return text + decoder.decode();
+  return { text: text + decoder.decode(), bytes };
 }
 
 // Workers AI's stream as OpenAI chunks. Chunks with choices pass. The older shape { response, tool_calls }
@@ -90,10 +90,10 @@ function openAiStream(stream) {
 }
 
 async function chat(request, env) {
-  const text = await bodyText(request);
-  if (text === null) return refuse(413, SAY.request);
+  const read = await bodyText(request);
+  if (read === null) return refuse(413, SAY.request);
   let body;
-  try { body = JSON.parse(text); } catch { return refuse(400, SAY.request); }
+  try { body = JSON.parse(read.text); } catch { return refuse(400, SAY.request); }
   const { model, messages, tools } = body ?? {};
   if (!Array.isArray(messages) || !messages.length || messages.length > MAX_MESSAGES) return refuse(400, SAY.request);
   if (model !== MODEL) return refuse(400, SAY.model);
@@ -101,6 +101,7 @@ async function chat(request, env) {
   // A call that cannot be counted is not made.
   try {
     if (await overLimit(request, env.DB)) return refuse(429, SAY.address);
+    if (await overDay(env.DB, read.bytes)) return refuse(429, SAY.usedUp);
   } catch {
     return refuse(503, SAY.failed);
   }

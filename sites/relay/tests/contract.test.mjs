@@ -175,15 +175,15 @@ test('a body that cannot be used is refused before Workers AI is called', LIMIT,
   assert.equal((await ask(e, { messages: many(40) })).status, 200);
 });
 
-test('a body over 100,000 bytes is refused with 413', LIMIT, async () => {
+test('a body over 32,000 bytes is refused with 413', LIMIT, async () => {
   const e = env();
   const body = (length) => {
     const empty = JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: '' }] }).length;
     return JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: 'a'.repeat(length - empty) }] });
   };
-  await refusal(await post(e, body(100_001)), 413, SAY.bad);
+  await refusal(await post(e, body(32_001)), 413, SAY.bad);
   assert.equal(e.calls.length, 0);
-  assert.equal((await post(e, body(100_000))).status, 200);
+  assert.equal((await post(e, body(32_000))).status, 200);
 });
 
 test('another Workers AI failure is a plain 502, without the provider\'s text', LIMIT, async () => {
