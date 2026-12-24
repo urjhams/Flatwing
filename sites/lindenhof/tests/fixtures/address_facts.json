@@ -1,0 +1,36 @@
+{
+  "address": "Erfundene Straße 1, 10000 Berlin",
+  "noise": {
+    "value": {
+      "quiet": 1,
+      "loud": 2
+    },
+    "source": "Sample source, noise",
+    "date": "2022"
+  },
+  "kitas": {
+    "value": 3,
+    "source": "Sample source, kitas",
+    "date": null,
+    "reason": "date not known"
+  },
+  "school": {
+    "value": {
+      "name": "Sample school"
+    },
+    "source": "Sample source, school",
+    "date": "2026/27"
+  },
+  "transport": {
+    "value": {
+      "minutes": 4
+    },
+    "source": "Sample source, transport",
+    "date": "2026-12-22"
+  },
+  "safety": {
+    "value": null,
+    "source": "Sample source, safety",
+    "reason": "the source did not answer in time"
+  }
+}
