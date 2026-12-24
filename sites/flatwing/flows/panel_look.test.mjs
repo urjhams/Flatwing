@@ -112,9 +112,9 @@ test("every opened panel of an added address gives the source and date, or why t
     kids: [/7 Kitas/, /Sample Kita register, 2026-12-01/, /433 m/, /Sample catchments, 2026\/27/],
     safety: [/464/, /Sample police table, 2025/],
     money: [/900 €/, /The warm rent of the listing, date not known/],
-    sun: [/No figure: Flatwing does not work out the sun for an added address yet\./],
-    food: [/No figure: Flatwing has no shop source for an added address yet\./],
-    green: [/No figure: Flatwing has no park source for an added address yet\./],
+    sun: [/No figure yet\. Nothing here is guessed\./],
+    food: [/No figure yet\. Nothing here is guessed\./],
+    green: [/No figure yet\. Nothing here is guessed\./],
   };
   for (const [id, expected] of Object.entries(rows)) for (const what of expected) assert.match(panel(state, id), what, id);
   assert.match(panel(added(FOUND()), "money"), /No figure: it needs a warm rent, or the cold rent, the size and the heating, from a listing\./);

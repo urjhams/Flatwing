@@ -40,6 +40,8 @@ function headline(state, flat, check) {
   const month = flat.facts.monthly_eur?.value;
   const others = state.flats.filter((f) => f.id !== flat.id && !isOut(f) && f.facts.monthly_eur);
   const cheapest = month !== undefined && others.length > 0 && others.every((f) => f.facts.monthly_eur.value > month);
+  // Without the city's two walls there is nothing the bedroom's side would choose between.
+  if (flat.city?.noise && flat.city.noise.value == null) return "The city has no night noise figure for this house.";
   return cheapest ? "The cheapest. But where is the bedroom?" : "So where is the bedroom?";
 }
 
