@@ -406,7 +406,10 @@ function render() {
   else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
   else if (held?.id === "all") $("all")?.focus();
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus();
-  if (flat) reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
+  if (flat) {
+    reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
+    keepWhole();
+  }
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
 }
 
@@ -416,6 +419,12 @@ const first = () => ranking(state).find((r) => !r.out)?.id;
 const OPEN_TAB = '.tabs [aria-current="true"]';
 const reveal = (selector, options) => $("pages").querySelector?.(selector)?.scrollIntoView?.(options);
 const offline = () => globalThis.navigator?.onLine === false;
+// The strip rests only at the start of a tab (page.css), which can leave the opened one cut at the right edge: then
+// that one is rested at the start.
+function keepWhole() {
+  const tab = $("pages").querySelector?.(OPEN_TAB);
+  if (tab?.getBoundingClientRect?.().right > tab?.parentElement?.getBoundingClientRect().right) reveal(OPEN_TAB, { inline: "start", block: "nearest" });
+}
 
 const update = (next) => {
   if (next === state) return;

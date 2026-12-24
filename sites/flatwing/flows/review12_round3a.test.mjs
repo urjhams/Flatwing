@@ -278,3 +278,33 @@ test("while the send control is the free one, the whole question stands in the p
   assert.match(declared(".asked:empty"), /display:none/);
   assert.match(declared(".asked"), /font-size:17px/);
 });
+
+// No behavior in BEHAVIORS.md fits: it is a look ("nothing overlaps or cuts off").
+test("the strip of flat tabs comes to rest at the start of a tab, clear of All, also at its end", () => {
+  const strip = declared(".tabs");
+  assert.match(strip, /scroll-snap-type:x mandatory/);
+  assert.match(declared(".tabs button:not(.all)"), /scroll-snap-align:start/);
+  // All ends 90 px from the strip's left edge and the first tab rests at 114 px. The snap has to rest a tab there.
+  const padding = Number(/scroll-padding-left:(\d+)px/.exec(strip)?.[1]);
+  const margin = Number(/scroll-margin-left:(\d+)px/.exec(declared(".tabs button"))[1]);
+  assert.equal(padding + margin, 114);
+  assert.match(declared(".tabs::after"), /content:"";flex:none;width:calc\(100% - \d+px\)/, "room behind the last tab, so that it too can rest at the start");
+  // The tab before ends 7 px short of the resting one: the edge beside All is solid up to there, so nothing of it shows.
+  const solid = Number(/var\(--sheet\) (\d+)%,transparent\) right\/24px/.exec(declared(".tabs .all::before"))?.[1]);
+  assert.ok(solid / 100 * 24 >= 17, `${solid}% of 24 px`);
+});
+
+test("an opened tab that the snap left cut at the right edge is rested at the start of the strip", LIMIT, async (t) => {
+  const page = await visit(t);
+  const box = (right) => () => ({ right });
+  const calls = [];
+  let right = 419;
+  const tab = { parentElement: { getBoundingClientRect: box(390) }, getBoundingClientRect: () => ({ right }), scrollIntoView: (options) => calls.push(options.inline) };
+  page.byId("pages").querySelector = (selector) => (selector === '.tabs [aria-current="true"]' ? tab : null);
+  await page.fire("click", element("button", 'data-action="open" data-id="marzahn"'));
+  assert.deepEqual(calls, ["nearest", "start"]);
+  calls.length = 0;
+  right = 374;
+  await page.fire("click", element("button", 'data-action="open" data-id="kreuzberg"'));
+  assert.deepEqual(calls, ["nearest"], "a tab that is whole stays where it is");
+});
