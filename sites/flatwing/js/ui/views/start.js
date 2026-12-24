@@ -6,10 +6,12 @@ import { icon } from "./icons.js";
 const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false">${go}</form>`;
 // What stands at the box before the visitor's first question goes to the free assistant (dom.js fills it).
 const FREE = `<div class="free" id="free-ask" aria-live="polite"></div>`;
+// The box shows one line and the free send control is wide: the whole sentence stands here before it is sent.
+const WORDS = `<p class="asked" id="free-words" aria-hidden="true"></p>`;
 // The start screen asks for one thing, and says so above the box.
-export const START_BOX = `<label class="ask" for="q">Berlin street and house number</label>` + box("", "e.g. Karl-Marx-Allee 90", `<button class="go" id="go">Paste</button>`) + FREE;
+export const START_BOX = `<label class="ask" for="q">Berlin street and house number</label>` + box("", "e.g. Karl-Marx-Allee 90", `<button class="go" id="go">Paste</button>`) + WORDS + FREE;
 const ENOUGH = "That is enough. Add the listing text for rent and checks. Portal links cannot be opened.";
-export const DOCK_BOX = FREE + box(
+export const DOCK_BOX = FREE + WORDS + box(
   `<button type="button" class="ib" data-action="list" aria-label="What matters to you">${icon("sliders")}</button>`,
   "Can I bring my cat?",
   `<button class="go i" id="go" aria-label="Send">${icon("up")}</button>`,
@@ -21,14 +23,14 @@ export const ASK_FREE = "Ask the free assistant";
 const WHERE_TO = "Your question and the facts of the flats on this page go to a free AI model on Cloudflare through Flatwing's relay.";
 // What the relay keeps (sites/relay/src/limits.js, branch lane/relay): counts, per day.
 const KEPT = "a count per day, in total and for each caller under a salted hash of their internet address, kept for one day";
-export const FREE_OFFER = `<p>${WHERE_TO} Nothing is stored there except ${KEPT}. With your own key they go to that key's provider instead.</p>`;
+export const FREE_OFFER = `<p>${WHERE_TO} The relay keeps a count.</p><details><summary>What is stored</summary><div>Nothing is stored there except ${KEPT}. With your own key they go to that key's provider instead.</div></details>`;
 /** The line for the later questions of a visit. */
 export const FREE_AGAIN = `<p>${WHERE_TO}</p>`;
 
 /** The free relay's refusal, as written, and a key field right there, with the marks of the one above (BH-019). */
 export const refusedView = (sentence) => `<p>${esc(sentence)}</p><p>Everything that needs no AI still works.</p>
-<form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="free-model">Model name, optional</label><input id="free-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
-<p>With your key, your questions and the facts of your flats go to the company the key is from.</p>`;
+<details id="free-key-line"><summary>Use your own AI key</summary><form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="free-model">Model name, optional</label><input id="free-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
+<p>With your key, your questions and the facts of your flats go to the company the key is from.</p></details>`;
 
 /** What happens with what was typed, right under the box: it is looked up, or why it gave no flat. */
 function status({ waiting, notice, retry }) {

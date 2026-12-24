@@ -209,8 +209,11 @@ function paintGo() {
 function paintFree() {
   const slot = $("free-ask");
   const html = refused !== null ? refusedView(refused) : offered === null ? "" : agreed ? FREE_AGAIN : FREE_OFFER;
-  // Written only when it changes: the slot is a live region, and each letter typed comes here.
-  if (slot && slot.innerHTML !== html) slot.innerHTML = html;
+  // Written only when it changes: the slot is a live region, and each letter typed comes here. What was written is
+  // kept: the browser's own reading of the slot differs from it, and writing again would fold what the visitor opened.
+  if (slot && (slot.written !== html || !slot.innerHTML)) slot.innerHTML = slot.written = html;
+  const words = $("free-words");
+  if (words) words.textContent = offered === null ? "" : `Your words: “${offered}”`;
   paintGo();
 }
 /** What is in the box now: the line and the label stand for it, or go. */
@@ -228,6 +231,7 @@ function offer(question) {
 AssistantMount.onRefused = (sentence) => {
   refused = sentence;
   paintFree();
+  reveal(".tabs", { block: "start" }); // the press brought the chat into view, which stands above the flat's tabs
 };
 
 // The start screen has its own question box; every other screen has it at the bottom of the sheet.
@@ -354,6 +358,7 @@ function render() {
   const question = $("all")?.value; // and while the question for all flats is typed
   const picked = ["group", "activity", "free-key", "free-model"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
   const own = { open: $("key-line")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open key line and a key that is being typed
+  const unfolded = $("free-key-line")?.open; // the key fields at a refusal
   const read = $("ns-msgs")?.scrollTop; // how far the answers were read
   document.body.className = land ? "night land" : "work";
   document.querySelector('meta[name="theme-color"]').content = land ? "#050a1f" : "#e9edf3";
@@ -375,6 +380,7 @@ function render() {
   if (read) $("ns-msgs").scrollTop = read;
   if (question && $("all")) $("all").value = question;
   paintFree(); // the start screen's box is new
+  if (unfolded) $("free-key-line").open = true;
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
   const flat = state.flats.find((f) => f.id === state.at);
   paintSky(); // behind the sheet
@@ -401,7 +407,10 @@ function render() {
   else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
   else if (held?.id === "all") $("all")?.focus();
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus();
-  if (flat) reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
+  if (flat) {
+    reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
+    keepWhole();
+  }
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
 }
 
@@ -411,6 +420,12 @@ const first = () => ranking(state).find((r) => !r.out)?.id;
 const OPEN_TAB = '.tabs [aria-current="true"]';
 const reveal = (selector, options) => $("pages").querySelector?.(selector)?.scrollIntoView?.(options);
 const offline = () => globalThis.navigator?.onLine === false;
+// The strip rests only at the start of a tab (page.css), which can leave the opened one cut at the right edge: then
+// that one is rested at the start.
+function keepWhole() {
+  const tab = $("pages").querySelector?.(OPEN_TAB);
+  if (tab?.getBoundingClientRect?.().right > tab?.parentElement?.getBoundingClientRect().right) reveal(OPEN_TAB, { inline: "start", block: "nearest" });
+}
 
 const update = (next) => {
   if (next === state) return;
@@ -447,6 +462,9 @@ function askTheCity() {
 
 // What the box held when the flat that is waited for was sent.
 let sent = "";
+// The address of the flat that was waited for when the register did not answer. An agent's action puts nothing into
+// the box, so "Try again" takes it from here.
+let lost = "";
 /** The register answered: the box is cleared only when a flat was added from what still stands in it. */
 function answered(flatId, next) {
   if (state.waiting !== flatId) return keepTyping(next);
@@ -465,8 +483,12 @@ async function lookUp(flat) {
     answered(flat.id, found(state, flat.id, matches));
   } catch {
     asking.delete(flat.id);
-    const next = failed(state, flat.id);
+    const waited = state.waiting === flat.id;
+    let next = failed(state, flat.id);
     if (next === state) return; // removed while the register was answering
+    if (waited) lost = flat.query ?? "";
+    // A map link from an agent left nothing that could be sent again.
+    if (waited && !lost && !$("q").value.trim()) next = { ...next, retry: null };
     answered(flat.id, next);
     say(OFFLINE);
   }
@@ -783,8 +805,9 @@ document.addEventListener("submit", async (event) => {
   if (event.target?.id === "free-key-form") return saveKey("free");
   const box = $("q");
   if (box.value.trim()) {
-    const text = pasted !== null && oneLine(pasted) === box.value ? pasted : box.value;
     const shown = offered;
+    // A pasted listing gets its lines back. A question the page showed on one line goes as it was shown.
+    const text = pasted !== null && shown !== box.value && oneLine(pasted) === box.value ? pasted : box.value;
     offer(null);
     if (AssistantMount.keyed && isQuestion(state, text)) return askAssistant(text);
     // Words the page has not shown the line for are not sent: the line comes first.
@@ -832,6 +855,7 @@ document.addEventListener("click", (event) => {
   else if (action === "choose") update(choose(state, id));
   else if (action === "retry") {
     if (state.retry !== true) $("q").value = state.retry;
+    else if (!$("q").value.trim()) $("q").value = lost;
     add($("q").value);
   }
   else if (action === "home") update(open(state, null)); // the start screen; the flats stay
