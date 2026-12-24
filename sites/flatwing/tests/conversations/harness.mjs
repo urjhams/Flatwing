@@ -257,7 +257,14 @@ export async function playCase(testCase, llm, { kit, trace, model, maxMs = MAX_M
         total: JSON.stringify({ messages, tools }).length,
       });
       const signal = request.signal ? AbortSignal.any([request.signal, stop.signal]) : stop.signal;
-      const reply = await llm.chat({ ...request, signal });
+      let reply;
+      try {
+        reply = await llm.chat({ ...request, signal });
+      } catch (error) {
+        // The router or the model failed, not a rule: run.mjs then says that it could not run.
+        if (!signal.aborted) record.modelError = String(error?.message ?? error);
+        throw error;
+      }
       for (const call of reply.toolCalls ?? []) {
         let args = call.function.arguments;
         try { args = JSON.parse(args || "{}"); } catch { /* kept as text */ }

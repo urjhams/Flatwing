@@ -1,7 +1,8 @@
 // The lead runs this by hand, never the suite: it plays the conversations against a real model.
 //   node sites/flatwing/tests/conversations/run.mjs --base <url ending in /v1> --model <name>
 //        [--runs 3] [--only <id>] [--key-env <name of an environment variable that holds a key>] [--out <file.json>]
-// Exit 0: the rule is met. 1: it is not. 2: it could not run, or the router refused with 401 or 429.
+// Exit 0: the rule is met. 1: it is not. 2: it could not run: bad arguments, a router that cannot be reached, or an
+// HTTP error of the model, such as 401, 429 or 503. It then stops at once.
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { CASES } from "./cases.mjs";
@@ -65,6 +66,10 @@ export async function main(argv, { env = process.env, print = console.log, clien
       save();
       if (record.httpStatus === 401 || record.httpStatus === 429) {
         print(`Stopped: the router answered ${record.httpStatus}, ${record.httpStatus === 401 ? "it did not accept the key" : "too many requests or the free amount is used up"}.`);
+        return 2;
+      }
+      if (record.modelError) {
+        print(hide(`Stopped: the model did not answer: ${record.modelError.replace(/\s+/g, " ").slice(0, 200)}`));
         return 2;
       }
     }

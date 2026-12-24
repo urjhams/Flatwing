@@ -341,6 +341,24 @@ test("the runner writes the record without the key, and exits by the rule", need
   assert.equal(JSON.parse(readFileSync(out, "utf8")).records.length, 1);
 });
 
+test("an unreachable router and an HTTP error of the model mean it could not run", needsKit, async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => (globalThis.fetch = real));
+  const ways = {
+    "fetch failed": async () => { throw new TypeError("fetch failed"); },
+    503: async () => new Response("down", { status: 503, headers: { "Content-Type": "text/plain" } }),
+  };
+  for (const [name, way] of Object.entries(ways)) {
+    let asked = 0;
+    globalThis.fetch = async () => (asked++, way());
+    const printed = [];
+    const code = await main(["--base", "http://localhost:1/v1", "--model", "m"], { print: (s) => printed.push(s) });
+    assert.equal(code, 2, `${name}: ${printed.slice(-3).join("\n")}`);
+    assert.equal(asked, 1, name);
+    assert.match(printed.at(-1), /^Stopped: the model did not answer/, name);
+  }
+});
+
 test("the runner stops at once on 401 and 429 and says which", needsKit, async (t) => {
   const real = globalThis.fetch;
   t.after(() => (globalThis.fetch = real));
