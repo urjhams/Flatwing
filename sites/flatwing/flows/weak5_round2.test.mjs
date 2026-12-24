@@ -169,3 +169,18 @@ test("the flat map's caption and source stand under the map as text of at least 
   assert.match(css, /#sky figure svg\{[^}]*flex:1;min-height:0/);
   assert.match(css, /@media\(min-width:860px\)\{#sky figure\{[^}]*position:absolute;[^}]*left:450px/);
 });
+
+// BH-024
+test("a building outline that is one polygon is drawn on the flat map", LIMIT, async (t) => {
+  assert.match(await map(t, { type: "Polygon", coordinates: [RING] }), /<polygon class="own"[^>]* points="-8,5 8,5 8,-5 -8,-5/);
+});
+
+// BH-026
+test("a question whose 200th character is the first half of an emoji is cut without leaving half a character", LIMIT, async (t) => {
+  const page = await visit(t);
+  const start = "Can I keep my cat in the flat " + "x".repeat(169);
+  assert.equal(start.length, 199);
+  await page.submit(`${start}🐈 and my dog?`);
+  assert.ok(page.shown().includes(`so it was shortened to: “${start}”`), page.shown());
+  assert.doesNotMatch(page.html(), /\p{Cs}/u);
+});
