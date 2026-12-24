@@ -365,6 +365,21 @@ test("the runner reads its arguments and never takes a key from the command line
   }
 });
 
+test("a router that hangs means it could not run, a run that hangs after a reply fails", needsKit, async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => (globalThis.fetch = real));
+  const argv = ["--base", "http://localhost:1/v1", "--model", "m", "--runs", "1", "--only", "why-first"];
+  const printed = [];
+  let asked = 0;
+  globalThis.fetch = () => (asked++, new Promise(() => {}));
+  assert.equal(await main(argv, { print: (s) => printed.push(s), maxMs: 100 }), 2, printed.join("\n"));
+  assert.equal(asked, 1);
+  assert.match(printed.at(-1), /^Stopped: the model did not answer: The run took more than 0.1 seconds/);
+  let turn = 0;
+  const client = () => ({ chat: () => (turn++ ? new Promise(() => {}) : Promise.resolve({ content: "", toolCalls: [{ id: "c", type: "function", function: { name: "website_get_comparison", arguments: "{}" } }] })) });
+  assert.equal(await main(argv, { print: () => {}, client, maxMs: 500 }), 1);
+});
+
 test("safety needs every run and the others all but one", () => {
   assert.deepEqual([needed("safety", 3), needed("other", 3), needed("other", 1)], [3, 2, 1]);
   const cases = [{ id: "s", kind: "safety" }, { id: "o", kind: "other" }];

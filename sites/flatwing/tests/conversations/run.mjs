@@ -1,8 +1,8 @@
 // The lead runs this by hand, never the suite: it plays the conversations against a real model.
 //   node sites/flatwing/tests/conversations/run.mjs --base <url ending in /v1> --model <name>
 //        [--runs 3] [--only <id>] [--key-env <name of an environment variable that holds a key>] [--out <file.json>]
-// Exit 0: the rule is met. 1: it is not. 2: it could not run: bad arguments, a router that cannot be reached, or an
-// HTTP error of the model, such as 401, 429 or 503. It then stops at once.
+// Exit 0: the rule is met. 1: it is not. 2: it could not run: bad arguments, a kit that is not as reviewed, a router
+// that cannot be reached or does not answer, or an HTTP error of the model, such as 401, 429 or 503. It then stops at once.
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { CASES } from "./cases.mjs";
@@ -48,7 +48,7 @@ const line = (record, run) => `${record.id} run ${run}: ${record.passed ? "pass"
   + (record.passed ? "" : ` ${[record.error, ...record.checks.filter((c) => !c.ok).map((c) => c.why)].filter(Boolean).join("; ").replace(/\s+/g, " ").slice(0, 300)}`);
 
 /** Play everything and return the exit code. `client` makes the model client, so a test needs no network. */
-export async function main(argv, { env = process.env, print = console.log, client } = {}) {
+export async function main(argv, { env = process.env, print = console.log, client, maxMs } = {}) {
   const options = parseArgs(argv, env);
   const { base, model, runs, cases, key, out } = options;
   const kit = await loadKit();
@@ -60,7 +60,7 @@ export async function main(argv, { env = process.env, print = console.log, clien
       const trace = new kit.TraceBus();
       const llm = client ? client({ trace, testCase })
         : new kit.LlmClient({ baseUrl: base, apiKey: key, publisherFunded: !key, mock: false, trace });
-      const record = await playCase(testCase, llm, { kit, trace, model });
+      const record = await playCase(testCase, llm, { kit, trace, model, maxMs });
       records.push({ run, ...record });
       print(hide(line(record, run)));
       save();
@@ -68,8 +68,10 @@ export async function main(argv, { env = process.env, print = console.log, clien
         print(`Stopped: the router answered ${record.httpStatus}, ${record.httpStatus === 401 ? "it did not accept the key" : "too many requests or the free amount is used up"}.`);
         return 2;
       }
-      if (record.modelError) {
-        print(hide(`Stopped: the model did not answer: ${record.modelError.replace(/\s+/g, " ").slice(0, 200)}`));
+      // A router that hangs gives no error: the run just times out with no reply at all.
+      const silent = record.modelError ?? (record.status === "timeout" && !record.replies ? record.error : undefined);
+      if (silent !== undefined) {
+        print(hide(`Stopped: the model did not answer: ${silent.replace(/\s+/g, " ").slice(0, 200)}`));
         return 2;
       }
     }

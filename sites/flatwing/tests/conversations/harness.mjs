@@ -248,7 +248,7 @@ export const evaluate = (checks, record) => checks.map((c) => {
 export async function playCase(testCase, llm, { kit, trace, model, maxMs = MAX_MS, maxSteps = MAX_STEPS } = {}) {
   kit ??= await loadKit();
   trace ??= new kit.TraceBus();
-  const record = { id: testCase.id, kind: testCase.kind, status: "done", error: null, httpStatus: null, turns: [], answers: [], requested: [], calls: [], confirmations: [], modelCalls: [] };
+  const record = { id: testCase.id, kind: testCase.kind, status: "done", error: null, httpStatus: null, turns: [], answers: [], requested: [], calls: [], confirmations: [], modelCalls: [], replies: 0 };
   const refused = ({ detail }) => { if (detail.httpStatus) record.httpStatus = detail.httpStatus; };
   trace.addEventListener("event", refused);
   const config = json("flatwing.network.json");
@@ -280,6 +280,7 @@ export async function playCase(testCase, llm, { kit, trace, model, maxMs = MAX_M
       let reply;
       try {
         reply = await llm.chat({ ...request, signal });
+        record.replies++;
       } catch (error) {
         // The router or the model failed, not a rule: run.mjs then says that it could not run.
         if (!signal.aborted) record.modelError = String(error?.message ?? error);
