@@ -4,12 +4,16 @@ import { icon } from "./icons.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
 const box = (left, placeholder, go) => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}<label class="vh" for="q">Link, address or listing text</label><input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go">${go}</form>`;
-export const START_BOX = box("", "Link, address or text", `<button class="go" id="go">Paste</button>`);
-export const DOCK_BOX = box(
+// What stands at the box before the visitor's first question goes to the free assistant (dom.js fills it).
+const FREE = `<div class="free" id="free-ask" aria-live="polite"></div>`;
+export const START_BOX = box("", "Link, address or text", `<button class="go" id="go">Paste</button>`) + FREE;
+export const DOCK_BOX = FREE + box(
   `<button type="button" class="ib" data-action="list" aria-label="What matters to you">${icon("sliders")}</button>`,
   "Can I bring my cat?",
   `<button class="go i" id="go" aria-label="Send">${icon("up")}</button>`,
 );
+
+export const FREE_OFFER = `<p>Your question goes to a free AI model.</p><button type="button" class="pill" data-action="free-send">Ask the free assistant</button>`;
 
 export function startView(state) {
   const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)}</small></button>`).join("");

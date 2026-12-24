@@ -179,9 +179,9 @@ test("a building outline that is one polygon is drawn on the flat map", LIMIT, a
 // BH-026
 test("a question whose 200th character is the first half of an emoji is cut without leaving half a character", LIMIT, async (t) => {
   const page = await visit(t);
-  const start = "Can I keep my cat in the flat " + "x".repeat(169);
+  const start = "Can I bring my cat? " + "x".repeat(179); // one offered question, so it stays in code
   assert.equal(start.length, 199);
-  await page.submit(`${start}🐈 and my dog?`);
+  await page.submit(`${start}🐈 and my dog.`);
   assert.ok(page.shown().includes(`so it was shortened to: “${start}”`), page.shown());
   assert.doesNotMatch(page.html(), /\p{Cs}/u);
 });

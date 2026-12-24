@@ -14,7 +14,7 @@ import { fitView } from "./views/fit.js";
 import { flatView } from "./views/flat.js";
 import { esc } from "./views/html.js";
 import { listView } from "./views/list.js";
-import { DOCK_BOX, START_BOX, startView } from "./views/start.js";
+import { DOCK_BOX, FREE_OFFER, START_BOX, startView } from "./views/start.js";
 import { createBridge } from "./world_bridge.js";
 import { playWall, stopSound } from "./sound.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan } from "./plan.js";
@@ -148,6 +148,20 @@ function lookFrom(name) {
   if (name === "flat" && !state.plans?.[state.at === "list" ? marked : state.at]) say("Add a plan to walk into the flat.");
   else view = name;
   paintViews();
+}
+
+// Without a key, the visitor's first question waits at the box for one press: only then does text go to a model (SPEC.md
+// section 7). Later questions of the same visit go without asking.
+let offered = null, agreed = false;
+// The questions the page answers by code never go to a model.
+const forFree = (text) => forAllFlats(state, text) && !meant(text.trim());
+function paintFree() {
+  const slot = $("free-ask");
+  if (slot) slot.innerHTML = offered === null ? "" : FREE_OFFER;
+}
+function offer(question) {
+  offered = question;
+  paintFree();
 }
 
 // The start screen has its own question box; every other screen has it at the bottom of the sheet.
@@ -286,6 +300,7 @@ function render() {
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
   for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
   document.querySelector(land ? "#land .answers" : "#pages .answers")?.append?.(talk);
+  paintFree(); // the start screen's box is new
   if (read) $("ns-msgs").scrollTop = read;
   if (question && $("all")) $("all").value = question;
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
@@ -640,6 +655,7 @@ async function saveKey() {
 }
 
 async function askAssistant(question) {
+  offer(null);
   $("q").value = "";
   goSays("Paste");
   talk?.scrollIntoView?.({ block: "nearest" }); // the answers stand at the top of the sheet's page
@@ -662,7 +678,9 @@ document.addEventListener("submit", async (event) => {
   const box = $("q");
   if (box.value.trim()) {
     const text = pasted !== null && oneLine(pasted) === box.value ? pasted : box.value;
+    offer(null);
     if (AssistantMount.keyed && isQuestion(state, text)) return askAssistant(text);
+    if (!AssistantMount.keyed && forFree(text)) return agreed ? askAssistant(text) : offer(text);
     return forAllFlats(state, text) ? askFromBox(text.trim()) : add(text);
   }
   // DS-05: on All flats the empty box shows a question, and its arrow asks that one.
@@ -680,7 +698,9 @@ document.addEventListener("paste", (event) => {
   fill(event.target, event.clipboardData.getData("text"));
 });
 document.addEventListener("input", (event) => {
-  if (event.target.id === "q") goSays(event.target.value.trim() ? "Go" : "Paste");
+  if (event.target.id !== "q") return;
+  goSays(event.target.value.trim() ? "Go" : "Paste");
+  if (offered !== null) offer(null); // the button sends the words that were offered, no others
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Enter") return;
@@ -698,7 +718,10 @@ document.addEventListener("click", (event) => {
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
   else if (action === "home") update(open(state, null)); // the start screen; the flats stay
-  else if (action === "restart") {
+  else if (action === "free-send" && offered !== null) {
+    agreed = true;
+    askAssistant(offered);
+  } else if (action === "restart") {
     round++;
     planStep = makeStep();
     update(startOver(state));

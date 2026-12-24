@@ -8,6 +8,9 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { registerHooks } from "node:module";
+import { createState } from "../js/ui/store.js";
+import { DOCK_BOX, START_BOX, startView } from "../js/ui/views/start.js";
 
 const RELAY = "https://relay.dimi-missing-moon.workers.dev";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -41,4 +44,234 @@ test("a deploy folder whose policy does not reach the relay is stopped", { timeo
   const short = check();
   assert.equal(short.status, 1);
   assert.match(short.stderr, /^The file _headers .*relay.*\.\n$/);
+});
+
+// ---- the stand-in page and runtime ----
+const SITE = new URL("../", import.meta.url).href;
+const INDEX = read("index.html");
+const KEY = "otk_sample-not-a-real-key";
+const SENTENCE = "The free assistant is used up for today. The rest of the page works without it. It is back tomorrow, or you can use your own AI key.";
+const QUESTION = "Which of my flats comes first, and why?";
+
+let visits = 0;
+const loads = [];
+const STAND_IN = "data:text/javascript,export const boot = (...args) => globalThis.__boot(...args);";
+const STAND_IN_UI = 'data:text/javascript,export const providerForApiKey = (key) => key.startsWith("otk_") ? { router: "https://api.otari.ai/api/v1", model: "a-default-model" } : null;';
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier.includes("runtime/")) loads.push(specifier);
+    if (specifier.endsWith("runtime/index.js")) return { url: STAND_IN, shortCircuit: true };
+    if (specifier.endsWith("runtime/ui.js")) return { url: STAND_IN_UI, shortCircuit: true };
+    const found = next(specifier, context);
+    return specifier.endsWith("/assistant.js") ? { ...found, url: `${found.url}?free=${visits}` } : found;
+  },
+});
+
+// ---- the stand-in document ----
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+const soon = async () => {
+  for (let i = 0; i < 30; i++) await new Promise((done) => setImmediate(done));
+};
+const attribute = (attrs, name) => new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attrs)?.[1];
+
+class Element {
+  constructor(tag = "div", more = {}) {
+    Object.assign(this, { tag, children: [], attributes: {}, dataset: {}, handlers: {}, style: {}, textContent: "", innerHTML: "", value: "", returnValue: "", open: false, hidden: false }, more);
+    this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
+  }
+  append(...nodes) {
+    for (const node of nodes) {
+      node.parent = this;
+      this.children.push(node);
+    }
+  }
+  prepend(...nodes) { this.append(...nodes); }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  removeAttribute(name) { delete this.attributes[name]; }
+  addEventListener(name, handler) { (this.handlers[name] ??= []).push(handler); }
+  fire(name) { for (const handler of this.handlers[name] ?? []) handler({ target: this, preventDefault() {} }); }
+  querySelector() { return null; }
+  querySelectorAll() { return []; }
+  /** Enough of closest() for one element: tag, #id, [attribute], [attribute="value"] and lists of these. */
+  closest(selector) {
+    const fits = selector.split(",").map((s) => s.trim()).some((s) => {
+      const [, tag, id, name, value] = /^([a-z]*)(?:#([\w-]+))?(?:\[([\w-]+)(?:="?([^"\]]*)"?)?\])?$/.exec(s) ?? [];
+      if (tag === undefined || (tag && tag !== this.tag) || (id && id !== this.id)) return false;
+      if (name && this.attributes[name] === undefined) return false;
+      return value === undefined || this.attributes[name] === value;
+    });
+    return fits ? this : null;
+  }
+  showModal() { this.open = true; }
+  close(value) {
+    if (value !== undefined) this.returnValue = value;
+    this.open = false;
+    this.fire("close");
+  }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter((child) => child !== this); }
+  focus() {}
+  all(tag) { return this.children.flatMap((child) => [...(child.tag === tag ? [child] : []), ...child.all(tag)]); }
+}
+
+/** A tag from the page's HTML as an element. */
+const element = (tag, attrs) => {
+  const attributes = Object.fromEntries([...attrs.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(([, name, value]) => [name, value ?? ""]));
+  const dataset = Object.fromEntries(Object.entries(attributes).filter(([n]) => n.startsWith("data-")).map(([n, v]) => [n.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase()), v]));
+  return new Element(tag, { attributes, dataset, id: attributes.id, type: attributes.type });
+};
+
+const store = (entries = {}) => {
+  const kept = new Map(Object.entries(entries));
+  return { kept, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+};
+
+/**
+ * Open the real page. The stand-in runtime notes each question it gets. With `refusal`, the relay refuses each one,
+ * and the trace says so as runtime/llm.js does: httpStatus on the model call, and the sentence as its error.
+ */
+async function visit(t, { stored = false, refusal = null } = {}) {
+  visits++;
+  loads.length = 0;
+  const boots = [], asked = [], fetched = [];
+  const trace = new EventTarget();
+  const engine = { byokKey: stored ? KEY : "", publisherFundedLLM: !stored, trace, actions: { catalog: () => [] }, onActionConfirm: async () => false, onConsent: async () => "decline" };
+  const made = {};
+  const byId = (id) => (made[id] ||= new Element("div", { id }));
+  const send = () => {
+    asked.push(byId("ns-input").value);
+    if (refusal) trace.dispatchEvent(new CustomEvent("event", { detail: { kind: "model_call", phase: "end", status: "error", error: refusal.sentence, httpStatus: refusal.status, responseText: refusal.responseText } }));
+  };
+  Object.assign(byId("ns-send"), { click: send });
+  const html = () => (made.land?.innerHTML ?? "") + (made.pages?.innerHTML ?? "");
+  const listeners = {};
+  const body = new Element("body", { className: "night land" });
+  const document = {
+    URL: `${SITE}index.html`,
+    baseURI: SITE,
+    body,
+    head: new Element("head"),
+    activeElement: body,
+    getElementById: byId,
+    querySelector: (selector) => {
+      if (/^#[\w-]+$/.test(selector)) return byId(selector.slice(1));
+      if (selector.startsWith("#ns-msgs")) return null;
+      return new Element();
+    },
+    querySelectorAll: () => [],
+    createElement: (tag) => new Element(tag),
+    addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
+  };
+  const kept = stored ? { "nsweb-byok-tab-key": KEY, "nsweb-byok-router": "" } : {};
+  const globals = {
+    document,
+    window: globalThis,
+    location: { hostname: "flatwing.example", origin: new URL(SITE).origin, href: `${SITE}index.html`, pathname: "/", search: "", hash: "" },
+    sessionStorage: store(kept),
+    localStorage: store(),
+    fetch: async (url, options) => (fetched.push(`${url} ${JSON.stringify(options ?? {})}`), { ok: true, status: 200, json: async () => ({ features: [] }) }),
+    __boot: async (...args) => (boots.push(args), { engine }),
+  };
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import(`../js/ui/dom.js?free=${visits}`);
+  await soon();
+
+  const fire = async (type, target) => {
+    for (const listener of listeners[type] ?? []) listener({ type, target, preventDefault() {}, stopPropagation() {} });
+    await soon();
+  };
+  return {
+    boots,
+    asked,
+    byId,
+    engine,
+    html,
+    fire,
+    /** What stands at the question box: the offer, or the refusal. */
+    atBox: () => byId("free-ask").innerHTML,
+    kept: () => Object.fromEntries(globalThis.sessionStorage.kept),
+    async ask(text) {
+      byId("q").value = text;
+      await fire("submit", byId("ask-bar"));
+    },
+    async type(text) {
+      byId("q").value = text;
+      await fire("input", byId("q"));
+    },
+    async press(action) {
+      await fire("click", element("button", `data-action="${action}"`));
+    },
+  };
+}
+
+// ---- a question without a key ----
+// BH-001
+test("the first typed question shows one line and one button, and nothing is loaded or sent before the press", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await page.ask(QUESTION);
+  assert.equal(page.atBox().match(/<button/g).length, 1, page.atBox());
+  assert.match(page.atBox(), /<button[^>]*data-action="free-send"[^>]*>Ask the free assistant<\/button>/);
+  assert.equal(page.atBox().match(/<p/g).length, 1);
+  assert.equal(page.byId("q").value, QUESTION, "the question stays in the box");
+  assert.deepEqual(page.boots, []);
+  assert.deepEqual(page.asked, []);
+});
+
+test("the press sends the question, and later questions of the visit go without asking again", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await page.ask(QUESTION);
+  await page.press("free-send");
+  assert.deepEqual(page.asked, [QUESTION]);
+  assert.equal(page.boots.length, 1);
+  assert.equal(page.atBox(), "");
+  await page.ask("is there a lift?");
+  assert.deepEqual(page.asked, [QUESTION, "is there a lift?"]);
+  assert.equal(page.atBox(), "");
+});
+
+test("a question the page answers by code stays in code and costs no model call", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await page.ask("Can I bring my cat?");
+  assert.equal(page.atBox(), "");
+  assert.match(page.html(), /One question for all flats/);
+  await page.ask(QUESTION);
+  await page.press("free-send");
+  await page.ask("Can I bring my cat?");
+  assert.deepEqual(page.asked, [QUESTION], "also after the visitor agreed to the free assistant");
+});
+
+test("an address, and words that ask nothing, are offered to no model", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await page.ask("hello there");
+  assert.equal(page.atBox(), "");
+  await page.ask("Turmstr. 21, 10559 Berlin");
+  assert.equal(page.atBox(), "");
+  assert.deepEqual(page.boots, []);
+});
+
+test("changing the box takes the offer back, so the button never sends other words than those shown", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await page.ask(QUESTION);
+  await page.type("Which of my");
+  assert.equal(page.atBox(), "");
+  await page.press("free-send");
+  assert.deepEqual(page.asked, []);
+});
+
+test("with a stored key the question goes straight to the assistant", { timeout: 5000 }, async (t) => {
+  const page = await visit(t, { stored: true });
+  await page.ask(QUESTION);
+  assert.equal(page.atBox(), "");
+  assert.deepEqual(page.asked, [QUESTION]);
+});
+
+test("the offer has a place at both question boxes", () => {
+  for (const box of [START_BOX, DOCK_BOX]) assert.equal(box.match(/id="free-ask"/g)?.length, 1);
+  assert.ok(START_BOX.indexOf("free-ask") > START_BOX.indexOf("</form>"), "under the box of the start screen");
+  assert.ok(DOCK_BOX.indexOf("free-ask") < DOCK_BOX.indexOf("<form"), "above the box at the bottom");
+  assert.equal(startView(createState()).match(/id="free-ask"/g).length, 1);
 });

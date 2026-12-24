@@ -130,7 +130,8 @@ async function visit(t, buildings = [BUILDING]) {
 // BH-026
 test("a question longer than 200 characters is shortened, and the page says so and shows what is asked", LIMIT, async (t) => {
   const page = await visit(t);
-  const long = "Can I keep my cat in the flat " + "and ".repeat(50) + "my dog?";
+  // One offered question, so it stays in code; any other long question goes to the free assistant.
+  const long = "Can I bring my cat? " + "It is old and very calm. ".repeat(10);
   await page.add(long);
   const shown = words(page.made.pages.innerHTML);
   assert.ok(shown.includes("Your question was longer than 200 characters, so it was shortened to: “" + long.slice(0, 200).trim() + "”"), shown);
