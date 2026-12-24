@@ -139,6 +139,7 @@ test("the messages of the actions name a flat by the number of its ad, as the pa
 test("get_comparison lists the questions the page still asks: none about a flat its company does not know", async (t) => {
   const state = store.siteSaid(store.createState(), "karlshorst", "side", { company: { name: "Lindenhof Homes", onList: true, knows: false, date: DAY } });
   const { questions } = await page(t, state).run("get_comparison");
-  assert.deepEqual(questions, store.openQuestions(state));
+  const plain = { genuine: "really on offer?", side: "bedroom side" };
+  assert.deepEqual(questions, store.openQuestions(state).map((q) => ({ ...q, asks: q.asks.map((id) => plain[id] ?? id) })));
   assert.ok(questions.every((q) => q.flat !== "karlshorst"));
 });

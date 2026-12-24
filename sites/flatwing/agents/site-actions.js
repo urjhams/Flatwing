@@ -32,6 +32,7 @@ const CITY = [
   ["kitas_500m", "kitas_500m", ""], ["school_m", "school_m", " m"], ["supermarket_m", "supermarket_m", " m"],
 ];
 const OPEN = { genuine: "really on offer?", side: "bedroom side" };
+const label = (fact) => OPEN[fact] ?? fact;
 const dated = ({ source, date }) => `${source}, ${date ?? "date not known"}`;
 
 /** Night noise, sun and what else the visitor weighs. A sample keeps its two walls in flats.js, an added flat in city. */
@@ -62,7 +63,7 @@ function placeOf(flat, wants) {
     if (score >= 2 / 3) meets.push(label);
     if (score <= 1 / 3) fails.push(label);
   }
-  return { ruled_out: ruledOut(flat), meets, fails, open: flat.open.map((q) => OPEN[q.id] ?? q.id), signs: checkFlat(flat)?.signs.map((s) => s.check) };
+  return { ruled_out: ruledOut(flat), meets, fails, open: flat.open.map((q) => label(q.id)), signs: checkFlat(flat)?.signs.map((s) => s.check) };
 }
 
 function comparison() {
@@ -88,7 +89,7 @@ function comparison() {
     demands: state.wants,
     order: "Best first by the demands that matter. What is open counts in the middle. Ruled out is last.",
     ranking: rows,
-    questions: openQuestions(state),
+    questions: openQuestions(state).map((q) => ({ ...q, asks: q.asks.map(label) })),
     sources,
     version,
   };
@@ -145,9 +146,15 @@ function checkListingOf({ flat }) {
   if (!target) return no(NO_FLAT);
   const result = checkFlat(target);
   if (!result) return no("There is no listing text for this flat. Paste the whole listing first.");
-  // The listing of a sample was not pasted by the visitor.
-  const signs = result.signs.map((s) => (target.sample ? { ...s, source: s.source?.replace("The listing you pasted", "The sample listing, invented") } : s));
-  return { ok: true, flat, ...result, signs };
+  const signs = result.signs.map(({ date, ...s }) => {
+    // The listing of a sample was not pasted by the visitor.
+    const source = target.sample ? s.source?.replace("The listing you pasted", "The sample listing, invented") : s.source;
+    // A source and its date stand in one field, so that the guide repeats both.
+    return { ...s, source: date === undefined ? source : dated({ source: source.replace(` (${date})`, ""), date }) };
+  });
+  const cite = signs.find((s) => s.check === "floor")?.source;
+  const floor = result.floor && { listed: result.floor.listed, register: result.floor.register, source: cite, colour: result.floor.colour };
+  return { ok: true, flat, ...result, signs, floor };
 }
 
 function writeMessage({ flat, question }) {
