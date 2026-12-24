@@ -1,6 +1,7 @@
 // The start screen: (state) -> HTML. The behaviour is in ../../../flows/start.test.mjs.
 import { esc, eur, WINGS } from "./html.js";
 import { icon } from "./icons.js";
+import { DAYS } from "../../world/kept.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
 const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false">${go}</form>`;
@@ -55,5 +56,5 @@ ${status(state)}<p class="enough">${ENOUGH}</p>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p></details>
 <div class="answers"></div>
-<div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${back} ${again}${again && `<p class="enough">Start over also forgets the houses looked up in this browser.</p>`}</div>`;
+<div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${back} ${again}${again && `<p class="enough">Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after ${DAYS} days.</p>`}</div>`;
 }

@@ -22,16 +22,29 @@ let forgotten = 0;
 /** Taken before something is asked for, and given to write(): what was begun before the last forget() is not kept. */
 export const mark = () => forgotten;
 
-/** part: "near" or "far". The entry as it was written, or null. */
+/** Takes away everything that is older than 30 days. */
+async function sweep(cache, now) {
+  for (const key of await cache.keys()) {
+    const reply = await cache.match(key);
+    if (reply && isOld(reply, now)) await cache.delete(key);
+  }
+}
+
+/** part: "near" or "far". The entry as it was written, or null. Old entries are deleted afterwards. */
 export async function read(part, tile, { store = globalThis.caches, now = Date.now() } = {}) {
+  let cache, entry = null;
   try {
-    return await inTime((async () => {
-      const reply = await (await store.open(NAME)).match(addressOf(part, tile));
-      return !reply || isOld(reply, now) ? null : await reply.json();
+    entry = await inTime((async () => {
+      cache = await store.open(NAME);
+      const reply = await cache.match(addressOf(part, tile));
+      return reply && !isOld(reply, now) ? await reply.json() : null;
     })());
   } catch {
-    return null;
+    // Not kept.
   }
+  // Outside the limit above: a slow walk over the other entries must not lose the one that was asked for.
+  if (cache) await inTime(sweep(cache, now)).catch(() => {});
+  return entry;
 }
 
 /** Writes an entry, and takes away everything that is older than 30 days. True when it is kept. */
@@ -42,10 +55,7 @@ export async function write(part, tile, entry, { store = globalThis.caches, now 
       const cache = await store.open(NAME);
       if (since !== forgotten) return false;
       await cache.put(addressOf(part, tile), new Response(JSON.stringify(entry), { headers: { "content-type": "application/json", "x-read": String(now) } }));
-      for (const key of await cache.keys()) {
-        const reply = await cache.match(key);
-        if (reply && isOld(reply, now)) await cache.delete(key);
-      }
+      await sweep(cache, now);
       return true;
     })());
   } catch {
@@ -53,11 +63,16 @@ export async function write(part, tile, entry, { store = globalThis.caches, now 
   }
 }
 
-/** True when an entry is there to forget. */
-export async function holds({ store = globalThis.caches } = {}) {
+/** True when an entry is there to forget. Old entries are deleted first. */
+export async function holds({ store = globalThis.caches, now = Date.now() } = {}) {
   try {
     // has() first: open() would make an empty cache.
-    return await inTime((async () => (await store.has(NAME)) && (await (await store.open(NAME)).keys()).length > 0)());
+    return await inTime((async () => {
+      if (!(await store.has(NAME))) return false;
+      const cache = await store.open(NAME);
+      await sweep(cache, now);
+      return (await cache.keys()).length > 0;
+    })());
   } catch {
     return false;
   }

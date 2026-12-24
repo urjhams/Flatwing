@@ -93,7 +93,8 @@ test("the note that the samples are invented can be reached from every screen", 
 });
 
 // BH-004
-test("a flat that was just added appears at once, and its buttons say looking it up", () => {
+// D-012: a bare address stays on the start screen until the register has answered; its flat is in the state already.
+test("a bare address that was just added waits on the start screen, and its flat's buttons say looking it up", () => {
   const state = addText(createState(), "Turmstr. 21, 10559 Berlin");
   const flat = state.flats.at(-1);
   assert.equal(state.at, null, "the start screen stays until the register has answered");

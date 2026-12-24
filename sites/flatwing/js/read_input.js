@@ -1,6 +1,6 @@
 // Reads whatever the visitor pastes: a map link, a listing link, an address, a copied listing.
 // Plain code, no AI and no network. It never opens the link: it reads only what the text itself says.
-import { DISTRICTS, elsewhere, parseAddress } from "./berlin.js";
+import { DISTRICTS, elsewhere, namesBerlin, parseAddress } from "./berlin.js";
 
 const PORTALS = [["immobilienscout24.de", "ImmoScout24"], ["immowelt.de", "Immowelt"], ["kleinanzeigen.de", "Kleinanzeigen"], ["wg-gesucht.de", "WG-Gesucht"], ["inberlinwohnen.de", "inberlinwohnen"], ["degewo.de", "degewo"], ["gewobag.de", "Gewobag"], ["howoge.de", "HOWOGE"], ["gesobau.de", "GESOBAU"], ["wbm.de", "WBM"], ["stadtundland.de", "STADT UND LAND"]];
 
@@ -101,6 +101,9 @@ const COSTS = /^(?:Netto-?\s?)?(?:Kaltmiete|Grundmiete|Nebenkosten|Betriebskoste
 const FIELDS = /^(?:Zimmer|Anzahl|Wohnfläche|Fläche|Größe|Etage|Baujahr|Objekt)/i;
 const COMPANY = /\b(?:AG|KG|eG|UG|GmbH|mbH|Impressum|Anbieter|Postfach|Tel(?:efon)?|Fax)\b/;
 
+// A line labelled as an office's address.
+const OFFICE = /^(?:Büro|Office|Hausverwaltung|Kontakt)\s*:/i;
+
 // English listings. These wordings do not occur in a German one, so the German reading stays as it is.
 const EN_AMOUNT = "(?<![\\d.,])(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{2,5}(?:[.,]\\d{1,2})?)(?![.,]?\\d)";
 const EN_EURO = "(?:€|EUR\\b|euros?\\b)";
@@ -157,6 +160,16 @@ function flatAddress(lines) {
 }
 
 /**
+ * The lines without an office's address and the postcode line under it, where another address in the text is in
+ * Berlin: the office is never the flat's address then. With no such address, all lines stay.
+ */
+function withoutOffice(lines) {
+  const rest = lines.filter((l, i) => !OFFICE.test(l) && !(/^\d{5}\s/.test(l) && OFFICE.test(lines[i - 1] ?? "")));
+  const other = flatAddress(rest);
+  return other && (other.address.plz || namesBerlin(rest.join("\n"))) ? rest : lines;
+}
+
+/**
  * The address of a pasted text that is not in Berlin (berlin.js elsewhere), else null. "" means: the address that was
  * read is a company's, so it is not used and nothing is refused.
  */
@@ -164,15 +177,21 @@ function awayFrom(lines, at, typed) {
   const nextTown = (i) => (/^\d{5}\s/.test(lines[i + 1] ?? "") && !/\d{5}/.test(lines[i]) ? `${lines[i].replace(/,\s*$/, "")}, ${lines[i + 1]}` : lines[i]);
   const companyAt = (i) => COMPANY.test(lines.slice(Math.max(0, i - 2), i + 2).join("\n"));
   const inBerlinToo = lines.some((l) => /(?<![\d.,])1[0-4]\d{3}(?![\d.,])/.test(l) && !elsewhere(l));
+  const berlin = namesBerlin(lines.join("\n"));
   if (at) {
     const away = elsewhere(nextTown(at.i));
-    // A company's address in another city, on a page that also has a Berlin postcode: not the flat's, nothing to refuse.
-    return away && inBerlinToo && companyAt(at.i) ? "" : away;
+    // A company's address in another city, on a page that also is in Berlin: not the flat's, nothing to refuse.
+    if (away && (inBerlinToo || berlin) && companyAt(at.i)) return "";
+    return away;
   }
-  if (typed) return elsewhere(lines.join(", "));
+  // What was typed is read as one, for an address on two lines. A word about Berlin there does not speak for each line.
+  const office = berlin && lines.some((l) => OFFICE.test(l)); // then each line speaks for itself, below
+  const whole = typed && !office && elsewhere(lines.join("\n"));
+  if (whole) return whole;
   if (inBerlinToo) return null;
   for (const [i, line] of lines.entries()) {
-    if (line.length > 80 || /€|m²|qm/i.test(line) || companyAt(i)) continue;
+    // A text in Berlin may name an office elsewhere: that is not where the flat is.
+    if (line.length > 80 || /€|m²|qm/i.test(line) || companyAt(i) || (berlin && OFFICE.test(line))) continue;
     const away = elsewhere(line);
     if (away && /\p{L}/u.test(away)) return away; // a number by itself can be anything
   }
@@ -266,14 +285,15 @@ export function readInput(text) {
     if (coords) out.place.coords = [+coords[1], +coords[2]];
     // A number and its unit often stand on two lines. Free prose is left for the AI step.
     const lines = rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").split(/\n|;|•|\|/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
-    const at = flatAddress(lines);
-    const away = awayFrom(lines, at, lines.length <= 3 && t.length <= 120 && out.kind === "text");
+    const own = withoutOffice(lines), text = own.length < lines.length ? own.join("\n") : rest; // where the place is read
+    const at = flatAddress(own);
+    const away = awayFrom(own, at, lines.length <= 3 && t.length <= 120 && out.kind === "text");
     if (at && away === null) out.place.address = at.address;
-    const postcode = lines.findIndex((l) => /\b1[0-4]\d{3}\s+\p{L}/u.test(l) && !COMPANY.test(l));
-    const plz = at?.address.plz || /\b(1[0-4]\d{3})\s+\p{L}/u.exec(lines[postcode] || "")?.[1] || /(?<![\d.,/-])(1[0-4]\d{3})(?![\d.,/-])(?!\s*(?:€|EUR|m²))/.exec(rest)?.[1];
+    const postcode = own.findIndex((l) => /\b1[0-4]\d{3}\s+\p{L}/u.test(l) && !COMPANY.test(l));
+    const plz = at?.address.plz || /\b(1[0-4]\d{3})\s+\p{L}/u.exec(own[postcode] || "")?.[1] || /(?<![\d.,/-])(1[0-4]\d{3})(?![\d.,/-])(?!\s*(?:€|EUR|m²))/.exec(text)?.[1];
     if (plz && away === null) out.place.plz = plz;
     const near = at ? at.i : postcode;
-    const d = (near >= 0 && district(lines.slice(Math.max(0, near - 1), near + 2).join("\n"))) || (at?.address.plz ? null : district(rest));
+    const d = (near >= 0 && district(own.slice(Math.max(0, near - 1), near + 2).join("\n"))) || (at?.address.plz ? null : district(text));
     if (d && away === null) out.place.district = d;
     if (away) out.place.elsewhere = away;
     const cost = (...labels) => firstOf(labels, (l) => beside(lines, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS));

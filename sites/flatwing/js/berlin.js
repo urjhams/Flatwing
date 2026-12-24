@@ -34,31 +34,75 @@ const figure = async (source, date, read, nothing = NOTHING) => {
 
 export const DISTRICTS = "Adlershof,Alt-Hohenschönhausen,Alt-Treptow,Altglienicke,Baumschulenweg,Biesdorf,Blankenburg,Blankenfelde,Bohnsdorf,Borsigwalde,Britz,Buch,Buckow,Charlottenburg,Charlottenburg-Nord,Dahlem,Falkenberg,Falkenhagener Feld,Fennpfuhl,Französisch Buchholz,Friedenau,Friedrichsfelde,Friedrichshagen,Friedrichshain,Frohnau,Gatow,Gesundbrunnen,Gropiusstadt,Grünau,Grunewald,Hakenfelde,Halensee,Hansaviertel,Haselhorst,Heiligensee,Heinersdorf,Hellersdorf,Hermsdorf,Johannisthal,Karlshorst,Karow,Kaulsdorf,Kladow,Konradshöhe,Köpenick,Kreuzberg,Lankwitz,Lichtenberg,Lichtenrade,Lichterfelde,Lübars,Mahlsdorf,Malchow,Mariendorf,Marienfelde,Märkisches Viertel,Marzahn,Mitte,Moabit,Müggelheim,Neu-Hohenschönhausen,Neukölln,Niederschöneweide,Niederschönhausen,Nikolassee,Oberschöneweide,Pankow,Plänterwald,Prenzlauer Berg,Rahnsdorf,Reinickendorf,Rosenthal,Rudow,Rummelsburg,Schmargendorf,Schmöckwitz,Schlachtensee,Schöneberg,Siemensstadt,Spandau,Staaken,Steglitz,Tegel,Tempelhof,Tiergarten,Waidmannslust,Wannsee,Wartenberg,Wedding,Weißensee,Westend,Wilhelmsruh,Wilhelmstadt,Wilmersdorf,Wittenau,Zehlendorf".split(",");
 
-// A five-digit postcode where an address has one: at the start, after a comma or after the house number.
-const PLACED = /(?:^|[,\n]|\d\s?[a-z]?(?=\s))[ \t]*(?:D-)?(\d{5})(?![\d.,])(?:[ \t]+(\p{L}[^,\n(]*))?(?=[ \t]*(?:$|[,\n(]))/gimu;
+// A five-digit postcode where an address has one: at the start, after a comma or a label, or after the house number.
+const PLACED = /((?:^|[,:\n]|(?<=\s)\/|\d\s?[a-z]?(?=\s))[ \t]*(?:D-)?)(\d{5})(?![\d.,])(?:[ \t]+(\p{L}[^,\n(]*))?(?=[ \t]*(?:$|[,\n(]))/gimu;
 const NOT_A_PLACE = /^(?:€|eur|m²|qm|kwh)/i;
 // "25000 Wohnungen", "15000 zufriedene Mieter": the number counts something, so it is no postcode.
 const A_COUNT = /(?<!\p{L})(?:\p{L}*(?:wohnungen|wohneinheiten|mitgliedern?|mieterinnen|haushalten?|mitarbeitenden?|quadratmetern?|kunden|bewohnern?|menschen)|(?:mietern?|einheiten|objekte|angebote|anzeigen|inserate|immobilien|häuser|flats|apartments|homes|members|tenants|residents|customers|units|listings)(?!\p{L}))/iu;
-// Without a postcode only a large city named last says that it is not Berlin.
+// A town's name: one word, or capitalised words with "am", "an der" and the like. "Schritte zum See" is none.
+// Only the separator takes a hyphen: with it in a word too, a line of "A-A-A-" could be split in countless ways.
+const PLACE_NAME = /^\p{L}[\p{L}.']*(?:(?:\s*[\/–-]\s*|\s+)(?:\p{Lu}[\p{L}.']*|am|an|der|im|in|bei|ob|vor|auf|unter|a\.|d\.))*$/u;
+/** How a street's name ends or begins. */
+export const STREET_WORD = /(?:str\.|straße|strasse|weg|allee|platz|damm|ufer|chaussee|ring|park|hof|steig|stieg|pfad|zeile|markt|linden|gasse|brücke|promenade|tor|graben|heide|berg|aue|stern|hain|feld|see|winkel|höhe|blick|garten|kamp|horst|grund|bogen|gang|busch|wald|insel)(?!\p{L})|^(?:Avenue|Am|An|Alt|Auf|Im|In|Unter|Zum|Zur|Hinter|Vor|Bei|Straße)[\s-]/iu;
+// The house number, or range, that ends a line. What stands before it is read apart, so that no pattern has to try
+// every way of splitting a long line.
+const NUMBER_LAST = /(?<!\d)\d{1,4}(?:\s?[a-z])?(?:\s?[-–\/]\s?\d{1,4}(?:\s?[a-z])?)?$/iu;
+// Without a postcode only a large city named after a street and number says that it is not Berlin.
 const LARGE_CITIES = "Hamburg|München|Köln|Frankfurt(?: am Main)?|Stuttgart|Düsseldorf|Leipzig|Dresden|Hannover|Nürnberg|Bremen|Potsdam";
-const OTHER_CITY = new RegExp(`,\\s*(?:${LARGE_CITIES})(?=(?:\\s*,\\s*(?:Germany|Deutschland))?\\s*$)`, "i");
+const OTHER_CITY = new RegExp(`,[ \\t]*(${LARGE_CITIES})(?:-\\p{Lu}\\p{L}+)?(?=(?:[ \\t]*,[ \\t]*(?:Germany|Deutschland))?[ \\t]*$)`, "gimu");
 // The towns that are refused even after a number in Berlin's range: the large cities above, for a mistyped number, and
 // the municipality of Schönefeld with its parts, which has 12529 (from general knowledge: no list is in the repository).
 // Any other word there is left to the city's register.
-const TOWN_OUTSIDE = new RegExp(`^(?:${LARGE_CITIES}|Schönefeld|Waltersdorf|Waßmannsdorf|Großziethen)(?![\\p{L}-])`, "iu");
+// What follows a hyphen is a part of the town, whatever its name: "Frankfurt-Innenstadt", "Frankfurt-Westend".
+const TOWN_OUTSIDE = new RegExp(`^(?:${LARGE_CITIES}|Schönefeld|Waltersdorf|Waßmannsdorf|Großziethen)(?!\\p{L})`, "iu");
+const BERLIN_NEXT = /^[\s,]*Berlin(?!\p{L})/iu;
 export const BERLIN_ONLY = "Flatwing knows Berlin only for now.";
 
+/** True when the text names Berlin or one of its districts. */
+export const namesBerlin = (text) => /(?<!\p{L})Berlin(?!\p{L})/iu.test(text) || DISTRICT_NAMED.test(text);
+// "Hamburg-Mitte" and "Frankfurt-Westend" are not Berlin's districts.
+const DISTRICT_NAMED = new RegExp(`(?<!\\p{L}|(?:${LARGE_CITIES}|Schönefeld)[-–])(?:${DISTRICTS.join("|")})(?!\\p{L}|[-–](?:${LARGE_CITIES}|Schönefeld))`, "u");
+
+/** What stands right before a postcode or a city: does a line start there, is it a street, with a house number? */
+function before(head) {
+  // The lookbehind lets a run of commas and spaces be tried once, at its start.
+  // A district in brackets after the number says nothing about the number: "Hauptstraße 5 (Altona)".
+  const bare = head.trimEnd().replace(/D-$/, "").trimEnd().replace(/(?<=\s)\/$/, "").replace(/(?<![,\s])[,\s]+$/, "").replace(/\([^()\n]*\)$/, "");
+  const part = bare.split(/[,;:\n]/).at(-1).trim();
+  const number = NUMBER_LAST.exec(part);
+  const name = number && part.slice(0, number.index).trim();
+  const numbered = /\p{L}/u.test(name ?? "") ? name : undefined;
+  return {
+    atStart: /(?:^|\n)[ \t]*(?:[^\n,:]{0,20}:[ \t]*)?(?:D-)?$/.test(head),
+    street: STREET_WORD.test(numbered ?? part) || /str$/i.test(numbered ?? part), // "Hauptstr 3" without the dot
+    numbered: numbered !== undefined,
+  };
+}
+
 /**
- * The postcode and town, or the city, of an address that is not in Berlin, else null. Berlin's postcodes run from
- * 10115 to 14199 (no source for this range is in the repository). A town next to Berlin has a number inside it,
- * so a known town after the number counts too.
+ * The postcode and town, or the city, of an address that is not in Berlin, else null. Only what reads as an address
+ * counts: a street with a house number and then a postcode or a city, or a postcode and a town at the start of a line
+ * or after a street. A postcode that Berlin follows is never refused, a mistyped one included. A district never
+ * overrides a postcode or a city: "20095 Hamburg-Mitte" is in Hamburg. Berlin's postcodes run from 10115 to
+ * 14199 (no source for this range is in the repository). A town next to Berlin has a number inside it, so a known
+ * town after the number counts too.
  */
 export function elsewhere(text) {
-  for (const [, plz, town = ""] of text.matchAll(PLACED)) {
+  for (const m of text.matchAll(PLACED)) {
+    const [, lead, plz, town = ""] = m;
     if (NOT_A_PLACE.test(town) || A_COUNT.test(town)) continue;
-    if (+plz < 10115 || +plz > 14199 || TOWN_OUTSIDE.test(town)) return `${plz} ${town}`.trim();
+    if (BERLIN_NEXT.test(text.slice(m.index + lead.length + plz.length))) continue;
+    if (!(+plz < 10115 || +plz > 14199 || TOWN_OUTSIDE.test(town))) continue;
+    const at = before(text.slice(0, m.index + lead.length));
+    // "Nur 2" is no street, so it needs a known town behind the number to read as one.
+    const address = (at.numbered && (at.street || TOWN_OUTSIDE.test(town))) || ((at.atStart || at.street) && PLACE_NAME.test(town.trim()));
+    if (address) return `${plz} ${town}`.trim();
   }
-  return OTHER_CITY.exec(text)?.[0].replace(/^,\s*/, "").trim() ?? null;
+  for (const m of text.matchAll(OTHER_CITY)) {
+    const at = before(text.slice(0, m.index));
+    if (at.numbered && at.street) return m[1];
+  }
+  return null;
 }
 
 // What may follow street and number and says nothing more: Berlin, with a district or not, and the country.

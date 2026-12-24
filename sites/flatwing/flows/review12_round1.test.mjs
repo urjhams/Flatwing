@@ -49,7 +49,7 @@ const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8")
 test("the focus ring of a flat tab is drawn inside the tab, so the strip cannot cut it off", () => {
   assert.match(css, /\.tabs button:focus-visible\{outline-offset:-3px\}/, "3px wide, 3px inwards");
   assert.match(css, /\.tabs button:focus-visible\[aria-current=true\]\{outline-color:currentColor;outline-offset:-5px\}/, "on a filled tab it lies inside the fill, so it is seen by day and by night");
-  assert.match(css, /\.tabs button\{scroll-margin-left:96px;scroll-margin-right:16px\}/);
+  assert.match(css, /\.tabs button\{scroll-margin-left:116px;scroll-margin-right:4px\}/);
 });
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -100,7 +100,7 @@ test("without browser storage, or with one that never answers, forgetting does n
 });
 
 test("where Start over is offered, the page says that it also forgets the looked-up houses", () => {
-  const note = /Start over also forgets the houses looked up in this browser\./;
+  const note = /Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after 30 days\./;
   assert.doesNotMatch(words(startView(createState())), note, "no button, no sentence");
   assert.match(words(startView(addText(createState(), "Turmstr. 21, 10559 Berlin"))), note);
 });
