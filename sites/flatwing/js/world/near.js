@@ -100,7 +100,7 @@ function* sliced(from, to, change) {
  * The register's answer for one part of a tile: { features, centre, date }, from the browser's storage or from the network.
  * centre: the address it was asked for, at most 57 m from the one that is asked now. Rejects like the network does.
  */
-async function answerFor(part, tile, centre, url, get, patience, usable = () => true) {
+async function answerFor(part, tile, centre, url, get, patience, since, usable = () => true) {
   const old = await kept.read(part, tile);
   if (old && usable(old)) {
     const features = [];
@@ -111,7 +111,7 @@ async function answerFor(part, tile, centre, url, get, patience, usable = () => 
   const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("late")), patience); });
   try {
     const { features } = await Promise.race([get(url), late]), date = today(), rows = [];
-    if (globalThis.caches && features.length) inTurns(sliced(features, rows, (f) => packed(f, centre))).then(() => kept.write(part, tile, { centre, date, rows })).catch(() => {});
+    if (globalThis.caches && features.length) inTurns(sliced(features, rows, (f) => packed(f, centre))).then(() => kept.write(part, tile, { centre, date, rows }, { since })).catch(() => {});
     return { features, centre, date };
   } finally {
     clearTimeout(timer);
@@ -173,10 +173,11 @@ const wide = new WeakMap(); // for ringOf(): how the ground of a house was asked
  */
 export async function buildingsAt(at, get, { patience = PATIENCE } = {}) {
   try {
-    const tile = kept.tileOf(at), { features, centre, date } = await answerFor("near", tile, at, requestFor(at, FIRST), get, patience), found = {};
+    const since = kept.mark(); // the ring belongs to this look-up too
+    const tile = kept.tileOf(at), { features, centre, date } = await answerFor("near", tile, at, requestFor(at, FIRST), get, patience, since), found = {};
     await inTurns(sift(features, at, found));
     if (!found.outline) return { value: null, source: SOURCE, date, why: "none", reason: "the register has no building at this address" };
-    if (found.ground) wide.set(found.ground, { tile, centre, get, patience });
+    if (found.ground) wide.set(found.ground, { tile, centre, get, patience, since });
     return { value: found, source: SOURCE, date };
   } catch (error) {
     const slow = error.message === "late" || error.name === "TimeoutError";
@@ -193,9 +194,9 @@ export function ringOf(ground) {
   const from = wide.get(ground);
   if (!from) return null;
   return (from.ring ??= (async () => {
-    const list = [], { tile, centre, get, patience } = from;
+    const list = [], { tile, centre, get, patience, since } = from;
     try {
-      const { features } = await answerFor("far", tile, centre, requestFor(centre, RADIUS, FIRST), get, patience, (old) => String(old.centre) === String(centre));
+      const { features } = await answerFor("far", tile, centre, requestFor(centre, RADIUS, FIRST), get, patience, since, (old) => String(old.centre) === String(centre));
       await inTurns(siftRing(features, [ground, ...ground.around], list));
       return list;
     } catch {

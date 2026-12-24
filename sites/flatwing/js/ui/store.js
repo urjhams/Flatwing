@@ -6,11 +6,13 @@ import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
 import { sunOf } from "../sun.js";
 import { BERLIN_ONLY } from "../berlin.js";
-import { forget } from "../world/kept.js";
+import { forget, holds } from "../world/kept.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { day } from "./views/html.js";
 
+// For dom.js, which takes nothing from js/world directly.
+export { holds };
 const LIMIT = 5000;
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
 const PORTAL = "I can't open this link. Type the address, or paste the listing text.";
@@ -28,7 +30,7 @@ const refusal = (read, why) => `I read: ${read}. ${why}`;
 /** A short typed text as one line, else only the part that decided. */
 const readBack = (typed, part) => (typed.length <= 120 ? typed.replace(/\s*\n\s*/g, ", ").replace(/\s+/g, " ").replace(/\.$/, "") : part);
 const CUT = "That text was very long. Only the first 5,000 characters were read.";
-export const OFFLINE = "I can't reach the city's register. It needs a connection.";
+export const OFFLINE = "I can't reach the city's register. It needs a connection, or the register does not answer right now.";
 const SOURCE = { "district heating": "district", "own gas boiler": "gas" };
 // Nobody has said yet that an added flat is on offer.
 const gate = (id, says) => ({
@@ -268,7 +270,8 @@ export function found(state, flatId, matches) {
  */
 export const failed = (state, flatId) => {
   if (!state.flats.some((f) => f.id === flatId)) return state;
-  if (state.waiting === flatId) return looked(state, { ...without(state, flatId), waiting: null, notice: OFFLINE });
+  // retry true: the box still holds what was typed, so "Try again" sends it once more.
+  if (state.waiting === flatId) return looked(state, { ...without(state, flatId), waiting: null, notice: OFFLINE, retry: true });
   return looked(state, everywhere(state, flatId, ({ looking, ...flat }) => [{ ...flat, offline: true }]));
 };
 
@@ -391,9 +394,12 @@ const SAID = {
 };
 
 // A company answers about pets in its own words. A card's "cats: yes" agrees with words that refuse nothing, and
-// its "no cats" with words that start with a no. Words that cannot be told apart this way are said to differ.
+// its "no cats" with a bare refusal. Words that cannot be told apart this way are said to differ.
+const PETS = "(?:cats?|pets?|animals?|Katzen|Haustiere|Tiere)";
+const NOT_ALLOWED = `(?:no ${PETS}(?: (?:are )?(?:allowed|permitted))?|keine ${PETS}(?: (?:erlaubt|gestattet))?|${PETS} (?:are )?not (?:allowed|permitted))`;
+const REFUSAL = new RegExp(`^\\s*(?:(?:no|nein)(?:[,.]?\\s*(?:sorry|leider(?: nicht)?))?|(?:(?:no|nein)[,.]\\s*)?${NOT_ALLOWED})[\\s.!]*$`, "i");
 const agrees = (key, words, value) => key === "cats" && !SAID[key][words]
-  && (value === "yes" ? !/\b(no|not|nein|kein\w*|nicht|never|only|nur)\b/i.test(words) : /^\s*(no|nein|keine)\b/i.test(words));
+  && (value === "yes" ? !/\b(no|not|nein|kein\w*|nicht|never|only|nur)\b/i.test(words) : REFUSAL.test(words));
 
 /** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
 function outranked(flat, key, fact, value) {
