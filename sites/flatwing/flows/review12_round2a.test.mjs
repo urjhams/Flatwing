@@ -2,6 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { elsewhere } from "../js/berlin.js";
+import * as kept from "../js/world/kept.js";
+import { buildingsAt, ringOf } from "../js/world/near.js";
 import { addText, cardSaid, createState, siteSaid } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5000 };
@@ -110,4 +112,64 @@ test("another city after street and number is still refused, also with the count
     assert.match(state.notice ?? "", /Berlin only/, typed);
     assert.equal(state.flats.length, 3, typed);
   }
+});
+
+/** The browser's cache, in memory. entries: what is in it. */
+function storage() {
+  const entries = new Map(), cache = { match: async (key) => entries.get(key)?.clone(), put: async (key, reply) => void entries.set(key, reply), keys: async () => [...entries.keys()], delete: async (key) => entries.delete(key) };
+  let there = false;
+  return { entries, has: async () => there, open: async () => ((there = true), cache), delete: async () => (entries.clear(), (there = false), true) };
+}
+function withStorage(t, store = storage()) {
+  const before = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  Object.defineProperty(globalThis, "caches", { value: store, configurable: true, writable: true });
+  t.after(() => (before ? Object.defineProperty(globalThis, "caches", before) : delete globalThis.caches));
+  return store;
+}
+const later = () => new Promise((done) => setTimeout(done, 40));
+const AT = [1000, 1000];
+const BLOCK = { geometry: { type: "Polygon", coordinates: [[[990, 990], [1010, 990], [1010, 1010], [990, 1010], [990, 990]]] }, properties: { aog: 4, bezgfk: "Wohnhaus" } };
+
+// No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
+test("a look-up still under way when the houses are forgotten writes nothing back", LIMIT, async (t) => {
+  const { entries } = withStorage(t), held = [];
+  const get = () => new Promise((done) => held.push(() => done({ features: [BLOCK] })));
+  const near = buildingsAt(AT, get);
+  await later();
+  await kept.forget();
+  held.pop()();
+  const { value } = await near;
+  await later();
+  assert.equal(entries.size, 0, "the first answer");
+  // The ring belongs to a look-up from before, whether it is asked before or after forgetting.
+  const ring = ringOf(value.ground);
+  await later();
+  held.pop()();
+  await ring;
+  await later();
+  assert.equal(entries.size, 0, "the ring");
+  const again = buildingsAt(AT, async () => ({ features: [BLOCK] }));
+  await again;
+  await later();
+  assert.equal(entries.size, 1, "a new look-up is kept as before");
+});
+
+// No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
+test("after a reload the start offers Start over while the browser holds looked-up houses, and it forgets them", LIMIT, async (t) => {
+  const store = storage();
+  await kept.write("near", "1-2", { centre: AT, date: "2026-12-24", rows: [] }, { store });
+  const page = await visit(t, { up: true }, { caches: store });
+  assert.match(page.shown(), /Start over also forgets the houses looked up in this browser\./);
+  await page.press(/data-action="restart".*Start over/);
+  assert.equal(store.entries.size, 0);
+  assert.doesNotMatch(page.shown(), /Start over/);
+});
+
+// No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
+test("with nothing kept, a fresh start offers nothing to forget", LIMIT, async (t) => {
+  const store = storage();
+  await kept.read("near", "1-2", { store }); // a read leaves an empty cache behind
+  const page = await visit(t, { up: true }, { caches: store });
+  assert.doesNotMatch(page.shown(), /Start over/);
+  assert.equal(await kept.holds({ store: undefined }), false);
 });

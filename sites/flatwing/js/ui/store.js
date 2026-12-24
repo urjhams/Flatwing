@@ -6,11 +6,13 @@ import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
 import { sunOf } from "../sun.js";
 import { BERLIN_ONLY } from "../berlin.js";
-import { forget } from "../world/kept.js";
+import { forget, holds } from "../world/kept.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { day } from "./views/html.js";
 
+// For dom.js, which takes nothing from js/world directly.
+export { holds };
 const LIMIT = 5000;
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
 const PORTAL = "I can't open this link. Type the address, or paste the listing text.";

@@ -8,7 +8,7 @@ import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { FIXED, meant } from "./views/all.js";
 import { fitView } from "./views/fit.js";
 import { flatView, NO_3D } from "./views/flat.js";
@@ -16,8 +16,7 @@ import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, refusedView, START_BOX, startView } from "./views/start.js";
-import { createBridge } from "./world_bridge.js";
-import { playWall, stopSound } from "./sound.js";
+import { createBridge } from "./world_bridge.js";import { playWall, stopSound } from "./sound.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
@@ -425,7 +424,16 @@ const update = (next) => {
   if (winner || !text) say(text);
   else $("isle").textContent = text;
   askTheCity();
+  offerForget();
 };
+
+// The houses of an earlier visit, or of a step that Undo took back, can still be in the browser: then the start says so.
+async function offerForget() {
+  const nothing = () => state.at === null && !state.history.length && !state.kept;
+  if (!nothing() || !(await holds()) || !nothing()) return;
+  state = { ...state, kept: true };
+  render();
+}
 
 
 // Asked from the state, not from a press: a flat that Undo brings back is looked up too.
@@ -889,4 +897,5 @@ connect({
 });
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
+offerForget();
 AssistantMount.resume(); // last too: the first picture never waits for the runtime
