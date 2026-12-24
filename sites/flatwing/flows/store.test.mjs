@@ -21,6 +21,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createState, addText, found, choose, setWeight, removeFlat, answer, undo, startOver, ranking } from "../js/ui/store.js";
 import { rank } from "../js/decide.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
 const SAMPLES = ["kreuzberg", "karlshorst", "marzahn"];

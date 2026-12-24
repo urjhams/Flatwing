@@ -17,6 +17,9 @@ import { createState, addText, found, open, answer, dismiss } from "../js/ui/sto
 import { settle } from "../js/settle.js";
 import { icon } from "../../../prototype/icons.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const EM_DASH = String.fromCharCode(8212);
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&#0*39;|&#x27;|&apos;/gi, "'").replace(/&amp;|&#0*38;/g, "&").replace(/\s+/g, " ").trim();

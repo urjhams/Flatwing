@@ -92,5 +92,5 @@ export function listView(state) {
 <div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants)).join("")}</div>
 ${allView(state)}
 <button class="lnk" data-action="home">Add a flat</button> ${undoButton(state)}
-<details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented. The city figures shown for them are real, from open data about real houses.</p></details>`;
+<details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>`;
 }

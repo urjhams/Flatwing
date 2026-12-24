@@ -56,8 +56,9 @@ test("an added flat with a flat number and no size has the field for its size un
 
 // BH-006
 test("Add plan stands once on a flat's page, before what only the owner knows", () => {
-  for (const id of ["marzahn", ID]) { // Kreuzberg comes with its rooms
-    const state = store.open(added(), id);
+  const two = store.addText(added(), LISTING); // every sample comes with its rooms, so both are added flats
+  for (const id of [ID, "added-2"]) {
+    const state = store.open(two, id);
     const html = withPlan(flatView(state), state);
     assert.equal(html.split("Add plan").length, 2, id);
     assert.ok(html.indexOf("What the city knows") < html.indexOf("Add plan") && html.indexOf("Add plan") < html.indexOf("What only the owner knows"), id);

@@ -14,6 +14,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { partners } from "../js/ui/partners.js";
 import { write_message } from "../js/message.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
 // A second company for the test only: the Marzahn sample names Frau Weber.

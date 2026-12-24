@@ -7,6 +7,9 @@ import { addText, answer, createState, dismiss, open, openPanel } from "../js/ui
 import { settle } from "../js/settle.js";
 import { withPlan } from "../js/ui/plan.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // the samples as the prototype shows them: the bedroom question is open
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, "");
@@ -66,7 +69,7 @@ test("the night tile reads as in the prototype: the two figures over dB at night
 
 // BH-006
 test("Add plan promises 3D only where a plan is stood up in 3D", () => {
-  assert.equal(tiles(page(sample("marzahn"))).get("rooms").label, "see it in 3D");
+  assert.equal(tiles(page(sample("marzahn"))).get("rooms").label, "walk in", "a sample comes with its rooms");
   assert.equal(tiles(page(added(FOUND()))).get("rooms").label, "see the rooms");
 });
 

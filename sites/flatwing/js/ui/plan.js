@@ -1,5 +1,6 @@
 // The floor plan step inside the flat page (slice PG-11). The behaviour is in ../../flows/plan.test.mjs.
 // Reading the picture is packages/plan-reader's job. Here: its place in the page and what its result changes.
+import { MARZAHN_FLAT } from "../marzahn_flat.js";
 import { settle } from "../settle.js";
 import { KREUZBERG_FLAT } from "../world/sample_flat.js";
 import { correct } from "./store.js";
@@ -12,14 +13,15 @@ export const PLAN_CSS = `${PLAN_READER}ui/plan_step.css`;
 const NOT_LOADED = "The floor plan step could not be loaded. Reload the page to try again.";
 
 // The pictures that must be shown with a credit, by the SHA-256 of the file: a file's name alone proves nothing.
-const CREDITS = {
-  // tests/fixtures/plans/p2.jpg, the demo's plan. Its licence asks for the author, the licence and the change.
-  "6ac716cfaf38efa531512016c0b57a25898d38a58ee94b3aa3824b19ebb716ab": `<p class="src">Grundriss Plattenbau P2 by <a href="https://commons.wikimedia.org/wiki/File:Grundriss_Plattenbau_P2.JPG" target="_blank" rel="noopener">Martin Püschel, Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Enlarged from the original.</p>`,
-};
+// tests/fixtures/plans/p2.jpg, the plan of the Marzahn sample. Its licence asks for the author, the licence and the change.
+const P2_CREDIT = `<p class="src">Grundriss Plattenbau P2 by <a href="https://commons.wikimedia.org/wiki/File:Grundriss_Plattenbau_P2.JPG" target="_blank" rel="noopener">Martin Püschel, Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Enlarged from the original.</p>`;
+const CREDITS = { "6ac716cfaf38efa531512016c0b57a25898d38a58ee94b3aa3824b19ebb716ab": P2_CREDIT };
 
-// The samples come with their rooms: invented data, as their listings are. Both list 3 rooms and 72 m², so they
-// share the one invented drawing of the prototype. Marzahn has none: its plan is added by the visitor.
-const SAMPLE_PLANS = { kreuzberg: KREUZBERG_FLAT, karlshorst: KREUZBERG_FLAT };
+// The samples come with their rooms and their street side: sample data, as their listings are. All are listed with
+// 72 m². Kreuzberg and Karlshorst share the one invented drawing of the prototype, Marzahn has the rooms of the plan P2
+// (a living room and three more, where its invented listing says 3 rooms).
+// flats.js holds the side of the bedroom that these plans show.
+const SAMPLE_PLANS = { kreuzberg: KREUZBERG_FLAT, karlshorst: KREUZBERG_FLAT, marzahn: MARZAHN_FLAT };
 /** The reading of this flat: what the visitor added, or else the sample's own plan, or nothing. */
 export const planOf = (state, flatId) => state.plans?.[flatId] ?? SAMPLE_PLANS[flatId];
 /** The state as the 3D gets it: the samples' plans under the visitor's readings. */
@@ -185,7 +187,9 @@ export function planView(state, flatId) {
   const sleep = namedBedroom(plan) ? "" : choices("Where do you sleep?", list.map((r) => button("sleep", r.id, plan.sleep === r.id, name(r))));
   const street = choices("Which side of the plan is the street?", Object.keys(OPPOSITE).map((side) => button("street", side, plan.street === side, side[0].toUpperCase() + side.slice(1))));
   const note = unchanged(flat, plan, state.plans?.[flatId]);
-  return `<div class="edge">${rooms}${sleep}${street}${note && `<p>${note}</p>`}</div>${hint}`;
+  // The picture's author, wherever the rooms read from it are shown.
+  const credit = plan.rooms === MARZAHN_FLAT.rooms ? P2_CREDIT : "";
+  return `<div class="edge">${rooms}${sleep}${street}${note && `<p>${note}</p>`}</div>${credit}${hint}`;
 }
 
 const LEAD = /<div class="lead">[\s\S]*?<\/div>/; // the headline of views/flat.js, it holds no other div

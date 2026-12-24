@@ -14,6 +14,9 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { partners } from "../js/ui/partners.js";
 import { write_message } from "../js/message.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const RUNTIME = `data:text/javascript,
 export const sameOriginAsset = (base, path) => new URL(path, base + "/").href;

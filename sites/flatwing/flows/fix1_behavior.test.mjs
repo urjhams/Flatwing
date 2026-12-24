@@ -104,6 +104,9 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
 
 import { createState, cardCode } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const PETS = "Flats WS-101, WS-102: Are pets allowed?";
 const NEEDS = "Asking needs a connection. Nothing was sent.";

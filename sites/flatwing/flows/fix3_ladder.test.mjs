@@ -6,6 +6,9 @@ import { addText, createState, listingNumber, onAll, open, openAsk, partnerSaid 
 import { allView } from "../js/ui/views/all.js";
 import { ladderView } from "../js/ui/views/ladder.js";
 import { listView } from "../js/ui/views/list.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/\s+/g, " ").trim();
 const NEEDED = "The number of the listing is needed for the card FW-7K2M.";

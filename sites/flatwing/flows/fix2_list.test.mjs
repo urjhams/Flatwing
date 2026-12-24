@@ -6,6 +6,9 @@ import { addText, createState, listingNumber, open, openAsk, partnerSaid, replie
 import { ladderView } from "../js/ui/views/ladder.js";
 import { listView } from "../js/ui/views/list.js";
 import { allView } from "../js/ui/views/all.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const subline = (state, id) => words(new RegExp(`<button class="flat[^"]*" data-action="open" data-id="${id}">.*?<span class="s">(.*?)</span>`, "s").exec(listView(state))[1]);
