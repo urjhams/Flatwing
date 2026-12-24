@@ -330,7 +330,7 @@ const SAID = {
 /** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
 function outranked(flat, key, fact, value) {
   const held = flat.got?.[fact];
-  if (held?.source !== "site") return null;
+  if (held?.source !== "site" || held.value === value) return null;
   const site = held.by ? `${held.by}'s site` : "The company's site";
   return `The card says: ${SAID[key][value]}. ${site} said ${SAID[key][held.value] ?? `“${held.value}”`} on ${day(held.date)}, and that stands.`;
 }

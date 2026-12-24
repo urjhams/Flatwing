@@ -147,3 +147,12 @@ test("after Do not send the button counts only the flats the press still deals w
   await press(page, { action: "all-decline", id: "weber.example" });
   assert.deepEqual(amber(page.html()), [], "nothing left to ask at a site, so no button");
 });
+
+// BH-012
+test("a card that agrees with the company's site adds no sentence, one that differs says the site stands", () => {
+  const answer = { value: "yard", source: "site", by: "Lindenhof Homes", date: "2026-12-22" };
+  const site = store.siteSaid(store.createState(), "kreuzberg", "side", { answer });
+  const card = (side) => store.cardSaid(site, "kreuzberg", { known: true, answers: { side }, as_of: "2026-12-22" }, "2026-12-24").said;
+  assert.equal(card("yard"), null);
+  assert.match(card("street"), /^The card says: street side\. Lindenhof Homes's site said yard side .* and that stands\.$/);
+});
