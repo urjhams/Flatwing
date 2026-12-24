@@ -82,3 +82,20 @@ The three fixer rounds are used. Correctness, security, tests and demo-impact pa
 - **Before the press, Marzahn's row says "No answer from a site."** although nothing was asked yet. It means "no site to ask".
 - **Small:** the rent headline says "per m2." above figures in "m²" (`js/fit_city.js:45`); the "card is outranked" sentence also shows when a card's "cats: yes" agrees with the company's free-text answer (`js/ui/store.js:333`); undoing a press also closes a newer All flats panel and loses its unsent cards (`js/ui/store.js:390`); two tests name no behaviour (`flows/weak2_panels.test.mjs:90` is BH-003, `flows/weak3_fit.test.mjs:78` is BH-017).
 - **`land.py status 6` and `land.py auto 6` cannot finish.** Their drill stubs about 300 functions with a 24 second test run each and meets the test that waits for ever (fixed in pull request 7, not in 6). Both were stopped by hand. Pull requests 6, 7 and 8 land with `land.py approved`, which skips the drill; the hand drills are in the pull requests.
+
+## The relay (pull request 11), left open after its four review rounds (24 December)
+
+Security and tests pass on the last head; correctness asks for the first item.
+
+- **Ask for the usage record explicitly.** The relay corrects its reservation down only when the stream carries a usage record. Workers AI sends one today without being asked (measured on the deployed relay: 164 calls, 4,057 neurons for the day), but `stream_options: { include_usage: true }` is not set. Set it, assert it in a test, and let `probe.mjs` fail when the raw stream has no usage.
+- **Small:** the day's salt sits in D1 beside the hashes it salts (also true of the answer card site); no test has "::" inside the first four groups of an IPv6 address; `tools: []` is untested; a refused call is not counted, so a script can retry during an outage at the cost of database writes; CI does not run `sites/relay`.
+- **A visitor's own key on the partner sites.** With the relay as the default, the kit sends an own key to Otari with the relay's model name unless the visitor types a model. Not tried with a real key.
+
+## A real address (plan of 24 December), known gaps
+
+- **Sun hours, computed against shipped.** For an added address the page computes sun hours from the register's outlines and floors (`js/sun.js`). Run on the samples' own data it gives, street side and yard side: Kreuzberg 5.8 and 0.0 h against the shipped 6.8 and 0.4; Karlshorst 8.2 and 0.0 against 8.9 and 0.2; Marzahn 11.5 and 0.5 against 7.5 and 1.3. The code that made the shipped figures is not in the repository, so the gap at Marzahn is unexplained. The samples keep their shipped figures.
+- **How the samples' 3D was made is not in the repository.** `js/world/homes.js` says it was fetched on 22 December from Berlin's LoD2 model; no script reproduces it.
+- **Short street names** such as "Ku'damm" are not read: that needs a list of our own.
+- **Night noise from the house next door.** Where the noise map has no point on a house's walls (seen at Oranienstraße 25, a building the register calls "Fabrik"), the page shows the figures of a whole building within 25 m and says so.
+- **Demo steps DS-02 and DS-03** assume a sample with an open bedroom question and a plan to add. The samples are ideal cases now (D-011): Quân rewords the two lines in `live-demo.md`; an added address shows both states.
+- **Nothing of this was seen on a real iPad or iPhone.**
