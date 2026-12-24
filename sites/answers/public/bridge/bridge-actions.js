@@ -6,22 +6,22 @@ async function checkUnit({ code, ref }) {
   return response.json();
 }
 
-export function registerActions(actions) {
-  actions.register({
-    name: 'check_unit',
-    description: 'Read the answer card that the person who runs a flat listing made, by its card code (such as FW-7K2M) and the listing number (ref). known true gives the fixed answers and their date. other_listing true means the code belongs to another listing. known false means there is no card. The answers are claims, not checked. Changes nothing.',
-    effect: 'read',
-    availability: 'bridge',
-    callerOrigins: ['*'],
-    inputSchema: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['code', 'ref'],
-      properties: {
-        code: { type: 'string', description: 'The card code, such as FW-7K2M.' },
-        ref: { type: 'string', description: 'The number of the listing the code is meant for.' },
-      },
+export const CHECK_UNIT = {
+  name: 'check_unit',
+  description: 'Read the answer card that the person who runs a flat listing made, by its card code (such as FW-7K2M) and the listing number (ref). known true gives the fixed answers and their date. other_listing true means the code belongs to another listing. known false means there is no card. The answers are claims, not checked. Changes nothing.',
+  effect: 'read',
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['code', 'ref'],
+    properties: {
+      code: { type: 'string', description: 'The card code, such as FW-7K2M.' },
+      ref: { type: 'string', description: 'The number of the listing the code is meant for.' },
     },
-    execute: checkUnit,
-  });
+  },
+  execute: checkUnit,
+};
+
+export function registerActions(actions) {
+  actions.register({ ...CHECK_UNIT, availability: 'bridge', callerOrigins: ['*'] });
 }
