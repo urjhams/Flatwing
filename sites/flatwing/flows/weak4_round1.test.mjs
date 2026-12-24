@@ -113,3 +113,13 @@ test("a flat answered before the press keeps its plain row: no way, no door and 
   assert.doesNotMatch(rows.b.text, /By message|you send it/);
   assert.match(rows.b.text, /^B: .*from the company's own site, Lindenhof Homes/);
 });
+
+// BH-015
+test("only the second card changed after it was shown: nothing goes to either company, and the page says so", async (t) => {
+  const page = await onList(t, { owners: TWO });
+  await press(page, { action: "remove", id: "marzahn" }); // the flat on the second card
+  await press(page, { action: "list" });
+  await page.press("Ask all two");
+  assert.deepEqual(page.sent, []);
+  assert.match(page.shown(), /Something changed since you read the card\. Nothing was sent\./);
+});
