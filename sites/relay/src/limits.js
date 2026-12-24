@@ -2,6 +2,8 @@
 // answer cards: of the caller only the address is used, kept as a hash with a salt of the day, never in clear.
 // Both have a budget of neurons. A call first reserves its worst case on both rows and gives back what it did not use.
 
+// Accepted: one address may make 60 of the day's 240 calls, so four addresses with small calls can use the day up.
+// The day comes back at 00:00 UTC, and the page works without the assistant.
 const PER_DAY = 60;
 export const CALLS_A_DAY = 240;
 // The free plan gives 10,000 neurons a day; the other 1,000 are a margin (spike/model/NOTES.md, "Neurons",
