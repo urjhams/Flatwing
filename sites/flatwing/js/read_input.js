@@ -101,6 +101,9 @@ const COSTS = /^(?:Netto-?\s?)?(?:Kaltmiete|Grundmiete|Nebenkosten|Betriebskoste
 const FIELDS = /^(?:Zimmer|Anzahl|Wohnfläche|Fläche|Größe|Etage|Baujahr|Objekt)/i;
 const COMPANY = /\b(?:AG|KG|eG|UG|GmbH|mbH|Impressum|Anbieter|Postfach|Tel(?:efon)?|Fax)\b/;
 
+// A line labelled as an office's address.
+const OFFICE = /^(?:Büro|Office|Hausverwaltung|Kontakt)\s*:/i;
+
 // English listings. These wordings do not occur in a German one, so the German reading stays as it is.
 const EN_AMOUNT = "(?<![\\d.,])(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{2,5}(?:[.,]\\d{1,2})?)(?![.,]?\\d)";
 const EN_EURO = "(?:€|EUR\\b|euros?\\b)";
@@ -169,12 +172,15 @@ function awayFrom(lines, at, typed) {
     const away = elsewhere(nextTown(at.i));
     // A company's address in another city, on a page that also is in Berlin: not the flat's, nothing to refuse.
     if (away && (inBerlinToo || berlin) && companyAt(at.i)) return "";
-    return berlin ? null : away;
+    return away;
   }
-  if (typed) return elsewhere(lines.join("\n"));
-  if (inBerlinToo || berlin) return null;
+  // What was typed is read as one, for an address on two lines. A word about Berlin there does not speak for each line.
+  const whole = typed && elsewhere(lines.join("\n"));
+  if (whole) return whole;
+  if (inBerlinToo) return null;
   for (const [i, line] of lines.entries()) {
-    if (line.length > 80 || /€|m²|qm/i.test(line) || companyAt(i)) continue;
+    // A text in Berlin may name an office elsewhere: that is not where the flat is.
+    if (line.length > 80 || /€|m²|qm/i.test(line) || companyAt(i) || (berlin && OFFICE.test(line))) continue;
     const away = elsewhere(line);
     if (away && /\p{L}/u.test(away)) return away; // a number by itself can be anything
   }

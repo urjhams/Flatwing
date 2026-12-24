@@ -25,6 +25,38 @@ test("a listing line built to make a pattern backtrack is read at once", { timeo
   }
 });
 
+// BH-017 (D-009)
+test("a flat's own address outside Berlin refuses the listing, whatever else names Berlin or a district", LIMIT, () => {
+  for (const [address, line] of [
+    ["Hauptstraße 5, 14467 Potsdam", "In 30 Minuten nach Berlin"],
+    ["Leopoldstraße 5, 80802 München", "Frei ab Mitte Januar"],
+  ]) {
+    for (const text of [listing(address, line), [address, line].join("\n")]) {
+      const state = addText(createState(), text);
+      assert.match(state.notice ?? "", /Berlin only/, text);
+      assert.equal(state.flats.length, 3, text);
+    }
+  }
+});
+
+// BH-017 (D-009)
+test("another town named in a sentence refuses nothing, with a Berlin address or with none", LIMIT, () => {
+  for (const text of [listing("Karl-Marx-Allee 90, 10243 Berlin", "Blick bis Potsdam"), listing("Vom Balkon sieht man bis nach Potsdam.")]) {
+    const state = addText(createState(), text);
+    assert.equal(state.flats.length, 4, text);
+    assert.doesNotMatch(state.notice ?? "", /Berlin only/, text);
+  }
+});
+
+// BH-017 (D-009)
+test("an office's address elsewhere refuses nothing in a text that names Berlin", LIMIT, () => {
+  for (const label of ["Büro", "Office", "Hausverwaltung", "Kontakt"]) {
+    const state = addText(createState(), listing("Wohnen in Berlin", `${label}: Hauptstr. 3, 80331 München`));
+    assert.equal(state.flats.length, 4, label);
+    assert.doesNotMatch(state.notice ?? "", /Berlin only/, label);
+  }
+});
+
 // BH-017
 test("a town with hyphens and small words is still read as a town outside Berlin", LIMIT, () => {
   for (const address of ["76530 Baden-Baden", "92224 Amberg-Sulzbach", "79576 Weil am Rhein", "83043 Bad Aibling / Mietraching", "61348 Bad Homburg vor der Höhe", "06108 Halle - Saale"]) {
