@@ -119,7 +119,7 @@ h3{font-size:17px;margin:14px 4px 10px}
 .assistant-review h2{font-size:24px;outline:0}.assistant-review p{margin:9px 0 0}.assistant-review dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0}.assistant-review dt{color:var(--ink2)}.assistant-review dd{margin:0;font-weight:600;overflow-wrap:anywhere}.assistant-review summary{cursor:pointer;min-height:44px;line-height:44px;font-size:15px;color:var(--ink2)}.assistant-review pre{margin:0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.assistant-review .big.q{background:var(--fill)}
 @media(min-width:860px){#key-line,.land .answers,#land .free{width:min(560px,46vw)}}
 /* the flat screen (reference 02_flat): three views in the top bar, nine tiles of one height, the question box at the bottom */
-.seg[hidden]{display:none}body.work #about{display:none}.samples summary{list-style:none;display:flex;align-items:center}.samples summary::-webkit-details-marker{display:none}
+.seg[hidden],.seg button[hidden]{display:none}body.work #about{display:none}.samples summary{list-style:none;display:flex;align-items:center}.samples summary::-webkit-details-marker{display:none}
 #name{transition:opacity .25s}
 .tiles{grid-auto-rows:minmax(150px,auto);gap:7px}.tiles.owner{grid-auto-rows:minmax(112px,auto)}
 .tile{padding:12px 8px 11px 10px}

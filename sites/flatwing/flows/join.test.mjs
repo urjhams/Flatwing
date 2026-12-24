@@ -56,7 +56,7 @@ test("an added flat with a flat number and no size has the field for its size un
 
 // BH-006
 test("Add plan stands once on a flat's page, before what only the owner knows", () => {
-  for (const id of ["kreuzberg", ID]) {
+  for (const id of ["marzahn", ID]) { // Kreuzberg comes with its rooms
     const state = store.open(added(), id);
     const html = withPlan(flatView(state), state);
     assert.equal(html.split("Add plan").length, 2, id);

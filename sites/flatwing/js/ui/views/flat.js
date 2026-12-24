@@ -1,4 +1,5 @@
 // One flat: (state) -> HTML, for the flat in state.at. The behaviour is in ../../../flows/start.test.mjs.
+import { planOf } from "../plan.js";
 import { checkFlat, fieldsOf, OFFLINE, ranking } from "../store.js";
 import { cityPanel, cityView } from "./city.js";
 import { esc, eur } from "./html.js";
@@ -60,7 +61,7 @@ export function flatView(state) {
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}
 ${cityPanel(flat, state.panel) || ladderView(state, flat) || `<div class="lead"><h2>${esc(headline(state, flat, hard))}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}</div>`}${guess}${choice(state)}
 ${hard?.level === "hard" ? `<p class="say">${esc(hard.headline)}. "Really on offer?" shows why.</p>` : ""}
-<h3>What the city knows</h3>${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : cityView(flat, state.panel, state.plans?.[flat.id])}
+<h3>What the city knows</h3>${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : cityView(flat, state.panel, planOf(state, flat.id))}
 ${ownerView(flat)}
 <button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}
 ${SAMPLES_NOTE}`;

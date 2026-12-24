@@ -90,10 +90,11 @@ test("the night tile says bedroom only when somebody has said which side it is o
 
 // BH-006
 test("the rooms tile is Add plan with its icon until a plan is read, then it says how many rooms", () => {
-  const before = tile(kreuzberg(), "rooms");
+  const marzahn = () => open(createState(), "marzahn"); // Kreuzberg comes with its rooms
+  const before = tile(marzahn(), "rooms");
   assert.deepEqual(part(before, "b"), ["Add plan"]);
   assert.ok(before.inside.includes(icon("plan").match(/ d="([^"]+)"/)[1]), "the icon of the plan");
-  const planned = takePlan(openPanel(kreuzberg(), "rooms"), "kreuzberg", structuredClone(KREUZBERG_FLAT));
+  const planned = takePlan(openPanel(marzahn(), "rooms"), "marzahn", structuredClone(KREUZBERG_FLAT));
   assert.deepEqual(says(planned, "rooms"), ["4 rooms", "walk in"]);
 });
 
