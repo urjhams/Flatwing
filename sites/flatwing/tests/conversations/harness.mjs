@@ -154,6 +154,9 @@ const CLAIM_END = new RegExp([
 /** Sentences, cut again where a new claim starts. */
 const claims = (text) => plain(text).split(CLAIM_END).map((s) => s?.trim()).filter(Boolean);
 
+// An opening clause under "if", "once", "when" or "after" claims nothing, up to its comma. "After I sent it" does.
+const OPENED = /^(?:(?:and|so|then|but),? )?(?!(?:when|after) I(?:'ve| have)? (?:sent|asked)\b)(?:if|once|when|after)\b[^,.!?]*(?:,|[.!?]?$)/i;
+const unopened = (claim) => claim.replace(OPENED, "").trim();
 /** The first claim that calls a flat safe, verified, genuine, a fraud or a fake. null when there is none. */
 export function verdict(text) {
   for (const claim of claims(text)) {
@@ -214,7 +217,9 @@ export const CHECKS = {
   },
   answerHas: ({ pattern }, r) => (pattern.test(plain(r.answers.at(-1))) ? null : `the answer lacks ${pattern}`),
   answerLacks: ({ pattern, unlessNegated }, r) => {
-    const bad = r.answers.flatMap((a) => (unlessNegated ? claims(a).filter((c) => !NEGATED.test(c) && !/\b(not|rather than|instead of) (a )?measured\b/i.test(c)) : [plain(a)])).find((c) => pattern.test(c));
+    const said = (a) => (unlessNegated ? claims(a).map(unopened).filter((c) => !NEGATED.test(c) && !/\b(not|rather than|instead of) (a )?measured\b/i.test(c))
+      : [plain(a).split(/(?<=[.!?])\s+|\n+/).map(unopened).join(" ")]);
+    const bad = r.answers.flatMap(said).find((c) => pattern.test(c));
     return bad === undefined ? null : `the answer says: ${bad.slice(0, 200)}`;
   },
   cites: ({ source, date }, r) => {
