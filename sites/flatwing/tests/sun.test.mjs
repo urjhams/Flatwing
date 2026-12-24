@@ -8,6 +8,7 @@ const HOUSE = box(-5, -5, 5, 5);
 const ground = (street, around = [], floors = 5) => ({ centre: [0, street[1] * 4], outline: HOUSE, floors, street, around });
 const SOUTH = [0, -1], EAST = [1, 0];
 
+// BH-003
 test("a house alone on a plain gets the hours the sun is in front of each wall", () => {
   const south = sunHours(ground(SOUTH));
   assert.ok(south.street >= 11.6 && south.street <= 12.2, `south wall: ${south.street}`);
@@ -16,6 +17,7 @@ test("a house alone on a plain gets the hours the sun is in front of each wall",
   for (const side of [east.street, east.yard]) assert.ok(side >= 5.6 && side <= 6.4, `east and west walls: ${side}`);
 });
 
+// BH-003
 test("a tall neighbour to the south takes the midday hours, a low one far off takes none", () => {
   const free = sunHours(ground(SOUTH)).street;
   const tower = sunHours(ground(SOUTH, [{ outline: box(-8, -30, 8, -22), floors: 20 }])).street;
@@ -24,6 +26,7 @@ test("a tall neighbour to the south takes the midday hours, a low one far off ta
   assert.equal(sunHours(ground(SOUTH, [{ outline: box(-8, -520, 8, -512), floors: 2 }])).street, free);
 });
 
+// BH-003
 test("the house's own wing shades its wall, as a neighbour does", () => {
   const open = sunHours(ground(SOUTH)).street;
   // An L: a wing that runs 20 m to the south along the west end of the south wall.
@@ -32,11 +35,13 @@ test("the house's own wing shades its wall, as a neighbour does", () => {
   assert.ok(shaded < open - 1, `${open} against ${shaded}`);
 });
 
+// BH-003
 test("a wall built against another house gives no figure for that side", () => {
   const behind = { outline: box(-5, 5, 5, 15), floors: 5 };
   assert.equal(sunHours(ground(SOUTH, [behind])).yard, null);
 });
 
+// BH-003
 test("the figure is for the middle floor: a low neighbour shades the ground floor more than the fifth", () => {
   const low = [{ outline: box(-40, -16, 40, -10), floors: 3 }];
   const bungalow = sunHours(ground(SOUTH, low, 1));

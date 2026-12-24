@@ -46,10 +46,12 @@ function button(flat, check, [fact, question, glyph, words]) {
   const hard = fact === "genuine" && check?.level === "hard" ? check : undefined;
   const count = hard?.signs.filter((s) => s.kind === "hard").length;
   const odd = hard ? `${count} odd ${count === 1 ? "thing" : "things"}` : "";
-  const main = solid ? (words[got.value] ?? got.value) : hard ? "Doesn't fit" : question;
+  // A tile with hard signs keeps its question (the demo presses it by name) and says the state under it.
+  const main = solid ? (words[got.value] ?? got.value) : question;
+  const state = hard && !solid ? "Doesn't fit" : "";
   const who = got ? [got.by, day(got.date)].filter(Boolean).join(", ") : "";
   const answered = claim ? `A claim, not proof. ${who}` : who;
-  const under = [odd, answered].filter(Boolean).join(". ") || way(flat, fact);
+  const under = [state, odd, answered].filter(Boolean).join(". ") || way(flat, fact);
   const action = fact === "genuine" ? "offer" : "ask";
   // The tile is short; a screen reader hears the whole warning, which also stands first in the panel.
   const label = `${question}${got ? ` ${esc(got.value)}, ${esc(under)}` : `, ${esc(under)}`}${hard ? `. ${esc(hard.headline)}` : ""}`;

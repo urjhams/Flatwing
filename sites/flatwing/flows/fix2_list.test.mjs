@@ -18,7 +18,7 @@ const list = (state = createState()) => open(state, "list");
 test("BH-025: each row says in one line why the flat stands there, from the demands and the figures there are", () => {
   const state = list();
   assert.equal(subline(state, "kreuzberg"), "72 m², Short commute, high monthly cost");
-  assert.equal(subline(state, "marzahn"), "72 m², Low monthly cost");
+  assert.equal(subline(state, "marzahn"), "72 m², Lowest monthly cost");
   assert.equal(subline(state, "karlshorst"), "72 m², Don't pay yet, Low monthly cost");
 });
 
