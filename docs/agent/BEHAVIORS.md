@@ -42,8 +42,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the city data takes 5 seconds
 - When: an address is added
-- Then: the flat appears at once, open buttons say "looking it up", the rest stays usable
-- Observable: the flat appears at once, open buttons say "looking it up", the rest stays usable
+- Then: a pasted listing opens its flat at once, open buttons say "looking it up", the rest stays usable; a bare address or a map pin stays on the start with "Looking it up" until the city's register has answered, and the flat opens only when there is one (D-012)
+- Observable: a pasted listing opens its flat at once, open buttons say "looking it up", the rest stays usable; a bare address or a map pin stays on the start with "Looking it up" until the city's register has answered, and the flat opens only when there is one (D-012)
 - Hero: no
 - Status: planned
 - Source: completion bar
