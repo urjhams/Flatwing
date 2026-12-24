@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { elsewhere, lookupAddress } from "../js/berlin.js";
-import { addText, createState } from "../js/ui/store.js";
+import { addText, createState, startOver } from "../js/ui/store.js";
+import * as kept from "../js/world/kept.js";
 import { FREE_OFFER, startView } from "../js/ui/views/start.js";
 import { readFileSync } from "node:fs";
 
@@ -56,4 +57,48 @@ test("both notices say that the relay also counts per caller, under a salted has
   const own = /<details id="key-line">([^]*?)<[/]details>/.exec(startView(createState()))[1];
   for (const said of [words(FREE_OFFER), words(own)])
     assert.match(said, /count per day, in total and for each caller under a salted hash of their internet address, kept for one day\./);
+});
+
+/** A browser cache storage that holds what was written into it, for the length of one test. */
+function storage(t) {
+  const caches = new Map();
+  const before = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  Object.defineProperty(globalThis, "caches", { configurable: true, value: {
+    open: async (name) => {
+      const entries = caches.get(name) ?? caches.set(name, new Map()).get(name);
+      return { put: async (key, reply) => entries.set(key, reply), match: async (key) => entries.get(key)?.clone(), keys: async () => [...entries.keys()], delete: async (key) => entries.delete(key) };
+    },
+    delete: async (name) => caches.delete(name),
+  } });
+  t.after(() => (before ? Object.defineProperty(globalThis, "caches", before) : delete globalThis.caches));
+}
+const HOUSES = { centre: [1, 2], date: "2026-12-24", rows: [] };
+
+// No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
+test("the kept houses can be forgotten, all of them", LIMIT, async (t) => {
+  storage(t);
+  await kept.write("near", "1-2", HOUSES);
+  await kept.write("far", "1-2", HOUSES);
+  await kept.forget();
+  assert.equal(await kept.read("near", "1-2"), null);
+  assert.equal(await kept.read("far", "1-2"), null);
+});
+
+test("Start over forgets the looked-up houses", LIMIT, async (t) => {
+  storage(t);
+  await kept.write("near", "1-2", HOUSES);
+  startOver(createState());
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(await kept.read("near", "1-2"), null);
+});
+
+test("without browser storage, or with one that never answers, forgetting does no harm", LIMIT, async () => {
+  assert.equal(await kept.forget({ store: undefined }), false);
+  assert.equal(await kept.forget({ store: { delete: () => new Promise(() => {}) } }), false);
+});
+
+test("where Start over is offered, the page says that it also forgets the looked-up houses", () => {
+  const note = /Start over also forgets the houses looked up in this browser\./;
+  assert.doesNotMatch(words(startView(createState())), note, "no button, no sentence");
+  assert.match(words(startView(addText(createState(), "Turmstr. 21, 10559 Berlin"))), note);
 });
