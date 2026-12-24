@@ -365,11 +365,13 @@ export const onAfter = (state, after) => show(state, { notice: state.notice, aft
 // sending: the domains still asked. flight: { at, to, back }, what the birds are drawn from.
 export const onAll = (state, changes) => show(state, { notice: state.notice, all: { ...state.all, ...changes } });
 
-/** What one partner said about its flats, as one step that Undo can take back. */
-export function partnerSaid(state, fact, answers, companies) {
+/** What one partner said about its flats. The replies to one press are one step that Undo can take back. */
+export function partnerSaid(state, fact, answers, companies, press) {
   const flats = new Set([...answers, ...companies].map((said) => said.flat));
   const next = [...flats].reduce((now, id) => siteSaid(now, id, fact, { answer: answers.find((a) => a.flat === id), company: companies.find((c) => c.flat === id) }), state);
-  return next === state ? state : { ...next, history: next.history.slice(0, state.history.length + 1) };
+  if (next === state) return state;
+  if (press !== undefined && state.history.at(-1)?.press === press) return { ...next, history: state.history };
+  return { ...next, history: [...state.history, { ...next.history[state.history.length], press }] };
 }
 
 /** A pasted reply (reply.js). Its words are kept, also where settle() leaves a stronger answer as it is. */

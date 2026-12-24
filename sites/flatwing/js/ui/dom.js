@@ -565,7 +565,7 @@ async function sendAll() {
     const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });
     if (asked !== round) return;
     const theirs = (said) => card.refs.includes(state.flats.find((f) => f.id === said.flat)?.ref);
-    update(partnerSaid(state, fact, answers.filter(theirs), companies));
+    update(partnerSaid(state, fact, answers.filter(theirs), companies, id));
     if (state.all?.id !== id) return;
     const { sending: waiting, cards: left, notes: said, flight } = state.all;
     update(onAll(state, {

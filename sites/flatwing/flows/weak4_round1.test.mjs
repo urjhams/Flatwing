@@ -123,3 +123,14 @@ test("only the second card changed after it was shown: nothing goes to either co
   assert.deepEqual(page.sent, []);
   assert.match(page.shown(), /Something changed since you read the card\. Nothing was sent\./);
 });
+
+// BH-018
+test("one press is one step: one Undo takes back the answers of both companies", async (t) => {
+  const page = await onList(t, { owners: TWO });
+  await page.press("Ask all three");
+  assert.equal(page.sent.length, 2, "premise: two companies");
+  await press(page, { action: "list" });
+  assert.equal(page.shown().match(new RegExp(SITE, "g")).length, 3, "premise: all three answered");
+  await press(page, { action: "undo" });
+  assert.doesNotMatch(page.shown(), SITE);
+});
