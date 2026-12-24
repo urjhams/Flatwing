@@ -13,6 +13,7 @@ test("a listing line built to make a pattern backtrack is read at once", { timeo
     "hyphens before a number": "80331 " + "A-".repeat(26) + "A 1",
     "a long hyphenated town": "Hauptstr. 3, 80331 " + "Unter-".repeat(30) + "x 1",
     "a long run of capitalised words": "80331 " + "Ab ".repeat(3000) + "1",
+    "a long run of districts behind a large city": "Zeil 5, 60313 Frankfurt" + "-Innenstadt".repeat(30) + " x 1",
     "a long run of digits and spaces": "Hauptstr. 1" + " ".repeat(20000) + "1 ".repeat(3000) + "x" + " ".repeat(20000) + "y, 80331 München",
   };
   for (const [name, line] of Object.entries(lines)) {

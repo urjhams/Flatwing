@@ -110,3 +110,14 @@ test("Hamburg-Mitte and Frankfurt-Westend do not name Berlin, so an office elsew
     assert.equal(state.flats.length, 3, name);
   }
 });
+
+// BH-017 (D-009)
+test("a town outside Berlin with any district behind a hyphen is refused", LIMIT, async () => {
+  for (const address of ["Zeil 5, 60313 Frankfurt-Innenstadt", "Jungfernstieg 1, 20095 Hamburg-Neustadt", "Zeil 5, 60313 Frankfurt am Main-Innenstadt", "Hauptstraße 3, 80331 München-Altstadt-Lehel"]) {
+    for (const text of [address, listing(address)]) {
+      const state = addText(createState(), text);
+      assert.match(state.notice ?? "", /Berlin only/, text);
+      assert.equal(state.flats.length, 3, text);
+    }
+  }
+});

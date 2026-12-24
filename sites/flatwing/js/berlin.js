@@ -53,8 +53,8 @@ const OTHER_CITY = new RegExp(`,[ \\t]*(${LARGE_CITIES})(?:-\\p{Lu}\\p{L}+)?(?=(
 // The towns that are refused even after a number in Berlin's range: the large cities above, for a mistyped number, and
 // the municipality of Schönefeld with its parts, which has 12529 (from general knowledge: no list is in the repository).
 // Any other word there is left to the city's register.
-// A part of a large city may bear the name of one of Berlin's districts: "Frankfurt-Westend".
-const TOWN_OUTSIDE = new RegExp(`^(?:${LARGE_CITIES}|Schönefeld|Waltersdorf|Waßmannsdorf|Großziethen)(?=(?:-(?:${DISTRICTS.join("|")}))?(?![\\p{L}-]))`, "iu");
+// What follows a hyphen is a part of the town, whatever its name: "Frankfurt-Innenstadt", "Frankfurt-Westend".
+const TOWN_OUTSIDE = new RegExp(`^(?:${LARGE_CITIES}|Schönefeld|Waltersdorf|Waßmannsdorf|Großziethen)(?!\\p{L})`, "iu");
 const BERLIN_NEXT = /^[\s,]*Berlin(?!\p{L})/iu;
 export const BERLIN_ONLY = "Flatwing knows Berlin only for now.";
 
