@@ -81,6 +81,13 @@ export async function reserve(db, { day, who }, worst) {
   return counted === null ? 'everybody' : null;
 }
 
+// For a call that Workers AI refused before it ran: takes its reservation and the call itself off both rows of its
+// day. One statement, so nothing is left half given back.
+export async function giveBack(db, { day, who }, reserved) {
+  await db.prepare('UPDATE hits SET n = n - 1, neurons = neurons - ? WHERE day = ? AND who IN (?, ?)')
+    .bind(reserved, day, who, EVERYBODY).run();
+}
+
 // Puts what a call really used in the place of its reservation, in both rows of the day it was reserved, also after
 // midnight. Once the first call of a new day has deleted those rows, nothing changes.
 export async function settle(db, { day, who }, reserved, used) {

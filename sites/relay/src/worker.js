@@ -3,7 +3,7 @@
 // is one plain sentence as text/plain, which the chat shows as written. The browser's Authorization header
 // is never read, and nothing of a request is logged.
 
-import { countCall, reserve, settle, usedNeurons, worstNeurons } from './limits.js';
+import { countCall, giveBack, reserve, settle, usedNeurons, worstNeurons } from './limits.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answers for
 const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
@@ -203,19 +203,27 @@ async function chat(request, env, ctx) {
   if (full) return refuse(429, full === 'address' ? SAY.address : SAY.usedUp);
 
   // Without a figure for what was used, the reservation stays: it only errs to the safe side.
-  const correct = (used) => {
-    const done = settle(env.DB, call, worst, used).catch(() => {});
-    ctx?.waitUntil(done);
-  };
+  // A correction does not hold the answer, and one that fails leaves the reservation.
+  const later = (done) => ctx?.waitUntil(done.catch(() => {}));
+  const correct = (used) => later(settle(env.DB, call, worst, used));
+  let ran = false; // true once Workers AI has taken the call and given its stream
   try {
-    return new Response(openAiStream(await started(env.AI.run(MODEL, input)), correct), {
+    const pending = env.AI.run(MODEL, input).then((stream) => {
+      ran = true;
+      return stream;
+    });
+    return new Response(openAiStream(await started(pending), correct), {
       headers: { ...CORS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
     });
   } catch (error) {
     if (error === TOO_LATE) return refuse(504, SAY.failed);
     const why = String(error?.message ?? error);
-    if (USED_UP.test(why)) return refuse(429, SAY.usedUp);
-    return refuse(NO_CAPACITY.test(why) ? 503 : 502, SAY.failed);
+    const usedUp = USED_UP.test(why);
+    const busy = NO_CAPACITY.test(why);
+    // Refused before it ran: the call used nothing, so it takes nothing of the day and is not counted.
+    if (!ran && (usedUp || busy)) later(giveBack(env.DB, call, worst));
+    if (usedUp) return refuse(429, SAY.usedUp);
+    return refuse(busy ? 503 : 502, SAY.failed);
   }
 }
 

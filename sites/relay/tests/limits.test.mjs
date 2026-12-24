@@ -332,10 +332,62 @@ test('a stream that breaks after its usage record keeps the reservation', LIMIT,
 
 test('a failed model call keeps its reservation', LIMIT, async (t) => {
   clock(t);
-  for (const [message, status] of [['boom', 502], ['3036: daily free allocation', 429]]) {
+  const e = env(d1(), new Error('boom'));
+  assert.equal((await send(e, IP, sized(32_000))).status, 502);
+  assert.deepEqual([addressRows(e)[0].neurons, dayRow(e).neurons], [315, 315]);
+});
+
+const counts = (e) => [addressRows(e)[0].n, addressRows(e)[0].neurons, dayRow(e).n, dayRow(e).neurons];
+
+// BH-019. Workers AI refused before it ran: nothing was used, so nothing stays reserved and no call is counted.
+for (const [code, message, status, sentence] of [
+  ['3040', '3040: Capacity temporarily exceeded, please try again.', 503, SAY.failed],
+  ['3036', '3036: You have used up your daily free allocation of 10,000 neurons.', 429, SAY.usedUp],
+]) {
+  test(`twelve calls refused with ${code} leave both rows without neurons and calls, and the thirteenth is answered`, LIMIT, async (t) => {
+    clock(t);
     const e = env(d1(), new Error(message));
-    assert.equal((await send(e, IP, sized(32_000))).status, status);
-    assert.equal(dayRow(e).neurons, 315);
+    const answer = env().AI.run;
+    for (let i = 0; i < 12; i++) await refusal(await send(e, IP, sized(5_000)), status, sentence);
+    assert.deepEqual(counts(e), [0, 0, 0, 0]);
+    e.AI.run = answer;
+    assert.equal((await run(e, IP, sized(5_000))).status, 200);
+    assert.deepEqual([addressRows(e)[0].n, dayRow(e).n], [1, 1]);
+  });
+}
+
+// BH-019
+test('a refused call gives back only its own reservation and does not count among the 60', LIMIT, async (t) => {
+  clock(t);
+  const e = cheap();
+  const answer = e.AI.run;
+  await useUp(e, IP, 59);
+  e.AI.run = async () => { throw new Error('3040: no capacity'); };
+  for (let i = 0; i < 5; i++) await refusal(await ask(e), 503, SAY.failed);
+  assert.deepEqual(counts(e), [59, 59, 59, 59]);
+  e.AI.run = answer;
+  assert.equal((await run(e)).status, 200);
+  await refusal(await ask(e), 429, SAY.address);
+});
+
+test('a stream that fails before its first chunk keeps the reservation, whatever its error says', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  e.AI.run = async () => new ReadableStream({ start: (out) => out.error(new Error('3040: lost')) });
+  await refusal(await send(e, IP, sized(32_000)), 503, SAY.failed);
+  assert.deepEqual(counts(e), [1, 315, 1, 315]);
+});
+
+test('giving a refused call back does not hold the refusal, and one that fails keeps the reservation', LIMIT, async (t) => {
+  clock(t);
+  for (const update of [() => new Promise(() => {}), async () => { throw new Error('D1_ERROR'); }]) {
+    const DB = d1();
+    const slow = { ...DB, prepare: (query) => (/who IN/.test(query) ? { bind: () => ({ run: update }) } : DB.prepare(query)) };
+    const e = env(slow, new Error('3040'));
+    const waits = [];
+    await refusal(await send(e, IP, sized(32_000), { waitUntil: (p) => waits.push(p) }), 503, SAY.failed);
+    assert.equal(waits.length, 1, 'the correction is handed to waitUntil');
+    assert.equal(dayRow({ DB }).neurons, 315);
   }
 });
 
