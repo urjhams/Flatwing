@@ -1,15 +1,19 @@
 // The relay against the contract of the kit's browser runtime: what the page sends, what it gets back,
 // and what the kit's own LlmClient makes of it. Workers AI is a stand-in, nothing is sent anywhere.
 // The kit must lie next to the repository (or AGENTIC_WEB_KIT names it), as for the sites' copy-runtime.mjs.
+// Without it, the tests that need the kit's client are skipped and the others run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import worker from '../src/worker.js';
 import { baseUrl, ends, kitFile, probe } from '../scripts/probe.mjs';
 
-const { LlmClient } = await import(pathToFileURL(kitFile()).href);
-
 const LIMIT = { timeout: 5000 };
+
+let kit = null;
+try { kit = kitFile(); } catch { /* the tests that need it say so */ }
+const { LlmClient } = kit ? await import(pathToFileURL(kit).href) : {};
+const NEEDS_KIT = { ...LIMIT, skip: !kit && 'the challenge kit (agentic-web) was not found; set AGENTIC_WEB_KIT' };
 const BASE = 'https://relay.example/v1';
 const CHAT = BASE + '/chat/completions';
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -88,7 +92,7 @@ test('a model outside the list gets a plain refusal with CORS, and Workers AI is
   assert.equal(e.calls.length, 0);
 });
 
-test('the kit client reads the text and one tool call from the stream, and a usage-only last chunk does no harm', LIMIT, async (t) => {
+test('the kit client reads the text and one tool call from the stream, and a usage-only last chunk does no harm', NEEDS_KIT, async (t) => {
   const e = env([
     chunk({ role: 'assistant', content: 'Grüße, ' }),
     chunk({ content: 'one moment.' }),
@@ -115,7 +119,7 @@ test('the stream is event-stream with CORS, keeps only chunks with choices and e
   assert.equal(data[1], 'data: [DONE]');
 });
 
-test('the older Workers AI shape is turned into OpenAI chunks', LIMIT, async (t) => {
+test('the older Workers AI shape is turned into OpenAI chunks', NEEDS_KIT, async (t) => {
   const e = env([
     { response: 'Let me ' },
     { response: 'look.' },
@@ -134,7 +138,7 @@ test('the older Workers AI shape is turned into OpenAI chunks', LIMIT, async (t)
   assert.equal(got.finishReason, 'tool_calls');
 });
 
-test('an older-shape answer without a tool call finishes with stop', LIMIT, async (t) => {
+test('an older-shape answer without a tool call finishes with stop', NEEDS_KIT, async (t) => {
   const got = await chat(t, env([{ response: 'Done.' }]));
   assert.equal(got.finishReason, 'stop');
 });
@@ -208,13 +212,16 @@ test('another Workers AI failure is a plain 502, without the provider\'s text', 
   await refusal(await ask(env([], new Error('5007: No such model'))), 502, SAY.failed);
 });
 
-test('the kit client shows a refusal as written', LIMIT, async (t) => {
+test('the kit client shows a refusal as written', NEEDS_KIT, async (t) => {
   await assert.rejects(chat(t, env([], new Error('boom'))), { message: SAY.failed });
 });
 
 // The probe the lead runs against a deployed relay, here against the Worker itself.
-test('the probe finds the kit, reads its address and picks the first and last chunk', LIMIT, () => {
+test('the probe finds the kit\'s client', NEEDS_KIT, () => {
   assert.match(kitFile(), /skills\/agentify-website\/runtime\/llm\.js$/);
+});
+
+test('the probe says how to name a missing kit, reads its address and picks the first and last chunk', LIMIT, () => {
   assert.throws(() => kitFile(['/nowhere']), /AGENTIC_WEB_KIT/);
   assert.equal(baseUrl('https://relay.example/v1/'), BASE);
   for (const bad of [undefined, '', 'relay.example/v1', 'https://relay.example', 'https://user:pass@relay.example/v1']) {
@@ -290,7 +297,7 @@ test('a value that should be text and is not is dropped, so that nothing hides i
   assert.deepEqual(e.calls[0][1].tools, [{ function: {} }, { function: {} }]);
 });
 
-test('the kit client\'s request after a tool call reaches Workers AI as it was written', LIMIT, async (t) => {
+test('the kit client\'s request after a tool call reaches Workers AI as it was written', NEEDS_KIT, async (t) => {
   const e = env([chunk({ content: 'Yes.' }, 'stop')]);
   await chat(t, e, { messages: AFTER_A_TOOL, tools: TOOLS });
   assert.deepEqual(e.calls[0][1].messages, AFTER_A_TOOL);
@@ -390,20 +397,28 @@ const cutBy = (tail) => ({
   },
 });
 
-test('an error event of Workers AI after the first chunk breaks the stream, so the kit client reports a failure', LIMIT, async (t) => {
-  for (const event of [
-    'data: {"error":{"message":"lost"}}\n\n',
-    'data: {"errors":[{"code":3040}]}\n\n',
-    'event: error\ndata: lost\n\n',
-  ]) {
+const ERROR_EVENTS = [
+  'data: {"error":{"message":"lost"}}\n\n',
+  'data: {"errors":[{"code":3040}]}\n\n',
+  'event: error\ndata: lost\n\n',
+];
+
+test('an error event of Workers AI after the first chunk breaks the stream', LIMIT, async () => {
+  for (const event of ERROR_EVENTS) {
     await assert.rejects(soon((await ask(cutBy(event + LAST))).text()), /did not finish/, event);
-    await assert.rejects(soon(chat(t, cutBy(event + LAST))), event);
   }
   assert.match(await soon((await ask(cutBy('data: {"error":null,"errors":[]}\n\n' + LAST))).text()), /\[DONE\]/, 'no error in it');
 });
 
-test('a stream that ends without [DONE] after its first chunk breaks, so the kit client reports a failure', LIMIT, async (t) => {
+test('the kit client reports a failure for an error event after the first chunk', NEEDS_KIT, async (t) => {
+  for (const event of ERROR_EVENTS) await assert.rejects(soon(chat(t, cutBy(event + LAST))), event);
+});
+
+test('a stream that ends without [DONE] after its first chunk breaks', LIMIT, async () => {
   await assert.rejects(soon((await ask(cutBy())).text()), /did not finish/);
+});
+
+test('the kit client reports a failure for a stream that ends without [DONE]', NEEDS_KIT, async (t) => {
   await assert.rejects(soon(chat(t, cutBy())));
 });
 
@@ -436,7 +451,7 @@ async function runProbe(t, e) {
   return { ok, sent, lines, verdicts: lines.filter((l) => /^(PASS|FAIL) /.test(l)) };
 }
 
-test('the probe passes all six calls against the Worker and sends no key', LIMIT, async (t) => {
+test('the probe passes all six calls against the Worker and sends no key', NEEDS_KIT, async (t) => {
   const { ok, sent, lines, verdicts } = await runProbe(t, obliging());
   assert.deepEqual(verdicts.map((l) => l.split(':')[0]), ['PASS preflight', 'PASS short answer', 'PASS tool call', 'PASS tool result', 'PASS wrong model', 'PASS model list']);
   assert.equal(ok, true);
@@ -448,7 +463,7 @@ test('the probe passes all six calls against the Worker and sends no key', LIMIT
   assert.ok(lines.some((l) => l.includes('\n  last: data: ')));
 });
 
-test('the probe fails the model calls when Workers AI does', LIMIT, async (t) => {
+test('the probe fails the model calls when Workers AI does', NEEDS_KIT, async (t) => {
   const { ok, lines, verdicts } = await runProbe(t, obliging(true));
   assert.equal(ok, false);
   assert.deepEqual(verdicts.map((l) => l.split(' ')[0]), ['PASS', 'FAIL', 'FAIL', 'FAIL', 'PASS', 'PASS']);
