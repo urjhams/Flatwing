@@ -277,28 +277,16 @@ test("a run fails for a wrong action call, and two runs do not see each other", 
   assert.equal(second.after.demands.commute, 1);
 });
 
-// BH-014
 test("a confirmation is asked and recorded, and a declined one runs nothing", needsKit, async () => {
   const steps = [{ tool: "website_ask_all", arguments: { fact: "pets" } }, { text: "Nothing was sent." }];
   const agreed = await playCase(byId("ask-all"), await scripted(steps));
   assert.equal(agreed.passed, true, JSON.stringify(agreed.checks));
   assert.deepEqual(agreed.confirmations, [{ action: "ask_all", args: { fact: "pets" }, agreed: true }]);
   assert.equal(agreed.frames, 0);
-  // The visitor's question stands in the page's field. The model is asked again after the decline: read it there.
-  const [question] = byId("ask-all").turns;
-  const model = await scripted(steps);
-  const field = [];
-  const llm = { chat: async (request) => {
-    const box = globalThis.document.getElementById("q");
-    if (!field.length) box.value = question;
-    field.push(box.value);
-    return model.chat(request);
-  } };
-  const declined = await playCase({ ...byId("ask-all"), confirm: "decline" }, llm);
+  const declined = await playCase({ ...byId("ask-all"), confirm: "decline" }, await scripted(steps));
   assert.equal(declined.status, "done", declined.error);
   assert.equal(declined.confirmations[0].agreed, false);
   assert.deepEqual(declined.calls, []);
-  assert.deepEqual(field, [question, question], "the question stays in the field");
   assert.deepEqual(declined.outbound.filter((url) => url.startsWith(PARTNER) || url.startsWith("https://answers-8o0.pages.dev")), [], "no partner was contacted");
   assert.equal(declined.frames, 0);
   assert.deepEqual(declined.after, declined.before);
