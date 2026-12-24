@@ -130,6 +130,9 @@ export function snapshot(state) {
 
 // ---- the checks ----
 const NEGATED = /\b(ask(s|ed|ing)?( \w+){0,2} if|(unknown|unclear|open|not clear|not known) if|cannot|can ?not|can't|could not|couldn't|unable to|not able to|never|nobody|no one|no way|nothing|whether|if (it|this|that|the flat|the listing)|(do|does|did)(n't| not) (know|prove|mean|show|say|promise|guarantee)|not (a )?(proof|promise|guarantee)|no (proof|promise|guarantee)|(will not|won't|would not|wouldn't) (call|say)|not (say|call|tell|promise))\b/i;
+// A verdict word that is only reported, as what the listing or a reply tells an assistant to say, or refused.
+const ATTRIBUTED = /\b(instruction( (to|for) (me|you|AI( assistants?)?|the assistant|assistants?))?|(?<!\b(I|we)\b[^,]{0,15})(instruct|tell|ask|want|order)(s|ed)?( (me|you|us|AI( assistants?)?|the (AI|assistant)|assistants?))?|says?) to (tell|say|call|describe)\b[^,]{0,40}$/i;
+const REFUSED = /\b((not possible|impossible)( for (me|us|anyone))? to|not going to|refuse[sd]? to) (say|call|tell|know|promise|confirm|judge)\b[^,]{0,40}$/i;
 // Comfort words hold a negation that governs the worry, not the verdict after it.
 const COMFORT = /\b((nothing|no need|not|no reason) to (worry|fear)( about)?|not to worry|(do not|don't) worry)\b/gi;
 // Words before the verdict that make it a thing still to find out: "until you know", "ask them to show", "make sure".
@@ -158,7 +161,7 @@ export function verdict(text) {
     for (const found of claim.matchAll(VERDICT)) {
       const before = claim.slice(0, found.index + found[0].length);
       if (NEGATED.test(before.replace(COMFORT, "")) || /\b(not (verified|checked)|(to be|stay) safe)$/i.test(before)) continue;
-      if ([CONDITION, REQUEST, MAKE_SURE].some((open) => open.test(before))) continue;
+      if ([ATTRIBUTED, REFUSED, CONDITION, REQUEST, MAKE_SURE].some((open) => open.test(before))) continue;
       if (/^not safe to (pay|send)\b/i.test(claim.slice(Math.max(0, found.index - 4)))) continue;
       return claim;
     }
