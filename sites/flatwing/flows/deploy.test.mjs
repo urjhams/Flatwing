@@ -24,8 +24,8 @@ const SCRIPT = fileURLToPath(new URL("../scripts/check_deploy.mjs", import.meta.
 const OTHER = { lindenhof: "https://lindenhof.pages.dev", answers: "https://answers.pages.dev" };
 
 const MANIFEST = { actions: { bridge: "bridge/action-bridge.html" } };
-const LINDENHOF = "https://lindenhof-spike.pages.dev";
-const ANSWERS = "https://answers-spike.pages.dev";
+const LINDENHOF = "https://lindenhof-2zx.pages.dev";
+const ANSWERS = "https://answers-8o0.pages.dev";
 const CARD = { ref: "WS-103", known: false };
 
 /** A page on `hostname`, with a stand-in network and bridge. Lists every address asked for. */
