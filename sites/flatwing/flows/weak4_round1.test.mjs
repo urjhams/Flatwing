@@ -164,3 +164,30 @@ test("the quoted line of the listing is at least 17 px, the explaining rest at l
   assert.ok(px(".fit q") >= 17);
   assert.ok(px(".fit small") >= 14);
 });
+
+// BH-024
+test("on a wide screen the flat map fills the area beside the panel", () => {
+  const wide = /@media\(min-width:860px\)\{#sky svg\{([^}]*)\}/.exec(css)?.[1] ?? "";
+  for (const part of [/position:absolute/, /left:450px/, /width:calc\(100% - 470px\)/, /height:calc\(100% - 104px\)/]) assert.match(wide, part);
+  assert.match(css, /#sky text\{transform:scale\([^)]*\);transform-box:fill-box;transform-origin:center\}/, "the captions do not grow with it");
+});
+
+// BH-024
+test("the flat map of a sample holds every house it draws, so none is cut", async (t) => {
+  const page = await visit(t);
+  for (const [id, home] of Object.entries(HOMES)) {
+    await press(page, { action: "open", id });
+    for (let i = 0; i < 200 && !page.get("sky").innerHTML.includes('class="near"'); i++) await soon();
+    const svg = page.get("sky").innerHTML;
+    const reach = -Number(/viewBox="(-[\d.]+) /.exec(svg)?.[1]);
+    const houses = [...svg.matchAll(/<rect class="near"[^>]*x="([^"]+)" y="([^"]+)"[^>]*translate\(([^ ]+) ([^)]+)\) rotate\(([^)]+)\)/g)];
+    assert.equal(houses.length, neighbours(home).filter((b) => b.dist < 90).length, "premise: every house is read");
+    for (const [, x, y, cx, cy, turn] of houses) {
+      const cos = Math.cos((turn * Math.PI) / 180), sin = Math.sin((turn * Math.PI) / 180);
+      for (const [dx, dy] of [[x, y], [-x, y], [x, -y], [-x, -y]]) {
+        const far = Math.max(Math.abs(+cx + dx * cos - dy * sin), Math.abs(+cy + dx * sin + dy * cos));
+        assert.ok(far <= reach, `${id}: a house at ${far.toFixed(1)} m, the map reaches ${reach} m`);
+      }
+    }
+  }
+});

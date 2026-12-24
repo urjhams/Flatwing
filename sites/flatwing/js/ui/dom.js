@@ -201,7 +201,9 @@ function mapOf(flat) {
     const [x, y] = home.at; // the flat's house is the middle of the map
     const near = neighbours(home).filter((b) => b.dist < 90).map((b) => `<rect class="near" fill="#8b97b3" x="${-b.w / 2}" y="${-b.d / 2}" width="${b.w}" height="${b.d}" transform="translate(${(b.x - x).toFixed(1)} ${(y - b.y).toFixed(1)}) rotate(${Math.round((-b.a * 180) / Math.PI)})"/>`);
     const own = sampleRoofs(home.hm).map((roof) => shape("own", "#ffb52e", roof.map(([e, n]) => [e - x, n - y])));
-    return mapSvg(flat.name, 80, near.join("") + own.join(""), [`${flat.name}, north is up`, "Berlin 3D building model (LoD2), read 22 Dec 2026"]);
+    // The map reaches as far as the farthest corner of a house it draws, so that none is cut.
+    const reach = Math.ceil(Math.max(80, ...neighbours(home).filter((b) => b.dist < 90).map((b) => Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) + Math.hypot(b.w, b.d) / 2)));
+    return mapSvg(flat.name, reach, near.join("") + own.join(""), [`${flat.name}, north is up`, "Berlin 3D building model (LoD2), read 22 Dec 2026"]);
   }
   const rings = flat.city?.house?.value?.outline;
   if (!rings?.length || !flat.address) return null;
