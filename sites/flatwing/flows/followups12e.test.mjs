@@ -1,0 +1,69 @@
+// Fix round 3 of the follow-ups to the page review. No network and no browser.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const LIMIT = { timeout: 5000 };
+const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, "");
+const declared = (selector) => {
+  const at = css.indexOf(`${selector}{`);
+  assert.ok(at >= 0, selector);
+  return css.slice(at + selector.length + 1, css.indexOf("}", at));
+};
+
+// ---- a stand-in page, enough for js/ui/dom.js ----
+const soon = async () => {
+  for (let i = 0; i < 30; i++) await new Promise((done) => setImmediate(done));
+};
+const element = (id) => ({ id, dataset: {}, style: { setProperty() {} }, textContent: "", innerHTML: "", value: "", classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, append() {}, setAttribute() {}, getAttribute: () => null, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], focus() {}, closest: () => null });
+let visits = 0;
+async function visit(t) {
+  const made = {}, listeners = {}, windowListeners = {};
+  const byId = (id) => (made[id] ||= element(id));
+  const body = Object.assign(element("body"), { className: "night land" });
+  const document = { baseURI: new URL("../", import.meta.url).href, body, head: element("head"), activeElement: body, getElementById: byId, querySelector: (selector) => (/^#[\w-]+$/.test(selector) ? byId(selector.slice(1)) : element(selector)), querySelectorAll: () => [], createElement: element, addEventListener: (type, listener) => (listeners[type] ??= []).push(listener) };
+  const store = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+  const globals = { document, location: { hostname: "flatwing.example", origin: "https://flatwing.example", href: "https://flatwing.example/", pathname: "/", search: "", hash: "" }, sessionStorage: store(), localStorage: store(), fetch: async () => ({ ok: true, status: 200, json: async () => ({ features: [] }) }), addEventListener: (type, listener) => (windowListeners[type] ??= []).push(listener) };
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import(`../js/ui/dom.js?followups12e=${++visits}`);
+  await soon();
+  return { byId, listeners, windowListeners };
+}
+
+// BH-022
+test("a notice above the bottom box makes no block of the page invisible", LIMIT, async (t) => {
+  const page = await visit(t);
+  const block = (top, bottom) => ({ style: {}, getBoundingClientRect: () => ({ top, bottom }) });
+  const blocks = [block(100, 160), block(380, 410), block(420, 460)]; // the second crosses the edge of the sheet's page
+  const sheet = { getBoundingClientRect: () => ({ top: 0, bottom: 400 }), querySelectorAll: () => blocks };
+  page.byId("pages").querySelector = (selector) => (selector === ".page" ? sheet : null);
+  const open = { dataset: { action: "open", id: "marzahn" }, closest: (selector) => (selector === "[data-action]" ? open : null) };
+  for (const listener of page.listeners.click) listener({ target: open });
+  await soon();
+  page.byId("q").value = "Is it fine to keep bees on the roof?";
+  for (const listener of page.listeners.input) listener({ target: page.byId("q") });
+  await soon();
+  assert.match(page.byId("free-words").textContent, /bees/, "the notice stands");
+  for (const listener of page.listeners.scroll) listener({ target: { classList: { contains: (name) => name === "page" } } });
+  for (const listener of page.windowListeners.resize) listener();
+  for (const listener of page.listeners.toggle) listener({ target: element("free-key-line") });
+  await soon();
+  assert.deepEqual(blocks.map((b) => b.style), [{}, {}, {}]);
+});
+
+// BH-022
+test("the notice above the bottom box keeps its padding and fade, and takes no more height than without them", () => {
+  const WITH = "#dock:has(>:is(.free,.asked):not(:empty))";
+  const top = +/padding-top:(\d+)px/.exec(declared(WITH))[1];
+  const line = +/border-top:(\d+)px/.exec(declared(WITH))[1];
+  const under = +/margin:0 4px (\d+)px/.exec(declared("#dock .free"))[1];
+  const words = +/margin-top:(\d+)px/.exec(declared("#dock .asked"))[1]; // its margin and the one under the notice are one
+  assert.equal(top, 12);
+  assert.match(declared(`${WITH}::before`), /height:12px;background:linear-gradient\(transparent,#f3f5f8\)/);
+  // Before the hairline and the padding, the block held 6 px above the notice and 8 px under it.
+  assert.ok(line + top + Math.max(under, words) <= 6 + 8, `${line} + ${top} + ${Math.max(under, words)} px`);
+});

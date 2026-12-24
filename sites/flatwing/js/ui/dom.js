@@ -215,20 +215,6 @@ function paintFree() {
   const words = $("free-words");
   if (words) words.textContent = offered === null ? "" : `Your words: “${offered}”`;
   paintGo();
-  keepWhole(); // the notice above the bottom box makes the sheet's page shorter
-}
-// While a notice stands above the bottom box, nothing rests cut through at its top edge: what would is not drawn until a
-// scroll brings it up whole. It is only unseen, so a screen reader and the keyboard still reach it.
-const BLOCKS = "h2,h3,p,.lay,.tile,.say,.big,.pill,.w,.list>*";
-function keepWhole() {
-  const page = $("pages").querySelector?.(".page");
-  if (!page?.getBoundingClientRect) return;
-  const standing = state.at !== null && (refused !== null || offered !== null);
-  const edge = page.getBoundingClientRect().bottom - 6; // the fade above the notice starts a little higher
-  for (const block of page.querySelectorAll(BLOCKS)) {
-    const { top, bottom } = block.getBoundingClientRect();
-    block.style.opacity = standing && top < edge && bottom > edge ? "0" : "";
-  }
 }
 /** What is in the box now: the line and the label stand for it, or go. */
 function consider(text) {
@@ -277,7 +263,6 @@ let planStep = makeStep();
 const talk = $("assistant");
 globalThis.addEventListener?.("resize", tellSheet);
 globalThis.addEventListener?.("resize", () => clearTabs());
-globalThis.addEventListener?.("resize", () => keepWhole());
 
 // Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
 // has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
@@ -430,7 +415,6 @@ function render() {
   }
   clearTabs();
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
-  keepWhole();
 }
 
 const first = () => ranking(state).find((r) => !r.out)?.id;
@@ -463,7 +447,6 @@ function tabsBack() {
 // A scroll does not bubble, so it is caught on its way down.
 document.addEventListener("scroll", ({ target }) => {
   if (target.classList?.contains("tabs")) clearTabs(target);
-  if (target.classList?.contains("page")) keepWhole();
 }, true);
 
 const update = (next) => {
@@ -835,7 +818,6 @@ const fromAssistant = (event) => Boolean(event.target?.closest?.("#agent-app"));
 
 // "toggle" does not bubble, so it is caught on its way down.
 document.addEventListener("toggle", async ({ target }) => {
-  keepWhole(); // an opened line in the notice makes it taller
   if (target.id === "key-line" && target.open && !(await AssistantMount.load())) say(AssistantMount.FAILED);
 }, true);
 document.addEventListener("submit", async (event) => {
