@@ -14,7 +14,7 @@ import { fitView } from "./views/fit.js";
 import { flatView } from "./views/flat.js";
 import { esc } from "./views/html.js";
 import { listView } from "./views/list.js";
-import { DOCK_BOX, FREE_OFFER, START_BOX, startView } from "./views/start.js";
+import { DOCK_BOX, FREE_OFFER, refusedView, START_BOX, startView } from "./views/start.js";
 import { createBridge } from "./world_bridge.js";
 import { playWall, stopSound } from "./sound.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan } from "./plan.js";
@@ -153,16 +153,24 @@ function lookFrom(name) {
 // Without a key, the visitor's first question waits at the box for one press: only then does text go to a model (SPEC.md
 // section 7). Later questions of the same visit go without asking.
 let offered = null, agreed = false;
+// The relay's refusal and the question it was about, until the visitor's next question or a saved key.
+let refused = null, lastAsked = "";
 // The questions the page answers by code never go to a model.
 const forFree = (text) => forAllFlats(state, text) && !meant(text.trim());
 function paintFree() {
   const slot = $("free-ask");
-  if (slot) slot.innerHTML = offered === null ? "" : FREE_OFFER;
+  if (slot) slot.innerHTML = refused !== null ? refusedView(refused) : offered !== null ? FREE_OFFER : "";
 }
+/** A new offer, or none: an older refusal goes with it. */
 function offer(question) {
   offered = question;
+  refused = null;
   paintFree();
 }
+AssistantMount.onRefused = (sentence) => {
+  refused = sentence;
+  paintFree();
+};
 
 // The start screen has its own question box; every other screen has it at the bottom of the sheet.
 const goSays = (text) => { if (state.at === null) $("go").textContent = text; };
@@ -281,7 +289,7 @@ function render() {
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
-  const picked = ["group", "activity"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
+  const picked = ["group", "activity", "free-key"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
   const own = { open: $("key-line")?.open, key: $("ai-key")?.value }; // the open key line and a key that is being typed
   const read = $("ns-msgs")?.scrollTop; // how far the answers were read
   document.body.className = land ? "night land" : "work";
@@ -300,9 +308,9 @@ function render() {
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
   for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
   document.querySelector(land ? "#land .answers" : "#pages .answers")?.append?.(talk);
-  paintFree(); // the start screen's box is new
   if (read) $("ns-msgs").scrollTop = read;
   if (question && $("all")) $("all").value = question;
+  paintFree(); // the start screen's box is new
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
   const flat = state.flats.find((f) => f.id === state.at);
   paintSky(); // behind the sheet
@@ -648,14 +656,18 @@ function fill(box, text) {
   goSays(box.value.trim() ? "Go" : "Paste");
 }
 
-async function saveKey() {
-  const key = $("ai-key").value.trim();
-  $("ai-key").value = "";
+async function saveKey(field) {
+  const key = $(field).value.trim();
+  $(field).value = "";
   say(await AssistantMount.useKey(key));
+  if (!AssistantMount.keyed || refused === null) return;
+  offer(null);
+  if (!$("q").value) fill($("q"), lastAsked); // one more press sends it with the key
 }
 
 async function askAssistant(question) {
   offer(null);
+  lastAsked = question;
   $("q").value = "";
   goSays("Paste");
   talk?.scrollIntoView?.({ block: "nearest" }); // the answers stand at the top of the sheet's page
@@ -674,7 +686,8 @@ document.addEventListener("toggle", async ({ target }) => {
 document.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (fromAssistant(event)) return;
-  if (event.target?.id === "key-form") return saveKey();
+  if (event.target?.id === "key-form") return saveKey("ai-key");
+  if (event.target?.id === "free-key-form") return saveKey("free-key");
   const box = $("q");
   if (box.value.trim()) {
     const text = pasted !== null && oneLine(pasted) === box.value ? pasted : box.value;

@@ -15,6 +15,10 @@ export const DOCK_BOX = FREE + box(
 
 export const FREE_OFFER = `<p>Your question goes to a free AI model.</p><button type="button" class="pill" data-action="free-send">Ask the free assistant</button>`;
 
+/** The free relay's refusal, as written, and a key field right there, with the marks of the one above (BH-019). */
+export const refusedView = (sentence) => `<p>${esc(sentence)}</p><p>Everything that needs no AI still works.</p>
+<form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><button class="pill" data-agent-check="key-save">Save</button></form>`;
+
 export function startView(state) {
   const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)}</small></button>`).join("");
   // The flats the visitor added or changed are still there after coming back here.

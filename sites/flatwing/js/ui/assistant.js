@@ -60,6 +60,21 @@ export class AssistantMount {
   /** What the visitor reads when the details of a confirmation cannot be built. Nothing is confirmed then. */
   static UNCHECKED = "This could not be checked, so nothing was sent.";
 
+  /** The page puts its own function here: it gets the free relay's sentence when the relay refuses a model call. */
+  static onRefused = null;
+
+  /**
+   * Watch the runtime's trace for a refused call of the free relay. runtime/llm.js shows a plain-text refusal as
+   * written and keeps no reply text for it; a 429 is a refusal whatever its text.
+   */
+  static watch(engine) {
+    engine.trace?.addEventListener("event", ({ detail }) => {
+      const { kind, phase, httpStatus, responseText, error } = detail;
+      if (!engine.publisherFundedLLM || kind !== "model_call" || phase !== "end" || !httpStatus) return;
+      if (httpStatus === 429 || responseText === undefined) AssistantMount.onRefused?.(error);
+    });
+  }
+
   /** The boot that runs or is done: a promise of the engine, or of null when it failed. null before the first one. */
   static booting = null;
 
@@ -92,6 +107,7 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", SITE).href,
         ...setup,
       });
+      AssistantMount.watch(engine);
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = engine.onConsent;

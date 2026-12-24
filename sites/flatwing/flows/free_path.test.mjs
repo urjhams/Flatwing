@@ -275,3 +275,63 @@ test("the offer has a place at both question boxes", () => {
   assert.ok(DOCK_BOX.indexOf("free-ask") < DOCK_BOX.indexOf("<form"), "above the box at the bottom");
   assert.equal(startView(createState()).match(/id="free-ask"/g).length, 1);
 });
+
+// ---- the free assistant is used up ----
+const USED_UP = { status: 429, sentence: SENTENCE };
+const refusedVisit = async (t, refusal = USED_UP, question = QUESTION) => {
+  const page = await visit(t, { refusal });
+  await page.ask(question);
+  await page.press("free-send");
+  return page;
+};
+
+// BH-019
+test("a relay refusal stands at the box as written, with a key field that carries the check's marks", { timeout: 5000 }, async (t) => {
+  const page = await refusedVisit(t);
+  const said = page.atBox();
+  assert.ok(said.includes(SENTENCE), said);
+  assert.match(said, /<input\b(?=[^>]*id="free-key")(?=[^>]*type="password")(?=[^>]*data-agent-check="key")[^>]*>/);
+  assert.match(said, /<button\b[^>]*data-agent-check="key-save"/);
+  assert.doesNotMatch(said, /\brequired\b/);
+  assert.equal(said.match(/Everything that needs no AI still works\./g).length, 1);
+});
+
+// BH-019
+test("any plain-text refusal of the relay shows the key field, its words read as text and never as markup", { timeout: 5000 }, async (t) => {
+  const page = await refusedVisit(t, { status: 502, sentence: "<b>No answer</b> from the model." });
+  assert.match(page.atBox(), /No answer.{0,20}from the model\./);
+  assert.doesNotMatch(page.atBox(), /<b>/);
+  assert.match(page.atBox(), /data-agent-check="key"/);
+});
+
+// BH-019
+test("after a refusal, what works without AI keeps working", { timeout: 5000 }, async (t) => {
+  const page = await refusedVisit(t);
+  await page.ask("Can I bring my cat?");
+  assert.match(page.html(), /One question for all flats/);
+  assert.equal(page.atBox(), "");
+});
+
+// BH-019
+test("the refusal stays at the box when the screen is drawn anew", { timeout: 5000 }, async (t) => {
+  const page = await refusedVisit(t);
+  page.byId("free-ask").innerHTML = "";
+  await page.press("list");
+  assert.ok(page.atBox().includes(SENTENCE));
+});
+
+// BH-019
+test("a key saved at the refusal is used, and the refused question is back in the box", { timeout: 5000 }, async (t) => {
+  const page = await refusedVisit(t);
+  page.byId("free-key").value = KEY;
+  await page.fire("submit", page.byId("free-key-form"));
+  assert.equal(page.boots.at(-1)[1].byokKey, KEY);
+  assert.equal(page.atBox(), "");
+  assert.equal(page.byId("q").value, QUESTION);
+});
+
+test("a provider's error on the visitor's own key brings no second key field", { timeout: 5000 }, async (t) => {
+  const page = await visit(t, { stored: true, refusal: { status: 401, sentence: "Bad key.", responseText: "{}" } });
+  await page.ask(QUESTION);
+  assert.equal(page.atBox(), "");
+});
