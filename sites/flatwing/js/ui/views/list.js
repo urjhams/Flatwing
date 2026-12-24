@@ -16,9 +16,11 @@ const ASKS = [
 
 const look = (flat) => `<button class="big" data-action="open" data-id="${flat.id}">Look at ${esc(flat.name)}</button>`;
 
-// The registration step while a question is still open: only once an owner or a card has answered something,
-// so the first screen keeps to the flats. It never goes away once it was used.
-const answered = (state) => state.after || state.flats.some((f) => Object.keys(f.got ?? {}).length);
+// The registration step while a question is still open: only once an owner, a partner site or an answer card has
+// answered something, so the first screen keeps to the flats. Sample data and a plan are no answer. It never
+// goes away once it was used.
+const FROM_OTHERS = ["site", "card", "message"];
+const answered = (state) => state.after || state.flats.some((f) => Object.values(f.got ?? {}).some((g) => FROM_OTHERS.includes(g.source)));
 const moveIn = (state) => (answered(state) ? `<div class="pan"><p><b>Moving in?</b></p>${registerForm(state)}</div>${registerPanel(state)}` : "");
 
 const checkThere = (flat, hard) => `<ul>${[
