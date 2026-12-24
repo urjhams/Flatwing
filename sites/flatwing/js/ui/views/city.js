@@ -212,7 +212,7 @@ const TILES = [
 // A plan is stood up in 3D where the flat has its house there (why() in world_bridge.js gives null).
 function roomsTile(flat, open, plan, no3d) {
   const count = plan && roomCount(plan);
-  const [figure, label] = plan ? [`${count} ${count === 1 ? "room" : "rooms"}`, flat.sample ? "walk in" : "in the plan"] : ["Add plan", no3d === null ? "see it in 3D" : "see the rooms"];
+  const [figure, label] = plan ? [`${count} ${count === 1 ? "room" : "rooms"}`, flat.sample || no3d === null ? "walk in" : "in the plan"] : ["Add plan", no3d === null ? "see it in 3D" : "see the rooms"];
   return `<button class="tile" data-action="panel" data-id="rooms" aria-pressed="${open === "rooms"}">${icon("plan")}<b>${figure}</b><em>${label}</em></button>`;
 }
 

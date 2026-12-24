@@ -283,3 +283,10 @@ test("a floor typed with a bare address is the storey that glows", LIMIT, async 
     assert.deepEqual([flown.at(-1).house.z, flown.at(-1).house.any], [height, any], text);
   }
 });
+
+// BH-003, BH-006
+test("an added flat whose plan stands in 3D says walk in, one without 3D says that the rooms are in the plan", () => {
+  const state = { ...takePlan(add(createState(), SUNNY), "added-1", structuredClone(KREUZBERG_FLAT)), at: "added-1" };
+  assert.match(tile(flatView({ ...state, no3d: null }), "rooms"), /^4 rooms walk in$/);
+  assert.match(tile(flatView({ ...state, no3d: "webgl" }), "rooms"), /^4 rooms in the plan$/);
+});
