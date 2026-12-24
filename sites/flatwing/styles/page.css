@@ -96,7 +96,7 @@ h3{font-size:17px;margin:14px 4px 10px}
 #about p{width:min(320px,calc(100vw - 32px));margin:8px 0 0;padding:14px 16px;border-radius:20px;background:#fff;color:#111318;line-height:1.36;box-shadow:0 8px 28px rgba(8,14,40,.3)}
 .land #about{color:#fff}.land #about p{color:#111318}
 /* "Really on offer?": the line of the listing is what a person decides on */
-.fit q{display:block;margin:3px 0;font-size:17px;color:var(--ink)}.fit small{display:block;font-size:14px}.fit .lnk{margin-right:14px}
+.fit strong{display:block;margin-top:3px;font-size:18px;line-height:1.22;color:var(--ink)}.fit q{display:block;margin:3px 0;font-size:17px;color:var(--ink)}.fit small{display:block;font-size:14px}.fit .lnk{margin-right:14px}
 /* the verdict stands under the title and leaves room for two signs on a phone */
 .pan>header+.say{margin:0 4px 8px;font-size:18px}.fit b{line-height:1.22}.fit q+small{margin-top:3px}
 .pan:has(>header+:is(.stop,.say)+.fit){padding-top:11px}.pan:has(>header+:is(.stop,.say)+.fit)>header{margin-bottom:5px}.pan>header+.stop{padding:8px 13px;margin-bottom:8px}.fit .lnk{margin-top:-7px;margin-bottom:-9px}

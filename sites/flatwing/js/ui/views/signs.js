@@ -24,11 +24,12 @@ function rentFigures(flat) {
   const from = flat.fix?.rent !== undefined || flat.fix?.size !== undefined ? "Your correction" : flat.sample ? "The sample listing, invented" : "The listing you pasted";
   const when = date ?? "date not known";
   const [low, high] = value.index ?? [];
+  // The two rents that are compared are headline figures; what they rest on stays small under them.
   return [
-    `This flat: ${eur(rent / size)} € per m² (${rent} € cold, ${size} m²). ${from}, date not known.`,
-    `Others nearby ask: ${eur(value.nearby)} € per m². ${source}, ${when}.`,
-    high && `Rent index range: ${eur(low)} to ${eur(high)} € per m². Berlin rent index, ${when}.`,
-  ].filter(Boolean).map((line) => `<small>${esc(line)}</small>`).join("");
+    [`This flat: ${eur(rent / size)} € per m²`, ` (${rent} € cold, ${size} m²). ${from}, date not known.`],
+    [`Others nearby ask: ${eur(value.nearby)} € per m².`, ` ${source}, ${when}.`],
+    high && ["", `Rent index range: ${eur(low)} to ${eur(high)} € per m². Berlin rent index, ${when}.`],
+  ].filter(Boolean).map(([figure, rest]) => `<small>${figure && `<strong>${esc(figure)}</strong>`}${esc(rest)}</small>`).join("");
 }
 
 export const signRow = (flat) => (s) => {
