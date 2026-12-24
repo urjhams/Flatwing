@@ -84,7 +84,7 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;b
 /* what differs from the prototype */
 .note .lab,.pan .lab{margin:12px 4px 4px}.note select,.pan select{width:100%;height:48px;border:0;border-radius:17px;background:rgba(255,255,255,.6);color:inherit;font:inherit;font-size:17px;padding:0 12px}.pan select{background:var(--fill)}.pan a{color:var(--link);overflow-wrap:anywhere}
 #all{width:100%;height:50px;border:0;border-radius:17px;background:var(--fill);color:inherit;font:inherit;font-size:17px;padding:0 15px;margin-bottom:8px}
-#sky svg{display:block;width:100%;height:46dvh}@media(min-width:860px){#sky svg{position:absolute;left:450px;top:84px;width:calc(100% - 470px);height:calc(100% - 104px)}#sky text{transform:scale(.65);transform-box:fill-box;transform-origin:center}}#sky{background:linear-gradient(#dfe6f2,#f4f5f8)}body.night #sky{background:linear-gradient(#050a1f,#24376f)}
+#sky svg{display:block;width:100%;height:46dvh;padding-top:64px}@media(min-width:860px){#sky svg{position:absolute;padding-top:0;left:450px;top:84px;width:calc(100% - 470px);height:calc(100% - 104px)}#sky text{transform:scale(.65);transform-box:fill-box;transform-origin:center}}#sky{background:linear-gradient(#dfe6f2,#f4f5f8)}body.night #sky{background:linear-gradient(#050a1f,#24376f)}
 h3{font-size:17px;margin:14px 4px 10px}
 .page{overflow-y:auto;touch-action:pan-y}
 .tile .src{margin-top:4px}.tile[aria-pressed=true] .src{color:#3d2b00}.tile b{white-space:normal;overflow-wrap:anywhere}.tile.wait b{font-size:16px;font-weight:600}
