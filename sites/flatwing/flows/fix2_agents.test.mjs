@@ -145,7 +145,7 @@ test("a policy that lacks one partner in connect-src or frame-src, or has none f
 });
 
 // ---- the copied runtime ----
-const REVIEWED = "1dea725";
+const REVIEWED = "1dea725bfd77e2a6cdeca13eea3547ad7672fabe";
 
 /** copy-runtime.mjs run on a stand-in kit, with a git program that says the kit is at `head` (null: it fails). */
 function copy(t, head) {
@@ -161,7 +161,7 @@ function copy(t, head) {
 }
 
 test("the runtime is copied from a kit at the reviewed commit", (t) => {
-  const { root, run, said, copied } = copy(t, `${REVIEWED}${"0".repeat(33)}`);
+  const { root, run, said, copied } = copy(t, REVIEWED);
   assert.equal(run.status, 0, said);
   assert.ok(copied);
   assert.equal(readFileSync(join(root, "asked"), "utf8").trim(), `-C ${join(root, "kit")} rev-parse HEAD`);
