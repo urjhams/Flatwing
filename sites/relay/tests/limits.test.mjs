@@ -325,6 +325,20 @@ test('the correction does not hold the answer open, and one that fails keeps the
   }
 });
 
+test('a call that gets no answer in time keeps its reservation', LIMIT, async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: NOW });
+  const e = env();
+  let called;
+  const calls = new Promise((resolve) => { called = resolve; });
+  e.AI.run = () => { called(); return new Promise(() => {}); };
+  const answer = send(e, IP, sized(32_000));
+  await calls;
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(20_000);
+  assert.equal((await answer).status, 504);
+  assert.deepEqual([addressRows(e)[0].neurons, dayRow(e).neurons], [315, 315]);
+});
+
 // Numbers such as 1e20 are written out in full in what Workers AI gets: that longer text is reserved.
 test('what Workers AI gets is reserved when it is longer than the body', LIMIT, async (t) => {
   clock(t);

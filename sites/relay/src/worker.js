@@ -9,6 +9,7 @@ const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answe
 const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
 const MAX_BYTES = 32_000; // twice the 16,000 characters a site's call may have (SPEC.md section 8)
 const MAX_MESSAGES = 40;
+const FIRST_CHUNK_MS = 20_000; // how long the model may take to start answering
 // The pages that may call the relay from a browser, and this machine for work on them. This stops other websites'
 // pages, not a script that sets the header itself; the daily limits are what holds against that.
 const PAGES = [
@@ -72,6 +73,37 @@ const sentMessage = ({ role, content, tool_calls, tool_call_id, name } = {}) => 
 // The parameters are a JSON schema of the site's own shape and pass as they are.
 const sentTool = ({ type, function: fn } = {}) =>
   only({ type: str(type), function: only({ name: str(fn?.name), description: str(fn?.description), parameters: fn?.parameters }) });
+
+const TOO_LATE = new Error('the model did not start in time');
+
+// The model's stream once its first chunk is there. Throws TOO_LATE when that takes over FIRST_CHUNK_MS and gives
+// the stream up. A stream that has started runs on.
+async function started(pending) {
+  let reader;
+  const first = pending.then((stream) => {
+    reader = stream.getReader();
+    return reader.read();
+  });
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(TOO_LATE), FIRST_CHUNK_MS); });
+  let head;
+  try {
+    head = await Promise.race([first, late]);
+  } catch (error) {
+    if (error === TOO_LATE) pending.then(() => reader.cancel()).catch(() => {});
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+  return new ReadableStream({
+    start(out) { return head.done ? out.close() : out.enqueue(head.value); },
+    async pull(out) {
+      const { value, done } = await reader.read();
+      return done ? out.close() : out.enqueue(value);
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+}
 
 // Workers AI's stream as OpenAI chunks. Chunks with choices pass. The older shape { response, tool_calls }
 // is converted. What holds neither (the closing usage chunk) is dropped. When the answer ended with [DONE] and
@@ -169,10 +201,11 @@ async function chat(request, env, ctx) {
     ctx?.waitUntil(done);
   };
   try {
-    return new Response(openAiStream(await env.AI.run(MODEL, input), correct), {
+    return new Response(openAiStream(await started(env.AI.run(MODEL, input)), correct), {
       headers: { ...CORS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
     });
   } catch (error) {
+    if (error === TOO_LATE) return refuse(504, SAY.failed);
     const why = String(error?.message ?? error);
     if (USED_UP.test(why)) return refuse(429, SAY.usedUp);
     return refuse(NO_CAPACITY.test(why) ? 503 : 502, SAY.failed);

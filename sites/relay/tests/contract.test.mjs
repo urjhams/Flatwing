@@ -282,6 +282,83 @@ test('the kit client\'s request after a tool call reaches Workers AI as it was w
   assert.deepEqual(e.calls[0][1].tools, TOOLS);
 });
 
+// A real timer, taken before any test mocks the clock: no wait below can last for ever.
+const realTimeout = setTimeout;
+const soon = (promise) => Promise.race([
+  promise,
+  new Promise((_, reject) => realTimeout(() => reject(new Error('still waiting')), 1000).unref()),
+]);
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+// A model whose stream the test feeds by hand.
+function byHand() {
+  const model = { cancelled: false };
+  model.stream = new ReadableStream({
+    start(out) { model.out = out; },
+    cancel() { model.cancelled = true; },
+  });
+  model.say = (text) => model.out.enqueue(new TextEncoder().encode(text));
+  return model;
+}
+
+// Asks the relay with a mocked clock and waits until the model has been called.
+async function askModel(t, run) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let called;
+  const calls = new Promise((resolve) => { called = resolve; });
+  const answer = ask({ DB, AI: { run: (...args) => { called(); return run(...args); } } });
+  await soon(calls);
+  return answer;
+}
+const waiting = async (promise) => {
+  let done = false;
+  promise.then(() => { done = true; });
+  for (let i = 0; i < 5; i++) await turn();
+  return !done;
+};
+
+test('a model that gives nothing within 20 seconds is a plain 504', LIMIT, async (t) => {
+  const answer = askModel(t, () => new Promise(() => {}));
+  for (let i = 0; i < 5; i++) await turn();
+  t.mock.timers.tick(19_999);
+  assert.equal(await waiting(answer), true, 'given up too early');
+  t.mock.timers.tick(1);
+  await refusal(await soon(answer), 504, SAY.failed);
+});
+
+test('a stream without a first chunk within 20 seconds is a plain 504, and the stream is given up', LIMIT, async (t) => {
+  const model = byHand();
+  const answer = askModel(t, async () => model.stream);
+  for (let i = 0; i < 5; i++) await turn();
+  t.mock.timers.tick(20_000);
+  await refusal(await soon(answer), 504, SAY.failed);
+  await turn();
+  assert.equal(model.cancelled, true);
+});
+
+test('a stream that has started runs on past 20 seconds', LIMIT, async (t) => {
+  const model = byHand();
+  const answer = askModel(t, async () => model.stream);
+  model.say(`data: ${JSON.stringify(chunk({ content: 'Still ' }))}\n\n`);
+  const response = await soon(answer);
+  assert.equal(response.status, 200);
+  t.mock.timers.tick(60_000);
+  model.say(`data: ${JSON.stringify(chunk({ content: 'here.' }, 'stop'))}\n\ndata: [DONE]\n\n`);
+  model.out.close();
+  const text = await soon(response.text());
+  assert.match(text, /Still /);
+  assert.match(text, /here\./);
+});
+
+test('a visitor who stops reading stops the model\'s stream', LIMIT, async () => {
+  const model = byHand();
+  model.say(`data: ${JSON.stringify(chunk({ content: 'Hi' }))}\n\n`);
+  const response = await soon(ask({ DB, AI: { run: async () => model.stream } }));
+  await soon(response.body.cancel());
+  await turn();
+  assert.equal(model.cancelled, true);
+});
+
 // A stand-in model that asks for the tool when one is offered and not yet answered.
 function obliging(broken) {
   return {
