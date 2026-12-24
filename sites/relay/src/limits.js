@@ -78,7 +78,8 @@ export async function reserve(db, { day, who }, worst) {
   return counted === null ? 'everybody' : null;
 }
 
-// Puts what a call really used in the place of its reservation, in both rows of the day it was reserved.
+// Puts what a call really used in the place of its reservation, in both rows of the day it was reserved, also after
+// midnight. Once the first call of a new day has deleted those rows, nothing changes.
 export async function settle(db, { day, who }, reserved, used) {
   await db.prepare('UPDATE hits SET neurons = neurons + ? WHERE day = ? AND who IN (?, ?)')
     .bind(used - reserved, day, who, EVERYBODY).run();

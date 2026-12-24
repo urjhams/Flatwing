@@ -301,14 +301,15 @@ function byHand() {
   return model;
 }
 
-// Asks the relay with a mocked clock and waits until the model has been called.
+// Asks the relay with a mocked clock and waits until the model has been called, so that the relay's timer is set
+// before the clock is moved. The answer comes wrapped: returned bare, it would be waited for here.
 async function askModel(t, run) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let called;
   const calls = new Promise((resolve) => { called = resolve; });
   const answer = ask({ DB, AI: { run: (...args) => { called(); return run(...args); } } });
   await soon(calls);
-  return answer;
+  return { answer };
 }
 const waiting = async (promise) => {
   let done = false;
@@ -318,8 +319,7 @@ const waiting = async (promise) => {
 };
 
 test('a model that gives nothing within 20 seconds is a plain 504', LIMIT, async (t) => {
-  const answer = askModel(t, () => new Promise(() => {}));
-  for (let i = 0; i < 5; i++) await turn();
+  const { answer } = await askModel(t, () => new Promise(() => {}));
   t.mock.timers.tick(19_999);
   assert.equal(await waiting(answer), true, 'given up too early');
   t.mock.timers.tick(1);
@@ -328,8 +328,7 @@ test('a model that gives nothing within 20 seconds is a plain 504', LIMIT, async
 
 test('a stream without a first chunk within 20 seconds is a plain 504, and the stream is given up', LIMIT, async (t) => {
   const model = byHand();
-  const answer = askModel(t, async () => model.stream);
-  for (let i = 0; i < 5; i++) await turn();
+  const { answer } = await askModel(t, async () => model.stream);
   t.mock.timers.tick(20_000);
   await refusal(await soon(answer), 504, SAY.failed);
   await turn();
@@ -338,7 +337,7 @@ test('a stream without a first chunk within 20 seconds is a plain 504, and the s
 
 test('a stream that has started runs on past 20 seconds', LIMIT, async (t) => {
   const model = byHand();
-  const answer = askModel(t, async () => model.stream);
+  const { answer } = await askModel(t, async () => model.stream);
   model.say(`data: ${JSON.stringify(chunk({ content: 'Still ' }))}\n\n`);
   const response = await soon(answer);
   assert.equal(response.status, 200);

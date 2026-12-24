@@ -343,6 +343,33 @@ test('a call that gets no answer in time keeps its reservation', LIMIT, async (t
   assert.deepEqual([addressRows(e)[0].neurons, dayRow(e).neurons], [315, 315]);
 });
 
+// A correction belongs to the day of its reservation. The first call of a new day deletes that row, so the
+// correction is then gone. It never changes the new day.
+test('a call reserved before midnight and finished after it leaves the new day unchanged', LIMIT, async (t) => {
+  clock(t);
+  t.mock.timers.setTime(Date.parse('2026-12-24T23:59:59Z'));
+  const e = env(d1(), undefined, [usage({ neurons: 1 })]);
+  const waits = [];
+  const before = await send(e, IP, sized(32_000), { waitUntil: (p) => waits.push(p) });
+  t.mock.timers.setTime(Date.parse('2026-12-25T00:00:00Z'));
+  await send(e, IP, sized(32_000)); // opens the new day; its answer is not read, so its 315 stay
+  await before.text();
+  await Promise.all(waits);
+  assert.deepEqual(e.DB.rows('hits').map((r) => [r.day, r.neurons]), [['2026-12-25', 315], ['2026-12-25', 315]]);
+});
+
+test('a call finished after midnight, before any call of the new day, corrects the rows of its own day', LIMIT, async (t) => {
+  clock(t);
+  t.mock.timers.setTime(Date.parse('2026-12-24T23:59:59Z'));
+  const e = env(d1(), undefined, [usage({ neurons: 1 })]);
+  const waits = [];
+  const before = await send(e, IP, sized(32_000), { waitUntil: (p) => waits.push(p) });
+  t.mock.timers.setTime(Date.parse('2026-12-25T00:00:00Z'));
+  await before.text();
+  await Promise.all(waits);
+  assert.deepEqual(e.DB.rows('hits').map((r) => [r.day, r.neurons]), [['2026-12-24', 1], ['2026-12-24', 1]]);
+});
+
 // Numbers such as 1e20 are written out in full in what Workers AI gets: that longer text is reserved.
 test('what Workers AI gets is reserved when it is longer than the body', LIMIT, async (t) => {
   clock(t);
