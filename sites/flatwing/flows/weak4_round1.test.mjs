@@ -156,3 +156,11 @@ test("a card that agrees with the company's site adds no sentence, one that diff
   assert.equal(card("yard"), null);
   assert.match(card("street"), /^The card says: street side\. Lindenhof Homes's site said yard side .* and that stands\.$/);
 });
+
+/* The look */
+const px = (rule) => +new RegExp(`(?:^|\\})${rule.replace(".", "\\.")}\\{[^}]*?font-size:([\\d.]+)px`, "m").exec(css)[1];
+
+test("the quoted line of the listing is at least 17 px, the explaining rest at least 14 px", () => {
+  assert.ok(px(".fit q") >= 17);
+  assert.ok(px(".fit small") >= 14);
+});
