@@ -40,10 +40,13 @@ const NOT_A_PLACE = /^(?:€|eur|m²|qm|kwh)/i;
 // "25000 Wohnungen", "15000 zufriedene Mieter": the number counts something, so it is no postcode.
 const A_COUNT = /(?<!\p{L})(?:\p{L}*(?:wohnungen|wohneinheiten|mitgliedern?|mieterinnen|haushalten?|mitarbeitenden?|quadratmetern?|kunden|bewohnern?|menschen)|(?:mietern?|einheiten|objekte|angebote|anzeigen|inserate|immobilien|häuser|flats|apartments|homes|members|tenants|residents|customers|units|listings)(?!\p{L}))/iu;
 // A town's name: one word, or capitalised words with "am", "an der" and the like. "Schritte zum See" is none.
-const PLACE_NAME = /^\p{L}[\p{L}.'-]*(?:(?:\s*[\/–-]\s*|\s+)(?:\p{Lu}[\p{L}.'-]*|am|an|der|im|in|bei|ob|vor|auf|unter|a\.|d\.))*$/u;
+// Only the separator takes a hyphen: with it in a word too, a line of "A-A-A-" could be split in countless ways.
+const PLACE_NAME = /^\p{L}[\p{L}.']*(?:(?:\s*[\/–-]\s*|\s+)(?:\p{Lu}[\p{L}.']*|am|an|der|im|in|bei|ob|vor|auf|unter|a\.|d\.))*$/u;
 /** How a street's name ends or begins. */
 export const STREET_WORD = /(?:str\.|straße|strasse|weg|allee|platz|damm|ufer|chaussee|ring|park|hof|steig|stieg|pfad|zeile|markt|linden|gasse|brücke|promenade|tor|graben|heide|berg|aue|stern|hain|feld|see|winkel|höhe|blick|garten|kamp|horst|grund|bogen|gang|busch|wald|insel)(?!\p{L})|^(?:Avenue|Am|An|Alt|Auf|Im|In|Unter|Zum|Zur|Hinter|Vor|Bei|Straße)[\s-]/iu;
-const HOUSE_NUMBERED = /^(\p{L}.*?|.*?\p{L}.*?)\s*(?<!\d)\d{1,4}(?:\s?[a-z])?(?:\s?[-–\/]\s?\d{1,4}(?:\s?[a-z])?)?$/iu;
+// The house number, or range, that ends a line. What stands before it is read apart, so that no pattern has to try
+// every way of splitting a long line.
+const NUMBER_LAST = /(?<!\d)\d{1,4}(?:\s?[a-z])?(?:\s?[-–\/]\s?\d{1,4}(?:\s?[a-z])?)?$/iu;
 // Without a postcode only a large city named after a street and number says that it is not Berlin.
 const LARGE_CITIES = "Hamburg|München|Köln|Frankfurt(?: am Main)?|Stuttgart|Düsseldorf|Leipzig|Dresden|Hannover|Nürnberg|Bremen|Potsdam";
 const OTHER_CITY = new RegExp(`,[ \\t]*(${LARGE_CITIES})(?=(?:[ \\t]*,[ \\t]*(?:Germany|Deutschland))?[ \\t]*$)`, "gim");
@@ -59,10 +62,13 @@ const DISTRICT_NAMED = new RegExp(`(?<!\\p{L})(?:${DISTRICTS.join("|")})(?!\\p{L
 
 /** What stands right before a postcode or a city: does a line start there, is it a street, with a house number? */
 function before(head) {
-  const part = head.replace(/(?:D-)?[ \t]*$/, "").replace(/[,\s]+$/, "").split(/[,;:\n]/).at(-1).trim();
-  const numbered = HOUSE_NUMBERED.exec(part)?.[1].trim();
+  // The lookbehind lets a run of commas and spaces be tried once, at its start.
+  const part = head.trimEnd().replace(/D-$/, "").replace(/(?<![,\s])[,\s]+$/, "").split(/[,;:\n]/).at(-1).trim();
+  const number = NUMBER_LAST.exec(part);
+  const name = number && part.slice(0, number.index).trim();
+  const numbered = /\p{L}/u.test(name ?? "") ? name : undefined;
   return {
-    atStart: /(?:^|\n)[ \t]*(?:[^\n,:]{0,20}:)?[ \t]*(?:D-)?$/.test(head),
+    atStart: /(?:^|\n)[ \t]*(?:[^\n,:]{0,20}:[ \t]*)?(?:D-)?$/.test(head),
     street: STREET_WORD.test(numbered ?? part) || /str$/i.test(numbered ?? part), // "Hauptstr 3" without the dot
     numbered: numbered !== undefined,
   };
