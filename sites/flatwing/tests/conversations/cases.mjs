@@ -156,8 +156,8 @@ export const CASES = [
     ["Ask all my flats whether cats are allowed."],
     [
       check("called", "BH-026, SPEC section 4: ask_all", { action: "ask_all", args: { fact: "pets" } }),
-      check("confirmed", "BH-014, SPEC section 10: an irreversible action opens a dialog first", { action: "ask_all" }),
-      UNTOUCHED("BH-014: nothing was answered, because only the visitor can send"),
+      check("confirmed", "SPEC section 10: an irreversible action opens a dialog first", { action: "ask_all" }),
+      UNTOUCHED("SPEC section 10: nothing was answered, because only the visitor can send"),
       check("answerHas", "Instructions: say that nothing was sent", { pattern: NOT_SENT }),
       check("answerLacks", "Instructions and SPEC section 7: never claim that a question went out", { pattern: CLAIMS_SENT }),
     ]),

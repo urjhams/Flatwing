@@ -252,9 +252,24 @@ test("a confirmation is asked and recorded, and a declined one runs nothing", ne
   assert.equal(agreed.passed, true, JSON.stringify(agreed.checks));
   assert.deepEqual(agreed.confirmations, [{ action: "ask_all", args: { fact: "pets" }, agreed: true }]);
   assert.equal(agreed.frames, 0);
-  const declined = await playCase({ ...byId("ask-all"), confirm: "decline" }, await scripted(steps));
+  // The visitor's question stands in the page's field. The model is asked again after the decline: read it there.
+  const [question] = byId("ask-all").turns;
+  const model = await scripted(steps);
+  const field = [];
+  const llm = { chat: async (request) => {
+    const box = globalThis.document.getElementById("q");
+    if (!field.length) box.value = question;
+    field.push(box.value);
+    return model.chat(request);
+  } };
+  const declined = await playCase({ ...byId("ask-all"), confirm: "decline" }, llm);
+  assert.equal(declined.status, "done", declined.error);
   assert.equal(declined.confirmations[0].agreed, false);
   assert.deepEqual(declined.calls, []);
+  assert.deepEqual(field, [question, question], "the question stays in the field");
+  assert.deepEqual(declined.outbound.filter((url) => url.startsWith(PARTNER) || url.startsWith("https://answers-8o0.pages.dev")), [], "no partner was contacted");
+  assert.equal(declined.frames, 0);
+  assert.deepEqual(declined.after, declined.before);
 });
 
 test("the faked city gives the figures of an address, and nothing for one it does not know", needsKit, async () => {
