@@ -538,7 +538,7 @@ async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), f
   const id = ++questionsAsked;
   const asked = round;
   const { cards } = known ? await forAll(fact) : { cards: [] };
-  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null }));
+  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null, declined: [] }));
 }
 
 /** The one press that agrees to every card shown: one call for each partner, each answer as it comes. */
@@ -726,7 +726,10 @@ document.addEventListener("click", (event) => {
   else if (action === "adno") typeNumber();
   else if (action === "all") askEveryFlat(id);
   else if (action === "all-send") sendAll();
-  else if (action === "all-decline") update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), notes: ["Nothing was sent."] }));
+  else if (action === "all-decline") {
+    const declined = [...state.all.declined, ...(state.all.cards.find((c) => c.domain === id)?.refs ?? [])];
+    update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), declined, notes: ["Nothing was sent."] }));
+  }
   else if (action === "all-copy") copyMessage(messageNumber(state.flats.find((f) => f.id === id)), state.all.fact);
   else if (action === "read") readReply();
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));

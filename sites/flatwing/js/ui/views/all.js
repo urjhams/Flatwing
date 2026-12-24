@@ -37,7 +37,7 @@ function card({ domain, name, sentence }, sending) {
 }
 
 const COUNTS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-/** The one main action, named for the number of flats in the list. */
+/** The one main action, named for the number of flats it still asks or gets a message for. */
 const askButton = (n) => `<button class="big a" data-action="all-send">${n === 1 ? "Ask one flat" : `Ask all ${COUNTS[n] ?? n}`}</button>`;
 
 // The birds (prototype/index.html, askAll): they leave one after another, and come home with the answers one by one.
@@ -101,7 +101,7 @@ function asking(cards, flats, byMessage) {
 }
 
 function result(state) {
-  const { fact, fixed, cards, notes, sending } = state.all;
+  const { fact, fixed, cards, notes, sending, declined = [] } = state.all;
   const got = (flat) => (fixed ? flat.got?.[fact] : undefined);
   // Every flat with no answer and no card waiting gets the message.
   const messages = state.flats.filter((flat) => !got(flat) && !cards.some((c) => c.refs.includes(flat.ref))).map((flat) => {
@@ -112,7 +112,9 @@ function result(state) {
   const rows = `<div class="all3">${state.flats.map((flat) => lane(state, flat)).join("")}</div>`;
   // Who is asked what stands above the button that agrees to it, and each company can still be left out.
   const consent = `${cards.map((c) => card(c, sending)).join("")}${waiting}`;
-  const agree = cards.length && !sending?.length ? askButton(state.flats.length) : "";
+  // A company that was left out is not part of the press any more: its flats' messages are already below.
+  const left = state.flats.filter((flat) => cards.some((c) => c.refs.includes(flat.ref)) || (!got(flat) && !declined.includes(flat.ref)));
+  const agree = cards.length && !sending?.length ? askButton(left.length) : "";
   return `${notes.map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${asking(cards, state.flats, messages.length)}${agree}${messages.join("")}`;
 }
 

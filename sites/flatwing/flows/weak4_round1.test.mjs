@@ -134,3 +134,16 @@ test("one press is one step: one Undo takes back the answers of both companies",
   await press(page, { action: "undo" });
   assert.doesNotMatch(page.shown(), SITE);
 });
+
+// BH-026, BH-014
+test("after Do not send the button counts only the flats the press still deals with", async (t) => {
+  const page = await onList(t, { owners: TWO });
+  assert.deepEqual(amber(page.html()), ["Ask all three"]);
+  await press(page, { action: "all-decline", id: "lindenhof.example" });
+  assert.deepEqual(amber(page.html()), ["Ask one flat"]);
+  await press(page, { action: "all", id: "side" });
+  assert.deepEqual(amber(page.html()), ["Ask all three"], "a new question starts again");
+  await press(page, { action: "all-decline", id: "lindenhof.example" });
+  await press(page, { action: "all-decline", id: "weber.example" });
+  assert.deepEqual(amber(page.html()), [], "nothing left to ask at a site, so no button");
+});
