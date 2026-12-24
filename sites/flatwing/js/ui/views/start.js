@@ -21,7 +21,7 @@ export const ASK_FREE = "Ask the free assistant";
 const WHERE_TO = "Your question and the facts of the flats on this page go to a free AI model on Cloudflare through Flatwing's relay.";
 // What the relay keeps (sites/relay/src/limits.js, branch lane/relay): counts, per day.
 const KEPT = "a count per day, in total and for each caller under a salted hash of their internet address, kept for one day";
-export const FREE_OFFER = `<p>${WHERE_TO} Nothing is stored there except ${KEPT}. With your own key they go to that key's provider instead.</p>`;
+export const FREE_OFFER = `<p>${WHERE_TO} The relay keeps a count.</p><details><summary>What is stored</summary><div>Nothing is stored there except ${KEPT}. With your own key they go to that key's provider instead.</div></details>`;
 /** The line for the later questions of a visit. */
 export const FREE_AGAIN = `<p>${WHERE_TO}</p>`;
 

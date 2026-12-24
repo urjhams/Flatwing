@@ -245,3 +245,22 @@ test("an opened key fold is not written over by the next redraw, and stays open 
   await page.press("home");
   assert.equal(page.byId("free-key-line").open, true);
 });
+
+/** What is seen while the folds are closed. */
+const seen = (html) => html.replace(/<details[^]*?<\/details>/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
+// No behavior in BEHAVIORS.md fits: it is a look ("what a person reads to decide is at least 17 px").
+test("the notice before a free question and the refusal are 17 px", () => {
+  for (const selector of [".free", ".free p", "#land .free p"]) {
+    const sizes = [...declared(selector).matchAll(/font-size:([\d.]+)px/g)].map(([, px]) => Number(px));
+    assert.ok(sizes.length && sizes.every((px) => px >= 17), `${selector}: ${sizes}`);
+  }
+});
+
+test("the notice says where the question goes, that it is free and that a count is kept, and folds the rest", () => {
+  const said = seen(FREE_OFFER);
+  assert.equal(said, "Your question and the facts of the flats on this page go to a free AI model on Cloudflare through Flatwing's relay. The relay keeps a count.");
+  const fold = /<details><summary>What is stored<\/summary>([^]*)<\/details>$/.exec(FREE_OFFER)?.[1] ?? "";
+  assert.match(fold, /salted hash of their internet address, kept for one day/);
+  assert.match(fold, /With your own key they go to that key's provider instead\./);
+});
