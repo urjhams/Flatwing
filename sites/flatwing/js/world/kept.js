@@ -30,18 +30,21 @@ async function sweep(cache, now) {
   }
 }
 
-/** part: "near" or "far". The entry as it was written, or null. Old entries are deleted on the way. */
+/** part: "near" or "far". The entry as it was written, or null. Old entries are deleted afterwards. */
 export async function read(part, tile, { store = globalThis.caches, now = Date.now() } = {}) {
+  let cache, entry = null;
   try {
-    return await inTime((async () => {
-      const cache = await store.open(NAME);
-      await sweep(cache, now);
+    entry = await inTime((async () => {
+      cache = await store.open(NAME);
       const reply = await cache.match(addressOf(part, tile));
-      return reply ? await reply.json() : null;
+      return reply && !isOld(reply, now) ? await reply.json() : null;
     })());
   } catch {
-    return null;
+    // Not kept.
   }
+  // Outside the limit above: a slow walk over the other entries must not lose the one that was asked for.
+  if (cache) await inTime(sweep(cache, now)).catch(() => {});
+  return entry;
 }
 
 /** Writes an entry, and takes away everything that is older than 30 days. True when it is kept. */

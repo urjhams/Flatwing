@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { elsewhere, lookupAddress } from "../js/berlin.js";
 import { addText, createState, dropWaiting, open } from "../js/ui/store.js";
 import { readFileSync } from "node:fs";
+import * as kept from "../js/world/kept.js";
 import { startView } from "../js/ui/views/start.js";
 
 const LIMIT = { timeout: 5000 };
@@ -103,6 +104,24 @@ test("on a phone, a status at the box brings a shade of the night behind the sta
   const [, alpha, fade, above] = rule;
   assert.ok(parseInt(alpha, 16) / 255 >= 0.75, "dark enough for a lit window behind the text");
   assert.ok(+fade <= +above, "solid before the heading begins");
+});
+
+// BH-017 (D-009)
+test("a district in brackets after the house number leaves a town outside Berlin refused", LIMIT, async () => {
+  for (const address of ["Hauptstraße 5 (Altona), Hamburg", "Hauptstraße 5 (Altona), 22765 Hamburg", "Hauptstraße 5 (Altona, Nord), Hamburg"]) {
+    refused(address);
+    assert.match((await lookupAddress(address, NOWHERE)).reason, /Berlin only/, address);
+  }
+});
+
+// No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
+test("a slow walk over the other kept houses does not lose the house that is asked for", LIMIT, async () => {
+  const entries = new Map();
+  const cache = { match: async (key) => entries.get(key)?.clone(), put: async (key, reply) => void entries.set(key, reply), delete: async (key) => entries.delete(key), keys: async () => [...entries.keys()] };
+  const store = { open: async () => cache };
+  await kept.write("near", "1-2", { date: "2026-12-24" }, { store });
+  cache.keys = () => new Promise(() => {}); // a device too slow to list what it holds
+  assert.deepEqual(await kept.read("near", "1-2", { store }), { date: "2026-12-24" });
 });
 
 // ---- a stand-in page, enough for js/ui/dom.js ----

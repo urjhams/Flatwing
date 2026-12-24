@@ -66,7 +66,9 @@ const DISTRICT_NAMED = new RegExp(`(?<!\\p{L}|(?:${LARGE_CITIES}|Schönefeld)[-�
 /** What stands right before a postcode or a city: does a line start there, is it a street, with a house number? */
 function before(head) {
   // The lookbehind lets a run of commas and spaces be tried once, at its start.
-  const part = head.trimEnd().replace(/D-$/, "").trimEnd().replace(/(?<=\s)\/$/, "").replace(/(?<![,\s])[,\s]+$/, "").split(/[,;:\n]/).at(-1).trim();
+  // A district in brackets after the number says nothing about the number: "Hauptstraße 5 (Altona)".
+  const bare = head.trimEnd().replace(/D-$/, "").trimEnd().replace(/(?<=\s)\/$/, "").replace(/(?<![,\s])[,\s]+$/, "").replace(/\([^()\n]*\)$/, "");
+  const part = bare.split(/[,;:\n]/).at(-1).trim();
   const number = NUMBER_LAST.exec(part);
   const name = number && part.slice(0, number.index).trim();
   const numbered = /\p{L}/u.test(name ?? "") ? name : undefined;
