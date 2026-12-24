@@ -36,6 +36,14 @@ for (const [name, building, answer] of [
   });
 }
 
+test("a code typed in another case is found, and answered with the stored code", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  for (const building of ["lh-7", "Lh-7"]) {
+    for (const got of await everyDoor({ building })) assert.deepEqual(got, FAULT, building);
+  }
+  assert.deepEqual(buildingStatus({ building: "lh-9" }), { building: "lh-9", known: false });
+});
+
 test("bad input is refused with a reason, and nothing of it is repeated", async () => {
   const bad = [undefined, null, {}, { building: 7 }, { building: ["LH-1"] }, { building: "" }, { building: " LH-1" },
     { building: "L".repeat(21) }, { building: "LH-1, and my budget is 900" }, { building: "anna@example.org" }];

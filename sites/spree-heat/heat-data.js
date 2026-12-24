@@ -14,9 +14,10 @@ const CODE = /^[A-Za-z0-9-]{1,20}$/;
 export function buildingStatus(request) {
   const building = request?.building;
   if (typeof building !== "string" || !CODE.test(building)) return { ok: false, reason: "Give one building code, such as LH-1." };
-  const found = BUILDINGS.get(building);
+  const code = building.toUpperCase();
+  const found = BUILDINGS.get(code);
   if (!found) return { building, known: false };
-  return { building, known: true, ...found, by: "Spree Heat", as_of: new Date().toISOString().slice(0, 10) };
+  return { building: code, known: true, ...found, by: "Spree Heat", as_of: new Date().toISOString().slice(0, 10) };
 }
 
 /** The read as both action modules register it. The bridge adds who else may call it. */
