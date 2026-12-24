@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "spree_heat",
+      "front_man": "spree_heat_assistant",
+      "aliases": [
+        "spree_heat",
+        "spree_heat_assistant"
+      ],
+      "url": "spree_heat"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

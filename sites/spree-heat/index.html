@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spree Heat (demo)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header class="opening">
+  <div class="opening-words">
+    <nav aria-label="On this page">
+      <a href="#buildings">Our buildings</a>
+      <a href="#assistant">Ask us</a>
+    </nav>
+    <h1>Spree Heat</h1>
+    <p class="notice"><strong>Spree Heat and its buildings are invented for a demo.</strong> We are a heat supplier in this story.</p>
+  </div>
+  <!-- A drawn radiator, cropped on purpose: it shows no real building. -->
+  <svg class="radiator" aria-hidden="true" focusable="false">
+    <defs>
+      <pattern id="ribs" width="56" height="148" patternUnits="userSpaceOnUse">
+        <rect class="rib" x="10" y="20" width="36" height="108" rx="18"/>
+        <rect class="pipe" y="36" width="56" height="10"/>
+        <rect class="pipe" y="102" width="56" height="10"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#ribs)"/>
+  </svg>
+</header>
+<main>
+<section id="buildings" class="buildings" aria-labelledby="buildings-heading">
+  <h2 id="buildings-heading">Buildings we supply</h2>
+  <p>Each building has a code. The values are sample values.</p>
+  <div class="list">
+    <article class="building">
+      <h3>Building LH-1</h3>
+      <ul>
+        <li><span class="fact">Heating:</span> <span>gas</span></li>
+        <li><span class="fact">Now:</span> <span>running</span></li>
+      </ul>
+    </article>
+    <article class="building">
+      <h3>Building LH-7</h3>
+      <ul>
+        <li><span class="fact">Heating:</span> <span>district heating</span></li>
+        <li><span class="fact">Now:</span> <span>fault since 22 December 2026</span></li>
+      </ul>
+    </article>
+  </div>
+</section>
+<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+  <h2 id="assistant-heading">Ask Spree Heat</h2>
+  <p>The assistant says whether the heating works in a building we supply.</p>
+  <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
+  <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+  <div id="agent-app">
+    <div data-ns-slot="header"></div>
+    <div class="assistant-panels">
+      <div data-ns-slot="chat"></div>
+      <div data-ns-slot="agents"></div>
+    </div>
+    <div data-ns-slot="settings"></div>
+  </div>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,75 @@
+{
+  "brand": "Spree Heat Assistant",
+  "networks": [
+    {
+      "name": "spree_heat",
+      "front_man": "spree_heat_assistant",
+      "hocon": "./spree_heat.network.json",
+      "description": "Ask whether the heating works in a building that Spree Heat supplies.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Is the heating running in building LH-1?",
+        "What about LH-7?",
+        "Do you supply building LH-9?",
+        "Can you lower my heating bill?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "spree_heat",
+    "front_man": "spree_heat_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#b8371a"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "spree_heat",
+        "front_man": "spree_heat_assistant",
+        "aliases": [
+          "spree_heat",
+          "spree_heat_assistant"
+        ],
+        "url": "spree_heat"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "building_status"
+    ]
+  }
+}
