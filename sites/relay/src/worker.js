@@ -106,8 +106,8 @@ async function started(pending) {
 }
 
 // Workers AI's stream as OpenAI chunks. Chunks with choices pass. The older shape { response, tool_calls }
-// is converted. What holds neither (the closing usage chunk) is dropped. When the answer ended with [DONE] and
-// said what it used, onUsed gets the neurons.
+// is converted. What holds neither (the closing usage chunk) is dropped. On an error event, or an end without
+// [DONE], the stream breaks. An answer that ended with [DONE] and said what it used gives onUsed the neurons.
 function openAiStream(stream, onUsed) {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
@@ -116,16 +116,20 @@ function openAiStream(stream, onUsed) {
   let calls = 0;
   let used = null;
   let done = false;
+  // Thrown into the stream, it breaks the answer: the visitor's chat then shows a failure, not a cut answer.
+  const cut = () => new Error('the model did not finish its answer');
   const send = (out, data) => out.enqueue(encoder.encode(`data: ${data}\n\n`));
   const sendChoice = (out, delta, finish = null) =>
     send(out, JSON.stringify({ object: 'chat.completion.chunk', model: MODEL, choices: [{ index: 0, delta, finish_reason: finish }] }));
 
   function line(text, out) {
+    if (/^event:\s*error\s*$/.test(text)) throw cut();
     if (!text.startsWith('data:')) return;
     const data = text.slice(5).trim();
     if (data === '[DONE]') done = true; // ours is sent at the end
     let chunk;
     try { chunk = JSON.parse(data); } catch { return; }
+    if (chunk?.error || chunk?.errors?.length) throw cut();
     if (chunk?.usage) used = usedNeurons(chunk.usage);
     if (chunk?.choices) return send(out, data);
     const delta = {};
@@ -154,9 +158,10 @@ function openAiStream(stream, onUsed) {
     },
     flush(out) {
       line(rest + decoder.decode(), out);
+      if (!done) throw cut();
       if (older) sendChoice(out, {}, calls ? 'tool_calls' : 'stop');
       send(out, '[DONE]');
-      if (done && used !== null) onUsed(used);
+      if (used !== null) onUsed(used);
     },
   }));
 }

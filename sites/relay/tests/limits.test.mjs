@@ -297,12 +297,21 @@ test('without a usable usage record, or without the end of the answer, the reser
     [[usage({ neurons: -5 })]],
     [[usage({ neurons: 'few' })]],
     [[usage({ prompt_tokens: 10 })]],
-    [[usage({ neurons: 1 })], false], // the stream ends without [DONE]
   ];
-  for (const [chunks, done = true] of cases) {
-    const e = env(d1(), undefined, chunks, done);
+  for (const [chunks] of cases) {
+    const e = env(d1(), undefined, chunks);
     await run(e, IP, sized(32_000));
-    assert.equal(dayRow(e).neurons, 315, JSON.stringify([chunks, done]));
+    assert.equal(dayRow(e).neurons, 315, JSON.stringify(chunks));
+  }
+});
+
+test('a cut answer, by an error event or without [DONE], keeps the reservation', LIMIT, async (t) => {
+  clock(t);
+  const said = [{ response: 'Hi' }, usage({ neurons: 1 })];
+  for (const [chunks, done] of [[said, false], [[...said, { error: 'lost' }], true]]) {
+    const e = env(d1(), undefined, chunks, done);
+    await assert.rejects(run(e, IP, sized(32_000)), /did not finish/);
+    assert.deepEqual([addressRows(e)[0].neurons, dayRow(e).neurons], [315, 315], JSON.stringify([chunks, done]));
   }
 });
 

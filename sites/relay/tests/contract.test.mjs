@@ -366,6 +366,40 @@ test('a visitor who stops reading stops the model\'s stream', LIMIT, async () =>
   assert.equal(model.cancelled, true);
 });
 
+// Workers AI says it stopped early, or just stops: the answer is cut and must not look complete. Every stream
+// below has sent its first piece of text before that.
+const FIRST = `data: ${JSON.stringify(chunk({ content: 'Half an ' }))}\n\n`;
+const LAST = 'data: [DONE]\n\n';
+const cutBy = (tail) => ({
+  DB,
+  AI: {
+    run: async () => new ReadableStream({
+      start(out) {
+        out.enqueue(new TextEncoder().encode(FIRST));
+        if (tail) out.enqueue(new TextEncoder().encode(tail));
+        out.close();
+      },
+    }),
+  },
+});
+
+test('an error event of Workers AI after the first chunk breaks the stream, so the kit client reports a failure', LIMIT, async (t) => {
+  for (const event of [
+    'data: {"error":{"message":"lost"}}\n\n',
+    'data: {"errors":[{"code":3040}]}\n\n',
+    'event: error\ndata: lost\n\n',
+  ]) {
+    await assert.rejects(soon((await ask(cutBy(event + LAST))).text()), /did not finish/, event);
+    await assert.rejects(soon(chat(t, cutBy(event + LAST))), event);
+  }
+  assert.match(await soon((await ask(cutBy('data: {"error":null,"errors":[]}\n\n' + LAST))).text()), /\[DONE\]/, 'no error in it');
+});
+
+test('a stream that ends without [DONE] after its first chunk breaks, so the kit client reports a failure', LIMIT, async (t) => {
+  await assert.rejects(soon((await ask(cutBy())).text()), /did not finish/);
+  await assert.rejects(soon(chat(t, cutBy())));
+});
+
 // A stand-in model that asks for the tool when one is offered and not yet answered.
 function obliging(broken) {
   return {
