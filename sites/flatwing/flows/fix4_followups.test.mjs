@@ -71,8 +71,8 @@ test("BH-026: a flat that holds only a claim and whose number is sent is counted
     assert.deepEqual(cards.map((c) => c.refs), [["WS-101", "WS-102"]], "both numbers are sent");
     const html = allView(onAll(open(state, "list"), { fact: "genuine", fixed: true, cards, notes: [], sending: null }));
     assert.ok(words(html).includes("If you agree, 2 flats are asked at Lindenhof Homes."), words(html));
-    assert.match(rows(html).kreuzberg, /flat number WS-101, once you agree/);
-    assert.match(rows(html).karlshorst, /flat number WS-102, once you agree/);
+    assert.match(rows(html).kreuzberg, /Lindenhof Homes has an agent$/);
+    assert.match(rows(html).karlshorst, /Lindenhof Homes has an agent$/);
   }
 });
 

@@ -201,7 +201,7 @@ test("a flat the company does not know: it is named, and it drops to the last pl
   assert.deepEqual(before, ["marzahn", "karlshorst", "kreuzberg"]);
   await page.offered("genuine");
   await page.press(AGREE);
-  assert.match(page.shown(), /Lindenhof Homes does not know flat WS-102\./);
+  assert.match(page.shown(), /Lindenhof Homes does not know this flat\./);
   assert.deepEqual(page.order(), ["marzahn", "kreuzberg", "karlshorst"], "the ranking moved");
 });
 

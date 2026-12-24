@@ -3,6 +3,7 @@
 import { LABELS } from "../../ladder.js";
 import { write_message } from "../../message.js";
 import { thisFlat } from "../../read_input.js";
+import { answers as ANSWER_CARDS } from "../partner_config.js";
 import { cardNumber, checkFlat, messageNumber } from "../store.js";
 import { day, esc } from "./html.js";
 import { icon } from "./icons.js";
@@ -26,6 +27,9 @@ ${src("Only this code and the listing number are sent to Flatwing's answers site
 // Another way to ask, under a line the visitor opens: one main action is shown at a time.
 const fold = (title, open, body) => `<details${open ? " open" : ""}><summary class="lnk">${title}</summary>${body}</details>`;
 
+// Where an owner gets such a code: the answer card site. Only the visitor's press opens it.
+const NO_WEBSITE = `<p class="src">An owner without a website can <a href="${ANSWER_CARDS}" target="_blank" rel="noopener">make an answer card</a>.</p>`;
+
 /** A card belongs to a listing number, so only a flat that has one can take a code (BH-029). */
 function codeBox(flat, { code, sending, said }) {
   if (sending === "card") return `<p role="status">Asking the answers site...</p>`;
@@ -33,9 +37,9 @@ function codeBox(flat, { code, sending, said }) {
   // What the page says about a code, or a number that was just typed, is followed by the field for it.
   const open = flat.numberTyped || /\bcode\b|\bcard\b|answers site/i.test(said ?? "");
   if (!cardNumber(flat)) return fold("A code from the chat? First type the listing number", open || Boolean(code), `${code ? `<p class="say" role="status">The number of the listing is needed for the card ${esc(code)}.</p>` : ""}<input id="adno" autocomplete="off" aria-label="Listing number">
-<button class="big q" data-action="adno">Use this number</button>`);
+<button class="big q" data-action="adno">Use this number</button>`) + NO_WEBSITE;
   return fold("A code from the chat? (FW-XXXX)", open, `<input id="code" autocomplete="off" autocapitalize="characters" aria-label="A code from the chat? (FW-XXXX)">
-<button class="big q" data-action="code">Open the card</button>`);
+<button class="big q" data-action="code">Open the card</button>`) + NO_WEBSITE;
 }
 
 // The lines of a listing that speak about a question. They are shown as the listing's words, never counted as an answer.

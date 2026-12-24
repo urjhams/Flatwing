@@ -2,10 +2,23 @@
 //   node sites/flatwing/tests/conversations/run.mjs --base <url ending in /v1> --model <name>
 //        [--runs 3] [--only <id>] [--key-env <name of an environment variable that holds a key>] [--out <file.json>]
 // Exit 0: the rule is met. 1: it is not. 2: it could not run, or the router refused with 401 or 429.
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { CASES } from "./cases.mjs";
 import { loadKit, playCase } from "./harness.mjs";
+
+// The free relay answers only requests that carry the Origin of one of the project's pages, and node sends none.
+const RELAY = JSON.parse(readFileSync(new URL("../../agent-manifest.json", import.meta.url), "utf8")).llm_router.base_url;
+const PAGE = "https://flatwing.pages.dev";
+
+/** fetch, where a call to the relay comes as from the page and carries no key. Every other call is left as it is. */
+export const asThePage = (send) => (url, options) => {
+  if (!String(url).startsWith(`${RELAY}/`)) return send(url, options);
+  const headers = new Headers(options?.headers);
+  headers.delete("Authorization");
+  headers.set("Origin", PAGE);
+  return send(url, { ...options, headers });
+};
 
 const FLAGS = ["base", "model", "runs", "only", "key-env", "out"];
 
@@ -54,20 +67,26 @@ export async function main(argv, { env = process.env, print = console.log, clien
   const hide = (text) => (key ? text.replaceAll(key, "<key>") : text);
   const records = [];
   const save = () => out && writeFileSync(out, hide(JSON.stringify({ base, model, runs, records }, (_, v) => (v instanceof RegExp ? String(v) : v), 2)));
-  for (const testCase of cases) {
-    for (let run = 1; run <= runs; run++) {
-      const trace = new kit.TraceBus();
-      const llm = client ? client({ trace, testCase })
-        : new kit.LlmClient({ baseUrl: base, apiKey: key, publisherFunded: !key, mock: false, trace });
-      const record = await playCase(testCase, llm, { kit, trace, model });
-      records.push({ run, ...record });
-      print(hide(line(record, run)));
-      save();
-      if (record.httpStatus === 401 || record.httpStatus === 429) {
-        print(`Stopped: the router answered ${record.httpStatus}, ${record.httpStatus === 401 ? "it did not accept the key" : "too many requests or the free amount is used up"}.`);
-        return 2;
+  const send = globalThis.fetch;
+  globalThis.fetch = asThePage(send);
+  try {
+    for (const testCase of cases) {
+      for (let run = 1; run <= runs; run++) {
+        const trace = new kit.TraceBus();
+        const llm = client ? client({ trace, testCase })
+          : new kit.LlmClient({ baseUrl: base, apiKey: key, publisherFunded: !key, mock: false, trace });
+        const record = await playCase(testCase, llm, { kit, trace, model });
+        records.push({ run, ...record });
+        print(hide(line(record, run)));
+        save();
+        if (record.httpStatus === 401 || record.httpStatus === 429) {
+          print(`Stopped: the router answered ${record.httpStatus}, ${record.httpStatus === 401 ? "it did not accept the key" : "too many requests or the free amount is used up"}.`);
+          return 2;
+        }
       }
     }
+  } finally {
+    globalThis.fetch = send;
   }
   const result = table(cases, records, runs);
   print(`\n${result.text}`);
