@@ -107,7 +107,7 @@ test("the strip holds no room behind its last tab, and no snap that would move a
   // An opened tab rests right after All (76 px wide) and the arrow (24 px), both measured from the 16 px padding.
   assert.match(declared(".tabs .all"), /width:76px/);
   assert.match(declared(".tabs .prev"), /position:sticky;left:76px;[^}]*width:24px/);
-  assert.match(css, /\.tabs button\{scroll-margin-left:116px;scroll-margin-right:4px\}/);
+  assert.match(css, /\.tabs button\{scroll-margin-left:116px;scroll-margin-right:16px\}/);
 });
 
 test("the arrow beside All has a name, shows only while a tab is hidden, and is drawn in the readable grey", () => {

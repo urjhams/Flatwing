@@ -85,3 +85,8 @@ test("the strip has no background of its own, and nothing in it paints a cover",
   assert.equal(declared(".tabs .all::before"), "");
   assert.doesNotMatch(css, /\.page>\.tabs/);
 });
+
+test("an opened tab ends 16 px from the panel's edge, as the tiles do", () => {
+  assert.match(declared(".tabs button"), /scroll-margin-right:16px/);
+  assert.match(declared(".page"), /padding:0 16px/, "the tiles' edge");
+});
