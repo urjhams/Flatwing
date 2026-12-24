@@ -57,3 +57,8 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân, 24 December 2026: for the sample I think they should be the ideal cases with the flat information
 - Commit: 38d5152
 - Status: active
+
+## D-012 · 2026-12-24 · A typed address or map pin stays on the start screen with 'Looking it up' until the city's register has answered; the flat opens only when there is one. On a miss the typed text stays and the page says what it read and what to try. This replaces BH-004's 'the flat appears at once' for a bare address; a pasted listing still opens at once.
+- Why: Quân, 24 December 2026: on his iPad the page showed a panel for a moment and went back, and his text was gone; he started the plan whose step 2 says this
+- Commit: 3e4285c
+- Status: active
