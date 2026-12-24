@@ -288,25 +288,27 @@ const NEXT_DOOR = 25;
  * building at the address has no figure, so these are the walls of a house this many metres from the address.
  */
 export function nightNoise(at, get) {
-  return figure(layer("ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic"), "2022", () => wallNoise(at, limited(get)),
+  return figure(layer("ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic"), "2022", (note) => wallNoise(at, limited(get), note),
     `the city calculated no night noise on the walls of this house or of one within ${NEXT_DOOR} m`);
 }
 
-async function wallNoise(at, get) {
+async function wallNoise(at, get, note) {
   const buildings = (await get(url("alkis_gebaeude:gebaeude", near(at, 30), 40))).features;
   if (!buildings.length) return null;
   const homes = buildings.filter((b) => !NOT_A_HOME.test(b.properties.bezgfk || ""));
   if (!homes.length) return null;
   const byDistance = homes.map((b) => ({ b, d: contains(at, b.geometry) ? 0 : distance(at, b.geometry) })).sort((x, y) => x.d - y.d);
   const points = (await get(url("ua_stratlaerm_2022:aa_fp_gesamt2022", near(at, 90), 2000))).features.map((f) => f.properties);
-  const on = ({ geometry }) => points.filter((p) => p.ges_n != null && distance([p.x, p.y], geometry) <= 1.6).map((p) => p.ges_n);
-  let mine = on(byDistance[0].b), next = 0;
-  if (!mine.length) {
+  const on = ({ geometry }) => points.filter((p) => p.ges_n != null && distance([p.x, p.y], geometry) <= 1.6);
+  let walls = on(byDistance[0].b), next = 0;
+  if (!walls.length) {
     // Only a whole building stands in: the register gives a part of one no use (bezgfk).
     const other = byDistance.find(({ b, d }) => d <= NEXT_DOOR && b.properties.bezgfk && on(b).length);
     if (!other) return null;
-    [mine, next] = [on(other.b), Math.round(other.d)];
+    [walls, next] = [on(other.b), Math.round(other.d)];
   }
+  note.places = walls.map((p) => [...offset(at, [p.x, p.y]), p.ges_n]);
+  const mine = walls.map((p) => p.ges_n);
   return { quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine)), points: mine.length, ...(next && { next }) };
 }
 

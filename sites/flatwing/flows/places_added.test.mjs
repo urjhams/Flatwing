@@ -35,6 +35,7 @@ test("another site gets the figures of an address without the places on the map"
   });
   const answer = await inTime(ADDRESS_FACTS.execute({ address: "Karl-Marx-Allee 90" }));
   assert.equal(answer.ok, true);
+  assert.equal(answer.noise.value.points, 1);
   assert.equal(answer.kitas.value, 1);
   assert.equal(answer.school.value.name, "Sample school");
   assert.equal(answer.transport.value.minutes, 11);

@@ -251,7 +251,7 @@ test("the page wires the world in: the import map first, the button, and no stat
 
 // What the city's figures of an added address say about where things stand (js/berlin.js), and its house.
 const PLACED = {
-  shops: [["Shop", 40, 0]], kitas: [["Kita One", 30, 40, 40]], school: ["Sample school", 300, 400], parks: [["East park", 100, 0]],
+  noise: [[4, 5, 61], [16, 5, 36]], shops: [["Shop", 40, 0]], kitas: [["Kita One", 30, 40, 40]], school: ["Sample school", 300, 400], parks: [["East park", 100, 0]],
   commute: { legs: [["U5", "#0a4c9e", [["Home stop", 4, 10, 10], ["Alexanderplatz", 11, -900, 700]]]] },
 };
 const OUTLINE = [[0, 0], [10, 0], [10, 8], [0, 8]];
@@ -274,13 +274,13 @@ async function added() {
 // BH-005
 test("a pressed tile of an added flat shows its layer with the flat's places", async () => {
   const page = await added();
-  await page.go((s) => withCity(s, figuresWith(["shops", "kitas", "school", "parks", "commute"])));
-  for (const tile of ["work", "food", "kids", "green"]) {
+  await page.go((s) => withCity(s, figuresWith(["noise", "shops", "kitas", "school", "parks", "commute"])));
+  for (const tile of ["night", "work", "food", "kids", "green"]) {
     await page.go((s) => openPanel(s, tile));
     const [name, places] = page.stand.of("showLayer").at(-1) ?? [];
     assert.equal(name, tile);
-    const { shops, kitas, school, parks, trip } = places;
-    assert.deepEqual({ shops, kitas, school, parks, commute: trip }, PLACED, `${tile}: the places of this flat`);
+    const { noise, shops, kitas, school, parks, trip } = places;
+    assert.deepEqual({ noise, shops, kitas, school, parks, commute: trip }, PLACED, `${tile}: the places of this flat`);
   }
   await page.go((s) => open(s, "added-1"));
   assert.equal(page.stand.of("showLayer").at(-1)[0], null);
@@ -290,7 +290,7 @@ test("a pressed tile of an added flat shows its layer with the flat's places", a
 test("data that arrives after the tile was opened is shown, once, and other data does not move the picture", async () => {
   const page = await added();
   const shown = () => page.stand.of("showLayer");
-  for (const [tile, keys, key] of [["food", ["shops"], "shops"], ["green", ["parks"], "parks"], ["kids", ["kitas"], "kitas"], ["kids", ["school"], "school"], ["work", ["commute"], "trip"]]) {
+  for (const [tile, keys, key] of [["night", ["noise"], "noise"], ["food", ["shops"], "shops"], ["green", ["parks"], "parks"], ["kids", ["kitas"], "kitas"], ["kids", ["school"], "school"], ["work", ["commute"], "trip"]]) {
     await page.go((s) => openPanel(open(s, "added-1"), tile));
     const before = shown().length;
     await page.go((s) => withCity(s, figuresWith(keys)));

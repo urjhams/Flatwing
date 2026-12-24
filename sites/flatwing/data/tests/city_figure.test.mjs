@@ -217,6 +217,12 @@ test("shops say where they stand: the four of the panel and close ones beside th
   assert.deepEqual(f.places, [1, 2, 3, 4, 5].map((n) => [`Shop ${n}`, n * 100, 0]), "the one 900 m away is left out");
 });
 
+// BH-005
+test("night noise says where each of its wall points is", async () => {
+  const f = await nightNoise(AT, stand());
+  assert.deepEqual(f.places, [[4, 5, 61.2], [16, 5, 36.4]]);
+});
+
 // A hand-made stand-in, not a recorded answer: a walk, two rides with their stopovers, a walk.
 const DOOR = [13.4, 52.5];
 const stop = (name, latitude, longitude, plannedArrival, plannedDeparture) => ({ stop: { name, location: { latitude, longitude } }, plannedArrival, plannedDeparture });
