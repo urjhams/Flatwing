@@ -51,7 +51,9 @@ const flat = (id, name, listing, v) => ({
 
 // Sample data: every sample's bedroom is on the yard, as its plan shows (ui/plan.js). It counts as the answer of a
 // plan, so another street side or the visitor's own picture takes it back.
-const bedroomOnYard = (f) => settle({ flats: [f] }, { flat: f.id, fact: "side", value: "yard", source: "plan", by: "sample data", date: "2026-12-24" }).flats[0];
+// The night figure and the sun of that side are still the city's and our own, so each keeps its source and date.
+const withSources = (f) => ({ ...f, facts: { ...f.facts, night_db: SOURCES.night, sun_h: SOURCES.sun } });
+const bedroomOnYard = (f) => settle({ flats: [withSources(f)] }, { flat: f.id, fact: "side", value: "yard", source: "plan", by: "sample data", date: "2026-12-24" }).flats[0];
 
 export const FLATS = [
   flat("kreuzberg", "Kreuzberg", { ref: "WS-101", claim: "Bright old building, right in the centre", rent: 1080, size: 72 }, { asking: 17.35, parking: "3 € an hour, Mo to Sa", night: [39, 60], sun: [0.4, 6.8], source: "gas", heat: "76% gas, 14% district, 10% oil", age: "before 1900", protect: "yes, Luisenstadt", summer: "poor", index: "6.24 to 11.65 €", commute: 13, line: "U8", shop: 202, shopName: "EDEKA", kitas: 19, school: 516, schoolName: "Hunsrück", rob: 464, brk: 237, bike: 1149, police: police2025([3505, 2113, 67, 1732], [0, 2, 1, 79, 6, 11, 7]) }),

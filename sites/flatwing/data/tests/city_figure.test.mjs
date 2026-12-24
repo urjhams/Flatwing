@@ -176,6 +176,6 @@ test("every figure of a sample flat has source and date, and the figures are unc
     assert.match(flat.facts.monthly_eur.source, /invented|sample/i, "a cost built on an invented rent stays labelled");
   }
   const values = (flat) => Object.fromEntries(Object.entries(flat.facts).map(([k, f]) => [k, f.value]));
-  assert.deepEqual(values(FLATS[0]), { commute_min: 13, supermarket_m: 202, kitas_500m: 19, school_m: 516, street_robbery: 464, break_ins: 237, bike_theft: 1149, monthly_eur: 1318 });
+  assert.deepEqual(values(FLATS[0]), { night_db: 39, sun_h: 0.4, commute_min: 13, supermarket_m: 202, kitas_500m: 19, school_m: 516, street_robbery: 464, break_ins: 237, bike_theft: 1149, monthly_eur: 1318 });
   assert.deepEqual(BERLIN, { street_robbery: 74, break_ins: 272, bike_theft: 580 });
 });
