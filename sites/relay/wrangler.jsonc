@@ -1,0 +1,11 @@
+{
+  "name": "relay",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  // Workers AI has no local run: "wrangler dev" calls the real service.
+  "ai": { "binding": "AI" },
+  "d1_databases": [
+    // Put in the id that "wrangler d1 create relay" prints, then load schema.sql. Local runs ignore it.
+    { "binding": "DB", "database_name": "relay", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ]
+}

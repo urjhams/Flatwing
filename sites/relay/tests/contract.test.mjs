@@ -1,0 +1,203 @@
+// The relay against the contract of the kit's browser runtime: what the page sends, what it gets back,
+// and what the kit's own LlmClient makes of it. Workers AI is a stand-in, nothing is sent anywhere.
+// The kit must lie next to the repository (or AGENTIC_WEB_KIT names it), as for the sites' copy-runtime.mjs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import worker from '../src/worker.js';
+
+function kitClient() {
+  const places = [process.env.AGENTIC_WEB_KIT];
+  for (let dir = import.meta.dirname; dir !== dirname(dir); dir = dirname(dir)) places.push(join(dir, 'agentic-web'));
+  const file = places.filter(Boolean).map((p) => join(p, 'skills/agentify-website/runtime/llm.js')).find(existsSync);
+  assert.ok(file, 'the challenge kit (agentic-web) was not found: set AGENTIC_WEB_KIT');
+  return import(pathToFileURL(file).href);
+}
+const { LlmClient } = await kitClient();
+
+const LIMIT = { timeout: 5000 };
+const BASE = 'https://relay.example/v1';
+const CHAT = BASE + '/chat/completions';
+const MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const HELLO = [{ role: 'user', content: 'Hello' }];
+const TOOLS = [{ type: 'function', function: { name: 'check_unit', description: 'Check a flat.', parameters: { type: 'object', properties: { ref: { type: 'string' } } } } }];
+const SAY = {
+  wrong: 'This relay answers only for the model its sites name.',
+  bad: 'The relay could not read this request.',
+  failed: 'The free assistant did not answer. Try again in a moment.',
+};
+
+// A database that counts nothing: the limits have their own tests.
+const DB = { prepare: () => ({ bind() { return this; }, run: async () => ({ meta: { changes: 0 } }), first: async () => 1 }) };
+
+// Server-sent events as bytes, cut every few bytes so that lines and letters are split.
+function sse(chunks, size = 7) {
+  const bytes = new TextEncoder().encode([...chunks.map((c) => JSON.stringify(c)), '[DONE]'].map((d) => `data: ${d}\n\n`).join(''));
+  return new ReadableStream({
+    start(out) {
+      for (let i = 0; i < bytes.length; i += size) out.enqueue(bytes.slice(i, i + size));
+      out.close();
+    },
+  });
+}
+
+function env(chunks = [], failure) {
+  const calls = [];
+  return {
+    calls,
+    DB,
+    AI: {
+      run: async (...args) => {
+        calls.push(args);
+        if (failure) throw failure;
+        return sse(chunks);
+      },
+    },
+  };
+}
+
+const post = (e, body, headers = {}) => worker.fetch(new Request(CHAT, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...headers },
+  body: typeof body === 'string' ? body : JSON.stringify(body),
+}), e);
+const ask = (e, extra = {}, headers) => post(e, { model: MODEL, messages: HELLO, stream: true, ...extra }, headers);
+
+async function refusal(response, status, sentence) {
+  assert.equal(response.status, status);
+  assert.match(response.headers.get('Content-Type'), /^text\/plain/);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+  const text = await response.text();
+  assert.ok(text.length <= 300);
+  if (sentence) assert.equal(text, sentence);
+}
+
+// The kit's client in publisher-funded mode, its requests answered by the Worker.
+async function chat(t, e, options = {}) {
+  t.mock.method(globalThis, 'fetch', (url, init) => worker.fetch(new Request(url, init), e));
+  const client = new LlmClient({ baseUrl: BASE, apiKey: 'visitor-key', publisherFunded: true });
+  const deltas = [];
+  const result = await client.chat({ model: MODEL, messages: HELLO, onContentDelta: (d) => deltas.push(d), ...options });
+  return { ...result, deltas };
+}
+
+const chunk = (delta, finish = null) => ({ object: 'chat.completion.chunk', model: MODEL, choices: [{ index: 0, delta, finish_reason: finish }] });
+const USAGE_ONLY = { response: '', usage: { prompt_tokens: 10, completion_tokens: 5 } };
+
+test('a model outside the list gets a plain refusal with CORS, and Workers AI is never called', LIMIT, async () => {
+  const e = env();
+  await refusal(await ask(e, { model: '@cf/meta/llama-4-scout-17b-16e-instruct' }), 400, SAY.wrong);
+  assert.equal(e.calls.length, 0);
+});
+
+test('the kit client reads the text and one tool call from the stream, and a usage-only last chunk does no harm', LIMIT, async (t) => {
+  const e = env([
+    chunk({ role: 'assistant', content: 'Grüße, ' }),
+    chunk({ content: 'one moment.' }),
+    chunk({ tool_calls: [{ index: 0, id: 'call_a', type: 'function', function: { name: 'check_unit', arguments: '{"ref":' } }] }),
+    chunk({ tool_calls: [{ index: 0, function: { arguments: '"12345"}' } }] }),
+    chunk({}, 'tool_calls'),
+    USAGE_ONLY,
+  ]);
+  const got = await chat(t, e, { tools: TOOLS });
+  assert.equal(got.content, 'Grüße, one moment.');
+  assert.equal(got.deltas.join(''), got.content);
+  assert.deepEqual(got.toolCalls, [{ id: 'call_a', type: 'function', function: { name: 'check_unit', arguments: '{"ref":"12345"}' } }]);
+  assert.equal(got.finishReason, 'tool_calls');
+});
+
+test('the stream is event-stream with CORS, keeps only chunks with choices and ends with [DONE]', LIMIT, async () => {
+  const response = await ask(env([chunk({ content: 'Hi' }, 'stop'), USAGE_ONLY]));
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('Content-Type'), /^text\/event-stream/);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+  const data = (await response.text()).split('\n').filter(Boolean);
+  assert.equal(data.length, 2);
+  assert.equal(JSON.parse(data[0].slice(5)).choices[0].delta.content, 'Hi');
+  assert.equal(data[1], 'data: [DONE]');
+});
+
+test('the older Workers AI shape is turned into OpenAI chunks', LIMIT, async (t) => {
+  const e = env([
+    { response: 'Let me ' },
+    { response: 'look.' },
+    { tool_calls: [{ name: 'check_unit', arguments: { ref: '12345' } }] },
+    { tool_calls: [{ id: 'own', function: { name: 'check_unit', arguments: '{"ref":"67890"}' } }] },
+    USAGE_ONLY,
+  ]);
+  const got = await chat(t, e, { tools: TOOLS });
+  assert.equal(got.content, 'Let me look.');
+  assert.deepEqual(got.toolCalls.map((c) => c.function), [
+    { name: 'check_unit', arguments: '{"ref":"12345"}' },
+    { name: 'check_unit', arguments: '{"ref":"67890"}' },
+  ]);
+  assert.ok(got.toolCalls[0].id);
+  assert.equal(got.toolCalls[1].id, 'own');
+  assert.equal(got.finishReason, 'tool_calls');
+});
+
+test('an older-shape answer without a tool call finishes with stop', LIMIT, async (t) => {
+  const got = await chat(t, env([{ response: 'Done.' }]));
+  assert.equal(got.finishReason, 'stop');
+});
+
+test('Workers AI gets the relay\'s own cap and nothing of the browser\'s key, and nothing is logged', LIMIT, async (t) => {
+  const logs = ['log', 'info', 'warn', 'error', 'debug'].map((name) => t.mock.method(console, name, () => {}));
+  const e = env([chunk({ content: 'Hi' }, 'stop')]);
+  const extra = { max_tokens: 99999, max_completion_tokens: 99999, tools: TOOLS, tool_choice: 'auto', temperature: 2 };
+  await (await ask(e, extra, { Authorization: 'Bearer secret-key' })).text();
+  const [model, input, ...rest] = e.calls[0];
+  assert.equal(model, MODEL);
+  assert.deepEqual(input, {
+    messages: HELLO, tools: TOOLS, tool_choice: 'auto', stream: true,
+    max_completion_tokens: 700, chat_template_kwargs: { enable_thinking: false },
+  });
+  assert.equal(rest.length, 0);
+  await (await ask(env([], new Error('Hello went wrong')))).text();
+  assert.equal(logs.reduce((n, l) => n + l.mock.callCount(), 0), 0);
+});
+
+test('OPTIONS answers the preflight', LIMIT, async () => {
+  const response = await worker.fetch(new Request(CHAT, { method: 'OPTIONS' }), env());
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(response.headers.get('Access-Control-Allow-Methods'), 'POST');
+  assert.equal(response.headers.get('Access-Control-Allow-Headers'), 'content-type');
+});
+
+test('every other route is a plain 404 with CORS, the model list too', LIMIT, async () => {
+  for (const [method, path] of [['GET', '/models'], ['OPTIONS', '/models'], ['GET', '/chat/completions'], ['POST', ''], ['POST', '/chat/completions/x']]) {
+    await refusal(await worker.fetch(new Request(BASE + path, { method }), env()), 404);
+  }
+});
+
+test('a body that cannot be used is refused before Workers AI is called', LIMIT, async () => {
+  const e = env();
+  const many = (n) => Array.from({ length: n }, () => HELLO[0]);
+  for (const body of ['not json', '', 'null', '[]', { model: MODEL }, { model: MODEL, messages: 'Hello' }, { model: MODEL, messages: [] }, { model: MODEL, messages: many(41) }]) {
+    await refusal(await post(e, body), 400, SAY.bad);
+  }
+  assert.equal(e.calls.length, 0);
+  assert.equal((await ask(e, { messages: many(40) })).status, 200);
+});
+
+test('a body over 100,000 bytes is refused with 413', LIMIT, async () => {
+  const e = env();
+  const body = (length) => {
+    const empty = JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: '' }] }).length;
+    return JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: 'a'.repeat(length - empty) }] });
+  };
+  await refusal(await post(e, body(100_001)), 413, SAY.bad);
+  assert.equal(e.calls.length, 0);
+  assert.equal((await post(e, body(100_000))).status, 200);
+});
+
+test('another Workers AI failure is a plain 502, without the provider\'s text', LIMIT, async () => {
+  await refusal(await ask(env([], new Error('5007: No such model'))), 502, SAY.failed);
+});
+
+test('the kit client shows a refusal as written', LIMIT, async (t) => {
+  await assert.rejects(chat(t, env([], new Error('boom'))), { message: SAY.failed });
+});
