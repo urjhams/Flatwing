@@ -206,3 +206,62 @@ test("an agent that compares flats gets the sun of an added address with its sou
   const { street, yard } = sunOf({ city: SUNNY }).value;
   assert.match(rows.find((r) => r.id === "added-1").figures.sun, new RegExp(`^${yard} to ${street} h \\(Our own calculation from the register's outlines`));
 });
+
+/* The moon */
+
+/** A 3D that tells its night as the real one does: the first flight ends it, but only when land() is called. */
+function nightly() {
+  const calls = [];
+  let land;
+  const mountWorld = ({ onReady, onSky }) => {
+    const sky = (night) => onSky({ night, themeColor: night ? "#050a1f" : "#b4d0ec" });
+    sky(true);
+    queueMicrotask(() => onReady({}));
+    land = () => sky(false);
+    const known = { setNight: (night) => { calls.push(night); sky(night); }, home: () => sky(true), flyTo: () => Promise.resolve(true) };
+    return new Proxy({}, { get: (_, name) => known[name] ?? (() => true) });
+  };
+  return { calls, mountWorld, land: () => land() };
+}
+
+// BH-005
+test("the moon asks the world if it is night: a press while the first flight is still dark makes it day and opens nothing", LIMIT, async (t) => {
+  const sky = nightly(), page = await visit(t, { world: sky.mountWorld });
+  await page.press("open", "kreuzberg");
+  await page.press("sky");
+  assert.deepEqual(sky.calls, [false]);
+  assert.doesNotMatch(page.html(), /data-action="listen"/, "day opens no night panel");
+  await page.press("sky");
+  assert.deepEqual(sky.calls, [false, true]);
+  assert.match(page.html(), /data-action="listen"/);
+});
+
+// BH-005
+test("after the landing the moon's first press is night, and again after the start page", LIMIT, async (t) => {
+  const sky = nightly(), page = await visit(t, { world: sky.mountWorld });
+  for (const id of ["kreuzberg", "marzahn"]) {
+    await page.press("open", id);
+    sky.land();
+    await page.press("sky");
+    assert.equal(sky.calls.at(-1), true, id);
+    assert.match(page.html(), /data-action="listen"/, id);
+    await page.press("home");
+  }
+});
+
+// BH-024
+test("without 3D the bridge keeps the night itself: the start page is dark, the first flat is day", async () => {
+  const bridge = createBridge({ canvas: null });
+  const state = createState();
+  await bridge.start(state);
+  assert.equal(bridge.toggleNight(), false, "the start page was night");
+  assert.equal(bridge.toggleNight(), true);
+  bridge.update({ ...state, at: "list" });
+  assert.equal(bridge.toggleNight(), false, "All flats before any flat is still the start page's night");
+  bridge.update({ ...state, at: "kreuzberg" });
+  assert.equal(bridge.toggleNight(), true);
+  bridge.update({ ...state, at: "marzahn" });
+  assert.equal(bridge.toggleNight(), false, "the next flat keeps the night");
+  bridge.update({ ...state, at: null });
+  assert.equal(bridge.toggleNight(), false, "back at the start page it is night");
+});

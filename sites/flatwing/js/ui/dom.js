@@ -151,16 +151,10 @@ function say(text) {
   $("isle").classList[text ? "add" : "remove"]("on");
 }
 
-// Night was switched on. The first flight after the start page ends that page's night by itself (js/world), so only a
-// press after a flight counts.
-let dark = false, flown = false;
 /** The moon. Night at a flat with two night figures opens its night panel, where the bars of both walls stand (DS-02). */
 function switchSky() {
-  world.toggleNight();
-  if (!flown) return;
-  dark = !dark;
-  const flat = openFlat();
-  if (!dark || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
+  const night = world.toggleNight(), flat = openFlat();
+  if (!night || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
   update(openPanel(state, "night"));
   reveal(".pan", { block: "nearest" });
 }
@@ -386,8 +380,7 @@ function render() {
   paintSky(); // behind the sheet
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   const city = state.at === "list" && state.flats.some(in3D); // All flats shows it with a flat marked
-  if (state.at === null) marked = null, dark = flown = false; // the world is back at its first house, at night
-  if (in3D(flat)) flown = true;
+  if (state.at === null) marked = null; // the world is back at its first house
   marked = in3D(flat) ? flat.id : marked ?? state.flats.find((f) => f.sample)?.id;
   if (viewOf !== `${state.at}/${state.panel}`) {
     viewOf = `${state.at}/${state.panel}`;

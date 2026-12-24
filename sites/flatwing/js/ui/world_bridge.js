@@ -22,7 +22,8 @@ const placesOf = (flat) => ({ ...PLACES[flat.id], cost: partsOf(flat) });
  */
 export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load = () => import("../world/index.js") }) {
   let world = null, state = null, ready = false;
-  let night = true, reported = null, sky = null, sheet = 0;
+  let night = true, reported = null, sky = null, sheet = 0; // night: what the world shows now, or withoutWorld()
+  let asleep = true; // without a world: no flat was opened since the start page
   let at = null, layer = null, sign = null; // what the world was last told: the flat, its layer, the floor sign
   const told = new Map(); // and the floor plan of each flat
   let cityView = false; // All flats shows the city
@@ -60,6 +61,12 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     at = flat.id; layer = null;
     // The house and 150 m around it fly at once. The houses out to 300 m are asked for now and grow when they are there.
     if (!flat.sample) register.ringOf(flat.city.house.value.ground)?.then((more) => { if (more.length) world.widen(flat.id, more); });
+  }
+
+  /** Without a world nothing tells the night: the start page is dark, and the first flat brings the day, as in the 3D. */
+  function withoutWorld(from) {
+    if (state.at === null && from !== null) night = asleep = true;
+    else if (asleep && state.at !== null && state.at !== "list") night = asleep = false;
   }
 
   const paint = () => { if (sky && !canvas.hidden) meta.content = sky; };
@@ -127,12 +134,18 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     },
     why,
     /** After every redraw of the page. */
-    update(next) { state = next; apply(); },
+    update(next) {
+      const from = state?.at;
+      state = next;
+      if (!world) withoutWorld(from);
+      apply();
+    },
     /** The camera height: "flat", "house" or "city". */
     look(name) { world?.look(name); },
     /** The wall that is heard: "yard", "street" or null. Its noise bars beat and the camera turns to it. */
     hear(side) { world?.hear?.(side); },
-    toggleNight() { night = !night; world?.setNight(night); },
+    /** Night to day and back. True when it is night now: the page keeps no night of its own. */
+    toggleNight() { night = !night; world?.setNight(night); return night; },
     tap() { world?.faster(); },
     sheet(pixels) {
       if (pixels === sheet) return;
