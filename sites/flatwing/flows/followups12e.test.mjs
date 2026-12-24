@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addText, createState } from "../js/ui/store.js";
+import { namesBerlin } from "../js/berlin.js";
 
 const LIMIT = { timeout: 5000 };
 const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, "");
@@ -96,5 +97,16 @@ test("an office's address elsewhere is still refused where no address is in Berl
     const state = addText(createState(), text);
     assert.match(state.notice ?? "", /Berlin only/, text);
     assert.equal(state.flats.length, 3, text);
+  }
+});
+
+// BH-017 (D-009)
+test("Hamburg-Mitte and Frankfurt-Westend do not name Berlin, so an office elsewhere beside them is refused", LIMIT, () => {
+  for (const name of ["Hamburg-Mitte", "Frankfurt-Westend"]) {
+    assert.equal(namesBerlin(name), false, name);
+    const text = listing(`Ruhige Lage in ${name}`, "Büro: Hauptstr. 3, 80331 München");
+    const state = addText(createState(), text);
+    assert.match(state.notice ?? "", /Berlin only/, name);
+    assert.equal(state.flats.length, 3, name);
   }
 });
