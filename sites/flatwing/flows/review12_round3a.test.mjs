@@ -130,6 +130,7 @@ async function visit(t, { stored = false, refusal = null, relay = null } = {}) {
     },
     querySelectorAll: () => [],
     createElement: (tag) => new Element(tag),
+    listeners,
     addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
   };
   const kept = stored ? { "nsweb-byok-tab-key": KEY, "nsweb-byok-router": "" } : {};
@@ -318,4 +319,53 @@ test("at a refusal the sheet's page comes back to its flat tabs, past the chat a
   await page.type(QUESTION);
   await page.ask(QUESTION);
   assert.deepEqual(calls, ["start"]);
+});
+
+const LINES = "Which of my flats\ncomes first, and why?";
+const SHOWN = "Which of my flats comes first, and why?";
+
+// BH-001
+test("a pasted or script-filled question with a line break goes at the first press, as it is shown", LIMIT, async (t) => {
+  const page = await visit(t);
+  for (const listener of [...document.listeners.paste]) listener({ target: page.byId("q"), preventDefault() {}, clipboardData: { getData: () => LINES } });
+  assert.equal(page.byId("q").value, SHOWN, "premise: the box holds it on one line");
+  await page.fire("submit", page.byId("ask-bar"));
+  assert.deepEqual(page.asked, [SHOWN]);
+});
+
+/** The action of an agent, as the page registers it. */
+const addListing = (args) => {
+  let execute;
+  registerActions({ register: (action) => action.name === "add_listing" && (execute = action.execute) });
+  return execute(args);
+};
+/** The register does not answer: every call to it fails, and is noted. */
+const silent = () => {
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    throw new Error("no network");
+  };
+  return calls;
+};
+
+test("after an agent's address met a silent register, Try again asks for that address again", LIMIT, async (t) => {
+  const page = await visit(t);
+  const calls = silent();
+  await addListing({ text: "Turmstr. 21, 10559 Berlin" });
+  assert.match(page.html(), /data-action="retry">Try again</);
+  assert.equal(page.byId("q").value, "", "premise: nothing was typed");
+  const before = calls.length;
+  await page.press("retry");
+  assert.ok(calls.length > before, "the register is asked again");
+  assert.match(decodeURIComponent(calls.at(-1).replaceAll("+", " ")), /Turmstr/);
+  assert.doesNotMatch(page.html(), /find an address/);
+});
+
+test("after an agent's map link met a silent register there is nothing to send again, so no retry is offered", LIMIT, async (t) => {
+  const page = await visit(t);
+  silent();
+  await addListing({ text: "https://www.google.com/maps/@52.5251,13.3431,17z" });
+  assert.match(page.html(), /role="status"/);
+  assert.doesNotMatch(page.html(), /data-action="retry"/);
 });
