@@ -19,7 +19,9 @@ export const DOCK_BOX = FREE + box(
 // The send control's words while what is in the box would go to the free assistant: pressing it is what sends.
 export const ASK_FREE = "Ask the free assistant";
 const WHERE_TO = "Your question and the facts of the flats on this page go to a free AI model on Cloudflare through Flatwing's relay.";
-export const FREE_OFFER = `<p>${WHERE_TO} Nothing is stored there except a count per day. With your own key they go to that key's provider instead.</p>`;
+// What the relay keeps (sites/relay/src/limits.js, branch lane/relay): counts, per day.
+const KEPT = "a count per day, in total and for each caller under a salted hash of their internet address, kept for one day";
+export const FREE_OFFER = `<p>${WHERE_TO} Nothing is stored there except ${KEPT}. With your own key they go to that key's provider instead.</p>`;
 /** The line for the later questions of a visit. */
 export const FREE_AGAIN = `<p>${WHERE_TO}</p>`;
 
@@ -47,7 +49,7 @@ ${START_BOX}
 ${status(state)}<p class="enough">${ENOUGH}</p>
 <details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
-<p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except a count per day.</p></details>
+<p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p></details>
 <div class="answers"></div>
 <div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${back} ${again}</div>`;
 }

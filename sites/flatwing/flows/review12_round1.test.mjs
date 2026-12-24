@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { elsewhere, lookupAddress } from "../js/berlin.js";
 import { addText, createState } from "../js/ui/store.js";
+import { FREE_OFFER, startView } from "../js/ui/views/start.js";
 import { readFileSync } from "node:fs";
 
 const LIMIT = { timeout: 5000 };
@@ -46,4 +47,13 @@ test("the focus ring of a flat tab is drawn inside the tab, so the strip cannot 
   assert.match(css, /\.tabs button:focus-visible\{outline-offset:-3px\}/, "3px wide, 3px inwards");
   assert.match(css, /\.tabs button:focus-visible\[aria-current=true\]\{outline-color:currentColor;outline-offset:-5px\}/, "on a filled tab it lies inside the fill, so it is seen by day and by night");
   assert.match(css, /\.tabs button\{scroll-margin-left:96px;scroll-margin-right:16px\}/);
+});
+
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
+// No behavior in BEHAVIORS.md fits: what the notice says about the relay has to be true.
+test("both notices say that the relay also counts per caller, under a salted hash of the address, for one day", () => {
+  const own = /<details id="key-line">([^]*?)<[/]details>/.exec(startView(createState()))[1];
+  for (const said of [words(FREE_OFFER), words(own)])
+    assert.match(said, /count per day, in total and for each caller under a salted hash of their internet address, kept for one day\./);
 });
