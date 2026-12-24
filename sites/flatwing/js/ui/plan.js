@@ -1,6 +1,7 @@
 // The floor plan step inside the flat page (slice PG-11). The behaviour is in ../../flows/plan.test.mjs.
 // Reading the picture is packages/plan-reader's job. Here: its place in the page and what its result changes.
 import { settle } from "../settle.js";
+import { KREUZBERG_FLAT } from "../world/sample_flat.js";
 import { correct } from "./store.js";
 import { esc } from "./views/html.js";
 
@@ -15,6 +16,14 @@ const CREDITS = {
   // tests/fixtures/plans/p2.jpg, the demo's plan. Its licence asks for the author, the licence and the change.
   "6ac716cfaf38efa531512016c0b57a25898d38a58ee94b3aa3824b19ebb716ab": `<p class="src">Grundriss Plattenbau P2 by <a href="https://commons.wikimedia.org/wiki/File:Grundriss_Plattenbau_P2.JPG" target="_blank" rel="noopener">Martin Püschel, Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Enlarged from the original.</p>`,
 };
+
+// The samples come with their rooms: invented data, as their listings are. Both list 3 rooms and 72 m², so they
+// share the one invented drawing of the prototype. Marzahn has none: its plan is added by the visitor.
+const SAMPLE_PLANS = { kreuzberg: KREUZBERG_FLAT, karlshorst: KREUZBERG_FLAT };
+/** The reading of this flat: what the visitor added, or else the sample's own plan, or nothing. */
+export const planOf = (state, flatId) => state.plans?.[flatId] ?? SAMPLE_PLANS[flatId];
+/** The state as the 3D gets it: the samples' plans under the visitor's readings. */
+export const withSamplePlans = (state) => ({ ...state, plans: { ...SAMPLE_PLANS, ...state.plans } });
 
 /** The credit of a chosen picture, or "" when none is known for it. */
 async function creditOf(file) {
@@ -117,7 +126,8 @@ function samePlace(a, b, id) {
 }
 
 export function takePlan(state, flatId, reading) {
-  const before = state.plans?.[flatId];
+  // What was said about a sample's own plan is not said about the visitor's picture.
+  const before = state.plans?.[flatId]?.rooms === SAMPLE_PLANS[flatId]?.rooms ? undefined : state.plans?.[flatId];
   // The plan step says "no reading" before it reads another picture. So a reading that follows one is of the same
   // picture, with a room tapped away or another listed size: what the visitor said about it stays.
   const said = reading && before ? { street: before.street, sleep: samePlace(before, reading, before.sleep) ? before.sleep : undefined } : {};
@@ -134,7 +144,7 @@ export function listedSize(state, flatId, value) {
   return { ...state, flats, notice: null, history: [...state.history, { flats: state.flats, wants: state.wants }] };
 }
 
-const change = (state, flatId, what) => (state.plans?.[flatId] ? keep(state, flatId, { ...state.plans[flatId], ...what }) : state);
+const change = (state, flatId, what) => (planOf(state, flatId) ? keep(state, flatId, { ...planOf(state, flatId), ...what }) : state);
 export const turnPlan = (state, flatId, street) => change(state, flatId, { street });
 export const sleepIn = (state, flatId, roomId) => change(state, flatId, { sleep: roomId });
 
@@ -154,8 +164,9 @@ function numbers({ rooms, gone = [], scale }) {
 const sizeField = (flat) => (flat.sample || (flat.text && flat.size) ? "" : `<p><label>Listed size in m² <input data-field="size" data-plan-size inputmode="decimal" value="${esc(flat.size ?? "")}"></label></p>`);
 
 /** What the plan does not change in the ranking, in words. */
-function unchanged(flat, plan) {
+function unchanged(flat, plan, own) {
   if (!plan.street) return "";
+  if (!own && !flat.got?.side) return "This sample plan has not answered where the bedroom is. Press the street side to use it.";
   if (flat.got?.side && flat.got.side.source !== "plan") return "You already have an answer about the bedroom side. It stays, whatever the plan shows.";
   if (!sideOf(plan)) return "The plan does not show a bedroom window on that side or opposite, so the noise stays open.";
   return flat.got?.side ? "" : "The city's noise figure for this house is not there, so the ranking does not change.";
@@ -165,7 +176,7 @@ function unchanged(flat, plan) {
 export function planView(state, flatId) {
   const flat = state.flats.find((f) => f.id === flatId);
   const hint = `${sizeField(flat)}<p class="src">For a photo: a scan or a screenshot of the plan works best.</p>`;
-  const plan = state.plans?.[flatId];
+  const plan = planOf(state, flatId);
   if (!plan) return hint;
   const number = numbers(plan);
   const list = [...plan.rooms].sort((a, b) => number.get(a.id) - number.get(b.id));
@@ -173,7 +184,7 @@ export function planView(state, flatId) {
   const rooms = list.map((r) => `<p>${name(r)}: <b>${r.m2.toFixed(1)} m²</b></p>`).join("");
   const sleep = namedBedroom(plan) ? "" : choices("Where do you sleep?", list.map((r) => button("sleep", r.id, plan.sleep === r.id, name(r))));
   const street = choices("Which side of the plan is the street?", Object.keys(OPPOSITE).map((side) => button("street", side, plan.street === side, side[0].toUpperCase() + side.slice(1))));
-  const note = unchanged(flat, plan);
+  const note = unchanged(flat, plan, state.plans?.[flatId]);
   return `<div class="edge">${rooms}${sleep}${street}${note && `<p>${note}</p>`}</div>${hint}`;
 }
 

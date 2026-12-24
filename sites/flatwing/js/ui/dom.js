@@ -18,7 +18,7 @@ import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, refusedView, START_BOX, startView } from "./views/start.js";
 import { createBridge } from "./world_bridge.js";
 import { playWall, stopSound } from "./sound.js";
-import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan } from "./plan.js";
+import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
 const get = async (url) => {
@@ -139,15 +139,26 @@ function drawNames(labels) {
 
 // Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
 let view = "house", viewOf = "";
-function paintViews() {
-  for (const button of document.querySelectorAll?.("#views button") ?? []) button.setAttribute("aria-pressed", String(button.dataset.id === view));
-}
 let marked = null; // the sample the world is at, which All flats marks
+const NO_3D = "The 3D views are there for the sample flats only, so far.";
+// The Flat tab is there only when the flat in view has rooms. A hidden button takes no focus and is not read out.
+function paintViews() {
+  const rooms = Boolean(planOf(state, state.at === "list" ? marked : state.at));
+  if (!rooms && view === "flat") view = "house"; // the world takes the flat out and goes to the house by itself
+  const buttons = [...(document.querySelectorAll?.("#views button") ?? [])];
+  for (const button of buttons) {
+    const gone = button.dataset.id === "flat" && !rooms;
+    button.hidden = gone;
+    button.setAttribute("aria-pressed", String(button.dataset.id === view));
+    if (gone && document.activeElement === button) buttons.find((b) => b.dataset.id === "house")?.focus();
+  }
+}
 function lookFrom(name) {
+  const open = state.flats.find((f) => f.id === state.at);
+  // Only a sample has a 3D picture (world_bridge.js).
+  if (open && !open.sample && name !== "house") return say(NO_3D);
+  view = name;
   world.look(name);
-  // Without a floor plan there is no flat to walk into: the world stays at the house.
-  if (name === "flat" && !state.plans?.[state.at === "list" ? marked : state.at]) say("Add a plan to walk into the flat.");
-  else view = name;
   paintViews();
 }
 
@@ -348,20 +359,20 @@ function render() {
   if (viewOf !== `${state.at}/${state.panel}`) {
     viewOf = `${state.at}/${state.panel}`;
     view = city ? "city" : "house";
-    paintViews();
     hush(); // the panel was closed, or another screen is open
   }
+  paintViews();
   markHeard();
-  if ($("views")) $("views").hidden = !flat?.sample && !city;
+  if ($("views")) $("views").hidden = !flat && !city;
   // A redraw of All flats keeps the names: the picture stands still and sends none again.
   if (!flat?.sample && !(city && same)) drawNames([]);
   tellSheet();
-  world.update(state); // last: it puts the colour of the sky back into theme-color
+  world.update(withSamplePlans(state)); // last: it puts the colour of the sky back into theme-color
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
   if (host) planStep.show(host, flat);
   if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(); // in the plan step, the answers or the box, which stay
   else if (held?.id === "ai-key") $("ai-key")?.focus();
-  else if (held?.dataset?.action || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset);
+  else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
   else if (held?.id === "all") $("all")?.focus();
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus();
   if (flat) reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
@@ -824,5 +835,5 @@ connect({
   askEvery: (fact) => (keepTyping(open(state, "list")), askEveryFlat(fact)),
 });
 render();
-world.start(state); // after the box and the samples are on the screen (BH-001)
+world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
 AssistantMount.resume(); // last too: the first picture never waits for the runtime
