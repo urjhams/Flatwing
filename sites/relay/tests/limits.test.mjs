@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/worker.js';
-import { CALLS_A_DAY, BYTES_A_DAY, EVERYBODY } from '../src/limits.js';
+import { CALLS_A_DAY, DAY_NEURONS, INPUT_RATE, OUTPUT_RATE, TEMPLATE_TOKENS, EVERYBODY, worstNeurons } from '../src/limits.js';
 
 const LIMIT = { timeout: 5000 };
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -17,6 +17,7 @@ const SAY = {
   address: 'You have used today\'s free questions from this connection. The rest of the page works without them. They are back tomorrow, or you can use your own AI key.',
   usedUp: 'The free assistant is used up for today. The rest of the page works without it. It is back tomorrow, or you can use your own AI key.',
   failed: 'The free assistant did not answer. Try again in a moment.',
+  request: 'The relay could not read this request.',
 };
 
 function d1() {
@@ -35,7 +36,8 @@ function d1() {
   return { prepare: (query) => statement(query), rows };
 }
 
-function env(DB = d1(), failure) {
+// chunks is what Workers AI streams before [DONE]; done: false leaves that closing line out.
+function env(DB = d1(), failure, chunks = [], done = true) {
   const e = {
     DB,
     ran: 0,
@@ -43,19 +45,22 @@ function env(DB = d1(), failure) {
       run: async () => {
         e.ran++;
         if (failure) throw failure;
-        return new Response('data: [DONE]\n\n').body;
+        const lines = [...chunks.map((c) => JSON.stringify(c)), ...(done ? ['[DONE]'] : [])];
+        return new Response(lines.map((l) => `data: ${l}\n\n`).join('')).body;
       },
     },
   };
   return e;
 }
 
+const usage = (record) => ({ response: '', usage: record });
+
 const bodyOf = (content) => JSON.stringify({ model: MODEL, messages: [{ role: 'user', content }], stream: true });
-const send = (e, ip, body) => worker.fetch(new Request('https://relay.example/v1/chat/completions', {
+const send = (e, ip, body, ctx) => worker.fetch(new Request('https://relay.example/v1/chat/completions', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
   body,
-}), e);
+}), e, ctx);
 const ask = (e, ip = IP, content = 'Hello') => send(e, ip, bodyOf(content));
 // A body of exactly so many bytes, and one address for each number.
 const sized = (bytes) => bodyOf('a'.repeat(bytes - bodyOf('').length));
@@ -73,6 +78,18 @@ async function refusal(response, status, sentence) {
 async function useUp(e, ip, times = 60) {
   for (let i = 0; i < times; i++) assert.equal((await ask(e, ip)).status, 200, `call ${i + 1}`);
 }
+
+// One call, its answer read to the end and the work left for waitUntil done.
+async function run(e, ip = IP, body = bodyOf('Hello')) {
+  const waits = [];
+  const response = await send(e, ip, body, { waitUntil: (p) => waits.push(p) });
+  const text = await response.text();
+  await Promise.all(waits);
+  return { status: response.status, text };
+}
+// The day's row as if so many neurons were already taken.
+const dayAt = (e, neurons) => e.DB.prepare('INSERT INTO hits (day, who, n, neurons) VALUES (?, ?, 1, ?)')
+  .bind(new Date().toISOString().slice(0, 10), EVERYBODY, neurons).run();
 
 const clock = (t) => t.mock.timers.enable({ apis: ['Date'], now: NOW });
 
@@ -118,7 +135,7 @@ test('only a salted hash of the address and a count are stored, and the salt cha
   const e = env();
   await ask(e, IP, 'a private question');
   const [hit] = addressRows(e);
-  assert.deepEqual(Object.keys(hit), ['day', 'who', 'n', 'bytes']);
+  assert.deepEqual(Object.keys(hit), ['day', 'who', 'n', 'neurons']);
   assert.match(hit.who, /^[0-9a-f]{64}$/);
   assert.doesNotMatch(JSON.stringify([e.DB.rows('hits'), e.DB.rows('salts')]), /203\.0\.113|private/);
   const other = env();
@@ -149,48 +166,181 @@ test('Workers AI errors 3036 and 3040 give the used-up sentence', LIMIT, async (
   }
 });
 
-test('the limits of the whole relay are 240 calls and 4,000,000 bytes a day, under a key no hash can equal', LIMIT, () => {
+test('the real limits: 9,000 neurons and 240 calls a day, the published rates and 500 template tokens', LIMIT, () => {
+  assert.equal(DAY_NEURONS, 9000);
   assert.equal(CALLS_A_DAY, 240);
-  assert.equal(BYTES_A_DAY, 4_000_000);
+  assert.equal(INPUT_RATE, 9091);
+  assert.equal(OUTPUT_RATE, 27273);
+  assert.equal(TEMPLATE_TOKENS, 500);
   assert.doesNotMatch(EVERYBODY, /^[0-9a-f]{64}$/);
+});
+
+// (32,000 + 500) * 9,091 + 700 * 27,273 = 314,548,600 millionths of a neuron.
+test('the worst case of a call of 32,000 bytes is 315 neurons, of 16,000 bytes 170, and that is reserved', LIMIT, async (t) => {
+  clock(t);
+  assert.equal(worstNeurons(32_000, 700), 315);
+  assert.equal(worstNeurons(16_000, 700), 170);
+  const e = env();
+  await (await send(e, IP, sized(32_000))).text();
+  assert.equal(dayRow(e).neurons, 315);
 });
 
 test('call 241 of a day, each from another address, is 429 and does not reach Workers AI; the next day passes', LIMIT, async (t) => {
   clock(t);
-  const e = env();
-  for (let i = 0; i < 240; i++) assert.equal((await ask(e, address(i))).status, 200, `call ${i + 1}`);
+  const e = env(d1(), undefined, [usage({ neurons: 1 })]);
+  for (let i = 0; i < 240; i++) assert.equal((await run(e, address(i))).status, 200, `call ${i + 1}`);
   await refusal(await ask(e, address(240)), 429, SAY.usedUp);
   await refusal(await ask(e, address(241)), 429, SAY.usedUp);
   assert.equal(e.ran, 240);
-  assert.equal(dayRow(e).n, 240, 'a refused call is not counted');
+  assert.deepEqual([dayRow(e).n, dayRow(e).neurons], [240, 240], 'a refused call is not counted');
   t.mock.timers.setTime(NOW + DAY);
-  assert.equal((await ask(e, address(240))).status, 200);
-  assert.deepEqual([dayRow(e).day, dayRow(e).n, dayRow(e).bytes], ['2026-12-25', 1, sized(dayRow(e).bytes).length]);
+  assert.equal((await run(e, address(240))).status, 200);
+  assert.deepEqual([dayRow(e).day, dayRow(e).n, dayRow(e).neurons], ['2026-12-25', 1, 1]);
   assert.equal(e.DB.rows('hits').filter((r) => r.day !== '2026-12-25').length, 0, 'old days are gone');
 });
 
-test('the call that would pass 4,000,000 bytes in a day is refused, one that just fits is not', LIMIT, async (t) => {
+test('reservations never pass 9,000 neurons a day; a refused call adds nothing; the next day starts at zero', LIMIT, async (t) => {
   clock(t);
-  const e = env();
-  for (let i = 0; i < 124; i++) assert.equal((await send(e, address(i), sized(32_000))).status, 200, `call ${i + 1}`);
-  assert.equal((await send(e, address(124), sized(31_000))).status, 200);
-  await refusal(await send(e, address(125), sized(1_001)), 429, SAY.usedUp);
-  assert.equal(e.ran, 125);
-  assert.deepEqual([dayRow(e).n, dayRow(e).bytes], [125, 3_999_000], 'a refused call adds nothing');
-  assert.equal((await send(e, address(126), sized(1_000))).status, 200);
-  assert.equal(dayRow(e).bytes, 4_000_000);
-  await refusal(await ask(e, address(127)), 429, SAY.usedUp);
-  assert.equal(e.ran, 126);
+  const e = env(); // no usage: every reservation stays
+  for (let i = 0; i < 28; i++) assert.equal((await run(e, address(i), sized(32_000))).status, 200, `call ${i + 1}`);
+  await refusal(await send(e, address(28), sized(32_000)), 429, SAY.usedUp);
+  assert.equal(e.ran, 28);
+  assert.deepEqual([dayRow(e).n, dayRow(e).neurons], [28, 28 * 315]);
   t.mock.timers.setTime(NOW + DAY);
-  assert.equal((await send(e, address(127), sized(32_000))).status, 200);
+  assert.equal((await run(e, address(28), sized(32_000))).status, 200);
+  assert.equal(dayRow(e).neurons, 315);
 });
 
-test('the bytes counted are bytes, not letters', LIMIT, async (t) => {
+test('a reservation that just fits passes, one neuron more does not', LIMIT, async (t) => {
+  clock(t);
+  for (const [before, status] of [[9000 - 315, 200], [9000 - 314, 429]]) {
+    const e = env();
+    await dayAt(e, before);
+    assert.equal((await run(e, IP, sized(32_000))).status, status);
+    assert.equal(dayRow(e).neurons, status === 200 ? 9000 : before);
+  }
+});
+
+test('of calls that arrive together only as many pass as fit', LIMIT, async (t) => {
   clock(t);
   const e = env();
-  const body = bodyOf('Grüße');
-  await send(e, IP, body);
-  assert.equal(dayRow(e).bytes, Buffer.byteLength(body));
+  await dayAt(e, 9000 - 2 * 315);
+  const answers = await Promise.all([0, 1, 2, 3, 4].map((i) => send(e, address(i), sized(32_000))));
+  assert.deepEqual(answers.map((r) => r.status).sort(), [200, 200, 429, 429, 429]);
+  assert.equal(e.ran, 2);
+  assert.equal(dayRow(e).neurons, 9000);
+});
+
+test('a call that reports its neurons frees the difference, so that a later call fits', LIMIT, async (t) => {
+  clock(t);
+  const e = env(d1(), undefined, [usage({ neurons: 39.2, prompt_tokens: 1, completion_tokens: 1 })]);
+  await dayAt(e, 9000 - 315 - 40);
+  assert.equal((await run(e, IP, sized(32_000))).status, 200);
+  assert.equal(dayRow(e).neurons, 9000 - 315, 'the 315 reserved became the 40 used');
+  assert.equal((await run(e, IP2, sized(32_000))).status, 200);
+});
+
+test('usage without neurons is computed from the tokens at the published rates', LIMIT, async (t) => {
+  clock(t);
+  const e = env(d1(), undefined, [usage({ prompt_tokens: 1000, completion_tokens: 700 })]);
+  await run(e);
+  assert.equal(dayRow(e).neurons, 29); // 9,091,000 + 19,091,100 = 28.2 neurons, rounded up
+});
+
+test('usage in a chunk with choices counts too', LIMIT, async (t) => {
+  clock(t);
+  const e = env(d1(), undefined, [{ choices: [], usage: { neurons: 7 } }]);
+  await run(e);
+  assert.equal(dayRow(e).neurons, 7);
+});
+
+test('a use reported above the reservation is kept, and the next reservation sees it', LIMIT, async (t) => {
+  clock(t);
+  const e = env(d1(), undefined, [usage({ neurons: 9000 })]);
+  await run(e);
+  assert.equal(dayRow(e).neurons, 9000);
+  await refusal(await ask(e, IP2), 429, SAY.usedUp);
+  assert.equal(e.ran, 1);
+});
+
+test('without a usable usage record, or without the end of the answer, the reservation stays', LIMIT, async (t) => {
+  clock(t);
+  const cases = [
+    [[]],
+    [[{ response: 'Hi' }]],
+    [[usage({})]],
+    [[usage({ neurons: -5 })]],
+    [[usage({ neurons: 'few' })]],
+    [[usage({ prompt_tokens: 10 })]],
+    [[usage({ neurons: 1 })], false], // the stream ends without [DONE]
+  ];
+  for (const [chunks, done = true] of cases) {
+    const e = env(d1(), undefined, chunks, done);
+    await run(e, IP, sized(32_000));
+    assert.equal(dayRow(e).neurons, 315, JSON.stringify([chunks, done]));
+  }
+});
+
+test('a stream that breaks after its usage record keeps the reservation', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  let sent = false;
+  e.AI.run = async () => new ReadableStream({
+    pull(out) {
+      if (sent) return out.error(new Error('lost'));
+      sent = true;
+      out.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(usage({ neurons: 1 }))}\n\n`));
+    },
+  });
+  await assert.rejects(run(e, IP, sized(32_000)));
+  assert.equal(dayRow(e).neurons, 315);
+});
+
+test('a failed model call keeps its reservation', LIMIT, async (t) => {
+  clock(t);
+  for (const [message, status] of [['boom', 502], ['3036: daily free allocation', 429]]) {
+    const e = env(d1(), new Error(message));
+    assert.equal((await send(e, IP, sized(32_000))).status, status);
+    assert.equal(dayRow(e).neurons, 315);
+  }
+});
+
+test('the correction does not hold the answer open, and one that fails keeps the reservation', LIMIT, async (t) => {
+  clock(t);
+  for (const update of [() => new Promise(() => {}), async () => { throw new Error('D1_ERROR'); }]) {
+    const DB = d1();
+    const slow = { ...DB, prepare: (query) => (/^UPDATE hits SET neurons/.test(query) ? { bind: () => ({ run: update }) } : DB.prepare(query)) };
+    const e = env(slow, undefined, [usage({ neurons: 1 })]);
+    const waits = [];
+    const response = await send(e, IP, sized(32_000), { waitUntil: (p) => waits.push(p) });
+    assert.match(await response.text(), /\[DONE\]/);
+    assert.equal(waits.length, 1, 'the correction is handed to waitUntil');
+    assert.equal(dayRow({ DB }).neurons, 315);
+  }
+});
+
+// Numbers such as 1e20 are written out in full in what Workers AI gets: that longer text is reserved.
+test('what Workers AI gets is reserved when it is longer than the body', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  const body = `{"model":"${MODEL}","messages":[{"role":"user","content":"x"}],"tools":[${Array(1000).fill('1e20').join()}]}`;
+  await run(e, IP, body);
+  assert.ok(dayRow(e).neurons >= worstNeurons(21_000, 700), String(dayRow(e).neurons));
+});
+
+// A picture costs tokens by its size in pixels, not by its bytes, so no reservation could hold it.
+test('a message that is not text is refused before anything is reserved', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  const part = { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } };
+  for (const content of [[part], [{ type: 'text', text: 'a' }, part], [null], { url: 'x' }, 5]) {
+    await refusal(await send(e, IP, JSON.stringify({ model: MODEL, messages: [{ role: 'user', content }] })), 400, SAY.request);
+  }
+  assert.equal(e.ran, 0);
+  assert.equal(e.DB.rows('hits').length, 0);
+  for (const content of ['a', [{ type: 'text', text: 'a' }], null]) {
+    assert.equal((await send(e, IP, JSON.stringify({ model: MODEL, messages: [{ role: 'assistant', content }] }))).status, 200);
+  }
 });
 
 test('calls over the limit of their address take nothing from the day of everybody', LIMIT, async (t) => {
@@ -202,11 +352,11 @@ test('calls over the limit of their address take nothing from the day of everybo
   assert.equal((await ask(e, IP2)).status, 200);
 });
 
-test('a database that fails only at the count of the whole day refuses the call', LIMIT, async (t) => {
+test('a database that fails only at the reservation of the whole day refuses the call', LIMIT, async (t) => {
   clock(t);
   const DB = d1();
   const e = env({ ...DB, prepare: (query) => {
-    if (/bytes/.test(query)) throw new Error('D1_ERROR');
+    if (/neurons/.test(query)) throw new Error('D1_ERROR');
     return DB.prepare(query);
   } });
   await refusal(await ask(e), 503, SAY.failed);

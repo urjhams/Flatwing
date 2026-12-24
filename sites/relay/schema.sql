@@ -1,5 +1,5 @@
 -- The relay's limits: a salt per day, calls counted per salted hash of the caller's address, and one row a day
--- for the whole relay (who = 'everybody') with its calls and the bytes of their bodies. Nothing else is stored. Old days are deleted with the first call of a new one.
+-- for the whole relay (who = 'everybody') with its calls and its neurons (reserved, or used once the answer says so). Nothing else is stored. Old days are deleted with the first call of a new one.
 CREATE TABLE IF NOT EXISTS salts (
   day TEXT PRIMARY KEY,
   salt TEXT NOT NULL
@@ -8,6 +8,6 @@ CREATE TABLE IF NOT EXISTS hits (
   day TEXT NOT NULL,
   who TEXT NOT NULL,             -- SHA-256 of the day's salt and the address
   n INTEGER NOT NULL,
-  bytes INTEGER NOT NULL DEFAULT 0, -- used by the row of the whole relay only
+  neurons INTEGER NOT NULL DEFAULT 0, -- used by the row of the whole relay only
   PRIMARY KEY (day, who)
 );

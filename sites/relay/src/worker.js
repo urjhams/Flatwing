@@ -3,7 +3,7 @@
 // is one plain sentence as text/plain, which the chat shows as written. The browser's Authorization header
 // is never read, and nothing of a request is logged.
 
-import { overDay, overLimit } from './limits.js';
+import { overLimit, reserve, settle, usedNeurons, worstNeurons } from './limits.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answers for
 const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
@@ -39,14 +39,22 @@ async function bodyText(request) {
   return { text: text + decoder.decode(), bytes };
 }
 
+// A message is text only. A picture costs tokens by its size in pixels, not by its bytes, so no reservation
+// could hold it.
+const textOnly = ({ content } = {}) => content == null || typeof content === 'string'
+  || (Array.isArray(content) && content.every((part) => part?.type === 'text' && typeof part.text === 'string'));
+
 // Workers AI's stream as OpenAI chunks. Chunks with choices pass. The older shape { response, tool_calls }
-// is converted. What holds neither (the closing usage chunk) is dropped.
-function openAiStream(stream) {
+// is converted. What holds neither (the closing usage chunk) is dropped. When the answer ended with [DONE] and
+// said what it used, onUsed gets the neurons.
+function openAiStream(stream, onUsed) {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   let rest = '';
   let older = false;
   let calls = 0;
+  let used = null;
+  let done = false;
   const send = (out, data) => out.enqueue(encoder.encode(`data: ${data}\n\n`));
   const sendChoice = (out, delta, finish = null) =>
     send(out, JSON.stringify({ object: 'chat.completion.chunk', model: MODEL, choices: [{ index: 0, delta, finish_reason: finish }] }));
@@ -54,8 +62,10 @@ function openAiStream(stream) {
   function line(text, out) {
     if (!text.startsWith('data:')) return;
     const data = text.slice(5).trim();
+    if (data === '[DONE]') done = true; // ours is sent at the end
     let chunk;
-    try { chunk = JSON.parse(data); } catch { return; } // [DONE] too: ours is sent at the end
+    try { chunk = JSON.parse(data); } catch { return; }
+    if (chunk?.usage) used = usedNeurons(chunk.usage);
     if (chunk?.choices) return send(out, data);
     const delta = {};
     if (typeof chunk?.response === 'string' && chunk.response) delta.content = chunk.response;
@@ -85,26 +95,20 @@ function openAiStream(stream) {
       line(rest + decoder.decode(), out);
       if (older) sendChoice(out, {}, calls ? 'tool_calls' : 'stop');
       send(out, '[DONE]');
+      if (done && used !== null) onUsed(used);
     },
   }));
 }
 
-async function chat(request, env) {
+async function chat(request, env, ctx) {
   const read = await bodyText(request);
   if (read === null) return refuse(413, SAY.request);
   let body;
   try { body = JSON.parse(read.text); } catch { return refuse(400, SAY.request); }
   const { model, messages, tools } = body ?? {};
   if (!Array.isArray(messages) || !messages.length || messages.length > MAX_MESSAGES) return refuse(400, SAY.request);
+  if (!messages.every((message) => textOnly(message ?? {}))) return refuse(400, SAY.request);
   if (model !== MODEL) return refuse(400, SAY.model);
-
-  // A call that cannot be counted is not made.
-  try {
-    if (await overLimit(request, env.DB)) return refuse(429, SAY.address);
-    if (await overDay(env.DB, read.bytes)) return refuse(429, SAY.usedUp);
-  } catch {
-    return refuse(503, SAY.failed);
-  }
 
   const input = {
     messages,
@@ -113,8 +117,27 @@ async function chat(request, env) {
     max_completion_tokens: MAX_TOKENS, // Gemma 4's name for max_tokens
     chat_template_kwargs: { enable_thinking: false }, // thinking is billed as output
   };
+  // What Workers AI gets can be longer than the body: a number such as 1e20 is written out in full.
+  const sent = new TextEncoder().encode(JSON.stringify([input.messages, input.tools])).length;
+  const worst = worstNeurons(Math.max(read.bytes, sent), MAX_TOKENS);
+
+  // A call that cannot be counted is not made.
+  let day;
   try {
-    return new Response(openAiStream(await env.AI.run(MODEL, input)), {
+    if (await overLimit(request, env.DB)) return refuse(429, SAY.address);
+    day = await reserve(env.DB, worst);
+  } catch {
+    return refuse(503, SAY.failed);
+  }
+  if (day === null) return refuse(429, SAY.usedUp);
+
+  // Without a figure for what was used, the reservation stays: it only errs to the safe side.
+  const correct = (used) => {
+    const done = settle(env.DB, day, worst, used).catch(() => {});
+    ctx?.waitUntil(done);
+  };
+  try {
+    return new Response(openAiStream(await env.AI.run(MODEL, input), correct), {
       headers: { ...CORS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
     });
   } catch (error) {
@@ -123,7 +146,7 @@ async function chat(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (new URL(request.url).pathname !== '/v1/chat/completions') return refuse(404, SAY.route);
     if (request.method === 'OPTIONS') {
       return new Response(null, {
@@ -131,6 +154,6 @@ export default {
         headers: { ...CORS, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type' },
       });
     }
-    return request.method === 'POST' ? chat(request, env) : refuse(404, SAY.route);
+    return request.method === 'POST' ? chat(request, env, ctx) : refuse(404, SAY.route);
   },
 };
