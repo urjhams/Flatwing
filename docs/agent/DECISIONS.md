@@ -37,3 +37,8 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's decision 2 of 23 December; the word rules in fit.js stay as they are except for these two
 - Commit: 85379db
 - Status: active
+
+## D-008 · 2026-12-24 · The page follows the demo script and the approved screens where they differed (24 December): one button asks all flats at once (Ask all three), each company keeps its own Do not send; Go and see it stays reachable under an open question; the safety panel shows every kind with its place among the police areas; in Really on offer the verdict stands first. The tests that asserted the earlier screens (ask_all, ask_actions, fix1_look, fix3_views) were changed with these screens.
+- Why: Quân, 24 December 2026: the three weakest things a judge would notice are to be taken care of; they were the demo script against the page, panels thinner than the approved screens, and the untested AI path
+- Commit: d0fae4e
+- Status: active
