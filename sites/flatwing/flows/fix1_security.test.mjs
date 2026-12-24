@@ -95,6 +95,16 @@ class Element {
 }
 
 const REPLY = "zum Hof";
+const realTimeout = setTimeout; // taken before any test can mock it
+/** An answer that never comes fails the test instead of hanging it. */
+async function within(promise, ms = 1000) {
+  let timer;
+  try {
+    return await Promise.race([promise, new Promise((_, fail) => (timer = realTimeout(() => fail(new Error(`the confirmation gave no answer within ${ms} ms`)), ms)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function agentCallsNoteReply(t, args) {
   const { AssistantMount } = await fresh(t, KNOWS_ONE);
@@ -121,7 +131,7 @@ test("note_reply is confirmed by the visitor, who sees the reply: a no records n
   const [dialog] = call.body.all("dialog");
   assert.ok(dialog.all("dd").some((dd) => dd.textContent === REPLY), "the reply is in the dialog, word for word");
   dialog.all("button")[1].click();
-  assert.equal(await answer, null);
+  assert.equal(await within(answer), null);
   assert.equal(call.changed(), false);
 });
 
@@ -130,13 +140,13 @@ test("note_reply runs after the visitor's yes", async (t) => {
   const call = await agentCallsNoteReply(t, { flat: "marzahn", fact: "side", reply: REPLY });
   const answer = call.run();
   call.body.all("button")[0].click();
-  assert.notEqual((await answer).ok, false);
+  assert.notEqual((await within(answer)).ok, false);
   assert.equal(call.changed(), true);
 });
 
 test("note_reply for a flat that is not there is refused without a dialog", async (t) => {
   const call = await agentCallsNoteReply(t, { flat: "made-up", fact: "side", reply: REPLY });
-  await assert.rejects(call.run(), /no such flat/);
+  await assert.rejects(within(call.run()), /no such flat/);
   assert.deepEqual(call.body.all("dialog"), []);
   assert.equal(call.changed(), false);
 });

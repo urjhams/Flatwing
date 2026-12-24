@@ -57,6 +57,9 @@ export class AssistantMount {
     },
   };
 
+  /** What the visitor reads when the details of a confirmation cannot be built. Nothing is confirmed then. */
+  static UNCHECKED = "This could not be checked, so nothing was sent.";
+
   /** The boot that runs or is done: a promise of the engine, or of null when it failed. null before the first one. */
   static booting = null;
 
@@ -195,6 +198,14 @@ export class AssistantMount {
     const own = items.length === 1 && items[0].origin === pageOrigin;
     if (own && Object.hasOwn(AssistantMount.DIALOGS, items[0].action)) {
       const content = AssistantMount.dialogContent(items[0]);
+      if (content.refusal === AssistantMount.UNCHECKED) {
+        // The other reasons are for the agent. This one is for the visitor too: it is on the page's status line.
+        const status = document.querySelector("#isle");
+        if (status) {
+          status.textContent = content.refusal;
+          status.classList.add("on");
+        }
+      }
       if (content.refusal) {
         // A dialog would offer a button that cannot work. The runtime runs nothing
         // and gives the agent this reason as an "Error from tool" message.
@@ -265,8 +276,9 @@ export class AssistantMount {
     try {
       details = AssistantMount.reviewDetails(item.action, item.arguments) || {};
     } catch (error) {
-      // The dialog then opens the exact call, and the visitor decides.
+      // Without its details and the site's own check, the action is refused.
       console.error("Could not add details to the confirmation dialog", error);
+      details = { refusal: AssistantMount.UNCHECKED };
     }
     return {
       ...AssistantMount.DIALOGS[item.action],
