@@ -5,6 +5,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { questions, rank, settle, verdict } from "../js/decide.js";
 import { FLATS } from "../js/flats.js";
+import { takeAllPlans } from "../flows/plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const made = (id, facts, open = [], more = {}) => ({ id, ...more, facts: Object.fromEntries(Object.entries(facts).map(([k, value]) => [k, { value }])), open });
 const rentQuestion = { id: "rent", owner: "you", options: [{ id: "low", says: "the rent is low", sets: { monthly_eur: 650 } }, { id: "high", says: "the rent is high", sets: { monthly_eur: 1600 } }] };

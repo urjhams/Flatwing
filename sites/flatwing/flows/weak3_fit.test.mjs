@@ -42,7 +42,7 @@ test("the headline is larger than the quoted line and the rest", LIMIT, () => {
 
 // BH-036
 test("the rent sign shows the figures it compares, each with its source and date", LIMIT, () => {
-  const rent = words(rows(fit("karlshorst")).find((r) => /per m2/.test(r)));
+  const rent = words(rows(fit("karlshorst")).find((r) => /per m²/.test(r)));
   assert.match(rent, /This flat: 9\.58 € per m² \(690 € cold, 72 m²\)\. The sample listing, invented, date not known\./);
   assert.match(rent, /Others nearby ask: 16\.39 € per m²\. miet-check\.de, average for the postcode, 2026-12-22\./);
   assert.match(rent, /Rent index range: 6\.37 to 11\.93 € per m²\. Berlin rent index, 2026-12-22\./);
@@ -75,10 +75,11 @@ test("a card answer that loses to the company's site is said beside the answer t
   assert.equal(card(store.createState(), { side: "yard" }).said, null, "a card answer that is taken needs no sentence");
 });
 
+// BH-017
 test("several matches: nothing says it is being looked up while the choice is open", LIMIT, () => {
   const state = store.addText(store.createState(), "Turmstr. 21");
   const match = (id, plz) => ({ id, label: "Turmstraße 21, " + plz + " Berlin", at: [0, 0] });
-  const open = store.found(state, state.at, [match("a", "10559"), match("b", "12623")]);
+  const open = store.found(state, "added-1", [match("a", "10559"), match("b", "12623")]);
   const html = words(flatView(open));
   assert.match(html, /Which one do you mean\?/);
   assert.doesNotMatch(html, /looking it up|no figure/);
@@ -130,7 +131,8 @@ async function visit(t, buildings = [BUILDING]) {
 // BH-026
 test("a question longer than 200 characters is shortened, and the page says so and shows what is asked", LIMIT, async (t) => {
   const page = await visit(t);
-  const long = "Can I keep my cat in the flat " + "and ".repeat(50) + "my dog?";
+  // One offered question, so it stays in code; any other long question goes to the free assistant.
+  const long = "Can I bring my cat? " + "It is old and very calm. ".repeat(10);
   await page.add(long);
   const shown = words(page.made.pages.innerHTML);
   assert.ok(shown.includes("Your question was longer than 200 characters, so it was shortened to: “" + long.slice(0, 200).trim() + "”"), shown);

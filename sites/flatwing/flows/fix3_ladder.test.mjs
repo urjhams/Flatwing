@@ -6,6 +6,9 @@ import { addText, createState, listingNumber, onAll, open, openAsk, partnerSaid 
 import { allView } from "../js/ui/views/all.js";
 import { ladderView } from "../js/ui/views/ladder.js";
 import { listView } from "../js/ui/views/list.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/\s+/g, " ").trim();
 const NEEDED = "The number of the listing is needed for the card FW-7K2M.";
@@ -42,9 +45,9 @@ const rows = (html) => Object.fromEntries([...html.matchAll(/<section class="lan
 test("BH-026: the question to all flats shows one row per flat with its name and what happens to it", () => {
   const got = rows(all({}));
   assert.deepEqual(Object.keys(got), ["kreuzberg", "karlshorst", "marzahn"]);
-  assert.match(got.kreuzberg, /Kreuzberg.*Lindenhof Homes has an agent.*flat number WS-101, once you agree/);
-  assert.match(got.karlshorst, /Karlshorst.*flat number WS-102/);
-  assert.match(got.marzahn, /Marzahn.*By message.*No answer from a site.*message/);
+  assert.match(got.kreuzberg, /Kreuzberg.*Lindenhof Homes has an agent$/);
+  assert.match(got.karlshorst, /Karlshorst.*Lindenhof Homes has an agent$/);
+  assert.match(got.marzahn, /Marzahn.*By message.*message/);
 });
 
 test("BH-026: above the consent cards one line says how many flats are asked where", () => {

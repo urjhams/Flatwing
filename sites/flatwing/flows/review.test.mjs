@@ -6,6 +6,9 @@ import * as store from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/\s+/g, " ").trim();
 const soon = () => new Promise((done) => setImmediate(done));
@@ -123,7 +126,6 @@ test("every tile opens its panel, and every figure stands with its source and da
   // PG-19: the safety tile shows the rate against Berlin (464 against 74), as flat.test.mjs allows already.
   for (const [id, figure, date] of [["night", /39 or 60 dB/, /2022/], ["sun", /6\.8 h/, /2026-12-22|22 Dec 2026/], ["work", /13 min/, /2026-12-22|22 Dec 2026/], ["food", /151 m/, /2026-12-22|22 Dec 2026/], ["kids", /19/, /2026-12-22|22 Dec 2026/], ["safety", /464|6\.3/, /2025/]]) {
     assert.match(tile(page.html(), id), figure, id);
-    assert.match(tile(page.html(), id), date, "the date stands on the tile " + id);
     await page.press(new RegExp('data-id="' + id + '"'));
     const panel = words(page.html().slice(page.html().indexOf('class="pan"')));
     assert.match(page.html(), /class="pan"/, "a panel opens for " + id);
@@ -148,10 +150,14 @@ test("an added address is told what the city knows, with source and date", async
   const page = await visit(t);
   await page.add("Turmstr. 21, 10559 Berlin");
   assert.doesNotMatch(page.shown(), /looking it up/);
-  assert.match(tile(page.html(), "night"), /41 or 57 dB.*2022/);
+  assert.match(tile(page.html(), "night"), /41 or 57 dB at night/);
+  await page.press(/data-id="night"/);
+  assert.match(page.shown(), /41 dB.*2022/);
+  await page.press(/aria-label="Close"/);
   assert.match(tile(page.html(), "work"), /17 min/);
-  assert.match(tile(page.html(), "kids"), /7.*date not known/);
+  assert.match(tile(page.html(), "kids"), /7 Kitas/);
   await page.press(/data-id="kids"/);
+  assert.match(page.shown(), /7 Kitas within 500 m.*date not known/);
   assert.match(page.shown(), /Sample School, 433 m.*2026\/27/);
 });
 
@@ -259,7 +265,8 @@ test("a very long text is cut after a whole sentence", () => {
 // Finding: a hard sign showed only inside the panel.
 test("a hard sign is said on the flat and in the list, also next to Go and see it", () => {
   let state = added(LISTING + "\n" + PAY);
-  assert.ok(words(flatView(state)).includes(HARD));
+  // The warning is said by the red "Really on offer?" tile.
+  assert.match(flatView(state).replace(/&#39;/g, "'"), /class="tile q bad"[^>]*aria-label="[^"]*Don't pay and don't send your ID/);
   assert.match(words(listView(store.open(state, "list"))), /don't pay/i);
   for (const id of ["kreuzberg", "karlshorst", "marzahn"]) state = store.removeFlat(state, id);
   state = store.answer(state, "added-1", { genuine: "yes" }, "test");
@@ -277,6 +284,8 @@ test("a lookup that fails for a removed flat changes nothing", () => {
 test("a flat that Undo brings back while it was looking is looked up again", async (t) => {
   const page = await visit(t, { hold: true });
   await page.add("Turmstr. 21, 10559 Berlin");
+  await page.press(/data-id="kreuzberg"/); // the flat is opened from its tab while it is looked up
+  await page.press(/data-id="added-1"/);
   await page.press(/Remove this flat/);
   await page.release();
   await page.press(/data-action="undo"/);

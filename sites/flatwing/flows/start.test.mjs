@@ -41,7 +41,7 @@ test("the start screen has the box and the three samples at once, before any cit
 
   const [form] = html.match(/<form\b[\s\S]*?<\/form>/) || [""];
   const [input] = form.match(/<input\b[^>]*>/) || [""];
-  assert.match(input, /placeholder="Link, address or text"/);
+  assert.match(input, /placeholder="e\.g\. Karl-Marx-Allee 90"/);
   const id = input.match(/\bid="([^"]+)"/)?.[1];
   assert.ok(/aria-label="[^"]+"/.test(input) || (id && html.includes(`for="${id}"`)), "the box has a name");
   assert.ok(buttons(form).length >= 1, "the box has a button");
@@ -96,9 +96,10 @@ test("the note that the samples are invented can be reached from every screen", 
 test("a flat that was just added appears at once, and its buttons say looking it up", () => {
   const state = addText(createState(), "Turmstr. 21, 10559 Berlin");
   const flat = state.flats.at(-1);
-  assert.equal(state.at, flat.id, "the new flat is the one that is open");
+  assert.equal(state.at, null, "the start screen stays until the register has answered");
+  assert.equal(state.waiting, flat.id);
 
-  const html = flatView(state);
+  const html = flatView({ ...state, at: flat.id });
   assert.match(words(html), /Turmstr\. 21/);
   const looking = buttons(html).filter((b) => b.text.includes("looking it up"));
   assert.ok(looking.length >= 3, `the facts from the city are being looked up, on ${looking.length} buttons`);
@@ -108,7 +109,7 @@ test("a flat that was just added appears at once, and its buttons say looking it
 // BH-004
 test("while a flat is looked up, the rest stays usable", () => {
   const state = addText(createState(), "Turmstr. 21, 10559 Berlin");
-  const html = flatView(state);
+  const html = flatView({ ...state, at: "added-1" });
   for (const sample of Object.keys(RENTS)) {
     const tab = buttons(html).find((b) => names(b.attrs, sample));
     assert.ok(tab, `a tab leads to ${sample}`);
@@ -118,6 +119,6 @@ test("while a flat is looked up, the rest stays usable", () => {
 
   const weighted = setWeight(state, "bike", 3);
   assert.equal(ranking(weighted).length, 4, "the ranking works");
-  const done = found(weighted, state.at, [{ id: "a1", label: "Turmstraße 21, 10559 Mitte", district: "Mitte", area: "011001", at: [390000, 5820000], lonLat: [13.34, 52.52] }]);
-  assert.equal(done.at, state.at, "the answer of the register does not move the visitor");
+  const done = found(weighted, "added-1", [{ id: "a1", label: "Turmstraße 21, 10559 Mitte", district: "Mitte", area: "011001", at: [390000, 5820000], lonLat: [13.34, 52.52] }]);
+  assert.equal(done.at, "added-1", "the answer of the register opens the flat the visitor waits for");
 });

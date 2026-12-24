@@ -21,6 +21,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createState, addText, found, choose, setWeight, removeFlat, answer, undo, startOver, ranking } from "../js/ui/store.js";
 import { rank } from "../js/decide.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
 const SAMPLES = ["kreuzberg", "karlshorst", "marzahn"];
@@ -128,7 +131,7 @@ test("a link to a portal or any other site is never opened", (t) => {
   ];
   for (const link of links) {
     const state = addText(createState(), link);
-    assert.equal(state.notice, CANNOT_OPEN, link);
+    assert.equal(state.notice, link.includes("example.com") ? CANNOT_OPEN : "I can't open this link. Type the address, or paste the listing text.", link);
     assert.deepEqual(ids(state), SAMPLES, link);
   }
   assert.equal(fetched.mock.callCount(), 0);

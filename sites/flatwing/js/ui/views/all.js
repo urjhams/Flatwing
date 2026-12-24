@@ -4,6 +4,7 @@
 import { write_message } from "../../message.js";
 import { goesLast, messageNumber } from "../store.js";
 import { day, esc, WINGS } from "./html.js";
+import { icon } from "./icons.js";
 import { QUESTIONS } from "./owner.js";
 
 // A whole question, from its first word to its last: a single word such as "dog" or "viewing" in another question means nothing.
@@ -91,11 +92,11 @@ function lane(state, flat) {
   const head = `<b>${esc(flat.name)}</b><span class="way"><i>${WINGS(30)}</i></span><em>${esc(who)}<small>${how}</small></em>`;
   if (got) return open(`${head}<p class="said"><b><span class="vh">${esc(flat.name)}: </span>${esc(words(fact, got.value))}</b></p>${answer}`);
   if (unknown && !to) return open(`${head}${gone}`);
-  const why = !fixed ? "Sites answer only the offered questions." : !flat.ref ? "Its listing has no flat number, so no site can be asked." : flown && !door ? "" : "No answer from a site.";
+  // "No answer" only once a site was asked: before the press the row is its name and its door.
+  const why = !fixed ? "Sites answer only the offered questions." : !flat.ref ? "Its listing has no flat number, so no site can be asked." : flown?.to[flat.id] ? "No answer from a site." : "";
   const message = flown ? "A message to copy is ready below." : "It gets a message to copy.";
-  const next = !to ? [why, message].filter(Boolean).join(" ")
-    : sending?.includes(to.domain) ? `Being asked with flat number ${flat.ref}...` : `Asked at the company's site with flat number ${flat.ref}, once you agree.`;
-  return open(`${head}${gone}${line(next, to ? [flat.ref] : [])}`);
+  const next = !to ? [why, message].filter(Boolean).join(" ") : sending?.includes(to.domain) ? `Being asked with flat number ${flat.ref}...` : "";
+  return open(`${head}${gone}${next ? line(next, to ? [flat.ref] : []) : ""}`);
 }
 
 /** How many flats are asked where, once the visitor agrees: one consent for each company stays. */
@@ -113,6 +114,8 @@ function asking(cards, flats, byMessage) {
 function result(state) {
   const { fact, fixed, cards, notes, sending, declined = [] } = state.all;
   const got = (flat) => (fixed ? flat.got?.[fact] : undefined);
+  // What a flat's row says ("Not ours.") is not said a second time as a note.
+  const inRows = state.flats.filter(unknownTo).map((flat) => `${flat.company.name} does not know flat ${flat.ref}.`);
   // Every flat with no answer and no card waiting gets the message, but not one its company does not know.
   const messages = state.flats.filter((flat) => !got(flat) && !unknownTo(flat) && !cards.some((c) => c.refs.includes(flat.ref))).map((flat) => {
     const { german, meaning } = write_message({ ref: messageNumber(flat) }, fact);
@@ -125,11 +128,14 @@ function result(state) {
   // A company that was left out is not part of the press any more: its flats' messages are already below.
   const left = state.flats.filter((flat) => cards.some((c) => c.refs.includes(flat.ref)) || (!got(flat) && !unknownTo(flat) && !declined.includes(flat.ref)));
   const agree = cards.length && !sending?.length ? askButton(left.length) : "";
-  return `${notes.map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${asking(cards, state.flats, messages.length)}${agree}${messages.join("")}`;
+  return `${notes.filter((n) => !inRows.includes(n)).map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${asking(cards, state.flats, messages.length)}${agree}${messages.join("")}`;
 }
+
+/** The panel opens with the question that is asked, and can be closed (reference 12_ask_all). */
+const title = (fact) => `<header>${WINGS(22)}<b>${esc(FIXED.find(([id]) => id === fact)?.[3] ?? fact)}</b><button class="x" data-action="all-shut" aria-label="Close">${icon("no")}</button></header>`;
 
 export const allView = (state) => `<div class="lead"><h2>One question for all flats</h2></div>
 <input id="all" type="text" maxlength="200" placeholder="Type one, such as: is there a lift?" aria-label="Your yes or no question for all flats">
 <button class="pill" data-action="all">Ask all flats</button>
 <div class="chips" role="group" aria-label="Questions for all flats">${FIXED.map(([id, label]) => `<button class="pill" data-action="all" data-id="${id}">${label}</button>`).join("")}</div>
-${state.all ? `<div class="pan" id="asked">${result(state)}</div>` : ""}`;
+${state.all && !state.all.shut ? `<div class="pan" id="asked">${title(state.all.fact)}${result(state)}</div>` : ""}`;

@@ -14,6 +14,9 @@ import { flatView } from "../js/ui/views/flat.js";
 import { takePlan, withPlan } from "../js/ui/plan.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
 import { icon } from "../../../prototype/icons.js"; // only the test reads the prototype
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const INDEX = read("index.html").replace(/<!--[\s\S]*?-->/g, "");
@@ -68,7 +71,7 @@ test("what the city knows is nine buttons in one grid, in the order of the refer
 
 test("each tile is its icon, one figure and one short label", () => {
   const rows = [
-    ["night", "moon", "39 or 60 dB", "at night"], // nobody has said which side the bedroom is on
+    ["night", "moon", "39 or 60", "dB at night"], // nobody has said which side the bedroom is on
     ["sun", "sun", "6.8 h", "street side"],
     ["work", "train", "13 min", "U8 to Alex"],
     ["food", "cart", "151 m", "Kraut & Rüben, organic"],
@@ -90,18 +93,17 @@ test("the night tile says bedroom only when somebody has said which side it is o
 
 // BH-006
 test("the rooms tile is Add plan with its icon until a plan is read, then it says how many rooms", () => {
-  const before = tile(kreuzberg(), "rooms");
+  const marzahn = () => open(createState(), "marzahn");
+  const before = tile(addText(createState(), "Kaltmiete: 700 €\nWohnfläche: 50 m²"), "rooms"); // every sample comes with its rooms
   assert.deepEqual(part(before, "b"), ["Add plan"]);
   assert.ok(before.inside.includes(icon("plan").match(/ d="([^"]+)"/)[1]), "the icon of the plan");
-  const planned = takePlan(openPanel(kreuzberg(), "rooms"), "kreuzberg", structuredClone(KREUZBERG_FLAT));
+  const planned = takePlan(openPanel(marzahn(), "rooms"), "marzahn", structuredClone(KREUZBERG_FLAT));
   assert.deepEqual(says(planned, "rooms"), ["4 rooms", "walk in"]);
 });
 
 // BH-003
-test("a city figure keeps one line of source and date on its tile, and the panel keeps them in full", () => {
-  const green = part(tile(kreuzberg(), "green"), "small");
-  assert.equal(green.length, 1, "the park figure has its source line");
-  assert.match(green[0], /^(OpenStreetMap|OSM),? (\d{1,2} )?Dec 2026$/);
+test("a city tile has no source line, and its panel keeps the source and date in full", () => {
+  assert.deepEqual(part(tile(kreuzberg(), "green"), "small"), []);
   const panel = (id) => {
     const html = page(openPanel(kreuzberg(), id));
     const start = html.indexOf('class="pan"');

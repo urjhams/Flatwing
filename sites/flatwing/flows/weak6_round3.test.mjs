@@ -7,6 +7,9 @@ import { write_message } from "../js/message.js";
 import { partners } from "../js/ui/partners.js";
 import { allView } from "../js/ui/views/all.js";
 import { signRow } from "../js/ui/views/signs.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const LIMIT = { timeout: 20_000 };
 const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
@@ -164,7 +167,7 @@ test("flat numbers in the consent card and the rows do not break across lines", 
   const reply = held();
   const page = await asksPets(t, { ask: ({ domain }) => reply.reply.then(() => UNITS[domain]) });
   assert.match(page.html(), /<p class="sent out">Flats <span class="ref">WS-101,<\/span> <span class="ref">WS-102:<\/span> Are pets allowed\?<\/p>/);
-  assert.match(lanes(page.html()).kreuzberg.inside, /<span class="ref">WS-101,<\/span>/);
+  assert.doesNotMatch(lanes(page.html()).kreuzberg.inside, /WS-101/);
   await page.click("all-send");
   assert.match(lanes(page.html()).kreuzberg.inside, /<span class="ref">WS-101\.\.\.<\/span>/);
   assert.match(css, /\.ref\{white-space:nowrap\}/);

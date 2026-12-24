@@ -12,6 +12,9 @@ import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
 import { answers, lindenhof } from "../js/ui/partner_config.js";
 import { checkFlat, createState } from "../js/ui/store.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => readFileSync(join(SITE, path), "utf8");

@@ -14,6 +14,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { partners } from "../js/ui/partners.js";
 import { write_message } from "../js/message.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
 // A second company for the test only: the Marzahn sample names Frau Weber.
@@ -198,7 +201,7 @@ test("a flat the company does not know: it is named, and it drops to the last pl
   assert.deepEqual(before, ["marzahn", "karlshorst", "kreuzberg"]);
   await page.offered("genuine");
   await page.press(AGREE);
-  assert.match(page.shown(), /Lindenhof Homes does not know flat WS-102\./);
+  assert.match(page.shown(), /Lindenhof Homes does not know this flat\./);
   assert.deepEqual(page.order(), ["marzahn", "kreuzberg", "karlshorst"], "the ranking moved");
 });
 

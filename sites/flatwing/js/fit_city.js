@@ -42,7 +42,7 @@ export function rentSign(text, flat, rent) {
   const lines = text.split("\n").map((l) => l.trim()).filter(holds);
   const quote = lines.find((l) => /kalt|cold|rent|miete/i.test(l)) ?? lines[0];
   if (!quote) return UNSTATED;
-  let says = "Far below what others nearby ask per m2.";
+  let says = "Far below what others nearby ask per m².";
   const [low, high] = rent.index ?? [];
   let source = "Rents asked nearby";
   if (perMetre <= high) {

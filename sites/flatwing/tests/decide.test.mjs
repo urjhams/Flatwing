@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DEMANDS, questions, rank, rate, settle, utility } from "../js/decide.js";
 import { FLATS, monthly } from "../js/flats.js";
+import { takeAllPlans } from "../flows/plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const W = { quiet: 2, late: 2, commute: 1 };
 

@@ -10,7 +10,7 @@ import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CALL_LIMIT, CASES, NAMED } from "./conversations/cases.mjs";
 import { CHECKS, evaluate, findKit, loadKit, openPage, playCase, snapshot, startFrom, unfitKit, verdict } from "./conversations/harness.mjs";
-import { main, needed, parseArgs, table } from "./conversations/run.mjs";
+import { asThePage, main, needed, parseArgs, table } from "./conversations/run.mjs";
 
 const needsKit = { skip: unfitKit() ?? false, timeout: 20_000 };
 const byId = (id) => CASES.find((c) => c.id === id);
@@ -467,6 +467,39 @@ test("the runner stops at once on 401 and 429 and says which", needsKit, async (
     assert.equal(asked, 1);
     assert.match(printed.at(-1), new RegExp(`Stopped: the router answered ${status}`));
   }
+});
+
+const RELAY = JSON.parse(readFileSync(new URL("../agent-manifest.json", import.meta.url), "utf8")).llm_router.base_url;
+const sentBy = async (url, headers) => {
+  const seen = [];
+  await asThePage(async (to, options) => seen.push(new Headers(options?.headers)))(url, { headers });
+  return seen[0];
+};
+
+test("a call to the free relay carries the page's Origin and no key, another address is left as it was", { timeout: 5000 }, async () => {
+  const headers = { "Content-Type": "application/json", Authorization: "Bearer sk-secret" };
+  const relay = await sentBy(`${RELAY}/chat/completions`, headers);
+  assert.equal(relay.get("origin"), "https://flatwing.pages.dev");
+  assert.equal(relay.get("authorization"), null);
+  assert.equal(relay.get("content-type"), "application/json");
+  for (const url of ["http://localhost:1/v1/chat/completions", `${RELAY}.example/chat/completions`]) {
+    const other = await sentBy(url, headers);
+    assert.equal(other.get("origin"), null, url);
+    assert.equal(other.get("authorization"), "Bearer sk-secret", url);
+  }
+});
+
+test("the runner's model calls to the relay send the Origin and no key, and fetch is put back", needsKit, async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => (globalThis.fetch = real));
+  const seen = [];
+  const stub = async (url, options) => (seen.push([String(url), new Headers(options.headers)]), new Response("no", { status: 429, headers: { "Content-Type": "text/plain" } }));
+  globalThis.fetch = stub;
+  assert.equal(await main(["--base", RELAY, "--model", "m", "--key-env", "K"], { env: { K: "sk-secret" }, print: () => {} }), 2);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0][1].get("origin"), "https://flatwing.pages.dev");
+  assert.equal(seen[0][1].get("authorization"), null);
+  assert.equal(globalThis.fetch, stub);
 });
 
 // ---- only the reviewed kit is run ----

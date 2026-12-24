@@ -60,6 +60,40 @@ export class AssistantMount {
   /** What the visitor reads when the details of a confirmation cannot be built. Nothing is confirmed then. */
   static UNCHECKED = "This could not be checked, so nothing was sent.";
 
+  /** The page puts its own function here: it gets the free relay's sentence when the relay refuses a model call. */
+  static onRefused = null;
+
+  /**
+   * Watch the runtime's trace for a refused call of the free relay. runtime/llm.js shows a plain-text refusal as
+   * written and keeps no reply text for it; a 429 is a refusal whatever its text.
+   */
+  static watch(engine) {
+    engine.trace?.addEventListener("event", ({ detail }) => {
+      const { kind, phase, httpStatus, responseText, error } = detail;
+      if (!engine.publisherFundedLLM || kind !== "model_call" || phase !== "end" || !httpStatus) return;
+      if (httpStatus !== 429 && responseText !== undefined) return;
+      AssistantMount.onRefused?.(error);
+      AssistantMount.dropBubble(error);
+    });
+  }
+
+  /**
+   * The page shows a refusal at the box, so the chat's own reply with the same sentence goes. The runtime writes that
+   * reply only after its trace told the page, so the chat is watched until it is there.
+   */
+  static dropBubble(sentence) {
+    const chat = document.querySelector("#ns-msgs");
+    if (!chat || !globalThis.MutationObserver) return; // no chat yet, or no browser
+    const watch = new MutationObserver(() => {
+      for (const bubble of chat.querySelectorAll(".ns-msg.bot")) {
+        if (bubble.textContent !== `⚠️ ${sentence}`) continue;
+        bubble.remove();
+        watch.disconnect();
+      }
+    });
+    watch.observe(chat, { childList: true });
+  }
+
   /** The boot that runs or is done: a promise of the engine, or of null when it failed. null before the first one. */
   static booting = null;
 
@@ -68,7 +102,7 @@ export class AssistantMount {
     return (AssistantMount.booting ??= AssistantMount.start());
   }
 
-  /** True once the visitor has a key: only then does a question from the box go to the assistant. */
+  /** True once the visitor has a key: their questions go to the assistant at once. Without one, see dom.js. */
   static keyed = false;
 
   /** On a visit with a stored key the runtime loads by itself. */
@@ -92,6 +126,7 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", SITE).href,
         ...setup,
       });
+      AssistantMount.watch(engine);
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = engine.onConsent;
@@ -106,11 +141,12 @@ export class AssistantMount {
   }
 
   /**
-   * Use the visitor's key in this tab. The runtime starts again with it, so the page and its flats stay as they are.
+   * Use the visitor's key in this tab, with the model they named or else the provider's default. The runtime starts
+   * again with it, so the page and its flats stay as they are.
    *
    * :return: What to tell the visitor.
    */
-  static async useKey(key) {
+  static async useKey(key, model = "") {
     if (!key) return "Paste your key first.";
     await AssistantMount.booting;
     // The kit knows each provider by the start of its key. A key goes to its own provider only, so without the
@@ -119,7 +155,7 @@ export class AssistantMount {
     if (!kit) return "The assistant could not load, so your key was not saved.";
     const provider = kit.providerForApiKey(key);
     if (!provider) return "I can't tell which provider this key is from. Nothing was saved.";
-    const setup = { key, model: provider.model, router: provider.router };
+    const setup = { key, model: model || provider.model, router: provider.router };
     try {
       for (const [name, item] of Object.entries(TAB)) sessionStorage.setItem(item, setup[name]);
     } catch {

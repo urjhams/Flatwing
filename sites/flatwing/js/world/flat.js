@@ -1,7 +1,8 @@
 // The flat that stands in its house, and the floor that is not there. Numbers from prototype/world.js (setFlat, turn, ghost).
 import * as T from "three";
 import { flatTurn } from "./houses.js";
-import { isMissingFloor, roofsOf, signHeight } from "./fronts.js";
+import { isMissingFloor, roofsOf, signHeight, yardsOf } from "./fronts.js";
+import { shapeOfRoof } from "./city.js";
 import { nightShare } from "./sky.js";
 
 const smooth = (k) => { const x = Math.max(0, Math.min(1, k)); return x * x * (3 - 2 * x); };
@@ -62,7 +63,7 @@ export function createRooms() {
       const [low, top] = signHeight(h.house), [fill, line] = SIGN[facts.colour] ?? SIGN.amber, g = new T.Group();
       const surface = new T.MeshBasicMaterial({ color: fill, transparent: true, opacity: SIGN_OPACITY, depthWrite: false, fog: false }), edges = new T.LineBasicMaterial({ color: line, transparent: true, fog: false });
       for (const roof of roofsOf(h.house)) {
-        const shape = new T.ExtrudeGeometry(new T.Shape(roof.map((p) => new T.Vector2(p[0], p[1]))), { depth: top - low, bevelEnabled: false });
+        const shape = new T.ExtrudeGeometry(shapeOfRoof(roof, yardsOf(h.house)), { depth: top - low, bevelEnabled: false });
         for (const o of [new T.Mesh(shape, surface), new T.LineSegments(new T.EdgesGeometry(shape, 30), edges)]) { o.rotation.x = -Math.PI / 2; o.position.y = low; o.renderOrder = o.isLine ? 4.5 : 5; g.add(o); }
       }
       h.sign = { g, surface, edges, top, listed: facts.listed }; h.g.add(g);

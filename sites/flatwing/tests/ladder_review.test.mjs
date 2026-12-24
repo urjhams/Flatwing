@@ -7,6 +7,9 @@ import assert from "node:assert/strict";
 import { climb, LABELS } from "../js/ladder.js";
 import { FLATS } from "../js/flats.js";
 import { settle } from "../js/settle.js";
+import { takeAllPlans } from "../flows/plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const OWNERS = [{ name: "Lindenhof Homes", domain: "lindenhof.example", source: "demo company", date: "2026-12-23", agent: true, demo: true }];
 const LISTING = "2 Zimmer. Vermietung durch Lindenhof Homes.";

@@ -103,9 +103,7 @@ test("another picture gets no credit, also when it has the same size", async () 
 });
 
 // BH-022
-test("a tile's date stays on one line, and its source fits before it", () => {
-  const html = flatView(state(null));
-  assert.match(html, /<small class="src">OpenStreetMap, <span>22 Dec 2026<\/span><\/small>/);
-  assert.match(html, /aria-label="Groceries: [^"<]*OpenStreetMap, 22 Dec 2026"/);
-  assert.match(css, /\.tile \.src span\{white-space:nowrap\}/);
+test("the groceries source and date stand in its panel, not on its tile", () => {
+  assert.match(flatView(state("food")), /<small class="src">OpenStreetMap, straight line, read 2026-12-22<\/small>/);
+  assert.doesNotMatch(flatView(state(null)), /<small class="src">|aria-label="Groceries: [^"<]*OpenStreetMap/);
 });

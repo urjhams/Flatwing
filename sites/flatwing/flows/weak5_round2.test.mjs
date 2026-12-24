@@ -161,7 +161,7 @@ test("the flat map's caption and source stand under the map as text of at least 
   const html = await map(t, { type: "Polygon", coordinates: [RING] });
   assert.doesNotMatch(html, /<text\b/);
   const [, under] = /<\/svg>\s*<figcaption>([\s\S]*)<\/figcaption>/.exec(html) ?? [];
-  assert.match(words(under ?? ""), /^Turmstraße 21 Only this house is in the data: no neighbours, no streets\. Berlin city register of buildings \(ALKIS\)$/);
+  assert.match(words(under ?? ""), /^Turmstraße 21 Only this house is in the data: no neighbours, no streets\. Berlin city register of buildings \(ALKIS\), read \d{1,2} \w{3,4} 20\d\d$/);
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
   const sizes = [...css.matchAll(/#sky figcaption[^{]*\{[^}]*\}/g)].flatMap(([rule]) => [...rule.matchAll(/font-size:([\d.]+)px/g)].map((m) => +m[1]));
   assert.ok(sizes.length && sizes.every((size) => size >= 14), `${sizes}`);
@@ -179,9 +179,9 @@ test("a building outline that is one polygon is drawn on the flat map", LIMIT, a
 // BH-026
 test("a question whose 200th character is the first half of an emoji is cut without leaving half a character", LIMIT, async (t) => {
   const page = await visit(t);
-  const start = "Can I keep my cat in the flat " + "x".repeat(169);
+  const start = "Can I bring my cat? " + "x".repeat(179); // one offered question, so it stays in code
   assert.equal(start.length, 199);
-  await page.submit(`${start}🐈 and my dog?`);
+  await page.submit(`${start}🐈 and my dog.`);
   assert.ok(page.shown().includes(`so it was shortened to: “${start}”`), page.shown());
   assert.doesNotMatch(page.html(), /\p{Cs}/u);
 });

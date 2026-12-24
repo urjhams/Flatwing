@@ -17,6 +17,9 @@ import { registerHooks } from "node:module";
 import { partners } from "../js/ui/partners.js";
 import { answer, createState, removeFlat } from "../js/ui/store.js";
 import { listView } from "../js/ui/views/list.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const RUNTIME = `data:text/javascript,
 export const sameOriginAsset = (base, path) => new URL(path, base + "/").href;

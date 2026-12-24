@@ -10,6 +10,9 @@ import assert from "node:assert/strict";
 import { createState, addText, found, setWeight, answer, ranking } from "../js/ui/store.js";
 import { listView } from "../js/ui/views/list.js";
 import { DEMANDS, questions } from "../js/decide.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const EM_DASH = String.fromCharCode(8212);
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();

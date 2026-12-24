@@ -192,7 +192,7 @@ test("add_listing never opens a portal and says why", async (t) => {
   const { asked, run } = await setUp(t);
   const out = await run("add_listing", { text: "https://www.immobilienscout24.de/expose/1" });
   assert.equal(out.ok, false);
-  assert.match(out.reason, /I can't open this site/);
+  assert.match(out.reason, /I can't open this link/);
   assert.deepEqual(asked, []);
 });
 

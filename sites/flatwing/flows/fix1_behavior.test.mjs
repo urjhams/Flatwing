@@ -104,6 +104,9 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
 
 import { createState, cardCode } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const PETS = "Flats WS-101, WS-102: Are pets allowed?";
 const NEEDS = "Asking needs a connection. Nothing was sent.";
@@ -125,7 +128,10 @@ for (const question of ["Can I bring my cat?", "can i bring my cat", "Darf ich m
 // BH-026
 test("a question nobody offers goes by message as typed", async (t) => {
   const page = await visit(t);
-  await page.type("Is there a lift?");
+  // Since the free assistant, such a question typed in the page's box goes there: by message it is asked on All flats.
+  await page.click("list");
+  page.get("all").value = "Is there a lift?";
+  await page.click("all");
   assert.match(page.shown(), /One question for all flats/);
   assert.match(page.shown(), /Message for Marzahn/);
   assert.match(page.shown(), /Is there a lift\?/);

@@ -91,7 +91,7 @@ test("every control on every screen is a real control with a name", () => {
     "index.html": read("index.html"),
     start: startView(createState()),
     flat: flatView(open(createState(), "kreuzberg")),
-    looking: flatView(added),
+    looking: flatView(open(added, "added-1")),
     list: listView(open(createState(), "list")),
     offer: fitView(openFit(open(createState(), "kreuzberg"))),
     fields: fitView(openFit(open(addText(createState(), "Turmstraße 21\n10559 Berlin\nKaltmiete: 700 €\n50 m²"), "added-1"))),
@@ -215,10 +215,8 @@ test("offline, asking says that it needs a connection, and the flat does not go 
   const page = await visit(t);
   await page.add("Turmstr. 21, 10559 Berlin");
   assert.match(page.said(), /needs a connection/);
-  assert.doesNotMatch(page.shown(), /looking it up/, "nothing is being looked up any more");
+  assert.doesNotMatch(page.shown(), /[Ll]ooking it up/, "nothing is being looked up any more");
 
   await page.press(/data-id="marzahn"/);
-  await page.press(/data-id="added-1"/);
-  assert.doesNotMatch(page.shown(), /looking it up/);
-  assert.match(page.shown() + page.said(), /needs a connection/, "coming back, the flat still says why it has no figures");
+  assert.doesNotMatch(page.shown(), /data-id="added-1"/, "no flat was added without the register");
 });

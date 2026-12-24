@@ -32,10 +32,42 @@ const figure = async (source, date, read, nothing = NOTHING) => {
   }
 };
 
+export const DISTRICTS = "Adlershof,Alt-Hohenschönhausen,Alt-Treptow,Altglienicke,Baumschulenweg,Biesdorf,Blankenburg,Blankenfelde,Bohnsdorf,Borsigwalde,Britz,Buch,Buckow,Charlottenburg,Charlottenburg-Nord,Dahlem,Falkenberg,Falkenhagener Feld,Fennpfuhl,Französisch Buchholz,Friedenau,Friedrichsfelde,Friedrichshagen,Friedrichshain,Frohnau,Gatow,Gesundbrunnen,Gropiusstadt,Grünau,Grunewald,Hakenfelde,Halensee,Hansaviertel,Haselhorst,Heiligensee,Heinersdorf,Hellersdorf,Hermsdorf,Johannisthal,Karlshorst,Karow,Kaulsdorf,Kladow,Konradshöhe,Köpenick,Kreuzberg,Lankwitz,Lichtenberg,Lichtenrade,Lichterfelde,Lübars,Mahlsdorf,Malchow,Mariendorf,Marienfelde,Märkisches Viertel,Marzahn,Mitte,Moabit,Müggelheim,Neu-Hohenschönhausen,Neukölln,Niederschöneweide,Niederschönhausen,Nikolassee,Oberschöneweide,Pankow,Plänterwald,Prenzlauer Berg,Rahnsdorf,Reinickendorf,Rosenthal,Rudow,Rummelsburg,Schmargendorf,Schmöckwitz,Schlachtensee,Schöneberg,Siemensstadt,Spandau,Staaken,Steglitz,Tegel,Tempelhof,Tiergarten,Waidmannslust,Wannsee,Wartenberg,Wedding,Weißensee,Westend,Wilhelmsruh,Wilhelmstadt,Wilmersdorf,Wittenau,Zehlendorf".split(",");
+
+// A five-digit postcode where an address has one: at the start, after a comma or after the house number.
+const PLACED = /(?:^|[,\n]|\d\s?[a-z]?(?=\s))[ \t]*(?:D-)?(\d{5})(?![\d.,])(?:[ \t]+(\p{L}[^,\n(]*))?(?=[ \t]*(?:$|[,\n(]))/gimu;
+const NOT_A_PLACE = /^(?:€|eur|m²|qm|kwh)/i;
+// "25000 Wohnungen", "15000 zufriedene Mieter": the number counts something, so it is no postcode.
+const A_COUNT = /(?<!\p{L})(?:\p{L}*(?:wohnungen|wohneinheiten|mitgliedern?|mieterinnen|haushalten?|mitarbeitenden?|quadratmetern?|kunden|bewohnern?|menschen)|(?:mietern?|einheiten|objekte|angebote|anzeigen|inserate|immobilien|häuser|flats|apartments|homes|members|tenants|residents|customers|units|listings)(?!\p{L}))/iu;
+// Without a postcode only a large city named last says that it is not Berlin.
+const LARGE_CITIES = "Hamburg|München|Köln|Frankfurt(?: am Main)?|Stuttgart|Düsseldorf|Leipzig|Dresden|Hannover|Nürnberg|Bremen|Potsdam";
+const OTHER_CITY = new RegExp(`,\\s*(?:${LARGE_CITIES})(?=(?:\\s*,\\s*(?:Germany|Deutschland))?\\s*$)`, "i");
+// The towns that are refused even after a number in Berlin's range: the large cities above, for a mistyped number, and
+// the municipality of Schönefeld with its parts, which has 12529 (from general knowledge: no list is in the repository).
+// Any other word there is left to the city's register.
+const TOWN_OUTSIDE = new RegExp(`^(?:${LARGE_CITIES}|Schönefeld|Waltersdorf|Waßmannsdorf|Großziethen)(?![\\p{L}-])`, "iu");
+export const BERLIN_ONLY = "Flatwing knows Berlin only for now.";
+
+/**
+ * The postcode and town, or the city, of an address that is not in Berlin, else null. Berlin's postcodes run from
+ * 10115 to 14199 (no source for this range is in the repository). A town next to Berlin has a number inside it,
+ * so a known town after the number counts too.
+ */
+export function elsewhere(text) {
+  for (const [, plz, town = ""] of text.matchAll(PLACED)) {
+    if (NOT_A_PLACE.test(town) || A_COUNT.test(town)) continue;
+    if (+plz < 10115 || +plz > 14199 || TOWN_OUTSIDE.test(town)) return `${plz} ${town}`.trim();
+  }
+  return OTHER_CITY.exec(text)?.[0].replace(/^,\s*/, "").trim() ?? null;
+}
+
+// What may follow street and number and says nothing more: Berlin, with a district or not, and the country.
+const BERLIN_AFTER = new RegExp(`(?:[,\\s]+(?:Berlin(?:[-\\s](?:${DISTRICTS.join("|")}))?|Germany|Deutschland))+\\s*$`, "i");
+
 /** Read "Turmstr. 21, 10559 Berlin" as {street, number, suffix, plz}, or null. */
 export function parseAddress(text) {
   const plz = /\b(1[0-4]\d{3})\b/.exec(text)?.[1] || null;
-  const line = text.trim().replace(/[,\s]*\b1[0-4]\d{3}\b.*$/s, "").replace(/[,\s]+Berlin\s*$/i, "");
+  const line = text.trim().replace(/(str\.)(?=\d)/gi, "$1 ").replace(/[,\s]*\b(?:D-)?1[0-4]\d{3}\b.*$/s, "").replace(BERLIN_AFTER, "");
   const m = /^(\p{L}.*?)\s+(\d{1,4})\s?([a-zA-Z])?$/su.exec(line);
   if (!m) return null;
   const street = m[1].replace(/(s)tr\.?$/iu, "$1traße").replace(/(s)tr\.(?=\s)/iu, "$1traße").replace(/(s)trasse/iu, "$1traße").replace(/\s+/g, " ").trim();
@@ -49,11 +81,18 @@ const AFTER_THE_NUMBER = /^(.*?(?:str\.|straße|strasse|allee|weg|platz|damm|ufe
 /** parseAddress for what a visitor types, which may also carry a house range, a floor or a district. */
 function typedAddress(text) {
   if (text.length > SHORT) return parseAddress(text);
-  const clean = text.replace(/(str\.)(?=\d)/gi, "$1 ").replace(RANGE, "$1");
+  const clean = text.replace(/(str\.)(?=\d)/gi, "$1 ").replace(RANGE, "$1"); // RANGE needs the space too
   const parts = [clean, ...clean.split(/[,;(]|\b(?:D-)?1[0-4]\d{3}\b/).map((p) => p.trim().replace(AFTER_THE_NUMBER, "$1"))];
   const found = parts.map(parseAddress).find(Boolean);
   return found ? { ...found, plz: /\b(1[0-4]\d{3})\b/.exec(text)?.[1] || null } : null;
 }
+
+// The register's ILIKE forgives only the case. When the spelling as typed finds nothing, it is asked again with "%" for
+// a space, a hyphen or nothing between the parts of a name, and for "ß" or "ss". That can match too much, so only names
+// that fold to the same letters are kept.
+const loosely = (street) => street.replace(/(?<=\p{L})(?=(?:straße|allee|weg|platz|damm|ufer|chaussee)$)/iu, " ").replace(/[\s.\-–]+|ß|ss/giu, "%").replace(/%+/g, "%");
+const fold = (name) => name.toLowerCase().replaceAll("ß", "ss").replace(/[^\p{L}\p{N}]/gu, "");
+const PLAIN_NAME = /^[\p{L}\p{N}\s.\-–]+$/u; // anything else is asked only as typed
 
 const describe = ({ properties: p, geometry }) => ({
   id: p.adressid, label: `${p.str_name} ${p.hnr}${p.hnr_zusatz || ""}, ${p.plz} ${p.ort_name}`,
@@ -62,14 +101,19 @@ const describe = ({ properties: p, geometry }) => ({
 
 /** The addresses in the city's register that match. Two or more means the page must ask which one. */
 export async function findAddress(text, get) {
-  const a = typedAddress(text);
+  const a = !(text.length <= SHORT && elsewhere(text)) && typedAddress(text);
   if (!a) return [];
   const ask = limited(get);
-  const filter = [`str_name ILIKE ${quote(a.street)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, a.plz && `plz=${quote(a.plz)}`].filter(Boolean).join(" AND ");
-  // Every row, not the first few: a street name can be in many districts, each with 5, 5A, 5B and so on.
-  const [metres, degrees] = await Promise.all([ask(url("adressen_berlin:adressen_berlin", filter, 500)), ask(url("adressen_berlin:adressen_berlin", filter, 500, "&srsName=EPSG:4326"))]);
-  const degree = new Map(degrees.features.map((f) => [f.properties.adressid, f.geometry.coordinates]));
-  const found = metres.features.map((f) => ({ ...describe(f), lonLat: degree.get(f.properties.adressid) }));
+  const rows = async (name) => {
+    const filter = [`str_name ILIKE ${quote(name)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, a.plz && `plz=${quote(a.plz)}`].filter(Boolean).join(" AND ");
+    // Every row, not the first few: a street name can be in many districts, each with 5, 5A, 5B and so on.
+    const [metres, degrees] = await Promise.all([ask(url("adressen_berlin:adressen_berlin", filter, 500)), ask(url("adressen_berlin:adressen_berlin", filter, 500, "&srsName=EPSG:4326"))]);
+    const degree = new Map(degrees.features.map((f) => [f.properties.adressid, f.geometry.coordinates]));
+    return metres.features.map((f) => ({ ...f, lonLat: degree.get(f.properties.adressid) }));
+  };
+  let features = await rows(a.street);
+  if (!features.length && PLAIN_NAME.test(a.street) && loosely(a.street) !== a.street) features = (await rows(loosely(a.street))).filter((f) => fold(f.properties.str_name) === fold(a.street));
+  const found = features.map((f) => ({ ...describe(f), lonLat: f.lonLat }));
   // Without a letter, the plain number wins. When there are only lettered houses, they are the choice.
   const plain = found.filter((x) => !/\d[A-Z],/.test(x.label));
   return a.suffix || !plain.length ? found : plain;
@@ -86,6 +130,7 @@ const UNREAD = "The city's address register could not be read. Try again later."
  * { matches, reason?, plz?, district?, open? }. `cache`, if given, has get(key) and set(key, text), like a Map.
  */
 export async function lookupAddress(text, get, cache) {
+  if (text.length <= SHORT && elsewhere(text)) return { matches: [], reason: `I read: ${text.replace(/\s*\n\s*/g, ", ").trim()}. ${BERLIN_ONLY}` };
   const address = typedAddress(text);
   const plz = !address && text.length <= SHORT && POSTCODE.exec(text)?.[1];
   if (!plz && !address) return { matches: [], reason: "This is not an address. Type a street with a house number, or a postcode." };
@@ -179,9 +224,17 @@ const distance = (point, geometry) => Math.min(...rings(geometry).flatMap((r) =>
 const contains = ([x, y], geometry) => rings(geometry).some((r) => r.reduce((odd, [ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd; }, false));
 const far = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
 
-/** Quiet and loud side of the building at this address, in dB at night, as calculated by the city. */
+// The city calculates noise at the walls of homes. A house registered as something else (Oranienstraße 25 stands
+// as "Fabrik") can have none, so the nearest house with figures stands in, this far from the address at most.
+const NEXT_DOOR = 25;
+
+/**
+ * Quiet and loud side of the building at this address, in dB at night, as calculated by the city. `next`: the
+ * building at the address has no figure, so these are the walls of a house this many metres from the address.
+ */
 export function nightNoise(at, get) {
-  return figure(layer("ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic"), "2022", () => wallNoise(at, limited(get)));
+  return figure(layer("ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic"), "2022", () => wallNoise(at, limited(get)),
+    `the city calculated no night noise on the walls of this house or of one within ${NEXT_DOOR} m`);
 }
 
 async function wallNoise(at, get) {
@@ -189,11 +242,50 @@ async function wallNoise(at, get) {
   if (!buildings.length) return null;
   const homes = buildings.filter((b) => !NOT_A_HOME.test(b.properties.bezgfk || ""));
   if (!homes.length) return null;
-  const home = homes.map((b) => ({ b, d: contains(at, b.geometry) ? 0 : distance(at, b.geometry) })).sort((x, y) => x.d - y.d)[0].b;
+  const byDistance = homes.map((b) => ({ b, d: contains(at, b.geometry) ? 0 : distance(at, b.geometry) })).sort((x, y) => x.d - y.d);
   const points = (await get(url("ua_stratlaerm_2022:aa_fp_gesamt2022", near(at, 90), 2000))).features.map((f) => f.properties);
-  const mine = points.filter((p) => p.ges_n != null && distance([p.x, p.y], home.geometry) <= 1.6).map((p) => p.ges_n);
-  if (!mine.length) return null;
-  return { quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine)), points: mine.length };
+  const on = ({ geometry }) => points.filter((p) => p.ges_n != null && distance([p.x, p.y], geometry) <= 1.6).map((p) => p.ges_n);
+  let mine = on(byDistance[0].b), next = 0;
+  if (!mine.length) {
+    // Only a whole building stands in: the register gives a part of one no use (bezgfk).
+    const other = byDistance.find(({ b, d }) => d <= NEXT_DOOR && b.properties.bezgfk && on(b).length);
+    if (!other) return null;
+    [mine, next] = [on(other.b), Math.round(other.d)];
+  }
+  return { quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine)), points: mine.length, ...(next && { next }) };
+}
+
+// A green space smaller than this is a strip beside a street, not a park to walk to.
+const PARK_M2 = 3000;
+const PARK_REACH = 1000;
+const GREEN = "gruenanlagen:gruenanlagen";
+
+/** The nearest public green spaces, to their nearest edge in a straight line. The layer has no date of its own. */
+export function parks(at, get) {
+  const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  return figure(`${layer(GREEN)}, date it was read`, read, async () => {
+    const { features } = await limited(get)(url(GREEN, near(at, PARK_REACH), 1000));
+    const found = features.filter((f) => f.properties.katasterfl >= PARK_M2)
+      .map(({ properties: p, geometry }) => ({ name: (p.namenr ?? "").replace(/,\s*Grünanl\.?$/, "").trim() || "Green space", metres: contains(at, geometry) ? 0 : Math.round(distance(at, geometry)) }))
+      .sort((a, b) => a.metres - b.metres)
+      .filter((park, i, all) => all.findIndex((other) => other.name === park.name) === i);
+    return found.length ? found.slice(0, 3) : null;
+  }, `no green space of 3,000 m² or more within 1 km in the city's list`);
+}
+
+const SHOPS = "© OpenStreetMap contributors (ODbL), supermarkets and grocery shops in Berlin";
+
+/** The nearest shops in a straight line. `load` gives the baked file (scripts/bake_shops.mjs), with its date. */
+export async function shops(at, load) {
+  try {
+    const baked = await limited(load)();
+    const value = baked.shops.map(([name, kind, east, north]) => ({ name: name || (kind === "grocery" ? "Grocery shop" : "Supermarket"), metres: far(at, [east, north]) }))
+      .sort((a, b) => a.metres - b.metres).slice(0, 4);
+    if (!value.length) throw new Error("empty");
+    return { value, source: SHOPS, date: baked.date };
+  } catch {
+    return { value: null, source: SHOPS, reason: "the list of shops could not be read" };
+  }
 }
 
 export function kitas(at, get) {

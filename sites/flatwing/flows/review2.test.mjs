@@ -11,6 +11,9 @@ import { flatView } from "../js/ui/views/flat.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { listView } from "../js/ui/views/list.js";
 import { startView } from "../js/ui/views/start.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 // The kit's runtime is copied in before serving: a stand-in takes its place.
 registerHooks({
@@ -132,6 +135,7 @@ test("the right code takes the sign of another listing away, with and without an
     state = store.cardSaid(state, "marzahn", { ref: "WS-103", known: true, answers, as_of: DAY, by: "card" }, DAY).state;
     assert.notEqual(store.checkFlat(flatOf(state, "marzahn")).level, "hard");
     assert.doesNotMatch(view(state, "marzahn"), new RegExp(HARD));
+    assert.doesNotMatch(flatView(store.open(state, "marzahn")), /class="tile [qa] bad"/, "the red tile, which says the warning, is gone too");
     assert.equal(store.checkFlat(flatOf(store.undo(state), "marzahn")).level, "hard", "Undo");
   }
 });
@@ -142,7 +146,9 @@ test("money asked in a reply is kept for a flat that was added by its address on
   state = reply(state, "added-1", "genuine", PAY + " Dann ist der Termin für Sie reserviert.");
   assert.equal(store.checkFlat(flatOf(state, "added-1"))?.level, "hard");
   assert.match(list(state), /Don't pay yet/);
-  assert.match(view(state, "added-1"), new RegExp(HARD));
+  // The warning is said by the red "Really on offer?" tile.
+  const red = /class="tile q bad"[^>]*aria-label="[^"]*"/.exec(flatView(store.open(state, "added-1")))?.[0] ?? "";
+  assert.ok(red.replace(/&#39;/g, "'").includes(HARD), red);
   const fit = words(fitView(store.openFit(store.open(state, "added-1"))));
   assert.ok(fit.includes(HARD) && fit.includes(PAY), fit);
   assert.match(fit, /There is no listing text/);

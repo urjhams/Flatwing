@@ -4,17 +4,33 @@ import { questions, rank, settle } from "../decide.js";
 import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
-import { readInput, readLink, thisFlat } from "../read_input.js";
+import { sunOf } from "../sun.js";
+import { BERLIN_ONLY } from "../berlin.js";
+import { forget, holds } from "../world/kept.js";
+import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { day } from "./views/html.js";
 
+// For dom.js, which takes nothing from js/world directly.
+export { holds };
 const LIMIT = 5000;
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
+const PORTAL = "I can't open this link. Type the address, or paste the listing text.";
+const TYPED_NO_NUMBER = "There is no house number: type it after the street name.";
+const TYPED_NO_STREET = "There is no street and house number: type both, the street first.";
+// An address with more words behind it. Only a line that reads as no question and no sentence.
+const MORE_WORDS = /^([^\n]*?(?:str\.|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|gasse)\s+\d{1,4}(?:\s?[a-z](?!\p{L}))?)(?:\s*,\s*|\s+)(\p{L}[^\n]*?[^\n.!?])$/iu;
 const NOTHING = "I can't find an address or a listing in that. Paste an address or the whole listing.";
 const NO_ADDRESS = "The city's register does not know this address. Check the street and the number.";
 const OUTSIDE = "That place is outside Berlin. Flatwing only knows Berlin.";
+const NO_NUMBER = "The listing gives no house number, so the house cannot be shown yet: ask the owner for it, or type it if you know it.";
+const NO_STREET = "The listing gives no street and house number, so the house cannot be shown yet: ask the owner for them, or type them if you know them.";
+/** A refusal names what was understood, so that the visitor sees why. */
+const refusal = (read, why) => `I read: ${read}. ${why}`;
+/** A short typed text as one line, else only the part that decided. */
+const readBack = (typed, part) => (typed.length <= 120 ? typed.replace(/\s*\n\s*/g, ", ").replace(/\s+/g, " ").replace(/\.$/, "") : part);
 const CUT = "That text was very long. Only the first 5,000 characters were read.";
-export const OFFLINE = "I can't reach the city's register. It needs a connection.";
+export const OFFLINE = "I can't reach the city's register. It needs a connection, or the register does not answer right now.";
 const SOURCE = { "district heating": "district", "own gas boiler": "gas" };
 // Nobody has said yet that an added flat is on offer.
 const gate = (id, says) => ({
@@ -27,20 +43,30 @@ const HEATING = gate("heating", "the building is not being heated");
 const heated = (state, flatId, fact) => (fact !== "heating" ? state : {
   ...state, flats: state.flats.map((f) => (f.id === flatId && !f.closed?.heating && !f.open.some((q) => q.id === "heating") ? { ...f, open: [...f.open, HEATING] } : f)),
 });
-// The bedroom is a question once the noise of both walls is known.
-const sideQuestion = ({ quiet, loud }) => ({
-  id: "side", owner: "owner",
-  options: [{ id: "yard", says: "the bedroom faces the quiet side", sets: { night_db: quiet } }, { id: "street", says: "the bedroom faces the street", sets: { night_db: loud } }],
-});
+// The bedroom is a question once the noise or the sun of both walls is known. A side without a sun figure sets none.
+const sideQuestion = (noise, sun) => {
+  const sets = (night_db, sun_h) => ({ ...(night_db != null && { night_db }), ...(sun_h != null && { sun_h }) });
+  return {
+    id: "side", owner: "owner",
+    options: [{ id: "yard", says: "the bedroom faces the quiet side", sets: sets(noise?.quiet, sun?.yard) }, { id: "street", says: "the bedroom faces the street", sets: sets(noise?.loud, sun?.street) }],
+  };
+};
 
-/** An added flat whose walls are known now. An answer that came before the noise map counts from here on. */
-function withSide(flat, noise) {
-  if (!noise || flat.sample || flat.closed?.side || flat.open.some((q) => q.id === "side")) return flat;
-  const question = sideQuestion(noise);
+/**
+ * An added flat whose walls are known now. The noise and the sun come one after the other: the question gets both, and an
+ * answer that came before them counts from here on.
+ */
+function withSide(flat) {
+  if (flat.sample) return flat;
+  const sun = sunOf(flat), question = sideQuestion(flat.city.noise?.value, sun?.value);
+  const known = flat.closed?.side ?? flat.open.find((q) => q.id === "side");
+  if (question.options.every((o) => !Object.keys(o.sets).length) || JSON.stringify(known) === JSON.stringify(question)) return flat;
   const { quote, ...got } = flat.got?.side ?? {};
   const sets = question.options.find((o) => o.id === got.value)?.sets;
-  if (!sets) return { ...flat, open: [...flat.open, question] };
-  return { ...flat, got: { ...flat.got, side: got }, closed: { ...flat.closed, side: question }, facts: { ...flat.facts, night_db: { value: sets.night_db, by: got.by } } };
+  if (!sets) return { ...flat, open: known ? flat.open.map((q) => (q === known ? question : q)) : [...flat.open, question] };
+  const facts = { ...flat.facts };
+  for (const [name, value] of Object.entries(sets)) facts[name] = { ...facts[name], ...(name === "sun_h" && { source: sun.source, date: sun.date }), value, by: got.by };
+  return { ...flat, got: { ...flat.got, side: got }, open: flat.open.filter((q) => q !== known), closed: { ...flat.closed, side: question }, facts };
 }
 
 // A listing's own numbers: the company's number of the flat, and the number of the ad.
@@ -89,11 +115,12 @@ function numbersOf(listing) {
 export const cardNumber = (flat) => flat.adNumber ?? flat.ref;
 export const messageNumber = (flat) => flat.ref ?? flat.adNumber;
 
-export const createState = () => ({ flats: FLATS.map(withListing), wants: { quiet: 1, sun: 1, commute: 1, cost: 1, bike: 0, late: 0 }, at: null, notice: null, choices: null, history: [], next: 1 });
+export const createState = () => ({ flats: FLATS.map(withListing), wants: { quiet: 1, sun: 1, commute: 1, cost: 1, bike: 0, late: 0 }, at: null, waiting: null, notice: null, retry: null, choices: null, history: [], next: 1 });
 
 /** The new state, with the choice the visitor still has to make, if there is one. */
 const show = (state, changes) => {
-  const next = { ...state, notice: null, ...changes };
+  const next = { ...state, notice: null, retry: null, ...changes };
+  if (next.waiting && !next.flats.some((f) => f.id === next.waiting)) next.waiting = null;
   // "list" is the screen of all flats. If the open flat is gone, the page goes back to the start screen.
   if (next.at !== "list" && !next.flats.some((f) => f.id === next.at)) next.at = null;
   // The open flat asks first: another one may still be waiting for its choice.
@@ -143,19 +170,33 @@ export function addText(state, text) {
   const kept = long ? cut(text) : text;
   const typed = kept.trim();
   const bareLink = /^(www\.|[\w-]+(\.[\w-]+)+\/)\S*$/i.test(typed);
-  const { kind, place, flat: says } = readInput(bareLink ? `https://${typed}` : typed);
+  // A short typed line may come in another order or with more in it than the reader of listings takes.
+  const form = !bareLink && typed.length <= 120 && !typed.includes("\n") && !ASKS.test(typed) ? typedForm(typed) : { line: typed };
+  const tidied = form.line !== typed && readInput(form.line).place.address ? form : { line: typed };
+  const { kind, place, flat: says } = readInput(bareLink ? `https://${typed}` : tidied.line);
 
   const listed = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
   const at = place.address && streetLike(place.address, kind === "text" && !listed) ? place.address : undefined;
-  if (place.outside && !at) return show(state, { notice: OUTSIDE });
+  if (place.elsewhere) return show(state, { notice: refusal(readBack(typed, place.elsewhere), BERLIN_ONLY) });
+  if (place.outside && !at) return show(state, { notice: refusal(`the map pin ${place.coords.join(", ")}`, OUTSIDE) });
   if (!at && !listed && !place.coords) {
+    const street = kind === "text" && !ASKS.test(typed) ? houseless(typed) : undefined;
+    if (street || (street === "" && (place.plz || place.district))) return show(state, { notice: refusal(readBack(typed), street ? TYPED_NO_NUMBER : TYPED_NO_STREET) });
     const link = kind === "listing" || kind === "map" || kind === "unknown";
+    const only = bareLink ? `https://${typed}` : typed;
+    if (link && readLink(only)?.kind === "portal") return show(state, { notice: PORTAL });
+    const more = !link && typed.length <= 120 && !ASKS.test(typed) ? MORE_WORDS.exec(typed) : null;
+    if (more) return show(state, { notice: refusal(more[1], `I can't use "${more[2]}", so type only the street and house number.`) });
     return show(state, { notice: link ? CANNOT_OPEN : NOTHING });
   }
 
+  // A listing that names a street but no house keeps its flat, and says what is missing.
+  const line = listed && !place.address && (place.plz || place.district) ? listedStreet(kept) : undefined;
+  const missing = line ? refusal(readBack(line, houseless(line)), NO_NUMBER) : null;
+
   const street = at && `${at.street} ${at.number}${at.suffix || ""}`;
   // A typed address keeps the visitor's own spelling as its name; the register gets the full one.
-  const spelled = kind === "text" && !listed ? /^\p{L}[^\d\n,]*\d+\s?[a-z]?(?=,|\s+1\d{4}\b|$)/iu.exec(typed)?.[0] : undefined;
+  const spelled = kind === "text" && !listed ? /^\p{L}[^\d\n,]*\d+\s?[a-z]?(?=,|\s+1\d{4}\b|$)/iu.exec(tidied.line)?.[0] : undefined;
   const cost = costOf(says, says);
   const flat = {
     id: `added-${state.next}`,
@@ -164,16 +205,28 @@ export function addText(state, text) {
     // What the page still has to ask the city's register: findAddress(query), or addressAt(...coords).
     ...(at ? { looking: true, query: [street, at.plz].filter(Boolean).join(", ") } : listed ? {} : { looking: true, coords: place.coords, rough: place.rough }),
     info: {},
+    ...(tidied.floor !== undefined && { fix: { floor: tidied.floor } }),
     facts: cost ? { monthly_eur: { value: cost } } : {},
     open: [GENUINE],
   };
-  return step(state, { flats: [...state.flats, flat], next: state.next + 1, at: flat.id, panel: null, notice: long ? CUT : null }, flat.id);
+  // A listing has something to show at once. A bare address or a pin waits for the register, and the screen stays.
+  const view = listed || !flat.looking ? { at: flat.id, panel: null, waiting: null } : { waiting: flat.id };
+  return step(state, { flats: [...state.flats, flat], next: state.next + 1, ...view, notice: long ? CUT : missing }, flat.id);
 }
+
+/** A flat that never got an address leaves no trace, also not in Undo. */
+function without(state, flatId) {
+  const gone = everywhere(state, flatId, () => []);
+  return { flats: gone.flats, history: gone.history.filter((s) => s.added !== flatId) };
+}
+
+/** A new press while the register is still asked: the newer text takes the place of the one before it. */
+export const dropWaiting = (state) => (state.waiting ? looked(state, { ...without(state, state.waiting), waiting: null }) : state);
 
 /** With a key, the assistant gets what the page itself can do nothing with, and any one line that ends as a question. */
 export function isQuestion(state, text) {
   const { notice } = addText(state, text);
-  return notice === NOTHING || (notice !== CANNOT_OPEN && /^[^\n]*\?\s*$/.test(text));
+  return notice === NOTHING || (notice !== CANNOT_OPEN && notice !== PORTAL && /^[^\n]*\?\s*$/.test(text));
 }
 
 // How a question begins, in English and in German. "Am" and "An" are left out: they begin street names.
@@ -192,23 +245,35 @@ const everywhere = (state, id, change) => {
 };
 
 // A lookup is not a step of the visitor, so it keeps the sentence that is on the page.
-const looked = (state, changes) => show(state, { notice: state.notice, ...changes });
+const looked = (state, changes) => show(state, { notice: state.notice, retry: state.retry, ...changes });
 // A flat from a map link has no name of its own yet: it gets the house that was found.
-const settled = (state, id, address) => looked(state, everywhere(state, id, ({ looking, matches, ...flat }) => [{ ...flat, name: flat.coords ? address.label.split(",")[0] : flat.name, address }]));
+const settled = (state, id, address, view) => looked(state, { ...everywhere(state, id, ({ looking, matches, ...flat }) => [{ ...flat, name: flat.coords ? address.label.split(",")[0] : flat.name, address }]), ...view });
 
 export function found(state, flatId, matches) {
   const flat = state.flats.find((f) => f.id === flatId);
   if (!flat) return state; // removed while the register was answering
-  if (matches.length === 1) return settled(state, flatId, matches[0]);
-  if (matches.length) return looked(state, everywhere(state, flatId, (f) => [{ ...f, matches }]));
+  // The visitor still waits for this flat: now there is something to show, so it opens.
+  const view = state.waiting === flatId ? { at: flatId, panel: null, waiting: null } : {};
+  if (matches.length === 1) return settled(state, flatId, matches[0], view);
+  if (matches.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches }]), ...view });
+  const read = flat.query ?? `the map pin ${flat.coords.join(", ")}`;
   // A pasted listing stays without its address. A bare address that does not exist goes.
-  if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: NO_ADDRESS });
-  const gone = everywhere(state, flatId, () => []);
-  return looked(state, { flats: gone.flats, history: gone.history.filter((s) => s.added !== flatId), notice: NO_ADDRESS });
+  if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: refusal(read, NO_ADDRESS) });
+  const [, retry, plz] = /^(.*), (1\d{4})$/.exec(flat.query ?? "") ?? [];
+  const why = plz ? `The city's register does not know this address with the postcode ${plz}. Check the street and the number, or try it without the postcode.` : NO_ADDRESS;
+  return looked(state, { ...without(state, flatId), waiting: null, notice: refusal(read, why), retry: retry ?? null });
 }
 
-/** The register could not be asked: the flat stops looking and says why. */
-export const failed = (state, flatId) => (state.flats.some((f) => f.id === flatId) ? looked(state, everywhere(state, flatId, ({ looking, ...flat }) => [{ ...flat, offline: true }])) : state);
+/**
+ * The register could not be asked. A flat the visitor still waits for is not added, and the page says why.
+ * Any other flat stops looking and says why itself.
+ */
+export const failed = (state, flatId) => {
+  if (!state.flats.some((f) => f.id === flatId)) return state;
+  // retry true: the box still holds what was typed, so "Try again" sends it once more.
+  if (state.waiting === flatId) return looked(state, { ...without(state, flatId), waiting: null, notice: OFFLINE, retry: true });
+  return looked(state, everywhere(state, flatId, ({ looking, ...flat }) => [{ ...flat, offline: true }]));
+};
 
 /** The figures of the city that the ranking reads. One without a value is left out, never guessed. */
 function factsOf({ commute, shops, kitas, school, crime }) {
@@ -226,7 +291,7 @@ function factsOf({ commute, shops, kitas, school, crime }) {
 export const learned = (state, flatId, city, asking) =>
   looked(state, everywhere(state, flatId, (flat) => {
     const all = { ...flat.city, ...city };
-    return [withSide({ ...flat, city: all, asking, facts: { ...flat.facts, ...factsOf(all) } }, all.noise?.value)];
+    return [withSide({ ...flat, city: all, asking, facts: { ...flat.facts, ...factsOf(all) } })];
   }));
 
 export function choose(state, matchId) {
@@ -234,7 +299,8 @@ export function choose(state, matchId) {
   return match ? settled(state, state.choices.flat, match) : state;
 }
 
-export const open = (state, flatId) => show(state, { at: flatId, panel: null });
+// Going somewhere else ends the wait: the answer of the register no longer moves the visitor.
+export const open = (state, flatId) => show(state, { at: flatId, panel: null, waiting: null });
 
 export const openPanel = (state, panel) => show(state, { panel });
 
@@ -327,10 +393,23 @@ const SAID = {
   offer: { yes: "still on offer", no: "not on offer" }, heat: { yes: "the heating works", no: "the heating does not work" },
 };
 
+// A company answers about pets in its own words. A card's "cats: yes" agrees only with words that allow them and
+// refuse nothing, its "no cats" only with a bare refusal. Words that cannot be told apart this way are said to differ.
+const PETS = "(?:cats?|pets?|animals?|Katzen?|Haustiere?|Haustierhaltung|Tiere|Tierhaltung)";
+const BANNED = "(?:forbidden|prohibited|banned|verboten|untersagt)";
+const NOT_ALLOWED = `(?:no ${PETS}(?: (?:are )?(?:allowed|permitted))?|keine ${PETS}(?: (?:erlaubt|gestattet))?|${PETS} (?:(?:are|is|sind|ist) )?(?:(?:not|nicht) (?:allowed|permitted|erlaubt|gestattet)|${BANNED}))`;
+const REFUSAL = new RegExp(`^\\s*(?:(?:no|nein)(?:[,.]?\\s*(?:sorry|leider(?: nicht)?))?|(?:(?:no|nein)[,.]\\s*)?${NOT_ALLOWED})[\\s.!]*$`, "i");
+const REFUSING = new RegExp(`\\b(?:no|not|nein|kein\\w*|nicht|never|only|nur|${BANNED})\\b|n['’]t\\b`, "i");
+const PET = new RegExp(`\\b${PETS}\\b`, "i");
+const ALLOWING = /\b(?:allowed|permitted|welcome|fine|ok|okay|erlaubt|gestattet|willkommen|may (?:bring|keep))\b/i;
+const allows = (words) => !REFUSING.test(words) && (/^\s*(?:yes|ja)[\s.!]*$/i.test(words) || (PET.test(words) && ALLOWING.test(words)));
+const agrees = (key, words, value) => key === "cats" && !SAID[key][words]
+  && (value === "yes" ? allows(words) : REFUSAL.test(words));
+
 /** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
 function outranked(flat, key, fact, value) {
   const held = flat.got?.[fact];
-  if (held?.source !== "site" || held.value === value) return null;
+  if (held?.source !== "site" || held.value === value || agrees(key, held.value, value)) return null;
   const site = held.by ? `${held.by}'s site` : "The company's site";
   return `The card says: ${SAID[key][value]}. ${site} said ${SAID[key][held.value] ?? `“${held.value}”`} on ${day(held.date)}, and that stands.`;
 }
@@ -387,12 +466,14 @@ export function undo(state) {
   const last = state.history.at(-1);
   if (!last) return state;
   // The panel of a press that is taken back goes too: its rows would say that no site answered.
-  const panel = last.press === undefined ? {} : { all: null };
+  // A newer press has its own panel and cards, which stay.
+  const panel = last.press === undefined || state.all?.id !== last.press ? {} : { all: null };
   return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1), ...panel });
 }
 
 // The counter goes on, so a late answer from the register cannot land on a newer flat.
-export const startOver = (state) => ({ ...createState(), next: state.next });
+// It also empties what the browser kept of the houses around looked-up addresses. Nothing waits for that.
+export const startOver = (state) => (forget(), { ...createState(), next: state.next });
 
 /** A flat its listed company does not know (SPEC section 3): a hard sign, and the flat goes last. */
 export const goesLast = (flat) => flat.company?.knows === false && Boolean(checkFlat(flat)?.last);

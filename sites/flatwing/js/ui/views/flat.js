@@ -1,7 +1,8 @@
 // One flat: (state) -> HTML, for the flat in state.at. The behaviour is in ../../../flows/start.test.mjs.
+import { planOf } from "../plan.js";
 import { checkFlat, fieldsOf, OFFLINE, ranking } from "../store.js";
 import { cityPanel, cityView } from "./city.js";
-import { esc, eur } from "./html.js";
+import { day, esc, eur } from "./html.js";
 import { ladderView } from "./ladder.js";
 import { ownerView } from "./owner.js";
 import { SAMPLES_NOTE } from "./signs.js";
@@ -39,6 +40,8 @@ function headline(state, flat, check) {
   const month = flat.facts.monthly_eur?.value;
   const others = state.flats.filter((f) => f.id !== flat.id && !isOut(f) && f.facts.monthly_eur);
   const cheapest = month !== undefined && others.length > 0 && others.every((f) => f.facts.monthly_eur.value > month);
+  // Without the city's two walls there is nothing the bedroom's side would choose between.
+  if (flat.city?.noise && flat.city.noise.value == null) return "The city has no night noise figure for this house.";
   return cheapest ? "The cheapest. But where is the bedroom?" : "So where is the bedroom?";
 }
 
@@ -52,15 +55,32 @@ function facts(flat) {
   return [flat.size && `${esc(flat.size)} m²`, floor !== undefined && `${ordinal(floor)}${says}`, month && `<b>${eur(month.value)}</b> a month, all in`].filter(Boolean).join(", ");
 }
 
+/** Why an added flat is not in 3D (why() in world_bridge.js), in one sentence each. */
+export const NO_3D = {
+  soon: "The 3D view of this house is on its way.",
+  address: "The 3D view needs one house: a street and a house number.",
+  webgl: "This browser shows no 3D, so there is only a flat picture of this house.",
+  late: "The city's register of buildings did not answer in time, so there is no 3D view of this house.",
+  failed: "The city's register of buildings could not be read, so there is no 3D view of this house.",
+  none: "The city's register has no building at this address, so there is no 3D view of it.",
+  floors: "The city's register gives no number of floors for this house, so there is no 3D view of it.",
+  broken: "The 3D view of this house could not be built, so there is only a flat picture of it.",
+};
+/** Why an added flat has no 3D. While it is on its way the page says nothing: the tiles do. */
+const noPicture = (flat, no3d) => (flat.sample || !no3d || no3d === "soon" || no3d === "address" ? "" : `<p class="say">${NO_3D[no3d]}</p>`);
+/** Where the houses in the 3D of an added flat come from. */
+const pictureSource = (flat, no3d) => (flat.sample || no3d !== null ? ""
+  : `<p class="src">The houses in the 3D: Berlin city register of buildings (ALKIS), read ${day(flat.city.house.date)}. Each floor is drawn 3 m high.</p>`);
+
 export function flatView(state) {
   const flat = state.flats.find((f) => f.id === state.at);
   const sub = facts(flat);
   const hard = checkFlat(flat);
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}
-${cityPanel(flat, state.panel) || ladderView(state, flat) || `<div class="lead"><h2>${esc(headline(state, flat, hard))}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}</div>`}${guess}${choice(state)}
-${hard?.level === "hard" ? `<p class="say">${esc(hard.headline)}. "Really on offer?" shows why.</p>` : ""}
-<h3>What the city knows</h3>${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : cityView(flat, state.panel, state.plans?.[flat.id])}
+${cityPanel(flat, state.panel) || ladderView(state, flat) || `<div class="lead"><h2>${esc(headline(state, flat, hard))}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}</div>`}${guess}${noPicture(flat, state.no3d)}${choice(state)}
+<h3>What the city knows</h3>${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : cityView(flat, state.panel, planOf(state, flat.id), state.no3d)}
+${pictureSource(flat, state.no3d)}
 ${ownerView(flat)}
 <button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}
 ${SAMPLES_NOTE}`;

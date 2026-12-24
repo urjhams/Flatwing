@@ -6,6 +6,9 @@ import { rank } from "../js/decide.js";
 import { FLATS } from "../js/flats.js";
 import { climb, LABELS } from "../js/ladder.js";
 import { settle, undo } from "../js/settle.js";
+import { takeAllPlans } from "../flows/plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const NOTE = "Lindenhof Homes says this on its site, not about this flat number.";
 const W = { quiet: 2, late: 2, commute: 1 };

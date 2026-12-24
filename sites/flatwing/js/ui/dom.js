@@ -8,16 +8,16 @@ import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { addText, askAgain, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { FIXED, meant } from "./views/all.js";
 import { fitView } from "./views/fit.js";
-import { flatView } from "./views/flat.js";
-import { esc } from "./views/html.js";
+import { flatView, NO_3D } from "./views/flat.js";
+import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
-import { DOCK_BOX, START_BOX, startView } from "./views/start.js";
-import { createBridge } from "./world_bridge.js";
-import { playWall, stopSound } from "./sound.js";
-import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan } from "./plan.js";
+import { icon } from "./views/icons.js";
+import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, refusedView, START_BOX, startView } from "./views/start.js";
+import { createBridge } from "./world_bridge.js";import { playWall, stopSound } from "./sound.js";
+import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
 const get = async (url) => {
@@ -26,19 +26,12 @@ const get = async (url) => {
   return reply.json();
 };
 
-const NOT_A_HOME = /garage|lager|schuppen|umform|carport/i;
 // berlin.js has no call for the floors of a house, so the page reads the city's register of buildings itself.
-// Only a building that holds the address counts: the floors of a neighbour would be a wrong sign.
-async function floorsAt([x, y]) {
-  const filter = encodeURIComponent(`INTERSECTS(geom,POINT(${x} ${y}))`);
-  const { features } = await get(`https://gdi.berlin.de/services/wfs/alkis_gebaeude?service=WFS&version=2.0.0&request=GetFeature&typeNames=alkis_gebaeude:gebaeude&outputFormat=application/json&count=10&cql_filter=${filter}`);
-  const homes = features.filter((f) => !NOT_A_HOME.test(f.properties.bezgfk ?? ""));
-  const floors = homes.map((f) => f.properties.aog).filter(Boolean);
-  // The outer ring of each building is kept, for the flat map that stands in for the 3D (BH-024).
-  const outline = homes.flatMap(({ geometry: g }) => (g?.type === "Polygon" ? [g.coordinates[0]] : g?.type === "MultiPolygon" ? g.coordinates.map((part) => part[0]) : []));
-  return floors.length ? { floors: Math.max(...floors), outline } : null;
-}
+// Only a building that holds the address counts: the floors of a neighbour would be a wrong sign. The same answer brings
+// the houses around it, for the flat map and for the 3D (js/world/near.js).
+const floorsAt = async (at) => (await import("../world/near.js")).buildingsAt(at, get);
 
+const REGISTER = "Berlin city register of buildings (ALKIS, field aog)";
 const ALEXANDERPLATZ = "900100003";
 /** The next Tuesday at 08:30. */
 function tuesday() {
@@ -52,17 +45,26 @@ const figure = (ask, source, date = null) => ask.then(
   (r) => (r && typeof r === "object" && "source" in r ? r : { value: r, source, date }),
   () => ({ value: null, source, reason: "the source could not be read" }),
 );
+// The shops of Berlin, baked once from OpenStreetMap. Read when an added address first needs them.
+let baked;
+const bakedShops = () => (baked ??= get(new URL("../../data/baked/shops.json", import.meta.url)).catch((error) => {
+  baked = undefined; // read again next time
+  throw error;
+}));
 const city = {
   findAddress: (text) => berlin.findAddress(text, get),
   addressAt: (lat, lon) => berlin.addressAt(lat, lon, get),
   /** What the city knows about one address: one promise for each key of flat.city. */
-  facts: (a) => ({
-    house: figure(floorsAt(a.at), "Berlin city register of buildings (ALKIS, field aog)"),
+  facts: (a, house = figure(floorsAt(a.at), REGISTER)) => ({
+    house,
+    ring: figure(house.then(async (read) => (await import("../world/near.js")).ringFigure(read)), REGISTER), // for the sun (js/sun.js)
     noise: figure(berlin.nightNoise(a.at, get), "Berlin noise map 2022, calculated for each wall", "2022"),
     kitas: figure(berlin.kitas(a.at, get), "Berlin Kita register"),
     school: figure(berlin.primarySchool(a.at, get), "Berlin school catchment 2026/27", "2026/27"),
     commute: figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
     ...(berlin.crime ? { crime: berlin.crime(a.area, get) } : {}),
+    shops: berlin.shops(a.at, bakedShops),
+    parks: berlin.parks(a.at, get),
     heat: berlin.buildingPassport(a.at, get).then((passport) => passport.heat),
   }),
 };
@@ -70,7 +72,9 @@ const $ = (id) => document.getElementById(id);
 let state = createState();
 let pasted = null; // a pasted listing with its line breaks, which the one-line box would lose
 // The 3D (world_bridge.js calls mountWorld). On a phone it is told how much of the screen the sheet covers.
-const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames });
+const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames, onChange: () => {
+  if (state.flats.some((f) => f.id === state.at && !f.sample)) keepTyping({ ...state }); // its sentence and its picture
+} });
 
 // The names in the picture: the house, the pins on the map, the floor the city does not know, the rooms. The world
 // sends them after every picture with their place on the screen (js/world/labels.js). They are drawn as the prototype
@@ -108,13 +112,16 @@ function tagFor(id) {
   return tag;
 }
 
-/** The world calls this after every picture. Only a sample has a detailed picture with names in it. */
+/** The flat has a house in the 3D picture. */
+const in3D = (flat) => Boolean(flat) && !world.why(flat);
+
+/** The world calls this after every picture. */
 function drawNames(labels) {
   const house = $("name");
   if (!house?.style) return;
   // On All flats the world shows the city and names the house it marks: only a house that is still in the list.
   const named = state.at === "list" ? (l) => state.flats.some((f) => f.name === l.title)
-    : () => state.flats.find((f) => f.id === state.at)?.sample;
+    : () => in3D(state.flats.find((f) => f.id === state.at));
   const shown = labels.filter((l) => l.front && named(l));
   const boxes = [], used = new Set();
   for (const label of shown) {
@@ -136,22 +143,98 @@ function drawNames(labels) {
   for (const tag of [house, ...tags.values()]) if (!used.has(tag)) tag.style.opacity = "0";
 }
 
+// The black pill says what is happening. With nothing to say it is not there: an empty one is a black shape over the
+// view switch.
+function say(text) {
+  $("isle").textContent = text ?? "";
+  $("isle").classList[text ? "add" : "remove"]("on");
+}
+
+/** The moon. Night at a flat with two night figures opens its night panel, where the bars of both walls stand (DS-02). */
+function switchSky() {
+  const night = world.toggleNight(), flat = openFlat();
+  if (!night || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
+  update(openPanel(state, "night"));
+  reveal(".pan", { block: "nearest" });
+}
+
 // Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
 let view = "house", viewOf = "";
+let marked = null; // the flat the world is at, which All flats marks
+// The Flat tab is there only when the flat in view has rooms. A hidden button takes no focus and is not read out.
 function paintViews() {
-  for (const button of document.querySelectorAll?.("#views button") ?? []) button.setAttribute("aria-pressed", String(button.dataset.id === view));
+  const rooms = Boolean(planOf(state, state.at === "list" ? marked : state.at));
+  if (!rooms && view === "flat") view = "house"; // the world takes the flat out and goes to the house by itself
+  const buttons = [...(document.querySelectorAll?.("#views button") ?? [])];
+  for (const button of buttons) {
+    const gone = button.dataset.id === "flat" && !rooms;
+    button.hidden = gone;
+    button.setAttribute("aria-pressed", String(button.dataset.id === view));
+    if (gone && document.activeElement === button) buttons.find((b) => b.dataset.id === "house")?.focus();
+  }
 }
-let marked = null; // the sample the world is at, which All flats marks
 function lookFrom(name) {
+  const open = state.flats.find((f) => f.id === state.at);
+  if (open && !in3D(open) && name !== "house") return say(NO_3D[world.why(open)]);
+  view = name;
   world.look(name);
-  // Without a floor plan there is no flat to walk into: the world stays at the house.
-  if (name === "flat" && !state.plans?.[state.at === "list" ? marked : state.at]) say("Add a plan to walk into the flat.");
-  else view = name;
   paintViews();
 }
 
+// Without a key, text goes to a model only when the visitor presses a control that says so (SPEC.md section 7): while
+// such a question is in the box, the line stands at it and the send control says "Ask the free assistant".
+// offered: the words the page shows this for. agreed: a question went before, so the line is shorter.
+let offered = null, agreed = false;
+// The relay's refusal and the question it was about, until the visitor's next question or a saved key.
+let refused = null, lastAsked = "";
+// A question, or a whole sentence of four words or more, such as a request. No address and no listing.
+const SENTENCE = /^(?:\S+\s+){3,}\S*[.!]$/;
+// forAllFlats tells that it is none, when it is put as a question.
+const saysSomething = (line) => SENTENCE.test(line) && forAllFlats(state, `${line.slice(0, -1)}?`);
+// The questions the page answers by code never go to a model.
+const forFree = (text) => (forAllFlats(state, text) || saysSomething(text.trim())) && !meant(text.trim());
+/** The send control says what a press does now. */
+function paintGo() {
+  const go = $("go");
+  if (!go) return;
+  const free = offered !== null;
+  go.classList?.toggle?.("say", free);
+  // The start screen's button holds words; the one at the bottom an arrow, and its name (views/start.js).
+  if (state.at === null) go.textContent = free ? ASK_FREE : $("q").value.trim() ? "Go" : "Paste";
+  else {
+    go.innerHTML = free ? ASK_FREE : icon("up");
+    go.setAttribute?.("aria-label", free ? ASK_FREE : "Send");
+  }
+}
+function paintFree() {
+  const slot = $("free-ask");
+  const html = refused !== null ? refusedView(refused) : offered === null ? "" : agreed ? FREE_AGAIN : FREE_OFFER;
+  // Written only when it changes: the slot is a live region, and each letter typed comes here. What was written is
+  // kept: the browser's own reading of the slot differs from it, and writing again would fold what the visitor opened.
+  if (slot && (slot.written !== html || !slot.innerHTML)) slot.innerHTML = slot.written = html;
+  const words = $("free-words");
+  if (words) words.textContent = offered === null ? "" : `Your words: “${offered}”`;
+  paintGo();
+}
+/** What is in the box now: the line and the label stand for it, or go. */
+function consider(text) {
+  if (!AssistantMount.keyed && forFree(text)) return offer(text);
+  offered = null; // a refusal stays until the next question for the assistant
+  paintFree();
+}
+/** A new offer, or none: an older refusal goes with it. */
+function offer(question) {
+  offered = question;
+  refused = null;
+  paintFree();
+}
+AssistantMount.onRefused = (sentence) => {
+  refused = sentence;
+  paintFree();
+  reveal(".tabs", { block: "start" }); // the press brought the chat into view, which stands above the flat's tabs
+};
+
 // The start screen has its own question box; every other screen has it at the bottom of the sheet.
-const goSays = (text) => { if (state.at === null) $("go").textContent = text; };
 let docked = false;
 function placeBox(land) {
   const dock = $("dock");
@@ -178,8 +261,8 @@ let planStep = makeStep();
 const talk = $("assistant");
 globalThis.addEventListener?.("resize", tellSheet);
 
-// Without the 3D, a flat map of the house stands where it would be (BH-024), north up. A sample has its roofs and the
-// houses around it. An added address has only its own outline. Without either, a quiet drawing.
+// Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
+// has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
 const points = (ring) => ring.map(([east, north]) => `${+east.toFixed(1)},${+(0 - north).toFixed(1)}`).join(" ");
 const shape = (kind, fill, ring) => `<polygon class="${kind}" fill="${fill}" points="${points(ring)}"/>`;
 // The caption and its source stand under the drawing as page text: inside it they shrank with it and lay over houses.
@@ -205,13 +288,19 @@ function mapOf(flat) {
     const reach = Math.ceil(Math.max(80, ...neighbours(home).filter((b) => b.dist < 90).map((b) => Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) + Math.hypot(b.w, b.d) / 2)));
     return mapSvg(flat.name, reach, near.join("") + own.join(""), [`${flat.name}, north is up`, "Berlin 3D building model (LoD2), read 22 Dec 2026"]);
   }
-  const rings = flat.city?.house?.value?.outline;
+  const { value, date } = flat.city?.house ?? {}, rings = value?.outline;
   if (!rings?.length || !flat.address) return null;
   const [x, y] = flat.address.at;
-  const local = rings.map((ring) => ring.map(([e, n]) => [e - x, n - y]));
-  const reach = Math.max(40, ...local.flat(2).map((metres) => Math.abs(metres) * 1.8));
-  return mapSvg(flat.name, reach, local.map((ring) => shape("own", "#ffb52e", ring)).join(""),
-    [flat.address.label.split(",")[0], "Only this house is in the data: no neighbours, no streets.", "Berlin city register of buildings (ALKIS)"]);
+  const here = (ring) => ring.map(([e, n]) => [e - x, n - y]);
+  const local = rings.map(here);
+  const others = value.around.map((b) => here(b.outline)).filter((ring) => ring.some((corner) => Math.hypot(...corner) < 90)); // as on a sample's map
+  const reach = Math.max(others.length ? 80 : 40, ...local.flat(2).map((metres) => Math.abs(metres) * 1.8));
+  return mapSvg(flat.name, reach, others.map((ring) => shape("near", "#8b97b3", ring)).join("") + local.map((ring) => shape("own", "#ffb52e", ring)).join(""), [
+    flat.address.label.split(",")[0],
+    ...(world.why(flat) === "soon" ? [NO_3D.soon] : []), // the flight takes long: this map stands in until the house does
+    others.length ? "With the houses around it, north is up." : "Only this house is in the data: no neighbours, no streets.",
+    `Berlin city register of buildings (ALKIS), read ${day(date)}`,
+  ]);
 }
 
 const drawing = (name) => `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Drawing of a house: ${esc(name)}">
@@ -267,8 +356,9 @@ function render() {
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
-  const picked = ["group", "activity"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
-  const own = { open: $("key-line")?.open, key: $("ai-key")?.value }; // the open key line and a key that is being typed
+  const picked = ["group", "activity", "free-key", "free-model"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
+  const own = { open: $("key-line")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open key line and a key that is being typed
+  const unfolded = $("free-key-line")?.open; // the key fields at a refusal
   const read = $("ns-msgs")?.scrollTop; // how far the answers were read
   document.body.className = land ? "night land" : "work";
   document.querySelector('meta[name="theme-color"]').content = land ? "#050a1f" : "#e9edf3";
@@ -276,45 +366,51 @@ function render() {
   placeBox(land);
   if (moved && typed) {
     $("q").value = typed;
-    goSays("Go");
   }
   if (land && own.open) {
     $("key-line").open = true;
     $("ai-key").value = own.key;
+    if (own.model) $("ai-model").value = own.model;
   }
-  $("pages").innerHTML = land ? "" : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView(state), state)}</div>`;
+  const open3d = openFlat();
+  $("pages").innerHTML = land ? "" : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
   for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
   document.querySelector(land ? "#land .answers" : "#pages .answers")?.append?.(talk);
   if (read) $("ns-msgs").scrollTop = read;
   if (question && $("all")) $("all").value = question;
+  paintFree(); // the start screen's box is new
+  if (unfolded) $("free-key-line").open = true;
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
   const flat = state.flats.find((f) => f.id === state.at);
   paintSky(); // behind the sheet
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
-  const city = state.at === "list" && state.flats.some((f) => f.sample); // All flats shows it with a sample marked
+  const city = state.at === "list" && state.flats.some(in3D); // All flats shows it with a flat marked
   if (state.at === null) marked = null; // the world is back at its first house
-  marked = flat?.sample ? flat.id : marked ?? state.flats.find((f) => f.sample)?.id;
+  marked = in3D(flat) ? flat.id : marked ?? state.flats.find((f) => f.sample)?.id;
   if (viewOf !== `${state.at}/${state.panel}`) {
     viewOf = `${state.at}/${state.panel}`;
     view = city ? "city" : "house";
-    paintViews();
     hush(); // the panel was closed, or another screen is open
   }
+  paintViews();
   markHeard();
-  if ($("views")) $("views").hidden = !flat?.sample && !city;
+  if ($("views")) $("views").hidden = !flat && !city;
   // A redraw of All flats keeps the names: the picture stands still and sends none again.
-  if (!flat?.sample && !(city && same)) drawNames([]);
+  if (!in3D(flat) && !(city && same)) drawNames([]);
   tellSheet();
-  world.update(state); // last: it puts the colour of the sky back into theme-color
+  world.update(withSamplePlans(state)); // last: it puts the colour of the sky back into theme-color
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
   if (host) planStep.show(host, flat);
   if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(); // in the plan step, the answers or the box, which stay
   else if (held?.id === "ai-key") $("ai-key")?.focus();
-  else if (held?.dataset?.action || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset);
+  else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
   else if (held?.id === "all") $("all")?.focus();
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus();
-  if (flat) reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
+  if (flat) {
+    reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
+    keepWhole();
+  }
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
 }
 
@@ -324,6 +420,12 @@ const first = () => ranking(state).find((r) => !r.out)?.id;
 const OPEN_TAB = '.tabs [aria-current="true"]';
 const reveal = (selector, options) => $("pages").querySelector?.(selector)?.scrollIntoView?.(options);
 const offline = () => globalThis.navigator?.onLine === false;
+// The strip rests only at the start of a tab (page.css), which can leave the opened one cut at the right edge: then
+// that one is rested at the start.
+function keepWhole() {
+  const tab = $("pages").querySelector?.(OPEN_TAB);
+  if (tab?.getBoundingClientRect?.().right > tab?.parentElement?.getBoundingClientRect().right) reveal(OPEN_TAB, { inline: "start", block: "nearest" });
+}
 
 const update = (next) => {
   if (next === state) return;
@@ -332,15 +434,22 @@ const update = (next) => {
   render();
   // A new first place is said in the live region (BH-022).
   const winner = state.at !== null && first() !== before ? state.flats.find((f) => f.id === first()) : null;
-  $("isle").textContent = state.notice || (winner ? `${winner.name} is now your first choice` : "");
-  if (winner) $("isle").classList.add("on");
+  const text = state.notice || (winner ? `${winner.name} is now your first choice` : "");
+  // A notice alone stands on the page itself: the pill opens for a new first place, and closes when there is no text.
+  if (winner || !text) say(text);
+  else $("isle").textContent = text;
   askTheCity();
+  offerForget();
 };
 
-const say = (text) => {
-  $("isle").textContent = text;
-  $("isle").classList.add("on");
-};
+// The houses of an earlier visit, or of a step that Undo took back, can still be in the browser: then the start says so.
+async function offerForget() {
+  const nothing = () => state.at === null && !state.history.length && !state.kept;
+  if (!nothing() || !(await holds()) || !nothing()) return;
+  state = { ...state, kept: true };
+  render();
+}
+
 
 // Asked from the state, not from a press: a flat that Undo brings back is looked up too.
 const asking = new Set();
@@ -351,17 +460,36 @@ function askTheCity() {
   }
 }
 
+// What the box held when the flat that is waited for was sent.
+let sent = "";
+// The address of the flat that was waited for when the register did not answer. An agent's action puts nothing into
+// the box, so "Try again" takes it from here.
+let lost = "";
+/** The register answered: the box is cleared only when a flat was added from what still stands in it. */
+function answered(flatId, next) {
+  if (state.waiting !== flatId) return keepTyping(next);
+  $("isle").classList.remove("on");
+  const added = next.at === flatId;
+  if (added && $("q").value === sent) $("q").value = "";
+  keepTyping(next);
+  if (!added && next.at !== null) say(next.notice); // the start screen shows the sentence by its box
+}
+
 async function lookUp(flat) {
   asking.add(flat.id);
   try {
     const matches = flat.query ? await city.findAddress(flat.query) : [await city.addressAt(...flat.coords)].filter(Boolean);
     asking.delete(flat.id);
-    keepTyping(found(state, flat.id, matches));
+    answered(flat.id, found(state, flat.id, matches));
   } catch {
     asking.delete(flat.id);
-    const next = failed(state, flat.id);
+    const waited = state.waiting === flat.id;
+    let next = failed(state, flat.id);
     if (next === state) return; // removed while the register was answering
-    update(next);
+    if (waited) lost = flat.query ?? "";
+    // A map link from an agent left nothing that could be sent again.
+    if (waited && !lost && !$("q").value.trim()) next = { ...next, retry: null };
+    answered(flat.id, next);
     say(OFFLINE);
   }
 }
@@ -526,7 +654,7 @@ async function sendGuide() {
 }
 
 // One question for all flats (ask_all.js): a card for each partner, and one call for each card agreed to.
-let questionsAsked = 0;
+let questionsAsked = 0, undos = 0;
 const forAll = async (fact, more) => askAll(state.flats, fact, {
   owners: await checkedList(), listings: Object.fromEntries(state.flats.map((f) => [f.id, f.text])), demands: state.wants, ...more,
 });
@@ -540,7 +668,7 @@ async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), f
   const id = ++questionsAsked;
   const asked = round;
   const { cards } = known ? await forAll(fact) : { cards: [] };
-  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null, declined: [] }));
+  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null, declined: [], shut: false }));
 }
 
 /** The one press that agrees to every card shown: one call for each partner, each answer as it comes. */
@@ -548,10 +676,11 @@ async function sendAll() {
   if (sending) return say("A question is still on its way.");
   const { id, fact } = state.all;
   if (!state.all.cards.length) return;
-  const asked = round;
+  const asked = round, undone = undos;
   sending = true;
   const now = (await forAll(fact)).cards;
-  if (asked !== round || state.all?.id !== id) return void (sending = false);
+  // Undo at the same moment as the press: nothing is sent, and the cards stay to be pressed again.
+  if (asked !== round || undone !== undos || state.all?.id !== id) return void (sending = false);
   const { cards } = state.all;
   const fresh = (card) => now.find((c) => c.domain === card.domain);
   if (cards.some((card) => JSON.stringify(fresh(card)) !== JSON.stringify(card))) {
@@ -593,16 +722,21 @@ async function copyMessage(ref, fact) {
 }
 
 function add(text) {
+  const typed = $("q").value;
+  if (state.waiting && typed === sent) return; // pressed again while the register is still asked
   const before = state.next;
-  const added = addText(state, text);
-  // Text the page refuses stays in the box, to be put right.
-  if (added.next !== before) {
+  const added = addText(dropWaiting(state), text);
+  const opened = added.next !== before && !added.waiting;
+  if (added.waiting) sent = typed;
+  // Text the page refuses or still looks up stays in the box, to be put right.
+  if (opened) {
     $("q").value = ""; // the box is free for the next flat
-    goSays("Paste");
+    paintGo();
   }
   update(added);
+  if (added.waiting && state.at !== null) say("Looking it up");
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
-  const code = state.next !== before && cardCode(openFlat().text ?? "");
+  const code = opened && cardCode(openFlat().text ?? "");
   if (code) openLadder("genuine", code);
 }
 
@@ -610,7 +744,7 @@ function add(text) {
 async function askFromBox(question) {
   if (!state.flats.length) return say("Add a flat first, then I can ask about it.");
   $("q").value = "";
-  goSays("Paste");
+  paintGo();
   update(open(state, "list"));
   const short = question.slice(0, 200).replace(/\p{Cs}$/u, "").trim(); // that box takes no more
   $("all").value = short;
@@ -630,18 +764,27 @@ const oneLine = (text) => text.replace(/\s+/g, (space) => (space.includes("\n") 
 function fill(box, text) {
   pasted = text;
   box.value = oneLine(text);
-  goSays(box.value.trim() ? "Go" : "Paste");
+  consider(box.value); // a script's text sends no "input"
 }
 
-async function saveKey() {
-  const key = $("ai-key").value.trim();
-  $("ai-key").value = "";
-  say(await AssistantMount.useKey(key));
+/** `from` is "ai" for the fields of the start screen, "free" for those at a refusal. */
+async function saveKey(from) {
+  const key = $(`${from}-key`).value.trim();
+  const model = $(`${from}-model`)?.value?.trim();
+  $(`${from}-key`).value = "";
+  if ($(`${from}-model`)) $(`${from}-model`).value = "";
+  say(await AssistantMount.useKey(key, model));
+  if (!AssistantMount.keyed) return;
+  const was = refused;
+  offer(null);
+  if (was === null) return;
+  if (!$("q").value) fill($("q"), lastAsked); // one more press sends it with the key
 }
 
 async function askAssistant(question) {
+  lastAsked = question;
   $("q").value = "";
-  goSays("Paste");
+  offer(null);
   talk?.scrollIntoView?.({ block: "nearest" }); // the answers stand at the top of the sheet's page
   if (await AssistantMount.ask(question)) return;
   fill($("q"), question); // nothing that was typed is lost
@@ -658,15 +801,27 @@ document.addEventListener("toggle", async ({ target }) => {
 document.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (fromAssistant(event)) return;
-  if (event.target?.id === "key-form") return saveKey();
+  if (event.target?.id === "key-form") return saveKey("ai");
+  if (event.target?.id === "free-key-form") return saveKey("free");
   const box = $("q");
   if (box.value.trim()) {
-    const text = pasted !== null && oneLine(pasted) === box.value ? pasted : box.value;
+    const shown = offered;
+    // A pasted listing gets its lines back. A question the page showed on one line goes as it was shown.
+    const text = pasted !== null && shown !== box.value && oneLine(pasted) === box.value ? pasted : box.value;
+    offer(null);
     if (AssistantMount.keyed && isQuestion(state, text)) return askAssistant(text);
+    // Words the page has not shown the line for are not sent: the line comes first.
+    if (!AssistantMount.keyed && forFree(text)) {
+      if (shown !== text) return offer(text);
+      agreed = true;
+      return askAssistant(text);
+    }
     return forAllFlats(state, text) ? askFromBox(text.trim()) : add(text);
   }
-  // DS-05: on All flats the empty box shows a question, and its arrow asks that one.
+  // DS-05: on All flats the empty box shows a question, and its arrow asks that one. On one flat it asks it for that
+  // flat: the ladder, so nothing is sent before the visitor agrees.
   if (state.at === "list") return askEveryFlat("pets").then(showAnswers);
+  if (state.at !== null) return openLadder("pets");
   try {
     fill(box, await navigator.clipboard.readText());
   } catch {
@@ -680,7 +835,8 @@ document.addEventListener("paste", (event) => {
   fill(event.target, event.clipboardData.getData("text"));
 });
 document.addEventListener("input", (event) => {
-  if (event.target.id === "q") goSays(event.target.value.trim() ? "Go" : "Paste");
+  if (event.target.id !== "q") return;
+  consider(event.target.value);
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Enter") return;
@@ -697,6 +853,11 @@ document.addEventListener("click", (event) => {
   else if (action === "list") update(open(state, "list"));
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
+  else if (action === "retry") {
+    if (state.retry !== true) $("q").value = state.retry;
+    else if (!$("q").value.trim()) $("q").value = lost;
+    add($("q").value);
+  }
   else if (action === "home") update(open(state, null)); // the start screen; the flats stay
   else if (action === "restart") {
     round++;
@@ -706,9 +867,12 @@ document.addEventListener("click", (event) => {
   else if (action === "street") update(turnPlan(state, state.at, id));
   else if (action === "sleep") update(sleepIn(state, state.at, Number(id)));
   else if (action === "remove") update(open(removeFlat(state, id), "list"));
-  else if (action === "undo") update(undo(state));
+  else if (action === "undo") {
+    undos++;
+    update(undo(state));
+  }
   else if (action === "look") lookFrom(id);
-  else if (action === "sky") world.toggleNight();
+  else if (action === "sky") switchSky();
   else if (action === "panel") {
     update(openPanel(state, id));
     reveal(".pan", { block: "nearest" });
@@ -731,6 +895,7 @@ document.addEventListener("click", (event) => {
   else if (action === "adno") typeNumber();
   else if (action === "all") askEveryFlat(id);
   else if (action === "all-send") sendAll();
+  else if (action === "all-shut") update(onAll(state, { shut: true }));
   else if (action === "all-decline") {
     const declined = [...state.all.declined, ...(state.all.cards.find((c) => c.domain === id)?.refs ?? [])];
     update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), declined, notes: ["Nothing was sent."] }));
@@ -755,5 +920,6 @@ connect({
   askEvery: (fact) => (keepTyping(open(state, "list")), askEveryFlat(fact)),
 });
 render();
-world.start(state); // after the box and the samples are on the screen (BH-001)
+world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
+offerForget();
 AssistantMount.resume(); // last too: the first picture never waits for the runtime

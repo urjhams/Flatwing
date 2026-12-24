@@ -56,8 +56,9 @@ test("an added flat with a flat number and no size has the field for its size un
 
 // BH-006
 test("Add plan stands once on a flat's page, before what only the owner knows", () => {
-  for (const id of ["kreuzberg", ID]) {
-    const state = store.open(added(), id);
+  const two = store.addText(added(), LISTING); // every sample comes with its rooms, so both are added flats
+  for (const id of [ID, "added-2"]) {
+    const state = store.open(two, id);
     const html = withPlan(flatView(state), state);
     assert.equal(html.split("Add plan").length, 2, id);
     assert.ok(html.indexOf("What the city knows") < html.indexOf("Add plan") && html.indexOf("Add plan") < html.indexOf("What only the owner knows"), id);
@@ -139,6 +140,7 @@ test("the messages of the actions name a flat by the number of its ad, as the pa
 test("get_comparison lists the questions the page still asks: none about a flat its company does not know", async (t) => {
   const state = store.siteSaid(store.createState(), "karlshorst", "side", { company: { name: "Lindenhof Homes", onList: true, knows: false, date: DAY } });
   const { questions } = await page(t, state).run("get_comparison");
-  assert.deepEqual(questions, store.openQuestions(state));
+  const plain = { genuine: "really on offer?", side: "bedroom side" };
+  assert.deepEqual(questions, store.openQuestions(state).map((q) => ({ ...q, asks: q.asks.map((id) => plain[id] ?? id) })));
   assert.ok(questions.every((q) => q.flat !== "karlshorst"));
 });

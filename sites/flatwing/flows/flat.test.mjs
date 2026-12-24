@@ -17,6 +17,9 @@ import { createState, addText, found, open, answer, dismiss } from "../js/ui/sto
 import { settle } from "../js/settle.js";
 import { icon } from "../../../prototype/icons.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const EM_DASH = String.fromCharCode(8212);
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&#0*39;|&#x27;|&apos;/gi, "'").replace(/&amp;|&#0*38;/g, "&").replace(/\s+/g, " ").trim();
@@ -274,34 +277,33 @@ test("one line under the headline: size, floor and the monthly cost, only what i
 });
 
 // BH-003
-test("a city tile is its icon, the figure, a short label and one short line of source and date", () => {
+test("a city tile is its icon, the figure, and a short label, with its source and date in its panel", () => {
   const check = (state, rows) => {
     const html = flatView(state);
     for (const [name, glyph, line] of rows) {
       const b = tile(html, name);
       const inside = html.match(new RegExp(`<button\\b[^>]*data-id="${attr(b, "data-id")}"[^>]*>([\\s\\S]*?)</button>`))[1];
       assert.ok(inside.includes(icon(glyph).match(/ d="([^"]+)"/)[1]), `${name}: the icon "${glyph}" of prototype/icons.js`);
-      const lines = [...inside.matchAll(/<(\w+)\b[^>]*class="(?:[^"]*\s)?src(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => words(m[2]));
-      assert.equal(lines.length, 1, `${name}: one line for the source (class "src"), in "${b.text}"`);
-      assert.match(lines[0], line, name);
-      assert.ok(lines[0].length <= 30, `${name}: short, not "${lines[0]}"`);
+      assert.doesNotMatch(inside, /class="src"/, `${name}: no source line on the tile`);
+      const lines = [...press(state, name).pan.matchAll(/<(\w+)\b[^>]*class="(?:[^"]*\s)?src(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => words(m[2]));
+      assert.ok(lines.some((source) => line.test(source)), `${name}: ${line} is in the panel's sources: ${lines}`);
       assert.ok(b.text.length <= 65, `${name}: the tile says too much: "${b.text}"`);
     }
   };
   check(sample("kreuzberg"), [
-    ["Night noise", "moon", /^Noise map,? 2022$/],
-    ["Sun", "sun", /calculation,? 22 Dec 2026$/i],
-    ["To Alex", "train", /timetable,? 22 Dec 2026$/i],
-    ["Groceries", "cart", /^OpenStreetMap,? 22 Dec 2026$/],
-    ["Kitas", "child", /^Kita register,? 22 Dec 2026$/],
-    ["Safety", "shield", /^Police Berlin,? 2025$/],
+    ["Night noise", "moon", /noise map 2022.*2022/],
+    ["Sun", "sun", /calculation.*2026-12-22/i],
+    ["To Alex", "train", /timetable.*2026-12-22/i],
+    ["Groceries", "cart", /OpenStreetMap.*2026-12-22/],
+    ["Kitas", "child", /Kita register.*2026-12-22/],
+    ["Safety", "shield", /Police Berlin.*2025/],
   ]);
   check(added(), [
-    ["Night noise", "moon", /^Noise map,? 2022$/],
-    ["To Alex", "train", /timetable,? 12 Jan 2027$/i],
-    ["Groceries", "cart", /^OpenStreetMap,? 30 Nov 2026$/],
-    ["Kitas", "child", /^Kita register,? 1 Dec 2026$/],
-    ["Safety", "shield", /^Police Berlin,? 2025$/],
+    ["Night noise", "moon", /noise map of the city, 2022/],
+    ["To Alex", "train", /timetable, 2027-01-12/i],
+    ["Groceries", "cart", /OpenStreetMap extract, 2026-11-30/],
+    ["Kitas", "child", /Kita register, 2026-12-01/],
+    ["Safety", "shield", /Police Berlin.*2025/],
   ]);
   assert.match(press(sample("kreuzberg"), "Night noise").text, /Berlin noise map 2022, calculated for each wall, night/, "the panel keeps the full source");
 

@@ -2,17 +2,17 @@
 // the open page. A refusal is { ok: false, reason } and changes no
 // answer. It changes nothing at all, except that a reply with a warning is kept and marked.
 import { askAll } from "../js/ask_all.js";
-import { DEMANDS } from "../js/decide.js";
+import { DEMANDS, utility } from "../js/decide.js";
 import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
-import { addText, checkFlat, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { SOURCES } from "../js/flats.js";
+import { sunOf } from "../js/sun.js";
+import { addText, checkFlat, goesLast, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { ADDRESS_FACTS } from "./address_facts.js";
 import { page } from "./page_link.js";
 
 // An agent's name for a property, and the page's name for its tile.
 const PANELS = { night: "night", sun: "sun", rooms: "rooms", trip: "work", groceries: "food", kitas: "kids", safety: "safety", parks: "green", cost: "money" };
-// These two have no panel on the page. Only the 3D draws them, and it has a house for the samples only.
-const MAP_ONLY = ["parks", "cost"];
 const FACTS = ["genuine", "side", "pets", "heating", "floor", "viewings"];
 
 const no = (reason, more) => ({ ok: false, reason, ...more });
@@ -24,30 +24,87 @@ const messageFor = (flat, question) => write_message({ ref: messageNumber(flat) 
 // The version changes whenever the page's state does.
 let seen = null, version = 0;
 
+// The city figures of get_comparison: [name, fact of the page, unit]. One is given when a demand that uses it matters.
+const CITY = [
+  ["commute", "commute_min", " min"], ["street_robbery", "street_robbery", " per 100,000 residents"],
+  ["break_ins", "break_ins", " per 100,000 residents"], ["bike_theft", "bike_theft", " per 100,000 residents"],
+  ["kitas_500m", "kitas_500m", ""], ["school_m", "school_m", " m"], ["supermarket_m", "supermarket_m", " m"],
+];
+const OPEN = { genuine: "really on offer?", side: "bedroom side" };
+const label = (fact) => OPEN[fact] ?? fact;
+const dated = ({ source, date }) => `${source}, ${date ?? "date not known"}`;
+
+/** Night noise, sun and what else the visitor weighs. A sample keeps its two walls in flats.js, an added flat in city. */
+function figuresOf(flat, needed, add) {
+  const { info, city, facts } = flat;
+  const noise = info?.night ? { value: { quiet: info.night[0], loud: info.night[1] }, ...SOURCES.night } : city?.noise;
+  if (noise?.value) {
+    const bedroom = facts.night_db ? `, bedroom ${facts.night_db.value} dB` : "";
+    const { quiet, loud, next } = noise.value; // next: these are the walls of a house this many metres away
+    add("night_noise", `${quiet} to ${loud} dB${bedroom}${next ? `, from the house next door, ${next} m from the address` : ""}`, noise);
+  }
+  const sun = info?.sun ? { value: { yard: info.sun[0], street: info.sun[1] }, ...SOURCES.sun } : sunOf(flat);
+  const hours = [sun?.value?.yard, sun?.value?.street].filter((h) => h != null); // a side without a free wall has none
+  if (hours.length && needed.has("sun_h")) add("sun", `${hours.join(" to ")} h`, sun);
+  for (const [name, fact, unit] of CITY) if (needed.has(fact) && facts[fact]) add(name, `${facts[fact].value}${unit}`, facts[fact]);
+}
+
+/** Why the flat is ruled out or goes last, or nothing. */
+function ruledOut(flat) {
+  if (goesLast(flat)) return `${flat.company.name} says it is not theirs`;
+  if (flat.facts.genuine?.value === false) return "not on offer";
+  return flat.facts.heating?.value === false ? "the building is not heated" : undefined;
+}
+
+/** What decided the flat's place: the demands it meets and fails (as decide.js scores them), what is open, the signs. */
+function placeOf(flat, wants) {
+  const meets = [], fails = [];
+  for (const [key, { label, parts }] of Object.entries(DEMANDS)) {
+    const scores = wants[key] ? parts.filter((p) => flat.facts[p.fact]).map((p) => utility(p, flat.facts[p.fact].value)) : [];
+    const score = scores.reduce((a, b) => a + b, 0) / scores.length; // NaN without a figure: neither list
+    if (score >= 2 / 3) meets.push(label);
+    if (score <= 1 / 3) fails.push(label);
+  }
+  return { ruled_out: ruledOut(flat), meets, fails, open: flat.open.map((q) => label(q.id)), signs: checkFlat(flat)?.signs.map((s) => s.check) };
+}
+
 function comparison() {
   const state = page.get();
   if (state !== seen) [seen, version] = [state, version + 1];
-  const sources = new Map();
-  for (const flat of state.flats) {
-    for (const { source, date } of Object.values(flat.facts)) if (source) sources.set(source, { source, date: date ?? null });
-  }
+  const needed = new Set(Object.entries(state.wants).flatMap(([key, weight]) => (weight ? DEMANDS[key].parts.map((p) => p.fact) : [])));
+  // Each source stands once, by the figure's name. A flat whose source differs carries its own.
+  const sources = {};
+  const rows = ranking(state).map((r) => {
+    const flat = flatOf(r.id);
+    const figures = {};
+    figuresOf(flat, needed, (name, value, from) => {
+      if (!from.source) return void (figures[name] = value);
+      sources[name] ??= dated(from);
+      figures[name] = sources[name] === dated(from) ? value : `${value} (${dated(from)})`;
+    });
+    const month = flat.facts.monthly_eur;
+    if (month?.source) sources.monthly_eur ??= dated(month);
+    return { id: flat.id, name: flat.name, out: Boolean(r.out), monthly_eur: month?.value ?? null, ...placeOf(flat, state.wants), figures };
+  });
   return {
     ok: true,
     demands: state.wants,
-    ranking: ranking(state).map((r) => {
-      const { id, name, facts } = flatOf(r.id);
-      return { id, name, out: Boolean(r.out), monthly_eur: facts.monthly_eur?.value ?? null };
-    }),
-    questions: openQuestions(state),
-    sources: [...sources.values()],
+    order: "Best first by the demands that matter. What is open counts in the middle. Ruled out is last.",
+    ranking: rows,
+    questions: openQuestions(state).map((q) => ({ ...q, asks: q.asks.map(label) })),
+    sources,
     version,
   };
 }
 
+// A sample has its parks and costs. An added flat shows them once the page has a figure for it.
+const HAS = { parks: (f) => f.city?.parks?.value, cost: (f) => f.facts.monthly_eur };
+
 function showOnMap({ flat, property }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (!Object.hasOwn(PANELS, property)) return no(`This page can show: ${Object.keys(PANELS).join(", ")}.`);
-  if (MAP_ONLY.includes(property) && !flatOf(flat).sample) return no("Parks and costs are only drawn for the sample flats, in the 3D map.");
+  const target = flatOf(flat);
+  if (!target.sample && HAS[property] && !HAS[property](target)) return no(`The page has no figure for the ${property} of this flat yet.`);
   page.update(openPanel(open(page.get(), flat), PANELS[property]));
   return { ok: true, flat, property };
 }
@@ -95,9 +152,15 @@ function checkListingOf({ flat }) {
   if (!target) return no(NO_FLAT);
   const result = checkFlat(target);
   if (!result) return no("There is no listing text for this flat. Paste the whole listing first.");
-  // The listing of a sample was not pasted by the visitor.
-  const signs = result.signs.map((s) => (target.sample ? { ...s, source: s.source?.replace("The listing you pasted", "The sample listing, invented") } : s));
-  return { ok: true, flat, ...result, signs };
+  const signs = result.signs.map(({ date, ...s }) => {
+    // The listing of a sample was not pasted by the visitor.
+    const source = target.sample ? s.source?.replace("The listing you pasted", "The sample listing, invented") : s.source;
+    // A source and its date stand in one field, so that the guide repeats both.
+    return { ...s, source: date === undefined ? source : dated({ source: source.replace(` (${date})`, ""), date }) };
+  });
+  const cite = signs.find((s) => s.check === "floor")?.source;
+  const floor = result.floor && { listed: result.floor.listed, register: result.floor.register, source: cite, colour: result.floor.colour };
+  return { ok: true, flat, ...result, signs, floor };
 }
 
 function writeMessage({ flat, question }) {
@@ -125,28 +188,28 @@ function noteReply({ flat, fact, reply }) {
 }
 
 const text = (description) => ({ type: "string", description });
-const FLAT = text("The id of a flat, from get_comparison.");
-const FACT = { type: "string", enum: FACTS, description: "What to ask about." };
+const FLAT = text("From get_comparison.");
+const FACT = { type: "string", enum: FACTS };
 const input = (properties = {}) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 
 const ACTIONS = [
-  ["get_comparison", "read", "Read what matters to the visitor, the ranking of the flats, the open questions, the sources and the version of the page. Changes nothing.", input(), comparison],
-  ["show_on_map", "read", "Open one flat on the page and one of its properties. Changes no flat and no ranking.",
+  ["get_comparison", "read", "Read the demands, the ranking with why each flat stands there, the open questions and the sources. Changes nothing.", input(), comparison],
+  ["show_on_map", "read", "Show one property of one flat on the page.",
     input({ flat: FLAT, property: { type: "string", enum: Object.keys(PANELS) } }), showOnMap],
-  ["add_listing", "write", "Add a flat from a Berlin address or the pasted text of a listing. It never opens a listing site. Returns the new state, or a reason.",
-    input({ text: text("An address or the whole text of a listing.") }), addListing],
-  ["set_demand", "write", "Say whether one thing matters to the visitor (weight 1) or not (weight 0). Returns the new ranking.",
+  ["add_listing", "write", "Add a flat from a Berlin address or a pasted listing. Opens no listing site.",
+    input({ text: text("The address or the whole listing.") }), addListing],
+  ["set_demand", "write", "Set a demand: it matters (1) or not (0). Returns the new ranking.",
     input({ demand: { type: "string", enum: Object.keys(DEMANDS) }, weight: { type: "integer", minimum: 0, maximum: 1 } }), setDemand],
-  ["ask_owner", "irreversible", "Ask about one fact of one flat. Where a company can be asked, the visitor sees a consent card first. Returns the answer the page already has, or a German message for the visitor to send.",
+  ["ask_owner", "irreversible", "Ask about one fact of one flat. Returns what is known, or a German message to send. A company is asked only after the visitor agrees.",
     input({ flat: FLAT, fact: FACT }), askOwner],
-  ["check_listing", "read", "Compare the listing of a flat with the house and the city: what fits and what does not, with sources. Changes nothing.",
+  ["check_listing", "read", "Check a flat's listing against house and city: warning signs, what was compared, sources.",
     input({ flat: FLAT }), checkListingOf],
-  ["write_message", "read", "Write a German message to the owner of a flat, with its meaning in English. It sends nothing.",
-    input({ flat: FLAT, question: text(`One of ${FACTS.join(", ")}, or the visitor's own question in German.`) }), writeMessage],
-  ["ask_all", "irreversible", "Ask about one fact for all flats. Where a company can be asked, the visitor sees a consent card first. Returns the answers the page already has, and a German message for each other flat.",
+  ["write_message", "read", "German message to a flat's owner, with its English meaning. Sends nothing.",
+    input({ flat: FLAT, question: text(`${FACTS.join(", ")}, or own words in German.`) }), writeMessage],
+  ["ask_all", "irreversible", "Like ask_owner, for all flats.",
     input({ fact: FACT }), askEvery],
-  ["note_reply", "irreversible", "Read the reply an owner sent to the visitor. The visitor sees the reply and confirms it first. A clear answer goes into the ranking with its quote. An unclear one changes no answer and no ranking; a warning in it is marked on the page.",
-    input({ flat: FLAT, fact: text(`The question that was asked: one of ${FACTS.join(", ")}.`), reply: text("The reply, word for word.") }), noteReply],
+  ["note_reply", "irreversible", "Take in an owner's reply. The visitor confirms it first. Only a clear answer changes the ranking.",
+    input({ flat: FLAT, fact: text(`What was asked: ${FACTS.join(", ")}.`), reply: text("The reply, word for word.") }), noteReply],
 ];
 
 export function registerActions(actions) {
