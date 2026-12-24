@@ -14,9 +14,10 @@
         ]
     },
 
-    # The model to use when the visitor picks none in the settings.
+    # The model to use when the visitor picks none in the settings. It is the one model of
+    # the demo's free relay, the default router in agent-manifest.json.
     "llm_config": {
-        "model_name": "alibaba/qwen3.8-flash"
+        "model_name": "@cf/google/gemma-4-26b-a4b-it"
     },
 
     "max_steps": 12,

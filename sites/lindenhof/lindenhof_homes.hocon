@@ -12,9 +12,9 @@
 
     # The model to use when the visitor picks none in the settings. Keep it: without a
     # model, the runtime sends its placeholder "mock-1" to the visitor's provider.
-    # It is a model on hosted Otari, the default router in agent-manifest.json.
+    # It is the one model of the demo's free relay, the default router in agent-manifest.json.
     "llm_config": {
-        "model_name": "alibaba/qwen3.8-flash"
+        "model_name": "@cf/google/gemma-4-26b-a4b-it"
     },
 
     # Maximum model/tool round trips per agent invocation (runtime default 12).

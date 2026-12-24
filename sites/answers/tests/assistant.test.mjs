@@ -71,9 +71,9 @@ test('the section says in German, then English, what it does, where messages go 
     'Er erstellt, ändert und löscht keine Karte.',
     'The assistant says what the answer card for a listing number and a code holds.',
     'It makes, changes and deletes no card.',
-    'Ihre Nachrichten und die Daten dieser Seite gehen an den KI-Anbieter (LLM), den Sie in den Einstellungen unten wählen.',
+    'Ohne eigenen Schlüssel gehen Ihre Nachrichten und die Daten dieser Seite über das Relay dieser Demo an ein kostenloses KI-Modell bei Cloudflare. Mit eigenem Schlüssel gehen sie an den Anbieter dieses Schlüssels.',
     'Was sich nicht rückgängig machen lässt, bestätigen Sie vorher.',
-    'Your messages and this page\'s data go to the LLM provider you choose in the settings below.',
+    'With no key, your messages and this page\'s data go to a free AI model on Cloudflare through the relay of this demo. With your own key, they go to that key\'s provider.',
     'You confirm anything that cannot be undone before it happens.',
   ]) assert.ok(words.includes(sentence), sentence);
   assert.doesNotMatch(words, /\u{2014}/u);
