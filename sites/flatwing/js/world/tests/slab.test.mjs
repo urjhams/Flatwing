@@ -94,3 +94,33 @@ test("a house that sinks shows no squashed rows of windows", LIMIT, async () => 
   const left = 1 - Number(shader.vertexShader.match(/aB \* uClear \* (\.\d+)/)[1]), cut = Number(shader.vertexShader.match(/step\((\.\d+), gk\)/)[1]);
   assert.ok(cut > left + 0.005, `windows go below ${cut}, a sunk house stands at ${left}`);
 });
+
+/* The frame */
+
+/** Where the corners of a house are on the screen: [left, right, top, bottom] in pixels. */
+function onScreen(house, screen) {
+  const s = { lx: 0, lz: 0, ...shot("house", house, screen) }, { position, target, near, far } = eyeOf(s, house), x = [], y = [];
+  const lens = new T.PerspectiveCamera(30, screen.width / screen.height, near, far);
+  lens.position.set(...position); lens.lookAt(...target); lens.setViewOffset(screen.width, screen.height, s.offx, s.offy, screen.width, screen.height); lens.updateMatrixWorld();
+  for (const [e, n] of house.outline) for (const up of [0, house.top]) { const v = new T.Vector3(e, up, -n).project(lens); x.push(((v.x + 1) / 2) * screen.width); y.push(((1 - v.y) / 2) * screen.height); }
+  return [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)];
+}
+const L = [[0, 0], [60, 0], [60, 12], [12, 12], [12, 60], [0, 60]].map(([x, y]) => [AT[0] + x, AT[1] + y]);
+
+// BH-003
+test("the whole house stands below the switch and its name, and above the edge of the screen or the sheet", () => {
+  const houses = { slab: slabWith(13).ground, l: { centre: AT, outline: L, floors: 6 }, tower: { centre: AT, outline: box(0, 0, 20, 20), floors: 25 }, small: { centre: AT, outline: box(0, 0, 12, 10), floors: 2 } };
+  for (const [name, { features, at }] of Object.entries({ ...ANSWERS, ...HOUSES })) houses[name] = read(features, at).ground;
+  // [width, height, sheet, left, top, bottom]: the panel ends at 430 of a wide screen, the switch at 66, on a phone at 58
+  for (const [width, height, sheet, left, top, bottom] of [[1324, 758, 0, 450, 116, 738], [1180, 820, 0, 450, 116, 800], [390, 844, 456, 0, 108, 368], [390, 667, 360, 0, 108, 287]])
+    for (const [name, ground] of Object.entries(houses)) for (const floor of [null, 0, ground.floors - 1]) {
+      const got = onScreen(houseFrom({ ...ground, id: name, floor }), screenOf({ width, height, sheet })).map(Math.round);
+      assert.ok(got[0] >= left && got[1] <= width && got[2] >= top && got[3] <= bottom, `${name}, floor ${floor}, ${width} x ${height}: ${got}`);
+    }
+});
+
+// BH-003
+test("on a very low screen the controls do not take the room of the house", () => {
+  const house = houseFrom({ ...slabWith(13).ground, id: "s" }), [, , top, bottom] = onScreen(house, screenOf({ width: 844, height: 390, sheet: 210 }));
+  assert.ok(top >= 0 && bottom <= 180 && bottom - top > 55, `${top} to ${bottom}`);
+});

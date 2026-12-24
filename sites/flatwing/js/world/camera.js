@@ -40,11 +40,19 @@ export const LAYER_VIEW = {
   safety: "area", money: "stack", ghost: "stack",
 };
 
-/** The part of the page that is free for the picture. `sheet` is the height of the panel on a phone, in pixels. */
+/** Pixels an added house leaves free: at the top for the House/City switch (to 66, on a phone to 58) and the name below it, and at the bottom. */
+const CONTROLS = { wide: 116, phone: 108, foot: 20 };
+
+/**
+ * The part of the page that is free for the picture. `sheet` is the height of the panel on a phone, in pixels.
+ * whole: how high the free part is for an added house, which stays clear of the controls, and where its middle is.
+ */
 export function screenOf({ width, height, sheet = 0 }) {
   const wide = width >= 860, covered = wide ? 0 : Math.min(sheet, height * 0.6);
+  const top = Math.min(wide ? CONTROLS.wide : CONTROLS.phone, (height - covered) * 0.4); // on a very low screen the house needs the room more
   return {
     width, height, wide,
+    whole: { up: (height - covered - top - CONTROLS.foot) / height, offy: (covered + CONTROLS.foot - top) / 2 },
     free: [(wide ? width - 470 : width) / height, (height - covered - (wide ? 40 : 90)) / height],
     offx: wide ? -215 : 0, offy: wide ? 0 : covered / 2 - 26,
   };
@@ -58,7 +66,7 @@ const LENS = 0.536; // twice the tangent of half the camera's 30 degrees: metres
  * it in the free part of the screen, at least `least` metres, and how far the picture has to move so that it is in the middle.
  */
 function wholeHouse(house, { yaw, pitch }, screen, least) {
-  const [across, up] = screen.free, east = [Math.cos(yaw), Math.sin(yaw)], ahead = [Math.sin(yaw), -Math.cos(yaw)], corners = [];
+  const [across] = screen.free, { up, offy } = screen.whole, east = [Math.cos(yaw), Math.sin(yaw)], ahead = [Math.sin(yaw), -Math.cos(yaw)], corners = [];
   for (const [e, n] of house.outline) for (const high of [0, house.top]) {
     const x = e - house.at[0], y = n - house.at[1], level = x * ahead[0] + y * ahead[1], z = high - house.z; // from the flat, which the camera looks at
     corners.push([x * east[0] + y * east[1], z * Math.cos(pitch) - level * Math.sin(pitch), level * Math.cos(pitch) + z * Math.sin(pitch)]);
@@ -75,7 +83,7 @@ function wholeHouse(house, { yaw, pitch }, screen, least) {
     for (let i = 0; i < 14; i++) { const half = (near + far) / 2; if (fits(half)) far = half; else near = half; }
   }
   const [l, r, b, t] = seen(far), tight = (from, to, room) => clamp(((from + to) / 2) * clamp((to - from) / (room * EDGE) * 2 - 1), -room / 2, room / 2); // a small house keeps the flat in the middle
-  return { dist: far, offx: screen.offx + tight(l, r, across) * screen.height, offy: screen.offy - tight(b, t, up) * screen.height };
+  return { dist: far, offx: screen.offx + tight(l, r, across) * screen.height, offy: offy - tight(b, t, up) * screen.height };
 }
 
 /**
