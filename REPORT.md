@@ -1,3 +1,60 @@
+# Report: checkpoints 1 and 2, and the plan for real addresses
+
+24 December 2026. The report of checkpoint 0 follows below, unchanged.
+
+## What is public
+
+| Site | Address | Official check, with its real model request and no key |
+|---|---|---|
+| Flatwing, the product page | https://flatwing.pages.dev | PASS, P1 to P6 |
+| Lindenhof Homes | https://lindenhof-2zx.pages.dev | PASS |
+| Answer cards | https://answers-8o0.pages.dev | PASS |
+| Spree Heat | https://spree-heat.pages.dev | PASS |
+| The free relay | https://relay.dimi-missing-moon.workers.dev | its own probe: 6 of 6 calls on the real model |
+
+The check is `check_site.mjs` of the challenge kit at commit `1dea725`, run without `--scripted-only`. Its real model request goes through the relay, so no Otari key is needed. The page is deployed from the branch `lane/agent` (pull request 12), not from `main`.
+
+## What a visitor can do now that they could not this morning
+
+- **Type any Berlin street and house number** and get the house with its real neighbours in 3D, in House and City views. The buildings come from the city's register, 150 m first and then out to 300 m: 34 to 73 kB for the three addresses measured, kept in the browser for a second visit. Triangles, draw calls and memory stay inside a budget taken from the sample that passed on the iPhone.
+- **Get every figure for that address:** night noise per side, sun hours computed from the neighbours, the way to Alexanderplatz, the next shop, Kitas, the police area, the next park. Cost needs the listing.
+- **Ask a free question without a key.** The page's assistant runs on a free model through the relay. The relay reserves the worst case of every call inside a budget of 9,000 neurons a day, so it cannot leave Cloudflare's free amount.
+- **Miss an address and keep their text.** The start says what was read and what to try, for a wrong postcode, a missing house number and another city.
+- **Open a sample and see the flat:** all three samples come with their rooms.
+
+## Checks
+
+| Check | Result |
+|---|---|
+| Whole suite at the page's head (`610ba67`) | 1973 tests, 1968 pass, 0 fail, 5 parked, three runs in a row |
+| The 12 agent conversations on the free model | all meet the plan's rule (safety 3 of 3, others 2 of 3): 9 in a full run of three each, 3 replayed three times after two fixes. The full set was not rerun on the final commit |
+| Planted bugs in the core (23 December) | 28 of 28 caught |
+| A stranger with only the address and the demo script (headless Chrome) | 7 of 8 steps on the build of this morning. The plan step needed a file; the answer card site had no link. Both are changed since, and the test was not repeated |
+| Review rounds, each posted on its pull request | 6: four, 7: two, 8: four, 9: one and a fix, 11: four with three fixes, 13: one. 10 and 12 are still open |
+
+## What was found by review and fixed today
+
+- The relay let one address reserve the whole day by sending calls that fail, and one IPv6 subscriber do the same by changing sub-network. Both are closed: a budget per address, IPv6 counted by /56.
+- Lindenhof's new caller of `address_facts` was built on an assumed answer and would have refused every real one. It now holds the real shape.
+- The page opened a flat before the register had answered, and on a miss threw the typed text away. That is the jump Quân saw on his iPad.
+
+## The three weakest things a judge would notice now
+
+1. **Nobody has seen today's build on a real phone or tablet.** Every look was headless Chrome with software rendering. Flight smoothness, the ring of houses growing in, Safari's storage and the keyboard are unchecked.
+2. **A real house is plainer than a sample.** Flat roofs, 3 m per floor, and a deep house is seen partly from above. The samples carry real roof shapes that an added address does not get.
+3. **A visitor who has only a portal link must type the address.** The page never opens a portal, and pasted text from ImmoScout24 and Immowelt has never been tested.
+
+Also open: the page does not call Spree Heat yet, and the demo script's steps DS-02 and DS-03 describe samples as they were.
+
+## What Quân must do
+
+1. Land the stacks. Each line raises one permission prompt, which is the approval:
+   `python3 scripts/studio/land.py approved 8 10 12`, `python3 scripts/studio/land.py approved 9 13`, `python3 scripts/studio/land.py approved 11`.
+2. Ten minutes on the iPad and the iPhone: "Oranienstraße 25", "Flatowallee 16", "Leipziger Straße 47", then reload and open the first again.
+3. New words for DS-02 and DS-03 in `live-demo.md`.
+4. A yes or no to the new screens: Spree Heat, Lindenhof's page, the 404 page.
+5. Say when the three `-spike` sites can go.
+
 # Report: checkpoint 0
 
 23 December 2026. Follows `UPDATE.md`, top to bottom. What I decided without asking is in `ASSUMPTIONS.md` and marked "decided" here. Evidence files are in `docs/evidence/checkpoint-0/`.

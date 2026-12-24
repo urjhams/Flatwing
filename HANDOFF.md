@@ -57,6 +57,10 @@ The script copies the generated files in, stages the site without tests and tool
 
 The relay is a Worker, not a Pages project: in `sites/relay` run `wrangler deploy`, then `node sites/relay/scripts/probe.mjs https://relay.dimi-missing-moon.workers.dev/v1`.
 
+The relay answers only pages whose address is on its list (`sites/relay/src/worker.js`): a new or renamed site must be added there, or its assistant gets "This relay answers only for the pages of its own project."
+
+Before a demo, or after a day of testing from one connection, clear the counts per address and keep the day's total: `wrangler d1 execute relay --remote --command "DELETE FROM hits WHERE who != 'everybody'"`. One connection gets 60 model calls and 900 neurons a day.
+
 Only once per project, and already done for all of them:
 
 - `wrangler pages project create <name> --production-branch main --force`. Without `--force` wrangler asks a question and stops.

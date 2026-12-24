@@ -4,7 +4,7 @@ A companion for people who look for a flat in Berlin, built for the Open Agentic
 
 You give it the listings you found: a link, an address, the listing text, a picture of the floor plan. It shows what the city's open data says about each place, checks whether the listing fits the house, and gets the answers nobody has given yet: from the owner's own agent, from an answer card, or with a message you send yourself. The city's data is a reference, not proof: it gives a reason to ask, never a verdict. The decision stays with you.
 
-**State on 23 December 2026: work in progress.** Seven of the eight open questions of checkpoint 0 in [PLAN.md](PLAN.md) are answered ([REPORT.md](REPORT.md)). The test on a real phone is still open, and so is the work listed in [PARKED.md](PARKED.md). The product page does not exist yet. What works today:
+**State on 24 December 2026: work in progress.** The product page is public at https://flatwing.pages.dev : any Berlin street and house number gets its house and neighbours in 3D with the city's figures, and the assistant answers on a free model without a key. Three partner sites and a relay are public too ([HANDOFF.md](HANDOFF.md)). What was checked is in [REPORT.md](REPORT.md), what is open in [PARKED.md](PARKED.md). Not yet seen on a real phone since the last build. What works so far:
 
 | Part | Where | What it does |
 |---|---|---|
