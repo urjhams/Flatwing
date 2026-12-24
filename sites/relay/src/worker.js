@@ -1,0 +1,241 @@
+// The relay: the visitors' model calls of our sites, answered on Workers AI without a key.
+// It speaks what the kit's browser runtime speaks (OpenAI chat completions, always streamed). Every refusal
+// is one plain sentence as text/plain, which the chat shows as written. The browser's Authorization header
+// is never read, and nothing of a request is logged.
+
+import { countCall, giveBack, reserve, settle, usedNeurons, worstNeurons } from './limits.js';
+
+const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answers for
+const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
+const MAX_BYTES = 32_000; // twice the 16,000 characters a site's call may have (SPEC.md section 8)
+const MAX_MESSAGES = 40;
+const FIRST_CHUNK_MS = 20_000; // how long the model may take to start answering
+// The pages that may call the relay from a browser, and this machine for work on them. This stops other websites'
+// pages, not a script that sets the header itself; the daily limits are what holds against that.
+const PAGES = [
+  'https://flatwing.pages.dev',
+  'https://flatwing-spike.pages.dev',
+  'https://lindenhof-2zx.pages.dev',
+  'https://answers-8o0.pages.dev',
+  'https://spree-heat.pages.dev',
+];
+const THIS_MACHINE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const SAY = {
+  address: "You have used today's free questions from this connection. The rest of the page works without them. They are back tomorrow, or you can use your own AI key.",
+  usedUp: 'The free assistant is used up for today. The rest of the page works without it. It is back tomorrow, or you can use your own AI key.',
+  model: 'This relay answers only for the model its sites name.',
+  request: 'The relay could not read this request.',
+  tooLong: 'This chat has grown too long for the free assistant. Start a new one.',
+  failed: 'The free assistant did not answer. Try again in a moment.',
+  origin: 'This relay answers only for the pages of its own project.',
+  route: 'There is nothing at this address.',
+};
+// Workers AI: 3036, the free daily amount is used up; 3040, no capacity for the moment.
+const USED_UP = /\b3036\b|daily free allocation/i;
+const NO_CAPACITY = /\b3040\b|capacity temporarily/i;
+
+const CORS = { 'Access-Control-Allow-Origin': '*' };
+const refuse = (status, sentence) => new Response(sentence, {
+  status,
+  headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+});
+
+// The body as text, or null when it is over the limit in bytes. No more than that is read.
+async function bodyText(request) {
+  const decoder = new TextDecoder();
+  let text = '';
+  let bytes = 0;
+  for await (const part of request.body ?? []) {
+    bytes += part.byteLength;
+    if (bytes > MAX_BYTES) return null;
+    text += decoder.decode(part, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+// A message is text only. A picture costs tokens by its size in pixels, not by its bytes, so no reservation
+// could hold it.
+const textOnly = ({ content } = {}) => content == null || typeof content === 'string'
+  || (Array.isArray(content) && content.every((part) => part?.type === 'text' && typeof part.text === 'string'));
+
+// What goes to Workers AI is rebuilt from the keys the kit's runtime sends and the model needs, and nothing else
+// (the kit's runtime/llm.js and runner.js). A key that is not there stays away.
+const only = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined));
+const str = (value) => (typeof value === 'string' ? value : undefined);
+const toolCall = ({ id, type, function: fn } = {}) =>
+  only({ id: str(id), type: str(type), function: only({ name: str(fn?.name), arguments: str(fn?.arguments) }) });
+const sentMessage = ({ role, content, tool_calls, tool_call_id, name } = {}) => only({
+  role: str(role),
+  content: Array.isArray(content) ? content.map(({ text }) => ({ type: 'text', text })) : content,
+  tool_calls: Array.isArray(tool_calls) ? tool_calls.map((call) => toolCall(call ?? {})) : undefined,
+  tool_call_id: str(tool_call_id),
+  name: str(name),
+});
+// The parameters are a JSON schema of the site's own shape and pass as they are.
+const sentTool = ({ type, function: fn } = {}) =>
+  only({ type: str(type), function: only({ name: str(fn?.name), description: str(fn?.description), parameters: fn?.parameters }) });
+
+const TOO_LATE = new Error('the model did not start in time');
+
+// The model's stream once its first chunk is there. Throws TOO_LATE when that takes over FIRST_CHUNK_MS and gives
+// the stream up. A stream that has started runs on.
+async function started(pending) {
+  let reader;
+  const first = pending.then((stream) => {
+    reader = stream.getReader();
+    return reader.read();
+  });
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(TOO_LATE), FIRST_CHUNK_MS); });
+  let head;
+  try {
+    head = await Promise.race([first, late]);
+  } catch (error) {
+    if (error === TOO_LATE) pending.then(() => reader.cancel()).catch(() => {});
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+  return new ReadableStream({
+    start(out) { return head.done ? out.close() : out.enqueue(head.value); },
+    async pull(out) {
+      const { value, done } = await reader.read();
+      return done ? out.close() : out.enqueue(value);
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+}
+
+// Workers AI's stream as OpenAI chunks. Chunks with choices pass. The older shape { response, tool_calls }
+// is converted. What holds neither (the closing usage chunk) is dropped. On an error event, or an end without
+// [DONE], the stream breaks. An answer that ended with [DONE] and said what it used gives onUsed the neurons.
+function openAiStream(stream, onUsed) {
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let rest = '';
+  let older = false;
+  let calls = 0;
+  let used = null;
+  let done = false;
+  // Thrown into the stream, it breaks the answer: the visitor's chat then shows a failure, not a cut answer.
+  const cut = () => new Error('the model did not finish its answer');
+  const send = (out, data) => out.enqueue(encoder.encode(`data: ${data}\n\n`));
+  const sendChoice = (out, delta, finish = null) =>
+    send(out, JSON.stringify({ object: 'chat.completion.chunk', model: MODEL, choices: [{ index: 0, delta, finish_reason: finish }] }));
+
+  function line(text, out) {
+    if (/^event:\s*error\s*$/.test(text)) throw cut();
+    if (!text.startsWith('data:')) return;
+    const data = text.slice(5).trim();
+    if (data === '[DONE]') done = true; // ours is sent at the end
+    let chunk;
+    try { chunk = JSON.parse(data); } catch { return; }
+    if (chunk?.error || chunk?.errors?.length) throw cut();
+    if (chunk?.usage) used = usedNeurons(chunk.usage);
+    if (chunk?.choices) return send(out, data);
+    const delta = {};
+    if (typeof chunk?.response === 'string' && chunk.response) delta.content = chunk.response;
+    if (chunk?.tool_calls?.length) {
+      delta.tool_calls = chunk.tool_calls.map((call) => {
+        const { name, arguments: args = {} } = call.function ?? call;
+        return {
+          index: calls++,
+          id: call.id ?? 'call_' + crypto.randomUUID(),
+          type: 'function',
+          function: { name, arguments: typeof args === 'string' ? args : JSON.stringify(args) },
+        };
+      });
+    }
+    if (!delta.content && !delta.tool_calls) return;
+    older = true;
+    sendChoice(out, delta);
+  }
+
+  return stream.pipeThrough(new TransformStream({
+    transform(bytes, out) {
+      const lines = (rest + decoder.decode(bytes, { stream: true })).split('\n');
+      rest = lines.pop();
+      for (const text of lines) line(text, out);
+    },
+    flush(out) {
+      line(rest + decoder.decode(), out);
+      if (!done) throw cut();
+      if (older) sendChoice(out, {}, calls ? 'tool_calls' : 'stop');
+      send(out, '[DONE]');
+      if (used !== null) onUsed(used);
+    },
+  }));
+}
+
+async function chat(request, env, ctx) {
+  const origin = request.headers.get('Origin') ?? '';
+  if (!PAGES.includes(origin) && !THIS_MACHINE.test(origin)) return refuse(403, SAY.origin);
+  const read = await bodyText(request);
+  if (read === null) return refuse(413, SAY.tooLong);
+  let body;
+  try { body = JSON.parse(read); } catch { return refuse(400, SAY.request); }
+  const { model, messages, tools } = body ?? {};
+  if (!Array.isArray(messages) || !messages.length) return refuse(400, SAY.request);
+  if (messages.length > MAX_MESSAGES) return refuse(413, SAY.tooLong);
+  if (!messages.every((message) => textOnly(message ?? {}))) return refuse(400, SAY.request);
+  if (model !== MODEL) return refuse(400, SAY.model);
+
+  const input = {
+    messages: messages.map((message) => sentMessage(message ?? {})),
+    ...(Array.isArray(tools) && tools.length ? { tools: tools.map((tool) => sentTool(tool ?? {})), tool_choice: 'auto' } : {}),
+    stream: true,
+    max_completion_tokens: MAX_TOKENS, // Gemma 4's name for max_tokens
+    chat_template_kwargs: { enable_thinking: false }, // thinking is billed as output
+  };
+  // The reservation is for what is really sent. It can be longer than the body: 1e20 is written out in full.
+  const worst = worstNeurons(new TextEncoder().encode(JSON.stringify(input)).length, MAX_TOKENS);
+
+  // A call that cannot be counted is not made.
+  let call;
+  let full;
+  try {
+    call = await countCall(request, env.DB);
+    if (call === null) return refuse(429, SAY.address);
+    full = await reserve(env.DB, call, worst);
+  } catch {
+    return refuse(503, SAY.failed);
+  }
+  if (full) return refuse(429, full === 'address' ? SAY.address : SAY.usedUp);
+
+  // Without a figure for what was used, the reservation stays: it only errs to the safe side.
+  // A correction does not hold the answer, and one that fails leaves the reservation.
+  const later = (done) => ctx?.waitUntil(done.catch(() => {}));
+  const correct = (used) => later(settle(env.DB, call, worst, used));
+  let ran = false; // true once Workers AI has taken the call and given its stream
+  try {
+    const pending = env.AI.run(MODEL, input).then((stream) => {
+      ran = true;
+      return stream;
+    });
+    return new Response(openAiStream(await started(pending), correct), {
+      headers: { ...CORS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
+    });
+  } catch (error) {
+    if (error === TOO_LATE) return refuse(504, SAY.failed);
+    const why = String(error?.message ?? error);
+    const usedUp = USED_UP.test(why);
+    const busy = NO_CAPACITY.test(why);
+    // Refused before it ran: the call used nothing, so it takes nothing of the day and is not counted.
+    if (!ran && (usedUp || busy)) later(giveBack(env.DB, call, worst));
+    if (usedUp) return refuse(429, SAY.usedUp);
+    return refuse(busy ? 503 : 502, SAY.failed);
+  }
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    if (new URL(request.url).pathname !== '/v1/chat/completions') return refuse(404, SAY.route);
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: { ...CORS, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type' },
+      });
+    }
+    return request.method === 'POST' ? chat(request, env, ctx) : refuse(404, SAY.route);
+  },
+};
