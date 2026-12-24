@@ -38,8 +38,9 @@ function card({ domain, name, sentence }, sending) {
 /** One flat's row: its name, who is asked and how, and what happens to it (reference 12_ask_all, not animated). */
 function lane(state, flat) {
   const { fact, fixed, cards, sending } = state.all;
-  const got = fixed ? flat.got?.[fact] : undefined;
   const to = cards.find((c) => c.refs.includes(flat.ref));
+  // A flat whose number is on a card is still to be asked, also when it holds a claim.
+  const got = fixed && !to ? flat.got?.[fact] : undefined;
   const unknown = flat.company?.knows === false;
   const open = (rest) => `<section class="lane${unknown ? " no" : ""}" data-flat="${flat.id}">${rest}</section>`;
   const line = (text) => `<div class="src" style="grid-column:1/-1">${esc(text)}</div>`;
@@ -75,7 +76,7 @@ function result(state) {
   });
   const waiting = cards.length ? `<p class="src">Only the flat numbers and the question are sent. Your budget, your other flats and which one is first stay here.</p>` : "";
   const rows = `<div class="all3">${state.flats.map((flat) => lane(state, flat)).join("")}</div>`;
-  return `${notes.map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${rows}${asking(cards, state.flats.filter((f) => !got(f)), messages.length)}${waiting}${cards.map((c) => card(c, sending)).join("")}${messages.join("")}`;
+  return `${notes.map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${rows}${asking(cards, state.flats, messages.length)}${waiting}${cards.map((c) => card(c, sending)).join("")}${messages.join("")}`;
 }
 
 export const allView = (state) => `<div class="lead"><h2>One question for all flats</h2></div>

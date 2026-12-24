@@ -50,6 +50,8 @@ async function problem(folder) {
   } catch (error) {
     return `The folder lacks ${relative(folder, error.path).split(sep).join("/")}, so run copy-plan-reader.mjs first.`;
   }
+  // Without it the host serves index.html for every unknown path, where the policy of _headers does not apply.
+  if (!existsSync(join(folder, "404.html"))) return "The folder lacks 404.html, so an unknown path would show the page without its policy.";
   return null;
 }
 
