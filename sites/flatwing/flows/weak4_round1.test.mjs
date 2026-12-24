@@ -157,6 +157,37 @@ test("a card that agrees with the company's site adds no sentence, one that diff
   assert.match(card("street"), /^The card says: street side\. Lindenhof Homes's site said yard side .* and that stands\.$/);
 });
 
+// BH-026
+test("a new question asked while one is on its way keeps its own cards when the old reply comes", async (t) => {
+  const { ask, release } = held();
+  const page = await onList(t, { ask });
+  await page.press("Ask all three");
+  await press(page, { action: "all", id: "side" });
+  const before = page.html();
+  assert.match(before, /Flats WS-101, WS-102: Does the bedroom face/, "premise: the new card");
+  release();
+  await soon();
+  assert.match(page.html(), /Flats WS-101, WS-102: Does the bedroom face/);
+  assert.deepEqual(amber(page.html()), ["Ask all three"]);
+});
+
+// BH-026, BH-015
+test("a new question typed right after the press: the old press sends nothing and draws no flight", async (t) => {
+  const page = await onList(t);
+  page.get("all").value = "Is there a lift?";
+  const first = press(page, { action: "all-send" });
+  await Promise.all([first, press(page, { action: "all" })]);
+  assert.deepEqual(page.sent, []);
+  assert.doesNotMatch(page.html(), /class="lane[^"]*flies/);
+});
+
+// BH-034, BH-036
+test("the headline of the unknown-company sign keeps a company's name with a full stop whole", () => {
+  const says = "St. Georg Wohnen does not know this flat.";
+  const html = signRow({ sample: false })({ id: "x", check: "company_unknown", kind: "hard", says, source: "St. Georg Wohnen", date: "2026-12-22" });
+  assert.ok(html.includes(`<b>${says}</b>`), html);
+});
+
 /* The look */
 const px = (rule) => +new RegExp(`(?:^|\\})${rule.replace(".", "\\.")}\\{[^}]*?font-size:([\\d.]+)px`, "m").exec(css)[1];
 

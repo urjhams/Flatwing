@@ -223,7 +223,7 @@ test("a flying row takes no class that the sheet styles by itself", () => {
   for (const name of used) assert.doesNotMatch(css, new RegExp(`(^|[},])\\.${name}[^a-zA-Z0-9_-]`, "m"), name);
 });
 
-// BH-022
+// BH-023
 test("the flight is CSS animation only, so reduced motion stops it", () => {
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
   assert.match(css, /\.lane\.flies \.way i\{animation:bird-out /);
