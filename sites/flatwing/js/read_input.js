@@ -179,6 +179,27 @@ function awayFrom(lines, at, typed) {
   return null;
 }
 
+// A street's name by itself, as portals show it.
+const STREET_NAME = /^\p{L}[\p{L}.' -]*(?:str\.?|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|gasse)$/iu;
+
+/**
+ * A line that holds only a place without a house number: the street's name, "" where it names only a postcode,
+ * district or Berlin, and undefined where it says anything else.
+ */
+export function houseless(line) {
+  const rest = line.split(/[,;\n()]/)
+    .map((part) => part.replace(/\b(?:D-)?\d{5}\b|\b(?:Berlin|Deutschland|Germany)\b/gi, "").trim())
+    .filter((part) => part && !DISTRICTS.some((d) => d.toLowerCase() === part.toLowerCase()));
+  if (!rest.length) return "";
+  return rest.length === 1 && STREET_NAME.test(rest[0]) && rest[0].split(/\s+/).length <= 4 ? rest[0] : undefined;
+}
+
+/** The first line of a listing that names a street without a number and is not beside a company's name. */
+export function listedStreet(text) {
+  const lines = thisFlat(text).split(/\n|;|•|\|/).map((l) => l.trim());
+  return lines.find((line, i) => houseless(line) && !COMPANY.test(lines.slice(Math.max(0, i - 2), i + 2).join("\n")));
+}
+
 /** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */
 export function readLink(text) {
   // Without http a link is a host name with an ending, so "3.OG" is not one.

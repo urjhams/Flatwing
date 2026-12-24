@@ -88,3 +88,37 @@ test("a company's address in another city does not refuse a Berlin listing", () 
     assert.equal(notice?.includes("Berlin only") ?? false, false, lines.join("/"));
   }
 });
+
+const NO_NUMBER = "The listing gives no house number, so the house cannot be shown yet: ask the owner for it, or type it if you know it.";
+const NO_STREET = "The listing gives no street and house number, so the house cannot be shown yet: ask the owner for them, or type them if you know them.";
+
+// BH-017
+test("a street without a house number says so and what to do, and no house is made up", () => {
+  for (const text of ["Karl-Marx-Allee, 10243 Berlin", "Karl-Marx-Allee", "karl marx allee, Berlin", "Frankfurter Allee\n10247 Berlin, Friedrichshain", "Turmstr., 10559 Berlin"]) {
+    const { flat, notice } = typed(text);
+    assert.equal(flat, undefined, text);
+    assert.equal(notice, `I read: ${text.replace("\n", ", ").replace(/\.$/, "")}. ${NO_NUMBER}`, text);
+  }
+});
+
+test("a postcode with a district only says that street and number are missing", () => {
+  for (const text of ["10243 Berlin, Friedrichshain", "10243 Berlin, Friedrichshain (Friedrichshain)", "10243"]) {
+    const { flat, notice } = typed(text);
+    assert.equal(flat, undefined, text);
+    assert.equal(notice, `I read: ${text}. ${NO_STREET}`, text);
+  }
+});
+
+test("words that are no address are not taken for one", () => {
+  for (const text of ["Wie ist der Weg", "Is there a Spielplatz?", "Quiet flat in 10243", "hello", "Berlin"])
+    assert.match(typed(text).notice, /^I can't find an address or a listing in that\./, text);
+});
+
+test("a pasted listing with a street but no house number is added and says what is missing", () => {
+  const { flat, notice } = typed(listing("Karl-Marx-Allee, 10243 Berlin"));
+  assert.ok(flat && !flat.looking);
+  assert.equal(notice, `I read: Karl-Marx-Allee, 10243 Berlin. ${NO_NUMBER}`);
+  assert.equal(typed(listing("10243 Berlin")).notice, null, "an area alone keeps the flat as before (flows/store.test.mjs)");
+  assert.equal(typed(listing("Turmstr. 21, 10559 Berlin")).notice, null);
+  assert.equal(typed(listing()).notice, null, "a listing that names no place says nothing");
+});
