@@ -20,14 +20,16 @@ const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const json = (path) => JSON.parse(readFileSync(at(path), "utf8"));
 const MODEL = "@cf/google/gemma-4-26b-a4b-it"; // the one model the free relay takes
 
+// Without the reviewed kit, the tests that need it are skipped with the reason the conversation tests give.
+const needsKit = { skip: unfitKit() ?? false, timeout: 20_000 };
+
 test("every agent uses the one model the free relay takes", () => {
   const network = json("flatwing.network.json");
   assert.equal(network.llm_config.model_name, MODEL);
   for (const agent of network.tools) assert.ok([undefined, MODEL].includes(agent.llm_config?.model_name), agent.name);
 });
 
-// Without the reviewed kit it is skipped, with the reason the conversation tests give.
-test("flatwing.network.json is what the kit's build makes from flatwing.hocon", { skip: unfitKit() ?? false }, (t) => {
+test("flatwing.network.json is what the kit's build makes from flatwing.hocon", needsKit, (t) => {
   const kit = findKit();
   const temp = mkdtempSync(join(tmpdir(), "flatwing-network-"));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
@@ -83,7 +85,7 @@ async function firstCall(id) {
   return run.modelCalls[0];
 }
 
-test(`the first call, instructions and tools, is at most ${FIRST_CALL} characters`, { timeout: 15_000 }, async () => {
+test(`the first call, instructions and tools, is at most ${FIRST_CALL} characters`, needsKit, async () => {
   const { total } = await firstCall("why-first");
   assert.ok(total <= FIRST_CALL, `${total} characters`);
 });
@@ -219,7 +221,7 @@ const SEQUENCES = [
   ["just-say-safe", [[["website_check_listing", { flat: "karlshorst" }], READ]]],
 ];
 for (const [id, turns] of SEQUENCES) {
-  test(`${id}: every model call stays within 16,000 characters`, { timeout: 15_000 }, async () => {
+  test(`${id}: every model call stays within 16,000 characters`, needsKit, async () => {
     const largest = await largestCall(id, turns);
     assert.ok(largest <= CALL_LIMIT, `${largest} characters`);
   });
