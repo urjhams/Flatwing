@@ -32,12 +32,15 @@ export function usedNeurons(usage) {
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async (text) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 
-// One IPv6 line usually holds a whole /64, so the /64 counts as one address. IPv4, also written as IPv6, stays as it is.
+// A home connection usually holds a whole IPv6 /56, so the /56 counts as one address: with /64s, one subscriber
+// could move from network to network and use up the whole day. Someone with many separate networks still can; a
+// relay without keys cannot prevent that. IPv4, also written as IPv6, stays as it is.
 function caller(ip) {
   if (!ip.includes(':') || ip.includes('.')) return ip;
   const [head, tail] = ip.split('::').map((part) => (part ? part.split(':') : []));
   const groups = tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head;
-  return Array.from({ length: 4 }, (_, i) => parseInt(groups[i] ?? '0', 16).toString(16)).join(':');
+  const [a, b, c, d] = Array.from({ length: 4 }, (_, i) => parseInt(groups[i] ?? '0', 16));
+  return [a, b, c, d & 0xff00].map((group) => group.toString(16)).join(':');
 }
 
 // Counts this call for its address. Returns the day and the key of the address, or null when it is over today's

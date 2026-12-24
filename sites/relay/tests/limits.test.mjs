@@ -118,12 +118,27 @@ test('the next UTC day passes again, and the old rows are gone', LIMIT, async (t
   assert.deepEqual(e.DB.rows('salts').map((r) => r.day), ['2026-12-25']);
 });
 
-test('two IPv6 addresses of one /64 share a counter, the next /64 does not', LIMIT, async (t) => {
+// BH-019. A home connection usually holds a whole /56, that is 256 networks of a /64.
+test('IPv6 callers of one /56 share the 60 calls of one row, the next /56 has its own', LIMIT, async (t) => {
   clock(t);
   const e = cheap();
-  await useUp(e, '2001:db8:1:2::1');
-  await refusal(await ask(e, '2001:0db8:0001:0002:ffff:ffff:ffff:ffff'), 429, SAY.address);
-  assert.equal((await ask(e, '2001:db8:1:3::1')).status, 200);
+  const nets = ['2001:db8:1:200::1', '2001:0db8:0001:02ff:ffff:ffff:ffff:ffff', '2001:db8:1:2ab::7'];
+  for (let i = 0; i < 60; i++) assert.equal((await run(e, nets[i % 3])).status, 200, `call ${i + 1}`);
+  await refusal(await ask(e, '2001:db8:1:27f::1'), 429, SAY.address);
+  assert.deepEqual(addressRows(e).map((r) => r.n), [61]);
+  assert.equal((await ask(e, '2001:db8:1:300::1')).status, 200);
+  assert.equal(addressRows(e).length, 2);
+});
+
+// BH-019
+test('IPv6 callers of one /56 share the 900 neurons of one row, the next /56 has its own', LIMIT, async (t) => {
+  clock(t);
+  const e = env(); // no usage: every reservation stays
+  assert.equal((await run(e, '2001:db8:1:200::1', sized(32_000))).status, 200);
+  assert.equal((await run(e, '2001:db8:1:201::1', sized(32_000))).status, 200);
+  await refusal(await send(e, '2001:db8:1:2ff::1', sized(32_000)), 429, SAY.address);
+  assert.deepEqual(addressRows(e).map((r) => r.neurons), [630]);
+  assert.equal((await run(e, '2001:db8:1:300::1', sized(32_000))).status, 200);
 });
 
 test('IPv4 addresses written as IPv6 are counted one by one', LIMIT, async (t) => {
