@@ -95,7 +95,7 @@ test("a register that cannot be reached keeps the text and says so", LIMIT, asyn
   assert.equal(page.pages.innerHTML, "");
   assert.equal(page.q.value, "Karl-Marx-Allee 90");
   assert.match(page.shown(), /I can't reach the city's register\./);
-  assert.doesNotMatch(page.shown(), /Start over/, "nothing is left for Undo");
+  assert.doesNotMatch(page.land.innerHTML, /data-action="restart"/, "nothing is left for Undo");
 });
 
 test("a second press while the register is asked adds nothing twice, and a newer text takes over", LIMIT, async (t) => {

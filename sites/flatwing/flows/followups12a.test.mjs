@@ -1,6 +1,8 @@
 // Follow-up fixes after the last review round of pull request 12. No network and no browser.
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as kept from "../js/world/kept.js";
+import { startView } from "../js/ui/views/start.js";
 import { elsewhere, lookupAddress } from "../js/berlin.js";
 import { addText, createState, dropWaiting, failed, found, open, undo } from "../js/ui/store.js";
 
@@ -82,4 +84,37 @@ test("Go again for an address with two matches opens the question which one is m
   assert.equal(added(again).length, 1);
   assert.equal(again.at, first.waiting);
   assert.equal(again.choices?.matches.length, 2);
+});
+
+/** The browser's cache, in memory. */
+function storage() {
+  const entries = new Map(), cache = { match: async (key) => entries.get(key)?.clone(), put: async (key, reply) => void entries.set(key, reply), keys: async () => [...entries.keys()], delete: async (key) => entries.delete(key) };
+  return { entries, has: async () => true, open: async () => cache, delete: async () => (entries.clear(), true) };
+}
+const DAY = 86_400_000, HOUSES = { centre: [1, 2], date: "2026-12-24", rows: [] };
+
+// No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
+test("houses older than 30 days are deleted when the cache is read or asked whether it holds any", LIMIT, async () => {
+  const uses = { read: (store, now) => kept.read("near", "9-9", { store, now }), holds: (store, now) => kept.holds({ store, now }) };
+  for (const [name, use] of Object.entries(uses)) {
+    const store = storage(), now = 100 * DAY;
+    await kept.write("near", "1-2", HOUSES, { store, now: now - 31 * DAY });
+    await kept.write("near", "3-4", HOUSES, { store, now: now - 31 * DAY });
+    await kept.write("far", "5-6", HOUSES, { store, now: now - 31 * DAY });
+    await kept.write("near", "7-8", HOUSES, { store, now: now - 31 * DAY });
+    assert.equal(store.entries.size, 4, "writes of the same day keep each other");
+    await use(store, now - 2 * DAY);
+    assert.equal(store.entries.size, 4, `${name}: 29 days old is kept`);
+    await use(store, now);
+    assert.equal(store.entries.size, 0, name);
+  }
+  assert.equal(await kept.holds({ store: storage() }), false);
+});
+
+// No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
+test("the start screen says under the address box how long looked-up houses are kept", LIMIT, () => {
+  const html = startView(createState());
+  const said = /Looked-up houses are kept in this browser for 30 days, and "Start over" forgets them\./;
+  assert.match(html.replace(/<[^>]*>/g, " "), said);
+  assert.ok(html.indexOf('id="q"') < html.search(said) && html.search(said) < html.indexOf('id="key-line"'));
 });
