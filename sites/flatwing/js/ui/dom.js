@@ -561,7 +561,9 @@ async function sendAll() {
   }
   // Who each flat's bird flies to (views/all.js). The birds are only drawn: the calls start at once.
   const to = Object.fromEntries(state.flats.map((f) => [f.id, cards.find((c) => c.refs.includes(f.ref))]));
-  update(onAll(state, { sending: cards.map((c) => c.domain), flight: { at: Date.now(), to, back: {} } }));
+  // "Nothing was sent." is no longer true from here on.
+  const notes = state.all.notes.filter((note) => !note.endsWith("Nothing was sent."));
+  update(onAll(state, { notes, sending: cards.map((c) => c.domain), flight: { at: Date.now(), to, back: {} } }));
   reveal(".all3", { block: "nearest" });
   await Promise.all(cards.map(async (card) => {
     const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });

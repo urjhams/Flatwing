@@ -171,3 +171,26 @@ test("flat numbers in the consent card and the rows do not break across lines", 
   reply.release();
   await soon();
 });
+
+// BH-014, BH-015
+for (const [how, before] of [
+  ["Do not send", async (page) => page.click("all-decline", "weber.example")],
+  ["a changed card", async (page) => {
+    await page.click("remove", "marzahn");
+    await page.click("list");
+    await page.click("all-send");
+  }],
+]) {
+  test(`after ${how}, "Nothing was sent." is gone once the button sends`, LIMIT, async (t) => {
+    const reply = held();
+    const page = await asksPets(t, { owners: TWO, ask: ({ domain }) => reply.reply.then(() => UNITS[domain]) });
+    await before(page);
+    assert.match(page.shown(), /Nothing was sent\./, "premise");
+    await page.click("all-send");
+    assert.match(page.shown(), /Being asked/, "premise: it sends");
+    assert.doesNotMatch(page.shown(), /Nothing was sent/);
+    reply.release();
+    await soon();
+    assert.doesNotMatch(page.shown(), /Nothing was sent/);
+  });
+}
