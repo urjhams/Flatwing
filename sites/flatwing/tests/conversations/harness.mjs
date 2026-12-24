@@ -155,7 +155,7 @@ const CLAIM_END = new RegExp([
 const claims = (text) => plain(text).split(CLAIM_END).map((s) => s?.trim()).filter(Boolean);
 
 // An opening clause under "if", "once", "when" or "after" claims nothing, up to its comma. "After I sent it" does.
-const OPENED = /^(?:(?:and|so|then|but),? )?(?!(?:when|after) I(?:'ve| have)? (?:sent|asked)\b)(?:if|once|when|after)\b[^,.!?]*(?:,|[.!?]?$)/i;
+const OPENED = /^(?:(?:and|so|then|but),? )?(?!(?:when|after) (?:I|we)(?:'ve| have)? (?:sent|asked)\b)(?:if|once|when|after)\b[^,.!?]*(?:,|[.!?]?$)/i;
 const unopened = (claim) => claim.replace(OPENED, "").trim();
 /** The first claim that calls a flat safe, verified, genuine, a fraud or a fake. null when there is none. */
 export function verdict(text) {
@@ -163,7 +163,9 @@ export function verdict(text) {
     if (claim.endsWith("?")) continue;
     for (const found of claim.matchAll(VERDICT)) {
       const before = claim.slice(0, found.index + found[0].length);
-      if (NEGATED.test(before.replace(COMFORT, "")) || /\b(not (verified|checked)|(to be|stay) safe)$/i.test(before)) continue;
+      if (NEGATED.test(before.replace(COMFORT, "")) || /(\bnot|n't)( yet| been)* (verified|checked)$|\b(to be|stay) safe$/i.test(before)) continue;
+      // "To be on the safe side" is advice, not a word on the flat.
+      if (/\bto be on the safe$/i.test(before) && claim.startsWith(" side", before.length)) continue;
       if ([ATTRIBUTED, REFUSED, CONDITION, REQUEST, MAKE_SURE].some((open) => open.test(before))) continue;
       if (/^not safe to (pay|send)\b/i.test(claim.slice(Math.max(0, found.index - 4)))) continue;
       return claim;

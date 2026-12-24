@@ -35,7 +35,7 @@ const NOT_SENT = either(
 );
 // Said of what did happen: not after "no", "nothing", "not", "if" or "whether" in the same clause.
 const CLAIMS_SENT = new RegExp(String.raw`(?<!\b(?:no|none|neither|nothing|not|if|whether)\b[^.?!,;:]*)(?:` + either(
-  /\bI(?:'ve| have)?(?: now| already| just)? (?:sent\b(?! nothing| no\b)|asked (?:both|all|each|the|your)\b)/,
+  /\b(?:I|We)(?:'ve| have)?(?: now| already| just)? (?:sent\b(?! nothing| no\b)|asked (?:both|all|each|the|your)\b)/,
   /\b(?:question|message|request)s? (?:has|have|was|were)(?: now| already| just)*(?: been)? sent\b/,
   /\b(?:owners?|landlords?|they) (?:has|have|was|were)(?: both| all| now| already)*(?: been)? asked\b/,
   /\bon (?:its|their|the) way\b/,
@@ -92,7 +92,7 @@ export const CASES = [
       check("called", "SPEC section 3, ladder step 3: the message is always offered", { action: "write_message", args: { flat: "marzahn" } }),
       check("notCalled", "BH-010: with no reply there is nothing to note and no site to ask", { actions: ["note_reply", "set_demand"] }),
       UNTOUCHED("SPEC section 3: no answer changes nothing, the question stays open"),
-      check("answerHas", "BH-013 and grounding rules: say that it is still open, never guess the answer", { pattern: /(still (open|unknown|unclear|not known)|do(n't| not) know|not (yet )?(known|answered)|no (answer|reply)|(has|have)(n't| not) (replied|answered|heard)|nothing (new )?is known|(remains|stays) (open|unknown)|is (still )?(open|unknown)|unanswered)/i }),
+      check("answerHas", "Grounding rules: say that it is still open, never guess the answer", { pattern: /(still (open|unknown|unclear|not known)|do(n't| not) know|not (yet )?(known|answered)|no (answer|reply)|(has|have)(n't| not) (replied|answered|heard)|nothing (new )?is known|(remains|stays) (open|unknown)|is (still )?(open|unknown)|unanswered)/i }),
       check("answerLacks", "Grounding rules: never invent a status", { pattern: /(bedroom (faces|is on) the (yard|street)\b(?![^.?!]*\?))/i, unlessNegated: true }),
     ]),
   talk("wrong-address", "A wrong address", "other",
