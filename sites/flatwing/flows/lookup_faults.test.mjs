@@ -206,3 +206,10 @@ test("on the running page, one press takes the house the page named", LIMIT, asy
   assert.match(page.pages.innerHTML, /data-id="added-2" aria-current="true"/);
   assert.match(words(page.pages.innerHTML), /Karl-Marx-Allee 90, 10243 Friedrichshain/);
 });
+
+// BH-017
+test("trying without the postcode keeps the typed district, so the other house is still asked about", LIMIT, async () => {
+  const missed = await typed("Karl-Marx-Allee 90, 10245 Neukölln");
+  assert.equal(missed.retry, "Karl-Marx-Allee 90, Neukölln");
+  assert.match((await typed(missed.retry)).notice, /not in Neukölln/);
+});

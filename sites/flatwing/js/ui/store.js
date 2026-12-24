@@ -303,7 +303,8 @@ export function found(state, flatId, matches) {
   if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: refusal(read, NO_ADDRESS) });
   const [, retry, plz] = /^(.*), (1\d{4})$/.exec(flat.query ?? "") ?? [];
   const why = plz ? `The city's register does not know this address with the postcode ${plz}. Check the street and the number, or try it without the postcode.` : NO_ADDRESS;
-  return looked(state, { ...without(state, flatId), waiting: null, notice: refusal(read, why), retry: retry ?? null });
+  // Without the postcode, a typed district still counts.
+  return looked(state, { ...without(state, flatId), waiting: null, notice: refusal(read, why), retry: retry ? [retry, flat.district].filter(Boolean).join(", ") : null });
 }
 
 /**
