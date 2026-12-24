@@ -1,0 +1,115 @@
+// Fix round 1 on the weak points: what the five lenses found on pull request 8. The document, the list of owners,
+// the register and the partners are stand-ins: no browser and no network.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { partners } from "../js/ui/partners.js";
+import { allView } from "../js/ui/views/all.js";
+import { cityPanel } from "../js/ui/views/city.js";
+import { signRow } from "../js/ui/views/signs.js";
+import * as store from "../js/ui/store.js";
+import { HOMES, neighbours } from "../js/world/houses.js";
+
+const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a1", str_name: "Turmstraße", hnr: 21, plz: "10559", ort_name: "Mitte", plr_nr: "01100101" } };
+
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const buttons = (html) => [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map(([, attrs, inside]) => ({
+  text: words(inside),
+  data: Object.fromEntries([...attrs.matchAll(/data-([a-z]+)="([^"]*)"/g)].map(([, k, v]) => [k, v])),
+  tile: /class="(?:[^"]*\s)?tile(?:\s[^"]*)?"/.test(attrs),
+  row: /class="(?:[^"]*\s)?flat(?:\s[^"]*)?"/.test(attrs),
+}));
+const soon = async () => {
+  for (let i = 0; i < 40; i++) await new Promise((done) => setImmediate(done));
+};
+
+// A second company for the test only: the Marzahn sample names Frau Weber.
+const TWO = [...OWNERS, { name: "Frau Weber", domain: "weber.example", source: "demo company", date: "2026-12-23", agent: true, demo: true }];
+const UNITS = { "lindenhof.example": [{ ref: "WS-101", known: true, pets: "yes", as_of: "2026-12-22" }, { ref: "WS-102", known: true, pets: "yes", as_of: "2026-12-22" }], "weber.example": [{ ref: "WS-103", known: true, pets: "no", as_of: "2026-12-22" }] };
+const amber = (html) => [...html.matchAll(/<button\b[^>]*class="big a"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => words(m[1]));
+const lanes = (html) => Object.fromEntries([...html.matchAll(/<section class="lane([^"]*)" data-flat="([^"]+)"([^>]*)>([\s\S]*?)<\/section>/g)]
+  .map(([, classes, id, attrs, inside]) => [id, { classes: classes.split(" ").filter(Boolean), attrs, inside, text: words(inside) }]));
+const ms = (lane, name) => Number(new RegExp(`--${name}:(-?\\d+)ms`).exec(lane.attrs)?.[1] ?? NaN);
+/** A wait that ends: a promise that never settles fails the test, it does not hang it. */
+const within = (promise) => {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("waited too long")), 2000)))]).finally(() => clearTimeout(timer));
+};
+
+let visits = 0;
+async function visit(t, { ask = ({ domain }) => UNITS[domain], owners = OWNERS } = {}) {
+  const element = () => ({ innerHTML: "", textContent: "", value: "", classList: { add() {}, remove() {}, toggle() {} }, focus() {}, querySelector: () => null });
+  const elements = {};
+  const get = (id) => (elements[id] ||= element());
+  const meta = { content: "" };
+  const listeners = {};
+  const sent = [];
+  const document = { body: { className: "" }, getElementById: get, querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const navigator = { clipboard: { writeText: async () => {}, readText: async () => "" } };
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? owners : { features: [HOUSE] }) });
+  for (const [name, value] of Object.entries({ document, navigator, fetch })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  const real = { ...partners };
+  t.after(() => Object.assign(partners, real));
+  partners.ask = async (request) => {
+    sent.push(["ask", request.refs]);
+    return within(Promise.resolve(ask(request)));
+  };
+  await import(`../js/ui/dom.js?weak4=${++visits}`);
+
+  const page = {
+    sent,
+    get,
+    html: () => get("pages").innerHTML,
+    shown: () => words(get("pages").innerHTML),
+    async click(data) {
+      listeners.click({ target: { closest: () => ({ dataset: data }) } });
+      await soon();
+    },
+    /** Press a button by the words on it, as the script names it. */
+    async press(label) {
+      const button = buttons(page.html()).find((b) => !b.tile && b.text === label);
+      assert.ok(button, `a button "${label}": ${page.shown()}`);
+      await page.click(button.data);
+    },
+    async submit(text) {
+      get("q").value = text;
+      await listeners.submit({ preventDefault() {} });
+      await soon();
+    },
+    order: () => buttons(page.html()).filter((b) => b.row).map((b) => b.data.id),
+  };
+  return page;
+}
+
+const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+const CARD = { domain: "lindenhof.example", name: "Lindenhof Homes", refs: ["WS-101"], sentence: "Flat WS-101: Are pets allowed?" };
+const SITE = /from the company's own site/;
+const held = () => {
+  let release;
+  const reply = new Promise((done) => (release = done));
+  return { ask: ({ domain }) => reply.then(() => UNITS[domain]), release: () => release() };
+};
+const press = (page, data) => page.click(data);
+const onList = async (t, more) => {
+  const page = await visit(t, more);
+  await press(page, { action: "list" });
+  await press(page, { action: "all", id: "pets" });
+  return page;
+};
+
+// BH-026, BH-009
+test("a flat answered before the press keeps its plain row: no way, no door and no bird above its answer", () => {
+  const got = { pets: { value: "yes", label: "from the company's own site", by: "Lindenhof Homes", date: "2026-12-22" } };
+  const flats = [{ id: "a", name: "A", ref: "WS-101" }, { id: "b", name: "B", ref: "WS-102", got }];
+  const rows = lanes(allView({ flats, all: { fact: "pets", fixed: true, cards: [], notes: [], sending: ["lindenhof.example"], flight: { at: Date.now(), to: { a: CARD }, back: {} } } }));
+  assert.ok(rows.a.classes.includes("flies"), "premise: the asked flat's bird flies");
+  assert.deepEqual(rows.b.classes, [], "no flight classes");
+  assert.doesNotMatch(rows.b.inside, /class="way"|<em>/);
+  assert.doesNotMatch(rows.b.text, /By message|you send it/);
+  assert.match(rows.b.text, /^B: .*from the company's own site, Lindenhof Homes/);
+});

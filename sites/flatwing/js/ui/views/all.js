@@ -74,7 +74,8 @@ function lane(state, flat) {
   const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) ? " Last place." : ""}</p>` : "";
   const answer = got ? `${line([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? line(got.note) : ""}${gone}` : "";
   // An answered flat's row is the answer itself, with its source. While its bird flies, the way stays above it.
-  if (got && !flown) return open(`<p><b>${esc(flat.name)}: ${esc(words(fact, got.value))}</b></p>${answer}`);
+  // A flat that was answered before the press has no bird: no way, no door and nothing that flies.
+  if (got && !flown?.to[flat.id]) return `<section class="lane${unknown ? " no" : ""}" data-flat="${flat.id}"><p><b>${esc(flat.name)}: ${esc(words(fact, got.value))}</b></p>${answer}</section>`;
   const door = to ?? flown?.to[flat.id];
   const [who, how] = door ? [door.name, "has an agent"] : ["By message", "you send it"];
   const head = `<b>${esc(flat.name)}</b><span class="way"><i>${WINGS(30)}</i></span><em>${esc(who)}<small>${how}</small></em>`;
