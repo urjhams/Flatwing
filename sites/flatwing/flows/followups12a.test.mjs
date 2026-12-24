@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { elsewhere, lookupAddress } from "../js/berlin.js";
-import { addText, createState } from "../js/ui/store.js";
+import { addText, createState, dropWaiting, failed, found, open, undo } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5000 };
 const listing = (...lines) => ["Schöne Wohnung", ...lines, "Kaltmiete: 700 €", "Wohnfläche: 60 m²", "Zimmer: 2"].join("\n");
@@ -39,4 +39,47 @@ test("a line that reads as an address outside Berlin is still refused, typed or 
     }
     assert.match((await lookupAddress(address, async () => ({ features: [] }))).reason, /Berlin only/, address);
   }
+});
+
+const ADDRESS = "Karl-Marx-Allee 90";
+const AT = { id: "k90", label: "Karl-Marx-Allee 90, 10243 Friedrichshain", district: "Friedrichshain", area: "021001", at: [393000, 5819000], lonLat: [13.44, 52.52] };
+const added = (state) => state.flats.filter((f) => !f.sample);
+/** Go, leave the start screen, come back, Go again. */
+const twice = () => {
+  const first = addText(createState(), ADDRESS);
+  const back = open(open(open(first, "marzahn"), "list"), null);
+  return { first, second: addText(dropWaiting(back), ADDRESS) };
+};
+
+// BH-004 (D-012)
+test("Go again for an address that is still looked up waits for the same flat: one flat", LIMIT, () => {
+  const { first, second } = twice();
+  assert.equal(added(second).length, 1);
+  assert.equal(second.waiting, first.waiting);
+  const state = found(second, second.waiting, [AT]);
+  assert.equal(added(state).length, 1);
+  assert.equal(state.at, first.waiting, "and it opens");
+  assert.equal(added(undo(state)).length, 0);
+});
+
+// BH-004 (D-012), BH-016
+test("a failed look-up of an address the visitor left, or waits for again, leaves no flat", LIMIT, () => {
+  const { first, second } = twice();
+  const left = open(addText(createState(), ADDRESS), "marzahn");
+  for (const state of [failed(second, first.waiting), failed(left, first.waiting)]) {
+    assert.equal(added(state).length, 0);
+    assert.equal(state.history.length, 0);
+  }
+  const there = failed(open(first, first.waiting), first.waiting);
+  assert.equal(added(there)[0]?.offline, true, "the flat that is open stays and says why");
+});
+
+// BH-004 (D-012), BH-017
+test("Go again for an address with two matches opens the question which one is meant", LIMIT, () => {
+  const first = addText(createState(), ADDRESS);
+  const two = found(open(first, "marzahn"), first.waiting, [AT, { ...AT, id: "k90b" }]);
+  const again = addText(open(two, null), ADDRESS);
+  assert.equal(added(again).length, 1);
+  assert.equal(again.at, first.waiting);
+  assert.equal(again.choices?.matches.length, 2);
 });
