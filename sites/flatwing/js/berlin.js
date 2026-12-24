@@ -41,7 +41,7 @@ const NOT_A_PLACE = /^(?:€|eur|m²|qm|kwh)/i;
 const A_COUNT = /(?<!\p{L})(?:\p{L}*(?:wohnungen|wohneinheiten|mitgliedern?|mieterinnen|haushalten?|mitarbeitenden?|quadratmetern?|kunden|bewohnern?|menschen)|(?:mietern?|einheiten|objekte|angebote|anzeigen|inserate|immobilien|häuser|flats|apartments|homes|members|tenants|residents|customers|units|listings)(?!\p{L}))/iu;
 // Without a postcode only a large city named last says that it is not Berlin.
 const LARGE_CITIES = "Hamburg|München|Köln|Frankfurt(?: am Main)?|Stuttgart|Düsseldorf|Leipzig|Dresden|Hannover|Nürnberg|Bremen|Potsdam";
-const OTHER_CITY = new RegExp(`,\\s*(?:${LARGE_CITIES})\\s*$`, "i");
+const OTHER_CITY = new RegExp(`,\\s*(?:${LARGE_CITIES})(?=(?:\\s*,\\s*(?:Germany|Deutschland))?\\s*$)`, "i");
 // The towns that are refused even after a number in Berlin's range: the large cities above, for a mistyped number, and
 // the municipality of Schönefeld with its parts, which has 12529 (from general knowledge: no list is in the repository).
 // Any other word there is left to the city's register.
@@ -61,10 +61,13 @@ export function elsewhere(text) {
   return OTHER_CITY.exec(text)?.[0].replace(/^,\s*/, "").trim() ?? null;
 }
 
+// What may follow street and number and says nothing more: Berlin, with a district or not, and the country.
+const BERLIN_AFTER = new RegExp(`(?:[,\\s]+(?:Berlin(?:[-\\s](?:${DISTRICTS.join("|")}))?|Germany|Deutschland))+\\s*$`, "i");
+
 /** Read "Turmstr. 21, 10559 Berlin" as {street, number, suffix, plz}, or null. */
 export function parseAddress(text) {
   const plz = /\b(1[0-4]\d{3})\b/.exec(text)?.[1] || null;
-  const line = text.trim().replace(/(str\.)(?=\d)/gi, "$1 ").replace(/[,\s]*\b(?:D-)?1[0-4]\d{3}\b.*$/s, "").replace(/[,\s]+Berlin\s*$/i, "");
+  const line = text.trim().replace(/(str\.)(?=\d)/gi, "$1 ").replace(/[,\s]*\b(?:D-)?1[0-4]\d{3}\b.*$/s, "").replace(BERLIN_AFTER, "");
   const m = /^(\p{L}.*?)\s+(\d{1,4})\s?([a-zA-Z])?$/su.exec(line);
   if (!m) return null;
   const street = m[1].replace(/(s)tr\.?$/iu, "$1traße").replace(/(s)tr\.(?=\s)/iu, "$1traße").replace(/(s)trasse/iu, "$1traße").replace(/\s+/g, " ").trim();

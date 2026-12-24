@@ -92,3 +92,22 @@ test("a site's sentence that only begins like a no does not agree with a card's 
   for (const words of ["No", "no.", "Nein", "No, sorry", "Nein, leider nicht.", "No cats", "No pets allowed.", "Keine Katzen", "Keine Haustiere erlaubt", "Cats are not allowed", "No, cats are not allowed."])
     assert.equal(said(words), null, words);
 });
+
+// BH-003
+test("a trailing Berlin, district of it or Germany after street and number is read over", () => {
+  const tails = [", Berlin", ", Berlin-Mitte", ", Berlin Mitte", ", Berlin, Germany", ", Berlin, Deutschland", " Berlin-Prenzlauer Berg", ", Germany", ", Deutschland", ", Berlin-Mitte, Deutschland"];
+  for (const tail of tails) {
+    const typed = `Turmstr. 21${tail}`, state = addText(createState(), typed);
+    assert.equal(state.notice, null, typed);
+    assert.equal(state.flats[3]?.query, "Turmstraße 21", typed);
+  }
+});
+
+// BH-003
+test("another city after street and number is still refused, also with the country behind it", () => {
+  for (const typed of ["Turmstr. 21, Hamburg", "Turmstr. 21, Hamburg, Germany", "Turmstr. 21, München, Deutschland"]) {
+    const state = addText(createState(), typed);
+    assert.match(state.notice ?? "", /Berlin only/, typed);
+    assert.equal(state.flats.length, 3, typed);
+  }
+});
