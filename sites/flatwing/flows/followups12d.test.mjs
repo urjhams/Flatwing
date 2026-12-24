@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { elsewhere, lookupAddress } from "../js/berlin.js";
-import { addText, createState } from "../js/ui/store.js";
+import { addText, createState, dropWaiting, open } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5000 };
 const NOWHERE = async () => ({ features: [] });
@@ -42,4 +42,42 @@ test("a Berlin district beside a Berlin address is read as Berlin", LIMIT, () =>
 // BH-017 (D-009)
 test("a listing with no address that says Mitte Januar refuses nothing and adds a flat", LIMIT, () => {
   taken(listing("Mitte Januar frei"));
+});
+
+// BH-017 (D-009)
+test("a postcode that Berlin follows is not refused, also with a mistyped number", LIMIT, async () => {
+  for (const address of ["Hauptstr. 3, 80331 Berlin", "Hauptstr. 3, 80331 Berlin-Mitte", "Hauptstr. 3, 80331, Berlin"]) {
+    assert.equal(elsewhere(address), null, address);
+    for (const text of [address, listing(address)]) assert.doesNotMatch(addText(createState(), text).notice ?? "", /Berlin only/, text);
+    assert.doesNotMatch((await lookupAddress(address, NOWHERE)).reason ?? "", /Berlin only/, address);
+  }
+});
+
+// BH-017 (D-009)
+test("a text that names Berlin and holds the flat's own address elsewhere is still refused", LIMIT, async () => {
+  for (const address of ["Hauptstraße 5, 14467 Potsdam bei Berlin", "Nahe Berlin: Hauptstraße 5, 14467 Potsdam"]) {
+    refused(address);
+    assert.match((await lookupAddress(address, NOWHERE)).reason, /Berlin only/, address);
+  }
+});
+
+// BH-017 (D-009)
+test("a typed office address elsewhere refuses nothing in a short text that names Berlin", LIMIT, () => {
+  const state = addText(createState(), "Wohnen in Berlin\nBüro: Hauptstr. 3, 80331 München");
+  assert.doesNotMatch(state.notice ?? "", /Berlin only/);
+});
+
+// BH-017 (D-009)
+test("a company's address elsewhere is not used, and refuses nothing, where only a district says Berlin", LIMIT, () => {
+  const flat = taken(listing("Wohnen in Neukölln", "Musterbau GmbH", "Hauptstr. 3", "80331 München"));
+  assert.equal(flat.query, undefined);
+});
+
+// BH-004 (D-012)
+test("Go again with a floor for an address that is still looked up gives that flat the floor", LIMIT, () => {
+  const first = addText(createState(), "Karl-Marx-Allee 90");
+  const again = addText(dropWaiting(open(open(first, "marzahn"), null)), "Karl-Marx-Allee 90, 3. OG");
+  const added = again.flats.filter((f) => !f.sample);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].fix?.floor, 3);
 });

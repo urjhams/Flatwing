@@ -175,7 +175,8 @@ function awayFrom(lines, at, typed) {
     return away;
   }
   // What was typed is read as one, for an address on two lines. A word about Berlin there does not speak for each line.
-  const whole = typed && elsewhere(lines.join("\n"));
+  const office = berlin && lines.some((l) => OFFICE.test(l)); // then each line speaks for itself, below
+  const whole = typed && !office && elsewhere(lines.join("\n"));
   if (whole) return whole;
   if (inBerlinToo) return null;
   for (const [i, line] of lines.entries()) {
