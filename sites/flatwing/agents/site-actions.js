@@ -12,8 +12,6 @@ import { page } from "./page_link.js";
 
 // An agent's name for a property, and the page's name for its tile.
 const PANELS = { night: "night", sun: "sun", rooms: "rooms", trip: "work", groceries: "food", kitas: "kids", safety: "safety", parks: "green", cost: "money" };
-// These two have no panel on the page. Only the 3D draws them, and it has a house for the samples only.
-const MAP_ONLY = ["parks", "cost"];
 const FACTS = ["genuine", "side", "pets", "heating", "floor", "viewings"];
 
 const no = (reason, more) => ({ ok: false, reason, ...more });
@@ -95,10 +93,14 @@ function comparison() {
   };
 }
 
+// A sample has its parks and costs. An added flat shows them once the page has a figure for it.
+const HAS = { parks: (f) => f.city?.parks?.value, cost: (f) => f.facts.monthly_eur };
+
 function showOnMap({ flat, property }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (!Object.hasOwn(PANELS, property)) return no(`This page can show: ${Object.keys(PANELS).join(", ")}.`);
-  if (MAP_ONLY.includes(property) && !flatOf(flat).sample) return no("Parks and costs are only drawn for the sample flats, in the 3D map.");
+  const target = flatOf(flat);
+  if (!target.sample && HAS[property] && !HAS[property](target)) return no(`The page has no figure for the ${property} of this flat yet.`);
   page.update(openPanel(open(page.get(), flat), PANELS[property]));
   return { ok: true, flat, property };
 }

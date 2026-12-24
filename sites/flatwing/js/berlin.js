@@ -216,9 +216,17 @@ const distance = (point, geometry) => Math.min(...rings(geometry).flatMap((r) =>
 const contains = ([x, y], geometry) => rings(geometry).some((r) => r.reduce((odd, [ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd; }, false));
 const far = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
 
-/** Quiet and loud side of the building at this address, in dB at night, as calculated by the city. */
+// The city calculates noise at the walls of homes. A house registered as something else (Oranienstraße 25 stands
+// as "Fabrik") can have none, so the nearest house with figures stands in, this far from the address at most.
+const NEXT_DOOR = 25;
+
+/**
+ * Quiet and loud side of the building at this address, in dB at night, as calculated by the city. `next`: the
+ * building at the address has no figure, so these are the walls of a house this many metres from the address.
+ */
 export function nightNoise(at, get) {
-  return figure(layer("ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic"), "2022", () => wallNoise(at, limited(get)));
+  return figure(layer("ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic"), "2022", () => wallNoise(at, limited(get)),
+    `the city calculated no night noise on the walls of this house or of one within ${NEXT_DOOR} m`);
 }
 
 async function wallNoise(at, get) {
@@ -226,11 +234,50 @@ async function wallNoise(at, get) {
   if (!buildings.length) return null;
   const homes = buildings.filter((b) => !NOT_A_HOME.test(b.properties.bezgfk || ""));
   if (!homes.length) return null;
-  const home = homes.map((b) => ({ b, d: contains(at, b.geometry) ? 0 : distance(at, b.geometry) })).sort((x, y) => x.d - y.d)[0].b;
+  const byDistance = homes.map((b) => ({ b, d: contains(at, b.geometry) ? 0 : distance(at, b.geometry) })).sort((x, y) => x.d - y.d);
   const points = (await get(url("ua_stratlaerm_2022:aa_fp_gesamt2022", near(at, 90), 2000))).features.map((f) => f.properties);
-  const mine = points.filter((p) => p.ges_n != null && distance([p.x, p.y], home.geometry) <= 1.6).map((p) => p.ges_n);
-  if (!mine.length) return null;
-  return { quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine)), points: mine.length };
+  const on = ({ geometry }) => points.filter((p) => p.ges_n != null && distance([p.x, p.y], geometry) <= 1.6).map((p) => p.ges_n);
+  let mine = on(byDistance[0].b), next = 0;
+  if (!mine.length) {
+    // Only a whole building stands in: the register gives a part of one no use (bezgfk).
+    const other = byDistance.find(({ b, d }) => d <= NEXT_DOOR && b.properties.bezgfk && on(b).length);
+    if (!other) return null;
+    [mine, next] = [on(other.b), Math.round(other.d)];
+  }
+  return { quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine)), points: mine.length, ...(next && { next }) };
+}
+
+// A green space smaller than this is a strip beside a street, not a park to walk to.
+const PARK_M2 = 3000;
+const PARK_REACH = 1000;
+const GREEN = "gruenanlagen:gruenanlagen";
+
+/** The nearest public green spaces, to their nearest edge in a straight line. The layer has no date of its own. */
+export function parks(at, get) {
+  const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  return figure(`${layer(GREEN)}, date it was read`, read, async () => {
+    const { features } = await limited(get)(url(GREEN, near(at, PARK_REACH), 1000));
+    const found = features.filter((f) => f.properties.katasterfl >= PARK_M2)
+      .map(({ properties: p, geometry }) => ({ name: (p.namenr ?? "").replace(/,\s*Grünanl\.?$/, "").trim() || "Green space", metres: contains(at, geometry) ? 0 : Math.round(distance(at, geometry)) }))
+      .sort((a, b) => a.metres - b.metres)
+      .filter((park, i, all) => all.findIndex((other) => other.name === park.name) === i);
+    return found.length ? found.slice(0, 3) : null;
+  }, `no green space of 3,000 m² or more within 1 km in the city's list`);
+}
+
+const SHOPS = "© OpenStreetMap contributors (ODbL), supermarkets and grocery shops in Berlin";
+
+/** The nearest shops in a straight line. `load` gives the baked file (scripts/bake_shops.mjs), with its date. */
+export async function shops(at, load) {
+  try {
+    const baked = await limited(load)();
+    const value = baked.shops.map(([name, kind, east, north]) => ({ name: name || (kind === "grocery" ? "Grocery shop" : "Supermarket"), metres: far(at, [east, north]) }))
+      .sort((a, b) => a.metres - b.metres).slice(0, 4);
+    if (!value.length) throw new Error("empty");
+    return { value, source: SHOPS, date: baked.date };
+  } catch {
+    return { value: null, source: SHOPS, reason: "the list of shops could not be read" };
+  }
 }
 
 export function kitas(at, get) {

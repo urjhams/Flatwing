@@ -178,5 +178,5 @@ test("leaving the start screen or removing the flat ends the wait", () => {
 
 test("sun and shops of an added address say why they are empty", () => {
   const state = learned(found(addText(createState(), "Karl-Marx-Allee 90"), "added-1", [MATCH]), "added-1", {}, false);
-  for (const [panel, why] of [["sun", /No figure: Flatwing does not work out the sun for an added address yet\./], ["food", /No figure: Flatwing has no shop source for an added address yet\./]]) assert.match(words(flatView({ ...state, panel })), why, panel);
+  for (const [panel, why] of [["sun", /No figure yet\. Nothing here is guessed\./], ["food", /No figure yet\. Nothing here is guessed\./]]) assert.match(words(flatView({ ...state, panel })), why, panel);
 });

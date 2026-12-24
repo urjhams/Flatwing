@@ -45,6 +45,12 @@ const figure = (ask, source, date = null) => ask.then(
   (r) => (r && typeof r === "object" && "source" in r ? r : { value: r, source, date }),
   () => ({ value: null, source, reason: "the source could not be read" }),
 );
+// The shops of Berlin, baked once from OpenStreetMap. Read when an added address first needs them.
+let baked;
+const bakedShops = () => (baked ??= get(new URL("../../data/baked/shops.json", import.meta.url)).catch((error) => {
+  baked = undefined; // read again next time
+  throw error;
+}));
 const city = {
   findAddress: (text) => berlin.findAddress(text, get),
   addressAt: (lat, lon) => berlin.addressAt(lat, lon, get),
@@ -56,6 +62,8 @@ const city = {
     school: figure(berlin.primarySchool(a.at, get), "Berlin school catchment 2026/27", "2026/27"),
     commute: figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
     ...(berlin.crime ? { crime: berlin.crime(a.area, get) } : {}),
+    shops: berlin.shops(a.at, bakedShops),
+    parks: berlin.parks(a.at, get),
     heat: berlin.buildingPassport(a.at, get).then((passport) => passport.heat),
   }),
 };

@@ -58,15 +58,15 @@ test("Add plan promises 3D for an added flat that stands in 3D, and only then", 
 test("each empty tile of an added address gives one clear reason in its panel, once", () => {
   const match = { id: "a1", label: "Turmstraße 21, 10559 Mitte", at: [389000, 5820000] };
   const state = learned(found(addText(createState(), "Turmstraße 21, 10559 Berlin"), "added-1", [match]), "added-1", {}, false);
-  for (const [id, why] of Object.entries({
-    sun: "Flatwing does not work out the sun for an added address yet.",
-    food: "Flatwing has no shop source for an added address yet.",
-    green: "Flatwing has no park source for an added address yet.",
-    money: "it needs a warm rent, or the cold rent, the size and the heating, from a listing.",
+  for (const [id, sentence] of Object.entries({
+    sun: "No figure yet. Nothing here is guessed.",
+    food: "No figure yet. Nothing here is guessed.",
+    green: "No figure yet. Nothing here is guessed.",
+    money: "No figure: it needs a warm rent, or the cold rent, the size and the heating, from a listing.",
   })) {
     const html = flatView(openPanel(state, id));
     const panel = html.slice(html.indexOf('<div class="pan">'), html.indexOf("<h3>What the city knows"));
-    assert.equal(words(panel.slice(panel.indexOf("</header>"))), `No figure: ${why}`, id);
+    assert.equal(words(panel.slice(panel.indexOf("</header>"))), sentence, id);
     assert.match(tile(html, id), /^no figure /, id);
   }
 });
