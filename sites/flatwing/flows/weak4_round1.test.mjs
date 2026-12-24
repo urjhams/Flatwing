@@ -191,3 +191,11 @@ test("the flat map of a sample holds every house it draws, so none is cut", asyn
     }
   }
 });
+
+// BH-005
+test("the panel is Kitas and school: the school first, then the Kitas nearest first", () => {
+  const state = store.openPanel(store.open(store.createState(), "kreuzberg"), "kids");
+  const html = cityPanel(state.flats.find((f) => f.id === "kreuzberg"), "kids");
+  assert.match(html, /<b>Kitas and school<\/b>/);
+  assert.deepEqual([...html.matchAll(/<div><span>([^<]*)<small>/g)].map((m) => m[1]), ["Hunsrück-Grundschule", "Schokokids", "AWO Wassertropfen", "KOTTI e.V."]);
+});

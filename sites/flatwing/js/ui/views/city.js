@@ -166,7 +166,7 @@ function tripLine(flat, figure) {
 }
 
 /**
- * The school and the three nearest Kitas of a sample, the nearest first (sample_places.js: the names and places; an
+ * The school of a sample, then its three nearest Kitas, the nearest first (sample_places.js: the names and places; an
  * added address gets no names from the city, so it keeps the count).
  */
 function kids(flat, city) {
@@ -177,7 +177,7 @@ function kids(flat, city) {
   }
   const near = places.kitas.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${count} places` }))
     .sort((a, b) => a.metres - b.metres).slice(0, 3);
-  const rows = [...near, { name: places.school[0], metres: school.value.metres, under: "Primary school of this address" }].sort((a, b) => a.metres - b.metres)
+  const rows = [{ name: places.school[0], metres: school.value.metres, under: "Primary school of this address" }, ...near]
     .map((r) => `<div><span>${esc(r.name)}<small>${r.under}</small></span><b>${r.metres} m</b></div>`).join("");
   const count = `${kitas.value} ${kitas.value === 1 ? "Kita" : "Kitas"} within 500 m. Places are all places, not free ones.`;
   return `<div class="near">${rows}</div><small class="src">${count} ${esc(kitas.source)}, ${esc(kitas.date)}. ${esc(school.source)}.</small>`;
@@ -233,7 +233,7 @@ export function cityPanel(flat, open) {
   const panel = TILES.find(([id]) => id === open && id !== "rooms");
   if (!panel) return "";
   const [, name, , , glyph, , , body] = panel;
-  return `<div class="pan"><header>${icon(glyph)}<b>${name}</b><button class="x" data-action="open" data-id="${flat.id}" aria-label="Close">${CLOSE}</button></header>${body(cityOf(flat), flat)}</div>`;
+  return `<div class="pan"><header>${icon(glyph)}<b>${open === "kids" ? "Kitas and school" : name}</b><button class="x" data-action="open" data-id="${flat.id}" aria-label="Close">${CLOSE}</button></header>${body(cityOf(flat), flat)}</div>`;
 }
 
 /** The nine tiles. */

@@ -24,13 +24,13 @@ const table = async () => ({ ...TABLE });
 const rows = (html) => [...html.matchAll(/<div><span>([^<]*)<small>([^<]*)<\/small><\/span><b>(\d+) m<\/b><\/div>/g)].map((m) => [words(m[1]), m[2], +m[3]]);
 
 // BH-005
-test("the Kitas panel of a sample lists the school and the three nearest Kitas, nearest first", () => {
+test("the Kitas panel of a sample lists the school, then the three nearest Kitas, nearest first", () => {
   assert.deepEqual(rows(panel("kreuzberg", "kids")), [
-    ["Schokokids", "Kita, 23 places", 132], ["AWO Wassertropfen", "Kita, 54 places", 140], ["KOTTI e.V.", "Kita, 50 places", 140],
     ["Hunsrück-Grundschule", "Primary school of this address", 516],
+    ["Schokokids", "Kita, 23 places", 132], ["AWO Wassertropfen", "Kita, 54 places", 140], ["KOTTI e.V.", "Kita, 50 places", 140],
   ]);
   assert.deepEqual(rows(panel("karlshorst", "kids")).map((r) => [r[0], r[2]]), [["Richard-Wagner-Schule", 175], ["Am Carlsgarten", 180], ["Pepe Rakete", 313], ["Karlskids", 431]]);
-  assert.deepEqual(rows(panel("marzahn", "kids")).map((r) => [r[0], r[1]]), [["Katz und Maus", "Kita, 200 places"], ["Peter-Pan-Grundschule", "Primary school of this address"]]);
+  assert.deepEqual(rows(panel("marzahn", "kids")).map((r) => [r[0], r[1]]), [["Peter-Pan-Grundschule", "Primary school of this address"], ["Katz und Maus", "Kita, 200 places"]]);
 });
 
 // BH-003
