@@ -1,7 +1,8 @@
 // One question for all flats, on the list screen (BH-026, BH-031): the box, one consent card for each partner,
-// the answers as they come and a message for every other flat. The behaviour is in ../../../flows/ask_all.test.mjs.
+// one button that agrees to them, a bird for each flat, the answers as they come and a message for every other
+// flat. The behaviour is in ../../../flows/ask_all.test.mjs and ../../../flows/weak1_ask_all.test.mjs.
 import { write_message } from "../../message.js";
-import { messageNumber } from "../store.js";
+import { goesLast, messageNumber } from "../store.js";
 import { day, esc, WINGS } from "./html.js";
 import { QUESTIONS } from "./owner.js";
 
@@ -30,28 +31,60 @@ export function meant(typed) {
 const words = (fact, value) => QUESTIONS.find(([id]) => id === fact)?.[3][value] ?? (fact === "floor" ? `Floor ${value}` : value);
 
 function card({ domain, name, sentence }, sending) {
-  const buttons = sending === domain ? `<p role="status">Asking ${esc(name)}...</p>`
-    : `<button class="big" data-action="all-send" data-id="${esc(domain)}">Send it</button><button class="big q" data-action="all-decline" data-id="${esc(domain)}">Do not send</button>`;
-  return `<p><b>Ask ${esc(name)}?</b></p><p class="sent out">${esc(sentence)}</p>${buttons}`;
+  const leave = sending?.includes(domain) ? `<p role="status">Asking ${esc(name)}...</p>`
+    : `<button class="pill" data-action="all-decline" data-id="${esc(domain)}">Do not send</button>`;
+  return `<p><b>Ask ${esc(name)}?</b></p><p class="sent out">${esc(sentence)}</p>${leave}`;
 }
 
-/** One flat's row: its name, who is asked and how, and what happens to it (reference 12_ask_all, not animated). */
+const COUNTS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+/** The one main action, named for the number of flats in the list. */
+const askButton = (n) => `<button class="big a" data-action="all-send">${n === 1 ? "Ask one flat" : `Ask all ${COUNTS[n] ?? n}`}</button>`;
+
+// The birds (prototype/index.html, askAll): they leave one after another, and come home with the answers one by one.
+// Times in ms from the press.
+const LEAVE = 120, APART = 170, FLY = 1150, HOME_FROM = 1760, NEXT = 850;
+
+/**
+ * When a row's bird moves, counted from now so that a redraw goes on where the flight was. CSS does the moving,
+ * so nothing waits for it, and with reduced motion the birds stay and the answers are simply there.
+ */
+function flight({ at, to, back }, flats, flat, answered) {
+  const gone = Date.now() - at;
+  const times = { out: LEAVE + flats.indexOf(flat) * APART - gone };
+  if (answered) {
+    const door = to[flat.id]?.domain;
+    const before = flats.slice(0, flats.indexOf(flat)).filter((f) => to[f.id]?.domain === door).length;
+    times.back = Math.max((back[door] ?? at) - at, HOME_FROM, LEAVE + flats.indexOf(flat) * APART + FLY) + before * NEXT - gone;
+    times.home = times.back + NEXT;
+  }
+  const style = Object.entries(times).map(([name, ms]) => `--${name}:${Math.round(ms)}ms`).join(";");
+  return { classes: answered ? " flies lands" : " flies", style: ` style="${style}"` };
+}
+
+/** One flat's row: its name, who is asked and how, and what happens to it (reference 12_ask_all and 13_answers). */
 function lane(state, flat) {
-  const { fact, fixed, cards, sending } = state.all;
+  const { fact, fixed, cards, sending, flight: flown } = state.all;
   const to = cards.find((c) => c.refs.includes(flat.ref));
   // A flat whose number is on a card is still to be asked, also when it holds a claim.
   const got = fixed && !to ? flat.got?.[fact] : undefined;
   const unknown = flat.company?.knows === false;
-  const open = (rest) => `<section class="lane${unknown ? " no" : ""}" data-flat="${flat.id}">${rest}</section>`;
-  const line = (text) => `<div class="src" style="grid-column:1/-1">${esc(text)}</div>`;
-  const gone = unknown ? `<p>${esc(flat.company.name)} does not know this flat.</p>` : "";
-  // An answered flat's row is the answer itself, with its source.
-  if (got) return open(`<p><b>${esc(flat.name)}: ${esc(words(fact, got.value))}</b></p>${line([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? line(got.note) : ""}${gone}`);
-  const [who, how] = to ? [to.name, "has an agent"] : ["By message", "you send it"];
-  const why = !fixed ? "Sites answer only the offered questions." : !flat.ref ? "Its listing has no flat number, so no site can be asked." : "No answer from a site.";
-  const next = !to ? `${why} It gets a message to copy.`
-    : sending === to.domain ? `Being asked with flat number ${flat.ref}...` : `Asked at the company's site with flat number ${flat.ref}, once you agree.`;
-  return open(`<b>${esc(flat.name)}</b><span class="way"><i>${WINGS(30)}</i></span><em>${esc(who)}<small>${how}</small></em>${gone}${line(next)}`);
+  const air = flown ? flight(flown, state.flats, flat, !to && Boolean(got || unknown)) : { classes: "", style: "" };
+  const open = (rest) => `<section class="lane${unknown ? " no" : ""}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
+  const line = (text) => `<div class="src said" style="grid-column:1/-1">${esc(text)}</div>`;
+  const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) ? " Last place." : ""}</p>` : "";
+  const answer = got ? `${line([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? line(got.note) : ""}${gone}` : "";
+  // An answered flat's row is the answer itself, with its source. While its bird flies, the way stays above it.
+  if (got && !flown) return open(`<p><b>${esc(flat.name)}: ${esc(words(fact, got.value))}</b></p>${answer}`);
+  const door = to ?? flown?.to[flat.id];
+  const [who, how] = door ? [door.name, "has an agent"] : ["By message", "you send it"];
+  const head = `<b>${esc(flat.name)}</b><span class="way"><i>${WINGS(30)}</i></span><em>${esc(who)}<small>${how}</small></em>`;
+  if (got) return open(`${head}<p class="said"><b><span class="vh">${esc(flat.name)}: </span>${esc(words(fact, got.value))}</b></p>${answer}`);
+  if (unknown && !to) return open(`${head}${gone}`);
+  const why = !fixed ? "Sites answer only the offered questions." : !flat.ref ? "Its listing has no flat number, so no site can be asked." : flown && !door ? "" : "No answer from a site.";
+  const message = flown ? "A message to copy is ready below." : "It gets a message to copy.";
+  const next = !to ? [why, message].filter(Boolean).join(" ")
+    : sending?.includes(to.domain) ? `Being asked with flat number ${flat.ref}...` : `Asked at the company's site with flat number ${flat.ref}, once you agree.`;
+  return open(`${head}${gone}${line(next)}`);
 }
 
 /** How many flats are asked where, once the visitor agrees: one consent for each company stays. */
@@ -76,7 +109,10 @@ function result(state) {
   });
   const waiting = cards.length ? `<p class="src">Only the flat numbers and the question are sent. Your budget, your other flats and which one is first stay here.</p>` : "";
   const rows = `<div class="all3">${state.flats.map((flat) => lane(state, flat)).join("")}</div>`;
-  return `${notes.map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${rows}${asking(cards, state.flats, messages.length)}${waiting}${cards.map((c) => card(c, sending)).join("")}${messages.join("")}`;
+  // Who is asked what stands above the button that agrees to it, and each company can still be left out.
+  const consent = `${cards.map((c) => card(c, sending)).join("")}${waiting}`;
+  const agree = cards.length && !sending?.length ? askButton(state.flats.length) : "";
+  return `${notes.map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${asking(cards, state.flats, messages.length)}${agree}${messages.join("")}`;
 }
 
 export const allView = (state) => `<div class="lead"><h2>One question for all flats</h2></div>

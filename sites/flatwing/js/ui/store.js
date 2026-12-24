@@ -344,7 +344,8 @@ export const listingNumber = (state, flatId, adNumber) => stepFlat(state, flatId
 // The registration guide after the choice (views/after.js).
 export const onAfter = (state, after) => show(state, { notice: state.notice, after });
 
-// One question for all flats. state.all: { id, fact, fixed, cards, notes, sending } (views/all.js).
+// One question for all flats. state.all: { id, fact, fixed, cards, notes, sending, flight } (views/all.js).
+// sending: the domains still asked. flight: { at, to, back }, what the birds are drawn from.
 export const onAll = (state, changes) => show(state, { notice: state.notice, all: { ...state.all, ...changes } });
 
 /** What one partner said about its flats, as one step that Undo can take back. */

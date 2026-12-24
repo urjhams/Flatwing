@@ -496,31 +496,45 @@ async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim()) {
   const id = ++questionsAsked;
   const asked = round;
   const { cards } = known ? await forAll(fact) : { cards: [] };
-  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null }));
+  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null }));
 }
 
-async function sendOne(domain) {
+/** The one press that agrees to every card shown: one call for each partner, each answer as it comes. */
+async function sendAll() {
   if (sending) return say("A question is still on its way.");
-  const { id, fact, cards } = state.all;
-  const card = cards.find((c) => c.domain === domain);
-  if (!card) return;
-  const others = () => state.all.cards.filter((c) => c.domain !== domain);
+  const { id, fact } = state.all;
+  if (!state.all.cards.length) return;
   const asked = round;
   sending = true;
-  const now = (await forAll(fact)).cards.find((c) => c.domain === domain);
-  if (asked !== round) return void (sending = false);
-  if (JSON.stringify(now) !== JSON.stringify(card)) {
-    // BH-015: the card would read differently now, so it is shown again before anything is sent.
+  const now = (await forAll(fact)).cards;
+  if (asked !== round || state.all.id !== id) return void (sending = false);
+  const { cards } = state.all;
+  const fresh = (card) => now.find((c) => c.domain === card.domain);
+  if (cards.some((card) => JSON.stringify(fresh(card)) !== JSON.stringify(card))) {
+    // BH-015: a card would read differently now, so it is shown again before anything is sent.
     sending = false;
-    return update(onAll(state, { cards: state.all.cards.flatMap((c) => (c !== card ? [c] : now ? [now] : [])), notes: ["Something changed since you read the card. Nothing was sent."] }));
+    return update(onAll(state, { cards: cards.flatMap((card) => fresh(card) ?? []), notes: ["Something changed since you read the card. Nothing was sent."] }));
   }
-  update(onAll(state, { sending: domain }));
-  const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });
+  // Who each flat's bird flies to (views/all.js). The birds are only drawn: the calls start at once.
+  const to = Object.fromEntries(state.flats.map((f) => [f.id, cards.find((c) => c.refs.includes(f.ref))]));
+  update(onAll(state, { sending: cards.map((c) => c.domain), flight: { at: Date.now(), to, back: {} } }));
+  reveal(".all3", { block: "nearest" });
+  await Promise.all(cards.map(async (card) => {
+    const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });
+    if (asked !== round) return;
+    const theirs = (said) => card.refs.includes(state.flats.find((f) => f.id === said.flat)?.ref);
+    update(partnerSaid(state, fact, answers.filter(theirs), companies));
+    if (state.all?.id !== id) return;
+    const { sending: waiting, cards: left, notes: said, flight } = state.all;
+    update(onAll(state, {
+      sending: waiting.filter((domain) => domain !== card.domain),
+      cards: left.filter((c) => c.domain !== card.domain),
+      notes: [...said, ...notes],
+      flight: { ...flight, back: { ...flight.back, [card.domain]: Date.now() } },
+    }));
+    reveal(".all3", { block: "nearest" });
+  }));
   sending = false;
-  if (asked !== round) return;
-  const theirs = (said) => card.refs.includes(state.flats.find((f) => f.id === said.flat)?.ref);
-  update(partnerSaid(state, fact, answers.filter(theirs), companies));
-  if (state.all?.id === id) update(onAll(state, { sending: null, cards: others(), notes: [...state.all.notes, ...notes] }));
 }
 
 async function copyMessage(ref, fact) {
@@ -668,7 +682,7 @@ document.addEventListener("click", (event) => {
   else if (action === "copy") copyMessage(messageNumber(openFlat()), state.card.fact);
   else if (action === "adno") typeNumber();
   else if (action === "all") askEveryFlat(id);
-  else if (action === "all-send") sendOne(id);
+  else if (action === "all-send") sendAll();
   else if (action === "all-decline") update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), notes: ["Nothing was sent."] }));
   else if (action === "all-copy") copyMessage(messageNumber(state.flats.find((f) => f.id === id)), state.all.fact);
   else if (action === "read") readReply();
