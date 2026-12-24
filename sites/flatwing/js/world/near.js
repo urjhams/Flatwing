@@ -18,6 +18,7 @@ export const SOURCE = "Berlin city register of buildings (ALKIS, field aog)";
 
 const GARAGE_OR_SHED = /garage|lager|schuppen|umform|carport/i;
 const PART = 50; // m²: a higher part of a building that is smaller is a staircase or a lift, not the house
+const TOWER = 1.5; // a part this many times as high as its building is a tower on it. A lower one is only a raised piece of the roof
 const WALL = 3; // metres: a shorter piece of wall says nothing about where the street is
 const SLICE = 40; // records in one step
 const BUDGET = 4; // ms of work at a time, as beside a moving picture (index.js)
@@ -122,7 +123,7 @@ async function answerFor(part, tile, centre, url, get, patience, since, usable =
  * Sorts an answer of the register in small steps for runSteps(). `found` gets
  *   floors   the most floors of a building that holds the address, for the listing check. Left out when none has a number
  *   outline  the outer rings of the buildings that hold the address, for the flat map
- *   ground   what houseFrom() needs: { centre, outline, floors, street, around: [{ outline, floors }] }, or null without floors
+ *   ground   the whole building, or the tower on it that holds the address (TOWER). What houseFrom() needs: { centre, outline, floors, street, around: [{ outline, floors }] }, or null without floors
  *            `holes` stands beside an `outline` that has courtyards: their rings
  *   around   the neighbours alone, for the flat map
  * and stays empty when no building holds the address. Left out of the neighbours: parts of buildings (the register
@@ -141,8 +142,10 @@ export function* sift(features, at, found) {
   for (let i = 0; i < features.length; i += SLICE) yield () => features.slice(i, i + SLICE).forEach(sort);
   yield () => {
     if (!homes.length) return;
-    // The whole building, or a part of it that stands higher, such as a tower: its outline goes with its own floors.
-    const [own] = homes.filter((b) => b.here && b.floors && (!b.part || Math.abs(areaOf(b.outline)) >= PART)).sort((a, b) => b.floors - a.floors || a.part - b.part);
+    // The whole building, or a tower on it: its outline goes with its own floors.
+    const here = homes.filter((b) => b.here && b.floors).sort((a, b) => b.floors - a.floors);
+    const whole = here.find((b) => !b.part), part = here.find((b) => b.part && Math.abs(areaOf(b.outline)) >= PART);
+    const own = part && (!whole || part.floors >= TOWER * whole.floors) ? part : whole;
     const floors = Math.max(...homes.map((b) => b.floors ?? 0));
     const around = near.filter((b) => b.outline !== own?.outline).map(({ part, ...b }) => b);
     Object.assign(found, { ...(floors && { floors }), outline: homes.map((b) => b.outline), around, ground: null });
