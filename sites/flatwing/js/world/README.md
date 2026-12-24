@@ -63,6 +63,7 @@ Nothing was tuned again. The tests compare our numbers with what the prototype's
 | Camera, flights, timings, drag and zoom | `prototype/app.js`: shot, go, fly, look; `prototype/world.js`: draw |
 | Pins, reach, sun path, names | `prototype/app.js`: showOnMap, solar, names |
 | Kreuzberg flat and its furniture | `prototype/plans.json`, `prototype/app.js`: FURN |
+| Marzahn flat (the plan `p2.jpg`) and its furniture, in `js/marzahn_flat.js`; the page gives it to `setFlat` with its `things` | `prototype/plans.json`: p2, `prototype/app.js`: FURN.p2 |
 
 New numbers: the amber of the floor sign (`#ffb52e` with edges `#9a6200`, both from the prototype's page), 8 ms of building per frame before the first picture and 4 ms after it, 3 s of patience with the graphics card.
 
@@ -104,7 +105,6 @@ Tests: `node --test "sites/flatwing/js/world/tests/*.test.mjs"`, after the same 
 ## Not ported
 
 - The bird that flies through the haze, the sheet, the panels, the sound of the noise and the choice of which names fit: they belong to the page.
-- The furniture for the sample plan `p2.jpg` in Marzahn. Its rooms stand there without furniture. `setFlat` takes `things`.
 - Growing houses: the ring that runs outward from the flat is in the shader (`wave`), but like in the prototype nothing starts it.
 
 ## Limits
