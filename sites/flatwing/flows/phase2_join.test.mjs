@@ -4,6 +4,7 @@
 // The page, the register and the 3D are stand-ins: no browser and no network.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { page as link } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
@@ -289,4 +290,14 @@ test("an added flat whose plan stands in 3D says walk in, one without 3D says th
   const state = { ...takePlan(add(createState(), SUNNY), "added-1", structuredClone(KREUZBERG_FLAT)), at: "added-1" };
   assert.match(tile(flatView({ ...state, no3d: null }), "rooms"), /^4 rooms walk in$/);
   assert.match(tile(flatView({ ...state, no3d: "webgl" }), "rooms"), /^4 rooms in the plan$/);
+});
+
+/* What the look in a browser showed */
+
+// BH-022
+test("All flats stands clear of the first tab, and no tab shows to the left of it when the row is scrolled", () => {
+  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+  // The browser counts a sticky place from inside the row's padding of 16px: any more would push it over the first tab.
+  assert.match(css, /\.tabs \.all\{[^}]*position:sticky;left:0;/);
+  assert.match(css, /\.tabs \.all::before\{content:"";position:absolute;z-index:-1;left:-16px;[^}]*var\(--sheet\)/);
 });
