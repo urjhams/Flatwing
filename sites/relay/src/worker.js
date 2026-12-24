@@ -3,7 +3,7 @@
 // is one plain sentence as text/plain, which the chat shows as written. The browser's Authorization header
 // is never read, and nothing of a request is logged.
 
-import { overLimit, reserve, settle, usedNeurons, worstNeurons } from './limits.js';
+import { countCall, reserve, settle, usedNeurons, worstNeurons } from './limits.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answers for
 const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
@@ -122,18 +122,20 @@ async function chat(request, env, ctx) {
   const worst = worstNeurons(Math.max(read.bytes, sent), MAX_TOKENS);
 
   // A call that cannot be counted is not made.
-  let day;
+  let call;
+  let full;
   try {
-    if (await overLimit(request, env.DB)) return refuse(429, SAY.address);
-    day = await reserve(env.DB, worst);
+    call = await countCall(request, env.DB);
+    if (call === null) return refuse(429, SAY.address);
+    full = await reserve(env.DB, call, worst);
   } catch {
     return refuse(503, SAY.failed);
   }
-  if (day === null) return refuse(429, SAY.usedUp);
+  if (full) return refuse(429, full === 'address' ? SAY.address : SAY.usedUp);
 
   // Without a figure for what was used, the reservation stays: it only errs to the safe side.
   const correct = (used) => {
-    const done = settle(env.DB, day, worst, used).catch(() => {});
+    const done = settle(env.DB, call, worst, used).catch(() => {});
     ctx?.waitUntil(done);
   };
   try {

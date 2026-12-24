@@ -1,12 +1,14 @@
-// The limits of model calls per day (UTC): one per address and one for the whole relay. Per address the scheme of
-// the answer cards: of the caller only the address is used, kept as a hash with a salt of the day, never in clear.
-// The whole relay has a budget of neurons. A call first reserves its worst case and gives back what it did not use.
+// The limits of model calls per day (UTC): per address and for the whole relay. Per address the scheme of the
+// answer cards: of the caller only the address is used, kept as a hash with a salt of the day, never in clear.
+// Both have a budget of neurons. A call first reserves its worst case on both rows and gives back what it did not use.
 
 const PER_DAY = 60;
 export const CALLS_A_DAY = 240;
 // The free plan gives 10,000 neurons a day; the other 1,000 are a margin (spike/model/NOTES.md, "Neurons",
 // from https://developers.cloudflare.com/workers-ai/platform/pricing/).
 export const DAY_NEURONS = 9000;
+// What one address may take of the day: a tenth, so that one caller cannot use up the free assistant for all.
+export const ADDRESS_NEURONS = 900;
 // Gemma 4, neurons per million tokens (same source).
 export const INPUT_RATE = 9091;
 export const OUTPUT_RATE = 27273;
@@ -38,8 +40,9 @@ function caller(ip) {
   return Array.from({ length: 4 }, (_, i) => parseInt(groups[i] ?? '0', 16).toString(16)).join(':');
 }
 
-// Counts this call and says whether the address is over today's limit. Older days are deleted.
-export async function overLimit(request, db) {
+// Counts this call for its address. Returns the day and the key of the address, or null when it is over today's
+// limit of calls. Older days are deleted.
+export async function countCall(request, db) {
   const day = new Date().toISOString().slice(0, 10);
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
   const { meta } = await db.prepare('INSERT OR IGNORE INTO salts (day, salt) VALUES (?, ?)').bind(day, salt).run();
@@ -51,21 +54,32 @@ export async function overLimit(request, db) {
   const who = await sha256(today + caller(request.headers.get('CF-Connecting-IP') ?? ''));
   const count = await db.prepare('INSERT INTO hits (day, who, n) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1 RETURNING n')
     .bind(day, who).first('n');
-  return count > PER_DAY;
+  return count > PER_DAY ? null : { day, who };
 }
 
-// Counts this call for the whole relay and reserves its worst case. Returns the day of the reservation, or null
-// when the call does not fit today; then nothing is counted. One statement checks and adds, so calls at the same
-// moment cannot both slip through. Run it after overLimit, which deletes the older days.
-export async function reserve(db, worst) {
-  const day = new Date().toISOString().slice(0, 10);
-  await db.prepare('INSERT OR IGNORE INTO hits (day, who, n, neurons) VALUES (?, ?, 0, 0)').bind(day, EVERYBODY).run();
-  const counted = await db.prepare('UPDATE hits SET n = n + 1, neurons = neurons + ? WHERE day = ? AND who = ? AND n < ? AND neurons + ? <= ? RETURNING n')
-    .bind(worst, day, EVERYBODY, CALLS_A_DAY, worst, DAY_NEURONS).first('n');
-  return counted === null ? null : day;
+const give = (db, day, who, neurons) => db.prepare('UPDATE hits SET neurons = neurons + ? WHERE day = ? AND who = ?')
+  .bind(neurons, day, who).run();
+
+// Reserves the worst case of a counted call, for its address and for the whole relay. Returns null, or whose limit
+// it does not fit ('address' or 'everybody'); then nothing stays reserved. Each limit is checked and added in one
+// statement, so calls at the same moment cannot both slip through.
+export async function reserve(db, { day, who }, worst) {
+  const mine = await db.prepare('UPDATE hits SET neurons = neurons + ? WHERE day = ? AND who = ? AND neurons + ? <= ? RETURNING n')
+    .bind(worst, day, who, worst, ADDRESS_NEURONS).first('n');
+  if (mine === null) return 'address';
+  let counted = null;
+  try {
+    await db.prepare('INSERT OR IGNORE INTO hits (day, who, n, neurons) VALUES (?, ?, 0, 0)').bind(day, EVERYBODY).run();
+    counted = await db.prepare('UPDATE hits SET n = n + 1, neurons = neurons + ? WHERE day = ? AND who = ? AND n < ? AND neurons + ? <= ? RETURNING n')
+      .bind(worst, day, EVERYBODY, CALLS_A_DAY, worst, DAY_NEURONS).first('n');
+  } finally {
+    if (counted === null) await give(db, day, who, -worst);
+  }
+  return counted === null ? 'everybody' : null;
 }
 
-// Puts what a call really used in the place of its reservation, in the row of the day it was reserved.
-export async function settle(db, day, reserved, used) {
-  await db.prepare('UPDATE hits SET neurons = neurons + ? WHERE day = ? AND who = ?').bind(used - reserved, day, EVERYBODY).run();
+// Puts what a call really used in the place of its reservation, in both rows of the day it was reserved.
+export async function settle(db, { day, who }, reserved, used) {
+  await db.prepare('UPDATE hits SET neurons = neurons + ? WHERE day = ? AND who IN (?, ?)')
+    .bind(used - reserved, day, who, EVERYBODY).run();
 }

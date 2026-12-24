@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/worker.js';
-import { CALLS_A_DAY, DAY_NEURONS, INPUT_RATE, OUTPUT_RATE, TEMPLATE_TOKENS, EVERYBODY, worstNeurons } from '../src/limits.js';
+import { ADDRESS_NEURONS, CALLS_A_DAY, DAY_NEURONS, INPUT_RATE, OUTPUT_RATE, TEMPLATE_TOKENS, EVERYBODY, worstNeurons } from '../src/limits.js';
 
 const LIMIT = { timeout: 5000 };
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -76,8 +76,10 @@ async function refusal(response, status, sentence) {
 }
 
 async function useUp(e, ip, times = 60) {
-  for (let i = 0; i < times; i++) assert.equal((await ask(e, ip)).status, 200, `call ${i + 1}`);
+  for (let i = 0; i < times; i++) assert.equal((await run(e, ip)).status, 200, `call ${i + 1}`);
 }
+// Every call reports a use of 1 neuron, so that only the count of calls can stop an address.
+const cheap = () => env(d1(), undefined, [usage({ neurons: 1 })]);
 
 // One call, its answer read to the end and the work left for waitUntil done.
 async function run(e, ip = IP, body = bodyOf('Hello')) {
@@ -95,7 +97,7 @@ const clock = (t) => t.mock.timers.enable({ apis: ['Date'], now: NOW });
 
 test('the 61st call of a day from one address is 429 and does not reach Workers AI', LIMIT, async (t) => {
   clock(t);
-  const e = env();
+  const e = cheap();
   await useUp(e, IP);
   await refusal(await ask(e), 429, SAY.address);
   assert.equal(e.ran, 60);
@@ -104,7 +106,7 @@ test('the 61st call of a day from one address is 429 and does not reach Workers 
 
 test('the next UTC day passes again, and the old rows are gone', LIMIT, async (t) => {
   clock(t);
-  const e = env();
+  const e = cheap();
   await useUp(e, IP);
   t.mock.timers.setTime(Date.parse('2026-12-24T23:59:59Z'));
   await refusal(await ask(e), 429, SAY.address);
@@ -117,7 +119,7 @@ test('the next UTC day passes again, and the old rows are gone', LIMIT, async (t
 
 test('two IPv6 addresses of one /64 share a counter, the next /64 does not', LIMIT, async (t) => {
   clock(t);
-  const e = env();
+  const e = cheap();
   await useUp(e, '2001:db8:1:2::1');
   await refusal(await ask(e, '2001:0db8:0001:0002:ffff:ffff:ffff:ffff'), 429, SAY.address);
   assert.equal((await ask(e, '2001:db8:1:3::1')).status, 200);
@@ -125,7 +127,7 @@ test('two IPv6 addresses of one /64 share a counter, the next /64 does not', LIM
 
 test('IPv4 addresses written as IPv6 are counted one by one', LIMIT, async (t) => {
   clock(t);
-  const e = env();
+  const e = cheap();
   await useUp(e, '::ffff:203.0.113.77');
   assert.equal((await ask(e, '::ffff:198.51.100.23')).status, 200);
 });
@@ -309,7 +311,7 @@ test('the correction does not hold the answer open, and one that fails keeps the
   clock(t);
   for (const update of [() => new Promise(() => {}), async () => { throw new Error('D1_ERROR'); }]) {
     const DB = d1();
-    const slow = { ...DB, prepare: (query) => (/^UPDATE hits SET neurons/.test(query) ? { bind: () => ({ run: update }) } : DB.prepare(query)) };
+    const slow = { ...DB, prepare: (query) => (/who IN/.test(query) ? { bind: () => ({ run: update }) } : DB.prepare(query)) };
     const e = env(slow, undefined, [usage({ neurons: 1 })]);
     const waits = [];
     const response = await send(e, IP, sized(32_000), { waitUntil: (p) => waits.push(p) });
@@ -345,7 +347,7 @@ test('a message that is not text is refused before anything is reserved', LIMIT,
 
 test('calls over the limit of their address take nothing from the day of everybody', LIMIT, async (t) => {
   clock(t);
-  const e = env();
+  const e = cheap();
   await useUp(e, IP);
   for (let i = 0; i < 5; i++) await refusal(await ask(e), 429, SAY.address);
   assert.equal(dayRow(e).n, 60);
@@ -356,9 +358,68 @@ test('a database that fails only at the reservation of the whole day refuses the
   clock(t);
   const DB = d1();
   const e = env({ ...DB, prepare: (query) => {
-    if (/neurons/.test(query)) throw new Error('D1_ERROR');
+    if (/n < \?/.test(query)) throw new Error('D1_ERROR'); // only the whole relay's statement
     return DB.prepare(query);
   } });
   await refusal(await ask(e), 503, SAY.failed);
   assert.equal(e.ran, 0);
+  assert.equal(addressRows(e)[0].neurons, 0, 'nothing stays reserved for a call that was not made');
+});
+
+test('one address cannot reserve more than 900 neurons, with calls that fail, abort or report nothing', LIMIT, async (t) => {
+  clock(t);
+  assert.equal(ADDRESS_NEURONS, 900);
+  const e = env();
+  const answer = e.AI.run;
+  const failing = async () => { throw new Error('boom'); };
+  const fail = async (body) => { e.AI.run = failing; assert.equal((await send(e, IP, body)).status, 502); };
+  const abort = async (body) => { e.AI.run = answer; await (await send(e, IP, body)).body.cancel(); };
+  const silent = async (body) => { e.AI.run = answer; assert.equal((await run(e, IP, body)).status, 200); };
+  await fail(sized(32_000));
+  await abort(sized(32_000));
+  await refusal(await send(e, IP, sized(32_000)), 429, SAY.address); // 630 are reserved, 315 more do not fit
+  await silent(sized(16_000));
+  let small = 0;
+  for (e.AI.run = answer; small < 60; small++) {
+    const response = await send(e, IP, bodyOf('Hello'));
+    if (response.status !== 200) { await refusal(response, 429, SAY.address); break; }
+    await response.text();
+  }
+  assert.ok(small > 0 && small < 60, `${small} small calls passed`);
+  const [mine] = addressRows(e);
+  assert.ok(mine.neurons > 850 && mine.neurons <= 900, String(mine.neurons));
+  assert.equal(dayRow(e).neurons, mine.neurons, 'the whole relay holds no more than this address');
+  assert.equal((await run(e, IP2)).status, 200, 'another address still gets its answer');
+});
+
+test('an address reservation that just fits passes, one neuron more does not', LIMIT, async (t) => {
+  clock(t);
+  for (const [used, status] of [[900 - 315, 200], [900 - 314, 429]]) {
+    const e = env(d1(), undefined, [usage({ neurons: used })]);
+    await run(e);
+    assert.equal((await run(e, IP, sized(32_000))).status, status, String(used));
+  }
+});
+
+test('of calls of one address that arrive together only as many pass as fit its 900', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  const answers = await Promise.all([0, 1, 2, 3, 4].map(() => send(e, IP, sized(32_000))));
+  assert.deepEqual(answers.map((r) => r.status).sort(), [200, 200, 429, 429, 429]);
+  assert.equal(addressRows(e)[0].neurons, 630);
+});
+
+test('a reported use is corrected down on the address row and on the row of the whole relay', LIMIT, async (t) => {
+  clock(t);
+  const e = env(d1(), undefined, [usage({ neurons: 40 })]);
+  for (let i = 0; i < 5; i++) assert.equal((await run(e, IP, sized(32_000))).status, 200);
+  assert.deepEqual([addressRows(e)[0].neurons, dayRow(e).neurons], [200, 200]);
+});
+
+test('a call that the whole relay refuses leaves nothing reserved on the address', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  await dayAt(e, 9000);
+  await refusal(await ask(e), 429, SAY.usedUp);
+  assert.equal(addressRows(e)[0].neurons, 0);
 });
