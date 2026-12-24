@@ -125,7 +125,7 @@ test("the notice above the bottom box has a top edge, and what scrolls under it 
   assert.match(declared(WITH), /border-top:1px solid var\(--line\)/);
   const fade = declared(`${WITH}::before`);
   assert.match(fade, /bottom:100%;height:(\d+)px/);
-  assert.ok(Number(/height:(\d+)px/.exec(fade)[1]) >= 32, "as high as a line of the heading under it");
+  assert.match(fade, /height:12px/, "short, so that the line of size and rent above it stays readable at rest (BH-022)");
   assert.match(fade, /linear-gradient\(transparent,#f3f5f8\)/);
   assert.match(fade, /pointer-events:none/, "a tap goes to what is under the fade");
   assert.match(declared("#dock"), /position:relative/);
