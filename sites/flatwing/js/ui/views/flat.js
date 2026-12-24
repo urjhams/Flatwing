@@ -77,7 +77,6 @@ export function flatView(state) {
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}
 ${cityPanel(flat, state.panel) || ladderView(state, flat) || `<div class="lead"><h2>${esc(headline(state, flat, hard))}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}</div>`}${guess}${noPicture(flat, state.no3d)}${choice(state)}
-${hard?.level === "hard" ? `<p class="say">${esc(hard.headline)}. "Really on offer?" shows why.</p>` : ""}
 <h3>What the city knows</h3>${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : cityView(flat, state.panel, planOf(state, flat.id))}
 ${pictureSource(flat, state.no3d)}
 ${ownerView(flat)}

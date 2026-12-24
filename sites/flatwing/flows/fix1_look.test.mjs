@@ -34,19 +34,16 @@ test("an open fact's panel stands in the headline's place, above the tiles, as i
 });
 
 // BH-003
-test("every city tile carries its whole source and date, and the style lets that line wrap", () => {
-  const lines = [...view(null).matchAll(/<small class="src">(.*?)<\/small>/g)].map((m) => m[1].replace(/<\/?span>/g, ""));
-  assert.deepEqual(lines, ["Noise map, 2022", "Our calculation, 22 Dec 2026", "VBB timetable, 22 Dec 2026", "OpenStreetMap, 22 Dec 2026",
-    "Kita register, 22 Dec 2026", "Police Berlin, 2025", "OSM, 22 Dec 2026", "Averages, 2024/25"]);
-  const src = declared(".tile .src");
-  assert.doesNotMatch(src, /nowrap|ellipsis|overflow:hidden|line-clamp/);
-  assert.match(src, /font-size:14px/);
+test("every city figure's whole source and date stand in its opened panel, at least 14 px high", () => {
+  const lines = ["night", "sun", "work", "food", "kids", "safety", "green", "money"].map((id) => words(/<small class="src">(.*?)<\/small>/.exec(panel(id))[1]));
+  const wanted = [/noise map 2022.*, 2022$/, /Our own calculation.*2026-12-22/, /VBB timetable.*2026-12-22/, /OpenStreetMap.*2026-12-22/,
+    /Kita register.*2026-12-22/, /Police Berlin 2025.*, 2025$/, /OpenStreetMap contributors, 2026-12-22/, /service charges 2024.*heating cost 2025.*, 2024 and 2025$/];
+  wanted.forEach((line, i) => assert.match(lines[i], line));
+  assert.match(declared(".src"), /font-size:14px/);
 });
 
-test("two night figures on one tile are set smaller and on one line, one figure is not", () => {
-  assert.match(view(null), /<b class="two">39 or 60 dB<\/b>/);
-  assert.doesNotMatch(view(null).replace(/<b class="two">39 or 60 dB<\/b>/, ""), /class="two"/);
-  assert.match(declared(".tile b.two"), /white-space:nowrap/);
+test("the night tile gives both figures and one label under them", () => {
+  assert.match(view(null), /<b>39 or 60<\/b><em>dB at night<\/em>/);
 });
 
 // BH-003

@@ -68,7 +68,7 @@ test("what the city knows is nine buttons in one grid, in the order of the refer
 
 test("each tile is its icon, one figure and one short label", () => {
   const rows = [
-    ["night", "moon", "39 or 60 dB", "at night"], // nobody has said which side the bedroom is on
+    ["night", "moon", "39 or 60", "dB at night"], // nobody has said which side the bedroom is on
     ["sun", "sun", "6.8 h", "street side"],
     ["work", "train", "13 min", "U8 to Alex"],
     ["food", "cart", "151 m", "Kraut & Rüben, organic"],
@@ -99,10 +99,8 @@ test("the rooms tile is Add plan with its icon until a plan is read, then it say
 });
 
 // BH-003
-test("a city figure keeps one line of source and date on its tile, and the panel keeps them in full", () => {
-  const green = part(tile(kreuzberg(), "green"), "small");
-  assert.equal(green.length, 1, "the park figure has its source line");
-  assert.match(green[0], /^(OpenStreetMap|OSM),? (\d{1,2} )?Dec 2026$/);
+test("a city tile has no source line, and its panel keeps the source and date in full", () => {
+  assert.deepEqual(part(tile(kreuzberg(), "green"), "small"), []);
   const panel = (id) => {
     const html = page(openPanel(kreuzberg(), id));
     const start = html.indexOf('class="pan"');

@@ -33,7 +33,7 @@ test("Kreuzberg and Karlshorst open with their plan read, Marzahn waits for its 
   const state = createState();
   assert.equal(tile(state, "kreuzberg"), "4 rooms walk in");
   assert.equal(tile(state, "karlshorst"), "4 rooms walk in");
-  assert.equal(tile(state, "marzahn"), "Add plan see the rooms");
+  assert.equal(tile(state, "marzahn"), "Add plan see it in 3D");
   assert.equal(planOf(state, "marzahn"), undefined);
   assert.equal(state.plans, undefined, "a sample's plan is not something the visitor did");
   const world = withSamplePlans(state).plans;
