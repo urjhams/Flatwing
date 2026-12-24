@@ -13,7 +13,12 @@ export const DOCK_BOX = FREE + box(
   `<button class="go i" id="go" aria-label="Send">${icon("up")}</button>`,
 );
 
-export const FREE_OFFER = `<p>Your question and the facts of the flats on this page go to a free AI model on Cloudflare through Flatwing's relay. Nothing is stored there except a count per day. With your own key they go to that key's provider instead.</p><button type="button" class="pill" data-action="free-send">Ask the free assistant</button>`;
+// The send control's words while what is in the box would go to the free assistant: pressing it is what sends.
+export const ASK_FREE = "Ask the free assistant";
+const WHERE_TO = "Your question and the facts of the flats on this page go to a free AI model on Cloudflare through Flatwing's relay.";
+export const FREE_OFFER = `<p>${WHERE_TO} Nothing is stored there except a count per day. With your own key they go to that key's provider instead.</p>`;
+/** The line for the later questions of a visit. */
+export const FREE_AGAIN = `<p>${WHERE_TO}</p>`;
 
 /** The free relay's refusal, as written, and a key field right there, with the marks of the one above (BH-019). */
 export const refusedView = (sentence) => `<p>${esc(sentence)}</p><p>Everything that needs no AI still works.</p>

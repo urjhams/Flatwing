@@ -52,6 +52,8 @@ const INDEX = read("index.html");
 const KEY = "otk_sample-not-a-real-key";
 const SENTENCE = "The free assistant is used up for today. The rest of the page works without it. It is back tomorrow, or you can use your own AI key.";
 const QUESTION = "Which of my flats comes first, and why?";
+const ASK = "Ask the free assistant";
+const CHECK_MESSAGE = "This is an automated check of this site. Please use one of your tools to help me.";
 
 let visits = 0;
 const loads = [];
@@ -130,7 +132,7 @@ const store = (entries = {}) => {
  * Open the real page. The stand-in runtime notes each question it gets. With `refusal`, the relay refuses each one,
  * and the trace says so as runtime/llm.js does: httpStatus on the model call, and the sentence as its error.
  */
-async function visit(t, { stored = false, refusal = null } = {}) {
+async function visit(t, { stored = false, refusal = null, relay = null } = {}) {
   visits++;
   loads.length = 0;
   const boots = [], asked = [], fetched = [];
@@ -140,6 +142,7 @@ async function visit(t, { stored = false, refusal = null } = {}) {
   const byId = (id) => (made[id] ||= new Element("div", { id }));
   const send = () => {
     asked.push(byId("ns-input").value);
+    if (relay) return void relay(byId("ns-input").value, trace);
     if (refusal) trace.dispatchEvent(new CustomEvent("event", { detail: { kind: "model_call", phase: "end", status: "error", error: refusal.sentence, httpStatus: refusal.status, responseText: refusal.responseText } }));
   };
   Object.assign(byId("ns-send"), { click: send });
@@ -198,6 +201,10 @@ async function visit(t, { stored = false, refusal = null } = {}) {
       byId("q").value = text;
       await fire("submit", byId("ask-bar"));
     },
+    async paste(text) {
+      for (const listener of listeners.paste ?? []) listener({ target: byId("q"), preventDefault() {}, clipboardData: { getData: () => text } });
+      await soon();
+    },
     async type(text) {
       byId("q").value = text;
       await fire("input", byId("q"));
@@ -210,26 +217,74 @@ async function visit(t, { stored = false, refusal = null } = {}) {
 
 // ---- a question without a key ----
 // BH-001
-test("the first typed question shows one line and one button, and nothing is loaded or sent before the press", { timeout: 5000 }, async (t) => {
+test("a typed question shows one line, the send control says so, and nothing is loaded or sent before the press", { timeout: 5000 }, async (t) => {
   const page = await visit(t);
-  await page.ask(QUESTION);
-  assert.equal(page.atBox().match(/<button/g).length, 1, page.atBox());
-  assert.match(page.atBox(), /<button[^>]*data-action="free-send"[^>]*>Ask the free assistant<\/button>/);
+  await page.type(QUESTION);
+  assert.equal(page.atBox(), FREE_OFFER);
   assert.equal(page.atBox().match(/<p/g).length, 1);
-  assert.equal(page.byId("q").value, QUESTION, "the question stays in the box");
+  assert.doesNotMatch(page.atBox(), /<button/, "no second button");
+  assert.equal(page.byId("go").textContent, ASK);
   assert.deepEqual(page.boots, []);
+  assert.deepEqual(loads, []);
   assert.deepEqual(page.asked, []);
 });
 
-test("the press sends the question, and later questions of the visit go without asking again", { timeout: 5000 }, async (t) => {
+test("one press sends the question, and a later one says so again with the first sentence of the line", { timeout: 5000 }, async (t) => {
   const page = await visit(t);
+  await page.type(QUESTION);
   await page.ask(QUESTION);
-  await page.press("free-send");
   assert.deepEqual(page.asked, [QUESTION]);
   assert.equal(page.boots.length, 1);
   assert.equal(page.atBox(), "");
+  assert.equal(page.byId("go").textContent, "Paste");
+  await page.type("is there a lift?");
+  assert.equal(page.byId("go").textContent, ASK);
+  assert.match(words(page.atBox()), /^Your question .*Flatwing's relay\.$/);
   await page.ask("is there a lift?");
   assert.deepEqual(page.asked, [QUESTION, "is there a lift?"]);
+});
+
+test("words set without typing are not sent: the line and the label come first, and the next press sends", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await page.ask(QUESTION);
+  assert.equal(page.atBox(), FREE_OFFER);
+  assert.equal(page.byId("go").textContent, ASK);
+  assert.equal(page.byId("q").value, QUESTION, "the question stays in the box");
+  assert.deepEqual(page.boots, []);
+  assert.deepEqual(page.asked, []);
+  await page.ask(QUESTION);
+  assert.deepEqual(page.asked, [QUESTION]);
+});
+
+test("other words than those shown at the box are not sent, also after the visitor agreed once", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await page.type(QUESTION);
+  await page.ask(QUESTION);
+  await page.type("is there a lift?");
+  await page.ask("is there a cellar?");
+  assert.deepEqual(page.asked, [QUESTION]);
+  await page.ask("is there a cellar?");
+  assert.deepEqual(page.asked, [QUESTION, "is there a cellar?"]);
+});
+
+test("a pasted question says so at once, and one press sends it", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  Object.assign(page.byId("q"), { value: "" });
+  await page.paste(QUESTION);
+  assert.equal(page.byId("go").textContent, ASK);
+  await page.ask(QUESTION);
+  assert.deepEqual(page.asked, [QUESTION]);
+});
+
+test("at the bottom box the icon button shows the words and is named by them, and goes back", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await page.press("list");
+  await page.type(QUESTION);
+  assert.equal(page.byId("go").innerHTML, ASK);
+  assert.equal(page.byId("go").getAttribute("aria-label"), ASK);
+  await page.type("");
+  assert.equal(page.byId("go").getAttribute("aria-label"), "Send");
+  assert.match(page.byId("go").innerHTML, /<svg/);
   assert.equal(page.atBox(), "");
 });
 
@@ -238,8 +293,8 @@ test("a question the page answers by code stays in code and costs no model call"
   await page.ask("Can I bring my cat?");
   assert.equal(page.atBox(), "");
   assert.match(page.html(), /One question for all flats/);
+  await page.type(QUESTION);
   await page.ask(QUESTION);
-  await page.press("free-send");
   await page.ask("Can I bring my cat?");
   assert.deepEqual(page.asked, [QUESTION], "also after the visitor agreed to the free assistant");
 });
@@ -253,17 +308,21 @@ test("an address, and words that ask nothing, are offered to no model", { timeou
   assert.deepEqual(page.boots, []);
 });
 
-test("changing the box takes the offer back, so the button never sends other words than those shown", { timeout: 5000 }, async (t) => {
+test("changing the box takes the line and the label back", { timeout: 5000 }, async (t) => {
   const page = await visit(t);
-  await page.ask(QUESTION);
-  await page.type("Which of my");
+  await page.type(QUESTION);
+  await page.type("Which");
   assert.equal(page.atBox(), "");
-  await page.press("free-send");
+  assert.equal(page.byId("go").textContent, "Go");
+  await page.ask("Which");
   assert.deepEqual(page.asked, []);
 });
 
 test("with a stored key the question goes straight to the assistant", { timeout: 5000 }, async (t) => {
   const page = await visit(t, { stored: true });
+  await page.type(QUESTION);
+  assert.equal(page.atBox(), "");
+  assert.equal(page.byId("go").textContent, "Go");
   await page.ask(QUESTION);
   assert.equal(page.atBox(), "");
   assert.deepEqual(page.asked, [QUESTION]);
@@ -280,8 +339,8 @@ test("the offer has a place at both question boxes", () => {
 const USED_UP = { status: 429, sentence: SENTENCE };
 const refusedVisit = async (t, refusal = USED_UP, question = QUESTION) => {
   const page = await visit(t, { refusal });
+  await page.type(question);
   await page.ask(question);
-  await page.press("free-send");
   return page;
 };
 
@@ -394,4 +453,57 @@ test("the model field at a refusal is used too", { timeout: 5000 }, async (t) =>
   page.byId("free-model").value = "my/chosen-model";
   await page.fire("submit", page.byId("free-key-form"));
   assert.equal(page.boots.at(-1)[1].model, "my/chosen-model");
+});
+
+// ---- the official check's path ----
+/** The stand-in chat calls the relay as the kit does: the manifest's address and the guide's instructions. */
+const relayStandIn = (status, sentence) => {
+  const calls = [];
+  const guide = JSON.parse(read("flatwing.network.json")).tools.find((tool) => tool.name === "flatwing_guide");
+  const relay = (question, trace) => {
+    const body = { messages: [{ role: "system", content: guide.instructions }, { role: "user", content: question }] };
+    calls.push({ url: `${JSON.parse(read("agent-manifest.json")).llm_router.base_url}/chat/completions`, body });
+    if (status !== 200) trace.dispatchEvent(new CustomEvent("event", { detail: { kind: "model_call", phase: "end", status: "error", error: sentence, httpStatus: status } }));
+  };
+  return { calls, relay, instructions: guide.instructions };
+};
+
+/** As the check types (page_driver.mjs, typeInto): a click in the marked box, then the text put in, which fires "input". */
+const checkPath = async (page, message) => {
+  assert.equal(page.byId("q").getAttribute("data-agent-check"), "input");
+  assert.equal(page.byId("go").getAttribute("data-agent-check"), "send");
+  await page.fire("pointerdown", page.byId("q"));
+  await page.fire("click", page.byId("q"));
+  await page.type(message);
+  // One press of the marked send control, which submits the form of the box.
+  await page.fire("submit", page.byId("ask-bar"));
+};
+
+test("the official check's path: its message typed, one press, one request to the relay with the guide's instructions", { timeout: 5000 }, async (t) => {
+  const stand = relayStandIn(200);
+  const page = await visit(t, { relay: stand.relay });
+  assert.doesNotMatch(/<button[^>]*id="go"[^>]*>/.exec(START_BOX)[0], /type=/, "a press of it submits the box");
+  await checkPath(page, CHECK_MESSAGE);
+  assert.equal(stand.calls.length, 1);
+  assert.equal(stand.calls[0].url, `${RELAY}/v1/chat/completions`);
+  assert.deepEqual(stand.calls[0].body.messages, [{ role: "system", content: stand.instructions }, { role: "user", content: CHECK_MESSAGE }]);
+  assert.ok(stand.instructions.length > 0);
+});
+
+// BH-019
+test("on the check's path a relay that is used up shows its sentence and the key field", { timeout: 5000 }, async (t) => {
+  const stand = relayStandIn(429, SENTENCE);
+  const page = await visit(t, { relay: stand.relay });
+  await checkPath(page, CHECK_MESSAGE);
+  assert.equal(stand.calls.length, 1);
+  assert.ok(page.atBox().includes(SENTENCE), page.atBox());
+  assert.match(page.atBox(), /data-agent-check="key"/);
+});
+
+test("the check's second message goes too, and a few words that ask nothing still do not", { timeout: 5000 }, async (t) => {
+  const page = await visit(t);
+  await page.type("Please go ahead and finish the task now.");
+  assert.equal(page.atBox(), FREE_OFFER);
+  await page.type("Thank you.");
+  assert.equal(page.atBox(), "");
 });

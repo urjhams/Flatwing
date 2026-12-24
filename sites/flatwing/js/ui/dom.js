@@ -14,7 +14,8 @@ import { fitView } from "./views/fit.js";
 import { flatView } from "./views/flat.js";
 import { esc } from "./views/html.js";
 import { listView } from "./views/list.js";
-import { DOCK_BOX, FREE_OFFER, refusedView, START_BOX, startView } from "./views/start.js";
+import { icon } from "./views/icons.js";
+import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, refusedView, START_BOX, startView } from "./views/start.js";
 import { createBridge } from "./world_bridge.js";
 import { playWall, stopSound } from "./sound.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan } from "./plan.js";
@@ -150,16 +151,43 @@ function lookFrom(name) {
   paintViews();
 }
 
-// Without a key, the visitor's first question waits at the box for one press: only then does text go to a model (SPEC.md
-// section 7). Later questions of the same visit go without asking.
+// Without a key, text goes to a model only when the visitor presses a control that says so (SPEC.md section 7): while
+// such a question is in the box, the line stands at it and the send control says "Ask the free assistant".
+// offered: the words the page shows this for. agreed: a question went before, so the line is shorter.
 let offered = null, agreed = false;
 // The relay's refusal and the question it was about, until the visitor's next question or a saved key.
 let refused = null, lastAsked = "";
+// A question, or a whole sentence of four words or more, such as a request. No address and no listing.
+const SENTENCE = /^(?:\S+\s+){3,}\S*[.!]$/;
+// forAllFlats tells that it is none, when it is put as a question.
+const saysSomething = (line) => SENTENCE.test(line) && forAllFlats(state, `${line.slice(0, -1)}?`);
 // The questions the page answers by code never go to a model.
-const forFree = (text) => forAllFlats(state, text) && !meant(text.trim());
+const forFree = (text) => (forAllFlats(state, text) || saysSomething(text.trim())) && !meant(text.trim());
+/** The send control says what a press does now. */
+function paintGo() {
+  const go = $("go");
+  if (!go) return;
+  const free = offered !== null;
+  go.classList?.toggle?.("say", free);
+  // The start screen's button holds words; the one at the bottom an arrow, and its name (views/start.js).
+  if (state.at === null) go.textContent = free ? ASK_FREE : $("q").value.trim() ? "Go" : "Paste";
+  else {
+    go.innerHTML = free ? ASK_FREE : icon("up");
+    go.setAttribute?.("aria-label", free ? ASK_FREE : "Send");
+  }
+}
 function paintFree() {
   const slot = $("free-ask");
-  if (slot) slot.innerHTML = refused !== null ? refusedView(refused) : offered !== null ? FREE_OFFER : "";
+  const html = refused !== null ? refusedView(refused) : offered === null ? "" : agreed ? FREE_AGAIN : FREE_OFFER;
+  // Written only when it changes: the slot is a live region, and each letter typed comes here.
+  if (slot && slot.innerHTML !== html) slot.innerHTML = html;
+  paintGo();
+}
+/** What is in the box now: the line and the label stand for it, or go. */
+function consider(text) {
+  if (!AssistantMount.keyed && forFree(text)) return offer(text);
+  offered = null; // a refusal stays until the next question for the assistant
+  paintFree();
 }
 /** A new offer, or none: an older refusal goes with it. */
 function offer(question) {
@@ -173,7 +201,6 @@ AssistantMount.onRefused = (sentence) => {
 };
 
 // The start screen has its own question box; every other screen has it at the bottom of the sheet.
-const goSays = (text) => { if (state.at === null) $("go").textContent = text; };
 let docked = false;
 function placeBox(land) {
   const dock = $("dock");
@@ -298,7 +325,6 @@ function render() {
   placeBox(land);
   if (moved && typed) {
     $("q").value = typed;
-    goSays("Go");
   }
   if (land && own.open) {
     $("key-line").open = true;
@@ -622,7 +648,7 @@ function add(text) {
   // Text the page refuses stays in the box, to be put right.
   if (added.next !== before) {
     $("q").value = ""; // the box is free for the next flat
-    goSays("Paste");
+    paintGo();
   }
   update(added);
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
@@ -634,7 +660,7 @@ function add(text) {
 async function askFromBox(question) {
   if (!state.flats.length) return say("Add a flat first, then I can ask about it.");
   $("q").value = "";
-  goSays("Paste");
+  paintGo();
   update(open(state, "list"));
   const short = question.slice(0, 200).replace(/\p{Cs}$/u, "").trim(); // that box takes no more
   $("all").value = short;
@@ -654,7 +680,7 @@ const oneLine = (text) => text.replace(/\s+/g, (space) => (space.includes("\n") 
 function fill(box, text) {
   pasted = text;
   box.value = oneLine(text);
-  goSays(box.value.trim() ? "Go" : "Paste");
+  consider(box.value); // a script's text sends no "input"
 }
 
 /** `from` is "ai" for the fields of the start screen, "free" for those at a refusal. */
@@ -664,16 +690,17 @@ async function saveKey(from) {
   $(`${from}-key`).value = "";
   if ($(`${from}-model`)) $(`${from}-model`).value = "";
   say(await AssistantMount.useKey(key, model));
-  if (!AssistantMount.keyed || refused === null) return;
+  if (!AssistantMount.keyed) return;
+  const was = refused;
   offer(null);
+  if (was === null) return;
   if (!$("q").value) fill($("q"), lastAsked); // one more press sends it with the key
 }
 
 async function askAssistant(question) {
-  offer(null);
   lastAsked = question;
   $("q").value = "";
-  goSays("Paste");
+  offer(null);
   talk?.scrollIntoView?.({ block: "nearest" }); // the answers stand at the top of the sheet's page
   if (await AssistantMount.ask(question)) return;
   fill($("q"), question); // nothing that was typed is lost
@@ -695,9 +722,15 @@ document.addEventListener("submit", async (event) => {
   const box = $("q");
   if (box.value.trim()) {
     const text = pasted !== null && oneLine(pasted) === box.value ? pasted : box.value;
+    const shown = offered;
     offer(null);
     if (AssistantMount.keyed && isQuestion(state, text)) return askAssistant(text);
-    if (!AssistantMount.keyed && forFree(text)) return agreed ? askAssistant(text) : offer(text);
+    // Words the page has not shown the line for are not sent: the line comes first.
+    if (!AssistantMount.keyed && forFree(text)) {
+      if (shown !== text) return offer(text);
+      agreed = true;
+      return askAssistant(text);
+    }
     return forAllFlats(state, text) ? askFromBox(text.trim()) : add(text);
   }
   // DS-05: on All flats the empty box shows a question, and its arrow asks that one.
@@ -716,8 +749,7 @@ document.addEventListener("paste", (event) => {
 });
 document.addEventListener("input", (event) => {
   if (event.target.id !== "q") return;
-  goSays(event.target.value.trim() ? "Go" : "Paste");
-  if (offered !== null) offer(null); // the button sends the words that were offered, no others
+  consider(event.target.value);
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Enter") return;
@@ -735,10 +767,7 @@ document.addEventListener("click", (event) => {
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
   else if (action === "home") update(open(state, null)); // the start screen; the flats stay
-  else if (action === "free-send" && offered !== null) {
-    agreed = true;
-    askAssistant(offered);
-  } else if (action === "restart") {
+  else if (action === "restart") {
     round++;
     planStep = makeStep();
     update(startOver(state));
