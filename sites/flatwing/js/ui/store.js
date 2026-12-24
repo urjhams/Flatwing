@@ -5,7 +5,7 @@ import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
 import { sunOf } from "../sun.js";
-import { BERLIN_ONLY } from "../berlin.js";
+import { BERLIN_ONLY, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
 import { withListing } from "./samples.js";
@@ -158,12 +158,11 @@ function cut(text) {
 }
 
 // A line goes to the city's register only when it reads like a street: a name, a phone number or a budget does not.
-const STREET = /(?:str\.|straße|strasse|weg|allee|platz|damm|ufer|chaussee|ring|park|hof|steig|stieg|pfad|zeile|markt|linden|gasse|brücke|promenade|tor|graben|heide|berg|aue|stern|hain|feld|see|winkel|höhe|blick|garten|kamp|horst|grund|bogen|gang|busch|wald|insel)(?!\p{L})|^(?:Avenue|Am|An|Alt|Auf|Im|In|Unter|Zum|Zur|Hinter|Vor|Bei|Straße)[\s-]/iu;
 // Without such an ending, only a short name in capitals that was typed by itself.
 const NAME = /^\p{Lu}[\p{L}.-]*(?:[\s-](?:\p{Lu}[\p{L}.-]*|der|den|am|an|zu|zum|von)){0,3}$/u;
 // A person or a sum of money, however much the rest looks like a street.
 const NOT_A_STREET = /(?<![\p{L}-])(?:herrn?|frau|budget)(?![\p{L}-])/iu;
-const streetLike = ({ street, plz }, typed) => !NOT_A_STREET.test(street) && !/[,:;@€]|\d{3}|\d\s+\d/.test(street) && street.split(" ").length <= 6 && Boolean(plz || STREET.test(street) || (typed && NAME.test(street)));
+const streetLike = ({ street, plz }, typed) => !NOT_A_STREET.test(street) && !/[,:;@€]|\d{3}|\d\s+\d/.test(street) && street.split(" ").length <= 6 && Boolean(plz || STREET_WORD.test(street) || (typed && NAME.test(street)));
 
 export function addText(state, text) {
   const long = text.length > LIMIT;

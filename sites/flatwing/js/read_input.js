@@ -1,6 +1,6 @@
 // Reads whatever the visitor pastes: a map link, a listing link, an address, a copied listing.
 // Plain code, no AI and no network. It never opens the link: it reads only what the text itself says.
-import { DISTRICTS, elsewhere, parseAddress } from "./berlin.js";
+import { DISTRICTS, elsewhere, namesBerlin, parseAddress } from "./berlin.js";
 
 const PORTALS = [["immobilienscout24.de", "ImmoScout24"], ["immowelt.de", "Immowelt"], ["kleinanzeigen.de", "Kleinanzeigen"], ["wg-gesucht.de", "WG-Gesucht"], ["inberlinwohnen.de", "inberlinwohnen"], ["degewo.de", "degewo"], ["gewobag.de", "Gewobag"], ["howoge.de", "HOWOGE"], ["gesobau.de", "GESOBAU"], ["wbm.de", "WBM"], ["stadtundland.de", "STADT UND LAND"]];
 
@@ -164,13 +164,15 @@ function awayFrom(lines, at, typed) {
   const nextTown = (i) => (/^\d{5}\s/.test(lines[i + 1] ?? "") && !/\d{5}/.test(lines[i]) ? `${lines[i].replace(/,\s*$/, "")}, ${lines[i + 1]}` : lines[i]);
   const companyAt = (i) => COMPANY.test(lines.slice(Math.max(0, i - 2), i + 2).join("\n"));
   const inBerlinToo = lines.some((l) => /(?<![\d.,])1[0-4]\d{3}(?![\d.,])/.test(l) && !elsewhere(l));
+  const berlin = namesBerlin(lines.join("\n"));
   if (at) {
     const away = elsewhere(nextTown(at.i));
-    // A company's address in another city, on a page that also has a Berlin postcode: not the flat's, nothing to refuse.
-    return away && inBerlinToo && companyAt(at.i) ? "" : away;
+    // A company's address in another city, on a page that also is in Berlin: not the flat's, nothing to refuse.
+    if (away && (inBerlinToo || berlin) && companyAt(at.i)) return "";
+    return berlin ? null : away;
   }
-  if (typed) return elsewhere(lines.join(", "));
-  if (inBerlinToo) return null;
+  if (typed) return elsewhere(lines.join("\n"));
+  if (inBerlinToo || berlin) return null;
   for (const [i, line] of lines.entries()) {
     if (line.length > 80 || /€|m²|qm/i.test(line) || companyAt(i)) continue;
     const away = elsewhere(line);
