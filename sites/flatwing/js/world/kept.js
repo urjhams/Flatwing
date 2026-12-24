@@ -46,3 +46,13 @@ export async function write(part, tile, entry, { store = globalThis.caches, now 
     return false;
   }
 }
+
+/** Takes away every entry ("Start over"). True when the storage did it. */
+export async function forget({ store = globalThis.caches } = {}) {
+  try {
+    await inTime(store.delete(NAME));
+    return true;
+  } catch {
+    return false;
+  }
+}

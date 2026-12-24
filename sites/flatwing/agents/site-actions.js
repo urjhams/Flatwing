@@ -40,7 +40,8 @@ function figuresOf(flat, needed, add) {
   const noise = info?.night ? { value: { quiet: info.night[0], loud: info.night[1] }, ...SOURCES.night } : city?.noise;
   if (noise?.value) {
     const bedroom = facts.night_db ? `, bedroom ${facts.night_db.value} dB` : "";
-    add("night_noise", `${noise.value.quiet} to ${noise.value.loud} dB${bedroom}`, noise);
+    const { quiet, loud, next } = noise.value; // next: these are the walls of a house this many metres away
+    add("night_noise", `${quiet} to ${loud} dB${bedroom}${next ? `, from the house next door, ${next} m from the address` : ""}`, noise);
   }
   const sun = info?.sun ? { value: { yard: info.sun[0], street: info.sun[1] }, ...SOURCES.sun } : sunOf(flat);
   const hours = [sun?.value?.yard, sun?.value?.street].filter((h) => h != null); // a side without a free wall has none

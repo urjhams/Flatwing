@@ -6,6 +6,7 @@ import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
 import { sunOf } from "../sun.js";
 import { BERLIN_ONLY } from "../berlin.js";
+import { forget } from "../world/kept.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { day } from "./views/html.js";
@@ -460,7 +461,8 @@ export function undo(state) {
 }
 
 // The counter goes on, so a late answer from the register cannot land on a newer flat.
-export const startOver = (state) => ({ ...createState(), next: state.next });
+// It also empties what the browser kept of the houses around looked-up addresses. Nothing waits for that.
+export const startOver = (state) => (forget(), { ...createState(), next: state.next });
 
 /** A flat its listed company does not know (SPEC section 3): a hard sign, and the flat goes last. */
 export const goesLast = (flat) => flat.company?.knows === false && Boolean(checkFlat(flat)?.last);
