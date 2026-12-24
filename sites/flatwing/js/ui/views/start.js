@@ -51,7 +51,7 @@ export function startView(state) {
   return `<div class="brand">${WINGS(34)}Flatwing</div>
 <h1>One of these windows is yours.</h1><p>Show me a flat. I'll fly over and tell you what the listing leaves out.</p>
 ${START_BOX}
-${status(state)}<p class="enough">${ENOUGH}</p><p class="enough">Looked-up houses are kept in this browser for ${DAYS} days, and "Start over" forgets them.</p>
+${status(state)}<p class="enough">${ENOUGH}</p><p class="enough">Looked-up houses are kept in this browser for ${DAYS} days.</p>
 <details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p></details>

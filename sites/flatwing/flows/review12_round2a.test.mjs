@@ -162,7 +162,7 @@ test("after a reload the start offers Start over while the browser holds looked-
   assert.match(page.shown(), /Start over also forgets the houses looked up in this browser\./);
   await page.press(/data-action="restart".*Start over/);
   assert.equal(store.entries.size, 0);
-  assert.doesNotMatch(page.land.innerHTML, /data-action="restart"/);
+  assert.doesNotMatch(page.shown(), /Start over/);
 });
 
 // No behavior in BEHAVIORS.md fits: what the browser keeps of a visit.
@@ -170,6 +170,6 @@ test("with nothing kept, a fresh start offers nothing to forget", LIMIT, async (
   const store = storage();
   await kept.read("near", "1-2", { store }); // a read leaves an empty cache behind
   const page = await visit(t, { up: true }, { caches: store });
-  assert.doesNotMatch(page.land.innerHTML, /data-action="restart"/);
+  assert.doesNotMatch(page.shown(), /Start over/);
   assert.equal(await kept.holds({ store: undefined }), false);
 });
