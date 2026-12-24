@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { elsewhere, lookupAddress } from "../js/berlin.js";
 import { addText, createState } from "../js/ui/store.js";
+import { readFileSync } from "node:fs";
 
 const LIMIT = { timeout: 5000 };
 const house = (str_name, hnr, plz) => ({ geometry: { coordinates: [1, 2] }, properties: { adressid: str_name + hnr, str_name, hnr, plz, ort_name: "Sample district", plr_nr: "02100101" } });
@@ -36,4 +37,13 @@ test("a pasted listing with a short district name after its postcode adds the fl
 test("a town outside Berlin whose postcode lies in Berlin's range is still refused", () => {
   for (const town of ["12529 Schönefeld", "12529 Waltersdorf", "12529 Waßmannsdorf", "12529 Großziethen", "10243 Hamburg"])
     assert.equal(elsewhere(`Am Markt 2, ${town}`), town);
+});
+
+const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, "");
+
+// No behavior in BEHAVIORS.md fits: the focus ring of a tab is a look ("nothing overlaps or cuts off").
+test("the focus ring of a flat tab is drawn inside the tab, so the strip cannot cut it off", () => {
+  assert.match(css, /\.tabs button:focus-visible\{outline-offset:-3px\}/, "3px wide, 3px inwards");
+  assert.match(css, /\.tabs button:focus-visible\[aria-current=true\]\{outline-color:currentColor;outline-offset:-5px\}/, "on a filled tab it lies inside the fill, so it is seen by day and by night");
+  assert.match(css, /\.tabs button\{scroll-margin-left:96px;scroll-margin-right:16px\}/);
 });
