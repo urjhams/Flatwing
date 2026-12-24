@@ -68,7 +68,7 @@ function lane(state, flat) {
   // A flat whose number is on a card is still to be asked, also when it holds a claim.
   const got = fixed && !to ? flat.got?.[fact] : undefined;
   const unknown = flat.company?.knows === false;
-  const air = flown ? flight(flown, state.flats, flat, !to && Boolean(got || unknown)) : { classes: "", style: "" };
+  const air = flown?.to[flat.id] ? flight(flown, state.flats, flat, !to && Boolean(got || unknown)) : { classes: "", style: "" };
   const open = (rest) => `<section class="lane${unknown ? " no" : ""}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
   const line = (text) => `<div class="src said" style="grid-column:1/-1">${esc(text)}</div>`;
   const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) ? " Last place." : ""}</p>` : "";
