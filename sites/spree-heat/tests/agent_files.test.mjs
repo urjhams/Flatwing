@@ -1,7 +1,11 @@
 // The files another agent site reads, and that the page runs its network from.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const at = path => new URL(`../${path}`, import.meta.url);
 function read(path) {
@@ -20,6 +24,35 @@ test("the manifest's front agent is in the network", () => {
   assert.equal(first.name, front);
   assert.ok(first.instructions.includes("Spree Heat"));
   read(`${networkName()}.hocon`);
+});
+
+/** The kit's skill folder, beside this repository or beside a folder above it (a git worktree sits deeper). */
+function kitSkill() {
+  for (let folder = at("."); ; folder = new URL("../", folder)) {
+    const skill = fileURLToPath(new URL("../agentic-web/skills/agentify-website", folder));
+    if (existsSync(skill)) return skill;
+    if (folder.pathname === "/") return null;
+  }
+}
+
+const KIT = kitSkill();
+const NO_KIT = !KIT && "the challenge kit (agentic-web) is not beside the repository";
+
+test("the network json is what the kit's build makes from the hocon", { skip: NO_KIT, timeout: 30_000 }, t => {
+  const temp = mkdtempSync(join(tmpdir(), "spree-heat-network-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const [hocon, built] = [`${networkName()}.hocon`, `${networkName()}.network.json`];
+  for (const file of [hocon, "agent-manifest.json"]) copyFileSync(at(file), join(temp, file));
+  execFileSync(process.execPath, [join(KIT, "scripts/build_network.mjs"), join(temp, hocon),
+    "--manifest", join(temp, "agent-manifest.json"), "--runtime", join(KIT, "runtime")], { timeout: 20_000, stdio: "pipe" });
+  assert.equal(read(built), readFileSync(join(temp, built), "utf8"));
+});
+
+test("the agent's rules promise nothing that this page does not do", () => {
+  const rules = network().commondefs.replacement_strings.grounding_rules;
+  assert.doesNotMatch(rules, /done on this site's own page/);
+  assert.match(rules, /The page shows each building's kind of heating and whether it is running or has a fault\./);
+  assert.match(rules, /You cannot report a fault\./);
 });
 
 test("every tool an agent lists exists, and every action is a tool of the network", () => {
