@@ -12,12 +12,15 @@
 //   n        floors, to draw their lines (without it every 3.2 m)
 //   any      height of the part that glows when nobody knows where in the house the flat is
 //   ghost    [from, to] height of a floor the city does not know
-//   outline  [[east, north], ...] and around: [{ x, y, w, d, a, h }], only when hm is null
-//   rest     footprints that are not in around yet: city.js makes their boxes, one in a step
+//   outline  [[east, north], ...], holes: its courtyards, and around: [Shape], only when hm is null
+//   rest     footprints that are not in around yet: city.js makes their shapes, one in a step
+//   far      the same for the houses further out, which come later (widen)
 // }
 //
 // Box = { x, y, w, d, a, h }: middle (east, north), width, depth, angle from east against the clock, height.
+// Shape = a Box with the true outline in it, see shapes.js. The box says where it stands, the outline is what is drawn.
 import { HM } from "./homes.js";
+import { clean, covers, shapeOf } from "./shapes.js";
 
 export const FLOOR_M = 3;
 
@@ -99,19 +102,44 @@ function middleOf(outline) {
  * A house at any other address, from footprints in metres of the city's grid (EPSG:25833).
  * floor: 0 is the ground floor. Left out, or higher than the house, the whole house glows.
  * street: from the house to its street. Left out, the house is seen from the south.
- * later: the boxes of the neighbours are made while the city is built (`rest`), not in this call.
+ * later: the shapes of the neighbours are made while the city is built (`rest`), not in this call.
  * Returns null when the city gives no outline or no number of floors: a height is never made up.
  */
-export function houseFrom({ id, centre, outline, floors, floor = null, street = [0, -1], around = [], later = false }) {
+export function houseFrom({ id, centre, outline, holes = [], floors, floor = null, street = [0, -1], around = [], later = false }) {
   if (!(outline?.length >= 3) || !(floors > 0)) return null;
-  const local = (points) => points.map(([e, n]) => [e - centre[0], n - centre[1]]);
-  const own = local(outline), top = floors * FLOOR_M;
-  const others = around.filter((b) => b.floors > 0 && b.outline?.length >= 3), box = (b) => boxOf(local(b.outline), b.floors);
+  const local = localTo(centre), own = clean(local(outline)), yards = holes.map((hole) => clean(local(hole), true)), top = floors * FLOOR_M;
+  const makers = shapesFrom(centre, around);
   const length = Math.hypot(...street) || 1, to = street.map((v) => v / length);
   return onFloor({
-    id, hm: null, at: middle(own), street: to, yaw: facing(to), top, n: floors, km: centre.map((m) => m / 1000), outline: own,
-    around: later ? [] : others.map(box), ...(later && { rest: others.map((b) => () => box(b)) }),
+    id, hm: null, at: standIn(own, yards), street: to, yaw: facing(to), top, n: floors, km: centre.map((m) => m / 1000), outline: own, holes: yards, far: [],
+    around: later ? [] : makers.map((make) => make()), ...(later && { rest: makers }),
   }, floor);
+}
+const localTo = (centre) => (points) => points.map(([e, n]) => [e - centre[0], n - centre[1]]);
+/** One function for each neighbour that has floors: it makes the shape. */
+function shapesFrom(centre, around) {
+  const local = localTo(centre);
+  return around.filter((b) => b.floors > 0 && b.outline?.length >= 3).map((b) => () => { const outline = clean(local(b.outline)); return shapeOf(boxOf(outline, b.floors), outline, b.holes?.map(local)); });
+}
+/** The houses further out have come: the same list for every floor of this house (onFloor). False when they are there already. */
+export function widen(house, around) {
+  if (!house?.far || house.far.length || !around.length) return false;
+  house.far.push(...shapesFrom(house.km.map((km) => km * 1000), around));
+  return house.far.length > 0;
+}
+
+/** Where the flat stands: the middle of the house. In an L or around a courtyard that is not in the house: then just inside the nearest wall. */
+function standIn(outline, holes) {
+  const [x, y] = middle(outline), shape = { outline, holes };
+  if (covers(shape, x, y)) return [x, y];
+  let best = null;
+  for (const ring of [outline, ...holes]) ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1], long = Math.hypot(dx, dy), k = Math.max(0.2, Math.min(0.8, ((x - a[0]) * dx + (y - a[1]) * dy) / (long * long)));
+    const wall = [a[0] + k * dx, a[1] + k * dy], far = Math.hypot(wall[0] - x, wall[1] - y);
+    if (long > 3 && (!best || far < best.far)) best = { far, wall, into: [-dy / long, dx / long] }; // the house is on the left of its walls
+  });
+  for (const deep of best ? [6, 4, 2] : []) { const at = best.wall.map((v, i) => v + best.into[i] * deep); if (covers(shape, ...at)) return at; }
+  return best ? best.wall : [x, y];
 }
 
 /** The same house with the flat on this floor, or glowing as a whole when the floor is unknown or higher than the house. */
@@ -120,25 +148,36 @@ export function onFloor({ any, ...house }, floor) {
   return { ...house, z: placed ? floor * FLOOR_M : house.top / 2, ...(placed ? {} : { any: house.top }) };
 }
 
-/** A box can be much larger than its house: one that would swallow most of the flat's own house is left out. x, y: from the flat. */
-function hides({ a, w, d, h }, x, y, house) {
-  const cos = Math.cos(a), sin = Math.sin(a);
-  return h > house.top / 2 && Math.abs(x * cos + y * sin) <= w / 2 && Math.abs(y * cos - x * sin) <= d / 2;
+/** The register can have two buildings in one place: one that stands around the flat's own house is left out, unless it is low. */
+const hides = (shape, house) => shape.h > house.top / 2 && covers(shape, ...house.at);
+
+/** A long block across the street stands in the way too, though its middle is far to the side. */
+function across({ outline }, { outline: own, at }, [east, north], deep) {
+  const ahead = ([x, y]) => (x - at[0]) * east + (y - at[1]) * north, front = Math.max(...own.map(ahead)) + 2;
+  return outline.some((a, i) => {
+    const b = outline[(i + 1) % outline.length], parts = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10);
+    for (let k = 0; k < parts; k++) {
+      const p = [a[0] + ((b[0] - a[0]) * k) / parts, a[1] + ((b[1] - a[1]) * k) / parts], far = ahead(p);
+      if (far > front && far < deep && Math.abs((p[0] - at[0]) * north - (p[1] - at[1]) * east) < 15) return true;
+    }
+    return false;
+  });
 }
 
 /**
- * The boxes around a house: `dist` is the distance from the flat (the city grows outward by it), and
+ * The boxes of a sample, or the shapes around any other house: `dist` is the distance from the flat (the city grows outward by it), and
  * `clear` for the ones between the camera and the house, which sink when you look at the flat.
+ * more: shapes further out, counted on from `from`.
  */
-export function neighbours(house) {
+export function neighbours(house, more = null, from = 0) {
   const east = Math.sin(house.yaw), north = -Math.cos(house.yaw), list = [];
   const deep = !house.hm && isTall(house) ? 160 : 95; // a tower is seen from further away, so more can stand in the way
 
-  (house.hm ? sampleBoxes(house.hm) : house.around).forEach((box, i) => {
+  (more ?? (house.hm ? sampleBoxes(house.hm) : house.around)).forEach((box, i) => {
     const x = box.x - house.at[0], y = box.y - house.at[1], dist = Math.hypot(x, y);
-    if (!box.w || !box.d || !box.h || (house.hm ? dist < 13 : hides(box, x, y, house))) return;
+    if (!box.w || !box.d || !box.h || (house.hm ? dist < 13 : hides(box, house))) return;
     const ahead = x * east + y * north, aside = Math.abs(x * north - y * east);
-    list.push({ ...box, i, dist, clear: ahead > 5 && ahead < deep && aside < 30 && box.h > 6 });
+    list.push({ ...box, i: from + i, dist, clear: box.h > 6 && ((ahead > 5 && ahead < deep && aside < 30) || (!house.hm && across(box, house, [east, north], deep))) });
   });
   return list;
 }

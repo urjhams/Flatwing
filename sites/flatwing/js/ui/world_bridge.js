@@ -26,7 +26,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
   let at = null, layer = null, sign = null; // what the world was last told: the flat, its layer, the floor sign
   const told = new Map(); // and the floor plan of each flat
   let cityView = false; // All flats shows the city
-  let shapes = null, off = false, trips = 0; // js/world/houses.js; no 3D in this browser; flights asked for
+  let shapes = null, register = null, off = false, trips = 0; // js/world/houses.js and near.js; no 3D in this browser; flights asked for
   const houses = new Map(), broken = new Set(); // of added flats: { ground, floor, house }, and the ones the world could not build
 
   /** The house of an added flat for the world, with the flat on the floor the listing gives. */
@@ -58,6 +58,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
       broken.add(flat.id); apply(); onChange();
     });
     at = flat.id; layer = null;
+    // The house and 150 m around it fly at once. The houses out to 300 m are asked for now and grow when they are there.
+    if (!flat.sample) register.ringOf(flat.city.house.value.ground)?.then((more) => { if (more.length) world.widen(flat.id, more); });
   }
 
   const paint = () => { if (sky && !canvas.hidden) meta.content = sky; };
@@ -104,8 +106,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
       state = first;
       if (!canvas) return;
       try {
-        const [{ mountWorld }, loaded] = await Promise.all([load(), import("../world/houses.js")]);
-        shapes = loaded;
+        const [{ mountWorld }, ...loaded] = await Promise.all([load(), import("../world/houses.js"), import("../world/near.js")]);
+        [shapes, register] = loaded;
         world = mountWorld(canvas, {
           onLabels,
           flats: state.flats.filter((f) => f.sample).map((f) => ({ id: f.id, name: f.name, places: placesOf(f) })),

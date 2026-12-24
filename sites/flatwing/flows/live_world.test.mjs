@@ -228,7 +228,7 @@ async function visit(t, { register = () => ANSWERS.kreuzberg, webgl = true } = {
 test("in the running page a typed address has House and City, its name in the picture and its source, from one request", LIMIT, async (t) => {
   const page = await visit(t);
   await page.add();
-  assert.equal(page.asked.length, 1, "the floors and the neighbours come with one answer");
+  assert.deepEqual(page.asked.map((url) => url.match(/%2C(\d+)%2Cmeters/)[1]), ["150", "300"], "the floors and the neighbours come with one answer, the houses further out with a second");
   const [[flat]] = page.of("flyTo");
   assert.deepEqual([flat.name, flat.house.top, flat.house.rest.length], ["Oranienstraße 25", 15, 385]);
   assert.equal(page.get("c").hidden, false);

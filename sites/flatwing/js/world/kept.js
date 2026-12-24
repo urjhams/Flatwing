@@ -1,0 +1,48 @@
+// Keeps what the city's register answered, in the browser's own storage (Cache API): the register itself forbids the browser
+// to keep it (Cache-Control: no-store). A second visit, or an address next door, is built without the network.
+// It works the same without storage: every fault here means "not kept".
+
+/** Metres: addresses in the same square share one answer. The furthest two are 57 m apart, so 90 m around each of them,
+ * as much as the flat map shows, are inside the 150 m of the first answer. */
+export const TILE = 40;
+export const DAYS = 30;
+const NAME = "flatwing-buildings-1", DAY = 86_400_000;
+const PATIENCE = 500; // ms: storage that does not answer is no storage
+
+export const tileOf = ([east, north]) => `${Math.floor(east / TILE)}-${Math.floor(north / TILE)}`;
+const addressOf = (part, tile) => `/kept/buildings/${part}/${tile}`; // only a name: nothing is ever asked there
+
+function inTime(promise) {
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(new Error("late")), PATIENCE); })]).finally(() => clearTimeout(timer));
+}
+const isOld = (reply, now) => !(now - Number(reply.headers.get("x-read")) < DAYS * DAY);
+
+/** part: "near" or "far". The entry as it was written, or null. */
+export async function read(part, tile, { store = globalThis.caches, now = Date.now() } = {}) {
+  try {
+    return await inTime((async () => {
+      const reply = await (await store.open(NAME)).match(addressOf(part, tile));
+      return !reply || isOld(reply, now) ? null : await reply.json();
+    })());
+  } catch {
+    return null;
+  }
+}
+
+/** Writes an entry, and takes away everything that is older than 30 days. True when it is kept. */
+export async function write(part, tile, entry, { store = globalThis.caches, now = Date.now() } = {}) {
+  try {
+    return await inTime((async () => {
+      const cache = await store.open(NAME);
+      await cache.put(addressOf(part, tile), new Response(JSON.stringify(entry), { headers: { "content-type": "application/json", "x-read": String(now) } }));
+      for (const key of await cache.keys()) {
+        const reply = await cache.match(key);
+        if (reply && isOld(reply, now)) await cache.delete(key);
+      }
+      return true;
+    })());
+  } catch {
+    return false;
+  }
+}

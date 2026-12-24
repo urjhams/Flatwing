@@ -18,7 +18,9 @@ const live = (name, id = `added-${name}`, more) => ({ id, name: ANSWERS[name].ad
 /** What the last picture cost the graphics card. */
 function measured(page) {
   const { around, windows } = houseIn(page.scene), { calls, triangles } = page.last.renderer.info.render;
-  return { boxes: around.count, windows: windows.count, calls, triangles, bytes: [around, windows].flatMap((m) => [m.instanceMatrix, m.instanceColor, ...["aD", "aB", "aH", "aY"].map((n) => m.geometry.attributes[n])]).reduce((sum, a) => sum + a.array.byteLength, 0) };
+  const lists = (m) => (m.isInstancedMesh ? [m.instanceMatrix, m.instanceColor, ...["aD", "aB", "aH", "aY"].map((n) => m.geometry.attributes[n])] : [m.geometry.index, ...Object.values(m.geometry.attributes)]);
+  const shapes = around.isInstancedMesh ? {} : { vertices: around.geometry.attributes.position.count, faces: around.geometry.index.count / 3 };
+  return { boxes: around.isInstancedMesh ? around.count : around.userData.houses, windows: windows.count, ...shapes, calls, triangles, bytes: [around, windows].flatMap(lists).reduce((sum, a) => sum + a.array.byteLength, 0) };
 }
 async function visit(all, flat, ms = TIMES.arriveThere + 1500) { const landed = all.world.flyTo(flat); await all.page.play(ms); assert.equal(await within(landed), true, flat.id); return measured(all.page); }
 
@@ -36,7 +38,7 @@ test("a real address: the first flight of a sample, to its street side, and insi
     const got = measured(page); t.diagnostic(JSON.stringify(got));
     assert.ok(got.triangles <= MOST_TRIANGLES, `${got.triangles} triangles`); assert.ok(got.calls <= MOST_CALLS, `${got.calls} calls`); assert.ok(got.bytes <= MOST_BYTES, `${got.bytes} bytes`);
     assert.equal(got.boxes, neighbours(houseFrom({ ...GROUND[name], id: "x" })).length, "nothing had to be given up here");
-    const parts = { boxes: got.boxes, windows: got.windows, corners: flat.house.outline.length };
+    const parts = { vertices: got.vertices, triangles: got.faces, windows: got.windows, corners: flat.house.outline.length };
     assert.equal(costOf(parts).bytes, got.bytes); assert.ok(costOf(parts).triangles >= got.triangles, "the budget counts no less than the graphics card");
     world.look("city"); await page.play(TIMES.look + 100);
     sameNumbers(page.lens.position.toArray(), eyeOf(shot("city", flat.house, screenOf({ width: 390, height: 844 })), flat.house).position, "city", 1e-3);
