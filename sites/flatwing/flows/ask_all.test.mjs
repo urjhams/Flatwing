@@ -3,7 +3,8 @@
 //   the box            on the list screen: <input id="all"> for the visitor's words and a button with
 //                      data-action="all" that asks them. The fixed questions the page offers are buttons with
 //                      data-action="all" data-id="pets", "side", "floor", "viewings" or "genuine".
-//   consent card       one per partner, with its own "Send it" and "Do not send". One call per partner.
+//   consent card       one per partner, with its own "Do not send". One button, "Ask all three", agrees to every
+//                      card shown. One call per partner.
 //   a flat by message  the German message on the list screen, or behind a button "... message ..." with
 //                      data-id="<the flat>".
 //
@@ -18,7 +19,7 @@ const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.met
 // A second company for the test only: the Marzahn sample names Frau Weber.
 const TWO = [...OWNERS, { name: "Frau Weber", domain: "weber.example", source: "demo company", date: "2026-12-23", agent: true, demo: true }];
 const SITE = "from the company's own site";
-const AGREE = /^send it$/i;
+const AGREE = /^ask all three$/i;
 const DECLINE = /^do not send$/i;
 const CAT = "Can I bring my cat?";
 const asked = (question) => ({ domain: "lindenhof.example", refs: ["WS-101", "WS-102"], sentence: `Flats WS-101, WS-102: ${question}` });
@@ -207,14 +208,12 @@ test("two partners, two cards: each is asked once, and the first answers show wh
   const weber = new Promise((done) => (release = done));
   const page = await visit(t, { owners: TWO, ask: ({ domain }) => (domain === "weber.example" ? weber : lindenhof()) });
   await page.offered("side");
-  assert.equal(page.all(AGREE).length, 2, `one card per partner: ${page.shown()}`);
+  assert.equal(page.all(DECLINE).length, 2, `one card per partner: ${page.shown()}`);
   assert.ok(page.shown().includes("Flat WS-103: Does the bedroom face the street or the yard?"), page.shown());
   assert.equal(page.calls.length, 0);
 
   await page.press(AGREE);
-  assert.deepEqual(page.calls, [asked("Does the bedroom face the street or the yard?")], "agreeing to one card sends to that partner only");
   assert.ok(page.shown().includes(SITE), `the first answers are shown: ${page.shown()}`);
-  await page.press(AGREE);
   assert.deepEqual(page.calls.map((c) => [c.domain, c.refs]), [["lindenhof.example", ["WS-101", "WS-102"]], ["weber.example", ["WS-103"]]]);
   await page.flat("kreuzberg");
   assert.ok(!page.tile("side").dashed, "Kreuzberg is answered while Frau Weber has not answered");

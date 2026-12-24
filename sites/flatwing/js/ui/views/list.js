@@ -18,27 +18,39 @@ const look = (flat) => `<button class="big" data-action="open" data-id="${flat.i
 
 // The registration step while a question is still open: only once an owner or a card has answered something,
 // so the first screen keeps to the flats. It never goes away once it was used.
-const moveIn = (state) => (state.after || state.flats.some((f) => Object.keys(f.got ?? {}).length)
-  ? `<div class="pan"><p><b>Moving in?</b></p>${registerForm(state)}</div>${registerPanel(state)}` : "");
+const answered = (state) => state.after || state.flats.some((f) => Object.keys(f.got ?? {}).length);
+const moveIn = (state) => (answered(state) ? `<div class="pan"><p><b>Moving in?</b></p>${registerForm(state)}</div>${registerPanel(state)}` : "");
+
+const checkThere = (flat, hard) => `<ul>${[
+  ...(hard ? [`${esc(hard.headline)}. Open the flat and read why.`] : []),
+  "See the flat and meet the owner before you pay any money.",
+  ...ASKS.filter(([id]) => flat.open.some((q) => q.id === id)).map(([, , there]) => there),
+].map((c) => `<li>${c}</li>`).join("")}</ul>`;
+
+const redSign = (flat) => {
+  const check = checkFlat(flat);
+  return check?.level === "hard" ? check : null;
+};
+
+/** Under an open question: the flat in first place can be seen now, unless it carries a red sign (DS-08). */
+function goAndSee(state, flat) {
+  if (!flat || redSign(flat)) return moveIn(state);
+  const then = answered(state) ? registerForm(state) : "";
+  return `<div class="pan"><p><b>Go and see it: ${esc(flat.name)}</b></p><p class="src">It is in first place now. The question above could still change that. What to check there:</p>${checkThere(flat)}${then}</div>${then ? registerPanel(state) : ""}`;
+}
 
 /** The one thing to do next: the question that can still change the first place, or go and see it. */
 function note(state, flatOf) {
+  const top = ranking(state).find((r) => !r.out && !goesLast(flatOf(r.id)));
   const [question] = openQuestions(state);
   if (question) {
     const flat = flatOf(question.flat);
     const [, ask] = ASKS.find(([id]) => question.asks.includes(id));
-    return `<div class="note"><b>${ask(esc(flat.name))}</b><p>The answer could change which flat is in first place.</p>${look(flat)}</div>${moveIn(state)}`;
+    return `<div class="note"><b>${ask(esc(flat.name))}</b><p>The answer could change which flat is in first place.</p>${look(flat)}</div>${goAndSee(state, top && flatOf(top.id))}`;
   }
-  const top = ranking(state).find((r) => !r.out && !goesLast(flatOf(r.id)));
   if (!top) return `<div class="note"><b>No flat is left</b><p>${state.flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p></div>`;
   const flat = flatOf(top.id);
-  const hard = checkFlat(flat);
-  const check = [
-    ...(hard?.level === "hard" ? [`${esc(hard.headline)}. Open the flat and read why.`] : []),
-    "See the flat and meet the owner before you pay any money.",
-    ...ASKS.filter(([id]) => flat.open.some((q) => q.id === id)).map(([, , there]) => there),
-  ];
-  return `<div class="note"><b>Go and see it: ${esc(flat.name)}</b><p>No open question can move it from first place. What to check there:</p><ul>${check.map((c) => `<li>${c}</li>`).join("")}</ul>${look(flat)}${registerForm(state)}</div>${registerPanel(state)}`;
+  return `<div class="note"><b>Go and see it: ${esc(flat.name)}</b><p>No open question can move it from first place. What to check there:</p>${checkThere(flat, redSign(flat))}${look(flat)}${registerForm(state)}</div>${registerPanel(state)}`;
 }
 
 const want = (state) => ([key, weight]) => `<button class="pill" data-action="want" data-id="${key}" aria-pressed="${weight > 0}">${DEMANDS[key].label}</button>`;

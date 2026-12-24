@@ -38,9 +38,9 @@ function fieldRows(flat) {
 // The floor goes first, as in the reference: it is the sign the house itself shows.
 const rowsOf = (flat, { signs, ask }) => [...signs].sort((a, b) => (b.check === "floor") - (a.check === "floor")).map(signRow(flat)).join("") + ask.map(askRow).join("");
 
-// The signs, what they add up to, and right under it the one thing to do: ask.
-const verdictOf = (flat, result) => `<div class="fit">${rowsOf(flat, result)}</div>
-<p class="${result.level === "hard" ? "stop" : "say"}"><b>${esc(result.headline)}</b></p>`;
+// What the signs add up to stands first, so it is on the first screen of a phone, then the signs; under them the one thing to do: ask.
+const verdictOf = (flat, result) => `<p class="${result.level === "hard" ? "stop" : "say"}"><b>${esc(result.headline)}</b></p>
+<div class="fit">${rowsOf(flat, result)}</div>`;
 
 const ASK = `<button class="big a" data-action="ask" data-id="genuine">Ask the owner</button>`;
 

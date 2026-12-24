@@ -25,8 +25,8 @@
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "allowed_peers": [
-    "https://lindenhof-spike.pages.dev",
-    "https://answers-spike.pages.dev"
+    "https://lindenhof-2zx.pages.dev",
+    "https://answers-8o0.pages.dev"
   ],
   "peer_policy": {
     "mode": "closed",

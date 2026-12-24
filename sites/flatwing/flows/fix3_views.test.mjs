@@ -26,12 +26,12 @@ test("the question panel opens under the tabs, in the headline's place, above bo
 });
 
 // BH-034
-test("Really on offer: the floor first, then the warning, then one amber button to ask the owner", () => {
+test("Really on offer: the warning first, then the signs with the floor first, then one amber button to ask the owner", () => {
   const html = fitView(openFit(at("karlshorst")));
   const rows = html.slice(html.indexOf('class="fit"'));
   assert.match(words(rows.slice(0, rows.indexOf("</div>"))), /floors/, "the first row is the floor");
-  assert.ok(html.indexOf('class="fit"') < html.indexOf('class="stop"'), "the warning stands under the signs");
-  assert.match(html, /class="stop">(?:(?!<\/p>).)*<\/p>\s*<button class="big a" data-action="ask" data-id="genuine">Ask the owner<\/button>/s);
+  assert.ok(html.indexOf('class="stop"') < html.indexOf('class="fit"'), "the warning stands over the signs");
+  assert.match(html, /<div class="fit">(?:<div class="(?:no|hm)">(?:(?!<\/div>).)*<\/div>)+<\/div>\s*<button class="big a" data-action="ask" data-id="genuine">Ask the owner<\/button>/s);
   assert.equal(amber(html).length, 1);
 });
 

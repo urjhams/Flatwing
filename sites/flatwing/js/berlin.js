@@ -235,16 +235,26 @@ async function fastest(lonLat, toStop, when, get) {
 
 const CRIME_URL = "https://www.berlin.de/polizei/_assets/dienststellen/lka/fallzahlen_hz-2016-2025.xlsx";
 
+/** In how many of the table's areas each group's rate of the newest year is higher than in this one. */
+function rankOf(data, years) {
+  const year = Math.max(...Object.keys(years));
+  const rows = Object.values(data.areas).map((a) => a.years[year]).filter(Boolean);
+  return { of: rows.length, higher: Object.fromEntries(data.groups.map((g, i) => [g, rows.filter((row) => row[i] > years[year][i]).length])) };
+}
+
 /** Police figures per 100,000 residents for a police area, and Berlin beside them, from the table baked by scripts/bake_crime.mjs. */
 export async function crime(area, get) {
   const source = `Police Berlin, Kriminalitätsatlas, ${CRIME_URL}`;
   const table = limited(get)(new URL("../data/baked/crime.json", import.meta.url).href);
-  const read = (pick, nothing) => figure(source, "2025", async () => {
+  const read = (pick, more, nothing) => figure(source, "2025", async () => {
     const data = await table;
     const [name, years] = pick(data);
-    return years ? { name, years: Object.fromEntries(Object.entries(years).map(([y, row]) => [y, Object.fromEntries(data.groups.map((g, i) => [g, row[i]]))])) } : null;
+    return years ? { name, years: Object.fromEntries(Object.entries(years).map(([y, row]) => [y, Object.fromEntries(data.groups.map((g, i) => [g, row[i]]))])), ...more(data, years) } : null;
   }, nothing);
-  const [mine, city] = await Promise.all([read((d) => [d.areas[area]?.name, d.areas[area]?.years], "this police area is not in the table"), read((d) => ["Berlin", d.berlin])]);
+  const [mine, city] = await Promise.all([
+    read((d) => [d.areas[area]?.name, d.areas[area]?.years], (d, years) => ({ rank: rankOf(d, years) }), "this police area is not in the table"),
+    read((d) => ["Berlin", d.berlin], () => ({})),
+  ]);
   return { area: mine, berlin: city };
 }
 

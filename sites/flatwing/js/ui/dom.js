@@ -32,8 +32,11 @@ const NOT_A_HOME = /garage|lager|schuppen|umform|carport/i;
 async function floorsAt([x, y]) {
   const filter = encodeURIComponent(`INTERSECTS(geom,POINT(${x} ${y}))`);
   const { features } = await get(`https://gdi.berlin.de/services/wfs/alkis_gebaeude?service=WFS&version=2.0.0&request=GetFeature&typeNames=alkis_gebaeude:gebaeude&outputFormat=application/json&count=10&cql_filter=${filter}`);
-  const floors = features.filter((f) => !NOT_A_HOME.test(f.properties.bezgfk ?? "")).map((f) => f.properties.aog).filter(Boolean);
-  return floors.length ? { floors: Math.max(...floors) } : null;
+  const homes = features.filter((f) => !NOT_A_HOME.test(f.properties.bezgfk ?? ""));
+  const floors = homes.map((f) => f.properties.aog).filter(Boolean);
+  // The outer ring of each building is kept, for the flat map that stands in for the 3D (BH-024).
+  const outline = homes.flatMap(({ geometry: g }) => (g?.type === "Polygon" ? [g.coordinates[0]] : g?.type === "MultiPolygon" ? g.coordinates.map((part) => part[0]) : []));
+  return floors.length ? { floors: Math.max(...floors), outline } : null;
 }
 
 const ALEXANDERPLATZ = "900100003";
@@ -175,11 +178,53 @@ let planStep = makeStep();
 const talk = $("assistant");
 globalThis.addEventListener?.("resize", tellSheet);
 
-// Without the 3D, a quiet drawing stands where it would be (BH-024).
-const picture = (name) => `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Drawing of a house: ${esc(name)}">
+// Without the 3D, a flat map of the house stands where it would be (BH-024), north up. A sample has its roofs and the
+// houses around it. An added address has only its own outline. Without either, a quiet drawing.
+const points = (ring) => ring.map(([east, north]) => `${+east.toFixed(1)},${+(0 - north).toFixed(1)}`).join(" ");
+const shape = (kind, fill, ring) => `<polygon class="${kind}" fill="${fill}" points="${points(ring)}"/>`;
+// The caption and its source stand under the drawing as page text: inside it they shrank with it and lay over houses.
+const mapSvg = (name, reach, shapes, [title, ...source]) => `<figure><svg viewBox="${-reach} ${-reach} ${2 * reach} ${2 * reach}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of ${esc(name)}, north is up, the house is marked">
+${shapes}</svg><figcaption><b>${esc(title)}</b>${source.map((line) => `<span>${esc(line)}</span>`).join("")}</figcaption></figure>`;
+
+// The shapes of the sample houses come from the world's files, which need no WebGL. They are not waited for.
+let houses = null;
+const loadHouses = () => import("../world/houses.js");
+loadHouses().then((loaded) => {
+  houses = loaded;
+  paintSky();
+}).catch(() => {}); // the drawing stays
+
+function mapOf(flat) {
+  const home = flat.sample && houses?.HOMES[flat.id];
+  if (home) {
+    const { neighbours, sampleRoofs } = houses;
+    const [x, y] = home.at; // the flat's house is the middle of the map
+    const near = neighbours(home).filter((b) => b.dist < 90).map((b) => `<rect class="near" fill="#8b97b3" x="${-b.w / 2}" y="${-b.d / 2}" width="${b.w}" height="${b.d}" transform="translate(${(b.x - x).toFixed(1)} ${(y - b.y).toFixed(1)}) rotate(${Math.round((-b.a * 180) / Math.PI)})"/>`);
+    const own = sampleRoofs(home.hm).map((roof) => shape("own", "#ffb52e", roof.map(([e, n]) => [e - x, n - y])));
+    // The map reaches as far as the farthest corner of a house it draws, so that none is cut.
+    const reach = Math.ceil(Math.max(80, ...neighbours(home).filter((b) => b.dist < 90).map((b) => Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) + Math.hypot(b.w, b.d) / 2)));
+    return mapSvg(flat.name, reach, near.join("") + own.join(""), [`${flat.name}, north is up`, "Berlin 3D building model (LoD2), read 22 Dec 2026"]);
+  }
+  const rings = flat.city?.house?.value?.outline;
+  if (!rings?.length || !flat.address) return null;
+  const [x, y] = flat.address.at;
+  const local = rings.map((ring) => ring.map(([e, n]) => [e - x, n - y]));
+  const reach = Math.max(40, ...local.flat(2).map((metres) => Math.abs(metres) * 1.8));
+  return mapSvg(flat.name, reach, local.map((ring) => shape("own", "#ffb52e", ring)).join(""),
+    [flat.address.label.split(",")[0], "Only this house is in the data: no neighbours, no streets.", "Berlin city register of buildings (ALKIS)"]);
+}
+
+const drawing = (name) => `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Drawing of a house: ${esc(name)}">
 <path d="M0 252h390" stroke="#aab4c8" stroke-width="10"/><path fill="#c3cbdc" d="M40 170h70v77H40zM282 150h66v97h-66z"/>
 <path fill="#8b97b3" d="M135 110h120v137H135z"/><path fill="#6d7995" d="M127 112l68-42 68 42z"/>
 <path fill="#eef1f7" d="M152 130h22v26h-22zM216 130h22v26h-22zM152 174h22v26h-22zM184 214h22v33h-22zM216 174h22v26h-22z"/><path fill="#ffb52e" d="M184 130h22v26h-22z"/></svg>`;
+const picture = (flat) => mapOf(flat) ?? drawing(flat.name);
+/** The picture behind the sheet: of the open flat, or nothing. */
+function paintSky() {
+  const sky = $("sky");
+  const flat = state.flats.find((f) => f.id === state.at);
+  if (sky) sky.innerHTML = flat ? picture(flat) : "";
+}
 
 // A redraw takes the pressed button with it: the keyboard goes to its successor, not to the top of the page.
 function refocus({ action, id, field }) {
@@ -245,8 +290,7 @@ function render() {
   if (question && $("all")) $("all").value = question;
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
   const flat = state.flats.find((f) => f.id === state.at);
-  const sky = $("sky"); // behind the sheet
-  if (sky) sky.innerHTML = flat ? picture(flat.name) : "";
+  paintSky(); // behind the sheet
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   const city = state.at === "list" && state.flats.some((f) => f.sample); // All flats shows it with a sample marked
   if (state.at === null) marked = null; // the world is back at its first house
@@ -487,40 +531,56 @@ const forAll = async (fact, more) => askAll(state.flats, fact, {
   owners: await checkedList(), listings: Object.fromEntries(state.flats.map((f) => [f.id, f.text])), demands: state.wants, ...more,
 });
 
-async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim()) {
+async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), first = []) {
   if (!fixed && !typed) return say("Type a yes or no question first.");
   // Words that are one of the offered questions ask that one, and the page says so. Anything else goes by message as typed.
   const known = fixed ? FIXED.find(([fact]) => fact === fixed) : meant(typed);
   const fact = fixed || (known?.[0] ?? typed); // an agent may name a fact that has no button
-  const changed = !fixed && known && typed !== known[3] ? [`You typed "${typed}". Only this is asked: "${known[3]}"`] : [];
+  const changed = [...first, ...(!fixed && known && typed !== known[3] ? [`You typed "${typed}". Only this is asked: "${known[3]}"`] : [])];
   const id = ++questionsAsked;
   const asked = round;
   const { cards } = known ? await forAll(fact) : { cards: [] };
-  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null }));
+  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null, declined: [] }));
 }
 
-async function sendOne(domain) {
+/** The one press that agrees to every card shown: one call for each partner, each answer as it comes. */
+async function sendAll() {
   if (sending) return say("A question is still on its way.");
-  const { id, fact, cards } = state.all;
-  const card = cards.find((c) => c.domain === domain);
-  if (!card) return;
-  const others = () => state.all.cards.filter((c) => c.domain !== domain);
+  const { id, fact } = state.all;
+  if (!state.all.cards.length) return;
   const asked = round;
   sending = true;
-  const now = (await forAll(fact)).cards.find((c) => c.domain === domain);
-  if (asked !== round) return void (sending = false);
-  if (JSON.stringify(now) !== JSON.stringify(card)) {
-    // BH-015: the card would read differently now, so it is shown again before anything is sent.
+  const now = (await forAll(fact)).cards;
+  if (asked !== round || state.all?.id !== id) return void (sending = false);
+  const { cards } = state.all;
+  const fresh = (card) => now.find((c) => c.domain === card.domain);
+  if (cards.some((card) => JSON.stringify(fresh(card)) !== JSON.stringify(card))) {
+    // BH-015: a card would read differently now, so it is shown again before anything is sent.
     sending = false;
-    return update(onAll(state, { cards: state.all.cards.flatMap((c) => (c !== card ? [c] : now ? [now] : [])), notes: ["Something changed since you read the card. Nothing was sent."] }));
+    return update(onAll(state, { cards: cards.flatMap((card) => fresh(card) ?? []), notes: ["Something changed since you read the card. Nothing was sent."] }));
   }
-  update(onAll(state, { sending: domain }));
-  const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });
+  // Who each flat's bird flies to (views/all.js). The birds are only drawn: the calls start at once.
+  const to = Object.fromEntries(state.flats.map((f) => [f.id, cards.find((c) => c.refs.includes(f.ref))]));
+  // "Nothing was sent." is no longer true from here on.
+  const notes = state.all.notes.filter((note) => !note.endsWith("Nothing was sent."));
+  update(onAll(state, { notes, sending: cards.map((c) => c.domain), flight: { at: Date.now(), to, back: {} } }));
+  reveal(".all3", { block: "nearest" });
+  await Promise.all(cards.map(async (card) => {
+    const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });
+    if (asked !== round) return;
+    const theirs = (said) => card.refs.includes(state.flats.find((f) => f.id === said.flat)?.ref);
+    update(partnerSaid(state, fact, answers.filter(theirs), companies, id));
+    if (state.all?.id !== id) return;
+    const { sending: waiting, cards: left, notes: said, flight } = state.all;
+    update(onAll(state, {
+      sending: waiting.filter((domain) => domain !== card.domain),
+      cards: left.filter((c) => c.domain !== card.domain),
+      notes: [...said, ...notes],
+      flight: { ...flight, back: { ...flight.back, [card.domain]: Date.now() } },
+    }));
+    reveal(".all3", { block: "nearest" });
+  }));
   sending = false;
-  if (asked !== round) return;
-  const theirs = (said) => card.refs.includes(state.flats.find((f) => f.id === said.flat)?.ref);
-  update(partnerSaid(state, fact, answers.filter(theirs), companies));
-  if (state.all?.id === id) update(onAll(state, { sending: null, cards: others(), notes: [...state.all.notes, ...notes] }));
 }
 
 async function copyMessage(ref, fact) {
@@ -552,14 +612,16 @@ async function askFromBox(question) {
   $("q").value = "";
   goSays("Paste");
   update(open(state, "list"));
-  $("all").value = question.slice(0, 200); // that box takes no more
-  await askEveryFlat();
+  const short = question.slice(0, 200).replace(/\p{Cs}$/u, "").trim(); // that box takes no more
+  $("all").value = short;
+  await askEveryFlat(undefined, short, question.length > 200 ? [`Your question was longer than 200 characters, so it was shortened to: “${short}”`] : []);
   showAnswers();
 }
 
-/** The answers to a question from the bottom box open below the fold: their first card comes to the top. */
+/** The answers to a question from the bottom box open below the fold: their panel comes to the top. */
 function showAnswers() {
-  if (state.at === "list") reveal(".pan", { block: "start" });
+  // Not the first panel of the list: "Go and see it" can stand above the question.
+  if (state.at === "list") reveal("#asked", { block: "start" });
 }
 
 /** The box holds the pasted text on one line; give back the lines if nothing was changed. */
@@ -668,8 +730,11 @@ document.addEventListener("click", (event) => {
   else if (action === "copy") copyMessage(messageNumber(openFlat()), state.card.fact);
   else if (action === "adno") typeNumber();
   else if (action === "all") askEveryFlat(id);
-  else if (action === "all-send") sendOne(id);
-  else if (action === "all-decline") update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), notes: ["Nothing was sent."] }));
+  else if (action === "all-send") sendAll();
+  else if (action === "all-decline") {
+    const declined = [...state.all.declined, ...(state.all.cards.find((c) => c.domain === id)?.refs ?? [])];
+    update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), declined, notes: ["Nothing was sent."] }));
+  }
   else if (action === "all-copy") copyMessage(messageNumber(state.flats.find((f) => f.id === id)), state.all.fact);
   else if (action === "read") readReply();
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));

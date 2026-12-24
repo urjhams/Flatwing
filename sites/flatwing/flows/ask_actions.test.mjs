@@ -69,8 +69,8 @@ async function run(name, args) {
 }
 
 /** The consent card for Lindenhof is on the page, and nothing has left yet. */
-function consentCard(page) {
-  assert.ok(page.button(/^send it$/i) && page.button(/^do not send$/i), `a consent card: ${page.shown()}`);
+function consentCard(page, agree = /^send it$/i) {
+  assert.ok(page.button(agree) && page.button(/^do not send$/i), `a consent card: ${page.shown()}`);
   assert.match(page.shown(), /Lindenhof Homes/);
   assert.deepEqual(page.calls, [], "nothing is sent before the visitor agrees");
 }
@@ -90,8 +90,8 @@ test("ask_owner shows the consent card and sends nothing until the visitor agree
 test("ask_all shows the consent card and sends nothing until the visitor agrees", async (t) => {
   const page = await visit(t);
   await run("ask_all", { fact: "pets" });
-  consentCard(page);
-  await page.press(/^send it$/i);
+  consentCard(page, /^ask all three$/i);
+  await page.press(/^ask all three$/i);
   assert.equal(page.calls.length, 1, "one request for each company, after the visitor agreed");
   assert.equal(page.calls[0].domain, "lindenhof.example");
   assert.ok(page.calls[0].refs.includes("WS-101"));

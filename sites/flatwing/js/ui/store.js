@@ -6,6 +6,7 @@ import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
 import { readInput, readLink, thisFlat } from "../read_input.js";
 import { withListing } from "./samples.js";
+import { day } from "./views/html.js";
 
 const LIMIT = 5000;
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
@@ -320,6 +321,20 @@ export function siteSaid(state, flatId, fact, { answer, company }) {
 // An answer card (CONTRACTS check_unit): its key, the fact of the page and the codes it may give.
 const CARD = { side: ["side", ["yard", "street"]], cats: ["pets", ["yes", "no"]], offer: ["genuine", ["yes", "no"]], heat: ["heating", ["yes", "no"]] };
 
+// An answer of a card in words, for the sentence where the card loses.
+const SAID = {
+  side: { yard: "yard side", street: "street side" }, cats: { yes: "cats allowed", no: "no cats" },
+  offer: { yes: "still on offer", no: "not on offer" }, heat: { yes: "the heating works", no: "the heating does not work" },
+};
+
+/** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
+function outranked(flat, key, fact, value) {
+  const held = flat.got?.[fact];
+  if (held?.source !== "site" || held.value === value) return null;
+  const site = held.by ? `${held.by}'s site` : "The company's site";
+  return `The card says: ${SAID[key][value]}. ${site} said ${SAID[key][held.value] ?? `“${held.value}”`} on ${day(held.date)}, and that stands.`;
+}
+
 /**
  * What the answers site said about a typed code, as one step that Undo can take back. A typed code is a message.
  * `said` is the sentence for the visitor where there is nothing to take.
@@ -335,7 +350,9 @@ export function cardSaid(state, flatId, reply, date) {
   const answers = Object.entries(CARD).filter(([key, [, codes]]) => codes.includes(reply.answers[key]));
   if (!answers.length) return { state: wrong ? step(state, { flats: cleared.flats }) : state, said: "The card has no answer to these questions." };
   const { flats } = answers.reduce((now, [key, [fact]]) => settleFact(heated(now, flatId, fact), { flat: flatId, fact, value: reply.answers[key], source: "message", by: "answer card", date: reply.as_of }), cleared);
-  return { state: step(state, { flats }), said: null };
+  const flat = flats.find((f) => f.id === flatId);
+  const lost = answers.map(([key, [fact]]) => outranked(flat, key, fact, reply.answers[key])).filter(Boolean);
+  return { state: step(state, { flats }), said: lost.join(" ") || null };
 }
 
 /** The listing number the visitor typed, for a listing that names none. */
@@ -344,14 +361,17 @@ export const listingNumber = (state, flatId, adNumber) => stepFlat(state, flatId
 // The registration guide after the choice (views/after.js).
 export const onAfter = (state, after) => show(state, { notice: state.notice, after });
 
-// One question for all flats. state.all: { id, fact, fixed, cards, notes, sending } (views/all.js).
+// One question for all flats. state.all: { id, fact, fixed, cards, notes, sending, flight } (views/all.js).
+// sending: the domains still asked. flight: { at, to, back }, what the birds are drawn from.
 export const onAll = (state, changes) => show(state, { notice: state.notice, all: { ...state.all, ...changes } });
 
-/** What one partner said about its flats, as one step that Undo can take back. */
-export function partnerSaid(state, fact, answers, companies) {
+/** What one partner said about its flats. The replies to one press are one step that Undo can take back. */
+export function partnerSaid(state, fact, answers, companies, press) {
   const flats = new Set([...answers, ...companies].map((said) => said.flat));
   const next = [...flats].reduce((now, id) => siteSaid(now, id, fact, { answer: answers.find((a) => a.flat === id), company: companies.find((c) => c.flat === id) }), state);
-  return next === state ? state : { ...next, history: next.history.slice(0, state.history.length + 1) };
+  if (next === state) return state;
+  if (press !== undefined && state.history.at(-1)?.press === press) return { ...next, history: state.history };
+  return { ...next, history: [...state.history, { ...next.history[state.history.length], press }] };
 }
 
 /** A pasted reply (reply.js). Its words are kept, also where settle() leaves a stronger answer as it is. */
@@ -366,7 +386,9 @@ export function replied(state, flatId, fact, read, date) {
 export function undo(state) {
   const last = state.history.at(-1);
   if (!last) return state;
-  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1) });
+  // The panel of a press that is taken back goes too: its rows would say that no site answered.
+  const panel = last.press === undefined ? {} : { all: null };
+  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1), ...panel });
 }
 
 // The counter goes on, so a late answer from the register cannot land on a newer flat.

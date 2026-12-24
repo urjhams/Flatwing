@@ -16,6 +16,12 @@ export const SOURCES = {
   genuine: undated("Property manager"), side: undated("Property manager"), heating: undated("Heat supplier"),
 };
 export const BERLIN = { street_robbery: 74, break_ins: 272, bike_theft: 580 };
+// The safety panel's other kinds, from data/baked/crime.json (2025): Berlin's rates, the number of police areas, and
+// for each sample its area's rates and in how many areas each rate is higher.
+export const BERLIN_MORE = { assault: 1277, drugs: 294, arson: 30, damage: 1145 };
+export const AREAS = 143;
+const police2025 = ([assault, drugs, arson, damage], [street_robbery, a, d, break_ins, f, g, bike_theft]) =>
+  ({ rates: { assault, drugs, arson, damage }, higher: { street_robbery, assault: a, drugs: d, break_ins, arson: f, damage: g, bike_theft } });
 
 /** Berlin average 2024, cold service charges, € per m² and month. National average 2025, heating, € per m² and year. */
 const SERVICE = 1.93;
@@ -26,7 +32,7 @@ const sourced = (values) => Object.fromEntries(Object.entries(values).map(([key,
 
 const flat = (id, name, listing, v) => ({
   id, name, ...listing,
-  info: { asking: v.asking, parking: v.parking, night: v.night, sun: v.sun, heat: v.heat, age: v.age, protect: v.protect, summer: v.summer, index: v.index, line: v.line, shop: v.shopName, school: v.schoolName },
+  info: { asking: v.asking, parking: v.parking, night: v.night, sun: v.sun, heat: v.heat, age: v.age, protect: v.protect, summer: v.summer, index: v.index, line: v.line, shop: v.shopName, school: v.schoolName, police: v.police },
   facts: sourced({
     commute_min: v.commute, supermarket_m: v.shop, kitas_500m: v.kitas, school_m: v.school,
     street_robbery: v.rob, break_ins: v.brk, bike_theft: v.bike,
@@ -41,7 +47,7 @@ const flat = (id, name, listing, v) => ({
 });
 
 export const FLATS = [
-  flat("kreuzberg", "Kreuzberg", { ref: "WS-101", claim: "Bright old building, right in the centre", rent: 1080, size: 72 }, { asking: 17.35, parking: "3 € an hour, Mo to Sa", night: [39, 60], sun: [0.4, 6.8], source: "gas", heat: "76% gas, 14% district, 10% oil", age: "before 1900", protect: "yes, Luisenstadt", summer: "poor", index: "6.24 to 11.65 €", commute: 13, line: "U8", shop: 202, shopName: "EDEKA", kitas: 19, school: 516, schoolName: "Hunsrück", rob: 464, brk: 237, bike: 1149 }),
-  flat("karlshorst", "Karlshorst", { ref: "WS-102", claim: "Good area, quiet, great price", rent: 690, size: 72 }, { asking: 16.39, parking: "free", night: [36, 61], sun: [0.2, 8.9], source: "gas", heat: "100% gas", age: "1921 to 1930", protect: "no", summer: "below average", index: "6.37 to 11.93 €", commute: 23, line: "S3, S9", shop: 426, shopName: "Netto", kitas: 5, school: 175, schoolName: "Richard-Wagner", rob: 38, brk: 313, bike: 425 }),
-  flat("marzahn", "Marzahn", { ref: "WS-103", claim: "High floor, next to the S-Bahn", rent: 450, size: 72 }, { asking: 11.58, parking: "free", night: [37, 58], sun: [1.3, 7.5], source: "district", heat: "100% district heating", age: "1981 to 1990", protect: "no", summer: "below average", index: "5.20 to 6.36 €", commute: 28, line: "S7", shop: 220, shopName: "REWE", kitas: 1, school: 781, schoolName: "Peter-Pan", rob: 55, brk: 299, bike: 182 }),
+  flat("kreuzberg", "Kreuzberg", { ref: "WS-101", claim: "Bright old building, right in the centre", rent: 1080, size: 72 }, { asking: 17.35, parking: "3 € an hour, Mo to Sa", night: [39, 60], sun: [0.4, 6.8], source: "gas", heat: "76% gas, 14% district, 10% oil", age: "before 1900", protect: "yes, Luisenstadt", summer: "poor", index: "6.24 to 11.65 €", commute: 13, line: "U8", shop: 202, shopName: "EDEKA", kitas: 19, school: 516, schoolName: "Hunsrück", rob: 464, brk: 237, bike: 1149, police: police2025([3505, 2113, 67, 1732], [0, 2, 1, 79, 6, 11, 7]) }),
+  flat("karlshorst", "Karlshorst", { ref: "WS-102", claim: "Good area, quiet, great price", rent: 690, size: 72 }, { asking: 16.39, parking: "free", night: [36, 61], sun: [0.2, 8.9], source: "gas", heat: "100% gas", age: "1921 to 1930", protect: "no", summer: "below average", index: "6.37 to 11.93 €", commute: 23, line: "S3, S9", shop: 426, shopName: "Netto", kitas: 5, school: 175, schoolName: "Richard-Wagner", rob: 38, brk: 313, bike: 425, police: police2025([503, 50, 25, 800], [83, 131, 123, 39, 74, 104, 69]) }),
+  flat("marzahn", "Marzahn", { ref: "WS-103", claim: "High floor, next to the S-Bahn", rent: 450, size: 72 }, { asking: 11.58, parking: "free", night: [37, 58], sun: [1.3, 7.5], source: "district", heat: "100% district heating", age: "1981 to 1990", protect: "no", summer: "below average", index: "5.20 to 6.36 €", commute: 28, line: "S7", shop: 220, shopName: "REWE", kitas: 1, school: 781, schoolName: "Peter-Pan", rob: 55, brk: 299, bike: 182, police: police2025([1290, 113, 36, 1085], [56, 51, 71, 46, 51, 62, 122]) }),
 ];
