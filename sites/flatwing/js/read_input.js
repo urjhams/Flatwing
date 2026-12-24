@@ -1,8 +1,7 @@
 // Reads whatever the visitor pastes: a map link, a listing link, an address, a copied listing.
 // Plain code, no AI and no network. It never opens the link: it reads only what the text itself says.
-import { parseAddress } from "./berlin.js";
+import { DISTRICTS, elsewhere, parseAddress } from "./berlin.js";
 
-const DISTRICTS = "Adlershof,Alt-Hohenschönhausen,Alt-Treptow,Altglienicke,Baumschulenweg,Biesdorf,Blankenburg,Blankenfelde,Bohnsdorf,Borsigwalde,Britz,Buch,Buckow,Charlottenburg,Charlottenburg-Nord,Dahlem,Falkenberg,Falkenhagener Feld,Fennpfuhl,Französisch Buchholz,Friedenau,Friedrichsfelde,Friedrichshagen,Friedrichshain,Frohnau,Gatow,Gesundbrunnen,Gropiusstadt,Grünau,Grunewald,Hakenfelde,Halensee,Hansaviertel,Haselhorst,Heiligensee,Heinersdorf,Hellersdorf,Hermsdorf,Johannisthal,Karlshorst,Karow,Kaulsdorf,Kladow,Konradshöhe,Köpenick,Kreuzberg,Lankwitz,Lichtenberg,Lichtenrade,Lichterfelde,Lübars,Mahlsdorf,Malchow,Mariendorf,Marienfelde,Märkisches Viertel,Marzahn,Mitte,Moabit,Müggelheim,Neu-Hohenschönhausen,Neukölln,Niederschöneweide,Niederschönhausen,Nikolassee,Oberschöneweide,Pankow,Plänterwald,Prenzlauer Berg,Rahnsdorf,Reinickendorf,Rosenthal,Rudow,Rummelsburg,Schmargendorf,Schmöckwitz,Schlachtensee,Schöneberg,Siemensstadt,Spandau,Staaken,Steglitz,Tegel,Tempelhof,Tiergarten,Waidmannslust,Wannsee,Wartenberg,Wedding,Weißensee,Westend,Wilhelmsruh,Wilhelmstadt,Wilmersdorf,Wittenau,Zehlendorf".split(",");
 const PORTALS = [["immobilienscout24.de", "ImmoScout24"], ["immowelt.de", "Immowelt"], ["kleinanzeigen.de", "Kleinanzeigen"], ["wg-gesucht.de", "WG-Gesucht"], ["inberlinwohnen.de", "inberlinwohnen"], ["degewo.de", "degewo"], ["gewobag.de", "Gewobag"], ["howoge.de", "HOWOGE"], ["gesobau.de", "GESOBAU"], ["wbm.de", "WBM"], ["stadtundland.de", "STADT UND LAND"]];
 
 // Below this line a portal shows other flats. Their floors and rents must never be taken for this one.
@@ -157,6 +156,50 @@ function flatAddress(lines) {
   return own.find((f) => f.address.plz) || (found.some((f) => f.company) ? null : own[0]) || null;
 }
 
+/**
+ * The address of a pasted text that is not in Berlin (berlin.js elsewhere), else null. "" means: the address that was
+ * read is a company's, so it is not used and nothing is refused.
+ */
+function awayFrom(lines, at, typed) {
+  const nextTown = (i) => (/^\d{5}\s/.test(lines[i + 1] ?? "") && !/\d{5}/.test(lines[i]) ? `${lines[i].replace(/,\s*$/, "")}, ${lines[i + 1]}` : lines[i]);
+  const companyAt = (i) => COMPANY.test(lines.slice(Math.max(0, i - 2), i + 2).join("\n"));
+  const inBerlinToo = lines.some((l) => /(?<![\d.,])1[0-4]\d{3}(?![\d.,])/.test(l) && !elsewhere(l));
+  if (at) {
+    const away = elsewhere(nextTown(at.i));
+    // A company's address in another city, on a page that also has a Berlin postcode: not the flat's, nothing to refuse.
+    return away && inBerlinToo && companyAt(at.i) ? "" : away;
+  }
+  if (typed) return elsewhere(lines.join(", "));
+  if (inBerlinToo) return null;
+  for (const [i, line] of lines.entries()) {
+    if (line.length > 80 || /€|m²|qm/i.test(line) || companyAt(i)) continue;
+    const away = elsewhere(line);
+    if (away && /\p{L}/u.test(away)) return away; // a number by itself can be anything
+  }
+  return null;
+}
+
+// A street's name by itself, as portals show it.
+const STREET_NAME = /^\p{L}[\p{L}.' -]*(?:str\.?|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|gasse)$/iu;
+
+/**
+ * A line that holds only a place without a house number: the street's name, "" where it names only a postcode,
+ * district or Berlin, and undefined where it says anything else.
+ */
+export function houseless(line) {
+  const rest = line.split(/[,;\n()]/)
+    .map((part) => part.replace(/\b(?:D-)?\d{5}\b|\b(?:Berlin|Deutschland|Germany)\b/gi, "").trim())
+    .filter((part) => part && !DISTRICTS.some((d) => d.toLowerCase() === part.toLowerCase()));
+  if (!rest.length) return "";
+  return rest.length === 1 && STREET_NAME.test(rest[0]) && rest[0].split(/\s+/).length <= 4 ? rest[0] : undefined;
+}
+
+/** The first line of a listing that names a street without a number and is not beside a company's name. */
+export function listedStreet(text) {
+  const lines = thisFlat(text).split(/\n|;|•|\|/).map((l) => l.trim());
+  return lines.find((line, i) => houseless(line) && !COMPANY.test(lines.slice(Math.max(0, i - 2), i + 2).join("\n")));
+}
+
 /** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */
 export function readLink(text) {
   // Without http a link is a host name with an ending, so "3.OG" is not one.
@@ -201,13 +244,15 @@ export function readInput(text) {
     // A number and its unit often stand on two lines. Free prose is left for the AI step.
     const lines = rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").split(/\n|;|•|\|/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
     const at = flatAddress(lines);
-    if (at) out.place.address = at.address;
+    const away = awayFrom(lines, at, lines.length <= 3 && t.length <= 120 && out.kind === "text");
+    if (at && away === null) out.place.address = at.address;
     const postcode = lines.findIndex((l) => /\b1[0-4]\d{3}\s+\p{L}/u.test(l) && !COMPANY.test(l));
     const plz = at?.address.plz || /\b(1[0-4]\d{3})\s+\p{L}/u.exec(lines[postcode] || "")?.[1] || /(?<![\d.,/-])(1[0-4]\d{3})(?![\d.,/-])(?!\s*(?:€|EUR|m²))/.exec(rest)?.[1];
-    if (plz) out.place.plz = plz;
+    if (plz && away === null) out.place.plz = plz;
     const near = at ? at.i : postcode;
     const d = (near >= 0 && district(lines.slice(Math.max(0, near - 1), near + 2).join("\n"))) || (at?.address.plz ? null : district(rest));
-    if (d) out.place.district = d;
+    if (d && away === null) out.place.district = d;
+    if (away) out.place.elsewhere = away;
     const cost = (...labels) => firstOf(labels, (l) => beside(lines, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS));
     const flat = {
       rent: cost("Netto-?\\s?kaltmiete", "Kaltmiete", "Grundmiete", "kalt\\b"),

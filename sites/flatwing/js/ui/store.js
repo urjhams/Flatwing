@@ -4,7 +4,8 @@ import { questions, rank, settle } from "../decide.js";
 import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
-import { readInput, readLink, thisFlat } from "../read_input.js";
+import { BERLIN_ONLY } from "../berlin.js";
+import { houseless, listedStreet, readInput, readLink, thisFlat } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { day } from "./views/html.js";
 
@@ -13,6 +14,12 @@ const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
 const NOTHING = "I can't find an address or a listing in that. Paste an address or the whole listing.";
 const NO_ADDRESS = "The city's register does not know this address. Check the street and the number.";
 const OUTSIDE = "That place is outside Berlin. Flatwing only knows Berlin.";
+const NO_NUMBER = "The listing gives no house number, so the house cannot be shown yet: ask the owner for it, or type it if you know it.";
+const NO_STREET = "The listing gives no street and house number, so the house cannot be shown yet: ask the owner for them, or type them if you know them.";
+/** A refusal names what was understood, so that the visitor sees why. */
+const refusal = (read, why) => `I read: ${read}. ${why}`;
+/** A short typed text as one line, else only the part that decided. */
+const readBack = (typed, part) => (typed.length <= 120 ? typed.replace(/\s*\n\s*/g, ", ").replace(/\s+/g, " ").replace(/\.$/, "") : part);
 const CUT = "That text was very long. Only the first 5,000 characters were read.";
 export const OFFLINE = "I can't reach the city's register. It needs a connection.";
 const SOURCE = { "district heating": "district", "own gas boiler": "gas" };
@@ -147,11 +154,18 @@ export function addText(state, text) {
 
   const listed = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
   const at = place.address && streetLike(place.address, kind === "text" && !listed) ? place.address : undefined;
-  if (place.outside && !at) return show(state, { notice: OUTSIDE });
+  if (place.elsewhere) return show(state, { notice: refusal(readBack(typed, place.elsewhere), BERLIN_ONLY) });
+  if (place.outside && !at) return show(state, { notice: refusal(`the map pin ${place.coords.join(", ")}`, OUTSIDE) });
   if (!at && !listed && !place.coords) {
+    const street = kind === "text" && !ASKS.test(typed) ? houseless(typed) : undefined;
+    if (street || (street === "" && (place.plz || place.district))) return show(state, { notice: refusal(readBack(typed), street ? NO_NUMBER : NO_STREET) });
     const link = kind === "listing" || kind === "map" || kind === "unknown";
     return show(state, { notice: link ? CANNOT_OPEN : NOTHING });
   }
+
+  // A listing that names a street but no house keeps its flat, and says what is missing.
+  const line = listed && !place.address && (place.plz || place.district) ? listedStreet(kept) : undefined;
+  const missing = line ? refusal(readBack(line, houseless(line)), NO_NUMBER) : null;
 
   const street = at && `${at.street} ${at.number}${at.suffix || ""}`;
   // A typed address keeps the visitor's own spelling as its name; the register gets the full one.
@@ -167,7 +181,7 @@ export function addText(state, text) {
     facts: cost ? { monthly_eur: { value: cost } } : {},
     open: [GENUINE],
   };
-  return step(state, { flats: [...state.flats, flat], next: state.next + 1, at: flat.id, panel: null, notice: long ? CUT : null }, flat.id);
+  return step(state, { flats: [...state.flats, flat], next: state.next + 1, at: flat.id, panel: null, notice: long ? CUT : missing }, flat.id);
 }
 
 /** With a key, the assistant gets what the page itself can do nothing with, and any one line that ends as a question. */
@@ -201,10 +215,11 @@ export function found(state, flatId, matches) {
   if (!flat) return state; // removed while the register was answering
   if (matches.length === 1) return settled(state, flatId, matches[0]);
   if (matches.length) return looked(state, everywhere(state, flatId, (f) => [{ ...f, matches }]));
+  const notice = refusal(flat.query ?? `the map pin ${flat.coords.join(", ")}`, NO_ADDRESS);
   // A pasted listing stays without its address. A bare address that does not exist goes.
-  if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: NO_ADDRESS });
+  if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice });
   const gone = everywhere(state, flatId, () => []);
-  return looked(state, { flats: gone.flats, history: gone.history.filter((s) => s.added !== flatId), notice: NO_ADDRESS });
+  return looked(state, { flats: gone.flats, history: gone.history.filter((s) => s.added !== flatId), notice });
 }
 
 /** The register could not be asked: the flat stops looking and says why. */
