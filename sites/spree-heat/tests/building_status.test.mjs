@@ -52,6 +52,12 @@ test("bad input is refused with a reason, and nothing of it is repeated", async 
   }
 });
 
+test("a code of 20 characters is read, and one of 21 is refused", async () => {
+  const longest = "L".repeat(20);
+  for (const got of await everyDoor({ building: longest })) assert.deepEqual(got, { building: longest, known: false });
+  for (const got of await everyDoor({ building: longest + "L" })) assert.deepEqual(got, REFUSAL);
+});
+
 test("only the building code is read from the request", async t => {
   t.mock.timers.enable({ apis: ["Date"], now: NOW });
   const read = [];
