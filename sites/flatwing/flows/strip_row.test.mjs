@@ -4,6 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { addText, createState } from "../js/ui/store.js";
+import { startView } from "../js/ui/views/start.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const css = read("styles/page.css").replace(/\/\*[^]*?\*\//g, "");
@@ -126,4 +128,34 @@ test("a house's name that is clear of the controls stays on its place, and a hid
   assert.deepEqual(await named(t, 195, 300), { opacity: "1", at: [195, 300] });
   assert.deepEqual(await named(t, 195, 108), { opacity: "1", at: [195, 108] }, "8 px under the switch");
   assert.deepEqual(await named(t, 195, 104, [{ left: 0, right: 0, top: 0, bottom: 0, height: 0 }]), { opacity: "1", at: [195, 104] });
+});
+
+// ---- the start screen's three flats say that they are samples ----
+const entries = (html) => [...(/<div id="tries">([^]*?)<\/div>/.exec(html)?.[1] ?? "").matchAll(/<button [^>]*>([^]*?)<\/button>/g)].map(([, inside]) => inside);
+const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], 0);
+
+// BH-001
+test("each of the three flats under Or visit one of ours carries the label Sample, after its name and rent", () => {
+  const shown = entries(startView(createState()));
+  assert.equal(shown.length, 3);
+  for (const inside of shown) assert.match(inside, /^[^<]+<small>[^<]* cold<\/small><em>Sample<\/em>$/);
+});
+
+test("a flat the visitor added has no entry there, and nothing of theirs is called a sample", () => {
+  const state = addText(createState(), "Schöne Wohnung\nOranienstraße 25\n10999 Berlin\nWarmmiete: 900 €");
+  assert.equal(state.flats.length, 4, "premise: the pasted flat is added");
+  const html = startView({ ...state, at: null });
+  assert.equal(entries(html).length, 3);
+  assert.equal(html.match(/>Sample</g).length, 3);
+  assert.doesNotMatch(entries(html).join(""), /Oranienstra/);
+  assert.match(html, /<button class="lnk" data-action="list">Your flats<\/button>/);
+});
+
+test("the label is easy to read on the night start and adds no line to its button", () => {
+  const rule = declared("#tries em");
+  assert.match(rule, /position:absolute/, "it takes no room in the button, so the button is no taller");
+  assert.match(declared("#tries button"), /position:relative/);
+  // A ground of its own, so the picture behind the button does not decide the contrast.
+  const [light, dark] = [/(?:^|;)color:(#[0-9a-f]{6})/.exec(rule)[1], /background:(#[0-9a-f]{6})/.exec(rule)[1]].map(luminance).sort((a, b) => b - a);
+  assert.ok((light + .05) / (dark + .05) >= 4.5);
 });
