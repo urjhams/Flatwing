@@ -2,8 +2,12 @@
 // the question to all flats counts every flat whose number is sent, and unknown paths get a page of their own.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { connect } from "../agents/page_link.js";
 import { askAll } from "../js/ask_all.js";
 import { cardSaid, createState, onAll, open } from "../js/ui/store.js";
@@ -70,4 +74,37 @@ test("BH-026: a flat that holds only a claim and whose number is sent is counted
     assert.match(rows(html).kreuzberg, /flat number WS-101, once you agree/);
     assert.match(rows(html).karlshorst, /flat number WS-102, once you agree/);
   }
+});
+
+// ---- unknown paths ----
+const SITE = fileURLToPath(new URL("..", import.meta.url));
+
+// BH-031
+test("BH-031: the page for an unknown path runs no script, loads no file and links to the start", () => {
+  const html = readFileSync(join(SITE, "404.html"), "utf8");
+  assert.match(html, /<title>[^<]+<\/title>/);
+  assert.match(html, /This page does not exist\./);
+  assert.match(html, /<a href="\.\/">/);
+  assert.doesNotMatch(html, /<script|<link|<img|<iframe|\ssrc=|url\(|@import|https?:|\son\w+=/i);
+  assert.ok(!html.includes(String.fromCharCode(8212)), "no em dash");
+});
+
+// BH-031
+test("BH-031: the deploy check stops a folder without 404.html, with one sentence", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "flatwing-fix4-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const file of ["js/ui/partner_config.js", "agent-manifest.json", "_headers", "404.html"]) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    cpSync(join(SITE, file), join(root, file));
+  }
+  for (const file of ["runtime/index.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css"]) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), "");
+  }
+  const check = () => spawnSync(process.execPath, [join(SITE, "scripts/check_deploy.mjs"), root], { encoding: "utf8", timeout: 20_000 });
+  assert.equal(check().status, 0, check().stderr);
+  rmSync(join(root, "404.html"));
+  const stopped = check();
+  assert.equal(stopped.status, 1);
+  assert.match(stopped.stderr.trim(), /^[^\n]*404\.html[^\n]*\.$/);
 });

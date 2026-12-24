@@ -48,6 +48,7 @@ function ready(t) {
   put(root, "js/ui/partner_config.js", `export const lindenhof = "${peers[0]}";\nexport const answers = "${peers[1]}";\n`);
   put(root, "agent-manifest.json", JSON.stringify({ allowed_peers: peers }));
   for (const path of VENDOR) put(root, path);
+  put(root, "404.html", "");
   cpSync(join(copied(t), "plan-reader"), join(root, "plan-reader"), { recursive: true });
   return root;
 }

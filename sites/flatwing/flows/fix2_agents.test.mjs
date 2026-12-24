@@ -90,6 +90,7 @@ function folder(t, { config = read("js/ui/partner_config.js"), manifest = read("
   put(root, "index.html", "<!doctype html>");
   put(root, "js/ui/partner_config.js", config);
   put(root, "agent-manifest.json", manifest);
+  put(root, "404.html", "");
   if (headers !== null) put(root, "_headers", headers);
   for (const path of ["runtime/action-transport.js", "js/vendor/three.module.js", "js/vendor/three.core.js"]) put(root, path);
   // The files of the plan step, as the page reaches them.
