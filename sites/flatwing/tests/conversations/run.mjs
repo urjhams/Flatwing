@@ -10,6 +10,8 @@ import { loadKit, playCase } from "./harness.mjs";
 
 const FLAGS = ["base", "model", "runs", "only", "key-env", "out"];
 
+const LOCAL = /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/;
+
 export function parseArgs(argv, env = process.env) {
   const given = {};
   for (let i = 0; i < argv.length; i += 2) {
@@ -26,6 +28,8 @@ export function parseArgs(argv, env = process.env) {
   if (!cases.length) throw new Error(`No case ${given.only}. There are: ${CASES.map((c) => c.id).join(", ")}`);
   const key = given["key-env"] === undefined ? "" : env[given["key-env"]];
   if (key === undefined || (given["key-env"] !== undefined && !key)) throw new Error(`The environment variable ${given["key-env"]} is empty.`);
+  const { protocol, hostname } = new URL(base);
+  if (key && protocol !== "https:" && !LOCAL.test(hostname)) throw new Error("Give --base with https: a key is not sent in clear to another machine.");
   return { base, model: given.model, runs, cases, key, out: given.out };
 }
 
@@ -54,6 +58,8 @@ export async function main(argv, { env = process.env, print = console.log, clien
   const kit = await loadKit();
   const hide = (text) => (key ? text.replaceAll(key, "<key>") : text);
   const records = [];
+  // Model answers and router errors are printed: no control character of theirs may drive the terminal.
+  const say = (text) => print(hide(text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "")));
   const save = () => out && writeFileSync(out, hide(JSON.stringify({ base, model, runs, records }, (_, v) => (v instanceof RegExp ? String(v) : v), 2)));
   for (const testCase of cases) {
     for (let run = 1; run <= runs; run++) {
@@ -62,16 +68,16 @@ export async function main(argv, { env = process.env, print = console.log, clien
         : new kit.LlmClient({ baseUrl: base, apiKey: key, publisherFunded: !key, mock: false, trace });
       const record = await playCase(testCase, llm, { kit, trace, model, maxMs });
       records.push({ run, ...record });
-      print(hide(line(record, run)));
+      say(line(record, run));
       save();
       if (record.httpStatus === 401 || record.httpStatus === 429) {
-        print(`Stopped: the router answered ${record.httpStatus}, ${record.httpStatus === 401 ? "it did not accept the key" : "too many requests or the free amount is used up"}.`);
+        say(`Stopped: the router answered ${record.httpStatus}, ${record.httpStatus === 401 ? "it did not accept the key" : "too many requests or the free amount is used up"}.`);
         return 2;
       }
       // A router that hangs gives no error: the run just times out with no reply at all.
       const silent = record.modelError ?? (record.status === "timeout" && !record.replies ? record.error : undefined);
       if (silent !== undefined) {
-        print(hide(`Stopped: the model did not answer: ${silent.replace(/\s+/g, " ").slice(0, 200)}`));
+        say(`Stopped: the model did not answer: ${silent.replace(/\s+/g, " ").slice(0, 200)}`);
         return 2;
       }
     }

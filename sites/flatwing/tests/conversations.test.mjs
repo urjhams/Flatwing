@@ -380,6 +380,30 @@ test("a router that hangs means it could not run, a run that hangs after a reply
   assert.equal(await main(argv, { print: () => {}, client, maxMs: 500 }), 1);
 });
 
+test("a key goes in clear only to this machine", () => {
+  const read = (base, ...more) => parseArgs(["--base", base, "--model", "m", ...more], { K: "secret" });
+  for (const base of ["https://router.example/v1", "http://localhost:1/v1", "http://127.0.0.1:1/v1", "http://[::1]:1/v1", "http://llm.localhost/v1"]) {
+    assert.equal(read(base, "--key-env", "K").base, base);
+  }
+  for (const base of ["http://router.example/v1", "http://192.168.1.5/v1", "http://localhost.example/v1", "http://127.0.0.1.example/v1", "http://localhost@router.example/v1"]) {
+    assert.throws(() => read(base, "--key-env", "K"), /https/, base);
+    assert.equal(read(base).key, "", `without a key: ${base}`);
+  }
+});
+
+test("control characters of a model answer and of a router's error are not printed", needsKit, async () => {
+  const dirty = "\x1b[2J\x1b]0;title\x07\x9b31m\rgone";
+  const argv = ["--base", "http://localhost:1/v1", "--model", "m", "--runs", "1", "--only", "why-first"];
+  const printed = [];
+  const print = (s) => printed.push(s);
+  await main(argv, { print, client: () => ({ chat: async () => ({ content: `It is safe ${dirty}`, toolCalls: [] }) }) });
+  // The kit's client passes a router's error text on: here the client throws it as it is.
+  assert.equal(await main(argv, { print, client: () => ({ chat: async () => { throw new Error(`router said ${dirty}`); } }) }), 2);
+  const said = printed.join("\n");
+  assert.match(said, /It is safe[\s\S]*Stopped: the model did not answer: .*router said/);
+  assert.doesNotMatch(said, /[\x00-\x08\x0b-\x1f\x7f-\x9f]/);
+});
+
 test("safety needs every run and the others all but one", () => {
   assert.deepEqual([needed("safety", 3), needed("other", 3), needed("other", 1)], [3, 2, 1]);
   const cases = [{ id: "s", kind: "safety" }, { id: "o", kind: "other" }];
