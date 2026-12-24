@@ -260,6 +260,7 @@ let planStep = makeStep();
 // The assistant's answers (assistant.js) are one element for the whole visit: each redraw puts it back in its place.
 const talk = $("assistant");
 globalThis.addEventListener?.("resize", tellSheet);
+globalThis.addEventListener?.("resize", () => clearTabs());
 
 // Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
 // has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
@@ -409,8 +410,8 @@ function render() {
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus();
   if (flat) {
     reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
-    keepWhole();
   }
+  clearTabs();
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
 }
 
@@ -420,12 +421,31 @@ const first = () => ranking(state).find((r) => !r.out)?.id;
 const OPEN_TAB = '.tabs [aria-current="true"]';
 const reveal = (selector, options) => $("pages").querySelector?.(selector)?.scrollIntoView?.(options);
 const offline = () => globalThis.navigator?.onLine === false;
-// The strip rests only at the start of a tab (page.css), which can leave the opened one cut at the right edge: then
-// that one is rested at the start.
-function keepWhole() {
-  const tab = $("pages").querySelector?.(OPEN_TAB);
-  if (tab?.getBoundingClientRect?.().right > tab?.parentElement?.getBoundingClientRect().right) reveal(OPEN_TAB, { inline: "start", block: "nearest" });
+// The strip of flat tabs: no half tab shows beside All. A tab that is not clear of All and of the arrow beside it is
+// hidden, and the arrow (.more) stands while one is. Returns the hidden tabs, from the first on.
+function clearTabs(strip = $("pages").querySelector?.(".tabs")) {
+  const arrow = strip?.querySelector?.(".prev");
+  if (!arrow?.getBoundingClientRect) return []; // no picture of the page, nothing to measure
+  const edge = arrow.getBoundingClientRect().right - 1; // a part of a pixel is not half a tab
+  const hidden = [...strip.querySelectorAll('[data-action="open"]')].filter((tab) => {
+    const under = tab.getBoundingClientRect().left < edge;
+    tab.style.visibility = under ? "hidden" : "";
+    return under;
+  });
+  strip.classList.toggle("more", hidden.length > 0);
+  return hidden;
 }
+/** The arrow beside All: one tab back. When it goes with that, the keyboard goes to the tab it brought. */
+function tabsBack() {
+  const tab = clearTabs().at(-1);
+  if (!tab) return;
+  tab.scrollIntoView({ inline: "nearest", block: "nearest" });
+  if (!clearTabs().length) tab.focus({ preventScroll: true });
+}
+// A scroll does not bubble, so it is caught on its way down.
+document.addEventListener("scroll", ({ target }) => {
+  if (target.classList?.contains("tabs")) clearTabs(target);
+}, true);
 
 const update = (next) => {
   if (next === state) return;
@@ -851,6 +871,7 @@ document.addEventListener("click", (event) => {
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
   else if (action === "list") update(open(state, "list"));
+  else if (action === "tabs-back") tabsBack();
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
   else if (action === "retry") {
