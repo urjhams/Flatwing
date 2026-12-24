@@ -203,9 +203,10 @@ const TILES = [
     (city, flat) => shown(city.money, (v) => money(flat, v), "it needs a warm rent, or the cold rent, the size and the heating, from a listing.")],
 ];
 
-function roomsTile(flat, open, plan) {
+// A plan is stood up in 3D where the flat has its house there (why() in world_bridge.js gives null).
+function roomsTile(flat, open, plan, no3d) {
   const count = plan && roomCount(plan);
-  const [figure, label] = plan ? [`${count} ${count === 1 ? "room" : "rooms"}`, flat.sample ? "walk in" : "in the plan"] : ["Add plan", flat.sample ? "see it in 3D" : "see the rooms"];
+  const [figure, label] = plan ? [`${count} ${count === 1 ? "room" : "rooms"}`, flat.sample ? "walk in" : "in the plan"] : ["Add plan", no3d === null ? "see it in 3D" : "see the rooms"];
   return `<button class="tile" data-action="panel" data-id="rooms" aria-pressed="${open === "rooms"}">${icon("plan")}<b>${figure}</b><em>${label}</em></button>`;
 }
 
@@ -233,7 +234,7 @@ export function cityPanel(flat, open) {
 }
 
 /** The nine tiles. */
-export function cityView(flat, open, plan) {
+export function cityView(flat, open, plan, no3d) {
   const city = cityOf(flat);
-  return `<div class="tiles">${TILES.map((t) => (t[0] === "rooms" ? roomsTile(flat, open, plan) : tile(flat, city, open, t))).join("")}</div>`;
+  return `<div class="tiles">${TILES.map((t) => (t[0] === "rooms" ? roomsTile(flat, open, plan, no3d) : tile(flat, city, open, t))).join("")}</div>`;
 }

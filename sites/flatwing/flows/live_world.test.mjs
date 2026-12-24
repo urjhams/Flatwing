@@ -233,6 +233,7 @@ test("in the running page a typed address has House and City, its name in the pi
   assert.deepEqual([flat.name, flat.house.top, flat.house.rest.length], ["Oranienstraße 25", 15, 385]);
   assert.equal(page.get("c").hidden, false);
   assert.match(page.shown(), /The houses in the 3D: Berlin city register of buildings \(ALKIS\), read \d{1,2} \w+ 20\d\d\./);
+  assert.match(page.shown(), /Add plan see it in 3D/, "a plan read here is stood up in 3D");
   await page.press("look", "city");
   assert.deepEqual(page.of("look").at(-1), ["city"]);
   assert.equal(page.said(), "", "nothing says that this is for the samples only");

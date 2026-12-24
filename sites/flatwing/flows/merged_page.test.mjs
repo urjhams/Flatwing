@@ -2,9 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FLATS } from "../js/flats.js";
-import { createState, open } from "../js/ui/store.js";
+import { addText, createState, open } from "../js/ui/store.js";
 import { planOf } from "../js/ui/plan.js";
-import { flatView } from "../js/ui/views/flat.js";
+import { flatView, NO_3D } from "../js/ui/views/flat.js";
 import { taken } from "./plans_taken.mjs";
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
@@ -42,4 +42,14 @@ test("each sample's invented listing gives the size and the number of rooms its 
     assert.equal(Number(/^Wohnfläche: (\d+) m²$/m.exec(flat.text)[1]), plan.size, flat.id);
     assert.equal(flat.size, plan.size, flat.id);
   }
+});
+
+// BH-006, BH-024
+test("Add plan promises 3D for an added flat that stands in 3D, and only then", () => {
+  const added = addText(createState(), "Turmstraße 21\n10559 Berlin\nKaltmiete: 700 €");
+  const label = (no3d) => tile(flatView({ ...added, no3d }), "rooms");
+  const house = { value: { floors: 4 }, source: "Sample register", date: "2026-12-24" };
+  added.flats = added.flats.map((f) => (f.id === added.at ? { ...f, looking: false, city: { house } } : f));
+  assert.equal(label(null), "Add plan see it in 3D");
+  for (const why of Object.keys(NO_3D)) assert.equal(label(why), "Add plan see the rooms", why);
 });
