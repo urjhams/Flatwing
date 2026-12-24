@@ -71,8 +71,27 @@ export class AssistantMount {
     engine.trace?.addEventListener("event", ({ detail }) => {
       const { kind, phase, httpStatus, responseText, error } = detail;
       if (!engine.publisherFundedLLM || kind !== "model_call" || phase !== "end" || !httpStatus) return;
-      if (httpStatus === 429 || responseText === undefined) AssistantMount.onRefused?.(error);
+      if (httpStatus !== 429 && responseText !== undefined) return;
+      AssistantMount.onRefused?.(error);
+      AssistantMount.dropBubble(error);
     });
+  }
+
+  /**
+   * The page shows a refusal at the box, so the chat's own reply with the same sentence goes. The runtime writes that
+   * reply only after its trace told the page, so the chat is watched until it is there.
+   */
+  static dropBubble(sentence) {
+    const chat = document.querySelector("#ns-msgs");
+    if (!chat || !globalThis.MutationObserver) return; // no chat yet, or no browser
+    const watch = new MutationObserver(() => {
+      for (const bubble of chat.querySelectorAll(".ns-msg.bot")) {
+        if (bubble.textContent !== `⚠️ ${sentence}`) continue;
+        bubble.remove();
+        watch.disconnect();
+      }
+    });
+    watch.observe(chat, { childList: true });
   }
 
   /** The boot that runs or is done: a promise of the engine, or of null when it failed. null before the first one. */

@@ -209,8 +209,9 @@ function paintGo() {
 function paintFree() {
   const slot = $("free-ask");
   const html = refused !== null ? refusedView(refused) : offered === null ? "" : agreed ? FREE_AGAIN : FREE_OFFER;
-  // Written only when it changes: the slot is a live region, and each letter typed comes here.
-  if (slot && slot.innerHTML !== html) slot.innerHTML = html;
+  // Written only when it changes: the slot is a live region, and each letter typed comes here. What was written is
+  // kept: the browser's own reading of the slot differs from it, and writing again would fold what the visitor opened.
+  if (slot && (slot.written !== html || !slot.innerHTML)) slot.innerHTML = slot.written = html;
   paintGo();
 }
 /** What is in the box now: the line and the label stand for it, or go. */
@@ -354,6 +355,7 @@ function render() {
   const question = $("all")?.value; // and while the question for all flats is typed
   const picked = ["group", "activity", "free-key", "free-model"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
   const own = { open: $("key-line")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open key line and a key that is being typed
+  const unfolded = $("free-key-line")?.open; // the key fields at a refusal
   const read = $("ns-msgs")?.scrollTop; // how far the answers were read
   document.body.className = land ? "night land" : "work";
   document.querySelector('meta[name="theme-color"]').content = land ? "#050a1f" : "#e9edf3";
@@ -375,6 +377,7 @@ function render() {
   if (read) $("ns-msgs").scrollTop = read;
   if (question && $("all")) $("all").value = question;
   paintFree(); // the start screen's box is new
+  if (unfolded) $("free-key-line").open = true;
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
   const flat = state.flats.find((f) => f.id === state.at);
   paintSky(); // behind the sheet
