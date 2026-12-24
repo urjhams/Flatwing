@@ -17,8 +17,9 @@ const SAY = {
   failed: 'The free assistant did not answer. Try again in a moment.',
   route: 'There is nothing at this address.',
 };
-// Workers AI: 3036, the free daily amount is used up; 3040, no capacity.
-const USED_UP = /\b(3036|3040)\b|daily free allocation|capacity temporarily/i;
+// Workers AI: 3036, the free daily amount is used up; 3040, no capacity for the moment.
+const USED_UP = /\b3036\b|daily free allocation/i;
+const NO_CAPACITY = /\b3040\b|capacity temporarily/i;
 
 const CORS = { 'Access-Control-Allow-Origin': '*' };
 const refuse = (status, sentence) => new Response(sentence, {
@@ -143,7 +144,9 @@ async function chat(request, env, ctx) {
       headers: { ...CORS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
     });
   } catch (error) {
-    return USED_UP.test(String(error?.message ?? error)) ? refuse(429, SAY.usedUp) : refuse(502, SAY.failed);
+    const why = String(error?.message ?? error);
+    if (USED_UP.test(why)) return refuse(429, SAY.usedUp);
+    return refuse(NO_CAPACITY.test(why) ? 503 : 502, SAY.failed);
   }
 }
 

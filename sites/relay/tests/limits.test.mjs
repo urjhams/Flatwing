@@ -157,14 +157,18 @@ test('a database that fails or is missing refuses the call and nothing reaches W
   }
 });
 
-test('Workers AI errors 3036 and 3040 give the used-up sentence', LIMIT, async () => {
+test('Workers AI error 3036, the daily allocation, gives the used-up sentence', LIMIT, async () => {
   for (const message of [
     '3036: You have used up your daily free allocation of 10,000 neurons.',
     'AiError: you have used up your daily free allocation',
-    '3040: Capacity temporarily exceeded, please try again.',
-    'InferenceUpstreamError: 3040',
   ]) {
     await refusal(await ask(env(d1(), new Error(message))), 429, SAY.usedUp);
+  }
+});
+
+test('Workers AI error 3040, no capacity for the moment, says to try again', LIMIT, async () => {
+  for (const message of ['3040: Capacity temporarily exceeded, please try again.', 'InferenceUpstreamError: 3040', 'capacity temporarily exceeded']) {
+    await refusal(await ask(env(d1(), new Error(message))), 503, SAY.failed);
   }
 });
 
