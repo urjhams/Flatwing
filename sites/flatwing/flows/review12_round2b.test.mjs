@@ -26,3 +26,20 @@ test("the tile the demo presses on Karlshorst keeps its question, and says as it
   assert.equal(/<b>(.*?)<\/b>/.exec(inside)[1], "Really on offer?");
   assert.equal(/<em>(.*?)<\/em>/.exec(inside)[1].replace("&#39;", "'"), "Doesn't fit. 2 odd things");
 });
+
+const reasons = (state) => Object.fromEntries([...listView(state).matchAll(/data-id="([^"]+)"><span class="no">.*?<span class="s">(.*?)<\/span>/g)]
+  .map(([, id, line]) => [id, line.replace(/^72 m², (Don't pay yet, )?/, "")]));
+
+// BH-025
+test("the three sample rows give three different reasons, each on what sets that flat apart", () => {
+  // Kreuzberg: 13 minutes against 23 and 28, and 1318 euros against 928 and 700. Marzahn: 700 against 928.
+  assert.deepEqual(reasons(createState()), { kreuzberg: "Short commute, high monthly cost", karlshorst: "Low monthly cost", marzahn: "Lowest monthly cost" });
+});
+
+// BH-025
+test("flats that do not differ keep the reason they share", () => {
+  const state = createState();
+  const twin = state.flats.find((f) => f.id === "marzahn");
+  const same = { ...state, flats: [twin, { ...twin, id: "twin", name: "Twin" }] };
+  assert.deepEqual(reasons(same), { marzahn: "Quiet nights, little sun", twin: "Quiet nights, little sun" });
+});

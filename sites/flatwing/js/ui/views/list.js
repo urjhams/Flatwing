@@ -57,31 +57,52 @@ function note(state, flatOf) {
 
 const want = (state) => ([key, weight]) => `<button class="pill" data-action="want" data-id="${key}" aria-pressed="${weight > 0}">${DEMANDS[key].label}</button>`;
 
-// What a demand is called in a row when the flat does well or badly on it: [well, badly].
+// What a demand is called in a row when the flat does well or badly on it: [well, badly, best of all the flats].
 const WHY = {
-  quiet: ["quiet nights", "loud nights"], sun: ["sunny room", "little sun"], commute: ["short commute", "long commute"],
-  cost: ["low monthly cost", "high monthly cost"], late: ["few street robberies", "many street robberies"],
+  quiet: ["quiet nights", "loud nights"], sun: ["sunny room", "little sun"], commute: ["short commute", "long commute", "shortest commute"],
+  cost: ["low monthly cost", "high monthly cost", "lowest monthly cost"], late: ["few street robberies", "many street robberies"],
   breakins: ["few break-ins", "many break-ins"], bike: ["few bike thefts", "many bike thefts"],
   child: ["close to Kitas and school", "far from Kitas and school"], groceries: ["shops close by", "shops far away"],
 };
 
-/** Why the flat stands where it does: its best and its worst wanted demand, on the ranking's own scale. */
-function reason(flat, wants) {
+/** How the flat does on each wanted demand that it has a figure for, on the ranking's own scale. */
+const scored = (flat, wants) => Object.entries(wants).flatMap(([key, weight]) => {
+  const each = weight ? DEMANDS[key].parts.filter((p) => flat.facts[p.fact]?.value != null).map((p) => utility(p, flat.facts[p.fact].value)) : [];
+  return each.length ? [{ key, score: each.reduce((a, b) => a + b, 0) / each.length }] : [];
+});
+
+const GOOD = (score) => score >= 2 / 3, BAD = (score) => score <= 1 / 3;
+
+/**
+ * Why the flat stands where it does: a wanted demand it does well on and one it does badly on. The one that the
+ * fewest flats share comes first, and one that every flat shares is said only when there is nothing else.
+ */
+function reason(flat, wants, flats) {
   if (goesLast(flat)) return `${esc(flat.company.name)} says: not ours`;
-  const scored = Object.entries(wants).flatMap(([key, weight]) => {
-    const each = weight ? DEMANDS[key].parts.filter((p) => flat.facts[p.fact]?.value != null).map((p) => utility(p, flat.facts[p.fact].value)) : [];
-    return each.length ? [{ key, score: each.reduce((a, b) => a + b, 0) / each.length }] : [];
-  }).sort((a, b) => b.score - a.score);
-  const [best, worst] = [scored[0], scored.at(-1)];
-  const said = [best?.score >= 2 / 3 && WHY[best.key][0], worst?.score <= 1 / 3 && WHY[worst.key][1]].filter(Boolean).join(", ");
+  const all = flats.filter((f) => !goesLast(f)).map((f) => scored(f, wants));
+  const same = ({ key }, is) => all.map((list) => list.find((s) => s.key === key)).filter((s) => s && is(s.score));
+  const sharedByAll = (s, is) => {
+    const have = all.filter((list) => list.some((o) => o.key === s.key)).length;
+    return have > 1 && same(s, is).length === have;
+  };
+  const mine = scored(flat, wants);
+  const pick = (is, order) => mine.filter((s) => is(s.score)).sort((a, b) => same(a, is).length - same(b, is).length || order * (b.score - a.score))[0];
+  const picked = [[pick(GOOD, 1), GOOD, 0], [pick(BAD, -1), BAD, 1]].filter(([s]) => s);
+  const own = picked.filter(([s, is]) => !sharedByAll(s, is));
+  const said = (own.length ? own : picked).map(([s, is, side]) => {
+    // Where another flat would be called the same, the better of them says that it is the best.
+    const others = same(s, is).filter((o) => o.score !== s.score);
+    const best = own.length && !side && others.length && others.every((o) => o.score < s.score);
+    return (best && WHY[s.key][2]) || WHY[s.key][side];
+  }).join(", ");
   if (said) return said[0].toUpperCase() + said.slice(1);
   return flat.open.some((q) => q.id === "side") ? "Bedroom side unknown" : "";
 }
 
-const row = (flat, place, out, wants) => {
+const row = (flat, place, out, wants, flats) => {
   const month = flat.facts.monthly_eur;
   const warn = checkFlat(flat)?.level === "hard" ? "Don't pay yet" : "";
-  const why = goesLast(flat) || !out ? reason(flat, wants) : "Ruled out";
+  const why = goesLast(flat) || !out ? reason(flat, wants, flats) : "Ruled out";
   // The size is short and comes first, so a line that wraps or is cut loses the least important part last.
   const sub = [!out && flat.size ? `${esc(flat.size)} m²` : "", warn, why].filter(Boolean).join(", ");
   return `<button class="flat${out ? " out" : ""}" data-action="open" data-id="${flat.id}"><span class="no">${out ? "-" : place}</span><span><b>${esc(flat.name)}</b><span class="s">${sub}</span></span>${month ? `<span class="p">${eur(month.value)}<small>a month</small></span>` : ""}</button>`;
@@ -91,7 +112,7 @@ export function listView(state) {
   const flatOf = (id) => state.flats.find((f) => f.id === id);
   return `${tabs(state)}${note(state, flatOf)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}
 <div class="lead"><h2>What matters to you?</h2></div><div class="chips" role="group" aria-label="What matters to you">${Object.entries(state.wants).map(want(state)).join("")}</div>
-<div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants)).join("")}</div>
+<div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants, state.flats)).join("")}</div>
 ${allView(state)}
 <button class="lnk" data-action="home">Add a flat</button> ${undoButton(state)}
 <details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>`;
