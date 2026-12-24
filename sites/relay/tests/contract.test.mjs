@@ -3,19 +3,11 @@
 // The kit must lie next to the repository (or AGENTIC_WEB_KIT names it), as for the sites' copy-runtime.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import worker from '../src/worker.js';
+import { baseUrl, ends, kitFile, probe } from '../scripts/probe.mjs';
 
-function kitClient() {
-  const places = [process.env.AGENTIC_WEB_KIT];
-  for (let dir = import.meta.dirname; dir !== dirname(dir); dir = dirname(dir)) places.push(join(dir, 'agentic-web'));
-  const file = places.filter(Boolean).map((p) => join(p, 'skills/agentify-website/runtime/llm.js')).find(existsSync);
-  assert.ok(file, 'the challenge kit (agentic-web) was not found: set AGENTIC_WEB_KIT');
-  return import(pathToFileURL(file).href);
-}
-const { LlmClient } = await kitClient();
+const { LlmClient } = await import(pathToFileURL(kitFile()).href);
 
 const LIMIT = { timeout: 5000 };
 const BASE = 'https://relay.example/v1';
@@ -200,4 +192,61 @@ test('another Workers AI failure is a plain 502, without the provider\'s text', 
 
 test('the kit client shows a refusal as written', LIMIT, async (t) => {
   await assert.rejects(chat(t, env([], new Error('boom'))), { message: SAY.failed });
+});
+
+// The probe the lead runs against a deployed relay, here against the Worker itself.
+test('the probe finds the kit, reads its address and picks the first and last chunk', LIMIT, () => {
+  assert.match(kitFile(), /skills\/agentify-website\/runtime\/llm\.js$/);
+  assert.throws(() => kitFile(['/nowhere']), /AGENTIC_WEB_KIT/);
+  assert.equal(baseUrl('https://relay.example/v1/'), BASE);
+  for (const bad of [undefined, '', 'relay.example/v1', 'https://relay.example', 'https://user:pass@relay.example/v1']) {
+    assert.throws(() => baseUrl(bad), /ending in \/v1/, String(bad));
+  }
+  assert.deepEqual(ends('data: {"a":1}\n\ndata: {"b":2}\n\ndata: [DONE]\n\n'), ['data: {"a":1}', 'data: {"b":2}']);
+  assert.deepEqual(ends('one plain sentence'), ['one plain sentence', 'one plain sentence']);
+  assert.equal(ends('x'.repeat(1000))[0].length, 300);
+});
+
+// A stand-in model that asks for the tool when one is offered and not yet answered.
+function obliging(broken) {
+  return {
+    DB,
+    AI: {
+      run: async (model, { messages, tools }) => {
+        if (broken) throw new Error('boom');
+        const call = tools && !messages.some((m) => m.role === 'tool');
+        return sse([call
+          ? chunk({ tool_calls: [{ index: 0, id: 'call_a', type: 'function', function: { name: tools[0].function.name, arguments: '{"ref":"12345"}' } }] }, 'tool_calls')
+          : chunk({ content: 'Fine.' }, 'stop'), USAGE_ONLY]);
+      },
+    },
+  };
+}
+
+async function runProbe(t, e) {
+  const sent = [];
+  t.mock.method(globalThis, 'fetch', (url, init) => {
+    sent.push(new Headers(init?.headers));
+    return worker.fetch(new Request(url, init), e);
+  });
+  const lines = [];
+  const ok = await probe(BASE, (line) => lines.push(line));
+  return { ok, sent, lines, verdicts: lines.filter((l) => /^(PASS|FAIL) /.test(l)) };
+}
+
+test('the probe passes all six calls against the Worker and sends no key', LIMIT, async (t) => {
+  const { ok, sent, lines, verdicts } = await runProbe(t, obliging());
+  assert.deepEqual(verdicts.map((l) => l.split(':')[0]), ['PASS preflight', 'PASS short answer', 'PASS tool call', 'PASS tool result', 'PASS wrong model', 'PASS model list']);
+  assert.equal(ok, true);
+  assert.equal(sent.length, 6);
+  assert.ok(sent.every((h) => !h.has('Authorization')));
+  assert.ok(lines.some((l) => l.includes('200 text/event-stream')));
+  assert.ok(lines.some((l) => l.includes('\n  last: data: ')));
+});
+
+test('the probe fails the model calls when Workers AI does', LIMIT, async (t) => {
+  const { ok, lines, verdicts } = await runProbe(t, obliging(true));
+  assert.equal(ok, false);
+  assert.deepEqual(verdicts.map((l) => l.split(' ')[0]), ['PASS', 'FAIL', 'FAIL', 'FAIL', 'PASS', 'PASS']);
+  assert.ok(lines.some((l) => l.includes(SAY.failed)));
 });
