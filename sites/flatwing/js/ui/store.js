@@ -5,7 +5,7 @@ import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
 import { sunOf } from "../sun.js";
-import { BERLIN_ONLY, STREET_WORD } from "../berlin.js";
+import { BERLIN_ONLY, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
 import { withListing } from "./samples.js";
@@ -185,6 +185,9 @@ export function addText(state, text) {
 
   const listed = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
   const at = place.address && streetLike(place.address, kind === "text" && !listed) ? place.address : undefined;
+  // A number over 999 is read as a year in a listing. Typed behind a street, it is a house the register cannot have.
+  const big = !listed && !place.address && kind === "text" && !typed.includes("\n") && parseAddress(tidied.line);
+  if (big && big.number > 999 && STREET_WORD.test(big.street)) return show(state, { notice: refusal(readBack(typed), NO_ADDRESS) });
   if (place.elsewhere) return show(state, { notice: refusal(readBack(typed, place.elsewhere), BERLIN_ONLY) });
   if (place.outside && !at) return show(state, { notice: refusal(`the map pin ${place.coords.join(", ")}`, OUTSIDE) });
   if (!at && !listed && !place.coords) {
@@ -215,6 +218,8 @@ export function addText(state, text) {
     info: {},
     // A typed district, for found(): a listing's own words are not held against the register.
     ...(at && !listed && district && { district }),
+    // What was left out of the typed line, said with the house that is found.
+    ...(at && !listed && tidied.left && { note: `I left out "${tidied.left}", the city's register knows the house only.` }),
     ...(tidied.floor !== undefined && { fix: { floor: tidied.floor } }),
     facts: cost ? { monthly_eur: { value: cost } } : {},
     open: [GENUINE],
@@ -260,7 +265,7 @@ const everywhere = (state, id, change) => {
 // A lookup is not a step of the visitor, so it keeps the sentence that is on the page.
 const looked = (state, changes) => show(state, { notice: state.notice, retry: state.retry, take: state.take, ...changes });
 // A flat from a map link has no name of its own yet: it gets the house that was found.
-const settled = (state, id, address, view) => looked(state, { ...everywhere(state, id, ({ looking, matches, district, ...flat }) => [{ ...flat, name: flat.coords ? address.label.split(",")[0] : flat.name, address }]), ...view });
+const settled = (state, id, address, view) => looked(state, { ...everywhere(state, id, ({ looking, matches, district, note, ...flat }) => [{ ...flat, name: flat.coords ? address.label.split(",")[0] : flat.name, address }]), ...view });
 
 /**
  * The register has one house, in another district than the one typed: it is not opened. The start screen names it,
@@ -284,8 +289,10 @@ export function found(state, flatId, matches) {
   const fit = flat.district ? matches.filter((m) => m.district === flat.district) : [];
   if (flat.district && matches.length === 1 && !fit.length) return otherDistrict(state, flat, matches[0]);
   const houses = fit.length ? fit : matches;
-  if (houses.length === 1) return settled(state, flatId, houses[0], view);
-  if (houses.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches: houses }]), ...view });
+  // The note stands on the flat that opens now, never on a screen the visitor went to.
+  const said = flat.note && view.at && { notice: houses.length === 1 ? `${houses[0].label}: ${flat.note}` : flat.note };
+  if (houses.length === 1) return settled(state, flatId, houses[0], { ...view, ...said });
+  if (houses.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches: houses }]), ...view, ...said });
   const read = flat.query ?? `the map pin ${flat.coords.join(", ")}`;
   // A pasted listing stays without its address. A bare address that does not exist goes.
   if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: refusal(read, NO_ADDRESS) });

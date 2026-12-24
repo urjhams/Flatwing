@@ -115,3 +115,42 @@ test("numbered streets, French names and other names of the register are asked o
     assert.equal(flat.name, query.split(",")[0], text);
   }
 });
+
+// BH-017
+test("street and number are read out of a line with a house part, a floor, Nr. or Berlin around them", LIMIT, async () => {
+  for (const [text, floor] of [
+    ["Oranienstraße 25 Hinterhaus", undefined],
+    ["Oranienstraße 25 VH", undefined],
+    ["Oranienstraße 25, Seitenflügel links, 3. OG", 3],
+    ["Oranienstraße Nr. 25", undefined],
+    ["Oranienstraße 25 Berlin Kreuzberg 2nd floor", 2],
+    ["Oranienstraße 25, Berlin, 4th floor", 4],
+    ["Oranienstraße 25 Hinterhaus, 10999 Berlin", undefined],
+    ["Oranienstraße25", undefined],
+  ]) {
+    const state = await typed(text);
+    assert.equal(added(state)?.address?.label, "Oranienstraße 25, 10999 Kreuzberg", text);
+    assert.equal(added(state).fix?.floor, floor, text);
+    assert.equal(added(state).name, "Oranienstraße 25", text);
+  }
+  assert.equal(added(await typed("Karl-Marx-Allee90")).address.label, "Karl-Marx-Allee 90, 10243 Friedrichshain");
+});
+
+test("a word that is left out of the house is said where the house is shown, and other words still are not guessed", LIMIT, async () => {
+  assert.equal((await typed("Oranienstraße 25 Hinterhaus")).notice, "Oranienstraße 25, 10999 Kreuzberg: I left out \"Hinterhaus\", the city's register knows the house only.");
+  assert.equal((await typed("Oranienstraße 25 VH, 2. OG")).notice, "Oranienstraße 25, 10999 Kreuzberg: I left out \"VH\", the city's register knows the house only.");
+  assert.equal((await typed("Oranienstraße 25, 4th floor")).notice, null);
+  assert.match((await typed("Oranienstraße 25 Hinterhaus near the park")).notice, /^I read: Oranienstraße 25\. I can't use/);
+});
+
+test("a house in another district is still asked about when a house part stands with it", LIMIT, async () => {
+  assert.match((await typed("Oranienstraße 25 Hinterhaus, Spandau")).notice, /not in Spandau/);
+});
+
+// BH-017
+test("a number over 999 is an address the register does not know, not a text without an address", LIMIT, () => {
+  for (const text of ["Oranienstraße 9999", "Oranienstraße 1995"]) {
+    assert.equal(addText(createState(), text).notice, `I read: ${text}. The city's register does not know this address. Check the street and the number.`, text);
+  }
+  assert.match(addText(createState(), "Baujahr 1995").notice, /^I can't find an address/);
+});

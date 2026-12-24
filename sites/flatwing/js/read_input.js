@@ -228,6 +228,9 @@ const HOUSE_NUMBER = "\\d{1,4}(?:\\s?[a-z](?![\\p{L}]))?";
 const SECOND = `(?:\\s?[-–/]\\s?${HOUSE_NUMBER})?`;
 const NUMBER_FIRST = new RegExp(`^(${HOUSE_NUMBER})${SECOND},?\\s+([^,\\d]*?${ENDING})(?=\\s*(?:,|$))`, "iu");
 const RANGE_AFTER = new RegExp(`(${ENDING}\\s*${HOUSE_NUMBER})\\s?[-–/]\\s?${HOUSE_NUMBER}(?![\\p{L}\\d])`, "iu");
+// "Oranienstraße Nr. 25" and "Karl-Marx-Allee90".
+const NUMBER_WORD = new RegExp(`(${ENDING}),?\\s*(?:Nr\\.?|Hausnummer)\\s*(?=\\d)`, "iu");
+const GLUED = new RegExp(`(${ENDING})(?=\\d)`, "iu");
 const DISTRICT_AFTER = new RegExp(`(\\d\\s?[a-z]?)(?:\\s*,\\s*|\\s+)(?:${DISTRICTS.join("|")})(?=\\s*(?:,|$)|\\s+1\\d{4}\\b)`, "iu");
 const FLOOR_AFTER = /(?<=\d\s?[a-z]?)(?:\s*,\s*|\s+)(?:(\d{1,2})\s?\.?\s?(?:OG|Obergeschoss|Stock|Etage)|(\d{1,2})(?:st|nd|rd|th)[- ]floor|(EG|Erdgeschoss|ground[- ]floor))(?![\p{L}\d])\.?/iu;
 
@@ -244,18 +247,45 @@ function districtSaid(line) {
   return named.size === 1 ? DISTRICTS.find((name) => named.has(folded(name))) : undefined;
 }
 
+// Words after a house number that name a part of the house. The register knows houses only, so they are left out.
+const PART = /(?<![\p{L}\d])(?:Hinterhaus|Vorderhaus|Seitenflügel|Gartenhaus|Quergebäude|Hinterhof|Mitte (?:links|rechts)|links|rechts|VH|HH|SF|GH)(?![\p{L}\d])\.?/giu;
+const FLOOR_SAID = /(?<![\p{L}\d])(?:(\d{1,2})\s?\.?\s?(?:OG|Obergeschoss|Stock|Etage)|(\d{1,2})(?:st|nd|rd|th)[- ]floor|(EG|Erdgeschoss|ground[- ]floor))(?![\p{L}\d])\.?/iu;
+const DISTRICT_SAID = new RegExp(`(?<![\\p{L}-])(?:Berlin-)?(?:${DISTRICTS.join("|")})(?![\\p{L}-])`, "giu");
+const floorOf = ([, german, english, ground]) => (ground ? 0 : +(german ?? english));
+
+/**
+ * Street and number, then only words that say nothing the register knows: a house part, a floor, a district, the city
+ * and its postcode. Gives the line without the first three, else the line as it is. Any other word: nothing is guessed.
+ */
+function withoutExtras(line) {
+  for (const m of line.matchAll(/\d{1,4}(?:\s?[a-z](?!\p{L}))?(?=$|[\s,;(])/giu)) {
+    const end = m.index + m[0].length;
+    let rest = line.slice(end), floor;
+    const said = FLOOR_SAID.exec(rest);
+    if (said) { floor = floorOf(said); rest = rest.replace(FLOOR_SAID, " "); }
+    const parts = rest.match(PART) ?? [];
+    rest = rest.replace(PART, " ").replace(DISTRICT_SAID, " ");
+    if (/[^\s,;()/.-]/.test(rest.replace(/\b(?:Berlin|Deutschland|Germany|1[0-4]\d{3})\b/gi, ""))) continue;
+    const kept = rest.replace(/[()]/g, " ").replace(/\s+/g, " ").replace(/(?: ?[,;/])+(?= ?[,;/])/g, "").replace(/ (?=[,;])/g, "").replace(/[\s,;/.-]+$/, "");
+    return { line: line.slice(0, end) + kept, floor, parts };
+  }
+  return { line, parts: [] };
+}
+
 /**
  * One typed line in the order "street number": the number before the street is moved behind it, of a range the first
  * number counts, and a district or a floor after the number is left out. Both are given back beside the line.
  */
 export function typedForm(line) {
   let floor;
-  const ordered = line
-    .replace(FLOOR_AFTER, (_, german, english, ground) => ((floor = ground ? 0 : +(german ?? english)), ""))
+  const spaced = line.replace(NUMBER_WORD, "$1 ").replace(GLUED, "$1 ");
+  const ordered = spaced
+    .replace(FLOOR_AFTER, (...found) => ((floor = floorOf(found)), ""))
     .replace(NUMBER_FIRST, "$2 $1")
     .replace(RANGE_AFTER, "$1");
-  const district = districtSaid(line.replace(NUMBER_FIRST, "$2 $1")); // with the floor's words still there
-  return { line: ordered.replace(DISTRICT_AFTER, "$1"), floor, ...(district && { district }) };
+  const district = districtSaid(spaced.replace(NUMBER_FIRST, "$2 $1")); // with the floor's words still there
+  const bare = withoutExtras(ordered.replace(DISTRICT_AFTER, "$1"));
+  return { line: bare.line, floor: floor ?? bare.floor, ...(district && { district }), ...(bare.parts.length && { left: bare.parts.join(" ") }) };
 }
 
 /** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */
