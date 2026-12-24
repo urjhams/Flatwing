@@ -16,9 +16,6 @@ const TYPED_NO_NUMBER = "There is no house number: type it after the street name
 const TYPED_NO_STREET = "There is no street and house number: type both, the street first.";
 // An address with more words behind it. Only a line that reads as no question and no sentence.
 const MORE_WORDS = /^([^\n]*?(?:str\.|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|gasse)\s+\d{1,4}(?:\s?[a-z](?!\p{L}))?)(?:\s*,\s*|\s+)(\p{L}[^\n]*?[^\n.!?])$/iu;
-// The figures no source is read for when an address is added. Their panels say so.
-const notThere = { value: null, source: "No source is read for an added address", date: "no date", reason: "not there for an added address yet" };
-const NOT_THERE = { sun: notThere, shops: notThere };
 const NOTHING = "I can't find an address or a listing in that. Paste an address or the whole listing.";
 const NO_ADDRESS = "The city's register does not know this address. Check the street and the number.";
 const OUTSIDE = "That place is outside Berlin. Flatwing only knows Berlin.";
@@ -278,7 +275,7 @@ function factsOf({ commute, shops, kitas, school, crime }) {
 /** What the city said about an added flat (contract "City figure"), as it comes in. `asking`: more is on its way. */
 export const learned = (state, flatId, city, asking) =>
   looked(state, everywhere(state, flatId, (flat) => {
-    const all = { ...NOT_THERE, ...flat.city, ...city };
+    const all = { ...flat.city, ...city };
     return [withSide({ ...flat, city: all, asking, facts: { ...flat.facts, ...factsOf(all) } }, all.noise?.value)];
   }));
 

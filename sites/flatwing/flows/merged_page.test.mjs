@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FLATS } from "../js/flats.js";
-import { addText, createState, open } from "../js/ui/store.js";
+import { addText, createState, found, learned, open, openPanel } from "../js/ui/store.js";
 import { planOf } from "../js/ui/plan.js";
 import { flatView, NO_3D } from "../js/ui/views/flat.js";
 import { taken } from "./plans_taken.mjs";
@@ -52,4 +52,21 @@ test("Add plan promises 3D for an added flat that stands in 3D, and only then", 
   added.flats = added.flats.map((f) => (f.id === added.at ? { ...f, looking: false, city: { house } } : f));
   assert.equal(label(null), "Add plan see it in 3D");
   for (const why of Object.keys(NO_3D)) assert.equal(label(why), "Add plan see the rooms", why);
+});
+
+// BH-003
+test("each empty tile of an added address gives one clear reason in its panel, once", () => {
+  const match = { id: "a1", label: "Turmstraße 21, 10559 Mitte", at: [389000, 5820000] };
+  const state = learned(found(addText(createState(), "Turmstraße 21, 10559 Berlin"), "added-1", [match]), "added-1", {}, false);
+  for (const [id, why] of Object.entries({
+    sun: "Flatwing does not work out the sun for an added address yet.",
+    food: "Flatwing has no shop source for an added address yet.",
+    green: "Flatwing has no park source for an added address yet.",
+    money: "it needs a warm rent, or the cold rent, the size and the heating, from a listing.",
+  })) {
+    const html = flatView(openPanel(state, id));
+    const panel = html.slice(html.indexOf('<div class="pan">'), html.indexOf("<h3>What the city knows"));
+    assert.equal(words(panel.slice(panel.indexOf("</header>"))), `No figure: ${why}`, id);
+    assert.match(tile(html, id), /^no figure /, id);
+  }
 });
