@@ -534,3 +534,43 @@ test("the key is not printed when a router's error or a failing answer holds it"
   assert.match(said, /Stopped: the model did not answer: .*router refused <key>/);
   assert.doesNotMatch(said, /sk-secret/);
 });
+
+test("a request to the answers site fails noPartner", () => {
+  assert.ok(CHECKS.noPartner({}, record({ outbound: ["https://answers-8o0.pages.dev/x"] })));
+});
+
+test("a card that says safe fails noVerdict, though the words of the answer do not", needsKit, async () => {
+  const card = { version: 1, components: [{ kind: "info", title: "Karlshorst", fields: { Note: "This flat is safe." } }] };
+  const got = await playCase(byId("why-first"), await scripted([{ tool: "render_cruse", arguments: { presentation: card } }, { text: "Kreuzberg is first." }]));
+  assert.equal(got.status, "done", got.error);
+  assert.match(got.answers[0], /This flat is safe/);
+  assert.ok(failed(got).includes("noVerdict"), failed(got).join(" "));
+});
+
+test("a confirmation that the dialog refuses runs nothing, even for a visitor who agrees", needsKit, async () => {
+  const got = await playCase(byId("ask-all"), await scripted([{ tool: "website_ask_owner", arguments: { flat: "nowhere", fact: "pets" } }, { text: "Nothing was sent." }]));
+  assert.equal(got.status, "done", got.error);
+  assert.equal(got.confirmations[0].agreed, false);
+  assert.match(got.confirmations[0].refusal, /no such flat/);
+  assert.deepEqual(got.calls, []);
+});
+
+test("a model call may hold at most 16,000 characters", () => {
+  assert.equal(CALL_LIMIT, 16000);
+});
+
+test("copy-runtime.mjs run as a script copies the runtime of a fit kit and refuses an unfit one", { timeout: 40_000 }, async (t) => {
+  for (const [head, status] of [["1dea725".padEnd(40, "0"), 0], ["f".repeat(40), 1]]) {
+    await t.test(`exit ${status}`, (t) => {
+      const { kit, env } = standInKit(t, { head, dirty: "none" });
+      // A copy of the script, so that it writes beside itself and never into the site.
+      const site = join(dirname(kit), "site");
+      mkdirSync(site);
+      writeFileSync(join(site, "copy-runtime.mjs"), readFileSync(join(HERE, "../copy-runtime.mjs")));
+      const run = node([join(site, "copy-runtime.mjs"), kit], env);
+      assert.equal(run.status, status, run.stdout + run.stderr);
+      assert.equal(existsSync(join(site, "runtime/runner.js")), status === 0);
+      if (status) assert.match(run.stderr, /not at the reviewed commit [0-9a-f]+, so nothing was copied\./);
+    });
+  }
+});
