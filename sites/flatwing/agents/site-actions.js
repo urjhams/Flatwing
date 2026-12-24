@@ -6,6 +6,7 @@ import { DEMANDS, utility } from "../js/decide.js";
 import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
+import { sunOf } from "../js/sun.js";
 import { addText, checkFlat, goesLast, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { ADDRESS_FACTS } from "./address_facts.js";
 import { page } from "./page_link.js";
@@ -41,7 +42,9 @@ function figuresOf(flat, needed, add) {
     const bedroom = facts.night_db ? `, bedroom ${facts.night_db.value} dB` : "";
     add("night_noise", `${noise.value.quiet} to ${noise.value.loud} dB${bedroom}`, noise);
   }
-  if (info?.sun && needed.has("sun_h")) add("sun", `${info.sun[0]} to ${info.sun[1]} h`, SOURCES.sun);
+  const sun = info?.sun ? { value: { yard: info.sun[0], street: info.sun[1] }, ...SOURCES.sun } : sunOf(flat);
+  const hours = [sun?.value?.yard, sun?.value?.street].filter((h) => h != null); // a side without a free wall has none
+  if (hours.length && needed.has("sun_h")) add("sun", `${hours.join(" to ")} h`, sun);
   for (const [name, fact, unit] of CITY) if (needed.has(fact) && facts[fact]) add(name, `${facts[fact].value}${unit}`, facts[fact]);
 }
 

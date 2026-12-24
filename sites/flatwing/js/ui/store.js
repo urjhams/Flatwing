@@ -4,6 +4,7 @@ import { questions, rank, settle } from "../decide.js";
 import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
+import { sunOf } from "../sun.js";
 import { BERLIN_ONLY } from "../berlin.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
 import { withListing } from "./samples.js";
@@ -39,20 +40,30 @@ const HEATING = gate("heating", "the building is not being heated");
 const heated = (state, flatId, fact) => (fact !== "heating" ? state : {
   ...state, flats: state.flats.map((f) => (f.id === flatId && !f.closed?.heating && !f.open.some((q) => q.id === "heating") ? { ...f, open: [...f.open, HEATING] } : f)),
 });
-// The bedroom is a question once the noise of both walls is known.
-const sideQuestion = ({ quiet, loud }) => ({
-  id: "side", owner: "owner",
-  options: [{ id: "yard", says: "the bedroom faces the quiet side", sets: { night_db: quiet } }, { id: "street", says: "the bedroom faces the street", sets: { night_db: loud } }],
-});
+// The bedroom is a question once the noise or the sun of both walls is known. A side without a sun figure sets none.
+const sideQuestion = (noise, sun) => {
+  const sets = (night_db, sun_h) => ({ ...(night_db != null && { night_db }), ...(sun_h != null && { sun_h }) });
+  return {
+    id: "side", owner: "owner",
+    options: [{ id: "yard", says: "the bedroom faces the quiet side", sets: sets(noise?.quiet, sun?.yard) }, { id: "street", says: "the bedroom faces the street", sets: sets(noise?.loud, sun?.street) }],
+  };
+};
 
-/** An added flat whose walls are known now. An answer that came before the noise map counts from here on. */
-function withSide(flat, noise) {
-  if (!noise || flat.sample || flat.closed?.side || flat.open.some((q) => q.id === "side")) return flat;
-  const question = sideQuestion(noise);
+/**
+ * An added flat whose walls are known now. The noise and the sun come one after the other: the question gets both, and an
+ * answer that came before them counts from here on.
+ */
+function withSide(flat) {
+  if (flat.sample) return flat;
+  const sun = sunOf(flat), question = sideQuestion(flat.city.noise?.value, sun?.value);
+  const known = flat.closed?.side ?? flat.open.find((q) => q.id === "side");
+  if (question.options.every((o) => !Object.keys(o.sets).length) || JSON.stringify(known) === JSON.stringify(question)) return flat;
   const { quote, ...got } = flat.got?.side ?? {};
   const sets = question.options.find((o) => o.id === got.value)?.sets;
-  if (!sets) return { ...flat, open: [...flat.open, question] };
-  return { ...flat, got: { ...flat.got, side: got }, closed: { ...flat.closed, side: question }, facts: { ...flat.facts, night_db: { value: sets.night_db, by: got.by } } };
+  if (!sets) return { ...flat, open: known ? flat.open.map((q) => (q === known ? question : q)) : [...flat.open, question] };
+  const facts = { ...flat.facts };
+  for (const [name, value] of Object.entries(sets)) facts[name] = { ...facts[name], ...(name === "sun_h" && { source: sun.source, date: sun.date }), value, by: got.by };
+  return { ...flat, got: { ...flat.got, side: got }, open: flat.open.filter((q) => q !== known), closed: { ...flat.closed, side: question }, facts };
 }
 
 // A listing's own numbers: the company's number of the flat, and the number of the ad.
@@ -276,7 +287,7 @@ function factsOf({ commute, shops, kitas, school, crime }) {
 export const learned = (state, flatId, city, asking) =>
   looked(state, everywhere(state, flatId, (flat) => {
     const all = { ...flat.city, ...city };
-    return [withSide({ ...flat, city: all, asking, facts: { ...flat.facts, ...factsOf(all) } }, all.noise?.value)];
+    return [withSide({ ...flat, city: all, asking, facts: { ...flat.facts, ...factsOf(all) } })];
   }));
 
 export function choose(state, matchId) {

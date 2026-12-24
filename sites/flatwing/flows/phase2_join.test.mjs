@@ -9,7 +9,7 @@ import { page as link } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { sunHours, sunOf } from "../js/sun.js";
 import { catchUp, takePlan, turnPlan } from "../js/ui/plan.js";
-import { addText, createState, found, learned, openPanel, ranking, siteSaid, undo } from "../js/ui/store.js";
+import { addText, createState, found, learned, openPanel, ranking, setWeight, siteSaid, undo } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { createBridge } from "../js/ui/world_bridge.js";
 import { buildingsAt, ringFigure } from "../js/world/near.js";
@@ -131,4 +131,78 @@ test("a ring that does not come leaves the sun without a figure, and the panel s
   await page.press("panel", "sun");
   assert.match(panel(page.html()), /No figure: the houses 150 to 300 m away could not be read, and a tall one can take the sun\./);
   assert.equal(tile(page.html(), "sun"), "no figure street side");
+});
+
+/* The ranking reads the sun of an added address */
+
+const source = { source: "Sample register", date: "2026-12-24" };
+const houseWith = (around) => ({ value: { floors: 5, outline: [OWN], around, ground: { centre: AT, outline: OWN, floors: 5, street: [0, -1], around } }, ...source });
+const SUNNY = { house: houseWith([]), ring: { value: [], ...source } };
+const DARK = { house: houseWith([{ outline: box(0, -20, 200, 10), floors: 20 }]), ring: { value: [], ...source } };
+const NOISE = { value: { quiet: 40, loud: 55 }, ...source };
+const add = (state, city, asking = false) => { const next = addText(state, "Turmstraße 21, 10559 Berlin"), { id } = next.flats.at(-1); return learned(found(next, id, [MATCH]), id, city, asking); };
+const ONLY_SUN = { quiet: 0, sun: 1, commute: 0, cost: 0, bike: 0, late: 0 };
+const flatOf = (state, id = "added-1") => state.flats.find((f) => f.id === id);
+const sideOf = (flat) => flat.open.filter((q) => q.id === "side").map((q) => q.options.map((o) => o.sets));
+
+test("with Sun in the room on, an added address with much sun stands above one with little", () => {
+  for (const noise of [{}, { noise: NOISE }]) {
+    const state = { ...add(add(createState(), { ...DARK, ...noise }), { ...SUNNY, ...noise }), wants: ONLY_SUN };
+    const order = ranking(state).map((r) => r.id);
+    assert.ok(order.indexOf("added-2") < order.indexOf("added-1"), order.join());
+    const [dark, sunny] = ["added-1", "added-2"].map((id) => ranking(state).find((r) => r.id === id));
+    assert.ok(sunny.mid - dark.mid > 20, `${sunny.mid} against ${dark.mid}`);
+  }
+});
+
+test("the bedroom's side settles the noise and the sun together, as on a sample, whichever of them comes first", () => {
+  const { street, yard } = sunOf({ city: SUNNY }).value;
+  const both = [[{ night_db: 40, sun_h: yard }, { night_db: 55, sun_h: street }]];
+  assert.deepEqual(sideOf(flatOf(add(createState(), { ...SUNNY, noise: NOISE }))), both);
+  const quiet = add(createState(), { noise: NOISE }, true);
+  assert.deepEqual(sideOf(flatOf(quiet)), [[{ night_db: 40 }, { night_db: 55 }]]);
+  assert.deepEqual(sideOf(flatOf(learned(quiet, "added-1", SUNNY, false))), both, "one question, with both");
+  assert.deepEqual(sideOf(flatOf(learned(add(createState(), SUNNY, true), "added-1", { noise: NOISE }, false))), both);
+
+  const told = siteSaid(quiet, "added-1", "side", { answer: { value: "street", source: "site", by: "Sample Homes", date: "2026-12-24" } });
+  assert.equal(flatOf(told).facts.night_db.value, 55, "premise");
+  const later = flatOf(learned(told, "added-1", SUNNY, false));
+  assert.deepEqual([later.facts.night_db.value, later.facts.sun_h.value, sideOf(later)], [55, street, []], "an answer from before counts for the sun, and is not asked again");
+});
+
+test("a plan that answered the bedroom before the sun was there counts for the sun too, and turns with the street", () => {
+  const plan = structuredClone(KREUZBERG_FLAT), room = plan.rooms.find((r) => r.sides?.includes("top"));
+  for (const r of plan.rooms) r.name = null;
+  const { street, yard } = sunOf({ city: SUNNY }).value;
+  let state = takePlan(add(createState(), { noise: NOISE }, true), "added-1", { ...plan, street: "top", sleep: room.id });
+  state = turnPlan({ ...state, plans: { "added-1": { ...state.plans["added-1"], sleep: room.id } } }, "added-1", "top");
+  assert.equal(flatOf(state).got.side.value, "street", "premise");
+  state = learned(state, "added-1", SUNNY, false);
+  assert.deepEqual([flatOf(state).facts.night_db.value, flatOf(state).facts.sun_h.value], [55, street]);
+  assert.match(flatOf(state).facts.sun_h.source, /Our own calculation/);
+  state = turnPlan(state, "added-1", "bottom");
+  assert.deepEqual([flatOf(state).facts.night_db.value, flatOf(state).facts.sun_h.value], [40, yard]);
+  assert.match(flatOf(state).facts.sun_h.source, /Our own calculation/);
+  assert.equal(flatOf(undo(setWeight(state, "bike", 1))).facts.sun_h.value, yard, "Undo keeps it");
+});
+
+test("a plan read before the city answered counts when only the sun has a figure", () => {
+  const plan = structuredClone(KREUZBERG_FLAT), room = plan.rooms.find((r) => r.sides?.includes("top"));
+  for (const r of plan.rooms) r.name = null;
+  let state = turnPlan(takePlan(add(createState(), {}, true), "added-1", { ...plan, sleep: room.id }), "added-1", "top");
+  state = { ...state, plans: { "added-1": { ...state.plans["added-1"], sleep: room.id } } };
+  state = catchUp(learned(state, "added-1", SUNNY, false));
+  assert.equal(flatOf(state).facts.sun_h.value, sunOf({ city: SUNNY }).value.street);
+  assert.equal(flatOf(state).facts.night_db, undefined);
+});
+
+test("an agent that compares flats gets the sun of an added address with its source", async (t) => {
+  const actions = new Map(), before = link?.get, { connect } = await import("../agents/page_link.js");
+  registerActions({ register: (action) => actions.set(action.name, action) });
+  const state = add(createState(), SUNNY);
+  connect({ get: () => state, update() {} });
+  t.after(() => connect(before ? { get: before } : null));
+  const { ranking: rows } = await actions.get("get_comparison").execute();
+  const { street, yard } = sunOf({ city: SUNNY }).value;
+  assert.match(rows.find((r) => r.id === "added-1").figures.sun, new RegExp(`^${yard} to ${street} h \\(Our own calculation from the register's outlines`));
 });

@@ -2,6 +2,7 @@
 // Reading the picture is packages/plan-reader's job. Here: its place in the page and what its result changes.
 import { MARZAHN_FLAT } from "../marzahn_flat.js";
 import { settle } from "../settle.js";
+import { sunOf } from "../sun.js";
 import { KREUZBERG_FLAT } from "../world/sample_flat.js";
 import { correct } from "./store.js";
 import { esc } from "./views/html.js";
@@ -97,12 +98,12 @@ function answered(flat, plan) {
   const value = sideOf(plan);
   // BH-012: an answer somebody gave stays. A plan never replaces it.
   if (!value || next.got?.side) return next;
-  // A flat added by address gets this question with the city's noise figure (store.js, learned).
-  if (!next.open.some((q) => q.id === "side")) return next;
-  const noise = next.city?.noise; // of an added flat; a sample has its two figures in its question
-  if (noise?.value) {
-    const { source, date } = noise;
-    next = { ...next, facts: { ...next.facts, night_db: { source, date } } };
+  // A flat added by address gets this question with the city's noise figure or the sun (store.js, learned).
+  const sets = next.open.find((q) => q.id === "side")?.options.find((o) => o.id === value).sets;
+  if (!sets) return next;
+  // Of an added flat; a sample has its figures in its question.
+  for (const [name, figure] of [["night_db", next.city?.noise], ["sun_h", next.sample ? undefined : sunOf(next)]]) {
+    if (figure?.value && name in sets) next = { ...next, facts: { ...next.facts, [name]: { source: figure.source, date: figure.date } } };
   }
   return settle({ flats: [next] }, { flat: flat.id, fact: "side", value, source: "plan", by: "your floor plan", date: new Date().toISOString().slice(0, 10) }).flats[0];
 }
@@ -114,9 +115,9 @@ function keep(state, flatId, plan) {
   return { ...state, plans: plan ? { ...plans, [flatId]: plan } : plans, flats: apply(state.flats), history: state.history.map((s) => ({ ...s, flats: apply(s.flats) })) };
 }
 
-/** The city's figure can arrive after the plan was read: then the plan answers now. */
+/** The figures of the walls can arrive after the plan was read: then the plan answers now. */
 export function catchUp(state) {
-  const waits = state.flats.find((f) => !f.got?.side && f.city?.noise?.value && sideOf(state.plans?.[f.id]));
+  const waits = state.flats.find((f) => !f.sample && !f.got?.side && f.open.some((q) => q.id === "side") && sideOf(state.plans?.[f.id]));
   return waits ? keep(state, waits.id, state.plans[waits.id]) : state;
 }
 
