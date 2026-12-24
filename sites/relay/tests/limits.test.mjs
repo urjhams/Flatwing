@@ -329,9 +329,17 @@ test('the correction does not hold the answer open, and one that fails keeps the
 test('what Workers AI gets is reserved when it is longer than the body', LIMIT, async (t) => {
   clock(t);
   const e = env();
-  const body = `{"model":"${MODEL}","messages":[{"role":"user","content":"x"}],"tools":[${Array(1000).fill('1e20').join()}]}`;
+  const body = `{"model":"${MODEL}","messages":[{"role":"user","content":"x"}],"tools":[{"type":"function","function":{"name":"a","parameters":{"enum":[${Array(1000).fill('1e20').join()}]}}}]}`;
   await run(e, IP, body);
   assert.ok(dayRow(e).neurons >= worstNeurons(21_000, 700), String(dayRow(e).neurons));
+});
+
+test('what the relay does not pass on to Workers AI is not reserved', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  const body = JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: 'x', extra: 'a'.repeat(30_000) }] });
+  await run(e, IP, body);
+  assert.ok(dayRow(e).neurons <= worstNeurons(200, 700), String(dayRow(e).neurons));
 });
 
 // A picture costs tokens by its size in pixels, not by its bytes, so no reservation could hold it.

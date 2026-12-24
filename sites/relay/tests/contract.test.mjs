@@ -207,6 +207,50 @@ test('the probe finds the kit, reads its address and picks the first and last ch
   assert.equal(ends('x'.repeat(1000))[0].length, 300);
 });
 
+// Only the keys the kit's runtime sends reach Workers AI.
+const CALL = { id: 'call_a', type: 'function', function: { name: 'check_unit', arguments: '{"ref":"12345"}' } };
+const AFTER_A_TOOL = [
+  { role: 'system', content: 'Be short.' },
+  { role: 'user', content: [{ type: 'text', text: 'Is 12345 free?' }] },
+  { role: 'assistant', content: null, tool_calls: [CALL] },
+  { role: 'tool', tool_call_id: 'call_a', name: 'check_unit', content: '{"free":true}' },
+];
+
+test('an extra key of a message, a part, a tool call or a tool never reaches Workers AI', LIMIT, async () => {
+  const extra = { extra: 'x'.repeat(50), image_url: { url: 'data:image/png;base64,AAAA' } };
+  const [system, user, assistant, tool] = AFTER_A_TOOL;
+  const messages = [
+    { ...system, ...extra },
+    { ...user, content: [{ ...user.content[0], ...extra }] },
+    { ...assistant, ...extra, tool_calls: [{ ...CALL, ...extra, index: 0, function: { ...CALL.function, ...extra } }] },
+    { ...tool, ...extra },
+  ];
+  const tools = [{ ...TOOLS[0], ...extra, function: { ...TOOLS[0].function, ...extra, strict: true } }];
+  const e = env([chunk({ content: 'Yes.' }, 'stop')]);
+  await (await ask(e, { messages, tools })).text();
+  assert.deepEqual(e.calls[0][1].messages, AFTER_A_TOOL);
+  assert.deepEqual(e.calls[0][1].tools, TOOLS);
+});
+
+test('a value that should be text and is not is dropped, so that nothing hides inside it', LIMIT, async () => {
+  const deep = { deep: 'x' };
+  const e = env([chunk({ content: 'Yes.' }, 'stop')]);
+  const messages = [
+    { role: deep, content: 'a', name: deep, tool_call_id: deep, tool_calls: 'no list' },
+    { role: 'assistant', content: null, tool_calls: [null, { id: deep, type: deep, function: { name: deep, arguments: deep } }] },
+  ];
+  await (await ask(e, { messages, tools: [null, { type: deep, function: { name: deep, description: deep } }] })).text();
+  assert.deepEqual(e.calls[0][1].messages, [{ content: 'a' }, { role: 'assistant', content: null, tool_calls: [{ function: {} }, { function: {} }] }]);
+  assert.deepEqual(e.calls[0][1].tools, [{ function: {} }, { function: {} }]);
+});
+
+test('the kit client\'s request after a tool call reaches Workers AI as it was written', LIMIT, async (t) => {
+  const e = env([chunk({ content: 'Yes.' }, 'stop')]);
+  await chat(t, e, { messages: AFTER_A_TOOL, tools: TOOLS });
+  assert.deepEqual(e.calls[0][1].messages, AFTER_A_TOOL);
+  assert.deepEqual(e.calls[0][1].tools, TOOLS);
+});
+
 // A stand-in model that asks for the tool when one is offered and not yet answered.
 function obliging(broken) {
   return {

@@ -27,7 +27,7 @@ const refuse = (status, sentence) => new Response(sentence, {
   headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
 });
 
-// The body as text with its size in bytes, or null when it is over the limit. No more than that is read.
+// The body as text, or null when it is over the limit in bytes. No more than that is read.
 async function bodyText(request) {
   const decoder = new TextDecoder();
   let text = '';
@@ -37,13 +37,30 @@ async function bodyText(request) {
     if (bytes > MAX_BYTES) return null;
     text += decoder.decode(part, { stream: true });
   }
-  return { text: text + decoder.decode(), bytes };
+  return text + decoder.decode();
 }
 
 // A message is text only. A picture costs tokens by its size in pixels, not by its bytes, so no reservation
 // could hold it.
 const textOnly = ({ content } = {}) => content == null || typeof content === 'string'
   || (Array.isArray(content) && content.every((part) => part?.type === 'text' && typeof part.text === 'string'));
+
+// What goes to Workers AI is rebuilt from the keys the kit's runtime sends and the model needs, and nothing else
+// (the kit's runtime/llm.js and runner.js). A key that is not there stays away.
+const only = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined));
+const str = (value) => (typeof value === 'string' ? value : undefined);
+const toolCall = ({ id, type, function: fn } = {}) =>
+  only({ id: str(id), type: str(type), function: only({ name: str(fn?.name), arguments: str(fn?.arguments) }) });
+const sentMessage = ({ role, content, tool_calls, tool_call_id, name } = {}) => only({
+  role: str(role),
+  content: Array.isArray(content) ? content.map(({ text }) => ({ type: 'text', text })) : content,
+  tool_calls: Array.isArray(tool_calls) ? tool_calls.map((call) => toolCall(call ?? {})) : undefined,
+  tool_call_id: str(tool_call_id),
+  name: str(name),
+});
+// The parameters are a JSON schema of the site's own shape and pass as they are.
+const sentTool = ({ type, function: fn } = {}) =>
+  only({ type: str(type), function: only({ name: str(fn?.name), description: str(fn?.description), parameters: fn?.parameters }) });
 
 // Workers AI's stream as OpenAI chunks. Chunks with choices pass. The older shape { response, tool_calls }
 // is converted. What holds neither (the closing usage chunk) is dropped. When the answer ended with [DONE] and
@@ -105,22 +122,21 @@ async function chat(request, env, ctx) {
   const read = await bodyText(request);
   if (read === null) return refuse(413, SAY.request);
   let body;
-  try { body = JSON.parse(read.text); } catch { return refuse(400, SAY.request); }
+  try { body = JSON.parse(read); } catch { return refuse(400, SAY.request); }
   const { model, messages, tools } = body ?? {};
   if (!Array.isArray(messages) || !messages.length || messages.length > MAX_MESSAGES) return refuse(400, SAY.request);
   if (!messages.every((message) => textOnly(message ?? {}))) return refuse(400, SAY.request);
   if (model !== MODEL) return refuse(400, SAY.model);
 
   const input = {
-    messages,
-    ...(Array.isArray(tools) && tools.length ? { tools, tool_choice: 'auto' } : {}),
+    messages: messages.map((message) => sentMessage(message ?? {})),
+    ...(Array.isArray(tools) && tools.length ? { tools: tools.map((tool) => sentTool(tool ?? {})), tool_choice: 'auto' } : {}),
     stream: true,
     max_completion_tokens: MAX_TOKENS, // Gemma 4's name for max_tokens
     chat_template_kwargs: { enable_thinking: false }, // thinking is billed as output
   };
-  // What Workers AI gets can be longer than the body: a number such as 1e20 is written out in full.
-  const sent = new TextEncoder().encode(JSON.stringify([input.messages, input.tools])).length;
-  const worst = worstNeurons(Math.max(read.bytes, sent), MAX_TOKENS);
+  // The reservation is for what is really sent. It can be longer than the body: 1e20 is written out in full.
+  const worst = worstNeurons(new TextEncoder().encode(JSON.stringify(input)).length, MAX_TOKENS);
 
   // A call that cannot be counted is not made.
   let call;
