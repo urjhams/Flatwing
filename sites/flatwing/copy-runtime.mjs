@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 // The kit commit whose runtime was reviewed. To raise it: read the kit's changes under
 // skills/agentify-website/runtime since this commit, then write the new commit's hash here.
-const REVIEWED = "1dea725";
+const REVIEWED = "1dea725bfd77e2a6cdeca13eea3547ad7672fabe";
 
 const RUNTIME = "skills/agentify-website/runtime";
 
@@ -19,7 +19,7 @@ const RUNTIME = "skills/agentify-website/runtime";
  */
 export function kitFault(kit, folders) {
   const head = spawnSync("git", ["-C", kit, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout?.trim();
-  if (!head?.startsWith(REVIEWED)) return `The kit is at commit ${head || "(unknown)"}, not at the reviewed commit ${REVIEWED}`;
+  if (head !== REVIEWED) return `The kit is at commit ${head || "(unknown)"}, not at the reviewed commit ${REVIEWED}`;
   // HEAD says nothing about the files on disk: a changed, new or ignored file would be taken too.
   // --no-optional-locks: status must not refresh the kit's index, which is a write.
   for (const folder of folders) {

@@ -17,6 +17,8 @@ const byId = (id) => CASES.find((c) => c.id === id);
 const scripted = async (steps) => new (await loadKit()).ScriptedModel(steps);
 const failed = (record) => record.checks.filter((c) => !c.ok).map((c) => c.type);
 const PARTNER = "https://lindenhof-2zx.pages.dev";
+// The kit commit that was reviewed (copy-runtime.mjs).
+const REVIEWED_HEAD = "1dea725bfd77e2a6cdeca13eea3547ad7672fabe";
 
 test("there are 12 cases with unique ids, the six of PLAN.md among them, and every check has a reason", () => {
   assert.equal(CASES.length, 12);
@@ -496,8 +498,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const node = (args, env) => spawnSync(process.execPath, args, { env, encoding: "utf8", timeout: 15_000 });
 const UNREVIEWED = {
   "another commit": [{}, /The kit is at commit [0-9a-f]{40}, not at the reviewed commit [0-9a-f]+, so its code was not run\./],
-  "a file in runtime": [{ head: "1dea725".padEnd(40, "0"), dirty: "runtime" }, /The kit's skills\/agentify-website\/runtime folder has uncommitted, untracked or ignored files \(.*extra\.js\), so its code was not run\./],
-  "a file in templates/tests": [{ head: "1dea725".padEnd(40, "0"), dirty: "templates/tests" }, /The kit's skills\/agentify-website\/templates\/tests folder has .*extra\.js\), so its code was not run\./],
+  "a file in runtime": [{ head: REVIEWED_HEAD, dirty: "runtime" }, /The kit's skills\/agentify-website\/runtime folder has uncommitted, untracked or ignored files \(.*extra\.js\), so its code was not run\./],
+  "a file in templates/tests": [{ head: REVIEWED_HEAD, dirty: "templates/tests" }, /The kit's skills\/agentify-website\/templates\/tests folder has .*extra\.js\), so its code was not run\./],
 };
 
 test("an unreviewed kit is not run: the runner ends with exit 2 and the tests are skipped, both saying why", { timeout: 60_000 }, async (t) => {
@@ -516,7 +518,7 @@ test("an unreviewed kit is not run: the runner ends with exit 2 and the tests ar
 });
 
 test("a clean kit at the reviewed commit is run", { timeout: 20_000 }, async (t) => {
-  const { env, ran } = standInKit(t, { head: "1dea725".padEnd(40, "0"), dirty: "none" });
+  const { env, ran } = standInKit(t, { head: REVIEWED_HEAD, dirty: "none" });
   const harness = new URL("./conversations/harness.mjs", import.meta.url).href;
   const got = node(["--input-type=module", "-e", `await (await import(${JSON.stringify(harness)})).loadKit();`], env);
   assert.equal(got.status, 0, got.stderr);
@@ -560,7 +562,7 @@ test("a model call may hold at most 16,000 characters", () => {
 });
 
 test("copy-runtime.mjs run as a script copies the runtime of a fit kit and refuses an unfit one", { timeout: 40_000 }, async (t) => {
-  for (const [head, status] of [["1dea725".padEnd(40, "0"), 0], ["f".repeat(40), 1]]) {
+  for (const [head, status] of [[REVIEWED_HEAD, 0], ["f".repeat(40), 1]]) {
     await t.test(`exit ${status}`, (t) => {
       const { kit, env } = standInKit(t, { head, dirty: "none" });
       // A copy of the script, so that it writes beside itself and never into the site.
@@ -573,4 +575,12 @@ test("copy-runtime.mjs run as a script copies the runtime of a fit kit and refus
       if (status) assert.match(run.stderr, /not at the reviewed commit [0-9a-f]+, so nothing was copied\./);
     });
   }
+});
+
+test("a commit that only begins like the reviewed one is not the reviewed kit", { timeout: 20_000 }, (t) => {
+  const { env, ran } = standInKit(t, { head: REVIEWED_HEAD.slice(0, 7).padEnd(40, "0"), dirty: "none" });
+  const got = node([join(HERE, "conversations/run.mjs"), "--base", "http://localhost:1/v1", "--model", "m"], env);
+  assert.equal(got.status, 2, got.stdout + got.stderr);
+  assert.match(got.stderr, new RegExp(`not at the reviewed commit ${REVIEWED_HEAD},`));
+  assert.equal(ran(), false);
 });
