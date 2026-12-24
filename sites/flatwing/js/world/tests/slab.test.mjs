@@ -44,3 +44,53 @@ test("a flat above the slab's own floors lets the whole house glow, one below ha
   assert.deepEqual([house(10).z, house(10).any], [30, undefined]);
   assert.equal(house(12).any, 33);
 });
+
+/* The neighbour in front */
+
+const WIDE = screenOf({ width: 1324, height: 758 }), PHONE = screenOf({ width: 390, height: 844, sheet: 456 });
+const eyeAt = (house, screen) => eyeOf({ lx: 0, lz: 0, ...shot("house", house, screen) }, house).position;
+const sinking = (house, screen) => neighbours(house, null, 0, eyeAt(house, screen)).map((b) => b.clear);
+const inFront = (gap, floors, own = 13) => houseFrom({ id: "x", centre: AT, outline: box(0, 0, 70, 12), floors: own, around: [{ outline: box(0, -gap, 70, 12), floors }] });
+
+// BH-008
+test("a neighbour in front sinks only when it hides more than half of the lower half of the house", () => {
+  for (const [name, screen] of Object.entries({ WIDE, PHONE })) {
+    assert.deepEqual(sinking(inFront(48, 11), screen), [false], `${name}: 11 floors, 48 m in front of 13`);
+    assert.deepEqual(sinking(inFront(20, 11), screen), [true], `${name}: 11 floors close before it`);
+  }
+  assert.deepEqual(sinking(houseFrom({ ...slabWith(13).ground, id: "s" }), WIDE), [false], "the slab and its twin");
+});
+
+// BH-008
+test("around the saved addresses only the tower that hides a tower sinks", () => {
+  const want = { kreuzberg: 0, mitte: 1, spandau: 0, strausberger: 0, karlmarx: 0, flatow: 0 };
+  for (const [name, { features, at }] of Object.entries({ ...ANSWERS, ...HOUSES })) for (const screen of [WIDE, PHONE]) {
+    const house = houseFrom({ ...read(features, at).ground, id: name });
+    assert.equal(sinking(house, screen).filter(Boolean).length, want[name], name);
+  }
+});
+
+const marksOf = (scene) => { const marks = []; scene.traverse((o) => { if (o.userData.houses) marks.push(Math.max(...o.geometry.attributes.aB.array)); }); return marks; };
+// BH-008
+test("the picture is built with the camera's own place: the block that hides nothing is not marked, near or further out", LIMIT, async () => {
+  const built = async (gap) => {
+    const house = inFront(gap, 11);
+    widen(house, [{ outline: box(0, -90, 20, 12), floors: 4 }]);
+    const { page, world } = await openWorld([{ id: "x", name: "X", house }], { page: openPage() });
+    let marks = [];
+    await page.until(() => (marks = marksOf(page.scene)).length === 2);
+    world.dispose();
+    return marks;
+  };
+  assert.deepEqual(await built(48), [0, 0]);
+  assert.deepEqual(await built(20), [1, 0]);
+});
+
+test("a house that sinks shows no squashed rows of windows", LIMIT, async () => {
+  const { page, world } = await openWorld([{ id: "x", name: "X", house: inFront(20, 11) }], { page: openPage() });
+  const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "" };
+  let panes; page.scene.traverse((o) => { if (o.isInstancedMesh && o.geometry.attributes.aY) panes ??= o; });
+  panes.material.onBeforeCompile(shader); world.dispose();
+  const left = 1 - Number(shader.vertexShader.match(/aB \* uClear \* (\.\d+)/)[1]), cut = Number(shader.vertexShader.match(/step\((\.\d+), gk\)/)[1]);
+  assert.ok(cut > left + 0.005, `windows go below ${cut}, a sunk house stands at ${left}`);
+});
