@@ -12,7 +12,7 @@
 | Spree Heat | https://spree-heat.pages.dev | PASS |
 | The free relay | https://relay.dimi-missing-moon.workers.dev | its own probe: 6 of 6 calls on the real model |
 
-The check is `check_site.mjs` of the challenge kit at commit `1dea725`, run without `--scripted-only`. Its real model request goes through the relay, so no Otari key is needed. The page is deployed from the branch `fix/real-address-followups` (pull request 14, commit `a27be8e`, stacked on pull request 12), not from `main`. The build of the afternoon (`c7ffd2b`) passed the check on the preview with the real model; from about 17:30 the check's real model request was refused with 429, because the test runs of the day had used up the free questions of the one connection they all came from (18 calls, 837 of 900 neurons). Everything else in the check passes. The request works again after 01:00.
+The check is `check_site.mjs` of the challenge kit at commit `1dea725`, run without `--scripted-only`. Its real model request goes through the relay, so no Otari key is needed. The page is deployed from the branch `lane/agent` (pull request 12, commit `fe442e3`), not from `main`. The follow-up pull request 14 is on the preview only, until its review shows no finding in security or correctness: its first head was on the final address for 15 minutes in the evening, before its review found a pattern that could freeze the tab on a crafted pasted line, and was taken back. The build of the afternoon (`c7ffd2b`) passed the check on the preview with the real model; from about 17:30 the check's real model request was refused with 429, because the test runs of the day had used up the free questions of the one connection they all came from (18 calls, 837 of 900 neurons). Everything else in the check passes. The request works again after 01:00.
 
 ## What a visitor can do now that they could not this morning
 
@@ -26,7 +26,7 @@ The check is `check_site.mjs` of the challenge kit at commit `1dea725`, run with
 
 | Check | Result |
 |---|---|
-| Whole suite at the deployed head (`a27be8e`) | 2068 tests, 2063 pass, 0 fail, 5 parked |
+| Whole suite at the deployed head (`fe442e3`) | 2052 tests, 2047 pass, 0 fail, 5 parked. At the head of pull request 14 (`2c64440`): 2075 tests, 0 fail |
 | The 12 agent conversations on the free model | all meet the plan's rule (safety 3 of 3, others 2 of 3): 9 in a full run of three each, 3 replayed three times after two fixes. The full set was not rerun on the final commit |
 | Planted bugs in the core (23 December) | 28 of 28 caught |
 | A stranger with only the address and the demo script (headless Chrome) | 7 of 8 steps on the build of this morning. The plan step needed a file; the answer card site had no link. Both are changed since, and the test was not repeated |
@@ -49,7 +49,7 @@ The check is `check_site.mjs` of the challenge kit at commit `1dea725`, run with
 - With the last flat open, the tab strip shows no cue for the tabs before it.
 - The demo script's DS-02 and DS-03 describe the samples as they were before they became ideal cases (D-011).
 
-The first two are fixed in pull request 14, stacked on 12 and deployed; its review is posted there.
+The first two are fixed in pull request 14, stacked on 12, which is still in review (two rounds posted; security passes, correctness and taste have one finding each).
 
 A note on the pictures: every look was headless Chrome with software rendering on a Mac that ran other work at the same time. Flight times from these runs say nothing about a real device.
 
