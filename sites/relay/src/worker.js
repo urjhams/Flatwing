@@ -3,11 +3,14 @@
 // is one plain sentence as text/plain, which the chat shows as written. The browser's Authorization header
 // is never read, and nothing of a request is logged.
 
+import { overLimit } from './limits.js';
+
 const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answers for
 const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
 const MAX_BYTES = 100_000;
 const MAX_MESSAGES = 40;
 const SAY = {
+  address: "You have used today's free questions from this connection. The rest of the page works without them. They are back tomorrow, or you can use your own AI key.",
   usedUp: 'The free assistant is used up for today. The rest of the page works without it. It is back tomorrow, or you can use your own AI key.',
   model: 'This relay answers only for the model its sites name.',
   request: 'The relay could not read this request.',
@@ -94,6 +97,13 @@ async function chat(request, env) {
   const { model, messages, tools } = body ?? {};
   if (!Array.isArray(messages) || !messages.length || messages.length > MAX_MESSAGES) return refuse(400, SAY.request);
   if (model !== MODEL) return refuse(400, SAY.model);
+
+  // A call that cannot be counted is not made.
+  try {
+    if (await overLimit(request, env.DB)) return refuse(429, SAY.address);
+  } catch {
+    return refuse(503, SAY.failed);
+  }
 
   const input = {
     messages,
