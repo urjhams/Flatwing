@@ -48,13 +48,8 @@ test("flats that do not differ keep the reason they share", () => {
 const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, "");
 
 // No behavior in BEHAVIORS.md fits: it is a look ("nothing overlaps or cuts off").
-test("a tab that scrolls under All fades out before it, and at rest the fade touches no tab", () => {
+test("All paints no cover over the sheet's glass: a tab that is not clear of it is hidden", () => {
   const all = /\.tabs \.all\{(position:sticky;[^}]*)\}/.exec(css)[1];
-  const edge = /\.tabs \.all::before\{([^}]*)\}/.exec(css)[1];
-  const fade = Number(/right:-(\d+)px/.exec(edge)[1]);
-  assert.ok(fade >= 24, "wide enough to fade a letter or a number");
-  assert.match(edge, new RegExp(`linear-gradient\\(90deg,var\\(--sheet\\)[^)]*,transparent\\) right/${fade}px 100% no-repeat`));
-  assert.match(edge, /pointer-events:none/, "a tap on the fade goes to the tab, not to All");
-  const gap = Number(/\.tabs\{[^}]*gap:(\d+)px/.exec(css)[1]);
-  assert.ok(Number(/margin-right:(\d+)px/.exec(all)[1]) + gap >= fade, "the first tab starts after the fade");
+  assert.doesNotMatch(all, /background|box-shadow/);
+  assert.doesNotMatch(css, /\.tabs \.all::before/);
 });

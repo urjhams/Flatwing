@@ -184,5 +184,5 @@ test("the prototype's hint stands under the owner tiles, then Remove this flat a
 test("the flat tab row is as high as the prototype's: 44 px buttons under 2 px", () => {
   assert.match(declared(".tabs button"), /height:44px/);
   assert.match(declared(".tabs"), /padding:2px 16px 0/);
-  assert.match(declared(".page>.tabs"), /padding-bottom:0(;|$)/);
+  assert.equal(declared(".page>.tabs"), "", "the row is not in the scrolling page, so no rule of the page adds to it");
 });

@@ -155,7 +155,8 @@ test("leaving the start screen: the sheet's colour changes with its text, and th
 });
 
 // BH-022
-test("the strip of tabs is on no layer of its own, which could be painted before the tabs in it", () => {
-  assert.doesNotMatch(declared(".page>.tabs"), /backdrop-filter/);
-  assert.match(declared(".page>.tabs"), /--sheet:#f3f5f8;background:var\(--sheet\)/, "it is opaque, so it needs none");
+test("the strip of tabs has no background of its own, and is no layer in the scrolling page", () => {
+  // The builder's screenshot: an opaque strip stood white over the grey-blue glass. It now stands outside the page.
+  assert.doesNotMatch(declared(".tabs"), /background|backdrop-filter/);
+  assert.equal(declared(".page>.tabs"), "", "the tabs stand outside the scrolling page");
 });

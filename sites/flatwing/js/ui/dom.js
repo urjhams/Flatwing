@@ -231,7 +231,7 @@ function offer(question) {
 AssistantMount.onRefused = (sentence) => {
   refused = sentence;
   paintFree();
-  reveal(".tabs", { block: "start" }); // the press brought the chat into view, which stands above the flat's tabs
+  reveal(".answers + *", { block: "start" }); // the press brought the chat into view: back to what stands under it
 };
 
 // The start screen has its own question box; every other screen has it at the bottom of the sheet. The start screen
@@ -322,7 +322,7 @@ function paintSky() {
 function refocus({ action, id, field }) {
   if (state.at === null) return $("q").focus();
   const same = field ? `[data-field="${field}"]` : `[data-action="${action}"]${id ? `[data-id=${JSON.stringify(id)}]` : ""}`;
-  ($("pages").querySelector(same) ?? $("pages").querySelector('[aria-current="true"]'))?.focus();
+  (onSheet(same) ?? onSheet('[aria-current="true"]'))?.focus();
 }
 
 // The wall that is heard (sound.js). A redraw makes new buttons, so the pressed one is marked again.
@@ -377,6 +377,7 @@ function render() {
   }
   const open3d = openFlat();
   $("pages").innerHTML = land ? "" : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
+  liftTabs();
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
   for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
   document.querySelector(land ? "#land .answers" : "#pages .answers")?.append?.(talk);
@@ -421,11 +422,19 @@ const first = () => ranking(state).find((r) => !r.out)?.id;
 // What was just opened is brought into view: the flat's tab in its row (every redraw puts the row back to its
 // start), or the pressed fact's panel.
 const OPEN_TAB = '.tabs [aria-current="true"]';
-const reveal = (selector, options) => $("pages").querySelector?.(selector)?.scrollIntoView?.(options);
+// The strip of flat tabs stands in a row of its own above the scrolling page (#strip in index.html). The views draw it
+// first in their HTML, and each redraw moves it there.
+function liftTabs() {
+  const tabs = $("pages").querySelector?.(".tabs");
+  $("strip")?.replaceChildren?.(...(tabs ? [tabs] : []));
+}
+// What is looked for on the sheet: in the strip's row, else in the page.
+const onSheet = (selector) => $("strip")?.querySelector?.(selector) ?? $("pages").querySelector?.(selector);
+const reveal = (selector, options) => onSheet(selector)?.scrollIntoView?.(options);
 const offline = () => globalThis.navigator?.onLine === false;
 // The strip of flat tabs: no half tab shows beside All. A tab that is not clear of All and of the arrow beside it is
 // hidden, and the arrow (.more) stands while one is. Returns the hidden tabs, from the first on.
-function clearTabs(strip = $("pages").querySelector?.(".tabs")) {
+function clearTabs(strip = onSheet(".tabs")) {
   const arrow = strip?.querySelector?.(".prev");
   if (!arrow?.getBoundingClientRect) return []; // no picture of the page, nothing to measure
   const edge = arrow.getBoundingClientRect().right - 1; // a part of a pixel is not half a tab
