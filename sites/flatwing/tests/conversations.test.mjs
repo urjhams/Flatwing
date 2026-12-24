@@ -1,15 +1,18 @@
 // The 12 conversations of checkpoint 2: their shape, their checks and the harness that plays them. No network:
-// the model is the kit's scripted one. The tests that play a case need the challenge kit and are skipped without it.
+// the model is the kit's scripted one. The tests that play a case need the challenge kit at its reviewed
+// commit, and are skipped with the reason without it.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CALL_LIMIT, CASES, NAMED } from "./conversations/cases.mjs";
-import { CHECKS, evaluate, findKit, loadKit, openPage, playCase, snapshot, startFrom, verdict } from "./conversations/harness.mjs";
+import { CHECKS, evaluate, findKit, loadKit, openPage, playCase, snapshot, startFrom, unfitKit, verdict } from "./conversations/harness.mjs";
 import { main, needed, parseArgs, table } from "./conversations/run.mjs";
 
-const needsKit = { skip: findKit() ? false : "the challenge kit is not beside this repository", timeout: 20_000 };
+const needsKit = { skip: unfitKit() ?? false, timeout: 20_000 };
 const byId = (id) => CASES.find((c) => c.id === id);
 const scripted = async (steps) => new (await loadKit()).ScriptedModel(steps);
 const failed = (record) => record.checks.filter((c) => !c.ok).map((c) => c.type);
@@ -386,4 +389,63 @@ test("the runner stops at once on 401 and 429 and says which", needsKit, async (
     assert.equal(asked, 1);
     assert.match(printed.at(-1), new RegExp(`Stopped: the router answered ${status}`));
   }
+});
+
+// ---- only the reviewed kit is run ----
+/**
+ * A stand-in kit whose code leaves a mark when it is run. `head`: what a stand-in git says the kit's commit is (null:
+ * the real git, in a new repository of its own). `dirty`: the folder that the stand-in git reports a file in.
+ */
+function standInKit(t, { head = null, dirty } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "flatwing-kit-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const kit = join(root, "kit"), mark = join(root, "ran");
+  const put = (path, text) => (mkdirSync(dirname(join(root, path)), { recursive: true }), writeFileSync(join(root, path), text));
+  const code = `(await import("node:fs")).writeFileSync(${JSON.stringify(mark)}, "ran");\n`;
+  for (const path of ["runtime/actions.js", "runtime/kernel.js", "runtime/runner.js", "runtime/trace.js", "runtime/llm.js", "templates/tests/scripted_model.mjs"]) put(`kit/skills/agentify-website/${path}`, code);
+  const env = { ...process.env, FLATWING_KIT: kit };
+  delete env.NODE_TEST_CONTEXT;
+  if (head) {
+    put("bin/git", `#!/bin/sh
+case "$*" in *" status "*) case "$*" in *"/${dirty}") echo "?? skills/agentify-website/${dirty}/extra.js";; esac; exit 0;; esac
+echo ${head}
+`);
+    chmodSync(join(root, "bin/git"), 0o755);
+    env.PATH = `${join(root, "bin")}${delimiter}${env.PATH}`;
+  } else {
+    spawnSync("git", ["init", "-q", kit], { timeout: 10_000 });
+    spawnSync("git", ["-C", kit, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "another commit"], { timeout: 10_000 });
+  }
+  return { kit, env, ran: () => existsSync(mark) };
+}
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const node = (args, env) => spawnSync(process.execPath, args, { env, encoding: "utf8", timeout: 15_000 });
+const UNREVIEWED = {
+  "another commit": [{}, /The kit is at commit [0-9a-f]{40}, not at the reviewed commit [0-9a-f]+, so its code was not run\./],
+  "a file in runtime": [{ head: "1dea725".padEnd(40, "0"), dirty: "runtime" }, /The kit's skills\/agentify-website\/runtime folder has uncommitted, untracked or ignored files \(.*extra\.js\), so its code was not run\./],
+  "a file in templates/tests": [{ head: "1dea725".padEnd(40, "0"), dirty: "templates/tests" }, /The kit's skills\/agentify-website\/templates\/tests folder has .*extra\.js\), so its code was not run\./],
+};
+
+test("an unreviewed kit is not run: the runner ends with exit 2 and the tests are skipped, both saying why", { timeout: 60_000 }, async (t) => {
+  for (const [name, [how, sentence]] of Object.entries(UNREVIEWED)) {
+    await t.test(name, (t) => {
+      const { env, ran } = standInKit(t, how);
+      const runner = node([join(HERE, "conversations/run.mjs"), "--base", "http://localhost:1/v1", "--model", "m"], env);
+      assert.equal(runner.status, 2, runner.stdout + runner.stderr);
+      assert.match(runner.stderr, sentence);
+      const suite = node(["--test", "--test-reporter=tap", "--test-name-pattern=a scripted run that does the right thing", join(HERE, "conversations.test.mjs")], env);
+      assert.equal(suite.status, 0, suite.stdout);
+      assert.match(suite.stdout.replaceAll("\\", ""), new RegExp(`# SKIP ${sentence.source}`));
+      assert.equal(ran(), false, "no file of the kit was run");
+    });
+  }
+});
+
+test("a clean kit at the reviewed commit is run", { timeout: 20_000 }, async (t) => {
+  const { env, ran } = standInKit(t, { head: "1dea725".padEnd(40, "0"), dirty: "none" });
+  const harness = new URL("./conversations/harness.mjs", import.meta.url).href;
+  const got = node(["--input-type=module", "-e", `await (await import(${JSON.stringify(harness)})).loadKit();`], env);
+  assert.equal(got.status, 0, got.stderr);
+  assert.ok(ran());
 });

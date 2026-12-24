@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { connect, page } from "../../agents/page_link.js";
+import { kitFault } from "../../copy-runtime.mjs";
 import { AssistantMount } from "../../js/ui/assistant.js";
 import { answers, lindenhof } from "../../js/ui/partner_config.js";
 import { addText, ranking, removeFlat } from "../../js/ui/store.js";
@@ -27,8 +28,19 @@ export function findKit(env = process.env, from = dirname(fileURLToPath(import.m
   }
 }
 
+/**
+ * Why the kit may not be run, in one sentence, or null. Its code runs in the free gate and is handed the model's key,
+ * so it is held to the same commit and clean folders as the runtime that is copied into the site.
+ */
+export function unfitKit(kit = findKit()) {
+  if (!kit) return "The challenge kit was not found. Set FLATWING_KIT to its folder.";
+  const fault = kitFault(kit, [`${KIT_SKILL}/runtime`, `${KIT_SKILL}/templates/tests`]);
+  return fault && `${fault}, so its code was not run.`;
+}
+
 export async function loadKit(kit = findKit()) {
-  if (!kit) throw new Error("The challenge kit was not found. Set FLATWING_KIT to its folder.");
+  const unfit = unfitKit(kit);
+  if (unfit) throw new Error(unfit);
   const from = (path) => import(pathToFileURL(join(kit, KIT_SKILL, path)).href);
   const [actions, kernel, runner, trace, llm, scripted] = await Promise.all(
     ["runtime/actions.js", "runtime/kernel.js", "runtime/runner.js", "runtime/trace.js", "runtime/llm.js", "templates/tests/scripted_model.mjs"].map(from));
