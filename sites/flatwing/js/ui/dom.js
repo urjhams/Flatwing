@@ -616,9 +616,10 @@ async function askFromBox(question) {
   showAnswers();
 }
 
-/** The answers to a question from the bottom box open below the fold: their first card comes to the top. */
+/** The answers to a question from the bottom box open below the fold: their panel comes to the top. */
 function showAnswers() {
-  if (state.at === "list") reveal(".pan", { block: "start" });
+  // Not the first panel of the list: "Go and see it" can stand above the question.
+  if (state.at === "list") reveal("#asked", { block: "start" });
 }
 
 /** The box holds the pasted text on one line; give back the lines if nothing was changed. */

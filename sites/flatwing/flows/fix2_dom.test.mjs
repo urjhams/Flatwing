@@ -73,7 +73,7 @@ async function visit(t, { floors = [], world = false, audio = fakeAudio() } = {}
   const focused = [];
   get("pages").querySelector = (selector) => {
     if (selector === ".page") return page_;
-    if (selector === ".pan") return sheet.includes('class="pan"') ? { scrollIntoView: (options) => { scrolled.push(options); if (options.block === "start") page_.scrollTop = 500; } } : null;
+    if (selector === ".pan" || selector === "#asked") return sheet.includes('class="pan"') ? { scrollIntoView: (options) => { scrolled.push(options); if (options.block === "start") page_.scrollTop = 500; } } : null;
     if (selector.startsWith('[data-action="')) return { focus: () => focused.push(selector) };
     return null;
   };

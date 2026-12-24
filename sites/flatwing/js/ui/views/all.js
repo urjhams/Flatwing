@@ -122,4 +122,4 @@ export const allView = (state) => `<div class="lead"><h2>One question for all fl
 <input id="all" type="text" maxlength="200" placeholder="Type one, such as: is there a lift?" aria-label="Your yes or no question for all flats">
 <button class="pill" data-action="all">Ask all flats</button>
 <div class="chips" role="group" aria-label="Questions for all flats">${FIXED.map(([id, label]) => `<button class="pill" data-action="all" data-id="${id}">${label}</button>`).join("")}</div>
-${state.all ? `<div class="pan">${result(state)}</div>` : ""}`;
+${state.all ? `<div class="pan" id="asked">${result(state)}</div>` : ""}`;
