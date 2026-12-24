@@ -115,11 +115,11 @@ function numbersOf(listing) {
 export const cardNumber = (flat) => flat.adNumber ?? flat.ref;
 export const messageNumber = (flat) => flat.ref ?? flat.adNumber;
 
-export const createState = () => ({ flats: FLATS.map(withListing), wants: { quiet: 1, sun: 1, commute: 1, cost: 1, bike: 0, late: 0 }, at: null, waiting: null, notice: null, retry: null, choices: null, history: [], next: 1 });
+export const createState = () => ({ flats: FLATS.map(withListing), wants: { quiet: 1, sun: 1, commute: 1, cost: 1, bike: 0, late: 0 }, at: null, waiting: null, notice: null, retry: null, take: null, choices: null, history: [], next: 1 });
 
 /** The new state, with the choice the visitor still has to make, if there is one. */
 const show = (state, changes) => {
-  const next = { ...state, notice: null, retry: null, ...changes };
+  const next = { ...state, notice: null, retry: null, take: null, ...changes };
   if (next.waiting && !next.flats.some((f) => f.id === next.waiting)) next.waiting = null;
   // "list" is the screen of all flats. If the open flat is gone, the page goes back to the start screen.
   if (next.at !== "list" && !next.flats.some((f) => f.id === next.at)) next.at = null;
@@ -171,6 +171,7 @@ export function addText(state, text) {
   const bareLink = /^(www\.|[\w-]+(\.[\w-]+)+\/)\S*$/i.test(typed);
   // A short typed line may come in another order or with more in it than the reader of listings takes.
   const form = !bareLink && typed.length <= 120 && !typed.includes("\n") && !ASKS.test(typed) ? typedForm(typed) : { line: typed };
+  const district = form.district;
   const tidied = form.line !== typed && readInput(form.line).place.address ? form : { line: typed };
   const { kind, place, flat: says } = readInput(bareLink ? `https://${typed}` : tidied.line);
 
@@ -204,12 +205,14 @@ export function addText(state, text) {
     // What the page still has to ask the city's register: findAddress(query), or addressAt(...coords).
     ...(at ? { looking: true, query: [street, at.plz].filter(Boolean).join(", ") } : listed ? {} : { looking: true, coords: place.coords, rough: place.rough }),
     info: {},
+    // A typed district, for found(): a listing's own words are not held against the register.
+    ...(at && !listed && district && { district }),
     ...(tidied.floor !== undefined && { fix: { floor: tidied.floor } }),
     facts: cost ? { monthly_eur: { value: cost } } : {},
     open: [GENUINE],
   };
   // The same address again while it is still looked up, after leaving the start: that flat is waited for, not added twice.
-  const pending = !listed && state.flats.find((f) => f.looking && !f.text && f.query === flat.query && String(f.coords) === String(flat.coords));
+  const pending = !listed && state.flats.find((f) => f.looking && !f.text && f.query === flat.query && f.district === flat.district && String(f.coords) === String(flat.coords));
   if (pending) return show(state, { ...everywhere(state, pending.id, (f) => [{ ...f, ...(flat.fix && { fix: flat.fix }) }]), ...(pending.matches ? { at: pending.id, panel: null, waiting: null } : { waiting: pending.id }) });
   // A listing has something to show at once. A bare address or a pin waits for the register, and the screen stays.
   const view = listed || !flat.looking ? { at: flat.id, panel: null, waiting: null } : { waiting: flat.id };
@@ -247,17 +250,34 @@ const everywhere = (state, id, change) => {
 };
 
 // A lookup is not a step of the visitor, so it keeps the sentence that is on the page.
-const looked = (state, changes) => show(state, { notice: state.notice, retry: state.retry, ...changes });
+const looked = (state, changes) => show(state, { notice: state.notice, retry: state.retry, take: state.take, ...changes });
 // A flat from a map link has no name of its own yet: it gets the house that was found.
-const settled = (state, id, address, view) => looked(state, { ...everywhere(state, id, ({ looking, matches, ...flat }) => [{ ...flat, name: flat.coords ? address.label.split(",")[0] : flat.name, address }]), ...view });
+const settled = (state, id, address, view) => looked(state, { ...everywhere(state, id, ({ looking, matches, district, ...flat }) => [{ ...flat, name: flat.coords ? address.label.split(",")[0] : flat.name, address }]), ...view });
+
+/**
+ * The register has one house, in another district than the one typed: it is not opened. The start screen names it,
+ * and takes it in one press (the address with its postcode, and the floor that was typed).
+ */
+function otherDistrict(state, flat, match) {
+  const [house, place] = match.label.split(", ");
+  const floor = flat.fix?.floor;
+  const retry = [house, floor === undefined ? "" : floor ? `${floor}. OG` : "EG", place.slice(0, 5)].filter(Boolean).join(", ");
+  const notice = `I found ${house} in ${place}, not in ${flat.district}. Take it, or type the address again.`;
+  const view = state.waiting === flat.id ? { at: null, panel: null, waiting: null } : {};
+  return looked(state, { ...without(state, flat.id), ...view, notice, retry, take: match.label });
+}
 
 export function found(state, flatId, matches) {
   const flat = state.flats.find((f) => f.id === flatId);
   if (!flat) return state; // removed while the register was answering
   // The visitor still waits for this flat: now there is something to show, so it opens.
   const view = state.waiting === flatId ? { at: flatId, panel: null, waiting: null } : {};
-  if (matches.length === 1) return settled(state, flatId, matches[0], view);
-  if (matches.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches }]), ...view });
+  // A typed district narrows the houses to those in it.
+  const fit = flat.district ? matches.filter((m) => m.district === flat.district) : [];
+  if (flat.district && matches.length === 1 && !fit.length) return otherDistrict(state, flat, matches[0]);
+  const houses = fit.length ? fit : matches;
+  if (houses.length === 1) return settled(state, flatId, houses[0], view);
+  if (houses.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches: houses }]), ...view });
   const read = flat.query ?? `the map pin ${flat.coords.join(", ")}`;
   // A pasted listing stays without its address. A bare address that does not exist goes.
   if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: refusal(read, NO_ADDRESS) });

@@ -34,10 +34,10 @@ export const refusedView = (sentence) => `<p>${esc(sentence)}</p><p>Everything t
 <p>With your key, your questions and the facts of your flats go to the company the key is from.</p></details>`;
 
 /** What happens with what was typed, right under the box: it is looked up, or why it gave no flat. */
-function status({ waiting, notice, retry }) {
+function status({ waiting, notice, retry, take }) {
   if (waiting) return `<p role="status">Looking it up</p>`;
   if (!notice) return "";
-  const label = retry === true ? "Try again" : `Try ${esc(retry)} without the postcode`;
+  const label = take ? `Take ${esc(take)}` : retry === true ? "Try again" : `Try ${esc(retry)} without the postcode`;
   const again = retry ? ` <button class="lnk" data-action="retry">${label}</button>` : "";
   return `<p role="status">${esc(notice)}${again}</p>`;
 }

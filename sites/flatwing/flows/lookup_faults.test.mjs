@@ -1,0 +1,85 @@
+// Faults in how a typed address is read: the district, streets that were refused, extra words and ranges.
+// The register below is a stand-in with recorded answers: no network.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { findAddress } from "../js/berlin.js";
+import { addText, choose, createState, found } from "../js/ui/store.js";
+import { typedForm } from "../js/read_input.js";
+import { startView } from "../js/ui/views/start.js";
+
+const LIMIT = { timeout: 5000 };
+const house = (str_name, hnr, plz, ort_name) => ({ geometry: { type: "Point", coordinates: [393000, 5819000] }, properties: { adressid: `${str_name} ${hnr} ${plz}`, str_name, hnr, plz, ort_name, plr_nr: "02100101" } });
+const HOUSES = [
+  house("Karl-Marx-Allee", 90, "10243", "Friedrichshain"),
+  house("Oranienstraße", 25, "10999", "Kreuzberg"),
+  house("Oranienstraße", 12, "10999", "Kreuzberg"),
+  house("Berliner Straße", 10, "13127", "Französisch Buchholz"),
+  house("Berliner Straße", 10, "14169", "Zehlendorf"),
+  house("Berliner Straße", 10, "13507", "Tegel"),
+  house("Berliner Straße", 10, "13467", "Hermsdorf"),
+  house("Berliner Straße", 10, "13187", "Pankow"),
+];
+const register = async (url) => {
+  const filter = new URL(url).searchParams.get("cql_filter");
+  const name = /str_name ILIKE '((?:[^']|'')*)'/.exec(filter)[1].replaceAll("''", "'").toLowerCase();
+  const hnr = +/hnr=(\d+)/.exec(filter)[1], plz = /plz='(\d+)'/.exec(filter)?.[1];
+  return { features: HOUSES.filter(({ properties: p }) => p.str_name.toLowerCase() === name && p.hnr === hnr && (!plz || p.plz === plz)) };
+};
+/** Type a line on a new page and let the register answer. */
+async function typed(text) {
+  const state = addText(createState(), text);
+  const flat = state.flats.find((f) => f.id === "added-1");
+  return flat ? found(state, flat.id, await findAddress(flat.query, register)) : state;
+}
+const added = (state) => state.flats.find((f) => !f.sample);
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+
+// BH-017
+test("a district that does not fit the one house asks, and names the house with postcode and district", LIMIT, async () => {
+  for (const text of ["Karl-Marx-Allee 90, Neukölln", "Karl-Marx-Allee 90 Neukölln", "Karl-Marx-Allee 90, Berlin-Neukölln", "Karl-Marx-Allee 90, 10243 Neukölln", "90 Karl-Marx-Allee, Neukölln"]) {
+    const state = await typed(text);
+    assert.equal(added(state), undefined, text);
+    assert.equal(state.at, null, text);
+    assert.equal(state.notice, "I found Karl-Marx-Allee 90 in 10243 Friedrichshain, not in Neukölln. Take it, or type the address again.", text);
+    assert.match(words(startView(state)), /Take Karl-Marx-Allee 90, 10243 Friedrichshain/, text);
+  }
+});
+
+// BH-017
+test("taking the named house opens it, and a typed floor stays with it", LIMIT, async () => {
+  for (const [text, floor] of [["Oranienstraße 25, Spandau", undefined], ["Oranienstraße 25, 2. OG, Spandau", 2], ["Oranienstraße 25, EG, Spandau", 0]]) {
+    const asked = await typed(text);
+    const state = await typed(asked.retry);
+    assert.equal(added(state).address.label, "Oranienstraße 25, 10999 Kreuzberg", text);
+    assert.equal(added(state).fix?.floor, floor, text);
+    assert.equal(state.at, "added-1", text);
+  }
+});
+
+// BH-017
+test("a district that fits narrows several houses to the one in it", LIMIT, async () => {
+  const state = await typed("Berliner Straße 10, Pankow");
+  assert.equal(added(state).address.label, "Berliner Straße 10, 13187 Pankow");
+  assert.equal(state.choices, null);
+});
+
+// BH-017
+test("a district that fits none of several houses, or none typed, leaves the whole choice", LIMIT, async () => {
+  for (const text of ["Berliner Straße 10, Neukölln", "Berliner Straße 10"]) assert.equal((await typed(text)).choices.matches.length, 5, text);
+});
+
+test("the district is read after the house number only, and Mitte as a flat's place is none", LIMIT, () => {
+  for (const [text, district] of [
+    ["Karl-Marx-Allee 90, Neukoelln", "Neukölln"],
+    ["Alt-Moabit 5", undefined],
+    ["Spandauer Damm 5", undefined],
+    ["Oranienstraße 25, 2. OG Mitte", undefined],
+    ["Oranienstraße 25, Mitte links", undefined],
+  ]) assert.equal(typedForm(text).district, district, text);
+});
+
+test("the same address with another district is not the flat that is already waited for", LIMIT, () => {
+  const state = addText(createState(), "Karl-Marx-Allee 90, Neukölln");
+  const next = addText(state, "Karl-Marx-Allee 90, Friedrichshain");
+  assert.equal(next.waiting, "added-2");
+});

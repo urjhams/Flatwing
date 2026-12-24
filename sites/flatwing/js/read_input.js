@@ -228,18 +228,31 @@ const RANGE_AFTER = new RegExp(`(${ENDING}\\s*${HOUSE_NUMBER})\\s?[-–/]\\s?${H
 const DISTRICT_AFTER = new RegExp(`(\\d\\s?[a-z]?)(?:\\s*,\\s*|\\s+)(?:${DISTRICTS.join("|")})(?=\\s*(?:,|$)|\\s+1\\d{4}\\b)`, "iu");
 const FLOOR_AFTER = /(?<=\d\s?[a-z]?)(?:\s*,\s*|\s+)(?:(\d{1,2})\s?\.?\s?(?:OG|Obergeschoss|Stock|Etage)|(\d{1,2})(?:st|nd|rd|th)[- ]floor|(EG|Erdgeschoss|ground[- ]floor))(?![\p{L}\d])\.?/iu;
 
+const folded = (s) => s.toLowerCase().replaceAll("ä", "ae").replaceAll("ö", "oe").replaceAll("ü", "ue");
+const NAMED = new RegExp(`(?<![a-z-])(?:${DISTRICTS.map(folded).sort((a, b) => b.length - a.length).join("|")})(?![a-z-])`, "g");
+// "2. OG Mitte" and "Mitte links" say where the flat is in the house.
+const MIDDLE = /\b(?:og|eg|stock|etage|floor|hinterhaus|vorderhaus|vh|hh)\.?\s+mitte\b|\bmitte\s+(?:links|rechts)\b/g;
+const AFTER_HOUSE = /\d{1,4}(?:\s?[a-z](?!\p{L}))?(?![\d.])(.*)$/iu;
+
+/** The one district typed after the house number, else undefined: the register's answer is compared with it. */
+function districtSaid(line) {
+  const tail = folded(AFTER_HOUSE.exec(line)?.[1] ?? "").replaceAll("berlin-", " ").replace(MIDDLE, " ");
+  const named = new Set(tail.match(NAMED));
+  return named.size === 1 ? DISTRICTS.find((name) => named.has(folded(name))) : undefined;
+}
+
 /**
  * One typed line in the order "street number": the number before the street is moved behind it, of a range the first
- * number counts, and a district or a floor after the number is left out. The floor is given back beside the line.
+ * number counts, and a district or a floor after the number is left out. Both are given back beside the line.
  */
 export function typedForm(line) {
   let floor;
-  const out = line
+  const ordered = line
     .replace(FLOOR_AFTER, (_, german, english, ground) => ((floor = ground ? 0 : +(german ?? english)), ""))
     .replace(NUMBER_FIRST, "$2 $1")
-    .replace(RANGE_AFTER, "$1")
-    .replace(DISTRICT_AFTER, "$1");
-  return { line: out, floor };
+    .replace(RANGE_AFTER, "$1");
+  const district = districtSaid(line.replace(NUMBER_FIRST, "$2 $1")); // with the floor's words still there
+  return { line: ordered.replace(DISTRICT_AFTER, "$1"), floor, ...(district && { district }) };
 }
 
 /** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */
