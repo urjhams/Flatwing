@@ -189,6 +189,14 @@ test('a body over 32,000 bytes is refused with 413', LIMIT, async () => {
   assert.equal((await post(e, body(32_000))).status, 200);
 });
 
+test('a body under 32,000 characters but over 32,000 bytes is refused with 413', LIMIT, async () => {
+  const e = env();
+  const body = JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: '€'.repeat(11_000) }] });
+  assert.ok(body.length < 32_000);
+  await refusal(await post(e, body), 413, SAY.bad);
+  assert.equal(e.calls.length, 0);
+});
+
 test('another Workers AI failure is a plain 502, without the provider\'s text', LIMIT, async () => {
   await refusal(await ask(env([], new Error('5007: No such model'))), 502, SAY.failed);
 });

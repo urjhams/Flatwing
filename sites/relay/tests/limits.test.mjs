@@ -385,6 +385,14 @@ test('a call finished after midnight, before any call of the new day, corrects t
   assert.deepEqual(e.DB.rows('hits').map((r) => [r.day, r.neurons]), [['2026-12-24', 1], ['2026-12-24', 1]]);
 });
 
+// BH-019. The reservation counts bytes, not characters: a euro sign is one character and three bytes.
+test('text of more than one byte per character is reserved by its bytes', LIMIT, async (t) => {
+  clock(t);
+  const e = env();
+  assert.equal((await run(e, IP, bodyOf('€'.repeat(10_000)))).status, 200);
+  assert.ok(dayRow(e).neurons >= worstNeurons(30_000, 700), String(dayRow(e).neurons));
+});
+
 // Numbers such as 1e20 are written out in full in what Workers AI gets: that longer text is reserved.
 test('what Workers AI gets is reserved when it is longer than the body', LIMIT, async (t) => {
   clock(t);
