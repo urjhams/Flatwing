@@ -12,7 +12,7 @@
 | Spree Heat | https://spree-heat.pages.dev | PASS |
 | The free relay | https://relay.dimi-missing-moon.workers.dev | its own probe: 6 of 6 calls on the real model |
 
-The check is `check_site.mjs` of the challenge kit at commit `1dea725`, run without `--scripted-only`. Its real model request goes through the relay, so no Otari key is needed. The page is deployed from the branch `lane/agent` (pull request 12), not from `main`.
+The check is `check_site.mjs` of the challenge kit at commit `1dea725`, run without `--scripted-only`. Its real model request goes through the relay, so no Otari key is needed. The page is deployed from the branch `fix/real-address-followups` (pull request 14, commit `a27be8e`, stacked on pull request 12), not from `main`. The build of the afternoon (`c7ffd2b`) passed the check on the preview with the real model; from about 17:30 the check's real model request was refused with 429, because the test runs of the day had used up the free questions of the one connection they all came from (18 calls, 837 of 900 neurons). Everything else in the check passes. The request works again after 01:00.
 
 ## What a visitor can do now that they could not this morning
 
@@ -26,17 +26,32 @@ The check is `check_site.mjs` of the challenge kit at commit `1dea725`, run with
 
 | Check | Result |
 |---|---|
-| Whole suite at the page's head (`610ba67`) | 1973 tests, 1968 pass, 0 fail, 5 parked, three runs in a row |
+| Whole suite at the deployed head (`a27be8e`) | 2068 tests, 2063 pass, 0 fail, 5 parked |
 | The 12 agent conversations on the free model | all meet the plan's rule (safety 3 of 3, others 2 of 3): 9 in a full run of three each, 3 replayed three times after two fixes. The full set was not rerun on the final commit |
 | Planted bugs in the core (23 December) | 28 of 28 caught |
 | A stranger with only the address and the demo script (headless Chrome) | 7 of 8 steps on the build of this morning. The plan step needed a file; the answer card site had no link. Both are changed since, and the test was not repeated |
-| Review rounds, each posted on its pull request | 6: four, 7: two, 8: four, 9: one and a fix, 11: four with three fixes, 13: one. 10 and 12 are still open |
+| Review rounds, each posted on its pull request | 6: four, 7: two, 8: four, 9: two, 10: four with three fixes (all lenses pass), 11: four with three fixes, 12: four with three fixes (security and tests pass; see below), 13: one (all pass) |
 
 ## What was found by review and fixed today
 
 - The relay let one address reserve the whole day by sending calls that fail, and one IPv6 subscriber do the same by changing sub-network. Both are closed: a budget per address, IPv6 counted by /56.
 - Lindenhof's new caller of `address_facts` was built on an assumed answer and would have refused every real one. It now holds the real shape.
 - The page opened a flat before the register had answered, and on a miss threw the typed text away. That is the jump Quân saw on his iPad.
+- Two screenshots showed an empty night sky where a house should stand. Pictures over time showed a slow flight, not a stuck one: on a machine that needs seconds per picture the house took up to 90 s. The flat map now shows after 6 s until the house stands.
+- A Berlin postcode followed by a short district name ("10243 Fhain") was refused as another city, and so was a listing that held a count such as "25000 Wohnungen".
+- The untouched All flats page showed a registration form above the ranking, because sample data counted as an owner's answer.
+- When the free questions are used up, the refusal stood twice with its first copy cut. It stands once now, and the key fields are folded.
+- The conversation checks passed some opposite answers ("I have sent your question to both owners", "It's a classic scam"). Every case now has sample answers that must pass and must fail, and the kit is run only at its reviewed commit.
+
+## What review left open on the page (pull request 12)
+
+- A pasted listing that names another city at the end of a line, or a number such as "10000 Schritte", is still refused whole.
+- With the last flat open, the tab strip shows no cue for the tabs before it.
+- The demo script's DS-02 and DS-03 describe the samples as they were before they became ideal cases (D-011).
+
+The first two are fixed in pull request 14, stacked on 12 and deployed; its review is posted there.
+
+A note on the pictures: every look was headless Chrome with software rendering on a Mac that ran other work at the same time. Flight times from these runs say nothing about a real device.
 
 ## The three weakest things a judge would notice now
 
@@ -49,7 +64,7 @@ Also open: the page does not call Spree Heat yet, and the demo script's steps DS
 ## What Quân must do
 
 1. Land the stacks. Each line raises one permission prompt, which is the approval:
-   `python3 scripts/studio/land.py approved 8 10 12`, `python3 scripts/studio/land.py approved 9 13`, `python3 scripts/studio/land.py approved 11`.
+   `python3 scripts/studio/land.py approved 8 10 12 14`, `python3 scripts/studio/land.py approved 9 13`, `python3 scripts/studio/land.py approved 11`.
 2. Ten minutes on the iPad and the iPhone: "Oranienstraße 25", "Flatowallee 16", "Leipziger Straße 47", then reload and open the first again.
 3. New words for DS-02 and DS-03 in `live-demo.md`.
 4. A yes or no to the new screens: Spree Heat, Lindenhof's page, the 404 page.
