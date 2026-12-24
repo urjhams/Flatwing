@@ -199,3 +199,11 @@ test("the panel is Kitas and school: the school first, then the Kitas nearest fi
   assert.match(html, /<b>Kitas and school<\/b>/);
   assert.deepEqual([...html.matchAll(/<div><span>([^<]*)<small>/g)].map((m) => m[1]), ["Hunsrück-Grundschule", "Schokokids", "AWO Wassertropfen", "KOTTI e.V."]);
 });
+
+// BH-022
+test("Do not send stands clear of the question box, and nothing shows through the flat tabs", () => {
+  assert.match(css, /\.pan \.sent\+\.pill\{margin-top:8px\}/);
+  const tabs = /\n\.page>\.tabs\{([^}]*)\}/.exec(css)[1];
+  assert.match(tabs, /--sheet:#f3f5f8;background:var\(--sheet\)/);
+  assert.match(css, /body\.night \.page>\.tabs\{--sheet:#111938\}/);
+});
