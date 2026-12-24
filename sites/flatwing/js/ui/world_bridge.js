@@ -30,9 +30,9 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
   let shapes = null, register = null, off = false, trips = 0; // js/world/houses.js and near.js; no 3D in this browser; flights asked for
   const houses = new Map(), broken = new Set(); // of added flats: { ground, floor, house }, and the ones the world could not build
 
-  /** The house of an added flat for the world, with the flat on the floor the listing gives. */
+  /** The house of an added flat for the world, with the flat on the floor the listing gives or that was typed with the address. */
   function houseOf(flat) {
-    const { ground } = flat.city.house.value, floor = (flat.text && fieldsOf(flat).floor) ?? null, kept = houses.get(flat.id);
+    const { ground } = flat.city.house.value, floor = (flat.text ? fieldsOf(flat) : flat.fix)?.floor ?? null, kept = houses.get(flat.id);
     if (kept?.ground !== ground) houses.set(flat.id, { ground, floor, house: shapes.houseFrom({ ...ground, id: flat.id, floor, later: true }) });
     else if (kept.floor !== floor) houses.set(flat.id, { ground, floor, house: shapes.onFloor(kept.house, floor) });
     return houses.get(flat.id).house;

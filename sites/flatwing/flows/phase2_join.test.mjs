@@ -265,3 +265,21 @@ test("without 3D the bridge keeps the night itself: the start page is dark, the 
   bridge.update({ ...state, at: null });
   assert.equal(bridge.toggleNight(), false, "back at the start page it is night");
 });
+
+/* A typed floor, and a plan that is stood up */
+
+// BH-003
+test("a floor typed with a bare address is the storey that glows", LIMIT, async () => {
+  const flown = [];
+  const mountWorld = (_, { onReady }) => { queueMicrotask(() => onReady({})); return new Proxy({}, { get: (_, name) => (arg) => { if (name === "flyTo") flown.push(arg); return name === "flyTo" ? Promise.resolve(true) : true; } }); };
+  const bridge = createBridge({ canvas: { hidden: true }, meta: {}, load: async () => ({ mountWorld }) });
+  await within(bridge.start(createState()));
+  await soon(3);
+  for (const [text, height, any] of [["Turmstraße 21, 2. OG, 10559 Berlin", 6, undefined], ["Turmstraße 21, 10559 Berlin", 7.5, 15]]) {
+    const typed = addText(createState(), text), { id } = typed.flats.at(-1);
+    bridge.update({ ...typed, at: null });
+    bridge.update(learned(found(typed, id, [MATCH]), id, SUNNY, false));
+    await soon(3);
+    assert.deepEqual([flown.at(-1).house.z, flown.at(-1).house.any], [height, any], text);
+  }
+});
