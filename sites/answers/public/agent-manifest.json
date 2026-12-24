@@ -1,0 +1,76 @@
+{
+  "brand": "Flatwing Antworten",
+  "networks": [
+    {
+      "name": "flatwing_answers",
+      "front_man": "answers_assistant",
+      "hocon": "./flatwing_answers.network.json",
+      "description": "Read the answer card of a flat listing with its card code and listing number.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Is there an answer card FW-7K2M for listing 160384221, and is a cat fine?",
+        "Gibt es zum Code FW-7K2M und zur Anzeige 160384221 Antworten zur Heizung?",
+        "Is the flat of listing 160384221 still free? The code from the chat is FW-7K2M.",
+        "What does it mean when a code belongs to another listing?",
+        "Who owns the flat of listing 160384221?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "flatwing_answers",
+    "front_man": "answers_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2563eb"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "flatwing_answers",
+        "front_man": "answers_assistant",
+        "aliases": [
+          "flatwing_answers",
+          "answers_assistant"
+        ],
+        "url": "flatwing_answers"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "check_unit"
+    ]
+  }
+}

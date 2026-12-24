@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "flatwing_answers"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

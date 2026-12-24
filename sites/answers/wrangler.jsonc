@@ -1,0 +1,9 @@
+{
+  "name": "answers",
+  "pages_build_output_dir": "public",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    // Put in the id that "wrangler d1 create answers" prints, then load schema.sql. Local runs ignore it.
+    { "binding": "DB", "database_name": "answers", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ]
+}
