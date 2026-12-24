@@ -308,3 +308,14 @@ test("an opened tab that the snap left cut at the right edge is rested at the st
   await page.fire("click", element("button", 'data-action="open" data-id="kreuzberg"'));
   assert.deepEqual(calls, ["nearest"], "a tab that is whole stays where it is");
 });
+
+// BH-019
+test("at a refusal the sheet's page comes back to its flat tabs, past the chat above them", LIMIT, async (t) => {
+  const page = await visit(t, { refusal: USED_UP });
+  await page.fire("click", element("button", 'data-action="open" data-id="marzahn"'));
+  const calls = [];
+  page.byId("pages").querySelector = (selector) => (selector === ".tabs" ? { scrollIntoView: (options) => calls.push(options.block) } : null);
+  await page.type(QUESTION);
+  await page.ask(QUESTION);
+  assert.deepEqual(calls, ["start"]);
+});

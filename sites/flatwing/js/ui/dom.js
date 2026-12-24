@@ -231,6 +231,7 @@ function offer(question) {
 AssistantMount.onRefused = (sentence) => {
   refused = sentence;
   paintFree();
+  reveal(".tabs", { block: "start" }); // the press brought the chat into view, which stands above the flat's tabs
 };
 
 // The start screen has its own question box; every other screen has it at the bottom of the sheet.
