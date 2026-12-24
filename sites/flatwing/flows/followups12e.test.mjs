@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { addText, createState } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5000 };
 const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, "");
@@ -66,4 +67,34 @@ test("the notice above the bottom box keeps its padding and fade, and takes no m
   assert.match(declared(`${WITH}::before`), /height:12px;background:linear-gradient\(transparent,#f3f5f8\)/);
   // Before the hairline and the padding, the block held 6 px above the notice and 8 px under it.
   assert.ok(line + top + Math.max(under, words) <= 6 + 8, `${line} + ${top} + ${Math.max(under, words)} px`);
+});
+
+const listing = (...lines) => ["Schöne Wohnung", ...lines, "Kaltmiete: 700 €", "Wohnfläche: 60 m²", "Zimmer: 2"].join("\n");
+const OFFICE_BLOCK = ["Büro: Marienplatz 1", "80331 München"];
+
+// BH-017, BH-040 (D-009)
+test("an office's address on two lines is not taken for the flat's beside an address in Berlin", LIMIT, () => {
+  for (const flat of [["Turmstr. 21, Berlin"], ["Turmstr. 21", "10559 Berlin"], ["Turmstr. 21, 10559 Berlin"]]) {
+    for (const label of ["Büro", "Office", "Hausverwaltung", "Kontakt"]) {
+      const office = [`${label}: Marienplatz 1`, "80331 München"];
+      for (const lines of [[...office, ...flat], [...flat, ...office]]) {
+        for (const text of [lines.join("\n"), listing(...lines)]) {
+          const state = addText(createState(), text);
+          assert.doesNotMatch(state.notice ?? "", /Berlin only/, text);
+          assert.equal(state.flats.length, 4, text);
+          assert.match(state.flats[3].query ?? "", /^Turmstraße 21\b/, text);
+          assert.doesNotMatch(state.flats[3].query, /80331/, text);
+        }
+      }
+    }
+  }
+});
+
+// BH-017 (D-009)
+test("an office's address elsewhere is still refused where no address is in Berlin", LIMIT, () => {
+  for (const text of [OFFICE_BLOCK.join("\n"), listing(...OFFICE_BLOCK)]) {
+    const state = addText(createState(), text);
+    assert.match(state.notice ?? "", /Berlin only/, text);
+    assert.equal(state.flats.length, 3, text);
+  }
 });
