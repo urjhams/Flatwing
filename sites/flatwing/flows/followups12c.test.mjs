@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { elsewhere } from "../js/berlin.js";
-import { addText, createState } from "../js/ui/store.js";
+import { addText, createState, failed, open } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5000 };
 const listing = (...lines) => ["Schöne Wohnung", ...lines, "Kaltmiete: 700 €", "Wohnfläche: 60 m²", "Zimmer: 2"].join("\n");
@@ -54,6 +54,28 @@ test("an office's address elsewhere refuses nothing in a text that names Berlin"
     const state = addText(createState(), listing("Wohnen in Berlin", `${label}: Hauptstr. 3, 80331 München`));
     assert.equal(state.flats.length, 4, label);
     assert.doesNotMatch(state.notice ?? "", /Berlin only/, label);
+  }
+});
+
+const added = (state) => state.flats.filter((f) => !f.sample);
+
+// BH-016
+test("a pasted listing the visitor left stays, and says so, when the register cannot be asked", LIMIT, () => {
+  const first = addText(createState(), listing("Karl-Marx-Allee 90, 10243 Berlin"));
+  const [flat] = added(first);
+  const state = failed(open(first, "marzahn"), flat.id);
+  assert.equal(added(state).length, 1);
+  assert.equal(added(state)[0].offline, true);
+});
+
+// BH-004 (D-012)
+test("only the same bare address is waited for: another pin, or a listing, adds a flat of its own", LIMIT, () => {
+  const pins = addText(open(addText(createState(), "https://www.google.com/maps?q=52.5170,13.4540"), "marzahn"), "https://www.google.com/maps?q=52.4990,13.4180");
+  assert.equal(added(pins).length, 2, "two pins");
+  const bare = "Karl-Marx-Allee 90, 10243 Berlin", full = listing(bare);
+  for (const [name, one, two] of [["a listing after the address", bare, full], ["the address after a listing", full, bare]]) {
+    const state = addText(open(addText(createState(), one), "marzahn"), two);
+    assert.equal(added(state).length, 2, name);
   }
 });
 
