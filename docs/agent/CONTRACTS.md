@@ -11,6 +11,24 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 - Fixture or mock: `sites/lindenhof/tests/fixtures/check_unit.json`, used by both sides
 - Change log: none
 
+## address_facts (shared read)
+
+- Owner lane: page
+- Consumers: the page's guide, Lindenhof's caller, any other site
+- Shape: request `{ address: "<street with house number, postcode if known>" }`. Flatwing answers `{ ok: true, address: "<label>", noise, kitas, school, transport: { to: "Alexanderplatz", ...<figure> }, safety: { counted: "<sentence>", area: <figure>, berlin: <figure> } }`. A figure is `{ value, source, date }`; an unknown date is `date: null` with a `reason`. A figure the city did not give is `{ value: null, source, reason }`, sometimes with `date`. A refusal is `{ ok: false, reason }`, and for several matching addresses `{ ok: false, reason, matches: [labels] }`
+- Invariants: a read, `availability: "bridge"`, shared with `["*"]`. Only the address crosses. Every figure has its source, and its date or the reason
+- Fixture or mock: `sites/lindenhof/tests/fixtures/address_facts.json`
+- Change log: none
+
+## building_status (shared read)
+
+- Owner lane: partners
+- Consumers: core (`settle()`), page, any other site
+- Shape: request `{ building: "LH-1" }`, one code. Spree Heat answers `{ building, known: true, kind: "gas"|"district heating", heating: "running"|"fault", since, by: "Spree Heat", as_of }` (`since` is a date for a fault, else `null`), or `{ building, known: false }`. Input that is not a code (1 to 20 letters, digits or hyphens) gets `{ ok: false, reason }`
+- Invariants: read only, `availability: "bridge"`, shared with `["*"]`. Only the building code crosses and nothing else is read from the request. The code comes only from the property manager's answer, never from a listing
+- Fixture or mock: the cases in `sites/spree-heat/tests/building_status.test.mjs`
+- Change log: none
+
 ## settle(fact, answer)
 
 - Owner lane: core
