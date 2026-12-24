@@ -191,6 +191,7 @@ test("the headline of the unknown-company sign keeps a company's name with a ful
 /* The look */
 const px = (rule) => +new RegExp(`(?:^|\\})${rule.replace(".", "\\.")}\\{[^}]*?font-size:([\\d.]+)px`, "m").exec(css)[1];
 
+// No behavior in BEHAVIORS.md fits: the sizes are a look of the taste board, what a person reads to decide is at least 17 px.
 test("the quoted line of the listing is at least 17 px, the explaining rest at least 14 px", () => {
   assert.ok(px(".fit q") >= 17);
   assert.ok(px(".fit small") >= 14);
@@ -233,6 +234,7 @@ test("the panel is Kitas and school: the school first, then the Kitas nearest fi
   assert.match(html, /Primary school of this address\. Berlin school catchment 2026\/27<\/small><\/span><b>516 m/, "the school's source stands next to its distance");
 });
 
+// No behavior in BEHAVIORS.md fits: the room under a button and the ground of the tabs are a look of references 09_ask and 12_ask_all.
 test("Do not send stands clear of the question box, and nothing shows through the flat tabs", () => {
   assert.match(css, /\.pan \.sent\+\.pill\{margin-top:8px\}/);
   const tabs = /\n\.page>\.tabs\{([^}]*)\}/.exec(css)[1];

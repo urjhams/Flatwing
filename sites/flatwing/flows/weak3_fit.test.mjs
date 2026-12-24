@@ -32,6 +32,7 @@ test("a sign's headline is its first sentence, and the rest stands below it", LI
   assert.match(all[0], /<\/b><small>Floors are sometimes added\. Ask when\.<\/small><q>Etage: 5\. OG<\/q>/);
 });
 
+// No behavior in BEHAVIORS.md fits: the order of the type sizes is a look of reference 17_does_it_fit.
 test("the headline is larger than the quoted line and the rest", LIMIT, () => {
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
   const size = (selector) => +new RegExp("(?:^|\\})" + selector.replace(".", "\\.") + "\\{[^}]*?font-size:([\\d.]+)px", "m").exec(css)[1];
