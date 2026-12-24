@@ -10,7 +10,7 @@ import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
-const REVIEWED = "1dea725";
+const REVIEWED = "1dea725bfd77e2a6cdeca13eea3547ad7672fabe";
 const RUNTIME = "skills/agentify-website/runtime";
 
 function put(root, path, text = "export {};\n") {
@@ -31,7 +31,7 @@ function copy(t, { status = "", fails = false } = {}) {
   put(root, "bin/git", `#!/bin/sh
 echo "$@" >> "${root}/asked"
 case "$*" in *" status "*) cat "${root}/status"; exit ${fails ? 128 : 0};; esac
-echo ${REVIEWED}${"0".repeat(33)}
+echo ${REVIEWED}
 `);
   chmodSync(join(root, "bin/git"), 0o755);
   const before = files(join(root, "kit"));
