@@ -18,6 +18,7 @@ const TOOLS = [{ type: 'function', function: { name: 'check_unit', description: 
 const SAY = {
   wrong: 'This relay answers only for the model its sites name.',
   bad: 'The relay could not read this request.',
+  long: 'This chat has grown too long for the free assistant. Start a new one.',
   failed: 'The free assistant did not answer. Try again in a moment.',
 };
 
@@ -171,11 +172,17 @@ test('every other route is a plain 404 with CORS, the model list too', LIMIT, as
 test('a body that cannot be used is refused before Workers AI is called', LIMIT, async () => {
   const e = env();
   const many = (n) => Array.from({ length: n }, () => HELLO[0]);
-  for (const body of ['not json', '', 'null', '[]', { model: MODEL }, { model: MODEL, messages: 'Hello' }, { model: MODEL, messages: [] }, { model: MODEL, messages: many(41) }]) {
+  for (const body of ['not json', '', 'null', '[]', { model: MODEL }, { model: MODEL, messages: 'Hello' }, { model: MODEL, messages: [] }]) {
     await refusal(await post(e, body), 400, SAY.bad);
   }
   assert.equal(e.calls.length, 0);
   assert.equal((await ask(e, { messages: many(40) })).status, 200);
+});
+
+test('a chat of more than 40 messages is a 413 that says to start a new one', LIMIT, async () => {
+  const e = env();
+  await refusal(await ask(e, { messages: Array(41).fill(HELLO[0]) }), 413, SAY.long);
+  assert.equal(e.calls.length, 0);
 });
 
 test('a body over 32,000 bytes is refused with 413', LIMIT, async () => {
@@ -184,7 +191,7 @@ test('a body over 32,000 bytes is refused with 413', LIMIT, async () => {
     const empty = JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: '' }] }).length;
     return JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: 'a'.repeat(length - empty) }] });
   };
-  await refusal(await post(e, body(32_001)), 413, SAY.bad);
+  await refusal(await post(e, body(32_001)), 413, SAY.long);
   assert.equal(e.calls.length, 0);
   assert.equal((await post(e, body(32_000))).status, 200);
 });
@@ -193,7 +200,7 @@ test('a body under 32,000 characters but over 32,000 bytes is refused with 413',
   const e = env();
   const body = JSON.stringify({ model: MODEL, messages: [{ role: 'user', content: '€'.repeat(11_000) }] });
   assert.ok(body.length < 32_000);
-  await refusal(await post(e, body), 413, SAY.bad);
+  await refusal(await post(e, body), 413, SAY.long);
   assert.equal(e.calls.length, 0);
 });
 

@@ -25,6 +25,7 @@ const SAY = {
   usedUp: 'The free assistant is used up for today. The rest of the page works without it. It is back tomorrow, or you can use your own AI key.',
   model: 'This relay answers only for the model its sites name.',
   request: 'The relay could not read this request.',
+  tooLong: 'This chat has grown too long for the free assistant. Start a new one.',
   failed: 'The free assistant did not answer. Try again in a moment.',
   origin: 'This relay answers only for the pages of its own project.',
   route: 'There is nothing at this address.',
@@ -170,11 +171,12 @@ async function chat(request, env, ctx) {
   const origin = request.headers.get('Origin') ?? '';
   if (!PAGES.includes(origin) && !THIS_MACHINE.test(origin)) return refuse(403, SAY.origin);
   const read = await bodyText(request);
-  if (read === null) return refuse(413, SAY.request);
+  if (read === null) return refuse(413, SAY.tooLong);
   let body;
   try { body = JSON.parse(read); } catch { return refuse(400, SAY.request); }
   const { model, messages, tools } = body ?? {};
-  if (!Array.isArray(messages) || !messages.length || messages.length > MAX_MESSAGES) return refuse(400, SAY.request);
+  if (!Array.isArray(messages) || !messages.length) return refuse(400, SAY.request);
+  if (messages.length > MAX_MESSAGES) return refuse(413, SAY.tooLong);
   if (!messages.every((message) => textOnly(message ?? {}))) return refuse(400, SAY.request);
   if (model !== MODEL) return refuse(400, SAY.model);
 
