@@ -3,7 +3,7 @@
   "pages_build_output_dir": "public",
   "compatibility_date": "2026-12-01",
   "d1_databases": [
-    // Put in the id that "wrangler d1 create answers" prints, then load schema.sql. Local runs ignore it.
-    { "binding": "DB", "database_name": "answers", "database_id": "00000000-0000-0000-0000-000000000000" }
+    // The id "wrangler d1 create answers" printed on 24 December 2026; schema.sql is loaded there. Local runs ignore it.
+    { "binding": "DB", "database_name": "answers", "database_id": "cc325601-598d-4636-bbb6-955396751d62" }
   ]
 }
