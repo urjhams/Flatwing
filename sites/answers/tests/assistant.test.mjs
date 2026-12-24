@@ -166,6 +166,19 @@ test('the runtime\'s header does not say who is asking, and uses the page\'s ink
   assert.equal(theme.primary, '#111318');
 });
 
-test('the runtime\'s own controls have no browser default text size under 14 px', LIMIT, () => {
-  assert.match(read('page.css'), /:where\(#agent-app\) :where\(button, input, select, textarea\) \{ font-size: 14px; \}/);
+// The runtime writes its own stylesheet after this one, with class selectors only, so a rule here
+// wins by carrying the #agent-app id.
+test("every button and field of the assistant is large enough to read, and no rule makes one smaller", LIMIT, () => {
+  const css = read("page.css").replace(/\/\*[^]*?\*\//g, "");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, body]) => {
+    const size = body.match(/font-size:\s*(\d+)px/);
+    return size ? selectors.split(",").map(selector => [selector.trim(), Number(size[1])]) : [];
+  });
+  for (const [control, least] of [["button", 14], ["input", 16], ["select", 16], ["textarea", 16]]) {
+    assert.ok(rules.some(([selector, size]) => selector === `#agent-app ${control}` && size >= least), `no rule for ${control}`);
+    const last = new RegExp(`(^|\\s)${control}(?![\\w-])[^\\s]*$`);
+    for (const [selector, size] of rules) {
+      if (selector.startsWith("#agent-app") && last.test(selector)) assert.ok(size >= least, `${selector}: ${size} px`);
+    }
+  }
 });

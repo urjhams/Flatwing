@@ -188,7 +188,6 @@ body > dialog button { margin-right: 8px; }
 #agent-app .ns-hint,
 #agent-app .ns-in-use,
 #agent-app .ns-key-providers small,
-#agent-app .ns-linker-form input,
 #agent-app .ns-linker-sub,
 #agent-app .ns-llmbadge,
 #agent-app .ns-mact,
@@ -201,12 +200,9 @@ body > dialog button { margin-right: 8px; }
 #agent-app .ns-rich table,
 #agent-app .ns-row,
 #agent-app .ns-settings,
-#agent-app .ns-settings-body input:not([type]),
-#agent-app .ns-settings-body select,
 #agent-app .ns-status,
 #agent-app .ns-tbox .ns-ticon,
 #agent-app .ns-tbox,
-#agent-app .ns-toolbar input,
 #agent-app .ns-turn-status-text,
 #agent-app .ns-w-cmeta,
 #agent-app .ns-w-csub,
@@ -216,6 +212,13 @@ body > dialog button { margin-right: 8px; }
 #agent-app .ns-w-label,
 #agent-app .ns-w-radio,
 #agent-app .ns-w-multi { font-size: 14px; }
+/* Buttons and fields. The runtime leaves some at the browser's 13 px and sets the key field to 12 px.
+   A field under 16 px makes a phone zoom in when it is tapped. The close cross keeps its size. */
+#agent-app button { font-size: 14px; }
+#agent-app .ns-modal-close { font-size: 20px; }
+#agent-app input,
+#agent-app select,
+#agent-app textarea { font-size: 16px; }
 /* A long agent name wraps instead of being cut. */
 #agent-app .ns-anode .ns-aname { white-space: normal; overflow: visible; text-overflow: clip; }
 /* A few runtime lines carry their size in a style attribute. */
