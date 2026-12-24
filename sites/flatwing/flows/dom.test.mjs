@@ -125,7 +125,8 @@ test("a sample opens its flat, a tab leads to another and the home button leads 
 });
 
 // BH-004
-test("an added address is on the page at once, and the answer of the city fills it in", async (t) => {
+// D-012: a bare address waits on the start screen until the register answers.
+test("an added address waits on the start screen until the register answers, and then opens with the city's answer", async (t) => {
   const page = await visit(t, { hold: true });
   await page.add("Turmstr. 21, 10559 Berlin");
   assert.equal(page.pages.innerHTML, "", "the start screen stays until there is a flat to show");
@@ -150,7 +151,8 @@ test("going back while the city answers keeps what is being typed on the start s
 });
 
 // BH-004, BH-016
-test("a city that cannot answer is named, and the flat stays usable", async (t) => {
+// D-012: no flat is added before the register has answered.
+test("a city that cannot answer is named on the start screen, no flat is added, and a sample stays usable", async (t) => {
   const page = await visit(t, { status: 503 });
   await page.add("Turmstr. 21, 10559 Berlin");
   assert.match(page.isle.textContent, /needs a connection/);

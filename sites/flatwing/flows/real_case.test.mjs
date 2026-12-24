@@ -64,6 +64,7 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false } = {})
 }
 
 // BH-004
+// D-012: a bare address waits on the start screen until the register answers.
 test("after Go the start screen stays and says Looking it up, and the flat opens once the register answers", LIMIT, async (t) => {
   const page = await visit(t, { hold: true });
   await page.add("Karl-Marx-Allee 90");
