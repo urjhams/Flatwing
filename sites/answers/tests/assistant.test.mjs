@@ -71,9 +71,9 @@ test('the section says in German, then English, what it does, where messages go 
     'Er erstellt, ändert und löscht keine Karte.',
     'The assistant says what the answer card for a listing number and a code holds.',
     'It makes, changes and deletes no card.',
-    'Ihre Nachrichten und die Daten dieser Seite gehen an den KI-Anbieter (LLM), den Sie in den Einstellungen unten wählen.',
+    'Ohne eigenen Schlüssel gehen Ihre Nachrichten und die Daten dieser Seite über das Relay dieser Demo an ein kostenloses KI-Modell bei Cloudflare. Mit eigenem Schlüssel gehen sie an den Anbieter dieses Schlüssels.',
     'Was sich nicht rückgängig machen lässt, bestätigen Sie vorher.',
-    'Your messages and this page\'s data go to the LLM provider you choose in the settings below.',
+    'With no key, your messages and this page\'s data go to a free AI model on Cloudflare through the relay of this demo. With your own key, they go to that key\'s provider.',
     'You confirm anything that cannot be undone before it happens.',
   ]) assert.ok(words.includes(sentence), sentence);
   assert.doesNotMatch(words, /\u{2014}/u);
@@ -166,6 +166,19 @@ test('the runtime\'s header does not say who is asking, and uses the page\'s ink
   assert.equal(theme.primary, '#111318');
 });
 
-test('the runtime\'s own controls have no browser default text size under 14 px', LIMIT, () => {
-  assert.match(read('page.css'), /:where\(#agent-app\) :where\(button, input, select, textarea\) \{ font-size: 14px; \}/);
+// The runtime writes its own stylesheet after this one, with class selectors only, so a rule here
+// wins by carrying the #agent-app id.
+test("every button and field of the assistant is large enough to read, and no rule makes one smaller", LIMIT, () => {
+  const css = read("page.css").replace(/\/\*[^]*?\*\//g, "");
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, body]) => {
+    const size = body.match(/font-size:\s*(\d+)px/);
+    return size ? selectors.split(",").map(selector => [selector.trim(), Number(size[1])]) : [];
+  });
+  for (const [control, least] of [["button", 14], ["input", 16], ["select", 16], ["textarea", 16]]) {
+    assert.ok(rules.some(([selector, size]) => selector === `#agent-app ${control}` && size >= least), `no rule for ${control}`);
+    const last = new RegExp(`(^|\\s)${control}(?![\\w-])[^\\s]*$`);
+    for (const [selector, size] of rules) {
+      if (selector.startsWith("#agent-app") && last.test(selector)) assert.ok(size >= least, `${selector}: ${size} px`);
+    }
+  }
 });

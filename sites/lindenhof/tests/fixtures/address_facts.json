@@ -1,0 +1,71 @@
+{
+  "ok": true,
+  "address": "Erfundene Straße 1, 10000 Berlin",
+  "noise": {
+    "value": {
+      "quiet": 1,
+      "loud": 2,
+      "points": 3
+    },
+    "source": "City of Berlin, layer ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic, https://gdi.berlin.de/services/wfs",
+    "date": "2022"
+  },
+  "kitas": {
+    "value": 3,
+    "source": "City of Berlin, layer kita:kita, https://gdi.berlin.de/services/wfs",
+    "date": null,
+    "reason": "date not known"
+  },
+  "school": {
+    "value": {
+      "name": "Sample school",
+      "metres": 4
+    },
+    "source": "City of Berlin, layer schulen:schulen_esb and schulen:schulen, school year 2026/27, https://gdi.berlin.de/services/wfs",
+    "date": "2026/27"
+  },
+  "transport": {
+    "to": "Alexanderplatz",
+    "value": {
+      "minutes": 5,
+      "lines": [
+        "S0"
+      ]
+    },
+    "source": "VBB timetable, read through https://v6.bvg.transport.rest, date it was read",
+    "date": "2026-12-24"
+  },
+  "safety": {
+    "counted": "Cases per 100,000 residents in the police area. Areas with many visitors look worse, because the count is per resident.",
+    "area": {
+      "value": {
+        "name": "Sample area",
+        "year": 2025,
+        "street_robbery": 6,
+        "break_ins": 7,
+        "bike_theft": 8,
+        "street_robbery_by_year": {
+          "2024": 9,
+          "2025": 6
+        }
+      },
+      "source": "Police Berlin, Kriminalitätsatlas, https://www.berlin.de/polizei/_assets/dienststellen/lka/fallzahlen_hz-2016-2025.xlsx",
+      "date": "2025"
+    },
+    "berlin": {
+      "value": {
+        "name": "Berlin",
+        "year": 2025,
+        "street_robbery": 10,
+        "break_ins": 11,
+        "bike_theft": 12,
+        "street_robbery_by_year": {
+          "2024": 13,
+          "2025": 10
+        }
+      },
+      "source": "Police Berlin, Kriminalitätsatlas, https://www.berlin.de/polizei/_assets/dienststellen/lka/fallzahlen_hz-2016-2025.xlsx",
+      "date": "2025"
+    }
+  }
+}

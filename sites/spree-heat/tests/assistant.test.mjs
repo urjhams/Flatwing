@@ -51,7 +51,7 @@ test("the page mounts the assistant below the buildings, with the slots the runt
   assert.match(section, /id="agent-app"/);
   for (const slot of ["header", "chat", "agents", "settings"]) assert.match(section, new RegExp(`data-ns-slot="${slot}"`), slot);
   assert.match(html, /<script type="module" src="site\.js"><\/script>/);
-  assert.match(section, /go to the LLM provider you choose/);
+  assert.match(section, /through the relay of this demo/);
 });
 
 test("the runtime starts from the site's own folder, and with a key the visitor is greeted", LIMIT, async () => {
