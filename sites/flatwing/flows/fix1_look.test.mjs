@@ -84,11 +84,11 @@ test("the safety panel opens with what the figures mean and draws each against B
   assert.match(words(html), /Street robbery is 6\.3 times Berlin's rate\. Break-ins are below Berlin's rate\./);
   assert.match(words(html), /464, Berlin 74\. 6\.3 times/);
   assert.match(words(html), /1,149, Berlin 580\. 2\.0 times/);
-  assert.equal(html.match(/class="m /g).length, 3, "one bar for each row");
+  assert.equal(html.match(/class="m /g).length, 7, "one bar for each row");
   assert.match(html, /class="m high"><i style="width:96\.2%"><\/i><u style="left:15\.3%">/);
   assert.match(html, /class="m low"/, "237 against 272 is not marked as high");
   assert.match(words(panel("safety", "marzahn")), /Street robbery is below Berlin's rate\./);
-  assert.doesNotMatch(html, /143 areas|highest/, "no rank: the page has none");
+  assert.match(html, /among the 3 highest of 143 areas/, "each row says its rank among the police areas");
 });
 
 // BH-026
