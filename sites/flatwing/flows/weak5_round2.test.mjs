@@ -93,3 +93,43 @@ for (const [how, ask] of [["the arrow on the empty box", (page) => page.submit("
     assert.match(from, /data-action="all-send"/);
   });
 }
+
+const sendsPets = async (t, more) => {
+  const page = await visit(t, { owners: TWO, ...more });
+  await page.click("list");
+  await page.click("all", "pets");
+  await page.click("all-send");
+  return page;
+};
+
+// BH-026
+test("one company has answered and the other is pending: its status, no Do not send, no Ask button, and the first answers stay", LIMIT, async (t) => {
+  const weber = held();
+  const page = await sendsPets(t, { ask: ({ domain }) => (domain === "weber.example" ? weber.reply : UNITS[domain]) });
+  assert.equal(page.shown().match(SITE)?.length, 2, page.shown());
+  assert.match(page.html(), /<p role="status">Asking Frau Weber\.\.\.<\/p>/);
+  assert.match(page.shown(), /Being asked with flat number WS-103\.\.\./);
+  assert.doesNotMatch(page.html(), /Asking Lindenhof Homes/);
+  assert.doesNotMatch(page.html(), /data-action="all-decline"/, "its request has left");
+  assert.doesNotMatch(page.html(), /data-action="all-send"/);
+  weber.release(UNITS["weber.example"]);
+  await soon();
+  assert.equal(page.shown().match(SITE)?.length, 3, page.shown());
+  assert.doesNotMatch(page.shown(), /Asking |Being asked/);
+});
+
+// BH-026, BH-013
+test("both companies fail, one after the other: both notes show", LIMIT, async (t) => {
+  const weber = held();
+  const page = await sendsPets(t, {
+    ask: ({ domain }) => {
+      if (domain !== "weber.example") throw new Error("down");
+      return weber.reply.then(() => { throw new Error("down"); });
+    },
+  });
+  assert.match(page.shown(), /Lindenhof Homes did not answer\. Nothing changed\./);
+  weber.release();
+  await soon();
+  assert.match(page.shown(), /Lindenhof Homes did not answer\. Nothing changed\./);
+  assert.match(page.shown(), /Frau Weber did not answer\. Nothing changed\./);
+});
