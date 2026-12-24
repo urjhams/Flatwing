@@ -79,18 +79,18 @@ test("BH-026: a flat that holds only a claim and whose number is sent is counted
 // ---- unknown paths ----
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 
-// BH-031
-test("BH-031: the page for an unknown path runs no script, loads no file and links to the start", () => {
+test("the page for an unknown path runs no script, loads no file and links to the start, also from a nested path", () => {
   const html = readFileSync(join(SITE, "404.html"), "utf8");
   assert.match(html, /<title>[^<]+<\/title>/);
   assert.match(html, /This page does not exist\./);
-  assert.match(html, /<a href="\.\/">/);
+  const href = html.match(/<a href="([^"]*)">/)?.[1];
+  assert.equal(new URL(href, "https://flatwing.example/a/b").pathname, "/", "from a nested unknown path the link still leads to the start");
+  assert.equal(new URL(href, "https://flatwing.example/a/b").origin, "https://flatwing.example", "and stays on this site");
   assert.doesNotMatch(html, /<script|<link|<img|<iframe|\ssrc=|url\(|@import|https?:|\son\w+=/i);
   assert.ok(!html.includes(String.fromCharCode(8212)), "no em dash");
 });
 
-// BH-031
-test("BH-031: the deploy check stops a folder without 404.html, with one sentence", (t) => {
+test("the deploy check stops a folder without 404.html, with one sentence", (t) => {
   const root = mkdtempSync(join(tmpdir(), "flatwing-fix4-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const file of ["js/ui/partner_config.js", "agent-manifest.json", "_headers", "404.html"]) {
