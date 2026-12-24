@@ -8,7 +8,7 @@
 //        clear              1 sinks the houses in front      flat  1 is inside the flat
 //        lift               height of the walls of the flat, 0 to 1      wave  how far the city has grown, metres
 //        day                0 night, 1 day (see sky.js)
-import { isTall, flatTurn } from "./houses.js";
+import { extentOf, isTall, flatTurn } from "./houses.js";
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const mix = (a, b, k) => a + (b - a) * k;
@@ -50,6 +50,7 @@ export function screenOf({ width, height, sheet = 0 }) {
   };
 }
 
+const ROOM = 1.9; // a long added house is seen from so far away that this many times its reach is in the picture
 const LENS = 0.536; // twice the tangent of half the camera's 30 degrees: metres seen per metre away
 
 /**
@@ -82,7 +83,7 @@ export function shot(view, house, screen, { plan, side, reach = 240, stop, end, 
     return { ...rest, yaw: 0, pitch: 1.02, dist: fit(Math.max(Math.max(...x) - cx, Math.max(...y) - cy) * 1.12, 1.02), lx: cx, lz: -cy };
   }
   // the house: also for a view whose data is not there yet
-  return { ...rest, yaw: house.yaw, pitch: tall ? 0.42 : 0.6, dist: ((tall ? 104 : 46) * (view === "stack" ? 1.15 : 1)) / narrow, glass: 1, clear: 1 };
+  return { ...rest, yaw: house.yaw, pitch: tall ? 0.42 : 0.6, dist: (Math.max(tall ? 104 : 46, extentOf(house) * ROOM) * (view === "stack" ? 1.15 : 1)) / narrow, glass: 1, clear: 1 };
 }
 
 /** Where the camera goes to look at the side of the house that is heard, "street" or "yard". */

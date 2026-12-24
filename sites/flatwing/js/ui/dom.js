@@ -11,8 +11,8 @@ import { partners } from "./partners.js";
 import { addText, askAgain, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { FIXED, meant } from "./views/all.js";
 import { fitView } from "./views/fit.js";
-import { flatView } from "./views/flat.js";
-import { esc } from "./views/html.js";
+import { flatView, NO_3D } from "./views/flat.js";
+import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, refusedView, START_BOX, startView } from "./views/start.js";
@@ -27,18 +27,10 @@ const get = async (url) => {
   return reply.json();
 };
 
-const NOT_A_HOME = /garage|lager|schuppen|umform|carport/i;
 // berlin.js has no call for the floors of a house, so the page reads the city's register of buildings itself.
-// Only a building that holds the address counts: the floors of a neighbour would be a wrong sign.
-async function floorsAt([x, y]) {
-  const filter = encodeURIComponent(`INTERSECTS(geom,POINT(${x} ${y}))`);
-  const { features } = await get(`https://gdi.berlin.de/services/wfs/alkis_gebaeude?service=WFS&version=2.0.0&request=GetFeature&typeNames=alkis_gebaeude:gebaeude&outputFormat=application/json&count=10&cql_filter=${filter}`);
-  const homes = features.filter((f) => !NOT_A_HOME.test(f.properties.bezgfk ?? ""));
-  const floors = homes.map((f) => f.properties.aog).filter(Boolean);
-  // The outer ring of each building is kept, for the flat map that stands in for the 3D (BH-024).
-  const outline = homes.flatMap(({ geometry: g }) => (g?.type === "Polygon" ? [g.coordinates[0]] : g?.type === "MultiPolygon" ? g.coordinates.map((part) => part[0]) : []));
-  return floors.length ? { floors: Math.max(...floors), outline } : null;
-}
+// Only a building that holds the address counts: the floors of a neighbour would be a wrong sign. The same answer brings
+// the houses around it, for the flat map and for the 3D (js/world/near.js).
+const floorsAt = async (at) => (await import("../world/near.js")).buildingsAt(at, get);
 
 const ALEXANDERPLATZ = "900100003";
 /** The next Tuesday at 08:30. */
@@ -71,7 +63,9 @@ const $ = (id) => document.getElementById(id);
 let state = createState();
 let pasted = null; // a pasted listing with its line breaks, which the one-line box would lose
 // The 3D (world_bridge.js calls mountWorld). On a phone it is told how much of the screen the sheet covers.
-const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames });
+const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames, onChange: () => {
+  if (state.flats.some((f) => f.id === state.at && !f.sample)) keepTyping({ ...state }); // its sentence and its picture
+} });
 
 // The names in the picture: the house, the pins on the map, the floor the city does not know, the rooms. The world
 // sends them after every picture with their place on the screen (js/world/labels.js). They are drawn as the prototype
@@ -109,13 +103,16 @@ function tagFor(id) {
   return tag;
 }
 
-/** The world calls this after every picture. Only a sample has a detailed picture with names in it. */
+/** The flat has a house in the 3D picture. */
+const in3D = (flat) => Boolean(flat) && !world.why(flat);
+
+/** The world calls this after every picture. */
 function drawNames(labels) {
   const house = $("name");
   if (!house?.style) return;
   // On All flats the world shows the city and names the house it marks: only a house that is still in the list.
   const named = state.at === "list" ? (l) => state.flats.some((f) => f.name === l.title)
-    : () => state.flats.find((f) => f.id === state.at)?.sample;
+    : () => in3D(state.flats.find((f) => f.id === state.at));
   const shown = labels.filter((l) => l.front && named(l));
   const boxes = [], used = new Set();
   for (const label of shown) {
@@ -139,8 +136,7 @@ function drawNames(labels) {
 
 // Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
 let view = "house", viewOf = "";
-let marked = null; // the sample the world is at, which All flats marks
-const NO_3D = "The 3D views are there for the sample flats only, so far.";
+let marked = null; // the flat the world is at, which All flats marks
 // The Flat tab is there only when the flat in view has rooms. A hidden button takes no focus and is not read out.
 function paintViews() {
   const rooms = Boolean(planOf(state, state.at === "list" ? marked : state.at));
@@ -155,8 +151,7 @@ function paintViews() {
 }
 function lookFrom(name) {
   const open = state.flats.find((f) => f.id === state.at);
-  // Only a sample has a 3D picture (world_bridge.js).
-  if (open && !open.sample && name !== "house") return say(NO_3D);
+  if (open && !in3D(open) && name !== "house") return say(NO_3D[world.why(open)]);
   view = name;
   world.look(name);
   paintViews();
@@ -238,8 +233,8 @@ let planStep = makeStep();
 const talk = $("assistant");
 globalThis.addEventListener?.("resize", tellSheet);
 
-// Without the 3D, a flat map of the house stands where it would be (BH-024), north up. A sample has its roofs and the
-// houses around it. An added address has only its own outline. Without either, a quiet drawing.
+// Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
+// has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
 const points = (ring) => ring.map(([east, north]) => `${+east.toFixed(1)},${+(0 - north).toFixed(1)}`).join(" ");
 const shape = (kind, fill, ring) => `<polygon class="${kind}" fill="${fill}" points="${points(ring)}"/>`;
 // The caption and its source stand under the drawing as page text: inside it they shrank with it and lay over houses.
@@ -265,13 +260,18 @@ function mapOf(flat) {
     const reach = Math.ceil(Math.max(80, ...neighbours(home).filter((b) => b.dist < 90).map((b) => Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) + Math.hypot(b.w, b.d) / 2)));
     return mapSvg(flat.name, reach, near.join("") + own.join(""), [`${flat.name}, north is up`, "Berlin 3D building model (LoD2), read 22 Dec 2026"]);
   }
-  const rings = flat.city?.house?.value?.outline;
+  const { value, date } = flat.city?.house ?? {}, rings = value?.outline;
   if (!rings?.length || !flat.address) return null;
   const [x, y] = flat.address.at;
-  const local = rings.map((ring) => ring.map(([e, n]) => [e - x, n - y]));
-  const reach = Math.max(40, ...local.flat(2).map((metres) => Math.abs(metres) * 1.8));
-  return mapSvg(flat.name, reach, local.map((ring) => shape("own", "#ffb52e", ring)).join(""),
-    [flat.address.label.split(",")[0], "Only this house is in the data: no neighbours, no streets.", "Berlin city register of buildings (ALKIS)"]);
+  const here = (ring) => ring.map(([e, n]) => [e - x, n - y]);
+  const local = rings.map(here);
+  const others = value.around.map((b) => here(b.outline)).filter((ring) => ring.some((corner) => Math.hypot(...corner) < 90)); // as on a sample's map
+  const reach = Math.max(others.length ? 80 : 40, ...local.flat(2).map((metres) => Math.abs(metres) * 1.8));
+  return mapSvg(flat.name, reach, others.map((ring) => shape("near", "#8b97b3", ring)).join("") + local.map((ring) => shape("own", "#ffb52e", ring)).join(""), [
+    flat.address.label.split(",")[0],
+    others.length ? "With the houses around it, north is up." : "Only this house is in the data: no neighbours, no streets.",
+    `Berlin city register of buildings (ALKIS), read ${day(date)}`,
+  ]);
 }
 
 const drawing = (name) => `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Drawing of a house: ${esc(name)}">
@@ -342,7 +342,8 @@ function render() {
     $("ai-key").value = own.key;
     if (own.model) $("ai-model").value = own.model;
   }
-  $("pages").innerHTML = land ? "" : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView(state), state)}</div>`;
+  const open3d = openFlat();
+  $("pages").innerHTML = land ? "" : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
   for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
   document.querySelector(land ? "#land .answers" : "#pages .answers")?.append?.(talk);
@@ -353,9 +354,9 @@ function render() {
   const flat = state.flats.find((f) => f.id === state.at);
   paintSky(); // behind the sheet
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
-  const city = state.at === "list" && state.flats.some((f) => f.sample); // All flats shows it with a sample marked
+  const city = state.at === "list" && state.flats.some(in3D); // All flats shows it with a flat marked
   if (state.at === null) marked = null; // the world is back at its first house
-  marked = flat?.sample ? flat.id : marked ?? state.flats.find((f) => f.sample)?.id;
+  marked = in3D(flat) ? flat.id : marked ?? state.flats.find((f) => f.sample)?.id;
   if (viewOf !== `${state.at}/${state.panel}`) {
     viewOf = `${state.at}/${state.panel}`;
     view = city ? "city" : "house";
@@ -365,7 +366,7 @@ function render() {
   markHeard();
   if ($("views")) $("views").hidden = !flat && !city;
   // A redraw of All flats keeps the names: the picture stands still and sends none again.
-  if (!flat?.sample && !(city && same)) drawNames([]);
+  if (!in3D(flat) && !(city && same)) drawNames([]);
   tellSheet();
   world.update(withSamplePlans(state)); // last: it puts the colour of the sky back into theme-color
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;

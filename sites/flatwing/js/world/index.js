@@ -16,6 +16,7 @@ import { createRooms } from "./flat.js";
 const START_BUDGET = 8, LATER_BUDGET = 4; // ms of building per frame: before the first picture, and beside a moving one
 const FIRST_LIGHT = { after: 150, takes: 2200 }; // the first picture comes out of the haze
 const RISE = { after: 1000, takes: 1500 }; // the walls of a flat that was just read
+const KEPT = 3; // added houses that stay on the graphics card, about 2 MB each (analysis-rendering, 24 December 2026)
 const PATIENCE = 3000; // ms to wait for the graphics card before the first picture is drawn anyway
 
 /**
@@ -131,7 +132,21 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     furnish(h);
     if (!(await warm(job, h, looks(h), first))) return;
     built.set(job.id, h);
-    furnish(h); dress(h);
+    fit(job.id); furnish(h); dress(h);
+    tidy();
+  }
+  /** A flat whose floor was corrected: its house stands, only the storey moves. */
+  function fit(id) {
+    const h = built.get(id), house = homeOf(id);
+    if (h && h.house !== house) { city.storey(h, house); dirty = true; shadows = null; }
+  }
+  /** Only the last added houses stay: the older ones give their memory back, and are built again if somebody returns. */
+  function tidy() {
+    if (dead) return;
+    const old = [...built].filter(([id, h]) => !h.house.hm && id !== start), spare = old.filter(([id, h]) => h !== at && id !== chosen).slice(0, Math.max(0, old.length - KEPT));
+    if (!spare.length) return;
+    if (programs.size) { Promise.all(programs).then(tidy); return; } // three.js still asks about shaders it is making
+    for (const [id, h] of spare) { layers.clear(h); rooms.remove(h); rooms.sign(h, null); city.free(h); built.delete(id); jobs.delete(id); }
   }
   const leaves = (h) => { const list = []; h.g.traverse((o) => { if (o.isMesh || o.isLine || o.isSprite) list.push(o); }); return list; };
   const looks = (h) => [...new Map(leaves(h).map((o) => [`${o.geometry.id} ${o.material.id}`, o])).values()];
@@ -214,8 +229,9 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   function place(id) {
     if (!built.has(id)) return false;
     at = built.get(id);
+    built.delete(id); built.set(id, at); // the last one seen is the last one in the list
     for (const h of built.values()) h.g.visible = h === at;
-    dirty = true; shadows = null;
+    dirty = true; shadows = null; tidy();
     return true;
   }
 
@@ -237,7 +253,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
 
   // ---------- what the page asks for ----------
   const idOf = (flat) => (typeof flat === "string" ? flat : flat?.id);
-  const learn = (flat) => { if (flat && typeof flat === "object") known.set(flat.id, { ...known.get(flat.id), ...flat }); return idOf(flat); };
+  const learn = (flat) => { if (flat && typeof flat === "object") known.set(flat.id, { ...known.get(flat.id), ...flat }); fit(idOf(flat)); return idOf(flat); };
 
   /** Flies to a flat. The first time out of the night, about 5 to 7 seconds, later about 3. True on arrival. */
   function flyTo(flat) {

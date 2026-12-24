@@ -161,7 +161,7 @@ test("the flat map's caption and source stand under the map as text of at least 
   const html = await map(t, { type: "Polygon", coordinates: [RING] });
   assert.doesNotMatch(html, /<text\b/);
   const [, under] = /<\/svg>\s*<figcaption>([\s\S]*)<\/figcaption>/.exec(html) ?? [];
-  assert.match(words(under ?? ""), /^Turmstraße 21 Only this house is in the data: no neighbours, no streets\. Berlin city register of buildings \(ALKIS\)$/);
+  assert.match(words(under ?? ""), /^Turmstraße 21 Only this house is in the data: no neighbours, no streets\. Berlin city register of buildings \(ALKIS\), read \d{1,2} \w{3,4} 20\d\d$/);
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
   const sizes = [...css.matchAll(/#sky figcaption[^{]*\{[^}]*\}/g)].flatMap(([rule]) => [...rule.matchAll(/font-size:([\d.]+)px/g)].map((m) => +m[1]));
   assert.ok(sizes.length && sizes.every((size) => size >= 14), `${sizes}`);

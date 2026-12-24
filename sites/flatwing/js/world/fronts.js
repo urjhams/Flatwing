@@ -1,5 +1,6 @@
 // What a neighbourhood looks like before three.js draws it: shades, windows, the frame of the flat's own house.
 // No three.js in here. Every number comes from prototype/world.js (home).
+import { UNLIT } from "./budget.js";
 import { sampleRoofs } from "./houses.js";
 
 /** Always the same number between 0 and 1 for the same two numbers. */
@@ -15,15 +16,15 @@ export function shadeOf(i) {
 export const PANES = ["#1b2752", "#ffcf7d", "#ffbe62", "#ffdfa3", "#ffc878", "#ffe9c4"];
 export const PANE = [1.15, 1.5];
 
-/** The windows of one box of neighbours(): rows of [east, north, angle, height, place in PANES]. Far away only the lit ones. */
-export function windowsOf({ x, y, w, d, a, h, i, dist }) {
+/** The windows of one box of neighbours(): rows of [east, north, angle, height, place in PANES]. From `unlit` metres on only the lit ones. */
+export function windowsOf({ x, y, w, d, a, h, i, dist }, unlit = UNLIT) {
   const list = [], rows = Math.floor((h - 1.6) / 3.2);
   for (let f = 0; f < 4; f++) {
     const long = f % 2 ? d : w, deep = (f % 2 ? w : d) / 2 + 0.05, columns = Math.floor((long - 1.2) / 2.9), angle = a + (f * Math.PI) / 2;
     const cos = Math.cos(angle), sin = Math.sin(angle);
     for (let c = 0; c < columns; c++) for (let r = 0; r < rows; r++) {
       const lit = chance(i * 7 + f * 31 + c * 3.1, r * 5.7 + f) > 0.76;
-      if (dist >= 210 && !lit) continue;
+      if (dist >= unlit && !lit) continue;
       const along = (c - (columns - 1) / 2) * 2.9;
       list.push([x + cos * along + sin * deep, y + sin * along - cos * deep, angle, 1.9 + r * 3.2, lit ? 1 + Math.floor(chance(i + c, r) * 5) : 0]);
     }

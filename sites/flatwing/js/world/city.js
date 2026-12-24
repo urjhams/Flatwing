@@ -1,6 +1,7 @@
 // The neighbourhoods: ground, houses, windows, and the flat's own house in amber and glass. Shapes come from fronts.js.
 // Numbers and shaders are carried over from prototype/world.js (home, patch, draw).
 import * as T from "three";
+import { isOver, savings } from "./budget.js";
 import { facing, neighbours } from "./houses.js";
 import { PANE, PANES, frameOf, roofsOf, shadeOf, stand, windowsOf } from "./fronts.js";
 import { glowAt, glowPixels, linear, nightShare } from "./sky.js";
@@ -67,9 +68,18 @@ export function createCity(scene) {
 
   /** Builds the neighbourhood in small steps for runSteps(): one house at a time. */
   function* steps(h) {
-    const { house, g } = h, boxes = neighbours(house), panes = [];
-    let count = 0, done = 0;
+    const { house, g } = h, { rest = [] } = house;
+    while (rest.length) yield () => { house.around.push(rest.shift()()); }; // an added address: its neighbours are only footprints so far
+    let boxes = neighbours(house), panes = [], count = 0, done = 0;
     for (const box of boxes) yield () => { const list = windowsOf(box); panes.push(list); count += list.length; };
+    // The samples are inside the budget and stay as they were approved. An added address gives things up until it is inside.
+    if (!house.hm) for (const { unlit, reach } of savings()) {
+      if (!isOver({ boxes: boxes.length, windows: count, corners: house.outline.length })) break;
+      const left = [], all = boxes;
+      boxes = all.filter((box) => box.dist <= reach); count = 0;
+      for (const [n, box] of all.entries()) if (box.dist <= reach) yield () => { const list = box.dist < unlit ? panes[n] : windowsOf(box, unlit); left.push(list); count += list.length; };
+      panes = left;
+    }
     yield () => {
       const mesh = h.around = many(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wall, boxes.length);
       boxes.forEach((b, i) => { stand(mesh.instanceMatrix.array, i, b.x, b.y, b.a, [b.w, b.h, b.d]); mesh.instanceColor.array.set(shadeOf(b.i), i * 3); set(mesh, i, b, b.h, 0); });
@@ -93,14 +103,25 @@ export function createCity(scene) {
     };
     yield () => { // the whole storey glows as long as nobody knows where in it the flat is
       h.amber = new T.MeshBasicMaterial({ color: "#ffb52e", transparent: true, depthWrite: !house.any });
-      for (const roof of roofs) {
-        const m = new T.Mesh(new T.ExtrudeGeometry(new T.Shape(flatShape(roof)), { depth: house.any ?? 2.7, bevelEnabled: false }), h.amber);
-        m.rotation.x = -Math.PI / 2; m.position.y = house.any ? 0.1 : house.z; h.band.add(m);
-      }
+      glowing(h);
       h.glow = new T.Sprite(new T.SpriteMaterial({ map: glowMap, transparent: true, depthTest: false, depthWrite: false, fog: false, ...LIGHT })); h.glow.renderOrder = 6;
       h.lamp = new T.PointLight("#ffb45e", 0, 90, 1.5); h.lamp.position.y = 6;
       h.spot.add(h.glow, h.lamp); g.add(h.band, h.spot);
     };
+  }
+
+  /** The part of the house that glows: one storey, or all of it. */
+  function glowing({ house, band, amber }) {
+    for (const roof of roofsOf(house)) {
+      const m = new T.Mesh(new T.ExtrudeGeometry(new T.Shape(roof.map((p) => new T.Vector2(p[0], p[1]))), { depth: house.any ?? 2.7, bevelEnabled: false }), amber);
+      m.rotation.x = -Math.PI / 2; m.position.y = house.any ? 0.1 : house.z; band.add(m);
+    }
+  }
+  /** The same house with the flat on another floor (onFloor in houses.js): the visitor corrected the listing. */
+  function storey(h, house) {
+    h.house = house; h.spot.position.y = house.z; h.amber.depthWrite = !house.any;
+    for (const m of h.band.children) m.geometry.dispose();
+    h.band.clear(); glowing(h);
   }
 
   /** Puts the state of the camera and the light of this moment on everything. */
@@ -128,7 +149,7 @@ export function createCity(scene) {
   }
 
   return {
-    common: [ground, pad], begin, steps, update,
+    common: [ground, pad], begin, steps, update, storey, free,
     dispose() {
       for (const h of [...houses]) free(h);
       for (const m of [ground, pad]) { m.geometry.dispose(); m.material.dispose(); scene.remove(m); }

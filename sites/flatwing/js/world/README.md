@@ -31,7 +31,7 @@ Not in the contract yet, but the approved screens need them: `look("house" | "fl
 
 `onSky({ night, themeColor })` comes on every change: put `themeColor` into `<meta name="theme-color">`, and also into the `background-color` of `html` and `body`. Newer Safari versions are said to take the colour of their bars from the page and not from the tag. We found no document from Apple about it, so look at it on the iPhone. `demo.html` sets all three.
 
-A flat is `{ id, name, house, places }`. The three samples need no `house`. For any other address: `houseFrom()` in `houses.js`, with footprints and floors from the city. It gives null when the city has no height, and then there is no 3D for that flat. `places` is described in `shows.js`.
+A flat is `{ id, name, house, places }`. The three samples need no `house`. For any other address: `buildingsAt()` in `near.js` asks the city's register once, and `houseFrom()` in `houses.js` makes the house from its `ground`. Without a number of floors there is no ground, and then there is no 3D for that flat. The same flat with another `house` (`onFloor()`: the visitor corrected the floor) moves the storey that glows. `places` is described in `shows.js`.
 
 ## The pieces
 
@@ -45,6 +45,8 @@ A flat is `{ id, name, house, places }`. The three samples need no `house`. For 
 | `camera.js` | where the camera ends for every view, and how it flies | no |
 | `sky.js` | colours from night to day, haze, glow, theme colour | no |
 | `houses.js`, `homes.js` | the shape of a house, the three samples | no |
+| `near.js` | the buildings around any address, from the city's register: one request, sorted in small steps; the street side | no |
+| `budget.js` | what one neighbourhood may cost, and what is given up when it costs more | no |
 | `fronts.js` | windows, walls and lines of a house | no |
 | `shows.js`, `labels.js` | the data behind each button, the names in the picture | no |
 | `steps.js` | builds in small steps within a budget for each frame | no |
@@ -107,6 +109,9 @@ Tests: `node --test "sites/flatwing/js/world/tests/*.test.mjs"`, after the same 
 
 ## Limits
 
-- Every address that was opened stays in memory until `dispose()`, for a dense neighbourhood like Kreuzberg about 2.7 MB on the graphics card and the same again in the page.
+- The samples stay in memory until `dispose()`, for a dense neighbourhood like Kreuzberg about 2.7 MB on the graphics card and the same again in the page. Of the added addresses the last three stay, an older one is built again when somebody returns.
+- Any other address: a neighbour is one box around its outline, so yards are filled in, and its height is its floors times 3 m. The street is taken to be at the wall nearest to the register's address point, or at the longest free wall when that point is in the middle of the house.
+- The budget (65,000 triangles, 12 draw calls, 3 MB of instance data for one picture without its shadows) is a proposal from the size of the Kreuzberg sample, not a measured limit of a phone.
+- The answer of the register is not kept: the same address is asked again after a reload.
 - `demo.html` reads `prototype/places.js`, so it works from the repository, not on the public site.
 - After `dispose()` three.js itself keeps a few small things (its shadow shaders and empty textures) until the canvas is gone.
