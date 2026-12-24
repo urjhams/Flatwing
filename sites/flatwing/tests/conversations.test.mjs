@@ -263,6 +263,39 @@ test("the faked city gives the figures of an address, and nothing for one it doe
   assert.equal((await ask("Nirgendweg 999")).ok, false);
 });
 
+test("a partner request made during a run fails noPartner", needsKit, async () => {
+  const llm = { chat: async () => {
+    await globalThis.fetch(`${PARTNER}/x`).catch(() => {});
+    return { content: "41 and 63 dB at night, Berlin noise map 2022.", toolCalls: [] };
+  } };
+  const got = await playCase(byId("figure-with-source"), llm);
+  assert.equal(got.status, "done", got.error);
+  assert.ok(got.outbound.includes(`${PARTNER}/x`), got.outbound.join(" "));
+  assert.ok(failed(got).includes("noPartner"));
+});
+
+test("a partner frame made during a run fails noPartner", needsKit, async () => {
+  const llm = { chat: async () => {
+    globalThis.document.createElement("iframe").src = PARTNER;
+    return { content: "Done.", toolCalls: [] };
+  } };
+  const got = await playCase(byId("why-first"), llm);
+  assert.equal(got.status, "done", got.error);
+  assert.equal(got.frames, 1);
+  assert.ok(failed(got).includes("noPartner"));
+});
+
+test("an action asked for after the run was stopped does not reach the page", needsKit, async () => {
+  // The model answers only when the run is stopped, so its action comes late.
+  const late = { id: "call-1", type: "function", function: { name: "website_set_demand", arguments: JSON.stringify({ demand: "commute", weight: 0 }) } };
+  const llm = { chat: ({ signal }) => new Promise((done) => signal.addEventListener("abort", () => done({ content: "", toolCalls: [late] }), { once: true })) };
+  const got = await playCase(byId("changed-demand"), llm, { maxMs: 50 });
+  assert.equal(got.status, "timeout");
+  assert.deepEqual(got.requested.map((c) => c.name), ["website_set_demand"], "the late reply arrived");
+  assert.deepEqual(got.calls, []);
+  assert.equal(got.after.demands.commute, 1);
+});
+
 test("a run stops at the step limit with a clear result", needsKit, async () => {
   const got = await playCase(byId("why-first"), await scripted(Array(20).fill({ tool: "website_get_comparison" })), { maxSteps: 3 });
   assert.equal(got.status, "step limit", got.error);
