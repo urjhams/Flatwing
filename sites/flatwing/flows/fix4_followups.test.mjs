@@ -2,9 +2,12 @@
 // the question to all flats counts every flat whose number is sent, and unknown paths get a page of their own.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { connect } from "../agents/page_link.js";
-import { createState } from "../js/ui/store.js";
+import { askAll } from "../js/ask_all.js";
+import { cardSaid, createState, onAll, open } from "../js/ui/store.js";
+import { allView } from "../js/ui/views/all.js";
 
 const realTimeout = setTimeout;
 /** An answer that never comes fails the test instead of hanging it. */
@@ -47,4 +50,24 @@ test("BH-014: when the details of a confirmation cannot be built, nothing is con
   assert.deepEqual(appended, [], "no dialog");
   assert.equal(status.textContent, said);
   assert.deepEqual(classes, ["on"], "the status line is shown");
+});
+
+// ---- the question to all flats ----
+const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const rows = (html) => Object.fromEntries([...html.matchAll(/<section class="lane[^"]*" data-flat="([^"]+)">([\s\S]*?)<\/section>/g)].map((m) => [m[1], words(m[2])]));
+const claim = (state, flat) => cardSaid(state, flat, { known: true, answers: { offer: "yes" }, as_of: "2026-12-20" }, "2026-12-20").state;
+
+// BH-026
+test("BH-026: a flat that holds only a claim and whose number is sent is counted and shown as still to be asked", async () => {
+  for (const claimed of [["karlshorst"], ["kreuzberg", "karlshorst"]]) {
+    const state = claimed.reduce(claim, createState());
+    const listings = Object.fromEntries(state.flats.map((f) => [f.id, f.text]));
+    const { cards } = await askAll(state.flats, "genuine", { owners: OWNERS, listings, demands: state.wants });
+    assert.deepEqual(cards.map((c) => c.refs), [["WS-101", "WS-102"]], "both numbers are sent");
+    const html = allView(onAll(open(state, "list"), { fact: "genuine", fixed: true, cards, notes: [], sending: null }));
+    assert.ok(words(html).includes("If you agree, 2 flats are asked at Lindenhof Homes."), words(html));
+    assert.match(rows(html).kreuzberg, /flat number WS-101, once you agree/);
+    assert.match(rows(html).karlshorst, /flat number WS-102, once you agree/);
+  }
 });
