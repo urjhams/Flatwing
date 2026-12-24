@@ -12,7 +12,7 @@ const world = mountWorld(canvas, { flats, onReady, onSky, onLabels, onHour });  
 
 `three` is a bare name. The page maps it in an import map. Version 0.180.0 comes in two files that must lie side by side, because the first one imports the second: `three.module.js` and `three.core.js`. `demo.html` looks for them in `sites/flatwing/js/vendor/`.
 
-The library is three.js, MIT licence, version 0.180.0, from the npm registry: a dependency in `sites/flatwing/package.json`, pinned by the lockfile. It is not tracked in git. `sites/flatwing/copy-three.mjs` copies the two files and the licence from `node_modules` into `js/vendor/`. Run it before serving or deploying.
+The library is three.js, MIT licence, version 0.180.0, from the npm registry: a dependency in `sites/flatwing/package.json`, pinned by the lockfile. It is not tracked in git. `sites/flatwing/copy-three.mjs` copies the two minified files (179 kB gzipped instead of 395) and the licence from `node_modules` into `js/vendor/`, under the names above. Run it before serving or deploying.
 
 ## What the page can ask for
 
@@ -27,11 +27,13 @@ In the contract (`docs/agent/CONTRACTS.md`, "World"):
 | `setFloorSign(flat, { listed, register, colour })` | `listed` counts from 0, the ground floor. The sign is there only if the house has no such floor. Amber, or red for `colour: "red"`. Null takes it away. `showLayer("ghost")` moves the camera to it |
 | `dispose()` | Ends everything and gives the memory back |
 
+Not in the contract yet: `widen(flat, houses)` for the houses further out around an added address, which come later. They grow in a ring that runs outward, and the camera does not move.
+
 Not in the contract yet, but the approved screens need them: `look("house" | "flat" | "city")` for the three buttons on top, `setSheet(pixels)` for the panel on a phone, `faster()` for a tap beside the canvas, `setHour(hour)` and `onHour` for the slider of the sun, `hear("street" | "yard" | null)` for the noise bars (with "night" open the camera goes to that side of the house), `busy` (false when the picture stands still), `home()` for the start page, and `onLabels(list)` for the names in the picture (`labels.js` says what is in the list; the page draws them and decides which ones fit).
 
 `onSky({ night, themeColor })` comes on every change: put `themeColor` into `<meta name="theme-color">`, and also into the `background-color` of `html` and `body`. Newer Safari versions are said to take the colour of their bars from the page and not from the tag. We found no document from Apple about it, so look at it on the iPhone. `demo.html` sets all three.
 
-A flat is `{ id, name, house, places }`. The three samples need no `house`. For any other address: `buildingsAt()` in `near.js` asks the city's register once, and `houseFrom()` in `houses.js` makes the house from its `ground`. Without a number of floors there is no ground, and then there is no 3D for that flat. The same flat with another `house` (`onFloor()`: the visitor corrected the floor) moves the storey that glows. `places` is described in `shows.js`.
+A flat is `{ id, name, house, places }`. The three samples need no `house`. For any other address: `buildingsAt()` in `near.js` asks the city's register for the house and 150 m around it, and `houseFrom()` in `houses.js` makes the house from its `ground`. `ringOf(ground)` asks for the rest out to 300 m, and `widen()` puts it in. Without a number of floors there is no ground, and then there is no 3D for that flat. The same flat with another `house` (`onFloor()`: the visitor corrected the floor) moves the storey that glows. `places` is described in `shows.js`.
 
 ## The pieces
 
@@ -45,7 +47,9 @@ A flat is `{ id, name, house, places }`. The three samples need no `house`. For 
 | `camera.js` | where the camera ends for every view, and how it flies | no |
 | `sky.js` | colours from night to day, haze, glow, theme colour | no |
 | `houses.js`, `homes.js` | the shape of a house, the three samples | no |
-| `near.js` | the buildings around any address, from the city's register: one request, sorted in small steps; the street side | no |
+| `near.js` | the buildings around any address, from the city's register: 150 m first, then the ring out to 300 m, sorted in small steps; the street side | no |
+| `kept.js` | keeps those answers in the browser's storage for 30 days, one for each tile of 40 m | no |
+| `shapes.js` | the true shape of a neighbour: outline, courtyards, roof and walls as typed arrays | no |
 | `budget.js` | what one neighbourhood may cost, and what is given up when it costs more | no |
 | `fronts.js` | windows, walls and lines of a house | no |
 | `shows.js`, `labels.js` | the data behind each button, the names in the picture | no |
@@ -102,16 +106,36 @@ Then open `/sites/flatwing/js/world/demo.html` on that server. The box on the to
 
 Tests: `node --test "sites/flatwing/js/world/tests/*.test.mjs"`, after the same `npm ci`. The copy is not needed for them.
 
+## An added address
+
+Measured on 24 December 2026 with the three saved answers in `tests/fixtures/near/`. Downloads are gzipped on this Mac, times are medians in node on this Mac: the first number on a quiet machine, the second while other work ran. A phone will differ.
+
+| | Kreuzberg | Mitte | Spandau |
+|---|---|---|---|
+| Download, first 150 m and then the ring | 21.7 + 51.5 kB | 13.3 + 47.5 kB | 12.4 + 22.8 kB |
+| Neighbours | 145 + 240 | 19 + 92 | 138 + 204 |
+| Triangles in one picture (at most 65,000) | 36,117 | 33,996 | 8,344 |
+| Draw calls (at most 12) | 9 | 9 | 9 |
+| Mesh and instance data (at most 3 MB) | 1.83 MB | 1.64 MB | 0.49 MB |
+| Work in JavaScript before the graphics card, all steps | 14 to 30 ms | 10 to 17 ms | 6 to 10 ms |
+| Longest piece that is not sliced (reading the JSON of the ring) | 1.2 to 2.3 ms | 1.2 to 1.9 ms | 0.6 to 1.1 ms |
+
+**No worker.** The rule was to use one if a piece that is not sliced takes more than 8 ms on the largest answer. The longest takes 2.3 ms, and everything else runs in the small steps of `steps.js`. `near.js`, `kept.js`, `shapes.js` and `fronts.js` use no three.js and no page, so they can move into a worker as they are if a phone shows that it is needed.
+
+**Kept answers.** The register forbids the browser to keep its answers, so `kept.js` does it (Cache API, `flatwing-buildings-1`). An entry is named after a tile of 40 m, so somebody with this device could see near which addresses a visitor looked. It goes after 30 days, or with the site's data in the browser's settings. The date on the page is the day the register was read.
+
 ## Not ported
 
 - The bird that flies through the haze, the sheet, the panels, the sound of the noise and the choice of which names fit: they belong to the page.
-- Growing houses: the ring that runs outward from the flat is in the shader (`wave`), but like in the prototype nothing starts it.
+- Growing houses: the ring that runs outward from the flat is in the shader (`wave`). Like in the prototype nothing starts it for a sample. The houses further out around an added address grow with it.
 
 ## Limits
 
 - The samples stay in memory until `dispose()`, for a dense neighbourhood like Kreuzberg about 2.7 MB on the graphics card and the same again in the page. Of the added addresses the last three stay, an older one is built again when somebody returns.
-- Any other address: a neighbour is one box around its outline, so yards are filled in, and its height is its floors times 3 m. The street is taken to be at the wall nearest to the register's address point, or at the longest free wall when that point is in the middle of the house.
+- Any other address: a neighbour has its real outline with its courtyards, a flat roof, and its floors times 3 m as height. Parts of buildings that the register keeps apart, such as a higher staircase, are left out. The street is taken to be at the wall nearest to the register's address point, or at the longest free wall when that point is in the middle of the house.
 - The budget (65,000 triangles, 12 draw calls, 3 MB of instance data for one picture without its shadows) is a proposal from the size of the Kreuzberg sample, not a measured limit of a phone.
-- The answer of the register is not kept: the same address is asked again after a reload.
+- An address that uses the kept answer of one next door has its houses out to at least 243 m, not 300 m, on one side.
+- A ring that does not come is not mentioned on the page: the city ends at 150 m, and the next flight to the flat asks again.
+- The glass and the storey of a sample lie in the same place and show small specks by day, as in the prototype. Added houses do not have them.
 - `demo.html` reads `prototype/places.js`, so it works from the repository, not on the public site.
 - After `dispose()` three.js itself keeps a few small things (its shadow shaders and empty textures) until the canvas is gone.

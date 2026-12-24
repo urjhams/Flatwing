@@ -1,9 +1,10 @@
 // The neighbourhoods: ground, houses, windows, and the flat's own house in amber and glass. Shapes come from fronts.js.
 // Numbers and shaders are carried over from prototype/world.js (home, patch, draw).
 import * as T from "three";
-import { isOver, savings } from "./budget.js";
+import { UNLIT, costOf, isOver, savings } from "./budget.js";
 import { facing, neighbours } from "./houses.js";
-import { PANE, PANES, frameOf, roofsOf, shadeOf, stand, windowsOf } from "./fronts.js";
+import { PANE, PANES, frameOf, roofsOf, shadeOf, stand, windowsOf, yardsOf } from "./fronts.js";
+import { emptyMesh, fillMesh, roofsOver, sizeOf } from "./shapes.js";
 import { glowAt, glowPixels, linear, nightShare } from "./sky.js";
 
 const mix = (a, b, k) => a + (b - a) * k;
@@ -12,24 +13,41 @@ const mix = (a, b, k) => a + (b - a) * k;
 // aD distance from the flat, aB 1 for a house in front of the camera, aH height, aY height of a window
 const GROW = "float gk = clamp((uWave - aD) / 70., 0., 1.); gk = 1. - pow(1. - gk, 3.); gk *= 1. - aB * uClear * .97; gk *= 1. - uFlat;";
 const NAMES = ["aD", "aB", "aH", "aY"];
+const TRUE = ["aD", "aB"]; // a true shape has its height in its corners already
+
+/** The outline of a roof with its courtyards. */
+export function shapeOfRoof(roof, yards) {
+  const flat = (ring) => ring.map((p) => new T.Vector2(p[0], p[1])), shape = new T.Shape(flat(roof));
+  shape.holes = yards.map((yard) => new T.Path(flat(yard)));
+  return shape;
+}
 
 export function createCity(scene) {
   const U = { uDay: { value: 0 }, uWave: { value: 0 }, uClear: { value: 0 }, uFlat: { value: 0 } };
-  const growing = (material, vertex, fragment = "") => {
+  const LATE = { ...U, uWave: { value: 0 } }; // the houses further out grow on their own, when they come
+  const growing = (material, vertex, fragment = "", { names = NAMES, uniforms = U } = {}) => {
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, U);
-      shader.vertexShader = `${NAMES.map((n) => `attribute float ${n};`).join(" ")} uniform float uWave, uClear, uFlat; varying float vUp;\n`
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = `${names.map((n) => `attribute float ${n};`).join(" ")} uniform float uWave, uClear, uFlat; varying float vUp;\n`
         + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n${GROW}\n${vertex}`);
       if (fragment) shader.fragmentShader = "uniform float uDay; varying float vUp;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>\n${fragment}`);
     };
-    material.customProgramCacheKey = () => vertex + fragment;
+    material.customProgramCacheKey = () => vertex + fragment + names;
     return material;
   };
-  const wall = growing(new T.MeshStandardMaterial({ roughness: 0.96 }), "vUp = transformed.y * aH; transformed.y *= gk;",
-    "float low = exp(-vUp / 5.); diffuseColor.rgb *= mix(1., 1. - .16 * low, uDay); diffuseColor.rgb += vec3(.62, .34, .12) * .34 * low * (1. - smoothstep(0., .55, uDay));");
+  const FOOT = "float low = exp(-vUp / 5.); diffuseColor.rgb *= mix(1., 1. - .16 * low, uDay); diffuseColor.rgb += vec3(.62, .34, .12) * .34 * low * (1. - smoothstep(0., .55, uDay));";
+  const wall = growing(new T.MeshStandardMaterial({ roughness: 0.96 }), "vUp = transformed.y * aH; transformed.y *= gk;", FOOT);
   const wallShadow = growing(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), "vUp = 0.; transformed.y *= gk;");
-  const pane = growing(new T.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), "vUp = 0.; transformed.y = (transformed.y + aY) * gk; transformed.xy *= step(.02, gk);",
-    "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .815, .82), smoothstep(.35, .95, uDay));");
+  const paneOf = (more) => growing(new T.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), "vUp = 0.; transformed.y = (transformed.y + aY) * gk; transformed.xy *= step(.02, gk);",
+    "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .815, .82), smoothstep(.35, .95, uDay));", more);
+  const pane = paneOf();
+  // The same for true shapes: those around the house, and those further out.
+  const lookOf = (uniforms) => ({
+    wall: growing(new T.MeshStandardMaterial({ roughness: 0.96, vertexColors: true }), "vUp = transformed.y; transformed.y *= gk;", FOOT, { names: TRUE, uniforms }),
+    shadow: growing(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), "vUp = 0.; transformed.y *= gk;", "", { names: TRUE, uniforms }),
+    pane: uniforms === U ? pane : paneOf({ uniforms }),
+  });
+  const HERE = lookOf(U), THERE = lookOf(LATE);
 
   const flatOnGround = (radius, parts, material) => { const m = new T.Mesh(new T.CircleGeometry(radius, parts), material); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m); return m; };
   const ground = flatOnGround(14000, 64, new T.MeshStandardMaterial({ roughness: 1 }));
@@ -66,38 +84,101 @@ export function createCity(scene) {
     return h;
   }
 
+  /** The neighbours of a sample are boxes, as they were approved. */
+  function* boxesOf(h) {
+    const boxes = neighbours(h.house), panes = [];
+    let count = 0;
+    for (const box of boxes) yield () => { const list = windowsOf(box); panes.push(list); count += list.length; };
+    yield () => {
+      const mesh = h.around = many(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wall, boxes.length);
+      boxes.forEach((b, i) => { stand(mesh.instanceMatrix.array, i, b.x, b.y, b.a, [b.w, b.h, b.d]); mesh.instanceColor.array.set(shadeOf(b.i), i * 3); set(mesh, i, b, b.h, 0); });
+      mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = wallShadow; h.g.add(mesh);
+    };
+    yield () => { h.windows = many(new T.PlaneGeometry(...PANE), pane, count); h.g.add(h.windows); };
+    yield* glaze(() => h.windows, boxes, panes);
+  }
+  /** Puts the windows of one house after the other into their mesh. */
+  function* glaze(meshOf, houses, panes) {
+    let done = 0;
+    for (const [n, box] of houses.entries()) yield () => {
+      const mesh = meshOf();
+      for (const [x, y, a, up, colour] of panes[n]) { stand(mesh.instanceMatrix.array, done, x, y, a); mesh.instanceColor.array.set(PANE_RGB[colour], done * 3); set(mesh, done, box, 0, up); done++; }
+      panes[n] = null;
+    };
+  }
+
+  /**
+   * The true shapes of the houses around an added address: one mesh of walls and flat roofs, one of windows. An address
+   * over the budget gives things up until it is inside. before: the town that stands already, what it cost and gave up.
+   * Gives { walls, windows, cost, unlit, reach }, or null when nothing is left.
+   */
+  function* townOf(h, shapes, look, { corners = 0, before = null } = {}) {
+    const panes = [];
+    let { unlit, reach } = before ?? { unlit: UNLIT, reach: Infinity }, count = 0, size = { vertices: 0, triangles: 0 };
+    const measure = (shape) => { const { vertices, triangles } = sizeOf(shape); size.vertices += vertices; size.triangles += triangles; };
+    const glass = (shape) => { const list = windowsOf(shape, unlit, h.over.over); panes.push(list); count += list.length; measure(shape); };
+    const all = shapes;
+    shapes = all.filter((shape) => shape.dist <= reach);
+    yield () => { for (const shape of shapes) h.over.add(shape); };
+    for (const shape of shapes) yield () => glass(shape);
+    const parts = () => ({ ...size, windows: count, corners });
+    for (const less of savings()) {
+      if (!isOver(parts(), before?.cost)) break;
+      if (less.reach > reach || (less.reach === reach && less.unlit === unlit)) continue; // the first town gave this up already
+      ({ unlit, reach } = less);
+      panes.length = count = 0; size = { vertices: 0, triangles: 0 };
+      shapes = all.filter((shape) => shape.dist <= reach);
+      for (const shape of shapes) yield () => glass(shape);
+    }
+    if (before && !shapes.length) return null;
+    const town = { cost: costOf(parts(), before?.cost), unlit, reach };
+    let lists;
+    yield () => { lists = emptyMesh(size); };
+    for (const shape of shapes) yield () => fillMesh(lists, shape, shadeOf(shape.i));
+    yield () => {
+      const body = new T.BufferGeometry(), put = (name, array, each, whole = false) => body.setAttribute(name, new T.BufferAttribute(array, each, whole));
+      put("position", lists.position, 3); put("normal", lists.normal, 4, true); put("color", lists.color, 4, true); put("aD", lists.aD, 1); put("aB", lists.aB, 1);
+      body.setIndex(new T.BufferAttribute(lists.index, 1)); body.boundingSphere = new T.Sphere(new T.Vector3(), 1000);
+      const mesh = town.walls = new T.Mesh(body, look.wall);
+      mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = look.shadow; mesh.frustumCulled = false; mesh.userData.houses = shapes.length;
+    };
+    yield () => { town.windows = many(new T.PlaneGeometry(...PANE), look.pane, count); };
+    yield* glaze(() => town.windows, shapes, panes);
+    return town;
+  }
+
+  /** The houses further out (house.far), in small steps. They stay out of the picture until spread() is told how far they are. */
+  function* further(h) {
+    const shapes = [];
+    for (const make of h.house.far) yield () => { shapes.push(make()); };
+    const town = yield* townOf(h, neighbours(h.house, shapes, h.house.around.length), THERE, { before: h.town });
+    if (!town) return;
+    yield () => { h.far = { ...town, g: new T.Group(), wave: 0 }; h.far.g.visible = false; h.far.g.add(town.walls, town.windows); h.g.add(h.far.g); };
+  }
+
   /** Builds the neighbourhood in small steps for runSteps(): one house at a time. */
   function* steps(h) {
     const { house, g } = h, { rest = [] } = house;
     while (rest.length) yield () => { house.around.push(rest.shift()()); }; // an added address: its neighbours are only footprints so far
-    let boxes = neighbours(house), panes = [], count = 0, done = 0;
-    for (const box of boxes) yield () => { const list = windowsOf(box); panes.push(list); count += list.length; };
-    // The samples are inside the budget and stay as they were approved. An added address gives things up until it is inside.
-    if (!house.hm) for (const { unlit, reach } of savings()) {
-      if (!isOver({ boxes: boxes.length, windows: count, corners: house.outline.length })) break;
-      const left = [], all = boxes;
-      boxes = all.filter((box) => box.dist <= reach); count = 0;
-      for (const [n, box] of all.entries()) if (box.dist <= reach) yield () => { const list = box.dist < unlit ? panes[n] : windowsOf(box, unlit); left.push(list); count += list.length; };
-      panes = left;
+    if (house.hm) yield* boxesOf(h);
+    else {
+      h.over = roofsOver(); h.over.add({ outline: house.outline, holes: house.holes, h: house.top });
+      const town = yield* townOf(h, neighbours(house), HERE, { corners: house.outline.length });
+      h.around = town.walls; h.windows = town.windows; h.town = town;
+      g.add(h.around, h.windows);
     }
+    const roofs = roofsOf(house), yards = yardsOf(house), flatShape = (roof) => roof.map((p) => new T.Vector2(p[0], p[1]));
     yield () => {
-      const mesh = h.around = many(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wall, boxes.length);
-      boxes.forEach((b, i) => { stand(mesh.instanceMatrix.array, i, b.x, b.y, b.a, [b.w, b.h, b.d]); mesh.instanceColor.array.set(shadeOf(b.i), i * 3); set(mesh, i, b, b.h, 0); });
-      mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = wallShadow; g.add(mesh);
-    };
-    yield () => { h.windows = many(new T.PlaneGeometry(...PANE), pane, count); g.add(h.windows); };
-    for (const [n, box] of boxes.entries()) yield () => {
-      const mesh = h.windows;
-      for (const [x, y, a, up, colour] of panes[n]) { stand(mesh.instanceMatrix.array, done, x, y, a); mesh.instanceColor.array.set(PANE_RGB[colour], done * 3); set(mesh, done, box, 0, up); done++; }
-      panes[n] = null;
-    };
-    const roofs = roofsOf(house), flatShape = (roof) => roof.map((p) => new T.Vector2(p[0], p[1]));
-    yield () => {
-      const { walls, lines } = frameOf(roofs, house.n), points = walls.map((p) => new T.Vector3(...p));
-      for (const roof of roofs) for (const three of T.ShapeUtils.triangulateShape(flatShape(roof), [])) points.push(...three.map((i) => new T.Vector3(roof[i][0], roof[i][2], -roof[i][1])));
+      const { walls, lines } = frameOf([...roofs, ...yards], house.n), points = walls.map((p) => new T.Vector3(...p));
+      for (const roof of roofs) {
+        const corners = [...roof, ...yards.flat()];
+        for (const three of T.ShapeUtils.triangulateShape(flatShape(roof), yards.map(flatShape))) points.push(...three.map((i) => new T.Vector3(corners[i][0], corners[i][2], -corners[i][1])));
+      }
       const skin = new T.BufferGeometry().setFromPoints(points); skin.computeVertexNormals();
       h.solid = new T.Mesh(skin, new T.MeshStandardMaterial({ color: "#ffb52e", emissive: "#ff9d1e", roughness: 0.7, side: T.DoubleSide, transparent: true })); h.solid.castShadow = true;
       h.glass = new T.Mesh(skin, new T.MeshStandardMaterial({ roughness: 0.25, transparent: true, side: T.DoubleSide, depthWrite: false })); h.glass.renderOrder = 3;
+      // The storey that glows lies in the same place as the glass before it: an added house has one of them in front, not specks of both.
+      if (!house.hm) Object.assign(h.glass.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       h.lines = new T.LineSegments(new T.BufferGeometry().setFromPoints(lines.map((p) => new T.Vector3(...p))), new T.LineBasicMaterial({ transparent: true })); h.lines.renderOrder = 4;
       g.add(h.solid, h.glass, h.lines);
     };
@@ -113,7 +194,7 @@ export function createCity(scene) {
   /** The part of the house that glows: one storey, or all of it. */
   function glowing({ house, band, amber }) {
     for (const roof of roofsOf(house)) {
-      const m = new T.Mesh(new T.ExtrudeGeometry(new T.Shape(roof.map((p) => new T.Vector2(p[0], p[1]))), { depth: house.any ?? 2.7, bevelEnabled: false }), amber);
+      const m = new T.Mesh(new T.ExtrudeGeometry(shapeOfRoof(roof, yardsOf(house)), { depth: house.any ?? 2.7, bevelEnabled: false }), amber);
       m.rotation.x = -Math.PI / 2; m.position.y = house.any ? 0.1 : house.z; band.add(m);
     }
   }
@@ -128,7 +209,8 @@ export function createCity(scene) {
   function update(s, h, now) {
     const { day, flat, clear, wave, glass, haze, dist } = s, night = nightShare(day), near = Math.max(glass, night), whole = !h.layer?.stack, open = near * (1 - flat);
     U.uDay.value = day; U.uWave.value = wave; U.uClear.value = clear; U.uFlat.value = flat;
-    wall.color.setRGB(...now.base); ground.material.color.setRGB(...now.ground);
+    LATE.uWave.value = Math.min(wave, h.far?.wave ?? 0);
+    for (const material of [wall, HERE.wall, THERE.wall]) material.color.setRGB(...now.base); ground.material.color.setRGB(...now.ground);
     pad.visible = flat > 0.02; pad.position.set(h.spot.position.x, h.spot.position.y - 0.17, h.spot.position.z);
     pad.material.opacity = flat * flat; pad.material.color.copy(ground.material.color).lerp(C.white, 0.75 * day);
     const { solid, glass: skin, lines, glow, lamp } = h;
@@ -144,16 +226,16 @@ export function createCity(scene) {
   function free(h) {
     houses.delete(h); scene.remove(h.g);
     h.g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
-    for (const o of [h.around, h.windows, h.solid, h.lines, ...h.band.children]) o?.geometry.dispose();
+    for (const o of [h.around, h.windows, h.far?.walls, h.far?.windows, h.solid, h.lines, ...h.band.children]) o?.geometry.dispose();
     for (const m of [h.solid?.material, h.glass?.material, h.lines?.material, h.amber, h.glow?.material]) m?.dispose();
   }
 
   return {
-    common: [ground, pad], begin, steps, update, storey, free,
+    common: [ground, pad], begin, steps, further, update, storey, free,
     dispose() {
       for (const h of [...houses]) free(h);
       for (const m of [ground, pad]) { m.geometry.dispose(); m.material.dispose(); scene.remove(m); }
-      for (const m of [wall, wallShadow, pane, glowMap]) m.dispose();
+      for (const m of [wall, wallShadow, ...Object.values(HERE), ...Object.values(THERE), glowMap]) m.dispose(); // HERE has the pane of the samples
     },
   };
 }

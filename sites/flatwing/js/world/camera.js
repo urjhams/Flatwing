@@ -8,7 +8,7 @@
 //        clear              1 sinks the houses in front      flat  1 is inside the flat
 //        lift               height of the walls of the flat, 0 to 1      wave  how far the city has grown, metres
 //        day                0 night, 1 day (see sky.js)
-import { extentOf, isTall, flatTurn } from "./houses.js";
+import { isTall, flatTurn } from "./houses.js";
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const mix = (a, b, k) => a + (b - a) * k;
@@ -50,8 +50,33 @@ export function screenOf({ width, height, sheet = 0 }) {
   };
 }
 
-const ROOM = 1.9; // a long added house is seen from so far away that this many times its reach is in the picture
+const EDGE = 0.86; // this much of the free part of the screen an added house may fill
 const LENS = 0.536; // twice the tangent of half the camera's 30 degrees: metres seen per metre away
+
+/**
+ * An added house can be long, an L or a tower with the flat at its foot. How far away the camera has to stand to see all of
+ * it in the free part of the screen, at least `least` metres, and how far the picture has to move so that it is in the middle.
+ */
+function wholeHouse(house, { yaw, pitch }, screen, least) {
+  const [across, up] = screen.free, east = [Math.cos(yaw), Math.sin(yaw)], ahead = [Math.sin(yaw), -Math.cos(yaw)], corners = [];
+  for (const [e, n] of house.outline) for (const high of [0, house.top]) {
+    const x = e - house.at[0], y = n - house.at[1], level = x * ahead[0] + y * ahead[1], z = high - house.z; // from the flat, which the camera looks at
+    corners.push([x * east[0] + y * east[1], z * Math.cos(pitch) - level * Math.sin(pitch), level * Math.cos(pitch) + z * Math.sin(pitch)]);
+  }
+  /** What the house covers from this far away, in heights of the screen: [left, right, bottom, top] from the flat. */
+  const seen = (dist) => corners.reduce(([l, r, b, t], [right, above, near]) => {
+    const k = LENS * Math.max(1, dist - near), h = right / k, v = above / k;
+    return [Math.min(l, h), Math.max(r, h), Math.min(b, v), Math.max(t, v)];
+  }, [0, 0, 0, 0]);
+  const fits = (dist) => { const [l, r, b, t] = seen(dist); return r - l <= across * EDGE && t - b <= up * EDGE; };
+  let near = least, far = least;
+  if (!fits(least)) {
+    while (!fits(far) && far < 3000) far *= 1.5;
+    for (let i = 0; i < 14; i++) { const half = (near + far) / 2; if (fits(half)) far = half; else near = half; }
+  }
+  const [l, r, b, t] = seen(far), tight = (from, to, room) => clamp(((from + to) / 2) * clamp((to - from) / (room * EDGE) * 2 - 1), -room / 2, room / 2); // a small house keeps the flat in the middle
+  return { dist: far, offx: screen.offx + tight(l, r, across) * screen.height, offy: screen.offy - tight(b, t, up) * screen.height };
+}
 
 /**
  * The end position of a view.
@@ -83,7 +108,8 @@ export function shot(view, house, screen, { plan, side, reach = 240, stop, end, 
     return { ...rest, yaw: 0, pitch: 1.02, dist: fit(Math.max(Math.max(...x) - cx, Math.max(...y) - cy) * 1.12, 1.02), lx: cx, lz: -cy };
   }
   // the house: also for a view whose data is not there yet
-  return { ...rest, yaw: house.yaw, pitch: tall ? 0.42 : 0.6, dist: (Math.max(tall ? 104 : 46, extentOf(house) * ROOM) * (view === "stack" ? 1.15 : 1)) / narrow, glass: 1, clear: 1 };
+  const from = { yaw: house.yaw, pitch: tall ? 0.42 : 0.6 }, dist = ((tall ? 104 : 46) * (view === "stack" ? 1.15 : 1)) / narrow;
+  return { ...rest, ...from, dist, glass: 1, clear: 1, ...(!house.hm && wholeHouse(house, from, screen, dist)) };
 }
 
 /** Where the camera goes to look at the side of the house that is heard, "street" or "yard". */

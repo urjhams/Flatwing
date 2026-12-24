@@ -2,7 +2,7 @@
 // This file ties the pieces together: what is built when, what is drawn when, and which flat the picture belongs to.
 import * as T from "three";
 import { GROWN, LAYER_VIEW, TIMES, createCamera, ease, eyeOf, heardFrom, screenOf, shot, soft, turnTo } from "./camera.js";
-import { HOMES, flatTurn, streetSide } from "./houses.js";
+import { HOMES, flatTurn, streetSide, widen as wider } from "./houses.js";
 import { createSkyReport, skyAt, skyCss } from "./sky.js";
 import { SUN_RUN, showOf, solar } from "./shows.js";
 import { isMissingFloor } from "./fronts.js";
@@ -16,6 +16,7 @@ import { createRooms } from "./flat.js";
 const START_BUDGET = 8, LATER_BUDGET = 4; // ms of building per frame: before the first picture, and beside a moving one
 const FIRST_LIGHT = { after: 150, takes: 2200 }; // the first picture comes out of the haze
 const RISE = { after: 1000, takes: 1500 }; // the walls of a flat that was just read
+const SPREAD = { from: 110, to: 420, takes: 1600 }; // the houses further out grow in a ring that runs outward, metres and ms
 const KEPT = 3; // added houses that stay on the graphics card, about 2 MB each (analysis-rendering, 24 December 2026)
 const PATIENCE = 3000; // ms to wait for the graphics card before the first picture is drawn anyway
 
@@ -69,7 +70,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     city.update(s, h, now); rooms.update(s, h);
     const span = light.update(s, h.spot.position, now, sunAt);
     aim(s, h.house);
-    return [sunAt?.join(), h.house.id, s.wave, s.clear, s.flat, s.day, s.lift, span, h.solid.visible, h.flat?.g.id, h.flat?.g.visible, h.layer?.g.id].join();
+    return [sunAt?.join(), h.house.id, s.wave, s.clear, s.flat, s.day, s.lift, span, span > 95 && h.far?.wave, h.solid.visible, h.flat?.g.id, h.flat?.g.visible, h.layer?.g.id].join();
   }
   function draw() {
     dirty = false;
@@ -95,6 +96,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     if (job) { const work = job.next; job.next = null; work(); }
     if (dead) return;
     moveSun();
+    if (at) spread(at);
     const moved = camera.tick(clock);
     paintSky();
     if (at && (moved || dirty || at.layer?.live?.(clock / 1000, hearing))) draw();
@@ -133,7 +135,29 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     if (!(await warm(job, h, looks(h), first))) return;
     built.set(job.id, h);
     fit(job.id); furnish(h); dress(h);
-    tidy();
+    tidy(); addFar(job.id);
+  }
+  const farJob = (id) => `${id} far`;
+  /** The houses further out, for a house that stands: built and warmed up like the others, then they grow. */
+  async function addFar(id) {
+    const h = built.get(id), key = farJob(id);
+    if (dead || !h || h.far || !h.house.far?.length || jobs.has(key)) return;
+    const job = { id, next: null }; jobs.set(key, job);
+    try {
+      if ((await run(job, city.further(h))) && h.far && (await warm(job, h, [h.far.walls, h.far.windows]))) {
+        h.far.g.visible = true; dirty = true; shadows = null;
+        if (calm || h !== at) h.far.wave = GROWN; else h.far.start = clock;
+      }
+    } catch (error) {
+      console.error(`The 3D city could not build the houses further out of ${id}`, error);
+    }
+    jobs.delete(key); tidy();
+  }
+  const spreading = (h) => h?.far?.start !== undefined && h.far.wave < GROWN;
+  function spread(h) {
+    if (!spreading(h)) return;
+    const k = Math.min(1, (clock - h.far.start) / SPREAD.takes);
+    h.far.wave = k === 1 ? GROWN : SPREAD.from + (SPREAD.to - SPREAD.from) * soft(k); dirty = true;
   }
   /** A flat whose floor was corrected: its house stands, only the storey moves. */
   function fit(id) {
@@ -143,7 +167,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   /** Only the last added houses stay: the older ones give their memory back, and are built again if somebody returns. */
   function tidy() {
     if (dead) return;
-    const old = [...built].filter(([id, h]) => !h.house.hm && id !== start), spare = old.filter(([id, h]) => h !== at && id !== chosen).slice(0, Math.max(0, old.length - KEPT));
+    const old = [...built].filter(([id, h]) => !h.house.hm && id !== start), spare = old.filter(([id, h]) => h !== at && id !== chosen && !jobs.has(farJob(id))).slice(0, Math.max(0, old.length - KEPT));
     if (!spare.length) return;
     if (programs.size) { Promise.all(programs).then(tidy); return; } // three.js still asks about shaders it is making
     for (const [id, h] of spare) { layers.clear(h); rooms.remove(h); rooms.sign(h, null); city.free(h); built.delete(id); jobs.delete(id); }
@@ -153,9 +177,11 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   const nameOf = (h, o) => Object.keys(h).find((key) => h[key] === o) ?? `${o.type} ${o.material.type}`;
   /** Only this house is there while f works: three.js makes other shaders when it counts two lamps. */
   function alone(h, f) {
-    const other = at && at !== h ? at.g : null;
+    const other = at && at !== h ? at.g : null, far = h.far?.g, seen = far?.visible;
     if (other) other.visible = false;
+    if (far) far.visible = true;
     h.g.visible = true; f(); h.g.visible = at === h;
+    if (far) far.visible = seen;
     if (other) other.visible = true;
   }
   /**
@@ -277,6 +303,17 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     if (missing && trip === trips) { chosen = from.id; asleep = first; view = "house"; open = show = null; camera.look(() => target(), TIMES.settle); return false; }
     if (calm && landed && view !== "house") camera.look(() => target());
     return landed;
+  }
+
+  /**
+   * The houses further out around an added address came later: [{ outline, floors, holes }] in the city's grid (ringOf in
+   * near.js). They grow while the visitor looks, and the camera does not move. False when they are there already.
+   */
+  function widen(flat, around) {
+    const id = idOf(flat);
+    if (dead || !wider(homeOf(id), around)) return false;
+    addFar(id); // or build() does it, when the house stands
+    return true;
   }
 
   function setNight(night) { camera.setNight(!!night); if (calm) paintSky(); }
@@ -414,9 +451,9 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
       if (programs.size) Promise.all(programs).then(free); else free(); // three.js still asks about shaders it is making
     },
     // Not in the contract yet, see README.md
-    look, faster: () => camera.faster(),
+    look, widen, faster: () => camera.faster(),
     /** False when the picture stands still: it is there, no flight, view, haze, sun or bar is on its way. The start page still swings a little. */
-    get busy() { return !dead && !broken && (!at || camera.busy || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
+    get busy() { return !dead && !broken && (!at || camera.busy || spreading(at) || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
     /** The height of the panel on a phone, in pixels: the picture moves into the free part. */
     setSheet(pixels) { sheet = pixels; if (at && view !== "land") camera.refit(target()); },
     /** The hour in the layer "sun", 6.6 to 17.8. */
