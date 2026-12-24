@@ -155,7 +155,7 @@ test("a tap during a flight makes it faster", async () => {
 // BH-024
 test("an added address has no detailed house yet: its screen shows the flat picture, a sample the 3D again", async () => {
   const page = await setUp();
-  await page.go((s) => addText(s, "Turmstr. 21, 10559 Berlin"));
+  await page.go((s) => open(addText(s, "Turmstr. 21, 10559 Berlin"), "added-1"));
   assert.equal(page.canvas.hidden, true, "no house, so no canvas over the flat picture");
   await page.go((s) => open(s, "kreuzberg"));
   assert.equal(page.canvas.hidden, false);

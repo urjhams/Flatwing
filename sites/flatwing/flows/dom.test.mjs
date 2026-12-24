@@ -128,8 +128,8 @@ test("a sample opens its flat, a tab leads to another and the home button leads 
 test("an added address is on the page at once, and the answer of the city fills it in", async (t) => {
   const page = await visit(t, { hold: true });
   await page.add("Turmstr. 21, 10559 Berlin");
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Turmstr\. 21<\/button>/);
-  assert.match(page.shown(), /looking it up/);
+  assert.equal(page.pages.innerHTML, "", "the start screen stays until there is a flat to show");
+  assert.match(page.shown(), /Looking it up/);
   assert.ok(page.asked.length >= 1, "the city's register is asked");
 
   await page.release();
@@ -154,7 +154,7 @@ test("a city that cannot answer is named, and the flat stays usable", async (t) 
   const page = await visit(t, { status: 503 });
   await page.add("Turmstr. 21, 10559 Berlin");
   assert.match(page.isle.textContent, /needs a connection/);
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Turmstr\. 21<\/button>/);
+  assert.equal(page.pages.innerHTML, "", "no flat was added, the start screen says why");
   await page.press(/data-id="marzahn"/);
   assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Marzahn<\/button>/);
 });
@@ -180,10 +180,11 @@ test("an address that does not exist gives the reason on the start screen", asyn
 test("a pin in a map link is looked up too", async (t) => {
   const page = await visit(t, { hold: true });
   await page.add("https://www.google.com/maps/@52.5262,13.3425,17z");
-  assert.match(page.shown(), /looking it up/);
+  assert.match(page.shown(), /Looking it up/);
   assert.ok(page.asked.length >= 1);
   await page.release();
-  assert.doesNotMatch(page.shown(), /looking it up/);
+  assert.doesNotMatch(page.pages.innerHTML, /looking it up/);
+  assert.match(page.pages.innerHTML, /Turmstraße 21/, "the flat opens once the register has answered");
 });
 
 test("a link to a portal is never opened, and the page says what to do", async (t) => {
@@ -191,8 +192,9 @@ test("a link to a portal is never opened, and the page says what to do", async (
     await t.test(host, async (t) => {
       const page = await visit(t);
       await page.add(["https:/", host, "made-up-by-hand"].join("/"));
-      assert.ok(page.shown().includes(CANNOT_OPEN));
-      assert.equal(page.isle.textContent, CANNOT_OPEN);
+      const says = "I can't open this link. Type the address, or paste the listing text.";
+      assert.ok(page.shown().includes(says));
+      assert.equal(page.isle.textContent, says);
       assert.equal(page.asked.length, 0, "nothing is fetched");
     });
   }

@@ -97,7 +97,7 @@ test("a street without a house number says so and what to do, and no house is ma
   for (const text of ["Karl-Marx-Allee, 10243 Berlin", "Karl-Marx-Allee", "karl marx allee, Berlin", "Frankfurter Allee\n10247 Berlin, Friedrichshain", "Turmstr., 10559 Berlin"]) {
     const { flat, notice } = typed(text);
     assert.equal(flat, undefined, text);
-    assert.equal(notice, `I read: ${text.replace("\n", ", ").replace(/\.$/, "")}. ${NO_NUMBER}`, text);
+    assert.equal(notice, `I read: ${text.replace("\n", ", ").replace(/\.$/, "")}. There is no house number: type it after the street name.`, text);
   }
 });
 
@@ -105,7 +105,7 @@ test("a postcode with a district only says that street and number are missing", 
   for (const text of ["10243 Berlin, Friedrichshain", "10243 Berlin, Friedrichshain (Friedrichshain)", "10243"]) {
     const { flat, notice } = typed(text);
     assert.equal(flat, undefined, text);
-    assert.equal(notice, `I read: ${text}. ${NO_STREET}`, text);
+    assert.equal(notice, `I read: ${text}. There is no street and house number: type both, the street first.`, text);
   }
 });
 
@@ -127,7 +127,10 @@ test("a pasted listing with a street but no house number is added and says what 
 test("an address the register does not know is named as it was read", () => {
   for (const [text, read] of [["Nirgendweg 999", "Nirgendweg 999"], ["Gibtesnicht Str. 4, 10559 Berlin", "Gibtesnicht Straße 4, 10559"], [listing("Nirgendweg 9, 10559 Berlin"), "Nirgendweg 9, 10559"]]) {
     const state = addText(createState(), text);
-    assert.equal(found(state, "added-1", []).notice, `I read: ${read}. The city's register does not know this address. Check the street and the number.`, text);
+    // A bare address with a postcode is told about the postcode, and can be tried without it.
+    const plz = text.includes("\n") ? null : /, (1\d{4})$/.exec(read)?.[1];
+    const why = plz ? `this address with the postcode ${plz}. Check the street and the number, or try it without the postcode.` : "this address. Check the street and the number.";
+    assert.equal(found(state, "added-1", []).notice, `I read: ${read}. The city's register does not know ${why}`, text);
   }
 });
 

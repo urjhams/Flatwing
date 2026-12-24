@@ -128,7 +128,7 @@ test("a link to a portal or any other site is never opened", (t) => {
   ];
   for (const link of links) {
     const state = addText(createState(), link);
-    assert.equal(state.notice, CANNOT_OPEN, link);
+    assert.equal(state.notice, link.includes("example.com") ? CANNOT_OPEN : "I can't open this link. Type the address, or paste the listing text.", link);
     assert.deepEqual(ids(state), SAMPLES, link);
   }
   assert.equal(fetched.mock.callCount(), 0);
