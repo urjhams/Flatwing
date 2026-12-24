@@ -33,6 +33,8 @@ function short({ value, ...figure }) {
     },
   };
 }
+// Where things stand is for the page's own picture. What other sites get is the figure (docs/agent/CONTRACTS.md).
+const bare = ({ places, ...figure }) => figure;
 const COUNTED = "Cases per 100,000 residents in the police area. Areas with many visitors look worse, because the count is per resident.";
 
 async function addressFacts({ address } = {}) {
@@ -51,7 +53,7 @@ async function addressFacts({ address } = {}) {
     berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), berlin.crime(a.area, get),
   ]);
   return {
-    ok: true, address: a.label, noise, kitas, school, transport: { to: "Alexanderplatz", ...transport },
+    ok: true, address: a.label, noise: bare(noise), kitas: bare(kitas), school: bare(school), transport: { to: "Alexanderplatz", ...bare(transport) },
     safety: { counted: COUNTED, area: short(safety.area), berlin: short(safety.berlin) },
   };
 }
