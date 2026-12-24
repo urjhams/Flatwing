@@ -38,20 +38,23 @@ export const DISTRICTS = "Adlershof,Alt-Hohenschönhausen,Alt-Treptow,Altglienic
 const PLACED = /(?:^|[,\n]|\d\s?[a-z]?(?=\s))[ \t]*(?:D-)?(\d{5})(?![\d.,])(?:[ \t]+(\p{L}[^,\n(]*))?(?=[ \t]*(?:$|[,\n(]))/gimu;
 const NOT_A_PLACE = /^(?:€|eur|m²|qm|kwh)/i;
 // Without a postcode only a large city named last says that it is not Berlin.
-const OTHER_CITY = /,\s*(?:Hamburg|München|Köln|Frankfurt(?: am Main)?|Stuttgart|Düsseldorf|Leipzig|Dresden|Hannover|Nürnberg|Bremen|Potsdam)\s*$/i;
-const BERLIN_WORDS = ["berlin", "bln", "deutschland", "germany", ...DISTRICTS.map((d) => d.toLowerCase())];
+const LARGE_CITIES = "Hamburg|München|Köln|Frankfurt(?: am Main)?|Stuttgart|Düsseldorf|Leipzig|Dresden|Hannover|Nürnberg|Bremen|Potsdam";
+const OTHER_CITY = new RegExp(`,\\s*(?:${LARGE_CITIES})\\s*$`, "i");
+// The towns that are refused even after a number in Berlin's range: the large cities above, for a mistyped number, and
+// the municipality of Schönefeld with its parts, which has 12529 (from general knowledge: no list is in the repository).
+// Any other word there is left to the city's register.
+const TOWN_OUTSIDE = new RegExp(`^(?:${LARGE_CITIES}|Schönefeld|Waltersdorf|Waßmannsdorf|Großziethen)(?![\\p{L}-])`, "iu");
 export const BERLIN_ONLY = "Flatwing knows Berlin only for now.";
 
 /**
  * The postcode and town, or the city, of an address that is not in Berlin, else null. Berlin's postcodes run from
- * 10115 to 14199 (no source for this range is in the repository). Some towns next to Berlin have numbers inside it,
- * so the word after the number counts too.
+ * 10115 to 14199 (no source for this range is in the repository). A town next to Berlin has a number inside it,
+ * so a known town after the number counts too.
  */
 export function elsewhere(text) {
   for (const [, plz, town = ""] of text.matchAll(PLACED)) {
     if (NOT_A_PLACE.test(town)) continue;
-    const berlin = !town || BERLIN_WORDS.some((word) => town.toLowerCase().startsWith(word));
-    if (+plz < 10115 || +plz > 14199 || !berlin) return `${plz} ${town}`.trim();
+    if (+plz < 10115 || +plz > 14199 || TOWN_OUTSIDE.test(town)) return `${plz} ${town}`.trim();
   }
   return OTHER_CITY.exec(text)?.[0].replace(/^,\s*/, "").trim() ?? null;
 }
