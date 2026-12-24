@@ -125,28 +125,28 @@ function noteReply({ flat, fact, reply }) {
 }
 
 const text = (description) => ({ type: "string", description });
-const FLAT = text("The id of a flat, from get_comparison.");
-const FACT = { type: "string", enum: FACTS, description: "What to ask about." };
+const FLAT = text("From get_comparison.");
+const FACT = { type: "string", enum: FACTS };
 const input = (properties = {}) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 
 const ACTIONS = [
-  ["get_comparison", "read", "Read what matters to the visitor, the ranking of the flats, the open questions, the sources and the version of the page. Changes nothing.", input(), comparison],
-  ["show_on_map", "read", "Open one flat on the page and one of its properties. Changes no flat and no ranking.",
+  ["get_comparison", "read", "Read the demands, the ranking with why each flat stands there, the open questions and the sources. Changes nothing.", input(), comparison],
+  ["show_on_map", "read", "Show one property of one flat on the page.",
     input({ flat: FLAT, property: { type: "string", enum: Object.keys(PANELS) } }), showOnMap],
-  ["add_listing", "write", "Add a flat from a Berlin address or the pasted text of a listing. It never opens a listing site. Returns the new state, or a reason.",
-    input({ text: text("An address or the whole text of a listing.") }), addListing],
-  ["set_demand", "write", "Say whether one thing matters to the visitor (weight 1) or not (weight 0). Returns the new ranking.",
+  ["add_listing", "write", "Add a flat from a Berlin address or a pasted listing. Opens no listing site.",
+    input({ text: text("The address or the whole listing.") }), addListing],
+  ["set_demand", "write", "Set a demand: it matters (1) or not (0). Returns the new ranking.",
     input({ demand: { type: "string", enum: Object.keys(DEMANDS) }, weight: { type: "integer", minimum: 0, maximum: 1 } }), setDemand],
-  ["ask_owner", "irreversible", "Ask about one fact of one flat. Where a company can be asked, the visitor sees a consent card first. Returns the answer the page already has, or a German message for the visitor to send.",
+  ["ask_owner", "irreversible", "Ask about one fact of one flat. Returns what is known, or a German message to send. A company is asked only after the visitor agrees.",
     input({ flat: FLAT, fact: FACT }), askOwner],
-  ["check_listing", "read", "Compare the listing of a flat with the house and the city: what fits and what does not, with sources. Changes nothing.",
+  ["check_listing", "read", "Check a flat's listing against house and city: warning signs, what was compared, sources.",
     input({ flat: FLAT }), checkListingOf],
-  ["write_message", "read", "Write a German message to the owner of a flat, with its meaning in English. It sends nothing.",
-    input({ flat: FLAT, question: text(`One of ${FACTS.join(", ")}, or the visitor's own question in German.`) }), writeMessage],
-  ["ask_all", "irreversible", "Ask about one fact for all flats. Where a company can be asked, the visitor sees a consent card first. Returns the answers the page already has, and a German message for each other flat.",
+  ["write_message", "read", "German message to a flat's owner, with its English meaning. Sends nothing.",
+    input({ flat: FLAT, question: text(`${FACTS.join(", ")}, or own words in German.`) }), writeMessage],
+  ["ask_all", "irreversible", "Like ask_owner, for all flats.",
     input({ fact: FACT }), askEvery],
-  ["note_reply", "irreversible", "Read the reply an owner sent to the visitor. The visitor sees the reply and confirms it first. A clear answer goes into the ranking with its quote. An unclear one changes no answer and no ranking; a warning in it is marked on the page.",
-    input({ flat: FLAT, fact: text(`The question that was asked: one of ${FACTS.join(", ")}.`), reply: text("The reply, word for word.") }), noteReply],
+  ["note_reply", "irreversible", "Take in an owner's reply. The visitor confirms it first. Only a clear answer changes the ranking.",
+    input({ flat: FLAT, fact: text(`What was asked: ${FACTS.join(", ")}.`), reply: text("The reply, word for word.") }), noteReply],
 ];
 
 export function registerActions(actions) {
