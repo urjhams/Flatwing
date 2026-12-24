@@ -26,17 +26,17 @@ const rows = (html) => [...html.matchAll(/<div><span>([^<]*)<small>([^<]*)<\/sma
 // BH-005
 test("the Kitas panel of a sample lists the school, then the three nearest Kitas, nearest first", () => {
   assert.deepEqual(rows(panel("kreuzberg", "kids")), [
-    ["Hunsrück-Grundschule", "Primary school of this address", 516],
+    ["Hunsrück-Grundschule", "Primary school of this address. Berlin school catchment 2026/27", 516],
     ["Schokokids", "Kita, 23 places", 132], ["AWO Wassertropfen", "Kita, 54 places", 140], ["KOTTI e.V.", "Kita, 50 places", 140],
   ]);
   assert.deepEqual(rows(panel("karlshorst", "kids")).map((r) => [r[0], r[2]]), [["Richard-Wagner-Schule", 175], ["Am Carlsgarten", 180], ["Pepe Rakete", 313], ["Karlskids", 431]]);
-  assert.deepEqual(rows(panel("marzahn", "kids")).map((r) => [r[0], r[1]]), [["Peter-Pan-Grundschule", "Primary school of this address"], ["Katz und Maus", "Kita, 200 places"]]);
+  assert.deepEqual(rows(panel("marzahn", "kids")).map((r) => [r[0], r[1]]), [["Peter-Pan-Grundschule", "Primary school of this address. Berlin school catchment 2026/27"], ["Katz und Maus", "Kita, 200 places"]]);
 });
 
 // BH-003
 test("the Kitas panel gives the count, the source and the date once", () => {
   const text = words(panel("kreuzberg", "kids"));
-  assert.match(text, /19 Kitas within 500 m\. Places are all places, not free ones\. Berlin Kita register, read 2026-12-22\. Berlin school catchment 2026\/27\./);
+  assert.match(text, /19 Kitas within 500 m\. Places are all places, not free ones\. Berlin Kita register, read 2026-12-22\./);
   for (const once of [/Kita register/g, /school catchment/g, /within 500 m/g]) assert.equal(text.match(once).length, 1, String(once));
   assert.match(words(panel("marzahn", "kids")), /1 Kita within 500 m\./);
 });

@@ -177,10 +177,10 @@ function kids(flat, city) {
   }
   const near = places.kitas.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${count} places` }))
     .sort((a, b) => a.metres - b.metres).slice(0, 3);
-  const rows = [{ name: places.school[0], metres: school.value.metres, under: "Primary school of this address" }, ...near]
+  const rows = [{ name: places.school[0], metres: school.value.metres, under: `Primary school of this address. ${esc(school.source)}` }, ...near]
     .map((r) => `<div><span>${esc(r.name)}<small>${r.under}</small></span><b>${r.metres} m</b></div>`).join("");
   const count = `${kitas.value} ${kitas.value === 1 ? "Kita" : "Kitas"} within 500 m. Places are all places, not free ones.`;
-  return `<div class="near">${rows}</div><small class="src">${count} ${esc(kitas.source)}, ${esc(kitas.date)}. ${esc(school.source)}.</small>`;
+  return `<div class="near">${rows}</div><small class="src">${count} ${esc(kitas.source)}, ${esc(kitas.date)}.</small>`;
 }
 
 // [id, name, the key of its figure, the short name of its source, its icon, the figure on the tile, the label under it, the panel]
