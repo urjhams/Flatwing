@@ -5,6 +5,48 @@ import { elsewhere } from "../js/berlin.js";
 import { addText, createState } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5000 };
+const HOUSE = { geometry: { type: "Point", coordinates: [393000, 5819000] }, properties: { adressid: "k90", str_name: "Karl-Marx-Allee", hnr: 90, plz: "10243", ort_name: "Friedrichshain", plr_nr: "02100101" } };
+const soon = () => new Promise((done) => setTimeout(done, 5));
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const element = () => ({ innerHTML: "", value: "", textContent: "", content: "", open: false, hidden: false, scrollTop: 0, classList: { add() {}, remove() {}, toggle() {} }, focus() {}, append() {}, querySelector: () => null, querySelectorAll: () => [] });
+
+/** Opens the page. register.up: whether the city answers. */
+let visits = 0;
+async function visit(t, register = { up: true }, more = {}) {
+  const elements = { land: element(), pages: element(), isle: element(), q: element(), go: element() };
+  const listeners = {}, meta = { content: "" }, asked = [];
+  const document = { body: { className: "night land" }, getElementById: (id) => elements[id], querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const fetch = async (url) => {
+    asked.push(url);
+    return { ok: register.up, status: register.up ? 200 : 503, json: async () => ({ features: [HOUSE] }) };
+  };
+  for (const [name, value] of Object.entries({ document, navigator: {}, fetch, ...more })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  const settle = async () => { for (let i = 0; i < 8; i++) await soon(); };
+  await import(`../js/ui/dom.js?round2a=${++visits}`);
+  await settle();
+  return {
+    ...elements,
+    asked,
+    shown: () => words(elements.land.innerHTML + elements.pages.innerHTML),
+    async add(text) {
+      elements.q.value = text;
+      await listeners.submit({ preventDefault() {} });
+      await settle();
+    },
+    async press(match) {
+      const all = [...(elements.land.innerHTML + elements.pages.innerHTML).matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
+      const hit = all.find(([, attrs, inside]) => match.test(`${attrs} ${words(inside)}`));
+      assert.ok(hit, `a button ${match} is on the page`);
+      const dataset = Object.fromEntries([...hit[1].matchAll(/data-(action|id)="([^"]*)"/g)].map(([, key, value]) => [key, value]));
+      listeners.click({ target: { closest: () => ({ dataset }) } });
+      await settle();
+    },
+  };
+}
 
 // BH-017, BH-040
 test("a count of flats or members in a listing without street and postcode does not refuse it", LIMIT, () => {
@@ -19,4 +61,21 @@ test("a count of flats or members in a listing without street and postcode does 
 // BH-017
 test("a postcode with a place name after it is still refused outside Berlin", LIMIT, () => {
   for (const place of ["20095 Hamburg", "24103 Kiel", "16515 Oranienburg", "04103 Leipzig"]) assert.equal(elsewhere(place), place);
+});
+
+// BH-016
+// DS-07
+test("a silent register keeps the typed address, says so and offers Try again, which adds the flat", LIMIT, async (t) => {
+  const register = { up: false }, page = await visit(t, register);
+  await page.add("Karl-Marx-Allee 90");
+  assert.equal(page.q.value, "Karl-Marx-Allee 90");
+  assert.match(page.shown(), /the register does not answer right now\./);
+  assert.match(page.isle.textContent, /the register does not answer right now\./);
+  assert.doesNotMatch(page.shown(), /without the postcode/);
+  const once = page.asked.length;
+  register.up = true;
+  await page.press(/data-action="retry".*Try again/);
+  assert.ok(page.asked.length > once, "the register was asked again");
+  assert.match(page.pages.innerHTML, /data-id="added-2" aria-current="true"/);
+  assert.equal(page.q.value, "");
 });

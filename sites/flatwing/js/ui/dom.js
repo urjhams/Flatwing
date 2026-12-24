@@ -823,8 +823,8 @@ document.addEventListener("click", (event) => {
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
   else if (action === "retry") {
-    $("q").value = state.retry;
-    add(state.retry);
+    if (state.retry !== true) $("q").value = state.retry;
+    add($("q").value);
   }
   else if (action === "home") update(open(state, null)); // the start screen; the flats stay
   else if (action === "restart") {

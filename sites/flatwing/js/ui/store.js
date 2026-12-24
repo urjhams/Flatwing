@@ -28,7 +28,7 @@ const refusal = (read, why) => `I read: ${read}. ${why}`;
 /** A short typed text as one line, else only the part that decided. */
 const readBack = (typed, part) => (typed.length <= 120 ? typed.replace(/\s*\n\s*/g, ", ").replace(/\s+/g, " ").replace(/\.$/, "") : part);
 const CUT = "That text was very long. Only the first 5,000 characters were read.";
-export const OFFLINE = "I can't reach the city's register. It needs a connection.";
+export const OFFLINE = "I can't reach the city's register. It needs a connection, or the register does not answer right now.";
 const SOURCE = { "district heating": "district", "own gas boiler": "gas" };
 // Nobody has said yet that an added flat is on offer.
 const gate = (id, says) => ({
@@ -268,7 +268,8 @@ export function found(state, flatId, matches) {
  */
 export const failed = (state, flatId) => {
   if (!state.flats.some((f) => f.id === flatId)) return state;
-  if (state.waiting === flatId) return looked(state, { ...without(state, flatId), waiting: null, notice: OFFLINE });
+  // retry true: the box still holds what was typed, so "Try again" sends it once more.
+  if (state.waiting === flatId) return looked(state, { ...without(state, flatId), waiting: null, notice: OFFLINE, retry: true });
   return looked(state, everywhere(state, flatId, ({ looking, ...flat }) => [{ ...flat, offline: true }]));
 };
 

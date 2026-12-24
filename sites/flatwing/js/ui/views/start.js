@@ -34,7 +34,8 @@ export const refusedView = (sentence) => `<p>${esc(sentence)}</p><p>Everything t
 function status({ waiting, notice, retry }) {
   if (waiting) return `<p role="status">Looking it up</p>`;
   if (!notice) return "";
-  const again = retry ? ` <button class="lnk" data-action="retry">Try ${esc(retry)} without the postcode</button>` : "";
+  const label = retry === true ? "Try again" : `Try ${esc(retry)} without the postcode`;
+  const again = retry ? ` <button class="lnk" data-action="retry">${label}</button>` : "";
   return `<p role="status">${esc(notice)}${again}</p>`;
 }
 
