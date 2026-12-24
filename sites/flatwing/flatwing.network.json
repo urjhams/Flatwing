@@ -11,7 +11,7 @@
     ]
   },
   "llm_config": {
-    "model_name": "alibaba/qwen3.8-flash"
+    "model_name": "@cf/google/gemma-4-26b-a4b-it"
   },
   "max_steps": 12,
   "cruse": {
