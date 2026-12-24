@@ -35,7 +35,7 @@ const figure = async (source, date, read, nothing = NOTHING) => {
 /** Read "Turmstr. 21, 10559 Berlin" as {street, number, suffix, plz}, or null. */
 export function parseAddress(text) {
   const plz = /\b(1[0-4]\d{3})\b/.exec(text)?.[1] || null;
-  const line = text.trim().replace(/[,\s]*\b1[0-4]\d{3}\b.*$/s, "").replace(/[,\s]+Berlin\s*$/i, "");
+  const line = text.trim().replace(/(str\.)(?=\d)/gi, "$1 ").replace(/[,\s]*\b1[0-4]\d{3}\b.*$/s, "").replace(/[,\s]+Berlin\s*$/i, "");
   const m = /^(\p{L}.*?)\s+(\d{1,4})\s?([a-zA-Z])?$/su.exec(line);
   if (!m) return null;
   const street = m[1].replace(/(s)tr\.?$/iu, "$1traße").replace(/(s)tr\.(?=\s)/iu, "$1traße").replace(/(s)trasse/iu, "$1traße").replace(/\s+/g, " ").trim();
@@ -49,11 +49,18 @@ const AFTER_THE_NUMBER = /^(.*?(?:str\.|straße|strasse|allee|weg|platz|damm|ufe
 /** parseAddress for what a visitor types, which may also carry a house range, a floor or a district. */
 function typedAddress(text) {
   if (text.length > SHORT) return parseAddress(text);
-  const clean = text.replace(/(str\.)(?=\d)/gi, "$1 ").replace(RANGE, "$1");
+  const clean = text.replace(/(str\.)(?=\d)/gi, "$1 ").replace(RANGE, "$1"); // RANGE needs the space too
   const parts = [clean, ...clean.split(/[,;(]|\b(?:D-)?1[0-4]\d{3}\b/).map((p) => p.trim().replace(AFTER_THE_NUMBER, "$1"))];
   const found = parts.map(parseAddress).find(Boolean);
   return found ? { ...found, plz: /\b(1[0-4]\d{3})\b/.exec(text)?.[1] || null } : null;
 }
+
+// The register's ILIKE forgives only the case. When the spelling as typed finds nothing, it is asked again with "%" for
+// a space, a hyphen or nothing between the parts of a name, and for "ß" or "ss". That can match too much, so only names
+// that fold to the same letters are kept.
+const loosely = (street) => street.replace(/(?<=\p{L})(?=(?:straße|allee|weg|platz|damm|ufer|chaussee)$)/iu, " ").replace(/[\s.\-–]+|ß|ss/giu, "%").replace(/%+/g, "%");
+const fold = (name) => name.toLowerCase().replaceAll("ß", "ss").replace(/[^\p{L}\p{N}]/gu, "");
+const PLAIN_NAME = /^[\p{L}\p{N}\s.\-–]+$/u; // anything else is asked only as typed
 
 const describe = ({ properties: p, geometry }) => ({
   id: p.adressid, label: `${p.str_name} ${p.hnr}${p.hnr_zusatz || ""}, ${p.plz} ${p.ort_name}`,
@@ -65,11 +72,16 @@ export async function findAddress(text, get) {
   const a = typedAddress(text);
   if (!a) return [];
   const ask = limited(get);
-  const filter = [`str_name ILIKE ${quote(a.street)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, a.plz && `plz=${quote(a.plz)}`].filter(Boolean).join(" AND ");
-  // Every row, not the first few: a street name can be in many districts, each with 5, 5A, 5B and so on.
-  const [metres, degrees] = await Promise.all([ask(url("adressen_berlin:adressen_berlin", filter, 500)), ask(url("adressen_berlin:adressen_berlin", filter, 500, "&srsName=EPSG:4326"))]);
-  const degree = new Map(degrees.features.map((f) => [f.properties.adressid, f.geometry.coordinates]));
-  const found = metres.features.map((f) => ({ ...describe(f), lonLat: degree.get(f.properties.adressid) }));
+  const rows = async (name) => {
+    const filter = [`str_name ILIKE ${quote(name)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, a.plz && `plz=${quote(a.plz)}`].filter(Boolean).join(" AND ");
+    // Every row, not the first few: a street name can be in many districts, each with 5, 5A, 5B and so on.
+    const [metres, degrees] = await Promise.all([ask(url("adressen_berlin:adressen_berlin", filter, 500)), ask(url("adressen_berlin:adressen_berlin", filter, 500, "&srsName=EPSG:4326"))]);
+    const degree = new Map(degrees.features.map((f) => [f.properties.adressid, f.geometry.coordinates]));
+    return metres.features.map((f) => ({ ...f, lonLat: degree.get(f.properties.adressid) }));
+  };
+  let features = await rows(a.street);
+  if (!features.length && PLAIN_NAME.test(a.street) && loosely(a.street) !== a.street) features = (await rows(loosely(a.street))).filter((f) => fold(f.properties.str_name) === fold(a.street));
+  const found = features.map((f) => ({ ...describe(f), lonLat: f.lonLat }));
   // Without a letter, the plain number wins. When there are only lettered houses, they are the choice.
   const plain = found.filter((x) => !/\d[A-Z],/.test(x.label));
   return a.suffix || !plain.length ? found : plain;
