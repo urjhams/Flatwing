@@ -297,6 +297,8 @@ test('without a usable usage record, or without the end of the answer, the reser
     [[usage({ neurons: -5 })]],
     [[usage({ neurons: 'few' })]],
     [[usage({ prompt_tokens: 10 })]],
+    [[usage({ neurons: 0 })]],
+    [[usage({ prompt_tokens: 0, completion_tokens: 0 })]],
   ];
   for (const [chunks] of cases) {
     const e = env(d1(), undefined, chunks);
