@@ -22,7 +22,7 @@ test("each sample opens with its rooms, its bedroom's noise figure and the side 
   for (const id of SAMPLES) {
     const html = page(state, id);
     const flat = flatOf(state, id);
-    assert.equal(tile(html, "rooms"), id === "marzahn" ? "5 rooms walk in" : "4 rooms walk in", id); // its storage room counts
+    assert.equal(tile(html, "rooms"), "4 rooms walk in", id);
     assert.match(tile(html, "night"), new RegExp(`^${flat.info.night[0]} dB bedroom`), id);
     assert.equal(tile(html, "side"), "Yard side sample data, 24 Dec", id);
     assert.equal(asks(state, id), false, id);

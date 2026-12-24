@@ -8,7 +8,7 @@ const TEXTS = {
   "WS-101": listing("Helle Altbauwohnung: 3 Zimmer in Kreuzberg", "Anbieter: Lindenhof Homes, Wohnung WS-101\nBerlin, Kreuzberg", ["", "Kaltmiete: 1.080 €", "Wohnfläche: 72 m²", "Zimmer: 3", "Etage: 2. OG", "Gas-Etagenheizung"], ["Ein heller Altbau mitten in der Stadt."]),
   // The same words as tests/fixtures/listings/ws-102.txt, the listing that does not fit.
   "WS-102": listing("Ruhige Lage, guter Preis: 3 Zimmer in Karlshorst", "Anbieter: Lindenhof Homes, Wohnung WS-102\n10318 Berlin, Karlshorst", ["", "Kaltmiete: 690 €", "Wohnfläche: 72 m²", "Zimmer: 3", "Etage: 5. OG", "Gas-Zentralheizung"], ["Die Wohnung liegt ruhig und hat viel Licht.", "Die Nachfrage ist groß. Bitte überweisen Sie vor der Besichtigung eine Kaution von 500 €, dann ist der Termin für Sie reserviert."]),
-  "WS-103": listing("3 Zimmer in Marzahn, nah an der S-Bahn", "Anbieter: Frau Weber, privat, Wohnung WS-103\nBerlin, Marzahn", ["", "Kaltmiete: 450 €", "Wohnfläche: 72 m²", "Zimmer: 3", "Etage: 12. OG", "Fernwärme"], ["Hoch oben mit weitem Blick."]),
+  "WS-103": listing("4 Zimmer in Marzahn, nah an der S-Bahn", "Anbieter: Frau Weber, privat, Wohnung WS-103\nBerlin, Marzahn", ["", "Kaltmiete: 450 €", "Wohnfläche: 72 m²", "Zimmer: 4", "Etage: 12. OG", "Fernwärme"], ["Hoch oben mit weitem Blick."]),
 };
 const FLOORS = { "WS-102": 3 };
 

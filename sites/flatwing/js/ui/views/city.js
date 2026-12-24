@@ -128,8 +128,8 @@ const robberies = (city) => latest(city.crime?.area)?.[ROBBERY];
 const againstBerlin = (city) => `${(robberies(city) / (latest(city.crime.berlin)?.[ROBBERY] ?? BERLIN.street_robbery)).toFixed(1)}×`;
 // Only an answer about the bedroom gives the flat one night figure of its own.
 const bedroom = (flat) => flat.facts.night_db?.value;
-// The rooms a flat is let with: the kitchen counts here as in the reference, a hall or a bath does not.
-const roomCount = (plan) => plan.rooms.filter((r) => !/hall|flur|diele|bath|bad|toilet|wc/i.test(r.name ?? "")).length;
+// The rooms a flat is let with: the kitchen counts here as in the reference, a hall, a bath or a storage room does not.
+const roomCount = (plan) => plan.rooms.filter((r) => !/hall|flur|diele|bath|bad|toilet|wc|storage|abstell/i.test(r.name ?? "")).length;
 
 /** The two walls of the house as cards, each with its sound button. The bedroom is named only when an answer gave its side. */
 function walls(flat, { quiet, loud }) {

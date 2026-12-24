@@ -19,7 +19,7 @@ const CREDITS = { "6ac716cfaf38efa531512016c0b57a25898d38a58ee94b3aa3824b19ebb71
 
 // The samples come with their rooms and their street side: sample data, as their listings are. All are listed with
 // 72 m². Kreuzberg and Karlshorst share the one invented drawing of the prototype, Marzahn has the rooms of the plan P2
-// (a living room and three more, where its invented listing says 3 rooms).
+// (a living room and three more, the 4 rooms its invented listing names).
 // flats.js holds the side of the bedroom that these plans show.
 const SAMPLE_PLANS = { kreuzberg: KREUZBERG_FLAT, karlshorst: KREUZBERG_FLAT, marzahn: MARZAHN_FLAT };
 /** The reading of this flat: what the visitor added, or else the sample's own plan, or nothing. */

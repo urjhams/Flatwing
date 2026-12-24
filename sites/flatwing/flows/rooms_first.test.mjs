@@ -33,7 +33,7 @@ test("all three samples open with their plan read", () => {
   const state = createState();
   assert.equal(tile(state, "kreuzberg"), "4 rooms walk in");
   assert.equal(tile(state, "karlshorst"), "4 rooms walk in");
-  assert.equal(tile(state, "marzahn"), "5 rooms walk in");
+  assert.equal(tile(state, "marzahn"), "4 rooms walk in");
   assert.equal(planOf(state, "marzahn").street, "left");
   assert.equal(state.plans, undefined, "a sample's plan is not something the visitor did");
   const world = withSamplePlans(state).plans;

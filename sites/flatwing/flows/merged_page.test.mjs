@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { FLATS } from "../js/flats.js";
 import { createState, open } from "../js/ui/store.js";
+import { planOf } from "../js/ui/plan.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { taken } from "./plans_taken.mjs";
 
@@ -19,5 +20,26 @@ test("the samples with their plans taken away ask for the bedroom, and nothing e
     const html = flatView(open({ ...createState(), flats: createState().flats.map((f) => ({ ...f, ...without.find((w) => w.id === f.id) })) }, flat.id));
     assert.match(tile(html, "night"), /^\d+ or \d+ dB at night$/, flat.id);
     assert.equal(tile(html, "side").includes("sample data"), false, flat.id);
+  }
+});
+
+// BH-006
+test("a storage room is not counted as a room on the tile", () => {
+  assert.equal(tile(flatView(open(createState(), "marzahn")), "rooms"), "4 rooms walk in");
+  const names = (...all) => ({ ...open(createState(), "marzahn"), plans: { marzahn: { rooms: all.map((name, id) => ({ id, name })) } } });
+  assert.equal(tile(flatView(names("Wohnzimmer", "Küche", "Abstellraum", "Abstellkammer", "Storage room")), "rooms"), "2 rooms walk in");
+});
+
+// BH-006
+test("each sample's invented listing gives the size and the number of rooms its plan shows", () => {
+  const state = createState();
+  for (const flat of state.flats) {
+    const plan = planOf(state, flat.id);
+    // German listings count the living room and the bedrooms as Zimmer, not the kitchen, the bath, a hall or a storage room.
+    const zimmer = plan.rooms.filter((r) => !/kitchen|bath|hall|storage/i.test(r.name)).length;
+    assert.equal(Number(/^Zimmer: (\d+)$/m.exec(flat.text)[1]), zimmer, flat.id);
+    assert.equal(Number(/(\d+) Zimmer/.exec(flat.text.split("\n")[0])[1]), zimmer, `${flat.id}: the title`);
+    assert.equal(Number(/^Wohnfläche: (\d+) m²$/m.exec(flat.text)[1]), plan.size, flat.id);
+    assert.equal(flat.size, plan.size, flat.id);
   }
 });
