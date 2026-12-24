@@ -50,9 +50,12 @@ function env(chunks = [], failure) {
   };
 }
 
+const PAGE = 'https://flatwing.pages.dev';
+// What a browser does on its own: the page's origin goes with the call.
+const fromPage = (url, init) => new Request(url, { ...init, headers: { Origin: PAGE, ...init?.headers } });
 const post = (e, body, headers = {}) => worker.fetch(new Request(CHAT, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', ...headers },
+  headers: { 'Content-Type': 'application/json', Origin: PAGE, ...headers },
   body: typeof body === 'string' ? body : JSON.stringify(body),
 }), e);
 const ask = (e, extra = {}, headers) => post(e, { model: MODEL, messages: HELLO, stream: true, ...extra }, headers);
@@ -68,7 +71,7 @@ async function refusal(response, status, sentence) {
 
 // The kit's client in publisher-funded mode, its requests answered by the Worker.
 async function chat(t, e, options = {}) {
-  t.mock.method(globalThis, 'fetch', (url, init) => worker.fetch(new Request(url, init), e));
+  t.mock.method(globalThis, 'fetch', (url, init) => worker.fetch(fromPage(url, init), e));
   const client = new LlmClient({ baseUrl: BASE, apiKey: 'visitor-key', publisherFunded: true });
   const deltas = [];
   const result = await client.chat({ model: MODEL, messages: HELLO, onContentDelta: (d) => deltas.push(d), ...options });
@@ -207,6 +210,34 @@ test('the probe finds the kit, reads its address and picks the first and last ch
   assert.equal(ends('x'.repeat(1000))[0].length, 300);
 });
 
+const from = (e, origin) => worker.fetch(new Request(CHAT, {
+  method: 'POST',
+  headers: origin === undefined ? {} : { Origin: origin },
+  body: JSON.stringify({ model: MODEL, messages: HELLO, stream: true }),
+}), e);
+
+test('a POST from a page of this project, or from this machine, is answered', LIMIT, async () => {
+  for (const origin of [
+    PAGE, 'https://flatwing-spike.pages.dev', 'https://lindenhof-2zx.pages.dev', 'https://answers-8o0.pages.dev',
+    'https://spree-heat.pages.dev', 'http://localhost', 'http://localhost:8788', 'http://127.0.0.1', 'http://127.0.0.1:5173',
+  ]) {
+    assert.equal((await from(env(), origin)).status, 200, origin);
+  }
+});
+
+test('a POST from another website or without an origin is a plain 403, and nothing is counted or called', LIMIT, async () => {
+  const untouched = { prepare: () => { throw new Error('the database was asked'); } };
+  for (const origin of [
+    undefined, '', 'null', 'https://example.com', 'http://flatwing.pages.dev', 'https://flatwing.pages.dev.example.com',
+    'https://other.flatwing.pages.dev', 'https://localhost', 'http://localhost.example.com', 'http://127.0.0.1.example.com',
+    'http://localhost:8788/x',
+  ]) {
+    const e = { ...env(), DB: untouched };
+    await refusal(await from(e, origin), 403, 'This relay answers only for the pages of its own project.');
+    assert.equal(e.calls.length, 0);
+  }
+});
+
 // Only the keys the kit's runtime sends reach Workers AI.
 const CALL = { id: 'call_a', type: 'function', function: { name: 'check_unit', arguments: '{"ref":"12345"}' } };
 const AFTER_A_TOOL = [
@@ -267,10 +298,12 @@ function obliging(broken) {
   };
 }
 
+// The recorder stands where the network is: it sees what the probe really sends.
 async function runProbe(t, e) {
   const sent = [];
   t.mock.method(globalThis, 'fetch', (url, init) => {
     sent.push(new Headers(init?.headers));
+    // No origin is added here: the probe has to send it itself.
     return worker.fetch(new Request(url, init), e);
   });
   const lines = [];
@@ -284,6 +317,8 @@ test('the probe passes all six calls against the Worker and sends no key', LIMIT
   assert.equal(ok, true);
   assert.equal(sent.length, 6);
   assert.ok(sent.every((h) => !h.has('Authorization')));
+  // the three model calls and the wrong model are POSTs, sent as the product page
+  assert.deepEqual(sent.map((h) => h.get('Origin')).filter(Boolean), [PAGE, PAGE, PAGE, PAGE]);
   assert.ok(lines.some((l) => l.includes('200 text/event-stream')));
   assert.ok(lines.some((l) => l.includes('\n  last: data: ')));
 });

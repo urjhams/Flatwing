@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const ORIGIN = 'https://flatwing.pages.dev'; // the relay answers only for its own pages
 const WAIT = 60_000; // no call may take longer
 const TOOL = {
   type: 'function',
@@ -52,7 +53,8 @@ export async function probe(base, log = console.log) {
     let response;
     let raw = '';
     globalThis.fetch = async (url, init) => {
-      response = await real(url, init);
+      // the relay takes a POST only from a page of its own, so the probe says it is one
+      response = await real(url, init?.method === 'POST' ? { ...init, headers: { ...init.headers, Origin: ORIGIN } } : init);
       raw = response.clone().text().catch(() => '');
       return response;
     };

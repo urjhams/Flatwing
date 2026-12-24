@@ -9,12 +9,23 @@ const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // the only model the relay answe
 const MAX_TOKENS = 700; // the relay's own cap on an answer; the browser's is ignored
 const MAX_BYTES = 32_000; // twice the 16,000 characters a site's call may have (SPEC.md section 8)
 const MAX_MESSAGES = 40;
+// The pages that may call the relay from a browser, and this machine for work on them. This stops other websites'
+// pages, not a script that sets the header itself; the daily limits are what holds against that.
+const PAGES = [
+  'https://flatwing.pages.dev',
+  'https://flatwing-spike.pages.dev',
+  'https://lindenhof-2zx.pages.dev',
+  'https://answers-8o0.pages.dev',
+  'https://spree-heat.pages.dev',
+];
+const THIS_MACHINE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const SAY = {
   address: "You have used today's free questions from this connection. The rest of the page works without them. They are back tomorrow, or you can use your own AI key.",
   usedUp: 'The free assistant is used up for today. The rest of the page works without it. It is back tomorrow, or you can use your own AI key.',
   model: 'This relay answers only for the model its sites name.',
   request: 'The relay could not read this request.',
   failed: 'The free assistant did not answer. Try again in a moment.',
+  origin: 'This relay answers only for the pages of its own project.',
   route: 'There is nothing at this address.',
 };
 // Workers AI: 3036, the free daily amount is used up; 3040, no capacity for the moment.
@@ -119,6 +130,8 @@ function openAiStream(stream, onUsed) {
 }
 
 async function chat(request, env, ctx) {
+  const origin = request.headers.get('Origin') ?? '';
+  if (!PAGES.includes(origin) && !THIS_MACHINE.test(origin)) return refuse(403, SAY.origin);
   const read = await bodyText(request);
   if (read === null) return refuse(413, SAY.request);
   let body;

@@ -58,7 +58,7 @@ const usage = (record) => ({ response: '', usage: record });
 const bodyOf = (content) => JSON.stringify({ model: MODEL, messages: [{ role: 'user', content }], stream: true });
 const send = (e, ip, body, ctx) => worker.fetch(new Request('https://relay.example/v1/chat/completions', {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+  headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, Origin: 'https://flatwing.pages.dev' },
   body,
 }), e, ctx);
 const ask = (e, ip = IP, content = 'Hello') => send(e, ip, bodyOf(content));
