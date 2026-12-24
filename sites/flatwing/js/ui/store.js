@@ -172,6 +172,11 @@ const streetLike = ({ street, plz }, typed) => {
   return Boolean(plz || name !== street || OWN_START.test(name) || STREET_WORD.test(name) || (typed && NAME.test(name)));
 };
 
+const noteOf = ({ range, left }) => [
+  range && `You typed ${range.typed}, so I took ${range.first}.`,
+  left && `I left out "${left}", the city's register knows the house only.`,
+].filter(Boolean).join(" ");
+
 export function addText(state, text) {
   const long = text.length > LIMIT;
   const kept = long ? cut(text) : text;
@@ -219,7 +224,7 @@ export function addText(state, text) {
     // A typed district, for found(): a listing's own words are not held against the register.
     ...(at && !listed && district && { district }),
     // What was left out of the typed line, said with the house that is found.
-    ...(at && !listed && tidied.left && { note: `I left out "${tidied.left}", the city's register knows the house only.` }),
+    ...(at && !listed && (tidied.range || tidied.left) && { note: noteOf(tidied) }),
     ...(tidied.floor !== undefined && { fix: { floor: tidied.floor } }),
     facts: cost ? { monthly_eur: { value: cost } } : {},
     open: [GENUINE],

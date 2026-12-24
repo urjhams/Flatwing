@@ -154,3 +154,55 @@ test("a number over 999 is an address the register does not know, not a text wit
   }
   assert.match(addText(createState(), "Baujahr 1995").notice, /^I can't find an address/);
 });
+
+// BH-017
+test("of a range of numbers the first is taken, and the house's line says so", LIMIT, async () => {
+  for (const [text, range] of [["Oranienstraße 12-14", "12-14"], ["Oranienstraße 12 – 14", "12 – 14"], ["12/14 Oranienstraße", "12/14"]]) {
+    const state = await typed(text);
+    assert.equal(added(state).address.label, "Oranienstraße 12, 10999 Kreuzberg", text);
+    assert.equal(state.notice, `Oranienstraße 12, 10999 Kreuzberg: You typed ${range}, so I took 12.`, text);
+  }
+  assert.equal((await typed("Oranienstraße 12-14 Hinterhaus")).notice, "Oranienstraße 12, 10999 Kreuzberg: You typed 12-14, so I took 12. I left out \"Hinterhaus\", the city's register knows the house only.");
+  assert.equal((await typed("Oranienstraße 12")).notice, null);
+  assert.equal(addText(createState(), "Unter den Linden 12-14").flats.at(-1).query, "Unter den Linden 12");
+});
+
+test("with several houses the range is said above the choice, and stays when one is chosen", LIMIT, async () => {
+  const asked = await typed("Berliner Straße 10-12");
+  assert.equal(asked.notice, "You typed 10-12, so I took 10.");
+  assert.equal(choose(asked, asked.choices.matches[0].id).notice, "You typed 10-12, so I took 10.");
+});
+
+/** The running page over the register above, with a document that is only a stand-in. */
+let visits = 0;
+async function visit(t) {
+  const element = () => ({ innerHTML: "", textContent: "", value: "", classList: { add() {}, remove() {} }, focus() {} });
+  const elements = { land: element(), pages: element(), isle: element(), q: element(), go: element() };
+  const listeners = {};
+  const meta = { content: "" };
+  const document = { body: { className: "night land" }, getElementById: (id) => elements[id], querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => register(url) });
+  for (const [name, value] of Object.entries({ document, navigator: {}, fetch })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import(`../js/ui/dom.js?lookup=${++visits}`);
+  const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((done) => setImmediate(done)); };
+  return {
+    ...elements,
+    async add(text) { elements.q.value = text; await listeners.submit({ preventDefault() {} }); await settle(); },
+    async press(dataset) { listeners.click({ target: { closest: () => ({ dataset }) } }); await settle(); },
+  };
+}
+
+// BH-017
+test("on the running page, one press takes the house the page named", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.add("Karl-Marx-Allee 90, Neukölln");
+  assert.equal(page.pages.innerHTML, "", "nothing is opened before the press");
+  assert.match(words(page.land.innerHTML), /not in Neukölln\..*Take Karl-Marx-Allee 90, 10243 Friedrichshain/);
+  await page.press({ action: "retry" });
+  assert.match(page.pages.innerHTML, /data-id="added-2" aria-current="true"/);
+  assert.match(words(page.pages.innerHTML), /Karl-Marx-Allee 90, 10243 Friedrichshain/);
+});

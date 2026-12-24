@@ -226,8 +226,8 @@ export function listedStreet(text) {
 const ENDING = "(?:str\\.|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|gasse)";
 const HOUSE_NUMBER = "\\d{1,4}(?:\\s?[a-z](?![\\p{L}]))?";
 const SECOND = `(?:\\s?[-–/]\\s?${HOUSE_NUMBER})?`;
-const NUMBER_FIRST = new RegExp(`^(${HOUSE_NUMBER})${SECOND},?\\s+([^,\\d]*?${ENDING})(?=\\s*(?:,|$))`, "iu");
-const RANGE_AFTER = new RegExp(`(${ENDING}\\s*${HOUSE_NUMBER})\\s?[-–/]\\s?${HOUSE_NUMBER}(?![\\p{L}\\d])`, "iu");
+const NUMBER_FIRST = new RegExp(`^(${HOUSE_NUMBER})(${SECOND}),?\\s+([^,\\d]*?${ENDING})(?=\\s*(?:,|$))`, "iu");
+const RANGE_AFTER = new RegExp(`((?:${ENDING}|linden|zeile|steig|pfad|markt|park|hof)\\s*)(${HOUSE_NUMBER})(\\s?[-–/]\\s?${HOUSE_NUMBER})(?![\\p{L}\\d])`, "iu");
 // "Oranienstraße Nr. 25" and "Karl-Marx-Allee90".
 const NUMBER_WORD = new RegExp(`(${ENDING}),?\\s*(?:Nr\\.?|Hausnummer)\\s*(?=\\d)`, "iu");
 const GLUED = new RegExp(`(${ENDING})(?=\\d)`, "iu");
@@ -274,18 +274,19 @@ function withoutExtras(line) {
 
 /**
  * One typed line in the order "street number": the number before the street is moved behind it, of a range the first
- * number counts, and a district or a floor after the number is left out. Both are given back beside the line.
+ * number counts, and a district, a floor or a house part after the number is left out. What was left out is given back
+ * beside the line.
  */
 export function typedForm(line) {
-  let floor;
+  let floor, range;
   const spaced = line.replace(NUMBER_WORD, "$1 ").replace(GLUED, "$1 ");
   const ordered = spaced
     .replace(FLOOR_AFTER, (...found) => ((floor = floorOf(found)), ""))
-    .replace(NUMBER_FIRST, "$2 $1")
-    .replace(RANGE_AFTER, "$1");
-  const district = districtSaid(spaced.replace(NUMBER_FIRST, "$2 $1")); // with the floor's words still there
+    .replace(NUMBER_FIRST, (_, first, second, street) => (second && (range = { typed: first + second, first }), `${street} ${first}`))
+    .replace(RANGE_AFTER, (_, street, first, second) => ((range = { typed: first + second, first }), street + first));
+  const district = districtSaid(spaced.replace(NUMBER_FIRST, "$3 $1")); // with the floor's words still there
   const bare = withoutExtras(ordered.replace(DISTRICT_AFTER, "$1"));
-  return { line: bare.line, floor: floor ?? bare.floor, ...(district && { district }), ...(bare.parts.length && { left: bare.parts.join(" ") }) };
+  return { line: bare.line, floor: floor ?? bare.floor, ...(district && { district }), ...(range && { range }), ...(bare.parts.length && { left: bare.parts.join(" ") }) };
 }
 
 /** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */
