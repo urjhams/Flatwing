@@ -13,11 +13,12 @@ export const DOCK_BOX = FREE + box(
   `<button class="go i" id="go" aria-label="Send">${icon("up")}</button>`,
 );
 
-export const FREE_OFFER = `<p>Your question goes to a free AI model.</p><button type="button" class="pill" data-action="free-send">Ask the free assistant</button>`;
+export const FREE_OFFER = `<p>Your question and the facts of the flats on this page go to a free AI model on Cloudflare through Flatwing's relay. Nothing is stored there except a count per day. With your own key they go to that key's provider instead.</p><button type="button" class="pill" data-action="free-send">Ask the free assistant</button>`;
 
 /** The free relay's refusal, as written, and a key field right there, with the marks of the one above (BH-019). */
 export const refusedView = (sentence) => `<p>${esc(sentence)}</p><p>Everything that needs no AI still works.</p>
-<form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><button class="pill" data-agent-check="key-save">Save</button></form>`;
+<form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><button class="pill" data-agent-check="key-save">Save</button></form>
+<p>With your key, your questions and the facts of your flats go to the company the key is from.</p>`;
 
 export function startView(state) {
   const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)}</small></button>`).join("");
@@ -30,7 +31,7 @@ ${state.notice ? `<p role="status">${esc(state.notice)}</p>` : ""}
 ${START_BOX}
 <details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><button class="pill" data-agent-check="key-save">Save</button></form>
-<p>The key stays in this browser tab. Your questions and what this page knows about your flats go to the company the key is from.</p></details>
+<p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except a count per day.</p></details>
 <div class="answers"></div>
 <div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${back} ${again}</div>`;
 }

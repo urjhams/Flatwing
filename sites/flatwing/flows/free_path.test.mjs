@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerHooks } from "node:module";
 import { createState } from "../js/ui/store.js";
-import { DOCK_BOX, START_BOX, startView } from "../js/ui/views/start.js";
+import { DOCK_BOX, FREE_OFFER, START_BOX, refusedView, startView } from "../js/ui/views/start.js";
 
 const RELAY = "https://relay.dimi-missing-moon.workers.dev";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -334,4 +334,19 @@ test("a provider's error on the visitor's own key brings no second key field", {
   const page = await visit(t, { stored: true, refusal: { status: 401, sentence: "Bad key.", responseText: "{}" } });
   await page.ask(QUESTION);
   assert.equal(page.atBox(), "");
+});
+
+// ---- where the text goes ----
+test("where the visitor decides, the page says what goes where, what is kept, and what a key changes", () => {
+  const said = words(FREE_OFFER);
+  for (const must of [/your question/i, /facts of the flats on this page/, /free AI model on Cloudflare/, /Flatwing's relay/, /[Nn]othing is stored there except a count per day/, /your own key.*(that|the) key's provider/]) assert.match(said, must);
+});
+
+test("the line under the own key says where the text goes with a key and without one", () => {
+  const said = words(/<details id="key-line">([^]*?)<[/]details>/.exec(startView(createState()))[1]);
+  for (const must of [/facts of (your|the) flats/, /company the key is from/, /free AI model on Cloudflare/, /Flatwing's relay/, /nothing is stored except a count per day/]) assert.match(said, must);
+});
+
+test("the field at a refusal says where the text goes with that key", () => {
+  assert.match(words(refusedView("Used up.")), /facts of your flats go to the company the key is from/);
 });
