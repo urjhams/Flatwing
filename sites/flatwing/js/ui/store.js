@@ -4,6 +4,7 @@ import { questions, rank, settle } from "../decide.js";
 import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
+import { BERLIN_ONLY } from "../berlin.js";
 import { readInput, readLink, thisFlat } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { day } from "./views/html.js";
@@ -13,6 +14,10 @@ const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
 const NOTHING = "I can't find an address or a listing in that. Paste an address or the whole listing.";
 const NO_ADDRESS = "The city's register does not know this address. Check the street and the number.";
 const OUTSIDE = "That place is outside Berlin. Flatwing only knows Berlin.";
+/** A refusal names what was understood, so that the visitor sees why. */
+const refusal = (read, why) => `I read: ${read}. ${why}`;
+/** A short typed text as one line, else only the part that decided. */
+const readBack = (typed, part) => (typed.length <= 120 ? typed.replace(/\s*\n\s*/g, ", ").replace(/\s+/g, " ").replace(/\.$/, "") : part);
 const CUT = "That text was very long. Only the first 5,000 characters were read.";
 export const OFFLINE = "I can't reach the city's register. It needs a connection.";
 const SOURCE = { "district heating": "district", "own gas boiler": "gas" };
@@ -147,6 +152,7 @@ export function addText(state, text) {
 
   const listed = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
   const at = place.address && streetLike(place.address, kind === "text" && !listed) ? place.address : undefined;
+  if (place.elsewhere) return show(state, { notice: refusal(readBack(typed, place.elsewhere), BERLIN_ONLY) });
   if (place.outside && !at) return show(state, { notice: OUTSIDE });
   if (!at && !listed && !place.coords) {
     const link = kind === "listing" || kind === "map" || kind === "unknown";

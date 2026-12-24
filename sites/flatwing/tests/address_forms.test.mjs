@@ -1,7 +1,14 @@
 // The ways visitors write an address: the register is asked in its own spelling, and a refusal says what was read.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findAddress, parseAddress } from "../js/berlin.js";
+import { findAddress, lookupAddress, parseAddress } from "../js/berlin.js";
+import { addText, createState } from "../js/ui/store.js";
+
+/** What the page does with a typed text: the new flat, if one was added, and the sentence it shows. */
+const typed = (text) => {
+  const state = addText(createState(), text);
+  return { flat: state.flats[3], notice: state.notice };
+};
 
 const house = (str_name, hnr, plz) => ({ properties: { adressid: str_name + hnr, str_name, hnr, plz, ort_name: "Sample district", plr_nr: "01200625" }, geometry: { coordinates: [1, 2] } });
 const HOUSES = [house("Karl-Marx-Straße", 90, "12043"), house("Karl-Marx-Allee", 90, "10243"), house("Frankfurter Allee", 5, "10247"), house("Turmstraße", 21, "10559"), house("Schloßstraße", 7, "12163"), house("Berliner Straße", 3, "13189"), house("Berliner Neue Straße", 3, "13189"), house("Marienplatz", 1, "12207")];
@@ -39,4 +46,45 @@ test("asking loosely never takes another street", async () => {
 
 test("a house number stuck to Str. is read", () => {
   assert.deepEqual(parseAddress("Turmstr.21, 10559 Berlin"), { street: "Turmstraße", number: 21, suffix: null, plz: "10559" });
+});
+
+const BERLIN_ONLY = /^I read: .+\. Flatwing knows Berlin only for now\.$/;
+
+// BH-017
+test("an address in another city is refused before any lookup, and the refusal says what was read", async () => {
+  for (const text of ["Marienplatz 1, 80331 München", "Marienplatz 1\n80331 München", "Marienplatz 1 80331 München", "Marienplatz 1, München", "Hauptstr. 5, 14467 Potsdam", "Am Markt 2, 12529 Schönefeld", "80331 München", "Marienplatz 1, 80331"]) {
+    const get = register();
+    assert.deepEqual(await findAddress(text, get), [], text);
+    assert.match((await lookupAddress(text, get)).reason, BERLIN_ONLY, text);
+    assert.deepEqual(get.asked, [], text);
+    const { flat, notice } = typed(text);
+    assert.equal(flat, undefined, text);
+    assert.match(notice, BERLIN_ONLY, text);
+  }
+  assert.equal(typed("Marienplatz 1, 80331 München").notice, "I read: Marienplatz 1, 80331 München. Flatwing knows Berlin only for now.");
+});
+
+test("a Berlin postcode with Berlin, a district or nothing after it is not refused", () => {
+  for (const text of ["Turmstr. 21, 10559 Berlin", "Turmstr. 21, 10559 Berlin-Moabit", "Turmstr. 21, 10559 Moabit", "Turmstr. 21 10559 berlin", "Turmstr. 21, 10559", "Turmstr. 21, 10559 Berlin, Deutschland", "Turmstr. 21, D-10559 Berlin"]) {
+    assert.equal(typed(text).notice, null, text);
+    assert.ok(typed(text).flat, text);
+  }
+});
+
+const listing = (...address) => ["Schöne Wohnung", ...address, "Kaltmiete: 700 €", "Wohnfläche: 60 m²", "Zimmer: 2"].join("\n");
+
+test("a pasted listing of a flat in another city is not placed in Berlin", () => {
+  for (const lines of [["Marienplatz 1", "80331 München"], ["Marienplatz 1, 80331 München"], ["Hauptstr. 5, 14467 Potsdam"]]) {
+    const { flat, notice } = typed(listing(...lines));
+    assert.equal(flat, undefined, lines.join("/"));
+    assert.match(notice, BERLIN_ONLY, lines.join("/"));
+  }
+});
+
+test("a company's address in another city does not refuse a Berlin listing", () => {
+  for (const lines of [["Turmstr. 21, 10559 Berlin", "Sample Wohnen AG", "Am Markt 2, 44803 Bochum"], ["10559 Berlin", "Sample Wohnen AG", "Am Markt 2", "44803 Bochum"]]) {
+    const { flat, notice } = typed(listing(...lines));
+    assert.ok(flat, lines.join("/"));
+    assert.equal(notice?.includes("Berlin only") ?? false, false, lines.join("/"));
+  }
 });

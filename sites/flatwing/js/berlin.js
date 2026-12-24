@@ -32,10 +32,34 @@ const figure = async (source, date, read, nothing = NOTHING) => {
   }
 };
 
+export const DISTRICTS = "Adlershof,Alt-Hohenschönhausen,Alt-Treptow,Altglienicke,Baumschulenweg,Biesdorf,Blankenburg,Blankenfelde,Bohnsdorf,Borsigwalde,Britz,Buch,Buckow,Charlottenburg,Charlottenburg-Nord,Dahlem,Falkenberg,Falkenhagener Feld,Fennpfuhl,Französisch Buchholz,Friedenau,Friedrichsfelde,Friedrichshagen,Friedrichshain,Frohnau,Gatow,Gesundbrunnen,Gropiusstadt,Grünau,Grunewald,Hakenfelde,Halensee,Hansaviertel,Haselhorst,Heiligensee,Heinersdorf,Hellersdorf,Hermsdorf,Johannisthal,Karlshorst,Karow,Kaulsdorf,Kladow,Konradshöhe,Köpenick,Kreuzberg,Lankwitz,Lichtenberg,Lichtenrade,Lichterfelde,Lübars,Mahlsdorf,Malchow,Mariendorf,Marienfelde,Märkisches Viertel,Marzahn,Mitte,Moabit,Müggelheim,Neu-Hohenschönhausen,Neukölln,Niederschöneweide,Niederschönhausen,Nikolassee,Oberschöneweide,Pankow,Plänterwald,Prenzlauer Berg,Rahnsdorf,Reinickendorf,Rosenthal,Rudow,Rummelsburg,Schmargendorf,Schmöckwitz,Schlachtensee,Schöneberg,Siemensstadt,Spandau,Staaken,Steglitz,Tegel,Tempelhof,Tiergarten,Waidmannslust,Wannsee,Wartenberg,Wedding,Weißensee,Westend,Wilhelmsruh,Wilhelmstadt,Wilmersdorf,Wittenau,Zehlendorf".split(",");
+
+// A five-digit postcode where an address has one: at the start, after a comma or after the house number.
+const PLACED = /(?:^|[,\n]|\d\s?[a-z]?(?=\s))[ \t]*(?:D-)?(\d{5})(?![\d.,])(?:[ \t]+(\p{L}[^,\n(]*))?(?=[ \t]*(?:$|[,\n(]))/gimu;
+const NOT_A_PLACE = /^(?:€|eur|m²|qm|kwh)/i;
+// Without a postcode only a large city named last says that it is not Berlin.
+const OTHER_CITY = /,\s*(?:Hamburg|München|Köln|Frankfurt(?: am Main)?|Stuttgart|Düsseldorf|Leipzig|Dresden|Hannover|Nürnberg|Bremen|Potsdam)\s*$/i;
+const BERLIN_WORDS = ["berlin", "bln", "deutschland", "germany", ...DISTRICTS.map((d) => d.toLowerCase())];
+export const BERLIN_ONLY = "Flatwing knows Berlin only for now.";
+
+/**
+ * The postcode and town, or the city, of an address that is not in Berlin, else null. Berlin's postcodes run from
+ * 10115 to 14199 (no source for this range is in the repository). Some towns next to Berlin have numbers inside it,
+ * so the word after the number counts too.
+ */
+export function elsewhere(text) {
+  for (const [, plz, town = ""] of text.matchAll(PLACED)) {
+    if (NOT_A_PLACE.test(town)) continue;
+    const berlin = !town || BERLIN_WORDS.some((word) => town.toLowerCase().startsWith(word));
+    if (+plz < 10115 || +plz > 14199 || !berlin) return `${plz} ${town}`.trim();
+  }
+  return OTHER_CITY.exec(text)?.[0].replace(/^,\s*/, "").trim() ?? null;
+}
+
 /** Read "Turmstr. 21, 10559 Berlin" as {street, number, suffix, plz}, or null. */
 export function parseAddress(text) {
   const plz = /\b(1[0-4]\d{3})\b/.exec(text)?.[1] || null;
-  const line = text.trim().replace(/(str\.)(?=\d)/gi, "$1 ").replace(/[,\s]*\b1[0-4]\d{3}\b.*$/s, "").replace(/[,\s]+Berlin\s*$/i, "");
+  const line = text.trim().replace(/(str\.)(?=\d)/gi, "$1 ").replace(/[,\s]*\b(?:D-)?1[0-4]\d{3}\b.*$/s, "").replace(/[,\s]+Berlin\s*$/i, "");
   const m = /^(\p{L}.*?)\s+(\d{1,4})\s?([a-zA-Z])?$/su.exec(line);
   if (!m) return null;
   const street = m[1].replace(/(s)tr\.?$/iu, "$1traße").replace(/(s)tr\.(?=\s)/iu, "$1traße").replace(/(s)trasse/iu, "$1traße").replace(/\s+/g, " ").trim();
@@ -69,7 +93,7 @@ const describe = ({ properties: p, geometry }) => ({
 
 /** The addresses in the city's register that match. Two or more means the page must ask which one. */
 export async function findAddress(text, get) {
-  const a = typedAddress(text);
+  const a = !(text.length <= SHORT && elsewhere(text)) && typedAddress(text);
   if (!a) return [];
   const ask = limited(get);
   const rows = async (name) => {
@@ -98,6 +122,7 @@ const UNREAD = "The city's address register could not be read. Try again later."
  * { matches, reason?, plz?, district?, open? }. `cache`, if given, has get(key) and set(key, text), like a Map.
  */
 export async function lookupAddress(text, get, cache) {
+  if (text.length <= SHORT && elsewhere(text)) return { matches: [], reason: `I read: ${text.replace(/\s*\n\s*/g, ", ").trim()}. ${BERLIN_ONLY}` };
   const address = typedAddress(text);
   const plz = !address && text.length <= SHORT && POSTCODE.exec(text)?.[1];
   if (!plz && !address) return { matches: [], reason: "This is not an address. Type a street with a house number, or a postcode." };
