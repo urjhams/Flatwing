@@ -175,7 +175,7 @@ test("the All flats control stays in view when a later flat is chosen, and has a
   const page = await visit(t);
   await page.click("open", "marzahn");
   const all = buttons(page.html()).find((b) => b.data.action === "list" && b.attrs.includes('class="all"'));
-  assert.equal(all.text, "All");
+  assert.match(css, /\.tabs \.all::after\{content:"All"\}/, "the word beside the sign");
   assert.match(all.attrs, /aria-label="All flats"/);
   assert.match(css, /\.tabs \.all\{[^}]*position:sticky;left:16px/);
   assert.match(css, /\.tabs button\{scroll-margin-left:/, "an opened tab is not brought in under it");

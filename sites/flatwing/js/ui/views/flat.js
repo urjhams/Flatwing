@@ -9,7 +9,7 @@ import { SAMPLES_NOTE } from "./signs.js";
 
 const GRID = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>`;
 
-export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><button class="all" data-action="list" aria-label="All flats" aria-current="${state.at === "list"}">${GRID}<span>All</span></button>${ranking(state).map((r, i) => {
+export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><button class="all" data-action="list" aria-label="All flats" aria-current="${state.at === "list"}">${GRID}</button>${ranking(state).map((r, i) => {
   const flat = state.flats.find((f) => f.id === r.id);
   return `<button data-action="open" data-id="${flat.id}" aria-current="${flat.id === state.at}"><i>${r.out ? "-" : i + 1}</i>${esc(flat.name)}</button>`;
 }).join("")}</nav>`;

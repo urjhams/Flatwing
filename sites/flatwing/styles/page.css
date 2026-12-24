@@ -147,6 +147,6 @@ body.night .page>.tabs{--sheet:#111938}
 /* a Kita or the school with its line under the name; the rank under a safety bar */
 .near small{display:block;font-size:14px;color:var(--ink2)}.saf .b small{grid-column:1/3;font-size:14px;color:var(--ink2)}
 /* "All flats" stays where it is while the tabs of later flats scroll, and says its name */
-.tabs .all{position:sticky;left:16px;z-index:1;width:auto;padding:0 14px 0 12px;background:linear-gradient(var(--fill),var(--fill)),var(--sheet);box-shadow:0 0 0 4px var(--sheet)}.tabs button{scroll-margin-left:96px}
+.tabs .all{position:sticky;left:16px;z-index:1;width:auto;padding:0 14px 0 12px;background:linear-gradient(var(--fill),var(--fill)),var(--sheet);box-shadow:0 0 0 4px var(--sheet)}.tabs .all::after{content:"All"}.tabs button{scroll-margin-left:96px}
 /* the panel of one question for all flats takes the whole height of a phone, as in the prototype (reference 12_ask_all) */
 @media(max-width:859px){body.work #sheet:has(#asked){height:calc(100dvh - env(safe-area-inset-top,0px) - 66px)}}
