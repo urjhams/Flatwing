@@ -147,3 +147,25 @@ test("only a flat that is asked at a site in this press flies: the others keep a
     assert.match(rows[id].text, /A message to copy is ready below\./);
   }
 });
+
+const map = async (t, geometry) => {
+  const page = await visit(t, { buildings: [{ geometry, properties: { aog: 5 } }] });
+  await page.submit("Turmstr. 21, 10559 Berlin");
+  return page.get("sky").innerHTML;
+};
+const RING = [[388992, 5819995], [389008, 5819995], [389008, 5820005], [388992, 5820005], [388992, 5819995]];
+
+// BH-024
+test("the flat map's caption and source stand under the map as text of at least 14 px, not over the drawing", LIMIT, async (t) => {
+  const html = await map(t, { type: "Polygon", coordinates: [RING] });
+  assert.doesNotMatch(html, /<text\b/);
+  const [, under] = /<\/svg>\s*<figcaption>([\s\S]*)<\/figcaption>/.exec(html) ?? [];
+  assert.match(words(under ?? ""), /^Turmstraße 21 Only this house is in the data: no neighbours, no streets\. Berlin city register of buildings \(ALKIS\)$/);
+  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+  const sizes = [...css.matchAll(/#sky figcaption[^{]*\{[^}]*\}/g)].flatMap(([rule]) => [...rule.matchAll(/font-size:([\d.]+)px/g)].map((m) => +m[1]));
+  assert.ok(sizes.length && sizes.every((size) => size >= 14), `${sizes}`);
+  // The map gives the caption its room: on a phone both stand above the sheet, on a wide screen beside the panel.
+  assert.match(css, /#sky figure\{display:flex;flex-direction:column;[^}]*height:46dvh;padding-top:64px\}/);
+  assert.match(css, /#sky figure svg\{[^}]*flex:1;min-height:0/);
+  assert.match(css, /@media\(min-width:860px\)\{#sky figure\{[^}]*position:absolute;[^}]*left:450px/);
+});

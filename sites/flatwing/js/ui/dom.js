@@ -182,9 +182,9 @@ globalThis.addEventListener?.("resize", tellSheet);
 // houses around it. An added address has only its own outline. Without either, a quiet drawing.
 const points = (ring) => ring.map(([east, north]) => `${+east.toFixed(1)},${+(0 - north).toFixed(1)}`).join(" ");
 const shape = (kind, fill, ring) => `<polygon class="${kind}" fill="${fill}" points="${points(ring)}"/>`;
-const caption = (y, size, text) => `<text x="0" y="${y}" font-size="${size}" text-anchor="middle" fill="currentColor">${esc(text)}</text>`;
-const mapSvg = (name, reach, shapes, lines) => `<svg viewBox="${-reach} ${-reach} ${2 * reach} ${2 * reach}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of ${esc(name)}, north is up, the house is marked">
-${shapes}${lines.map((line, i) => caption(reach * (0.66 + i * 0.1), reach * (i ? 0.066 : 0.08), line)).join("")}</svg>`;
+// The caption and its source stand under the drawing as page text: inside it they shrank with it and lay over houses.
+const mapSvg = (name, reach, shapes, [title, ...source]) => `<figure><svg viewBox="${-reach} ${-reach} ${2 * reach} ${2 * reach}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of ${esc(name)}, north is up, the house is marked">
+${shapes}</svg><figcaption><b>${esc(title)}</b>${source.map((line) => `<span>${esc(line)}</span>`).join("")}</figcaption></figure>`;
 
 // The shapes of the sample houses come from the world's files, which need no WebGL. They are not waited for.
 let houses = null;

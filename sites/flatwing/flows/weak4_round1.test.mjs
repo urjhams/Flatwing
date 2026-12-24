@@ -201,7 +201,7 @@ test("on a wide screen the flat map fills the area beside the panel", () => {
   const wide = /@media\(min-width:860px\)\{#sky svg\{([^}]*)\}/.exec(css)?.[1] ?? "";
   assert.match(css, /#sky svg\{display:block;width:100%;height:46dvh;padding-top:64px\}/, "on a phone the map stands under the top bar, not behind it");
   for (const part of [/padding-top:0/, /position:absolute/, /left:450px/, /width:calc\(100% - 470px\)/, /height:calc\(100% - 104px\)/]) assert.match(wide, part);
-  assert.match(css, /#sky text\{transform:scale\([^)]*\);transform-box:fill-box;transform-origin:center\}/, "the captions do not grow with it");
+  assert.doesNotMatch(css, /#sky text/, "the captions are page text under the map, so they do not grow with it");
 });
 
 // BH-024
