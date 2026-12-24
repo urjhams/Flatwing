@@ -62,3 +62,18 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân, 24 December 2026: on his iPad the page showed a panel for a moment and went back, and his text was gone; he started the plan whose step 2 says this
 - Commit: 3e4285c
 - Status: active
+
+## D-013 · 2026-12-25 · The assistant's answer opens as a panel where the tiles open, on the screen where the question was asked: the question is the title, the answer and its source under it, older ones fold under 'Earlier questions'. The start shows nothing of the conversation; a question typed on the start opens All flats with the answer there. A consent card that waits counts as 'Do not send' when the visitor leaves the screen.
+- Why: Quân, 25 December 2026: after a question on a flat the chat bubbles stood under the address box of the start; he chose option A of the design round (https://flatwing-spike.pages.dev/ux/)
+- Commit: f114042
+- Status: active
+
+## D-014 · 2026-12-25 · The three sample flats are listed only while the visitor has no flat of his own. When he adds one they leave the tabs, the ranking and 'Ask all', with one plain line and 'Show the samples' to bring them back. With one flat the list says it is the first flat and offers to add another. Demo steps DS-07 and DS-08 in live-demo.md change with this (Quân's file): DS-08 moves before DS-07, and DS-07 shows the samples stepping aside.
+- Why: Quân, 25 December 2026: 'for the sample flats, shouldn't add them into the compare list'; an address-only flat ranked first above the three samples. He chose rule 1 of the design round, to try
+- Commit: f114042
+- Status: active
+
+## D-015 · 2026-12-25 · On a flat that has only an address, an owner question (pets, really on offer, bedroom side) answers in three parts: no data for this flat, one line that holds in general and is labelled as general and not about this flat, and 'Add the listing text' as the next step. No message to copy is offered until there is a listing. This is the one place where the page says something general about tenancy law; SPEC section 11 otherwise excludes rent-law advice.
+- Why: Quân, 25 December 2026: a message to copy makes no sense with only an address; he wants a plain 'no data' and what holds in general, to try first and refine after
+- Commit: f114042
+- Status: active
