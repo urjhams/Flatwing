@@ -95,6 +95,7 @@ const dayAt = (e, neurons) => e.DB.prepare('INSERT INTO hits (day, who, n, neuro
 
 const clock = (t) => t.mock.timers.enable({ apis: ['Date'], now: NOW });
 
+// BH-019
 test('the 61st call of a day from one address is 429 and does not reach Workers AI', LIMIT, async (t) => {
   clock(t);
   const e = cheap();
@@ -157,6 +158,7 @@ test('a database that fails or is missing refuses the call and nothing reaches W
   }
 });
 
+// BH-019
 test('Workers AI error 3036, the daily allocation, gives the used-up sentence', LIMIT, async () => {
   for (const message of [
     '3036: You have used up your daily free allocation of 10,000 neurons.',
@@ -191,6 +193,7 @@ test('the worst case of a call of 32,000 bytes is 315 neurons, of 16,000 bytes 1
   assert.equal(dayRow(e).neurons, 315);
 });
 
+// BH-019
 test('call 241 of a day, each from another address, is 429 and does not reach Workers AI; the next day passes', LIMIT, async (t) => {
   clock(t);
   const e = env(d1(), undefined, [usage({ neurons: 1 })]);
@@ -205,6 +208,7 @@ test('call 241 of a day, each from another address, is 429 and does not reach Wo
   assert.equal(e.DB.rows('hits').filter((r) => r.day !== '2026-12-25').length, 0, 'old days are gone');
 });
 
+// BH-019
 test('reservations never pass 9,000 neurons a day; a refused call adds nothing; the next day starts at zero', LIMIT, async (t) => {
   clock(t);
   const e = env(); // no usage: every reservation stays
@@ -392,6 +396,7 @@ test('a database that fails only at the reservation of the whole day refuses the
   assert.equal(addressRows(e)[0].neurons, 0, 'nothing stays reserved for a call that was not made');
 });
 
+// BH-019
 test('one address cannot reserve more than 900 neurons, with calls that fail, abort or report nothing', LIMIT, async (t) => {
   clock(t);
   assert.equal(ADDRESS_NEURONS, 900);
