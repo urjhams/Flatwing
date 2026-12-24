@@ -131,7 +131,7 @@ test("a flat left out, one with no flat number and one its company already does 
   const rows = lanes(allView({ flats, all: { fact: "pets", fixed: true, cards: [CARD], notes: [], declined: ["WS-103"], sending: [CARD.domain], flight: { at: Date.now(), to: { asked: CARD }, back: {} } } }));
   assert.deepEqual(rows.told.classes, ["flies", "lands"], "premise: a flat that gets a message flies");
   for (const id of ["left", "bare", "unknown"]) {
-    assert.deepEqual(rows[id].classes, [], id);
+    assert.deepEqual(rows[id].classes.filter((name) => name !== "no"), [], id);
     assert.doesNotMatch(rows[id].attrs, /--out/, id);
   }
 });

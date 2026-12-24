@@ -164,10 +164,10 @@ test("a new question asked while one is on its way keeps its own cards when the 
   await page.press("Ask all three");
   await press(page, { action: "all", id: "side" });
   const before = page.html();
-  assert.match(before, /Flats WS-101, WS-102: Does the bedroom face/, "premise: the new card");
+  assert.match(words(before), /Flats WS-101, WS-102: Does the bedroom face/, "premise: the new card");
   release();
   await soon();
-  assert.match(page.html(), /Flats WS-101, WS-102: Does the bedroom face/);
+  assert.match(page.shown(), /Flats WS-101, WS-102: Does the bedroom face/);
   assert.deepEqual(amber(page.html()), ["Ask all three"]);
 });
 
