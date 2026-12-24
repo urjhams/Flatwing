@@ -2,10 +2,11 @@
 // the open page. A refusal is { ok: false, reason } and changes no
 // answer. It changes nothing at all, except that a reply with a warning is kept and marked.
 import { askAll } from "../js/ask_all.js";
-import { DEMANDS } from "../js/decide.js";
+import { DEMANDS, utility } from "../js/decide.js";
 import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
-import { addText, checkFlat, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { SOURCES } from "../js/flats.js";
+import { addText, checkFlat, goesLast, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { ADDRESS_FACTS } from "./address_facts.js";
 import { page } from "./page_link.js";
 
@@ -24,22 +25,71 @@ const messageFor = (flat, question) => write_message({ ref: messageNumber(flat) 
 // The version changes whenever the page's state does.
 let seen = null, version = 0;
 
+// The city figures of get_comparison: [name, fact of the page, unit]. One is given when a demand that uses it matters.
+const CITY = [
+  ["commute", "commute_min", " min"], ["street_robbery", "street_robbery", " per 100,000 residents"],
+  ["break_ins", "break_ins", " per 100,000 residents"], ["bike_theft", "bike_theft", " per 100,000 residents"],
+  ["kitas_500m", "kitas_500m", ""], ["school_m", "school_m", " m"], ["supermarket_m", "supermarket_m", " m"],
+];
+const OPEN = { genuine: "really on offer?", side: "bedroom side" };
+const dated = ({ source, date }) => `${source}, ${date ?? "date not known"}`;
+
+/** Night noise, sun and what else the visitor weighs. A sample keeps its two walls in flats.js, an added flat in city. */
+function figuresOf(flat, needed, add) {
+  const { info, city, facts } = flat;
+  const noise = info?.night ? { value: { quiet: info.night[0], loud: info.night[1] }, ...SOURCES.night } : city?.noise;
+  if (noise?.value) {
+    const bedroom = facts.night_db ? `, bedroom ${facts.night_db.value} dB` : "";
+    add("night_noise", `${noise.value.quiet} to ${noise.value.loud} dB${bedroom}`, noise);
+  }
+  if (info?.sun && needed.has("sun_h")) add("sun", `${info.sun[0]} to ${info.sun[1]} h`, SOURCES.sun);
+  for (const [name, fact, unit] of CITY) if (needed.has(fact) && facts[fact]) add(name, `${facts[fact].value}${unit}`, facts[fact]);
+}
+
+/** Why the flat is ruled out or goes last, or nothing. */
+function ruledOut(flat) {
+  if (goesLast(flat)) return `${flat.company.name} says it is not theirs`;
+  if (flat.facts.genuine?.value === false) return "not on offer";
+  return flat.facts.heating?.value === false ? "the building is not heated" : undefined;
+}
+
+/** What decided the flat's place: the demands it meets and fails (as decide.js scores them), what is open, the signs. */
+function placeOf(flat, wants) {
+  const meets = [], fails = [];
+  for (const [key, { label, parts }] of Object.entries(DEMANDS)) {
+    const scores = wants[key] ? parts.filter((p) => flat.facts[p.fact]).map((p) => utility(p, flat.facts[p.fact].value)) : [];
+    const score = scores.reduce((a, b) => a + b, 0) / scores.length; // NaN without a figure: neither list
+    if (score >= 2 / 3) meets.push(label);
+    if (score <= 1 / 3) fails.push(label);
+  }
+  return { ruled_out: ruledOut(flat), meets, fails, open: flat.open.map((q) => OPEN[q.id] ?? q.id), signs: checkFlat(flat)?.signs.map((s) => s.check) };
+}
+
 function comparison() {
   const state = page.get();
   if (state !== seen) [seen, version] = [state, version + 1];
-  const sources = new Map();
-  for (const flat of state.flats) {
-    for (const { source, date } of Object.values(flat.facts)) if (source) sources.set(source, { source, date: date ?? null });
-  }
+  const needed = new Set(Object.entries(state.wants).flatMap(([key, weight]) => (weight ? DEMANDS[key].parts.map((p) => p.fact) : [])));
+  // Each source stands once, by the figure's name. A flat whose source differs carries its own.
+  const sources = {};
+  const rows = ranking(state).map((r) => {
+    const flat = flatOf(r.id);
+    const figures = {};
+    figuresOf(flat, needed, (name, value, from) => {
+      if (!from.source) return void (figures[name] = value);
+      sources[name] ??= dated(from);
+      figures[name] = sources[name] === dated(from) ? value : `${value} (${dated(from)})`;
+    });
+    const month = flat.facts.monthly_eur;
+    if (month?.source) sources.monthly_eur ??= dated(month);
+    return { id: flat.id, name: flat.name, out: Boolean(r.out), monthly_eur: month?.value ?? null, ...placeOf(flat, state.wants), figures };
+  });
   return {
     ok: true,
     demands: state.wants,
-    ranking: ranking(state).map((r) => {
-      const { id, name, facts } = flatOf(r.id);
-      return { id, name, out: Boolean(r.out), monthly_eur: facts.monthly_eur?.value ?? null };
-    }),
+    order: "Best first by the demands that matter. What is open counts in the middle. Ruled out is last.",
+    ranking: rows,
     questions: openQuestions(state),
-    sources: [...sources.values()],
+    sources,
     version,
   };
 }
