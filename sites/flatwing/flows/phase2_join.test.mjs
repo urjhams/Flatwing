@@ -1,0 +1,134 @@
+// Where the three parts of the second phase meet: the sun reads the houses out to 300 m and feeds the ranking, the moon has
+// one source of truth, a typed floor glows in the 3D, and an added flat with a plan is walked into like a sample.
+//
+// The page, the register and the 3D are stand-ins: no browser and no network.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { page as link } from "../agents/page_link.js";
+import { registerActions } from "../agents/site-actions.js";
+import { sunHours, sunOf } from "../js/sun.js";
+import { catchUp, takePlan, turnPlan } from "../js/ui/plan.js";
+import { addText, createState, found, learned, openPanel, ranking, siteSaid, undo } from "../js/ui/store.js";
+import { flatView } from "../js/ui/views/flat.js";
+import { createBridge } from "../js/ui/world_bridge.js";
+import { buildingsAt, ringFigure } from "../js/world/near.js";
+import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
+import { registerOf, within } from "../js/world/tests/answers.mjs";
+
+const LIMIT = { timeout: 20_000 };
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+const soon = async (turns = 20) => { for (let i = 0; i < turns; i++) await new Promise((done) => setImmediate(done)); };
+async function until(what, says) { for (const end = Date.now() + 5000; !what(); ) { assert.ok(Date.now() < end, says); await new Promise((done) => setTimeout(done, 5)); } }
+
+const AT = [392000, 5820000];
+const box = (x, y, w, d) => [[x - w / 2, y - d / 2], [x + w / 2, y - d / 2], [x + w / 2, y + d / 2], [x - w / 2, y + d / 2], [x - w / 2, y - d / 2]].map(([e, n]) => [AT[0] + e, AT[1] + n]);
+const record = (outline, aog) => ({ geometry: { type: "Polygon", coordinates: [outline] }, properties: { aog, bezgfk: "Wohnhaus" } });
+const OWN = box(0, 4, 10, 10); // the address is at its south wall, so that is the street side
+const TOWER = box(0, -200, 40, 20); // 190 to 210 m to the south
+const TOWN = { features: [record(OWN, 5), record(box(30, 4, 10, 10), 5), record(TOWER, 70)] };
+const MATCH = { id: "a1", label: "Turmstraße 21, 10559 Mitte", at: AT, lonLat: [13.3, 52.5], area: "011001" };
+
+const tile = (html, id) => words(new RegExp(`<button class="tile[^"]*" data-action="panel" data-id="${id}"[^>]*>([\\s\\S]*?)</button>`).exec(html)[1].replace(/<svg[^]*?<\/svg>/, ""));
+const panel = (html) => words(html.slice(html.indexOf('<div class="pan">'), html.indexOf("<h3>What the city knows")));
+
+/* The sun sees the houses out to 300 m */
+
+// BH-003
+test("the ring is a city figure: its houses, none for a ground from somewhere else, and a reason when it did not come", LIMIT, async () => {
+  const house = await within(buildingsAt(AT, registerOf(TOWN).get)), ring = await within(ringFigure(house));
+  assert.deepEqual([house.value.ground.around.length, ring.value.map((b) => b.floors), ring.date], [1, [70], house.date], "the tower is only in the ring");
+  assert.deepEqual((await within(ringFigure({ value: null, source: "x" }))).value, []);
+  const half = registerOf(TOWN), cut = await within(buildingsAt(AT, (url) => (url.includes("NOT") ? Promise.reject(new Error("503")) : half.get(url))));
+  const failed = await within(ringFigure(cut));
+  assert.equal(failed.value, null);
+  assert.match(failed.reason, /houses 150 to 300 m away could not be read/);
+});
+
+// BH-003, BH-004
+test("the sun waits for the ring, and a tall house 200 m to the south takes hours from it", LIMIT, async () => {
+  const house = await within(buildingsAt(AT, registerOf(TOWN).get)), ring = await within(ringFigure(house)), near = sunHours(house.value.ground).street;
+  assert.equal(sunOf({ city: {}, asking: true }), undefined);
+  assert.equal(sunOf({ city: { house }, asking: true }), undefined, "no figure from the nearest houses alone");
+  const sun = sunOf({ city: { house, ring }, asking: true });
+  assert.ok(near - sun.value.street >= 0.5, `${near} h without the tower, ${sun.value.street} h with it`);
+  assert.equal(sunOf({ city: { house, ring }, asking: false }), sun, "worked out once");
+  const none = sunOf({ city: { house, ring: { value: null, reason: "gone" } }, asking: false });
+  assert.deepEqual([none.value, none.reason], [null, "gone"]);
+});
+
+// The 3D of the running page only writes down what it is asked. Its night is told as the real one tells it.
+registerHooks({
+  resolve: (specifier, context, next) => (specifier === "../world/index.js" && context.parentURL.includes("/world_bridge.js")
+    ? { url: `data:text/javascript,${encodeURIComponent("export const mountWorld = (_, options) => globalThis.joinWorld(options);")}`, shortCircuit: true }
+    : next(specifier, context)),
+});
+const POINT = { geometry: { type: "Point", coordinates: AT }, properties: { adressid: "a1", str_name: "Turmstraße", hnr: 21, plz: "10559", ort_name: "Mitte", plr_nr: "01100101" } };
+
+let visits = 0;
+/** ring: what the request for the ring waits for. world: the 3D, or null as in a browser without WebGL. */
+async function visit(t, { ring = () => {}, world = null } = {}) {
+  const drawn = [], made = {}, listeners = {}, register = registerOf(TOWN);
+  globalThis.joinWorld = () => null;
+  if (world) globalThis.joinWorld = world;
+  const element = () => ({ innerHTML: "", textContent: "", value: "", style: {}, classList: { add() {}, remove() {} }, focus() {}, setAttribute() {}, querySelector: () => null });
+  const get = (id) => (made[id] ||= element());
+  get("c").hidden = true;
+  Object.defineProperty(get("pages"), "innerHTML", { get: () => drawn.at(-1) ?? "", set: (html) => drawn.push(html) });
+  const document = { body: { className: "", appendChild() {} }, activeElement: null, getElementById: get, querySelector: () => ({ content: "" }), createElement: element, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("propertyName=geom,aog,bezgfk")) {
+      if (u.includes("NOT")) await ring();
+      const answer = await register.get(u);
+      return { ok: true, status: 200, json: async () => answer };
+    }
+    return { ok: true, status: 200, json: async () => ({ features: u.includes("adressen_berlin") ? [POINT] : [], journeys: [], areas: {}, berlin: {}, groups: [], shops: [] }) };
+  };
+  for (const [name, value] of Object.entries({ document, fetch })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import(`../js/ui/dom.js?join=${++visits}`);
+  await soon();
+  const flat = () => link.get().flats.find((f) => f.id === "added-1");
+  return {
+    drawn, flat, html: () => drawn.at(-1),
+    press: async (action, id) => { listeners.click({ target: { closest: (selector) => (selector === "[data-action]" ? { dataset: { action, id } } : null) } }); await soon(3); },
+    async add() {
+      get("q").value = "Turmstraße 21, 10559 Berlin";
+      listeners.submit({ target: {}, preventDefault() {} });
+      await until(() => flat()?.city?.house, "the register answered");
+      await soon();
+    },
+  };
+}
+
+// BH-003, BH-004
+test("in the running page the sun is being worked out until the ring is there, then one figure comes and stays", LIMIT, async (t) => {
+  let free;
+  const gate = new Promise((done) => (free = done));
+  const page = await visit(t, { ring: () => gate });
+  await page.add();
+  assert.equal(tile(page.html(), "sun"), "looking it up street side");
+  await page.press("panel", "sun");
+  assert.match(panel(page.html()), /The sun is being worked out: the houses up to 300 m away are still being read\./);
+  free();
+  await until(() => !page.flat().asking, "the ring arrived");
+  await soon();
+  const right = sunHours({ ...page.flat().city.house.value.ground, around: [...page.flat().city.house.value.ground.around, { outline: TOWER, floors: 70 }] }).street;
+  assert.equal(tile(page.html(), "sun"), `${right} h street side`);
+  const shown = new Set(page.drawn.filter((html) => html.includes('data-id="sun"')).map((html) => tile(html, "sun")).filter((text) => /\d h/.test(text)));
+  assert.deepEqual([...shown], [`${right} h street side`], "no other figure was ever on the page");
+});
+
+// BH-003, BH-024
+test("a ring that does not come leaves the sun without a figure, and the panel says why", LIMIT, async (t) => {
+  const page = await visit(t, { ring: () => Promise.reject(new Error("503")) });
+  await page.add();
+  await until(() => !page.flat().asking, "the city has answered");
+  await page.press("panel", "sun");
+  assert.match(panel(page.html()), /No figure: the houses 150 to 300 m away could not be read, and a tall one can take the sun\./);
+  assert.equal(tile(page.html(), "sun"), "no figure street side");
+});

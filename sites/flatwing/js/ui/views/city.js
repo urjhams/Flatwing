@@ -2,7 +2,7 @@
 // (contract "City figure"). A tile shows the figure and one label, as in the prototype; the source and the date
 // stand next to the figure in the panel the tile opens.
 import { AREAS, BERLIN, BERLIN_MORE, SOURCES } from "../../flats.js";
-import { sunHours } from "../../sun.js";
+import { sunOf } from "../../sun.js";
 import { PLACES } from "../sample_places.js";
 import { fieldsOf } from "../store.js";
 import { costOf } from "../world_bridge.js";
@@ -50,18 +50,6 @@ function sample(flat) {
     },
   };
 }
-const SUN = "Our own calculation from the register's outlines and floors, 21 March, clear sky";
-const suns = new WeakMap(); // one calculation for each answer of the register
-
-/** The sun of an added address, from the house near.js found (city.house). Undefined until the register answered. */
-function sunOf(house) {
-  if (!house) return undefined;
-  const { value, date, reason } = house;
-  const ground = value?.ground;
-  if (!ground) return { value: null, source: SUN, date, reason: value ? "the register gives no number of floors for this house" : reason };
-  if (!suns.has(house)) suns.set(house, sunHours(ground));
-  return { value: suns.get(house), source: SUN, date };
-}
 
 /** The parks around a sample's house, the nearest first. An added address gets them from the city (berlin.js). */
 function parksOf(flat) {
@@ -80,7 +68,7 @@ function moneyOf(flat) {
   const from = flat.sample ? SOURCES.monthly_eur : { source: "The listing's cold rent, plus Berlin's average service charges 2024 and the national average heating cost 2025", date: "2024 and 2025" };
   return { value, source: from.source, date: from.date };
 }
-const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat.city?.house) }), money: moneyOf(flat) });
+const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat) }), money: moneyOf(flat) });
 
 function money(flat, value) {
   const parts = warmOf(flat) === undefined ? costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("")
@@ -203,8 +191,8 @@ const TILES = [
   ["night", "Night noise", "noise", "moon", (v, city, flat) => (bedroom(flat) === undefined ? `${v.quiet} or ${v.loud}` : `${bedroom(flat)} dB`), (city, flat) => (bedroom(flat) !== undefined ? "bedroom" : !city.noise?.value ? "at night" : city.noise.value.next ? "dB next door" : "dB at night"),
     (city, flat) => shown(city.noise, (v) => (v.next ? nextDoor(v.next) : "") + walls(flat, v) + line("Calculated by the city for each wall, at night, outside. The sound is generated, the difference in loudness is true."))],
   ["sun", "Sun", "sun", "sun", (v) => v.street != null && `${v.street} h`, () => "street side",
-    (city, flat) => shown(city.sun, (v) => line(`<b>Street side: ${hoursOf(v.street)}</b>`) + line(`<b>Yard side: ${hoursOf(v.yard)}</b>`)
-      + (flat.sample ? "" : line("For the middle floor, at the wall nearest the address. Trees, balconies and roof shapes are not counted.")))],
+    (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : shown(city.sun, (v) => line(`<b>Street side: ${hoursOf(v.street)}</b>`) + line(`<b>Yard side: ${hoursOf(v.yard)}</b>`)
+      + (flat.sample ? "" : line("For the middle floor, at the wall nearest the address. Trees, balconies and roof shapes are not counted."))))],
   ["rooms"], // the plan step, not a figure of the city (plan.js)
   ["work", "To Alex", "commute", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),
     (city, flat) => (city.commute?.value == null ? missing(city.commute) : tripLine(flat, city.commute))],
@@ -235,7 +223,7 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const figure = key === "crime" ? city.crime?.area : city[key];
   const missingValue = key === "crime" ? robberies(city) == null : figure?.value == null;
   const found = missingValue ? "" : text(figure.value, city, flat);
-  const asked = key === "sun" ? "house" : key; // the sun is worked out from the register's house
+  const asked = key === "sun" ? "ring" : key; // the sun is worked out once the houses further out are there
   const waits = key !== "money" && (flat.looking || (!flat.sample && flat.asking && !flat.city?.[asked] && !NOT_ASKED.includes(key)));
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));

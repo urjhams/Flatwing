@@ -59,3 +59,24 @@ export function sunHours({ centre, outline, floors, street, around }) {
   };
   return { street: hours(street), yard: hours([-street[0], -street[1]]), floor };
 }
+
+const SUN = "Our own calculation from the register's outlines and floors, 21 March, clear sky";
+const workedOut = new WeakMap(); // the last figure for each answer of the register, with the ring it was worked out from
+
+/**
+ * The sun of an added address as a city figure, from the house (city.house) and the houses out to 300 m (city.ring, both
+ * from world/near.js). Undefined until both are there: a figure from the nearest houses alone would change when a tall
+ * house further out arrives.
+ */
+export function sunOf({ city, asking }) {
+  const { house, ring } = city ?? {}, ground = house?.value?.ground;
+  if (!house) return undefined;
+  const none = (reason) => ({ value: null, source: SUN, date: house.date, reason });
+  if (!ground) return none(house.value ? "the register gives no number of floors for this house" : house.reason);
+  if (!ring && asking) return undefined;
+  if (ring && !ring.value) return none(ring.reason);
+  if (workedOut.get(house)?.ring !== ring || !workedOut.has(house)) {
+    workedOut.set(house, { ring, figure: { value: sunHours({ ...ground, around: [...ground.around, ...(ring?.value ?? [])] }), source: SUN, date: house.date } });
+  }
+  return workedOut.get(house).figure;
+}

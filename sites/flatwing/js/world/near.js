@@ -204,3 +204,13 @@ export function ringOf(ground) {
     }
   })());
 }
+
+/**
+ * The ring for a `house` that buildingsAt() gave, as a city figure { value, source, date }. An empty ring and one that did
+ * not come are not the same: the second has no value and a reason. It asks for nothing that ringOf() has asked for already.
+ */
+export async function ringFigure({ value, date }) {
+  const ground = value?.ground, asked = ground ? ringOf(ground) : null, houses = asked ? await asked : [];
+  if (asked && wide.get(ground).ring !== asked) return { value: null, source: SOURCE, reason: "the houses 150 to 300 m away could not be read, and a tall one can take the sun" };
+  return { value: houses, source: SOURCE, date };
+}

@@ -32,6 +32,7 @@ const get = async (url) => {
 // the houses around it, for the flat map and for the 3D (js/world/near.js).
 const floorsAt = async (at) => (await import("../world/near.js")).buildingsAt(at, get);
 
+const REGISTER = "Berlin city register of buildings (ALKIS, field aog)";
 const ALEXANDERPLATZ = "900100003";
 /** The next Tuesday at 08:30. */
 function tuesday() {
@@ -55,8 +56,9 @@ const city = {
   findAddress: (text) => berlin.findAddress(text, get),
   addressAt: (lat, lon) => berlin.addressAt(lat, lon, get),
   /** What the city knows about one address: one promise for each key of flat.city. */
-  facts: (a) => ({
-    house: figure(floorsAt(a.at), "Berlin city register of buildings (ALKIS, field aog)"),
+  facts: (a, house = figure(floorsAt(a.at), REGISTER)) => ({
+    house,
+    ring: figure(house.then(async (read) => (await import("../world/near.js")).ringFigure(read)), REGISTER), // for the sun (js/sun.js)
     noise: figure(berlin.nightNoise(a.at, get), "Berlin noise map 2022, calculated for each wall", "2022"),
     kitas: figure(berlin.kitas(a.at, get), "Berlin Kita register"),
     school: figure(berlin.primarySchool(a.at, get), "Berlin school catchment 2026/27", "2026/27"),
