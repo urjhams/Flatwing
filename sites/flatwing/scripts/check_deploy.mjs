@@ -41,6 +41,8 @@ async function problem(folder) {
     const policy = existsSync(headers) ? pagePolicy(readFileSync(headers, "utf8")) : {};
     const reached = (name) => addresses.every((a) => policy[name]?.includes(new URL(a).origin));
     if (!reached("connect-src") || !reached("frame-src")) return 'The file _headers has no policy for "/" whose connect-src and frame-src hold both partner addresses of partner_config.js.';
+    const router = manifest.llm_router;
+    if (router?.publisher_funded && !policy["connect-src"]?.includes(new URL(router.base_url).origin)) return 'The file _headers has no policy for "/" whose connect-src holds the free relay of agent-manifest.json.';
   }
   for (const file of ["js/vendor/three.module.js", "js/vendor/three.core.js"]) {
     if (!existsSync(join(folder, file))) return `The folder lacks ${file}, so run copy-three.mjs first.`;
