@@ -6,6 +6,7 @@ import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
 import { readInput, readLink, thisFlat } from "../read_input.js";
 import { withListing } from "./samples.js";
+import { day } from "./views/html.js";
 
 const LIMIT = 5000;
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
@@ -320,6 +321,20 @@ export function siteSaid(state, flatId, fact, { answer, company }) {
 // An answer card (CONTRACTS check_unit): its key, the fact of the page and the codes it may give.
 const CARD = { side: ["side", ["yard", "street"]], cats: ["pets", ["yes", "no"]], offer: ["genuine", ["yes", "no"]], heat: ["heating", ["yes", "no"]] };
 
+// An answer of a card in words, for the sentence where the card loses.
+const SAID = {
+  side: { yard: "yard side", street: "street side" }, cats: { yes: "cats allowed", no: "no cats" },
+  offer: { yes: "still on offer", no: "not on offer" }, heat: { yes: "the heating works", no: "the heating does not work" },
+};
+
+/** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
+function outranked(flat, key, fact, value) {
+  const held = flat.got?.[fact];
+  if (held?.source !== "site") return null;
+  const site = held.by ? `${held.by}'s site` : "The company's site";
+  return `The card says: ${SAID[key][value]}. ${site} said ${SAID[key][held.value] ?? `“${held.value}”`} on ${day(held.date)}, and that stands.`;
+}
+
 /**
  * What the answers site said about a typed code, as one step that Undo can take back. A typed code is a message.
  * `said` is the sentence for the visitor where there is nothing to take.
@@ -335,7 +350,9 @@ export function cardSaid(state, flatId, reply, date) {
   const answers = Object.entries(CARD).filter(([key, [, codes]]) => codes.includes(reply.answers[key]));
   if (!answers.length) return { state: wrong ? step(state, { flats: cleared.flats }) : state, said: "The card has no answer to these questions." };
   const { flats } = answers.reduce((now, [key, [fact]]) => settleFact(heated(now, flatId, fact), { flat: flatId, fact, value: reply.answers[key], source: "message", by: "answer card", date: reply.as_of }), cleared);
-  return { state: step(state, { flats }), said: null };
+  const flat = flats.find((f) => f.id === flatId);
+  const lost = answers.map(([key, [fact]]) => outranked(flat, key, fact, reply.answers[key])).filter(Boolean);
+  return { state: step(state, { flats }), said: lost.join(" ") || null };
 }
 
 /** The listing number the visitor typed, for a listing that names none. */

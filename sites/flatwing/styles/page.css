@@ -94,7 +94,12 @@ h3{font-size:17px;margin:14px 4px 10px}
 #about p{width:min(320px,calc(100vw - 32px));margin:8px 0 0;padding:14px 16px;border-radius:20px;background:#fff;color:#111318;line-height:1.36;box-shadow:0 8px 28px rgba(8,14,40,.3)}
 .land #about{color:#fff}.land #about p{color:#111318}
 /* "Really on offer?": the line of the listing is what a person decides on */
-.fit q{display:block;margin:3px 0;font-size:17px;color:var(--ink)}.fit small{display:block;font-size:14px}.fit .lnk{margin-right:14px}
+.fit q{display:block;margin:3px 0;font-size:15px;color:var(--ink)}.fit small{display:block;font-size:14px}.fit .lnk{margin-right:14px}
+/* the verdict stands under the title and leaves room for two signs on a phone */
+.pan>header+.say{margin:0 4px 8px;font-size:18px}.fit b{line-height:1.22}.fit q+small{margin-top:3px}
+.pan:has(>header+:is(.stop,.say)+.fit){padding-top:11px}.pan:has(>header+:is(.stop,.say)+.fit)>header{margin-bottom:5px}.pan>header+.stop{padding:8px 13px;margin-bottom:8px}.fit .lnk{margin-top:-7px;margin-bottom:-9px}
+/* the words on the flat map stay readable over its houses */
+#sky text{paint-order:stroke;stroke:#e9edf3;stroke-width:.3em;stroke-linejoin:round}body.night #sky text{stroke:#101a45}
 .pan .size{gap:10px;margin-top:9px}.size .hint{display:block;margin:2px 0 0}.pan summary{list-style:none;cursor:pointer}.pan details p{margin-top:9px}
 /* the assistant: a quiet line under the question box, and the answers of the kit's runtime in the page's own look */
 #key-line{font-size:15px;color:#dbe3fb;margin-top:6px}#key-line summary{list-style:none;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;text-decoration:underline}#key-line summary::-webkit-details-marker{display:none}
