@@ -16,6 +16,10 @@ const { PARTNER, addressFacts } = await import("../city.js");
 
 const LIMIT = { timeout: 5000 };
 const ADDRESS = "Erfundene Straße 1, 10000 Berlin";
+// The fixture has the shape of Flatwing's address_facts answer, built by hand from
+// sites/flatwing/agents/address_facts.js and the figures of sites/flatwing/js/berlin.js at commit 97db86b.
+// Field names, source strings, the two fixed dates and the "counted" sentence are the real ones. The address,
+// the names and every value are invented.
 const answer = () => JSON.parse(readFileSync(new URL("./fixtures/address_facts.json", import.meta.url), "utf8"));
 const NO_ANSWER = { ok: false, reason: "Flatwing could not be reached. Try again later." };
 const TOO_LATE = { ok: false, reason: "Flatwing did not answer in time. Try again later." };
@@ -52,7 +56,7 @@ test("the request goes to Flatwing's bridge, in a hidden frame, and carries only
   assert.equal(calls.disposed, 1);
 });
 
-test("an answer in the contract's shape is returned as it is", LIMIT, async () => {
+test("the answer Flatwing really gives is returned as it is", LIMIT, async () => {
   const value = answer();
   bridge({ request: async () => value });
   const facts = await addressFacts(ADDRESS);
@@ -60,9 +64,24 @@ test("an answer in the contract's shape is returned as it is", LIMIT, async () =
   assert.deepEqual(facts, answer());
 });
 
+test("a figure the city did not give is an answer too, with its reason", LIMIT, async () => {
+  const { source } = answer().kitas;
+  for (const figure of [
+    { value: null, source, reason: "the source could not be read" },
+    { value: null, source, date: null, reason: "the source has no figure for this place" },
+    { value: null, source, date: "2022", reason: "the source has no figure for this place" },
+  ]) {
+    const value = answer();
+    value.noise = value.safety.area = value.safety.berlin = figure;
+    value.transport = { to: "Alexanderplatz", ...figure };
+    bridge({ request: async () => value });
+    assert.equal(await addressFacts(ADDRESS), value, JSON.stringify(figure));
+  }
+});
+
 test("a refusal gives its reason, cut short, and never throws", LIMIT, async () => {
-  bridge({ request: async () => ({ ok: false, reason: "The register has no such address." }) });
-  assert.deepEqual(await addressFacts(ADDRESS), { ok: false, reason: "Flatwing said no: The register has no such address." });
+  bridge({ request: async () => ({ ok: false, reason: "The city's address register has no such address." }) });
+  assert.deepEqual(await addressFacts(ADDRESS), { ok: false, reason: "Flatwing said no: The city's address register has no such address." });
   bridge({ request: async () => ({ ok: false, reason: "x".repeat(1000) }) });
   assert.equal((await addressFacts(ADDRESS)).reason, `Flatwing said no: ${"x".repeat(300)}`);
   const calls = bridge({ request: async () => { throw new Error("Action is not exposed to this caller."); } });
@@ -70,23 +89,52 @@ test("a refusal gives its reason, cut short, and never throws", LIMIT, async () 
   assert.equal(calls.disposed, 1);
 });
 
+test("a refusal with several matches passes its reason on", LIMIT, async () => {
+  const reason = "That address exists more than once. Add the postcode.";
+  bridge({ request: async () => ({ ok: false, reason, matches: [ADDRESS, "Erfundene Straße 1, 10001 Berlin"] }) });
+  assert.deepEqual(await addressFacts(ADDRESS), { ok: false, reason: `Flatwing said no: ${reason}` });
+});
+
+/** Each change makes the real answer wrong in one way. */
+const WRONG = {
+  "ok is missing": a => { delete a.ok; },
+  "ok is not true": a => { a.ok = "true"; },
+  "ok is false without a reason": a => { a.ok = false; },
+  "the address is missing": a => { delete a.address; },
+  "noise is missing": a => { delete a.noise; },
+  "kitas is missing": a => { delete a.kitas; },
+  "school is missing": a => { delete a.school; },
+  "transport is missing": a => { delete a.transport; },
+  "transport does not say where to": a => { delete a.transport.to; },
+  "safety is missing": a => { delete a.safety; },
+  "safety does not say what is counted": a => { delete a.safety.counted; },
+  "safety has no area": a => { delete a.safety.area; },
+  "safety has no Berlin": a => { delete a.safety.berlin; },
+  "a figure is a bare number": a => { a.kitas = 3; },
+  "a figure is null": a => { a.noise = null; },
+  "a figure is a list": a => { a.school = [a.school]; },
+  "a figure has no source": a => { delete a.noise.source; },
+  "a figure has an empty source": a => { a.school.source = ""; },
+  "a figure has no value": a => { delete a.kitas.value; },
+  "a figure has a value and no date": a => { delete a.noise.date; },
+  "a figure has a null date and no reason": a => { delete a.kitas.reason; },
+  "a figure without value gives no reason": a => { a.school.value = null; },
+  "the way has no source": a => { delete a.transport.source; },
+  "the area figure has no source": a => { delete a.safety.area.source; },
+  "the Berlin figure has no date": a => { delete a.safety.berlin.date; },
+  "a bare number stands beside the figures": a => { a.rent = 900; },
+};
+
 test("an answer in a wrong shape gives a plain reason", LIMIT, async () => {
-  const figure = answer().kitas;
-  const wrong = [
-    null, undefined, "quiet", 7, [], [figure], {}, { address: ADDRESS }, { ok: false },
-    { kitas: 3 },
-    { kitas: figure, noise: 55 },
-    { kitas: figure, noise: null },
-    { kitas: figure, noise: [figure] },
-    { kitas: { value: 3, date: "2022" } },
-    { kitas: { value: 3, source: "", date: "2022" } },
-    { kitas: { source: "Sample source", date: "2022" } },
-    { kitas: { value: 3, source: "Sample source" } },
-    { kitas: { value: null, source: "Sample source" } },
-  ];
-  for (const value of wrong) {
+  const wrong = [null, undefined, "quiet", 7, [], [answer()], {}, { ok: true }].map(value => [JSON.stringify(value), value]);
+  for (const [name, spoil] of Object.entries(WRONG)) {
+    const value = answer();
+    spoil(value);
+    wrong.push([name, value]);
+  }
+  for (const [name, value] of wrong) {
     bridge({ request: async () => value });
-    assert.deepEqual(await addressFacts(ADDRESS), BAD_SHAPE, JSON.stringify(value));
+    assert.deepEqual(await addressFacts(ADDRESS), BAD_SHAPE, name);
   }
 });
 

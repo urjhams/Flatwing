@@ -10,15 +10,20 @@ const TIME_LIMIT = 30_000;
 const failed = reason => ({ ok: false, reason });
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
-/** A city figure carries its source, and a date or, without a value, the reason. */
-const isFigure = figure => plain(figure) && typeof figure.source === "string" && figure.source !== ""
-  && figure.value !== undefined && (figure.value === null ? typeof figure.reason === "string" : figure.date !== undefined);
+const text = value => typeof value === "string" && value !== "";
 
-/** Figures by name, beside plain text such as the address. No bare number. */
+/** A city figure carries its source. A value has its date, or says why the date is unknown. No value has the reason. */
+const isFigure = figure => plain(figure) && text(figure.source) && figure.value !== undefined
+  && (figure.value !== null && text(figure.date) || (figure.value === null || figure.date === null) && text(figure.reason));
+
+/** Flatwing's answer for one address: ok, the address, four figures and the police figures. No bare number beside them. */
 function isFacts(answer) {
   if (!plain(answer)) return false;
-  const rest = Object.values(answer).filter(value => typeof value !== "string");
-  return rest.length > 0 && rest.every(isFigure);
+  const { ok, address, noise, kitas, school, transport, safety, ...more } = answer;
+  return ok === true && text(address)
+    && [noise, kitas, school, transport].every(isFigure) && text(transport.to)
+    && plain(safety) && text(safety.counted) && isFigure(safety.area) && isFigure(safety.berlin)
+    && Object.values(more).every(value => typeof value === "string" || isFigure(value));
 }
 
 /**
