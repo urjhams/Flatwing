@@ -233,7 +233,6 @@ test("the panel is Kitas and school: the school first, then the Kitas nearest fi
   assert.match(html, /Primary school of this address\. Berlin school catchment 2026\/27<\/small><\/span><b>516 m/, "the school's source stands next to its distance");
 });
 
-// BH-022
 test("Do not send stands clear of the question box, and nothing shows through the flat tabs", () => {
   assert.match(css, /\.pan \.sent\+\.pill\{margin-top:8px\}/);
   const tabs = /\n\.page>\.tabs\{([^}]*)\}/.exec(css)[1];
