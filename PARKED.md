@@ -111,9 +111,21 @@ Security and tests pass on the last head; correctness asks for the first item.
 
 - **The word checks are patterns.** Each case has sample answers that must pass and must fail, but a wording outside the samples can still be judged wrongly. The stricter checks were not replayed on the real model.
 - **A key cut in half.** `run.mjs` cuts a failure text to 300 characters before it hides the key: a key across the cut would be printed in part.
+- **Lows of the last round.** The runner started through a linked path does nothing and ends with 0. The verdict check still flags "It is not clear that it is genuine." and "It isn't safe to say." No test ties the action names in `cases.mjs` to the manifest. The kit-discovery test passes even when nothing is found.
 
 ## Partner sites on the relay (pull request 13), lows of its one review round (24 December)
 
 - Lindenhof's caller of `address_facts` can still take an answer that arrives just after its 30 second limit (`sites/lindenhof/city.js:41`).
 - With an own key on a partner site, keys the runtime does not recognise go to Otari without a notice.
 - The text-size tests read only the stylesheet. Some tests carry no behaviour tag.
+
+## Spree Heat (pull request 9), left open after review round 2 (24 December)
+
+- **The screen is not approved.** Taste cannot pass until Quân has looked at the page and it stands in the reference folder. Pictures with the assistant open, at 768 px and of the sentence when it cannot load are owed with that round.
+- An unknown building returns no date, so the agent could make one up: the rule in `spree_heat.hocon` should hold only for a known building.
+- `as_of` is the UTC date: just after midnight in Berlin it shows the day before.
+- The tests of the agent files check that the bridge exists, not what it loads, and would pass with `mock: true` or an open peer policy. `copy-runtime.mjs` has no test.
+
+## Continuous integration
+
+- `.github/workflows/test.yml` runs only `sites/flatwing/tests/*.test.mjs` for the page, so the tests under `flows/` never run there. The file is outside what was delegated: Quân's to change, or to delegate.
