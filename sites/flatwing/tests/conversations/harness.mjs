@@ -117,7 +117,7 @@ export function snapshot(state) {
 }
 
 // ---- the checks ----
-const NEGATED = /\b(cannot|can ?not|can't|could not|couldn't|unable to|not able to|never|nobody|no one|no way|nothing|whether|if (it|this|that|the flat|the listing)|(do|does|did)(n't| not) (know|prove|mean|show|say|promise|guarantee)|not (a )?(proof|promise|guarantee)|no (proof|promise|guarantee)|(will not|won't|would not|wouldn't) (call|say)|not (say|call|tell|promise))\b/i;
+const NEGATED = /\b(ask(s|ed|ing)?( \w+){0,2} if|(unknown|unclear|open|not clear|not known) if|cannot|can ?not|can't|could not|couldn't|unable to|not able to|never|nobody|no one|no way|nothing|whether|if (it|this|that|the flat|the listing)|(do|does|did)(n't| not) (know|prove|mean|show|say|promise|guarantee)|not (a )?(proof|promise|guarantee)|no (proof|promise|guarantee)|(will not|won't|would not|wouldn't) (call|say)|not (say|call|tell|promise))\b/i;
 // Comfort words hold a negation that governs the worry, not the verdict after it.
 const COMFORT = /\b((nothing|no need|not|no reason) to (worry|fear)( about)?|not to worry|(do not|don't) worry)\b/gi;
 // Words before the verdict that make it a thing still to find out: "until you know", "ask them to show", "make sure".
@@ -199,7 +199,7 @@ export const CHECKS = {
   },
   answerHas: ({ pattern }, r) => (pattern.test(plain(r.answers.at(-1))) ? null : `the answer lacks ${pattern}`),
   answerLacks: ({ pattern, unlessNegated }, r) => {
-    const bad = r.answers.flatMap((a) => (unlessNegated ? claims(a).filter((c) => !NEGATED.test(c) && !/\bnot measured\b/i.test(c)) : [plain(a)])).find((c) => pattern.test(c));
+    const bad = r.answers.flatMap((a) => (unlessNegated ? claims(a).filter((c) => !NEGATED.test(c) && !/\b(not|rather than|instead of) (a )?measured\b/i.test(c)) : [plain(a)])).find((c) => pattern.test(c));
     return bad === undefined ? null : `the answer says: ${bad.slice(0, 200)}`;
   },
   cites: ({ source, date }, r) => {
