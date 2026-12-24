@@ -82,18 +82,34 @@ const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[
 const TAG_STYLE = { roof: "roof", house: "roof big1", street: "st", yard: "yd", size: "dim" };
 const tags = new Map(); // one element for each name; the house has its own in index.html
 
+/** What the browser gives a house's name: its own size, and the switch and the round buttons it must keep clear of. */
+const measure = (tag) => ({
+  width: tag.offsetWidth,
+  height: tag.offsetHeight,
+  controls: [...(document.querySelectorAll?.("#views, #top .round") ?? [])].map((c) => c.getBoundingClientRect()).filter((r) => r.height), // a hidden switch has no box
+});
+
 /** Where a name goes, or null when there is no room for it. boxes: what the names before it take. */
-function placeOf({ title, small = "", kind, left, top, first, edge }, boxes) {
+function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, measured) {
   const screen = globalThis.innerWidth ?? Infinity;
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const pinned = edge && top < 118; // its place is above the screen: it stays at the top edge
-  const x = pinned ? clamp(left, screen >= 860 ? 540 : 86, screen - 86) : left, y = pinned ? 118 : top;
-  const width = kind === "size" ? 60 : 24 + Math.max(title.length, small.length) * 7.6, height = small ? 42 : 28;
+  const x = pinned ? clamp(left, screen >= 860 ? 540 : 86, screen - 86) : left;
+  let y = pinned ? 118 : top;
+  const width = measured?.width || (kind === "size" ? 60 : 24 + Math.max(title.length, small.length) * 7.6);
+  const height = measured?.height || (small ? 42 : 28);
   const beside = kind === "left" || kind === "right", above = kind === "roof" || kind === "house";
   const from = kind === "right" ? 26 : kind === "left" ? -26 - width : -width / 2;
   const shift = !beside && x > 0 && x < screen ? clamp(0, 10 - (x + from), screen - 10 - (x + from + width)) : 0;
-  const box = [x + from + shift, y - (above ? height : height / 2)];
+  const box = [x + from + shift, y - height * (above ? 1.2 : 0.5)]; // a name above its place is moved up by 120%
   box.push(box[0] + width, box[1] + height);
+  const crossed = (measured?.controls ?? []).filter((r) => box[0] < r.right && box[2] > r.left && box[1] < r.bottom && box[3] > r.top);
+  if (crossed.length) {
+    const down = Math.max(...crossed.map((r) => r.bottom)) + 8 - box[1];
+    y += down;
+    box[1] += down;
+    box[3] += down;
+  }
   if (box[2] < 0 || box[0] > screen || box[1] < 60) return null;
   if (!first && boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return null;
   boxes.push(box);
@@ -125,14 +141,18 @@ function drawNames(labels) {
   const shown = labels.filter((l) => l.front && named(l));
   const boxes = [], used = new Set();
   for (const label of shown) {
-    const place = placeOf(label, boxes);
+    const className = `tag ${TAG_STYLE[label.kind] ?? ""}`;
+    const own = label.id === "house";
+    if (own) { // its words first: the size measured is the size drawn
+      house.className = className;
+      if (house.textContent !== label.title) house.textContent = label.title;
+    }
+    const place = placeOf(label, boxes, own ? measure(house) : undefined);
     if (!place) continue;
-    const tag = label.id === "house" ? house : tagFor(label.id);
+    const tag = own ? house : tagFor(label.id);
     used.add(tag);
-    tag.className = `tag ${TAG_STYLE[label.kind] ?? ""}`;
-    if (tag === house) {
-      if (tag.textContent !== label.title) tag.textContent = label.title;
-    } else {
+    tag.className = className;
+    if (!own) {
       const html = esc(label.title) + (label.small ? `<small>${esc(label.small)}</small>` : "");
       if (tag.innerHTML !== html) tag.innerHTML = html;
     }
