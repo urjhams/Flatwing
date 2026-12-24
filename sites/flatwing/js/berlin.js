@@ -23,10 +23,13 @@ const layer = (name) => `City of Berlin, layer ${name}, ${WFS}`;
 const dated = (date) => (date ? { date } : { date: null, reason: "date not known" });
 const NOTHING = "the source has no figure for this place";
 /** One city figure. When its source fails or has nothing here, the value is null and the reason says so. It never rejects. */
+// `read` may leave note.places: where the things of the figure stand, in metres from the address (east, north), for the
+// picture. It is no part of the value.
 const figure = async (source, date, read, nothing = NOTHING) => {
   try {
-    const value = await read();
-    return value == null ? { value: null, source, date, reason: nothing } : { value, source, ...dated(date) };
+    const note = {};
+    const value = await read(note);
+    return value == null ? { value: null, source, date, reason: nothing } : { value, source, ...dated(date), ...(note.places && { places: note.places }) };
   } catch (error) {
     return { value: null, source, reason: error.message === "late" ? "the source did not answer in time" : "the source could not be read" };
   }
@@ -258,13 +261,21 @@ export async function buildingPassport(at, get) {
   return { heat, built, protectedArea, parking, summer };
 }
 
+const tenth = (n) => Math.round(n * 10) / 10;
+/** Metres east and north of the address, which is where the picture's middle is. */
+const offset = ([ax, ay], [x, y]) => [tenth(x - ax), tenth(y - ay)];
+
+/** The point of the line from a to b that is closest to p. */
 const segment = ([px, py], [ax, ay], [bx, by]) => {
   const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
   const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+  return [ax + t * dx, ay + t * dy];
 };
 const rings = (g) => (g.type === "MultiPolygon" ? g.coordinates : [g.coordinates]).map((poly) => poly[0]);
-const distance = (point, geometry) => Math.min(...rings(geometry).flatMap((r) => r.slice(1).map((b, i) => segment(point, r[i], b))));
+/** [metres, point]: the outline's closest point to this one. */
+const closest = (point, geometry) => rings(geometry).flatMap((r) => r.slice(1).map((b, i) => segment(point, r[i], b)))
+  .reduce((best, q) => { const d = Math.hypot(point[0] - q[0], point[1] - q[1]); return d < best[0] ? [d, q] : best; }, [Infinity, point]);
+const distance = (point, geometry) => closest(point, geometry)[0];
 const contains = ([x, y], geometry) => rings(geometry).some((r) => r.reduce((odd, [ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd; }, false));
 const far = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
 
@@ -307,13 +318,19 @@ const GREEN = "gruenanlagen:gruenanlagen";
 /** The nearest public green spaces, to their nearest edge in a straight line. The layer has no date of its own. */
 export function parks(at, get) {
   const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
-  return figure(`${layer(GREEN)}, date it was read`, read, async () => {
+  return figure(`${layer(GREEN)}, date it was read`, read, async (note) => {
     const { features } = await limited(get)(url(GREEN, near(at, PARK_REACH), 1000));
     const found = features.filter((f) => f.properties.katasterfl >= PARK_M2)
-      .map(({ properties: p, geometry }) => ({ name: (p.namenr ?? "").replace(/,\s*Grünanl\.?$/, "").trim() || "Green space", metres: contains(at, geometry) ? 0 : Math.round(distance(at, geometry)) }))
+      .map(({ properties: p, geometry }) => {
+        const [metres, edge] = contains(at, geometry) ? [0, at] : closest(at, geometry);
+        return { name: (p.namenr ?? "").replace(/,\s*Grünanl\.?$/, "").trim() || "Green space", metres: Math.round(metres), edge };
+      })
       .sort((a, b) => a.metres - b.metres)
-      .filter((park, i, all) => all.findIndex((other) => other.name === park.name) === i);
-    return found.length ? found.slice(0, 3) : null;
+      .filter((park, i, all) => all.findIndex((other) => other.name === park.name) === i)
+      .slice(0, 3);
+    if (!found.length) return null;
+    note.places = found.map(({ name, edge }) => [name, ...offset(at, edge)]);
+    return found.map(({ name, metres }) => ({ name, metres }));
   }, `no green space of 3,000 m² or more within 1 km in the city's list`);
 }
 
@@ -323,32 +340,42 @@ const SHOPS = "© OpenStreetMap contributors (ODbL), supermarkets and grocery sh
 export async function shops(at, load) {
   try {
     const baked = await limited(load)();
-    const value = baked.shops.map(([name, kind, east, north]) => ({ name: name || (kind === "grocery" ? "Grocery shop" : "Supermarket"), metres: far(at, [east, north]) }))
-      .sort((a, b) => a.metres - b.metres).slice(0, 4);
+    const found = baked.shops.map(([name, kind, east, north]) => ({ name: name || (kind === "grocery" ? "Grocery shop" : "Supermarket"), metres: far(at, [east, north]), where: [east, north] }))
+      .sort((a, b) => a.metres - b.metres);
+    const value = found.slice(0, 4).map(({ name, metres }) => ({ name, metres }));
     if (!value.length) throw new Error("empty");
-    return { value, source: SHOPS, date: baked.date };
+    // The picture has room for more than the panel: the four of the panel, and up to four more close by.
+    const places = found.filter((shop, i) => i < 4 || (i < 8 && shop.metres <= 600)).map(({ name, where }) => [name, ...offset(at, where)]);
+    return { value, source: SHOPS, date: baked.date, places };
   } catch {
     return { value: null, source: SHOPS, reason: "the list of shops could not be read" };
   }
 }
 
 export function kitas(at, get) {
-  return figure(layer("kita:kita"), null, async () => (await limited(get)(url("kita:kita", near(at, 500), 200))).features.length);
+  return figure(layer("kita:kita"), null, async (note) => {
+    const { features } = await limited(get)(url("kita:kita", near(at, 500), 200));
+    note.places = features.filter((f) => f.geometry?.coordinates).map(({ properties: p, geometry }) =>
+      [p?.e_name || "Kita", ...offset(at, geometry.coordinates), Number(p?.e_platz) > 0 ? Number(p.e_platz) : "unknown number of"]);
+    return features.length;
+  });
 }
 
 /** The public primary school whose catchment holds the address. The value is null when the register does not give one clear answer. */
 export function primarySchool(at, get) {
-  return figure(layer("schulen:schulen_esb and schulen:schulen, school year 2026/27"), "2026/27", () => catchment(at, limited(get)));
+  return figure(layer("schulen:schulen_esb and schulen:schulen, school year 2026/27"), "2026/27", (note) => catchment(at, limited(get), note));
 }
 
-async function catchment(at, get) {
+async function catchment(at, get, note) {
   const zone = (await get(url("schulen:schulen_esb", inside(at), 1))).features[0]?.properties.esb;
   if (!zone) return null;
   const school = (await get(url("schulen:schulen", `bsn=${quote(`${zone.slice(0, 2)}G${zone.slice(2)}`)}`, 1))).features[0];
   if (!school) return null;
   const metres = far(at, school.geometry.coordinates);
   // A catchment code that points to a school across town is a shared catchment, so do not name a school.
-  return metres > 2500 ? null : { name: school.properties.schulname, metres };
+  if (metres > 2500) return null;
+  note.places = [school.properties.schulname, ...offset(at, school.geometry.coordinates)];
+  return { name: school.properties.schulname, metres };
 }
 
 export function rentArea(at, get) {
@@ -359,14 +386,38 @@ export function rentArea(at, get) {
 export function commute(lonLat, toStop, when, get) {
   // The date is the day the timetable was read, in Berlin, not the day of the trip.
   const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
-  return figure("VBB timetable, read through https://v6.bvg.transport.rest, date it was read", read, () => fastest(lonLat, toStop, when, limited(get)));
+  return figure("VBB timetable, read through https://v6.bvg.transport.rest, date it was read", read, (note) => fastest(lonLat, toStop, when, limited(get), note));
 }
 
-async function fastest(lonLat, toStop, when, get) {
-  const q = new URLSearchParams({ "from.latitude": lonLat[1], "from.longitude": lonLat[0], "from.address": "Home", to: toStop, departure: when, results: "3", remarks: "false" });
+// The colour of a line in the picture, where the answer gives none.
+const LINE_COLOURS = { suburban: "#008d4f", subway: "#0a4c9e", tram: "#be1414", bus: "#95276e" };
+const stopName = (name) => name.replace(/\s*\(Berlin\)/g, "").replace(/^(?:S\+U|S|U) /, "").replace(/ Bhf\b/, "");
+
+/**
+ * The rides of a trip with their stops: { legs: [[line, colour, [[stop, minute, east, north]]]] }, the minute counted
+ * from the departure from home. Walks are left out. Nothing without a ride, or when a ride's stops are not all given:
+ * the picture would end at the wrong stop.
+ */
+function ridden(lonLat, legs) {
+  const home = toMetres(lonLat[1], lonLat[0]), start = Date.parse(legs[0].plannedDeparture);
+  const rides = legs.filter((leg) => leg.line && !leg.walking).map(({ line, stopovers = [] }) => [line.name, line.color?.bg ?? LINE_COLOURS[line.product] ?? "#0a5fd0",
+    stopovers.flatMap(({ stop, plannedArrival, plannedDeparture }, i) => {
+      // Where the ride begins the stop is left, everywhere else it is reached.
+      const time = Date.parse((i ? plannedArrival ?? plannedDeparture : plannedDeparture ?? plannedArrival) ?? "");
+      const { latitude, longitude } = stop?.location ?? {};
+      return time && latitude && longitude ? [[stopName(stop.name), Math.round((time - start) / 60000), ...offset(home, toMetres(latitude, longitude))]] : [];
+    })]);
+  return rides.length && rides.every(([, , stops]) => stops.length > 1) ? { legs: rides } : undefined;
+}
+
+async function fastest(lonLat, toStop, when, get, note) {
+  const q = new URLSearchParams({ "from.latitude": lonLat[1], "from.longitude": lonLat[0], "from.address": "Home", to: toStop, departure: when, results: "3", remarks: "false", stopovers: "true" });
   const { journeys } = await get(`https://v6.bvg.transport.rest/journeys?${q}`);
-  const trips = journeys.map(({ legs }) => ({ minutes: Math.round((Date.parse(legs.at(-1).plannedArrival) - Date.parse(legs[0].plannedDeparture)) / 60000), lines: legs.filter((l) => l.line).map((l) => l.line.name) }));
-  return trips.sort((a, b) => a.minutes - b.minutes)[0] ?? null;
+  const trips = journeys.map(({ legs }) => ({ legs, minutes: Math.round((Date.parse(legs.at(-1).plannedArrival) - Date.parse(legs[0].plannedDeparture)) / 60000), lines: legs.filter((l) => l.line).map((l) => l.line.name) }));
+  const best = trips.sort((a, b) => a.minutes - b.minutes)[0];
+  if (!best) return null;
+  note.places = ridden(lonLat, best.legs);
+  return { minutes: best.minutes, lines: best.lines };
 }
 
 const CRIME_URL = "https://www.berlin.de/polizei/_assets/dienststellen/lka/fallzahlen_hz-2016-2025.xlsx";
