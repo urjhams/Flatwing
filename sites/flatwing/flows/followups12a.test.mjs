@@ -33,7 +33,7 @@ test("a text that names Berlin or one of its districts is never refused", LIMIT,
 
 // BH-017
 test("a line that reads as an address outside Berlin is still refused, typed or in a listing", LIMIT, async () => {
-  for (const address of ["Musterstraße 5, 14467 Potsdam", "Hauptstr. 3, 80331 München", "Zeil 5, 60313 Frankfurt", "Hauptstraße, 80331 München", "Anschrift: 80331 München", "D-80331 München", "Am Markt 2, München"]) {
+  for (const address of ["Musterstraße 5, 14467 Potsdam", "Hauptstr. 3, 80331 München", "Zeil 5, 60313 Frankfurt", "Hauptstraße, 80331 München", "Anschrift: 80331 München", "D-80331 München", "Am Markt 2, München", "Hauptstr 3, München"]) {
     for (const text of [address, listing(address)]) {
       const state = addText(createState(), text);
       assert.match(state.notice ?? "", /Berlin only/, text);

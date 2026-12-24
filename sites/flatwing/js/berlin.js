@@ -63,7 +63,7 @@ function before(head) {
   const numbered = HOUSE_NUMBERED.exec(part)?.[1].trim();
   return {
     atStart: /(?:^|\n)[ \t]*(?:[^\n,:]{0,20}:)?[ \t]*(?:D-)?$/.test(head),
-    street: STREET_WORD.test(numbered ?? part),
+    street: STREET_WORD.test(numbered ?? part) || /str$/i.test(numbered ?? part), // "Hauptstr 3" without the dot
     numbered: numbered !== undefined,
   };
 }
