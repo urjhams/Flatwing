@@ -155,7 +155,7 @@ export function addText(state, text) {
   const listed = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
   const at = place.address && streetLike(place.address, kind === "text" && !listed) ? place.address : undefined;
   if (place.elsewhere) return show(state, { notice: refusal(readBack(typed, place.elsewhere), BERLIN_ONLY) });
-  if (place.outside && !at) return show(state, { notice: OUTSIDE });
+  if (place.outside && !at) return show(state, { notice: refusal(`the map pin ${place.coords.join(", ")}`, OUTSIDE) });
   if (!at && !listed && !place.coords) {
     const street = kind === "text" && !ASKS.test(typed) ? houseless(typed) : undefined;
     if (street || (street === "" && (place.plz || place.district))) return show(state, { notice: refusal(readBack(typed), street ? NO_NUMBER : NO_STREET) });
@@ -215,10 +215,11 @@ export function found(state, flatId, matches) {
   if (!flat) return state; // removed while the register was answering
   if (matches.length === 1) return settled(state, flatId, matches[0]);
   if (matches.length) return looked(state, everywhere(state, flatId, (f) => [{ ...f, matches }]));
+  const notice = refusal(flat.query ?? `the map pin ${flat.coords.join(", ")}`, NO_ADDRESS);
   // A pasted listing stays without its address. A bare address that does not exist goes.
-  if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: NO_ADDRESS });
+  if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice });
   const gone = everywhere(state, flatId, () => []);
-  return looked(state, { flats: gone.flats, history: gone.history.filter((s) => s.added !== flatId), notice: NO_ADDRESS });
+  return looked(state, { flats: gone.flats, history: gone.history.filter((s) => s.added !== flatId), notice });
 }
 
 /** The register could not be asked: the flat stops looking and says why. */

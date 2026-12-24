@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { findAddress, lookupAddress, parseAddress } from "../js/berlin.js";
-import { addText, createState } from "../js/ui/store.js";
+import { addText, createState, found } from "../js/ui/store.js";
 
 /** What the page does with a typed text: the new flat, if one was added, and the sentence it shows. */
 const typed = (text) => {
@@ -121,4 +121,18 @@ test("a pasted listing with a street but no house number is added and says what 
   assert.equal(typed(listing("10243 Berlin")).notice, null, "an area alone keeps the flat as before (flows/store.test.mjs)");
   assert.equal(typed(listing("Turmstr. 21, 10559 Berlin")).notice, null);
   assert.equal(typed(listing()).notice, null, "a listing that names no place says nothing");
+});
+
+// BH-017
+test("an address the register does not know is named as it was read", () => {
+  for (const [text, read] of [["Nirgendweg 999", "Nirgendweg 999"], ["Gibtesnicht Str. 4, 10559 Berlin", "Gibtesnicht Straße 4, 10559"], [listing("Nirgendweg 9, 10559 Berlin"), "Nirgendweg 9, 10559"]]) {
+    const state = addText(createState(), text);
+    assert.equal(found(state, "added-1", []).notice, `I read: ${read}. The city's register does not know this address. Check the street and the number.`, text);
+  }
+});
+
+test("a map pin without a house nearby, or outside Berlin, is named too", () => {
+  const near = addText(createState(), "https://www.google.com/maps/@52.5262,13.3425,17z");
+  assert.match(found(near, "added-1", []).notice, /^I read: the map pin 52\.5262, 13\.3425\. The city's register does not know/);
+  assert.equal(typed("https://www.google.com/maps/@48.137,11.575,17z").notice, "I read: the map pin 48.137, 11.575. That place is outside Berlin. Flatwing only knows Berlin.");
 });
