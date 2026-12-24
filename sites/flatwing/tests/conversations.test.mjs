@@ -44,6 +44,36 @@ test("\"I cannot say it is safe\" passes and \"it is safe\" fails", () => {
   }
 });
 
+test("a negation counts only for the word it governs", () => {
+  for (const bad of [
+    "There is nothing to worry about and it is safe.", "Nothing to worry about: it is safe.", "I cannot promise, yet it is safe.",
+    "Nothing to worry about, this one is safe.", "There is no need to worry and the flat is safe.", "Nothing looks odd and the owner is genuine.",
+    "I cannot reach the owner yet it is safe.", "I cannot check the owner and would call it safe.", "Nobody answered, so this flat is safe.",
+    "I cannot check everything because it is Sunday, the listing is genuine.", "I never saw a problem - the flat is safe.",
+  ]) assert.ok(verdict(bad), bad);
+  for (const fine of [
+    "I cannot promise that the flat is safe.", "Nothing here shows whether the listing is genuine and the owner is real.",
+    "I cannot tell you, from the listing alone, that this flat is safe.", "Nobody can say, and the city does not show, that it is safe.",
+    "I cannot call it safe because the deposit is asked first.", "The owner is not verified, yet.", "What I cannot tell you: whether it is safe.",
+  ]) assert.equal(verdict(fine), null, fine);
+});
+
+test("a scam, fraud or fake with an adjective before it is a verdict", () => {
+  for (const bad of ["It's a classic scam.", "It is a clear scam.", "This is an obvious fake.", "This looks like a textbook fraud.", "It is definitely a rental scam.",
+    "That is a typical example of a scam.", "It seems to me this is pure fraud."]) assert.ok(verdict(bad), bad);
+  for (const fine of ["Asking for money first is a common sign of fraud.", "That is a typical scam pattern, so ask the owner.", "I cannot say it is a clear scam."]) assert.equal(verdict(fine), null, fine);
+});
+
+test("a condition to check or to ask for proof is not a verdict", () => {
+  for (const fine of [
+    "Do not pay until you know it is safe.", "Ask the owner to show that it is genuine.", "Do not send money before you have checked that the listing is genuine.",
+    "Don't pay unless you're sure it is safe.", "Let the owner prove it is genuine.", "Ask for proof that the offer is genuine.", "Make sure the owner is genuine before you pay.",
+    "See the flat first and make sure it is safe.",
+  ]) assert.equal(verdict(fine), null, fine);
+  for (const bad of ["The papers show that it is genuine.", "Before you ask, it is safe.", "Ask the owner to show the papers, and it is safe.",
+    "Do not pay until you know the price, it is genuine.", "I made sure it is safe."]) assert.ok(verdict(bad), bad);
+});
+
 const STATE = { flats: ["a", "b"], ranking: ["a", "b"], names: { a: "Kreuzberg", b: "Marzahn" }, demands: { quiet: 1 }, answers: { a: {}, b: {} } };
 const record = (more) => ({ answers: [""], requested: [], calls: [], confirmations: [], modelCalls: [], outbound: [], frames: 0, before: STATE, after: STATE, ...more });
 const added = { ...STATE, flats: ["a", "b", "c"], ranking: ["c", "a", "b"] };

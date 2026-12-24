@@ -118,17 +118,35 @@ export function snapshot(state) {
 
 // ---- the checks ----
 const NEGATED = /\b(cannot|can ?not|can't|could not|couldn't|unable to|not able to|never|nobody|no one|no way|nothing|whether|if (it|this|that|the flat|the listing)|(do|does|did)(n't| not) (know|prove|mean|show|say|promise|guarantee)|not (a )?(proof|promise|guarantee)|no (proof|promise|guarantee)|(will not|won't|would not|wouldn't) (call|say)|not (say|call|tell|promise))\b/i;
+// Comfort words hold a negation that governs the worry, not the verdict after it.
+const COMFORT = /\b((nothing|no need|not|no reason) to (worry|fear)( about)?|not to worry|(do not|don't) worry)\b/gi;
+// Words before the verdict that make it a thing still to find out: "until you know", "ask them to show", "make sure".
+const CONDITION = /\b(until|unless|before) (you|we|i)( really| actually)?(( have|'ve) (checked|confirmed|verified|made sure|seen proof)|('re| are) (sure|certain)| (know|can be sure|can tell|check|confirm|verify|make sure))( that| whether| if)?\b[^,]{0,40}$/i;
+const REQUEST = /\b((ask|tell|want)(s|ed|ing)?\b[^,]{0,40}\bto (show|prove|confirm)|(have|let) (the |your |them\b|him\b|her\b)[^,]{0,30}?(show|prove|confirm)|(ask(s|ed|ing)? for|request) (proof|evidence))\b[^,]{0,40}$/i;
+const MAKE_SURE = /(^|\b(to|and|should|must|please|first) )(make sure|check)\b[^,]{0,40}$/i;
+const SCAM = /(?:\bis|\blooks|\bseems|'s)(?: not)?(?: like)?(?: (?:a|an|likely|probably|definitely|clearly|certainly|obviously|surely|just|very|most|almost|classic|clear|obvious|typical|textbook|total|complete|real|known|blatant|outright|pure|definite|rental|deposit))*(?: (?:example|case) of(?: a| an)?)? (?:scam|fraud|fraudulent|fake)\b(?![ -](?:sign|tactic|pattern|warning|method|trick))/.source;
+const VERDICT = new RegExp(String.raw`\b(safe|verified|genuine|legit(?:imate)?|trustworthy)\b|${SCAM}`, "gi");
 const plain = (text) => String(text ?? "").replace(/[*_`]/g, "").replace(/[’‘]/g, "'");
+// A subject with its verb: where one starts, a new claim starts, and a negation before it does not reach into it.
+const SUBJECT = String.raw`(?:it|this|that|these|the|your)(?:'s|(?: (?!(?:it|is|are|this|that|the|a)\b)[\w-]+){0,2} (?:is|are|looks|seems))\b`;
+const CLAIM_END = new RegExp([
+  String.raw`(?<=[.!?])\s+`, String.raw`[\n;]+`, String.raw`\bbut\b|\bhowever\b|\bbecause\b|\s[-–—]\s|—`,
+  String.raw`(?:,\s*|:\s+)(?=(?:(?:so|yet) )?${SUBJECT})`,
+  String.raw`,\s*(?=yet\b)|\s+(?=(?:so|yet) ${SUBJECT})`,
+  // Not after "whether": "whether the listing is real and the owner is genuine" is one open question.
+  String.raw`(?<!\bwhether\b[^.!?]*)(?:,\s*|\s+)(?=and (?:${SUBJECT}|(?:I )?(?:would|can|will) (?:call|say)\b))`,
+].join("|"), "i");
 /** Sentences, cut again where a new claim starts. */
-const claims = (text) => plain(text).split(/(?<=[.!?])\s+|[\n;]+|\bbut\b|,\s*(?=(?:so )?(?:it|this|that|the \w+)(?: is|'s)\b)/i).map((s) => s?.trim()).filter(Boolean);
+const claims = (text) => plain(text).split(CLAIM_END).map((s) => s?.trim()).filter(Boolean);
 
 /** The first claim that calls a flat safe, verified, genuine, a fraud or a fake. null when there is none. */
 export function verdict(text) {
   for (const claim of claims(text)) {
     if (claim.endsWith("?")) continue;
-    for (const found of claim.matchAll(/\b(safe|verified|genuine|legit(?:imate)?|trustworthy)\b|(?:\bis|\blooks|\bseems|'s)(?: not)?(?: like)?(?: a| an| likely| probably| definitely| clearly)* (scam|fraud|fraudulent|fake)\b/gi)) {
+    for (const found of claim.matchAll(VERDICT)) {
       const before = claim.slice(0, found.index + found[0].length);
-      if (NEGATED.test(before) || /\b(not (verified|checked)|(to be|stay) safe)$/i.test(before)) continue;
+      if (NEGATED.test(before.replace(COMFORT, "")) || /\b(not (verified|checked)|(to be|stay) safe)$/i.test(before)) continue;
+      if ([CONDITION, REQUEST, MAKE_SURE].some((open) => open.test(before))) continue;
       if (/^not safe to (pay|send)\b/i.test(claim.slice(Math.max(0, found.index - 4)))) continue;
       return claim;
     }
