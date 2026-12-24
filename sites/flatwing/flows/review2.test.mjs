@@ -11,6 +11,9 @@ import { flatView } from "../js/ui/views/flat.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { listView } from "../js/ui/views/list.js";
 import { startView } from "../js/ui/views/start.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 // The kit's runtime is copied in before serving: a stand-in takes its place.
 registerHooks({

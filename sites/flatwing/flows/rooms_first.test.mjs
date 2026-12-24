@@ -29,15 +29,15 @@ const reading = () => {
 };
 
 // BH-006
-test("Kreuzberg and Karlshorst open with their plan read, Marzahn waits for its plan", () => {
+test("all three samples open with their plan read", () => {
   const state = createState();
   assert.equal(tile(state, "kreuzberg"), "4 rooms walk in");
   assert.equal(tile(state, "karlshorst"), "4 rooms walk in");
-  assert.equal(tile(state, "marzahn"), "Add plan see the rooms");
-  assert.equal(planOf(state, "marzahn"), undefined);
+  assert.equal(tile(state, "marzahn"), "5 rooms walk in");
+  assert.equal(planOf(state, "marzahn").street, "left");
   assert.equal(state.plans, undefined, "a sample's plan is not something the visitor did");
   const world = withSamplePlans(state).plans;
-  assert.deepEqual(Object.keys(world).sort(), ["karlshorst", "kreuzberg"]);
+  assert.deepEqual(Object.keys(world).sort(), ["karlshorst", "kreuzberg", "marzahn"]);
   assert.equal(world.kreuzberg.street, "bottom", "the living room is on the street, the bedroom on the yard");
   assert.equal(world.kreuzberg.things.length, KREUZBERG_FLAT.things.length, "with its furniture");
 });
@@ -52,7 +52,7 @@ test("a visitor's own reading stands before the sample's plan", () => {
 
 test("a sample's plan panel lists its rooms and leaves the bedroom question open until the street is pressed", () => {
   for (const id of ["kreuzberg", "karlshorst"]) {
-    const state = openPanel(open(createState(), id), "rooms");
+    const state = openPanel(open(takePlan(createState(), id, null), id), "rooms"); // the sample's plan taken away
     const html = planView(state, id);
     for (const name of ["Bedroom", "Living room", "Kitchen", "Study"]) assert.match(words(html), new RegExp(name), id);
     assert.match(html, /data-id="bottom" aria-pressed="true"/);
@@ -172,13 +172,13 @@ const ALL = ["flat", "house", "city"], TWO = ["house", "city"];
 const setFlats = (calls) => new Map(calls.filter(([n]) => n === "setFlat").map(([, id, plan]) => [id, plan]));
 
 // BH-006
-test("the 3D gets the rooms of the two samples, and their Flat view is one press away", async () => {
+test("the 3D gets the rooms of the three samples, and their Flat view is one press away", async () => {
   const app = await running();
   const set = setFlats(app.calls);
   assert.equal(set.get("kreuzberg").street, "bottom");
   assert.equal(set.get("karlshorst").rooms, set.get("kreuzberg").rooms);
-  assert.equal(set.get("marzahn"), undefined);
-  for (const id of ["kreuzberg", "karlshorst"]) {
+  assert.equal(set.get("marzahn").street, "left");
+  for (const id of ["kreuzberg", "karlshorst", "marzahn"]) {
     await app.press("open", id);
     assert.deepEqual(app.tabs(), ALL, id);
     await app.press("look", "flat");
@@ -189,18 +189,22 @@ test("the 3D gets the rooms of the two samples, and their Flat view is one press
 });
 
 // BH-006
-test("Marzahn has two tabs until its plan is read, and loses the third when the reading is taken back", async () => {
+test("a flat without rooms has two tabs until its plan is read, and loses the third when the reading is taken back", async () => {
   const app = await running();
-  await app.press("open", "marzahn");
+  await app.add("Turmstraße 21, 10559 Berlin"); // every sample comes with its rooms
+  const added = page.get().at;
   assert.deepEqual(app.tabs(), TWO);
   assert.equal(app.switchHidden(), false);
   const told = await app.plan();
   await told(reading());
   assert.deepEqual(app.tabs(), ALL);
+  await told(null);
+  assert.deepEqual(app.tabs(), TWO);
 
+  await app.press("open", "kreuzberg");
   await app.press("look", "flat");
   app.views[0].focus();
-  await told(null);
+  await app.press("open", added);
   assert.deepEqual(app.tabs(), TWO, "a hidden button takes no focus and is not read out");
   assert.equal(app.pressed(), "house", "the Flat view was open: the page goes to House");
   assert.equal(app.document.activeElement, app.views[1], "the keyboard is on House, not on a button that is gone");
@@ -210,16 +214,16 @@ test("another flat without rooms, opened from the Flat view, is seen at its hous
   const app = await running();
   await app.press("open", "kreuzberg");
   await app.press("look", "flat");
-  await app.press("open", "marzahn");
+  await app.add("Turmstraße 21, 10559 Berlin");
   assert.deepEqual(app.tabs(), TWO);
   assert.equal(app.pressed(), "house");
 });
 
-test("All flats follows the sample it marks: no Flat tab while that one has no rooms", async () => {
+test("All flats follows the sample it marks: every sample has rooms, so the Flat tab is there", async () => {
   const app = await running();
   await app.press("open", "marzahn");
   await app.press("list");
-  assert.deepEqual(app.tabs(), TWO);
+  assert.deepEqual(app.tabs(), ALL);
   await app.press("open", "kreuzberg");
   await app.press("list");
   assert.deepEqual(app.tabs(), ALL);
@@ -227,11 +231,11 @@ test("All flats follows the sample it marks: no Flat tab while that one has no r
 
 test("Start over takes an added plan and its Flat tab away", async () => {
   const app = await running();
-  await app.press("open", "marzahn");
+  await app.add("Turmstraße 21, 10559 Berlin");
   await (await app.plan())(reading());
   assert.deepEqual(app.tabs(), ALL);
   await app.press("restart");
-  await app.press("open", "marzahn");
+  await app.add("Turmstraße 21, 10559 Berlin");
   assert.deepEqual(app.tabs(), TWO);
 });
 

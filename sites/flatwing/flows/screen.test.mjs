@@ -14,6 +14,9 @@ import { flatView } from "../js/ui/views/flat.js";
 import { takePlan, withPlan } from "../js/ui/plan.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
 import { icon } from "../../../prototype/icons.js"; // only the test reads the prototype
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const INDEX = read("index.html").replace(/<!--[\s\S]*?-->/g, "");
@@ -90,8 +93,8 @@ test("the night tile says bedroom only when somebody has said which side it is o
 
 // BH-006
 test("the rooms tile is Add plan with its icon until a plan is read, then it says how many rooms", () => {
-  const marzahn = () => open(createState(), "marzahn"); // Kreuzberg comes with its rooms
-  const before = tile(marzahn(), "rooms");
+  const marzahn = () => open(createState(), "marzahn");
+  const before = tile(addText(createState(), "Kaltmiete: 700 €\nWohnfläche: 50 m²"), "rooms"); // every sample comes with its rooms
   assert.deepEqual(part(before, "b"), ["Add plan"]);
   assert.ok(before.inside.includes(icon("plan").match(/ d="([^"]+)"/)[1]), "the icon of the plan");
   const planned = takePlan(openPanel(marzahn(), "rooms"), "marzahn", structuredClone(KREUZBERG_FLAT));

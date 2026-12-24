@@ -12,6 +12,9 @@ import { findKit, playCase } from "../tests/conversations/harness.mjs";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
 import { createState, siteSaid, setWeight } from "../js/ui/store.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const json = (path) => JSON.parse(readFileSync(at(path), "utf8"));

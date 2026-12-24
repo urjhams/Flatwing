@@ -7,6 +7,9 @@ import { rank } from "../js/decide.js";
 import { FLATS } from "../js/flats.js";
 import { LABELS } from "../js/ladder.js";
 import { settle, undo } from "../js/settle.js";
+import { takeAllPlans } from "../flows/plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const W = { quiet: 2, late: 2, commute: 1 };
 const OWNER = "the owner, by message";

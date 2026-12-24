@@ -17,6 +17,9 @@ import { rank, rate } from "../js/decide.js";
 import { FLATS } from "../js/flats.js";
 import { LABELS } from "../js/ladder.js";
 import { settle, undo } from "../js/settle.js";
+import { takeAllPlans } from "../flows/plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const W = { quiet: 2, late: 2, commute: 1 };
 const start = () => ({ flats: structuredClone(FLATS), weights: { ...W } });

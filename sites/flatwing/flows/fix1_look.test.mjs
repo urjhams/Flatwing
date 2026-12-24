@@ -6,6 +6,9 @@ import { test } from "node:test";
 import { createState, open, openPanel } from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { takeAllPlans } from "./plans_taken.mjs";
+
+takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");

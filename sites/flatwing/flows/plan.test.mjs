@@ -215,7 +215,9 @@ test("in the running page the tile Add plan opens the plan inside the flat page"
   await import("../js/ui/dom.js?plan");
   const press = async (dataset) => { listeners.click({ target: { closest: () => ({ dataset }) } }); await soon(); };
 
-  await press({ action: "open", id: "marzahn" }); // Kreuzberg comes with its rooms
+  elements.q.value = "Kaltmiete: 700 €\nWohnfläche: 50 m²"; // a flat without rooms: every sample comes with its rooms
+  await listeners.submit({ target: {}, preventDefault() {} });
+  await soon();
   const tile = [...elements.pages.innerHTML.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].find(([, , inside]) => /Add plan/.test(words(inside)));
   assert.ok(tile, "the flat page has a button Add plan");
   assert.match(tile[1], /data-action="panel"/);
@@ -223,7 +225,7 @@ test("in the running page the tile Add plan opens the plan inside the flat page"
 
   await press({ action: "panel", id: "rooms" });
   // lead's ruling, 23 December: the h2 says what the facts mean, the selected tab shows which flat is open.
-  assert.match(elements.pages.innerHTML, /data-id="marzahn" aria-current="true"/, "the same page");
+  assert.match(elements.pages.innerHTML, /data-id="added-1" aria-current="true"/, "the same page");
   assert.match(words(elements.pages.innerHTML), /scan or a screenshot of the plan works best/i);
 });
 
