@@ -169,21 +169,23 @@ function tripLine(flat, figure) {
 }
 
 /**
- * The school of a sample, then its three nearest Kitas, the nearest first (sample_places.js: the names and places; an
- * added address gets no names from the city, so it keeps the count).
+ * The school, then the three nearest Kitas, the nearest first. A sample's names and places are in sample_places.js, an
+ * added address has them beside the city's figures (berlin.js). Without names the panel keeps the count.
  */
 function kids(flat, city) {
   const places = flat.sample ? PLACES[flat.id] : undefined;
   const { kitas, school } = city;
-  if (!places?.kitas || kitas?.value == null || school?.value == null) {
-    return shown(kitas, (v) => line(`<b>${v} Kitas within 500 m</b>`)) + shown(school, (v) => line(`Primary school of the catchment: <b>${esc(v.name)}, ${v.metres} m</b>`));
-  }
-  const near = places.kitas.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${count} places` }))
+  const list = flat.sample ? places?.kitas : kitas?.places;
+  const count = () => shown(kitas, (v) => line(`<b>${v} Kitas within 500 m</b>`));
+  const schoolLine = () => shown(school, (v) => line(`Primary school of the catchment: <b>${esc(v.name)}, ${v.metres} m</b>`));
+  if (!list?.length || kitas?.value == null) return count() + schoolLine();
+  const near = list.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${count} places` }))
     .sort((a, b) => a.metres - b.metres).slice(0, 3);
-  const rows = [{ name: places.school[0], metres: school.value.metres, under: `Primary school of this address. ${esc(school.source)}${school.source.includes(school.date) ? "" : `, ${esc(school.date ?? "date not known")}`}` }, ...near]
+  const own = school?.value == null ? [] : [{ name: places?.school[0] ?? school.value.name, metres: school.value.metres, under: `Primary school of this address. ${esc(school.source)}${school.source.includes(school.date) ? "" : `, ${esc(school.date ?? "date not known")}`}` }];
+  const rows = [...own, ...near]
     .map((r) => `<div><span>${esc(r.name)}<small>${r.under}</small></span><b>${r.metres} m</b></div>`).join("");
-  const count = `${kitas.value} ${kitas.value === 1 ? "Kita" : "Kitas"} within 500 m. Places are all places, not free ones.`;
-  return `<div class="near">${rows}</div><small class="src">${count} ${esc(kitas.source)}, ${esc(kitas.date)}.</small>`;
+  const total = `${kitas.value} ${kitas.value === 1 ? "Kita" : "Kitas"} within 500 m. Places are all places, not free ones.`;
+  return `<div class="near">${rows}</div><small class="src">${total} ${esc(kitas.source)}, ${esc(kitas.date ?? kitas.reason ?? "date not known")}.</small>` + (own.length ? "" : schoolLine());
 }
 
 // [id, name, the key of its figure, its icon, the figure on the tile, the label under it, the panel]

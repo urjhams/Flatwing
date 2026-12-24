@@ -3,6 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ADDRESS_FACTS } from "../agents/address_facts.js";
+import { addText, createState, open } from "../js/ui/store.js";
+import { cityPanel } from "../js/ui/views/city.js";
 
 /** Fails instead of waiting for ever. */
 const inTime = (promise) => {
@@ -38,4 +40,31 @@ test("another site gets the figures of an address without the places on the map"
   assert.equal(answer.transport.value.minutes, 11);
   assert.doesNotMatch(JSON.stringify(answer), /places":|legs|Kita One|Home stop/);
   for (const key of ["noise", "kitas", "school", "transport"]) assert.deepEqual(Object.keys(answer[key]).filter((k) => !["to", "value", "source", "date", "reason"].includes(k)), [], key);
+});
+
+const WFS = "City of Berlin, layer kita:kita, https://gdi.berlin.de/services/wfs/kita";
+const kitas = (places) => ({ value: places.length, source: WFS, date: null, reason: "date not known", places });
+const NAMES = [["Far", 0, 400, 20], ["Near <one>", 30, 40, 40], ["Middle", 0, -120, "unknown number of"], ["Next", 0, 200, 12]];
+const school = { value: { name: "Sample school", metres: 500 }, source: "City of Berlin, school year 2026/27", date: "2026/27" };
+const panelFor = (city) => {
+  const state = open(addText(createState(), "Karl-Marx-Allee 90"), "added-1");
+  return cityPanel({ ...state.flats.find((f) => f.id === "added-1"), address: "Karl-Marx-Allee 90", looking: false, city }, "kids");
+};
+const rows = (html) => [...html.matchAll(/<span>(.*?)<small>(.*?)<\/small><\/span><b>(\d+) m<\/b>/g)].map((m) => m.slice(1));
+
+// BH-005
+test("the Kitas panel of an added address names the school and the three nearest Kitas, as a sample's does", () => {
+  const html = panelFor({ kitas: kitas(NAMES), school });
+  assert.deepEqual(rows(html).map(([name, , metres]) => [name, metres]), [["Sample school", "500"], ["Near &#60;one&#62;", "50"], ["Middle", "120"], ["Next", "200"]]);
+  assert.equal(rows(html)[1][1], "Kita, 40 places");
+  assert.equal(rows(html)[2][1], "Kita, unknown number of places");
+  assert.match(html, /<small class="src">4 Kitas within 500 m\. Places are all places, not free ones\. City of Berlin, layer kita:kita, [^<]*, date not known\.<\/small>/);
+});
+
+// BH-005
+test("without a school for the address the Kitas are still listed, and the school says why it is missing", () => {
+  const html = panelFor({ kitas: kitas(NAMES), school: { value: null, source: school.source, date: "2026/27", reason: "the source has no figure for this place" } });
+  assert.deepEqual(rows(html).map(([name]) => name), ["Near &#60;one&#62;", "Middle", "Next"]);
+  assert.match(html, /No figure: the source has no figure for this place/);
+  assert.doesNotMatch(html, /Primary school of this address/);
 });
