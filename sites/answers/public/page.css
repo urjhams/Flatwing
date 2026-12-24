@@ -1,0 +1,32 @@
+/* The owner's page, after the card in the prototype. */
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;padding:8px 12px 32px;background:#e8ebef;color:#111318;font:400 17px/1.36 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word}
+main{max-width:380px;margin:0 auto;background:#fff;border-radius:34px;padding:20px 20px 20px}
+h1,h2{margin:0;font-size:24px;line-height:1.2;letter-spacing:-.025em}
+p{margin:12px 0}
+.en{display:block;font-size:14px;color:#565b66}
+h1+.en{margin-top:8px}
+.number{display:block;margin:10px 0 6px}
+.number input{width:100%;min-height:48px;margin-top:6px;border:0;border-radius:17px;background:rgba(112,116,130,.14);padding:0 15px;font:inherit}
+.q{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0}
+.q b{display:block}
+.sw{display:flex;flex:none;background:rgba(112,116,130,.14);border-radius:17px;padding:2px}
+.sw button{min-width:56px;min-height:44px;border:0;border-radius:15px;background:none;padding:0 13px;font-family:inherit;font-size:17px;color:#565b66;cursor:pointer}
+.sw [aria-pressed=true]{background:#fff;color:#111318;font-weight:600;box-shadow:0 1px 5px rgba(8,14,40,.22)}
+.consent{display:flex;gap:12px;margin-top:10px;cursor:pointer}
+.consent b{display:block;margin-bottom:2px}
+.consent input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;margin:0;border-radius:16px;background:radial-gradient(circle at 16px 16px,#fff 13px,transparent 14px) #c9ccd3;cursor:pointer}
+.consent input:checked{background:radial-gradient(circle at 36px 16px,#fff 13px,transparent 14px) #157a4a}
+.big{display:block;width:100%;min-height:54px;margin-top:12px;border:0;border-radius:27px;background:#ffb52e;color:#1c1300;padding:8px 20px;font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;cursor:pointer}
+.big small{display:block;font-size:14px;font-weight:400}
+.big:disabled{opacity:.45;cursor:default}
+.quiet{background:rgba(112,116,130,.14)}
+.code{font-size:34px;font-weight:700;text-align:center;background:rgba(255,181,46,.24);border-radius:18px;padding:12px 0}
+.address{overflow-wrap:anywhere;user-select:all;background:rgba(112,116,130,.14);border-radius:17px;padding:11px 15px}
+:focus-visible{outline:3px solid #ffb52e;outline-offset:2px}
+/* Once the card is made or deleted, the how-to lines are done; what is stored stays. */
+#form[hidden]~.about .how{display:none}
+/* Nor are they needed while a card is being changed. */
+#form:has(#edit:not([hidden]))~.about .how{display:none}
+.consent .terms{display:block;margin-bottom:4px}
