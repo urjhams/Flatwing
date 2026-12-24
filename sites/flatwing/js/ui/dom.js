@@ -234,7 +234,9 @@ AssistantMount.onRefused = (sentence) => {
   reveal(".tabs", { block: "start" }); // the press brought the chat into view, which stands above the flat's tabs
 };
 
-// The start screen has its own question box; every other screen has it at the bottom of the sheet.
+// The start screen has its own question box; every other screen has it at the bottom of the sheet. The start screen
+// fades out, and keeps the look of its box until it has gone: a copy with no names, which nothing can find or use.
+const LEAVING_BOX = START_BOX.replace(/<(\/?)form\b/g, "<$1div").replace("<div ", "<div inert ").replace(/ (?:id|for|name|data-agent-check)="[^"]*"/g, "");
 let docked = false;
 function placeBox(land) {
   const dock = $("dock");
@@ -244,7 +246,7 @@ function placeBox(land) {
     $("land").innerHTML = startView(state);
   } else if (dock && !docked) {
     docked = true;
-    $("land").innerHTML = startView(state).replace(START_BOX, "");
+    $("land").innerHTML = startView(state).replace(START_BOX, LEAVING_BOX);
     dock.innerHTML = DOCK_BOX;
   }
 }

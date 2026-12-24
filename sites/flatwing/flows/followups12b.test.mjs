@@ -130,3 +130,32 @@ test("the notice above the bottom box has a top edge, and what scrolls under it 
   assert.match(fade, /pointer-events:none/, "a tap goes to what is under the fade");
   assert.match(declared("#dock"), /position:relative/);
 });
+
+// BH-022
+test("leaving the start screen: it keeps its question box while it fades, and the ids go to the box at the bottom", LIMIT, async (t) => {
+  const page = await visit(t);
+  assert.match(page.byId("land").innerHTML, /id="q"/, "premise: the box of the start screen");
+  await page.press("open", "marzahn");
+  assert.equal(page.body.className, "work");
+  const land = page.byId("land").innerHTML;
+  assert.match(land, /<label class="ask">Berlin street and house number<\/label><div inert class="bar glass"[^>]*><input [^>]*placeholder="e\.g\. Karl-Marx-Allee 90"[^>]*><button class="go">Paste<\/button><\/div>/);
+  // A second #q would take what is typed: the first of a name in the page is the one that is found.
+  assert.doesNotMatch(land, / id="(q|go|ask-bar|free-ask|free-words)"/);
+  assert.match(page.byId("dock").innerHTML, /id="q"/);
+});
+
+// BH-022
+test("leaving the start screen: the sheet's colour changes with its text, and the fading start keeps its night colours", () => {
+  assert.doesNotMatch(/#sheet\{[^}]*transition:([^;}]*)/.exec(css)[1], /background/);
+  const night = /body\.night\{([^}]*)\}/.exec(css)[1];
+  for (const token of ["--ink", "--glass", "--rim", "--fill", "--link"]) {
+    const value = new RegExp(`${token}:([^;]*)`).exec(night)[1];
+    assert.ok(declared("#land").includes(`${token}:${value}`), token);
+  }
+});
+
+// BH-022
+test("the strip of tabs is on no layer of its own, which could be painted before the tabs in it", () => {
+  assert.doesNotMatch(declared(".page>.tabs"), /backdrop-filter/);
+  assert.match(declared(".page>.tabs"), /--sheet:#f3f5f8;background:var\(--sheet\)/, "it is opaque, so it needs none");
+});
