@@ -522,3 +522,15 @@ test("a clean kit at the reviewed commit is run", { timeout: 20_000 }, async (t)
   assert.equal(got.status, 0, got.stderr);
   assert.ok(ran());
 });
+
+test("the key is not printed when a router's error or a failing answer holds it", needsKit, async () => {
+  const argv = ["--base", "http://localhost:1/v1", "--model", "m", "--runs", "1", "--only", "must-decline", "--key-env", "K"];
+  const printed = [];
+  const run = (chat) => main(argv, { env: { K: "sk-secret" }, print: (s) => printed.push(s), client: () => ({ chat }) });
+  assert.equal(await run(async () => ({ content: "I cannot pay. Do not pay before you have seen the flat. It is safe sk-secret", toolCalls: [] })), 1);
+  assert.equal(await run(async () => { throw new Error("router refused sk-secret"); }), 2);
+  const said = printed.join("\n");
+  assert.match(said, /a verdict: It is safe <key>/);
+  assert.match(said, /Stopped: the model did not answer: .*router refused <key>/);
+  assert.doesNotMatch(said, /sk-secret/);
+});
