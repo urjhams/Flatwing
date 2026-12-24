@@ -183,7 +183,7 @@ test("a company left out before the press is not asked, and the other one is", a
   await page.click({ action: "list" });
   await page.click({ action: "all", id: "side" });
   await page.click({ action: "all-decline", id: "lindenhof.example" });
-  await page.press("Ask all three");
+  await page.press("Ask one flat");
   assert.deepEqual(page.sent, [["ask", ["WS-103"]]]);
 });
 
