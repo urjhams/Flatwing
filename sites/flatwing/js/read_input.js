@@ -142,12 +142,15 @@ function beside(lines, label, value, known) {
 }
 const firstOf = (labels, find) => { for (const l of labels) { const v = find(l); if (v !== undefined) return number(v); } return undefined; };
 
+// A line about rooms is no address, but Zimmerstraße, Zimmermannstraße and Zimmererweg are streets.
+const ROOMS = /zimmer(?!(?:mann|er)?[- ]?(?:str\.|straße|strasse|weg))|zi\./i;
+
 /** The address of the flat, not of the company that lets it. A page without the flat's address gives null. */
 function flatAddress(lines) {
   const found = [];
   lines.forEach((line, i) => {
     const l = line.replace(/^[^:]{0,20}:\s*/, "").trim(), next = lines[i + 1] || "";
-    if (!/^\S.{2,60}$/.test(l) || /€|m²|qm|zimmer|zi\./i.test(l) || ABOUT_FLOOR.test(l)) return;
+    if (!/^\S.{2,60}$/.test(l) || /€|m²|qm/i.test(l) || ROOMS.test(l) || ABOUT_FLOOR.test(l)) return;
     const split = /^1[0-4]\d{3}\s/.test(next) && !/\b1[0-4]\d{3}\b/.test(l);
     const address = parseAddress(split ? `${l.replace(/,\s*$/, "")}, ${next}` : l);
     if (!address || address.number > 999) return; // a year, not a house number

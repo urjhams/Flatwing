@@ -83,3 +83,35 @@ test("the same address with another district is not the flat that is already wai
   const next = addText(state, "Karl-Marx-Allee 90, Friedrichshain");
   assert.equal(next.waiting, "added-2");
 });
+
+// BH-003
+test("a street with zimmer in its name can be typed", LIMIT, () => {
+  for (const text of ["Zimmerstraße 17", "Zimmermannstraße 5", "Zimmererweg 7", "Zimmerstr. 80", "Zimmerstraße 80, 10117 Berlin"]) {
+    assert.equal(addText(createState(), text).flats.find((f) => !f.sample)?.query.startsWith("Zimmer"), true, text);
+  }
+});
+
+// BH-003
+test("a pasted listing keeps its address in Zimmerstraße, and a line about rooms is still none", LIMIT, () => {
+  const state = addText(createState(), "Schöne Wohnung\nZimmerstraße 80, 10117 Berlin\n2 Zimmer in Haus 3\nKaltmiete: 700 €");
+  assert.equal(added(state).query, "Zimmerstraße 80, 10117");
+  assert.equal(added(addText(createState(), "Zimmer im Haus 3\nKaltmiete: 700 €")).query, undefined);
+});
+
+// BH-003
+test("numbered streets, French names and other names of the register are asked of it", LIMIT, () => {
+  for (const [text, query] of [
+    ["Straße 160 4", "Straße 160 4"],
+    ["Straße 160 4, 13158 Berlin", "Straße 160 4, 13158"],
+    ["Fußweg 552 5", "Fußweg 552 5"],
+    ["Jagen 37 1", "Jagen 37 1"],
+    ["Rue du Commandant Jean Tulasne 11", "Rue du Commandant Jean Tulasne 11"],
+    ["Zu den sieben Raben 4", "Zu den sieben Raben 4"],
+    ["Neben dem Dorfteich 2", "Neben dem Dorfteich 2"],
+    ["Platz des Volksaufstandes von 1953 1", "Platz des Volksaufstandes von 1953 1"],
+  ]) {
+    const flat = added(addText(createState(), text));
+    assert.equal(flat?.query, query, text);
+    assert.equal(flat.name, query.split(",")[0], text);
+  }
+});

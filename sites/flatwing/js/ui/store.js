@@ -162,7 +162,15 @@ function cut(text) {
 const NAME = /^\p{Lu}[\p{L}.-]*(?:[\s-](?:\p{Lu}[\p{L}.-]*|der|den|am|an|zu|zum|von)){0,3}$/u;
 // A person or a sum of money, however much the rest looks like a street.
 const NOT_A_STREET = /(?<![\p{L}-])(?:herrn?|frau|budget)(?![\p{L}-])/iu;
-const streetLike = ({ street, plz }, typed) => !NOT_A_STREET.test(street) && !/[,:;@€]|\d{3}|\d\s+\d/.test(street) && street.split(" ").length <= 6 && Boolean(plz || STREET_WORD.test(street) || (typed && NAME.test(street)));
+// The register's own names that carry a number ("Straße 160", "Platz des Volksaufstandes von 1953"), and those that
+// begin like no German street. The register decides whether there is such a one.
+const OWN_NUMBER = /^((?:Straße|Fußweg|Weg|Jagen) )\d{1,4}$|( von )\d{4}$/i;
+const OWN_START = /^(?:Rue|Neben|Zu den) /i;
+const streetLike = ({ street, plz }, typed) => {
+  const name = street.replace(OWN_NUMBER, "$1$2"); // without that number
+  if (NOT_A_STREET.test(name) || /[,:;@€]|\d{3}|\d\s+\d/.test(name) || name.split(" ").length > 6) return false;
+  return Boolean(plz || name !== street || OWN_START.test(name) || STREET_WORD.test(name) || (typed && NAME.test(name)));
+};
 
 export function addText(state, text) {
   const long = text.length > LIMIT;
