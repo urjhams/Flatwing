@@ -142,7 +142,9 @@ test("money asked in a reply is kept for a flat that was added by its address on
   state = reply(state, "added-1", "genuine", PAY + " Dann ist der Termin für Sie reserviert.");
   assert.equal(store.checkFlat(flatOf(state, "added-1"))?.level, "hard");
   assert.match(list(state), /Don't pay yet/);
-  assert.match(view(state, "added-1"), new RegExp(HARD));
+  // The warning is said by the red "Really on offer?" tile.
+  const red = /class="tile q bad"[^>]*aria-label="[^"]*"/.exec(flatView(store.open(state, "added-1")))?.[0] ?? "";
+  assert.ok(red.replace(/&#39;/g, "'").includes(HARD), red);
   const fit = words(fitView(store.openFit(store.open(state, "added-1"))));
   assert.ok(fit.includes(HARD) && fit.includes(PAY), fit);
   assert.match(fit, /There is no listing text/);
