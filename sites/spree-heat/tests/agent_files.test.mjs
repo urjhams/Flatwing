@@ -48,6 +48,13 @@ test("the network json is what the kit's build makes from the hocon", { skip: NO
   assert.equal(read(built), readFileSync(join(temp, built), "utf8"));
 });
 
+test("the agent's rules promise nothing that this page does not do", () => {
+  const rules = network().commondefs.replacement_strings.grounding_rules;
+  assert.doesNotMatch(rules, /done on this site's own page/);
+  assert.match(rules, /The page shows each building's kind of heating and whether it is running or has a fault\./);
+  assert.match(rules, /You cannot report a fault\./);
+});
+
 test("every tool an agent lists exists, and every action is a tool of the network", () => {
   const { tools } = network();
   const names = new Set(tools.map(tool => tool.name));
