@@ -82,3 +82,8 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân chose option A of the design round on 2026-12-25 (plus in the tabs, against a search field on top and one box for asking and adding). Adding is seen where flats are counted and nothing is guessed. The page already reads an address or a listing from one function, so only the entry point and the state inside the sheet are new.
 - Commit: 705c202
 - Status: active
+
+## D-017 · 2026-12-25 · A flat with a hard sign (a red warning) stands below every flat without one, for every wish and for all wishes together. It gets no place number, no praise and no "Go and see it"; its warning is said first, on the page and in what agents get. It stands above a flat that its company does not know. Soft signs and open sign questions still move nothing, and dismissing the last hard sign puts the flat back at its score. Agents get the warning in plain words, never the internal name of a check.
+- Why: Quân's plan of 2026-12-25, part A1, after he saw "Karlshorst: Best for sleep" live: the fake offer scored full marks for quiet nights, and the ranking knew only the answer "not ours". This supersedes SPEC line 97 where it sends only that flat last.
+- Commit: b5d22f6
+- Status: active
