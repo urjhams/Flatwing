@@ -67,6 +67,33 @@ test("the recorded answer of the tour says once that the company is a demo", LIM
   assert.equal(saidLine({ ...answer, label: LABELS.site }), "Another site: from the company's own site, Lindenhof Homes (demo company), 25 Dec 2026", "without it the name says so");
 });
 
+// ---- after the yes ----
+test("the question for all flats says what happens if he agrees only until he has agreed", LIMIT, (t) => {
+  listed(t);
+  const card = { domain: "lindenhof.example", name: "Lindenhof Homes", refs: ["WS-101", "WS-102"], sentence: "Flats WS-101, WS-102: Are pets allowed?" };
+  const shown = (sending) => words(allView(onAll(open(createState(), "list"), { fact: "pets", fixed: true, cards: [card], notes: [], sending })));
+  assert.match(shown(null), /If you agree, 2 flats are asked at Lindenhof Homes\. 1 flat gets a message to copy\./);
+  const after = shown([card.domain]);
+  assert.match(after, /Asking Lindenhof Homes \(demo company\) about WS-101 and WS-102, after your yes/);
+  assert.doesNotMatch(after, /If you agree/);
+});
+
+test("a card of the open questions no longer says that nothing is sent once it is sent", LIMIT, (t) => {
+  listed(t);
+  const own = { ...createState(), flats: createState().flats.map((f) => (f.id === "marzahn" ? { ...f, sample: false } : f)) };
+  const state = putTo(own, ["marzahn"], "pets", { kind: "site", name: "Lindenhof Homes", domain: "lindenhof.example" }, DAY);
+  const cards = [{ id: "a", kind: "site", name: "Lindenhof Homes", sentences: ["x"], refs: ["WS-201"] }, { id: "b", kind: "card", name: "Flatwing answer cards", sentences: ["y"], refs: ["AB-1"] }];
+  const shown = (sending) => keepView({ ...state, at: "list", panel: null, keep: { can: true, later: true }, check: { cards, notes: [], sending } }).split('<section class="check">').slice(1).map(words);
+  for (const card of shown(null)) assert.match(card, /Nothing is sent before you agree\. Send it/);
+  for (const [i, sending] of ["a", "b"].entries()) {
+    const now = shown(sending);
+    assert.match(now[i], /Asking .*, after your yes/);
+    assert.match(now[i], /Only the .* sent/, "what is sent still stands there");
+    assert.doesNotMatch(now[i], /before you agree/);
+    assert.match(now[1 - i], /Nothing is sent before you agree/, "the other card still waits");
+  }
+});
+
 class El {
   constructor(more = {}) {
     Object.assign(this, { children: [], dataset: {}, style: { setProperty() {} }, className: "", own: "", innerHTML: "", value: "", hidden: false, open: false }, more);

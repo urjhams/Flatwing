@@ -32,7 +32,7 @@ function card({ id, kind, name, sentences, refs }, sending) {
     : [`Ask ${esc(name)}?`, `Only the flat ${refs.length > 1 ? "numbers" : "number"} ${esc(refs.join(", "))} ${refs.length > 1 ? "are" : "is"} sent.`];
   const buttons = sending === id ? askingLine(kind === "card" ? ASKING_CARD : askingSites([{ name, refs }]))
     : `<button class="big a" data-action="keep-send" data-id="${esc(id)}">Send it</button><button class="big q" data-action="keep-decline" data-id="${esc(id)}">Do not send</button>`;
-  return `<section class="check"><p><b>${title}</b></p>${sentences.map((s) => `<p class="sent out">${esc(s)}</p>`).join("")}${small(esc(aboutSite(site)))}${small(`${only} Nothing is sent before you agree.`)}${buttons}</section>`;
+  return `<section class="check"><p><b>${title}</b></p>${sentences.map((s) => `<p class="sent out">${esc(s)}</p>`).join("")}${small(esc(aboutSite(site)))}${small(sending === id ? only : `${only} Nothing is sent before you agree.`)}${buttons}</section>`;
 }
 
 /** After "Check now?": one consent card for each site, what waits for a message, and what is new. */
