@@ -58,10 +58,10 @@ function bare() {
   const flats = state.flats.map((f) => (f.id === "added-1" ? { ...f, looking: false, address: HOUSE, city: {} } : f));
   return open({ ...state, flats }, "added-1");
 }
-const ORDER = ["night", "sun", "rooms", "work", "food", "kids", "safety", "green", "money"];
+const ORDER = ["night", "sun", "rooms", "work", "food", "kids", "safety", "green", "money", "rent"]; // plan C of 2026-12-25: the rent stands under the nine, as wide as the row
 
 // BH-005
-test("what the city knows is nine buttons in one grid, in the order of the reference", () => {
+test("what the city knows is nine buttons in one grid, in the order of the reference, and the rent under them", () => {
   for (const state of [kreuzberg(), bare()]) {
     assert.deepEqual(tilesOf(state).map((b) => attribute(b.attrs, "data-id")), ORDER);
     assert.equal(citySection(state).match(/class="tiles"/g)?.length, 1, "one grid, so they stand three in a row");

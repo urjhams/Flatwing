@@ -32,15 +32,32 @@ export function floorSign(text, listed, { floors: register, floors_date }, red) 
   return citySign("floor", red ? "hard" : "soft", quote, says, "Berlin city register of buildings (ALKIS, field aog)", floors_date);
 }
 
+/** The line of the listing that holds this figure, written the German or the English way. */
+function rentLine(text, euros) {
+  const holds = (line) => (line.match(/\d[\d.,]*/g) || []).some((n) => +n.replace(/\.(?=\d{3})/g, "").replace(",", ".") === euros);
+  const lines = text.split("\n").map((l) => l.trim()).filter(holds);
+  return lines.find((l) => /kalt|cold|rent|miete/i.test(l)) ?? lines[0];
+}
+
+/**
+ * BH-036 for an added address, where no source gives the rents asked nearby: low is a rent nearer to the bottom of the
+ * official range than to its middle. The soft sign says whether it is still inside the range.
+ */
+function officialSign(text, flat, perMetre, { low, middle, date }) {
+  if (perMetre >= (low + middle) / 2) return null;
+  const quote = rentLine(text, flat.rent);
+  if (!quote) return UNSTATED;
+  const says = `The rent is low. It is ${perMetre < low ? "under" : "still inside"} the official range. See the flat first.`;
+  return citySign("rent_official", "soft", quote, says, "Berliner Mietspiegel 2026", date);
+}
+
 /** BH-036: an honest cheap flat gets a soft sign, and hears when it is still inside the rent index. */
 export function rentSign(text, flat, rent) {
-  if (!flat.rent || !flat.size || !rent?.nearby) return null;
+  if (!flat.rent || !flat.size || !(rent?.nearby || rent?.official)) return null;
   const perMetre = flat.rent / flat.size;
+  if (!rent.nearby) return officialSign(text, flat, perMetre, rent.official);
   if (perMetre >= rent.nearby * FAR_BELOW) return null;
-  // The line of the listing that holds this figure, written the German or the English way.
-  const holds = (line) => (line.match(/\d[\d.,]*/g) || []).some((n) => +n.replace(/\.(?=\d{3})/g, "").replace(",", ".") === flat.rent);
-  const lines = text.split("\n").map((l) => l.trim()).filter(holds);
-  const quote = lines.find((l) => /kalt|cold|rent|miete/i.test(l)) ?? lines[0];
+  const quote = rentLine(text, flat.rent);
   if (!quote) return UNSTATED;
   let says = "Far below what others nearby ask per m².";
   const [low, high] = rent.index ?? [];
@@ -81,7 +98,7 @@ export function answerSigns(text, card, company) {
 export function comparedWith(flat, house, rent, found) {
   return [
     flat.floor != null && house.floors != null && "floor",
-    flat.rent && flat.size && rent?.nearby && "rent", // the index alone compares nothing
+    flat.rent && flat.size && (rent?.nearby || rent?.official) && "rent", // the range in flats.js alone compares nothing
     FUEL[flat.heating] && house.heating && "heating",
   ].filter((check) => check && found[check] !== UNSTATED);
 }

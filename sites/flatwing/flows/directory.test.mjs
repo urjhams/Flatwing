@@ -559,7 +559,8 @@ const texts = (root) => FILES.map((file) => readFileSync(join(root, file), "utf8
 test("the committed _headers, agent-manifest.json and links.json fit the directory", () => {
   assert.deepEqual(run("--check"), { status: 0, said: "The files fit data/directory.json." });
   const manifest = JSON.parse(read("agent-manifest.json"));
-  assert.deepEqual(manifest.allowed_peers, [LINDENHOF, ANSWERS, GUIDE].map((l) => new URL(l.page).origin));
+  // changed by plan C of 2026-12-25: the agent market_rents names GUTHMANN's MCP server, so its origin is allowed too
+  assert.deepEqual(manifest.allowed_peers, [...[LINDENHOF, ANSWERS, GUIDE].map((l) => new URL(l.page).origin), "https://mcp.guthmann.estate"]);
   assert.deepEqual([manifest.peer_policy.mode, manifest.peer_policy.note], ["closed", "This page asks the sites in allowed_peers, each after the visitor agrees."]);
   assert.deepEqual(JSON.parse(read("links.json")).networks.flatwing, { lindenhof_homes: LINDENHOF.page, flatwing_answers: ANSWERS.page, registration_desk: GUIDE.page });
   const policies = read("_headers").split("\n").filter((line) => line.includes("frame-src"));

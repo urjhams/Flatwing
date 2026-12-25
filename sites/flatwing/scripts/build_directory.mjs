@@ -11,7 +11,7 @@ import { readDirectory } from "../js/directory.js";
 
 // Origins that are no site of the directory. "connect-src": the page may call it. An MCP server that an agent lists
 // also needs "allowed_peers".
-const EXTRA = [{ origin: "https://mcp.guthmann.estate", in: ["connect-src"] }];
+const EXTRA = [{ origin: "https://mcp.guthmann.estate", in: ["connect-src", "allowed_peers"] }];
 
 // Cloudflare Pages allows 2,000 characters on a line of _headers, with the spaces and the header's name
 // (https://developers.cloudflare.com/pages/configuration/headers/, read on 25 December 2026).

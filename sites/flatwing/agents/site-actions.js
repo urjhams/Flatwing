@@ -14,6 +14,7 @@ import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
 import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { ADDRESS_FACTS, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
 import { page, takeApproval } from "./page_link.js";
+import { registerRentActions } from "./rent-actions.js";
 
 // An agent's name for a property, and the page's name for its tile.
 const PANELS = { night: "night", sun: "sun", rooms: "rooms", trip: "work", groceries: "food", kitas: "kids", safety: "safety", parks: "green", cost: "money" };
@@ -298,7 +299,7 @@ const ACTIONS = [
   ["get_comparison", "read", "Read the ranking: each flat's id, reasons, open questions, sources.", input(), comparison],
   ["show_on_map", "read", "Show one property of a flat.",
     input({ flat: FLAT, property: { type: "string", enum: Object.keys(PANELS) } }), showOnMap],
-  ["add_listing", "write", "Add a flat from a Berlin address or a pasted listing.",
+  ["add_listing", "write", "Add a flat: a Berlin address or a listing's text.",
     input({ text: { type: "string" } }), addListing],
   ["set_demand", "write", "Set a demand: it matters (1) or not (0).",
     input({ demand: { type: "string", enum: Object.keys(DEMANDS) }, weight: { type: "integer", minimum: 0, maximum: 1 } }), setDemand],
@@ -320,4 +321,5 @@ export function registerActions(actions) {
     actions.register({ name, effect, description, inputSchema, execute });
   }
   actions.register(ADDRESS_FACTS);
+  registerRentActions(actions);
 }

@@ -12,6 +12,7 @@ import { fieldsOf, floorOf, picksWall } from "../store.js";
 import { costOf } from "../world_bridge.js";
 import { esc, eur } from "./html.js";
 import { icon } from "./icons.js";
+import { rentTile } from "./rent.js";
 
 const READ = "read 2026-12-22"; // the figures of the samples (flats.js)
 // The safety panel by situation: [name, the police table's group, the sample's key in flats.js].
@@ -358,8 +359,8 @@ export function cityPanel(flat, open) {
   return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${body(cityOf(flat), flat)}</div>`;
 }
 
-/** The nine tiles. */
+/** The nine tiles, and under them the rent, as wide as the row. */
 export function cityView(flat, open, plan, no3d) {
   const city = cityOf(flat);
-  return `<div class="tiles">${TILES.map((t) => (t[0] === "rooms" ? roomsTile(flat, open, plan, no3d) : tile(flat, city, open, t))).join("")}</div>`;
+  return `<div class="tiles">${TILES.map((t) => (t[0] === "rooms" ? roomsTile(flat, open, plan, no3d) : tile(flat, city, open, t))).join("")}${rentTile(flat, open)}</div>`;
 }

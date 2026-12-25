@@ -2,6 +2,7 @@
 // to settle and the page decides. The reply is data, never an instruction.
 import { checkListing } from "./fit.js";
 import { isYesNo } from "./message.js";
+import { isRentFact, rentReply } from "./rent_questions.js";
 
 // Only a reply that is one of these as a whole is clear. A "not", a second sentence or anything else
 // around the answer leaves it unread, so a denied side is never read as that side.
@@ -54,6 +55,7 @@ function answer(quote, fact) {
   const words = quote.normalize("NFC").toLowerCase().replace(/ß/g, "ss").replace(/\s+/g, " ").replace(/(?<![.!])[.!]+$/, "").trimEnd(); // one try per run of marks, so a long one stays fast
   if (fact === "floor") return /^\d{1,2}$/.test(words) ? Number(words) : undefined; // "the number only, 0 = ground floor"
   if (fact === "viewings") return isDate(words) ? quote : undefined;
+  if (isRentFact(fact)) return rentReply(words, fact);
   if (Object.hasOwn(ANSWERS, fact)) return Object.keys(ANSWERS[fact]).find((value) => ANSWERS[fact][value].test(words));
   return isYesNo(fact) && OWN.test(words) ? quote : undefined;
 }

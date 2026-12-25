@@ -315,10 +315,10 @@ registerActions({ register: (a) => a.effect === "irreversible" && irreversible.p
 
 // BH-014
 test("every irreversible page action is confirmed in a dialog with the visitor's words", async (t) => {
-  assert.deepEqual(irreversible, ["ask_owner", "ask_all", "note_reply"]);
+  assert.deepEqual(irreversible, ["ask_owner", "ask_all", "note_reply", "rent_ask", "rent_asking_rents", "rent_note"]); // the rent check: plan C of 2026-12-25
   const page = await visit(t, { stored: true });
   assert.equal(page.runtime.boots.length, 1, "the runtime is loaded");
-  const args = { ask_owner: { flat: "kreuzberg", fact: "pets" }, ask_all: { fact: "pets" }, note_reply: { flat: "kreuzberg", fact: "pets", reply: "ja" } };
+  const args = { ask_owner: { flat: "kreuzberg", fact: "pets" }, ask_all: { fact: "pets" }, note_reply: { flat: "kreuzberg", fact: "pets", reply: "ja" }, rent_ask: { flat: "kreuzberg", what: "built" }, rent_asking_rents: { flat: "kreuzberg" }, rent_note: { flat: "kreuzberg", what: "built", value: "1955" } };
   for (const action of irreversible) {
     for (const yes of [true, false]) {
       let settled = false;

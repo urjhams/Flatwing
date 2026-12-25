@@ -25,6 +25,8 @@ import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView } from "./views/start.js";
 import { createBridge } from "./world_bridge.js";
 import { hearWall, stopSound } from "./sound.js";
+import { rentFacts } from "../rent_agent.js";
+import { createRentDesk } from "./rent_desk.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
@@ -74,6 +76,7 @@ const city = {
     shops: berlin.shops(a.at, bakedShops),
     parks: berlin.parks(a.at, get),
     heat: berlin.buildingPassport(a.at, get).then((passport) => passport.heat),
+    ...rentFacts(a, get),
   }),
 };
 const $ = (id) => document.getElementById(id);
@@ -587,7 +590,7 @@ function hush() {
 
 // The folds of a panel (views/ladder.js) and the fields in them. A redraw makes them anew, closed and empty: while the
 // same question of the same flat is shown, they stay as the visitor left them.
-const FOLD_FIELDS = ["reply", "adno", "code"];
+const FOLD_FIELDS = ["reply", "adno", "code", "rent-year"];
 const foldsShown = () => [...($("pages").querySelectorAll?.("details") ?? [])];
 const titleOf = (fold) => fold.querySelector("summary").textContent;
 let drawn = ""; // what the last redraw showed
@@ -757,7 +760,7 @@ document.addEventListener("scroll", ({ target }) => {
 const update = (next) => {
   if (next === state) return;
   const was = state;
-  state = catchUp(next); // a floor plan that waited for the city's noise figure
+  state = rentDesk.follow(was, catchUp(next)); // a floor plan that waited for the city's noise figure, and what an answer did to the rent check
   render();
   // A new first place is said in the live region (BH-022).
   const winner = newFirst(was);
@@ -771,6 +774,8 @@ const update = (next) => {
   askHints();
   offerForget();
 };
+// The rent check of the page (rent_desk.js).
+const rentDesk = createRentDesk({ get: () => state, update: (next) => keepTyping(next), say });
 
 // The houses of an earlier visit, or of a step that Undo took back, can still be in the browser: then the start says so.
 async function offerForget() {
@@ -1239,10 +1244,10 @@ function makeRoom() {
 function answerHere(question) {
   const asked = askedOf(state, question);
   makeRoom();
-  const { state: next, html, open: check } = answerTo(state, asked);
+  const { state: next, html, open: check, panel = "offer" } = answerTo(state, asked);
   if (check) {
     answers.shut();
-    update(openFit(open(state, check)));
+    update(openPanel(open(state, check), panel));
     return reveal(".pan", { block: "nearest" });
   }
   update(next); // a wish is set as its button sets it, with Undo
@@ -1339,6 +1344,7 @@ document.addEventListener("keydown", (event) => {
   if (suggest.key(event)) return consider($("q")?.value ?? "");
   if (event.key === "Escape" && state.adding && !event.defaultPrevented) return closeForm();
   if (event.key !== "Enter") return;
+  if (event.target.id === "rent-year") return rentDesk.press("rent-year", event.target);
   if (event.target.id === "all") press(() => askEveryFlat()).then(showAnswers);
   else takeRestored(event);
 });
@@ -1444,6 +1450,7 @@ function clicked(event) {
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));
   else if (action === "confirm") update(confirm(state, state.at, id));
   else if (action === "dismiss") update(dismiss(state, state.at, id));
+  else if (action?.startsWith("rent-")) rentDesk.press(action, $("rent-year"));
 }
 document.addEventListener("change", (event) => {
   if (fromAssistant(event)) return;
@@ -1460,6 +1467,7 @@ connect({
   askEvery: (fact) => (keepTyping(open(state, "list")), askEveryFlat(fact)),
   cards: async (fact, id) => (await forAll(fact, {}, flatsAsked(id))).cards,
   send: sendAgreed,
+  rent: rentDesk,
 });
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)

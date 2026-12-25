@@ -78,7 +78,8 @@ function policy(path) {
 }
 
 test("the committed manifest, directory.json and the policy name the same partner origins", () => {
-  assert.deepEqual(JSON.parse(read("agent-manifest.json")).allowed_peers, PARTNERS);
+  // changed by plan C of 2026-12-25: GUTHMANN's MCP server is allowed too. It is a public source, no partner, and never framed
+  assert.deepEqual(JSON.parse(read("agent-manifest.json")).allowed_peers, [...PARTNERS, "https://mcp.guthmann.estate"]);
   for (const path of ["/", "/index.html"]) {
     const csp = policy(path);
     assert.deepEqual(csp["frame-src"].filter((source) => source !== "'self'"), PARTNERS);

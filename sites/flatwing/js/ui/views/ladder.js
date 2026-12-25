@@ -7,6 +7,8 @@ import { thisFlat } from "../../read_input.js";
 import { cardNumber, checkFlat, messageNumber, noData } from "../store.js";
 import { day, esc } from "./html.js";
 import { icon } from "./icons.js";
+import { RENT_TITLES } from "../../rent_questions.js";
+import { rentBack } from "./rent.js";
 import { noDataAnswer, QUESTIONS } from "./owner.js";
 import { askRow, signRow } from "./signs.js";
 
@@ -62,6 +64,8 @@ const ABOUT = {
   pets: /haustier|tierhaltung|\bkatzen?\b|\bhunde?\b|\bpets?\b|\bcats?\b|\bdogs?\b/i,
   viewings: /besichtig|viewing/i,
   heating: /heizung|fernwärme|\bheating\b/i,
+  built: /baujahr|erbaut|gebaut|\bbuilt\b/i,
+  furnished: /möbliert|\bfurnished\b/i,
 };
 
 /** What was looked up (SPEC section 3, step 1). */
@@ -90,10 +94,11 @@ export function ladderView(state, flat) {
   const card = state.card;
   if (state.panel !== "ask" || card?.flat !== flat.id) return "";
   const { fact } = card;
-  const [, title, , words] = QUESTIONS.find(([id]) => id === fact) ?? [fact, "Which floor?", null, {}]; // no button: an agent asked
+  const rent = RENT_TITLES[fact];
+  const [, title, , words] = QUESTIONS.find(([id]) => id === fact) ?? (rent ? [fact, rent[0], null, rent[1]] : [fact, "Which floor?", null, {}]); // no button: an agent asked
   const header = `<div class="pan"><header><b>${title}</b><button class="x" data-action="shut" aria-label="Close">${icon("no")}</button></header>`;
   // D-015: without an owner and a listing there is nothing to send and nothing to copy.
-  if (noData(flat, fact)) return `${header}${noDataAnswer(fact)}</div>`;
+  if (noData(flat, fact)) return `${header}${noDataAnswer(fact)}${rentBack(flat, fact)}</div>`;
   const got = flat.got?.[fact];
   // A claim or a kept quote leaves the question open: only then is the owner's site still worth asking.
   const settled = got && (flat.closed?.[fact] || got.source === "site" || got.source === "card");
@@ -115,7 +120,7 @@ export function ladderView(state, flat) {
   const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>
 <button class="big" data-action="read">Read it</button>`;
   return `${header}
-${answer}${replied(flat, fact)}${unchecked}${card.said ? `<p class="say" role="status">${esc(card.said)}</p>` : ""}${site}
+${answer}${rentBack(flat, fact)}${replied(flat, fact)}${unchecked}${card.said ? `<p class="say" role="status">${esc(card.said)}</p>` : ""}${site}
 ${first ? `<span class="lab">Ask the owner with this message</span>${message}` : ""}
 ${codeBox(flat, card)}
 ${first ? "" : fold("Ask the owner with this message", false, message)}

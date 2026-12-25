@@ -17,6 +17,7 @@ const P = {
   plan: "M4 4h16v16H4zM4 12h7M11 4v5M11 15v5M15 12h5",
   sliders: "M4 8h10M18 8h2M16 6v4M4 16h2M10 16h10M8 14v4",
   up: "M12 19V5M6 11l6-6 6 6",
+  range: "M3 9v6M21 9v6M3 12h18M14 6v12",
   flame: "M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9z",
 };
 export const icon = (name) => `<svg width="23" height="23" viewBox="0 0 24 24" fill="${name === "play" ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[name]}"/></svg>`;

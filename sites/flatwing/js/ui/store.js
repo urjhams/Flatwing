@@ -16,6 +16,8 @@ import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
 import { askedOf } from "./views/answers.js";
 import { day } from "./views/html.js";
+import { officialRent } from "../rent_agent.js";
+import { isRentFact, rentValue } from "../rent_questions.js";
 
 // For dom.js, which takes nothing from js/world directly.
 export { holds };
@@ -608,7 +610,7 @@ const rentOf = ({ value, date } = {}) => value && { ...value, nearby_date: date,
 export function checkFlat(flat) {
   if (!flat.text && !flat.replies?.length && !flat.otherListing) return null;
   const check = checkListing({
-    text: flat.text ?? "", flat: flat.text ? fieldsOf(flat) : { ...flat.fix }, house: houseOf(flat.city), rent: rentOf(flat.city?.rent),
+    text: flat.text ?? "", flat: flat.text ? fieldsOf(flat) : { ...flat.fix }, house: houseOf(flat.city), rent: rentOf(flat.city?.rent) ?? officialRent(flat),
     dismissed: flat.dismissed, confirmed: flat.confirmed,
     company: flat.company, replies: flat.replies?.map((r) => r.words), card: flat.otherListing && { otherListing: true },
   });
@@ -698,6 +700,9 @@ export function siteSaid(state, flatId, fact, { answer, company }) {
 
 // An answer card (CONTRACTS check_unit): its key, the fact of the page and the codes it may give.
 const CARD = { side: ["side", ["yard", "street"]], cats: ["pets", ["yes", "no"]], offer: ["genuine", ["yes", "no"]], heat: ["heating", ["yes", "no"]] };
+/** Whether a card's code is one that the contract allows. */
+const allowed = (key, codes, value) => (isRentFact(key) ? rentValue(key, value) !== null : codes.includes(value));
+for (const fact of ["built", "furnished", "exception"]) CARD[fact] = [fact, []];
 
 // An answer of a card in words, for the sentence where the card loses.
 const SAID = {
@@ -715,7 +720,7 @@ const REFUSING = new RegExp(`\\b(?:no|not|nein|kein\\w*|nicht|never|only|nur|${B
 const PET = new RegExp(`\\b${PETS}\\b`, "i");
 const ALLOWING = /\b(?:allowed|permitted|welcome|fine|ok|okay|erlaubt|gestattet|willkommen|may (?:bring|keep))\b/i;
 const allows = (words) => !REFUSING.test(words) && (/^\s*(?:yes|ja)[\s.!]*$/i.test(words) || (PET.test(words) && ALLOWING.test(words)));
-const agrees = (key, words, value) => key === "cats" && !SAID[key][words]
+const agrees = (key, words, value) => key === "cats" && !SAID[key]?.[words]
   && (value === "yes" ? allows(words) : REFUSAL.test(words));
 
 /** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
@@ -723,7 +728,7 @@ function outranked(flat, key, fact, value) {
   const held = flat.got?.[fact];
   if (held?.source !== "site" || held.value === value || agrees(key, held.value, value)) return null;
   const site = held.by ? `${held.by}'s site` : "The company's site";
-  return `The card says: ${SAID[key][value]}. ${site} said ${SAID[key][held.value] ?? `“${held.value}”`} on ${day(held.date)}, and that stands.`;
+  return `The card says: ${SAID[key]?.[value] ?? value}. ${site} said ${SAID[key]?.[held.value] ?? `“${held.value}”`} on ${day(held.date)}, and that stands.`;
 }
 
 /**
@@ -738,7 +743,7 @@ export function cardSaid(state, flatId, reply, date) {
   // The code belongs to this listing: the sign of an earlier, wrong code goes.
   const wrong = state.flats.some((f) => f.id === flatId && f.otherListing);
   const cleared = wrong ? { ...state, flats: change(state.flats, flatId, () => ({ otherListing: undefined })) } : state;
-  const answers = Object.entries(CARD).filter(([key, [, codes]]) => codes.includes(reply.answers[key]));
+  const answers = Object.entries(CARD).filter(([key, [, codes]]) => allowed(key, codes, reply.answers[key]));
   if (!answers.length) return { state: wrong ? step(state, { flats: cleared.flats }) : state, said: "The card has no answer to these questions." };
   const { flats } = answers.reduce((now, [key, [fact]]) => settleFact(heated(now, flatId, fact), { flat: flatId, fact, value: reply.answers[key], source: "message", by: "answer card", date: reply.as_of }), cleared);
   const flat = flats.find((f) => f.id === flatId);
@@ -810,3 +815,6 @@ export function openQuestions(state) {
   const flats = listed(state).filter((f) => !hardSign(f)).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
   return questions(flats, state.wants);
 }
+
+/** What GUTHMANN's asking rents of a flat show: { card, sending, said, rents }. It is no step, so Undo leaves it (ui/rent_desk.js). */
+export const onRents = (state, id, change) => ({ ...state, rents: { ...state.rents, [id]: { ...state.rents?.[id], ...change } } });
