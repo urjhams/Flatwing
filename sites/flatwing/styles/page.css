@@ -185,3 +185,8 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 @media(min-width:860px){#land .meant{width:min(560px,46vw)}}
 .streets{position:fixed;z-index:8;overflow-y:auto;overscroll-behavior:contain;border-radius:22px;padding:6px;background:#fff;color:var(--ink);box-shadow:0 0 0 .5px var(--line),0 14px 40px rgba(8,14,40,.35);animation:streets-in .18s var(--spring)}body.night .streets{background:#1b2754;box-shadow:inset 0 0 0 .5px var(--rim),0 14px 40px rgba(3,6,20,.55)}.streets[hidden],.streets [hidden]{display:none}.streets ul{list-style:none;margin:0;padding:0}.streets li{min-height:52px;display:flex;flex-direction:column;justify-content:center;padding:6px 14px;border-radius:16px;cursor:pointer;line-height:1.22}.streets li b{font-weight:600;font-size:17px;overflow-wrap:anywhere}.streets li small{font-size:14px;color:var(--ink2)}.streets li[aria-selected=true],.streets li:hover{background:var(--fill)}.streets li[aria-selected=true]{box-shadow:inset 0 0 0 2px var(--amber)}.streets .hint{margin:0;padding:11px 14px;font-size:16px;color:var(--ink2)}
 @keyframes streets-in{from{opacity:0;transform:translateY(-4px)}}
+/* review 15 round 3 */
+/* a goal off the screen is a note at the edge: it points at nothing, so it has no arrow */
+.tag.away::after{display:none}
+/* on a phone the trip scrolls sideways: it fades out at the cut edge, and at its end the room under the fade is empty */
+@media(max-width:859px){.trip{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}.trip::after{content:"";flex:none;width:22px}}

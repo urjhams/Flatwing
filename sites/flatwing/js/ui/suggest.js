@@ -1,7 +1,7 @@
 // Street names under an address field, from the index baked from the city's register (js/streets.js). The index is not
 // part of the first load: it is fetched when an address field first gets the focus, once. The typed letters never
 // leave the device. The behaviour is in ../../flows/lookup_forgiving.test.mjs.
-import { readList, split, suggest } from "../streets.js";
+import { readList, sharesStart, split, suggest } from "../streets.js";
 import { esc } from "./views/html.js";
 
 const INDEX = new URL("../../data/baked/streets.json", import.meta.url);
@@ -15,11 +15,19 @@ export const loadStreets = (get) => (coming ??= get(INDEX).then((baked) => (list
 const QUESTION = /^(?:can|may|is|are|does|do|will|would|could|should|how|what|when|where|which|who|why|has|have|darf|kann|ist|sind|gibt|hat|haben|wie|was|wann|wo|welche[rsn]?|wer|warum)(?:\s|$)/iu;
 const NOT_A_STREET = /[?!:;@€\n]|https?|www\.|\//i;
 
-/** Up to five streets for what stands in the field, each name once with its districts. None once a number is typed. */
+/**
+ * Up to five streets for what stands in the field, each name once with its districts. None once a number is typed.
+ * A name that only resembles what is typed is listed when that is no street's whole name and fewer than three names
+ * begin with it, and only with the same first two letters.
+ */
 export function streetsFor(text, streets) {
   const typed = text.trim();
   if (!streets || typed.length > 60 || (typed.match(/\p{L}/gu)?.length ?? 0) < 3 || QUESTION.test(typed) || NOT_A_STREET.test(typed) || split(typed).number !== null) return [];
-  const names = [...new Set(suggest(typed, streets, 30).map((s) => s.name))].slice(0, 5);
+  const found = suggest(typed, streets, 30);
+  const begins = new Set(found.filter((s) => s.how === "exact" || s.how === "start").map((s) => s.name));
+  const resembling = begins.size < 3 && !found.some((s) => s.how === "exact");
+  const listed = found.filter((s) => s.how !== "near" || (resembling && sharesStart(typed, s.name)));
+  const names = [...new Set(listed.map((s) => s.name))].slice(0, 5);
   return names.map((name) => ({ name, where: districtsOf(name, streets) }));
 }
 

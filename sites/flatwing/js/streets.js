@@ -47,6 +47,13 @@ function edits(a, b, max) {
   return [row[b.length], Math.min(...row)];
 }
 
+/** The name, or one of its words, begins with the first two letters of what is typed. */
+export function sharesStart(text, name) {
+  const two = bare(normalise(split(text).street)).slice(0, 2);
+  const words = name.split(/[\s\-–]+/);
+  return words.some((_, i) => bare(normalise(words.slice(i).join(" "))).startsWith(two));
+}
+
 const HOW = ["exact", "exact", "exact", "start", "word", "near", "near"];
 
 /**
