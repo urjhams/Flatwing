@@ -10,8 +10,8 @@ import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
-import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
-import { ADDRESS_FACTS, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
+import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { ADDRESS_FACTS, calculatedBack, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
 import { page, takeApproval } from "./page_link.js";
 
 // An agent's name for a property, and the page's name for its tile.
@@ -51,7 +51,11 @@ const roomOf = (name, db) => { const { closed, tilted, open: wide } = inRoom(db)
 function nightTo(flat, noise, add) {
   const { quiet, loud, next, street, yard } = noise.value; // next: these are the walls of a house this many metres away
   const door = next ? `, from the house next door, ${next} m from the address` : "";
-  if (unknownNight(flat)) return add("night_noise", `${notCalculated(noise.value)} (${quiet} to ${loud} dB outside)${door}`, noise);
+  if (unknownNight(flat)) {
+    const back = calculatedBack(noise.value); // then the range would give the back's own figure as traffic from further away
+    const far = !back ? ` (${quiet} to ${loud} dB outside)` : street ? ` (${street.db} dB outside)` : "";
+    return add("night_noise", `${notCalculated(noise.value)}${far}${back}${door}`, noise);
+  }
   const bedroom = flat.facts.night_db?.value, walls = [["street side", street], ["yard side", yard]].filter(([, wall]) => wall);
   const said = walls.length ? walls.map(([name, wall]) => `${wall.db} dB ${name} (${wall.faces})`).join(", ") : `${quiet} to ${loud} dB`;
   add("night_noise", `${said}${bedroom != null ? `, bedroom ${bedroom} dB` : ""}${door}`, noise);
@@ -59,14 +63,23 @@ function nightTo(flat, noise, add) {
   if (rooms.length) add("room_estimate", rooms.map(([name, wall]) => roomOf(name, wall.db)).join("; "), ESTIMATE);
 }
 
+/** The sun of an added flat on 21 March, which the ranking uses: for its floor, or the range over all floors with the reason (D-021). */
+function sunTo(flat, { floor, dates: { march } }) {
+  const hours = ({ low, high }) => (low === high ? `${low} h` : `${low} to ${high} h`);
+  const sides = [["street side", march.street], ["yard side", march.yard]].filter(([, range]) => range).map(([name, range]) => `${name} ${hours(range)}`);
+  if (!sides.length) return "";
+  const asked = floorOf(flat), all = "from the lowest to the highest floor: ";
+  return `${sides.join(", ")} on 21 March, ${floor === 0 ? "ground floor" : floor !== null ? `floor ${floor}` : asked === null ? `${all}the floor is not known` : `${all}the register counts no floor ${asked}`}`;
+}
+
 /** Night noise, sun and what else the visitor weighs. A sample keeps its two walls in flats.js, an added flat in city. */
 function figuresOf(flat, needed, add) {
   const { info, city, facts } = flat;
   const noise = info?.night ? { value: { quiet: info.night[0], loud: info.night[1] }, ...SOURCES.night } : city?.noise;
   if (noise?.value) nightTo(flat, noise, add);
-  const sun = info?.sun ? { value: { yard: info.sun[0], street: info.sun[1] }, ...SOURCES.sun } : sunOf(flat);
-  const hours = [sun?.value?.yard, sun?.value?.street].filter((h) => h != null); // a side without a free wall has none
-  if (hours.length && needed.has("sun_h")) add("sun", `${hours.join(" to ")} h`, sun);
+  const sun = info?.sun ? { value: { yard: info.sun[0], street: info.sun[1] }, ...SOURCES.sun } : sunOf(flat, floorOf(flat));
+  const hours = !sun?.value ? "" : info?.sun ? `${info.sun.join(" to ")} h` : sunTo(flat, sun.value); // a side without a free wall has none
+  if (hours && needed.has("sun_h")) add("sun", hours, sun);
   for (const [name, fact, unit] of CITY) if (needed.has(fact) && facts[fact]) add(name, `${facts[fact].value}${unit}`, facts[fact]);
 }
 
