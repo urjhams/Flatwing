@@ -9,7 +9,7 @@ import { BERLIN_ONLY, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { normalise, split, suggest } from "../streets.js";
 import { districtsOf } from "./suggest.js";
-import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
+import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
 import { day } from "./views/html.js";
@@ -212,8 +212,9 @@ const streetLike = ({ street, plz }, typed, streets) => {
   return Boolean(plz || name !== street || OWN_START.test(name) || STREET_WORD.test(name) || (typed && NAME.test(name)));
 };
 
-const noteOf = ({ range, left }) => [
+const noteOf = ({ range, left, unit }) => [
   range && `You typed ${range.typed}, so I took ${range.first}.`,
+  unit && `You typed ${unit}, so I took the house.`,
   left && `I left out "${left}", the city's register knows the house only.`,
 ].filter(Boolean).join(" ");
 
@@ -245,8 +246,6 @@ function spokenBefore(line, streets) {
   return words.length > 2 && !held(streets, words.join(" ")) && words.some((_, i) => i > 1 && held(streets, words.slice(i).join(" ")));
 }
 
-// A unit label with its number says where the flat is: "flat 5", "Wohnung Nr. 3", "WE 12" are no words of a sentence.
-const UNIT_NUMBER = /(?<![\p{L}\p{N}])(?:flat|apartment|apt|app|unit|floor|wohnung|whg|we|etage|og|eg|stock|obergeschoss|erdgeschoss)\.?\s*(?:(?:number|nummer|no|nr)\.?\s*|#\s*)?(?:[a-z]{1,5}-)?\d{1,4}[a-z]?(?![\p{L}\p{N}])/giu;
 // A question or a command, at the start of the line or inside it.
 const COMMANDS = /^(?:(?:please|bitte)\s+)?(?:add|show|tell|ask|check|compare|find|look|open|remove|zeig|zeige|füge|prüfe|frag|frage|vergleiche)(?![\p{L}-])/iu;
 const ASKS_INSIDE = oneOf("how (?:loud|quiet|much|far|is)|what (?:is|are|about|do|does)|why|is (?:it|this|that)|(?:can|may|should|do) i|tell me|show me|wie (?:laut|ruhig|weit|ist)|ist (?:es|das|sie)");
@@ -347,7 +346,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
     // A typed district, for found(): a listing's own words are not held against the register.
     ...(at && !listed && district && { district }),
     // What was left out of the typed line, said with the house that is found.
-    ...(at && !listed && (tidied.range || tidied.left) && { note: noteOf(tidied) }),
+    ...(at && !listed && (tidied.range || tidied.left || tidied.unit) && { note: noteOf(tidied) }),
     ...(tidied.floor !== undefined && { fix: { floor: tidied.floor } }),
     facts: cost ? { monthly_eur: { value: cost } } : {},
     open: [GENUINE],

@@ -257,9 +257,16 @@ const FLOOR_SAID = /(?<![\p{L}\d])(?:(\d{1,2})\s?\.?\s?(?:OG|Obergeschoss|Stock|
 const DISTRICT_SAID = new RegExp(`(?<![\\p{L}-])(?:Berlin-)?(?:${DISTRICTS.join("|")})(?![\\p{L}-])`, "giu");
 const floorOf = ([, german, english, ground]) => (ground ? 0 : +(german ?? english));
 
+// A unit label with its number says where the flat is: "flat 5", "Wohnung Nr. 3", "WE 12" are no words of a sentence
+// (ui/store.js), and the register knows houses only.
+export const UNIT_NUMBER = /(?<![\p{L}\p{N}])(?:flat|apartment|apt|app|unit|floor|wohnung|whg|we|etage|og|eg|stock|obergeschoss|erdgeschoss)\.?\s*(?:(?:number|nummer|no|nr)\.?\s*|#\s*)?(?:[a-z]{1,5}-)?\d{1,4}[a-z]?(?![\p{L}\p{N}])/giu;
+// Of these, the labels whose number is a floor.
+const FLOOR_LABEL = /^(?:floor|etage|og|stock|obergeschoss)(?![\p{L}])/iu;
+
 /**
- * Street and number, then only words that say nothing the register knows: a house part, a floor, a district, the city
- * and its postcode. Gives the line without the first three, else the line as it is. Any other word: nothing is guessed.
+ * Street and number, then only words that say nothing the register knows: a house part, a floor, a unit label, a
+ * district, the city and its postcode. Gives the line without the first four, else the line as it is. Any other word:
+ * nothing is guessed.
  */
 function withoutExtras(line) {
   for (const m of line.matchAll(/\d{1,4}(?:\s?[a-z](?!\p{L}))?(?=$|[\s,;(])/giu)) {
@@ -268,12 +275,17 @@ function withoutExtras(line) {
     const said = FLOOR_SAID.exec(rest);
     if (said) { floor = floorOf(said); rest = rest.replace(FLOOR_SAID, " "); }
     const parts = rest.match(PART) ?? [];
-    rest = rest.replace(PART, " ").replace(DISTRICT_SAID, " ");
+    const units = [];
+    rest = rest.replace(PART, " ").replace(UNIT_NUMBER, (label) => {
+      if (FLOOR_LABEL.test(label)) floor ??= +/\d+/.exec(label)[0];
+      else units.push(label);
+      return " ";
+    }).replace(DISTRICT_SAID, " ");
     if (/[^\s,;()/.-]/.test(rest.replace(/\b(?:Berlin|Deutschland|Germany|1[0-4]\d{3})\b/gi, ""))) continue;
     const kept = rest.replace(/[()]/g, " ").replace(/\s+/g, " ").replace(/(?: ?[,;/])+(?= ?[,;/])/g, "").replace(/ (?=[,;])/g, "").replace(/[\s,;/.-]+$/, "");
-    return { line: line.slice(0, end) + kept, floor, parts };
+    return { line: line.slice(0, end) + kept, floor, parts, units };
   }
-  return { line, parts: [] };
+  return { line, parts: [], units: [] };
 }
 
 /**
@@ -291,7 +303,7 @@ export function typedForm(line) {
     .replace(RANGE_LAST, (all, street, first, second, last) => (range || !neighbours(first, last) ? all : ((range = { typed: first + second, first }), street + first)));
   const district = districtSaid(spaced.replace(NUMBER_FIRST, "$3 $1")); // with the floor's words still there
   const bare = withoutExtras(ordered.replace(DISTRICT_AFTER, "$1"));
-  return { line: bare.line, floor: floor ?? bare.floor, ...(district && { district }), ...(range && { range }), ...(bare.parts.length && { left: bare.parts.join(" ") }) };
+  return { line: bare.line, floor: floor ?? bare.floor, ...(district && { district }), ...(range && { range }), ...(bare.parts.length && { left: bare.parts.join(" ") }), ...(bare.units.length && { unit: bare.units.join(" ") }) };
 }
 
 /** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */
