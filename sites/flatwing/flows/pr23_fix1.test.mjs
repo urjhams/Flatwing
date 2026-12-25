@@ -297,7 +297,7 @@ test("no key gets into the entry, wherever the page holds one", () => {
     const entry = write(state, { remember: key, later: key, today: today() });
     assert.ok(!entry.includes(key) && !entry.includes(key.slice(0, 30)), entry);
     const back = read(entry);
-    assert.deepEqual([back.flats.length, back.flats[0].got.pets.value, back.wants.bike], [1, "yes ", 1], "the rest is kept");
+    assert.deepEqual([back.flats.length, back.flats[0].got.pets.value, back.wants.bike], [1, "yes [left out: looks like a key]", 1], "the rest is kept");
   }
   assert.throws(() => write({ ...createState(), next: KEY }, { today: today() }));
   const listing = "2-Zi.-Whg., S-Bahn, 85 m2, Objekt WS-201, TK-Anschluss";

@@ -36,14 +36,42 @@ const MOST_GONE = 500, MOST_FLATS = 60, MOST_CHARACTERS = 4_500_000; // a browse
 // ---- the shapes ----
 // A shape is a function: the clean value, or undefined for what does not fit.
 const CONTROL = /(?![\n\t])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
-/** Text that the page's own code or a source wrote. No tag can stand in it. */
-const text = (most) => (v) => (typeof v === "string" && v.length <= most ? v.replace(CONTROL, " ").replace(/[<>]/g, "") : undefined);
+
+// ---- keys ----
+// Nothing that looks like a key is written, also inside a text that was pasted. The open tab keeps the text as typed.
+const LEFT_OUT = "[left out: looks like a key]";
+// The keys of every provider the assistant's key form knows (the kit's runtime/ui.js: Otari, Gemini, Groq, OpenRouter,
+// OpenAI, Anthropic), of other common services, and what follows "Bearer".
+const KNOWN = /(?<![A-Za-z\d])(?:sk-|tk-|otk_|AIza|AQ\.|gsk_|xai-|hf_|pplx-|r8_|ghp_|github_pat_)[\w.-]{12,}|(?<=\b[Bb]earer\s{1,4})[\w.~+/=-]{16,}/g;
+// A list of beginnings will always miss one. So also: 32 or more characters in one run, with letters and digits, that no
+// listing or reply needs. A web address is stepped over as a whole (the first group).
+const RUNS = /((?:https?:\/\/|www\.)[^\s<>"]+|(?<![\w.@-])(?:[a-z\d-]+\.)+[a-z]{2,}\/[^\s<>"]*)|[\w.-]+/gi;
+const IBAN = /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/;
+/** A part of a longer name that is a word or a number: "Balkon", "2026", "75m2", "3OG", "gesamt2022". */
+const WORD = /^(?:[A-Za-z]*|[A-Z]?[a-z]+\d{1,4}|[A-Z]+\d{1,4}|[A-Za-z]{1,3}\d+|\d+(?:[A-Za-z]{1,3}\d?)?)$/;
+/** The match without the dots and dashes of the sentence around it, replaced; they stay. */
+const leftOut = (run) => {
+  let end = run.length;
+  while (run[end - 1] === "." || run[end - 1] === "-") end--;
+  return LEFT_OUT + run.slice(end);
+};
+const isKeyLike = (run) => {
+  const bare = leftOut(run).slice(LEFT_OUT.length), core = run.slice(0, run.length - bare.length);
+  return core.length >= 32 && /\d/.test(core) && /[A-Za-z]/.test(core) && !IBAN.test(core) && !core.split(/[-_.]/).every((part) => WORD.test(part));
+};
+export const noKeys = (v) => v.replace(KNOWN, leftOut).replace(RUNS, (run, address) => (!address && isKeyLike(run) ? leftOut(run) : run));
+
+// ---- text ----
+const cleanText = (v) => v.replace(CONTROL, " ").replace(/[<>]/g, "");
+/** Text that the page's own code, a source or an answer wrote. No tag can stand in it. */
+const text = (most) => (v) => (typeof v === "string" && v.length <= most ? noKeys(cleanText(v)).slice(0, most) : undefined);
+/** A number of the address register, which is not cut however long it is. */
+const ident = (v) => (typeof v === "string" && v.length <= 120 ? cleanText(v) : undefined);
 /** A listing or a reply as it was pasted, which the page escapes wherever it shows it. It may hold a "<". */
-const pasted = (v) => (typeof v === "string" && v.length <= 200_000 ? v.replace(CONTROL, " ").slice(0, 5000) : undefined);
-/** An AI key of a provider the assistant knows (the kit's runtime/ui.js), also inside a text that was pasted. It is never written. */
-const KEYS = /(?<![A-Za-z\d])(?:sk-|tk-|otk_)[\w-]{12,}/g;
-const withoutKeys = (name, v) => (name.search(KEYS) >= 0 ? undefined : typeof v === "string" ? v.replace(KEYS, "") : v);
-const like = (pattern) => (v) => (typeof v === "string" && pattern.test(v) ? v : undefined);
+const pasted = (v) => (typeof v === "string" && v.length <= 200_000 ? noKeys(v.replace(CONTROL, " ")).slice(0, 5000) : undefined);
+/** The last look at everything that is written, also at what has no shape of its own. */
+const withoutKeys = (name, v) => (name.search(KNOWN) >= 0 ? undefined : typeof v === "string" ? v.replace(KNOWN, leftOut) : v);
+const like = (pattern) => (v) => (typeof v === "string" && pattern.test(v) && noKeys(v) === v ? v : undefined);
 const number = (v) => (Number.isFinite(v) && Math.abs(v) < 1e9 ? v : undefined);
 const whole = (v) => (Number.isInteger(v) && v >= 0 && v < 1e6 ? v : undefined);
 const flag = (v) => (typeof v === "boolean" ? v : undefined);
@@ -216,7 +244,7 @@ const flatShape = fields({
 }, {
   closed: list(like(FACT), 20), text: pasted, rent: number, size: number, ref: like(/^[\w-]{1,30}$/), adNumber: like(/^[\w-]{1,30}$/), numberTyped: flag,
   query: text(200), coords: row(number, number), rough: flag, district: text(80), side: oneOf("street", "yard"), read: day,
-  address: fields({ id: text(120), label: text(200), at: row(number, number), lonLat: row(number, number) }, { district: text(80), borough: text(80), area: text(20) }),
+  address: fields({ id: ident, label: text(200), at: row(number, number), lonLat: row(number, number) }, { district: text(80), borough: text(80), area: text(20) }),
   fix: table(NAME, small(1)), got: gotOf,
   apart: list(fields({ fact: like(FACT), quote: either(number, text(600)), source }, said), 100),
   replies: list(fields({ words: pasted, clear: flag }, { fact: like(FACT), date: day }), 100),
