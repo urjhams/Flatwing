@@ -86,8 +86,7 @@ async function firstCall(id) {
 }
 
 test(`the first call, instructions and tools, is at most ${FIRST_CALL} characters`, needsKit, async () => {
-  const { total } = await firstCall("why-first");
-  assert.ok(total <= FIRST_CALL, `${total} characters`);
+  const { total } = await firstCall("why-first");  assert.ok(total <= FIRST_CALL, `${total} characters`);
 });
 
 /** One action of the page, on a page in this state. */

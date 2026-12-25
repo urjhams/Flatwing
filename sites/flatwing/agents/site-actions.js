@@ -239,7 +239,9 @@ function checkListingOf({ flat }) {
 function writeMessage({ flat, question }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (typeof question !== "string" || !question.trim()) return no("Say what to ask.");
-  return { ok: true, ...messageFor(flatOf(flat), question) };
+  const message = messageFor(flatOf(flat), question);
+  if (!addressOnly(flatOf(flat))) page.wrote?.([{ flat, name: flatOf(flat).name, ...message }]); // D-015: no message to copy without a listing
+  return { ok: true, ...message };
 }
 
 async function noteReply({ flat, fact, reply }) {
