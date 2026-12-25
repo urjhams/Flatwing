@@ -507,3 +507,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: docs/agent/CONTRACTS.md, "Landlords desk"
+
+## BH-051 Desk, easy to read
+
+- Given: the desk's page on a phone or a desktop, in light or dark
+- When: a company, an answer or the assistant is read
+- Then: only Check is amber, no text is under 14 px, and no name or checked value is cut off
+- Observable: only Check is amber, no text is under 14 px, and no name or checked value is cut off
+- Hero: no
+- Status: planned
+- Source: taste board, statement 6, and the review of pull request 18

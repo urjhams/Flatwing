@@ -30,7 +30,7 @@ test("a long paste reaches the check whole, so its first 300 characters are neve
   elements.value.value = value;
   elements.company.value = "any";
   fire("check", "submit");
-  assert.equal(elements.answer.innerHTML, answerHtml(checkContact({ company: "any", value })));
+  assert.equal(elements.answer.innerHTML, answerHtml(checkContact({ company: "any", value }), value));
   assert.match(elements.answer.innerHTML, /Could not read that/);
 });
 

@@ -433,6 +433,7 @@
         }
       ],
       "not_found": [
+        "a payment before a viewing",
         "a deposit or other fees",
         "which e-mail domains it writes from"
       ]

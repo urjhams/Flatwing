@@ -20,7 +20,7 @@ function companyHtml(company) {
   return `<article id="${company.id}" aria-labelledby="${company.id}-name">
 <h3 id="${company.id}-name">${escape(company.name)}</h3>
 <p class="actions">${out(search.url, "Official flat search", ' class="button"')} ${out(contact.page, "Contact page")}</p>
-<p class="small">${email} ${source(contact)}</p>
+<p>${email} ${source(contact)}</p>
 <h4>Commission</h4>${claims(company.commission)}
 <h4>Money before a viewing</h4>${claims(company.money_before_viewing)}
 <h4>What we found no statement for</h4><p>${escape(notFound(company.not_found.join("; ")))}</p>
@@ -49,12 +49,15 @@ const HEADINGS = {
   unreadable: "Could not read that",
 };
 
-/** One answer of checkContact, in plain words with its sources. */
-export function answerHtml(answer) {
+/** The checked value as text and whole: a cut one could hide the host at its end. */
+const checkedHtml = value => value.trim() ? `<p class="value">You checked: <bdi>${escape(value.trim())}</bdi></p>` : "";
+
+/** One answer of checkContact, in plain words with its sources, and the value it was asked about. */
+export function answerHtml(answer, value = "") {
   const host = answer.host ? `<p class="host">Host read from it: <strong>${escape(answer.host)}</strong></p>` : "";
   const sources = answer.sources.map(each => out(each.url, each.company, ' class="source"')).join(" ");
   const contacts = answer.contact_pages.map(each => out(each.url, `${each.company} contact page`)).join(" ");
-  return `<div class="answer ${escape(answer.answer)}"><h2>${HEADINGS[answer.answer] ?? escape(answer.answer)}</h2>${host}<p>${escape(answer.sentence)}</p>
+  return `<div class="answer ${escape(answer.answer)}"><h2>${HEADINGS[answer.answer] ?? escape(answer.answer)}</h2>${checkedHtml(value)}${host}<p>${escape(answer.sentence)}</p>
 <p class="small">Read ${DATE_WORDS} from: ${sources}</p>
 <p class="contacts">${contacts}</p></div>`;
 }
@@ -65,7 +68,8 @@ export function mount(page) {
   at("portal").innerHTML = portalHtml();
   at("check").addEventListener("submit", event => {
     event.preventDefault();
-    at("answer").innerHTML = answerHtml(checkContact({ company: at("company").value, value: at("value").value }));
+    const value = at("value").value;
+    at("answer").innerHTML = answerHtml(checkContact({ company: at("company").value, value }), value);
   });
 }
 

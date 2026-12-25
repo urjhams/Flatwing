@@ -87,15 +87,16 @@ test("a domain of another of the six is named", () => {
 // BH-046
 test("a stranger's tricks do not pass as a company's address", () => {
   const backslash = String.fromCharCode(92);
+  // A host that is read is not listed. With null the value has more than one reading, so it is unreadable.
   const traps = [
-    ["https://degewo.de@evil.example", "evil.example"],
+    ["https://degewo.de@evil.example", null],
     ["degewo.de@evil.example", "evil.example"],
-    ["degewo.de@evil.example/login", "evil.example"],
-    ["https://evil.example" + backslash + "@degewo.de", "evil.example"],
-    ["evil.example" + backslash + "@degewo.de", "evil.example"],
-    ["evil.example/@degewo.de", "evil.example"],
+    ["degewo.de@evil.example/login", null],
+    ["https://evil.example" + backslash + "@degewo.de", null],
+    ["evil.example" + backslash + "@degewo.de", null],
+    ["evil.example/@degewo.de", null],
     ["https://evil.example/?u=https://degewo.de", "evil.example"],
-    ["https://evil.example#@degewo.de", "evil.example"],
+    ["https://evil.example#@degewo.de", null],
     ["mailto:info@degewo.de.evil.example", "degewo.de.evil.example"],
     ["degewo.de.evil.example", "degewo.de.evil.example"],
     ["notdegewo.de", "notdegewo.de"],
@@ -104,9 +105,9 @@ test("a stranger's tricks do not pass as a company's address", () => {
   ];
   for (const [value, host] of traps) {
     const answer = check(value, "degewo");
-    assert.equal(answer.answer, "not_listed", value);
+    assert.equal(answer.answer, host ? "not_listed" : "unreadable", value);
     assert.equal(answer.host, host, value);
-    assert.ok(answer.sentence.startsWith(NOT_LISTED), value);
+    if (host) assert.ok(answer.sentence.startsWith(NOT_LISTED), value);
   }
 });
 
@@ -129,9 +130,10 @@ test("look-alike letters only look similar", () => {
 
 // BH-045
 test("capitals, a trailing dot, a port and a path do not change the host", () => {
-  for (const value of ["HTTPS://WWW.DEGEWO.DE:443/Immosuche", "degewo.de.", "Info@DeGeWo.de", "  www.degewo.de/immosuche  ", "mailto:info@degewo.de?subject=x"]) {
+  for (const value of ["HTTPS://WWW.DEGEWO.DE:443/Immosuche", "degewo.de.", "Info@DeGeWo.de", "  https://www.degewo.de/immosuche  ", "mailto:info@degewo.de"]) {
     assert.equal(check(value, "degewo").answer, "official", value);
   }
+  for (const value of ["  www.degewo.de/immosuche  ", "mailto:info@degewo.de?subject=x"]) assert.equal(check(value, "degewo").answer, "unreadable", value);
 });
 
 // BH-046

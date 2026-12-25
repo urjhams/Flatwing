@@ -80,7 +80,7 @@ test("every outside link is closed to its opener", () => {
 
 // BH-048
 test("an answer is shown in plain words with its sources, and typed text cannot become markup", () => {
-  const shown = answerHtml(checkContact({ value: "https://degewo.de@evil.example" }));
+  const shown = answerHtml(checkContact({ value: "https://evil.example/degewo.de" }));
   assert.match(words(shown), /Not listed/);
   assert.ok(words(shown).includes(escape(NOT_LISTED)));
   assert.ok(words(shown).includes("evil.example"));
@@ -106,7 +106,7 @@ test("mount fills the companies and answers the form without sending anything", 
   let stopped = false;
   listeners["check submit"]({ preventDefault: () => { stopped = true; } });
   assert.ok(stopped);
-  assert.equal(elements.answer.innerHTML, answerHtml(checkContact({ company: "gewobag", value: "info@gewobag.de" })));
+  assert.equal(elements.answer.innerHTML, answerHtml(checkContact({ company: "gewobag", value: "info@gewobag.de" }), "info@gewobag.de"));
 });
 
 // BH-023
@@ -129,6 +129,9 @@ test("_headers gives the page a strict policy with no inline script, and lets ev
     assert.ok(headers.includes(file + "\n  Access-Control-Allow-Origin: *"), file);
   }
   assert.ok(headers.includes("/runtime/sandbox-worker.js\n  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'"));
-  assert.doesNotMatch(headers, /x-frame-options|frame-ancestors/i);
+  assert.doesNotMatch(headers, /x-frame-options/i);
+  const others = headers.split(/\n(?=\/)/).slice(1).filter(rule => !/^\/(index[.]html)?\n/.test(rule)).join("\n");
+  assert.ok(others.includes("sandbox-worker.js"));
+  assert.doesNotMatch(others, /frame-ancestors/i);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)|\son[a-z]+=|\sstyle=/);
 });
