@@ -12,7 +12,8 @@ import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
 import { saidLine } from "../js/who_said.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
-import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, rawFields, replied, setWeight } from "../js/ui/store.js";
+import { ADDED, sumOf } from "../js/cost.js";
 import { deskAnswer, deskLine, DESK, DESK_SAYS, headlineOf, holdsUnseen, NOT_PUBLIC, UNSEEN } from "../js/ui/views/fit.js";
 import { LEFT_OUT } from "../js/ui/views/who.js";
 import { GUIDE, GUIDE_SAYS, guideChoice, GROUPS, ACTIVITIES } from "../js/ui/views/after.js";
@@ -47,8 +48,11 @@ const CITY = [
   ["break-ins", "break_ins", " per 100,000 residents"], ["bike theft", "bike_theft", " per 100,000 residents"],
   ["Kitas in 500 m", "kitas_500m", ""], ["school", "school_m", " m"], ["shop", "supermarket_m", " m"],
 ];
+/** The month of an added flat that is the sum of its listing's lines, not a warm rent the listing names. */
+const addedUp = (flat) => !flat.sample && flat.text && rawFields(flat).warm === undefined && Boolean(sumOf(rawFields(flat), flat.text));
+
 /** A source as agents get it: with its date, and a figure this page worked out names the page too (js/who_said.js). */
-const dated = (from) => { const said = saidLine(from); return /^This page: (?:our own calculation|computed) from /.test(said) ? said : `${from.source}, ${from.date ?? "date not known"}`; };
+const dated = (from) => { const said = saidLine(from); return /^This page: (?:our own calculation|computed|added) from /.test(said) ? said : `${from.source}, ${from.date ?? "date not known"}`; };
 
 /** An added flat whose night figure is only traffic from further away, or may be: it is never praised for quiet nights (D-018). */
 const unknownNight = ({ info, city }) => Boolean(!info?.night && city?.noise?.value && !isCalculated(city.noise.value));
@@ -172,7 +176,7 @@ async function comparison() {
       sources[name] ??= dated(from);
       figures[name] = sources[name] === dated(from) ? value : `${value} (${dated(from)})`;
     });
-    const month = flat.facts.monthly_eur;
+    const month = flat.facts.monthly_eur && { ...flat.facts.monthly_eur, ...(addedUp(flat) && { source: ADDED }) };
     if (month?.source) {
       sources["monthly cost"] ??= dated(month);
       given.push({ flat: flat.name, name: "monthly cost", value: `${month.value} € a month, all in`, from: month });

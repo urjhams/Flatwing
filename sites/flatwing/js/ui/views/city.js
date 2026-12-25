@@ -8,7 +8,8 @@ import { SAMPLE_STOPS } from "../../../data/baked/sample_stops.js";
 import { PLACES } from "../sample_places.js";
 import { nightWalls, wallNames } from "../noise.js";
 import { VOLUME_NOTE, WINDOW_CHOICES } from "../sound.js";
-import { fieldsOf, floorOf, picksWall } from "../store.js";
+import { floorOf, picksWall, rawFields } from "../store.js";
+import { ADDED, sumOf } from "../../cost.js";
 import { costOf } from "../world_bridge.js";
 import { askingFigure, askingLine, isDown, notAnswered, sourceOfPanel } from "../asking.js";
 import { esc, eur } from "./html.js";
@@ -67,21 +68,27 @@ function parksOf(flat) {
   return { value: byDistance(parks), source: "OpenStreetMap contributors", date: "2026-12-22" }; // sample_places.js
 }
 
-const warmOf = (flat) => (!flat.sample && flat.text ? fieldsOf(flat).warm : undefined);
+// The warm rent the listing or the visitor gives, and the sum of the listing's three parts (cost.js).
+const warmOf = (flat) => (!flat.sample && flat.text ? rawFields(flat).warm : undefined);
+const addedOf = (flat) => (!flat.sample && flat.text ? sumOf(rawFields(flat), flat.text) : undefined);
 
 /** The monthly cost, with what it is made of: a warm rent from the listing, or the cold rent and two averages. */
 function moneyOf(flat) {
   const value = flat.facts.monthly_eur?.value;
   if (value === undefined) return undefined;
   if (warmOf(flat) !== undefined) return { value, source: "The warm rent of the listing", date: null };
+  if (addedOf(flat)) return { value, source: ADDED, date: null };
   const from = flat.sample ? SOURCES.monthly_eur : { source: "The listing's cold rent, plus Berlin's average service charges 2024 and the national average heating cost 2025", date: "2024 and 2025" };
   return { value, source: from.source, date: from.date };
 }
 const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat, floorOf(flat)) }), money: moneyOf(flat) });
 
 function money(flat, value) {
-  const parts = warmOf(flat) === undefined ? costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("")
-    : line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "");
+  const added = addedOf(flat), differs = added && warmOf(flat) !== undefined && added.total !== value;
+  const parts = warmOf(flat) !== undefined ? line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "")
+      + (differs ? line(`Its cold rent, service charges and heating add up to ${eur(added.total)}.`) : "")
+    : added ? added.parts.map(([title, part]) => line(`${title}: ${eur(part)}.`)).join("")
+      : costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("");
   return line(`<b>${eur(value)} a month, all in</b>`) + parts;
 }
 

@@ -5,7 +5,8 @@ import { DEMANDS } from "../../decide.js";
 import { sunOf } from "../../sun.js";
 import { nightOf } from "../../walls.js";
 import { whyNotCompared } from "../noise.js";
-import { checkFlat, fieldsOf, goesLast, hardSign, listed, openQuestions, ranking, setWeight } from "../store.js";
+import { checkFlat, goesLast, hardSign, listed, openQuestions, ranking, rawFields, setWeight } from "../store.js";
+import { ADDED, sumOf } from "../../cost.js";
 import { askingFigure, CITY, isDown } from "../asking.js";
 import { waitsFor } from "./city.js";
 import { esc, eur } from "./html.js";
@@ -93,7 +94,8 @@ const LISTING = { source: "The listing you pasted. Where it names no warm rent: 
 function sourceOf(flat, fact) {
   const own = flat.facts[fact];
   if (own?.source) return own;
-  const month = !flat.sample && flat.text && fieldsOf(flat).warm !== undefined ? { source: "The listing you pasted", date: "not checked" } : LISTING;
+  const lines = !flat.sample && flat.text ? rawFields(flat) : {};
+  const month = lines.warm !== undefined ? { source: "The listing you pasted", date: "not checked" } : sumOf(lines, flat.text) ? { source: ADDED } : LISTING;
   return { night_db: flat.city?.noise, sun_h: sunOf(flat), monthly_eur: month }[fact] ?? {};
 }
 const cite = ({ source, date }) => (source ? whoSmall({ source, date }) : "");

@@ -11,6 +11,8 @@ import { noPlaceholders } from "../js/ui/assistant.js";
 import { addText, createState, onDesk, openFit } from "../js/ui/store.js";
 import { directory } from "../js/directory.js";
 import { fitView } from "../js/ui/views/fit.js";
+import { cityPanel } from "../js/ui/views/city.js";
+import { readInput } from "../js/read_input.js";
 
 const LIMIT = { timeout: 8_000 };
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -96,4 +98,67 @@ test("the answer the assistant got from the desk changes the headline of that fl
   approve("check_landlord_contact", { company: "degewo", value: ADDRESS }, [{}]);
   await actions.get("check_landlord_contact").execute({ company: "degewo", value: ADDRESS });
   assert.match(fitView(state), /One thing to ask about/);
+});
+
+// ---- 3. the month from the listing's own lines ----
+const month = (lines) => {
+  const flat = addText(createState(), `Karl-Marx-Allee 90, 10243 Berlin\nWohnfläche: 60 m²\n${lines}`).flats.at(-1);
+  return { value: flat.facts.monthly_eur?.value, says: words(cityPanel(flat, "money")), flat };
+};
+const ADDED = "This page: added from the listing you pasted (not checked)";
+
+test("cold rent, service charges and heating are added, and the panel names the parts and whose sum it is", LIMIT, () => {
+  const out = month("Kaltmiete: 700 €\nNebenkosten: 120 €\nHeizkosten: 80 €");
+  assert.equal(out.value, 900);
+  for (const part of ["900 € a month, all in", "Cold rent: 700 €.", "Service charges: 120 €.", "Heating: 80 €.", ADDED]) assert.ok(out.says.includes(part), `${part} | ${out.says}`);
+  assert.doesNotMatch(out.says, /average|date not known/);
+});
+
+for (const [name, lines, value] of [
+  ["English lines", "Cold rent: €700\nService charges: €120\nHeating: €80", 900],
+  ["English lines with the euro after the figure", "Rent 700 € cold\nAdditional costs: 120 EUR\nHeating costs: 80 EUR", 900],
+  ["thousands dots and cents", "Kaltmiete: 1.200 €\nNebenkosten: 1.020,50 €\nHeizkosten: 80 €", 2301],
+  ["zzgl. on one line", "Kaltmiete: 700 € zzgl. Nebenkosten 120 € und Heizkosten 80 €", 900],
+  ["a list after commas", "700 € kalt, 120 € NK, 80 € Heizkosten", 900],
+  ["service charges inkl. heating", "Kaltmiete: 700 €\nNebenkosten: 200 € inkl. Heizkosten", 900],
+  ["heating inside the service charges is not added twice", "Kaltmiete: 700 €\nNebenkosten: 200 € inkl. Heizkosten\nHeizkosten: 80 €", 900],
+]) {
+  test(`the month from ${name}`, LIMIT, () => {
+    const out = month(lines);
+    assert.equal(out.value, value);
+    assert.ok(out.says.includes(ADDED), out.says);
+  });
+}
+
+test("a missing part is never guessed: a range or a part that is not there gives no sum", LIMIT, () => {
+  for (const lines of ["Kaltmiete: 700 €\nNebenkosten: 100 - 150 €\nHeizkosten: 70 bis 90 €", "Kaltmiete: 700 €\nNebenkosten: 120 €", "Cold rent: €700\nService charges: €100 - €150\nHeating: €80"]) {
+    const out = month(lines);
+    assert.equal(out.value, undefined, lines);
+    assert.ok(!out.says.includes(ADDED), lines);
+  }
+});
+
+test("a listing with only a warm rent shows that rent, with no sum", LIMIT, () => {
+  const out = month("Warmmiete: 900 €");
+  assert.equal(out.value, 900);
+  assert.ok(out.says.includes("The warm rent the listing gives") && !out.says.includes(ADDED), out.says);
+});
+
+test("a warm rent that differs from the sum of the parts: both are said", LIMIT, () => {
+  const out = month("Kaltmiete: 700 €\nNebenkosten: 120 €\nHeizkosten: 80 €\nWarmmiete: 950 €");
+  assert.equal(out.value, 950);
+  assert.match(out.says, /950 € a month, all in/);
+  assert.match(out.says, /Its cold rent, service charges and heating add up to 900 €\./);
+  assert.doesNotMatch(month("Kaltmiete: 700 €\nNebenkosten: 120 €\nHeizkosten: 80 €\nWarmmiete: 900 €").says, /add up to/);
+});
+
+test("get_comparison names whose sum the monthly cost is", LIMIT, async (t) => {
+  const state = addText(createState(), "Karl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 700 €\nNebenkosten: 120 €\nHeizkosten: 80 €");
+  const out = await act(t, "get_comparison", {}, state);
+  assert.equal(out.sources["monthly cost"] ?? Object.entries(out.sources).find(([name]) => name.includes("monthly cost"))?.[1], ADDED);
+});
+
+test("the reader still takes no figure per square metre or per year of heating for a part", () => {
+  assert.equal(readInput("Heating: 2019\nService charges: 2 €/m²\nKaltmiete: 700 €").flat.heat, undefined);
+  assert.equal(readInput("Service charges: 2 €/m²").flat.service, undefined);
 });
