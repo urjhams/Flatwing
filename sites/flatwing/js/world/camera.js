@@ -130,20 +130,48 @@ export function screenAt(pose, house, screen, [east, north, up]) {
 }
 
 /**
- * Where the goal of a trip stands on a wide screen, in pixels from the top. The switch ends at 66: `top` leaves room for the
- * marker and the name above it. A goal above `off` is out of the picture. `foot` is kept under the lowest listed place.
+ * What is free for a trip on a wide screen, in pixels. `panel` is where the panel ends, `side` the margin beside it and at
+ * the right edge. The switch ends at 66: `high` is below it, and `top` leaves room for the goal's marker and name. A goal
+ * above `off` is out of the picture. `foot` is kept under the lowest listed place.
  */
-const GOAL = { top: 140, off: -40, foot: 70 };
+const GOAL = { panel: 430, side: 20, high: 80, top: 140, off: -40, foot: 70 };
 
-/** The frame of a trip, moved down so far that the goal is clear of the switch and every listed place stays in the picture. */
-export function goalClear(pose, house, screen, marks = []) {
+/**
+ * The frame of a trip, so that the house, the stop where one boards with its ring, every listed stop's pin head and the
+ * goal's marker are in the picture: right of the panel and clear of the controls. The picture moves, and the camera steps
+ * back only when they do not fit. A goal far above the screen stays there, and is named at the edge.
+ */
+export function goalClear(pose, house, screen, marks = [], ring = null) {
   const goal = marks.find((m) => m.edge);
   if (!screen.wide || !goal) return pose;
-  const at = (place) => screenAt(pose, house, screen, place)[1], y = at([goal.x, goal.y, goal.z]);
-  if (y < GOAL.off || y >= GOAL.top) return pose;
-  const low = [[...house.at, house.top], ...marks.filter((m) => !m.edge).map((m) => [m.x, m.y, m.z])].map(at).filter((n) => n <= screen.height);
-  const down = Math.max(0, Math.min(GOAL.top - y, screen.height - GOAL.foot - Math.max(...low)));
-  return { ...pose, offy: pose.offy - down };
+  const listed = marks.filter((m) => !m.edge && / (m|on foot)$/.test(m.small)); // not the stops on the way
+  const far = screenAt(pose, house, screen, [goal.x, goal.y, goal.z])[1] < GOAL.off;
+  for (let framed = pose, step = 0; step < 40; step++, framed = { ...framed, dist: framed.dist * 1.05 }) {
+    const at = (place) => screenAt(framed, house, screen, place);
+    const [end, high] = at([goal.x, goal.y, goal.z]), heads = listed.map((m) => at([m.x, m.y, m.z]));
+    const rim = ring ? ringOn(framed, house, screen, ring) : [], own = at([...house.at, house.top]);
+    const across = [own[0], ...heads.flatMap(([x]) => [x - 14, x + 14]), ...rim.filter((_, i) => i % 2 === 0), ...(far ? [] : [end])];
+    const down = [own[1], ...heads.flatMap(([, y]) => [y, y + 28]), ...rim.filter((_, i) => i % 2)];
+    const west = GOAL.panel + GOAL.side - Math.min(...across), east = screen.width - GOAL.side - Math.max(...across);
+    const north = Math.max(GOAL.high - Math.min(...down), far ? -Infinity : GOAL.top - high), south = screen.height - GOAL.foot - Math.max(...down);
+    if (west > east || north > south) continue;
+    const right = clamp(0, west, east), lower = clamp(0, north, south); // as little as it takes
+    return right || lower ? { ...framed, offx: framed.offx - right, offy: framed.offy - lower } : framed;
+  }
+  return pose;
+}
+
+/** The station ring where the visitor boards, as [east, north, radius]: the dot at the end of the walk. */
+export function ringOf(show) {
+  const walk = show?.what.paths?.[0], dot = walk && show.what.dots?.find(([x, y]) => x === walk[0] && y === walk[1]);
+  return dot ? [dot[0], dot[1], dot[3]] : null;
+}
+
+/** What this ring takes on the screen from this camera position: [left, top, right, bottom] in pixels. */
+export function ringOn(pose, house, screen, [x, y, r]) {
+  const rim = [[x - r, y], [x + r, y], [x, y - r], [x, y + r]].map(([east, north]) => screenAt(pose, house, screen, [east, north, 3]));
+  const across = rim.map((p) => p[0]), down = rim.map((p) => p[1]);
+  return [Math.min(...across), Math.min(...down), Math.max(...across), Math.max(...down)];
 }
 
 /** Where the camera goes to look at the side of the house that is heard, "street" or "yard". */
