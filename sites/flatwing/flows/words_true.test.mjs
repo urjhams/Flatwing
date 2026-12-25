@@ -37,7 +37,6 @@ async function act(t, name, args, state) {
 const PLACEHOLDER = /not provided|undefined|\bnull\b|<|\[object/i;
 const PASTED = "Karl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 700 €\nWohnfläche: 60 m²\nBitte überweisen Sie die Kaution vor der Besichtigung.";
 
-// BH-035
 test("no action's result holds a placeholder, a null or an undefined", LIMIT, async (t) => {
   const state = addText(addText(createState(), PASTED), "Leipziger Straße 47");
   const calls = [["get_comparison", {}], ...state.flats.flatMap(({ id }) => [["check_listing", { flat: id }], ["rent_check", { flat: id }], ["write_message", { flat: id, question: "genuine" }], ["ask_owner", { flat: id, fact: "genuine" }], ["show_on_map", { flat: id, property: "night" }]]), ["ask_all", { fact: "pets" }]];
@@ -176,7 +175,6 @@ const answeredNo = (fact, reply) => {
 };
 const rowOf = (state, name) => words(listView(state).split('<button class="flat').find((row) => row.includes(`<b>${name}</b>`)).split("</button>")[0]);
 
-// BH-010
 test("a ruled-out row gives its reason, in the panel's words and with who said it", LIMIT, () => {
   assert.match(rowOf(answeredNo("heating", "Die Heizung läuft nicht."), "Marzahn"), /Ruled out\. Heating: no\. An owner: .*25 Dec 2026/);
   assert.match(rowOf(answeredNo("genuine", "Die Wohnung ist nicht mehr frei"), "Marzahn"), /Ruled out\. Not on offer\. An owner: .*25 Dec 2026/);
@@ -208,7 +206,6 @@ function details(t, action, args) {
   return body.children[0].children.find((c) => c.tag === "details").children;
 }
 
-// BH-009
 test("the technical details hold one request, and say what its short name stands for in the visitor's words", LIMIT, (t) => {
   connect({ get: () => createState() });
   t.after(() => connect(null));
