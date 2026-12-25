@@ -170,3 +170,11 @@ test("the street list: what begins so, then a later word, and no stranger", () =
   // Three begin so: no look-alike at all.
   assert.deepEqual(names("Lindenw", made("Lindenweg", "Lindenwall", "Lindenwerder", "Lindemw")), ["Lindenweg", "Lindenwall", "Lindenwerder"]);
 });
+
+
+// BH-022
+test("the bird at the top left is named for where it goes, and only the plus adds a flat", () => {
+  const top = /<header id="top">.*?<\/header>/s.exec(read("../index.html"))[0];
+  assert.match(top, /data-action="home" aria-label="Start screen" title="Start screen">/);
+  assert.doesNotMatch(top, /Add a flat/);
+});
