@@ -135,7 +135,7 @@ test("after the yes only the address leaves, and the answer stands there labelle
   const box = page.section.querySelector(".city-answer");
   assert.equal(box.children[0].textContent, LABEL);
   const words = box.words();
-  for (const said of ["Street side (SW): 59 dB.", "Yard side (NE): 39 dB, with no calculated road on this side.", "Calculated for the house 9 m away.", "Sample school, 4 m away.", "Date: 2026/27.", "Date: 2022.", "Date: date not known."]) assert.ok(words.includes(said), said + "\n" + words);
+  for (const said of ["Street side (SW): 59 dB.", "Yard side (NE): 39 dB, with no calculated road on this side.", "Calculated for the house 9 m away.", "Sample school, 4 m away.", "Date: 2026/27.", "Date: 2022.", "Date: not known.", "Sample area: 6. Berlin: 10. Cases per 100,000 residents"]) assert.ok(words.includes(said), said + "\n" + words);
   assert.equal(box.all().filter(one => one.className === "city-source").length, 5);
 });
 
@@ -149,7 +149,7 @@ test("a street that the city did not calculate gives no figure on either side", 
 
 test("a figure the city does not have says why", () => {
   const lines = cityLines(answer(facts => { facts.school = { value: null, source: "City of Berlin", date: null, reason: "no clear answer" }; }));
-  assert.deepEqual(lines[1], { about: "Primary school", words: "No figure: no clear answer", source: "City of Berlin", date: "date not known" });
+  assert.deepEqual(lines[1], { about: "Primary school", words: "No figure: no clear answer", source: "City of Berlin", date: "not known" });
 });
 
 test("a hostile reply arrives cut, as plain text and labelled, on the page and for the assistant", LIMIT, async () => {

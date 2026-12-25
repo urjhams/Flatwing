@@ -57,7 +57,7 @@ const LINES = [
     return `${number(value.minutes)} minutes to ${cut(to, 80)}${lines && `, with ${lines}`}.`;
   }],
   ["Street robbery", facts => facts.safety.area, ({ value }, { safety }) =>
-    `${number(value.street_robbery)} cases in the police area ${cut(value.name, 80)}, ${number(safety.berlin.value?.street_robbery)} in all of Berlin. ${cut(safety.counted, 300)}`],
+    `${cut(value.name, 80)}: ${number(value.street_robbery)}. Berlin: ${number(safety.berlin.value?.street_robbery)}. ${cut(safety.counted, 300)}`],
 ];
 
 /**
@@ -67,7 +67,7 @@ const LINES = [
 export function cityLines(facts) {
   return LINES.map(([about, pick, words]) => {
     const figure = pick(facts), known = figure.value !== null;
-    return { about, words: known ? words(figure, facts) : `No figure: ${cut(figure.reason, 200)}`, source: cut(figure.source, 260), date: cut(figure.date, 40) || "date not known" };
+    return { about, words: known ? words(figure, facts) : `No figure: ${cut(figure.reason, 200)}`, source: cut(figure.source, 260), date: cut(figure.date, 40) || "not known" };
   });
 }
 
