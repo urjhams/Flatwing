@@ -8,6 +8,9 @@ import { approve, connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { directory } from "../js/directory.js";
 import { AssistantMount } from "../js/ui/assistant.js";
+import { read_reply } from "../js/reply.js";
+import { addText, checkFlat, createState, dismiss, open, replied } from "../js/ui/store.js";
+import { fitView } from "../js/ui/views/fit.js";
 import { DIRECTORY } from "./peer_stand_in.mjs";
 
 const LIMIT = { timeout: 8000 };
@@ -122,4 +125,22 @@ test("German words with umlauts and ß stand on the card as they are", LIMIT, as
   assert.equal(card.leaves[0].sentence, `${args.company}: ${args.value}`);
   // An umlaut written as two marks: the second one is no invisible format character.
   assert.equal(AssistantMount.siteCard("get_landlord_facts", { company: `Mu${char(0x308)}ller` }).refusal, undefined);
+});
+
+// BH-038: CONTRACTS, the desk is offered for an address in a listing or a reply that names a city-owned company.
+test("a flat known by its address only, whose pasted reply names a city-owned company and a link, offers the desk", LIMIT, async (t) => {
+  await openDesk(t);
+  // A reply with a link is never a clear answer, so it is kept only for a sign or a question in it, which the visitor
+  // then takes away: the sheet has nothing left to say, and the reply's address is still there to be checked.
+  const words = "Überweisen Sie die Kaution vor der Besichtigung per Western Union. Ihre degewo, https://degewo-mieten.example/kontakt";
+  let state = addText(createState(), "Karl-Marx-Allee 90, 10243 Berlin");
+  state = replied(state, "added-1", "pets", read_reply(words, { flat: "added-1", fact: "pets", date: "2026-12-25" }), "2026-12-25");
+  const found = checkFlat(state.flats.find((f) => f.id === "added-1"));
+  for (const one of [...found.signs, ...found.ask]) state = dismiss(state, "added-1", one.id ?? one.check);
+  const flat = state.flats.find((f) => f.id === "added-1"), left = checkFlat(flat);
+  assert.deepEqual([flat.replies.length, left.signs, left.ask], [1, [], []]);
+  const html = fitView(open(state, "added-1"));
+  assert.match(html, /Only the owner can confirm it/);
+  assert.match(html, /Whose address is this\?/);
+  assert.ok(html.includes('data-action="desk" data-id="0"') && html.includes("https://degewo-mieten.example/kontakt"), html);
 });

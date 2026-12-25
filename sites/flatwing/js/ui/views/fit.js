@@ -68,7 +68,7 @@ const NO_RENTS = `<p class="src">The rent is not compared: Flatwing has no figur
 function noListing(state, flat) {
   const result = checkFlat(flat);
   const found = result && (result.signs.length || result.ask.length) ? verdictOf(flat, result) : "";
-  if (!found && noData(flat, "genuine")) return `${noDataAnswer("genuine")}${undoButton(state)}`;
+  if (!found && noData(flat, "genuine")) return `${noDataAnswer("genuine")}${undoButton(state)}${deskPart(state, flat)}`;
   return `${found}${ASK}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}${deskPart(state, flat)}`;
 }
 
