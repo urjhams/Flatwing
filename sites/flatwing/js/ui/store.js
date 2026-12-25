@@ -585,6 +585,18 @@ export const learned = (state, flatId, city, asking, read) =>
     return [withSide({ ...flat, city: all, asking, ...(read && { read }), facts: { ...flat.facts, ...factsOf(all) } })];
   }));
 
+/**
+ * What another tab of this page changed (remember.js). flats: the new and the newer ones by their id. gone: the ids of those
+ * it removed. wants: the wishes it changed. It is no step of this tab: every step that Undo can go back to gets it too, so
+ * that Undo here never takes back what was done there.
+ */
+export function fromElsewhere(state, { flats, gone, wants }) {
+  const fresh = [...flats.values()].filter((f) => !state.flats.some((mine) => mine.id === f.id));
+  const apply = (all) => [...all.filter((f) => !gone.has(f.id)).map((f) => flats.get(f.id) ?? f), ...fresh.filter((f) => !all.some((had) => had.id === f.id))];
+  const history = state.history.filter((s) => !gone.has(s.added)).map((s) => ({ ...s, flats: apply(s.flats), wants: { ...s.wants, ...wants } }));
+  return looked(state, { flats: apply(state.flats), wants: { ...state.wants, ...wants }, history, ...(gone.has(state.at) && { at: "list", panel: null }) });
+}
+
 export function choose(state, matchId) {
   // The choice that stands in the form is about the flat that is waited for, and opens it.
   const asked = state.adding && state.flats.find((f) => f.id === state.waiting && f.matches);

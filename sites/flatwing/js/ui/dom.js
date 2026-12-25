@@ -10,7 +10,7 @@ import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { directory } from "../directory.js";
 import { noteSpent, spentDay } from "../keep.js";
-import { again, createKeeping, putTo } from "./remember.js";
+import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
@@ -924,11 +924,12 @@ function takeField(input) {
 async function askFacts(flat) {
   keepTyping(learned(state, flat.id, {}, true));
   const asked = Object.entries(city.facts(flat.address));
-  await Promise.all(asked.map(async ([key, answer]) => {
+  const answered = await Promise.all(asked.map(async ([key, answer]) => {
     const value = await answer;
     keepTyping(learned(state, flat.id, { [key]: value }, true));
+    return isAnsweredBy(key, value);
   }));
-  keepTyping(learned(state, flat.id, {}, false, today()));
+  keepTyping(learned(state, flat.id, {}, false, answered.every(Boolean) ? today() : undefined)); // without the day the next visit offers to read them again
 }
 
 // The ladder of a dashed button. The checked list is read when it is first needed.
@@ -1163,10 +1164,11 @@ async function sendAll() {
   update(onAll(state, { notes, sending: cards.map((c) => c.domain), flight: { at: Date.now(), to, back: {} } }));
   reveal(".all3", { block: "nearest" });
   await Promise.all(cards.map(async (card) => {
-    const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });
+    let reached = false; // offline no site is asked, so no question waits for one
+    const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => ((reached = true), partners.ask(request)) });
     if (asked !== round) return;
     const theirs = (said) => card.refs.includes(state.flats.find((f) => f.id === said.flat)?.ref);
-    const put = putTo(state, state.flats.filter((f) => card.refs.includes(f.ref)).map((f) => f.id), fact, { kind: "site", name: card.name, domain: card.domain });
+    const put = !reached ? state : putTo(state, state.flats.filter((f) => card.refs.includes(f.ref)).map((f) => f.id), fact, { kind: "site", name: card.name, domain: card.domain });
     update(partnerSaid(put, fact, answers.filter(theirs), companies, id));
     if (state.all?.id !== id) return;
     const { sending: waiting, cards: left, notes: said, flight } = state.all;
@@ -1510,6 +1512,7 @@ const keeping = createKeeping({
     leaveAll();
     rentDesk.forget();
     AssistantMount.forgetKey();
+    for (const id of ["ai-key", "free-key"]) if ($(id)) $(id).value = ""; // one that was typed and not saved
     spent = pasted = null;
     sent = lost = ""; // the addresses that "Try again" would send
     update({ ...createState(), next: state.next, keep: { can: state.keep.can, since: null, later: false }, notice });
