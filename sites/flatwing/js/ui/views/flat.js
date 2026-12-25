@@ -27,7 +27,9 @@ const isOut = (flat) => flat.facts.genuine?.value === false || flat.got?.genuine
 function headline(state, flat, check) {
   // "Not theirs" only where the named company does not know the flat. An owner who says it is let is not accused.
   if (isOut(flat)) return flat.company?.knows === false ? "Not theirs. Leave this one." : "Already taken. Leave this one.";
-  if (check?.signs.some((s) => s.check === "floor" && s.kind === "hard")) return "The listing names a floor that isn't there.";
+  // D-017: a red flat gets its warning, never praise. The floor, the sign the house itself shows, goes first.
+  const red = check?.signs.filter((s) => s.kind === "hard") ?? [];
+  if (red.length) return red.some((s) => s.check === "floor") ? "The listing names a floor that isn't there." : red[0].says;
   const night = flat.facts.night_db?.value;
   const side = flat.got?.side?.value;
   if (night >= 50) return side === "yard" ? "The bedroom is on the yard, and it is still loud there." : "The bedroom gets the street. Listen first.";
