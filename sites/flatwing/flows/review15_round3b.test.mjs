@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { readList } from "../js/streets.js";
+import { streetsFor } from "../js/ui/suggest.js";
 
 // The 3D, stood in for: it keeps what the page gave it, so that a test can send the names.
 registerHooks({
@@ -151,4 +153,20 @@ test("a goal in view keeps its arrow", LIMIT, async (t) => {
   const send = await trip(t, PHONE);
   const { Goal } = send([{ title: "Goal", left: 195, top: 250, edge: true, first: true }]);
   assert.ok(!Goal.classes.includes("away"));
+});
+
+
+// BH-017
+test("the street list: what begins so, then a later word, and no stranger", () => {
+  const streets = readList(JSON.parse(read("../data/baked/streets.json")));
+  const names = (text, list = streets) => streetsFor(text, list).map((s) => s.name);
+  for (const text of ["Oranienstr", "oranienstr.", "Oranienstrasse", "Oranienstraße"]) assert.deepEqual(names(text), ["Oranienstraße"], text);
+  const oranien = names("Oranien");
+  for (const name of ["Oranienstraße", "Oranienburger Straße", "Oranienplatz"]) assert.ok(oranien.includes(name), name);
+  assert.ok(oranien.every((name) => name.startsWith("Oranien")), `${oranien}`);
+  const made = (...list) => readList({ districts: ["Mitte"], streets: list.map((name, i) => [name, String(i), [0], [10115]]) });
+  // Fewer than three begin so: a look-alike with the same first two letters is listed, one without them is not.
+  assert.deepEqual(names("Lindenweg", made("Lindenwegchen", "Lindemweg", "Rindenweg", "Alte Lindenweg")), ["Lindenwegchen", "Alte Lindenweg", "Lindemweg"]);
+  // Three begin so: no look-alike at all.
+  assert.deepEqual(names("Lindenw", made("Lindenweg", "Lindenwall", "Lindenwerder", "Lindemw")), ["Lindenweg", "Lindenwall", "Lindenwerder"]);
 });
