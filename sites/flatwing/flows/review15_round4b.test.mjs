@@ -31,7 +31,7 @@ const register = (url) => (url.includes("adressen_berlin") ? [HOUSE] : url.inclu
 
 /** The trip of the sample Marzahn, or of a typed address, is open. send(labels) is what the world does after a picture. */
 let visits = 0;
-async function trip(t, { width, height, sheet, controls }, address = null) {
+async function trip(t, { width, height, sheet, controls }, address = null, panel = "work") {
   const made = {}, listeners = {}, tags = [];
   const byId = (id) => (made[id] ||= element(id));
   const body = Object.assign(element("body"), { className: "night land", appendChild: (tag) => tags.push(tag) });
@@ -57,7 +57,7 @@ async function trip(t, { width, height, sheet, controls }, address = null) {
     for (const listener of listeners.submit) listener({ preventDefault() {} });
     await soon();
   } else await press("open", "marzahn");
-  await press("panel", "work");
+  await press("panel", panel);
   assert.ok(globalThis.worldOptions, "premise: the page asked the world for its names");
 
   /** What is drawn under this title: its box as [left, top, right, bottom], its arrow and its classes. Null if not drawn. */
@@ -161,4 +161,27 @@ test("the world shows the goal below the switch once the trip is opened", LIMIT,
   const at = names.find((name) => name.title === "Alexanderplatz");
   world.dispose();
   assert.ok(at?.top >= 135, `the goal is drawn at ${at?.left}, ${at?.top}`);
+});
+
+// Groceries at Karl-Marx-Allee 90 on a phone, as the world sent it in headless Chrome: the nearest shop stands beside the house.
+const SHOPS = [[176, 176], [216, 133], [64, 193], [271, 96]];
+const groceries = (at) => [...SHOPS.map(([left, top], i) => ({ title: `Shop ${i + 1}`, small: "108 m", left, top })), house(...at)];
+
+// BH-005
+test("the house's name slides off a numbered pin: the pin is never under it, and its arrow stays on the house", LIMIT, async (t) => {
+  const send = await trip(t, PHONE, "Karl-Marx-Allee 90, 10243 Berlin", "food");
+  const { Marzahn } = send(groceries([195, 218]));
+  assert.ok(Marzahn);
+  for (const [left, top] of SHOPS) assert.ok(!near(Marzahn.box, headOf(left, top)), `pin at ${left},${top} under ${Marzahn.box}`);
+  const moved = (Marzahn.box[0] + Marzahn.box[2]) / 2 - 195;
+  assert.ok(Math.abs(moved + Marzahn.arrow) <= 20, `the arrow is ${moved + Marzahn.arrow} px from the house`);
+});
+
+// BH-005
+test("the house's name goes upwards when that is the shorter way off a pin", LIMIT, async (t) => {
+  const send = await trip(t, PHONE, "Karl-Marx-Allee 90, 10243 Berlin", "food");
+  const { Marzahn } = send([{ title: "Shop", small: "20 m", left: 195, top: 200 }, house(195, 250)]);
+  assert.ok(!near(Marzahn.box, headOf(195, 200)), `${Marzahn.box}`);
+  assert.ok(Math.abs((Marzahn.box[0] + Marzahn.box[2]) / 2 - 195) < 1, "still over the house");
+  assert.ok(Marzahn.box[3] <= 200 && Marzahn.box[3] >= 250 - 48 * 0.2 - 60, `${Marzahn.box}`);
 });

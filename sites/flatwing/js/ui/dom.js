@@ -169,12 +169,22 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
   }
   const covered = (at) => boxes.filter(([l, t, r, b]) => crosses(at, { left: l, top: t, right: r, bottom: b }));
   const hitsHouse = (at) => house.some(([l, t, r, b]) => crosses(at, { left: l, top: t, right: r, bottom: b }));
+  /** Free dx aside and dy further down: on the screen, on no pin or name, not on the house and under no control. */
+  const clear = (dx, dy = 0) => {
+    const at = [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy];
+    return !covered(at).length && !hitsHouse(at) && at[0] >= 10 && at[2] <= screen - 10 && at[1] >= 10
+      && ![...controls, ...(panel ? [panel] : [])].some((r) => crosses(at, r));
+  };
+  // The house's name keeps off the numbered pins, the only boxes before it: sideways as far as its arrow still meets the
+  // roof (20 px to each side of its point), or upwards, whichever is shorter and within that room.
+  if (own && covered(box).length) {
+    const dxs = [0, ...boxes.flatMap(([l, , r]) => [r + 2 - box[0], l - 2 - box[2]])].filter((dx) => Math.abs(shift + dx) <= Math.max(60, reach + 20));
+    const dys = [0, ...boxes.map(([, t]) => t - 2 - box[3])].filter((dy) => dy <= 0 && dy >= -60);
+    const way = dxs.flatMap((dx) => dys.map((dy) => [dx, dy])).filter(([dx, dy]) => clear(dx, dy))
+      .sort(([x1, y1], [x2, y2]) => Math.abs(x1) - y1 - (Math.abs(x2) - y2))[0];
+    if (way) move(...way);
+  }
   if (boarding) { // where it is, or aside, or else under its pin: never on a pin or on the house
-    const clear = (dx, dy = 0) => {
-      const at = [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy];
-      return !covered(at).length && !hitsHouse(at) && at[0] >= 10 && at[2] <= screen - 10
-        && ![...controls, ...(panel ? [panel] : [])].some((r) => crosses(at, r));
-    };
     const aside = [0, ...[...boxes, ...house].flatMap(([l, , r]) => [r + 2 - box[0], l - 2 - box[2]])].find((dx) => (!dx || room(dx)) && clear(dx));
     if (aside !== undefined) {
       move(aside, 0);
@@ -186,7 +196,7 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
     return placed(0, true); // no arrow: it would point away from the pin
   }
   const others = covered(box);
-  if (others.length && (slides || own || !first)) { // a name that has to be shown moves aside if it can, and stays if not
+  if (others.length && (slides || !first)) { // a name that has to be shown moves aside if it can, and stays if not
     if (!slides && !first) return null;
     const free = (dx) => room(dx) && !covered([box[0] + dx, box[1], box[2] + dx, box[3]]).length;
     const aside = [Math.max(...others.map((b) => b[2])) + 2 - box[0], Math.min(...others.map((b) => b[0])) - 2 - box[2]].find(free);
