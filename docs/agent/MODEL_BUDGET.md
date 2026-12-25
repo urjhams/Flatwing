@@ -1,6 +1,6 @@
 # What a question costs the free model
 
-Measured on 2026-12-25 at commit d0482c0 with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
+Measured on 2026-12-25 at commit d7e6378 with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
 
 **These are reserved neurons, worked out from the size of each request.** The relay reserves the worst case of a call before it makes it, and afterwards counts what the call really used. No real model was asked for this table: the page's own code ran with a scripted model, the order of its calls is assumed, and so are answers of 500 characters. In the one real measurement, on 24 December 2026, the billed neurons were about 46 a call (18 calls, 837 neurons). A first request had 9,798 characters then and has 6,490 now, so a call should cost less today. That has not been measured.
 
