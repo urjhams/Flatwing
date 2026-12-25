@@ -1033,7 +1033,10 @@ function add(text, field) {
   offerStreets(added);
   if (added.waiting && state.at !== null && !state.adding) say("Looking it up"); // the form says it in place
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
-  const code = opened && cardCode(openFlat().text ?? "");
+  // A reply noted at the open flat changed no listing: its code was dealt with when the listing came.
+  const now = opened ? openFlat().text ?? "" : "";
+  const code = opened && now !== kept.flats.find((f) => f.id === state.at)?.text && cardCode(now);
+  if (opened && state.panel === "offer") reveal(".pan", { block: "nearest" });
   if (code) openLadder("genuine", code);
 }
 

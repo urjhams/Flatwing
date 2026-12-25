@@ -4,8 +4,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerActions } from "../agents/site-actions.js";
-import { approve, connect } from "../agents/page_link.js";
-import { addText, createState, found, routeOf } from "../js/ui/store.js";
+import { approve, connect, page } from "../agents/page_link.js";
+import { addText, checkFlat, createState, found, hardSign, open, routeOf, undo } from "../js/ui/store.js";
+import { fitView } from "../js/ui/views/fit.js";
 
 const LIMIT = { timeout: 5_000 };
 const DAY = "2026-12-22";
@@ -63,4 +64,100 @@ test('a sentence with "and", and numbers that are no neighbours, are no range', 
     "Turmstraße 21 and a balcony", "Turmstraße 23 and 21", "Budget Turmstraße 5 und 7"]) {
     assert.equal(addText(createState(), line).history.length, 0, line);
   }
+});
+
+// ---- 4. a sentence about the open flat ----
+const DEMAND = "The owner wants 500 EUR before the viewing";
+const LISTING = "2 Zimmer\nOranienstraße 25, 10999 Berlin\nKaltmiete 900 €";
+
+// BH-035, BH-018
+test("with a flat open, a demand for money the visitor types is a reply about that flat, with its warning and Undo", LIMIT, () => {
+  const before = createState();
+  assert.equal(routeOf(before, DEMAND), "assistant", "with no flat open it goes where it went before");
+  assert.equal(routeOf(open(before, "kreuzberg"), DEMAND), "look");
+  const state = addText(open(before, "kreuzberg"), DEMAND, { attach: "kreuzberg" });
+  assert.equal(state.flats.length, before.flats.length, "no new flat");
+  assert.equal(state.at, "kreuzberg");
+  assert.equal(state.notice, "I took this as what the owner of Kreuzberg wrote.");
+  const flat = state.flats.find((f) => f.id === "kreuzberg");
+  assert.deepEqual(flat.replies.map((r) => [r.words, r.clear]), [[DEMAND, false]]);
+  assert.deepEqual(checkFlat(flat).ask.map((a) => [a.check, a.from]), [["money_before_viewing", "reply"]], "the words leave it open, so it is asked");
+  assert.equal(state.panel, "offer", "the line is shown where it is marked");
+  const html = fitView(state);
+  assert.match(html, /500 EUR before the viewing/);
+  assert.match(html, /role="status">I took this as what the owner of Kreuzberg wrote\./);
+  assert.match(html, /data-action="undo"/);
+  assert.equal(undo(state).flats.find((f) => f.id === "kreuzberg").replies, undefined);
+});
+
+// BH-035
+test("a plain demand about the open flat turns it red", LIMIT, () => {
+  const state = addText(open(createState(), "kreuzberg"), "Please send 500 EUR before the viewing", { attach: "kreuzberg" });
+  assert.equal(state.notice, "I took this as what the owner of Kreuzberg wrote.");
+  assert.equal(hardSign(state.flats.find((f) => f.id === "kreuzberg")), true);
+});
+
+test("a question or another sentence about the open flat is no reply", LIMIT, () => {
+  const state = open(createState(), "kreuzberg");
+  for (const line of ["Is it normal that the owner wants 500 EUR before the viewing?", "I can pay 900 EUR a month"]) {
+    const next = addText(state, line, { attach: "kreuzberg" });
+    assert.equal(next.history.length, 0, line);
+    assert.equal(routeOf(state, line), "assistant", line);
+  }
+});
+
+test("with no flat open, on All flats, or in the form that adds a flat, such a line stays a pasted listing", LIMIT, () => {
+  const state = createState();
+  for (const [from, options] of [[state, {}], [open(state, "list"), { attach: "list" }], [open(state, "kreuzberg"), { attach: "kreuzberg", join: true }]]) {
+    const added = addText(from, "Please send 500 EUR before the viewing", options);
+    assert.equal(added.flats.at(-1).name, "Pasted listing");
+    assert.equal(added.flats.find((f) => f.id === "kreuzberg").replies, undefined);
+  }
+  const listing = addText(open(state, "kreuzberg"), "Kaltmiete 900 €, please send 500 EUR before the viewing", { attach: "kreuzberg" });
+  assert.equal(listing.flats.at(-1).name, "Pasted listing", "a line with a rent is a listing");
+});
+
+/** The real page on a stand-in document that hears a submit. Nothing may leave. */
+let visits = 0;
+async function openPage(t) {
+  const element = () => ({ innerHTML: "", textContent: "", value: "", dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, focus() {}, querySelector: () => null, querySelectorAll: () => [], setAttribute() {}, removeAttribute() {}, append() {}, scrollIntoView() {} });
+  const made = {}, listeners = {};
+  const byId = (id) => (made[id] ||= { ...element(), id });
+  const document = {
+    URL: "https://flatwing.example/index.html", baseURI: "https://flatwing.example/", body: element(), head: element(),
+    getElementById: byId,
+    querySelector: (s) => (/^#[\w-]+$/.test(s) ? byId(s.slice(1)) : element()),
+    querySelectorAll: () => [],
+    createElement: element,
+    addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
+  };
+  for (const [name, value] of [["document", document], ["fetch", async () => ({ ok: false, json: async () => ({}) })]]) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  t.after(() => connect(null));
+  await import(`../js/ui/dom.js?round3=${++visits}`);
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
+  return {
+    byId, settle, running: page,
+    async send(text) {
+      byId("q").value = text;
+      for (const listener of listeners.submit ?? []) listener({ type: "submit", target: byId("ask-bar"), preventDefault() {}, stopPropagation() {} });
+      await settle();
+    },
+  };
+}
+
+test("a sentence about an open flat that holds a card code opens no answer card, and the box is free again", LIMIT, async (t) => {
+  const ui = await openPage(t);
+  const added = addText(ui.running.get(), `${LISTING}\nAnswer card: FW-7K2M`);
+  ui.running.update(added);
+  await ui.settle();
+  await ui.send(DEMAND);
+  const state = ui.running.get();
+  assert.match(state.notice, /^I took this as what the owner of /);
+  assert.equal(state.panel, "offer", "no consent card for the listing's code");
+  assert.equal(ui.byId("q").value, "");
+  assert.match(ui.byId("isle").textContent, /I took this as what the owner of /);
 });
