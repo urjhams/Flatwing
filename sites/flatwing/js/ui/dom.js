@@ -710,6 +710,7 @@ function render() {
   if (host) planStep.show(host, flat);
   if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(STILL); // in the plan step, the answers or the box, which stay
   else if (held?.id === "ai-key") $("ai-key")?.focus(STILL);
+  else if (held?.dataset?.card !== undefined) cardHeading()?.focus?.(STILL); // a redraw while the card is read
   else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
   else if (held?.id === "all") $("all")?.focus(STILL);
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus(STILL);
@@ -723,6 +724,7 @@ function render() {
   const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
   if (asksNow && !askedBefore && stayed) reveal(".asking", { block: "nearest" });
   askedBefore = asksNow;
+  noticeCard();
   moreBelow();
 }
 
@@ -778,10 +780,10 @@ function depthOf(part, page) {
 }
 let brought = 0; // counts what was brought to the top
 /** Bring the first line of a part to the top of what is visible, at once. */
-function rest(part) {
+function rest(part, gap = GAP) {
   brought++;
   const page = part?.closest?.(".page");
-  if (page?.clientHeight) page.scrollTop = depthOf(part, page) - GAP;
+  if (page?.clientHeight) page.scrollTop = depthOf(part, page) - gap;
   else part?.scrollIntoView?.({ block: "nearest" });
 }
 /**
@@ -798,10 +800,39 @@ function holding(button, { action, id }) {
     else if (action === "undo" && state.at === "list") rest(onSheet(".flats"));
   };
 }
+/** The heading of the consent card on the screen: its bold question, or the title of the question for all flats. */
+function cardHeading() {
+  const send = $("pages").querySelector?.('[data-action$="send"]');
+  if (!send?.dataset) return null;
+  if (send.dataset.action === "all-send") return send.closest(".pan")?.querySelector("header") ?? null;
+  let one = send.previousElementSibling;
+  while (one && !(one.firstElementChild?.tagName === "B" && one.textContent.trim().endsWith("?"))) one = one.previousElementSibling;
+  return one ?? null;
+}
+/**
+ * A consent card is read before its buttons are pressed: its panel stands at the first line when the card fits in under it, else
+ * the card's own heading does. The keyboard goes to that heading, unless somebody types or the tour plays.
+ */
+function showCard(heading) {
+  const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"]')].at(-1);
+  if (no && depthOf(no, page) + no.offsetHeight + GAP - depthOf(panel, page) > page.clientHeight) rest(heading, 6); // closer: the line above it stays hidden
+  else rest(panel);
+  if (tour.playing || document.activeElement?.value) return;
+  Object.assign(heading, { tabIndex: -1 }).dataset.card = "";
+  heading.focus(STILL);
+}
+let cardShown = ""; // the card of the last redraw
+/** A card that has just come is brought into view, whoever opened it. Not under an answer that is read. */
+function noticeCard() {
+  const heading = cardHeading(), is = heading ? `${state.at} ${heading.textContent}` : "";
+  if (is && is !== cardShown && !answers.openAt(state.at)) showCard(heading);
+  cardShown = is;
+}
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
-  const first = onSheet(".pan");
+  const first = onSheet(".pan"), heading = cardHeading();
   if (first && first === answers.panel && !first.hidden) reveal(".pan", { block: "nearest" });
+  else if (heading) showCard(heading);
   else rest(first === answers.panel ? onSheet(OWN_PANEL) : first);
 }
 const offline = () => globalThis.navigator?.onLine === false;
@@ -1151,7 +1182,6 @@ async function openTrial() {
 function openDesk(i) {
   const flat = openFlat(), offer = deskOffers(flat)[i];
   if (offer) update(onDesk(state, { flat: flat.id, ...offer }));
-  reveal(".desk", { block: "nearest" });
 }
 async function sendDesk() {
   if (sending) return say("A question is still on its way.");
@@ -1373,7 +1403,10 @@ async function askFromBox(question) {
 
 /** The answers to a question for all flats stand above the ranking: their panel comes to the top. */
 function showAnswers() {
-  if (state.at === "list") reveal("#asked", { block: "start" });
+  if (state.at !== "list") return;
+  const heading = cardHeading();
+  if (heading) showCard(heading);
+  else reveal("#asked", { block: "start" });
 }
 
 /** The box holds the pasted text on one line; give back the lines if nothing was changed. */

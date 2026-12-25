@@ -82,3 +82,53 @@ test("Undo that is the last one on All flats shows the ranking, which is what it
   assert.equal(page.state().history.length, 0, "premise: nothing is left to undo");
   assert.equal(sheet.scrollTop, 300);
 });
+
+/** The consent card of the desk or a site: its question, its words and its two buttons, in a panel that starts at 100. end: where "Do not send" starts. */
+function cardIn(put, end) {
+  const panel = put(".pan:not(#assistant)", 100), no = put("no", end, { offsetHeight: 54 }), at = { ".page": panel.closest(".page"), ".pan": panel };
+  const heading = put("heading", 400, { textContent: "Ask Lindenhof Homes?", firstElementChild: { tagName: "B" }, closest: (wanted) => at[wanted] ?? null, parentElement: { querySelectorAll: () => [no] } });
+  const words = put("words", 430, { textContent: "Are pets allowed?", firstElementChild: null, previousElementSibling: heading });
+  put('[data-action$="send"]', end, { dataset: { action: "send" }, previousElementSibling: words });
+  return heading;
+}
+
+test("a consent card that is too far down in its panel stands with its own heading at the top, and the keyboard is in it", LIMIT, async (t) => {
+  const { sheet, put, press, focused, page } = await laidOut(t);
+  await press("open", "kreuzberg");
+  const heading = cardIn(put, 560);
+  focused.length = 0;
+  await press("ask", "pets");
+  assert.equal(sheet.scrollTop, 394, "6 px above the heading");
+  assert.deepEqual(focused.at(-1), ["heading", { preventScroll: true }]);
+  assert.equal(heading.tabIndex, -1);
+  // He scrolls on, and something of the page is drawn anew: his place stays, and so does the keyboard.
+  sheet.scrollTop = 420;
+  focused.length = 0;
+  document.activeElement = heading;
+  const { page: link } = await import("../agents/page_link.js");
+  link.update({ ...page.state() });
+  assert.equal(sheet.scrollTop, 420);
+  assert.deepEqual(focused, [["heading", { preventScroll: true }]]);
+});
+
+test("a consent card that fits under the first line of its panel leaves that line in view", LIMIT, async (t) => {
+  const { sheet, put, press } = await laidOut(t);
+  await press("open", "kreuzberg");
+  cardIn(put, 300);
+  await press("ask", "pets");
+  assert.equal(sheet.scrollTop, 88);
+});
+
+test("a card that another agent opens is shown too, but takes no keyboard from somebody who types", LIMIT, async (t) => {
+  const { sheet, put, press, focused, page } = await laidOut(t);
+  await press("open", "kreuzberg");
+  cardIn(put, 560);
+  const box = page.get("q");
+  box.value = "half a sentence";
+  document.activeElement = box;
+  focused.length = 0;
+  const { page: link } = await import("../agents/page_link.js");
+  link.update({ ...page.state(), desk: { flat: "kreuzberg", company: "degewo", value: "x" } });
+  assert.equal(sheet.scrollTop, 394);
+  assert.deepEqual(focused, []);
+});

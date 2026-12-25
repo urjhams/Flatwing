@@ -194,7 +194,7 @@ const JUDGE = (action, id, opens, card, screen) => {
   if (send) {
     // The heading of a card is the bold question before its button.
     const all = [...send.closest(".pan").querySelectorAll("b")].filter((b) => seen(b) && b.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING && /\?$/.test(b.textContent.trim()));
-    const heading = all.at(-1), tall = heading && no ? no.getBoundingClientRect().bottom - heading.getBoundingClientRect().top : 0;
+    const heading = all.at(-1), tall = heading && no ? Math.max(no.getBoundingClientRect().bottom, send.getBoundingClientRect().bottom) - heading.getBoundingClientRect().top : 0;
     if (heading && !inside(line(heading))) say("the heading of the card", line(heading));
     if (tall && tall <= region.bottom - region.top) for (const b of [send, no]) if (!inside(b.getBoundingClientRect())) say(b.textContent, b.getBoundingClientRect());
     if (heading && !(document.activeElement === heading.closest("[tabindex]") || send.parentElement.contains(document.activeElement) && document.activeElement.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING)) wrong.push("the focus is not on the card, but on " + (document.activeElement.dataset?.action ?? document.activeElement.tagName));
@@ -242,6 +242,28 @@ async function pressAll(page, name, report, { skip = [], late = 0 } = {}) {
   return pressed;
 }
 
+/** Opens a card, presses its "Send it" or "Do not send", and looks for the first line of what comes: the page's sentence or the answer. */
+async function answer(page, name, open, act, report) {
+  await page.press(open);
+  await page.until((sel) => Boolean(window.view.find(sel)), 5000, act);
+  report(name + " > its card", await page.run(JUDGE, null, null, null, act.includes("card-") ? "card" : /"([a-z-]+?)-?(?:send|decline)"/.exec(act)?.[1] ?? "", false));
+  await page.run(SAVE);
+  // The card fits, or he scrolls down to its buttons, as a visitor would.
+  await page.press(act, { scroll: await page.run((sel) => (window.view.inside(window.view.find(sel).getBoundingClientRect()) ? null : "end"), act) });
+  report(name + " > " + act + ", at once", await page.run(NEWS));
+  await sleep(900);
+  report(name + " > " + act + ", the answer", await page.run(NEWS));
+}
+/** Something that says what happened is seen: the line "Asking ...", a sentence of the page, or an answer with its source. */
+const NEWS = () => {
+  const { seen, inside, line } = window.view, all = [...document.querySelectorAll("#pages .page :is(.asking, [role=status], [role=alert], .who), #isle.on")].filter(seen);
+  return all.some((e) => e.id === "isle" || inside(line(e))) ? [] : ["nothing in view says what happened (" + all.length + " such lines elsewhere)"];
+};
+const act = (action, id) => '#pages [data-action="' + action + '"]' + (id ? '[data-id="' + id + '"]' : "");
+
+/** For a script that takes pictures of the same states. */
+export const STEPS = { SETUP, SHOW, EXAMPLE, act };
+
 /** All the scenes. Each gets a fresh page. */
 export const SCENES = {
   async tiles(page, report) {
@@ -273,6 +295,38 @@ export const SCENES = {
       await sleep(500);
       await pressAll(page, id, report);
     }
+  },
+  async cards(page, report) {
+    const id = await page.run(SETUP, EXAMPLE, 700);
+    const at = async (screen, panel) => { await page.run(SHOW, screen, panel); await sleep(400); };
+    for (const no of [true, false]) {
+      const go = (name) => act((name ? name + "-" : "") + (no ? "decline" : "send"));
+      await page.run(() => import("/js/ui/store.js").then(({ open }) => import("/agents/page_link.js").then(({ page: p }) => p.get().flats.some((f) => f.sample && f.aside) && p.update(open(p.get(), "samples")))));
+      await at("kreuzberg", null);
+      await answer(page, "the company", act("ask", "pets"), go(""), report);
+      await at(id, "offer");
+      await answer(page, "the landlords desk", act("desk"), go("desk"), report);
+      await at(id, "rent");
+      await answer(page, "GUTHMANN", act("rent-near"), go("rent-near"), report);
+      await at("list", null);
+      await answer(page, "all flats", act("all", "pets"), no ? act("all-decline") : act("all-send"), report);
+      if (await page.run(() => Boolean(window.view.find("[data-action=register]")))) {
+        await at("list", null);
+        await answer(page, "the registration guide", act("register"), go("register"), report);
+      } else report("the registration guide", ["there is no way to it"]);
+    }
+  },
+  async back(page, report) {
+    const id = await page.run(SETUP, EXAMPLE.replace("degewo", "Lindenhof Homes, Wohnung WS-201").replace(/\nE-Mail.*/, ""), 700);
+    // He remembers his flats, has asked the company, and comes back.
+    await page.run((flat) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js")]).then(([{ page: p }, { open }]) => {
+      const state = open(p.get(), "list"), today = new Date().toISOString().slice(0, 10);
+      p.update({ ...state, keep: { ...state.keep, since: today }, put: [{ flat, fact: "pets", date: today, to: { kind: "site", name: "Lindenhof Homes", domain: "lindenhof.example" } }] });
+    }), id);
+    await page.load();
+    await page.run(SETUP, null, 700);
+    await page.run(SHOW, "list", null);
+    await answer(page, "the open questions", act("keep-check"), act("keep-send"), report);
   },
   async list(page, report) {
     await page.run(SETUP, null, 50);

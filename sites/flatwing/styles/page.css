@@ -295,3 +295,6 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 @media(prefers-reduced-motion:reduce){.asking::before,.ai-one .ns-turn-status-spinner{width:8px;height:8px;border:0;background:var(--link);margin-left:2px}}
 /* an answer that goes on below the visible part fades out at the edge of its panel (dom.js moreBelow) */
 .page.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
+/* what is pressed comes into view */
+/* on a phone the two buttons of a consent card share one row, so that the card fits between the tabs and the question box */
+@media(max-width:859px){.pan .big:is([data-action$=send],[data-action$=decline]):not([data-action^=all-]){display:inline-flex;vertical-align:top;width:calc(50% - 4px);padding:8px 12px;margin-top:12px}.pan .big[data-action$=decline]:not([data-action^=all-]){margin-left:8px}}
