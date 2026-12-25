@@ -153,5 +153,18 @@ export function sumOf(fields, text = "") {
   return { range: [Math.round(Math.min(...rents) + low), Math.round(Math.max(...rents) + plus(costs))], parts, unclear: sorted && how === "unclear" ? UNCLEAR : UNSORTED };
 }
 
+// A rent that its own label calls "with service charges" and no more ("Miete inkl. NK: 850 €") holds no heating.
+const GROSS_LABEL = /(?<!\p{L})(?:Miete|rent)\s*,?\s*\(?(?:inkl\.?|inklusive|incl\.?|including|einschl\.?|einschließlich)\s+(?:der |aller |the |all )?(?:NK|Nebenkosten|Betriebskosten|service charges|utilities)(?!\p{L})/iu;
+const EUROS = /(?:€\s*)?(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:€|EUR\b|Euro\b)|€\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/giu;
+const eurosOn = (line) => [...line.matchAll(EUROS)].map((m) => Number(`${(m[1] ?? m[3]).replace(/[.,\s]/g, "")}.${m[2] ?? m[4] ?? "0"}`));
+/**
+ * Whether the figure the reader took as the warm rent stands on a line that says only "rent with service charges"
+ * (no word of heating or of warm). Then a heating figure beside it is not in it, and the month is both together.
+ */
+export function grossOnly(text = "", value) {
+  if (value === undefined) return false;
+  return text.split("\n").some((line) => GROSS_LABEL.test(line) && !/heiz|heat|warm/iu.test(line) && eurosOn(line).some((n) => Math.round(n) === Math.round(value)));
+}
+
 /** Two sums as people read them: "820 to 910 €". */
 export const span = ([low, high]) => `${Math.round(low).toLocaleString("en-US")} to ${Math.round(high).toLocaleString("en-US")} €`;

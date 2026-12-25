@@ -5,7 +5,7 @@ import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { LABELS } from "../ladder.js";
 import { FLATS, monthly } from "../flats.js";
-import { possible, sumOf } from "../cost.js";
+import { grossOnly, possible, sumOf } from "../cost.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
@@ -196,7 +196,9 @@ function corrected(read, fix, text) {
   const now = { ...read, ...fix };
   if (now.warm === undefined) return now;
   const { warm, ...rest } = now, month = warm + (now.rent && read.rent ? now.rent - read.rent : 0);
-  return possible(month, rest, text) ? { ...now, warm: month } : { ...rest, ...(month !== now.rent && { refused: month }) };
+  // "Miete inkl. NK: 850 €" beside "Heizkosten: 90 €": the label says the heating is not in it, so the month is both (`gross` keeps the first).
+  const gross = fix?.warm === undefined && now.heat !== undefined && grossOnly(text, read.warm), total = gross ? month + now.heat : month;
+  return possible(total, rest, text) ? { ...now, warm: total, ...(gross && { gross: month }) } : { ...rest, ...(month !== now.rent && { refused: month }) };
 }
 
 /** The monthly cost: the listing's warm rent, or the sum of its parts, or else worked out from the cold rent. null: the listing leaves none. */
