@@ -81,6 +81,7 @@ test("a listing without a house number that names another street is a new flat",
   assert.ok(!other.filled(other.attach) && other.fresh(other.attach));
 });
 
+// No behavior fits: it keeps the answer panel out of the kit's form discovery, which no BH id describes.
 test("the panel with the model's words is kept out of the kit's form discovery", LIMIT, () => {
   assert.match(read("../index.html"), /<section id="assistant"[^>]* data-nsdeploy-ignore[ >]/);
 });

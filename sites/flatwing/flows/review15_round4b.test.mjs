@@ -250,3 +250,59 @@ test("a short house name slides no further than its arrow can follow: the arrow 
   const centre = (Marzahn.box[0] + Marzahn.box[2]) / 2; // drawn() measures with SIZE: its centre is the name's
   assert.ok(Math.abs(centre + Marzahn.arrow - 195) <= 20, `the arrow is ${centre + Marzahn.arrow - 195} px from the house`);
 });
+
+// BH-005
+test("a listed stop near the foot of the picture keeps its room below: the camera steps back for it", () => {
+  const pose = shot("work", HOMES.kreuzberg, WINDOW, show.more);
+  const boards = show.marks.find((mark) => mark.small.endsWith(" on foot"));
+  // A stop 100 px above the foot of the window: less than the way down that the goal needs.
+  const south = Array.from({ length: 4000 }, (_, i) => ({ ...boards, title: "Low", y: boards.y - i })).find((mark) => spot(pose, WINDOW, mark)[1] >= 720);
+  assert.ok(south && spot(pose, WINDOW, south)[1] - spot(pose, WINDOW, goal)[1] > 0, "premise: a mark low in the picture");
+  const framed = goalClear(pose, HOMES.kreuzberg, WINDOW, [goal, south]);
+  assert.ok(spot(framed, WINDOW, goal)[1] >= 135, `goal: ${spot(framed, WINDOW, goal)}`);
+  assert.ok(spot(framed, WINDOW, south)[1] <= WINDOW.height - 60, `the low stop: ${spot(framed, WINDOW, south)}`);
+});
+
+// BH-005
+test("on a trip the boarding stop's name moves aside off a pin before it goes under its own", LIMIT, async (t) => {
+  const send = await trip(t, PHONE);
+  const { Boarding } = send([{ title: "Boarding", small: "3 min on foot", left: 195, top: 300 }, { title: "Shop", small: "20 m", left: 270, top: 250 }]);
+  assert.ok(!near(Boarding.box, headOf(270, 250)), `${Boarding.box}`);
+  assert.ok(Boarding.box[3] <= 300 && !Boarding.classes.includes("away"), `still above its point, with its arrow: ${Boarding.box}`);
+  assert.ok((Boarding.box[0] + Boarding.box[2]) / 2 < 195, "moved sideways");
+});
+
+// The name above the boarding stop's point is taken by a pin that it cannot slide off.
+const BOARDING = { title: "Boarding", small: "3 min on foot", left: 195, top: 300 };
+const ABOVE = { title: "Above", small: "20 m", left: 195, top: 252 };
+
+// BH-005
+test("on a trip the boarding stop's name does not go under its pin onto another pin", LIMIT, async (t) => {
+  const send = await trip(t, PHONE);
+  assert.ok(send([BOARDING, ABOVE]).Boarding.box[1] >= 300, "premise: it goes under its pin");
+  assert.equal(send([BOARDING, ABOVE, { title: "Below", small: "30 m", left: 195, top: 340 }]).Boarding, null);
+});
+
+// BH-005
+test("on a trip the boarding stop's name does not go under its pin onto the house", LIMIT, async (t) => {
+  const send = await trip(t, PHONE);
+  // Only the roof reaches under the pin: the house's name ends above that place.
+  assert.equal(send([BOARDING, ABOVE, house(195, 338)]).Boarding, null);
+});
+
+// BH-005
+test("the house's name stays where it is when a pin is off only further than it may slide, aside or up", LIMIT, async (t) => {
+  const send = await trip(t, PHONE, "Karl-Marx-Allee 90, 10243 Berlin", "food");
+  // Off this pin is 96 px aside (the limit is 86) or 62 px up (the limit is 60).
+  const { Marzahn } = send([{ title: "Shop", small: "20 m", left: 195, top: 180 }, house(195, 250)]);
+  assert.ok(Math.abs((Marzahn.box[0] + Marzahn.box[2]) / 2 - 195) < 1, `not aside: ${Marzahn.box}`);
+  assert.ok(Math.abs(Marzahn.box[1] - (250 - 48 * 1.2)) < 1, `not up: ${Marzahn.box}`);
+});
+
+// BH-005
+test("on a trip a listed stop keeps its name, with its distance, when it has to leave its point", LIMIT, async (t) => {
+  const send = await trip(t, PHONE);
+  const { Listed, Way } = send([{ title: "Listed", small: "114 m", left: 195, top: 78 }, { title: "Way", left: 80, top: 78 }]);
+  assert.equal(Way, null, "premise: a stop on the way at this height is left out");
+  assert.ok(Listed && Listed.box[1] >= 58, `below the switch: ${Listed?.box}`);
+});
