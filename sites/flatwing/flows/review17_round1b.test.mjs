@@ -200,3 +200,12 @@ test("the note that only red flats are left has a bold headline, as the other no
   const html = listView({ ...state, at: "list", flats: state.flats.map((f) => ({ ...f, text: red })) });
   assert.match(html, /<div class="note"><b>Don't pay and don't send your ID<\/b><p>Every flat left here has a red warning, so none of them is first\.<\/p><\/div>/);
 });
+
+test("while the start screen offers the assistant, the note about an address is hidden, and only that one", LIMIT, () => {
+  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+  assert.match(css, /#land:has\(>#free-words:not\(:empty\)\)>#enough\{display:none\}/);
+  const html = startView({ ...createState(), history: [{}] });
+  assert.match(html, /<p class="asked" id="free-words"[^>]*><\/p>/, "empty until a question is in the box, so an address keeps the note");
+  assert.match(html, /<p class="enough" id="enough">That is enough\./);
+  assert.equal(html.match(/id="enough"/g).length, 1, "what Start over does stays");
+});
