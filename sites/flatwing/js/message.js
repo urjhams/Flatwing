@@ -38,7 +38,7 @@ const clean = (text) =>
 
 // What the assistant may not write in its own words: money, papers and promises. A text it read (a listing, a reply, a
 // company's answer) can steer those words, and the visitor may not read German. Lower case, ae oe ue ss.
-const PARTS = /zahl|ueberw(?:eis|ies)|kaution|vorkasse|gebuehr|provision|iban|kont(?:o|en)|paypal|western ?union|geld|ausweis|schufa|gehaltsnachweis|unter(?:schr|zeichn)|vertr(?:ag|aeg)|zusag|verbindlich|garant|reisepa(?:ss|ess)/;
+const PARTS = /(?<!an)zahl|anzahl(?=ung|e|t|st)|ueberw(?:eis|ies)|kaution|vorkasse|gebuehr|provision|iban|kont(?:o|en)|paypal|western ?union|geld|ausweis|schufa|gehaltsnachweis|unter(?:schr|zeichn)|vertr(?:ag|aeg)|zusag|verbindlich|garant|reisepa(?:ss|ess)/;
 const WHOLE = new RegExp(String.raw`\b(?:${[
   "miete im voraus", "pass(?:es|kopie|foto|nummer)?", "paesse", "(?:ich|wir) (?:nehmen?|mieten?)", "(?:nehmen?|mieten?) (?:ich|wir)",
   "pay\\w*", "paid", "transfer\\w*", "deposit\\w*", "fees?", "commission\\w*", "bank\\w*", "accounts?", "money", "cash", "id[ -]?cards?", "ids?", "passports?", "payslips?",
@@ -51,6 +51,11 @@ const CURRENCY = /\p{Sc}/u;
 // An amount without its currency: a figure of three digits or more, or one in words, in a sentence that sends, brings or gives.
 const AMOUNT = /\d{3}|\d[ .,']\d{3}|hundert|tausend|hundred|thousand/;
 const HANDS_OVER = /schick|\b(?:(?:zu|ueber|ein|ab|ver)?(?:send(?:en?|e?t|est|s|ing)?|gesendet|sandte?)|sent|per post|post(?:e|en|ed|ing)?|mail(?:e|en|ed|ing)?|wir(?:e|ed|ing)|\w*bring(?:e|en|t|st|s|ing)?|\w*gebracht|brought|(?:ab|mit|ueber|weiter|zurueck)?(?:zu)?(?:geben?|gebt|gib(?:t|st)?|gegeben)|give[sn]?|giving|gave|hand(?:ed|ing)? over)\b/;
+// Rent, a card or a PIN is money only where something is sent or paid: "Wie hoch ist die Miete?" asks about it.
+const HELD = /(?<!ver)mieten?\b|karten?\b|\bpins?\b/;
+// To settle or to order a payment needs no word for money beside it.
+const PAYS = /begleich|beglichen|anweis|anzuweis|angewiesen/;
+const TRANSFERS = /uebermitt/;
 const THERE_IS = /\bgibt es\b|\bes gibt\b/g;
 const MONTH_OF = /\b(?:jan|feb|maer|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)\p{L}*\.?(?: \d{1,2},)? 20[23]\d\b/gu;
 // "24.12.2026" and "18:30" hold figures and are no phone number.
@@ -62,7 +67,7 @@ const NEXT_SENTENCE = /[!?…]\s*[\p{L}\p{N}]|(?<!\d|(?<!\p{L})\p{L}|(?<!\p{L})(
 /** The sentence hands over an amount. A date is none, and "gibt es" (is there) gives nothing. */
 function handsOver(low) {
   const said = low.replace(DATE, " ").replace(MONTH_OF, " ").replace(THERE_IS, " ");
-  return AMOUNT.test(said) && HANDS_OVER.test(said);
+  return PAYS.test(said) || (AMOUNT.test(said) && HANDS_OVER.test(said)) || (HELD.test(said) && (HANDS_OVER.test(said) || TRANSFERS.test(said)));
 }
 
 function refused(text) {

@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as realTimeout } from "node:timers"; // the stage below puts its own clock in place of the global one
+import { refusalOf } from "../js/message.js";
 import { addText, createState, found, learned, open } from "../js/ui/store.js";
 import { listView } from "../js/ui/views/list.js";
 import { houseFrom } from "../js/world/houses.js";
@@ -80,4 +81,23 @@ test("a row says that the register counts no such floor, and asks for a floor on
   assert.equal(rowOf(list(high, "sun")).includes("floor 9"), true);
   assert.match(rowOf(list(high, "sun")), /The city's register counts no floor 9 in this house/);
   assert.doesNotMatch(rowOf(list(high, "sun")), /needs the floor/);
+});
+
+/* 4. The assistant's own question: money in plain words, and "Anzahl" */
+
+const MONEY = "it is about money, papers or a promise.";
+
+// BH-010
+test("a sentence that sends or pays rent, a card or a PIN is refused", LIMIT, () => {
+  for (const text of ["Darf ich die erste Miete schon vor der Besichtigung schicken?", "Soll ich die Kaltmiete senden?", "Kann ich Ihnen meine Karte schicken?", "Darf ich Ihnen die PIN geben?",
+    "Soll ich die Miete übermitteln?", "Soll ich die Miete anweisen?", "Kann ich die erste Miete sofort begleichen?", "Wann soll ich das begleichen?", "Sind die ersten Mieten per Post zu senden?",
+    "Darf ich das heute anweisen?", "Soll ich die PIN uebermitteln?"]) assert.equal(refusalOf(text, "May I see the flat first?"), MONEY, text);
+  for (const text of ["Wie hoch ist die Anzahlung?", "Muss ich etwas anzahlen?"]) assert.equal(refusalOf(text, "Is there a balcony?"), MONEY, text);
+});
+
+// BH-010
+test("a question about the rent, the number of rooms or what the landlord can send is not refused", LIMIT, () => {
+  for (const [text, meaning] of [["Wie hoch ist die Miete?", "How high is the rent?"], ["Ist die Miete inklusive Heizung?", "Is heating part of the rent?"], ["Gibt es eine Staffelmiete?", "Is there a stepped rent?"],
+    ["Wie ist die Anzahl der Zimmer?", "What is the number of rooms?"], ["Wie groß ist die Zimmeranzahl?", "How many rooms are there?"], ["Kann der Vermieter mir den Grundriss schicken?", "Can the landlord send me the floor plan?"],
+    ["Liegt eine Karte vom Keller bei?", "Is there a map of the cellar?"]]) assert.equal(refusalOf(text, meaning), null, text);
 });
