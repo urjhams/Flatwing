@@ -161,6 +161,7 @@ function inTime(promise) {
  *   say(text), offline()   the pill, and whether there is no network
  *   lines()                the directory. ask(request), card(request): js/ui/partners.js
  *   busy(on)               one request at a time: read without an argument, set with one
+ *   resting(selector)      at a press: gives what brings its answer to the first line
  *   round()                counts up at Start over, so that an answer from before it is dropped
  *   facts(address)         the city's figures, a promise for each
  *   reply(flatId, fact)    opens the place where a reply is pasted
@@ -239,7 +240,7 @@ export function createKeeping(page) {
     const card = page.get().check?.cards.find((c) => c.id === id);
     if (!card) return;
     if (page.offline()) return checks({ notes: [NEEDS_CONNECTION] });
-    const asked = page.round();
+    const asked = page.round(), rest = page.resting("#check");
     page.busy(true);
     checks({ sending: id, notes: page.get().check.notes.filter((note) => !note.endsWith("Nothing was sent.")) });
     try {
@@ -261,6 +262,7 @@ export function createKeeping(page) {
       const silent = answers.find((a) => a.silent)?.silent;
       const none = silent ? [typeof silent === "string" ? silent : "The answers site did not answer. Nothing changed."] : answers.filter((a) => open.has(`${a.flat} ${a.fact}`)).map((a) => a.none);
       page.update({ ...after, check: { ...after.check, cards: after.check.cards.filter((c) => c.id !== id), sending: null, notes: [...after.check.notes, ...news, ...none] } });
+      rest();
     } finally {
       page.busy(false);
     }

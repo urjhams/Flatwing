@@ -1,0 +1,184 @@
+// The design branch with everything merged (2026-12-25): what the tour, "who said it", the line that says whom the page asks, the
+// ladder, the open questions and the assistant say about one and the same answer. Each test holds a place where two of them met
+// and said different things, or the same thing twice.
+//   js/ui/dom.js           an answer that a press asked for stands at its first line
+//   js/who_said.js         a source line names a source once
+//   js/ui/views/all.js, js/ui/views/keep.js   after the yes nothing speaks as before it
+//   agents/site-actions.js, js/ui/assistant.js   what a company answered stands with its own source under the model's words
+// The real js/ui/dom.js runs where the page is needed. Document, city and companies are stand-ins: no browser, no network, no model.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { setTimeout as realTimeout } from "node:timers";
+import { registerActions } from "../agents/site-actions.js";
+import { approve, connect, page as running } from "../agents/page_link.js";
+import { directory } from "../js/directory.js";
+import { LABELS } from "../js/ladder.js";
+import { Answers } from "../js/ui/assistant.js";
+import { partners } from "../js/ui/partners.js";
+import { putTo } from "../js/ui/remember.js";
+import { createState, onAll, open, openPanel } from "../js/ui/store.js";
+import { allView } from "../js/ui/views/all.js";
+import { cityPanel } from "../js/ui/views/city.js";
+import { keepView } from "../js/ui/views/keep.js";
+import { saidLine } from "../js/who_said.js";
+import { DIRECTORY } from "./peer_stand_in.mjs";
+
+const LIMIT = { timeout: 8_000 }, DAY = "2026-12-25";
+const LINES = DIRECTORY.map((line) => ({ ...line, agent: true }));
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+/** No wait is for ever: 3 s of the real clock. */
+async function until(condition, what) {
+  let late = false;
+  const timer = realTimeout(() => { late = true; }, 3_000);
+  try {
+    while (!condition()) {
+      assert.ok(!late, "waited too long: " + what);
+      await new Promise((done) => setImmediate(done));
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function listed(t) {
+  directory.lines = LINES;
+  t.after(() => (directory.lines = null));
+}
+function stand(t, globals) {
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+}
+
+class El {
+  constructor(more = {}) {
+    Object.assign(this, { children: [], dataset: {}, style: { setProperty() {} }, className: "", own: "", innerHTML: "", value: "", hidden: false, open: false }, more);
+    this.classList = { add() {}, remove() {}, toggle() {}, contains: (name) => this.className.split(" ").includes(name) };
+  }
+  get textContent() { return this.own + this.children.map((c) => c.textContent).join(""); }
+  set textContent(text) { this.children = []; this.own = String(text); }
+  get firstElementChild() { return this.children[0] ?? null; }
+  append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+  appendChild(node) { this.append(node); }
+  prepend(...nodes) { this.children.unshift(...nodes); }
+  replaceChildren(...nodes) { this.children = []; this.own = ""; this.append(...nodes); }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
+  addEventListener() {}
+  setAttribute() {}
+  querySelector() { return null; }
+  querySelectorAll() { return []; }
+  closest() { return null; }
+  contains(node) { return node === this; }
+  scrollIntoView() {}
+  focus() {}
+  click() {}
+}
+
+// ---- the first line of an answer that a press asked for ----
+const EDGE = 100, GAP = 12; // where the scrolling page starts, and how far its first panel stands below that
+let visits = 0;
+/** The real page with one scrolling page and its open panel. ask, card: what the company's site and the answers site say. */
+async function visit(t, { ask, card }) {
+  const made = {}, listeners = {}, get = (id) => (made[id] ??= new El({ id }));
+  const page = new El({ className: "page", scrollTop: 0, getBoundingClientRect: () => ({ top: EDGE, bottom: EDGE + 300 }) });
+  const looked = [], panel = (name) => new El({
+    getBoundingClientRect: () => ({ top: EDGE + GAP - page.scrollTop, bottom: EDGE + 900 }),
+    scrollIntoView: ({ block }) => { looked.push([name, block]); if (block === "start") page.scrollTop = GAP; },
+  });
+  const parts = { ".page": page, ".pan:not(#assistant)": panel("panel"), "#check": panel("check") };
+  get("pages").querySelector = (selector) => (get("pages").innerHTML ? parts[selector] ?? null : null);
+  const kept = new Map(), store = { get length() { return kept.size; }, key: (i) => [...kept.keys()][i] ?? null, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, String(v)), removeItem: (k) => void kept.delete(k) };
+  directory.lines = null;
+  t.after(() => (directory.lines = null));
+  stand(t, {
+    document: {
+      URL: "https://flatwing.example/", baseURI: "https://flatwing.example/", body: new El(), head: new El(), activeElement: null, getElementById: get, querySelectorAll: () => [],
+      querySelector: (selector) => (/^#[\w-]+$/.test(selector) ? get(selector.slice(1)) : new El()), createElement: () => new El(), addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
+    },
+    addEventListener() {}, sessionStorage: store, localStorage: { ...store, getItem: () => null, setItem() {} },
+    fetch: async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("directory.json") ? structuredClone(DIRECTORY) : { features: [] }) }),
+  });
+  const real = { ...partners };
+  Object.assign(partners, { ask, card });
+  t.after(() => Object.assign(partners, real));
+  await import("../js/ui/dom.js?integrate4=" + ++visits);
+  t.after(() => connect(null));
+  const fire = (type, event = {}) => { for (const listener of listeners[type] ?? []) listener({ type, preventDefault() {}, target: new El(), ...event }); };
+  return {
+    page, looked, fire, get, shown: () => words(get("pages").innerHTML), html: () => get("pages").innerHTML,
+    press(action, id) { const button = new El({ dataset: { action, id } }); button.closest = (selector) => (selector === "[data-action]" ? button : null); fire("click", { target: button }); },
+  };
+}
+/** A site whose answer comes when the test says so. */
+function slowly(reply) {
+  let give;
+  const come = new Promise((done) => { give = done; });
+  return { ask: async (request) => (await come, reply(request)), give: () => give() };
+}
+
+const PETS = (request) => request.refs.map((ref) => ({ ref, known: true, pets: "yes", as_of: DAY }));
+// BH-020
+test("the answer to a pressed question stands at its first line, also when he scrolled down to Send it", LIMIT, async (t) => {
+  const site = slowly(PETS), page = await visit(t, { ask: site.ask });
+  page.press("open", "kreuzberg");
+  page.press("ask", "pets");
+  await until(() => page.html().includes('data-action="send"'), "the consent card");
+  page.fire("wheel");
+  page.page.scrollTop = 79; // down to "Send it", as on a phone
+  page.press("send");
+  await until(() => page.html().includes('class="asking"'), "the line while it asks");
+  assert.equal(page.page.scrollTop, 79, "it stays where he pressed while the page asks");
+  site.give();
+  await until(() => page.shown().includes("Pets: yes"), "the answer");
+  await until(() => page.page.scrollTop === GAP, "the first line");
+  assert.deepEqual(page.looked.at(-1), ["panel", "start"]);
+});
+
+test("who scrolls while the page asks keeps his place, and an answer that is seen from its top does not move", LIMIT, async (t) => {
+  for (const [at, hand] of [[140, true], [0, false]]) {
+    const site = slowly(PETS), page = await visit(t, { ask: site.ask });
+    page.press("open", "kreuzberg");
+    page.press("ask", "pets");
+    await until(() => page.html().includes('data-action="send"'), "the consent card");
+    page.press("send");
+    await until(() => page.html().includes('class="asking"'), "the line while it asks");
+    if (hand) page.fire("wheel");
+    page.page.scrollTop = at;
+    site.give();
+    await until(() => page.shown().includes("Pets: yes"), "the answer");
+    for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+    assert.equal(page.page.scrollTop, at);
+  }
+});
+
+test("the answer card's answer stands at its first line too", LIMIT, async (t) => {
+  const site = slowly(({ ref }) => ({ ref, known: true, by: "card", as_of: DAY, answers: { cats: "yes" } })), page = await visit(t, { card: site.ask });
+  page.press("open", "marzahn");
+  page.press("ask", "pets");
+  await until(() => page.html().includes('id="code"'), "the field for the code");
+  page.get("code").value = "FW-7K2M";
+  page.press("code");
+  await until(() => page.html().includes('data-action="card-send"'), "the consent card");
+  page.press("card-send");
+  page.page.scrollTop = 200;
+  site.give();
+  await until(() => page.shown().includes("Pets: yes"), "the answer");
+  await until(() => page.page.scrollTop === GAP, "the first line");
+});
+
+test("what is new about the open questions stands at its first line after each Send it", LIMIT, async (t) => {
+  const site = slowly(PETS), page = await visit(t, { ask: site.ask });
+  const flat = { ...running.get().flats.find((f) => f.id === "kreuzberg"), sample: false };
+  const state = putTo({ ...running.get(), flats: [flat], at: "list", back: true }, ["kreuzberg"], "pets", { kind: "site", name: "Lindenhof Homes", domain: "lindenhof.example" }, DAY);
+  running.update(openPanel(state, null));
+  page.press("keep-check");
+  await until(() => page.html().includes('data-action="keep-send"'), "the consent card");
+  page.page.scrollTop = 110;
+  page.press("keep-send", /data-action="keep-send" data-id="([^"]+)"/.exec(page.html())[1]);
+  await until(() => page.html().includes('class="asking"'), "the line while it asks");
+  site.give();
+  await until(() => page.shown().includes("Kreuzberg: Pets: yes."), "what is new");
+  await until(() => page.page.scrollTop === GAP, "the first line");
+  assert.deepEqual(page.looked.at(-1), ["check", "start"]);
+});

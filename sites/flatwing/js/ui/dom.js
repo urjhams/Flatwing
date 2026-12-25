@@ -955,6 +955,19 @@ async function openLadder(fact, code) {
   reveal(".pan", { block: "nearest" });
 }
 
+/**
+ * What a press asked for stands at its first line once it is there: a longer card that went leaves the page scrolled past it.
+ * Called at the press, it gives what to call with the answer. Who moved the page in between keeps his place.
+ */
+function resting(selector) {
+  answers.hand = false;
+  return () => {
+    const top = (one) => onSheet(one)?.getBoundingClientRect?.().top;
+    if (!answers.hand && top(selector) < top(".page")) reveal(selector, { block: "start" });
+  };
+}
+const OWN_PANEL = ".pan:not(#assistant)"; // the assistant's stands before it, also while it is hidden
+
 let sending = false; // one request at a time
 let round = 0; // counts up at Start over: an answer to a question from before it is dropped
 async function send() {
@@ -963,7 +976,7 @@ async function send() {
   const { fact, owner } = state.card;
   const flat = openFlat();
   sending = true;
-  const asked = round;
+  const asked = round, rest = resting(OWN_PANEL);
   update(onCard(state, { sending: true, said: null }));
   const result = await climbFor(flat, fact, true);
   sending = false;
@@ -973,8 +986,9 @@ async function send() {
       : result.answer ? null : `${owner.name} has no answer to this. Nothing changed.`);
   const put = result.noAnswer === NEEDS_CONNECTION ? state : putTo(state, [flat.id], fact, { kind: "site", name: owner.name, domain: owner.domain });
   update(tour.label(siteSaid(put, flat.id, fact, result)));
-  if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { sending: false, said }));
-  else if (said) say(said);
+  if (state.card.flat !== flat.id || state.card.fact !== fact) return said ? say(said) : undefined;
+  update(onCard(state, { sending: false, said }));
+  rest();
 }
 
 // An answer card by the code from the chat (BH-029). Only the code and the listing number leave.
@@ -988,7 +1002,7 @@ async function sendCode() {
   const { fact, code } = state.card;
   const flat = openFlat();
   if (offline()) return update(onCard(state, { said: NEEDS_CONNECTION }));
-  const asked = round;
+  const asked = round, rest = resting(OWN_PANEL);
   sending = true;
   update(onCard(state, { sending: "card", said: null }));
   // The page keeps the time limit too (BH-013), as climb() does for a site.
@@ -1009,8 +1023,9 @@ async function sendCode() {
   clearTimeout(timer);
   sending = false;
   if (asked !== round) return;
-  if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { code: null, sending: false, said, ...(trial && { fact: trial, told: true }) }));
-  else if (said) say(said);
+  if (state.card.flat !== flat.id || state.card.fact !== fact) return said ? say(said) : undefined;
+  update(onCard(state, { code: null, sending: false, said, ...(trial && { fact: trial, told: true }) }));
+  rest();
 }
 
 function typeNumber() {
@@ -1476,7 +1491,7 @@ function leaveAll() {
 // What the page remembers on this device, and what is still open when the visitor comes back (remember.js).
 const keeping = createKeeping({
   get: () => state, update: (next) => keepTyping(next), say, offline, lines: () => checkedList(), round: () => round,
-  busy: (on) => (on === undefined ? sending : (sending = on)),
+  busy: (on) => (on === undefined ? sending : (sending = on)), resting,
   ask: (request) => partners.ask(request), card: (request) => partners.card(request), facts: (address) => city.facts(address),
   show(selector) { // on the screen that is open: the start leaves a copy of itself while it fades out
     const button = $(state.at === null ? "land" : "pages").querySelector?.(selector);
