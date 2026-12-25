@@ -6,10 +6,11 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 - Owner lane: partners
 - Consumers: core (`settle()`), page, any other site
-- Shape: request `{ refs: ["WS-101", ...] }`, at most 8 refs. Lindenhof answers per ref `{ ref, known: true, building, bedroom: "street"|"yard", floor, pets, viewings, as_of }` or `{ ref, known: false }`. The answers site takes `{ code, ref }` and answers `{ ref, known: true, answers: {...codes}, as_of, by: "card" }`, `{ ref, known: false }`, or `{ ref, other_listing: true }`
+- Shape: request `{ refs: ["WS-101", ...] }`, at most 8 refs. Lindenhof answers per ref `{ ref, known: true, building, bedroom: "street"|"yard", floor, pets, viewings, built, as_of }` or `{ ref, known: false }`. The answers site takes `{ code, ref }` and answers `{ ref, known: true, answers: {...codes}, as_of, by: "card" }`, `{ ref, known: false }`, or `{ ref, other_listing: true }`
+- Optional in both answers, for the rent check: `built` (the year as a whole number, 1850 to this year), `furnished` (`"yes"|"no"`) and `exception` (`"none"` or an id of `exceptions()` in `js/rent.js`). Any other value is dropped. Lindenhof gives `built` for its one sample flat, WS-101 (1895, demo data). The answers site gives none of them yet
 - Invariants: read only, `availability: "bridge"`, shared with `["*"]`. Only flat numbers and the code cross. Never a name, an email, a demand, the budget or the ranking. One call per partner per question
 - Fixture or mock: `sites/lindenhof/tests/fixtures/check_unit.json`, used by both sides
-- Change log: none
+- Change log: 2026-12-25, `built`, `furnished` and `exception`, all optional (plan part C)
 
 ## address_facts (shared read)
 
@@ -99,7 +100,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 ## Rent check
 
 - Owner lane: core (`sites/flatwing/js/rent.js`, `sites/flatwing/js/rent_sources.js`, `sites/flatwing/data/baked/mietspiegel2026.json`)
-- Consumers: page, the agent `rent_checker` (later)
+- Consumers: page (`js/rent_agent.js`, `js/ui/rent_desk.js`, `js/ui/views/rent.js`), the agent `rent_checker` (`agents/rent-actions.js`), the bridge read `rent_check`
 - Shape of the input, every key optional: `{ cold_rent, area, wohnlage: "einfach"|"mittel"|"gut", part: "West"|"Ost", built, building: "one_or_two_flats"|"terraced", price_fixed, wc_outside, central_heating, bath, furnished, exceptions: [id] }`. `built` is a year, or `{ from, to }` for a span that somebody named, or a list of spans when only the mix of the street block is known. null in `from` or `to` is an open end. A list always leaves `built` missing
 - Shape of a rent figure: `{ eur_month, eur_m2, rows, pages, source, date, link }`. `eur_month` is in whole euros for this flat's size, `eur_m2` has two decimals, `pages` are printed pages of the brochure
 - Shape of `rentCheck(input, table)`: `{ ok: true, settled, rows, asked: { eur_month, eur_m2, area }, range, distance, ten_percent, deduction, unknown: [{ what, reason }], missing: [{ what, who, why }], notes, help, input }`. `range` is `{ low, middle: { from, to }, high }` in rent figures, over all rows that could apply. `distance` is `{ position: "above"|"inside"|"below"|"depends", over_high, under_low, over_middle, says }`, each distance `{ from, to }` in euros a month, the best and the worst case. A negative `over_middle` is below the middle. `ten_percent` is `{ low, middle: { from, to }, high, over, over_middle, exceptions: [id], rule }`: 1.1 times the range, and how far the asked rent is above it. `asked`, `distance` and the two `over` are null without a cold rent
@@ -111,7 +112,19 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 - Shape of `askingRents(district, { post, visit })`: `{ existing, new_building, year, year_complete, data_as_of, source: "GUTHMANN®", link }`, `existing` and `new_building` each `{ eur_m2, offers }` or null, or `{ reason }`. `post` is `fetch`. `visit` is an object that keeps the server's district ids for the open tab; without it the module's own is used
 - Invariants: code does all arithmetic, the same input gives the same output, and nothing here is a verdict. `askingRents` is called only after the visitor agreed on the consent card. It sends the district's id and nothing else about the flat, never throws and never tries again on its own. GUTHMANN is a public source, not a partner: its answers are not baked, not stored and not logged, and only the named numbers and dates are read. An asking rent is not the comparative rent and never enters `rentCheck`
 - Fixture or mock: `sites/flatwing/tests/fixtures/rent/`. `asking_rents_invented.json` is invented
-- Change log: 2026-12-25, new: the engine of the rent check, without a page and without an agent
+- The table's header also holds `in_force_source`, `footnotes` (`[{ mark, built_from, part, page, says }]`) and `deduction` (`{ eur_m2, page, qualified, says }`). `mietspiegel2026.js` is the same table as a module, written by the same bake, so that the page needs no request for it
+- On the page, kept on the flat: `got.built` (a year), `got.furnished` and `got.exception`, each with its source as every answer; `"visitor"` is the visitor's own word and never replaces an owner's answer (BH-012). `rent_news` is the one line that says what the last answer changed. `flat.city.place` and `flat.city.ages` are the figures of `wohnlageOf` and `builtOf`. `state.rents[id]` holds the consent card and the answer of GUTHMANN: one question for each flat and visit
+- The model never gives a figure: every rent action returns `say`, sentences that code wrote. `guardTurns` drops each sentence of the assistant's answer with a figure that is not, digit for digit, in the `say` of the same turn, and puts the first two code sentences there. It compares figures, not their meaning: a sentence that uses a right figure for a wrong thing passes, so the page's own result card stands under every such answer
+- Change log: 2026-12-25, new: the engine of the rent check, without a page and without an agent. 2026-12-25, the page, the agent, the header's footnotes, deduction and source (plan part C)
+
+## rent_check (shared read)
+
+- Owner lane: page (`sites/flatwing/agents/rent_facts.js`)
+- Consumers: any other site
+- Shape: request `{ address, area, cold_rent, built? }`: an address as for `address_facts`, the size in m², the cold rent in euros a month, the year built if known. Flatwing answers `{ ok: true, address, result, say, location: { wohnlage, part }|null, missing: [{ what, who, why }], exceptions: [{ id, paragraph, link }], sources: { table, location, block_ages }, last }`. `result` is `{ range, position, over_high, under_low, over_middle, ten_percent, settled }` in the shapes of "Rent check", a figure being `{ eur_month, eur_m2, rows, pages }`; it is null with a `reason` when the table is not for this flat. Each source is `{ source, date }`, with a `reason` when it gave nothing. A refusal is `{ ok: false, reason }` or `{ ok: false, reason, matches }`, in the same cases as `address_facts`, and for a size, a rent or a year that is none
+- Invariants: a read, `availability: "bridge"`, shared with `["*"]`. It reads no flat of a visitor and keeps nothing. Only the city is asked, never GUTHMANN. `last` is always "A reason to ask, never legal advice or a verdict." The page's own agent has an action of the same name with other input (`{ flat }`); it is local and never shared
+- Fixture or mock: `sites/flatwing/tests/fixtures/rent/`
+- Change log: 2026-12-25, new
 
 ## Directory and peer client
 

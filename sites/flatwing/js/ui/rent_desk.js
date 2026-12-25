@@ -16,7 +16,7 @@ const STAYS = "The owner has answered this already, so that answer stays.";
  * page: { get, update(state), say(text) }. `post` is fetch, `visit` keeps the server's district ids
  * while the tab is open.
  */
-export function createRentDesk(page, { post = (...args) => fetch(...args), visit } = {}) {
+export function createRentDesk(page, { post = (...args) => fetch(...args), visit = {} } = {}) {
   const flatOf = (id) => page.get().flats.find((f) => f.id === id);
   const note = (id, change) => page.update(onRents(page.get(), id, change));
 
@@ -54,7 +54,7 @@ export function createRentDesk(page, { post = (...args) => fetch(...args), visit
       if (globalThis.navigator?.onLine === false) return note(id, { card: false, said: NEEDS_CONNECTION }), { reason: NEEDS_CONNECTION };
       note(id, { card: false, said: null, sending: true });
       const mine = page.get().rents[id];
-      const rents = await askingRents(districtOf(flat), { post, ...(visit && { visit }) });
+      const rents = await askingRents(districtOf(flat), { post, visit });
       if (page.get().rents?.[id] === mine) note(id, { sending: false, rents }); // not after "Start over"
       return rents;
     },

@@ -68,8 +68,8 @@ function standing({ position, over_high: over, under_low: under }) {
   if (position === "inside") return "The asked rent is inside the official range.";
   if (position === "above") return `The asked rent is ${span(over)} a month above the top of the official range.`;
   if (position === "below") return `The asked rent is ${span(under)} a month below the bottom of the official range.`;
-  const best = under.to ? `from ${eur(under.to)} below the bottom of the official range` : "inside the official range";
-  return over.to ? `The asked rent can be ${best}, or up to ${eur(over.to)} a month above its top. What is still unknown decides.`
+  if (over.to && under.to) return `The asked rent can be anywhere from ${eur(under.to)} a month below the bottom of the official range to ${eur(over.to)} above its top. What is still unknown decides.`;
+  return over.to ? `The asked rent can be inside the official range, or up to ${eur(over.to)} a month above its top. What is still unknown decides.`
     : `The asked rent can be inside the official range, or up to ${eur(under.to)} a month below its bottom. What is still unknown decides.`;
 }
 const besideMiddle = ({ from, to }) => (from === 0 && to === 0 ? "It is the middle value." : from >= 0 ? `It is ${span({ from, to })} above the middle.`
@@ -166,6 +166,7 @@ function answered(a, b) {
 
 const after = ({ position, over_high: over, under_low: under }) => (position === "inside" ? "the asked rent is inside it"
   : position === "above" ? `the asked rent is ${span(over)} above its top` : position === "below" ? `the asked rent is ${span(under)} below its bottom`
+    : over.to && under.to ? `the asked rent can be anywhere from ${eur(under.to)} below its bottom to ${eur(over.to)} above its top`
     : `the asked rent can be inside it or ${over.to ? `up to ${eur(over.to)} above its top` : `up to ${eur(under.to)} below its bottom`}`);
 
 /** What a new answer changed, in one line, or "" when no answer came. `was` and `flat` are the same flat, before and after. */

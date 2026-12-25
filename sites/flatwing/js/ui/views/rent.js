@@ -6,9 +6,11 @@ import { MIETSPIEGEL } from "../../../data/baked/mietspiegel2026.js";
 import { exceptions } from "../../rent.js";
 import { isRentFact, RENT_TITLES } from "../../rent_questions.js";
 import { addressOnly } from "../store.js";
-import { day, esc, eur } from "./html.js";
+import { day, esc as plain, eur } from "./html.js";
 import { icon } from "./icons.js";
 
+/** Escaped, and an amount stays on one line with its €. */
+const esc = (text) => plain(text).replace(/(?<=\d) €/g, "&nbsp;€");
 const line = (html, look = "") => `<p${look && ` class="${look}"`}>${html}</p>`;
 const small = (text) => line(esc(text), "src");
 const link = (href, words) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(words)}</a>`;

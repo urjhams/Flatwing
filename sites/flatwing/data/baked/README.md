@@ -17,3 +17,6 @@ Files the page reads instead of asking a service.
 - `mietspiegel2026.json`: the 189 rows of the official table of the Berliner Mietspiegel 2026, each with its printed page
   in the brochure. Its sources and dates are in its header. Bake again with `node scripts/bake_mietspiegel.mjs
   <brochure.pdf> <one-page table.pdf>`, print it with `node scripts/bake_mietspiegel.mjs --print`.
+- `mietspiegel2026.js`: the same table as a module for the page, written by the same bake.
+- `sample_rent.js`: the location class and the block's years of the three sample houses, read once on 25 December 2026
+  from gdi.berlin.de. Its header says how.

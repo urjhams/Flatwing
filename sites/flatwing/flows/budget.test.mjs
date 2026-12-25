@@ -413,16 +413,17 @@ test("used up: tiles, wishes, consent cards, Ask all, messages, adding a flat an
 
 // ---- the measuring script ----
 test("the script plays each flow on the page's own code and counts its requests", needsKit, async () => {
-  const { flows, byCode } = await measure();
-  assert.deepEqual(flows.map(({ id, played }) => [id, played.at(-1).length]), [["question", 2], ["fifth", 2], ["company", 3]]);
+  const { flows, byCode, server } = await measure();
+  assert.deepEqual(flows.map(({ id, played }) => [id, played.at(-1).length]), [["question", 2], ["fifth", 2], ["company", 3], ["rent", 6]]); // the rent check: plan C of 2026-12-25
   const [first] = flows[0].played[0], fifth = flows[1].played.at(-1)[0];
   assert.ok(first.total < 6500, `the first request: ${first.total} characters`);
   assert.equal(first.history, 0);
   assert.ok(fifth.history > 1500 && fifth.history < 2000, `three questions with their answers: ${fifth.history}`);
   assert.ok(byCode.every(({ route }) => route === "page"), JSON.stringify(byCode));
   assert.equal(byCode.length, BY_CODE.length);
-  const text = report({ flows, byCode }, { date: "2026-12-25", commit: "abc1234" });
-  assert.match(text, /\| One rent check with a missing year \| not built yet \|/);
+  const text = report({ flows, byCode, server }, { date: "2026-12-25", commit: "abc1234" });
+  assert.match(text, /\| One rent check with a missing year from its tile and buttons[^|]*\| none \| 0 \| 0 \| 0 \| 0 \| \*\*0\*\* \| 0 \|/);
+  assert.match(server.refused, /too long/i, "the relay refuses a call that carries the 37 tools of GUTHMANN's server");
   assert.match(text, /These are reserved neurons/);
   assert.match(text, /about 46 a call/);
   assert.doesNotMatch(text, /undefined|NaN/);
