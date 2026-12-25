@@ -8,6 +8,7 @@ import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
+import { hardSign } from "./store.js";
 import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -622,7 +623,7 @@ function render() {
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
 }
 
-const first = (of) => ranking(of).find((r) => !r.out)?.id;
+const first = (of) => ranking(of).find((r) => !r.out && !hardSign(of.flats.find((f) => f.id === r.id)))?.id;
 /**
  * The flat that moved to first place among flats that stay listed. Samples that leave the list or come back (D-014)
  * change who is compared, not how a flat ranks, and a flat that has just come moved past nobody.

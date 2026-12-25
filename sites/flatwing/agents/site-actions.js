@@ -3,11 +3,13 @@
 // answer. It changes nothing at all, except that a reply with a warning is kept and marked.
 import { askAll } from "../js/ask_all.js";
 import { DEMANDS, utility } from "../js/decide.js";
+import { PLAIN } from "../js/fit_words.js";
+import { climb } from "../js/ladder.js";
 import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
-import { addressOnly, addText, checkFlat, goesLast, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { ADDRESS_FACTS } from "./address_facts.js";
 import { page } from "./page_link.js";
 
@@ -17,7 +19,8 @@ const FACTS = ["genuine", "side", "pets", "heating", "floor", "viewings"];
 
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const NO_FLAT = "There is no such flat on the page. Read the flats with get_comparison.";
-const NO_FACT = `This page can ask about: ${FACTS.join(", ")}.`;
+const plain = (name) => (Object.hasOwn(PLAIN, name) ? PLAIN[name] : name);
+const NO_FACT = `This page can ask about: ${FACTS.map((fact) => plain(fact).replace("?", "")).join(", ")}.`;
 // An agent that names a flat reaches it, also a sample that left the list: with its number, as when it is opened.
 const flatOf = (id) => {
   const flat = page.get().flats.find((f) => f.id === id);
@@ -34,8 +37,6 @@ const CITY = [
   ["break_ins", "break_ins", " per 100,000 residents"], ["bike_theft", "bike_theft", " per 100,000 residents"],
   ["kitas_500m", "kitas_500m", ""], ["school_m", "school_m", " m"], ["supermarket_m", "supermarket_m", " m"],
 ];
-const OPEN = { genuine: "really on offer?", side: "bedroom side" };
-const label = (fact) => OPEN[fact] ?? fact;
 const dated = ({ source, date }) => `${source}, ${date ?? "date not known"}`;
 
 /** Night noise, sun and what else the visitor weighs. A sample keeps its two walls in flats.js, an added flat in city. */
@@ -60,6 +61,26 @@ function ruledOut(flat) {
   return flat.facts.heating?.value === false ? "the building is not heated" : undefined;
 }
 
+// The companies on the page's checked list, read when first needed.
+let owners;
+const checkedList = () => (owners ??= fetch(new URL("../data/owners.json", import.meta.url))
+  .then((read) => read.json())
+  .then((list) => (Array.isArray(list) ? list : []))
+  .catch(() => {
+    owners = undefined; // read again next time
+    return [];
+  }));
+
+/** The company that can be asked about this flat: the one the ladder would put on a consent card. */
+async function companyOf(flat, list) {
+  // A bare flat with the same number: an answer that is already there hides no company.
+  const { consent } = await climb({ ref: flat.ref }, "pets", { owners: list, listing: flat.text });
+  return list.find((o) => o.domain === consent?.domain)?.name;
+}
+
+/** A sign or a question of checkListing as agents get it: no id, and the check in plain words. */
+const said = ({ id, check, ...rest }) => ({ check: plain(check), ...rest });
+
 /** What decided the flat's place: the demands it meets and fails (as decide.js scores them), what is open, the signs. */
 function placeOf(flat, wants) {
   const meets = [], fails = [];
@@ -69,16 +90,18 @@ function placeOf(flat, wants) {
     if (score >= 2 / 3) meets.push(label);
     if (score <= 1 / 3) fails.push(label);
   }
-  return { ruled_out: ruledOut(flat), meets, fails, open: flat.open.map((q) => label(q.id)), signs: checkFlat(flat)?.signs.map((s) => s.check) };
+  // A red flat meets nothing: its warning is what there is to say (D-017).
+  return { ruled_out: ruledOut(flat), meets: hardSign(flat) ? undefined : meets, fails, open: flat.open.map((q) => plain(q.id)), signs: checkFlat(flat)?.signs.map((s) => plain(s.check)) };
 }
 
-function comparison() {
+async function comparison() {
+  const list = await checkedList();
   const state = page.get();
   if (state !== seen) [seen, version] = [state, version + 1];
   const needed = new Set(Object.entries(state.wants).flatMap(([key, weight]) => (weight ? DEMANDS[key].parts.map((p) => p.fact) : [])));
   // Each source stands once, by the figure's name. A flat whose source differs carries its own.
   const sources = {};
-  const rows = ranking(state).map((r) => {
+  const rows = await Promise.all(ranking(state).map(async (r) => {
     const flat = flatOf(r.id);
     const figures = {};
     figuresOf(flat, needed, (name, value, from) => {
@@ -88,14 +111,17 @@ function comparison() {
     });
     const month = flat.facts.monthly_eur;
     if (month?.source) sources.monthly_eur ??= dated(month);
-    return { id: flat.id, name: flat.name, out: Boolean(r.out), monthly_eur: month?.value ?? null, ...placeOf(flat, state.wants), figures };
-  });
+    const warning = hardSign(flat) ? checkFlat(flat).headline : undefined;
+    const company = await companyOf(flat, list);
+    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), out: Boolean(r.out), monthly_eur: month?.value ?? null, ...placeOf(flat, state.wants), figures };
+  }));
+  const questions = openQuestions(state).map((q) => ({ ...q, asks: q.asks.map(plain) }));
   return {
     ok: true,
     demands: state.wants,
-    order: "Best first by the demands that matter. What is open counts in the middle. Ruled out is last.",
+    order: "Best first by the demands that matter, flats with a warning after the others. What is open counts in the middle. Ruled out is last.",
     ranking: rows,
-    questions: openQuestions(state).map((q) => ({ ...q, asks: q.asks.map(label) })),
+    questions,
     sources,
     version,
   };
@@ -125,11 +151,11 @@ async function addListing({ text }) {
   const flat = flatOf(id);
   if (!flat) return no(page.get().notice ?? "The flat is not on the page any more.");
   if (flat.matches) return no("That address exists more than once. The visitor chooses one on the page.", { matches: flat.matches.map((m) => m.label) });
-  return { ...comparison(), added: id };
+  return { ...(await comparison()), added: id };
 }
 
 function setDemand({ demand, weight }) {
-  if (!Object.hasOwn(DEMANDS, demand)) return no(`This page can weigh: ${Object.keys(DEMANDS).join(", ")}.`);
+  if (!Object.hasOwn(DEMANDS, demand)) return no(`This page can weigh: ${Object.values(DEMANDS).map((d) => d.label).join(", ")}.`);
   if (weight !== 0 && weight !== 1) return no("The weight is 1 when it matters and 0 when it does not.");
   page.update(setWeight(page.get(), demand, weight));
   return comparison();
@@ -164,11 +190,11 @@ function checkListingOf({ flat }) {
     // The listing of a sample was not pasted by the visitor.
     const source = target.sample ? s.source?.replace("The listing you pasted", "The sample listing, invented") : s.source;
     // A source and its date stand in one field, so that the guide repeats both.
-    return { ...s, source: date === undefined ? source : dated({ source: source.replace(` (${date})`, ""), date }) };
+    return said({ ...s, source: date === undefined ? source : dated({ source: source.replace(` (${date})`, ""), date }) });
   });
   const cite = signs.find((s) => s.check === "floor")?.source;
   const floor = result.floor && { listed: result.floor.listed, register: result.floor.register, source: cite, colour: result.floor.colour };
-  return { ok: true, flat, ...result, signs, floor };
+  return { ok: true, flat, ...result, signs, ask: result.ask.map(said), floor };
 }
 
 function writeMessage({ flat, question }) {
@@ -177,13 +203,14 @@ function writeMessage({ flat, question }) {
   return { ok: true, ...messageFor(flatOf(flat), question) };
 }
 
-function noteReply({ flat, fact, reply }) {
+async function noteReply({ flat, fact, reply }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (typeof fact !== "string" || typeof reply !== "string") return no("Give the question that was asked and the reply.");
   const { company, got } = flatOf(flat);
   const date = new Date().toISOString().slice(0, 10);
   const read = read_reply(reply, { flat, fact, date, company });
-  const { quote, signs, ask: toAsk } = read;
+  const { quote } = read;
+  const signs = read.signs.map(said), toAsk = read.ask.map(said);
   if (!read.settle) {
     // Kept as a pasted reply is, so that what it asks for is marked on the page (BH-035).
     const marked = signs.length || toAsk.length;
@@ -192,7 +219,7 @@ function noteReply({ flat, fact, reply }) {
   }
   page.update(replied(page.get(), flat, fact, read, date));
   if (flatOf(flat).got?.[fact] === got?.[fact]) return no("This question already has an answer that counts more. The reply is kept beside it.", { quote, signs, ask: toAsk });
-  return { ...comparison(), flat, fact, value: read.settle.value, quote, signs, ask: toAsk };
+  return { ...(await comparison()), flat, fact: plain(fact), value: read.settle.value, quote, signs, ask: toAsk };
 }
 
 const text = (description) => ({ type: "string", description });

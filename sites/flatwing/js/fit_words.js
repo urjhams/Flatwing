@@ -157,3 +157,12 @@ export const SAYS = {
   leave_portal: ["You are asked to leave the portal. Stay there until you have seen the flat."],
   pressure: ["You are pressed for time. Take the time to see the flat."],
 };
+// What agents get, and the dialog's details, instead of the internal name of a check or a question (D-017).
+export const PLAIN = {
+  money_before_viewing: "money before a viewing", viewing_fee: "a fee for a viewing", key_by_post: "a key by post",
+  booking_payment: "payment through a booking or money transfer site", id_before_viewing: "an ID copy before a viewing",
+  commission: "a commission", abroad: "the owner is abroad", leave_portal: "a request to leave the portal", pressure: "time pressure",
+  floor: "floor", rent_low: "far below the rents nearby", heating: "heating",
+  other_listing: "a code from another listing", company_unknown: "the company does not know this flat",
+  genuine: "really on offer?", side: "bedroom side", viewings: "viewing times",
+};

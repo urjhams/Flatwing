@@ -2,6 +2,7 @@
 // visitor's key. The question box of the page (#q, #go) stays the one place to type: it hands a question to the
 // kit's own chat, whose answers stand in a panel (Answers). The behaviour is in ../../flows/assistant.test.mjs.
 import { page } from "../../agents/page_link.js";
+import { PLAIN } from "../fit_words.js";
 import { listed } from "./store.js";
 import { FIXED } from "./views/all.js";
 import { QUESTIONS } from "./views/owner.js";
@@ -510,7 +511,7 @@ export class AssistantMount {
       ...AssistantMount.DIALOGS[item.action],
       details: details,
       refusal: details.refusal,
-      exact: `${item.action} on ${item.origin} (${item.effect})\n${JSON.stringify(item.arguments, null, 2)}`,
+      exact: `${item.action} on ${item.origin} (${item.effect})\n${JSON.stringify(item.arguments, (key, value) => (key === "fact" && Object.hasOwn(PLAIN, value) ? PLAIN[value] : value), 2)}`,
     };
   }
 

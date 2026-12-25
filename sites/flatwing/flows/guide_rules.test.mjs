@@ -111,8 +111,9 @@ test("get_comparison says why a flat stands there: demands met and failed, open 
   assert.deepEqual(marzahn.meets, ["Low monthly cost"]);
   assert.deepEqual(marzahn.fails, []);
   assert.deepEqual(marzahn.open, ["really on offer?", "bedroom side", "heating"]);
-  assert.deepEqual(karlshorst.signs, ["floor", "money_before_viewing", "rent_low"]);
-  assert.deepEqual(marzahn.signs, ["rent_low"]);
+  // changed by the plan of 2026-12-25, part A (D-017): agents get plain words, never the code of a check
+  assert.deepEqual(karlshorst.signs, ["floor", "money before a viewing", "far below the rents nearby"]);
+  assert.deepEqual(marzahn.signs, ["far below the rents nearby"]);
   assert.deepEqual(row(out, "kreuzberg").signs, []);
   assert.deepEqual(marzahn.figures, { night_noise: "37 to 58 dB", sun: "1.3 to 7.5 h", commute: "28 min to Alexanderplatz, the city centre" });
   assert.match(out.order, /best first/i);
@@ -175,8 +176,9 @@ test("check_listing holds the source and its date together, beside the two floor
   const floor = out.signs.find((s) => s.check === "floor");
   assert.equal(floor.source, cite);
   assert.equal(floor.date, undefined, "the date stands once, with its source");
-  assert.equal(out.signs.find((s) => s.check === "rent_low").source, "Rents asked nearby and the Berlin rent index, 2026-12-22");
-  assert.equal(out.signs.find((s) => s.check === "money_before_viewing").source, "The sample listing, invented");
+  // changed by the plan of 2026-12-25, part A (D-017): agents get plain words, never the code of a check
+  assert.equal(out.signs.find((s) => s.check === "far below the rents nearby").source, "Rents asked nearby and the Berlin rent index, 2026-12-22");
+  assert.equal(out.signs.find((s) => s.check === "money before a viewing").source, "The sample listing, invented");
 });
 
 test("get_comparison of the three samples gives no internal fact name, only the plain labels", { timeout: 5_000 }, async () => {
