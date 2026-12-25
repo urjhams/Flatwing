@@ -85,8 +85,8 @@ function near(flat, now = {}) {
   if (!district) return "";
   if (now.sending) return `${head}${askingLine(askingNear(flat))}`;
   if (now.rents && !isDown(now.rents)) {
-    if (now.rents.reason) return `${head}${line(esc(nearSays(now.rents)[0]), "say")}`;
     const [first, ...rest] = nearSays(now.rents, district, flat.size), source = rest.pop();
+    if (!source) return `${head}${line(esc(first), "say")}`; // the one sentence why there is none
     return `${head}<div role="status">${line(`<b>${esc(first)}</b>`)}${rest.map((s) => line(esc(s))).join("")}</div>${line(`${whoTag("public")} ${esc(bareSource(source))} ${link(now.rents.link, "guthmann.estate")}`, "src")}`;
   }
   if (now.card) return `${head}<p><b>Ask GUTHMANN, a public source?</b></p><p class="sent out">Sent: only the district of this flat (${esc(district)}).</p>${small("Not the address, not the rent. Your browser asks mcp.guthmann.estate. Source of what comes back: GUTHMANN®.")}

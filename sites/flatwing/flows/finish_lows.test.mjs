@@ -11,6 +11,10 @@ import { AssistantMount } from "../js/ui/assistant.js";
 import { read_reply } from "../js/reply.js";
 import { addText, checkFlat, createState, dismiss, open, replied } from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
+import { nearSays } from "../js/rent_agent.js";
+import { createRentDesk } from "../js/ui/rent_desk.js";
+import { siteSaid } from "../js/ui/store.js";
+import { rentCard, rentPanel } from "../js/ui/views/rent.js";
 import { DIRECTORY } from "./peer_stand_in.mjs";
 
 const LIMIT = { timeout: 8000 };
@@ -143,4 +147,37 @@ test("a flat known by its address only, whose pasted reply names a city-owned co
   assert.match(html, /Only the owner can confirm it/);
   assert.match(html, /Whose address is this\?/);
   assert.ok(html.includes('data-action="desk" data-id="0"') && html.includes("https://degewo-mieten.example/kontakt"), html);
+});
+
+// ---- the rent check: what did not change leaves no trace ----
+/** The desk of the rent check on the samples, with this answer about the sample flat Kreuzberg already held. */
+function rentDesk(source, value) {
+  const by = { site: "Lindenhof Homes", card: "an answer card" }[source];
+  let state = { ...createState(), at: "kreuzberg" };
+  state = siteSaid(state, "kreuzberg", "built", { answer: { value, source, by, date: "2026-12-25" } });
+  const page = { get: () => state, update: (next) => void (state = next), say() {} };
+  return { desk: createRentDesk(page), state: () => state };
+}
+
+// BH-012
+test("an answer that loses to a more trusted one changes nothing: no reply, no step for Undo", LIMIT, () => {
+  for (const [source, who] of [["site", "owner"], ["card", "owner"], ["site", "visitor"]]) {
+    const run = rentDesk(source, 1895), before = run.state();
+    assert.equal(before.flats.find((f) => f.id === "kreuzberg").got.built.value, 1895, source);
+    assert.deepEqual(run.desk.note("kreuzberg", "built", "1960", who), { ok: false, reason: "The owner has answered this already, so that answer stays." }, `${source} ${who}`);
+    assert.equal(run.state(), before, `${source} ${who}`);
+  }
+});
+
+// BH-059
+test("rows that are neither for existing nor for new buildings give the one sentence that there are no asking rents", LIMIT, () => {
+  const rents = { existing: null, new_building: null, year: 2025, year_complete: true, data_as_of: "2026-11-11", source: "GUTHMANN®", link: "https://guthmann.estate/" };
+  const NONE = "GUTHMANN has no asking rents for this district. The check above does not need it.";
+  assert.deepEqual(nearSays(rents, "Kreuzberg", 60), [NONE]);
+  const state = { ...createState(), at: "kreuzberg", panel: "rent", rents: { kreuzberg: { rents } } };
+  const flat = state.flats.find((f) => f.id === "kreuzberg");
+  for (const html of [rentPanel(state, flat), rentCard(flat, { rents })]) {
+    assert.ok(html.includes(NONE), html);
+    assert.ok(!html.includes("about ."), html);
+  }
 });

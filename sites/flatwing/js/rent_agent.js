@@ -262,6 +262,8 @@ export function nearSays(rents, district, area) {
   if (!rents || rents.reason) return [noNear(rents)];
   const { existing, new_building: fresh, year, year_complete, data_as_of } = rents;
   const kinds = [[existing, "for existing flats"], [fresh, "for new buildings"]].filter(([kind]) => kind);
+  // The newest year's rows can be of neither kind.
+  if (!kinds.length) return [noNear({ reason: "GUTHMANN has no asking rents for this district." })];
   const offers = ({ offers: count }) => `(${count.toLocaleString("en-US")} ${count === 1 ? "offer" : "offers"})`;
   return [
     `Asking rents in ${district} in ${year}: about ${kinds.map(([kind, name], i) => `${kind.eur_m2} €${i ? "" : " per m²"} ${name} ${offers(kind)}`).join(", ")}.`,

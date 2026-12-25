@@ -60,8 +60,10 @@ export function createRentDesk(page, { post = (...args) => fetch(...args), visit
       if (value === undefined) return { ok: false, reason: fact === "built" ? NO_YEAR : own ? NO_ANSWER : read.why };
       // BH-012: the visitor's own word never takes the place of what came from somebody else.
       if (own && ["site", "card", "message"].includes(flat.got?.[fact]?.source)) return { ok: false, reason: STAYS };
-      page.update(own ? siteSaid(page.get(), id, fact, { answer: { value, source: "visitor", by: "you", date: today() } }) : replied(page.get(), id, fact, read, today()));
-      if (flatOf(id)?.got?.[fact]?.value !== value) return { ok: false, reason: STAYS };
+      const next = own ? siteSaid(page.get(), id, fact, { answer: { value, source: "visitor", by: "you", date: today() } }) : replied(page.get(), id, fact, read, today());
+      // An answer that counts less changes nothing, so it is not taken: no reply is kept and there is nothing to undo.
+      if (next.flats.find((f) => f.id === id)?.got?.[fact]?.value !== value) return { ok: false, reason: STAYS };
+      page.update(next);
       return { ok: true, value };
     },
 
