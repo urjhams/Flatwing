@@ -138,7 +138,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     }
     // All flats marks no house of a sample that left: it goes to a listed one, or the city is not shown.
     if (state.at === "list" && setAside()) {
-      const other = listed(state).find((f) => houses.has(f.id) && !why(f)); // one that was flown to before
+      // One that was flown to before, or one that came back from the browser's storage with its houses (remember.js).
+      const near = listed(state).filter((f) => !f.sample && !why(f)), other = near.find((f) => houses.has(f.id)) ?? near.find((f) => f.back);
       if (other) { fly(other); cityView = false; } else canvas.hidden = true;
     }
     // Last: taking a layer away moves the camera to the house.

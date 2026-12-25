@@ -185,10 +185,17 @@ export function createKeeping(page) {
     const now = [flats, wants, at, plans, put, next, how.since, how.later];
     if (last && now.every((part, i) => part === last[i])) return state;
     const changed = Object.entries(createState().wants).some(([key, weight]) => wants[key] !== weight);
-    const entry = own || changed || how.since || how.later ? keep.write(state, { remember: how.since, later: how.later, today: today() }) : null;
-    if (!entry && !last) return state; // nothing was ever kept, so nothing is taken away
+    const wanted = own || changed || how.since || how.later;
+    if (!wanted && !last) return state; // nothing was ever kept, so nothing is taken away
     last = now;
-    return keep.save(entry, Boolean(how.since)) ? state : save(keeps(state, { can: false, since: null }));
+    let kept = false;
+    try {
+      kept = keep.save(wanted ? keep.write(state, { remember: how.since, later: how.later, today: today() }) : null, Boolean(how.since));
+    } catch (error) {
+      console.error("The flats could not be kept", error); // the page goes on, and says that it keeps nothing
+      keep.save(null);
+    }
+    return kept ? state : save(keeps(state, { can: false, since: null }));
   }
 
   async function check() {

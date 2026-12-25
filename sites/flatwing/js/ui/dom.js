@@ -537,8 +537,8 @@ function paintSky() {
 
 // A redraw takes the pressed button with it: the keyboard goes to its successor, not to the top of the page.
 function refocus({ action, id, field }) {
-  if (state.at === null) return $("q").focus();
   const same = field ? `[data-field="${field}"]` : `[data-action="${action}"]${id ? `[data-id=${JSON.stringify(id)}]` : ""}`;
+  if (state.at === null) return ($("land").querySelector?.(same) ?? $("q")).focus();
   (onSheet(same) ?? onSheet('[aria-current="true"]'))?.focus();
 }
 
@@ -652,7 +652,7 @@ function render() {
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   const city = state.at === "list" && state.flats.some(in3D); // All flats shows it with a flat marked
   if (state.at === null) marked = null; // the world is back at its first house
-  marked = in3D(flat) ? flat.id : marked ?? state.flats.find((f) => f.sample)?.id;
+  marked = in3D(flat) ? flat.id : marked ?? (listed(state).find(in3D) ?? state.flats.find((f) => f.sample))?.id;
   if (viewOf !== `${state.at}/${state.panel}`) {
     viewOf = `${state.at}/${state.panel}`;
     view = city ? "city" : "house";
@@ -1413,7 +1413,11 @@ const keeping = createKeeping({
   get: () => state, update: (next) => keepTyping(next), say, offline, lines: () => checkedList(), round: () => round,
   busy: (on) => (on === undefined ? sending : (sending = on)),
   ask: (request) => partners.ask(request), card: (request) => partners.card(request), facts: (address) => city.facts(address),
-  show: (selector) => { const button = document.querySelector(selector); button?.scrollIntoView?.({ block: "nearest" }); button?.focus?.({ preventScroll: true }); },
+  show(selector) { // on the screen that is open: the start leaves a copy of itself while it fades out
+    const button = $(state.at === null ? "land" : "pages").querySelector?.(selector);
+    button?.focus?.({ preventScroll: true });
+    button?.closest?.(".device")?.scrollIntoView?.({ block: "nearest" });
+  },
   async reply(id, fact) {
     update(open(state, id));
     await openLadder(fact);

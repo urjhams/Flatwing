@@ -17,6 +17,7 @@ import { takePlan } from "../js/ui/plan.js";
 import { again, cardsFor, checkable, isOld, putTo, restored, stillOpen, unread, wayOf, whatIsNew, whatMoved } from "../js/ui/remember.js";
 import { createState, ranking, withQuestions } from "../js/ui/store.js";
 import { longDay } from "../js/ui/views/keep.js";
+import { createBridge } from "../js/ui/world_bridge.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
 import { readCase } from "../tests/noise_sun.mjs";
 import { DIRECTORY } from "./peer_stand_in.mjs";
@@ -31,10 +32,10 @@ registerHooks({
 
 const realImmediate = setImmediate;
 const soon = async (times = 40) => { for (let i = 0; i < times; i++) await new Promise((done) => realImmediate(done)); };
-/** No wait of a test is for ever: 6 s of the real clock. */
+/** No wait of a test is for ever: 3 s of the real clock. */
 async function until(condition, what) {
   let late = false;
-  const timer = realTimeout(() => { late = true; }, 6000);
+  const timer = realTimeout(() => { late = true; }, 3000);
   try {
     while (!condition()) {
       assert.ok(!late, "waited too long: " + what);
@@ -355,6 +356,25 @@ test("what cannot be told is not kept as if it were known: a flat still looked u
   assert.match(third.shown(), /To Alex: 13 min, before no figure\./);
 });
 const rewriteTab = (on, change) => { const entry = JSON.parse(on.tab.get(TAB)); change(entry); on.tab.set(TAB, JSON.stringify(entry)); };
+
+// BH-062
+test("after a reload All flats shows the city at a kept flat's house, with the houses around it, and asks the register for none", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.add(KARL);
+  await page.press("list");
+  const back = await page.reload(), calls = [], asked = back.seen.fetched.length;
+  const world = Object.fromEntries(["flyTo", "widen", "look", "home", "showLayer", "setSheet", "setFlat", "setFloorSign"].map((name) => [name, (...args) => (calls.push([name, ...args]), Promise.resolve(true))]));
+  const bridge = createBridge({ canvas: {}, meta: {}, load: async () => ({ mountWorld: (_, { onReady }) => (setImmediate(onReady), world) }) });
+  const far = back.own()[0].city.house.value.around.slice(0, 1); // the recorded answers hold no house further out
+  await bridge.start({ ...back.state(), flats: back.state().flats.map((f) => (f.sample ? f : { ...f, city: { ...f.city, ring: { ...f.city.ring, value: far } } })) });
+  await until(() => calls.some(([name]) => name === "look"), "the city");
+  await soon();
+  const [flat] = back.own();
+  assert.deepEqual(calls.filter(([name]) => name === "flyTo").map(([, to]) => to.id), [flat.id]);
+  assert.deepEqual(calls.find(([name]) => name === "look"), ["look", "city"]);
+  assert.deepEqual(calls.filter(([name]) => name === "widen"), [["widen", flat.id, far]]);
+  assert.equal(back.seen.fetched.length, asked);
+});
 
 // ---- 2. the question ----
 // BH-061
@@ -697,6 +717,14 @@ test("a storage that is full when he says Remember: nothing is left in either, a
   assert.ok(page.shown().includes(LOST), page.shown());
   assert.notEqual(page.pill(), "Your flats are remembered on this device");
   assert.equal(page.kept(), "");
+});
+
+test("what cannot be written down takes nothing from the page: it goes on, and says that it keeps nothing", LIMIT, async (t) => {
+  t.mock.method(console, "error", () => {});
+  const page = await visit(t);
+  await page.add(KARL);
+  running.update({ ...page.state(), next: { toJSON() { throw new Error("no"); } } });
+  assert.deepEqual([page.state().keep.can, page.kept(), page.own().length], [false, "", 1]);
 });
 
 // ---- 7. what comes out of the storage is not trusted ----
