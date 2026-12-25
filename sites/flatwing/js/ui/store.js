@@ -123,12 +123,33 @@ export const messageNumber = (flat) => flat.ref ?? flat.adNumber;
 
 export const createState = () => ({ flats: FLATS.map(withListing), wants: { quiet: 1, sun: 1, commute: 1, cost: 1, bike: 0, late: 0 }, at: null, waiting: null, notice: null, retry: null, take: null, choices: null, history: [], next: 1 });
 
+// D-014: the samples are listed only while the visitor has no flat of his own. A sample that is set aside also gives
+// up its flat number, so that nothing that asks for every flat of the page can ask about it (ask_all.js).
+// state.shown: the next flat number when he asked to see the samples. A newer flat of his sets them aside again.
+const own = (state) => state.flats.filter((f) => !f.sample && f.id !== state.waiting); // one still waited for is not his yet
+const newer = (state) => (f) => Number(f.id.split("-")[1]) >= (state.shown ?? 0);
+function aside(flat, on) {
+  if (!flat.sample || on === Boolean(flat.aside)) return flat;
+  if (on) return { ...flat, ref: undefined, aside: { ref: flat.ref } };
+  const { aside: kept, ...rest } = flat;
+  return { ...rest, ref: kept.ref };
+}
+
+/** The flats of the list: tabs, ranking, All flats, Ask all, the city and what agents read. */
+export const listed = (state) => state.flats.filter((f) => !f.aside);
+
 /** The new state, with the choice the visitor still has to make, if there is one. */
 const show = (state, changes) => {
   const next = { ...state, notice: null, retry: null, take: null, ...changes };
   if (next.waiting && !next.flats.some((f) => f.id === next.waiting)) next.waiting = null;
   // "list" is the screen of all flats. If the open flat is gone, the page goes back to the start screen.
   if (next.at !== "list" && !next.flats.some((f) => f.id === next.at)) next.at = null;
+  const his = own(next);
+  // A sample that is opened beside flats of his own is shown in the list too.
+  if (his.length && next.flats.some((f) => f.sample && f.id === next.at)) next.shown = next.next;
+  const gone = his.some(newer(next));
+  const flats = next.flats.map((f) => aside(f, gone));
+  if (flats.some((f, i) => f !== next.flats[i])) Object.assign(next, { flats, all: null }); // an answer box asked other flats
   // The open flat asks first: another one may still be waiting for its choice.
   const flat = next.flats.find((f) => f.matches && f.id === next.at) ?? next.flats.find((f) => f.matches);
   return { ...next, choices: flat ? { flat: flat.id, matches: flat.matches } : null };
@@ -378,7 +399,10 @@ export function choose(state, matchId) {
 }
 
 // Going somewhere else ends the wait: the answer of the register no longer moves the visitor.
-export const open = (state, flatId) => show(state, { at: flatId, panel: null, waiting: null });
+// "samples" is not a flat: it is the button on All flats that shows the samples, or hides them again.
+export const open = (state, flatId) => (flatId === "samples"
+  ? show(state, { notice: state.notice, shown: state.flats.some((f) => f.aside) ? state.next : 0 })
+  : show(state, { at: flatId, panel: null, waiting: null }));
 
 export const openPanel = (state, panel) => show(state, { panel });
 
@@ -557,8 +581,9 @@ export const startOver = (state) => (forget(), { ...createState(), next: state.n
 export const goesLast = (flat) => flat.company?.knows === false && Boolean(checkFlat(flat)?.last);
 
 export function ranking(state) {
-  const last = new Set(state.flats.filter(goesLast).map((f) => f.id));
-  return rank(state.flats, state.wants).sort((a, b) => last.has(a.id) - last.has(b.id));
+  const flats = listed(state);
+  const last = new Set(flats.filter(goesLast).map((f) => f.id));
+  return rank(flats, state.wants).sort((a, b) => last.has(a.id) - last.has(b.id));
 }
 
 /**
@@ -567,6 +592,6 @@ export function ranking(state) {
  */
 export function openQuestions(state) {
   const claimed = (f) => f.got?.genuine?.value === "yes";
-  const flats = state.flats.filter((f) => !goesLast(f)).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
+  const flats = listed(state).filter((f) => !goesLast(f)).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
   return questions(flats, state.wants);
 }

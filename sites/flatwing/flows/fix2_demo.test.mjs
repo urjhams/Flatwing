@@ -24,7 +24,7 @@ const GUIDE = "Ankommen registration guide";
 const QUESTION = /The answer could change which flat is in first place/;
 
 // BH-026, BH-029, BH-003, BH-021
-test("DS-05 to DS-08: ask all, an answer card by code, an added address, then the registration guide", async (t) => {
+test("DS-05 to DS-08: ask all, an answer card by code, the registration guide, then an added address", async (t) => {
   const element = () => ({ innerHTML: "", textContent: "", value: "", classList: { add() {}, remove() {}, toggle() {} }, focus() {}, querySelector: () => null });
   const elements = {};
   const get = (id) => (elements[id] ||= element());
@@ -91,14 +91,9 @@ test("DS-05 to DS-08: ask all, an answer card by code, an added address, then th
   assert.deepEqual(sent.at(-1), ["card", { code: "FW-7K2M", ref: "WS-103" }]);
   assert.match(shown(), /by message, not checked/);
 
-  // DS-07: any address in Berlin.
-  await submit("Turmstraße 21, 10559 Berlin");
-  await click({ action: "list" });
-  assert.equal(order().length, 4, `a fourth flat is in the ranking: ${shown()}`);
-  assert.match(shown(), /Turmstraße 21/);
-
   // DS-08: the question that could still change first place stays on top, and the registration step is under it.
-  assert.match(shown(), QUESTION, "premise: the added address reopened a deciding question");
+  await click({ action: "list" });
+  assert.match(shown(), QUESTION, "premise: a deciding question is open");
   const at = html().indexOf('data-action="register"');
   assert.ok(at > html().search(QUESTION), `the registration step is below the question: ${shown()}`);
   Object.assign(get("group"), { value: "eu" });
@@ -110,4 +105,10 @@ test("DS-05 to DS-08: ask all, an answer card by code, an added address, then th
   assert.deepEqual(sent.at(-1), ["register", { step: "anmeldung", group: "eu", activity: "student" }]);
   assert.match(shown(), /Answer from the Ankommen registration guide, a site by another team/);
   assert.ok(html().includes('href="https://law.example/anmeldung"'), "with its source");
+
+  // DS-07: any address in Berlin (D-014: it comes after DS-08, and the samples step aside).
+  await submit("Turmstraße 21, 10559 Berlin");
+  await click({ action: "list" });
+  assert.equal(order().length, 1, `his flat stands alone: ${shown()}`);
+  assert.match(shown(), /Turmstraße 21 is your first flat\./);
 });

@@ -113,7 +113,7 @@ const forAll = (state, fact) => ({ ...open(state, "list"), all: { id: 1, fact, f
 
 // BH-026
 test("Ask all flats names an address-only flat as needs the listing and writes no message for it", LIMIT, () => {
-  const state = addressFlat();
+  const state = open(addressFlat(), "samples"); // D-014: other flats are listed beside it once the samples are shown
   const html = allView(forAll(state, "pets"));
   const lane = words(/<section class="lane[^>]*data-flat="added-1"[\s\S]*?<\/section>/.exec(html)[0]);
   assert.match(lane, /needs the listing/);
@@ -134,7 +134,7 @@ function agent(t, start) {
 }
 
 test("the agent's owner question on an address-only flat says there is no listing and no owner, and sends nothing", LIMIT, async (t) => {
-  const before = addressFlat();
+  const before = open(addressFlat(), "samples"); // D-014: other flats are listed beside it once the samples are shown
   const page = agent(t, before);
   const reply = await page.actions.ask_owner({ flat: "added-1", fact: "pets" });
   assert.equal(reply.ok, true);
