@@ -210,11 +210,11 @@ test("each park says the nearest point of its edge", async () => {
 });
 
 // BH-005
-test("shops say where they stand: the four of the panel and close ones beside them", async () => {
+test("shops say where they stand: the four of the panel, which are the four the picture draws", async () => {
   const rows = [1, 2, 3, 4, 5, 9].map((n) => [`Shop ${n}`, "supermarket", 1000 + n * 100, 2000]);
   const f = await shops(HOME, async () => ({ date: "2026-12-24", shops: rows }));
   assert.deepEqual(f.value, [1, 2, 3, 4].map((n) => ({ name: `Shop ${n}`, metres: n * 100 })));
-  assert.deepEqual(f.places, [1, 2, 3, 4, 5].map((n) => [`Shop ${n}`, n * 100, 0]), "the one 900 m away is left out");
+  assert.deepEqual(f.places, [1, 2, 3, 4].map((n) => [`Shop ${n}`, n * 100, 0]), "a fifth one is neither listed nor drawn");
 });
 
 // BH-005

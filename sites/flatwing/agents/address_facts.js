@@ -60,7 +60,7 @@ async function addressFacts({ address } = {}) {
 
 export const ADDRESS_FACTS = {
   name: "address_facts",
-  description: "Read what the city of Berlin knows about one address: night noise per wall, Kitas nearby, primary school, the way to Alexanderplatz, the city centre, and police figures, each with its source and date. Changes nothing.",
+  description: "Read what Berlin knows about one address: night noise per wall, Kitas nearby, primary school, the way to Alexanderplatz, the city centre, and police figures, each with source and date. Changes nothing.",
   effect: "read",
   inputSchema: {
     type: "object",
