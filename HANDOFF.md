@@ -18,11 +18,11 @@ How to run, test and deploy each site, where each key goes, and what costs money
 
 ### What is deployed where
 
-- **The final address** https://flatwing.pages.dev still serves plan part A. It has no tour, no rent check, no "Try it as the owner" and no landlords desk.
-- **The preview** https://flatwing-spike.pages.dev/next/ serves the design branch, as it was before the review fixes of pull requests 21, 22 and 23 were merged into it.
-- **The landlords desk** is live on its own address. Flatwing's final address does not ask it yet.
-- **The trial cards and the card pages** (`/#trial=WS-103`, `/c/<code>`) are in `sites/answers` and not yet on the live answer card site. Deploy the answer cards before Flatwing: without them "Try it as the owner" opens the normal form for a real listing.
-- **The relay** needs a deploy too when its live copy does not know the landlords desk yet (see "Deploy").
+- **The final addresses** serve commit `ac327fb` of the branch `plan/finish` since 25 December 2026: Flatwing https://flatwing.pages.dev , the answer cards with the trial form and the card pages, the demo company and Spree Heat. The review of that commit showed no security or correctness finding of medium or higher (pull request 25).
+- **The preview** https://flatwing-spike.pages.dev/next/ serves the same commit.
+- **The landlords desk** is live on its own address with commit `c9c800c`; its files have not changed since.
+- **The relay** is live with the landlords desk in its list; its files have not changed since.
+- When both change, deploy the answer cards together with Flatwing: an older Flatwing shows a trial card as a real one, and without the new answer cards "Try it as the owner" opens the normal form.
 
 A build goes to the preview first. It goes to the final address only when its commit has passed review.
 

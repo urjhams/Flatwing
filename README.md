@@ -42,7 +42,7 @@ Answer for a sample flat as its owner would, then see your answer arrive in Flat
 3. Press "Back to Flatwing and ask". The sample flat opens with your card's code. Nothing is sent before you press "Send it".
 4. Press "Send it". Your answer stands there as "trial card, not a real owner". With "Heating works: No" the flat moves to the last place. Undo takes it back.
 
-**What is live today.** These steps were checked on 25 December 2026 on a local copy of this code. On that day https://flatwing.pages.dev still served an older build, without the tour, the rent check, the trial and the landlords desk. The trial form (`sites/answers`) and the landlords desk (`sites/landlords-desk`) are in this code. The trial form is not yet on the live answer card site, and the live Flatwing does not ask the desk yet.
+**What is live today.** Since 25 December 2026 the addresses above serve this code. The steps were checked on that day on a local copy of it.
 
 ## Who asks whom
 

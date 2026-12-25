@@ -156,8 +156,7 @@ Everything here was seen by a review or said by a builder. None of it stops the 
 
 **The page (20 to 23)**
 
-- A flat with only an address and a pasted reply that names a city-owned company and holds a link gets no offer to ask the desk (`js/ui/views/fit.js`).
-- The consent card for the desk shows the model's `company` and `value` without taking out invisible characters (`js/ui/assistant.js`, `agents/site-actions.js`).
+- The desk's consent card refuses control and format characters in the company and the value. Other invisible characters (variation selectors, U+3164) still pass; nothing leaks today, because the desk's bridge runs in the visitor's browser.
 - The filter for the assistant's own questions to an owner is a list of words: other wordings can pass. The message is only a draft that the visitor sends.
 - A call to GUTHMANN's server that the guard refuses can still show a consent card first. "Send it" then sends nothing, but the line says for a moment that GUTHMANN is asked.
 - In a turn with the rent check, a sentence of the model is dropped when its figure came from another tool only as text ("62 dB").
@@ -165,7 +164,7 @@ Everything here was seen by a review or said by a builder. None of it stops the 
 - While a question for all flats runs, the row "Being asked with flat number ..." repeats the line above it.
 - The desk's sources carry the date as "25 Dec 2026" in the panel and as "2026-12-25" under the assistant's answer.
 - At 390 px, when the register cannot be reached, the black line on the start screen sits partly under the "Samples" button.
-- An entry on the device is read back with at most 60 flats.
+- The device keeps the newest 60 flats and the newest 500 notes about open questions, and the page says once when older ones are not kept.
 
 **Never tried**
 
