@@ -163,11 +163,14 @@ test("while the page fades the map out the 3D stands still where the map looks, 
   assert.notDeepEqual(poseOf(page.last), begin);
   const house = poseOf(page.last);
 
+  let fading = true;
+  page.canvas.getAnimations = () => (fading ? [{}] : []);
   assert.equal(world.rejoin(() => null), false, "no map stood there");
   assert.equal(world.rejoin(() => SEEN), true);
   assert.deepEqual(poseOf(page.last), begin, "back where the map looks");
-  await page.frame(16); await page.play(200);
-  assert.deepEqual(poseOf(page.last), begin);
+  await page.play(1500);
+  assert.deepEqual(poseOf(page.last), begin, "a browser that is late with the fade is waited for");
+  fading = false;
   await page.play(3500);
   assert.deepEqual(poseOf(page.last), house);
   world.dispose();

@@ -162,6 +162,16 @@ const JOBS = {
     await p.fades();
     await p.shot("after-fade");
   },
+  // The same where the browser is late with the fade: it runs seven times slower than the camera's clock.
+  async slowfade(p) {
+    await p.open();
+    await p.fadeSpeed(0.15);
+    await p.js("__measure = true");
+    await p.type(KARL);
+    await p.until("!document.getElementById('c').hidden && !!document.querySelector('#sky .own')", "the 3D");
+    await sleep(2500);
+    await p.fades();
+  },
   // Defect 8, second half: a reload, and the 3D is not there yet.
   async reload(p) {
     await p.open();
@@ -339,6 +349,7 @@ async function main(args) {
       press: (action, id) => js("(() => { const b = [...document.querySelectorAll('[data-action=\"" + action + "\"]" + (id ? "[data-id=\"" + id + "\"]" : "") + "')].find((b) => b.offsetParent); if (!b) throw new Error('no button " + action + " " + (id ?? "") + "'); b.click(); })()"),
       home: () => js("document.querySelector('[data-action=home]')?.click()"),
       type: (text) => js("(() => { const q = document.getElementById('q'); q.value = " + JSON.stringify(text) + "; q.dispatchEvent(new Event('input', { bubbles: true })); q.form.requestSubmit(); })()"),
+      fadeSpeed: async (playbackRate) => { await send("Animation.enable"); await send("Animation.setPlaybackRate", { playbackRate }); },
       slower: (rate) => send("Emulation.setCPUThrottlingRate", { rate }),
       async takeOver() { await js("__measure = true; __free()"); await p.until("!document.getElementById('c').hidden", "the 3D"); await p.fades(); },
       /** While the 3D fades in, its house lies on the map's: the same way round, in the same place. With reduced motion there is no fade. */
@@ -347,7 +358,9 @@ async function main(args) {
         const all = await js("__over"), mixed = all.filter((one) => one.clear < 1);
         if (calm) return p.check(!mixed.length, "a fade with reduced motion");
         p.check(mixed.length > 0, "no picture of the fade was seen");
-        const worst = mixed.map((one) => ({ ...one, off: apart(one.model, one.map) })).sort((a, b) => b.off - a.off)[0];
+        // The roof stands nearer to the camera than the ground, so its box is a few pixels off from the start. It must not move.
+        const far = mixed.map((one) => ({ ...one, off: apart(one.model, one.map) })).sort((a, b) => b.off - a.off), worst = far[0];
+        if (worst) p.check(worst.off - far.at(-1).off < 4, "the house of the 3D moves by " + Math.round(worst.off - far.at(-1).off) + " px against the map's while the two are mixed");
         if (worst) p.check(worst.off < 30, "during the fade the house of the 3D is " + Math.round(worst.off) + " px off the map's: " + JSON.stringify(worst));
       },
       /** Puts another tab in front. The answer brings this one back. */

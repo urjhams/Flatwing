@@ -336,7 +336,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   }
   /** From where the flat map looks down to the house: only when the map has faded out, so that the two never turn against each other. */
   function down(id) {
-    const landing = camera.fly({ from: at.house, to: at.house, target: () => target(id, "house"), ms: DOWN, wait: FADE });
+    const landing = camera.fly({ from: at.house, to: at.house, target: () => target(id, "house"), ms: DOWN, wait: FADE, held: () => Boolean(canvas.getAnimations?.().length) });
     if (view !== "house") camera.look(() => target()); // what was asked for meanwhile: after the landing
     return landing;
   }
