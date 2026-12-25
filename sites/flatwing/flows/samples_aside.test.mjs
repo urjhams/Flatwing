@@ -33,7 +33,7 @@ const address = (state = createState(), text = "Oranienstraße 25, 10999 Berlin"
 };
 const list = (state) => open(state, "list");
 const note = (state) => words(/<div class="note">(.*?)<\/div>/s.exec(listView(state))?.[1] ?? "");
-const tabNames = (state) => [...tabs(state).matchAll(/<i>([^<]*)<\/i>([^<]*)</g)].map((m) => `${m[1]} ${m[2]}`);
+const tabNames = (state) => [...tabs(state).matchAll(/<i>([^<]*)<\/i><span>([^<]*)</g)].map((m) => `${m[1]} ${m[2]}`);
 
 test("with no flat of his own the three samples are listed, as before", () => {
   const state = list(createState());

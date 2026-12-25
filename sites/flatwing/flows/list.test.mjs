@@ -200,6 +200,6 @@ test("in the running page: the tab leads to all flats, and a new ranking is show
   assert.match(page.isle.textContent, /Marzahn/);
 
   await page.press(/data-id="karlshorst"/);
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Karlshorst<\/button>/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Karlshorst<\/span><\/button>/);
   assert.equal(attr(tab(), "aria-current"), "false", "the flat page has the tab too");
 });

@@ -11,7 +11,7 @@ const GRID = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke
 
 export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><button class="all" data-action="list" aria-label="All flats" aria-current="${state.at === "list"}">${GRID}</button><button class="prev" data-action="tabs-back" aria-label="Show the flat before"></button>${ranking(state).map((r, i) => {
   const flat = state.flats.find((f) => f.id === r.id);
-  return `<button data-action="open" data-id="${flat.id}" aria-current="${flat.id === state.at}"><i>${r.out ? "-" : i + 1}</i>${esc(flat.name)}</button>`;
+  return `<button data-action="open" data-id="${flat.id}" aria-current="${flat.id === state.at}"><i>${r.out ? "-" : i + 1}</i><span>${esc(flat.name)}</span></button>`;
 }).join("")}</nav>`;
 
 /** Undo is there once the visitor has done something (BH-018). */

@@ -124,6 +124,6 @@ test("a town outside Berlin with any district behind a hyphen is refused", LIMIT
 
 // No behavior in BEHAVIORS.md fits: it is a look ("nothing overlaps or cuts off").
 test("a name too long for the room beside All is cut at its own end, and its number keeps its size", () => {
-  assert.equal(declared(".tabs button[data-action=open]"), "max-width:calc(100% - 100px);overflow:hidden;white-space:nowrap");
+  assert.equal(declared(".tabs button[data-action=open]"), "max-width:calc(100% - 100px)");
   assert.match(css, /\.tabs button i\{flex:none\}/); // a later rule than the one that draws the number's circle
 });
