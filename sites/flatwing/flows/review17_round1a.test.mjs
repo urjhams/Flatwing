@@ -12,7 +12,8 @@ const LIMIT = { timeout: 5_000 };
 test("an address with a unit number is looked up, or gets the answer about the words", LIMIT, () => {
   assert.equal(addText(createState(), "Turmstraße 21 flat 5").history.length, 1, "a flat is added");
   const asked = addText(createState(), "Turmstraße 21, Wohnung 3");
-  assert.equal(asked.notice, 'I read: Turmstraße 21. I can\'t use "Wohnung 3", so type only the street and house number.');
+  // Changed by review 17 round 2: a unit label is left out, as a range of numbers is, and the house is looked up.
+  assert.equal(asked.flats.at(-1).query, "Turmstraße 21");
 });
 
 // BH-003

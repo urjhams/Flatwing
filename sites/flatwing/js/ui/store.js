@@ -9,7 +9,7 @@ import { BERLIN_ONLY, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { normalise, split, suggest } from "../streets.js";
 import { districtsOf } from "./suggest.js";
-import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
+import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
 import { day } from "./views/html.js";
@@ -212,8 +212,9 @@ const streetLike = ({ street, plz }, typed, streets) => {
   return Boolean(plz || name !== street || OWN_START.test(name) || STREET_WORD.test(name) || (typed && NAME.test(name)));
 };
 
-const noteOf = ({ range, left }) => [
+const noteOf = ({ range, left, unit }) => [
   range && `You typed ${range.typed}, so I took ${range.first}.`,
+  unit && `You typed ${unit}, so I took the house.`,
   left && `I left out "${left}", the city's register knows the house only.`,
 ].filter(Boolean).join(" ");
 
@@ -245,12 +246,16 @@ function spokenBefore(line, streets) {
   return words.length > 2 && !held(streets, words.join(" ")) && words.some((_, i) => i > 1 && held(streets, words.slice(i).join(" ")));
 }
 
-// A unit label with its number says where the flat is: "flat 5", "Wohnung Nr. 3", "WE 12" are no words of a sentence.
-const UNIT_NUMBER = /(?<![\p{L}\p{N}])(?:flat|apartment|apt|app|unit|floor|wohnung|whg|we|etage|og|eg|stock|obergeschoss|erdgeschoss)\.?\s*(?:(?:number|nummer|no|nr)\.?\s*|#\s*)?(?:[a-z]{1,5}-)?\d{1,4}[a-z]?(?![\p{L}\p{N}])/giu;
 // A question or a command, at the start of the line or inside it.
 const COMMANDS = /^(?:(?:please|bitte)\s+)?(?:add|show|tell|ask|check|compare|find|look|open|remove|zeig|zeige|füge|prüfe|frag|frage|vergleiche)(?![\p{L}-])/iu;
 const ASKS_INSIDE = oneOf("how (?:loud|quiet|much|far|is)|what (?:is|are|about|do|does)|why|is (?:it|this|that)|(?:can|may|should|do) i|tell me|show me|wie (?:laut|ruhig|weit|ist)|ist (?:es|das|sie)");
 const asks = (line) => line.includes("?") || ASKS.test(line) || COMMANDS.test(line) || ASKS_INSIDE.test(line);
+
+// BH-035: one line that asks for money or an ID, with an amount, is a listing's or an owner's words, also without an
+// address: the page's own checks read it, so that its warning shows. A question about such a demand is not.
+const AMOUNT_SAID = /\d\s?(?:€|EUR(?![\p{L}])|Euro(?![\p{L}]))|(?:€|EUR)\s?\d/iu;
+const DEMANDED = ["money_before_viewing", "id_before_viewing"];
+const demand = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line) && checkListing({ text: line }).signs.some((s) => DEMANDED.includes(s.check));
 
 /** `addressed`: the line has an address and a rent or a size. Then it is a listing unless it asks or commands. */
 function isSentence(typed, { addressed, listed }, streets) {
@@ -282,7 +287,8 @@ export function addText(state, text, { attach, join, streets } = {}) {
   const tidied = form.line !== typed && readInput(form.line).place.address ? form : { line: typed };
   const { kind, place, flat: says } = readInput(bareLink ? `https://${typed}` : tidied.line);
 
-  const listed = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
+  const demanded = kind === "text" && !bareLink && !place.address && !place.coords && demand(typed);
+  const listed = demanded || ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
   // A sentence, also one with an address in it, is never looked up, so none reaches the city's register. A listing on
   // one line needs more than one amount and a room count to be taken from a sentence; the form's text field says what it is.
   const amounts = ["rent", "price", "warm", "size", "service", "heat"].filter((key) => says[key] !== undefined).length;
@@ -290,7 +296,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
   // A listing on one line gives readInput no address of its own, so its parts are looked through for one.
   const addressed = ["rent", "price", "warm", "size"].some((key) => says[key] !== undefined) && (Boolean(place.address)
     || typed.split(/[,;|•]/).some((part) => { const found = parseAddress(part.trim()); return found && streetLike(found, false, streets); }));
-  if (kind === "text" && !bareLink && !whole && isSentence(typed, { addressed, listed }, streets)) return show(state, { notice: NOTHING });
+  if (kind === "text" && !bareLink && !whole && !demanded && isSentence(typed, { addressed, listed }, streets)) return show(state, { notice: NOTHING });
   const at = place.address && streetLike(place.address, kind === "text" && !listed, streets) ? place.address : undefined;
   // A number over 999 is read as a year in a listing. Typed behind a street, it is a house the register cannot have.
   const big = !listed && !place.address && kind === "text" && !typed.includes("\n") && parseAddress(tidied.line);
@@ -347,7 +353,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
     // A typed district, for found(): a listing's own words are not held against the register.
     ...(at && !listed && district && { district }),
     // What was left out of the typed line, said with the house that is found.
-    ...(at && !listed && (tidied.range || tidied.left) && { note: noteOf(tidied) }),
+    ...(at && !listed && (tidied.range || tidied.left || tidied.unit) && { note: noteOf(tidied) }),
     ...(tidied.floor !== undefined && { fix: { floor: tidied.floor } }),
     facts: cost ? { monthly_eur: { value: cost } } : {},
     open: [GENUINE],

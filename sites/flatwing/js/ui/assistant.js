@@ -32,6 +32,27 @@ const sayNo = (card) => {
   for (const button of card.querySelectorAll?.(SAY_NO) ?? []) button.click();
 };
 
+// What the panel says while an action runs, in plain words: the page's own actions and those of the company's site.
+const PHRASES = {
+  get_comparison: "Comparing your flats", show_on_map: "Showing it on the page", add_listing: "Reading the listing", set_demand: "Ranking your flats again",
+  ask_owner: "Preparing your question", ask_all: "Preparing your question", check_listing: "Checking the listing", write_message: "Writing the message",
+  note_reply: "Noting the reply", address_facts: "Looking up the address", check_unit: "Asking about the flat", book_viewing: "Booking the viewing",
+};
+const YOUR_YES = "Waiting for your yes";
+
+/**
+ * The page's words for a status line of the kit (runtime/turn-status.js), which names actions and agents by their
+ * internal names. Its lines about the turn itself name neither and stay.
+ *
+ * :param type: The kit's event: "tool.started", "agent.started", "turn.started" and so on.
+ */
+function statusLine(words, type) {
+  if (type.startsWith("turn.")) return words;
+  const found = type === "tool.started" || type === "tool.progress" ? /^(?:Running|Asking|Contacting|Checking) (.+)…$|^(.+) is still working…$/.exec(words) : null;
+  const action = (found?.[1] ?? found?.[2] ?? "").toLowerCase().replace(/^website /, "").replaceAll(" ", "_");
+  return Object.hasOwn(PHRASES, action) ? PHRASES[action] : "Working";
+}
+
 const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 const line = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
 
@@ -40,7 +61,7 @@ const line = (tag, className, text) => Object.assign(document.createElement(tag)
  *
  * :param quoted: The answer above holds the German text already, so it is not written a second time.
  */
-function messageBlock({ name, german, meaning }, quoted) {
+function messageBlock({ name, german, meaning, written }, quoted) {
   const block = line("div", "ai-message", ""), done = line("p", "src", "");
   const copy = line("button", "big q", "Copy the message");
   copy.type = "button";
@@ -52,8 +73,11 @@ function messageBlock({ name, german, meaning }, quoted) {
       done.textContent = "I could not copy it. Select the message and copy it.";
     }
   });
-  const text = quoted ? [] : [Object.assign(line("p", "sent out", german), { lang: "de" })];
-  block.append(line("span", "lab", `Message for ${name}`), ...text, line("p", "src", meaning), copy, done);
+  // Words the assistant wrote can be steered by what it read: they are always shown, under a label that says whose they are.
+  const text = quoted && !written ? [] : [Object.assign(line("p", "sent out", german), { lang: "de" })];
+  if (written) text.unshift(line("p", "src", "Written by the assistant. Read it before you send it."));
+  const means = written ? meaning.replace("Your own question:", "(not translated)") : meaning;
+  block.append(line("span", "lab", `Message for ${name}`), ...text, line("p", "src", means), copy, done);
   return block;
 }
 
@@ -70,6 +94,10 @@ export class Answers {
   bar = null; // the kit's input bar: it says whether a turn runs
   forgetting = false; // the kit still holds a conversation the visitor started over
   take = null; // collect() for the runtime that runs, once there is one
+  status = null; // the kit's status line of the running turn
+  now = null; // what the page knows better than that line: the visitor is asked, or a company is
+  kitSaid = ""; // the line as the kit wrote it
+  worded = ""; // the line as the page wrote it
 
   /**
    * :param get: Finds an element of the page by its id.
@@ -101,6 +129,7 @@ export class Answers {
     host.className = "ai-one";
     host.textContent = "One moment...";
     this.running = { at, question, free: !AssistantMount.keyed, host, open: true, messages: [] };
+    this.now = null;
     if (page) page.wrote = (messages) => this.write(messages);
     this.asked.push(this.running);
     if (this.old) this.old.open = false; // the new answer first
@@ -169,6 +198,33 @@ export class Answers {
     document.querySelector("#ns-newchat")?.click?.(); // it is locked while a turn runs
   }
 
+  /** Follow the kit's status line: what it writes there is put in the page's words. */
+  hold(node) {
+    if (this.status !== node) {
+      Object.assign(this, { status: node, worded: "" });
+      if (globalThis.MutationObserver) new MutationObserver(() => this.reword()).observe(node, { childList: true, subtree: true, characterData: true });
+    }
+    this.reword();
+  }
+
+  /** What the page says at that line instead, or null for the action's own words. */
+  say(now) {
+    this.now = now;
+    this.reword();
+  }
+
+  reword() {
+    const line = this.status?.querySelector?.(".ns-turn-status-text");
+    if (!line) return;
+    const type = this.status.dataset.statusType ?? "";
+    if (line.textContent !== this.worded) {
+      this.kitSaid = line.textContent;
+      if (/\.(completed|failed)$/.test(type)) this.now = null; // the call that was asked about is over
+    }
+    this.worded = this.now ?? statusLine(this.kitSaid, type);
+    if (line.textContent !== this.worded) line.textContent = this.worded;
+  }
+
   /** Follow the thread of a runtime that has just started. */
   watch(thread, bar) {
     if (!thread?.children || !globalThis.MutationObserver) return; // no browser
@@ -195,6 +251,7 @@ export class Answers {
       if (!one || one.dropped) continue;
       if (!one.host.children.length) one.host.textContent = "";
       one.host.append(node);
+      if (node.classList.contains("ns-turn-status")) this.hold(node);
       if (node.textContent.startsWith("⚠️")) one.failed = true;
       if (!one.open || one.at !== this.at()) sayNo(node); // nobody sees this card
     }
@@ -489,10 +546,14 @@ export class AssistantMount {
       const { action, arguments: args } = items[0];
       const cards = action !== "note_reply" && page.cards ? await page.cards(args.fact, args.flat) : [];
       if (cards.length) Object.assign(content, AssistantMount.cardContent(cards));
+      AssistantMount.answers?.say(YOUR_YES);
       confirmed = await new Promise(AssistantMount.openDialog.bind(null, content));
       if (confirmed && cards.length) approve(action, args, cards); // for this one call (agents/site-actions.js ask)
+      AssistantMount.answers?.say(confirmed && cards.length ? `Asking ${cards.map((card) => card.name).join(", ")}` : null);
     } else {
+      AssistantMount.answers?.say(YOUR_YES);
       confirmed = await AssistantMount.defaultReview(items);
+      AssistantMount.answers?.say(null);
     }
     AssistantMount.keepFocusInChat();
     return confirmed;
@@ -511,7 +572,9 @@ export class AssistantMount {
     // hides the status line while it waits, so name the card and focus its title.
     const answer = AssistantMount.defaultConsent(info);
     AssistantMount.focusConsentCard();
+    AssistantMount.answers?.say(YOUR_YES);
     const decision = await answer;
+    AssistantMount.answers?.say(null);
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
     return decision;
@@ -549,8 +612,8 @@ export class AssistantMount {
    *
    * :param item: An action waiting for confirmation, with action, origin, effect and
    *   arguments.
-   * :return: The title, sentence, button labels, details, exact call text and the
-   *   site's refusal, if any.
+   * :return: The title, sentence, button labels, details, the call in plain words and as
+   *   it is sent, and the site's refusal, if any.
    */
   static dialogContent(item) {
     let details = {};
@@ -565,6 +628,8 @@ export class AssistantMount {
       ...AssistantMount.DIALOGS[item.action],
       details: details,
       refusal: details.refusal,
+      // The official check, and SPEC's consent rule: the action and its values as they are sent stand in the dialog too.
+      sent: `${item.action} ${JSON.stringify(item.arguments)}`,
       exact: `${item.action} on ${item.origin} (${item.effect})\n${JSON.stringify(item.arguments, (key, value) => (key === "fact" && Object.hasOwn(PLAIN, value) ? PLAIN[value] : value), 2)}`,
     };
   }
@@ -626,7 +691,9 @@ export class AssistantMount {
     exactLabel.textContent = "Technical details";
     const exactText = document.createElement("pre");
     exactText.textContent = content.exact;
-    exact.append(exactLabel, exactText);
+    const sent = document.createElement("p"); // under the plain words, for whoever opens the details
+    sent.textContent = `Exactly as sent: ${content.sent}`;
+    exact.append(exactLabel, exactText, sent);
     const entries = Object.entries(content.details);
     if (entries.length) {
       const list = document.createElement("dl");

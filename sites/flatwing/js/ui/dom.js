@@ -344,9 +344,21 @@ function paintGo() {
     go.setAttribute?.("aria-label", free ? ASK_FREE : "Send");
   }
 }
+/**
+ * The start screen stands on its bottom edge, so lines that come under the box would lift the headline onto the lit
+ * house. While the offer or a refusal stands, the room above the headline is held as it was before them, and the new
+ * lines take room below: the samples move down and the screen scrolls. Call it before those lines are written.
+ */
+function holdHeadline(held) {
+  const above = state.at === null ? document.querySelector("#land .brand")?.style : undefined;
+  if (!above) return;
+  if (!held) above.marginBottom = "";
+  else if (!above.marginBottom && globalThis.getComputedStyle) above.marginBottom = getComputedStyle(document.querySelector("#land .brand")).marginBottom;
+}
 function paintFree() {
   const slot = $("free-ask");
   const html = refused !== null ? refusedView(refused) : offered === null ? "" : agreed ? FREE_AGAIN : FREE_OFFER;
+  holdHeadline(html !== "");
   // Written only when it changes: the slot is a live region, and each letter typed comes here. What was written is
   // kept: the browser's own reading of the slot differs from it, and writing again would fold what the visitor opened.
   if (slot && (slot.written !== html || !slot.innerHTML)) slot.innerHTML = slot.written = html;
