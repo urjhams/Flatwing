@@ -250,3 +250,20 @@ test("a range of numbers after any street's name is its first number, and the pa
   // No range of houses: a phone number, a sum, a size. They are answered as before.
   for (const text of ["Anna 176-2345", "Tel 030-1234", "Miete 500-900", "Wohnung 50-60 m²", "Suche 2-3 Zimmer"]) assert.equal(addText(createState(), text).flats.at(-1).query, undefined, text);
 });
+
+// BH-017
+test("the house the page offers to take stays offered when the register answers for another flat", LIMIT, async () => {
+  const { addText, createState, found, open } = await import("../js/ui/store.js");
+  const { startView } = await import("../js/ui/views/start.js");
+  const match = (street, plz, district) => ({ id: street, label: `${street}, ${plz} ${district}`, district, area: "020101", at: [393000, 5819000] });
+  // The first flat is still looked up while the second one is typed.
+  const both = addText(open(addText(createState(), "Oranienstraße 25"), null), "Karl-Marx-Allee 90, Pankow");
+  assert.ok(both.flats.some((f) => f.id === "added-1" && f.looking), "premise");
+  const offered = found(both, "added-2", [match("Karl-Marx-Allee 90", "10243", "Friedrichshain")]);
+  const button = />Take Karl-Marx-Allee 90, 10243 Friedrichshain<\/button>/;
+  assert.match(startView(offered), button, "premise");
+  const later = found(offered, "added-1", [match("Oranienstraße 25", "10999", "Kreuzberg")]);
+  assert.ok(later.flats.find((f) => f.id === "added-1").address, "the other flat has its house");
+  assert.deepEqual([later.take, later.retry, later.notice], [offered.take, offered.retry, offered.notice]);
+  assert.match(startView(later), button);
+});
