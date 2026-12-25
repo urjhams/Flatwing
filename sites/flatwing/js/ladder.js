@@ -131,7 +131,7 @@ export async function climb(flat, fact, { owners: given = [], listing = "", open
     unchecked: stranger ? { domain: stranger, label: LABELS.unchecked } : unlisted ? { name: unlisted } : null,
   };
   // Only this says "not on our checked list" (NOT_LISTED). No consent card can also mean an answer is in, or no flat number.
-  if (given && result.unchecked && !owner) result.unlisted = true;
+  if (unlisted) result.unlisted = true; // only a company that the listing names, never a link alone
 
   // What settle() stored counts if it settled its question. About a fact with no question it counts if a site or a
   // card said it, or if it came by message and is clear.

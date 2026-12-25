@@ -206,7 +206,7 @@ test("climb() says unlisted only when no listed owner matches", async () => {
   const owners = DIRECTORY, look = (text, flat = {}) => climb({ id: "x", ...flat }, "pets", { listing: text, owners });
   assert.equal((await look(`Anbieter: Lindenhof Homes\n${PORTAL}`)).unlisted, undefined);
   assert.equal((await look(`Anbieter: Ahornhof GmbH`)).unlisted, true);
-  assert.equal((await look(PORTAL)).unlisted, true);
+  assert.equal((await look(PORTAL)).unlisted, undefined);
   assert.equal((await look("Schöne Wohnung")).unlisted, undefined);
 });
 

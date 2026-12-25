@@ -201,3 +201,12 @@ test("when the read comes back later, the listed company gets its consent card",
   assert.ok(page.html().includes('data-action="send"'), page.shown());
   assert.ok(!page.shown().includes(NOT_LOADED) && !page.shown().includes(NOT_LISTED), page.shown());
 });
+
+// ---- 2. a link alone names no company ----
+// BH-010
+test("a link with no company name is called not checked, and no company is called unlisted", LIMIT, async () => {
+  const result = await within(climb({ id: "x" }, "pets", { listing: "Von privat\nhttps://www.portal.example/expose/1", owners: DIRECTORY }));
+  const bare = await within(climb({ id: "x" }, "pets", { listing: "https://www.portal.example/expose/1", owners: DIRECTORY }));
+  assert.equal(bare.unchecked.domain, "portal.example");
+  assert.deepEqual([result.unlisted, bare.unlisted], [undefined, undefined]);
+});
