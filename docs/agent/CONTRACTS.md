@@ -181,3 +181,53 @@ What the page asks of three sites beyond a flat's company, each through `askPeer
 - Fixture or mock: `sites/flatwing/flows/remember.test.mjs`, `sites/flatwing/flows/integrate_2.test.mjs`
 - Writing: `read` of a flat is set only when every source answered; a flat with a failed source offers the re-read at the next visit. An entry that would be over 4,500,000 characters drops what can be read again first (the houses' ring, then other city figures) and the page says once whose figures it could not keep; the visitor's own answers are never dropped silently. Text that looks like a provider's key is cut from the entry
 - Change log: 2026-12-25, new. 2026-12-25, the rule for several tabs, the forget signal, `born`, `changed` and `gone`, and when `read` is set (review of pull request 23, fix round 1)
+
+## Landlords desk
+
+Two shared reads of `sites/landlords-desk` ("Berlin landlords desk (unofficial)").
+
+- Owner lane: landlords desk
+- Consumers: its page and assistant, any other site
+- Invariants: reads only, `availability: "bridge"`, shared with `["*"]`. Nothing is written, kept, fetched or opened. Answers are plain strings and links from `data/landlords.json`, no HTML. A foreign domain is a reason to ask, never a verdict. The desk never says a flat exists
+- Fixture or mock: `sites/landlords-desk/data/landlords.json` with `tests/desk.test.mjs`
+
+### get_landlord_facts
+
+Request `{ company: "<name or id, at most 60 characters>" }`: degewo, GESOBAU, Gewobag, HOWOGE, STADT UND LAND, WBM.
+
+- Known: `{ known: true, id, name, domains: [{ host, what, source, date }], third_party_hosts: [{ host, what_for, source, date }], flat_search: { url, source, date }, contact: { page, email: string|null, source, date }, commission, money_before_viewing, warnings, applying, not_found: [sentence], date, who_checked, unofficial, shared_portal_says: { name, note, claims }, next_step: { words, url } }`. `commission`, `money_before_viewing`, `warnings` and `applying` are lists of `{ words, quote?, meaning?, source, date }`; an empty list means no statement was found, and `not_found` says so
+- Unknown: `{ known: false, companies: [the six names], unofficial }`
+
+### check_contact
+
+Request `{ value: "<domain, e-mail address or link>", company?: "<name, id or any>" }`, value at most 300 characters.
+
+Every answer for a known company or "any": `{ answer, host: string|null, asked: "<name>"|"any of the six", companies: [matching names], sentence, sources: [{ company, url, date }], date, contact_pages: [{ company, url }], unofficial }`. An unknown `company` gets `{ known: false, companies, unofficial }`.
+
+| `answer` | When | Extra |
+| --- | --- | --- |
+| `official` | the host is a company's listed domain (a leading www aside) or a subdomain of one | none |
+| `named_by_company` | exactly a third-party host that a company's own site names | `what_for` |
+| `another_company` | a company was asked and the host is another one's own domain | none |
+| `not_listed` | anything else; a look-alike (`xn--`) name says it only looks similar | `also_named_by` when another company's site names the host |
+| `unreadable` | no domain, e-mail address or web link could be read; `host` is null | none |
+
+- Change log: 2026-12-25, both reads added
+
+## Trial cards and card pages
+
+Between `sites/answers` and the Flatwing page: "Try it as the owner", and a page for every answer card.
+
+- Owner lane: partners (the answers site)
+- Consumers: page, any other site or agent
+- Trial form: `/#trial=WS-103` on the answers site opens the trial form. The value is exactly `WS-101`, `WS-102` or `WS-103`; anything else is ignored and the normal form shows
+- Way back: the done screen of a trial links to the Flatwing page with `#card=<code>`, such as `#card=FW-7K2M`. A code is `FW-` and four of `23456789ABCDEFGHJKMNPQRSTUVWXYZ`. Flatwing's address is one of two constants in `sites/answers/public/flatwing.js`: `https://flatwing.pages.dev/`, or `http://localhost:8080/sites/flatwing/` when the answers site itself runs on this machine
+- `check_unit` of the answers site: a known trial card also has `trial: true`. A real card does not have the field. Nothing else in the shape changes
+- Rent answers of a card, all optional, on the real form and on the trial form: `built` (the year as a whole number, 1850 to this year), `furnished` (`"yes"|"no"`) and `exception` (`"none"`, `"first_use"`, `"full_modernisation"`, `"previous_rent"`, `"modernised"`, `"temporary"`, `"landlords_home"`, `"welfare"` or `"dormitory"`). They stand in `answers` next to the other keys, in `check_unit` and on the card page. A card with only rent answers is a valid card. Any other key or value is refused with a plain sentence. On both forms the three stand in a block that is closed behind its heading; closed and empty it sends nothing, and closed with an answer its heading says how many it holds
+- Consent: both forms say at the switch, in two short lines per language, who can see the answers (anyone with the code and the number), for how long (30 days, one day for a trial) and that the private address deletes the card. Right under the switch a closed "What is stored" holds the full sentences: what is stored (the listing or sample number, the answers, the time), for how long, who sees it and how to delete it sooner (the private address, shown once). The consent is what a person sees at the switch (the heading and the short lines) together with those full sentences. The versions are `CONSENT_VERSION` `2026-12-25-2` and `TRIAL_CONSENT_VERSION` `trial-2026-12-25-3` in `sites/answers/public/questions.js`; a changed text needs a new version, and a stored card keeps the version it was made or last changed under
+- Card page: `/c/<code>#<listing number>`, such as `/c/FW-7K2M#WS-103`. Without the number the page asks for it. The page is for people; an agent uses `check_unit` with `{ code, ref }`, and the page shows that call
+- Expiry: every counted call (a read of a card, on the site or on its page, and a new card) first deletes all expired rows. Nothing runs on a timer: with no counted call at all, an expired row stays in the store, never readable, until the next one
+- Limits per address and day (UTC): 30 new real cards, 30 new trial cards, counted apart, and 200 reads
+- Invariants: a trial is made only for the three sample numbers, ends 24 hours after it was made, and is marked by its consent version (`trial-` in front). A change never extends it and never turns it into a real card. Real cards keep consent, 30 days, the delete key and the label "by message, not checked". The page shows nothing about a card without the right number, and a wrong code, a wrong number, an old card and a deleted card give the same answer. The number on the page stands after # and in the body of a request, never in an address that a server logs. Flatwing sends no link to an owner
+- Fixture or mock: `sites/answers/tests/trial_card.test.mjs` and `sites/answers/tests/card_page.test.mjs`
+- Change log: 2026-12-25, trial cards, `trial: true` and the card pages added. 2026-12-25, the rent answers `built`, `furnished` and `exception`; an empty or malformed number typed on the card page is asked for again. 2026-12-25, the rent block is closed by default, and both consent texts were completed, with new versions. 2026-12-25, the consent at the switch is two short lines per language and the full sentences, unchanged, stand behind "What is stored"; the line under the rent heading is gone. 2026-12-25, both consent versions are new again (`2026-12-25-2`, `trial-2026-12-25-3`), because the words a person sees at the switch changed. 2026-12-25, expired cards are deleted on every counted call, and trial cards have their own daily limit

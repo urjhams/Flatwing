@@ -1,0 +1,77 @@
+{
+  "brand": "Berlin landlords desk (unofficial)",
+  "networks": [
+    {
+      "name": "landlords_desk",
+      "front_man": "landlords_desk_assistant",
+      "hocon": "./landlords_desk.network.json",
+      "description": "Ask what Berlin's six city-owned housing companies say on their own pages, or check an address. Unofficial.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "What does HOWOGE say about commission?",
+        "Is https://degewo.de@evil.example a degewo address?",
+        "Does the domain tenant.immomio.com belong to GESOBAU?",
+        "Is there a free flat at Karl-Marx-Allee 90?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://relay.dimi-missing-moon.workers.dev/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Other sites may read through the bridge. This site calls no other site."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "landlords_desk",
+    "front_man": "landlords_desk_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2f3a5f"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "landlords_desk",
+        "front_man": "landlords_desk_assistant",
+        "aliases": [
+          "landlords_desk",
+          "landlords_desk_assistant"
+        ],
+        "url": "landlords_desk"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_landlord_facts",
+      "check_contact"
+    ]
+  }
+}

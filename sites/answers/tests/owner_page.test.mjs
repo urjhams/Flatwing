@@ -120,7 +120,8 @@ function open(server, hash = '') {
 }
 
 async function until(done, what) {
-  for (let i = 0; i < 200; i++) {
+  const end = performance.now() + 2000; // real time, not a count of tries
+  while (performance.now() < end) {
     if (done()) return;
     await new Promise((resolve) => setTimeout(resolve, 5));
   }

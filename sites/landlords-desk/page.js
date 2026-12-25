@@ -1,0 +1,69 @@
+// The desk's page: the six companies from the data file, and the field that checks an address.
+// The check runs here in the page. Nothing typed into it is sent, stored or opened.
+import data from "./data/landlords.json" with { type: "json" };
+import { checkContact, DATE_WORDS, notFound } from "./desk.js";
+
+const MARKS = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+export const escape = text => String(text).replace(/[&<>"']/g, mark => MARKS[mark]);
+const out = (url, words, kind = "") => `<a${kind} href="${escape(url)}" rel="noopener noreferrer">${escape(words)}</a>`;
+const source = entry => out(entry.source ?? entry.url, `Source, read ${DATE_WORDS}`, ' class="source"');
+const claim = entry => {
+  const quote = entry.quote ? ` <span class="quote">In its words: <q lang="de">${escape(entry.quote)}</q> (${escape(entry.meaning)})</span>` : "";
+  return `<p>${escape(entry.words)}${quote} ${source(entry)}</p>`;
+};
+const claims = list => list.length ? list.map(claim).join("") : `<p>${escape(notFound())}</p>`;
+const hosts = list => `<ul>${list.map(each => `<li><strong>${escape(each.host)}</strong>: ${escape(each.what ?? each.what_for)}. ${source(each)}</li>`).join("")}</ul>`;
+
+function companyHtml(company) {
+  const { contact, flat_search: search } = company;
+  const email = contact.email ? `<a href="mailto:${escape(contact.email)}">${escape(contact.email)}</a>` : "No e-mail address for flat seekers in what we read.";
+  return `<article id="${company.id}" aria-labelledby="${company.id}-name">
+<h3 id="${company.id}-name">${escape(company.name)}</h3>
+<p class="actions">${out(search.url, "Official flat search", ' class="button"')} ${out(contact.page, "Contact page")}</p>
+<p class="small">${email} ${source(contact)}</p>
+<h4>Commission</h4>${claims(company.commission)}
+<h4>Money before a viewing</h4>${claims(company.money_before_viewing)}
+<h4>What we found no statement for</h4><p>${escape(notFound(company.not_found.join("; ")))}</p>
+<details><summary>Warnings, applying and its domains</summary>
+<h4>Warnings</h4>${claims(company.warnings)}
+<h4>Applying</h4>${claims(company.applying)}
+<h4>Its own domains</h4>${hosts(company.domains)}
+${company.third_party_hosts.length ? "<h4>Other sites it names</h4>" + hosts(company.third_party_hosts) : ""}
+<h4>Flat search</h4><p>${source(search)}</p>
+</details>
+</article>`;
+}
+
+export const companiesHtml = () => data.companies.map(companyHtml).join("\n");
+export const portalHtml = () => `<div class="portal"><h3>The BBU's portal, ${escape(data.shared_portal.name)}</h3>
+<p>${escape(data.shared_portal.note)}</p>${data.shared_portal.claims.map(claim).join("")}</div>`;
+
+const HEADINGS = {
+  official: "On a company's own domain",
+  named_by_company: "Named on a company's site",
+  another_company: "Another company's domain",
+  not_listed: "Not listed",
+  unreadable: "Could not read that",
+};
+
+/** One answer of checkContact, in plain words with its sources. */
+export function answerHtml(answer) {
+  const host = answer.host ? `<p class="host">Host read from it: <strong>${escape(answer.host)}</strong></p>` : "";
+  const sources = answer.sources.map(each => out(each.url, each.company, ' class="source"')).join(" ");
+  const contacts = answer.contact_pages.map(each => out(each.url, `${each.company} contact page`)).join(" ");
+  return `<div class="answer ${answer.answer}"><h2>${HEADINGS[answer.answer]}</h2>${host}<p>${escape(answer.sentence)}</p>
+<p class="small">Read ${DATE_WORDS} from: ${sources}</p>
+<p class="contacts">${contacts}</p></div>`;
+}
+
+export function mount(page) {
+  const at = id => page.getElementById(id);
+  at("companies").innerHTML = companiesHtml();
+  at("portal").innerHTML = portalHtml();
+  at("check").addEventListener("submit", event => {
+    event.preventDefault();
+    at("answer").innerHTML = answerHtml(checkContact({ company: at("company").value, value: at("value").value }));
+  });
+}
+
+if (typeof document !== "undefined") mount(document);

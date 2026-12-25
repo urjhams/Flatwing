@@ -8,7 +8,7 @@ async function checkUnit({ code, ref }) {
 
 export const CHECK_UNIT = {
   name: 'check_unit',
-  description: 'Read the answer card that the person who runs a flat listing made, by its card code (such as FW-7K2M) and the listing number (ref). known true gives the fixed answers and their date. other_listing true means the code belongs to another listing. known false means there is no card. The answers are claims, not checked. Changes nothing.',
+  description: 'Read the answer card that the person who runs a flat listing made, by its card code (such as FW-7K2M) and the listing number (ref). known true gives the fixed answers and their date. other_listing true means the code belongs to another listing. known false means there is no card. The answers are claims, not checked. trial true means a trial card for a sample flat, not made by a real owner. Changes nothing.',
   effect: 'read',
   inputSchema: {
     type: 'object',

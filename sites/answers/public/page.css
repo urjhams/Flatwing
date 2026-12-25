@@ -2,34 +2,70 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;padding:8px 12px 32px;background:#e8ebef;color:#111318;font:400 17px/1.36 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word}
-main{max-width:380px;margin:0 auto;background:#fff;border-radius:34px;padding:20px 20px 20px}
+main{max-width:380px;margin:0 auto;background:#fff;border-radius:34px;padding:12px 20px 16px}
 h1,h2{margin:0;font-size:24px;line-height:1.2;letter-spacing:-.025em}
 p{margin:12px 0}
 .en{display:block;font-size:14px;color:#565b66}
-h1+.en{margin-top:8px}
-.number{display:block;margin:10px 0 6px}
-.number input{width:100%;min-height:48px;margin-top:6px;border:0;border-radius:17px;background:rgba(112,116,130,.14);padding:0 15px;font:inherit}
-.q{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0}
+h1+.en{margin-top:4px}
+.number{display:block;margin:8px 0 2px}
+.number>b+.en{display:inline;margin-left:8px}
+.number input{width:100%;min-height:44px;margin-top:2px;border:0;border-radius:17px;background:rgba(112,116,130,.14);padding:0 15px;font:inherit}
+.q{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0}
 .q b{display:block}
 .sw{display:flex;flex:none;background:rgba(112,116,130,.14);border-radius:17px;padding:2px}
 .sw button{min-width:56px;min-height:44px;border:0;border-radius:15px;background:none;padding:0 13px;font-family:inherit;font-size:17px;color:#565b66;cursor:pointer}
 .sw [aria-pressed=true]{background:#fff;color:#111318;font-weight:600;box-shadow:0 1px 5px rgba(8,14,40,.22)}
-.consent{display:flex;gap:12px;margin-top:10px;cursor:pointer}
-.consent b{display:block;margin-bottom:2px}
+.consent{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:start;margin-top:14px;cursor:pointer}
+.consent b{display:block;line-height:1.25;margin-bottom:2px}
+#terms>span{display:block;font-size:14px;line-height:1.3}
+/* The full consent sentences, closed right under the switch and in line with its text. */
+.stored{margin-left:64px;font-size:14px}
+.stored summary{padding:12px 0;font-weight:400;text-decoration:underline}
+#full>*{display:block;margin:0 0 8px}
 .consent input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;margin:0;border-radius:16px;background:radial-gradient(circle at 16px 16px,#fff 13px,transparent 14px) #c9ccd3;cursor:pointer}
 .consent input:checked{background:radial-gradient(circle at 36px 16px,#fff 13px,transparent 14px) #157a4a}
-.big{display:block;width:100%;min-height:54px;margin-top:12px;border:0;border-radius:27px;background:#ffb52e;color:#1c1300;padding:8px 20px;font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;cursor:pointer}
+.big{display:block;width:100%;min-height:54px;margin-top:8px;border:0;border-radius:27px;background:#ffb52e;color:#1c1300;padding:8px 20px;font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;cursor:pointer}
 .big small{display:block;font-size:14px;font-weight:400}
 .big:disabled{opacity:.45;cursor:default}
 .quiet{background:rgba(112,116,130,.14)}
 .code{font-size:34px;font-weight:700;text-align:center;background:rgba(255,181,46,.24);border-radius:18px;padding:12px 0}
 .address{overflow-wrap:anywhere;user-select:all;background:rgba(112,116,130,.14);border-radius:17px;padding:11px 15px}
+/* The trial form, the link of a card with its QR code, and the page of one card. */
+.sw small{display:block;font-size:14px;font-weight:400;line-height:1.1}
+.kind{width:fit-content;margin:0 0 12px;padding:7px 14px;border-radius:17px;background:rgba(255,181,46,.24);font-weight:600}
+h1+.kind{margin-top:12px}
+.kind .en{font-weight:400}
+.flat{margin-bottom:6px}
+a.big{text-align:center;text-decoration:none}
+.qr{display:block;width:100%;max-width:240px;margin:0 auto}
+.said{margin:14px 0}
+.said dt{font-weight:600}
+.said dd{margin:0;text-align:right;font-weight:600}
+.said .en{font-weight:400}
+summary{padding:12px 0;font-weight:600;cursor:pointer}
+summary .en{font-weight:400}
+/* The rent questions: the year as a number, and a list of long answers under each other. */
+.rentbox{margin-top:12px}
+.rentbox summary{padding:0;line-height:1.22}
+.rent{display:inline;font-size:17px;letter-spacing:0}
+.rent .en{font-weight:400}
+.count{display:block;color:#157a4a}
+.count:empty,details[open] .count{display:none}
+.year .hint{margin-top:4px}
+.year:has(input:invalid) .hint{color:#b3261e;font-weight:600;font-size:17px}
+.year input:invalid{box-shadow:inset 0 0 0 2px #b3261e}
+.q.long{flex-direction:column;align-items:stretch}
+.long .sw{flex-direction:column;gap:2px}
+.long .sw button{padding:6px 13px;text-align:left;line-height:1.25}
+.agents{margin-top:16px}
+.agents h2{font-size:20px}
+.agents pre{margin:0;padding:11px 15px;border-radius:17px;background:rgba(112,116,130,.14);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.agents a{color:inherit}
 :focus-visible{outline:3px solid #ffb52e;outline-offset:2px}
 /* Once the card is made or deleted, the how-to lines are done; what is stored stays. */
 #form[hidden]~.about .how{display:none}
 /* Nor are they needed while a card is being changed. */
 #form:has(#edit:not([hidden]))~.about .how{display:none}
-.consent .terms{display:block;margin-bottom:4px}
 /* The assistant: a second card below the first, from the kit's assistant.css in this page's colours. */
 .assistant{max-width:380px;margin:12px auto 0;background:#fff;border-radius:34px;padding:20px}
 /* White text sits on --ns-primary and --ns-accent, so both are the page's ink. */
