@@ -121,14 +121,17 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## Monthly cost from a listing's lines
 
-- Owner lane: page (`sites/flatwing/js/cost.js`, the lines are read by `js/read_input.js`)
+- Owner lane: page (`sites/flatwing/js/cost.js`, the lines are read by `js/read_input.js` with `js/cost_lines.js`)
 - Consumers: the tile, the panel, the page's own answers, the assistant's figures, `get_comparison`
 - Code adds; the model never produces a figure. The source line is "This page: added from the listing you pasted (not checked)"
+- Rent or cost: a line whose label names a cost (Nebenkosten, Betriebskosten, NK, BK, Umlagen, Heizkosten, Heizung, Warmwasser, service charges, utilities, heating, hot water) gives a cost. "warm" and "kalt" there describe the cost and are never a rent. A warm rent comes from a rent's own words: Warmmiete, Gesamtmiete, Bruttomiete, Miete warm, Miete inkl. NK, warm rent, total rent, rent including, or "900 € warm" beside no cost
+- Every euro figure on a cost line counts, except a deposit, a rent and a price per area. The same figure said twice in the same words counts once. There is one sum only with one cold rent, one figure for the service charges and at most one for heating, each in words the page knows. Else the page shows the parts as read, the sentence "The listing does not say clearly what a month costs in all." and a range whose top is the cold rent plus all cost figures. A cost given as a range ("100 to 150 €") gives no sum
 - With separate figures for the service charges and for heating there are three outcomes. Heating is left out of the sum only when a clause is exactly a shape of `INCLUDE` in `js/cost.js` and nothing else about heating contradicts it; the panel then names the heating figure as already in the service charges. It is added for a shape of `EXCLUDE`, or when nothing ties it to the service charges. Every other wording is unclear: no single sum, only the parts, the sentence "The listing does not say clearly whether heating is in the service charges." and the range, and the flat is not ranked for a low monthly cost
+- Invariant: no month the page shows, as one figure or as the top of a range, is below the cold rent plus every cost figure, or below the cold rent plus the service charges where a clause is exactly an include shape. A property test builds whole listings (`flows/pr25_fix3.test.mjs`)
 - Invariant: with a heating figure, a single sum is never below cold rent plus service charges plus heating unless the clause is exactly an include shape. A property test builds the clauses (`flows/pr25_fix2.test.mjs`)
-- A listing's own warm rent is shown as the listing's total beside the page's sum or range; it never replaces them silently
-- Open (PARKED.md): a listing without a heating figure still gets the older estimate with Berlin averages, which does not use the listing's own service charges
-- Change log: 2026-12-25, new
+- A listing's own warm rent is shown as the listing's total beside the page's sum or range; it never replaces them silently. One that is lower than the invariant allows is not used, and the panel says "The listing's warm rent (250 €) is lower than its cold rent: not used."
+- Open (PARKED.md): a listing without a heating figure still gets the older estimate with Berlin averages, which does not use the listing's own service charges. It is not shown where it would be below the cold rent plus the costs the listing names
+- Change log: 2026-12-25, new. 2026-12-25, every figure on a cost line counts, and a warm rent that is too low is not used
 
 ## rent_check (shared read)
 
