@@ -7,6 +7,7 @@ import { registerRentActions } from "../agents/rent-actions.js";
 import { createRentDesk, rentDetails } from "../js/ui/rent_desk.js";
 import { createState, replied, siteSaid } from "../js/ui/store.js";
 import { read_reply } from "../js/reply.js";
+import { guardFigures, heardIn, rentSays } from "../js/rent_agent.js";
 
 const LIMIT = { timeout: 8000 };
 
@@ -122,4 +123,34 @@ test("the assistant's card says who said it, and the action counts it as that pe
     assert.equal((await note.execute({ ...args, ...more })).ok, true);
     assert.equal(run.got("furnished").source, source, JSON.stringify(more));
   }
+});
+
+// ---- 2. figures that free text brings into a rent answer ----
+const CLAIM = "The fair rent is 651 €.";
+const rentAnswer = (result, args = {}) => {
+  const says = rentSays(createState().flats.find((f) => f.id === "kreuzberg"));
+  return guardFigures(CLAIM, says, heardIn(result, args));
+};
+
+// BH-057
+test("a figure that stands in a listing's quote does not pass in a rent answer", LIMIT, () => {
+  const listing = { ok: true, signs: [{ check: "money before a viewing", quote: CLAIM, from: "the listing" }], quote: CLAIM };
+  assert.doesNotMatch(rentAnswer(listing), /651/);
+  assert.doesNotMatch(rentAnswer(JSON.stringify(listing)), /651/);
+});
+
+// BH-057
+test("a figure in another site's words does not pass, also not as a list or JSON inside its text", LIMIT, () => {
+  for (const words of [CLAIM, "651", "[651]", '{"rent":651}']) {
+    const answer = { ok: true, site: "desk.example", says: words, lines: [words], sources: [{ title: words, date: "2026-12-25" }] };
+    assert.doesNotMatch(rentAnswer(answer), /651/, words);
+    assert.doesNotMatch(rentAnswer(JSON.stringify(answer)), /651/, words);
+  }
+  assert.doesNotMatch(rentAnswer(CLAIM), /651/, "a tool that answers in plain words");
+});
+
+// BH-057
+test("a number in a typed field of another tool still passes, unless the model sent it", LIMIT, () => {
+  for (const result of [{ flats: [{ monthly_eur: 651 }] }, '{"data":[651]}']) assert.equal(rentAnswer(result), CLAIM);
+  for (const sent of [{ value: 651 }, { value: "651 €" }]) assert.doesNotMatch(rentAnswer({ monthly_eur: 651 }, sent), /651/);
 });

@@ -221,18 +221,21 @@ const figures = (text) => { const plain = text.normalize("NFKC"); return [...(pl
 const SENTENCES = /(?<=[.!?][)"”*_]*)\s+(?=[\p{Lu}"“*_#(])/u;
 
 const QUOTED = exceptions().flatMap(({ says, paragraph }) => [...figures(says), ...figures(paragraph)]);
-/** The figures in what another tool of the page gave back, without those that the model itself sent in `args`. */
+const numbers = (value) => (typeof value === "number" ? [String(value), value.toLocaleString("en-US")]
+  : value && typeof value === "object" ? Object.values(value).flatMap(numbers) : []);
+const texts = (value) => (typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(texts) : []);
+/**
+ * The figures in the number fields of what another tool of the page gave back, without those that the model itself sent
+ * in `args`. No text of a result is read: it can hold the words of a listing or of another site. A result that is one
+ * JSON text counts by its number fields.
+ */
 export function heardIn(result, args) {
-  const read = (value) => {
-    if (typeof value === "number") return [String(value), value.toLocaleString("en-US")];
-    if (typeof value === "string") {
-      if (!/^\s*[[{]/.test(value)) return [value];
-      try { return read(JSON.parse(value)); } catch { return [value]; }
-    }
-    return value && typeof value === "object" ? Object.values(value).flatMap(read) : [];
-  };
-  const sent = new Set(read(args).flatMap(figures));
-  return read(result).flatMap(figures).filter((figure) => !sent.has(figure));
+  let data = result;
+  if (typeof result === "string") {
+    try { data = JSON.parse(result); } catch { return []; }
+  }
+  const sent = new Set([...numbers(args), ...texts(args)].flatMap(figures));
+  return numbers(data).flatMap(figures).filter((figure) => !sent.has(figure));
 }
 
 /**
