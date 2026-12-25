@@ -219,6 +219,8 @@ test("while a question is open, a first place with a red sign gets no Go and see
   assert.notEqual(store.ranking(red).find((r) => !r.out).id, top, "a red flat is not first");
   const name = red.flats.find((f) => f.id === top).name;
   assert.ok(!words(listView(red)).includes(`Go and see it: ${name}`));
+  const next = store.ranking(red).find((r) => !r.out).id;
+  assert.ok(words(listView(red)).includes(`Go and see it: ${red.flats.find((f) => f.id === next).name}`), "it names the next flat");
 });
 
 /** Class names the sheet styles on their own, such as .back and .out, would restyle a row that carried them. */
