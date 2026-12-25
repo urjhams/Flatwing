@@ -47,7 +47,6 @@ summary .en{font-weight:400}
 .q.long{flex-direction:column;align-items:stretch}
 .long .sw{flex-direction:column;gap:2px}
 .long .sw button{padding:6px 13px;text-align:left;line-height:1.25}
-.said .long dd{text-align:left}
 .agents{margin-top:16px}
 .agents h2{font-size:20px}
 .agents pre{margin:0;padding:11px 15px;border-radius:17px;background:rgba(112,116,130,.14);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
