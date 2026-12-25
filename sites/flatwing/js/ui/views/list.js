@@ -42,7 +42,7 @@ function goAndSee(state, flat) {
 }
 
 /** One flat of his own has nothing to be ranked against (D-014). */
-const firstFlat = (state, flat) => `<div class="note"><b>${esc(flat.name)} is your first flat.</b><p>${flat.text ? "Add a second flat and I will rank them." : "Add the listing text to see rent and checks, or add a second flat and I will rank them."}</p><button class="big" data-action="home">Add a flat</button></div>${moveIn(state)}`;
+const firstFlat = (state, flat) => `<div class="note"><b>${esc(flat.name)} is your first flat.</b><p>${flat.text ? "Add a second flat and I will rank them." : "Add the listing text to see rent and checks, or add a second flat and I will rank them."}</p></div>${moveIn(state)}`;
 
 /** Says where the samples are, once he has a flat of his own, with the button that brings them or takes them away. */
 function samplesLine(state) {
@@ -130,8 +130,9 @@ export function listView(state) {
   return `${tabs(state)}${allView(state)}${note(state, flatOf)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}
 <div class="lead"><h2>What matters to you?</h2></div><div class="chips" role="group" aria-label="What matters to you">${Object.entries(state.wants).map(want(state)).join("")}</div>
 <div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants, listed(state))).join("")}</div>
+<button class="addrow" data-action="add-flat"><i aria-hidden="true"></i><span><b>Add a flat</b><small>address or listing text</small></span></button>
 ${samplesLine(state)}
 ${askForm()}
-<button class="lnk" data-action="home">Add a flat</button> ${undoButton(state)}
+${undoButton(state)}
 <details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>`;
 }
