@@ -53,7 +53,7 @@ function answering(t, state = createState()) {
   t.after(() => connect(null));
   answers.begin("Write to the owner");
   const { host } = answers.running;
-  return { answers, blocks() { host.textContent = ""; host.append(Object.assign(new El("p"), { own: "Here it is." })); answers.finish(answers.running); return host.children.slice(1); } };
+  return { answers, blocks() { host.textContent = ""; host.append(Object.assign(new El("p"), { own: "Here it is." })); answers.finish(answers.running); return host.children.slice(2); } };
 }
 
 /* 1. The assistant's own words */

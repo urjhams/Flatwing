@@ -115,7 +115,7 @@ test("in the running page the sun is being worked out until the ring is there, t
   await page.add();
   assert.equal(tile(page.html(), "sun"), "looking it up street side");
   await page.press("panel", "sun");
-  assert.match(panel(page.html()), /The sun is being worked out: the houses up to 300 m away are still being read\./);
+  assert.match(panel(page.html()), /Asking the city of Berlin for the houses that can take the sun/);
   free();
   await until(() => !page.flat().asking, "the ring arrived");
   await soon();

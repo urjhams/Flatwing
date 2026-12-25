@@ -4,6 +4,7 @@ import { icon } from "./icons.js";
 import { deviceView } from "./device.js";
 import { DAYS } from "../../world/kept.js";
 import { addressOf, lineOf } from "../../directory.js";
+import { askingLine, LOOKING_UP } from "../asking.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
 const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false">${go}</form>`;
@@ -42,7 +43,7 @@ export const meantButtons = (meant) => (meant ?? []).map((m, i) => `<button type
 
 /** What happens with what was typed, right under the box: it is looked up, or why it gave no flat. */
 function status({ waiting, notice, retry, take, meant }) {
-  if (waiting) return `<p role="status">Looking it up</p>`;
+  if (waiting) return askingLine(LOOKING_UP);
   if (!notice) return "";
   const label = take ? `Take ${esc(take)}` : retry === true ? "Try again" : `Try ${esc(retry)} without the postcode`;
   const again = retry ? ` <button class="lnk" data-action="retry">${label}</button>` : "";

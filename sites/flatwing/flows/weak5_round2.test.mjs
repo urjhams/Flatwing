@@ -111,7 +111,7 @@ test("one company has answered and the other is pending: its status, no Do not s
   const weber = held();
   const page = await sendsPets(t, { ask: ({ domain }) => (domain === "weber.example" ? weber.reply : UNITS[domain]) });
   assert.equal(page.shown().match(SITE)?.length, 2, page.shown());
-  assert.match(page.html(), /<p role="status">Asking Frau Weber\.\.\.<\/p>/);
+  assert.match(page.html(), /<p class="asking" role="status">Asking Frau Weber \(demo company\) about WS-103, after your yes<\/p>/);
   assert.match(page.shown(), /Being asked with flat number WS-103\.\.\./);
   assert.doesNotMatch(page.html(), /Asking Lindenhof Homes/);
   assert.doesNotMatch(page.html(), /data-action="all-decline"/, "its request has left");

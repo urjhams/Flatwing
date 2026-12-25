@@ -56,7 +56,7 @@ test("the first flat is named with its figure for each wish that is on, each wit
   assert.match(answer, new RegExp(`^${top.name} is first\\.`));
   for (const key of ["quiet", "sun", "commute", "cost"]) assert.ok(answer.includes(`${DEMANDS[key].label}:`), key);
   assert.ok(!answer.includes(DEMANDS.bike.label), "a wish that is off is not spoken of");
-  assert.ok(answer.includes(`${top.facts.night_db.value} dB at night, outside the bedroom's wall. Berlin noise map 2022, calculated for each wall, night, 2022`), answer);
+  assert.ok(answer.includes(`${top.facts.night_db.value} dB at night, outside the bedroom's wall. The city of Berlin: Berlin noise map 2022, calculated for each wall, night, 2022`), answer);
   assert.match(answer, /VBB timetable.*, 2026-12-22/);
   assert.equal(html.match(/<small class="src">/g).length, 4, "one source for each figure");
   assert.equal(said(state, "Why is " + top.name + " first?"), answer);
@@ -113,7 +113,7 @@ test("a flat of the visitor's own keeps its name as text and its figures keep th
   const named = change(state, id, () => ({ name: "<img src=x>" }));
   const { html } = ask(named, "Which flat is first?");
   assert.doesNotMatch(html, /<img/);
-  assert.match(words(html), /<img src=x> is the only flat to rank\. Low monthly cost: 900 € a month, all in\. The listing you pasted/);
+  assert.match(words(html), /<img src=x> is the only flat to rank\. Low monthly cost: 900 € a month, all in\. An owner: The listing you pasted, not checked/);
 });
 
 test("why a flat is first that is not first says which one is", LIMIT, () => {
@@ -243,7 +243,7 @@ async function visit(t, { status = 429, keyed = false, kept = new Map() } = {}) 
     sent, partner, copied, engine, kept, get, fire,
     html: () => get("pages").innerHTML,
     /** The open panel: its question, its answer and the line under it. */
-    panel: () => (get("assistant").hidden ? null : { question: get("ai-question").textContent, answer: get("ai-answer").children[0].innerHTML, source: get("ai-source").hidden ? "" : get("ai-source").textContent }),
+    panel: () => (get("assistant").hidden ? null : { question: get("ai-question").textContent, answer: get("ai-answer").children[0].innerHTML, source: get("ai-source").hidden ? "" : get("ai-source").children.map((part) => part.textContent).join("") }),
     older: () => (get("ai-old").hidden ? 0 : get("ai-old-list").children.length),
     async type(text) {
       get("q").value = text;
@@ -274,7 +274,7 @@ for (const keyed of [false, true]) {
       await page.submit(line);
       assert.equal(page.panel().question, line);
       assert.match(words(page.panel().answer), /Marzahn/);
-      assert.equal(page.panel().source, "Answered by this page itself, without AI.");
+      assert.equal(page.panel().source, "This page: answered by its own code, without AI.");
       assert.equal(page.get("q").value, "");
     }
     assert.match(page.html(), /data-id="commute" aria-pressed="false"/, "the wish's button shows it");

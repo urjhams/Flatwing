@@ -16,6 +16,7 @@ import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
 import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
+import { LOOKING_UP } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
 import { answerTo, askedOf, usedUpView } from "./views/answers.js";
@@ -452,7 +453,7 @@ function placeBox(land) {
   }
 }
 const tellSheet = () => world.sheet(state.at !== null && globalThis.innerWidth < 860 ? $("sheet")?.offsetHeight ?? 0 : 0);
-document.addEventListener("pointerdown", () => world.tap());
+document.addEventListener("pointerdown", (event) => { world.tap(); answers.touched(event ?? {}); });
 // The floor plan step (plan.js): its style and code are fetched when it is first opened.
 const loadPlan = () => {
   document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: PLAN_CSS }));
@@ -462,7 +463,8 @@ const makeStep = () => createStep({ load: loadPlan, box: () => document.createEl
 let planStep = makeStep();
 // The assistant's answers (assistant.js, D-013). Their panel is one element for the whole visit: each redraw puts it back
 // where the tiles open. The start screen has no place for it.
-const answers = AssistantMount.answers = new Answers($, () => state.at, () => tellSheet());
+const answers = AssistantMount.answers = new Answers($, () => state.at, () => { tellSheet(); moreBelow(); });
+for (const type of ["wheel", "touchmove"]) document.addEventListener(type, (event) => answers.touched(event), { capture: true, passive: true });
 // Who moves from one screen to another. A press of the visitor leaves the answer behind; a step of the assistant, or of
 // another agent, takes a running answer along. visitor: a press is being handled. awaited: the flat they typed, which opens later.
 let visitor = false, awaited = null;
@@ -596,7 +598,9 @@ let drawnForm = ""; // the form that adds a flat, as it was last written
 let leftAt = 0; // how far the screen was scrolled when the form took its place
 const ADD_FIELDS = ["add-street", "add-text"];
 
+let askedBefore = false; // a line "Asking ..." stood in the page at the last redraw
 function render() {
+  const shownBefore = shownAt;
   moveAnswers();
   restored = null;
   // The form is written only when it changes: a figure of the city that arrives leaves the field, its caret and its list alone.
@@ -611,7 +615,9 @@ function render() {
   const top = () => $("pages").querySelector?.(".page")?.scrollTop ?? 0;
   if (state.adding && !drawnForm) leftAt = top();
   const stayed = viewOf === `${state.at}/${state.panel}`;
-  const scrolled = state.adding ? (drawnForm ? top() : 0) : !stayed ? 0 : drawnForm ? leftAt : state.at === "list" ? top() : 0;
+  // The same holds for a flat's open panel and for an answer that is read while the assistant opens a tile under it.
+  const reads = shownBefore === state.at && Boolean(answers.openAt(state.at));
+  const scrolled = state.adding ? (drawnForm ? top() : 0) : !stayed && !reads ? 0 : drawnForm ? leftAt : top();
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
@@ -686,6 +692,18 @@ function render() {
   }
   clearTabs();
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
+  // Whom the page asks now is seen where he pressed, also where the card that went was longer than this one line.
+  const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
+  if (asksNow && !askedBefore && stayed) reveal(".asking", { block: "nearest" });
+  askedBefore = asksNow;
+  moreBelow();
+}
+
+/** A long answer that goes on below the visible part fades out at the edge (page.css). */
+function moreBelow() {
+  const page = $("pages").querySelector?.(".page"), open = page?.querySelector?.("#assistant:not([hidden]), .pan.rent");
+  const end = open?.getBoundingClientRect?.().bottom, edge = page?.getBoundingClientRect?.().bottom;
+  page?.classList?.toggle?.("more", end > edge + 8);
 }
 
 // The wall the visitor chose stands in the picture while the night panel is open, also when the panel is opened again.
@@ -750,7 +768,10 @@ function stepTabs(side) {
   if (!clearTabs()[side].length) tab.focus({ preventScroll: true });
 }
 // A scroll does not bubble, so it is caught on its way down.
-document.addEventListener("scroll", ({ target }) => {
+document.addEventListener("scroll", (event) => {
+  const { target } = event;
+  answers.touched({ type: "scroll", target });
+  if (target.classList?.contains("page")) moreBelow();
   if (target.classList?.contains("tabs")) clearTabs(target);
   suggest.place(); // the list of street names moves with its field
 }, true);
@@ -772,6 +793,7 @@ const update = (next) => {
   askTheCity();
   askHints();
   if (state.panel === "offer" && openFlat() && deskOffers(openFlat()).length) needList(); // is the desk public?
+  if (!directory.lines && state.flats.some((f) => Object.values(f.got ?? {}).some((got) => got.source === "site"))) needList(); // whether that site is a demo company
   offerForget();
 };
 // The rent check of the page (rent_desk.js).
@@ -1189,7 +1211,7 @@ function add(text, field) {
   }
   update(said ? { ...added, notice: null, missed: null } : added);
   offerStreets(added);
-  if (added.waiting && state.at !== null && !state.adding) say("Looking it up"); // the form says it in place
+  if (added.waiting && state.at !== null && !state.adding) say(LOOKING_UP); // the form says it in place
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
   // A reply noted at the open flat changed no listing: its code was dealt with when the listing came.
   const now = opened ? openFlat().text ?? "" : "";
@@ -1314,11 +1336,11 @@ function answerHere(question) {
   if (check) {
     answers.shut();
     update(openPanel(open(state, check), panel));
-    return reveal(".pan", { block: "nearest" });
+    return reveal(".pan", { block: "start" }); // its first line at the top, however long it is
   }
   update(next); // a wish is set as its button sets it, with Undo
   answers.tell(question, html);
-  answers.panel?.scrollIntoView?.({ block: "start" });
+  answers.rest();
 }
 
 /** The question's panel opens at once. */
@@ -1331,10 +1353,10 @@ async function askAssistant(question) {
   makeRoom();
   if (usedUp()) {
     answers.tell(question, usedUpView, { notice: true });
-    return answers.panel?.scrollIntoView?.({ block: "start" });
+    return answers.rest();
   }
   const one = answers.begin(question);
-  answers.panel?.scrollIntoView?.({ block: "start" }); // its title first, however long it is
+  answers.rest(); // its title first, however long it is
   answers.sending = true;
   const loaded = await AssistantMount.ask(question, () => !one.dropped);
   answers.sending = false;
@@ -1406,6 +1428,7 @@ document.addEventListener("input", (event) => {
   consider(event.target.value);
 });
 document.addEventListener("keydown", (event) => {
+  answers.touched({ type: "keydown", key: event.key, target: event.target });
   // A list of street names that is open takes its own Escape first.
   if (suggest.key(event)) return consider($("q")?.value ?? "");
   if (event.key === "Escape" && state.adding && !event.defaultPrevented) return closeForm();

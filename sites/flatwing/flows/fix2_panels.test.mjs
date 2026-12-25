@@ -51,7 +51,7 @@ test("an added address lists the shops its own data holds, nearest first", () =>
   const value = [{ name: "Far Market", metres: 400 }, { name: "Near Market", metres: 90 }];
   Object.assign(s.flats[0], { id: "added", sample: false, city: { shops: { value, source: "Sample extract", date: "2026-11-30" } } });
   s.at = "added";
-  assert.match(words(panelOf(s)), /1 Near Market 90 m 2 Far Market 400 m In a straight line\. Sample extract, 2026-11-30/);
+  assert.match(words(panelOf(s)), /1 Near Market 90 m 2 Far Market 400 m In a straight line\. A demo: Sample extract, 2026-11-30/);
 });
 
 // BH-006
@@ -106,6 +106,6 @@ test("another picture gets no credit, also when it has the same size", async () 
 
 // BH-022
 test("the groceries source and date stand in its panel, not on its tile", () => {
-  assert.match(flatView(state("food")), /<small class="src">OpenStreetMap, straight line, read 2026-12-22<\/small>/);
+  assert.match(flatView(state("food")), /<small class="src"><span class="who" data-who="public">A public source:<\/span> OpenStreetMap, straight line, read 2026-12-22<\/small>/);
   assert.doesNotMatch(flatView(state(null)), /<small class="src">|aria-label="Groceries: [^"<]*OpenStreetMap/);
 });

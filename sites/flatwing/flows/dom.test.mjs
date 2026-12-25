@@ -134,7 +134,7 @@ test("an added address waits on the start screen until the register answers, and
   const page = await visit(t, { hold: true });
   await page.add("Turmstr. 21, 10559 Berlin");
   assert.equal(page.pages.innerHTML, "", "the start screen stays until there is a flat to show");
-  assert.match(page.shown(), /Looking it up/);
+  assert.match(page.shown(), /Asking the city of Berlin for this address/);
   assert.ok(page.asked.length >= 1, "the city's register is asked");
 
   await page.release();
@@ -188,7 +188,7 @@ test("an address that does not exist gives the reason on the start screen", asyn
 test("a pin in a map link is looked up too", async (t) => {
   const page = await visit(t, { hold: true });
   await page.add("https://www.google.com/maps/@52.5262,13.3425,17z");
-  assert.match(page.shown(), /Looking it up/);
+  assert.match(page.shown(), /Asking the city of Berlin for this address/);
   assert.ok(page.asked.length >= 1);
   await page.release();
   await allIn(page);

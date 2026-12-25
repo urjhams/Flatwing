@@ -327,7 +327,7 @@ test("the assistant asks the guide after one consent card from our own line, and
     ok: true, says: "says the Ankommen registration guide, a site by another team", deadline: REQUIREMENTS.deadline.text, documents: ["Sample passport (Musterpass)", "Sample landlord confirmation"],
     sources: [{ title: "Sample law page", url: "https://law.example/anmeldung", site: "law.example" }],
   });
-  assert.match(answer.text(), /Deadline: Sample deadline.*Documents to bring: Sample passport \(Musterpass\); Sample landlord confirmation says the Ankommen registration guide, a site by another team Sample law page: law\.example/);
+  assert.match(answer.text(), /Deadline: Sample deadline.*Documents to bring: Sample passport \(Musterpass\); Sample landlord confirmation Another site: the Ankommen registration guide, a site by another team\. Sample law page: law\.example/);
   const [link] = answer.all("a");
   assert.deepEqual([link.href, link.rel, link.target], ["https://law.example/anmeldung", "noopener noreferrer", "_blank"]);
 });
@@ -443,7 +443,7 @@ test("each answer of the desk reaches the assistant and its reply with the sourc
     assert.deepEqual([out.ok, out.answer, out.sentence, out.says], [true, word, sentence, "says the Berlin landlords desk (unofficial)"]);
     assert.deepEqual(out.sources, [{ url: "https://www.degewo.de/impressum", site: "www.degewo.de", date: DAY }]);
     const said = answer.text();
-    for (const part of [sentence, DESK_SAYS, "Source: www.degewo.de , 2026-12-25", "cannot know whether a flat exists"]) assert.ok(said.includes(part), `${part} in: ${said}`);
+    for (const part of [sentence, "Another site: the Berlin landlords desk (unofficial).", "Source: www.degewo.de , 2026-12-25", "cannot know whether a flat exists"]) assert.ok(said.includes(part), `${part} in: ${said}`);
     assert.equal(/a reason to ask, never a verdict/.test(said) && /a reason to ask, never a verdict/.test(out.remember.join(" ")), word === "not_listed", word);
   }
 });
@@ -453,7 +453,7 @@ test("the facts of a company come with the source and date of each, and an unkno
   const { out, dialogs, answer } = await page.act("get_landlord_facts", { company: "degewo" }, true);
   assert.match(dialogs[0].text(), /Sent: the company name\. Not your flats\./);
   assert.deepEqual(out.statements, [{ about: "commission", words: "It says it never asks for a commission.", source: "https://www.degewo.de/vermietung", date: DAY }]);
-  assert.match(answer.text(), /What degewo says on its own pages About commission: It says it never asks for a commission\..*says the Berlin landlords desk \(unofficial\) Source: www\.degewo\.de , 2026-12-25 Its own flat search: www\.degewo\.de/);
+  assert.match(answer.text(), /What degewo says on its own pages About commission: It says it never asks for a commission\..*Another site: the Berlin landlords desk \(unofficial\)\. Source: www\.degewo\.de , 2026-12-25 Its own flat search: www\.degewo\.de/);
   const other = await page.act("get_landlord_facts", { company: "Ahornhof" }, true);
   assert.deepEqual([other.out.known, other.out.companies], [false, ["degewo", "HOWOGE"]]);
   assert.match(other.answer.text(), /The desk does not know this company It knows degewo, HOWOGE\./);
@@ -500,7 +500,7 @@ test("Really on offer? checks the address without a model: offer, consent card, 
   await page.press("desk", "0");
   await page.press("desk-send");
   assert.deepEqual(page.seen.asked, [{ site: "https://landlords-desk.pages.dev", name: "check_contact", args: ASKED }]);
-  assert.match(page.shown(), /Not on the pages the desk read “This address is not on.*” That is a reason to ask, never a verdict\. The desk cannot know whether a flat exists\. says the Berlin landlords desk \(unofficial\) Source: www\.degewo\.de , 25 Dec/);
+  assert.match(page.shown(), /Not on the pages the desk read “This address is not on.*” That is a reason to ask, never a verdict\. The desk cannot know whether a flat exists\. Another site: the Berlin landlords desk \(unofficial\) Source: www\.degewo\.de , 25 Dec/);
   assert.ok(!page.shown().includes(EM_DASH));
   assert.equal(page.flat("added-1").got, undefined, "it is no answer about the flat and moves nothing");
 });

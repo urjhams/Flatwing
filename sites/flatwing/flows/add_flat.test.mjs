@@ -180,7 +180,7 @@ test("while the register is asked the form says so and the visitor stays; then t
   const page = await visit(t, { hold: true });
   await page.form();
   await page.give("street", "Karl-Marx-Allee 90");
-  assert.match(page.html(), /<p class="wait" role="status">Looking this address up\.<\/p>/);
+  assert.match(page.html(), /<p class="asking" role="status">Asking the city of Berlin for this address<\/p>/);
   assert.match(page.html(), FORM);
   assert.equal(page.byId("add-street").value, "Karl-Marx-Allee 90", "the typed text stays");
   assert.match(page.byId("land").innerHTML, /inert/, "never the start screen");

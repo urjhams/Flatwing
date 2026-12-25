@@ -437,11 +437,11 @@ test("coming back: one line, no request before the press, one consent card for e
   const first = ranking(back.state())[0].id;
   await back.press("keep-send", "lindenhof.example");
   assert.deepEqual([back.seen.asked, back.seen.cards], [[{ domain: "lindenhof.example", refs: ["WS-201"], sentence: "Flat WS-201: Are pets allowed?" }], []]);
-  assert.match(back.shown(), /Karl-Marx-Allee 90: Pets: no\. Lindenhof Homes, from the company's own site, \d+ Dec 2026\./);
+  assert.match(back.shown(), /Karl-Marx-Allee 90: Pets: no\. Another site: from the company's own site, Lindenhof Homes \(demo company\), \d+ Dec 2026\./);
   assert.match(back.html(), /data-action="keep-send" data-id="card"/, "the other card still waits");
   await back.press("keep-send", "card");
   assert.deepEqual(back.seen.cards, [{ code: "FW-7K2M", ref: "AB-7788" }]);
-  assert.match(back.shown(), /Leipziger Straße 47: Heating: no\. Answer card, by message, not checked, /);
+  assert.match(back.shown(), /Leipziger Straße 47: Heating: no\. An owner: by message, not checked, answer card, /);
   const now = ranking(back.state());
   assert.equal(now.at(-1).id, back.flat(LEIPZIGER).id);
   assert.ok(now.at(-1).out, "the ranking ran again");
@@ -546,7 +546,7 @@ test("where the rent check is built it runs again with a new answer, and its lin
   t.after(() => (again.rentCheck = null));
   const flat = { id: "added-1", name: "A", facts: {}, open: [] }, before = { ...createState(), flats: [flat] };
   const after = { ...before, flats: [{ ...flat, got: { pets: { value: "yes", source: "site", by: "B Homes", label: "from the company's own site", date: "2026-12-25" } } }] };
-  const line = "A: Pets: yes. B Homes, from the company's own site, 25 Dec 2026.";
+  const line = "A: Pets: yes. Another site: from the company's own site, B Homes, 25 Dec 2026.";
   assert.deepEqual(whatIsNew(before, after, "added-1"), [line]);
   again.rentCheck = (was, now, id) => (assert.deepEqual([was, now, id], [before, after, "added-1"]), ["The range is narrower."]);
   assert.deepEqual(whatIsNew(before, after, "added-1"), [line, "The range is narrower."]);

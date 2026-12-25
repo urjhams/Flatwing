@@ -117,7 +117,7 @@ test("Karl-Marx-Allee 90: the figure outside, what it is, and the estimate for t
   assert.match(said, /Yard wall 40 dB outside the wall Street wall 62 dB outside the wall Traffic only, the average from 22:00 to 6:00\./);
   assert.match(said, /Street wall\. In the room about 34 dB with the window closed, 46 dB tilted, 52 dB open\./);
   assert.match(said, /Yard wall\. In the room under 25 dB with the window closed, under 25 dB tilted, about 30 dB open\./);
-  assert.match(said, /An estimate: old windows let in more\. What a window keeps out: Locher et al\. 2018/);
+  assert.match(said, /An estimate: old windows let in more\. A public source: what a window keeps out, Locher et al\. 2018/);
   assert.match(panelHtml(state, "night"), /href="https:\/\/pmc\.ncbi\.nlm\.nih\.gov\/articles\/PMC5800248"/);
   assert.match(said, /Listen from Outside Window tilted Window closed How loud it really sounds depends on the volume of your device\./);
   assert.deepEqual(listens(panelHtml(state, "night")), ["yard", "street"]);
@@ -325,7 +325,7 @@ test("the running page asks for the night hints once, when the panel opens, and 
   await page.press("panel", "sun"); await page.press("panel", "night");
   assert.equal(files(), 1);
   const said = words(page.html().slice(page.html().indexOf("<h4>Worth a look at night"), page.html().indexOf("<h3>What the city knows")));
-  assert.match(said, /^Worth a look at night 2 bars or pubs within 100 m , a reason to ask or to visit at night\. © OpenStreetMap contributors \(ODbL\), 2026-12-25/);
+  assert.match(said, /^Worth a look at night 2 bars or pubs within 100 m , a reason to ask or to visit at night\. A public source: © OpenStreetMap contributors \(ODbL\), 2026-12-25/);
   assert.doesNotMatch(said, /\bdB\b|quiet/);
   assert.deepEqual(ranking(link.get()).map((r) => [r.id, r.mid]), before);
 });

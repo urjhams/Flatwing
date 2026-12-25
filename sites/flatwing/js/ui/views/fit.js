@@ -7,6 +7,8 @@ import { day, esc } from "./html.js";
 import { aboutSite } from "./ladder.js";
 import { officialRent } from "../../rent_agent.js";
 import { noDataAnswer } from "./owner.js";
+import { ASKING_DESK, askingLine } from "../asking.js";
+import { whoLine, whoTag } from "./who.js";
 import { askRow, button, icon, SAMPLES_NOTE, signRow } from "./signs.js";
 
 // The fields a visitor can correct: [field, label, the words a line with this figure usually holds].
@@ -59,7 +61,7 @@ function verdictOf(flat, result) {
 const ASK = `<button class="big a" data-action="ask" data-id="genuine">Ask the owner</button>`;
 
 // BH-036: an added address is compared with the official range. Where that is not known, the page says so.
-const COMPARED = `<p class="src">The rent is compared with the official range of the Berliner Mietspiegel 2026.</p><button class="lnk" data-action="panel" data-id="rent">See the rent check</button>`;
+const COMPARED = `<p class="src">${whoTag("table")} The rent is compared with the official range of the Berliner Mietspiegel 2026.</p><button class="lnk" data-action="panel" data-id="rent">See the rent check</button>`;
 const NO_RENTS = `<p class="src">The rent is not compared: Flatwing has no figure for rents asked nearby or for the rent index at this address.</p>`;
 
 /** A flat added by its address only: there is no listing, but a reply can still carry a sign. */
@@ -113,10 +115,10 @@ function deskPart(state, flat) {
     const open = now?.company === company && now.value === value ? now : null;
     const head = `<p class="sent out">${esc(value)}</p>`;
     if (!open) return `${head}<button class="big q" data-action="desk" data-id="${i}">Check this address with the landlords desk</button>`;
-    if (open.sending) return `${head}<p role="status">Asking the ${DESK}...</p>`;
+    if (open.sending) return `${head}${askingLine(ASKING_DESK)}`;
     if (open.reply) {
       const { title, lines, sources } = deskAnswer(open.reply);
-      return `${head}<div role="status"><p><b>${esc(title)}</b></p>${lines.map((text) => `<p>${esc(text)}</p>`).join("")}<p class="src">${DESK_SAYS}</p></div>${sources.map(sourceLine).join("")}`;
+      return `${head}<div role="status"><p><b>${esc(title)}</b></p>${lines.map((text) => `<p>${esc(text)}</p>`).join("")}${whoLine({ source: "desk" }, "the Berlin landlords desk (unofficial)")}</div>${sources.map(sourceLine).join("")}`;
     }
     if (open.said) return `${head}<p class="say" role="status">${esc(open.said)}</p><button class="big q" data-action="desk" data-id="${i}">Check this address with the landlords desk</button>`;
     return `<p><b>Ask the ${DESK}?</b></p><p class="sent out">${esc(company)}: ${esc(value)}</p><p class="src">${esc(aboutSite(line))}</p>

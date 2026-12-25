@@ -88,7 +88,7 @@ test("under the trip the panel lists the stops with number, distance, lines, sou
   const html = panelOf("work", { commute: TRIP });
   const [trip, list] = html.split("<h4>Stops nearby</h4>");
   assert.match(words(trip), /Home U5 Alexanderplatz city centre 12 min/);
-  assert.equal(words(`<b${list}`).replace(/^.*?(?=1 Near)/, ""), "1 Near <one> U5 M10 90 m 2 Next 347 200 m In a straight line. Sample timetable, 2026-12-25");
+  assert.equal(words(`<b${list}`).replace(/^.*?(?=1 Near)/, ""), "1 Near <one> U5 M10 90 m 2 Next 347 200 m In a straight line. A demo: Sample timetable, 2026-12-25");
   assert.deepEqual(badges(list).map(([name]) => name), ["U5", "M10", "347"]);
   assert.equal(badges(list)[0][1], "#123456", "a line of the trip has one colour in the panel");
   assert.equal(badges(trip)[0][1], "#123456");
@@ -97,11 +97,11 @@ test("under the trip the panel lists the stops with number, distance, lines, sou
 
 test("the stops stand also without a trip, and while they are looked up the panel says so", () => {
   assert.match(words(panelOf("work", { commute: { value: null, source: "Timetable", reason: "the source could not be read", places: { stops: STOPS } } })), /No figure: the source could not be read.*Stops nearby 1 Near/);
-  assert.match(words(panelOf("work", {}, { asking: true })), /Stops nearby The stops near the house are still being looked up\./);
+  assert.match(words(panelOf("work", {}, { asking: true })), /Asking the VBB timetable, a public source, for the way to Alexanderplatz$/);
   const { stops, ...places } = TRIP.places;
   assert.match(words(panelOf("work", { commute: { ...TRIP, places } })), /12 min.*Stops nearby The stops near the house could not be read\./);
   const none = { value: null, source: "Timetable", reason: "no stop within 600 m in the timetable" };
-  assert.match(words(panelOf("work", { commute: { ...TRIP, places: { ...places, stops: none } } })), /Stops nearby No figure: no stop within 600 m in the timetable\. Timetable/);
+  assert.match(words(panelOf("work", { commute: { ...TRIP, places: { ...places, stops: none } } })), /Stops nearby No figure: no stop within 600 m in the timetable\. A public source: Timetable/);
 });
 
 // BH-005
