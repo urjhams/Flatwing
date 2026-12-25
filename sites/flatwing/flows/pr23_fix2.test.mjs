@@ -207,12 +207,25 @@ function unanswered(t) {
 /** After 10 s of the mocked clock, and not before, the page says this. */
 async function after10s(t, page, start, line, warm = 0) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  start();
-  await soon();
-  // warm: the sources that do answer take some short waits of their own (the houses around it are unpacked in turns).
-  // These run on the mocked clock too, so it goes on in steps of 1 ms for that long first.
-  for (let i = 0; i < warm; i++) { t.mock.timers.tick(1); await soon(2); }
-  t.mock.timers.tick(9_999 - warm);
+  // warm: the sources that do answer unpack what they got in turns, with short waits between them. Those waits run on the
+  // mocked clock too, and how many there are depends on how fast this machine is just now. So the clock first goes on in
+  // steps of 1 ms: at least `warm` of them, and on until no short wait has been open for 200 steps. Never past 5 s of it.
+  const mocked = globalThis.setTimeout;
+  let turns = 0, step = 0, calm = 0;
+  if (warm) globalThis.setTimeout = (run, ms = 0, ...rest) => (ms > 50 ? mocked(run, ms, ...rest) : (turns++, mocked(() => { turns--; run(...rest); }, ms)));
+  try {
+    start();
+    await soon();
+    while (warm && step < 5_000 && (step < warm || calm < 200)) {
+      t.mock.timers.tick(1);
+      step++;
+      await soon(2);
+      calm = turns === 0 ? calm + 1 : 0;
+    }
+  } finally {
+    globalThis.setTimeout = mocked;
+  }
+  t.mock.timers.tick(9_999 - step);
   await soon();
   assert.doesNotMatch(page.shown(), line, "not before");
   t.mock.timers.tick(1);
