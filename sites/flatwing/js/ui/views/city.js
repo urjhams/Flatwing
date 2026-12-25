@@ -303,6 +303,9 @@ function kids(flat, city) {
   return `<div class="near">${rows}</div><small class="src">${total} ${whoWords(kitas)}.</small>` + (own.length ? "" : schoolLine());
 }
 
+/** The wall in front, as the panel, the map and the 3D call it. */
+const frontWall = (value, flat) => nightWalls(value, wallNames(flat), flat.sample).street;
+
 /** The night on the tile. Without a calculated street no figure stands there alone (D-018). */
 function nightTile(value, city, flat) {
   const { street, yard } = nightWalls(value, wallNames(flat), flat.sample);
@@ -311,11 +314,17 @@ function nightTile(value, city, flat) {
   return yard.known ? `${yard.db} or ${street.db}` : `${street.db}`;
 }
 
+/** Whose sun the tile shows. Where the panel names the walls by compass, so does the tile (D-019). */
+function sunSide(flat) {
+  const side = ownSide(flat) ?? "street", names = wallNames(flat);
+  return names.compass ? names[side] : `${side} side`;
+}
+
 // [id, name, the key of its figure, its icon, the figure on the tile, the label under it, the panel]
 const TILES = [
-  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !nightWalls(city.noise.value, wallNames(flat), flat.sample).street.known ? "street side" : city.noise.value.next ? "dB next door" : "dB at night"),
+  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !frontWall(city.noise.value, flat).known ? frontWall(city.noise.value, flat).name : city.noise.value.next ? "dB next door" : "dB at night"),
     (city, flat) => (city.noise?.value == null ? missing(city.noise) : night(flat, city.noise, city.noise.value))],
-  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street") + (sameEverywhere(v, "march", ownSide(flat) ?? "street") ? " on every floor" : ""), (city, flat) => (flat.got?.side?.source === "visitor" ? "your wall" : `${ownSide(flat) ?? "street"} side`),
+  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street") + (sameEverywhere(v, "march", ownSide(flat) ?? "street") ? " on every floor" : ""), (city, flat) => (flat.got?.side?.source === "visitor" ? "your wall" : sunSide(flat)),
     (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : city.sun?.value == null ? missing(city.sun) : sunPanel(flat, city.sun))],
   ["rooms"], // the plan step, not a figure of the city (plan.js)
   ["work", "To Alex", "commute", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),
@@ -357,7 +366,7 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const waits = waitsFor(flat, key);
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
-  return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun"].includes(id) ? " long" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(name)}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+  return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(name)}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;

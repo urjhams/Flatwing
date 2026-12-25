@@ -48,7 +48,7 @@ const listens = (html) => [...html.matchAll(/data-action="listen" data-id="(\w+)
 // BH-003, D-018
 test("Weserstraße 50: nothing calls it quiet, no side has a sound, and the far traffic is named as such", LIMIT, async () => {
   const state = await at("weserstrasse_50"), said = panel(state, "night");
-  assert.equal(tile(state, "night"), "not calculated street side");
+  assert.equal(tile(state, "night"), "not calculated North-east wall");
   assert.match(said, /The city did not calculate this street\. The figure is only traffic from further away\./);
   assert.match(said, /North-east wall towards the entrance not calculated 38 dB from further away/);
   assert.match(said, /South-west wall not calculated 33 dB from further away/);
@@ -80,7 +80,7 @@ test("where the street is in the city's map but not in front of the house, the p
 // BH-004, D-018
 test("when the road data could not be read, no side is judged and the page says so", LIMIT, async () => {
   const state = await at("roads_not_read"), said = panel(state, "night");
-  assert.equal(tile(state, "night"), "not checked street side");
+  assert.equal(tile(state, "night"), "not checked North wall");
   assert.match(said, /The road data could not be read just now, so this side is not judged\./);
   assert.doesNotMatch(said, /did not calculate|quiet/i);
   assert.deepEqual(listens(panelHtml(state, "night")), []);
@@ -133,7 +133,7 @@ test("Rathenaustraße 47: the walls go by compass word, the visitor picks his, a
   assert.deepEqual(listens(panelHtml(state, "night")), ["yard"], "the back has a calculated road, the entrance side has none");
   assert.match(panelHtml(state, "night"), /aria-label="Listen to the north-east wall, 57 dB"/);
   assert.match(said, /Which wall is your bedroom on\? North-east wall South-west wall/);
-  assert.equal(tile(state, "night"), "not calculated street side");
+  assert.equal(tile(state, "night"), "not calculated South-west wall");
 
   const mine = setWall(state, state.at, "yard");
   assert.equal(flatOf(mine).fix.wall, "yard");

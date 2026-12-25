@@ -14,6 +14,7 @@ import { allView } from "../js/ui/views/all.js";
 import { cityPanel, cityView } from "../js/ui/views/city.js";
 import { rentCard, rentPanel } from "../js/ui/views/rent.js";
 import { kindOf, saidLine } from "../js/who_said.js";
+import { broken, cardsOf, collect, wrongNames } from "../scripts/check_night.mjs";
 import { cityOf, readCase, registerOf } from "../tests/noise_sun.mjs";
 
 const LIMIT = { timeout: 8_000 }, DAY = "2026-12-25";
@@ -30,6 +31,17 @@ async function flatOf(name) {
   const one = MORE[name]?.address ? MORE[name] : { ...readCase(name), ...(MORE[name] && { answers: { ...readCase(name).answers, ...MORE[name].answers } }) };
   const noise = await inTime(noiseFor({ at: one.at, label: one.address }, cityOf(one)));
   return { id: "added-1", name: "Sample 1", facts: {}, open: [], address: { id: "a1", label: one.address, at: one.at }, city: { noise, house: registerOf(one).house, ring: { value: [] } } };
+}
+/** The network of a case for the whole page: the register, the houses, the points and the roads as recorded, all else empty. */
+function networkOf(one) {
+  const city = cityOf(one), [, street, number, letter] = /^(.*) (\d+) ?([A-Z]?)$/.exec(one.address);
+  const house = { geometry: { type: "Point", coordinates: one.at }, properties: { adressid: "a1", str_name: street, hnr: Number(number), hnr_zusatz: letter, plz: "10243", ort_name: "Mitte", plr_nr: "01100101" } };
+  return async (from) => {
+    const url = String(from);
+    const read = url.endsWith("night.json") ? { date: DAY, bars: [], cobbles: {} } : url.startsWith("file:") ? JSON.parse(readFileSync(new URL(url), "utf8"))
+      : url.includes("adressen_berlin") ? { features: [house] } : /gebaeude|stratlaerm/.test(url) ? await city(url) : { features: [], journeys: [] };
+    return { ok: true, status: 200, json: async () => read };
+  };
 }
 /** The words of one tile of a flat. */
 const tile = (flat, id) => words(new RegExp('<button class="tile[^"]*" data-action="panel" data-id="' + id + '"[^>]*>([\\s\\S]*?)</button>').exec(cityView(flat, null, null, null))[1]);
@@ -103,4 +115,42 @@ test("the rent in euros is this page's calculation from the official table, and 
   const state = open(createState(), "marzahn"), flat = sample("marzahn");
   for (const html of [rentPanel({ ...state, panel: "rent" }, flat), rentCard(flat)]) assert.match(words(html), /This page: our own calculation from the official table, Berliner Mietspiegel 2026, data of /);
   assert.match(words(cityPanel(flat, "night")), /This page: our own calculation from the city of Berlin's night figure\. An estimate: old windows let in more\./);
+});
+
+// BH-005, D-018, D-019
+test("every recorded address: tile, panel, map caption and 3D use the same wall names", LIMIT, async () => {
+  for (const name of CASES) {
+    const flat = await flatOf(name), cards = cardsOf(cityPanel(flat, "night"));
+    assert.deepEqual(wrongNames(cards, [["tile", tile(flat, "night")], ["sun tile", tile(flat, "sun")]]), [], name);
+  }
+});
+
+test("where the street in front is not calculated the night tile names the wall as the panel does", LIMIT, async () => {
+  assert.equal(tile(await flatOf("weserstrasse_50"), "night"), "not calculated North-east wall");
+  assert.equal(tile(await flatOf("roads_not_read"), "night"), "not checked North wall");
+  assert.equal(tile(await flatOf("karl_marx_allee_90"), "night"), "40 or 62 dB at night");
+  assert.match(tile(await flatOf("weserstrasse_50"), "sun"), /North-east wall$/);
+});
+
+// A wall's compass name is longer than a tile is wide on a phone: its label takes two lines and is never cut.
+test("a tile that names a wall by compass lets the name take two lines", LIMIT, async () => {
+  const flat = await flatOf("weserstrasse_50"), html = cityView(flat, null, null, null);
+  for (const id of ["night", "sun"]) assert.match(html, new RegExp('<button class="tile[^"]* named[^"]*" data-action="panel" data-id="' + id + '"'), id);
+  assert.doesNotMatch(cityView(sample("marzahn"), null, null, null), /class="tile[^"]* named/);
+  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+  assert.match(css, /\.tile\.named\[data-action=panel\] em\{[^}]*white-space:normal/);
+});
+
+test("the check of addresses fails a tile that names a wall otherwise, by itself and in its run over an address", LIMIT, async () => {
+  const cards = cardsOf(cityPanel(await flatOf("weserstrasse_50"), "night"));
+  const wrong = (tiles) => wrongNames(cards, tiles).map(([where]) => where);
+  assert.deepEqual(wrong([["tile", "not calculated street side"]]), ["tile", "tile"]);
+  assert.deepEqual(wrong([["tile", "not calculated North wall"]]), ["tile", "tile"]);
+  assert.deepEqual(wrong([["sun tile", "3 h yard side"]]), ["sun tile"]);
+  assert.deepEqual(wrong([["tile", "not calculated North-east wall"], ["sun tile", "3 h South-west wall"]]), []);
+  const one = { ...readCase("weserstrasse_50"), ...MORE.weserstrasse_50, answers: { ...readCase("weserstrasse_50").answers, ...MORE.weserstrasse_50?.answers } };
+  const seen = await inTime(collect(one.address + ", 10243 Berlin", { fetch: networkOf(one), limit: 4000 }));
+  assert.deepEqual(broken(seen), []);
+  seen.flat.tile = "not calculated street side";
+  assert.deepEqual(broken(seen).map(([where]) => where), ["tile", "tile"]);
 });

@@ -68,7 +68,7 @@ test("get_comparison gives the sun as a range and says that the floor is not kno
 // BH-003, D-021
 test("where all floors have the same hours the page says so, instead of one figure that looks like the flat's own", LIMIT, async () => {
   const seen = await seenOf("Olbendorfer Weg 10");
-  assert.match(seen.flat.sunTile, /^[\d.]+ h on every floor street side$/);
+  assert.match(seen.flat.sunTile, /^[\d.]+ h on every floor North-west wall$/);
   assert.match(seen.sun.panel, /21 March [\d.]+ h on every floor/);
   assert.doesNotMatch(seen.ground.panel, /on every floor/, "with a floor it is that floor's own figure");
 });
@@ -128,7 +128,7 @@ test("the middle values are worked out a second time from the points and the out
 });
 
 test("a row of the table has the address, the figures by wall and the result", LIMIT, async () => {
-  assert.equal(rowOf(await seenOf("rathenaustrasse_47"), []), "| Rathenaustraße 47, 10243 Mitte | not calculated | - | 39 dB SW, from further away | 57 dB NE | not calculated street side | pass |");
+  assert.equal(rowOf(await seenOf("rathenaustrasse_47"), []), "| Rathenaustraße 47, 10243 Mitte | not calculated | - | 39 dB SW, from further away | 57 dB NE | not calculated South-west wall | pass |");
   assert.match(rowOf(await seenOf("karl_marx_allee_90"), [["tile", "wrong"]]), /Karl-Marx-Allee, 25 m \| 62 dB N \| 40 dB S \| 40 or 62 dB at night \| FAIL \|$/);
 });
 
@@ -163,12 +163,12 @@ test("the network asks at most four at once, keeps each answer, and a visit coun
   const network = networkOf(caseOf("weserstrasse_50"));
   const polite = politeFetch(join(folder, "page"), { gap: 0, ask: network });
   const seen = await inTime(steady("Weserstraße 50, 10243 Berlin", undefined, polite));
-  assert.deepEqual([seen.flat.tile, polite.asked()], ["not calculated street side", 0]);
+  assert.deepEqual([seen.flat.tile, polite.asked()], ["not calculated North-east wall", 0]);
 });
 test("the whole run prints a row for each address, the broken rules under it, and the count", LIMIT, async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "check-night-")); t.after(() => rmSync(folder, { recursive: true, force: true }));
   const said = [], file = join(folder, "out.json");
   assert.equal(await inTime(main(["--count", "0", "--cache", join(folder, "kept"), "--out", file], { ask: networkOf(caseOf("weserstrasse_50")), fixed: [["Weserstraße 50, 10243 Berlin"]], say: (line) => said.push(line) })), 0);
-  assert.deepEqual(said, ["| Weserstraße 50, 10243 Mitte | not calculated | - | 38 dB NE, from further away | 33 dB SW, from further away | not calculated street side | pass |", "Seed 20261225. 1 addresses, 0 fail. The 0 random ones: ."]);
+  assert.deepEqual(said, ["| Weserstraße 50, 10243 Mitte | not calculated | - | 38 dB NE, from further away | 33 dB SW, from further away | not calculated North-east wall | pass |", "Seed 20261225. 1 addresses, 0 fail. The 0 random ones: ."]);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).map((seen) => seen.wrong), [[]]);
 });

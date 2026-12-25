@@ -173,6 +173,21 @@ export function wrongWalls({ cards, sides, dots, caption, bars, house = { map: t
   return found;
 }
 
+/**
+ * Where a tile calls a wall otherwise than the panel's cards do, as [place, what is wrong]. tiles: [[place, its words]].
+ * Where the cards go by compass word, no tile says street or yard (D-019).
+ */
+export function wrongNames(cards, tiles) {
+  if (!cards) return [];
+  const names = [cards.street.name, cards.yard.name], compass = !/^(?:Street|Yard) /.test(cards.street.name);
+  return tiles.flatMap(([where, text]) => [
+    ...(text.match(/\b[A-Z][a-z]+(?:-[a-z]+)? wall\b/g) ?? []).filter((name) => !names.includes(name)).map((name) => [where, "another name for the wall than in the panel: " + name]),
+    ...(compass && /\b(?:street|yard)\b/i.test(text) ? [[where, "says street or yard where the panel names the walls by compass"]] : []),
+    // Without the street's figure the night tile is about the wall in front, and says which one that is.
+    ...(/^not (?:calculated|checked)\b/.test(text) && !text.includes(cards.street.name) ? [[where, "does not name the wall in front as the panel does"]] : []),
+  ]);
+}
+
 /** Opens one address in the running page and collects all it says about the night and the sun, to the visitor and to agents. */
 export function collect(address, { fetch, near, limit = 60_000 }) {
   hook();
@@ -372,6 +387,8 @@ export function broken(seen) {
   }
   for (const label of seen.labels) if (!flat.panel.includes(label.split(":")[0])) fail("3D", "another name for the wall than in the panel: " + label);
   found.push(...wrongWalls(seen.walls));
+  const tiles = [["tile", flat.tile], ["sun tile", flat.sunTile], ...Object.entries(seen.chosen).map(([side, s]) => ["tile, wall " + side, s.tile])];
+  found.push(...wrongNames(flat.cards, tiles.map(([where, text]) => [where, plain(text)])));
   const again = middles(seen);
   if (again) for (const side of ["street", "yard"]) if ((value[side]?.db ?? null) !== again[side]) fail("figures", side + " is " + value[side]?.db + ", worked out again " + again[side]);
 
