@@ -338,6 +338,18 @@ test("the open card for two companies shows both names, each above its sentence"
   assert.deepEqual(dialog.all("p").map((p) => p.textContent).slice(0, 4), ["A Homes", cards[0].sentence, "B Homes", cards[1].sentence]);
 });
 
+// D-014
+test("a question about a sample that was set aside asks with its own flat number", LIMIT, async (t) => {
+  const page = await visit(t);
+  running.update(addText(running.get(), "Anbieter: Lindenhof Homes, Wohnung WS-201\nTurmstraße 21, 10559 Berlin\nKaltmiete: 700 €\n60 m²"));
+  assert.ok(flat("kreuzberg").aside, "the sample is set aside");
+  const { result, dialog, press } = await page.start("ask_owner", { flat: "kreuzberg", fact: "pets" });
+  assert.match(said(dialog), /Flat WS-101: Are pets allowed[?]/);
+  press("Send it");
+  await within(result);
+  assert.deepEqual(page.calls.map((c) => c.refs), [["WS-101"]]);
+});
+
 // ---- the guide ----
 test("the guide asks after the visitor agrees, says a warning first and offers the question for an unknown wish", () => {
   const network = JSON.parse(readFileSync(new URL("../flatwing.network.json", import.meta.url), "utf8"));
