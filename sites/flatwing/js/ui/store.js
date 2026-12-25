@@ -290,8 +290,9 @@ export function found(state, flatId, matches) {
   if (!flat) return state; // removed while the register was answering
   // The visitor still waits for this flat: now there is something to show, so it opens.
   const view = state.waiting === flatId ? { at: flatId, panel: null, waiting: null } : {};
-  // A typed district narrows the houses to those in it.
-  const fit = flat.district ? matches.filter((m) => m.district === flat.district) : [];
+  // A typed district narrows the houses to those in it. It may name the locality or the borough; the locality wins.
+  const local = flat.district ? matches.filter((m) => m.district === flat.district) : [];
+  const fit = local.length || !flat.district ? local : matches.filter((m) => m.borough === flat.district);
   if (flat.district && matches.length === 1 && !fit.length) return otherDistrict(state, flat, matches[0]);
   const houses = fit.length ? fit : matches;
   // The note stands on the flat that opens now, never on a screen the visitor went to.

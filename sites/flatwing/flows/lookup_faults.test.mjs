@@ -8,16 +8,16 @@ import { typedForm } from "../js/read_input.js";
 import { startView } from "../js/ui/views/start.js";
 
 const LIMIT = { timeout: 5000 };
-const house = (str_name, hnr, plz, ort_name) => ({ geometry: { type: "Point", coordinates: [393000, 5819000] }, properties: { adressid: `${str_name} ${hnr} ${plz}`, str_name, hnr, plz, ort_name, plr_nr: "02100101" } });
+const house = (str_name, hnr, plz, ort_name, bez_name) => ({ geometry: { type: "Point", coordinates: [393000, 5819000] }, properties: { adressid: `${str_name} ${hnr} ${plz}`, str_name, hnr, plz, ort_name, bez_name, plr_nr: "02100101" } });
 const HOUSES = [
-  house("Karl-Marx-Allee", 90, "10243", "Friedrichshain"),
-  house("Oranienstraße", 25, "10999", "Kreuzberg"),
-  house("Oranienstraße", 12, "10999", "Kreuzberg"),
-  house("Berliner Straße", 10, "13127", "Französisch Buchholz"),
-  house("Berliner Straße", 10, "14169", "Zehlendorf"),
-  house("Berliner Straße", 10, "13507", "Tegel"),
-  house("Berliner Straße", 10, "13467", "Hermsdorf"),
-  house("Berliner Straße", 10, "13187", "Pankow"),
+  house("Karl-Marx-Allee", 90, "10243", "Friedrichshain", "Friedrichshain-Kreuzberg"),
+  house("Oranienstraße", 25, "10999", "Kreuzberg", "Friedrichshain-Kreuzberg"),
+  house("Oranienstraße", 12, "10999", "Kreuzberg", "Friedrichshain-Kreuzberg"),
+  house("Berliner Straße", 10, "13127", "Französisch Buchholz", "Pankow"),
+  house("Berliner Straße", 10, "14169", "Zehlendorf", "Steglitz-Zehlendorf"),
+  house("Berliner Straße", 10, "13507", "Tegel", "Reinickendorf"),
+  house("Berliner Straße", 10, "13467", "Hermsdorf", "Reinickendorf"),
+  house("Berliner Straße", 10, "13187", "Pankow", "Pankow"),
 ];
 const register = async (url) => {
   const filter = new URL(url).searchParams.get("cql_filter");

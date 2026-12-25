@@ -143,7 +143,7 @@ const PLAIN_NAME = /^[\p{L}\p{N}\s.\-–]+$/u; // anything else is asked only as
 
 const describe = ({ properties: p, geometry }) => ({
   id: p.adressid, label: `${p.str_name} ${p.hnr}${p.hnr_zusatz || ""}, ${p.plz} ${p.ort_name}`,
-  district: p.ort_name, area: p.plr_nr.slice(0, 6), at: geometry.coordinates,
+  district: p.ort_name, borough: p.bez_name, area: p.plr_nr.slice(0, 6), at: geometry.coordinates,
 });
 
 /** The addresses in the city's register that match. Two or more means the page must ask which one. */
