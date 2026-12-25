@@ -8,7 +8,7 @@ let audio = null; // { context, gains: { street, yard } }, built on the first pr
 /** The choices for a wall, as [id, name for the button]. */
 export const WINDOW_CHOICES = [["outside", "Outside"], ["tilted", "Window tilted"], ["closed", "Window closed"]];
 /** Stands beside the sound buttons. */
-export const VOLUME_NOTE = "How loud it really is depends on the volume of your device.";
+export const VOLUME_NOTE = "How loud it really sounds depends on the volume of your device.";
 
 const SECONDS = 9;
 // The street's rumble is 2.1 between the cars and 9.1 beside one. This is its average power, so that one figure is as loud on both sides.

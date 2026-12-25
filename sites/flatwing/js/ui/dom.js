@@ -3,12 +3,14 @@ import { markQuestionBox } from "../../agents/marks.js";
 import { connect } from "../../agents/page_link.js";
 import { askAll } from "../ask_all.js";
 import * as berlin from "../berlin.js";
+import { nightHints } from "../night_hints.js";
 import { climb, NEEDS_CONNECTION } from "../ladder.js";
 import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { hardSign } from "./store.js";
+import { noiseFor, sidesOf } from "./noise.js";
+import { hardSign, setFloor, setWall } from "./store.js";
 import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -20,7 +22,8 @@ import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView } from "./views/start.js";
-import { createBridge } from "./world_bridge.js";import { playWall, stopSound } from "./sound.js";
+import { createBridge } from "./world_bridge.js";
+import { hearWall, stopSound } from "./sound.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
@@ -62,7 +65,7 @@ const city = {
   facts: (a, house = figure(floorsAt(a.at), REGISTER)) => ({
     house,
     ring: figure(house.then(async (read) => (await import("../world/near.js")).ringFigure(read)), REGISTER), // for the sun (js/sun.js)
-    noise: figure(berlin.nightNoise(a.at, get), "Berlin noise map 2022, calculated for each wall", "2022"),
+    noise: figure(noiseFor(a, get), "Berlin noise map 2022, calculated for each wall", "2022"),
     kitas: figure(berlin.kitas(a.at, get), "Berlin Kita register"),
     school: figure(berlin.primarySchool(a.at, get), "Berlin school catchment 2026/27", "2026/27"),
     commute: figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
@@ -544,14 +547,35 @@ function refocus({ action, id, field }) {
   (onSheet(same) ?? onSheet('[aria-current="true"]'))?.focus();
 }
 
-// The wall that is heard (sound.js). A redraw makes new buttons, so the pressed one is marked again.
-let heard = null;
+// The wall that is heard (sound.js), and where the visitor listens from. A redraw makes new buttons, so the pressed ones
+// are marked again.
+let heard = null, through = "outside";
 function markHeard() {
   for (const button of $("pages").querySelectorAll?.('[data-action="listen"]') ?? []) button.setAttribute("aria-pressed", String(button.dataset.id === heard));
+  for (const button of $("pages").querySelectorAll?.('[data-action="through"]') ?? []) button.setAttribute("aria-pressed", String(button.dataset.id === through));
 }
-function listen(side, db) {
-  if (heard !== side && playWall(side, db)) world.hear((heard = side));
-  else hush();
+/** The night figure of the open flat by wall, as hearWall() takes it. */
+function wallsHeard() {
+  const flat = openFlat(), night = flat?.info?.night;
+  const value = flat?.sample ? night && { quiet: night[0], loud: night[1] } : flat?.city?.noise?.value;
+  return value && sidesOf(value, flat.sample);
+}
+function listen(side) {
+  if (heard === side) hush();
+  else {
+    const { ok, reason } = hearWall(side, wallsHeard(), through);
+    if (ok) world.hear((heard = side));
+    else {
+      hush();
+      say(reason);
+    }
+  }
+  markHeard();
+}
+/** Outside, or in the room with the window tilted or closed. What is heard goes on from there. */
+function listenFrom(window) {
+  through = window;
+  if (heard) hearWall(heard, wallsHeard(), through);
   markHeard();
 }
 function hush() {
@@ -646,6 +670,7 @@ function render() {
   if (!in3D(flat) && !(city && same)) drawNames([]);
   tellSheet();
   world.update(withSamplePlans(state)); // last: it puts the colour of the sky back into theme-color
+  turnToWall(flat);
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
   if (host) planStep.show(host, flat);
   if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(); // in the plan step, the answers or the box, which stay
@@ -659,6 +684,17 @@ function render() {
   }
   clearTabs();
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
+}
+
+// The wall the visitor chose stands in the picture while the night panel is open, also when the panel is opened again.
+let turned = "";
+function turnToWall(flat) {
+  const wall = state.panel === "night" && in3D(flat) ? flat.fix?.wall ?? null : undefined;
+  const now = wall === undefined ? "" : `${flat.id}/${wall}`;
+  if (now === turned) return;
+  const chosen = turned.startsWith(`${flat?.id}/`) || wall; // a panel that opens without a choice shows the whole house by itself
+  turned = now;
+  if (now && chosen) world.showWall(wall);
 }
 
 const first = (of) => ranking(of).find((r) => !r.out && !hardSign(of.flats.find((f) => f.id === r.id)))?.id;
@@ -724,11 +760,14 @@ const update = (next) => {
   render();
   // A new first place is said in the live region (BH-022).
   const winner = newFirst(was);
-  const text = state.notice || (winner ? `${winner.name} is now your first choice` : "");
+  // D-018: a flat without a night figure that counts gets no praise while quiet nights matter.
+  const unknown = winner && ranking(state).find((r) => r.id === winner.id).noNight;
+  const text = state.notice || (winner ? `${winner.name} is now ${unknown ? "first. Quiet nights could not be compared." : "your first choice"}` : "");
   // A notice alone stands on the page itself: the pill opens for a new first place, and closes when there is no text.
   if (winner || !text) say(text);
   else $("isle").textContent = text;
   askTheCity();
+  askHints();
   offerForget();
 };
 
@@ -748,6 +787,18 @@ function askTheCity() {
     if (flat.looking && !flat.matches && !asking.has(flat.id)) lookUp(flat);
     else if (flat.address && !flat.city) askFacts(flat);
   }
+}
+
+// What is worth a look at night (night_hints.js), asked once for a flat, when its night panel is open and its house is read.
+const hinted = new Set();
+async function askHints() {
+  const flat = openFlat();
+  if (state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
+  hinted.add(flat.id);
+  const { at, label } = flat.address;
+  const { hints } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch(() => ({ hints: [] }));
+  const now = state.flats.find((f) => f.id === flat.id);
+  if (now && hints.length) keepTyping(learned(state, flat.id, { hints }, now.asking));
 }
 
 // What the box held when the flat that is waited for was sent.
@@ -1370,7 +1421,10 @@ function clicked(event) {
   else if (action === "ask") openLadder(id);
   else if (action === "add-listing") askForListing();
   else if (action === "shut") update(openPanel(state, null));
-  else if (action === "listen") listen(id, Number(button.dataset.db));
+  else if (action === "listen") listen(id);
+  else if (action === "through") listenFrom(id);
+  else if (action === "wall") update(setWall(state, state.at, id));
+  else if (action === "floor") update(setFloor(state, state.at, Number(id)));
   else if (action === "send") send();
   else if (action === "decline") update(onCard(state, { declined: true, said: "Nothing was sent." }));
   else if (action === "register") askGuide();

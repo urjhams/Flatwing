@@ -53,10 +53,12 @@ test("the night tile gives both figures and one label under them", () => {
 test("the noise panel is two sound cards, one for each wall, and names the bedroom only when known", () => {
   const html = panel("night");
   const cards = [...html.matchAll(/<div class="wall( on)?">(.*?)<\/div>/g)].map((m) => [Boolean(m[1]), words(m[2])]);
-  assert.deepEqual(cards, [[false, "Yard wall 39 dB at night"], [false, "Street wall 60 dB at night"]]);
+  // changed by the plan of 2026-12-25, parts N and S (D-020): the figure says that it is outside the wall
+  assert.deepEqual(cards, [[false, "Yard wall 39 dB outside the wall"], [false, "Street wall 60 dB outside the wall"]]);
   const state = openPanel(flat(), "night");
-  state.flats.find((f) => f.id === "kreuzberg").facts.night_db = { value: 39 };
-  assert.match(flatView(state), /<div class="wall on">.*?39.*?bedroom/);
+  // changed by the plan of 2026-12-25, parts N and S (D-019): the bedroom is marked by its side, not by an equal figure
+  Object.assign(state.flats.find((f) => f.id === "kreuzberg"), { got: { side: { value: "yard" } } });
+  assert.match(flatView(state), /<div class="wall on">.*?bedroom.*?39/);
   assert.equal(flatView(state).match(/class="wall on"/g).length, 1);
 });
 

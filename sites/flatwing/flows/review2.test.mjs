@@ -2,6 +2,7 @@
 // network. Every city figure here is a sample made up for the test.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { bySide } from "../tests/noise_sun.mjs";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import * as store from "../js/ui/store.js";
@@ -32,7 +33,7 @@ const reply = (state, id, fact, text) => store.replied(state, id, fact, read_rep
 const site = (state, id, fact, value) => store.siteSaid(state, id, fact, { answer: { value, source: "site", by: "Lindenhof Homes", date: DAY } });
 const unknown = (state, id, fact) => store.siteSaid(state, id, fact, { company: { name: "Lindenhof Homes", onList: true, knows: false, date: DAY } });
 const house = (label) => ({ id: label, label, at: [389000, 5820000], lonLat: [13.34, 52.52], area: "011001" });
-const NOISE = (quiet = 40, loud = 65) => ({ noise: { value: { quiet, loud }, source: "Sample noise map", date: "2022" } });
+const NOISE = (quiet = 40, loud = 65) => ({ noise: { value: bySide(quiet, loud), source: "Sample noise map", date: "2022" } });
 /** A pasted listing whose address the register knows. */
 function add(state, text) {
   const next = store.addText(state, text);

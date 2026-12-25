@@ -12,6 +12,7 @@
 // the figures of SPEC section 6. Every other number in the stand-ins is a sample made up for this test.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { bySide } from "../tests/noise_sun.mjs";
 import { readFileSync } from "node:fs";
 import { createState, addText, found, open, answer, dismiss } from "../js/ui/store.js";
 import { settle } from "../js/settle.js";
@@ -70,7 +71,7 @@ const years = (row) => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [
 const area = { "Straßenraub, Handtaschen-raub": 464, "Wohnraumeinbruch": 237, "Fahrraddiebstahl": 1149, "Körper-verletzungen -insgesamt-": 1301, "Rauschgift-delikte": 1302, "Brandstiftung": 41, "Sach-beschädigung -insgesamt-": 1303, "Diebstahl an/aus Kfz": 1304, "Diebstahl von Kraftwagen": 141 };
 const berlin = { "Straßenraub, Handtaschen-raub": 74, "Wohnraumeinbruch": 272, "Fahrraddiebstahl": 580, "Körper-verletzungen -insgesamt-": 601, "Rauschgift-delikte": 602, "Brandstiftung": 21, "Sach-beschädigung -insgesamt-": 603, "Diebstahl an/aus Kfz": 604, "Diebstahl von Kraftwagen": 61 };
 const CITY = () => ({
-  noise: fig({ quiet: 41, loud: 57, points: 12 }, "Sample noise map of the city", "2022"),
+  noise: fig(bySide(41, 57), "Sample noise map of the city", "2022"),
   kitas: fig(7, "Sample Kita register", "2026-12-01"),
   school: fig({ name: "Sample Primary School", metres: 433 }, "Sample school catchments", "2026/27"),
   commute: fig({ minutes: 17, lines: ["U9"] }, "Sample VBB timetable", "2027-01-12"),
