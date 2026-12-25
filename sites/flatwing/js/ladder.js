@@ -10,6 +10,9 @@ export const NEEDS_CONNECTION = "Asking needs a connection. Nothing was sent.";
 /** What the page says about a company that a listing names and data/directory.json does not. */
 export const NOT_LISTED = "This company is not on our checked list, so Flatwing does not ask it.";
 
+/** What the page says when data/directory.json could not be read: then nobody is known to be on the list or off it. */
+export const NOT_LOADED = "The list of checked sites could not be loaded, so nothing was asked.";
+
 export const LABELS = {
   site: "from the company's own site",
   card: "by the person who runs this listing",
@@ -107,7 +110,8 @@ function heard(field, value) {
 }
 
 /** One answer with its owner and date, or what is left to do. Never throws because of a partner. */
-export async function climb(flat, fact, { owners: lines = [], listing = "", open = {}, published = {}, consent = false, ask, limit = 10_000, today = new Date().toISOString().slice(0, 10) } = {}) {
+export async function climb(flat, fact, { owners: given = [], listing = "", open = {}, published = {}, consent = false, ask, limit = 10_000, today = new Date().toISOString().slice(0, 10) } = {}) {
+  const lines = given ?? []; // null: the list was not read
   const owners = lines.filter((o) => (o.kind ?? "landlord") === "landlord"); // the directory also lists sites that let no flat
   const text = thisPart(listing); // a company or a link under "other listings" is not about this flat
   const hosts = [...text.replace(SLIP, ". ").matchAll(HOSTS)].map((m) => (m[1] ?? m[2] ?? m[3]).toLowerCase().replace(/\.+$/, ""));
@@ -117,7 +121,7 @@ export async function climb(flat, fact, { owners: lines = [], listing = "", open
     owners.find((o) => provides(text, o.name)) ??
     (PRIVATE.test(text) ? undefined : owners.find((o) => names(text, o.name) || hosts.some((h) => on(h, o))));
   const stranger = hosts.find((h) => !lines.some((o) => on(h, o)));
-  const unlisted = owner || PRIVATE.test(text) ? undefined : providerNamed(text);
+  const unlisted = !given || owner || PRIVATE.test(text) ? undefined : providerNamed(text);
 
   const result = {
     steps: ["lookup"],
@@ -127,7 +131,7 @@ export async function climb(flat, fact, { owners: lines = [], listing = "", open
     unchecked: stranger ? { domain: stranger, label: LABELS.unchecked } : unlisted ? { name: unlisted } : null,
   };
   // Only this says "not on our checked list" (NOT_LISTED). No consent card can also mean an answer is in, or no flat number.
-  if (result.unchecked && !owner) result.unlisted = true;
+  if (given && result.unchecked && !owner) result.unlisted = true;
 
   // What settle() stored counts if it settled its question. About a fact with no question it counts if a site or a
   // card said it, or if it came by message and is clear.
@@ -142,6 +146,7 @@ export async function climb(flat, fact, { owners: lines = [], listing = "", open
   else if (read?.value != null) result.answer = labelled(read);
   else if (data?.value != null) result.answer = { value: data.value, source: "open", by: data.source, date: data.date };
   else if (shown?.value != null) result.answer = labelled({ value: shown.value, source: "site", by: owner.name, date: shown.date, note: `${owner.name} says this on its site, not about this flat number.` });
+  if (!given && !result.answer && UNIT[fact]) result.unloaded = true; // NOT_LOADED
   if (result.answer || !owner?.agent || !UNIT[fact] || !flat.ref) return result;
 
   const [field, question] = UNIT[fact];
