@@ -1,6 +1,6 @@
 #!/bin/sh
 # Stage one site into a clean folder and deploy it to its Cloudflare Pages project.
-#   scripts/deploy/site.sh flatwing|lindenhof|spree-heat|answers [--stage-only]
+#   scripts/deploy/site.sh flatwing|lindenhof|spree-heat|answers|landlords-desk [--stage-only]
 # Needs Node.js 22, the challenge kit next to this repository (or KIT=<path>) and a wrangler login
 # (WRANGLER=<path> if it is not the copy under spike/). HANDOFF.md has the rest.
 set -eu
@@ -9,8 +9,8 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 kit=${KIT:-$root/../agentic-web}
 wrangler=${WRANGLER:-$root/spike/answers-site/node_modules/.bin/wrangler}
 case $site in
-  flatwing|lindenhof|spree-heat|answers) out=$(mktemp -d "${TMPDIR:-/tmp}/deploy-$site.XXXXXX") ;;
-  *) echo "usage: $0 flatwing|lindenhof|spree-heat|answers [--stage-only]" >&2; exit 2 ;;
+  flatwing|lindenhof|spree-heat|answers|landlords-desk) out=$(mktemp -d "${TMPDIR:-/tmp}/deploy-$site.XXXXXX") ;;
+  *) echo "usage: $0 flatwing|lindenhof|spree-heat|answers|landlords-desk [--stage-only]" >&2; exit 2 ;;
 esac
 case $site in
   flatwing)
@@ -20,11 +20,11 @@ case $site in
       --exclude 'package*.json' --exclude 'copy-*.mjs' --exclude .gitignore \
       --exclude js/world/tests --exclude data/tests ./ "$out/"
     node scripts/check_deploy.mjs "$out" ;;
-  lindenhof|spree-heat)
+  lindenhof|spree-heat|landlords-desk)
     cd "$root/sites/$site"
     node copy-runtime.mjs "$kit"
     rsync -a --exclude node_modules --exclude tests --exclude 'package*.json' \
-      --exclude 'copy-*.mjs' --exclude .gitignore ./ "$out/" ;;
+      --exclude 'copy-*.mjs' --exclude .gitignore --exclude README.md ./ "$out/" ;;
   answers)
     # wrangler.jsonc names the folder (public), the functions and the database, so deploy from the site folder.
     cd "$root/sites/answers"

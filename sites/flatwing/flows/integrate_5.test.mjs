@@ -5,9 +5,15 @@
 //   js/ui/views/rent.js        the listing's year has its source line, as every other answer
 //   js/ui/views/{html,after}.js  "Part of this answer ..." is the page's own sentence, not the other site's
 //   js/ui/remember.js, js/keep.js  forgetting reaches what the tour put aside, and "who said it" comes back after a reload
+//   scripts/deploy/site.sh     the landlords desk can be staged and deployed as the other sites are
 // The city, the sites and the document are stand-ins: no browser, no network, no model.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { directory } from "../js/directory.js";
 import { FORGET, read, write } from "../js/keep.js";
 import { LABELS } from "../js/ladder.js";
@@ -129,4 +135,21 @@ test("every answer says after a reload who gave it, word for word as before", LI
   const entry = read(write({ ...createState(), flats: [flat], next: 2, at: "added-1", tour: { flats: [flat] }, asked: ["z"] }, { remember: date, today: date }));
   for (const [fact, got] of Object.entries(said)) assert.equal(saidLine(entry.flats[0].got[fact]), saidLine(got), fact);
   assert.deepEqual(["rent_news", "answer"].filter((name) => name in entry.flats[0]).concat(["tour", "asked"].filter((name) => name in entry)), [], "nothing without a shape is kept");
+});
+
+// ---- the landlords desk in the deploy script ----
+test("the deploy script stages the landlords desk with its data and the kit's runtime, without tests, tools or its README", { timeout: 20_000 }, (t) => {
+  // In a copy, with a stand-in for the kit: the script writes the runtime beside the site.
+  const repo = fileURLToPath(new URL("../../../", import.meta.url)), copy = mkdtempSync(join(tmpdir(), "desk-"));
+  t.after(() => rmSync(copy, { recursive: true, force: true }));
+  for (const path of ["scripts/deploy/site.sh", "sites/landlords-desk"]) cpSync(join(repo, path), join(copy, path), { recursive: true });
+  rmSync(join(copy, "sites/landlords-desk/runtime"), { recursive: true, force: true }); // left there by a local run
+  mkdirSync(join(copy, "kit/skills/agentify-website/runtime"), { recursive: true });
+  writeFileSync(join(copy, "kit/skills/agentify-website/runtime/index.js"), "");
+  const run = spawnSync("sh", [join(copy, "scripts/deploy/site.sh"), "landlords-desk", "--stage-only"], { encoding: "utf8", timeout: 15_000, env: { ...process.env, TMPDIR: copy, KIT: join(copy, "kit") } });
+  assert.equal(run.status, 0, run.stderr);
+  const files = readdirSync(run.stdout.trim().split("\n").at(-1));
+  for (const name of ["index.html", "agent-manifest.json", "_headers", "bridge", "data", "runtime", ".well-known"]) assert.ok(files.includes(name), name);
+  for (const name of ["tests", "package.json", "copy-runtime.mjs", "README.md", ".gitignore"]) assert.ok(!files.includes(name), name);
+  assert.match(readFileSync(join(repo, "scripts/deploy/site.sh"), "utf8"), /pages deploy "\$out" --project-name "\$site"/, "the project has the name of the site");
 });
