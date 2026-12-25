@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { commute, findAddress } from "../js/berlin.js";
-import { addText, createState, found } from "../js/ui/store.js";
+import { addText, createState, found, open } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5000 };
 const house = (str_name, hnr, plz, ort_name, bez_name) => ({ geometry: { type: "Point", coordinates: [393000, 5819000] }, properties: { adressid: `${str_name} ${hnr} ${plz}`, str_name, hnr, plz, ort_name, bez_name, plr_nr: "02100101" } });
@@ -93,4 +93,32 @@ test("a stop on the way without a place or a time is left out and the trip stays
 test("a ride is timed by when its first stop is left and when every later stop is reached", LIMIT, async () => {
   const f = await trip(rides());
   assert.deepEqual(f.places.legs.map(([, , stops]) => stops.map(([, minute]) => minute)), [[0, 1, 3], [5, 6, 9]]);
+});
+
+// BH-017
+test("a district in a pasted listing is not held against the register", LIMIT, async () => {
+  const state = await typed("Karl-Marx-Allee 90, 10243 Neukölln, Kaltmiete 700 EUR");
+  assert.equal(added(state).address?.label, "Karl-Marx-Allee 90, 10243 Friedrichshain");
+});
+
+// BH-017
+test("a listed line that ends in a number over 999 keeps its flat", LIMIT, () => {
+  const state = addText(createState(), "Kaltmiete 700 €, Oranienstraße 1995");
+  assert.equal(added(state)?.rent, 700);
+});
+
+// BH-017
+test("with two districts typed neither is compared, and the one house opens", LIMIT, async () => {
+  const state = await typed("Karl-Marx-Allee 90, Neukölln, Spandau");
+  assert.equal(added(state)?.address.label, "Karl-Marx-Allee 90, 10243 Friedrichshain");
+});
+
+// BH-017
+test("what was left out of a typed line is not said on a screen the visitor moved to meanwhile", LIMIT, async () => {
+  const asked = addText(createState(), "Karl-Marx-Allee 90 Hinterhaus");
+  const away = open(asked, asked.flats.find((f) => f.sample).id);
+  const state = await answer(away);
+  assert.equal(state.at, away.at);
+  assert.equal(state.notice, away.notice);
+  assert.match((await answer(asked)).notice, /I left out "Hinterhaus"/, "who stayed is told");
 });
