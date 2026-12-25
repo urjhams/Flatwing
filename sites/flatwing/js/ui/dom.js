@@ -790,15 +790,22 @@ function askTheCity() {
 }
 
 // What is worth a look at night (night_hints.js), asked once for a flat, when its night panel is open and its house is read.
-const hinted = new Set();
+// What could not be read is asked for again when the panel opens the next time.
+const hinted = new Set(), unread = new Set();
 async function askHints() {
   const flat = openFlat();
+  for (const id of unread) {
+    if (state.panel === "night" && flat?.id === id) continue; // still open: no second try by itself
+    unread.delete(id);
+    hinted.delete(id);
+  }
   if (state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
   hinted.add(flat.id);
   const { at, label } = flat.address;
-  const { hints } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch(() => ({ hints: [] }));
+  const { hints, reason } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch((error) => ({ hints: [], reason: error.message }));
+  if (reason) unread.add(flat.id);
   const now = state.flats.find((f) => f.id === flat.id);
-  if (now && hints.length) keepTyping(learned(state, flat.id, { hints }, now.asking));
+  if (now && (hints.length || reason || now.city?.hintsUnread)) keepTyping(learned(state, flat.id, { hints, hintsUnread: Boolean(reason) }, now.asking));
 }
 
 // What the box held when the flat that is waited for was sent.

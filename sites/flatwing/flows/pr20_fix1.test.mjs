@@ -238,6 +238,23 @@ async function visit(t, name) {
   return { add, press, sounds, hints, from: () => through.find((b) => b.pressed === "true")?.dataset.id, said: () => words(get("pages").innerHTML) };
 }
 
+// This test comes first: the page keeps the file of the hints once it was read.
+// BH-024
+test("night hints that could not be read say so in one line, and are asked for again when the panel opens again", LIMIT, async (t) => {
+  const page = await visit(t, "karl_marx_allee_90"), LINE = "The night hints could not be read just now.";
+  page.hints.down = true;
+  await page.press("panel", "night");
+  assert.equal(page.said().split(LINE).length, 2, "the line stands once");
+  assert.equal(page.hints.asked, 1, "and no second try while the panel stays open");
+  page.hints.down = false;
+  await page.press("panel", "sun"); await page.press("panel", "night");
+  assert.equal(page.hints.asked, 2);
+  assert.ok(!page.said().includes(LINE));
+  assert.match(page.said(), /Worth a look at night 1 bar or pub within 100 m/);
+  await page.press("panel", "sun"); await page.press("panel", "night");
+  assert.equal(page.hints.asked, 2, "what was read is not asked for again");
+});
+
 // BH-001
 test("Start over ends the sound and listens from outside again", LIMIT, async (t) => {
   const page = await visit(t, "karl_marx_allee_90");
