@@ -368,7 +368,7 @@ function switchSky() {
   if (!night || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
   answers.shut();
   update(openPanel(state, "night"));
-  reveal(".pan", { block: "nearest" });
+  showOpened();
 }
 
 // Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
@@ -567,11 +567,14 @@ function paintSky() {
   if (picture !== painted || !sky.innerHTML) sky.innerHTML = painted = picture; // the same map stays: the 3D begins where it looks
 }
 
+const STILL = { preventScroll: true };
+const controlOf = (action, id) => `[data-action="${action}"]${id ? `[data-id=${JSON.stringify(id)}]` : ""}`;
 // A redraw takes the pressed button with it: the keyboard goes to its successor, not to the top of the page.
 function refocus({ action, id, field }) {
-  const same = field ? `[data-field="${field}"]` : `[data-action="${action}"]${id ? `[data-id=${JSON.stringify(id)}]` : ""}`;
-  if (state.at === null) return ($("land").querySelector?.(same) ?? $("q")).focus();
-  (onSheet(same) ?? onSheet('[aria-current="true"]'))?.focus();
+  const same = field ? `[data-field="${field}"]` : controlOf(action, id);
+  // Without a scroll: where the page stands is decided by what was pressed (showOpened), or it stays.
+  if (state.at === null) return ($("land").querySelector?.(same) ?? $("q")).focus(STILL);
+  (onSheet(same) ?? onSheet('[aria-current="true"]'))?.focus(STILL);
 }
 
 // The wall that is heard (sound.js), and where the visitor listens from. A redraw makes new buttons, so the pressed ones
@@ -705,11 +708,11 @@ function render() {
   turnToWall(flat);
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
   if (host) planStep.show(host, flat);
-  if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(); // in the plan step, the answers or the box, which stay
-  else if (held?.id === "ai-key") $("ai-key")?.focus();
+  if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(STILL); // in the plan step, the answers or the box, which stay
+  else if (held?.id === "ai-key") $("ai-key")?.focus(STILL);
   else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
-  else if (held?.id === "all") $("all")?.focus();
-  else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus();
+  else if (held?.id === "all") $("all")?.focus(STILL);
+  else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus(STILL);
   suggest.redrawn();
   if (flat) {
     reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
@@ -765,6 +768,42 @@ function liftTabs() {
 // What is looked for on the sheet: in the strip's row, else in the page.
 const onSheet = (selector) => $("strip")?.querySelector?.(selector) ?? $("pages").querySelector?.(selector);
 const reveal = (selector, options) => onSheet(selector)?.scrollIntoView?.(options);
+const OWN_PANEL = ".pan:not(#assistant)"; // the assistant's stands before it, also while it is hidden
+const GAP = 12; // px of air above what was opened
+/** How far a part stands below the top of its scrolling page. Counted from the layout: a panel that still rises is measured where it will rest. */
+function depthOf(part, page) {
+  let depth = 0;
+  for (let one = part; one && one !== page; one = one.offsetParent) depth += one.offsetTop;
+  return depth;
+}
+let brought = 0; // counts what was brought to the top
+/** Bring the first line of a part to the top of what is visible, at once. */
+function rest(part) {
+  brought++;
+  const page = part?.closest?.(".page");
+  if (page?.clientHeight) page.scrollTop = depthOf(part, page) - GAP;
+  else part?.scrollIntoView?.({ block: "nearest" });
+}
+/**
+ * A press that stays on its screen leaves its button where it is on the glass, however much came or went above it. Called
+ * before the press, it gives what to call after it. When Undo takes itself away on All flats, the ranking is what changed.
+ */
+function holding(button, { action, id }) {
+  const from = drawn, times = brought, was = button.closest?.(".page") && button.getBoundingClientRect?.().top;
+  return () => {
+    const page = onSheet(".page");
+    if (!Number.isFinite(was) || !page || from !== drawn || times !== brought) return;
+    const now = onSheet(controlOf(action, id))?.getBoundingClientRect?.().top;
+    if (Number.isFinite(now)) page.scrollTop += now - was;
+    else if (action === "undo" && state.at === "list") rest(onSheet(".flats"));
+  };
+}
+/** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
+function showOpened() {
+  const first = onSheet(".pan");
+  if (first && first === answers.panel && !first.hidden) reveal(".pan", { block: "nearest" });
+  else rest(first === answers.panel ? onSheet(OWN_PANEL) : first);
+}
 const offline = () => globalThis.navigator?.onLine === false;
 // The strip of flat tabs: no half tab shows beside All or beside the plus. A tab that is not clear of the arrow beside
 // either is taken out with visibility, which keeps its place and takes it from the keyboard too. The arrow beside All
@@ -957,7 +996,7 @@ async function openLadder(fact, code) {
   const { notice } = state;
   const next = openAsk(state, { fact, consent, unchecked, unlisted, unloaded, owner, code, said });
   update(code ? { ...next, notice } : next); // a card opened by a paste keeps what the page said about the paste
-  reveal(".pan", { block: "nearest" });
+  showOpened();
 }
 
 /**
@@ -971,7 +1010,6 @@ function resting(selector) {
     if (!answers.hand && top(selector) < top(".page")) reveal(selector, { block: "start" });
   };
 }
-const OWN_PANEL = ".pan:not(#assistant)"; // the assistant's stands before it, also while it is hidden
 
 let sending = false; // one request at a time
 let round = 0; // counts up at Start over: an answer to a question from before it is dropped
@@ -1258,7 +1296,7 @@ function add(text, field) {
   // A reply noted at the open flat changed no listing: its code was dealt with when the listing came.
   const now = opened ? openFlat().text ?? "" : "";
   const code = opened && now !== kept.flats.find((f) => f.id === state.at)?.text && cardCode(now);
-  if (opened && state.panel === "offer") reveal(".pan", { block: "nearest" });
+  if (opened && state.panel === "offer") showOpened();
   if (code || said) openLadder("genuine", code || said);
 }
 
@@ -1305,7 +1343,7 @@ function askThisFlat(fact) {
   if (fact !== "genuine") return openLadder(fact);
   answers.shut();
   update(openFit(state));
-  reveal(".pan", { block: "nearest" });
+  showOpened();
 }
 
 // "Add the listing text" (views/owner.js): the box asks for the listing of this flat while it is open and has none.
@@ -1378,7 +1416,7 @@ function answerHere(question) {
   if (check) {
     answers.shut();
     update(openPanel(open(state, check), panel));
-    return reveal(".pan", { block: "start" }); // its first line at the top, however long it is
+    return showOpened(); // its first line at the top, however long it is
   }
   update(next); // a wish is set as its button sets it, with Undo
   answers.tell(question, html);
@@ -1483,7 +1521,11 @@ document.addEventListener("focusout", (event) => {
   suggest.blur(event.target);
   takeRestored(event);
 });
-document.addEventListener("click", (event) => press(() => clicked(event)));
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-action]"), hold = button && holding(button, button.dataset);
+  press(() => clicked(event));
+  hold?.();
+});
 /** Nothing of the visit goes on: no answer that is on its way, no plan step and no conversation. */
 function leaveAll() {
   round++;
@@ -1602,11 +1644,11 @@ function clicked(event) {
   } else if (action === "panel") {
     answers.shut();
     update(openPanel(state, id));
-    reveal(".pan", { block: "nearest" });
+    showOpened();
   } else if (action === "offer") {
     answers.shut();
     update(openFit(state));
-    reveal(".pan", { block: "nearest" });
+    showOpened();
   }
   else if (action === "ask") openLadder(id);
   else if (action === "add-listing") askForListing();
