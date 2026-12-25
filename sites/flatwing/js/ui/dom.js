@@ -937,14 +937,14 @@ async function sendCode() {
   sending = true;
   update(onCard(state, { sending: "card", said: null }));
   // The page keeps the time limit too (BH-013), as climb() does for a site.
-  let timer, said, answered = fact;
+  let timer, said, trial;
   try {
     const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("no answer in time")), 10_000)));
     const reply = await Promise.race([partners.card({ code, ref: cardNumber(flat) }), late]);
     if (asked === round) {
       const next = cardSaid(state, flat.id, reply, today());
       said = next.said;
-      answered = next.fact ?? fact; // a trial card: its panel shows what it answered
+      trial = next.fact; // a trial card: its panel shows what it answered
       update(next.state);
     }
   } catch {
@@ -953,7 +953,7 @@ async function sendCode() {
   clearTimeout(timer);
   sending = false;
   if (asked !== round) return;
-  if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { code: null, sending: false, said, fact: answered, told: true }));
+  if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { code: null, sending: false, said, ...(trial && { fact: trial, told: true }) }));
   else if (said) say(said);
 }
 

@@ -56,7 +56,7 @@ export function trialForm() {
   return site?.agent ? `${new URL(addressOf(site)).origin}/#trial=${TRIAL_REF}` : null;
 }
 /** The way there. The directory is read at the press (dom.js), so that opening the page asks nobody. */
-const TRIAL = `<button class="trial" data-action="trial"><b>Try it as the owner</b><small>Answer for a sample flat as its owner would, then ask Flatwing and see your answer arrive. One minute.</small></button>`;
+const TRIAL = `<button class="trial" data-action="trial"><b>Try it as the owner</b><small>Answer for a sample flat as its owner would, then ask Flatwing and see your answer arrive. <span>One minute.</span></small></button>`;
 
 export function startView(state) {
   const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)} cold</small><em>Sample</em></button>`).join("");

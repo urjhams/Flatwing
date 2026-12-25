@@ -228,6 +228,7 @@ test("the whole way: the form, #card, the consent card, the answer with its labe
   assert.deepEqual(page.seen.asked, [{ site: "https://answers-8o0.pages.dev", name: "check_unit", args: { code: CODE, ref: "WS-103" } }]);
   assert.ok(page.shown().includes("Marzahn: the heating does not work, cats allowed, says a trial card. It is now last."), page.shown());
   assert.ok(page.shown().includes(`Heating: no ${TRIAL}, 25 Dec`), "the panel shows the answer with its label, once");
+  assert.match(page.html(), /<details><summary class="lnk">A code from the chat/, "the field for a code stays folded");
   assert.equal(page.order().at(-1), "marzahn");
   const { got } = page.flat("marzahn");
   for (const fact of ["heating", "pets"]) assert.deepEqual([got[fact].source, got[fact].label, got[fact].by], ["trial", TRIAL, TRIAL]);

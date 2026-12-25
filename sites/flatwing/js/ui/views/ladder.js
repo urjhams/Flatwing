@@ -45,11 +45,11 @@ const fold = (title, open, body) => `<details${open ? " open" : ""}><summary cla
 const noWebsite = (site = answerSite()) => (site?.page ? `<p class="src">An owner without a website can <a href="${esc(new URL(site.page).origin)}" target="_blank" rel="noopener">make an answer card</a>.</p>` : "");
 
 /** A card belongs to a listing number, so only a flat that has one can take a code (BH-029). */
-function codeBox(flat, { code, sending, said }) {
+function codeBox(flat, { code, sending, said, told }) {
   if (sending === "card") return `<p role="status">Asking the answers site...</p>`;
   if (code && cardNumber(flat)) return cardConsent(flat, code);
   // What the page says about a code, or a number that was just typed, is followed by the field for it.
-  const open = flat.numberTyped || /\bcode\b|\bcard\b|answers site/i.test(said ?? "");
+  const open = flat.numberTyped || (!told && /\bcode\b|\bcard\b|answers site/i.test(said ?? "")); // told: what a trial card did
   if (!cardNumber(flat)) return fold("A code from the chat? First type the listing number", open || Boolean(code), `${code ? `<p class="say" role="status">The number of the listing is needed for the card ${esc(code)}.</p>` : ""}<input id="adno" autocomplete="off" aria-label="Listing number">
 <button class="big q" data-action="adno">Use this number</button>`) + noWebsite();
   return fold("A code from the chat? (FW-XXXX)", open, `<input id="code" autocomplete="off" autocapitalize="characters" aria-label="A code from the chat? (FW-XXXX)">
