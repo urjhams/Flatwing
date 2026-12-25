@@ -23,7 +23,7 @@ export const registerForm = ({ after = {} }) => `${select("group", "Your citizen
 function answer(reply) {
   // The guide cites one page several times, so the same title and link is listed once.
   const sources = [...new Map(reply.sources.map((s) => [`${s.title} ${s.url}`, s])).values()];
-  const body = reply.applies === false ? `<p>${esc(reply.why_not)}</p>`
+  const body = reply.applies === false ? `<p>${esc(reply.why_not ?? "")}</p>`
     : `<p><b>Deadline:</b> ${esc(reply.deadline.text)}</p><p><b>Documents to bring</b></p><ul>${reply.documents.map(({ en, de }) => `<li>${esc(de ? `${en} (${de})` : en)}</li>`).join("")}</ul>`;
   // Only a web address becomes a link, and its host stands beside the title: both are another site's data.
   const links = sources.map(({ title, url }) => `<li>${/^https?:\/\//i.test(url) && URL.canParse(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}: ${esc(new URL(url).host)}</a>` : esc(title)}</li>`).join("");

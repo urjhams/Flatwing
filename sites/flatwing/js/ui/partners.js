@@ -43,11 +43,10 @@ const register = async ({ step, group, activity }) => {
 /** The other words of the guide's answer are texts too, or they are dropped: an object in a text's place can throw. */
 const guideTexts = ({ why_not, documents, sources, ...reply }) => ({
   ...reply,
-  why_not: textOr(why_not),
-  documents: texts(documents, "en") ? documents.map(({ en, de }) => ({ en, de: textOr(de) })) : [],
-  sources: sources.map(({ title, url }) => ({ title, url: textOr(url) })),
+  ...(typeof why_not === "string" && { why_not }),
+  ...(texts(documents, "en") && { documents: documents.map(({ en, de }) => ({ en, ...(typeof de === "string" && { de }) })) }),
+  sources: sources.map(({ title, url }) => ({ title, url: typeof url === "string" ? url : "" })),
 });
-const textOr = (value) => (typeof value === "string" ? value : "");
 
 // The landlords desk (docs/agent/CONTRACTS.md): only its five answer words count, and only a web address stays a link.
 const DESK_WORDS = ["official", "named_by_company", "another_company", "not_listed", "unreadable"];
