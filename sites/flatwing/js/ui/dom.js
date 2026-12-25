@@ -715,6 +715,7 @@ function render() {
   else if (held?.id === "all") $("all")?.focus(STILL);
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus(STILL);
   suggest.redrawn();
+  if (land && shownBefore !== null) $("land").scrollTop = 0; // back on the start screen: it begins with the name, wherever it was left
   if (flat) {
     reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
   }
@@ -1595,6 +1596,7 @@ const keeping = createKeeping({
     spent = pasted = null;
     sent = lost = ""; // the addresses that "Try again" would send
     update({ ...createState(), next: state.next, keep: { can: state.keep.can, since: null, later: false }, notice });
+    $("land").scrollTop = 0; // also where it was pressed at the foot of the start screen
   },
 });
 // "Show me in 30 seconds" (tour.js): the page plays itself on a state of its own, and the visitor's comes back as it was.

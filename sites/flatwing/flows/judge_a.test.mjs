@@ -132,3 +132,20 @@ test("a card that another agent opens is shown too, but takes no keyboard from s
   assert.equal(sheet.scrollTop, 394);
   assert.deepEqual(focused, []);
 });
+
+test("the start screen begins with its name again after another screen, and after everything was forgotten at its foot", LIMIT, async (t) => {
+  const { press, page } = await laidOut(t), land = page.get("land");
+  await press("open", "kreuzberg");
+  land.scrollTop = 54;
+  await press("home");
+  assert.equal(land.scrollTop, 0);
+  await press("open", "kreuzberg");
+  await press("panel", "night");
+  await press("home");
+  land.scrollTop = 40;
+  await press("keep-forget");
+  assert.equal(land.scrollTop, 40, "a redraw of the start screen itself moves nothing");
+  await press("keep-forget-yes");
+  await new Promise((done) => setTimeout(done, 50));
+  assert.equal(land.scrollTop, 0);
+});

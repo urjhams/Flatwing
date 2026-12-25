@@ -328,6 +328,27 @@ export const SCENES = {
     await page.run(SHOW, "list", null);
     await answer(page, "the open questions", act("keep-check"), act("keep-send"), report);
   },
+  async start(page, report) {
+    const brand = () => { const land = document.querySelector("#land"), { top } = document.querySelector("#land .brand").getBoundingClientRect(); return land.scrollTop <= 1 && top >= 0 ? [] : ["the start screen is scrolled by " + Math.round(land.scrollTop) + " px, its name stands at " + Math.round(top)]; };
+    await page.press('#land [data-action="tour"]', { wait: 6000 });
+    report("the tour > Stop", (await page.run(() => Boolean(window.view.find("#tour-stop")))) ? [] : ["the tour does not play"]);
+    await page.press("#tour-stop", { scroll: null });
+    report("the tour > Stop", await page.run(brand));
+    await page.run(SETUP, null, 50);
+    await page.run(SHOW, "list", null);
+    await sleep(700); // the sheet comes up
+    await page.press(act("keep-forget"));
+    await page.press(act("keep-forget-yes"), { wait: 900 });
+    report("All flats > Forget everything", await page.run(brand));
+    await page.run(SETUP, null, 50);
+    await page.run(SHOW, null, null);
+    await page.press('#land [data-action="keep-forget"]');
+    await page.press('#land [data-action="keep-forget-yes"]', { wait: 900 });
+    report("the start > Forget everything", await page.run(brand));
+    await page.run(SETUP, null, 50);
+    await page.press('[data-action="home"]', { scroll: null, wait: 700 });
+    report("a flat > the start screen", await page.run(brand));
+  },
   async list(page, report) {
     await page.run(SETUP, null, 50);
     await page.run(SHOW, "list", null);
