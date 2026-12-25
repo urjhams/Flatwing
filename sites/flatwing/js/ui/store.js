@@ -263,7 +263,9 @@ const DEMANDED = ["money_before_viewing", "id_before_viewing"];
 // The visitor's own voice ("We can pay ...") is no owner's words, unless the demand is addressed to the reader.
 const OWN_VOICE = oneOf("i|i['’]m|we|we['’]re|ich|wir");
 const TO_READER = /(?<!\p{L})(?:[Pp]lease|[Bb]itte|[Yy]ou|[Yy]our|Sie|Ihr\p{L}*)(?!\p{L})|(?:^|[.!]\s+)(?:[Ss]end|[Tt]ransfer|[Pp]ay|[Ww]ire)(?!\p{L})/u;
-const stated = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line) && (!OWN_VOICE.test(line) || TO_READER.test(line));
+// "We require 500 € before the viewing" is an owner speaking of themselves: the one who says "we" is the one who demands.
+const WE_DEMAND = /(?<!\p{L})(?:we|wir)\s+(?:require|need|expect|demand|charge|request|ask for|verlangen|benötigen|brauchen|erwarten|berechnen)(?!\p{L})(?!\s+to\s+(?:pay|send|transfer))/iu;
+const stated = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line) && (!OWN_VOICE.test(line) || TO_READER.test(line) || WE_DEMAND.test(line));
 const demand = (line) => stated(line) && checkListing({ text: line }).signs.some((s) => DEMANDED.includes(s.check));
 // With a flat open such a line is what its owner wrote, also where the words leave it open and the page asks about it.
 const told = (line) => {

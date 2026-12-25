@@ -301,14 +301,14 @@ const FACT = { type: "string", enum: FACTS };
 const input = (properties = {}) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 
 const ACTIONS = [
-  ["get_comparison", "read", "Read the ranking with each flat's id and reasons, the open questions and the sources.", input(), comparison],
-  ["show_on_map", "read", "Show one property of one flat on the page.",
+  ["get_comparison", "read", "Read the ranking: each flat's id, reasons, open questions, sources.", input(), comparison],
+  ["show_on_map", "read", "Show one property of a flat.",
     input({ flat: FLAT, property: { type: "string", enum: Object.keys(PANELS) } }), showOnMap],
   ["add_listing", "write", "Add a flat from a Berlin address or a pasted listing.",
     input({ text: { type: "string" } }), addListing],
   ["set_demand", "write", "Set a demand: it matters (1) or not (0).",
     input({ demand: { type: "string", enum: Object.keys(DEMANDS) }, weight: { type: "integer", minimum: 0, maximum: 1 } }), setDemand],
-  ["ask_owner", "irreversible", "Ask about one fact of one flat. Returns what is known, or a German message to send.",
+  ["ask_owner", "irreversible", "Ask one fact of one flat. Returns what is known, or a German message.",
     input({ flat: FLAT, fact: FACT }), askOwner],
   ["check_listing", "read", "Check a flat's listing against house and city: signs, sources.",
     input({ flat: FLAT }), checkListingOf],
@@ -317,7 +317,7 @@ const ACTIONS = [
   ["ask_all", "irreversible", "Like ask_owner, for all flats.",
     input({ fact: FACT }), askEvery],
   ["note_reply", "irreversible", "Take in an owner's reply. Only a clear answer changes the ranking.",
-    input({ flat: FLAT, fact: text("What was asked, as in ask_owner."), reply: text("Word for word.") }), noteReply],
+    input({ flat: FLAT, fact: text("As in ask_owner."), reply: text("Word for word.") }), noteReply],
 ];
 
 export function registerActions(actions) {
