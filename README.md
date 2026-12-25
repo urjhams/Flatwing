@@ -26,6 +26,10 @@ Answer for a sample flat as its owner would, then see your answer arrive in Flat
 3. Follow the link back to Flatwing. The sample flat opens with your card's code. Nothing is sent before you press "Send it".
 4. Press "Send it". Your answer stands there with the label "trial card, not a real owner", and the order of the flats changes with it. Undo takes it back.
 
+## What it does not do yet
+
+Your flats stay on this device. Moving them from phone to computer is the next step.
+
 ## Run the tests
 
 Node.js 22 or newer.

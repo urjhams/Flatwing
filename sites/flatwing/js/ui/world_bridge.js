@@ -88,7 +88,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     });
     at = flat.id; layer = null;
     // The house and 150 m around it fly at once. The houses out to 300 m are asked for now and grow when they are there.
-    if (!flat.sample) register.ringOf(flat.city.house.value.ground)?.then((more) => { if (more.length) world.widen(flat.id, more); });
+    // A flat that came back from the browser's storage has them already (js/keep.js): nothing is asked.
+    if (!flat.sample) (register.ringOf(flat.city.house.value.ground) ?? Promise.resolve(flat.city.ring?.value ?? [])).then((more) => { if (more.length) world.widen(flat.id, more); });
   }
 
   /** Without a world nothing tells the night: the start page is dark, and the first flat brings the day, as in the 3D. */

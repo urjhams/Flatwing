@@ -9,10 +9,12 @@ import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { directory } from "../directory.js";
+import { noteSpent, spentDay } from "../keep.js";
+import { createKeeping, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
@@ -20,6 +22,7 @@ import { answerTo, askedOf, usedUpView } from "./views/answers.js";
 import { deskLine, DESK, fitView, NOT_PUBLIC } from "./views/fit.js";
 import { GUIDE } from "./views/after.js";
 import { flatView, NO_3D, tabs } from "./views/flat.js";
+import { keepView } from "./views/keep.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
@@ -339,21 +342,11 @@ let refused = null, lastAsked = "";
 const typedOrPasted = (shown) => (pasted !== null && oneLine(pasted) === shown ? pasted : shown);
 // The day on which the relay said that its free amount is used up. Its day ends at 00:00 UTC, and until then no question
 // is sent to it. Kept for this tab, so that a reload does not ask again. With the visitor's own key nothing of it applies.
-const SPENT = "flatwing-free-used-up";
-let spent = null;
-try {
-  spent = sessionStorage.getItem(SPENT);
-} catch {
-  // a browser that keeps nothing: known until the page is closed
-}
+let spent = spentDay();
 const usedUp = () => !AssistantMount.keyed && spent === today();
 function noteUsedUp() {
   spent = today();
-  try {
-    sessionStorage.setItem(SPENT, spent);
-  } catch {
-    // as above
-  }
+  noteSpent(spent);
 }
 /** The send control says what a press does now. */
 function paintGo() {
@@ -636,7 +629,7 @@ function render() {
     if ($("strip")) $("strip").innerHTML = tabs(state);
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
-    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state)}${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
     liftTabs();
     for (const [id, value] of kept) if (value) $(id).value = value;
     if (kept.length && ADD_FIELDS.includes(held?.id)) $(held.id)?.focus();
@@ -758,7 +751,7 @@ document.addEventListener("scroll", ({ target }) => {
 const update = (next) => {
   if (next === state) return;
   const was = state;
-  state = catchUp(next); // a floor plan that waited for the city's noise figure
+  state = keeping.save(catchUp(next)); // catchUp: a floor plan that waited for the city's noise figure
   render();
   // A new first place is said in the live region (BH-022).
   const winner = newFirst(was);
@@ -874,7 +867,7 @@ async function askFacts(flat) {
     const value = await answer;
     keepTyping(learned(state, flat.id, { [key]: value }, true));
   }));
-  keepTyping(learned(state, flat.id, {}, false));
+  keepTyping(learned(state, flat.id, {}, false, today()));
 }
 
 // The ladder of a dashed button. The checked list is read when it is first needed.
@@ -917,7 +910,8 @@ async function send() {
   const said = result.noAnswer
     ?? (result.company ? `${owner.name} does not know flat ${flat.ref}. "Really on offer?" shows why this matters.`
       : result.answer ? null : `${owner.name} has no answer to this. Nothing changed.`);
-  update(siteSaid(state, flat.id, fact, result));
+  const put = result.noAnswer === NEEDS_CONNECTION ? state : putTo(state, [flat.id], fact, { kind: "site", name: owner.name, domain: owner.domain });
+  update(siteSaid(put, flat.id, fact, result));
   if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { sending: false, said }));
   else if (said) say(said);
 }
@@ -942,13 +936,14 @@ async function sendCode() {
     const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("no answer in time")), 10_000)));
     const reply = await Promise.race([partners.card({ code, ref: cardNumber(flat) }), late]);
     if (asked === round) {
-      const next = cardSaid(state, flat.id, reply, today());
+      const next = cardSaid(putTo(state, [flat.id], fact, { kind: "card", code }), flat.id, reply, today());
       said = next.said;
       trial = next.fact; // a trial card: its panel shows what it answered
       update(next.state);
     }
   } catch {
     said = "The answers site did not answer. Nothing changed.";
+    if (asked === round) update(putTo(state, [flat.id], fact, { kind: "card", code }));
   }
   clearTimeout(timer);
   sending = false;
@@ -1095,7 +1090,8 @@ async function sendAll() {
     const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });
     if (asked !== round) return;
     const theirs = (said) => card.refs.includes(state.flats.find((f) => f.id === said.flat)?.ref);
-    update(partnerSaid(state, fact, answers.filter(theirs), companies, id));
+    const put = putTo(state, state.flats.filter((f) => card.refs.includes(f.ref)).map((f) => f.id), fact, { kind: "site", name: card.name, domain: card.domain });
+    update(partnerSaid(put, fact, answers.filter(theirs), companies, id));
     if (state.all?.id !== id) return;
     const { sending: waiting, cards: left, notes: said, flight } = state.all;
     update(onAll(state, {
@@ -1124,7 +1120,8 @@ async function sendAgreed(fact, id, cards) {
     if (asked !== round) return { answers: [], messages: [], companies: [], reached, notes: ["The page was started over, so the answer was dropped."] };
     if (result.cards.length) await showStale(fact, id, result); // only a card that is old comes back
     const theirs = ({ flat }) => flatsAsked(id).some((f) => f.id === flat && cards.some((card) => card.refs.includes(f.ref)));
-    keepTyping(partnerSaid(state, fact, result.answers.filter(theirs), result.companies));
+    const put = reached.reduce((now, { domain, refs }) => putTo(now, flatsAsked(id).filter((f) => refs.includes(f.ref)).map((f) => f.id), fact, { kind: "site", name: cards.find((c) => c.domain === domain).name, domain }), state);
+    keepTyping(partnerSaid(put, fact, result.answers.filter(theirs), result.companies));
     return { ...result, reached };
   } finally {
     if (!busy) sending = false;
@@ -1143,9 +1140,10 @@ async function showStale(fact, id, { cards, notes }) {
   }
 }
 
-async function copyMessage(ref, fact) {
+async function copyMessage(flat, fact) {
   try {
-    await navigator.clipboard.writeText(write_message({ ref }, fact).german);
+    await navigator.clipboard.writeText(write_message({ ref: messageNumber(flat) }, fact).german);
+    update(putTo(state, [flat.id], fact, { kind: "message" })); // copied to be sent: from here on it waits for a reply
     say("Message copied");
   } catch {
     say("I could not copy it. Select the message and copy it.");
@@ -1402,6 +1400,36 @@ document.addEventListener("focusout", (event) => {
   takeRestored(event);
 });
 document.addEventListener("click", (event) => press(() => clicked(event)));
+/** Nothing of the visit goes on: no answer that is on its way, no plan step and no conversation. */
+function leaveAll() {
+  round++;
+  planStep = makeStep();
+  answers.clear();
+  offer(null);
+  lastAsked = "";
+}
+// What the page remembers on this device, and what is still open when the visitor comes back (remember.js).
+const keeping = createKeeping({
+  get: () => state, update: (next) => keepTyping(next), say, offline, lines: () => checkedList(), round: () => round,
+  busy: (on) => (on === undefined ? sending : (sending = on)),
+  ask: (request) => partners.ask(request), card: (request) => partners.card(request), facts: (address) => city.facts(address),
+  show: (selector) => { const button = document.querySelector(selector); button?.scrollIntoView?.({ block: "nearest" }); button?.focus?.({ preventScroll: true }); },
+  async reply(id, fact) {
+    update(open(state, id));
+    await openLadder(fact);
+    const fold = $("reply")?.closest?.("details");
+    if (fold) fold.open = true;
+    $("reply")?.focus?.();
+  },
+  houses: async () => !globalThis.caches || (await forget()) || !(await holds()),
+  wipe(notice) {
+    leaveAll();
+    AssistantMount.forgetKey();
+    spent = null;
+    update({ ...createState(), next: state.next, keep: { can: state.keep.can, since: null, later: false }, notice });
+  },
+});
+globalThis.addEventListener?.("storage", (event) => keeping.elsewhere(event));
 function clicked(event) {
   const button = event.target.closest("[data-action]");
   if (!button || AI.some((id) => button.closest?.(`#${id}`)?.id === id)) return; // as fromAssistant(), for presses
@@ -1443,13 +1471,10 @@ function clicked(event) {
   }
   else if (action === "home") update(open(state, null)); // the start screen; the flats stay
   else if (action === "restart") {
-    round++;
-    planStep = makeStep();
-    answers.clear();
-    offer(null);
-    lastAsked = "";
+    leaveAll();
     update(startOver(state));
   }
+  else if (keeping.press(action, id)) return;
   else if (action === "street") update(turnPlan(state, state.at, id));
   else if (action === "sleep") update(sleepIn(state, state.at, Number(id)));
   else if (action === "remove") update(open(removeFlat(state, id), "list"));
@@ -1489,7 +1514,7 @@ function clicked(event) {
   else if (action === "code") typeCode();
   else if (action === "card-send") sendCode();
   else if (action === "card-decline") update(onCard(state, { code: null, said: "Nothing was sent." }));
-  else if (action === "copy") copyMessage(messageNumber(openFlat()), state.card.fact);
+  else if (action === "copy") copyMessage(openFlat(), state.card.fact);
   else if (action === "adno") typeNumber();
   else if (action === "all") askEveryFlat(id).then(showAnswers);
   else if (action === "all-send") sendAll();
@@ -1498,7 +1523,7 @@ function clicked(event) {
     const declined = [...state.all.declined, ...(state.all.cards.find((c) => c.domain === id)?.refs ?? [])];
     update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), declined, notes: ["Nothing was sent."] }));
   }
-  else if (action === "all-copy") copyMessage(messageNumber(state.flats.find((f) => f.id === id)), state.all.fact);
+  else if (action === "all-copy") copyMessage(state.flats.find((f) => f.id === id), state.all.fact);
   else if (action === "read") readReply();
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));
   else if (action === "confirm") update(confirm(state, state.at, id));
@@ -1522,6 +1547,7 @@ connect({
   register: registration,
   desk: askDesk,
 });
+state = keeping.start(state); // the flats of an earlier visit, before the first picture. Nothing is asked for them
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
 offerForget();

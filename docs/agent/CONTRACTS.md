@@ -146,3 +146,18 @@ What the page asks of three sites beyond a flat's company, each through `askPeer
 - Fixture or mock: `sites/flatwing/flows/plan_b_wave2.test.mjs`
 - Change log: 2026-12-25, new
 
+## What the page keeps on the device
+
+- Owner lane: page (`sites/flatwing/js/keep.js` the storage and the shapes, `js/ui/remember.js` what comes back and what is asked again, `js/ui/views/keep.js` and `js/ui/views/device.js` the words)
+- Consumers: page. Nothing of it leaves the browser: no cookie, no account, nothing on a server
+- Keys: `flatwing-tab` in sessionStorage while the visitor has not said yes, `flatwing-device` in localStorage after his yes. One of the two at a time, both with the same entry. `flatwing-free-used-up` in sessionStorage: the day on which the relay said that its free amount is used up. The houses around looked-up addresses stay in the Cache API (`flatwing-buildings-1`, 30 days, `js/world/kept.js`)
+- Shape of the entry, version 1: `{ v: 1, written, remember, later, at, next, wants, flats, plans, put }`. `written` is the day it was written, `remember` the day of the yes or null, `later` that he pressed "Not now", `at` the flat that was open, "list" or null, `next` the next flat number
+- `flats`: his own flats that have an address or a listing. Of each: the name, the listing text (at most 5,000 characters, the page's own checks read it each time), rent, size, numbers, address, `fix` (his floor, his wall, what he corrected), `got` with source, label and date, the replies he pasted, what a company said, the signs he dismissed or confirmed, `city` with source and date of every figure, and `read`, the day on which all of the city's figures were read. `open` and `closed` hold only the names of the questions; `withQuestions` in `js/ui/store.js` makes them anew. The houses are packed as whole millimetres
+- `plans`: the rooms, walls and openings the plan reader measured, as numbers
+- `put`: `[{ flat, fact, to, date }]`, to whom a question went: `{ kind: "site", name, domain }`, `{ kind: "card", code }` or `{ kind: "message" }`. A question counts as open until an answer stands in `got` (`stillOpen`). Only the page's own questions are noted, not one in the visitor's words
+- Never kept: an AI key, a picture of a plan, a conversation with the assistant (typed or answered), the page's notices, the samples, what a consent card showed. The kit keeps the visitor's AI key for the tab itself (`nsweb-` keys): it is no part of the entry
+- What is read back is data from outside. Every field has a shape in `js/keep.js`; one that does not fit is left out, as is a flat whose screens cannot be drawn. Another version, broken JSON or an entry over 4,500,000 characters counts as empty. A new field of a flat or of the state is NOT kept until it gets a shape there. A small new city figure (`{ value, source, date }`), a new answer in `got` and a new value in `fix` have general shapes already
+- Invariants: a reload asks nobody, not even this page's own server for a flat whose figures are there. Asking again needs "Check now?" and then one yes for each site. Figures older than 30 days are read again only at a press. Browsers that block or fail with one of the two storages keep nothing, and the page says so once. "Forget everything on this device" takes away every key that begins with `flatwing-` or `nsweb-` in both storages, and the kept houses. None of it calls a model
+- For the rent check: `again.rentCheck = (before, after, flatId) => [lines]` in `js/ui/remember.js`. When it is set, it runs after an answer changed a flat, and its lines stand with the others
+- Fixture or mock: `sites/flatwing/flows/remember.test.mjs`
+- Change log: 2026-12-25, new

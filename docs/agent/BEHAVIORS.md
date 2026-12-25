@@ -447,3 +447,63 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: completion bar
+
+## BH-060 Never kept
+
+- Given: flats, an AI key, a picture of a plan and a conversation on the page
+- When: the storage is read back as text
+- Then: the flats are there; no key, no picture, no text of the conversation
+- Observable: the flats are there; no key, no picture, no text of the conversation
+- Hero: no
+- Status: planned
+- Source: the builder's words of 25 December 2026, "Remember and continue"
+
+## BH-061 Remember my flats
+
+- Given: the first flat of his own is added
+- When: the page asks "Remember my flats on this device?"
+- Then: it asks once. Without a yes the flats go when the tab is closed, with it they stay in this browser
+- Observable: it asks once. Without a yes the flats go when the tab is closed, with it they stay in this browser
+- Hero: no
+- Status: planned
+- Source: the builder's words of 25 December 2026, "Remember and continue"
+
+## BH-062 Coming back
+
+- Given: kept flats with open questions
+- When: the visitor returns
+- Then: one line with the number of open questions. No request before the press, then one consent card for each site, and what is new in one line each
+- Observable: one line with the number of open questions. No request before the press, then one consent card for each site, and what is new in one line each
+- Hero: no
+- Status: planned
+- Source: the builder's words of 25 December 2026, "Remember and continue"
+
+## BH-063 Old figures
+
+- Given: a flat whose city figures are older than 30 days
+- When: it is opened
+- Then: the day of the figures and an offer to read them again. The old ones stay until the press, then the page says what changed
+- Observable: the day of the figures and an offer to read them again. The old ones stay until the press, then the page says what changed
+- Hero: no
+- Status: planned
+- Source: the builder's words of 25 December 2026, "Remember and continue"
+
+## BH-064 Forget everything
+
+- Given: any state, also right after a reload or with blocked storage
+- When: "Forget everything on this device" is pressed and confirmed
+- Then: nothing this site wrote is left, the kept houses too, and the start screen says so
+- Observable: nothing this site wrote is left, the kept houses too, and the start screen says so
+- Hero: no
+- Status: planned
+- Source: the builder's words of 25 December 2026, "Remember and continue"
+
+## BH-065 Storage blocked
+
+- Given: a browser whose storage is blocked, missing or full
+- When: the page is used
+- Then: everything works as without it, and the page says once that nothing is kept
+- Observable: everything works as without it, and the page says once that nothing is kept
+- Hero: no
+- Status: planned
+- Source: the builder's words of 25 December 2026, "Remember and continue"

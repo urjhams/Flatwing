@@ -157,10 +157,10 @@ Option C assumes that the billed neurons fall as the first request did, from ${B
 
 ## What is stored, and what is not
 
-- **Stored, public facts only:** the outlines and heights of the houses around a looked-up address, in the visitor's browser for 30 days (\`js/world/kept.js\`). "Start over" deletes them.
+- **Stored, public facts only:** the outlines and heights of the houses around a looked-up address, in the visitor's browser for 30 days (\`js/world/kept.js\`). "Start over" and "Forget everything on this device" delete them.
 - **Stored for the tab, one date:** the day on which the relay said that its free amount is used up, so that no more questions are sent to it that day.
-- **Kept while the page is open:** the city's figures and the answers of companies, with the flats they belong to. A reload forgets them.
-- **Not stored:** no answer of a model, and nothing the visitor typed. The same question asked twice is two questions.
+- **Stored for the visitor, on his device only:** his own flats with their figures and answers, his wishes, and the questions that are still open (\`js/keep.js\`). For the tab, or until he forgets them once he said yes. Coming back, asking again and reading old figures again call no model.
+- **Not stored:** no answer of a model, and nothing the visitor typed to it. The same question asked twice is two questions.
 - **At the relay:** counts per day only, no text.
 `;
 }

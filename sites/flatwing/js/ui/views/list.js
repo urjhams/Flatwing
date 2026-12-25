@@ -7,6 +7,7 @@ import { registerForm, registerPanel } from "./after.js";
 import { allView, askForm } from "./all.js";
 import { tabs, undoButton } from "./flat.js";
 import { esc, eur } from "./html.js";
+import { deviceView } from "./device.js";
 
 // What an open question asks, the most telling first: [id, the question about a flat, what to check there].
 const ASKS = [
@@ -153,5 +154,6 @@ export function listView(state) {
 ${samplesLine(state)}
 ${askForm()}
 ${undoButton(state)}
-<details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>`;
+<details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>
+${deviceView(state)}`;
 }
