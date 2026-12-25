@@ -120,3 +120,120 @@ test("a floor named by its label after the house sets the floor", LIMIT, () => {
   const flat = addText(createState(), "Turmstraße 21, floor 3").flats.at(-1);
   assert.deepEqual([flat.query, flat.fix], ["Turmstraße 21", { floor: 3 }]);
 });
+
+// ---- 3. the line that stands while an action runs ----
+/** A panel that follows a thread of the kit: `status(text, type)` writes there as runtime/ui.js writes its status line. */
+function panel(t) {
+  documentOf(t);
+  let observers = [];
+  standIn(t, "MutationObserver", class {
+    constructor(seen) { this.seen = seen; observers.push(this); }
+    observe(node) { node.seen = () => this.seen([]); }
+    disconnect() {}
+  });
+  const answers = new Answers(() => undefined, () => "list", () => {});
+  answers.paint = () => {};
+  const before = AssistantMount.answers;
+  AssistantMount.answers = answers;
+  t.after(() => (AssistantMount.answers = before));
+  const thread = new El(), bar = new El();
+  bar.dataset.turnActive = "true";
+  answers.watch(thread, bar);
+  answers.begin("Can I bring my cat?");
+  let node = null, words = null;
+  return {
+    answers,
+    status(text, type = "tool.started") {
+      if (!node) {
+        node = new El();
+        node.className = "ns-msg bot ns-turn-status";
+        words = new El("span");
+        words.className = "ns-turn-status-text";
+        node.append(words);
+        node.dataset.statusType = type;
+        words.textContent = text;
+        thread.append(node);
+      } else {
+        node.dataset.statusType = type;
+        words.textContent = text;
+      }
+    },
+    line: () => words.textContent,
+  };
+}
+const PHRASES = {
+  get_comparison: "Comparing your flats", show_on_map: "Showing it on the page", add_listing: "Reading the listing", set_demand: "Ranking your flats again",
+  ask_owner: "Preparing your question", ask_all: "Preparing your question", check_listing: "Checking the listing", write_message: "Writing the message",
+  note_reply: "Noting the reply", address_facts: "Looking up the address", check_unit: "Asking about the flat", book_viewing: "Booking the viewing",
+};
+const kitName = (tool) => tool.split(/_/).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+
+test("while an action runs the panel says in plain words what happens, for all twelve actions", LIMIT, (t) => {
+  const page = panel(t);
+  assert.equal(Object.keys(PHRASES).length, 12);
+  assert.ok([...actions.keys()].every((name) => PHRASES[name]), "every action of this page has a phrase");
+  for (const [name, phrase] of Object.entries(PHRASES)) {
+    page.status(`Running ${kitName(name.startsWith("check_unit") || name === "book_viewing" ? name : `website_${name}`)}…`);
+    assert.equal(page.line(), phrase, name);
+  }
+});
+
+test("an action without a phrase and a line that names an agent say Working, the kit's plain lines stay", LIMIT, (t) => {
+  const page = panel(t);
+  for (const [text, type] of [["Running Website Something New…", "tool.started"], ["Flatwing Guide is working…", "agent.started"],
+    ["Website Ask Owner finished; reviewing the result…", "tool.completed"], ["Website Ask Owner could not complete; continuing with available results…", "tool.failed"]]) {
+    page.status(text, type);
+    assert.equal(page.line(), "Working", text);
+  }
+  page.status("Planning your request…", "turn.started");
+  assert.equal(page.line(), "Planning your request…");
+});
+
+/** One call of the runtime's question before an action, with the company card when `cards` is given. */
+async function reviewed(t, page, action, args, { cards = [], answer }) {
+  pageIn(t, createState()).state;
+  connect({ get: () => createState(), update() {}, cards: async () => cards });
+  const during = [];
+  t.mock.method(AssistantMount, "openDialog", (content, resolve) => {
+    during.push(page.line());
+    resolve(answer);
+  });
+  await AssistantMount.review([{ action, origin: "https://flatwing.example", effect: "irreversible", arguments: args }]);
+  return during;
+}
+
+test("the panel says that it waits for the visitor's yes, and after Send it whom it asks", LIMIT, async (t) => {
+  const cards = [{ name: "Lindenhof Homes", domain: "lindenhof.example", sentence: "Flats WS-101: Are pets allowed?" }];
+  const page = panel(t);
+  page.status("Flatwing Guide is working…", "agent.started");
+  const during = await reviewed(t, page, "ask_owner", { flat: "kreuzberg", fact: "pets" }, { cards, answer: true });
+  assert.deepEqual(during, ["Waiting for your yes"]);
+  assert.equal(page.line(), "Asking Lindenhof Homes");
+  page.status("Running Website Ask Owner…");
+  assert.equal(page.line(), "Asking Lindenhof Homes", "the kit's line for the same call does not take its place");
+  page.status("Website Ask Owner finished; reviewing the result…", "tool.completed");
+  assert.equal(page.line(), "Working");
+  page.status("Running Website Get Comparison…");
+  assert.equal(page.line(), "Comparing your flats");
+});
+
+test("after Do not send the panel no longer waits for a yes", LIMIT, async (t) => {
+  const page = panel(t);
+  page.status("Running Website Ask All…");
+  await reviewed(t, page, "ask_all", { fact: "pets" }, { answer: false });
+  assert.equal(page.line(), "Preparing your question");
+});
+
+test("while the kit's own card waits, the panel says that it waits for the visitor's yes", LIMIT, async (t) => {
+  const page = panel(t);
+  page.status("Running Check Unit…");
+  let press;
+  const kept = AssistantMount.defaultConsent;
+  AssistantMount.defaultConsent = () => new Promise((done) => (press = done));
+  t.after(() => (AssistantMount.defaultConsent = kept));
+  const asked = AssistantMount.consent({ peerLabel: "Lindenhof Homes" });
+  assert.equal(page.line(), "Waiting for your yes");
+  press("decline");
+  await asked;
+  assert.equal(page.line(), "Asking about the flat");
+});
