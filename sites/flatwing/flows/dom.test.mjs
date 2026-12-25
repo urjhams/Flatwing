@@ -68,7 +68,12 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false, clipbo
     body: document.body,
     meta,
     asked,
-    release: async () => { release(); await soon(); },
+    /** The register answers. The page is waited for, 2 s at most: a loaded machine needs more than one turn. */
+    release: async () => {
+      release();
+      for (const end = Date.now() + 2000; /Asking the city of Berlin for this address/.test(page.shown()) && Date.now() < end; ) await soon();
+      await soon();
+    },
     shown: () => words(elements.land.innerHTML + elements.pages.innerHTML),
     async submit() {
       await listeners.submit(event({}));
