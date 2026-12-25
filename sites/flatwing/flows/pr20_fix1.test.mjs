@@ -39,6 +39,7 @@ class El {
   replaceWith(node) { node.parent = this.parent; this.parent.children = this.parent.children.map((c) => (c === this ? node : c)); }
   addEventListener(type, listener) { this.listeners[type] = listener; }
   focus() { El.focused = this; }
+  scrollIntoView() { El.shown = this; }
   all(tag) { return this.children.flatMap((c) => [...(c.tag === tag ? [c] : []), ...c.all(tag)]); }
 }
 
@@ -87,6 +88,7 @@ test("a fixed question that is pressed takes the place of the assistant's words,
   assert.match(now.textContent, /Message for Marzahn Guten Tag, .*Sind Haustiere erlaubt\?.* Hello, .*Are pets allowed\?/);
   assert.deepEqual(now.all("button").map((b) => b.textContent), ["Copy the message"]);
   assert.equal(El.focused, now.all("button")[0], "the keyboard goes on from there");
+  assert.equal(El.shown, now, "and the whole message is in view");
 });
 
 // BH-010
@@ -295,7 +297,7 @@ test("where the names of the two walls overlap, the louder wall keeps its name, 
   const house = { id: "house", title: "Rathenaustraße 47", small: "", kind: "house", left: 200, top: 260 };
   assert.deepEqual(draw({ ...far, left: 200, top: 314 }, { ...near, left: 200, top: 300 }, house), ["North-east wall 57 dB"]);
   const [, , up] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(page.house());
-  assert.ok(Number(up) - 10 <= 240 && Number(up) >= 200, "the house's name moves up, clear of the wall's, and stays: " + up);
+  assert.ok(Number(up) - 10 + 8 <= 240 && Number(up) >= 200, "the house's name moves up with its arrow, clear of the wall's, and stays: " + up);
 });
 
 /* 6. Who the page may ask */

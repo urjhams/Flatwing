@@ -278,7 +278,8 @@ function drawNames(labels) {
     }
     const place = placeOf(own ? { ...label, first: true } : label, taken, tag, where);
     if (!place) continue;
-    boxes.push(taken.at(-1)); // the room this name takes
+    const [l, t, r, b] = taken.at(-1); // the room this name takes; over the louder wall's there is room for the arrow of the house's
+    boxes.push(label !== inOrder[0] || own || !loud(label) ? taken.at(-1) : [l, t - 8, r, b]);
     if (boards(label)) house3d.push(taken.at(-1)); // the goal gives way to it, as to the house
     // The house's name, and the roof under its arrow.
     if (own) house3d.push(taken.at(-1), [label.left - 20, label.top, label.left + 20, label.top + 40]);

@@ -95,7 +95,8 @@ function fixedButtons(block, name, fixed) {
     button.addEventListener("click", () => {
       const chosen = messageBlock({ name, ...fixed[fact] });
       block.replaceWith(chosen);
-      [...chosen.children].find((part) => part.className === "big q")?.focus();
+      [...chosen.children].find((part) => part.className === "big q")?.focus({ preventScroll: true });
+      chosen.scrollIntoView?.({ block: "nearest" }); // the panel got shorter: the new message is read from its top
     });
     row.append(button);
   }
