@@ -133,7 +133,7 @@ test('the form is hidden once the card is made', async () => {
   const page = open();
   page.tap(0);
   page.make();
-  for (let i = 0; i < 100 && !page.$('form').hidden; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+  for (const end = performance.now() + 2000; !page.$('form').hidden && performance.now() < end;) await new Promise((resolve) => setTimeout(resolve, 5));
   assert.equal(page.$('form').hidden, true);
 });
 

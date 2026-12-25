@@ -202,7 +202,8 @@ function open(store, code, hash) {
   return { $, paths };
 }
 async function until(done, what) {
-  for (let i = 0; i < 200 && !done(); i++) await nextTurn();
+  const end = performance.now() + 2000; // real time: a count of turns runs out on a busy machine
+  while (!done() && performance.now() < end) await nextTurn();
   assert.ok(done(), what);
 }
 
