@@ -26,6 +26,8 @@ export const TIMES = {
   look: 1300, layer: 1500, city: 1500, close: 1000, settle: 900, land: 1800, plan: 1700, sheet: 550,
   sky: 1500,
 };
+/** From the page's flat map down to the house. */
+export const DOWN = 2600;
 /** In the first flight the night ends after this share of the time, and takes this share. */
 export const DAWN = { after: 0.44, takes: 0.5 };
 /** How much faster everything moves after a tap. */
@@ -201,6 +203,14 @@ export function heardFrom(name, house) {
   return turn >= 0 ? { yaw: facing([Math.sin(turn), Math.cos(turn)]), pitch: 0.86 } : name === "yard" ? { yaw: house.yaw + Math.PI * 0.86, pitch: 0.86 } : { yaw: house.yaw, pitch: 0.6 };
 }
 const WINDS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]; // clockwise, as compass() in js/walls.js
+
+/**
+ * The camera that sees what the page's flat map shows: from high above, north up, at the same size. The map has the place
+ * at = [east, north] on the pixel x, y of the screen, and `scale` pixels a metre.
+ */
+export function above(house, screen, { at: [east, north], scale, x, y }) {
+  return { yaw: 0, pitch: 1.5, dist: screen.height / (LENS * scale), lx: east - house.at[0], lz: house.at[1] - north, offx: screen.width / 2 - x, offy: screen.height / 2 - y, clear: 0 };
+}
 
 /** The first flight when the start page already shows the house: a turn, a little up, and down to it. */
 export function flightHere(k, a, b) {

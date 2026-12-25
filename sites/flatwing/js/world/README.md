@@ -29,9 +29,11 @@ In the contract (`docs/agent/CONTRACTS.md`, "World"):
 
 Not in the contract yet: `widen(flat, houses)` for the houses further out around an added address, which come later. They grow in a ring that runs outward, and the camera does not move.
 
-Not in the contract yet, but the approved screens need them: `look("house" | "flat" | "city")` for the three buttons on top, `setSheet(pixels)` for the panel on a phone, `faster()` for a tap beside the canvas, `setHour(hour)` and `onHour` for the slider of the sun, `hear("street" | "yard" | null)` for the noise bars (with "night" open the camera goes to that side of the house), `showWall("street" | "yard" | "N" | "NE" | ... | null)` for the wall buttons (the same without a sound, and the wall is lit; false when the house has no wall that looks there), `busy` (false when the picture stands still), `shows(flat)` (its house is in the picture and out of the haze: the page shows the flat map when that takes too long), `home()` for the start page, and `onLabels(list)` for the names in the picture (`labels.js` says what is in the list; the page draws them and decides which ones fit).
+Not in the contract yet, but the approved screens need them: `look("house" | "flat" | "city")` for the three buttons on top, `setSheet(pixels)` for the panel on a phone, `faster()` for a tap beside the canvas, `setHour(hour)` and `onHour` for the slider of the sun, `hear("street" | "yard" | null)` for the noise bars (with "night" open the camera goes to that side of the house), `showWall("street" | "yard" | "N" | "NE" | ... | null)` for the wall buttons (the same without a sound, and the wall is lit; false when the house has no wall that looks there), `busy` (false when the picture stands still), `shows(flat)` (its house is in the picture and out of the haze: the page shows the flat map when that takes too long), `flies(flat)` (a flight there shows no long haze: the house is built and the machine keeps up), `home()` for the start page, and `onLabels(list)` for the names in the picture (`labels.js` says what is in the list; the page draws them and decides which ones fit).
 
 `onSky({ night, themeColor })` comes on every change: put `themeColor` into `<meta name="theme-color">`, and also into the `background-color` of `html` and `body`. Newer Safari versions are said to take the colour of their bars from the page and not from the tag. We found no document from Apple about it, so look at it on the iPhone. `demo.html` sets all three.
+
+`flyTo(flat, { map, onHouse })` takes over from the page's flat map (`flat_map.js`) instead of flying through the haze. Nothing is drawn until the house is built. Then the picture begins where the map looks (`map()` gives `{ at, scale, x, y }`: the place `at` on the pixel `x, y`, `scale` pixels a metre), `onHouse()` tells the page to show the canvas, and the camera goes down in 2.6 s. With reduced motion the picture is the house at once.
 
 A flat is `{ id, name, house, places }`. The three samples need no `house`. For any other address: `buildingsAt()` in `near.js` asks the city's register for the house and 150 m around it, and `houseFrom()` in `houses.js` makes the house from its `ground`. `ringOf(ground)` asks for the rest out to 300 m, and `widen()` puts it in. Without a number of floors there is no ground, and then there is no 3D for that flat. The same flat with another `house` (`onFloor()`: the visitor corrected the floor) moves the storey that glows. `places` is described in `shows.js`.
 
@@ -54,6 +56,7 @@ A flat is `{ id, name, house, places }`. The three samples need no `house`. For 
 | `fronts.js` | windows, walls and lines of a house | no |
 | `sides.js` | which wall is the street, the yard, or the one a compass word means | no |
 | `shows.js`, `labels.js` | the data behind each button, the names in the picture | no |
+| `flat_map.js` | the flat map that stands until the 3D is ready, or instead of it. It asks for nothing | no |
 | `steps.js` | builds in small steps within a budget for each frame | no |
 | `sample_flat.js` | the invented flat of the Kreuzberg sample | no |
 
@@ -70,7 +73,7 @@ Nothing was tuned again. The tests compare our numbers with what the prototype's
 | Kreuzberg flat and its furniture | `prototype/plans.json`, `prototype/app.js`: FURN |
 | Marzahn flat (the plan `p2.jpg`) and its furniture, in `js/marzahn_flat.js`; the page gives it to `setFlat` with its `things` | `prototype/plans.json`: p2, `prototype/app.js`: FURN.p2 |
 
-New numbers: the amber of the floor sign (`#ffb52e` with edges `#9a6200`, both from the prototype's page), 8 ms of building per frame before the first picture and 4 ms after it, 3 s of patience with the graphics card.
+New numbers: the amber of the floor sign (`#ffb52e` with edges `#9a6200`, both from the prototype's page), 8 ms of building per frame before the first picture and 4 ms after it, 3 s of patience with the graphics card, and 9 s behind the flat map. Asking the card about a shader that is not ready stops the page, so `checkShaderErrors` is off: turn it on to look for a fault in a shader.
 
 ## The three faults from the iPhone
 

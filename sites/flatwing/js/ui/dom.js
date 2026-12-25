@@ -87,7 +87,7 @@ const $ = (id) => document.getElementById(id);
 let state = createState();
 let pasted = null; // a pasted listing with its line breaks, which the one-line box would lose
 // The 3D (world_bridge.js calls mountWorld). On a phone it is told how much of the screen the sheet covers.
-const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames, onChange: () => {
+const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames, mapView: () => flatMap?.mapViewOf($("sky")) ?? null, onChange: () => {
   if (state.flats.some((f) => f.id === state.at && !f.sample)) keepTyping({ ...state }); // its sentence and its picture
 } });
 
@@ -539,56 +539,25 @@ globalThis.addEventListener?.("resize", () => clearTabs());
 
 // Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
 // has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
-const points = (ring) => ring.map(([east, north]) => `${+east.toFixed(1)},${+(0 - north).toFixed(1)}`).join(" ");
-const shape = (kind, fill, ring) => `<polygon class="${kind}" fill="${fill}" points="${points(ring)}"/>`;
-// The caption and its source stand under the drawing as page text: inside it they shrank with it and lay over houses.
-const mapSvg = (name, reach, shapes, [title, ...source]) => `<figure><svg viewBox="${-reach} ${-reach} ${2 * reach} ${2 * reach}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of ${esc(name)}, north is up, the house is marked">
-${shapes}</svg><figcaption><b>${esc(title)}</b>${source.map((line) => `<span>${esc(line)}</span>`).join("")}</figcaption></figure>`;
-
-// The shapes of the sample houses come from the world's files, which need no WebGL. They are not waited for.
-let houses = null;
-const loadHouses = () => import("../world/houses.js");
-loadHouses().then((loaded) => {
-  houses = loaded;
+// js/world/flat_map.js draws it from what the page holds. The file is not waited for: it needs no WebGL, and comes before the 3D.
+let flatMap = null;
+const mapFile = import("../world/flat_map.js");
+mapFile.then((loaded) => {
+  flatMap = loaded;
   paintSky();
 }).catch(() => {}); // the drawing stays
-
-function mapOf(flat) {
-  const home = flat.sample && houses?.HOMES[flat.id];
-  if (home) {
-    const { neighbours, sampleRoofs } = houses;
-    const [x, y] = home.at; // the flat's house is the middle of the map
-    const near = neighbours(home).filter((b) => b.dist < 90).map((b) => `<rect class="near" fill="#8b97b3" x="${-b.w / 2}" y="${-b.d / 2}" width="${b.w}" height="${b.d}" transform="translate(${(b.x - x).toFixed(1)} ${(y - b.y).toFixed(1)}) rotate(${Math.round((-b.a * 180) / Math.PI)})"/>`);
-    const own = sampleRoofs(home.hm).map((roof) => shape("own", "#ffb52e", roof.map(([e, n]) => [e - x, n - y])));
-    // The map reaches as far as the farthest corner of a house it draws, so that none is cut.
-    const reach = Math.ceil(Math.max(80, ...neighbours(home).filter((b) => b.dist < 90).map((b) => Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) + Math.hypot(b.w, b.d) / 2)));
-    return mapSvg(flat.name, reach, near.join("") + own.join(""), [`${flat.name}, north is up`, "Berlin 3D building model (LoD2), read 22 Dec 2026"]);
-  }
-  const { value, date } = flat.city?.house ?? {}, rings = value?.outline;
-  if (!rings?.length || !flat.address) return null;
-  const [x, y] = flat.address.at;
-  const here = (ring) => ring.map(([e, n]) => [e - x, n - y]);
-  const local = rings.map(here);
-  const others = value.around.map((b) => here(b.outline)).filter((ring) => ring.some((corner) => Math.hypot(...corner) < 90)); // as on a sample's map
-  const reach = Math.max(others.length ? 80 : 40, ...local.flat(2).map((metres) => Math.abs(metres) * 1.8));
-  return mapSvg(flat.name, reach, others.map((ring) => shape("near", "#8b97b3", ring)).join("") + local.map((ring) => shape("own", "#ffb52e", ring)).join(""), [
-    flat.address.label.split(",")[0],
-    ...(world.why(flat) === "soon" ? [NO_3D.soon] : []), // the flight takes long: this map stands in until the house does
-    others.length ? "With the houses around it, north is up." : "Only this house is in the data: no neighbours, no streets.",
-    `Berlin city register of buildings (ALKIS), read ${day(date)}`,
-  ]);
-}
 
 const drawing = (name) => `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Drawing of a house: ${esc(name)}">
 <path d="M0 252h390" stroke="#aab4c8" stroke-width="10"/><path fill="#c3cbdc" d="M40 170h70v77H40zM282 150h66v97h-66z"/>
 <path fill="#8b97b3" d="M135 110h120v137H135z"/><path fill="#6d7995" d="M127 112l68-42 68 42z"/>
 <path fill="#eef1f7" d="M152 130h22v26h-22zM216 130h22v26h-22zM152 174h22v26h-22zM184 214h22v33h-22zM216 174h22v26h-22z"/><path fill="#ffb52e" d="M184 130h22v26h-22z"/></svg>`;
-const picture = (flat) => mapOf(flat) ?? drawing(flat.name);
-/** The picture behind the sheet: of the open flat, or nothing. */
+let painted = "";
+/** The picture behind the sheet: of the open flat. The start has the map of the house its night city begins at, until that is there. */
 function paintSky() {
-  const sky = $("sky");
-  const flat = state.flats.find((f) => f.id === state.at);
-  if (sky) sky.innerHTML = flat ? picture(flat) : "";
+  const sky = $("sky"), flat = state.at === null ? state.flats.find((f) => f.id === "kreuzberg") : openFlat();
+  if (!sky) return;
+  const picture = !flat ? "" : flatMap?.mapOf(flat, { flats: state.flats, night: state.panel === "night" }) ?? (state.at === null ? "" : drawing(flat.name));
+  if (picture !== painted || !sky.innerHTML) sky.innerHTML = painted = picture; // the same map stays: the 3D begins where it looks
 }
 
 // A redraw takes the pressed button with it: the keyboard goes to its successor, not to the top of the page.
@@ -704,7 +673,6 @@ function render() {
   if (unfolded) $("free-key-line").open = true;
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
   const flat = state.flats.find((f) => f.id === state.at);
-  paintSky(); // behind the sheet
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   const city = state.at === "list" && state.flats.some(in3D); // All flats shows it with a flat marked
   if (state.at === null) marked = null; // the world is back at its first house
@@ -720,7 +688,9 @@ function render() {
   // A redraw of All flats keeps the names: the picture stands still and sends none again.
   if (!in3D(flat) && !(city && same)) drawNames([]);
   tellSheet();
+  paintSky(); // behind the sheet, before the world looks where the map stands
   world.update(withSamplePlans(state)); // last: it puts the colour of the sky back into theme-color
+  $("sky")?.classList?.toggle?.("night", world.night);
   turnToWall(flat);
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
   if (host) planStep.show(host, flat);
