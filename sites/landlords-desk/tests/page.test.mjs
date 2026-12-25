@@ -58,9 +58,10 @@ test("each company shows its flat search, contact, money claims, quote, sources,
   assert.match(words(cards[5]), /Commission We found no statement on its site, read on 25 December 2026[.]/);
 });
 
-test("the BBU's portal is shown as the portal's words, not a company's", () => {
+test("the shared portal is shown as the portal's words, not a company's", () => {
   const text = words(portalHtml());
-  assert.match(text, /BBU/);
+  assert.match(text, /The shared portal inberlinwohnen[.]de/);
+  for (const claim of data.shared_portal.claims) assert.ok(!words(companiesHtml()).includes(claim.words), claim.words);
   assert.match(text, /not a statement by any of the six/);
 });
 

@@ -35,8 +35,11 @@ ${company.third_party_hosts.length ? "<h4>Other sites it names</h4>" + hosts(com
 }
 
 export const companiesHtml = () => data.companies.map(companyHtml).join("\n");
-export const portalHtml = () => `<div class="portal"><h3>The BBU's portal, ${escape(data.shared_portal.name)}</h3>
-<p>${escape(data.shared_portal.note)}</p>${data.shared_portal.claims.map(claim).join("")}</div>`;
+// Two sources that differ are shown side by side. The desk does not say which one holds.
+const worthHtml = () => data.worth_knowing.map(point => `<div class="portal"><h3>Worth knowing</h3>
+<h4>${escape(point.topic)}</h4>${point.statements.map(claim).join("")}</div>`).join("");
+export const portalHtml = () => `<div class="portal"><h3>The shared portal ${escape(data.shared_portal.name)}</h3>
+<p>${escape(data.shared_portal.note)}</p>${data.shared_portal.claims.map(claim).join("")}</div>${worthHtml()}`;
 
 const HEADINGS = {
   official: "On a company's own domain",

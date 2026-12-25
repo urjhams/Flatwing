@@ -1,4 +1,4 @@
-// Every claim on this desk comes from a page of the company itself, or from the BBU's portal named as such.
+// Every claim on this desk comes from a page of the company itself, or from the shared portal named as such.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,7 +15,7 @@ test("the desk holds the six city-owned companies and says who read them, and wh
   assert.equal(data.who_checked, "read by an automated reader on 2026-12-25, not confirmed by the company");
 });
 
-test("every claim has a date and a source on one of that company's own hosts, or on the BBU's portal named so", () => {
+test("every claim has a date and a source on one of that company's own hosts, or on the shared portal named so", () => {
   for (const company of data.companies) {
     const own = company.domains.map(domain => bare(domain.host));
     const entries = [...company.domains, ...company.third_party_hosts, company.flat_search, company.contact,
@@ -36,7 +36,8 @@ test("every claim has a date and a source on one of that company's own hosts, or
     assert.ok(within(new URL(claim.source).hostname, "inberlinwohnen.de"), claim.source);
     assert.equal(claim.date, data.date);
   }
-  assert.match(data.shared_portal.note, /BBU/);
+  const perCompany = JSON.stringify(data.companies);
+  for (const claim of data.shared_portal.claims) assert.ok(!perCompany.includes(claim.source) && !perCompany.includes(claim.words), claim.source);
   assert.match(data.shared_portal.note, /not a statement by any of the six/i);
 });
 

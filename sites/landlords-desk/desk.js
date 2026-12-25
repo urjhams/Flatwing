@@ -62,8 +62,11 @@ export function readHost(value) {
 
 const bare = host => host.replace(/^www\./, "");
 const owns = (company, host) => company.domains.some(domain => bare(host) === bare(domain.host) || host.endsWith("." + bare(domain.host)));
+// Two spellings of one portal: Gewobag's page writes the short one.
+const ALIASES = { "immoscout24.de": "immobilienscout24.de" };
+const spelled = host => ALIASES[bare(host)] ?? bare(host);
 // A third party's host counts only as named: not its subdomains and not the rest of that firm.
-const named = (company, host) => company.third_party_hosts.find(third => bare(third.host) === bare(host));
+const named = (company, host) => company.third_party_hosts.find(third => spelled(third.host) === spelled(host));
 
 /** Whether a domain, e-mail address or link belongs to one of the six, as far as their own pages say. */
 export function checkContact({ company, value } = {}) {
