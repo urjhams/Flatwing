@@ -329,6 +329,15 @@ test("noting a reply keeps its own dialog and never becomes a Send it card", LIM
   assert.deepEqual(page.calls, []);
 });
 
+// BH-009
+test("the open card for two companies shows both names, each above its sentence", LIMIT, async (t) => {
+  await visit(t);
+  const cards = [{ name: "A Homes", sentence: "Flat A-1: Are pets allowed?" }, { name: "B Homes", sentence: "Flat B-1: Are pets allowed?" }];
+  AssistantMount.openDialog(AssistantMount.cardContent(cards), () => {});
+  const [dialog] = document.body.all("dialog");
+  assert.deepEqual(dialog.all("p").map((p) => p.textContent).slice(0, 4), ["A Homes", cards[0].sentence, "B Homes", cards[1].sentence]);
+});
+
 // ---- the guide ----
 test("the guide asks after the visitor agrees, says a warning first and offers the question for an unknown wish", () => {
   const network = JSON.parse(readFileSync(new URL("../flatwing.network.json", import.meta.url), "utf8"));
