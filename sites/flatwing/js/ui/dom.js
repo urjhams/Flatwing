@@ -31,6 +31,7 @@ import { createBridge } from "./world_bridge.js";
 import { hearWall, stopSound } from "./sound.js";
 import { rentFacts } from "../rent_agent.js";
 import { createRentDesk, rentLines } from "./rent_desk.js";
+import { createTour } from "./tour.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
@@ -826,7 +827,7 @@ async function askHints() {
     unread.delete(id);
     hinted.delete(id);
   }
-  if (state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
+  if (tour.playing || state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
   hinted.add(flat.id);
   const { at, label } = flat.address;
   const { hints, reason } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch((error) => ({ hints: [], reason: error.message }));
@@ -949,7 +950,7 @@ async function send() {
     ?? (result.company ? `${owner.name} does not know flat ${flat.ref}. "Really on offer?" shows why this matters.`
       : result.answer ? null : `${owner.name} has no answer to this. Nothing changed.`);
   const put = result.noAnswer === NEEDS_CONNECTION ? state : putTo(state, [flat.id], fact, { kind: "site", name: owner.name, domain: owner.domain });
-  update(siteSaid(put, flat.id, fact, result));
+  update(tour.label(siteSaid(put, flat.id, fact, result)));
   if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { sending: false, said }));
   else if (said) say(said);
 }
@@ -1476,7 +1477,24 @@ const keeping = createKeeping({
     update({ ...createState(), next: state.next, keep: { can: state.keep.can, since: null, later: false }, notice });
   },
 });
-globalThis.addEventListener?.("storage", (event) => keeping.elsewhere(event));
+// "Show me in 30 seconds" (tour.js): the page plays itself on a state of its own, and the visitor's comes back as it was.
+const tour = createTour({
+  doc: document, get: () => state, say, reveal, outside: { city, partners }, box: () => $("q"),
+  busy: () => sending || answers.busy(), arriving: () => world.arriving(openFlat()),
+  load: () => Promise.all([get(new URL("../../data/baked/tour.json", import.meta.url)), checkedList()]),
+  tap: (action, id) => press(() => clicked({ target: { closest: () => ({ dataset: { action, id } }) } })),
+  type: (text) => press(() => { $("q").value = text; add(text); }),
+  swap(next) {
+    const before = { state, offered, refused, typed: $("q").value };
+    round++; // an answer that is still on its way belongs to the other state
+    ({ state, offered = null, refused = null } = next);
+    render(); // not update(): nothing of the tour is kept on the device
+    $("q").value = next.typed;
+    paintFree();
+    return before;
+  },
+});
+globalThis.addEventListener?.("storage", (event) => (tour.stop(), keeping.elsewhere(event)));
 function clicked(event) {
   const button = event.target.closest("[data-action]");
   if (!button || AI.some((id) => button.closest?.(`#${id}`)?.id === id)) return; // as fromAssistant(), for presses
@@ -1484,6 +1502,7 @@ function clicked(event) {
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
   else if (action === "trial") openTrial();
+  else if (action === "tour") tour.play();
   else if (action === "list") update(open(state, "list"));
   else if (action === "tabs-back") stepTabs("before");
   else if (action === "tabs-next") stepTabs("after");
@@ -1585,7 +1604,7 @@ document.addEventListener("change", (event) => {
 // The actions of agents (agents/site-actions.js). A question goes the way of the buttons: it shows the consent
 // card, and only the visitor's press sends it. With the assistant that card is its dialog: cards() says whom a
 // question would go to, and send() asks them after the press.
-connect({
+connect(tour.guard({
   get: () => state,
   update: keepTyping,
   askOne: (id, fact) => (keepTyping(open(state, id)), openLadder(fact)),
@@ -1595,7 +1614,7 @@ connect({
   register: registration,
   desk: askDesk,
   rent: rentDesk,
-});
+}));
 state = keeping.start(state); // the flats of an earlier visit, before the first picture. Nothing is asked for them
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
@@ -1605,6 +1624,7 @@ function cardInAddress() {
   const { location, history } = globalThis;
   const code = /^#card=(.*)$/s.exec(location?.hash ?? "")?.[1];
   if (code === undefined || !CARD_CODE.test(code)) return;
+  tour.stop();
   const flat = state.flats.find((f) => f.sample && (f.aside?.ref ?? cardNumber(f)) === TRIAL_REF);
   if (flat) {
     answers.shut();

@@ -18,5 +18,8 @@ Files the page reads instead of asking a service.
   in the brochure. Its sources and dates are in its header. Bake again with `node scripts/bake_mietspiegel.mjs
   <brochure.pdf> <one-page table.pdf>`, print it with `node scripts/bake_mietspiegel.mjs --print`.
 - `mietspiegel2026.js`: the same table as a module for the page, written by the same bake.
+- `tour.json`: what the tour "Show me in 30 seconds" (`js/ui/tour.js`) shows in place of the network: the city's answers for
+  Karl-Marx-Allee 90, read on 25 December 2026 through the page's own functions, and what the demo company answers about
+  the invented flat WS-102. Its date and licences are in its header, and each figure has its own source and date.
 - `sample_rent.js`: the location class and the block's years of the three sample houses, read once on 25 December 2026
   from gdi.berlin.de. Its header says how.

@@ -209,6 +209,12 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, mapV
     why,
     /** The colours of the flat map: true for the night. The first flat brings the day, on the map at once. */
     get night() { return night && !dawn; },
+    /** The picture of this flat is on its way: the 3D loads, or the flight goes on. Not where the flat map stands for good. */
+    arriving(flat) {
+      if (!flat || off || late === flat.id) return false;
+      if (why(flat) || !ready) return !ready || why(flat) === "soon";
+      return !world.shows(flat.id) || world.busy;
+    },
     /** After every redraw of the page. */
     update(next) {
       const from = state?.at;
