@@ -182,3 +182,14 @@ test("the list hangs in the page, not in the sheet that cuts, and stays in the r
   assert.equal(top, "278px");
   assert.ok(parseInt(top) + parseInt(maxHeight) <= 508, `ends at ${top} + ${maxHeight}`);
 });
+
+// ---- what other sites are told ----
+// BH-020
+test("address_facts says the goal as the page does, in the same shape", LIMIT, async (t) => {
+  const { ADDRESS_FACTS } = await import("../agents/address_facts.js");
+  t.mock.method(globalThis, "fetch", async (url) => ({ ok: true, json: async () => (String(url).includes("adressen") ? register(url) : { features: [] }) }));
+  const answer = await ADDRESS_FACTS.execute({ address: "Karl-Marx-Allee 90" });
+  assert.equal(answer.transport.to, "Alexanderplatz, the city centre");
+  assert.deepEqual(Object.keys(answer), ["ok", "address", "noise", "kitas", "school", "transport", "safety"]);
+  assert.match(ADDRESS_FACTS.description, /the way to Alexanderplatz, the city centre, and police figures/);
+});

@@ -53,14 +53,14 @@ async function addressFacts({ address } = {}) {
     berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), berlin.crime(a.area, get),
   ]);
   return {
-    ok: true, address: a.label, noise: bare(noise), kitas: bare(kitas), school: bare(school), transport: { to: "Alexanderplatz", ...bare(transport) },
+    ok: true, address: a.label, noise: bare(noise), kitas: bare(kitas), school: bare(school), transport: { to: "Alexanderplatz, the city centre", ...bare(transport) },
     safety: { counted: COUNTED, area: short(safety.area), berlin: short(safety.berlin) },
   };
 }
 
 export const ADDRESS_FACTS = {
   name: "address_facts",
-  description: "Read what the city of Berlin knows about one address: night noise per wall, Kitas nearby, primary school, the way to Alexanderplatz and police figures, each with its source and date. Changes nothing.",
+  description: "Read what the city of Berlin knows about one address: night noise per wall, Kitas nearby, primary school, the way to Alexanderplatz, the city centre, and police figures, each with its source and date. Changes nothing.",
   effect: "read",
   inputSchema: {
     type: "object",
