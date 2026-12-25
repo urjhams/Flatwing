@@ -133,7 +133,8 @@ test("capitals, a trailing dot, a port and a path do not change the host", () =>
   for (const value of ["HTTPS://WWW.DEGEWO.DE:443/Immosuche", "degewo.de.", "Info@DeGeWo.de", "  https://www.degewo.de/immosuche  ", "mailto:info@degewo.de"]) {
     assert.equal(check(value, "degewo").answer, "official", value);
   }
-  for (const value of ["  www.degewo.de/immosuche  ", "mailto:info@degewo.de?subject=x"]) assert.equal(check(value, "degewo").answer, "unreadable", value);
+  assert.equal(check("  www.degewo.de/immosuche  ", "degewo").answer, "official");
+  assert.equal(check("mailto:info@degewo.de?subject=x", "degewo").answer, "unreadable");
 });
 
 // BH-046

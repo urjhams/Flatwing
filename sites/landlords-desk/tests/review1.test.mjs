@@ -70,7 +70,7 @@ test("an e-mail value with a second @, a separator or anything hidden is never o
 test("an ordinary address is read, and one that is encoded or has a subject or a body is not", () => {
   for (const value of ["info@degewo.de", "mailto:info@degewo.de"]) assert.equal(check(value).answer, "official", value);
   for (const value of ["info%40degewo.de", "mailto:info%40degewo.de", "mailto:info@degewo.de?subject=x&body=y", "mailto:info@degewo.de?Subject=x", "mailto:info@degewo.de?"]) {
-    assert.match(unreadable(value).sentence, /Paste only the address itself[.]$/, value);
+    assert.match(unreadable(value).sentence, /^We could not read this[.] Paste one address only: /, value);
   }
 });
 

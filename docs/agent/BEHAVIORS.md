@@ -472,8 +472,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: more than 300 characters in the field
 - When: Check is pressed
-- Then: the whole value is refused, never a cut part of it
-- Observable: the whole value is refused, never a cut part of it
+- Then: the whole value is refused, never a cut part of it, and the answer says it is too long
+- Observable: the whole value is refused, never a cut part of it, and the answer says it is too long
 - Hero: no
 - Status: planned
 - Source: docs/agent/CONTRACTS.md, "Landlords desk"
@@ -517,3 +517,23 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: taste board, statement 6, and the review of pull request 18
+
+## BH-054 Desk, what another site can call
+
+- Given: another site, or its agent
+- When: it reads the desk's agent files or calls its bridge
+- Then: it finds the two reads and nothing else, with the same answers and answer words as the desk's own assistant
+- Observable: it finds the two reads and nothing else, with the same answers and answer words as the desk's own assistant
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Landlords desk"
+
+## BH-055 Desk, the assistant's start
+
+- Given: the desk's page with its assistant
+- When: the page opens
+- Then: the network its hocon file describes runs on the free relay without a key, a key is asked for only when there is no such relay, and the page works without the assistant
+- Observable: the network its hocon file describes runs on the free relay without a key, a key is asked for only when there is no such relay, and the page works without the assistant
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Landlords desk"

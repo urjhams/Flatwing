@@ -122,6 +122,15 @@ Every answer for a known company or "any": `{ answer, host: string|null, asked: 
 | `named_by_company` | exactly a third-party host that a company's own site names | `what_for` |
 | `another_company` | a company was asked and the host is another one's own domain | none |
 | `not_listed` | anything else; a look-alike (`xn--`) name says it only looks similar | `also_named_by` when another company's site names the host |
-| `unreadable` | no domain, e-mail address or web link could be read; `host` is null | none |
+| `unreadable` | the value as a whole is none of the four shapes below, or is over 300 characters; `host` is null | none |
 
-- Change log: 2026-12-25, both reads added
+A value is read only when the whole of it, spaces around it aside, is one of four shapes:
+
+1. a bare host: `degewo.de`
+2. one mailbox: `name@degewo.de`, with `mailto:` in front or not, and nothing behind it
+3. one link: `http://` or `https://`, a host, a port or none, then nothing or a path, a query or a fragment
+4. the same link without its scheme and without a port: `www.degewo.de/immosuche`. It is read as the `https://` link
+
+Shapes 3 and 4 hold no `@`, no `%40`, no backslash and no space. `unreadable` says nothing about the address. Its `sentence` says why: over 300 characters, a mail link that writes to more than one address, or otherwise what to paste. The headings on the page are the page's own words; the bridge keeps the answer words in this table.
+
+- Change log: 2026-12-25, both reads added; the same day, a link without its scheme is read, and a value that is too long has its own sentence

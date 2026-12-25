@@ -18,7 +18,7 @@ Everything is in `data/landlords.json`. One fact is one line of data with its `s
 
 ## For agents
 
-The bridge (`bridge/action-bridge.html`) shares two reads with every origin: `get_landlord_facts({ company })` and `check_contact({ company?, value })`. Their answers are in `docs/agent/CONTRACTS.md`, section "Landlords desk". `check_contact` reads a value only when the whole of it is a bare host, one e-mail address (`mailto:` in front is fine, a subject behind it is not) or one link that starts with `http://` or `https://` and has no `@` in it. Anything else is `unreadable`.
+The bridge (`bridge/action-bridge.html`) shares two reads with every origin: `get_landlord_facts({ company })` and `check_contact({ company?, value })`. Their answers are in `docs/agent/CONTRACTS.md`, section "Landlords desk". `check_contact` reads a value only when the whole of it is a bare host, one e-mail address (`mailto:` in front is fine, a subject behind it is not) or one link with no `@` in it, with `http://` or `https://` in front or without (`www.degewo.de/immosuche`). Anything else, and anything over 300 characters, is `unreadable`.
 
 ## Run
 

@@ -6,7 +6,7 @@ import { checkContact, getLandlordFacts, readHost } from "../desk.js";
 
 const data = JSON.parse(readFileSync(new URL("../data/landlords.json", import.meta.url), "utf8"));
 const check = (value, company = "any") => checkContact({ company, value });
-const UNREAD = "We could not read a domain, an e-mail address or a web link in this. Paste only the address itself.";
+const UNREAD = "We could not read this. Paste one address only: a domain (degewo.de), an e-mail address (name@degewo.de) or a link (https://www.degewo.de/...).";
 const code = number => String.fromCharCode(number);
 const BACK = code(92), CYRILLIC_E = code(0x435);
 const unreadable = value => {
@@ -39,9 +39,9 @@ test("the three shapes are read: a bare host, one mailbox and one web link", () 
 });
 
 // BH-046
-test("anything beside the three shapes is unreadable", () => {
+test("anything beside the four shapes is unreadable", () => {
   for (const value of [
-    "degewo.de/", "degewo.de/immosuche", "degewo.de:443", "degewo.de?x", "degewo.de#x", "//degewo.de", "dege_wo.de",
+    "degewo.de:443", "//degewo.de", "dege_wo.de",
     "info%40degewo.de", "in/fo@degewo.de", "info@degewo.de/", "info@degewo.de?subject=x", "mailto:info@degewo.de?subject=x", "mailto:info@degewo.de?", "mailto:degewo.de",
     "https://x@degewo.de", "https://x:y@degewo.de", "https://@degewo.de", "https://degewo.de:", "https://degewo.de:123456", "https://degewo.de:65536",
     "https://degewo.de/a" + BACK + "b", "https://degewo.de/a b", "https://degewo.de/a" + code(1), "https:/degewo.de", "https:degewo.de", "https:///degewo.de",
@@ -69,7 +69,7 @@ const SEPARATORS = [
   code(9), code(10), code(13), code(0), code(0xa0), code(0x200b), code(0x202e), code(0xff20), code(0xff0f), code(0x3002), "@" + code(0x200b), "?to=x@", "?cc=x@", "@@" + BACK,
 ];
 const quoted = text => text.replace(/[.]/g, "[.]");
-/** Whether the whole value is one of the three shapes for a name in the list. Written apart from desk.js on purpose. */
+/** Whether the whole value is one of the four shapes for a name in the list. Written apart from desk.js on purpose. */
 function isShapeFor(names, below, value) {
   const bases = names.map(host => quoted(host.replace(/^www[.]/, ""))).join("|");
   const name = (below ? "(?:[a-z0-9-]+[.])*" : "(?:www[.])?") + "(?:" + bases + ")[.]?";
@@ -77,7 +77,8 @@ function isShapeFor(names, below, value) {
     "^" + name + "$",
     "^[a-z0-9._+-]+@" + name + "$",
     "^https?://" + name + "(?::[0-9]{1,5})?(?:[/?#][!-?A-\\[\\]-~]*)?$",
-  ].some(shape => new RegExp(shape).test(value));
+    "^" + name + "[/?#][!-?A-\\[\\]-~]*$",
+  ].some(shape => new RegExp(shape).test(value)) && !value.includes("%40");
 }
 
 // BH-046
@@ -88,20 +89,34 @@ test("PROPERTY: no way of joining a company's host and another host passes as th
     ...company.third_party_hosts.map(({ host }) => [host, [host], false]),
   ]);
   const wrong = [];
-  let built = 0, passed = 0;
-  for (const [host, names, below] of hosts) {
+  let built = 0, passed = 0, linksBuilt = 0, linksPassed = 0;
+  const passes = value => {
+    const { answer } = check(value);
+    if (answer !== "official" && answer !== "named_by_company") return 0;
+    if (!isShapeFor(names, below, value)) wrong.push(JSON.stringify(value) + " " + answer);
+    return 1;
+  };
+  let names, below, host;
+  for ([host, names, below] of hosts) {
     for (const separator of SEPARATORS) {
       const pair = [host + separator + EVIL, EVIL + separator + host];
       for (const value of [...pair, ...pair.map(each => "https://" + each)]) {
         built++;
-        const { answer } = check(value);
-        if (answer !== "official" && answer !== "named_by_company") continue;
-        passed++;
-        if (!isShapeFor(names, below, value)) wrong.push(JSON.stringify(value) + " " + answer);
+        passed += passes(value);
+      }
+      // The same pairs behind the start of a path, a query or a fragment: a link with and without its scheme.
+      for (const start of ["/", "/a/", "?u=", "#"]) {
+        const links = [host + start + separator + EVIL, EVIL + start + separator + host, host + separator + EVIL + start, EVIL + separator + host + start];
+        for (const value of [...links, ...links.map(each => "https://" + each)]) {
+          linksBuilt++;
+          linksPassed += passes(value);
+        }
       }
     }
   }
   t.diagnostic(built + " values built, " + passed + " of them truly at the company's host");
+  t.diagnostic(linksBuilt + " links built, " + linksPassed + " of them truly at the company's host, " + wrong.length + " wrong in all");
+  assert.ok(linksPassed > 0 && linksPassed < linksBuilt / 3, "links at the company's host pass, the rest do not: " + linksPassed);
   assert.ok(SEPARATORS.length >= 40 && new Set(SEPARATORS).size === SEPARATORS.length);
   assert.ok(passed > 0 && passed < built / 10, "the real shapes pass, and they are few: " + passed);
   assert.deepEqual(wrong, []);

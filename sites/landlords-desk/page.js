@@ -1,7 +1,7 @@
 // The desk's page: the six companies from the data file, and the field that checks an address.
 // The check runs here in the page. Nothing typed into it is sent, stored or opened.
 import data from "./data/landlords.json" with { type: "json" };
-import { checkContact, DATE_WORDS, notFound } from "./desk.js";
+import { checkContact, DATE_WORDS, notFound, readHost, WRITES_TO_MANY } from "./desk.js";
 
 const MARKS = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const escape = text => String(text).replace(/[&<>"']/g, mark => MARKS[mark]);
@@ -41,12 +41,19 @@ const worthHtml = () => data.worth_knowing.map(point => `<div class="portal"><h3
 export const portalHtml = () => `<div class="portal"><h3>The shared portal ${escape(data.shared_portal.name)}</h3>
 <p>${escape(data.shared_portal.note)}</p>${data.shared_portal.claims.map(claim).join("")}</div>${worthHtml()}`;
 
+const list = new Intl.ListFormat("en-GB");
+/** Only the website is named by the company, so a mail address there must not be headed as if it were. */
+function namedHeading({ companies }, value) {
+  const what = readHost(value)?.email ? "this website, not this mail address" : "this address";
+  return companies.length === 1 ? `${companies[0]}'s own site names ${what}` : `The sites of ${list.format(companies)} name ${what}`;
+}
+// What each answer means for the person, never a verdict. The answer words themselves stay as the bridge gives them.
 const HEADINGS = {
-  official: "On a company's own domain",
-  named_by_company: "Named on a company's site",
-  another_company: "Another company's domain",
-  not_listed: "Not listed",
-  unreadable: "Could not read that",
+  official: ({ companies }) => `This is one of ${companies[0]}'s own addresses`,
+  named_by_company: namedHeading,
+  another_company: ({ companies, asked }) => `This address belongs to ${companies[0]}, not to ${asked}`,
+  not_listed: () => "Ask the company before you reply",
+  unreadable: ({ sentence }) => sentence === WRITES_TO_MANY ? "This link writes to more than one address" : "We could not read this address",
 };
 
 /** The checked value as text and whole: a cut one could hide the host at its end. */
@@ -57,7 +64,7 @@ export function answerHtml(answer, value = "") {
   const host = answer.host ? `<p class="host">Host read from it: <strong>${escape(answer.host)}</strong></p>` : "";
   const sources = answer.sources.map(each => out(each.url, each.company, ' class="source"')).join(" ");
   const contacts = answer.contact_pages.map(each => out(each.url, `${each.company} contact page`)).join(" ");
-  return `<div class="answer ${escape(answer.answer)}"><h2>${HEADINGS[answer.answer] ?? escape(answer.answer)}</h2>${checkedHtml(value)}${host}<p>${escape(answer.sentence)}</p>
+  return `<div class="answer ${escape(answer.answer)}"><h2>${escape(HEADINGS[answer.answer]?.(answer, value) ?? answer.answer)}</h2>${checkedHtml(value)}${host}<p>${escape(answer.sentence)}</p>
 <p class="small">Read ${DATE_WORDS} from: ${sources}</p>
 <p class="contacts">${contacts}</p></div>`;
 }

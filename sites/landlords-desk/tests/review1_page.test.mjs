@@ -31,7 +31,7 @@ test("a long paste reaches the check whole, so its first 300 characters are neve
   elements.company.value = "any";
   fire("check", "submit");
   assert.equal(elements.answer.innerHTML, answerHtml(checkContact({ company: "any", value }), value));
-  assert.match(elements.answer.innerHTML, /Could not read that/);
+  assert.match(elements.answer.innerHTML, /<h2>We could not read this address<\/h2>/);
 });
 
 // BH-048
@@ -52,7 +52,7 @@ test("typing and pressing Check send nothing and load nothing", t => {
   for (const { id, type } of [...listeners]) fire(id, type);
   for (const type of ["input", "keydown", "keyup", "change", "blur", "submit"]) fire("value", type);
   fire("check", "submit");
-  assert.match(elements.answer.innerHTML, /Not listed/);
+  assert.match(elements.answer.innerHTML, /<h2>Ask the company before you reply<\/h2>/);
   assert.deepEqual(calls, []);
   const shown = Object.values(elements).map(each => each.innerHTML).join("");
   assert.doesNotMatch(shown, /<(img|iframe|script|link|video|audio|source|object|embed)\b/i);

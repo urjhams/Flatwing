@@ -12,7 +12,7 @@ const words = markup => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").tri
 const NO_EMAIL = "No e-mail address for flat seekers in what we read.";
 
 // BH-050
-test("each corrected statement reads as the source page does", () => {
+test("the second read's corrected wording is pinned in the data file", () => {
   assert.equal(degewo.money_before_viewing[1].words, "It says not to sign preliminary contracts and not to transfer money. On finding a successor tenant, it asks not to pay unreasonable compensation for taking over a tenant's property or similar.");
   assert.equal(gewobag.third_party_hosts[3].host, "immoscout24.de");
   assert.equal(gewobag.warnings[0].words, "It says it can happen from time to time that criminals send fake e-mails or put letters in its design into letterboxes. Check where a button, link or your reply would go, make no payments and give out no personal data.");

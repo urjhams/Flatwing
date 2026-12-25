@@ -52,6 +52,7 @@ function kitSkill() {
 const KIT = kitSkill();
 const NO_KIT = !KIT && "the challenge kit (agentic-web) is not beside the repository";
 
+// BH-055
 test("the network json is what the kit's build makes from the hocon", { skip: NO_KIT, timeout: 30_000 }, t => {
   const temp = mkdtempSync(join(tmpdir(), "landlords-desk-network-"));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
@@ -61,6 +62,7 @@ test("the network json is what the kit's build makes from the hocon", { skip: NO
   assert.equal(read("landlords_desk.network.json"), readFileSync(join(temp, "landlords_desk.network.json"), "utf8"));
 });
 
+// BH-054
 test("the discovery files the kit's build writes are there", () => {
   assert.equal(json("agent-mcp.json").network, "landlords_desk");
   assert.equal(json(".well-known/nsdeploy.json").exports[0].network, "landlords_desk");

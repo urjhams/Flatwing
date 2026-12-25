@@ -12,7 +12,7 @@ const css = read("styles.css").replace(/\/\*[^]*?\*\//g, "");
 test("no other site may frame the page with the visitor's key, and the bridge stays frameable", () => {
   const rules = read("_headers").split(/\n(?=\/)/).slice(1).map(rule => rule.split("\n"));
   const closed = rules.filter(([, ...lines]) => lines.some(line => line.includes("frame-ancestors 'none'"))).map(([path]) => path);
-  assert.deepEqual(closed, ["/", "/index.html"]);
+  assert.deepEqual(closed, ["/*", "/", "/index.html"]);
 });
 
 // BH-048
@@ -43,7 +43,7 @@ test("pressing Check repeats what was typed", () => {
   mount({ getElementById: id => elements[id] });
   elements.value.value = "degewo.de?@evil.example";
   submit({ preventDefault() {} });
-  assert.match(elements.answer.innerHTML, /<h2>Could not read that<\/h2><p class="value">You checked: <bdi>degewo[.]de[?]@evil[.]example<\/bdi>/);
+  assert.match(elements.answer.innerHTML, /<h2>We could not read this address<\/h2><p class="value">You checked: <bdi>degewo[.]de[?]@evil[.]example<\/bdi>/);
 });
 
 // BH-051

@@ -15,6 +15,7 @@ const registered = register => {
 const SUPPORTED = ["type", "properties", "required", "additionalProperties", "items", "enum", "minLength", "maxLength", "description", "title", "default"];
 const keywords = schema => [...Object.keys(schema), ...Object.values(schema.properties ?? {}).flatMap(keywords)];
 
+// BH-054
 test("the bridge offers exactly the two reads, to every origin", () => {
   const actions = registered(registerActions);
   assert.deepEqual(actions.map(action => action.name), ["get_landlord_facts", "check_contact"]);
@@ -26,6 +27,7 @@ test("the bridge offers exactly the two reads, to every origin", () => {
   }
 });
 
+// BH-054
 test("the bridge and the page's assistant give the same answers", async () => {
   for (const register of [registerActions, registerPage]) {
     const [facts, contact] = registered(register);
@@ -36,6 +38,7 @@ test("the bridge and the page's assistant give the same answers", async () => {
   for (const action of registered(registerPage)) assert.equal(action.effect, "read");
 });
 
+// BH-054
 test("the bridge page is the kit's and its manifest names the shared module", () => {
   assert.ok(read("bridge/action-bridge.html").includes('src="../runtime/action-bridge.js"'));
   const manifest = JSON.parse(read("bridge/agent-manifest.json"));

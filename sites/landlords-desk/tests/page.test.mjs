@@ -81,16 +81,16 @@ test("every outside link is closed to its opener", () => {
 // BH-048
 test("an answer is shown in plain words with its sources, and typed text cannot become markup", () => {
   const shown = answerHtml(checkContact({ value: "https://evil.example/degewo.de" }));
-  assert.match(words(shown), /Not listed/);
+  assert.match(words(shown), /Ask the company before you reply/);
   assert.ok(words(shown).includes(escape(NOT_LISTED)));
   assert.ok(words(shown).includes("evil.example"));
   assert.ok(shown.includes('href="' + data.companies[0].domains[0].source + '"'));
   assert.ok(shown.includes('href="' + data.companies[0].contact.page + '"'));
-  assert.match(words(answerHtml(checkContact({ value: "<img src=x>" }))), /Could not read that/);
+  assert.match(words(answerHtml(checkContact({ value: "<img src=x>" }))), /We could not read this address/);
   assert.equal(escape('<a href="x">&\''), "&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
-  assert.match(words(answerHtml(checkContact({ company: "degewo", value: "howoge.de" }))), /Another company's domain/);
-  assert.match(words(answerHtml(checkContact({ value: "wbm.de" }))), /On a company's own domain/);
-  assert.match(words(answerHtml(checkContact({ value: "tenant.immomio.com" }))), /Named on a company's site/);
+  assert.match(words(answerHtml(checkContact({ company: "degewo", value: "howoge.de" }))), /This address belongs to HOWOGE, not to degewo/);
+  assert.match(words(answerHtml(checkContact({ value: "wbm.de" }))), /This is one of WBM&#39;s own addresses/);
+  assert.match(words(answerHtml(checkContact({ value: "tenant.immomio.com" }))), /GESOBAU&#39;s own site names this address/);
 });
 
 // BH-048
@@ -130,7 +130,7 @@ test("_headers gives the page a strict policy with no inline script, and lets ev
   }
   assert.ok(headers.includes("/runtime/sandbox-worker.js\n  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'"));
   assert.doesNotMatch(headers, /x-frame-options/i);
-  const others = headers.split(/\n(?=\/)/).slice(1).filter(rule => !/^\/(index[.]html)?\n/.test(rule)).join("\n");
+  const others = headers.split(/\n(?=\/)/).slice(1).filter(rule => !/^\/(index[.]html|[*])?\n/.test(rule)).join("\n");
   assert.ok(others.includes("sandbox-worker.js"));
   assert.doesNotMatch(others, /frame-ancestors/i);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)|\son[a-z]+=|\sstyle=/);

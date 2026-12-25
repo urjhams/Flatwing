@@ -4,6 +4,10 @@ import data from "./data/landlords.json" with { type: "json" };
 
 export const UNOFFICIAL = "This desk is unofficial. It cannot know whether a flat exists or is free.";
 export const NOT_LISTED = "This address is not on the company's own pages that we read. That is a reason to ask the company through its official contact page, not proof of anything.";
+// The sentences for a value that is not read. The page chooses its heading by WRITES_TO_MANY.
+export const WRITES_TO_MANY = "A link that writes to more than one address cannot be judged.";
+const TOO_LONG = "This is longer than 300 characters. Paste only the domain, the e-mail address or the start of the link up to the first slash.";
+const UNREAD = "We could not read this. Paste one address only: a domain (degewo.de), an e-mail address (name@degewo.de) or a link (https://www.degewo.de/...).";
 export const NAMES = data.companies.map(company => company.name);
 export const DATE_WORDS = "25 December 2026";
 export const notFound = what => `We found no statement on its site, read on ${DATE_WORDS}${what ? ": " + what : ""}.`;
@@ -31,13 +35,16 @@ export function getLandlordFacts({ company } = {}) {
   });
 }
 
-// A value is read only when the whole of it is one of these three shapes. Anything else is unreadable, so no rule
+// A value is read only when the whole of it is one of these four shapes. Anything else is unreadable, so no rule
 // has to know the ways to hide a second address. Letters outside a to z are let in only to name a look-alike.
 const NAME = String.raw`[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+\.?`;
 const BARE_HOST = new RegExp(`^(${NAME})$`, "u");
 const MAILBOX = new RegExp(`^(?:mailto:)?[a-z0-9._+-]+@(${NAME})$`, "u");
 // Behind the host: plain printable signs, but no "@" and no backslash. "%40" is an "@" for whoever decodes it.
-const LINK = new RegExp(String.raw`^https?://(${NAME})(?::[0-9]{1,5})?(?:[/?#](?:(?!%40)[!-?A-\[\]-~])*)?$`, "u");
+const TAIL = String.raw`[/?#](?:(?!%40)[!-?A-\[\]-~])*`;
+const LINK = new RegExp(String.raw`^https?://(${NAME})(?::[0-9]{1,5})?(?:${TAIL})?$`, "u");
+// The same link as people type it, without the scheme and without a port. It is read as the https link it stands for.
+const BARE_LINK = new RegExp(`^${NAME}${TAIL}$`, "u");
 const PLAIN_HOST = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 
 /**
@@ -58,7 +65,8 @@ const plain = value => value.trim().replace(/[A-Z]+/g, letters => letters.toLowe
 /** The host a typed value points to, whether it is an e-mail address, and whether the name is foreign. Or null. */
 export function readHost(value) {
   if (typeof value !== "string" || value.length > MAX_VALUE) return null;
-  const text = plain(value);
+  const written = plain(value);
+  const text = BARE_LINK.test(written) ? "https://" + written : written;
   const link = LINK.exec(text);
   const mailbox = MAILBOX.exec(text);
   const typed = (link ?? mailbox ?? BARE_HOST.exec(text))?.[1];
@@ -108,8 +116,8 @@ export function checkContact({ company, value } = {}) {
   const domainSources = list => list.map(each => source(each, each.domains[0]));
 
   const unreadable = sentence => ({ ...answer("unreadable", sentence, [], domainSources(scope)), host: null });
-  const UNREAD = "We could not read a domain, an e-mail address or a web link in this. Paste only the address itself.";
-  if (!host) return unreadable(writesToMany(value) ? "A link that writes to more than one address cannot be judged." : UNREAD);
+  if (!host && typeof value === "string" && value.length > MAX_VALUE) return unreadable(TOO_LONG);
+  if (!host) return unreadable(writesToMany(value) ? WRITES_TO_MANY : UNREAD);
 
   // A name with letters outside a to z is never a company's own, not even below its domain.
   const owns = each => !read.foreign && owned(each, host);
