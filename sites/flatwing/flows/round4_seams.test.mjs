@@ -157,3 +157,28 @@ test("a corrected postcode is said on the flat that opens, or in the form above 
   assert.doesNotMatch(several.html(), FORM);
   assert.match(words(several.html()), /Schloßstraße 7, 14059 Charlottenburg/);
 });
+
+// ---- the list and the sheet on a phone ----
+const css = read("styles/page.css").replace(/\/\*[^]*?\*\//g, "");
+const rule = (selector) => css.split("}").map((part) => part.split("{")).filter(([s]) => s.trim() === selector).map(([, body]) => body).join(";");
+
+test("the list hangs in the page, not in the sheet that cuts, and stays in the room the keyboard leaves", LIMIT, async (t) => {
+  const layer = (selector) => Number(/z-index:(\d+)/.exec(rule(selector))[1]);
+  assert.match(rule("#sheet"), /overflow:hidden/, "premise: the sheet cuts what stands in it");
+  assert.match(rule(".streets"), /position:fixed/);
+  assert.ok(layer(".streets") > layer("#sheet"));
+  const page = await form(t);
+  globalThis.visualViewport = { offsetTop: 0, height: 508 }; // 844 px with the keyboard up
+  t.after(() => delete globalThis.visualViewport);
+  // The sheet grows when the field gets the focus, and the field moves up with it: the list is measured after that.
+  Object.assign(page.place, { top: 440, bottom: 520 });
+  page.byId("sheet").classList.add = (c) => { page.byId("sheet").on.add(c); Object.assign(page.place, { top: 190, bottom: 270 }); };
+  page.field.value = "Oranienstr";
+  await page.fire("focusin", { target: page.field });
+  assert.ok(page.byId("sheet").on.has("typing"));
+  assert.ok(page.body.children.includes(page.list()));
+  assert.equal(page.list().hidden, false);
+  const { top, maxHeight } = page.list().style;
+  assert.equal(top, "278px");
+  assert.ok(parseInt(top) + parseInt(maxHeight) <= 508, `ends at ${top} + ${maxHeight}`);
+});
