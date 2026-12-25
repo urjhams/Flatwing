@@ -43,7 +43,10 @@ export const OUTSIDE = "outside the wall, traffic only, the average from 22:00 t
 export const isCalculated = (noise) => nightOf(noise, "street") !== null;
 /** Why the night figure of an address does not count, in plain words. */
 export const notCalculated = (noise) => (noise.street?.calculated === false ? "street side not calculated by the city: the figure is only traffic from further away"
+  : noise.street === null ? "the city has no point on the street side: the figure is of another wall and may be only traffic from further away"
   : "it could not be checked whether the city calculated the street side: the figure may be only traffic from further away");
+/** The back of such a house can have a calculated road of its own: its figure is no traffic from further away. */
+export const calculatedBack = ({ yard }) => (yard?.calculated === true ? `; yard side ${yard.db} dB (${yard.faces}), its road is calculated` : "");
 /** What to do then. */
 export const NEXT_STEP = "ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00";
 
@@ -56,7 +59,7 @@ function noiseOf(noise) {
   if (!value) return { value, ...figure };
   if (isCalculated(value)) return { value, means: OUTSIDE, ...figure };
   const { quiet, ...rest } = value;
-  return { value: rest, means: `${notCalculated(value)}. It is ${OUTSIDE}.`, next_step: NEXT_STEP, ...figure };
+  return { value: rest, means: `${notCalculated(value)}${calculatedBack(value)}. It is ${OUTSIDE}.`, next_step: NEXT_STEP, ...figure };
 }
 const COUNTED = "Cases per 100,000 residents in the police area. Areas with many visitors look worse, because the count is per resident.";
 

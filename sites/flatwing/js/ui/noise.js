@@ -21,6 +21,13 @@ export async function noiseFor({ at, label }, get) {
   return roads.includes(normalise(streetIn(label))) ? { ...figure, mapped: true } : figure;
 }
 
+/** Why the night of a flat is not compared (D-018), as the end of a sentence about it. Only what is so: a street can be in the city's map and not in front of the house. */
+export function whyNotCompared({ value: { street }, mapped }) {
+  if (street === null) return "the city has no point on its wall towards the entrance";
+  if (street && street.calculated !== false) return "the road data could not be read";
+  return mapped ? "no road that the city calculated runs in front of it" : "the city did not calculate the noise of its street";
+}
+
 /** The two walls of a night figure. A sample has only its two figures from flats.js, and the city calculated its street. */
 export const sidesOf = ({ quiet, loud, street = null, yard = null }, sample) => (sample ? { yard: { db: quiet, calculated: false }, street: { db: loud, calculated: true } } : { street, yard });
 

@@ -4,6 +4,7 @@
 import { DEMANDS } from "../../decide.js";
 import { sunOf } from "../../sun.js";
 import { nightOf } from "../../walls.js";
+import { whyNotCompared } from "../noise.js";
 import { checkFlat, goesLast, hardSign, listed, openQuestions, ranking, setWeight } from "../store.js";
 import { esc, eur } from "./html.js";
 import { KEY_FOLD } from "./start.js";
@@ -133,7 +134,7 @@ function first(state, said) {
   const why = alone ? `${name} is the only flat to rank.</b>` : wished ? `${name} is first.</b> Of the flats that can be ranked, it does best on what matters to you, taken together.`
     : `${name} is first.</b> No wish is on, so the flats stand in the order they were added.`;
   const moves = !alone && openQuestions(state).length ? line("An open question can still change which flat is first.") : "";
-  const behind = state.wants.quiet ? good.slice(1).filter(uncalculated).map((f) => line(`<b>${esc(f.name)}</b> stands behind the flats with a night figure: the city did not calculate the noise of its street.`)).join("") : "";
+  const behind = state.wants.quiet ? good.slice(1).filter(uncalculated).map((f) => line(`<b>${esc(f.name)}</b> stands behind the flats with a night figure: ${whyNotCompared(f.city.noise)}.`)).join("") : "";
   return line(why) + figures(state, top) + moves + behind + others(rest);
 }
 
@@ -147,7 +148,7 @@ function most(state, wish) {
   const row = (flat) => line(`<b>${esc(flat.name)}:</b> ${esc(SAYS[fact](valueOf(flat, fact)))}.${cite(sourceOf(flat, fact))}`);
   const lacks = (flat) => {
     const open = either(flat, fact);
-    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.` : wish === "quiet" && uncalculated(flat) ? "the city did not calculate the noise of its street." : "there is no figure for it."}`);
+    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.` : wish === "quiet" && uncalculated(flat) ? `${whyNotCompared(flat.city.noise)}.` : "there is no figure for it."}`);
   };
   const said = !known.length ? "<b>I can't say.</b> No flat that can be ranked has a figure for this."
     : known.length === 1 ? `<b>Nothing to compare yet.</b> Only one flat that can be ranked has a figure for this.`
