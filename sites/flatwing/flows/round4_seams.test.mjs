@@ -193,3 +193,28 @@ test("address_facts says the goal as the page does, in the same shape", LIMIT, a
   assert.deepEqual(Object.keys(answer), ["ok", "address", "noise", "kitas", "school", "transport", "safety"]);
   assert.match(ADDRESS_FACTS.description, /the way to Alexanderplatz, the city centre, and police figures/);
 });
+
+const contract = read("../../docs/agent/CONTRACTS.md").split("## City figure")[1].split("\n## ")[0];
+test("the contract of a city figure names the places the page draws, and that other sites do not get them", LIMIT, async (t) => {
+  assert.match(contract, /`places`/);
+  assert.match(contract, /`places\.stops`/);
+  assert.match(contract, /address_facts` strips `places`/);
+  // As the code has it: the stops come under the trip, as a figure of their own, and neither leaves the page.
+  const { commute } = await import("../js/berlin.js");
+  const { ADDRESS_FACTS } = await import("../agents/address_facts.js");
+  const start = "2027-01-12T08:30:00+01:00", end = "2027-01-12T08:41:00+01:00";
+  const halt = (name, latitude, arrival, departure) => ({ stop: { name, location: { latitude, longitude: 13.43 } }, plannedArrival: arrival, plannedDeparture: departure });
+  const journeys = [{ legs: [{ line: { name: "U5", product: "subway" }, plannedDeparture: start, plannedArrival: end, stopovers: [halt("Home stop", 52.517, null, start), halt("Alexanderplatz", 52.521, end, null)] }] }];
+  const nearby = [{ name: "Near stop", location: { latitude: 52.5171, longitude: 13.43 }, lines: [{ name: "U5", product: "subway" }] }];
+  const get = async (url) => (String(url).includes("/journeys?") ? { journeys } : String(url).includes("/locations/nearby") ? nearby : String(url).includes("adressen") ? register(url) : { features: [] });
+  const trip = await commute([13.43, 52.517], "900100003", start, get);
+  assert.deepEqual(Object.keys(trip.places).sort(), ["legs", "stops"]);
+  assert.deepEqual(trip.places.stops.value.map((s) => [s.name, s.lines]), [["Near stop", [["U5", "subway"]]]]);
+  assert.equal(trip.places.stops.places[0][0], "Near stop");
+  HOUSES[0].geometry.coordinates = [13.43, 52.517]; // the stand-in gives one place for both of the register's grids
+  t.after(() => (HOUSES[0].geometry.coordinates = [393000, 5819000]));
+  t.mock.method(globalThis, "fetch", async (url) => ({ ok: true, json: () => get(url) }));
+  const answer = await ADDRESS_FACTS.execute({ address: "Karl-Marx-Allee 90" });
+  assert.equal(answer.transport.value.minutes, 11);
+  assert.doesNotMatch(JSON.stringify(answer), /places"|Near stop|Home stop/);
+});

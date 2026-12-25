@@ -18,7 +18,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 - Shape: request `{ address: "<street with house number, postcode if known>" }`. Flatwing answers `{ ok: true, address: "<label>", noise, kitas, school, transport: { to: "Alexanderplatz, the city centre", ...<figure> }, safety: { counted: "<sentence>", area: <figure>, berlin: <figure> } }`. A figure is `{ value, source, date }`; an unknown date is `date: null` with a `reason`. A figure the city did not give is `{ value: null, source, reason }`, sometimes with `date`. A refusal is `{ ok: false, reason }`, and for several matching addresses `{ ok: false, reason, matches: [labels] }`
 - Invariants: a read, `availability: "bridge"`, shared with `["*"]`. Only the address crosses. Every figure has its source, and its date or the reason
 - Fixture or mock: `sites/lindenhof/tests/fixtures/address_facts.json`
-- Change log: none
+- Change log: 2026-12-25, the text of `transport.to` names the city centre; the shape is unchanged
 
 ## building_status (shared read)
 
@@ -51,10 +51,10 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 - Owner lane: data
 - Consumers: core, page, world
-- Shape: every call in `berlin.js` resolves to `{ value, source, date }`, or `{ value: null, source, reason }` when the source fails
-- Invariants: no bare value. A failing source leaves its own button empty and never blocks the others. Every call has a time limit. Never "measured" for noise
+- Shape: every call in `berlin.js` resolves to `{ value, source, date }`, or `{ value: null, source, reason }` when the source fails. A figure may also carry the optional field `places`: where its things stand, in metres east and north of the address, for the page's own picture. Shops, parks and Kitas give rows that begin `[name, east, north]`, the school gives one such row, the noise gives `[east, north, dB]`. The trip (`commute`) gives an object: `places.legs`, its rides with their stops, and `places.stops`, a city figure of its own for the stops near the address (`value: [{ name, metres, lines: [[line, product]] }]`, with its own `places`). `places.legs` is missing when the rides are not known, `places.stops` when the stops could not be read
+- Invariants: no bare value. A failing source leaves its own button empty and never blocks the others. Every call has a time limit. Never "measured" for noise. `places` is no part of the value and stays on the page: `address_facts` strips `places` before it answers other sites, so the stops do not leave it either
 - Fixture or mock: `sites/flatwing/data/tests/fixtures/`
-- Change log: none
+- Change log: 2026-12-25, the optional field `places` and `places.stops` written down; the figure itself is unchanged
 
 ## Plan reader
 
