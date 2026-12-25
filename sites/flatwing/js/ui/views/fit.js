@@ -48,13 +48,25 @@ const rowsOf = (flat, { signs, ask }) => [...signs].sort((a, b) => (b.check === 
 // BH-035: while the page asks about money or an ID, no good word stands above: the line, the question, one step.
 const STEP = { money_before_viewing: "Pay nothing before you have seen the flat.", id_before_viewing: "Don't send your ID before you have seen the flat." };
 
+// The desk's answers that are a reason to ask. No sign and no verdict: they only take the place of a line that would
+// pull against them ("that is a good sign"). A hard sign keeps its own headline.
+const DOUBTS = [
+  ["another_company", "One thing to ask about: the desk says the contact address belongs to another company."],
+  ["not_listed", "One thing to ask about: the contact address is not on the company's pages that the desk read."],
+];
+export function headlineOf(state, flat, result) {
+  const said = Object.values(state.doubts?.[flat.id] ?? {});
+  return (result.level !== "hard" && DOUBTS.find(([answer]) => said.includes(answer))?.[1]) || result.headline;
+}
+
 // What the signs add up to stands first, so it is on the first screen of a phone, then the signs; under them the one thing to do: ask.
-function verdictOf(flat, result) {
+function verdictOf(state, flat, checked) {
+  const result = { ...checked, headline: headlineOf(state, flat, checked) };
   const asked = result.level === "none" && result.ask.find((q) => STEP[q.check]);
   if (!asked) return `${verdict(result)}
 <div class="fit">${rowsOf(flat, result)}</div>`;
   const rest = result.ask.filter((q) => q !== asked);
-  return `<div class="fit">${askRow(asked)}</div>
+  return `${result.headline === checked.headline ? "" : `${verdict(result)}\n`}<div class="fit">${askRow(asked)}</div>
 <p class="say"><b>${esc(STEP[asked.check])}</b></p>${rest.length ? `<div class="fit">${rest.map(askRow).join("")}</div>` : ""}`;
 }
 
@@ -67,13 +79,13 @@ const NO_RENTS = `<p class="src">The rent is not compared: Flatwing has no figur
 /** A flat added by its address only: there is no listing, but a reply can still carry a sign. */
 function noListing(state, flat) {
   const result = checkFlat(flat);
-  const found = result && (result.signs.length || result.ask.length) ? verdictOf(flat, result) : "";
+  const found = result && (result.signs.length || result.ask.length) ? verdictOf(state, flat, result) : "";
   if (!found && noData(flat, "genuine")) return `${noDataAnswer("genuine")}${undoButton(state)}${deskPart(state, flat)}`;
   return `${found}${ASK}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}${deskPart(state, flat)}`;
 }
 
 function check(state, flat) {
-  return `${verdictOf(flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? (officialRent(flat) ? COMPARED : NO_RENTS) : ""}${undoButton(state)}
+  return `${verdictOf(state, flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? (officialRent(flat) ? COMPARED : NO_RENTS) : ""}${undoButton(state)}
 ${deskPart(state, flat)}<h3>Read from the listing</h3><p class="src">Wrong? Correct it here.</p>${fieldRows(flat)}`;
 }
 

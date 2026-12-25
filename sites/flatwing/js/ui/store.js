@@ -832,7 +832,9 @@ export function deskOffers(flat) {
   return [...new Map(all.map((one) => [`${one.company} ${one.value}`, one])).values()].slice(0, 3);
 }
 /** state.desk: { flat, company, value, sending, said, reply }, what the panel shows about the desk. */
-export const onDesk = (state, desk) => show(state, { notice: state.notice, desk });
+export const onDesk = (state, desk) => show(desk.reply ? deskSaid(state, desk.flat, desk.value, desk.reply) : state, { notice: state.notice, desk });
+/** What the desk answered about an address of a flat, kept beside the panel: the flat's headline rests on it (views/fit.js). */
+export const deskSaid = (state, flat, value, { answer }) => ({ ...state, doubts: { ...state.doubts, [flat]: { ...state.doubts?.[flat], [value]: answer } } });
 
 // One question for all flats. state.all: { id, fact, fixed, cards, notes, sending, flight } (views/all.js).
 // sending: the domains still asked. flight: { at, to, back }, what the birds are drawn from.

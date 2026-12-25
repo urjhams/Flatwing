@@ -12,8 +12,8 @@ import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
 import { saidLine } from "../js/who_said.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
-import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
-import { deskAnswer, deskLine, DESK, DESK_SAYS, holdsUnseen, NOT_PUBLIC, UNSEEN } from "../js/ui/views/fit.js";
+import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { deskAnswer, deskLine, DESK, DESK_SAYS, headlineOf, holdsUnseen, NOT_PUBLIC, UNSEEN } from "../js/ui/views/fit.js";
 import { LEFT_OUT } from "../js/ui/views/who.js";
 import { GUIDE, GUIDE_SAYS, guideChoice, GROUPS, ACTIVITIES } from "../js/ui/views/after.js";
 import { ADDRESS_FACTS, calculatedBack, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
@@ -288,7 +288,7 @@ function checkListingOf({ flat }) {
   const cite = signs.find((s) => s.check === "floor")?.source;
   const floor = result.floor && { listed: result.floor.listed, register: result.floor.register, source: cite, colour: result.floor.colour };
   const { floor: _, ...rest } = result;
-  return { ok: true, flat, ...rest, signs, ask: result.ask.map(said), ...(floor && { floor }) };
+  return { ok: true, flat, ...rest, headline: headlineOf(page.get(), target, result), signs, ask: result.ask.map(said), ...(floor && { floor }) };
 }
 
 // The letters and figures of a text: two that differ only in spaces, case or marks are the same text.
@@ -394,6 +394,7 @@ async function checkContact({ company, value }) {
   const { reply, said } = await deskReply("check_landlord_contact", "contact", { company, value });
   if (!reply) return no(said);
   const { title, lines, sources } = deskAnswer(reply);
+  if (reply.answer) for (const flat of listed(page.get())) if (deskOffers(flat).some((offer) => offer.value === value)) page.update(deskSaid(page.get(), flat.id, value, reply));
   page.heard?.({ title: `${value}: ${title}`, lines, says: DESK_SAYS, sources: sources.map(shownSource) });
   return { ok: true, says: DESK_SAYS, ...fromSite(reply.known === false ? reply
     : { answer: reply.answer, sentence: reply.sentence, remember: lines.slice(1).filter((line) => line !== LEFT_OUT), sources: reply.sources.map(shownSource), contact_pages: reply.contact_pages, shortened: reply.shortened }) };
