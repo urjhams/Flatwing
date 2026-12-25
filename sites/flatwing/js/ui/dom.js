@@ -105,7 +105,7 @@ const controlsNow = () => ({
  * numbered pins. boarding: the stop where the visitor boards, which has to be named, and ring: what its station ring
  * takes on the screen. way: a stop on the way, which is named only over its own point. A goal that is off the screen is a note: no arrow, and clear of all of these (`note` in the answer).
  */
-function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag, { controls, sheet, slides, own, boarding, ring, way, house = [], heads = [] }) {
+function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag, { controls, sheet, slides, atNight, own, boarding, ring, way, house = [], heads = [] }) {
   const screen = globalThis.innerWidth ?? Infinity, tall = globalThis.innerHeight ?? Infinity;
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const crosses = (box, r) => box[0] < r.right && box[2] > r.left && box[1] < r.bottom && box[3] > r.top;
@@ -181,13 +181,15 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
       && ![...controls, ...(panel ? [panel] : [])].some((r) => crosses(at, r));
   };
   // The house's name keeps off the numbered pins, the only boxes before it: sideways as far as its arrow still meets the
-  // roof (20 px to each side of its point), or upwards, whichever is shorter and within that room.
+  // roof (20 px to each side of its point), or upwards, whichever is shorter and within that room. At night it stands over the
+  // names of the two walls, or not at all.
   if (own && covered(box).length) {
     const dxs = [0, ...boxes.flatMap(([l, , r]) => [r + 2 - box[0], l - 2 - box[2]])].filter((dx) => Math.abs(shift + dx) <= reach + 20);
-    const dys = [0, ...boxes.map(([, t]) => t - 2 - box[3])].filter((dy) => dy <= 0 && dy >= -60);
+    const dys = [0, ...boxes.map(([, t]) => t - 2 - box[3])].filter((dy) => dy <= 0 && dy >= (atNight ? -90 : -60));
     const way = dxs.flatMap((dx) => dys.map((dy) => [dx, dy])).filter(([dx, dy]) => clear(dx, dy))
       .sort(([x1, y1], [x2, y2]) => Math.abs(x1) - y1 - (Math.abs(x2) - y2))[0];
     if (way) move(...way);
+    else if (atNight) return null; // the names of the two walls are what the panel asks about
   }
   if (boarding) { // where it is, or aside, or else under its pin, under its ring or beside it: never on one of these or on the house
     const aside = [0, ...[...boxes, ...house].flatMap(([l, , r]) => [r + 2 - box[0], l - 2 - box[2]])].find((dx) => (!dx || room(dx)) && clear(dx));
@@ -217,6 +219,56 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
   if (hitsHouse(box)) return edge ? note() : null;
   if (way && down) return null; // pushed off its point, below the controls or onto the line: its dot on the line stays
   return placed(clamp(-shift, -reach, reach), false);
+}
+
+/** A wall by its compass letters, or by one word: "South-west wall" is "SW". The panel's card has the full name. Its figure stays with it. */
+const shortWall = ({ title, small }) => [/^(?:north|east|south|west)/i.test(title) ? title.replace(/ wall$/, "").split("-").map((word) => word[0].toUpperCase()).join("") : title.replace(/ wall$/, ""), /\d+ dB$/.exec(small)?.[0]].filter(Boolean).join(" ");
+
+/**
+ * Where the name of a wall goes while the night panel asks about it: the free place nearest to its own, as { arrow, note,
+ * transform, box, far }, or null when nothing is free. A place that is no longer above the wall's point has no arrow.
+ */
+function placeWall({ left, top }, boxes, tag, { controls, sheet }) {
+  const width = tag.offsetWidth, height = tag.offsetHeight, GAP = 8; // the arrow of a name takes the 8 px below it
+  const right = (globalThis.innerWidth ?? Infinity) - 10 - width, low = (globalThis.innerHeight ?? Infinity) - 10 - height;
+  const taken = [...controls, ...(sheet?.height ? [sheet] : []), ...boxes.map(([l, t, r, b]) => ({ left: l, top: t, right: r, bottom: b }))]
+    .map((r) => ({ left: r.left - GAP, top: r.top - GAP, right: r.right + GAP, bottom: r.bottom + GAP }));
+  const x = left - width / 2, y = top - height * 1.2, reach = width / 2 - 14;
+  const xs = [x, 10, right, ...taken.flatMap((r) => [r.right, r.left - width])].filter((l) => l >= 10 && l <= right);
+  const ys = [y, 10, low, ...taken.flatMap((r) => [r.bottom, r.top - height])].filter((t) => t >= 10 && t <= low);
+  const best = xs.flatMap((l) => ys.map((t) => ({ l, t, note: Math.abs(l - x) > reach || t > y + GAP || t < y - 90 })))
+    .filter(({ l, t }) => !taken.some((r) => l < r.right && l + width > r.left && t < r.bottom && t + height > r.top))
+    .map((at) => ({ ...at, far: Math.abs(at.l - x) + Math.abs(at.t - y) + (at.note ? 60 : 0) }))
+    .sort((a, b) => a.far - b.far)[0];
+  if (!best) return null;
+  const { l, t, note, far } = best;
+  return { arrow: note ? 0 : x - l, note, far, box: [l, t, l + width, t + height], transform: `translate(${l + width / 2}px, ${t + height * 1.2}px) translate(-50%, -120%)` };
+}
+
+/** The names of the two walls, which are never left out (D-019): moved, or shortened where the full name would stand far off. */
+function drawWalls(walls, boxes, used, around) {
+  for (const label of [...walls].sort((a, b) => b.top - a.top)) { // the lower one keeps its place, the one behind it moves up
+    const tag = tagFor(label.id), full = `${esc(label.title)}<small>${esc(label.small)}</small>`;
+    const put = (html) => { if (tag.innerHTML !== html) tag.innerHTML = html; return placeWall(label, boxes, tag, around); };
+    tag.className = "tag roof";
+    let place = put(full);
+    if (!place || place.far > 120) {
+      const short = put(esc(shortWall(label)));
+      place = short && !(place?.far <= short.far) ? short : put(full);
+    }
+    if (!place) continue; // the sheet covers the whole picture
+    boxes.push(place.box);
+    used.add(tag);
+    show(tag, place);
+  }
+}
+
+/** A name at its place. Without an arrow where it points at nothing near. */
+function show(tag, { transform, arrow, note }) {
+  if (note) tag.className += " away";
+  tag.style.opacity = "1";
+  tag.style.transform = transform;
+  tag.style.setProperty?.("--a", `${arrow}px`); // the arrow stays on the place
 }
 
 function tagFor(id) {
@@ -250,14 +302,15 @@ function drawNames(labels) {
   const trip = state.panel === "work";
   const boards = (l) => trip && Boolean(l.small?.endsWith(" on foot"));
   const rank = (l) => (l.id === "house" ? 0 : boards(l) ? 1 : l.edge ? 2 : 3);
-  // At night the louder of the two walls goes before all: the house's name moves up from it, and the other wall's gives way.
-  const loud = (l) => (state.panel === "night" ? Number(/(\d+) dB$/.exec(l.small)?.[1] ?? 0) : 0);
-  const loudest = Math.max(1, ...shown.map(loud));
-  const house3d = [], inOrder = [...shown].sort((a, b) => (loud(b) === loudest) - (loud(a) === loudest) || rank(a) - rank(b));
+  // While the night panel is open the two walls go before all: the house's name moves up from them, or steps aside.
+  const walls = state.panel === "night" ? shown.filter((l) => l.kind === "roof") : [];
+  const house3d = [], inOrder = shown.filter((l) => !walls.includes(l)).sort((a, b) => rank(a) - rank(b));
   const heads = numbered ? shown.filter((l) => l.kind === "roof" && l.top >= 0) : [];
   const headOf = ({ left, top }) => [left - 14, top, left + 14, top + 28];
   const rings = shown.flatMap((l) => (l.ring ? [l.ring] : [])); // the ring where one boards counts as taken, like a pin head
-  const boxes = [], used = new Set(), around = { ...controlsNow(), slides };
+  const boxes = [], used = new Set(), around = { ...controlsNow(), slides, atNight: walls.length > 0 };
+  drawWalls(walls, boxes, used, around);
+  boxes.forEach((box) => { box[1] -= 8; }); // over a wall's name there is room for the arrow of the house's
   for (const label of inOrder) {
     const className = `tag ${TAG_STYLE[label.kind] ?? ""}`;
     const own = label.id === "house";
@@ -278,16 +331,12 @@ function drawNames(labels) {
     }
     const place = placeOf(own ? { ...label, first: true } : label, taken, tag, where);
     if (!place) continue;
-    const [l, t, r, b] = taken.at(-1); // the room this name takes; over the louder wall's there is room for the arrow of the house's
-    boxes.push(label !== inOrder[0] || own || !loud(label) ? taken.at(-1) : [l, t - 8, r, b]);
+    boxes.push(taken.at(-1)); // the room this name takes
     if (boards(label)) house3d.push(taken.at(-1)); // the goal gives way to it, as to the house
     // The house's name, and the roof under its arrow.
     if (own) house3d.push(taken.at(-1), [label.left - 20, label.top, label.left + 20, label.top + 40]);
-    if (place.note) tag.className = `${className} away`; // no arrow: it points at nothing near
     used.add(tag);
-    tag.style.opacity = "1";
-    tag.style.transform = place.transform;
-    tag.style.setProperty?.("--a", `${place.arrow}px`); // the arrow stays on the place
+    show(tag, place);
   }
   for (const tag of [house, ...tags.values()]) if (!used.has(tag)) tag.style.opacity = "0";
 }

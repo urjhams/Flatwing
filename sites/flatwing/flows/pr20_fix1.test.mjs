@@ -284,20 +284,20 @@ const WORLD = "export function mountWorld(canvas, { onReady, onLabels }) { globa
 registerHooks({ resolve: (specifier, context, next) => (specifier === "../world/index.js" && context.parentURL?.endsWith("/world_bridge.js") ? { url: "data:text/javascript," + encodeURIComponent(WORLD), shortCircuit: true } : next(specifier, context)) });
 
 // BH-003, D-018
-test("where the names of the two walls overlap, the louder wall keeps its name, whichever comes first", LIMIT, async (t) => {
+test("where the names of the two walls overlap, both are shown, whichever comes first", LIMIT, async (t) => {
   const page = await visit(t, "rathenaustrasse_47");
   await page.press("panel", "night");
   const far = { id: "mark0", title: "South-west wall", small: "not calculated" }, near = { id: "mark1", title: "North-east wall", small: "57 dB" };
-  const draw = (...labels) => { globalThis.pr20Names(labels.map((l) => ({ kind: "roof", front: true, ...l }))); return page.names(); };
-  assert.deepEqual(draw({ ...far, left: 200, top: 300 }, { ...near, left: 215, top: 310 }), ["North-east wall 57 dB"]);
-  assert.deepEqual(draw({ ...near, left: 215, top: 310 }, { ...far, left: 200, top: 300 }), ["North-east wall 57 dB"]);
-  assert.deepEqual(draw({ ...far, small: "49 dB", left: 200, top: 300 }, { ...near, left: 215, top: 310 }), ["North-east wall 57 dB"], "of two figures the higher one");
+  const draw = (...labels) => { globalThis.pr20Names(labels.map((l) => ({ kind: "roof", front: true, ...l }))); return page.names().sort(); }, both = ["North-east wall 57 dB", "South-west wall not calculated"];
+  assert.deepEqual(draw({ ...far, left: 200, top: 300 }, { ...near, left: 215, top: 310 }), both);
+  assert.deepEqual(draw({ ...near, left: 215, top: 310 }, { ...far, left: 200, top: 300 }), both);
+  assert.deepEqual(draw({ ...far, small: "49 dB", left: 200, top: 300 }, { ...near, left: 215, top: 310 }), ["North-east wall 57 dB", "South-west wall 49 dB"], "two figures too");
   assert.deepEqual(draw({ ...far, left: 100, top: 300 }, { ...near, left: 290, top: 310 }).sort(), ["North-east wall 57 dB", "South-west wall not calculated"], "both where both have room");
   // The house's name stands just above: on a phone it took the place of both walls (Karl-Marx-Allee 90, Rathenaustraße 47).
   const house = { id: "house", title: "Rathenaustraße 47", small: "", kind: "house", left: 200, top: 260 };
-  assert.deepEqual(draw({ ...far, left: 200, top: 314 }, { ...near, left: 200, top: 300 }, house), ["North-east wall 57 dB"]);
+  assert.deepEqual(draw({ ...far, left: 200, top: 314 }, { ...near, left: 200, top: 300 }, house), both);
   const [, , up] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(page.house());
-  assert.ok(Number(up) - 10 + 8 <= 240 && Number(up) >= 200, "the house's name moves up with its arrow, clear of the wall's, and stays: " + up);
+  assert.ok(Number(up) - 10 + 8 <= 194 && Number(up) >= 170, "the house's name moves up with its arrow, clear of both names, and stays: " + up);
 });
 
 /* 6. Who the page may ask */

@@ -197,6 +197,50 @@ test("a long night or sun value on a tile and the table of sun hours are at leas
   for (const [selector, body] of RULES.filter(([s]) => s.startsWith(".hours ") && !s.endsWith(" small"))) for (const px of sizes(body)) assert.ok(px >= 17, selector);
 });
 
+/* 5. The names of both walls in the 3D */
+
+const crossing = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+// Where the 3D puts the points of the two walls and of the house, as measured in Chrome: [name, small, left, top].
+const PLACES = {
+  weserstrasse_50: { house: "Weserstraße 50", phone: [["North-east wall", "not calculated", 178, 290], ["South-west wall", "not calculated", 204, 255], [199, 197]], turned: [["North-east wall", "not calculated", 173, 177], ["South-west wall", "not calculated", 184, 242], [174, 162]],
+    wide: [["North-east wall", "not calculated", 742, 285], ["South-west wall", "not calculated", 769, 444], [744, 241]] },
+  rathenaustrasse_47: { house: "Rathenaustraße 47", phone: [["South-west wall", "not calculated", 195, 313], ["North-east wall", "57 dB", 194, 220], [194, 133]], turned: [["South-west wall", "not calculated", 178, 246], ["North-east wall", "57 dB", 212, 268], [194, 161]],
+    wide: [["South-west wall", "not calculated", 814, 481], ["North-east wall", "57 dB", 901, 542], [854, 237]] },
+  karl_marx_allee_90: { house: "Karl-Marx-Allee 90", phone: [["Street wall", "N, 62 dB", 189, 252], ["Yard wall", "S, 40 dB", 200, 244], [155, 201]], turned: [["Yard wall", "S, 40 dB", 189, 252], ["Street wall", "N, 62 dB", 200, 244], [155, 201]],
+    wide: [["Street wall", "N, 62 dB", 842, 470], ["Yard wall", "S, 40 dB", 859, 454], [773, 368]] },
+};
+const labelsOf = ([a, b, house], name) => [...[a, b].map(([title, small, left, top]) => ({ title, small, left, top })), { id: "house", kind: "house", title: name, left: house[0], top: house[1] }];
+
+// BH-003, D-019
+test("at 390 and at 1280 px both walls have their names, on nothing else, and the house's name gives way", LIMIT, async (t) => {
+  for (const [name, { house, phone, turned, wide }] of Object.entries(PLACES)) for (const [size, view] of [[PHONE, phone], [PHONE, turned], [WIDE, wide]]) {
+    const page = await visit(t, name, size), where = name + " " + size.screen[0] + " " + view[0][3];
+    await page.press("panel", "night");
+    const shown = page.draw(...labelsOf(view, house)), names = Object.keys(shown);
+    for (const [title, small] of view.slice(0, 2)) assert.ok(names.includes(title + " / " + small), where + ": " + title + " of " + names);
+    const boxes = names.map((n) => shown[n].box);
+    boxes.forEach((box, i) => {
+      assert.ok(box[0] >= 0 && box[2] <= size.screen[0] && box[1] >= 0, where + ": in the picture");
+      for (const other of [...boxes.slice(i + 1), ...size.controls, size.sheet]) assert.ok(!crossing(box, other), where + ": " + names[i] + " " + box + " on " + other);
+    });
+  }
+});
+
+// BH-003, D-019
+test("a wall whose full name has no room near it goes by its compass letters, and one out of view stands at the edge without an arrow", LIMIT, async (t) => {
+  const page = await visit(t, "rathenaustrasse_47", { ...PHONE, screen: [390, 844], sheet: [0, 190, 390, 844] }); // the sheet is pulled up
+  await page.press("panel", "night");
+  const tight = page.draw({ title: "North-east wall", small: "57 dB", left: 195, top: 150 }, { title: "South-west wall", small: "not calculated", left: 200, top: 152 }), names = Object.keys(tight);
+  assert.equal(names.length, 2, names.join());
+  assert.ok(names.some((n) => /^(?:NE|NE 57 dB|SW)$/.test(n)), names.join());
+  assert.ok(!crossing(tight[names[0]].box, tight[names[1]].box));
+  const away = page.draw({ title: "North-east wall", small: "57 dB", left: 195, top: 150 }, { title: "South-west wall", small: "not calculated", left: 460, top: 150 });
+  const far = Object.entries(away).find(([n]) => /^S/.test(n))[1];
+  assert.ok(far.box[2] <= 390 && /\baway\b/.test(far.className), far.className + far.box);
+  await page.press("panel", "sun");
+  assert.deepEqual(Object.keys(page.draw({ title: "South-west wall", left: 460, top: 150 })), [], "only while the night panel is open");
+});
+
 /* 6. More words the assistant may not write */
 
 const MONEY = "it is about money, papers or a promise.";
