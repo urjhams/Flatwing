@@ -170,7 +170,7 @@ async function asked(t, name, args) {
   const wrote = [];
   opened.running.wrote = (messages) => wrote.push(...messages);
   assert.equal(await AssistantMount.review([{ action: name, origin: new URL(document.URL).origin, effect: "irreversible", arguments: args }]), true);
-  return { out: await here.get(name).execute(args), wrote };
+  return { out: await here.get(name).execute(args), wrote, opened };
 }
 
 // BH-009, BH-010
@@ -184,13 +184,14 @@ test("ask_all names who was asked and for whom a message is ready, with its text
   assert.deepEqual(wrote, out.messages, "the page gets the same messages for the answer panel");
 });
 
-test("ask_owner for a flat without a company says that nobody was asked and gives its message", LIMIT, async (t) => {
-  const { out, wrote } = await asked(t, "ask_owner", { flat: "marzahn", fact: "pets" });
+test("ask_owner for a flat without a company says that nobody was asked and gives its message, which the page's own panel shows", LIMIT, async (t) => {
+  const { out, wrote, opened } = await asked(t, "ask_owner", { flat: "marzahn", fact: "pets" });
   assert.match(out.sent, /^Nothing was sent/);
   assert.deepEqual(out.asked, []);
   assert.equal(out.message_ready, "A German message is ready for Marzahn. The visitor sends it.");
   assert.deepEqual(out.messages.map((m) => m.german), [GERMAN]);
-  assert.deepEqual(wrote, out.messages);
+  assert.equal(opened.running.get().card.fact, "pets", "the page opened its panel, with the message and its copy button");
+  assert.deepEqual(wrote, [], "so the answer panel right above does not show it a second time");
 });
 
 // ---- 5. and 6. two notes of the page ----

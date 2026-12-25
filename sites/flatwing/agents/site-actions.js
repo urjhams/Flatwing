@@ -194,7 +194,7 @@ async function ask(fact, id) {
   const why = bare.map((flat) => ` ${flat.name} has only an address: there is no listing and no owner to ask yet.`).join("");
   const written = (ids) => {
     const messages = flats.filter((flat) => ids.includes(flat.id) && !addressOnly(flat)).map((flat) => ({ flat: flat.id, name: flat.name, ...messageFor(flat, fact) }));
-    page.wrote?.(messages);
+    if (agreed) page.wrote?.(messages); // without a card the page opens its own panel, which shows them
     return { ...(messages.length && { message_ready: `A German message is ready for ${messages.map((m) => m.name).join(", ")}. The visitor sends it.` }), messages };
   };
   if (agreed) {
