@@ -251,6 +251,12 @@ const COMMANDS = /^(?:(?:please|bitte)\s+)?(?:add|show|tell|ask|check|compare|fi
 const ASKS_INSIDE = oneOf("how (?:loud|quiet|much|far|is)|what (?:is|are|about|do|does)|why|is (?:it|this|that)|(?:can|may|should|do) i|tell me|show me|wie (?:laut|ruhig|weit|ist)|ist (?:es|das|sie)");
 const asks = (line) => line.includes("?") || ASKS.test(line) || COMMANDS.test(line) || ASKS_INSIDE.test(line);
 
+// BH-035: one line that asks for money or an ID, with an amount, is a listing's or an owner's words, also without an
+// address: the page's own checks read it, so that its warning shows. A question about such a demand is not.
+const AMOUNT_SAID = /\d\s?(?:€|EUR(?![\p{L}])|Euro(?![\p{L}]))|(?:€|EUR)\s?\d/iu;
+const DEMANDED = ["money_before_viewing", "id_before_viewing"];
+const demand = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line) && checkListing({ text: line }).signs.some((s) => DEMANDED.includes(s.check));
+
 /** `addressed`: the line has an address and a rent or a size. Then it is a listing unless it asks or commands. */
 function isSentence(typed, { addressed, listed }, streets) {
   if (typed.includes("\n")) return false;
@@ -281,7 +287,8 @@ export function addText(state, text, { attach, join, streets } = {}) {
   const tidied = form.line !== typed && readInput(form.line).place.address ? form : { line: typed };
   const { kind, place, flat: says } = readInput(bareLink ? `https://${typed}` : tidied.line);
 
-  const listed = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
+  const demanded = kind === "text" && !bareLink && !place.address && !place.coords && demand(typed);
+  const listed = demanded || ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
   // A sentence, also one with an address in it, is never looked up, so none reaches the city's register. A listing on
   // one line needs more than one amount and a room count to be taken from a sentence; the form's text field says what it is.
   const amounts = ["rent", "price", "warm", "size", "service", "heat"].filter((key) => says[key] !== undefined).length;
@@ -289,7 +296,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
   // A listing on one line gives readInput no address of its own, so its parts are looked through for one.
   const addressed = ["rent", "price", "warm", "size"].some((key) => says[key] !== undefined) && (Boolean(place.address)
     || typed.split(/[,;|•]/).some((part) => { const found = parseAddress(part.trim()); return found && streetLike(found, false, streets); }));
-  if (kind === "text" && !bareLink && !whole && isSentence(typed, { addressed, listed }, streets)) return show(state, { notice: NOTHING });
+  if (kind === "text" && !bareLink && !whole && !demanded && isSentence(typed, { addressed, listed }, streets)) return show(state, { notice: NOTHING });
   const at = place.address && streetLike(place.address, kind === "text" && !listed, streets) ? place.address : undefined;
   // A number over 999 is read as a year in a listing. Typed behind a street, it is a house the register cannot have.
   const big = !listed && !place.address && kind === "text" && !typed.includes("\n") && parseAddress(tidied.line);

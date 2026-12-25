@@ -69,6 +69,10 @@ const TABLE = [
   ["I offer 2 rooms, 60 m², 900 € warm", "look"],
   ["https://www.immowelt.de/expose/abc123", "look"],
   ["www.immobilienscout24.de/expose/1", "look"],
+  // review 17 round 2: a demand for money with an amount is a listing's or an owner's words (BH-035), a question is not
+  ["Please send 500 € before viewing, I am abroad.", "look"],
+  ["Überweisen Sie 300 € Kaution vor der Besichtigung", "look"],
+  ["Should I send 500 € before viewing?", "assistant"],
   // a misspelled address
   ["karl marx alle 90", "look"],
   // one word

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
 import { Answers, AssistantMount } from "../js/ui/assistant.js";
-import { addText, createState, found } from "../js/ui/store.js";
+import { addText, checkFlat, createState, found, routeOf } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5_000 };
 const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
@@ -272,4 +272,30 @@ test("a fixed question keeps its look", LIMIT, async (t) => {
   const { out, block } = await written(t, "pets");
   assert.deepEqual(block.children.map((c) => c.textContent).slice(0, 3), ["Message for Marzahn", out.meaning, "Copy the message"]);
   assert.ok(!block.textContent.includes(LABEL));
+});
+
+// ---- 5. one line that asks for money or an ID ----
+// BH-035
+test("a line with an amount and a demand to pay or to send an ID is read by the page's own checks", LIMIT, () => {
+  const table = [
+    ["Please send 500 € before viewing, I am abroad.", "look", "money_before_viewing"],
+    ["Überweisen Sie 300 € Kaution vor der Besichtigung", "look", "money_before_viewing"],
+    ["Please send a copy of your ID and 200 € before the viewing", "look", "id_before_viewing"],
+    ["Should I send 500 € before viewing?", "assistant"],
+    ["Is it normal that I have to transfer 300 € before the viewing", "assistant"],
+    ["Can you pay the deposit for the flat for me?", "assistant"],
+    ["I have 900 € per month", "assistant"],
+  ];
+  for (const [line, route, sign] of table) {
+    assert.equal(routeOf(createState(), line), route, line);
+    const state = addText(createState(), line);
+    assert.equal(state.history.length, sign ? 1 : 0, line);
+    if (!sign) continue;
+    const flat = state.flats.at(-1);
+    assert.equal(flat.text, line);
+    assert.equal(flat.looking, undefined, "no address: nothing goes to the register");
+    const check = checkFlat(flat);
+    assert.equal(check.level, "hard", line);
+    assert.ok(check.signs.some((s) => s.check === sign), line);
+  }
 });
