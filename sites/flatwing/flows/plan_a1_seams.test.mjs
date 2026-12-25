@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { addText, checkFlat, confirm, createState, open, ranking } from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
 import { flatView, tabs } from "../js/ui/views/flat.js";
+import { registerActions } from "../agents/site-actions.js";
+import { connect } from "../agents/page_link.js";
 
 const LIMIT = { timeout: 5_000 };
 const DAY = "2026-12-25";
@@ -92,4 +94,18 @@ test("Last place. is said only of the flat that is last, also where two companie
     const { state } = fourGroups(notOurs);
     assert.deepEqual(saidLast(state), [ranking(state).at(-1).id], String(notOurs));
   }
+});
+
+// BH-025
+test("get_comparison says the order it really gives: the flat its company does not know after the ruled out ones", LIMIT, async (t) => {
+  const before = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, json: async () => [] });
+  const { state, added } = fourGroups();
+  const found = new Map();
+  registerActions({ register: (a) => found.set(a.name, a) });
+  connect({ get: () => state, update: () => {} });
+  t.after(() => ((globalThis.fetch = before), connect(null)));
+  const out = await found.get("get_comparison").execute({});
+  assert.deepEqual(out.ranking.map((r) => r.id), ["kreuzberg", "karlshorst", added, "marzahn"]);
+  assert.equal(out.order, "Best first by demand, then flats with a warning, ruled out, and last not known to their company. Open counts in the middle.");
 });
