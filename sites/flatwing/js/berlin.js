@@ -151,16 +151,23 @@ export async function findAddress(text, get) {
   const a = !(text.length <= SHORT && elsewhere(text)) && typedAddress(text);
   if (!a) return [];
   const ask = limited(get);
-  const rows = async (name) => {
-    const filter = [`str_name ILIKE ${quote(name)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, a.plz && `plz=${quote(a.plz)}`].filter(Boolean).join(" AND ");
+  const rows = async (name, plz) => {
+    const filter = [`str_name ILIKE ${quote(name)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, plz && `plz=${quote(plz)}`].filter(Boolean).join(" AND ");
     // Every row, not the first few: a street name can be in many districts, each with 5, 5A, 5B and so on.
     const [metres, degrees] = await Promise.all([ask(url("adressen_berlin:adressen_berlin", filter, 500)), ask(url("adressen_berlin:adressen_berlin", filter, 500, "&srsName=EPSG:4326"))]);
     const degree = new Map(degrees.features.map((f) => [f.properties.adressid, f.geometry.coordinates]));
     return metres.features.map((f) => ({ ...f, lonLat: degree.get(f.properties.adressid) }));
   };
-  let features = await rows(a.street);
-  if (!features.length && PLAIN_NAME.test(a.street) && loosely(a.street) !== a.street) features = (await rows(loosely(a.street))).filter((f) => fold(f.properties.str_name) === fold(a.street));
-  const found = features.map((f) => ({ ...describe(f), lonLat: f.lonLat }));
+  const spelled = async (plz) => {
+    const exact = await rows(a.street, plz);
+    if (exact.length || !PLAIN_NAME.test(a.street) || loosely(a.street) === a.street) return exact;
+    return (await rows(loosely(a.street), plz)).filter((f) => fold(f.properties.str_name) === fold(a.street));
+  };
+  let features = await spelled(a.plz);
+  // Nothing under the typed postcode: the address may stand under another one. Each match then says which was typed.
+  const moved = !features.length && a.plz;
+  if (moved) features = await spelled(null);
+  const found = features.map((f) => ({ ...describe(f), lonLat: f.lonLat, ...(moved && { asked: moved }) }));
   // Without a letter, the plain number wins. When there are only lettered houses, they are the choice.
   const plain = found.filter((x) => !/\d[A-Z],/.test(x.label));
   return a.suffix || !plain.length ? found : plain;
