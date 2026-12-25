@@ -237,7 +237,7 @@ test("the panel is Kitas and school: the school first, then the Kitas nearest fi
   const html = cityPanel(state.flats.find((f) => f.id === "kreuzberg"), "kids");
   assert.match(html, /<b>Kitas and school<\/b>/);
   assert.deepEqual([...html.matchAll(/<div><i class="no"[^>]*>\d<\/i><span>([^<]*)<small>/g)].map((m) => m[1]), ["Hunsrück-Grundschule", "Schokokids", "AWO Wassertropfen", "KOTTI e.V."]);
-  assert.match(html, /Primary school of this address\. <span class="who" data-who="city">The city of Berlin:<\/span> Berlin school catchment 2026\/27<\/small><\/span><b>516 m/, "the school's source stands next to its distance");
+  assert.match(html, /Primary school of this address\. <span class="who" data-who="page">This page:<\/span> computed from Berlin school catchment 2026\/27<\/small><\/span><b>516 m/, "the school's source stands next to its distance");
 });
 
 // No behavior in BEHAVIORS.md fits: the room under a button and the ground of the tabs are a look of references 09_ask and 12_ask_all.

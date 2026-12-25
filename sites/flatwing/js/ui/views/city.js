@@ -174,7 +174,7 @@ function roomLine(name, db) {
   return line(`<b>${name}.</b> In the room ${a} with the window closed, ${b} tilted, ${c} open.`);
 }
 const [STUDY, STUDY_AT] = WINDOW_SOURCE.source.split(", ");
-const ESTIMATE = line("An estimate: old windows let in more.") + line(`<small class="src">${whoTag("public")} what a window keeps out, <a href="${STUDY_AT}" target="_blank" rel="noopener">${STUDY}</a></small>`);
+const ESTIMATE = line(`${whoTag("page")} our own calculation from the city of Berlin's night figure. An estimate: old windows let in more.`) + line(`<small class="src">${whoTag("public")} what a window keeps out, <a href="${STUDY_AT}" target="_blank" rel="noopener">${STUDY}</a></small>`);
 const HEAR = `<p class="lab">Listen from</p><div class="sw through" role="group" aria-label="Where you listen from">${WINDOW_CHOICES.map(([id, name]) => `<button data-action="through" data-id="${id}" aria-pressed="${id === "outside"}">${name}</button>`).join("")}</div>`
   + line(`<small class="src">${VOLUME_NOTE} The sound is generated, the difference in loudness is true.</small>`);
 
@@ -257,7 +257,8 @@ function stopsList(flat, city) {
   if (!stops) return head + line(flat.asking && !city.commute ? "The stops near the house are still being looked up." : "The stops near the house could not be read. Try again later.");
   const colours = new Map(legsOf(flat, city).map(([name, colour]) => [name, colour]));
   const row = ({ name, metres, lines }, i) => `<div>${numberOf(i, "#8db4ff")}<span>${esc(name)}<small class="lns">${lines.map(([l, kind]) => badge(l, colours.get(l) ?? KIND_COLOURS[kind] ?? "#0a5fd0")).join(" ")}</small></span><b>${metres} m</b></div>`;
-  return head + shown(stops, (v) => `<div class="near">${v.map(row).join("")}</div>` + line("In a straight line."));
+  // The stops and their lines are the timetable's, the metres to them are worked out here.
+  return head + shown({ ...stops, ours: true }, (v) => `<div class="near">${v.map(row).join("")}</div>` + line("In a straight line."));
 }
 
 /**
@@ -295,7 +296,7 @@ function kids(flat, city) {
   if (!list?.length || kitas?.value == null) return count() + schoolLine();
   const near = list.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${esc(count)} places` }))
     .sort((a, b) => a.metres - b.metres).slice(0, 3);
-  const own = school?.value == null ? [] : [{ name: places?.school[0] ?? school.value.name, metres: school.value.metres, under: `Primary school of this address. ${whoWords(school, `${school.source}${school.source.includes(school.date) ? "" : `, ${school.date ?? "date not known"}`}`)}` }];
+  const own = school?.value == null ? [] : [{ name: places?.school[0] ?? school.value.name, metres: school.value.metres, under: `Primary school of this address. ${whoWords(school)}` }];
   const rows = [...own, ...near]
     .map((r, i) => `<div>${numberOf(i, i < own.length ? "#3d7bff" : "#2fb8a0")}<span>${esc(r.name)}<small>${r.under}</small></span><b>${r.metres} m</b></div>`).join("");
   const total = `${kitas.value} ${kitas.value === 1 ? "Kita" : "Kitas"} within 500 m. Places are all places, not free ones.`;

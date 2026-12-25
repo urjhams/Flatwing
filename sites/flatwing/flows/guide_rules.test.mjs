@@ -124,7 +124,7 @@ test("get_comparison says why a flat stands there: demands met and failed, open 
 test("every city figure of get_comparison has its source and date as the page shows them", async () => {
   const { sources } = await comparison();
   assert.equal(sources.night_noise, "Berlin noise map 2022, calculated for each wall, night, 2022");
-  assert.match(sources.sun, /Our own calculation.*, date not known$/);
+  assert.match(sources.sun, /our own calculation.*, date not known$/);
   assert.match(sources.commute, /VBB timetable.*, 2026-12-22$/);
   // changed by review 17, round 1: agents get plain words, never the name the store keeps a fact under
   assert.match(sources["monthly cost"], /Invented sample rent.*, 2024 and 2025$/);

@@ -215,7 +215,7 @@ test("an agent that compares flats gets the sun of an added address with its sou
   // D-014: no sample is listed beside it, so the sun's source stands once, under its name.
   // changed by the check of 2026-12-25 (D-021): the range by side, and that the floor is not known, instead of the middle floor
   assert.equal(rows.find((r) => r.id === "added-1").figures.sun, `street side ${street} h, yard side ${yard} h on 21 March, from the lowest to the highest floor: the floor is not known`);
-  assert.match(sources.sun, /^Our own calculation from the register's outlines/);
+  assert.match(sources.sun, /^This page: our own calculation from the city of Berlin's building model/);
 });
 
 /* The moon */
