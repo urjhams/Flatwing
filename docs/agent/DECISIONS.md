@@ -107,3 +107,8 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's plan of 2026-12-25, part S and its correction: the middle floor was used for every flat, and in tall houses the floor changes the hours by half a day. The height rule is the one he names from the city's noise model; his example hours were worked out with the old 3 m rule and will shift.
 - Commit: 57cc39f
 - Status: active
+
+## D-022 · 2026-12-25 · The landlord directory is a new data file, sites/flatwing/data/directory.json, that holds only the sites the code already trusted on 25 December (the demo landlord, the answers site, the Ankommen guide) plus our own landlords desk; owners.json is not edited. The consent card is built from our own directory line and the other site's manifest is read only after the visitor's yes.
+- Why: The plan asks for one trusted directory file, TEAM.md keeps owners.json for Quân alone, and the kit's spec wants approval before a third-party manifest is fetched; which companies are trusted stays Quân's call, so no new company is added by an agent.
+- Commit: d1b7715
+- Status: active
