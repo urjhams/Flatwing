@@ -2,8 +2,8 @@
 import { fieldsOf } from "../store.js";
 import { esc } from "./html.js";
 
-const ICONS = { no: "M6 6l12 12M18 6L6 18", hm: "M4 8h16M4 16h16M9 5v6M15 13v6", ask: "M9 9a3 3 0 1 1 4 3c-1 .6-1 1-1 2M12 18v.5" };
-export const icon = (name) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+const ICONS = { no: "M6 6l12 12M18 6L6 18", hm: "M4 8h16M4 16h16M9 5v6M15 13v6", ask: "M9 9a3 3 0 1 1 4 3c-1 .6-1 1-1 2M12 18h.01" };
+export const icon = (name) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"${name === "ask" ? ' stroke-linecap="round"' : ""} aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
 export const button = (action, id, label, look = "lnk") => `<button class="${look}" data-action="${action}" data-id="${esc(id)}">${label}</button>`;
 const quoted = (quote) => (quote ? `<q>${esc(quote)}</q>` : "");

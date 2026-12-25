@@ -39,9 +39,18 @@ function fieldRows(flat) {
 // The floor goes first, as in the reference: it is the sign the house itself shows.
 const rowsOf = (flat, { signs, ask }) => [...signs].sort((a, b) => (b.check === "floor") - (a.check === "floor")).map(signRow(flat)).join("") + ask.map(askRow).join("");
 
+// BH-035: while the page asks about money or an ID, no good word stands above: the line, the question, one step.
+const STEP = { money_before_viewing: "Pay nothing before you have seen the flat.", id_before_viewing: "Don't send your ID before you have seen the flat." };
+
 // What the signs add up to stands first, so it is on the first screen of a phone, then the signs; under them the one thing to do: ask.
-const verdictOf = (flat, result) => `<p class="${result.level === "hard" ? "stop" : "say"}"><b>${esc(result.headline)}</b></p>
+function verdictOf(flat, result) {
+  const asked = result.level === "none" && result.ask.find((q) => STEP[q.check]);
+  if (!asked) return `<p class="${result.level === "hard" ? "stop" : "say"}"><b>${esc(result.headline)}</b></p>
 <div class="fit">${rowsOf(flat, result)}</div>`;
+  const rest = result.ask.filter((q) => q !== asked);
+  return `<div class="fit">${askRow(asked)}</div>
+<p class="say"><b>${esc(STEP[asked.check])}</b></p>${rest.length ? `<div class="fit">${rest.map(askRow).join("")}</div>` : ""}`;
+}
 
 const ASK = `<button class="big a" data-action="ask" data-id="genuine">Ask the owner</button>`;
 

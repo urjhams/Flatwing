@@ -29,7 +29,7 @@ const flatOf = (id) => {
   const flat = page.get().flats.find((f) => f.id === id);
   return flat?.aside ? { ...flat, ref: flat.aside.ref } : flat;
 };
-const messageFor = (flat, question) => write_message({ ref: messageNumber(flat) }, question);
+const messageFor = (flat, question, meaning) => write_message({ ref: messageNumber(flat) }, question, meaning);
 
 // The version changes whenever the page's state does.
 let seen = null, version = 0;
@@ -262,12 +262,17 @@ function checkListingOf({ flat }) {
   return { ok: true, flat, ...result, signs, ask: result.ask.map(said), floor };
 }
 
-function writeMessage({ flat, question }) {
+// The letters and figures of a text: two that differ only in spaces, case or marks are the same text.
+const bareText = (text) => String(text ?? "").normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+
+function writeMessage({ flat, question, meaning }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (typeof question !== "string" || !question.trim()) return no("Say what to ask.");
-  const message = messageFor(flatOf(flat), question);
+  const own = !WRITTEN.includes(question);
+  if (own && (!bareText(meaning) || bareText(meaning) === bareText(question))) return no("An own question needs two things: the question in German, and its English meaning in meaning. The two must differ.");
+  const message = messageFor(flatOf(flat), question, own ? meaning : undefined);
   // D-015: no message to copy without a listing. `written`: not one of the fixed questions, so the panel says whose words.
-  if (!addressOnly(flatOf(flat))) page.wrote?.([{ flat, name: flatOf(flat).name, ...message, written: !WRITTEN.includes(question) }]);
+  if (!addressOnly(flatOf(flat))) page.wrote?.([{ flat, name: flatOf(flat).name, ...message, written: own }]);
   return { ok: true, ...message };
 }
 
@@ -307,8 +312,8 @@ const ACTIONS = [
     input({ flat: FLAT, fact: FACT }), askOwner],
   ["check_listing", "read", "Check a flat's listing against house and city: signs, sources.",
     input({ flat: FLAT }), checkListingOf],
-  ["write_message", "read", "Write a German message to a flat's owner. Sends nothing.",
-    input({ flat: FLAT, question: text(`${WRITTEN.join(", ")}, or own words in German.`) }), writeMessage],
+  ["write_message", "read", "German message to a flat's owner. Sends nothing.",
+    { ...input({ flat: FLAT, question: text(`${WRITTEN.join(", ")}, or own words in German.`), meaning: text("Own words: in English.") }), required: ["flat", "question"] }, writeMessage],
   ["ask_all", "irreversible", "Like ask_owner, for all flats.",
     input({ fact: FACT }), askEvery],
   ["note_reply", "irreversible", "Take in an owner's reply. Only a clear answer changes the ranking.",

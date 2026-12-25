@@ -36,11 +36,12 @@ const clean = (text) =>
     .join(" ")
     .trim();
 
-export function write_message(flat, question) {
+/** `meaning`: the English meaning of words that the assistant wrote. */
+export function write_message(flat, question, meaning) {
   const ref = clean(flat?.ref);
   const own = clean(question);
   // The visitor's own words go in as typed: nothing here can translate them.
-  const [de, en, reply, means] = Object.hasOwn(ASK, question) ? ASK[question] : own ? [own, `Your own question: "${own}"`, ...(isYesNo(own) ? YES_NO : SHORT)] : ASK.genuine;
+  const [de, en, reply, means] = Object.hasOwn(ASK, question) ? ASK[question] : own ? [own, clean(meaning) || `Your own question: "${own}"`, ...(isYesNo(own) ? YES_NO : SHORT)] : ASK.genuine;
   return {
     german: `Guten Tag, ich habe eine Frage zur Wohnung${ref && ` ${ref}`}: ${de} Bitte antworten Sie so: ${reply}. Viele Grüße`,
     meaning: `Hello, I have a question about ${ref ? `flat ${ref}` : "the flat"}: ${en} Please answer like this: ${means}. Kind regards`,

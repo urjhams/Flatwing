@@ -9,7 +9,7 @@ import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
 import { hardSign } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
@@ -1019,11 +1019,24 @@ async function sendAgreed(fact, id, cards) {
     const result = await forAll(fact, { consent: busy ? [] : cards, ask }, flatsAsked(id));
     if (busy) return { ...result, reached, notes: ["A question is still on its way. Nothing was sent."] };
     if (asked !== round) return { answers: [], messages: [], companies: [], reached, notes: ["The page was started over, so the answer was dropped."] };
+    if (result.cards.length) await showStale(fact, id, result); // only a card that is old comes back
     const theirs = ({ flat }) => flatsAsked(id).some((f) => f.id === flat && cards.some((card) => card.refs.includes(f.ref)));
     keepTyping(partnerSaid(state, fact, result.answers.filter(theirs), result.companies));
     return { ...result, reached };
   } finally {
     if (!busy) sending = false;
+  }
+}
+
+/** BH-015: the card the visitor agreed to is old: the page shows its own, with the question as it reads now. */
+async function showStale(fact, id, { cards, notes }) {
+  keepTyping(open(state, id ?? "list"));
+  if (id === undefined) {
+    await askEveryFlat(fact, undefined, notes);
+    update(onAll(state, { cards }));
+  } else {
+    await openLadder(fact);
+    update(onCard(state, { said: notes[0] }));
   }
 }
 
@@ -1049,11 +1062,13 @@ function add(text, field) {
   awaited = added.waiting;
   if (added.waiting) sent = typed;
   // Text the page refuses or still looks up stays in the box, to be put right.
-  if (opened) {
+  // DS-06: a line that only says the card's code adds no flat: it opens the consent card instead.
+  const said = !field && !opened && !added.waiting && typedCode(kept, text.trim());
+  if (opened || said) {
     box.value = ""; // free for the next flat
     paintGo();
   }
-  update(added);
+  update(said ? { ...added, notice: null, missed: null } : added);
   offerStreets(added);
   if (added.waiting && state.at !== null && !state.adding) say("Looking it up"); // the form says it in place
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
@@ -1061,7 +1076,7 @@ function add(text, field) {
   const now = opened ? openFlat().text ?? "" : "";
   const code = opened && now !== kept.flats.find((f) => f.id === state.at)?.text && cardCode(now);
   if (opened && state.panel === "offer") reveal(".pan", { block: "nearest" });
-  if (code) openLadder("genuine", code);
+  if (code || said) openLadder("genuine", code || said);
 }
 
 function addFromForm(field) {

@@ -107,6 +107,9 @@ export function cardCode(listing) {
   return codes.size === 1 ? [...codes][0] : undefined;
 }
 
+/** DS-06: the card code of a typed line that is no question, for the open flat. A bare address has no card. */
+export const typedCode = (state, line) => (!line.includes("\n") && !asks(line) && state.flats.some((f) => f.id === state.at && !addressOnly(f)) ? cardCode(line) : undefined);
+
 /** ref: what a company is asked by. adNumber: what an answer card belongs to. A portal's number never goes to a company. */
 function numbersOf(listing) {
   const text = thisFlat(listing); // not the numbers of the other offers on the page
@@ -257,7 +260,10 @@ const asks = (line) => line.includes("?") || ASKS.test(line) || COMMANDS.test(li
 // address: the page's own checks read it, so that its warning shows. A question about such a demand is not.
 const AMOUNT_SAID = /\d\s?(?:€|EUR(?![\p{L}])|Euro(?![\p{L}]))|(?:€|EUR)\s?\d/iu;
 const DEMANDED = ["money_before_viewing", "id_before_viewing"];
-const stated = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line);
+// The visitor's own voice ("We can pay ...") is no owner's words, unless the demand is addressed to the reader.
+const OWN_VOICE = oneOf("i|i['’]m|we|we['’]re|ich|wir");
+const TO_READER = /(?<!\p{L})(?:[Pp]lease|[Bb]itte|[Yy]ou|[Yy]our|Sie|Ihr\p{L}*)(?!\p{L})|(?:^|[.!]\s+)(?:[Ss]end|[Tt]ransfer|[Pp]ay|[Ww]ire)(?!\p{L})/u;
+const stated = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line) && (!OWN_VOICE.test(line) || TO_READER.test(line));
 const demand = (line) => stated(line) && checkListing({ text: line }).signs.some((s) => DEMANDED.includes(s.check));
 // With a flat open such a line is what its owner wrote, also where the words leave it open and the page asks about it.
 const told = (line) => {
@@ -454,6 +460,7 @@ const ASKS = /^(?:can|may|is|are|does|do|will|would|could|should|how|what|when|w
  */
 export function routeOf(state, text, streets) {
   const line = text.trim();
+  if (typedCode(state, line)) return "look"; // dom.js add() opens the card consent card
   const read = addText(state, text, { attach: state.at, streets });
   // Without the index nobody can tell yet which street a misspelled address means: the page looks, and fetches it.
   if (read.notice !== NOTHING || (read.missed && (!streets || didYouMean(read, streets).meant))) return "look";

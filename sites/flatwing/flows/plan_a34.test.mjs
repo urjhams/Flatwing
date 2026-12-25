@@ -306,9 +306,11 @@ for (const keyed of [false, true]) {
 
 test("a pasted listing is looked up and never offered to a model, though the box shows it on one line", LIMIT, async (t) => {
   const page = await visit(t);
-  await page.paste("2 Zimmer\nDie Wohnung ist ruhig und hell\nOranienstr. 25, 10999 Berlin\nKaltmiete 900 €");
+  // Review 17 round 4: no rent, size or room, so only the lines tell it from a sentence.
+  await page.paste("Die Wohnung ist ruhig und hell\nOranienstr. 25, 10999 Berlin\nWir freuen uns auf Ihre Nachricht");
   assert.equal(page.atBox(), "");
   await page.send(page.box());
+  assert.equal(page.atBox(), "");
   assert.deepEqual(page.sent, []);
   assert.ok(register(page).length > 0);
 });

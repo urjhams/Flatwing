@@ -91,6 +91,7 @@ function within(ms, reply) {
  */
 function heard(field, value) {
   if (field === "floor" && Number.isInteger(value)) return value;
+  if (field === "bedroom") return value === "street" || value === "yard" ? value : null; // the contract's two words
   if (typeof value !== "string") return null;
   return value.replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 300) || null;
 }

@@ -243,13 +243,13 @@ test("while the kit's own card waits, the panel says that it waits for the visit
 const LABEL = "Written by the assistant. Read it before you send it.";
 
 /** The blocks under an answer that runs, after write_message with this question. The answer quotes the German text. */
-async function written(t, question) {
+async function written(t, question, meaning) {
   pageIn(t, createState());
   documentOf(t);
   const host = new El(), answers = new Answers(() => undefined, () => "list", () => {});
   answers.running = { host, messages: [] };
   connect({ get: () => createState(), update() {}, wrote: (messages) => answers.write(messages) });
-  const out = await run("write_message", { flat: "marzahn", question });
+  const out = await run("write_message", { flat: "marzahn", question, meaning });
   host.append(Object.assign(new El("p"), { own: out.german }));
   answers.finish(answers.running);
   return { out, block: host.children.at(-1) };
@@ -258,13 +258,14 @@ async function written(t, question) {
 // BH-010
 test("a message that is not one of the fixed questions says that the assistant wrote it, above the text, with its meaning under it", LIMIT, async (t) => {
   const own = "Wie viel Kaution nehmen Sie?";
-  const { out, block } = await written(t, own);
+  const meaning = "How much is the deposit?"; // Changed by review 17 round 4: an own question carries its English meaning
+  const { out, block } = await written(t, own, meaning);
   const lines = block.children.map((c) => c.textContent);
   const at = lines.indexOf(out.german);
   assert.ok(at > 0, "the German text stands in the block, also where the answer quotes it");
   assert.equal(lines[at - 1], LABEL);
   assert.match(lines[at + 1], /^Hello, I have a question about flat /);
-  assert.ok(lines[at + 1].includes(own), "the own words stand in the meaning");
+  assert.ok(lines[at + 1].includes(meaning), "the English meaning stands under the German words");
   assert.doesNotMatch(lines[at + 1], /Your own question/);
 });
 
