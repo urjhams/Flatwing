@@ -279,18 +279,44 @@ export const isKept = (flat) => !flat.sample && Boolean(flat.address || flat.tex
 /** Both would be written down the same way: only what is kept counts as a change. */
 export const isSame = (a, b) => a === b || JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 
+/**
+ * The flats without the city's largest figures, until `over` characters are gone: the houses around first, then the others.
+ * Such a flat has no day of reading, so the page offers to read its figures again.
+ */
+function lighter(flats, over, left) {
+  const parts = flats.flatMap(({ id, city = {} }) => Object.entries(city).map(([key, figure]) => ({ id, key, size: JSON.stringify(figure).length })));
+  const drop = new Map();
+  for (const { id, key, size } of parts.sort((a, b) => (b.key === "ring") - (a.key === "ring") || b.size - a.size)) {
+    if (over <= 0) break;
+    over -= size;
+    drop.set(id, [...(drop.get(id) ?? []), key]);
+  }
+  left.push(...drop.keys());
+  return flats.map((flat) => {
+    if (!drop.has(flat.id)) return flat;
+    const { read, ...rest } = flat;
+    return { ...rest, city: Object.fromEntries(Object.entries(flat.city).filter(([key]) => !drop.get(flat.id).includes(key))) };
+  });
+}
+
 /** The wishes the page knows, with a weight it knows. */
 const wishes = (v) => Object.fromEntries(Object.entries(table(NAME, oneOf(0, 1, 2, 3))(v) ?? {}).filter(([key]) => Object.hasOwn(DEMANDS, key)));
 
 /**
  * The entry as text. today: the day it is written. marks: { born, changed } of each flat by its id. gone: the marks of the
- * flats that were removed.
+ * flats that were removed. An entry that would be too large loses figures of the city, which can be read again, and left
+ * gets the ids of their flats. When that is not enough it throws: an answer of the visitor is never left out silently.
  */
-export function write(state, { remember = null, later = false, today, marks = new Map(), gone = [] }) {
+export function write(state, { remember = null, later = false, today, marks = new Map(), gone = [], left = [] }) {
   const { flats, put } = withoutTrials(state.flats.filter(isKept).map(plain).filter(Boolean), good(putShape, 500)(state.put), Date.now()), ids = new Set(flats.map((f) => f.id));
   const plans = Object.fromEntries(Object.entries(state.plans ?? {}).filter(([id]) => ids.has(id)).map(([id, plan]) => [id, planShape(plan)]).filter(([, plan]) => plan));
   if (whole(state.next) === undefined) throw new Error("the next flat number is none");
-  return JSON.stringify({ v: VERSION, written: today, remember: day(remember) ?? null, later: later === true, at: state.at === null || ids.has(state.at) ? state.at : "list", next: state.next, wants: wishes(state.wants), flats: flats.map((f) => { const mark = marks.get(f.id); return mark ? { ...f, born: mark.born, changed: mark.changed } : f; }), plans, put, ...(gone.length && { gone: gone.slice(-MOST_GONE) }) }, withoutKeys);
+  const entry = { v: VERSION, written: today, remember: day(remember) ?? null, later: later === true, at: state.at === null || ids.has(state.at) ? state.at : "list", next: state.next, wants: wishes(state.wants), flats: flats.map((f) => { const mark = marks.get(f.id); return mark ? { ...f, born: mark.born, changed: mark.changed } : f; }), plans, put, ...(gone.length && { gone: gone.slice(-MOST_GONE) }) };
+  const all = JSON.stringify(entry, withoutKeys);
+  if (all.length <= MOST_CHARACTERS) return all;
+  const less = JSON.stringify({ ...entry, flats: lighter(entry.flats, all.length - MOST_CHARACTERS, left) }, withoutKeys);
+  if (less.length > MOST_CHARACTERS) throw new Error("the flats are too large to be kept");
+  return less;
 }
 
 /** What an entry holds, clean, or null when it is none of ours: broken, too large, or of another version. now: the time it is read. */
@@ -349,17 +375,15 @@ export function save(entry, onDevice) {
   }
 }
 
-/** "Forget everything": tells the other tabs, and takes away all that this site wrote. */
+/** "Forget everything": takes away all that this site wrote, and then tells the other tabs. A tab that heard it before the entry was gone would take the flats over once more. */
 export function forgetAll() {
-  for (let i = 0; i < 2; i++) {
-    try {
-      globalThis.localStorage.setItem(FORGET, String(Date.now()));
-      break;
-    } catch {
-      clear([DEVICE], ["localStorage"]); // a full storage has room for the signal after this
-    }
-  }
   clear();
+  try {
+    globalThis.localStorage.setItem(FORGET, String(Date.now()));
+    globalThis.localStorage.removeItem(FORGET);
+  } catch {
+    // A browser that keeps nothing has no other tab that remembers.
+  }
 }
 
 /** Takes away every entry this site wrote, in both storages or in the one that is named, and nothing else. */

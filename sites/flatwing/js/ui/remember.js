@@ -8,7 +8,7 @@ import { cardNumber, cardSaid, createState, floorOf, fromElsewhere, learned, lis
 import { day } from "./views/html.js";
 import { fitView } from "./views/fit.js";
 import { flatView } from "./views/flat.js";
-import { DROPPED, GONE, NOT_GONE } from "./views/keep.js";
+import { DROPPED, GONE, NOT_GONE, tooLarge } from "./views/keep.js";
 import { listView } from "./views/list.js";
 import { QUESTIONS } from "./views/owner.js";
 
@@ -262,11 +262,11 @@ export function createKeeping(page) {
   let known = null; // the device entry as this tab last read or wrote it
   let gone = []; // the marks of the removed flats in it
   let shared = createState().wants; // the wishes in it
-  const marks = new Map();
+  const marks = new Map(), without = new Set(); // without: the flats whose figures had no room, each said once
   const partsOf = ({ flats, wants, at, plans, put, next, keep: how }) => [flats, wants, at, plans, put, next, how.since, how.later];
   /** Marks the flats that came out of an entry, as they stand on the page now. */
   const markAll = (state, entry) => { for (const { id, born, changed } of entry.flats) { const flat = state.flats.find((f) => f.id === id); if (flat) marks.set(id, { born, changed, flat, plan: state.plans?.[id], here: true }); } };
-  const afresh = () => { last = known = null; gone = []; shared = createState().wants; marks.clear(); };
+  const afresh = () => { last = known = null; gone = []; shared = createState().wants; marks.clear(); without.clear(); };
   const keeps = (state, more) => ({ ...state, keep: { ...state.keep, ...more } });
   const checks = (more) => { const state = page.get(); page.update({ ...state, check: { ...state.check, ...more } }); };
 
@@ -316,9 +316,12 @@ export function createKeeping(page) {
       const wanted = changed || since || later || state.flats.some((f) => !f.sample && f.id !== state.waiting);
       if (!wanted && !last) return state; // nothing was ever kept, so nothing is taken away
       if (onDevice) gone = [...new Set([...gone.filter((one) => !news.returned.has(one)), ...news.removed])];
-      const entry = wanted ? keep.write(state, { remember: since, later, today: today(), marks, gone: onDevice ? gone : [] }) : null;
+      const left = [], entry = wanted ? keep.write(state, { remember: since, later, today: today(), marks, gone: onDevice ? gone : [], left }) : null;
       kept = keep.save(entry, onDevice);
       if (kept && onDevice) [known, shared] = [entry, state.wants];
+      const unsaid = left.filter((id) => !without.has(id));
+      for (const id of unsaid) without.add(id);
+      if (kept && unsaid.length) state = { ...state, notice: [state.notice, tooLarge(unsaid.map((id) => state.flats.find((f) => f.id === id).name))].filter(Boolean).join(" ") };
     } catch (error) {
       console.error("The flats could not be kept", error); // the page goes on, and says that it keeps nothing
       keep.save(null);

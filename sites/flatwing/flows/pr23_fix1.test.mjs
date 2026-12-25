@@ -8,7 +8,7 @@ import { page as running } from "../agents/page_link.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { isAnsweredBy, joined, noteChanges } from "../js/ui/remember.js";
 import { createState, fromElsewhere, removeFlat, setWeight, undo } from "../js/ui/store.js";
-import { DROPPED, GONE, keepView, NO_ROOM, NOT_GONE } from "../js/ui/views/keep.js";
+import { BLOCKED, DROPPED, GONE, keepView, NO_ROOM, NOT_GONE } from "../js/ui/views/keep.js";
 import { browser, daysAgo, device, El, flatOf, LIMIT, LISTING, model, PRIVATE, rewrite, soon, stand, store, today, until, visit } from "./remembered_page.mjs";
 
 const A = "Karl-Marx-Allee 90", B = "Leipziger Straße 47", C = "Oranienstraße 25";
@@ -214,13 +214,13 @@ test("the parts of it: what counts as a change, what is taken over, and the stor
   assert.deepEqual([next.flats.map((f) => f.id), next.history[0].flats.map((f) => f.id), next.history[0].wants.bike], [["added-2"], ["added-2"], 1]);
   const device = new Map([[DEVICE, "x"], ["other", "y"]]), written = [];
   const local = store(device), set = local.setItem;
-  let full = true;
-  local.setItem = (k, v) => { if (full && device.has(DEVICE)) throw new Error("QuotaExceededError"); written.push(k); set(k, v); };
+  const full = true, heard = [];
+  local.setItem = (k, v) => { if (k === FORGET) heard.push(device.has(DEVICE)); if (full && device.has(DEVICE)) throw new Error("QuotaExceededError"); written.push(k); set(k, v); };
   stand(t, { sessionStorage: store(new Map()), localStorage: local });
   assert.equal(look(), "x");
   assert.deepEqual([save("{}", false), save(null, false), device.get(DEVICE)], [true, true, "x"], "without a yes the device entry stays");
   forgetAll();
-  assert.deepEqual([written, [...device.keys()]], [[FORGET], ["other"]], "a full storage still sends the signal");
+  assert.deepEqual([written, heard, [...device.keys()]], [[FORGET], [false], ["other"]], "the signal comes after the entry is gone, and has room then");
 });
 
 // ---- 2. forgetting, and the key ----
@@ -233,7 +233,7 @@ async function withKey(t, page) {
   await until(() => AssistantMount.keyed, "the key is ready");
   assert.equal(page.on.tab.get("nsweb-byok-tab-key"), KEY);
 }
-const heardForget = (page) => { for (const listener of page.heard.storage) listener({ key: FORGET, newValue: "1" }); };
+const heardForget = (page) => { page.on.device.clear(); for (const listener of page.heard.storage) listener({ key: FORGET, newValue: "1" }); };
 
 // BH-064
 for (const yes of [true, false]) {
@@ -246,7 +246,6 @@ for (const yes of [true, false]) {
     assert.equal(page.state().put.length, 1);
     await withKey(t, page);
     page.get("ai-key").value = page.get("free-key").value = KEY; // typed again, and not saved
-    page.on.device.clear();
     heardForget(page);
     assert.deepEqual([AssistantMount.keyed, page.get("agent-app").innerHTML, page.on.tab.size, page.get("ai-key").value, page.get("free-key").value], [false, "", 0, "", ""], "at once");
     await soon();
@@ -435,3 +434,136 @@ test("two answers of one press are one step: Undo takes both back", LIMIT, async
   await back.press("undo");
   assert.deepEqual([back.own()[0].got?.pets, back.own()[0].got?.viewings], [undefined, undefined]);
 });
+
+// ---- 5. an entry that is too large, and the small ones ----
+const MOST = 4_500_000;
+/** Houses with many corners, so that a few flats are more than a browser keeps. */
+const many = (n) => Array.from({ length: n }, (_, i) => ({ floors: 5, outline: Array.from({ length: 1000 }, (_, k) => [391000 + i + (k % 2) * 300 + k / 1000, 5819000 + (k < 500 ? k : 1000 - k)]) }));
+const ringOf = (n) => ({ value: many(n), source: "the register", date: "2026-12-25" });
+const groundOf = (n) => ({ value: { floors: 5, outline: many(1).map((h) => h.outline), around: many(n), ground: null }, source: "the register", date: "2026-12-25" });
+const kitas = { value: 4, source: "the Kitas", date: "2026-12-25" };
+
+test("an entry that would be too large loses the houses around first, then other figures of the city, and never an answer", () => {
+  const got = { pets: { value: "yes", source: "message", by: "B", date: "2026-12-25" } };
+  const own = { got, text: "x".repeat(5000), replies: [{ words: "y".repeat(5000), clear: true }] };
+  const flats = [["added-1", A, 250], ["added-2", B, 150]].map(([id, name, n]) => flatOf(id, name, { ...own, city: { kitas, ring: ringOf(n), house: groundOf(20) } }));
+  const state = { ...createState(), flats, next: 3 }, left = [];
+  const entry = write(state, { today: today(), left }), back = read(entry);
+  assert.ok(entry.length <= MOST && entry.length > 1_000_000, String(entry.length));
+  assert.deepEqual(left, ["added-1"], "the largest goes, and it is enough");
+  assert.deepEqual(back.flats.map((f) => [Object.keys(f.city).sort(), f.read]), [[["house", "kitas"], undefined], [["house", "kitas", "ring"], today()]], "without its day the page offers to read it again");
+  for (const [i, flat] of back.flats.entries()) assert.deepEqual([flat.got, flat.text, flat.replies, flat.address], [got, own.text, own.replies, flats[i].address]);
+  const other = flatOf("added-1", A, { ...own, city: { kitas, ring: ringOf(150), house: groundOf(500) } }), more = [];
+  assert.deepEqual(Object.keys(read(write({ ...state, flats: [other] }, { today: today(), left: more })).flats[0].city), ["kitas"], "then the largest of the others");
+  assert.deepEqual([more, Object.keys(other.city)], [["added-1"], ["kitas", "ring", "house"]], "the page itself keeps them");
+  const small = [];
+  write({ ...state, flats: [flatOf("added-1", A)] }, { today: today(), left: small });
+  assert.deepEqual(small, []);
+  const long = Array.from({ length: 100 }, () => ({ words: "z".repeat(5000), clear: true }));
+  assert.throws(() => write({ ...state, flats: Array.from({ length: 10 }, (_, i) => flatOf("added-" + (i + 1), A + i, { replies: long })) }, { today: today() }), /too large/);
+});
+
+test("the page says once whose figures it could not keep, and offers them after a reload. The other tab keeps its own", LIMIT, async (t) => {
+  const { open, deliver, entry } = browser(t), one = open(), other = open();
+  one.add(A, { city: { kitas, ring: ringOf(200) } });
+  one.press("keep-yes");
+  await deliver();
+  assert.equal(one.state.notice, null);
+  one.add(B, { city: { kitas, ring: ringOf(220) } });
+  assert.match(one.state.notice, new RegExp("no room for all of the city's figures\\. Some of " + B + " are left out, and the page offers to read them again when you come back\\. Your own entries and answers are kept\\."));
+  one.change(B, { rent: 5 });
+  assert.doesNotMatch(one.state.notice ?? "", /no room[\s\S]*no room/);
+  one.update({ ...one.state, notice: null, at: "list" });
+  assert.equal(one.state.notice, null, "once");
+  assert.ok(one.flat(B).city.ring && !entry().flats.find((f) => f.name === B).city.ring);
+  await deliver();
+  other.change(B, { rent: 6 });
+  await deliver();
+  assert.ok(one.flat(B).city.ring, "a change from a tab without them does not take them away");
+  assert.equal(one.flat(B).rent, 6);
+  const back = open();
+  back.update({ ...back.state, at: back.flat(B).id });
+  assert.match(keepView(back.state), /figures were not all read\.[\s\S]*Read them now\?/);
+});
+
+test("answers that alone are too large are not dropped: the page says that it cannot keep them", LIMIT, async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { open } = browser(t), one = open(), long = Array.from({ length: 100 }, () => ({ words: "z".repeat(5000), clear: true }));
+  for (let i = 0; i < 12 && one.state.keep.can; i++) one.add("Flat " + (i + 1), { replies: long });
+  assert.deepEqual([one.state.keep.can, one.names().length], [false, 9], "nothing is taken from the page");
+  assert.ok(keepView(one.state).includes(BLOCKED));
+});
+
+// BH-062
+test("the open questions that were closed with X can be opened again without a reload", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.addListed(A, LISTING);
+  await page.press("ask", "pets");
+  await page.press("copy");
+  const back = await page.reload();
+  await back.press("keep-check");
+  assert.match(back.shown(), /Your open questions/);
+  assert.doesNotMatch(back.shown(), ONE_OPEN);
+  await back.press("keep-shut");
+  assert.match(back.shown(), ONE_OPEN);
+  await back.press("keep-check");
+  assert.match(back.shown(), /Your open questions/);
+});
+
+test("a site that left the directory is not asked, and the page says so", LIMIT, async (t) => {
+  const page = await visit(t, device(), { ask: nothing });
+  await page.addListed(A, LISTING);
+  await page.press("keep-yes");
+  await page.press("ask", "pets");
+  await page.press("send");
+  rewrite(page.on, (entry) => { entry.flats[0].text = entry.flats[0].text.replace("Lindenhof Homes", "Gone Homes"); entry.put[0].to = { kind: "site", name: "Gone Homes", domain: "gone.example" }; });
+  const back = await page.reload();
+  await back.press("keep-check");
+  assert.match(back.shown(), /Gone Homes cannot be asked any more\. You can still send the owner a message\./);
+  assert.doesNotMatch(back.html(), /data-action="keep-send"/);
+});
+
+// BH-063
+test("old figures without a network: nothing is asked, the page says why, and the offer stays", LIMIT, async (t) => {
+  const page = await visit(t);
+  const { id } = await page.add(A);
+  await page.press("keep-yes");
+  rewrite(page.on, (entry) => void (entry.flats[0].read = daysAgo(40)));
+  const back = await page.reload({ more: OFF });
+  await back.press("keep-again", id);
+  assert.deepEqual([back.seen.fetched, back.state().reread, back.own()[0].read], [[], undefined, daysAgo(40)]);
+  assert.match(back.pill(), /needs a connection/);
+  assert.match(back.shown(), /Read them again\?/);
+});
+
+for (const [name, leave] of [["Start over", (page) => page.press("restart")], ["Forget everything", (page) => page.press("keep-forget-yes")], ["Forget everything in another tab", (page) => heardForget(page)]]) {
+  test(name + " while the figures are read again: what comes later is dropped", LIMIT, async (t) => {
+    const page = await visit(t);
+    const { id } = await page.add(A);
+    await page.press("keep-yes");
+    rewrite(page.on, (entry) => void (entry.flats[0].read = daysAgo(40)));
+    const back = await page.reload(), { fetch } = globalThis, waiting = [];
+    globalThis.fetch = (url) => new Promise((done) => waiting.push(() => done(fetch(url))));
+    back.press("keep-again", id);
+    await until(() => waiting.length > 0, "the city is asked");
+    await leave(back);
+    await until(() => back.own().length === 0, "it is left");
+    globalThis.fetch = fetch;
+    for (const go of waiting) go();
+    await soon(200);
+    assert.deepEqual([back.own().length, back.state().reread, back.state().at], [0, undefined, null]);
+  });
+}
+
+test("a storage event of something else, or without an entry, changes nothing in a tab without a yes", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.add(A);
+  const before = page.state();
+  for (const event of [{ key: "another-key", newValue: "1" }, { key: DEVICE, newValue: null }, { key: null, newValue: null }, { key: FORGET, newValue: null }]) for (const listener of page.heard.storage) listener(event);
+  page.on.device.set(DEVICE, "{broken");
+  for (const listener of page.heard.storage) listener({ key: DEVICE, newValue: "{broken" });
+  assert.equal(page.state(), before);
+  assert.ok(page.on.tab.has(TAB));
+});
+
+test("none of this called a model", () => assert.equal(model.calls, 0));

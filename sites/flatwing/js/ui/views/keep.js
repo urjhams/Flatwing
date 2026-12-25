@@ -9,6 +9,8 @@ import { aboutSite } from "./ladder.js";
 export const BLOCKED = "This browser does not let the page keep anything, so your flats are gone when you close or reload it.";
 /** The device had no room for the latest changes, and what it kept before them is still there. */
 export const NO_ROOM = "This browser has no room for your latest changes, so they are gone when you close or reload the page. What it kept before them is still there.";
+/** The city's figures of these flats are too large for the browser (../../keep.js, write). */
+export const tooLarge = (names) => `This browser has no room for all of the city's figures. Some of ${names.join(", ")} are left out, and the page offers to read them again when you come back. Your own entries and answers are kept.`;
 /** The entry was taken away in the browser, not with "Forget everything". */
 export const DROPPED = "This browser no longer remembers your flats: what the page kept was removed. They stay here until you close this tab.";
 export const GONE = "Everything this page kept on this device is gone.";
@@ -65,6 +67,6 @@ export function keepView(state) {
   if (state.panel) return figures(state);
   const n = new Set(stillOpen(state).map(({ flat, fact }) => `${flat} ${fact}`)).size;
   const checking = state.check && !state.check.shut && state.at === "list";
-  const open = state.back && n && !state.check ? ask("keep-check", "", `${n} ${n === 1 ? "question is" : "questions are"} still open.`, "Check now?") : "";
+  const open = state.back && n && (!state.check || (state.check.shut && !state.check.sending)) ? ask("keep-check", "", `${n} ${n === 1 ? "question is" : "questions are"} still open.`, "Check now?") : "";
   return (checking ? check(state) : open) + figures(state) + remember(state);
 }
