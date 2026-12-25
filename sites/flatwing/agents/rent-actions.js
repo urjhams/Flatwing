@@ -21,6 +21,9 @@ function told(id, first = []) {
   return say;
 }
 
+/** The line about what an answer changed, if a step since the state `was` made one. An older line is not told again. */
+const newsSince = (was, id) => (page.get().history.length > was.history.length ? flatOf(id)?.rent_news : undefined);
+
 /** The figures of a check in euros a month, without their rows: those stand in the panel. */
 function figuresOf({ check }) {
   if (!check?.ok) return undefined;
@@ -45,7 +48,7 @@ async function rentAsk({ flat: id, what }) {
   const flat = flatOf(id);
   if (!flat) return no(NO_FLAT);
   if (!isRentFact(what)) return no(NO_WHAT);
-  const agreed = takeApproval("rent_ask", { flat: id, what });
+  const was = page.get(), agreed = takeApproval("rent_ask", { flat: id, what });
   if (!agreed) await page.askOne?.(id, what); // the page's own panel, with its consent card or the message
   const { answers, companies, notes } = agreed ? await page.send(what, id, agreed) : { answers: [], companies: [], notes: [] };
   const [answer] = answers, now = flatOf(id);
@@ -53,7 +56,7 @@ async function rentAsk({ flat: id, what }) {
   const none = agreed && !answer ? ["No answer came, so nothing changed."] : [];
   const message = !answer && !companies.length && !addressOnly(now) ? { name: now.name, ...write_message({ ref: messageNumber(now) }, what) } : null;
   if (agreed && message) page.wrote?.([message]);
-  const first = answer ? [now.rent_news ?? `${answer.by} answered: ${answer.value}.`] : none;
+  const first = answer ? [newsSince(was, id) ?? `${answer.by} answered: ${answer.value}.`] : none;
   return {
     ok: true, flat: id, ...(sent && { sent }), ...(answer && { answer: { value: answer.value, company: answer.by, label: answer.label, date: answer.date } }),
     ...(companies.length && { not_theirs: companies.map((c) => c.name) }), ...(notes.length && { notes }), ...(message && { message: { german: message.german, meaning: message.meaning } }), say: told(id, first),
@@ -76,9 +79,9 @@ async function askingRents({ flat: id }) {
 function rentNote({ flat: id, what, value, who }) {
   if (!flatOf(id)) return no(NO_FLAT);
   if (!isRentFact(what)) return no(NO_WHAT);
-  const done = page.rent.note(id, what, value, who);
+  const was = page.get(), done = page.rent.note(id, what, value, who);
   if (!done.ok) return no(done.reason);
-  const news = flatOf(id).rent_news;
+  const news = newsSince(was, id);
   return { ok: true, flat: id, say: told(id, news ? [news] : []) };
 }
 

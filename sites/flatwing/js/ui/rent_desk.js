@@ -22,13 +22,19 @@ export function createRentDesk(page, { post = (...args) => fetch(...args), visit
   const note = (id, change) => page.update(onRents(page.get(), id, change));
 
   const desk = {
-    /** The next state, with one line on each flat whose check a new answer changed. Undo brings back the flat without it. */
+    /**
+     * The next state, with one line on each flat whose check a new answer changed. The line belongs to the step that made
+     * it, so the next step takes it away: the Undo beside it is the page's one Undo. Undo brings back a state with its line.
+     */
     follow(was, next) {
-      if (next.history.length < was.history.length || next.flats === was.flats) return next;
+      if (next.history.length < was.history.length) return next;
+      // A new flat in the place of one that was still looked up is a step too, although their number stays the same.
+      const stepped = next.history.length > was.history.length || next.history.at(-1)?.added !== was.history.at(-1)?.added;
+      if (!stepped && next.flats === was.flats) return next;
       const before = new Map(was.flats.map((f) => [f.id, f]));
       const flats = next.flats.map((flat) => {
-        const old = before.get(flat.id), news = old && rentChange(old, flat);
-        return news ? { ...flat, rent_news: news } : flat;
+        const old = before.get(flat.id), news = (old && rentChange(old, flat)) || (stepped ? undefined : flat.rent_news);
+        return news === flat.rent_news ? flat : { ...flat, rent_news: news };
       });
       return flats.some((f, i) => f !== next.flats[i]) ? { ...next, flats } : next;
     },

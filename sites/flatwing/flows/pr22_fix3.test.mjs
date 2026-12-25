@@ -3,12 +3,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { connect } from "../agents/page_link.js";
+import { approve, connect } from "../agents/page_link.js";
 import { registerRentActions } from "../agents/rent-actions.js";
 import { RENT_FACTS } from "../agents/rent_facts.js";
 import { listedBuilt, listedSays, listedYear, officialRent, rentChange, rentInput, rentSays, rentState } from "../js/rent_agent.js";
 import { blockAges } from "../js/rent_sources.js";
-import { addText, createState, found, learned, open } from "../js/ui/store.js";
+import { addText, createState, dropWaiting, found, learned, open, removeFlat, setWeight, siteSaid, undo } from "../js/ui/store.js";
+import { createRentDesk } from "../js/ui/rent_desk.js";
 import { rentCard, rentPanel, rentTile } from "../js/ui/views/rent.js";
 
 const LIMIT = { timeout: 8000 };
@@ -53,10 +54,10 @@ const flatIn = (state) => state.flats.find((f) => f.id === state.at);
 const panelOf = (state) => rentPanel(state, flatIn(state));
 const withYear = (flat, value) => ({ ...flat, got: { built: { value, source: "visitor", by: "you", date: "2026-12-25" } } });
 /** The rent actions on a page that stands still. */
-function actions(t, state) {
+function actions(t, state, page) {
   const made = new Map();
   registerRentActions({ register: (action) => made.set(action.name, action) });
-  connect({ get: () => state });
+  connect(page ?? { get: () => state });
   t.after(() => connect(null));
   return (name, args) => made.get(name).execute(args);
 }
@@ -155,4 +156,80 @@ test("a year from a listing is never told as a known one, and a person's word fo
   assert.match(rentChange(empty, listed), /^About the year built, the listing says 1955 \(not checked\)\. The range is now 354 to 555 € a month;/);
   assert.match(rentChange(listed, withYear(listed, 1955)), /^The year built is now known: 1955\. The range stays 354 to 555 €/);
   assert.match(rentChange(listed, withYear(listed, 1960)), /^The year built is now known: 1960\./);
+});
+
+// ---- 2. the line about an answer belongs to the step that made it ----
+/** The desk on a page with the sample flat Kreuzberg open, which follows each step as dom.js update() does. */
+function desk() {
+  let state = { ...createState(), at: "kreuzberg", panel: "rent" };
+  const page = { get: () => state, update: (next) => void (state = own.follow(state, next)), say() {} };
+  const own = createRentDesk(page, { post: async () => assert.fail("nothing is asked here"), visit: {} });
+  page.rent = own;
+  return { page, state: () => state, flat: () => state.flats.find((f) => f.id === "kreuzberg"), panel: () => rentPanel({ ...state, panel: "rent" }, state.flats.find((f) => f.id === "kreuzberg")) };
+}
+const FURNISHED = /^The flat is furnished\./, UNDO = /data-action="undo"/;
+
+// BH-018
+test("after another step the line about an answer is gone, and Undo never stands beside a line it does not take back", LIMIT, () => {
+  const run = desk(), quiet = run.state().wants.quiet;
+  run.page.rent.note("kreuzberg", "furnished", "furnished");
+  assert.match(run.flat().rent_news, FURNISHED);
+  assert.match(run.panel(), UNDO);
+  run.page.update({ ...run.state(), panel: null }); // no step: a panel that closes
+  assert.match(run.flat().rent_news, FURNISHED);
+  run.page.update(setWeight(run.state(), "quiet", 0));
+  assert.notEqual(run.state().wants.quiet, quiet);
+  assert.equal(run.flat().rent_news, undefined);
+  assert.doesNotMatch(run.panel(), UNDO);
+  assert.doesNotMatch(plainText(rentCard(run.flat())), /The flat is furnished\. The range/);
+  run.page.update(undo(run.state())); // the wish is back, and the last step is the answer again
+  assert.equal(run.state().wants.quiet, quiet);
+  assert.equal(run.flat().got.furnished.value, "yes");
+  assert.match(run.flat().rent_news, FURNISHED);
+  run.page.update(undo(run.state()));
+  assert.equal(run.flat().got?.furnished, undefined);
+  assert.equal(run.flat().rent_news, undefined);
+});
+
+// BH-018
+test("an answer about another flat, or a new flat in the place of one still looked up, takes the line away too", LIMIT, () => {
+  const other = desk();
+  other.page.rent.note("kreuzberg", "furnished", "furnished");
+  other.page.rent.note("marzahn", "furnished", "furnished");
+  assert.equal(other.flat().rent_news, undefined);
+  assert.match(other.state().flats.find((f) => f.id === "marzahn").rent_news, FURNISHED);
+  other.page.update(removeFlat(other.state(), "karlshorst"));
+  assert.ok(other.state().flats.every((f) => f.rent_news === undefined));
+
+  const run = desk(); // one step goes and one comes, so the number of steps stays the same
+  run.page.update(addText(run.state(), "Karl-Marx-Allee 90"));
+  run.page.rent.note("kreuzberg", "furnished", "furnished");
+  assert.match(run.flat().rent_news, FURNISHED);
+  const steps = run.state().history.length;
+  run.page.update(addText(dropWaiting(run.state()), "Oranienstraße 25"));
+  assert.equal(run.state().history.length, steps);
+  assert.equal(run.flat().rent_news, undefined);
+});
+
+// BH-018
+test("the assistant's actions tell what changed only when something did", LIMIT, async (t) => {
+  const run = desk(), act = actions(t, null, run.page), args = { flat: "kreuzberg", what: "furnished", value: "furnished" };
+  assert.match((await act("rent_note", args)).say[0], FURNISHED);
+  const again = await act("rent_note", args);
+  assert.equal(again.ok, true);
+  assert.deepEqual(again.say, rentSays(run.flat()), "the same note again: only the check");
+
+  // The company's answer brings no step: the line of the note before is not told as its result.
+  const asked = desk(), ask = actions(t, null, asked.page), answer = { value: "yes", by: "Lindenhof Homes", label: "x", date: "2026-12-25" };
+  asked.page.rent.note("kreuzberg", "furnished", "furnished");
+  approve("rent_ask", { flat: "kreuzberg", what: "furnished" }, [{ name: "Lindenhof Homes" }]);
+  asked.page.send = async () => ({ answers: [answer], companies: [], notes: [] });
+  assert.equal((await ask("rent_ask", { flat: "kreuzberg", what: "furnished" })).say[0], "Lindenhof Homes answered: yes.");
+  // And one that brings something new is told.
+  approve("rent_ask", { flat: "kreuzberg", what: "built" }, [{ name: "Lindenhof Homes" }]);
+  asked.page.send = async () => {
+    asked.page.update(siteSaid(asked.state(), "kreuzberg", "built", { answer: { ...answer, value: 1895, source: "site" } }));
+    return { answers: [{ ...answer, value: 1895 }], companies: [], notes: [] };
+  };
+  assert.match((await ask("rent_ask", { flat: "kreuzberg", what: "built" })).say[0], /^The year built is now known: 1895\./);
 });
