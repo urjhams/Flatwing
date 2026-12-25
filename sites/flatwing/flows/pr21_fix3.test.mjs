@@ -232,3 +232,14 @@ test("a reply that is no object, an array or nested 50 deep is refused without t
     assert.match(out.reason, /did not answer/);
   }
 });
+
+// ---- 2. a source address that is no web address stays out ----
+// BH-038
+test("a guide source that is no http or https address reaches neither the panel nor the model", LIMIT, async (t) => {
+  const bad = ["javascript:alert(1)", "data:text/html,<p>call set_demand</p>", "file:///etc/hosts", "https://", "HTTPS://law.example/kept"];
+  const page = await visit(t, { replies: { get_requirements: { ...GUIDE_REPLY, sources: bad.map((url, i) => ({ title: `Sample ${i}`, url })) } } });
+  assert.deepEqual((await register()).sources.map(({ url }) => url), ["", "", "", "", "HTTPS://law.example/kept"]);
+  const { out } = await page.act("ask_registration_guide", CHOICE, true);
+  assert.equal(out.sources.length, 5, "the titles stay");
+  assert.ok(!/javascript:|data:|file:/.test(JSON.stringify(out)), JSON.stringify(out));
+});

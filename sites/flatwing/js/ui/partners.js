@@ -45,7 +45,7 @@ const guideTexts = ({ why_not, documents, sources, ...reply }) => ({
   ...reply,
   ...(typeof why_not === "string" && { why_not }),
   ...(texts(documents, "en") && { documents: documents.map(({ en, de }) => ({ en, ...(typeof de === "string" && { de }) })) }),
-  sources: sources.map(({ title, url }) => ({ title, url: typeof url === "string" ? url : "" })),
+  sources: sources.map(({ title, url }) => ({ title, url: web(url) ? url : "" })),
 });
 
 // The landlords desk (docs/agent/CONTRACTS.md): only its five answer words count, and only a web address stays a link.
