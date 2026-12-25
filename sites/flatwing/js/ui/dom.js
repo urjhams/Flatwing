@@ -250,7 +250,10 @@ function drawNames(labels) {
   const trip = state.panel === "work";
   const boards = (l) => trip && Boolean(l.small?.endsWith(" on foot"));
   const rank = (l) => (l.id === "house" ? 0 : boards(l) ? 1 : l.edge ? 2 : 3);
-  const house3d = [], inOrder = [...shown].sort((a, b) => rank(a) - rank(b));
+  // At night the louder of the two walls goes before all: the house's name moves up from it, and the other wall's gives way.
+  const loud = (l) => (state.panel === "night" ? Number(/(\d+) dB$/.exec(l.small)?.[1] ?? 0) : 0);
+  const loudest = Math.max(1, ...shown.map(loud));
+  const house3d = [], inOrder = [...shown].sort((a, b) => (loud(b) === loudest) - (loud(a) === loudest) || rank(a) - rank(b));
   const heads = numbered ? shown.filter((l) => l.kind === "roof" && l.top >= 0) : [];
   const headOf = ({ left, top }) => [left - 14, top, left + 14, top + 28];
   const rings = shown.flatMap((l) => (l.ring ? [l.ring] : [])); // the ring where one boards counts as taken, like a pin head

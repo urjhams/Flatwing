@@ -3,6 +3,7 @@
 // No browser, no network, no model.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { setTimeout as realTimeout } from "node:timers";
 import { registerActions } from "../agents/site-actions.js";
 import { connect, page as link } from "../agents/page_link.js";
@@ -203,8 +204,8 @@ test("once the bedroom is known to be on the side without a point, the flat is n
 /** The running page with a recorded house. "hints.down" says whether the file with the hints answers. */
 let visits = 0;
 async function visit(t, name) {
-  const one = readCase(name), city = cityOf(one), elements = {}, listeners = {}, sounds = [], hints = { down: false, asked: 0 };
-  const element = () => ({ innerHTML: "", textContent: "", value: "", dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} }, focus() {}, setAttribute() {}, querySelector: () => null });
+  const one = readCase(name), city = cityOf(one), elements = {}, listeners = {}, sounds = [], tags = [], hints = { down: false, asked: 0 };
+  const element = () => ({ innerHTML: "", textContent: "", value: "", offsetWidth: 130, offsetHeight: 50, dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} }, focus() {}, setAttribute() {}, querySelector: () => null });
   const get = (id) => (elements[id] ??= element());
   // The buttons that choose where one listens from: what is marked on them is what the visitor sees.
   const through = ["outside", "tilted", "closed"].map((id) => ({ dataset: { id }, setAttribute(_, value) { this.pressed = value; } }));
@@ -214,8 +215,10 @@ async function visit(t, name) {
   const baked = { date: "2026-12-25", bars: [["bar", one.at[0] + 20, one.at[1]]], cobbles: {} };
   const node = () => ({ connect: (to) => to, start() {}, frequency: {}, gain: { value: 0, setTargetAtTime: (value) => sounds.push(value) } });
   class AudioContext { sampleRate = 40; currentTime = 0; resume() {} createBuffer() { return { getChannelData: () => ({ set() {} }) }; } createBufferSource = node; createBiquadFilter = node; createGain = node; }
-  standIn(t, "document", { body: { className: "" }, getElementById: get, querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) });
+  standIn(t, "document", { body: { className: "", appendChild: (tag) => tags.push(tag) }, createElement: element, getElementById: get, querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) });
   standIn(t, "AudioContext", AudioContext);
+  standIn(t, "innerWidth", 390);
+  standIn(t, "innerHeight", 844);
   standIn(t, "fetch", async (from) => {
     const url = String(from);
     if (url.endsWith("night.json")) {
@@ -235,7 +238,7 @@ async function visit(t, name) {
   };
   const press = async (action, id) => { listeners.click({ target: { closest: (selector) => (selector === "[data-action]" ? { dataset: { action, id } } : null) } }); await soon(); };
   await add();
-  return { add, press, sounds, hints, from: () => through.find((b) => b.pressed === "true")?.dataset.id, said: () => words(get("pages").innerHTML) };
+  return { add, press, sounds, hints, house: () => get("name").style.transform, names: () => tags.filter((tag) => tag.style.opacity === "1").map((tag) => words(tag.innerHTML)), from: () => through.find((b) => b.pressed === "true")?.dataset.id, said: () => words(get("pages").innerHTML) };
 }
 
 // This test comes first: the page keeps the file of the hints once it was read.
@@ -269,4 +272,27 @@ test("Start over ends the sound and listens from outside again", LIMIT, async (t
   assert.equal(page.from(), "outside");
   await page.press("listen", "street");
   assert.equal(page.sounds.at(-1), outside);
+});
+
+/* 5. The names of the two walls in the 3D */
+
+// The running page gets a stand-in 3D that hands out the function that draws the names.
+const WORLD = "export function mountWorld(canvas, { onReady, onLabels }) { globalThis.pr20Names = onLabels; queueMicrotask(() => onReady({})); return new Proxy({}, { get: (_, name) => (name === 'then' ? undefined : () => (name === 'flyTo' ? Promise.resolve(true) : true)) }); }";
+registerHooks({ resolve: (specifier, context, next) => (specifier === "../world/index.js" && context.parentURL?.endsWith("/world_bridge.js") ? { url: "data:text/javascript," + encodeURIComponent(WORLD), shortCircuit: true } : next(specifier, context)) });
+
+// BH-003, D-018
+test("where the names of the two walls overlap, the louder wall keeps its name, whichever comes first", LIMIT, async (t) => {
+  const page = await visit(t, "rathenaustrasse_47");
+  await page.press("panel", "night");
+  const far = { id: "mark0", title: "South-west wall", small: "not calculated" }, near = { id: "mark1", title: "North-east wall", small: "57 dB" };
+  const draw = (...labels) => { globalThis.pr20Names(labels.map((l) => ({ kind: "roof", front: true, ...l }))); return page.names(); };
+  assert.deepEqual(draw({ ...far, left: 200, top: 300 }, { ...near, left: 215, top: 310 }), ["North-east wall 57 dB"]);
+  assert.deepEqual(draw({ ...near, left: 215, top: 310 }, { ...far, left: 200, top: 300 }), ["North-east wall 57 dB"]);
+  assert.deepEqual(draw({ ...far, small: "49 dB", left: 200, top: 300 }, { ...near, left: 215, top: 310 }), ["North-east wall 57 dB"], "of two figures the higher one");
+  assert.deepEqual(draw({ ...far, left: 100, top: 300 }, { ...near, left: 290, top: 310 }).sort(), ["North-east wall 57 dB", "South-west wall not calculated"], "both where both have room");
+  // The house's name stands just above: on a phone it took the place of both walls (Karl-Marx-Allee 90, Rathenaustraße 47).
+  const house = { id: "house", title: "Rathenaustraße 47", small: "", kind: "house", left: 200, top: 260 };
+  assert.deepEqual(draw({ ...far, left: 200, top: 314 }, { ...near, left: 200, top: 300 }, house), ["North-east wall 57 dB"]);
+  const [, , up] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(page.house());
+  assert.ok(Number(up) - 10 <= 240 && Number(up) >= 200, "the house's name moves up, clear of the wall's, and stays: " + up);
 });
