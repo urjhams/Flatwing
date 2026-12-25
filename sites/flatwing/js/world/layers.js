@@ -4,6 +4,7 @@ import * as T from "three";
 import { isTall } from "./houses.js";
 import { roofsOf, stand } from "./fronts.js";
 
+const HEAD = 0.0165; // a numbered head, by the height of the screen: 26 px on a phone of 844 px
 const LOUD = 53, QUIET = 45; // dB: from here on red, below this green
 
 export function createLayers() {
@@ -19,6 +20,19 @@ export function createLayers() {
   const bright = (color) => once(`bright ${color}`, () => new T.MeshBasicMaterial({ color, fog: false }));
   const bars = () => once("bars", () => new T.MeshStandardMaterial({ roughness: 0.5 }));
   const area = () => once("area", () => new T.MeshBasicMaterial({ color: "#ffd257", transparent: true, opacity: 0.5, fog: false, depthWrite: false }));
+
+  /** The head of a pin with its row's number: a disc of one size on the screen, seen through every house. */
+  const head = (number, colour) => once(`head ${number} ${colour}`, () => new T.SpriteMaterial({ map: discOf(number, colour), sizeAttenuation: false, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+  function discOf(number, colour) {
+    const canvas = document.createElement("canvas"), c = canvas.getContext("2d");
+    canvas.width = canvas.height = 96;
+    for (const [fill, r] of [["#ffffff", 47], [colour, 40]]) { c.fillStyle = fill; c.beginPath(); c.arc(48, 48, r, 0, 2 * Math.PI); c.fill(); }
+    c.fillStyle = "#111318"; c.font = "700 56px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "alphabetic";
+    c.fillText(String(number), 48, 68);
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    return map;
+  }
 
   const many = (geometry, material, count) => { const m = new T.InstancedMesh(geometry, material, count); m.frustumCulled = false; return m; };
   const mesh = (geometry, material, [x, y, z], [w, h, d]) => { const m = new T.Mesh(geometry, material); m.position.set(x, y, z); m.scale.set(w, h, d); return m; };
@@ -43,9 +57,17 @@ export function createLayers() {
       };
     },
     pins(list, { g }) {
-      for (const [x, y, colour, size = 1, tall = 34] of list) {
-        const ball = mesh(G.ball, lit(colour), [x, tall, -y], [4.6 * size, 4.6 * size, 4.6 * size]);
-        ball.castShadow = true; g.add(ball, mesh(G.pole, lit(colour), [x, tall / 2, -y], [0.55, tall, 0.55]));
+      for (const [x, y, colour, size = 1, tall = 34, number] of list) {
+        const pole = mesh(G.pole, lit(colour), [x, tall / 2, -y], [0.55, tall, 0.55]);
+        if (!number) {
+          const ball = mesh(G.ball, lit(colour), [x, tall, -y], [4.6 * size, 4.6 * size, 4.6 * size]);
+          ball.castShadow = true; g.add(ball, pole);
+          continue;
+        }
+        const disc = new T.Sprite(head(number, colour));
+        disc.center.set(0.5, 1); // it hangs from the point where the name's arrow ends (shows.js: marks), however far away it is
+        disc.position.set(x, tall + 5 * size, -y); disc.scale.set(HEAD, HEAD, 1); disc.renderOrder = 20 - number; // the nearer place lies on top
+        g.add(disc, pole);
       }
     },
     paths(list, { g }) {
@@ -116,6 +138,6 @@ export function createLayers() {
       for (const o of g.children) o.frustumCulled = false;
       return g;
     },
-    dispose() { for (const o of [...Object.values(G), ...kept.values()]) o.dispose(); },
+    dispose() { for (const o of [...Object.values(G), ...kept.values()]) { o.map?.dispose(); o.dispose(); } },
   };
 }

@@ -233,7 +233,7 @@ test("the panel is Kitas and school: the school first, then the Kitas nearest fi
   const state = store.openPanel(store.open(store.createState(), "kreuzberg"), "kids");
   const html = cityPanel(state.flats.find((f) => f.id === "kreuzberg"), "kids");
   assert.match(html, /<b>Kitas and school<\/b>/);
-  assert.deepEqual([...html.matchAll(/<div><span>([^<]*)<small>/g)].map((m) => m[1]), ["Hunsrück-Grundschule", "Schokokids", "AWO Wassertropfen", "KOTTI e.V."]);
+  assert.deepEqual([...html.matchAll(/<div><i class="no"[^>]*>\d<\/i><span>([^<]*)<small>/g)].map((m) => m[1]), ["Hunsrück-Grundschule", "Schokokids", "AWO Wassertropfen", "KOTTI e.V."]);
   assert.match(html, /Primary school of this address\. Berlin school catchment 2026\/27<\/small><\/span><b>516 m/, "the school's source stands next to its distance");
 });
 

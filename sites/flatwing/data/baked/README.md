@@ -8,4 +8,6 @@ Files the page reads instead of asking a service.
   the repository root.
 - `shops.json`: supermarkets and grocery shops, © OpenStreetMap contributors, ODbL 1.0
   (`sites/flatwing/scripts/bake_shops.mjs`).
+- `sample_stops.js`: the stops near the three sample houses with their lines, VBB timetable, read through
+  https://v6.bvg.transport.rest (`sites/flatwing/scripts/bake_stops.mjs`). Its date is inside.
 - `crime.json`: the police's crime table (`sites/flatwing/scripts/bake_crime.mjs`).

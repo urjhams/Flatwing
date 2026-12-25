@@ -134,3 +134,24 @@ test("a sample of every look is ready before a button is pressed, with the looks
   let freed = 0; for (const o of ready) { o.geometry.addEventListener("dispose", () => freed++); o.material.addEventListener("dispose", () => freed++); }
   layers.dispose(); assert.equal(freed, ready.length * 2);
 });
+
+// BH-005
+test("a numbered pin has its number on its head, of one size on the screen and seen through every house", () => {
+  const written = [], before = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => new Proxy({ fillText: (text) => written.push(text) }, { get: (c, name) => c[name] ?? (() => {}), set: () => true }) }) };
+  try {
+    const { layers, h, parts } = put("kreuzberg", { pins: [[10, 20, "#ff8a3d", 1, 30, 1], [50, 60, "#ff8a3d", 1, 40, 2], [70, 80, "#ff8a3d", 1, 40]] });
+    const heads = parts.filter((o) => o.isSprite);
+    assert.deepEqual(written, ["1", "2"], "a pin without a number has none");
+    assert.deepEqual(heads.map((o) => o.position.toArray()), [[10, 35, -20], [50, 45, -60]]);
+    assert.ok(heads.every((o) => o.center.y === 1), "it hangs below the point where the name's arrow ends");
+    for (const { material: m, scale } of heads) assert.deepEqual([m.sizeAttenuation, m.depthTest, m.fog, scale.x === scale.y], [false, false, false, true]);
+    assert.ok(heads[0].renderOrder > heads[1].renderOrder && heads[1].renderOrder > 9, "the nearer place on top, and both above the lines");
+    let freed = 0; for (const o of heads) o.material.map.addEventListener("dispose", () => freed++);
+    layers.put(h, { pins: [[10, 20, "#ff8a3d", 1, 30, 1]] });
+    assert.equal(written.length, 2, "the same head is not drawn again");
+    layers.dispose(); assert.equal(freed, 2);
+  } finally {
+    globalThis.document = before;
+  }
+});

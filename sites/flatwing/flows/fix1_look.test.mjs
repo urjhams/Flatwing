@@ -63,7 +63,7 @@ test("the noise panel is two sound cards, one for each wall, and names the bedro
 test("the trip panel is a line of stops with their minutes", () => {
   const html = panel("work");
   assert.match(html, /class="trip"/);
-  assert.match(words(html), /6 min walk 408 m U8 Kottbusser Tor 6 min Moritzplatz 8 min .* Alexanderplatz 13 min/);
+  assert.match(words(html), /6 min walk 408 m U8 Kottbusser Tor 6 min Moritzplatz 8 min .* Alexanderplatz city centre 13 min/);
   assert.match(words(html), /Stops: BVG timetable, Tuesday 12 January 2027, 8:30/);
   // A change of line: the stop where it changes is named once.
   assert.equal(words(panel("work", "karlshorst")).match(/Warschauer Str\./g).length, 1);
@@ -75,7 +75,7 @@ test("a trip without known stops shows its lines and the end, and no invented st
   state.at = "added";
   const html = flatView(state);
   const line = html.slice(html.indexOf('class="trip"'), html.indexOf("17 min to Alexanderplatz</b>"));
-  assert.match(words(line), /Home M10 U2 Alexanderplatz 17 min/);
+  assert.match(words(line), /Home M10 U2 Alexanderplatz city centre 17 min/);
   assert.doesNotMatch(line, /min walk|Kottbusser|BVG/);
 });
 
