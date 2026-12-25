@@ -324,3 +324,52 @@ test("when every flat has a red warning and is ruled out, the list says that no 
   assert.match(html, /No flat is left/);
   assert.doesNotMatch(html, /Every flat left here has a red warning/);
 });
+
+// ---- 7. the start's headline keeps its place while the assistant is offered ----
+/** The real page on a stand-in document. The room above the headline is what the browser would work out: 212 px. */
+async function startPage(t) {
+  const made = {}, listeners = {}, measured = [];
+  const element = (id) => Object.assign(new El(), { id, style: {}, value: "", innerHTML: "", textContent: "", placeholder: "", closest: () => null, focus() {}, removeAttribute() {}, scrollIntoView() {} });
+  const byId = (id) => (made[id] ??= element(id));
+  const brand = element("brand"), body = element("body");
+  const document = {
+    URL: "https://flatwing.example/index.html", baseURI: "https://flatwing.example/", body, head: element("head"), activeElement: body, getElementById: byId,
+    querySelector: (s) => (s === "#land .brand" ? brand : /^#[\w-]+$/.test(s) ? byId(s.slice(1)) : element()),
+    querySelectorAll: () => [], createElement: () => element(), addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
+  };
+  const kept = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+  const globals = {
+    document, window: globalThis, sessionStorage: kept(), localStorage: kept(),
+    location: { hostname: "flatwing.example", origin: "https://flatwing.example", href: "https://flatwing.example/index.html", pathname: "/", search: "", hash: "" },
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ features: [] }) }),
+    getComputedStyle: () => {
+      measured.push(byId("free-ask").innerHTML + byId("free-words").textContent);
+      return { marginBottom: "212px" };
+    },
+  };
+  for (const [name, value] of Object.entries(globals)) standIn(t, name, value);
+  await import("../js/ui/dom.js?r17=start");
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
+  await settle();
+  return {
+    brand, measured,
+    async type(text) {
+      byId("q").value = text;
+      for (const listener of listeners.input ?? []) listener({ type: "input", target: byId("q"), preventDefault() {} });
+      await settle();
+    },
+    offered: () => byId("free-ask").innerHTML,
+  };
+}
+
+test("while the assistant is offered on the start, the room above the headline stays as it was", LIMIT, async (t) => {
+  const page = await startPage(t);
+  await page.type("How loud is it at night");
+  assert.notEqual(page.offered(), "", "premise: the offer stands");
+  assert.equal(page.brand.style.marginBottom, "212px");
+  await page.type("How loud is it at night there");
+  assert.deepEqual(page.measured, [""], "measured once, before the offer's lines were written");
+  await page.type("Karl-Marx-Allee 90");
+  assert.equal(page.offered(), "");
+  assert.equal(page.brand.style.marginBottom, "", "without the offer the page lays itself out again");
+});
