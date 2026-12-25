@@ -119,6 +119,17 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 - The model never gives a figure: every rent action returns `say`, sentences that code wrote. In a turn in which a rent action spoke, `guardTurns` drops each sentence of the assistant's answer with a figure that is not, digit for digit, in one of three places, and puts the first two code sentences there: the `say` of the same turn, the texts of the exceptions that the page holds, and the number fields of what other tools gave back in that turn (never their text, which can hold the words of a listing or of another site, and never a figure that the model sent itself). It compares figures, not their meaning: a sentence that uses a right figure for a wrong thing passes, so the page's own result card stands under every such answer
 - Change log: 2026-12-25, new: the engine of the rent check, without a page and without an agent. 2026-12-25, the page, the agent, the header's footnotes, deduction and source (plan part C)
 
+## Monthly cost from a listing's lines
+
+- Owner lane: page (`sites/flatwing/js/cost.js`, the lines are read by `js/read_input.js`)
+- Consumers: the tile, the panel, the page's own answers, the assistant's figures, `get_comparison`
+- Code adds; the model never produces a figure. The source line is "This page: added from the listing you pasted (not checked)"
+- With separate figures for the service charges and for heating there are three outcomes. Heating is left out of the sum only when a clause is exactly a shape of `INCLUDE` in `js/cost.js` and nothing else about heating contradicts it; the panel then names the heating figure as already in the service charges. It is added for a shape of `EXCLUDE`, or when nothing ties it to the service charges. Every other wording is unclear: no single sum, only the parts, the sentence "The listing does not say clearly whether heating is in the service charges." and the range, and the flat is not ranked for a low monthly cost
+- Invariant: with a heating figure, a single sum is never below cold rent plus service charges plus heating unless the clause is exactly an include shape. A property test builds the clauses (`flows/pr25_fix2.test.mjs`)
+- A listing's own warm rent is shown as the listing's total beside the page's sum or range; it never replaces them silently
+- Open (PARKED.md): a listing without a heating figure still gets the older estimate with Berlin averages, which does not use the listing's own service charges
+- Change log: 2026-12-25, new
+
 ## rent_check (shared read)
 
 - Owner lane: page (`sites/flatwing/agents/rent_facts.js`)

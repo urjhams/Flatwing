@@ -157,6 +157,7 @@ Everything here was seen by a review or said by a builder. None of it stops the 
 **The page (20 to 23)**
 
 - The desk's consent card refuses control and format characters in the company and the value. Other invisible characters (variation selectors, U+3164) still pass; nothing leaks today, because the desk's bridge runs in the visitor's browser.
+- Monthly cost: a listing that gives service charges but no heating figure still gets the older estimate with Berlin averages, also in place of the listing's own service figure, so the estimate can be below cold rent plus the listed service charges. It is labelled an estimate. Wordings that are not an exact shape ("Heizkosten sind in den Nebenkosten enthalten") give a range, not one sum.
 - The filter for the assistant's own questions to an owner is a list of words: other wordings can pass. The message is only a draft that the visitor sends.
 - A call to GUTHMANN's server that the guard refuses can still show a consent card first. "Send it" then sends nothing, but the line says for a moment that GUTHMANN is asked.
 - In a turn with the rent check, a sentence of the model is dropped when its figure came from another tool only as text ("62 dB").
