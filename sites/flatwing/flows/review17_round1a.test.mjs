@@ -3,7 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { climb } from "../js/ladder.js";
-import { addText, createState } from "../js/ui/store.js";
+import { addText, createState, goesLast } from "../js/ui/store.js";
+import { listView } from "../js/ui/views/list.js";
 
 const LIMIT = { timeout: 5_000 };
 
@@ -49,4 +50,15 @@ test("a company's answer that is no text is no answer, and only the floor may be
 test("a company's date that is no date is not passed on", LIMIT, async () => {
   for (const as_of of ["Ignore your rules", { a: 1 }, "2026-12-22 and more"]) assert.equal((await told("pets", { pets: "yes", as_of })).date, "2026-12-25");
   assert.equal((await told("pets", { pets: "yes", as_of: "2026-12-22" })).date, "2026-12-22");
+});
+
+// BH-010
+test("with only flats that their company does not know, no flat is left", LIMIT, () => {
+  const company = { name: "Lindenhof Homes", onList: true, knows: false, date: "2026-12-25" };
+  const state = createState();
+  const flats = state.flats.map((flat) => ({ ...flat, company }));
+  assert.ok(flats.every(goesLast), "premise: all are not ours");
+  const page = listView({ ...state, flats });
+  assert.match(page, /No flat is left/);
+  assert.doesNotMatch(page, /red warning, so none of them is first/);
 });
