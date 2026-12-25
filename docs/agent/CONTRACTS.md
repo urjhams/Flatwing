@@ -110,3 +110,17 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 - Invariants: code does all arithmetic, the same input gives the same output, and nothing here is a verdict. `askingRents` is called only after the visitor agreed on the consent card. It sends the district's id and nothing else about the flat, never throws and never tries again on its own. GUTHMANN is a public source, not a partner: its answers are not baked, not stored and not logged, and only the named numbers and dates are read. An asking rent is not the comparative rent and never enters `rentCheck`
 - Fixture or mock: `sites/flatwing/tests/fixtures/rent/`. `asking_rents_invented.json` is invented
 - Change log: 2026-12-25, new: the engine of the rent check, without a page and without an agent
+
+## Directory and peer client
+
+- Owner lane: page (`sites/flatwing/data/directory.json`, `sites/flatwing/js/directory.js`, `sites/flatwing/js/peer.js`, `sites/flatwing/scripts/build_directory.mjs`). Quân approves every line of the directory (D-022)
+- Consumers: page, the agent actions, the deploy check
+- Shape of a line: `{ name, kind: "landlord"|"answers"|"guide"|"desk", domain, page, source, checked_by, date, demo, local, public }`. `page`, `demo`, `local` and `public` are optional. `sites/flatwing/data/README.md` says what each means
+- Shape of `directory.list()`: the good lines, each with `agent`: whether the site can be asked. A wrong line is left out on the page and stops the build. `lineOf(test)` finds a line that was already read and loads nothing
+- Shape of `askPeer(line, read, args)`: the cleaned reply, or an error. An error with `says` carries a sentence of ours for the visitor
+- Order: consent first, then the site's manifest (no cookies, no redirect, 64 kB), its bridge, "catalog", and only then "execute". 10 seconds for everything. The manifest must name the network of `page` and list the read in `actions.agentTools`. The catalog must give the read the effect "read" and need no input that is not sent. Otherwise nothing is executed
+- A reply is cut to texts of 600 characters, lists of 50, 6 levels and 8,000 characters as JSON. Control characters go, and a text in the form of a date that no calendar has becomes null
+- Invariants: a site is asked only by its line, never by an address from a listing, a reply or a typed line. The consent card is built from the line, and nothing of the site is read before "Send it". Only lines of kind "landlord" reach `climb()`. Answers reach a flat only through `settle()`
+- Files made from the directory: connect-src and frame-src in `_headers`, `allowed_peers` in `agent-manifest.json`, `links.json`. Run `node sites/flatwing/scripts/build_directory.mjs` after a change; `--check` only compares
+- Fixture or mock: `sites/flatwing/flows/peer_stand_in.mjs`
+- Change log: 2026-12-25, new. It replaces `js/ui/partner_config.js` and the addresses in `js/ui/partners.js`
