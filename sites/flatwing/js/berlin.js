@@ -542,6 +542,9 @@ export async function crime(area, get) {
   return { area: mine, berlin: city };
 }
 
+// For the rent check (rent_sources.js), which asks the same service the same way.
+export { contains, distance, figure, limited, near, quote, url, WFS };
+
 /** All facts at once. One source that fails leaves its own fact empty and never stops the others. */
 export async function factsAt(address, get) {
   const [noise, kitaCount, school, wohnlage] = await Promise.all([nightNoise(address.at, get), kitas(address.at, get), primarySchool(address.at, get), rentArea(address.at, get)]);

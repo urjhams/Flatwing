@@ -1,0 +1,117 @@
+{
+ "about": "Answers of https://gdi.berlin.de/services/wfs/wohnlagenadr2026, recorded on 25 December 2026. Datenlizenz Deutschland Zero 2.0.",
+ "answers": {
+  "Karl-Marx-Allee 90, 10243 Friedrichshain": {
+   "type": "FeatureCollection",
+   "features": [
+    {
+     "type": "Feature",
+     "id": "wohnlagenadr2026.41481090",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       394150.189,
+       5819680.218
+      ]
+     },
+     "properties": {
+      "schluessel": "41481090",
+      "bezname": "Friedrichshain-Kreuzberg",
+      "plz": "10243",
+      "strasse": "Karl-Marx-Allee",
+      "hnr": "090",
+      "wol": "mittel",
+      "stadtteil": "Ost",
+      "plr_name": "Andreasviertel"
+     }
+    }
+   ],
+   "numberMatched": 1,
+   "timeStamp": "2026-12-25T08:23:41.837Z"
+  },
+  "Oranienstraße 25, 10999 Kreuzberg": {
+   "type": "FeatureCollection",
+   "features": [
+    {
+     "type": "Feature",
+     "id": "wohnlagenadr2026.03328025",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       392799.607,
+       5817935.369
+      ]
+     },
+     "properties": {
+      "schluessel": "03328025",
+      "bezname": "Friedrichshain-Kreuzberg",
+      "plz": "10999",
+      "strasse": "Oranienstraße",
+      "hnr": "025",
+      "wol": "einfach",
+      "stadtteil": "West",
+      "plr_name": "Oranienplatz"
+     }
+    }
+   ],
+   "numberMatched": 1,
+   "timeStamp": "2026-12-25T08:23:45.866Z"
+  },
+  "Leipziger Straße 47, 10117 Mitte": {
+   "type": "FeatureCollection",
+   "features": [
+    {
+     "type": "Feature",
+     "id": "wohnlagenadr2026.41745047",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       391255.15,
+       5818992.86
+      ]
+     },
+     "properties": {
+      "schluessel": "41745047",
+      "bezname": "Mitte",
+      "plz": "10117",
+      "strasse": "Leipziger Straße",
+      "hnr": "047",
+      "wol": "gut",
+      "stadtteil": "Ost",
+      "plr_name": "Leipziger Straße"
+     }
+    }
+   ],
+   "numberMatched": 1,
+   "timeStamp": "2026-12-25T08:23:47.476Z"
+  },
+  "Rüdickenstraße 33B, 13053 Neu-Hohenschönhausen": {
+   "type": "FeatureCollection",
+   "features": [
+    {
+     "type": "Feature",
+     "id": "wohnlagenadr2026.43889033B",
+     "geometry": {
+      "type": "Point",
+      "coordinates": [
+       399039.543,
+       5824455.791
+      ]
+     },
+     "properties": {
+      "schluessel": "43889033B",
+      "bezname": "Lichtenberg",
+      "plz": "13053",
+      "strasse": "Rüdickenstraße",
+      "hnr": "033B",
+      "wol": "einfach",
+      "stadtteil": "Ost",
+      "plr_name": "Mühlengrund"
+     }
+    }
+   ],
+   "numberMatched": 1,
+   "timeStamp": "2026-12-25T09:13:16.618Z"
+  }
+ }
+}
