@@ -110,7 +110,7 @@ const END = `<p class="last"><b>${LAST_LINE}</b></p>`;
 function result(flat, words, now) {
   const { check } = words, { rule } = check.ten_percent;
   const open = check.missing.some((m) => m.what === "built");
-  const official = `${whoTag("table")} ${esc(bareSource(words.source))} In force since ${link(MIETSPIEGEL.in_force_source, longDay(MIETSPIEGEL.in_force))}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`;
+  const official = `${whoTag("page")} ${esc(bareSource(words.source))} In force since ${link(MIETSPIEGEL.in_force_source, longDay(MIETSPIEGEL.in_force))}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`;
   const off = words.named.some((one) => one.off);
   return `${line(`<b>${esc(words.standing)}</b>`, "say")}${rentNews(flat)}${trial(flat)}${band(check)}${reasonLines(words, flat)}
 ${open || listedBuilt(flat) ? yearRow(flat, !now?.card) : ""}
@@ -150,5 +150,5 @@ export function rentCard(flat, asked) {
   const answers = Object.entries(flat.got ?? {}).filter(([fact]) => isRentFact(fact)).map(([fact, got]) => line(`${RENT_TITLES[fact][0]} <b>${esc(RENT_TITLES[fact][1]?.[got.value] ?? got.value)}</b>${whoSmall(got)}`)).join("");
   const news = flat.rent_news ? line(esc(flat.rent_news)) : "";
   if (!words) return `${head}${line(`<b>${esc(noResult(flat, rentOf(flat)))}</b>`)}${rentOf(flat).kind === "out" ? listedLine(flat) : ""}${trial(flat)}${answers}${rents}${whoLine({ source: "page" }, "this sentence, from what is known about the flat.")}${small(LAST_LINE)}`;
-  return `${head}${line(`<b>${esc(words.standing)}</b>`)}${band(words.check)}${line(esc(words.range))}${news}${trial(flat)}${reasonLines(words, flat)}${line(`${esc(words.rule)} ${esc(words.above)}`)}${words.named.map((one) => line(esc(one.words))).join("")}${line(`${whoTag("table")} ${esc(bareSource(words.source))}`, "src")}${answers}${rents}${small(LAST_LINE)}`;
+  return `${head}${line(`<b>${esc(words.standing)}</b>`)}${band(words.check)}${line(esc(words.range))}${news}${trial(flat)}${reasonLines(words, flat)}${line(`${esc(words.rule)} ${esc(words.above)}`)}${words.named.map((one) => line(esc(one.words))).join("")}${line(`${whoTag("page")} ${esc(bareSource(words.source))}`, "src")}${answers}${rents}${small(LAST_LINE)}`;
 }

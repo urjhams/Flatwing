@@ -71,13 +71,17 @@ test("every source the page carries is known by name, and the city's own data is
   const city = await Promise.all([berlin.nightNoise(at, down), berlin.kitas(at, down), berlin.primarySchool(at, down), berlin.parks(at, down), berlin.buildingPassport(at, down).then((p) => p.heat),
     wohnlageOf({ label: "Karl-Marx-Allee 90, 10243 Friedrichshain" }, { get: down }), builtOf({ at }, { get: down })]);
   const police = await berlin.crime("02400624", down);
-  for (const figure of [...city, police.area, { source: PLACES_SOURCE }, { source: AGES_SOURCE }, { source: "Berlin city register of buildings (ALKIS, field aog)" }, sunOf({ city: { house: { value: null, date: DAY, reason: "x" } } })]) assert.equal(kindOf(figure), "city", figure.source);
-  for (const key of ["night", "sun", "street_robbery", "kitas_500m", "school_m", "heat", "age", "protect", "parking", "summer"]) assert.equal(kindOf(SOURCES[key]), "city", key);
-  const free = [await berlin.commute([13.4, 52.5], "900100003", DAY, down), await berlin.shops(at, down), SOURCES.commute_min, SOURCES.supermarket_m, SOURCES.asking, WINDOW_SOURCE, { source: "GUTHMANN®" }, hintsNear({ at: [0, 0], street: "x" }, { bars: [["bar", 0, 0]], cobbles: {}, date: DAY })[0]];
+  for (const figure of [...city, police.area, { source: PLACES_SOURCE }, { source: AGES_SOURCE }, { source: "Berlin city register of buildings (ALKIS, field aog)" }]) assert.equal(kindOf(figure), "city", figure.source);
+  assert.equal(kindOf(sunOf({ city: { house: { value: null, date: DAY, reason: "x" } } })), "page");
+  for (const key of ["night", "street_robbery", "heat", "age", "protect", "parking", "summer"]) assert.equal(kindOf(SOURCES[key]), "city", key);
+  for (const key of ["sun", "kitas_500m", "school_m"]) assert.equal(kindOf(SOURCES[key]), "page", key);
+  const free = [await berlin.commute([13.4, 52.5], "900100003", DAY, down), await berlin.shops(at, down), SOURCES.commute_min, SOURCES.asking, WINDOW_SOURCE, { source: "GUTHMANN®" }];
   for (const figure of free) assert.equal(kindOf(figure), "public", figure.source);
+  const measured = [SOURCES.supermarket_m, hintsNear({ at: [0, 0], street: "x" }, { bars: [["bar", 0, 0]], cobbles: {}, date: DAY })[0]];
+  for (const figure of measured) assert.equal(kindOf(figure), "page", figure.source);
   assert.deepEqual([kindOf(SOURCES.index), kindOf({ source: "Berliner Mietspiegel 2026" })], ["table", "table"]);
   assert.deepEqual([kindOf(SOURCES.rent), kindOf(SOURCES.monthly_eur)], ["demo", "demo"], "invented rents of the samples");
-  for (const figure of [...city, ...free, ...Object.values(SOURCES)]) assert.ok(isNamed(figure), "a source without a name in js/who_said.js: " + figure.source);
+  for (const figure of [...city, ...free, ...measured, ...Object.values(SOURCES)]) assert.ok(isNamed(figure), "a source without a name in js/who_said.js: " + figure.source);
   assert.equal(isNamed({ source: "Some new data" }), false);
   assert.equal(kindOf({ source: "Some new data" }), "public", "what nobody knows is never the city's");
 });
@@ -134,14 +138,14 @@ test("every kind of answer the page can give has its source line, from the vocab
   const rents = (state) => rentPanel({ ...onRents(state, "added-1", { rents: RENTS }), panel: "rent" }, flatOf(state));
   const own = (state, line) => answerTo(state, askedOf(state, line)).html;
   const kinds = {
-    "a city figure on a tile's panel": [cityPanel(flatOf(sample), "night"), ["city", "public"]],
-    "the trip and the stops": [cityPanel(flatOf(sample), "work"), ["public"]],
+    "a city figure on a tile's panel": [cityPanel(flatOf(sample), "night"), ["city", "page", "public"]],
+    "the trip and the stops": [cityPanel(flatOf(sample), "work"), ["page", "public"]],
     "the monthly cost of a sample": [cityPanel(flatOf(sample), "money"), ["demo"]],
     "the monthly cost of an added flat": [cityPanel({ ...flatOf(house), facts: { monthly_eur: { value: 900 } } }, "money"), ["page"]],
-    "the page's own answer by code": [own(createState(), "Which flat is first?"), ["city", "demo", "public"]],
-    "the rent check with the official table": [rentPanel({ ...house, panel: "rent" }, flatOf(house)), ["city", "owner", "table"]],
-    "asking rents from GUTHMANN": [rents(house), ["city", "owner", "public", "table"]],
-    "the rent check's card under an answer": [rentCard(flatOf(answered(house, "added-1", "built", { ...LINDENHOF, value: 1955 })), { rents: RENTS }), ["public", "site", "table"]],
+    "the page's own answer by code": [own(createState(), "Which flat is first?"), ["city", "demo", "page", "public"]],
+    "the rent check with the official table": [rentPanel({ ...house, panel: "rent" }, flatOf(house)), ["city", "owner", "page"]],
+    "asking rents from GUTHMANN": [rents(house), ["city", "owner", "page", "public"]],
+    "the rent check's card under an answer": [rentCard(flatOf(answered(house, "added-1", "built", { ...LINDENHOF, value: 1955 })), { rents: RENTS }), ["page", "public", "site"]],
     "a rent card without a result": [rentCard({ ...flatOf(house), size: undefined }), ["page"]],
     "a company's site through the directory": [ladder(answered(sample, "kreuzberg", "pets", LINDENHOF), "pets"), ["site"]],
     "the same in the answers to a question for all flats": [all(answered(sample, "kreuzberg", "pets", LINDENHOF)), ["site"]],
@@ -197,7 +201,7 @@ test("get_comparison names the same sources as the page's panels", LIMIT, async 
   const gave = await given(t);
   const { sources } = await actions.get("get_comparison").execute({});
   const kinds = Object.fromEntries(Object.entries(sources).flatMap(([names, source]) => names.split(", ").map((name) => [name, kindOf({ source })])));
-  assert.deepEqual([kinds.night_noise, kinds.sun, kinds.commute, kinds["monthly cost"], kinds.room_estimate], ["city", "city", "public", "demo", "public"]);
+  assert.deepEqual([kinds.night_noise, kinds.sun, kinds.commute, kinds["monthly cost"], kinds.room_estimate], ["city", "page", "public", "demo", "page"]);
   const panel = whoIn(cityPanel(flatOf(open(createState(), "marzahn")), "night"))[0];
   assert.deepEqual([panel[0], panel[1]], [kinds.night_noise, sources.night_noise], "word for word");
   for (const { flat, name, value, from } of gave) assert.ok(flat && name && String(value) && isNamed(from), name);
@@ -215,7 +219,7 @@ test("the figures of an address that the model asked for reach the card with the
   const out = await actions.get("address_facts").execute({ address: "Karl-Marx-Allee 90" });
   assert.equal(out.ok, true, JSON.stringify(out));
   const kitas = gave.find((one) => one.name === "Kitas in 500 m");
-  assert.deepEqual([kitas.flat, kitas.value, kindOf(kitas.from)], ["Karl-Marx-Allee 90", String(out.kitas.value), "city"]);
+  assert.deepEqual([kitas.flat, kitas.value, kindOf(kitas.from)], ["Karl-Marx-Allee 90", String(out.kitas.value), "page"]);
   assert.ok(gave.every((one) => one.value && !/undefined|null|object/.test(one.value)), JSON.stringify(gave));
 });
 

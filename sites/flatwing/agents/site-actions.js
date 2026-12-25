@@ -10,6 +10,7 @@ import { refusalOf, write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
+import { saidLine } from "../js/who_said.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
 import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { deskAnswer, deskLine, DESK, DESK_SAYS, NOT_PUBLIC } from "../js/ui/views/fit.js";
@@ -46,12 +47,13 @@ const CITY = [
   ["break-ins", "break_ins", " per 100,000 residents"], ["bike theft", "bike_theft", " per 100,000 residents"],
   ["Kitas in 500 m", "kitas_500m", ""], ["school", "school_m", " m"], ["shop", "supermarket_m", " m"],
 ];
-const dated = ({ source, date }) => `${source}, ${date ?? "date not known"}`;
+/** A source as agents get it: with its date, and a figure this page worked out names the page too (js/who_said.js). */
+const dated = (from) => { const said = saidLine(from); return /^This page: (?:our own calculation|computed) from /.test(said) ? said : `${from.source}, ${from.date ?? "date not known"}`; };
 
 /** An added flat whose night figure is only traffic from further away, or may be: it is never praised for quiet nights (D-018). */
 const unknownNight = ({ info, city }) => Boolean(!info?.night && city?.noise?.value && !isCalculated(city.noise.value));
 
-const ESTIMATE = { ...WINDOW_SOURCE, source: `An estimate, old windows let in more: ${WINDOW_SOURCE.source}` };
+const ESTIMATE = { ...WINDOW_SOURCE, source: `computed from Berlin noise map and ${WINDOW_SOURCE.source.split(", ")[0]}, old windows let in more` };
 const roomOf = (name, db) => { const { closed, tilted, open: wide } = inRoom(db); return `${name} ${closed} window closed, ${tilted} tilted, ${wide} open`; };
 /** The night noise as agents get it: outside, by side where the city's points have one, and an estimate for the room (D-020). */
 function nightTo(flat, noise, add) {

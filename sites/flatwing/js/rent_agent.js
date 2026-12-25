@@ -158,7 +158,7 @@ export function rentWords(flat) {
     range: `The official range for this flat is ${span({ from: range.low.eur_month, to: range.high.eur_month })} a month, with ${middleOf(range.middle)} in the middle.`,
     rule: `The 10 percent rule would allow ${span({ from: ten.low.eur_month, to: ten.high.eur_month })} a month: every value inside the range can be the comparison rent.`,
     above: aboveRule(ten.over), reasons: reasons(check, flat), named: namedIn(check),
-    notes: [MIETSPIEGEL.note, ...marks.map((m) => m.says)], source: `Source: ${sourceOf()}.`,
+    notes: [MIETSPIEGEL.note, ...marks.map((m) => m.says)], source: `Source: our own calculation from the official table, ${sourceOf()}.`,
   };
 }
 

@@ -106,6 +106,6 @@ test("another picture gets no credit, also when it has the same size", async () 
 
 // BH-022
 test("the groceries source and date stand in its panel, not on its tile", () => {
-  assert.match(flatView(state("food")), /<small class="src"><span class="who" data-who="public">A public source:<\/span> OpenStreetMap, straight line, read 2026-12-22<\/small>/);
+  assert.match(flatView(state("food")), /<small class="src"><span class="who" data-who="page">This page:<\/span> computed from OpenStreetMap, read 2026-12-22<\/small>/);
   assert.doesNotMatch(flatView(state(null)), /<small class="src">|aria-label="Groceries: [^"<]*OpenStreetMap/);
 });

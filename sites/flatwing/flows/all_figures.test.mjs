@@ -61,7 +61,7 @@ test("the sun of an added address is worked out from the register's house, and w
   const text = panel(state, "sun");
   // changed by the plan of 2026-12-25, parts N and S (D-021): three dates, and the walls in two columns
   assert.match(text, /Street wall Yard wall 21 March 1[12](\.\d)? h on every floor 0(\.\d)? h on every floor/);
-  assert.match(text, /Our own calculation from the register's outlines and floors, clear sky, 21 March, 21 June and 21 December, 2026-12-24/);
+  assert.match(text, /our own calculation from the city of Berlin's building model, clear sky, 21 March, 21 June and 21 December, 2026-12-24/);
   assert.equal(tile(flatWith({}, true), "sun"), "looking it up street side");
 });
 

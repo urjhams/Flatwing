@@ -235,7 +235,7 @@ test("get_comparison: a calculated figure is outside the wall, by side, and the 
   assert.equal(out.night_noise, "outside the wall, traffic only, the average from 22:00 to 6:00");
   assert.match(row.figures.night_noise, /^62 dB street side \(N\), 40 dB yard side \(S\)/);
   assert.match(row.figures.room_estimate, /^street side 34 dB window closed, 46 dB tilted, 52 dB open; yard side under 25 dB window closed, under 25 dB tilted, 30 dB open$/);
-  assert.match(out.sources.room_estimate, /^An estimate, old windows let in more: Locher et al\. 2018.*2018$/);
+  assert.match(out.sources.room_estimate, /^This page: computed from Berlin noise map and Locher et al\. 2018, old windows let in more$/);
   assert.equal(row.next_step, undefined);
   const known = (await rowOf(added("karl_marx_allee_90", { night_db: { value: 40 } }))).row;
   assert.match(known.figures.room_estimate, /^bedroom under 25 dB window closed/);

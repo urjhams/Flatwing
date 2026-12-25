@@ -60,7 +60,7 @@ test("the Kitas panel of an added address names the school and the three nearest
   assert.deepEqual(rows(html).map(([name, , metres]) => [name, metres]), [["Sample school", "500"], ["Near &#60;one&#62;", "50"], ["Middle", "120"], ["Next", "200"]]);
   assert.equal(rows(html)[1][1], "Kita, 40 places");
   assert.equal(rows(html)[2][1], "Kita, unknown number of places");
-  assert.match(html, /<small class="src">4 Kitas within 500 m\. Places are all places, not free ones\. <span class="who" data-who="city">The city of Berlin:<\/span> layer kita:kita, [^<]*, date not known\.<\/small>/);
+  assert.match(html, /<small class="src">4 Kitas within 500 m\. Places are all places, not free ones\. <span class="who" data-who="page">This page:<\/span> computed from City of Berlin, layer kita:kita, [^<]*, date not known\.<\/small>/);
 });
 
 // BH-005
