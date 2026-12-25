@@ -106,7 +106,9 @@ test("a consent card that is too far down in its panel stands with its own headi
   focused.length = 0;
   document.activeElement = heading;
   const { page: link } = await import("../agents/page_link.js");
+  delete heading.tabIndex; // the redraw makes a new heading
   link.update({ ...page.state() });
+  assert.equal(heading.tabIndex, -1);
   assert.equal(sheet.scrollTop, 420);
   assert.deepEqual(focused, [["heading", { preventScroll: true }]]);
 });
@@ -148,4 +150,64 @@ test("the start screen begins with its name again after another screen, and afte
   await press("keep-forget-yes");
   await new Promise((done) => setTimeout(done, 50));
   assert.equal(land.scrollTop, 0);
+});
+
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+const ROW = /After you have chosen: what you need to register at this address\. Asks the Ankommen registration guide, a site by another team\./;
+
+// BH-025
+test("every flat and All flats show the way to the registration guide from the start, once, after the flat's own questions", LIMIT, async (t) => {
+  const { page, press } = await laidOut(t);
+  for (const id of ["kreuzberg", "karlshorst", "marzahn", "list"]) {
+    await (id === "list" ? press("list") : press("open", id));
+    const html = page.html();
+    assert.match(words(html), ROW, id);
+    assert.equal(html.split('data-action="register"').length, 2, id + ": the choices are there once");
+    assert.ok(html.indexOf('class="guide"') > html.lastIndexOf(id === "list" ? 'data-action="all"' : 'class="tile'), id + ": under the questions");
+  }
+  assert.deepEqual(page.seen.asked, []);
+});
+
+// BH-021
+test("on a flat the guide's card stands under the row, and it neither follows to another flat nor moves All flats", LIMIT, async (t) => {
+  const { page, press, put, sheet } = await laidOut(t);
+  await press("open", "kreuzberg");
+  await press("register");
+  assert.match(words(page.html()), /Ask the Ankommen registration guide\?.*Only these three choices are sent\. Nothing is sent before you agree\./);
+  await press("open", "marzahn");
+  assert.doesNotMatch(page.html(), /register-send/);
+  const heading = cardIn(put, 560);
+  heading.parentElement.querySelector = () => ({});
+  await press("list");
+  assert.match(page.html(), /register-send/, "premise: it still waits there");
+  assert.equal(page.html().split('data-action="register"').length, 2, "the choices are there once");
+  assert.equal(sheet.scrollTop, 0);
+});
+
+test("a line that unfolds below the visible part goes to its top, one with room stays", LIMIT, async (t) => {
+  const { page, put, press, sheet } = await laidOut(t);
+  await press("open", "kreuzberg");
+  const unfold = async (depth) => {
+    const fold = put("fold", depth, { open: false, offsetHeight: 200 });
+    sheet.scrollTop = 100;
+    await page.fire("click", { closest: (wanted) => (wanted === "summary" ? { parentElement: fold } : null) });
+    await new Promise((done) => setTimeout(done, 5));
+    return sheet.scrollTop;
+  };
+  assert.equal(await unfold(350), 338);
+  assert.equal(await unfold(150), 100);
+});
+
+test("a card that grows while its site's line is read is placed again, unless he scrolled meanwhile", LIMIT, async (t) => {
+  const { page, press, put, sheet, parts } = await laidOut(t), { page: link } = await import("../agents/page_link.js");
+  await press("open", "kreuzberg");
+  cardIn(put, 300);
+  await press("ask", "pets");
+  assert.equal(sheet.scrollTop, 88, "premise: it fits");
+  parts.no.move(560);
+  link.update({ ...page.state() });
+  assert.equal(sheet.scrollTop, 394);
+  sheet.scrollTop = 410;
+  link.update({ ...page.state() });
+  assert.equal(sheet.scrollTop, 410);
 });

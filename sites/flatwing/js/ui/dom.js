@@ -21,7 +21,7 @@ import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
 import { answerTo, askedOf, usedUpView } from "./views/answers.js";
 import { deskLine, DESK, fitView, NOT_PUBLIC } from "./views/fit.js";
-import { GUIDE } from "./views/after.js";
+import { GUIDE, withGuide } from "./views/after.js";
 import { flatView, NO_3D, tabs } from "./views/flat.js";
 import { keepView } from "./views/keep.js";
 import { day, esc } from "./views/html.js";
@@ -668,7 +668,7 @@ function render() {
     if ($("strip")) $("strip").innerHTML = tabs(state);
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
-    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state)}${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state)}${state.at === "list" ? withGuide(listView(state), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
     liftTabs();
     for (const [id, value] of kept) if (value) $(id).value = value;
     if (kept.length && ADD_FIELDS.includes(held?.id)) $(held.id)?.focus();
@@ -710,7 +710,7 @@ function render() {
   if (host) planStep.show(host, flat);
   if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(STILL); // in the plan step, the answers or the box, which stay
   else if (held?.id === "ai-key") $("ai-key")?.focus(STILL);
-  else if (held?.dataset?.card !== undefined) cardHeading()?.focus?.(STILL); // a redraw while the card is read
+  else if (held?.dataset?.card !== undefined) focusCard(cardHeading()); // a redraw while the card is read
   else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
   else if (held?.id === "all") $("all")?.focus(STILL);
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus(STILL);
@@ -725,7 +725,7 @@ function render() {
   const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
   if (asksNow && !askedBefore && stayed) reveal(".asking", { block: "nearest" });
   askedBefore = asksNow;
-  noticeCard();
+  noticeCard(shownBefore !== state.at);
   moreBelow();
 }
 
@@ -814,20 +814,39 @@ function cardHeading() {
  * A consent card is read before its buttons are pressed: its panel stands at the first line when the card fits in under it, else
  * the card's own heading does. The keyboard goes to that heading, unless somebody types or the tour plays.
  */
-function showCard(heading) {
+function showCard(heading, focuses = true) {
   const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"]')].at(-1);
   if (no && depthOf(no, page) + no.offsetHeight + GAP - depthOf(panel, page) > page.clientHeight) rest(heading, 6); // closer: the line above it stays hidden
   else rest(panel);
-  if (tour.playing || document.activeElement?.value) return;
-  Object.assign(heading, { tabIndex: -1 }).dataset.card = "";
+  if (!focuses || tour.playing || document.activeElement?.value) return;
+  focusCard(heading);
+}
+function focusCard(heading) {
+  if (!heading) return;
+  Object.assign(heading, { tabIndex: -1 }).dataset.card = ""; // a heading takes the keyboard only with a tabindex
   heading.focus(STILL);
 }
-let cardShown = ""; // the card of the last redraw
-/** A card that has just come is brought into view, whoever opened it. Not under an answer that is read. */
-function noticeCard() {
+let cardShown = "", cardAt = null; // the card of the last redraw, and how far the page was scrolled for it
+/**
+ * A card that has just come is brought into view, whoever opened it. Not under an answer that is read, and not the guide's when
+ * another screen is opened on which it still waits: it is an errand for later.
+ */
+function noticeCard(moved) {
   const heading = cardHeading(), is = heading ? `${state.at} ${heading.textContent}` : "";
-  if (is && is !== cardShown && !answers.openAt(state.at)) showCard(heading);
+  const waits = moved && Boolean(is && heading.parentElement.querySelector?.('[data-action="register-send"]'));
+  const page = heading?.closest?.(".page");
+  // It can grow a moment later, when the line on whose site it is has been read: then it is placed again, unless he scrolled.
+  const grew = is === cardShown && cardAt !== null && page?.scrollTop === cardAt;
+  if (is && (is !== cardShown || grew) && !waits && !answers.openAt(state.at)) {
+    showCard(heading, !grew); // the keyboard is in it by then
+    cardAt = page?.scrollTop ?? null;
+  } else if (!grew) cardAt = null;
   cardShown = is;
+}
+/** A line that was unfolded: what it holds is seen too, or the line goes to the top. */
+function showFold(fold) {
+  const page = fold.closest(".page");
+  if (page && depthOf(fold, page) + fold.offsetHeight + GAP > page.scrollTop + page.clientHeight) rest(fold);
 }
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
@@ -1123,19 +1142,19 @@ function readReply() {
 
 // What a move needs, from the registration guide (BH-021). Only the three choices leave.
 const askGuide = () => {
-  update(onAfter(state, { group: $("group").value || "non_eu", activity: $("activity").value || "employee" }));
+  update(onAfter(state, { group: $("group").value || "non_eu", activity: $("activity").value || "employee", at: state.at }));
   needList(); // the card says whose site it is
 };
 
 async function sendGuide() {
   if (sending) return say("A question is still on its way.");
   if (!state.after) return;
-  const { group, activity } = state.after;
-  if (offline()) return update(onAfter(state, { group, activity, said: NEEDS_CONNECTION }));
-  update(onAfter(state, { group, activity, sending: true }));
+  const { group, activity, at } = state.after;
+  if (offline()) return update(onAfter(state, { group, activity, at, said: NEEDS_CONNECTION }));
+  update(onAfter(state, { group, activity, at, sending: true }));
   const mine = state.after;
   const result = await registration({ group, activity });
-  if (state.after === mine) update(onAfter(state, { group, activity, ...result }));
+  if (state.after === mine) update(onAfter(state, { group, activity, at, ...result }));
 }
 
 /** One read of another site that the visitor agreed to: its reply, or `said`, why there is none. One request at a time. */
@@ -1559,6 +1578,8 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]"), hold = button && holding(button, button.dataset);
   press(() => clicked(event));
   hold?.();
+  const fold = event.target.closest("summary")?.parentElement;
+  if (fold?.open === false) setTimeout(() => showFold(fold)); // the browser unfolds it after this
 });
 /** Nothing of the visit goes on: no answer that is on its way, no plan step and no conversation. */
 function leaveAll() {

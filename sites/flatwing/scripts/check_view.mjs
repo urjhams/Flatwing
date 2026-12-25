@@ -239,6 +239,18 @@ async function pressAll(page, name, report, { skip = [], late = 0 } = {}) {
     await page.run(BACK);
     await sleep(60);
   }
+  // Every line that unfolds, too: its first line under the title is seen.
+  const folds = await page.run(() => [...document.querySelectorAll("#pages summary")].filter(window.view.seen).map((e, i) => { e.dataset.check = i; return e.textContent.trim().slice(0, 40); }));
+  for (const [i, title] of folds.entries()) {
+    await page.press('#pages summary[data-check="' + i + '"]', { wait: 200 });
+    report(name + " > unfold " + title, await page.run((n) => {
+      const { find, inside, seen } = window.view, summary = find('#pages summary[data-check="' + n + '"]'), body = summary && [...summary.parentElement.children].find((e) => e !== summary && seen(e));
+      if (!summary?.parentElement.open || !body) return ["it did not unfold"];
+      const { top, height } = body.getBoundingClientRect();
+      return inside({ top, bottom: top + Math.min(height, 40) }) ? [] : ["what it holds is not in view"];
+    }, i));
+    await page.press('#pages summary[data-check="' + i + '"]', { wait: 50 });
+  }
   return pressed;
 }
 
@@ -296,6 +308,22 @@ export const SCENES = {
       await pressAll(page, id, report);
     }
   },
+  async first(page, report) {
+    // The first press of a visit is on the guide of a sample: the list of checked sites is read only now, and the card grows.
+    await page.press('#land [data-action="open"]', { wait: 1200 });
+    await page.press("#pages .guide summary");
+    await page.press(act("register"), { wait: 600 });
+    report("the guide's card, first of all", await page.run(JUDGE, null, null, null, "register", false));
+  },
+  async look(page, report) {
+    const id = await page.run(SETUP, null, 50);
+    await page.run(SHOW, "list", null);
+    await sleep(700);
+    report("All flats, its wishes and questions", await page.run(() => [...document.querySelectorAll("#pages .chips button")].filter((b) => { const r = b.getBoundingClientRect(), box = document.querySelector("#pages .page").getBoundingClientRect(); return r.right > box.right - 15 || r.left < box.left + 15; }).map((b) => '"' + b.textContent + '" is cut off at the edge')));
+    await page.run(SHOW, id, "rooms");
+    await sleep(700);
+    report("Add plan, the size", await page.run(() => { const { borderTopWidth, height, borderTopLeftRadius } = getComputedStyle(document.querySelector("[data-plan-size]")); return borderTopWidth === "0px" && parseFloat(height) >= 44 && parseFloat(borderTopLeftRadius) > 8 ? [] : ["the field has the browser's own look: " + height + " high, border " + borderTopWidth]; }));
+  },
   async cards(page, report) {
     const id = await page.run(SETUP, EXAMPLE, 700);
     const at = async (screen, panel) => { await page.run(SHOW, screen, panel); await sleep(400); };
@@ -310,10 +338,14 @@ export const SCENES = {
       await answer(page, "GUTHMANN", act("rent-near"), go("rent-near"), report);
       await at("list", null);
       await answer(page, "all flats", act("all", "pets"), no ? act("all-decline") : act("all-send"), report);
-      if (await page.run(() => Boolean(window.view.find("[data-action=register]")))) {
-        await at("list", null);
-        await answer(page, "the registration guide", act("register"), go("register"), report);
-      } else report("the registration guide", ["there is no way to it"]);
+      for (const [screen, name] of [["marzahn", "a flat"], [id, "an address"], ["list", "All flats"]]) {
+        await at(screen, null);
+        const way = await page.run(() => { const e = window.view.find("#pages .guide summary") ?? window.view.find("#pages [data-action=register]"); return e?.innerText.replace(/\s+/g, " "); });
+        const from = "the registration guide from " + name;
+        if (!way) { report(from, ["there is no way to it"]); continue; }
+        if (await page.run(() => Boolean(window.view.find("#pages .guide:not([open]) summary")))) await page.press("#pages .guide summary");
+        await answer(page, from, act("register"), go("register"), report);
+      }
     }
   },
   async back(page, report) {
