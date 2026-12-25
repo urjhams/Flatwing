@@ -81,13 +81,13 @@ function lookedUp(flat, fact) {
     : "<p>Flatwing found no line about this in the listing text. The city's data does not answer it.</p>";
 }
 
-/** What was said in the replies to this question, with the signs and questions their words raise now (BH-041). */
-function replied(flat, fact) {
+/** What was said in the replies to this question (data-reply: the one just read, which the page brings into view), with the signs and questions their words raise now (BH-041). */
+function replied(flat, fact, heard) {
   const mine = (flat.replies ?? []).filter((r) => r.fact === fact);
   if (!mine.length) return "";
   const { signs, ask } = checkFlat(flat);
   const theirs = (s) => s.from === "reply" && mine.some((r) => r.words.includes(s.quote));
-  const quotes = mine.filter((r) => r.clear).map((r) => `<p>The owner wrote: “${esc(r.words)}”</p>${whoLine({ source: "message", label: LABELS.message, date: r.date })}`).join("");
+  const quotes = mine.filter((r) => r.clear).map((r) => `<p${heard === "quote" && r === mine.at(-1) ? " data-reply" : ""}>The owner wrote: “${esc(r.words)}”</p>${whoLine({ source: "message", label: LABELS.message, date: r.date })}`).join("");
   const rows = signs.filter(theirs).map(signRow(flat)).join("") + ask.filter(theirs).map(askRow).join("");
   return quotes + (rows ? `<div class="fit">${rows}</div>` : "");
 }
@@ -122,7 +122,7 @@ export function ladderView(state, flat) {
   const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>
 <button class="big" data-action="read">Read it</button>`;
   return `${header}
-${showsRefusal(state, flat) ? verdict(checkFlat(flat)) : ""}${answer}${rentBack(flat, fact)}${replied(flat, fact)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status">${esc(card.said)}</p>` : ""}${site}
+${showsRefusal(state, flat) ? verdict(checkFlat(flat)) : ""}${answer}${rentBack(flat, fact)}${replied(flat, fact, card.heard)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status"${card.heard === "sentence" ? " data-reply" : ""}>${esc(card.said)}</p>` : ""}${site}
 ${first ? `<span class="lab">Ask the owner with this message</span>${message}` : ""}
 ${codeBox(flat, card)}
 ${first ? "" : fold("Ask the owner with this message", false, message)}

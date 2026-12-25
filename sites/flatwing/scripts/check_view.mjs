@@ -308,6 +308,23 @@ export const SCENES = {
       await pressAll(page, "listing, " + panel, report);
     }
   },
+  async reply(page, report) {
+    // A pasted reply that answers, one that settles nothing, and one with a warning: what it changed is seen after "Read it".
+    await page.run(SETUP, null, 50);
+    for (const [flat, fact, words] of [["marzahn", "heating", "Die Heizung läuft nicht."], ["marzahn", "genuine", "1"], ["kreuzberg", "pets", "Melden Sie sich gern noch einmal."], ["karlshorst", "genuine", "Bitte überweisen Sie die Kaution vor der Besichtigung."]]) {
+      await page.run(SHOW, flat, null);
+      await sleep(500);
+      await page.press(act(fact === "genuine" ? "offer" : "ask", fact), { wait: 600 });
+      if (fact === "genuine") await page.press(act("ask", fact), { wait: 600 });
+      if (await page.run(() => !document.querySelector("#reply").closest("details").open)) await page.press("#pages details:has(#reply) > summary");
+      await page.run((text) => { document.querySelector("#reply").value = text; }, words);
+      await page.press(act("read"));
+      report(`${flat}, ${fact} > Read it "${words}"`, await page.run(() => {
+        const { find, inside, line } = window.view, told = find("#pages .pan [data-reply]");
+        return told && inside(line(told)) ? [] : [told ? "the reply is read, but not in view" : "nothing says what the reply changed"];
+      }));
+    }
+  },
   async samples(page, report) {
     await page.run(SETUP, null, 50);
     for (const id of ["karlshorst", "kreuzberg", "marzahn"]) {

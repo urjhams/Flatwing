@@ -856,6 +856,12 @@ function showOpened() {
   else if (heading) showCard(heading);
   else rest(first === answers.panel ? onSheet(OWN_PANEL) : first);
 }
+/** After "Read it": the panel at its first line where what the reply changed fits in under it, else the quoted reply or the sentence about it (BH-011). */
+function showReply() {
+  const panel = onSheet(OWN_PANEL), told = onSheet(`${OWN_PANEL} [data-reply]`), page = panel?.closest(".page");
+  const below = told && page && depthOf(told, page) + told.offsetHeight + GAP - depthOf(panel, page) > page.clientHeight;
+  rest(below ? told : panel);
+}
 const offline = () => globalThis.navigator?.onLine === false;
 // The strip of flat tabs: no half tab shows beside All or beside the plus. A tab that is not clear of the arrow beside
 // either is taken out with visibility, which keeps its place and takes it from the keyboard too. The arrow beside All
@@ -1138,7 +1144,8 @@ function readReply() {
   $("reply").value = "";
   update(replied(state, flat.id, fact, read, today()));
   const marked = read.why && (read.signs.length || read.ask.length); // a warning sign or a question was added
-  update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why }));
+  update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why, heard: read.settle ? "quote" : "sentence" }));
+  showReply();
 }
 
 // What a move needs, from the registration guide (BH-021). Only the three choices leave.
