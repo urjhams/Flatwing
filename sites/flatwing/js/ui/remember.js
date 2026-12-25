@@ -46,7 +46,7 @@ export async function cardsFor(state, lines) {
     const flat = state.flats.find((f) => f.id === id);
     if (to.kind === "card") {
       const ref = cardNumber(flat);
-      if (ref && !codes.some((c) => c.code === to.code && c.flat === id)) codes.push({ flat: id, fact, code: to.code, ref });
+      if (ref && !codes.some((c) => c.code === to.code && c.flat === id && c.fact === fact)) codes.push({ flat: id, fact, code: to.code, ref });
       continue;
     }
     // The ladder says whom to ask, from the listing and the directory as they are now, never from the storage.
@@ -62,7 +62,9 @@ export async function cardsFor(state, lines) {
   }
   const cards = [...sites.values()].flat().map(({ asks, ...card }) => ({ ...card, sentences: Object.entries(asks).map(([ref, all]) => `Flat ${ref}: ${all.join(" ")}`) }));
   const answers = lines.find((l) => l.kind === "answers");
-  if (codes.length && answers?.agent) cards.push({ id: "card", kind: "card", name: answers.name, domain: answers.domain, refs: codes.map((c) => c.ref), sentences: codes.map((c) => `${c.code}, listing ${c.ref}`), parts: codes });
+  // Every question of a code is a part of its own. The code itself is named, and asked, once for a flat.
+  const once = codes.filter((c, i) => codes.findIndex((o) => o.code === c.code && o.flat === c.flat) === i);
+  if (codes.length && answers?.agent) cards.push({ id: "card", kind: "card", name: answers.name, domain: answers.domain, refs: once.map((c) => c.ref), sentences: once.map((c) => `${c.code}, listing ${c.ref}`), parts: codes });
   return cards;
 }
 
@@ -373,9 +375,12 @@ export function createKeeping(page) {
   async function heard(card, lines) {
     const flats = new Map(page.get().flats.map((f) => [f.id, f]));
     if (card.kind === "card") {
+      const replies = new Map(); // one call for each code of a flat, and every question of it reads that
       return Promise.all(card.parts.map(async ({ flat, fact, code, ref }) => {
-        const reply = await inTime(page.card({ code, ref })).catch(() => null);
-        return { flat, fact, to: { kind: "card", code }, silent: !reply, none: `${flats.get(flat).name}: the card ${code} has no answer to this yet.`, take: (state) => (reply ? cardSaid(state, flat, reply, today()).state : state) };
+        const key = `${flat} ${code}`, first = !replies.has(key);
+        if (first) replies.set(key, inTime(page.card({ code, ref })).catch(() => null));
+        const reply = await replies.get(key), name = flats.get(flat).name;
+        return { flat, fact, to: { kind: "card", code }, silent: !reply, unheard: `${name}: the card ${code} did not answer.`, none: `${name}: the card ${code} has no answer to this yet.`, take: (state) => (reply && first ? cardSaid(state, flat, reply, today()).state : state) };
       }));
     }
     let reply; // one call, and every question of this site reads it
@@ -411,8 +416,10 @@ export function createKeeping(page) {
       const flats = [...new Set(answers.map((a) => a.flat))].filter((flat) => after.flats.some((f) => f.id === flat));
       const news = flats.flatMap((flat) => whatIsNew(before, after, flat));
       const open = new Set(stillOpen(after).map((one) => `${one.flat} ${one.fact}`));
-      const silent = answers.find((a) => a.silent)?.silent;
-      const none = silent ? [typeof silent === "string" ? silent : "The answers site did not answer. Nothing changed."] : answers.filter((a) => open.has(`${a.flat} ${a.fact}`)).map((a) => a.none);
+      // A site says it in its own words. Of the cards each one that did not answer is named, unless none of them did.
+      const mute = answers.filter((a) => a.silent), site = mute.find((a) => typeof a.silent === "string")?.silent;
+      const unheard = site ? [site] : mute.length && mute.length === answers.length ? ["The answers site did not answer. Nothing changed."] : mute.map((a) => a.unheard);
+      const none = [...new Set([...unheard, ...answers.filter((a) => !a.silent && open.has(`${a.flat} ${a.fact}`)).map((a) => a.none)])];
       page.update({ ...after, check: { ...after.check, cards: after.check.cards.filter((c) => c.id !== id), sending: null, notes: [...after.check.notes, ...news, ...none] } });
     } finally {
       page.busy(false);
@@ -434,12 +441,15 @@ export function createKeeping(page) {
     const answer = new Map(read), part = (key) => (key === "noise" && roadless(answer.get(key)) ? "the roads for the night noise" : LABEL[key] ?? key);
     const had = (key) => valueOf(now.city?.[key]) !== null, named = (keys) => keys.map(part).join(", ");
     const failed = read.filter(([key, figure]) => !isAnsweredBy(key, figure)).map(([key]) => key);
-    const stays = read.filter(([key, figure]) => had(key) && (failed.includes(key) || valueOf(figure) === null)).map(([key]) => key), never = failed.filter((key) => !had(key));
-    const fresh = Object.fromEntries(read.filter(([key, figure]) => figure && !stays.includes(key)));
-    const after = learned(state, id, fresh, false, stays.length || never.length ? undefined : today()), next = after.flats.find((f) => f.id === id);
+    const stays = failed.filter(had), never = failed.filter((key) => !had(key));
+    // A source that answered and has nothing here now is no failure: the old figure stays, and the reading has its day.
+    const empty = read.filter(([key, figure]) => had(key) && !failed.includes(key) && valueOf(figure) === null).map(([key]) => key);
+    const fresh = Object.fromEntries(read.filter(([key, figure]) => figure && !stays.includes(key) && !empty.includes(key)));
+    const after = learned(state, id, fresh, false, failed.length ? undefined : today()), next = after.flats.find((f) => f.id === id);
     const place = listed(after).length > 1 ? placeNow(state, after, id) : "";
-    const rent = rentCheckAgain(state, after, id), moved = whatMoved(now, next).filter((line) => line !== SAME || !rent.length);
+    const rent = rentCheckAgain(state, after, id), moved = whatMoved(now, next).filter((line) => line !== SAME || !rent.length).map((line) => (line === SAME && empty.length ? "Read again today." : line));
     const lines = [...(stays.length ? [`Could not be read again: ${named(stays)}. The old figures stay.`] : []), ...(never.length ? [`Could not be read: ${named(never)}.`] : []),
+      ...(empty.length ? [`The city has nothing here now: ${named(empty)}. The old figures stay.`] : []),
       ...(stays.length && Object.keys(fresh).length === 0 ? [] : [...moved, ...rent]), ...(place && !place.includes("did not") ? [place] : [])];
     page.update({ ...after, reread: { flat: id, lines } });
   }

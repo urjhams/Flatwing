@@ -130,3 +130,55 @@ test("Forget everything takes the kit's link entries away too", LIMIT, async (t)
   await until(() => page.own().length === 0, "forgotten");
   assert.deepEqual([[...page.on.device.keys()], [...page.on.tab.keys()]], [["another-key"], []]);
 });
+
+// ---- 4. an honest "nothing here", and several questions on one card ----
+// BH-063
+test("a source that now has nothing here is said so, the old figure stays, and the day is set", LIMIT, async (t) => {
+  const { id, back } = await oldFlat(t);
+  const before = back.own()[0].city.noise, { fetch } = globalThis;
+  globalThis.fetch = async (url) => (decodeURIComponent(String(url)).includes("aa_fp_gesamt2022") ? { ok: true, status: 200, json: async () => ({ features: [] }) } : fetch(url));
+  await again(back, id);
+  assert.match(back.shown(), /The city has nothing here now: Night noise\. The old figures stay\. Read again today\./);
+  assert.doesNotMatch(back.shown(), /Could not be read|Nothing changed/);
+  assert.deepEqual([back.own()[0].read, back.own()[0].city.noise], [today(), before]);
+  assert.doesNotMatch((await back.reload()).shown(), /Read them again\?/);
+});
+
+/** Two flats with questions on answer cards: two questions on the first card, one on the second. card: what each code answers. */
+async function twoCards(t, card) {
+  const page = await visit(t);
+  await page.addListed(KARL, LISTING);
+  await page.addListed("Leipziger Straße 47", PRIVATE);
+  await page.press("keep-yes");
+  rewrite(page.on, (entry) => {
+    const [one, two] = entry.flats.map((f) => f.id), date = today(), to = (code) => ({ kind: "card", code });
+    entry.put = [{ flat: one, fact: "pets", to: to("FW-AAAA"), date }, { flat: one, fact: "heating", to: to("FW-AAAA"), date }, { flat: two, fact: "pets", to: to("FW-BBBB"), date }];
+  });
+  const back = await page.reload({ card });
+  await back.press("keep-check");
+  return back;
+}
+const answered = (answers) => async ({ ref }) => ({ ref, known: true, answers, as_of: today(), by: "card" });
+
+// BH-062
+test("a card is asked once for all its questions, and each question without an answer is named", LIMIT, async (t) => {
+  const back = await twoCards(t, answered({ heat: "no" }));
+  assert.equal(back.shown().split("FW-AAAA, listing WS-201").length - 1, 1, "one line for one card");
+  await back.press("keep-send", "card");
+  assert.deepEqual(back.seen.cards, [{ code: "FW-AAAA", ref: "WS-201" }, { code: "FW-BBBB", ref: "AB-7788" }]);
+  assert.match(back.shown(), /Karl-Marx-Allee 90: Heating: no\./);
+  assert.equal(back.shown().split("Karl-Marx-Allee 90: the card FW-AAAA has no answer to this yet.").length - 1, 1);
+  assert.equal(back.state().flats.find((f) => f.name === KARL).got.heating.value, "no");
+});
+
+// BH-062
+test("one of two cards does not answer: it is named, and nothing says that nothing changed", LIMIT, async (t) => {
+  const back = await twoCards(t, async (request) => {
+    if (request.code === "FW-BBBB") throw new Error("down");
+    return answered({ heat: "no", cats: "yes" })(request);
+  });
+  await back.press("keep-send", "card");
+  assert.equal(back.state().flats.find((f) => f.name === KARL).got.pets.value, "yes");
+  assert.match(back.shown(), /Leipziger Straße 47: the card FW-BBBB did not answer\./);
+  assert.doesNotMatch(back.shown(), /Nothing changed|has no answer/);
+});
