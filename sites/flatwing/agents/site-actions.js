@@ -12,8 +12,9 @@ import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
 import { saidLine } from "../js/who_said.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
-import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
-import { deskAnswer, deskLine, DESK, DESK_SAYS, holdsUnseen, NOT_PUBLIC, UNSEEN } from "../js/ui/views/fit.js";
+import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, rawFields, replied, setWeight } from "../js/ui/store.js";
+import { ADDED, sumOf } from "../js/cost.js";
+import { deskAnswer, deskLine, DESK, DESK_SAYS, headlineOf, holdsUnseen, NOT_PUBLIC, UNSEEN } from "../js/ui/views/fit.js";
 import { LEFT_OUT } from "../js/ui/views/who.js";
 import { GUIDE, GUIDE_SAYS, guideChoice, GROUPS, ACTIVITIES } from "../js/ui/views/after.js";
 import { ADDRESS_FACTS, calculatedBack, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
@@ -47,8 +48,11 @@ const CITY = [
   ["break-ins", "break_ins", " per 100,000 residents"], ["bike theft", "bike_theft", " per 100,000 residents"],
   ["Kitas in 500 m", "kitas_500m", ""], ["school", "school_m", " m"], ["shop", "supermarket_m", " m"],
 ];
+/** The month of an added flat that is the sum of its listing's lines, not a warm rent the listing names. */
+const addedUp = (flat) => !flat.sample && flat.text && rawFields(flat).warm === undefined && Boolean(sumOf(rawFields(flat), flat.text));
+
 /** A source as agents get it: with its date, and a figure this page worked out names the page too (js/who_said.js). */
-const dated = (from) => { const said = saidLine(from); return /^This page: (?:our own calculation|computed) from /.test(said) ? said : `${from.source}, ${from.date ?? "date not known"}`; };
+const dated = (from) => { const said = saidLine(from); return /^This page: (?:our own calculation|computed|added) from /.test(said) ? said : `${from.source}, ${from.date ?? "date not known"}`; };
 
 /** An added flat whose night figure is only traffic from further away, or may be: it is never praised for quiet nights (D-018). */
 const unknownNight = ({ info, city }) => Boolean(!info?.night && city?.noise?.value && !isCalculated(city.noise.value));
@@ -135,6 +139,11 @@ function once(sources) {
 /** A sign or a question of checkListing as agents get it: no id, and the check in plain words. */
 const said = ({ id, check, from, ...rest }) => ({ check: plain(check), ...(from && { from: `the ${from}` }), ...rest });
 
+// The listing of a sample was not pasted by the visitor.
+const ofListing = (flat, source) => (flat.sample ? source?.replace("The listing you pasted", "The sample listing, invented") : source);
+/** Where a sign is from: a city figure with its date; a sign from words has a source and no date. For check_listing: the comparison has no room for them. */
+const signSource = (flat, { source, date }) => (date === undefined ? ofListing(flat, source) : dated({ source: ofListing(flat, source).replace(` (${date})`, ""), date }));
+
 /** What decided the flat's place: the demands it meets and fails (as decide.js scores them), what is open, the signs. */
 function placeOf(flat, wants) {
   const meets = [], fails = [];
@@ -167,14 +176,14 @@ async function comparison() {
       sources[name] ??= dated(from);
       figures[name] = sources[name] === dated(from) ? value : `${value} (${dated(from)})`;
     });
-    const month = flat.facts.monthly_eur;
+    const month = flat.facts.monthly_eur && { ...flat.facts.monthly_eur, ...(addedUp(flat) && { source: ADDED }) };
     if (month?.source) {
       sources["monthly cost"] ??= dated(month);
       given.push({ flat: flat.name, name: "monthly cost", value: `${month.value} € a month, all in`, from: month });
     }
     const warning = hardSign(flat) ? checkFlat(flat).headline : undefined;
     const company = await companyOf(flat, list);
-    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), "monthly cost": month?.value ?? null, ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
+    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), ...(month && { "monthly cost": month.value }), ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
   }));
   page.figures?.(given);
   return {
@@ -277,16 +286,13 @@ function checkListingOf({ flat }) {
   if (!target) return no(NO_FLAT);
   const result = checkFlat(target);
   if (!result) return no("There is no listing text for this flat. Paste the whole listing first.");
-  const signs = result.signs.map(({ date, ...s }) => {
-    // The listing of a sample was not pasted by the visitor.
-    const source = target.sample ? s.source?.replace("The listing you pasted", "The sample listing, invented") : s.source;
-    // A source and its date stand in one field, so that the guide repeats both.
-    return said({ ...s, source: date === undefined ? source : dated({ source: source.replace(` (${date})`, ""), date }) });
-  });
-  page.figures?.(result.signs.filter((s) => s.source).map((s) => ({ flat: target.name, name: s.check, value: s.says, from: { source: target.sample ? s.source.replace("The listing you pasted", "The sample listing, invented") : s.source, date: s.date } })));
+  // A source and its date stand in one field, so that the guide repeats both.
+  const signs = result.signs.map(({ date, ...s }) => said({ ...s, source: signSource(target, { ...s, date }) }));
+  page.figures?.(result.signs.filter((s) => s.source).map((s) => ({ flat: target.name, name: s.check, value: s.says, from: { source: ofListing(target, s.source), date: s.date } })));
   const cite = signs.find((s) => s.check === "floor")?.source;
   const floor = result.floor && { listed: result.floor.listed, register: result.floor.register, source: cite, colour: result.floor.colour };
-  return { ok: true, flat, ...result, signs, ask: result.ask.map(said), floor };
+  const { floor: _, ...rest } = result;
+  return { ok: true, flat, ...rest, headline: headlineOf(page.get(), target, result), signs, ask: result.ask.map(said), ...(floor && { floor }) };
 }
 
 // The letters and figures of a text: two that differ only in spaces, case or marks are the same text.
@@ -392,6 +398,7 @@ async function checkContact({ company, value }) {
   const { reply, said } = await deskReply("check_landlord_contact", "contact", { company, value });
   if (!reply) return no(said);
   const { title, lines, sources } = deskAnswer(reply);
+  if (reply.answer) for (const flat of listed(page.get())) if (deskOffers(flat).some((offer) => offer.value === value)) page.update(deskSaid(page.get(), flat.id, value, reply));
   page.heard?.({ title: `${value}: ${title}`, lines, says: DESK_SAYS, sources: sources.map(shownSource) });
   return { ok: true, says: DESK_SAYS, ...fromSite(reply.known === false ? reply
     : { answer: reply.answer, sentence: reply.sentence, remember: lines.slice(1).filter((line) => line !== LEFT_OUT), sources: reply.sources.map(shownSource), contact_pages: reply.contact_pages, shortened: reply.shortened }) };
@@ -462,7 +469,7 @@ const ACTIONS = [
 
 export function registerActions(actions) {
   for (const [name, effect, description, inputSchema, run] of ACTIONS) {
-    const execute = reporting(async (args) => (page ? run(args) : no("The page is not open yet.")));
+    const execute = reporting(async (args) => (page ? await run(args) : no("The page is not open yet.")));
     actions.register({ name, effect, description, inputSchema, execute });
   }
   // Shorter than for other sites (bridge/bridge-actions.js): it goes with every model call.

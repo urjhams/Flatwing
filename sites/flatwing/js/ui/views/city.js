@@ -8,7 +8,8 @@ import { SAMPLE_STOPS } from "../../../data/baked/sample_stops.js";
 import { PLACES } from "../sample_places.js";
 import { nightWalls, wallNames } from "../noise.js";
 import { VOLUME_NOTE, WINDOW_CHOICES } from "../sound.js";
-import { fieldsOf, floorOf, picksWall } from "../store.js";
+import { floorOf, picksWall, rawFields } from "../store.js";
+import { ADDED, sumOf } from "../../cost.js";
 import { costOf } from "../world_bridge.js";
 import { askingFigure, askingLine, isDown, notAnswered, sourceOfPanel } from "../asking.js";
 import { esc, eur } from "./html.js";
@@ -67,21 +68,27 @@ function parksOf(flat) {
   return { value: byDistance(parks), source: "OpenStreetMap contributors", date: "2026-12-22" }; // sample_places.js
 }
 
-const warmOf = (flat) => (!flat.sample && flat.text ? fieldsOf(flat).warm : undefined);
+// The warm rent the listing or the visitor gives, and the sum of the listing's three parts (cost.js).
+const warmOf = (flat) => (!flat.sample && flat.text ? rawFields(flat).warm : undefined);
+const addedOf = (flat) => (!flat.sample && flat.text ? sumOf(rawFields(flat), flat.text) : undefined);
 
 /** The monthly cost, with what it is made of: a warm rent from the listing, or the cold rent and two averages. */
 function moneyOf(flat) {
   const value = flat.facts.monthly_eur?.value;
   if (value === undefined) return undefined;
   if (warmOf(flat) !== undefined) return { value, source: "The warm rent of the listing", date: null };
+  if (addedOf(flat)) return { value, source: ADDED, date: null };
   const from = flat.sample ? SOURCES.monthly_eur : { source: "The listing's cold rent, plus Berlin's average service charges 2024 and the national average heating cost 2025", date: "2024 and 2025" };
   return { value, source: from.source, date: from.date };
 }
 const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat, floorOf(flat)) }), money: moneyOf(flat) });
 
 function money(flat, value) {
-  const parts = warmOf(flat) === undefined ? costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("")
-    : line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "");
+  const added = addedOf(flat), differs = added && warmOf(flat) !== undefined && added.total !== value;
+  const parts = warmOf(flat) !== undefined ? line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "")
+      + (differs ? line(`Its cold rent, service charges and heating add up to ${eur(added.total)}.`) : "")
+    : added ? added.parts.map(([title, part]) => line(`${title}: ${eur(part)}.`)).join("")
+      : costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("");
   return line(`<b>${eur(value)} a month, all in</b>`) + parts;
 }
 
@@ -320,6 +327,11 @@ function sunSide(flat) {
   return names.compass ? names[side] : `${side} side`;
 }
 
+// What the figure of a tile is, where the tile's own name is not the words for it: said on the tile, in at most three.
+const HEADS = { rooms: "Floor plan", work: "Commute", safety: "Street robbery" };
+// The words are drawn by styles/page.css beside the icon, so that a tile stays its icon, its figure and its label.
+const head = (id, name) => `data-head="${HEADS[id] ?? name}"`;
+
 // [id, name, the key of its figure, its icon, the figure on the tile, the label under it, the panel]
 const TILES = [
   ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !frontWall(city.noise.value, flat).known ? frontWall(city.noise.value, flat).name : city.noise.value.next ? "dB next door" : "dB at night"),
@@ -346,7 +358,7 @@ const TILES = [
 function roomsTile(flat, open, plan, no3d) {
   const count = plan && roomCount(plan);
   const [figure, label] = plan ? [`${count} ${count === 1 ? "room" : "rooms"}`, flat.sample || no3d === null ? "walk in" : "in the plan"] : ["Add plan", no3d === null ? "see it in 3D" : "see the rooms"];
-  return `<button class="tile" data-action="panel" data-id="rooms" aria-pressed="${esc(open === "rooms")}">${icon("plan")}<b>${figure}</b><em>${label}</em></button>`;
+  return `<button class="tile" data-action="panel" data-id="rooms" aria-pressed="${esc(open === "rooms")}" ${head("rooms")}>${icon("plan")}<b>${figure}</b><em>${label}</em></button>`;
 }
 
 // What the page already knows or never asks for: no "looking it up" for it.
@@ -366,7 +378,7 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const waits = waitsFor(flat, key);
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
-  return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(name)}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+  return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}, ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;

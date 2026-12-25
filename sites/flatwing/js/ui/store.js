@@ -5,6 +5,7 @@ import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { LABELS } from "../ladder.js";
 import { FLATS, monthly } from "../flats.js";
+import { sumOf } from "../cost.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
@@ -188,14 +189,21 @@ function ownWall(flat) {
 const step = (state, changes, added) => show(state, { ...changes, ...(changes.flats && { flats: changes.flats.map(ownWall) }), history: [...state.history, { flats: state.flats, wants: state.wants, added }] });
 
 /** The monthly cost: the warm rent of the listing, moved by a corrected cold rent, or else worked out from the cold rent. */
-function costOf(read, now) {
+function costOf(read, now, text) {
+  const added = now.warm === undefined && sumOf(now, text);
+  if (added) return added.total;
   if (now.warm !== undefined) return now.warm + (now.rent && read.rent ? now.rent - read.rent : 0);
   const source = SOURCE[now.heating];
   return now.rent && now.size && source ? monthly(now.rent, now.size, source) : undefined;
 }
 
 /** What the listing says, with the visitor's corrections on top. */
-export const fieldsOf = (flat) => ({ ...readInput(flat.text).flat, ...flat.fix });
+export const rawFields = (flat) => ({ ...readInput(flat.text).flat, ...flat.fix });
+/** The same, with the warm rent a listing gives by its three parts (cost.js): cold rent, service charges and heating are one. */
+export function fieldsOf(flat) {
+  const fields = rawFields(flat), added = fields.warm === undefined && sumOf(fields, flat.text);
+  return added ? { ...fields, warm: added.total } : fields;
+}
 
 // A full stop after one of these ends no sentence.
 const ABBREVIATION = /(?<![\p{L}\d])(?:\d{1,2}|[a-z]|ca|inkl|incl|zzgl|bzw|ggf|evtl|mtl|max|min|str|tel|nr|approx|usw|dr)\.$/iu;
@@ -383,7 +391,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
   const street = at && `${at.street} ${at.number}${at.suffix || ""}`;
   // A typed address keeps the visitor's own spelling as its name; the register gets the full one.
   const spelled = kind === "text" && !listed ? /^\p{L}[^\d\n,]*\d+\s?[a-z]?(?=,|\s+1\d{4}\b|$)/iu.exec(tidied.line)?.[0] : undefined;
-  const cost = costOf(says, says);
+  const cost = costOf(says, says, kept);
   // Without an address of its own a listing is nobody's twin, and between two flats of one address the page does not guess.
   const twins = join && listed && at ? state.flats.filter((f) => addressOnly(f) && sameHome(f, at, place.plz)) : [];
   const twin = twins.length === 1 ? twins[0] : undefined;
@@ -665,7 +673,7 @@ export function correct(state, flatId, field, value) {
     const { monthly_eur, ...facts } = flat.facts;
     // Where the heating does not say what it costs, a known month moves with the cold rent.
     const before = { ...read, ...flat.fix };
-    const cost = costOf(read, now) ?? (monthly_eur && now.rent && before.rent ? monthly_eur.value + now.rent - before.rent : undefined);
+    const cost = costOf(read, now, flat.text) ?? (monthly_eur && now.rent && before.rent ? monthly_eur.value + now.rent - before.rent : undefined);
     return withSide({ ...flat, fix, rent: now.rent, size: now.size, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts });
   });
 }
@@ -832,7 +840,9 @@ export function deskOffers(flat) {
   return [...new Map(all.map((one) => [`${one.company} ${one.value}`, one])).values()].slice(0, 3);
 }
 /** state.desk: { flat, company, value, sending, said, reply }, what the panel shows about the desk. */
-export const onDesk = (state, desk) => show(state, { notice: state.notice, desk });
+export const onDesk = (state, desk) => show(desk.reply ? deskSaid(state, desk.flat, desk.value, desk.reply) : state, { notice: state.notice, desk });
+/** What the desk answered about an address of a flat, kept beside the panel: the flat's headline rests on it (views/fit.js). */
+export const deskSaid = (state, flat, value, { answer }) => ({ ...state, doubts: { ...state.doubts, [flat]: { ...state.doubts?.[flat], [value]: answer } } });
 
 // One question for all flats. state.all: { id, fact, fixed, cards, notes, sending, flight } (views/all.js).
 // sending: the domains still asked. flight: { at, to, back }, what the birds are drawn from.

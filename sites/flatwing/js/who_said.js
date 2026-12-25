@@ -1,5 +1,6 @@
 // Who said it: the one place that names the source of an answer or a figure, from the data's own source field. The page's
 // panels, the assistant's answers and what agents get all ask here. No DOM. The behaviour is in ../flows/who_said.test.mjs.
+import { ADDED } from "./cost.js";
 import { lineOf } from "./directory.js";
 import { LABELS } from "./ladder.js";
 
@@ -21,7 +22,7 @@ const OURS = /^(?:our own calculation|computed) from/i;
 const NAMES = [
   ["demo", /\binvented\b|\bsample\b|\brecorded\b/i],
   ["you", /corrected by you|your correction|^you said so/i],
-  ["page", /^This page: |^our own calculation from|^computed from|^the listing['’]s cold rent, plus|^the listing you pasted\. where it names no warm rent/i],
+  ["page", /^This page: |^our own calculation from|^computed from|^added from the listing you pasted|^the listing['’]s cold rent, plus|^the listing you pasted\. where it names no warm rent/i],
   ["public", /timetable|OpenStreetMap|GUTHMANN|miet-check|rents asked nearby|Locher et al|Federal Court of Justice/i],
   ["city", /city of Berlin|Police Berlin|^Berlin (?:noise map|Kita register|school catchment|heat plan|building age|climate map|city register)|Wohnlagen nach Adressen|Gebäudealter/i],
   ["table", /Mietspiegel|rent index/i],
@@ -69,7 +70,8 @@ export function whoSaid(given, says) {
   const kind = kindOf(from);
   // The city's own layers begin with its name, which stands before the line already.
   const plain = () => `${kind === "city" ? from.source.replace(/^City of Berlin, /, "") : from.source}, ${from.date ?? from.reason ?? "date not known"}`;
-  const own = Object.hasOwn(ANSWERS, from.source) ? answerSays(from) : isOurs(from) || OURS.test(from.source ?? "") ? ourWords(from) : plain();
+  // A sum of the listing's own lines (cost.js) has no day of its own: it says what it is, and that nobody checked it.
+  const own = Object.hasOwn(ANSWERS, from.source) ? answerSays(from) : isOurs(from) || OURS.test(from.source ?? "") ? ourWords(from) : from.source === ADDED ? ADDED : plain();
   return { kind, who: WHO[kind], says: says ?? own };
 }
 /** The same as one line of text. */

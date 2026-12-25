@@ -15,6 +15,7 @@ import { districtOf, guardTurns, heardIn } from "../rent_agent.js";
 import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
+import { BUILDERS } from "./views/start.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -78,6 +79,16 @@ export function figuresIn(text, given) {
   return named.length ? named : last;
 }
 const PLAIN_NAMES = { night_noise: "Night noise, outside", room_estimate: "Night noise, in the room", sun: "Sun", commute: "Way to the centre", floor: "Floor", heating: "Heating", rent_low: "Rent", rent_official: "Rent" };
+// A model may copy the shape of "figure (source, date)" where it has neither. What it puts there never reaches the screen.
+const MISSING = "(?:<(?:source|date)[^<>\\n]*>|\\b(?:source|date) not provided\\b)";
+const IN_BRACKETS = new RegExp(`[ \\t]*\\([^()\\n]*${MISSING}[^()\\n]*\\)`, "gi"), LOOSE = new RegExp(`(?:[ \\t]*[,;])?[ \\t]*${MISSING}`, "gi");
+export const noPlaceholders = (text) => text.replace(IN_BRACKETS, "").replace(LOOSE, "");
+function scrub(node) {
+  if (node.childNodes?.length) return void [...node.childNodes].forEach(scrub);
+  const field = typeof node.data === "string" ? "data" : "textContent", clean = noPlaceholders(node[field] ?? "");
+  if (clean !== (node[field] ?? "")) node[field] = clean; // an untouched node keeps what the kit holds on it
+}
+
 /** The card of those figures, each with its own source. */
 function figuresBlock(figures) {
   const block = line("div", "ai-figures", "");
@@ -384,6 +395,7 @@ export class Answers {
       const one = this.running ?? this.asked.findLast((other) => !other.own);
       if (!one || one.dropped) continue;
       this.unwait(one);
+      if (node.classList && isWords(node)) scrub(node);
       one.host.append(node);
       if (!one.words && isWords(node)) [one.words, came] = [node, true];
       if (node.classList.contains("ns-turn-status")) this.hold(node);
@@ -435,6 +447,7 @@ export class Answers {
       one.failed = true;
       one.host.textContent = noModel(one.free);
     }
+    for (const node of [...one.host.children]) if (node.classList && isWords(node)) scrub(node); // words that came after the node did
     const said = oneLine(one.host.textContent);
     const figures = one.failed ? [] : figuresIn(said, one.figures ?? []), flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
     const cards = [
@@ -956,7 +969,10 @@ export class AssistantMount {
       refusal: details.refusal,
       // The official check, and SPEC's consent rule: the action and its values as they are sent stand in the dialog too.
       sent: `${item.action} ${JSON.stringify(item.arguments)}`,
-      exact: `${item.action} on ${item.origin} (${item.effect})\n${JSON.stringify(item.arguments, (key, value) => (key === "fact" && Object.hasOwn(PLAIN, value) ? PLAIN[value] : value), 2)}`,
+      // The request stands once, as it is sent (below). Where it uses a short name for a question, the visitor's words say which.
+      exact: `${item.action} on ${item.origin} (${item.effect})`,
+      ...(Object.hasOwn(PLAIN, item.arguments?.fact) && PLAIN[item.arguments.fact] !== item.arguments.fact
+        && { named: `"${item.arguments.fact}" is the request's name for your question: ${PLAIN[item.arguments.fact]}` }),
     };
   }
 
@@ -1024,7 +1040,11 @@ export class AssistantMount {
     exactText.textContent = content.exact;
     const sent = document.createElement("p"); // under the plain words, for whoever opens the details
     sent.textContent = `Exactly as sent: ${content.sent}`;
-    exact.append(exactLabel, exactText, sent);
+    const builders = document.createElement("p");
+    builders.className = "src";
+    builders.append(Object.assign(document.createElement("a"), { href: BUILDERS.url, textContent: BUILDERS.words, target: "_blank", rel: "noopener noreferrer" }));
+    const named = content.named ? [Object.assign(document.createElement("p"), { textContent: content.named })] : [];
+    exact.append(exactLabel, exactText, ...named, builders, sent);
     const entries = Object.entries(content.details);
     if (entries.length) {
       const list = document.createElement("dl");

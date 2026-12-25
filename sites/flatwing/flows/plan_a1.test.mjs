@@ -241,8 +241,9 @@ test("a refusal lists what the page can do in plain words", LIMIT, async (t) => 
 
 test("the Technical details of the dialog give what is asked in plain words", LIMIT, async () => {
   const { AssistantMount } = await import("../js/ui/assistant.js");
-  const { exact } = AssistantMount.dialogContent({ action: "ask_all", origin: "flatwing.example", effect: "irreversible", arguments: { fact: "genuine" } });
-  assert.match(exact, /"fact": "really on offer\?"/);
+  const { exact, named } = AssistantMount.dialogContent({ action: "ask_all", origin: "flatwing.example", effect: "irreversible", arguments: { fact: "genuine" } });
+  // changed by the judge's report of 2026-12-25: the request stood twice. Now once, as sent, with its short name explained
+  assert.match(named, /your question: really on offer\?/);
   assert.doesNotMatch(exact, /genuine/);
 });
 
