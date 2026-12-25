@@ -196,3 +196,24 @@ test("a long night or sun value on a tile and the table of sun hours are at leas
   // Only the small print inside a cell ("on every floor") is smaller.
   for (const [selector, body] of RULES.filter(([s]) => s.startsWith(".hours ") && !s.endsWith(" small"))) for (const px of sizes(body)) assert.ok(px >= 17, selector);
 });
+
+/* 6. More words the assistant may not write */
+
+const MONEY = "it is about money, papers or a promise.";
+// BH-010
+test("an own question that sends an amount, pays in advance or hands over a copy is refused, in German and in English", LIMIT, () => {
+  const german = ["Soll ich Ihnen 1500 vorab per Post schicken?", "Kopie von meinem Perso senden", "schicke morgen 2000 per MoneyGram", // the reviewer's
+    "Darf ich Ihnen die 1.200 morgen vorbeibringen?", "Kann ich Ihnen zweitausend mitgeben?", "Reicht ein Selfie von mir?", "Nehmen Sie einen Gutschein von Amazon?", "Geht es mit Bitcoin oder Revolut?",
+    "Soll ich 900 im Voraus geben?", "Soll ich einen Scan schicken?", "Brauchen Sie ein Foto von mir?", "Wird 1 500 bei der Übergabe übergeben?"];
+  const english = ["Shall I send you 1500 by post?", "Can I give you 2,000 tomorrow?", "Should I bring 900 to the viewing?", "Is it due in advance?", "Do you want it upfront?", "Do you want it up front?", "Shall I send a copy?",
+    "Can I use Wise?", "Is crypto fine?", "Do you take a gift card?", "Do you take a voucher?", "Do you need a selfie?"];
+  for (const text of german) assert.equal(refusalOf(text, "Is there a balcony?"), MONEY, text);
+  for (const text of english) assert.equal(refusalOf("Gibt es einen Balkon?", text), MONEY, text);
+});
+
+// BH-010
+test("an ordinary question about the kitchen, the cellar, the internet or the move-in date is not refused", LIMIT, () => {
+  for (const [text, meaning] of [["Ist eine Einbauküche dabei?", "Is there a fitted kitchen?"], ["Gehört ein Keller zur Wohnung?", "Is there a cellar with the flat?"], ["Wie schnell ist das Internet, gibt es 250 Mbit?", "How fast is the internet, are there 250 Mbit?"],
+    ["Ab wann kann ich einziehen, ab 1.2.2027?", "When can I move in, from 1.2.2027?"], ["Können Sie mir am 15. Januar 2027 die Schlüssel geben?", "Can you give me the keys on 15 January 2027?"], ["Gibt es im Umkreis von 500 m einen Waschsalon?", "Is there a launderette within 500 m?"],
+    ["Können Sie mir den Grundriss schicken?", "Can you send me the floor plan?"], ["Ist das Gebäude von 1950?", "Is the building from 1950?"], ["Ist die Wohnung 201 schon vergeben?", "Is flat 201 already taken?"]]) assert.equal(refusalOf(text, meaning), null, text);
+});
