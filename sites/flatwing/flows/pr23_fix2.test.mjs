@@ -182,3 +182,91 @@ test("one of two cards does not answer: it is named, and nothing says that nothi
   assert.match(back.shown(), /Leipziger Straße 47: the card FW-BBBB did not answer\./);
   assert.doesNotMatch(back.shown(), /Nothing changed|has no answer/);
 });
+
+// ---- 5. the limits of days, time, presses and length ----
+// BH-063
+test("a reading of 31 days is offered to be read again, one of 30 is not", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.add(KARL);
+  await page.press("keep-yes");
+  for (const [days, offered] of [[30, false], [31, true]]) {
+    rewrite(page.on, (entry) => void (entry.flats[0].read = daysAgo(days)));
+    assert.equal(/Read them again\?/.test((await page.reload()).shown()), offered, days + " days");
+  }
+});
+
+/** A call that has no answer until the test ends. Then it fails, so that no timer of the page is left running. */
+function unanswered(t) {
+  const waiting = [];
+  t.after(async () => {
+    for (const fail of waiting) fail(new Error("the test is over"));
+    await soon();
+  });
+  return () => new Promise((_, reject) => waiting.push(reject));
+}
+/** After 10 s of the mocked clock, and not before, the page says this. */
+async function after10s(t, page, start, line) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  start();
+  await soon();
+  t.mock.timers.tick(9_999);
+  await soon();
+  assert.doesNotMatch(page.shown(), line, "not before");
+  t.mock.timers.tick(1);
+  await soon();
+  assert.match(page.shown(), line);
+}
+
+// BH-063
+test("a source that never answers gives the no-answer line after 10 s", LIMIT, async (t) => {
+  const { id, back } = await oldFlat(t);
+  const { fetch } = globalThis;
+  const never = unanswered(t);
+  globalThis.fetch = (url) => (String(url).includes("bvg.transport") ? never() : fetch(url));
+  await after10s(t, back, () => back.press("keep-again", id), /Could not be read again: To Alex\./);
+});
+
+/** A kept flat with one open question on an answer card, its consent card open. */
+async function oneCard(t, card) {
+  const page = await visit(t);
+  await page.addListed(KARL, LISTING);
+  await page.press("keep-yes");
+  rewrite(page.on, (entry) => void (entry.put = [{ flat: entry.flats[0].id, fact: "pets", to: { kind: "card", code: "FW-AAAA" }, date: today() }]));
+  const back = await page.reload({ card });
+  await back.press("keep-check");
+  return back;
+}
+
+// BH-062
+test("an answer card that never answers gives the no-answer line after 10 s", LIMIT, async (t) => {
+  const back = await oneCard(t, unanswered(t));
+  await after10s(t, back, () => back.press("keep-send", "card"), /The answers site did not answer\. Nothing changed\./);
+});
+
+// BH-062
+test("Send pressed twice while the first is on its way asks once", LIMIT, async (t) => {
+  const back = await oneCard(t, unanswered(t));
+  await back.press("keep-send", "card");
+  await back.press("keep-send", "card");
+  assert.equal(back.seen.cards.length, 1);
+});
+
+// BH-063
+test("Read again pressed twice while the first is on its way asks once", LIMIT, async (t) => {
+  const { id, back } = await oldFlat(t);
+  const { fetch } = globalThis, asked = [], never = unanswered(t);
+  globalThis.fetch = (url) => (String(url).includes("bvg.transport") && String(url).includes("/journeys?") ? (asked.push(url), never()) : fetch(url));
+  await back.press("keep-again", id);
+  await until(() => asked.length > 0, "the way is asked");
+  const first = asked.length;
+  await back.press("keep-again", id);
+  await soon();
+  assert.equal(asked.length, first);
+});
+
+// BH-060
+test("a listing and a reply of 6,000 characters are read back cut to 5,000", () => {
+  const long = "Wohnung. ".repeat(667).slice(0, 6000), flat = kept(long);
+  assert.equal(long.length, 6000);
+  assert.deepEqual([flat.text, flat.replies[0].words], [long.slice(0, 5000), long.slice(0, 5000)]);
+});
