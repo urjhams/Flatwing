@@ -192,7 +192,7 @@ test('every value is escaped, and an answer that is none of the fixed ones is le
 });
 
 // Just enough of a page, with the real functions behind fetch.
-function open(store, code, hash) {
+function open(store, code, hash, copy = async () => {}) {
   const elements = new Map();
   const element = (id) => {
     const listeners = {};
@@ -210,7 +210,7 @@ function open(store, code, hash) {
     const response = await handler({ request: new Request(ORIGIN + path, init), env: { DB: store.db } });
     return response;
   };
-  start({ document: { getElementById: $ }, location: { hash, origin: ORIGIN }, fetch, copy: async () => {} });
+  start({ document: { getElementById: $ }, location: { hash, origin: ORIGIN }, fetch, copy });
   return { $, paths };
 }
 async function until(done, what) {
@@ -309,6 +309,21 @@ test('"Delete this card" works only with the delete key from the private address
   await until(() => /is deleted/.test($('result').innerHTML), 'the page does not say so');
   assert.equal(store.cards()[0].code, other.code);
   assert.equal($('agents').hidden, true);
+});
+
+// BH-072
+test('the copy button of the card page copies the link of that card and says so', LIMIT, async () => {
+  const store = d1();
+  const { code } = await make(store);
+  const copied = [];
+  const { $ } = open(store, code, '#' + LISTING, async (text) => { copied.push(text); });
+  await until(() => $('result').innerHTML, 'no card');
+  const link = $('result').innerHTML.match(/data-copy="([^"]*)"/)[1];
+  const button = { dataset: { copy: link }, innerHTML: '', closest: (what) => (what === '[data-copy]' ? button : null) };
+  $('result').fire('click', button);
+  await until(() => button.innerHTML, 'the button says nothing');
+  assert.deepEqual(copied, [`${ORIGIN}/c/${code}#${LISTING}`]);
+  assert.match(plain(button.innerHTML), /Copied Kopiert/);
 });
 
 // BH-071
