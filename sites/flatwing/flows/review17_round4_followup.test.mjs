@@ -167,3 +167,13 @@ for (const [name, id, at] of [["one flat", "kreuzberg", "kreuzberg"], ["all flat
     assert.match(html, id ? /Ask Lindenhof Homes\?[\s\S]*data-action="send"/ : /Flats WS-101, WS-102: Are pets allowed\?[\s\S]*data-action="all-send"/);
   });
 }
+
+// ---- 8. the limit of an "and" range ----
+// BH-003
+test('house numbers joined by "and" are a range up to 100 apart, and no further', LIMIT, () => {
+  assert.equal(addText(createState(), "Turmstraße 1 and 101").flats.at(-1).query, "Turmstraße 1");
+  for (const line of ["Turmstraße 1 and 102", "Turmstraße 1 and 500"]) {
+    const state = addText(createState(), line);
+    assert.equal(state.history.length, 0, line);
+  }
+});

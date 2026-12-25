@@ -202,7 +202,7 @@ test("the note that only red flats are left has a bold headline, as the other no
   assert.match(html, /<div class="note"><b>Don't pay and don't send your ID<\/b><p>Every flat left here has a red warning, so none of them is first\.<\/p><\/div>/);
 });
 
-test("while the start screen offers the assistant, the note about an address is hidden, and only that one", LIMIT, () => {
+test("while the start screen offers the assistant, the note about an address is hidden, and only that one (guards the rule text only)", LIMIT, () => {
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
   assert.match(css, /#land:has\(>#free-words:not\(:empty\)\)>#enough\{display:none\}/);
   const html = startView({ ...createState(), history: [{}] });
