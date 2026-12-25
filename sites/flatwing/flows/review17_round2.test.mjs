@@ -237,3 +237,39 @@ test("while the kit's own card waits, the panel says that it waits for the visit
   await asked;
   assert.equal(page.line(), "Asking about the flat");
 });
+
+// ---- 4. a message the assistant wrote itself ----
+const LABEL = "Written by the assistant. Read it before you send it.";
+
+/** The blocks under an answer that runs, after write_message with this question. The answer quotes the German text. */
+async function written(t, question) {
+  pageIn(t, createState());
+  documentOf(t);
+  const host = new El(), answers = new Answers(() => undefined, () => "list", () => {});
+  answers.running = { host, messages: [] };
+  connect({ get: () => createState(), update() {}, wrote: (messages) => answers.write(messages) });
+  const out = await run("write_message", { flat: "marzahn", question });
+  host.append(Object.assign(new El("p"), { own: out.german }));
+  answers.finish(answers.running);
+  return { out, block: host.children.at(-1) };
+}
+
+// BH-010
+test("a message that is not one of the fixed questions says that the assistant wrote it, above the text, with its meaning under it", LIMIT, async (t) => {
+  const own = "Wie viel Kaution nehmen Sie?";
+  const { out, block } = await written(t, own);
+  const lines = block.children.map((c) => c.textContent);
+  const at = lines.indexOf(out.german);
+  assert.ok(at > 0, "the German text stands in the block, also where the answer quotes it");
+  assert.equal(lines[at - 1], LABEL);
+  assert.match(lines[at + 1], /^Hello, I have a question about flat /);
+  assert.ok(lines[at + 1].includes(own), "the own words stand in the meaning");
+  assert.doesNotMatch(lines[at + 1], /Your own question/);
+});
+
+// BH-010
+test("a fixed question keeps its look", LIMIT, async (t) => {
+  const { out, block } = await written(t, "pets");
+  assert.deepEqual(block.children.map((c) => c.textContent).slice(0, 3), ["Message for Marzahn", out.meaning, "Copy the message"]);
+  assert.ok(!block.textContent.includes(LABEL));
+});

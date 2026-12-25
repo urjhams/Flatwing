@@ -61,7 +61,7 @@ const line = (tag, className, text) => Object.assign(document.createElement(tag)
  *
  * :param quoted: The answer above holds the German text already, so it is not written a second time.
  */
-function messageBlock({ name, german, meaning }, quoted) {
+function messageBlock({ name, german, meaning, written }, quoted) {
   const block = line("div", "ai-message", ""), done = line("p", "src", "");
   const copy = line("button", "big q", "Copy the message");
   copy.type = "button";
@@ -73,8 +73,11 @@ function messageBlock({ name, german, meaning }, quoted) {
       done.textContent = "I could not copy it. Select the message and copy it.";
     }
   });
-  const text = quoted ? [] : [Object.assign(line("p", "sent out", german), { lang: "de" })];
-  block.append(line("span", "lab", `Message for ${name}`), ...text, line("p", "src", meaning), copy, done);
+  // Words the assistant wrote can be steered by what it read: they are always shown, under a label that says whose they are.
+  const text = quoted && !written ? [] : [Object.assign(line("p", "sent out", german), { lang: "de" })];
+  if (written) text.unshift(line("p", "src", "Written by the assistant. Read it before you send it."));
+  const means = written ? meaning.replace("Your own question:", "(not translated)") : meaning;
+  block.append(line("span", "lab", `Message for ${name}`), ...text, line("p", "src", means), copy, done);
   return block;
 }
 
