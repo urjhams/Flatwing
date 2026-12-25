@@ -2,14 +2,16 @@
 // Each figure gets the words beside it. Where those words name a cost, "warm" and "kalt" only describe that cost.
 const raw = String.raw, re = (source, flags = "iu") => new RegExp(source, flags);
 
-const STRONG = raw`\p{L}*(?:nebenkosten|betriebskosten)\p{L}*|(?<!\p{L})(?:nk|bk|umlagen?|utilities|warmwasserkosten)(?!\p{L})|(?<!\p{L})(?:service|additional|extra|operating|running|ancillary|utility)\s+(?:costs?|charges?)|(?<!\p{L})heiz\p{L}*kosten\p{L}*|(?<!\p{L})heiz-\s*(?:und|u\.|/|&)\s*\p{L}+kosten|(?<!\p{L})heat(?:ing)?\s+(?:costs?|charges?|bills?)`;
+const STRONG = raw`(?<!\p{L})\p{L}*(?:nebenkosten|betriebskosten)\p{L}*|(?<!\p{L})(?:nk|bk|hk|umlagen?|utilities|warmwasserkosten)(?!\p{L})|(?<!\p{L})(?:service|additional|extra|operating|running|ancillary|utility)\s+(?:costs?|charges?)|(?<!\p{L})heiz\p{L}*kosten\p{L}*|(?<!\p{L})heiz-\s*(?:und|u\.|/|&)\s*\p{L}+kosten|(?<!\p{L})heat(?:ing)?\s+(?:costs?|charges?|bills?)`;
+// A word starts where no letter stands before it: without that anchor a long run of letters is tried from every one of its
+// letters, and a pasted line of 5,000 letters froze the page for 15 s (security review of pull request 25).
 // These stand in prose too ("Neue Heizung"), so they name a figure only right beside it.
 const WEAK = raw`(?<!\p{L})(?:heizung|heating|warmwasser|hot\s+water)(?!\p{L})`;
 const COST = `${STRONG}|${WEAK}`;
-const COLD = raw`\p{L}*kaltmiete\p{L}*|(?<!\p{L})(?:grundmiete|(?:cold|base)\s+rent|rent\s+\(cold\))`;
-const RENT = raw`\p{L}*(?:warm|gesamt|brutto)miete\p{L}*|(?<!\p{L})(?:(?:warm|total)\s+)?rent(?!\p{L})`;
+const COLD = raw`(?<!\p{L})\p{L}*kaltmiete\p{L}*|(?<!\p{L})(?:grundmiete|(?:cold|base)\s+rent|rent\s+\(cold\))`;
+const RENT = raw`(?<!\p{L})\p{L}*(?:warm|gesamt|brutto)miete\p{L}*|(?<!\p{L})(?:(?:warm|total)\s+)?rent(?!\p{L})`;
 const PLAIN = raw`(?<!\p{L})(?:monats)?miete(?!\p{L})`;
-const NO_COST = raw`\p{L}*kaution\p{L}*|(?<!\p{L})(?:deposit|genossen\p{L}*|anteile?|ablöse\p{L}*|abstand\p{L}*|provision|courtage)(?!\p{L})`;
+const NO_COST = raw`(?<!\p{L})\p{L}*kaution\p{L}*|(?<!\p{L})(?:deposit|genossen\p{L}*|anteile?|ablöse\p{L}*|abstand\p{L}*|provision|courtage)(?!\p{L})`;
 const SUM = raw`(?<!\p{L})(?:gesamt|insgesamt|zusammen|summe|total)(?!\p{L})`;
 const BARE = raw`(?<!\p{L})(?:warm|kalt|cold)(?:e[nrs]?)?(?!\p{L})`;
 const WITH = raw`(?:(?<!\p{L})(?:ohne|exkl\.?|exklusive|zzgl\.?|zuzüglich|zuzgl\.?|plus|without|excluding|excl\.?|inkl\.?|inklusive|incl\.?|including|einschl\.?|einschließlich|mit|with)(?!\p{L})|\+)`;
@@ -63,7 +65,7 @@ export function headOf(said) {
 const IN_CHARGES = /in (?:den )?(?:neben|betriebs)kosten/i; // "Nicht in den Nebenkosten enthalten: Heizkosten"
 function kindOf(label) {
   const word = ANY_COST.exec(label.replace(IN_CHARGES, " "))?.[0] ?? "";
-  if (/heiz|heat/i.test(word) || /betriebskosten \(warm\)/i.test(label) || (/wasser|water/i.test(word) && /heiz|heating/i.test(label))) return "heat";
+  if (/heiz|heat|^hk$/i.test(word) || /betriebskosten \(warm\)/i.test(label) || (/wasser|water/i.test(word) && /heiz|heating/i.test(label))) return "heat";
   return !word || /wasser|water/i.test(word) ? "other" : "service";
 }
 const SHORT = { nk: "nebenkosten", bk: "betriebskosten" };
@@ -108,7 +110,9 @@ export function figuresOn(line) {
     const inherit = head === "bare" && (first === "cost" || before.slice(1).some((words) => headOf(words) === "cost" || (starts && headOf(words) === "weak")));
     first ??= head;
     const yearly = A_YEAR.test(rest), month = yearly ? value / 12 : value;
-    return { text: line.slice(from, to), value: month, head, inherit, area: PER_AREA.test(rest) || AREA_LABEL.test(line.slice(from, start)),
+    // "700 € + 150 € + 80 € = 930 €": what stands after "=" is a total of what stood before it, never one more part
+    const total = /=[^=\d]*$/.test(line.slice(i ? found[i - 1].end : 0, start));
+    return { text: line.slice(from, to), value: month, head, inherit, total, area: PER_AREA.test(rest) || AREA_LABEL.test(line.slice(from, start)),
       cost: costOf(month, label, [...new Set([label, before[0], after[0]])].join(" "), vague || yearly) };
   });
 }
@@ -133,7 +137,7 @@ export const warmAfterCosts = (lines, rent) => lines.flatMap(figuresOn).find((f)
 
 /**
  * Every figure that stands on a cost line, and the cold rents that a label names: { costs, colds }. near(i) gives the
- * figure of a label that has a line of its own. A deposit, a rent and a price per area are no costs.
+ * figure of a label that has a line of its own. A deposit, a rent, a price per area and a total after "=" are no costs.
  */
 export function collect(lines, { rent, warm }, near) {
   const costs = new Map(), colds = new Map(), read = lines.map(figuresOn);
@@ -150,7 +154,7 @@ export function collect(lines, { rent, warm }, near) {
     }
     const about = isCostLine(line, read[i]) || read[i].some((f) => f.head === "bare" && ANY_COST.test(f.text));
     for (const f of read[i]) {
-      if (f.area) continue;
+      if (f.area || f.total) continue;
       if (f.head === "cold") colds.set(Math.round(f.value), f.value);
       else if (f.head === "cost") add(f.cost);
       else if (about && !isRent(f.value) && (f.head === undefined || (f.head === "plain" && ownCost(f.text))
