@@ -124,6 +124,12 @@ function figures(state, flat) {
   }).join("");
 }
 
+/** Why the first flat has no night figure to compare, as the end of a sentence. The bedroom's own wall can lack one where the street has one. */
+function whyNoNight({ city }) {
+  if (!city?.noise?.value) return "the city has no night figure for this house";
+  return city.noise.value.street?.calculated === true ? "the city has no figure for the bedroom's wall" : whyNotCompared(city.noise);
+}
+
 /** `said`: a flat the answer has already spoken about. */
 function first(state, said) {
   const { good, rest: all } = fair(state), [top] = good, rest = all.filter(([f]) => f.id !== said);
@@ -131,10 +137,13 @@ function first(state, said) {
   const name = `<b>${esc(top.name)}`;
   const alone = good.length === 1;
   const wished = Object.values(state.wants).some(Boolean);
-  const why = alone ? `${name} is the only flat to rank.</b>` : wished ? `${name} is first.</b> Of the flats that can be ranked, it does best on what matters to you, taken together.`
+  // D-018: a first flat without a night figure is not praised. Then no flat has one: those with a figure go before it.
+  const noNight = !alone && ranking(state).find((r) => r.id === top.id).noNight;
+  const byOther = Object.entries(state.wants).some(([key, on]) => on && key !== "quiet") ? "On your other wishes, taken together, it does best of the flats that can be ranked." : "No other wish is on, so the flats stand in the order they were added.";
+  const why = noNight ? `${name} is first.</b> Quiet nights could not be compared: ${whyNoNight(top)}. ${byOther}` : alone ? `${name} is the only flat to rank.</b>` : wished ? `${name} is first.</b> Of the flats that can be ranked, it does best on what matters to you, taken together.`
     : `${name} is first.</b> No wish is on, so the flats stand in the order they were added.`;
   const moves = !alone && openQuestions(state).length ? line("An open question can still change which flat is first.") : "";
-  const behind = state.wants.quiet ? good.slice(1).filter(uncalculated).map((f) => line(`<b>${esc(f.name)}</b> stands behind the flats with a night figure: ${whyNotCompared(f.city.noise)}.`)).join("") : "";
+  const behind = state.wants.quiet && !noNight ? good.slice(1).filter(uncalculated).map((f) => line(`<b>${esc(f.name)}</b> stands behind the flats with a night figure: ${whyNotCompared(f.city.noise)}.`)).join("") : "";
   return line(why) + figures(state, top) + moves + behind + others(rest);
 }
 
