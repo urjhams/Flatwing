@@ -48,20 +48,25 @@ function question(key, trial) {
     </div>`;
 }
 
-// The optional block for the rent check. The year is typed into a number field, the only answer that is typed.
+// The optional block for the rent check, closed behind its heading until it is wanted. The year is typed into a number field, the only answer that is typed.
 function rentBlock(trial) {
   const [lang, other] = trial ? ['en', 'de'] : ['de', 'en'];
   const [heading, small] = trial ? [...RENT_HEADING].reverse() : RENT_HEADING;
   const [label, smallLabel] = trial ? [ENGLISH.built[0], RENT_QUESTIONS.built[0]] : [RENT_QUESTIONS.built[0], ENGLISH.built[0]];
   const year = new Date().getFullYear();
   const hints = { de: `Vier Ziffern, von ${FIRST_YEAR} bis ${year}.`, en: `Four digits, from ${FIRST_YEAR} to ${year}.` };
+  const why = ['Damit sich die Miete prüfen lässt.', 'To check the rent.'];
+  const [what, smallWhat] = trial ? [why[1], why[0]] : why;
   return `
-    <h2 class="rent" lang="${lang}">${heading}<span class="en" lang="${other}">${small}</span></h2>
+    <details class="rentbox">
+    <summary><h2 class="rent" lang="${lang}">${heading}<span class="en" lang="${other}">${small}</span><span class="count" id="rent-count"></span></h2>
+      <span class="en" lang="${lang}">${what} <span lang="${other}">${smallWhat}</span></span></summary>
     <label class="number year" lang="${lang}"><b>${label}</b>
       <span class="en" lang="${other}">${smallLabel}</span>
       <input id="built" type="number" inputmode="numeric" min="${FIRST_YEAR}" max="${year}" step="1" autocomplete="off">
       <span class="en hint">${hints[lang]}</span></label>
-    ${question('furnished', trial)}${question('exception', trial)}`;
+    ${question('furnished', trial)}${question('exception', trial)}
+    </details>`;
 }
 
 export function start({ document, location, fetch, copy = toClipboard }) {
@@ -81,7 +86,16 @@ export function start({ document, location, fetch, copy = toClipboard }) {
     const typed = $('listing').value.trim();
     return /^[\d\s]+$/.test(typed) ? typed.replace(/\s/g, '') : typed;
   };
+  // A closed block says in its heading what it holds, so that nothing is sent unseen, or what holds the button back.
+  const rentSays = () => {
+    const n = Object.keys(RENT_QUESTIONS).filter((key) => key in answers).length;
+    let both = n ? [`${n} ${n > 1 ? 'Antworten' : 'Antwort'}`, `${n} ${n > 1 ? 'answers' : 'answer'}`] : null;
+    if (badYear) both = ['Baujahr prüfen', 'Check the year'];
+    return both ? (trial ? both.reverse() : both).join(' / ') : '';
+  };
   const update = () => {
+    const count = $('rent-count');
+    if (count) count.textContent = rentSays();
     $('delete').disabled = busy;
     $('make').disabled = busy || badYear || !$('share').checked || !Object.keys(answers).length || !(card || LISTING.test(number()));
   };
