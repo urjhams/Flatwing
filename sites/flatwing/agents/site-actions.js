@@ -5,7 +5,7 @@ import { askAll } from "../js/ask_all.js";
 import { DEMANDS, utility } from "../js/decide.js";
 import { PLAIN } from "../js/fit_words.js";
 import { climb } from "../js/ladder.js";
-import { write_message } from "../js/message.js";
+import { refusalOf, write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
@@ -281,11 +281,20 @@ const bareText = (text) => String(text ?? "").normalize("NFKC").replace(/[^\p{L}
 function writeMessage({ flat, question, meaning }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (typeof question !== "string" || !question.trim()) return no("Say what to ask.");
-  const own = !WRITTEN.includes(question);
+  const own = !WRITTEN.includes(question), target = flatOf(flat);
+  // The fixed questions have checked meanings: the page offers them beside the assistant's own words, or in their place.
+  const fixed = () => Object.fromEntries(WRITTEN.map((fact) => [fact, messageFor(target, fact)]));
+  // After one refusal no other words are tried in the same answer (Answers.begin sets page.refused anew).
+  const why = own && (refusalOf(question, meaning) ?? (page.refused?.has(flat) ? "one was refused already in this answer." : null));
+  if (why) {
+    page.refused?.add(flat);
+    if (!addressOnly(target)) page.wrote?.([{ flat, name: target.name, refused: why, fixed: fixed() }]);
+    return no(`This question was not written: ${why} Do not try again with other words. Offer the visitor the fixed questions instead.`, { fixed_questions: WRITTEN });
+  }
   if (own && (!bareText(meaning) || bareText(meaning) === bareText(question))) return no("An own question needs two things: the question in German, and its English meaning in meaning. The two must differ.");
-  const message = messageFor(flatOf(flat), question, own ? meaning : undefined);
+  const message = messageFor(target, question, own ? meaning : undefined);
   // D-015: no message to copy without a listing. `written`: not one of the fixed questions, so the panel says whose words.
-  if (!addressOnly(flatOf(flat))) page.wrote?.([{ flat, name: flatOf(flat).name, ...message, written: own }]);
+  if (!addressOnly(target)) page.wrote?.([{ flat, name: target.name, ...message, written: own, ...(own && { fixed: fixed() }) }]);
   return { ok: true, ...message };
 }
 
