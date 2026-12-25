@@ -152,3 +152,23 @@ test("on the page the moon stands over the flat map, turns it to night with the 
   await page.press("sky");
   assert.deepEqual([page.night(), page.meta.content], [false, PAGE]);
 });
+
+/* 2. The noise bars keep their colour behind the house */
+
+// BH-005, D-023
+test("a bar has its side's own colour in every light, and is drawn after the glass and the glow of its house", LIMIT, async (t) => {
+  t.after(unstage);
+  const { page, world } = await openWorld([{ id: "kreuzberg", name: "K" }]), house = houseIn(page.scene), h = { house: HOUSE().house, g: new T.Group(), layer: null };
+  createLayers({ calm: true }).put(h, { noise: [[0, -7, 60, "street"], [0, 7, 40, "yard"], [7, 0, 50, "end"], [-7, 0, null, "end"]] });
+  const [bars] = h.layer.g.children, { material } = bars, c = new T.Color();
+  assert.deepEqual([0, 1, 2, 3].map((i) => (bars.getColorAt(i, c), "#" + c.getHexString())), ["#ee5a2a", "#3d7bff", "#ffb52e", "#e3e7ee"]);
+  assert.equal(material.isMeshBasicMaterial, true, "the blue moon would make a pale bar blue, and the lamp every bar amber");
+  assert.deepEqual([material.transparent, material.opacity, material.fog], [true, 1, false], "with the see-through parts, and solid");
+  for (const name of ["glass", "lines", "glow", "band"]) assert.ok(bars.renderOrder > house[name].renderOrder, "after the " + name);
+  h.layer.tick(1, "yard");
+  assert.ok(bars.renderOrder > h.layer.glow.renderOrder, "after the light on a chosen wall");
+  assert.deepEqual([material.depthTest, material.depthWrite, bars.castShadow], [true, true, true], "another house in front still hides it, and it stands on the ground");
+  const shade = bars.geometry.getAttribute("color"), light = Array.from({ length: shade.count }, (_, i) => shade.getX(i));
+  assert.ok(material.vertexColors && Math.max(...light) === 1 && Math.min(...light) >= 0.7 && Math.min(...light) < 0.95, "round, and never far from its colour");
+  world.dispose();
+});
