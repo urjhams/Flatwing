@@ -84,6 +84,11 @@ const NOT_A_NUMBER = /^(?:WBS|DIN|EnEV|KfW|DE)-/i;
 // What the answers site takes as a listing number (check_unit), with a digit in it.
 export const isNumber = (text) => /^(?=.*\d)[A-Za-z0-9-]{4,20}$/.test(text);
 
+/** D-015: a flat that has an address and nothing else: no listing text, so no owner, no site and no card to ask. */
+export const addressOnly = (flat) => !flat.sample && !flat.text && !flat.ref && !flat.adNumber && !flat.company && !flat.otherListing;
+/** An owner question about such a flat that nothing has answered: the page has no data on it. */
+export const noData = (flat, fact) => addressOnly(flat) && !flat.got?.[fact] && !flat.replies?.some((r) => r.fact === fact);
+
 // An answer card's code (BH-029, BH-032), as typed or inside a pasted listing.
 export const CARD_CODE = /^FW-[A-Z0-9]{4}$/;
 const LINKS = /\S*(?:https?:\/\/|www\.)\S*|\S+\.[a-z]{2,}\/\S*/gi;
