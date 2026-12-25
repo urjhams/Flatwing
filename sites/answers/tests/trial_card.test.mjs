@@ -9,6 +9,7 @@ import { registerActions } from '../public/bridge/bridge-actions.js';
 import { CONSENT_VERSION, TRIAL_CONSENT_VERSION } from '../public/questions.js';
 import { flatwingAddress } from '../public/flatwing.js';
 import { start } from '../public/page.js';
+import { toClipboard } from '../public/share.js';
 import { d1 } from './fake_d1.mjs';
 
 const ORIGIN = 'https://answers.example';
@@ -232,6 +233,15 @@ test('"Copy the link" copies the link and says so, and says when it could not', 
     assert.match(button.innerHTML, words);
   }
   assert.deepEqual(copied, ['https://answers.example/c/FW-7K2M#WS-103']);
+});
+
+test('in a browser the link goes to the clipboard', LIMIT, async (t) => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  t.after(() => (was ? Object.defineProperty(globalThis, 'navigator', was) : delete globalThis.navigator));
+  const written = [];
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async (text) => { written.push(text); } } } });
+  await toClipboard('https://answers.example/c/FW-7K2M#WS-103');
+  assert.deepEqual(written, ['https://answers.example/c/FW-7K2M#WS-103']);
 });
 
 test('a trial opened by its private address is changed as a trial', LIMIT, async () => {

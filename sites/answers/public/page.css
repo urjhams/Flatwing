@@ -24,6 +24,24 @@ h1+.en{margin-top:8px}
 .quiet{background:rgba(112,116,130,.14)}
 .code{font-size:34px;font-weight:700;text-align:center;background:rgba(255,181,46,.24);border-radius:18px;padding:12px 0}
 .address{overflow-wrap:anywhere;user-select:all;background:rgba(112,116,130,.14);border-radius:17px;padding:11px 15px}
+/* The trial form, the link of a card with its QR code, and the page of one card. */
+.sw small{display:block;font-size:14px;font-weight:400;line-height:1.1}
+.kind{width:fit-content;margin:0 0 12px;padding:7px 14px;border-radius:17px;background:rgba(255,181,46,.24);font-weight:600}
+h1+.kind{margin-top:12px}
+.kind .en{font-weight:400}
+.flat{margin-bottom:6px}
+a.big{text-align:center;text-decoration:none}
+.qr{display:block;width:100%;max-width:240px;margin:0 auto}
+.said{margin:14px 0}
+.said dt{font-weight:600}
+.said dd{margin:0;text-align:right;font-weight:600}
+.said .en{font-weight:400}
+summary{padding:12px 0;font-weight:600;cursor:pointer}
+summary .en{font-weight:400}
+.agents{margin-top:16px}
+.agents h2{font-size:20px}
+.agents pre{margin:0;padding:11px 15px;border-radius:17px;background:rgba(112,116,130,.14);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.agents a{color:inherit}
 :focus-visible{outline:3px solid #ffb52e;outline-offset:2px}
 /* Once the card is made or deleted, the how-to lines are done; what is stored stays. */
 #form[hidden]~.about .how{display:none}

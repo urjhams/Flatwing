@@ -125,3 +125,17 @@ Every answer for a known company or "any": `{ answer, host: string|null, asked: 
 | `unreadable` | no domain, e-mail address or web link could be read; `host` is null | none |
 
 - Change log: 2026-12-25, both reads added
+
+## Trial cards and card pages
+
+Between `sites/answers` and the Flatwing page: "Try it as the owner", and a page for every answer card.
+
+- Owner lane: partners (the answers site)
+- Consumers: page, any other site or agent
+- Trial form: `/#trial=WS-103` on the answers site opens the trial form. The value is exactly `WS-101`, `WS-102` or `WS-103`; anything else is ignored and the normal form shows
+- Way back: the done screen of a trial links to the Flatwing page with `#card=<code>`, such as `#card=FW-7K2M`. A code is `FW-` and four of `23456789ABCDEFGHJKMNPQRSTUVWXYZ`. Flatwing's address is one of two constants in `sites/answers/public/flatwing.js`: `https://flatwing.pages.dev/`, or `http://localhost:8080/sites/flatwing/` when the answers site itself runs on this machine
+- `check_unit` of the answers site: a known trial card also has `trial: true`. A real card does not have the field. Nothing else in the shape changes
+- Card page: `/c/<code>#<listing number>`, such as `/c/FW-7K2M#WS-103`. Without the number the page asks for it. The page is for people; an agent uses `check_unit` with `{ code, ref }`, and the page shows that call
+- Invariants: a trial is made only for the three sample numbers, ends 24 hours after it was made, and is marked by its consent version (`trial-` in front). A change never extends it and never turns it into a real card. Real cards keep consent, 30 days, the delete key and the label "by message, not checked". The page shows nothing about a card without the right number, and a wrong code, a wrong number, an old card and a deleted card give the same answer. The number on the page stands after # and in the body of a request, never in an address that a server logs. Flatwing sends no link to an owner
+- Fixture or mock: `sites/answers/tests/trial_card.test.mjs` and `sites/answers/tests/card_page.test.mjs`
+- Change log: 2026-12-25, trial cards, `trial: true` and the card pages added
