@@ -120,14 +120,24 @@ const EN_COSTS = new RegExp(`^(?:${COLD_LABEL}|${WARM_LABEL}|total rent|(?:addit
 // The two other parts of a month in an English listing: a figure with its euro, never a year, a range or a price per area.
 const EN_PART = (label) => [`(?:€|EUR)\\s*${EN_AMOUNT}`, `${EN_AMOUNT}\\s*${EN_EURO}`].map((figure) =>
   new RegExp(`^[^\\p{L}\\d]*(?:${label})\\s*(?:${EN_MONTHLY}\\s*)?[:=]?\\s*(?:(?:approx\\.|ca\\.)\\s*)?${figure}${EN_END}(?!\\s*(?:-|–|to\\b)\\s*(?:€|EUR)?\\s*\\d)`, "iu"));
-const EN_SERVICE = EN_PART("(?:service|additional|extra|operating|running) (?:costs?|charges?)|utilities|utility costs");
-const EN_HEAT = EN_PART("heating(?: costs?| charges?)?");
+const EN_HEATING = "heating(?: costs?| charges?)?";
+const EN_SERVICE = EN_PART(`(?:(?:service|additional|extra|operating|running) (?:costs?|charges?)|utilities|utility costs)(?:\\s*\\(?(?:not )?(?:excluding|excl\\.?|without|plus|including|incl\\.?|with) (?:the )?${EN_HEATING}\\)?)?`);
+const EN_HEAT = EN_PART(`${EN_HEATING}(?:\\s*\\([^()\\d\\n]{0,60}\\))?`);
 const englishNumber = (s) => /,\d{3}/.test(s) ? +s.replaceAll(",", "") : number(s);
 const englishAmount = (lines, patterns, label) => {
   for (const pattern of patterns) for (const line of lines) { const m = pattern.exec(line); if (m) return englishNumber(m[1]); }
   const found = beside(lines, `(?:${label})(?:\\s*${EN_MONTHLY})?\\s*:?$`, EN_VALUE, EN_COSTS);
   return found === undefined ? undefined : englishNumber(found);
 };
+
+// The heating named inside a label of the service charges, "Nebenkosten ohne Heizkosten: 120 €": that figure is the charges'.
+const CHARGES = "(?:Nebenkosten|Betriebskosten|\\bNK\\b)";
+const WITH_OR_WITHOUT = "(?:ohne|exkl\\.?|exklusive|zzgl\\.?|zuzüglich|plus|without|excluding|excl\\.?|inkl\\.?|inklusive|incl\\.?|including|einschl\\.?|einschließlich)";
+const HEAT_LABEL = `(?<!${CHARGES}[^\\d\\n]{0,20}${WITH_OR_WITHOUT}\\s*(?:der |die )?)Heizkosten`;
+// "Heizkosten), Kaltmiete: 700 €" and "Heizkosten nicht in den Nebenkosten: ..." lead to the figure of the other word.
+const HEAT_OWN = `${HEAT_LABEL}(?![^\\d\\n]{0,25}(?:miete|kosten|\\bNK\\b|Kaution))`;
+const HEAT_APART = `${HEAT_LABEL} \\(?(?:sind )?nicht in (?:den )?(?:Neben|Betriebs)kosten enthalten\\)?`;
+const FIGURE_FIRST = new RegExp(`^(\\d[\\d.,]*\\s*(?:€|EUR|Euro)\\s*${CHARGES})\\s*\\(?(${WITH_OR_WITHOUT}[^\\d\\n]*Heiz.*)$`, "i");
 
 /** The value beside a label: on its line, on the line below or on the line above, whichever way the page is built. */
 function beside(lines, label, value, known) {
@@ -367,13 +377,15 @@ export function readInput(text) {
     if (away) out.place.elsewhere = away;
     // "700 € kalt, 120 € NK" is a list: each figure stands with the word behind it, not with the next one.
     // Only where such a line names all three parts of a month: other lines are read as they were.
-    const items = lines.flatMap((l) => (/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz/i.test(l) ? l.split(/, (?=\d)/) : [l]));
+    const items = lines.flatMap((l) => (/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz/i.test(l) ? l.split(/(?:,|\s*\+|\s+und)\s+(?=\d)/) : [l]))
+      // "120 € Nebenkosten zzgl. Heizkosten 90 €": the first figure is the charges', what follows is the heating's
+      .flatMap((l) => FIGURE_FIRST.exec(l)?.slice(1) ?? [l]);
     const cost = (...labels) => firstOf(labels, (l) => beside(items, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS));
     const flat = {
       rent: cost("Netto-?\\s?kaltmiete", "Kaltmiete", "Grundmiete", "kalt\\b"),
-      service: cost("Nebenkosten", "Betriebskosten(?! \\(warm\\))", "(?<!inkl\\.? )\\bNK\\b"),
-      heat: cost("Heizkosten", "Betriebskosten \\(warm\\)"),
-      warm: cost("Warmmiete", "Gesamtmiete", "Miete inkl\\.? NK", "warm\\b"),
+      service: cost("(?<!\\bin (?:den )?)Nebenkosten", "(?<!\\bin (?:den )?)Betriebskosten(?! \\(warm\\))", "(?<!inkl\\.? )\\bNK\\b"),
+      heat: cost(HEAT_OWN, HEAT_APART, "Betriebskosten \\(warm\\)"),
+      warm: cost("Warmmiete", "Gesamtmiete", "Miete inkl\\.? NK", `(?:(?<!${CHARGES}\\s*\\(?)|(?=warm\\s+\\d))warm\\b`), // "Nebenkosten (warm)" is no warm rent
       size: firstOf(["Wohnfläche", "Größe", "Fläche"], (l) => beside(lines, l, "(\\d{2,3}(?:[.,]\\d{1,2})?)\\s*(?:m²|m2|qm)(?:.*)", FIELDS)) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:m²|m2|qm)/i.exec(rest)?.[1]) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:sqm\b|sq\.? ?m\b|square met(?:re|er)s?\b)/i.exec(rest)?.[1]),
       rooms: firstOf(["Zimmer|Zi\\b|rooms?"], () => lines.map((l) => /(?<![\d.,])(\d(?:[.,][05]0?)?)\s?-?\s?(?:Zimmer|Zi\b|rooms?)/i.exec(l) || /^(?:Anzahl (?:der )?)?Zimmer:\s*(\d(?:[.,][05]0?)?)$/i.exec(l)).find(Boolean)?.[1] ?? beside(lines, "(?:Anzahl (?:der )?)?Zimmer$", "(\\d(?:[.,][05]0?)?)", FIELDS) ?? lines.map((l) => /^Zimmer\s*(\d(?:[.,]5)?)$/i.exec(l)?.[1]).find(Boolean)),
       ...levels(rest),

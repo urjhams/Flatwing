@@ -172,3 +172,52 @@ test("a warm rent that is neither of the two sums is said beside them; one that 
 test("a range is written once with its euro", LIMIT, () => {
   assert.equal(span([1820, 1910.4]), "1,820 to 1,910 €");
 });
+
+// ---- 2. a heating word inside the label of the service charges is no heating figure ----
+const orders = (lines) => (lines.length < 2 ? [lines] : lines.flatMap((one, i) => orders(lines.filter((_, j) => j !== i)).map((rest) => [one, ...rest])));
+const PARTS = { rent: 700, service: 120, heat: 90 };
+const LABELS = [
+  ["Kaltmiete: 700 €", "Nebenkosten ohne Heizkosten: 120 €", "Heizkosten: 90 €"],
+  ["Kaltmiete: 700 €", "Nebenkosten (exkl. Heizkosten): 120 €", "Heizkosten: 90 €"],
+  ["Kaltmiete: 700 €", "Nebenkosten zzgl. Heizkosten: 120 €", "Heizkosten 90 €"],
+  ["Kaltmiete: 700 €", "Nebenkosten ohne Heizung: 120 €", "Heizkosten: 90 €"],
+  ["Kaltmiete: 700 €", "Betriebskosten nicht inkl. Heizkosten: 120 €", "Heizkosten: 90 €"],
+  ["Kaltmiete: 700 €", "NK without Heizkosten: 120 €", "Heizkosten: 90 €"],
+  ["700 € Kaltmiete", "120 € Nebenkosten ohne Heizkosten", "90 € Heizkosten"],
+  ["700 € Kaltmiete", "120 € Nebenkosten (zzgl. Heizkosten)", "90 € Heizkosten"],
+  ["Kaltmiete\n700 €", "Nebenkosten ohne Heizkosten\n120 €", "Heizkosten\n90 €"],
+  ["Kaltmiete: 700 €", "Nebenkosten: 120 €", "Heizkosten (nicht in den Nebenkosten enthalten): 90 €"],
+  ["Kaltmiete: 700 €", "Nebenkosten: 120 €", "Nicht in den Nebenkosten enthalten: Heizkosten 90 €"],
+  ["Cold rent: €700", "Service charges excluding heating: €120", "Heating: €90"],
+  ["Cold rent: €700", "Service charges (without heating): €120", "Heating costs: €90"],
+];
+for (const lines of LABELS) {
+  test(`"${lines[1].replace("\n", " / ")}" beside "${lines[2].replace("\n", " / ")}": 120 € and 90 €, in every order`, LIMIT, () => {
+    for (const order of orders(lines)) {
+      const text = order.join("\n"), { rent, service, heat } = readInput(`${PLACE}${text}`).flat;
+      assert.deepEqual({ rent, service, heat }, PARTS, text);
+      assert.equal(month(text).value, 910, text);
+    }
+  });
+}
+
+test("one line with all the parts is read part by part", LIMIT, () => {
+  for (const text of ["700 € kalt, 120 € NK ohne Heizkosten, 90 € Heizkosten", "700 € kalt + 120 € Nebenkosten + 90 € Heizkosten", "120 € Nebenkosten zzgl. Heizkosten 90 €\nKaltmiete: 700 €", "Kaltmiete: 700 €\nNebenkosten 120 € zzgl. Heizkosten 90 €"]) {
+    const { rent, service, heat } = readInput(PLACE + text).flat;
+    assert.deepEqual({ rent, service, heat }, PARTS, text);
+  }
+});
+
+test("the figure behind 'Nebenkosten inkl. Heizkosten' is the service charges', and no heating figure beside them", LIMIT, () => {
+  const { service, heat } = readInput(`${PLACE}Nebenkosten inkl. Heizkosten: 200 €`).flat;
+  assert.deepEqual([service, heat], [200, undefined]);
+  const { value, panel } = month("Kaltmiete: 700 €\nNebenkosten inkl. Heizkosten: 200 €");
+  assert.equal(value, 900);
+  assert.doesNotMatch(panel, /already in the service charges/);
+});
+
+test("another cost's figure is never the heating's, and warm service charges are no warm rent", LIMIT, () => {
+  assert.equal(readInput(`${PLACE}Nebenkosten: 120 € (zzgl. Heizkosten), Kaltmiete: 700 €`).flat.heat, undefined);
+  assert.equal(readInput(`${PLACE}Kaltmiete: 700 €\nNebenkosten (warm): 200 €`).flat.warm, undefined);
+  assert.equal(month("Kaltmiete: 700 €\nNebenkosten (warm): 200 €").value, 900);
+});
