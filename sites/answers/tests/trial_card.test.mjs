@@ -174,7 +174,7 @@ test('the trial form names the sample flat, asks about the heating first, and ne
   assert.deepEqual([...questions.matchAll(/data-answer="([a-z]+):yes"/g)].map((m) => m[1]).slice(0, 2), ['heat', 'offer']);
   assert.match(plain(questions), /^ ?Heating works Heizung läuft Yes Ja No Nein/);
   assert.equal(plain($('terms').innerHTML).trim(),
-    'Trial card for a sample flat (Probekarte) The sample number, the answers and the time are stored for one day, and anyone who has the code and the listing number can see them. To delete them sooner, use the private address, shown once after the card is made. Musternummer, Antworten und Uhrzeit werden einen Tag lang gespeichert, und sehen kann sie, wer Code und Inseratsnummer hat. Früher löschen geht mit der privaten Adresse, die nur einmal nach dem Erstellen erscheint.');
+    'Trial card for a sample flat (Probekarte) Code and number show it for one day. The private address deletes the card. Code und Nummer zeigen es einen Tag. Die private Adresse löscht die Karte.');
   assert.match(plain($('make').innerHTML), /^ ?Make the trial card/);
   assert.doesNotMatch($('about').innerHTML, /30/);
   tap('heat:no');

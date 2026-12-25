@@ -56,7 +56,8 @@ export function saidOf(key, value) {
   return typeof value === 'string' && Object.hasOwn(codes, value) ? [codes[value], ENGLISH[key][1][value]] : null;
 }
 
-// Change this whenever the consent text changes.
+// The consent is the heading at the switch and the full sentences behind "What is stored". The short lines under the
+// heading only sum them up. Change this whenever the words a person agrees to change.
 export const CONSENT_VERSION = '2026-12-25';
 
 // "Try it as the owner": a trial card is only for Flatwing's three sample flats and ends after one day.

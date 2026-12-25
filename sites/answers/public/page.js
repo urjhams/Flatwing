@@ -26,8 +26,15 @@ function showTrial($, listing) {
   // What is stored, for how long, who sees it and how to delete it sooner, right at the switch.
   $('terms').innerHTML = `
     <b lang="en">Trial card for a sample flat <span lang="de">(Probekarte)</span></b>
-    <span class="terms" lang="en">The sample number, the answers and the time are stored for one day, and anyone who has the code and the listing number can see them. To delete them sooner, use the private address, shown once after the card is made.</span>
-    <span class="en" lang="de">Musternummer, Antworten und Uhrzeit werden einen Tag lang gespeichert, und sehen kann sie, wer Code und Inseratsnummer hat. Früher löschen geht mit der privaten Adresse, die nur einmal nach dem Erstellen erscheint.</span>`;
+    <span class="terms" lang="en">Code and number show it for one day.</span>
+    <span class="terms" lang="en">The private address deletes the card.</span>
+    <span class="en" lang="de">Code und Nummer zeigen es einen Tag.</span>
+    <span class="en" lang="de">Die private Adresse löscht die Karte.</span>`;
+  $('stored').innerHTML = 'What is stored <span lang="de">/ Was gespeichert wird</span>';
+  $('full').innerHTML = lines(
+    'The sample number, the answers and the time are stored for one day, and anyone who has the code and the listing number can see them. To delete them sooner, use the private address, shown once after the card is made.',
+    'Musternummer, Antworten und Uhrzeit werden einen Tag lang gespeichert, und sehen kann sie, wer Code und Inseratsnummer hat. Früher löschen geht mit der privaten Adresse, die nur einmal nach dem Erstellen erscheint.',
+  );
   $('make').innerHTML = both('Make the trial card', 'Probekarte erstellen');
   $('delete').innerHTML = both('Delete the card', 'Karte löschen');
   $('about').innerHTML = lines(
@@ -57,12 +64,9 @@ function rentBlock(trial) {
   const [label, smallLabel] = trial ? [ENGLISH.built[0], RENT_QUESTIONS.built[0]] : [RENT_QUESTIONS.built[0], ENGLISH.built[0]];
   const year = new Date().getFullYear();
   const hints = { de: `Vier Ziffern, von ${FIRST_YEAR} bis ${year}.`, en: `Four digits, from ${FIRST_YEAR} to ${year}.` };
-  const why = ['Zum Prüfen der Miete.', 'To check the rent.'];
-  const [what, smallWhat] = trial ? [why[1], why[0]] : why;
   return `
     <details class="rentbox">
-    <summary><h2 class="rent" lang="${lang}">${heading}<span class="en" lang="${other}">${small}</span><span class="count" id="rent-count"></span></h2>
-      <span class="en" lang="${lang}">${what} <span lang="${other}">${smallWhat}</span></span></summary>
+    <summary><h2 class="rent" lang="${lang}">${heading}<span class="en" lang="${other}">${small}</span><span class="count" id="rent-count"></span></h2></summary>
     <label class="number year" lang="${lang}"><b>${label}</b>
       <span class="en" lang="${other}">${smallLabel}</span>
       <input id="built" type="number" inputmode="numeric" min="${FIRST_YEAR}" max="${year}" step="1" autocomplete="off">

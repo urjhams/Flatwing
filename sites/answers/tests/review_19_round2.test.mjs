@@ -99,16 +99,16 @@ function bottomOf(t, page, selector, done, width = 390) {
 }
 
 // BH-073
-test('the rent block of both forms is closed behind its heading, with one line on what it is for', LIMIT, () => {
-  for (const [hash, heading, why] of [
-    ['', 'Für die Mietprüfung (freiwillig) For the rent check (optional)', 'Zum Prüfen der Miete. To check the rent.'],
-    ['#trial=WS-103', 'For the rent check (optional) Für die Mietprüfung (freiwillig)', 'To check the rent. Zum Prüfen der Miete.'],
+test('the rent block of both forms is closed behind its heading, with no other line', LIMIT, () => {
+  for (const [hash, heading] of [
+    ['', 'Für die Mietprüfung (freiwillig) For the rent check (optional)'],
+    ['#trial=WS-103', 'For the rent check (optional) Für die Mietprüfung (freiwillig)'],
   ]) {
     const questions = open(hash).$('questions').innerHTML;
     const [, tag, summary, inside] = questions.match(/(<details[^>]*>)\s*<summary>([\s\S]*?)<\/summary>([\s\S]*)<\/details>/) ?? [];
     assert.ok(summary, 'the block is a details element');
     assert.doesNotMatch(tag, /\sopen\b/);
-    assert.equal(plain(summary), `${heading} ${why}`);
+    assert.equal(plain(summary), heading);
     for (const inner of ['id="built"', 'data-answer="furnished:yes"', 'data-answer="exception:none"']) assert.ok(inside.includes(inner), inner);
     assert.doesNotMatch(inside, /data-answer="(side|cats|offer|heat):/);
   }
@@ -156,10 +156,10 @@ test('the consent of the real form says at the switch what is stored, for how lo
   const label = read('index.html').match(/<label class="consent">[\s\S]*?<\/label>/)[0];
   assert.equal(plain(label), [
     "Leser meines Inserats dürfen das sehen",
-    "Leser meines Inserats dürfen diese Antworten 30 Tage lang sehen: wer Code und Inseratsnummer hat.",
-    "Gespeichert werden Nummer, Antworten, Uhrzeit, kein Name, keine Adresse; mit der privaten Adresse (einmal nach dem Erstellen) ändere oder lösche ich jederzeit.",
-    "Readers of my listing may see these answers for 30 days: anyone with the code and listing number.",
-    "Stored are number, answers and time, no name or address; my private address, shown once after making the card, changes or deletes it anytime.",
+    "Code und Nummer zeigen es 30 Tage.",
+    "Die private Adresse löscht die Karte.",
+    "Code and number show it for 30 days.",
+    "The private address deletes the card.",
   ].join(' '));
 });
 
@@ -167,10 +167,10 @@ test('the consent of the real form says at the switch what is stored, for how lo
 test('the consent of the trial form says the same for its one day, in English and German', LIMIT, () => {
   assert.equal(plain(open('#trial=WS-103').$('terms').innerHTML), [
     "Trial card for a sample flat (Probekarte)",
-    "The sample number, the answers and the time are stored for one day, and anyone who has the code and the listing number can see them.",
-    "To delete them sooner, use the private address, shown once after the card is made.",
-    "Musternummer, Antworten und Uhrzeit werden einen Tag lang gespeichert, und sehen kann sie, wer Code und Inseratsnummer hat.",
-    "Früher löschen geht mit der privaten Adresse, die nur einmal nach dem Erstellen erscheint.",
+    "Code and number show it for one day.",
+    "The private address deletes the card.",
+    "Code und Nummer zeigen es einen Tag.",
+    "Die private Adresse löscht die Karte.",
   ].join(' '));
 });
 

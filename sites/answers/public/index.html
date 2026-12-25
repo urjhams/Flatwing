@@ -26,10 +26,19 @@
         <input id="share" type="checkbox">
         <span id="terms">
           <b>Leser meines Inserats dürfen das sehen</b>
-          <span class="terms">Leser meines Inserats dürfen diese Antworten 30 Tage lang sehen: wer Code und Inseratsnummer hat. Gespeichert werden Nummer, Antworten, Uhrzeit, kein Name, keine Adresse; mit der privaten Adresse (einmal nach dem Erstellen) ändere oder lösche ich jederzeit.</span>
-          <span class="en" lang="en">Readers of my listing may see these answers for 30 days: anyone with the code and listing number. Stored are number, answers and time, no name or address; my private address, shown once after making the card, changes or deletes it anytime.</span>
+          <span class="terms">Code und Nummer zeigen es 30 Tage.</span>
+          <span class="terms">Die private Adresse löscht die Karte.</span>
+          <span class="en" lang="en">Code and number show it for 30 days.</span>
+          <span class="en" lang="en">The private address deletes the card.</span>
         </span>
       </label>
+      <details class="stored">
+        <summary id="stored">Was gespeichert wird <span lang="en">/ What is stored</span></summary>
+        <div id="full">
+          <span>Leser meines Inserats dürfen diese Antworten 30 Tage lang sehen: wer Code und Inseratsnummer hat. Gespeichert werden Nummer, Antworten, Uhrzeit, kein Name, keine Adresse; mit der privaten Adresse (einmal nach dem Erstellen) ändere oder lösche ich jederzeit.</span>
+          <span class="en" lang="en">Readers of my listing may see these answers for 30 days: anyone with the code and listing number. Stored are number, answers and time, no name or address; my private address, shown once after making the card, changes or deletes it anytime.</span>
+        </div>
+      </details>
       <button id="make" class="big" type="button" disabled>Karte erstellen<small lang="en">Make the card</small></button>
       <button id="delete" class="big quiet" type="button" hidden>Karte löschen<small lang="en">Delete the card</small></button>
     </div>

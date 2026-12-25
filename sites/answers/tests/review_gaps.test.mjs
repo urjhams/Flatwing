@@ -146,6 +146,6 @@ test('change mode hides the number and the how-to lines, and keeps the English l
 
 test('the consent terms are in German before they are in English', () => {
   const label = read('index.html').match(/<label class="consent">[\s\S]*?<\/label>/)[0];
-  const german = label.indexOf('Leser meines Inserats dürfen diese Antworten 30 Tage lang sehen');
+  const german = label.indexOf('Code und Nummer zeigen es 30 Tage.');
   assert.ok(german >= 0 && german < label.indexOf('lang="en"'));
 });
