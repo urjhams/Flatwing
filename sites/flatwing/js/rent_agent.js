@@ -220,12 +220,28 @@ const figures = (text) => { const plain = text.normalize("NFKC"); return [...(pl
 // A sentence ends before a capital letter, so "approx. 650 €" stays one.
 const SENTENCES = /(?<=[.!?][)"”*_]*)\s+(?=[\p{Lu}"“*_#(])/u;
 
+const QUOTED = exceptions().flatMap(({ says, paragraph }) => [...figures(says), ...figures(paragraph)]);
+/** The figures in what another tool of the page gave back, without those that the model itself sent in `args`. */
+export function heardIn(result, args) {
+  const read = (value) => {
+    if (typeof value === "number") return [String(value), value.toLocaleString("en-US")];
+    if (typeof value === "string") {
+      if (!/^\s*[[{]/.test(value)) return [value];
+      try { return read(JSON.parse(value)); } catch { return [value]; }
+    }
+    return value && typeof value === "object" ? Object.values(value).flatMap(read) : [];
+  };
+  const sent = new Set(read(args).flatMap(figures));
+  return read(result).flatMap(figures).filter((figure) => !sent.has(figure));
+}
+
 /**
  * The model's text without any sentence that holds a figure which is not, digit for digit, in `says`, the sentences that
- * code wrote in this turn. Where the first one stood, the code's own first sentences stand.
+ * code wrote in this turn, in the texts of the exceptions, or in `heard` (heardIn). Where the first one stood, the code's
+ * own first sentences stand.
  */
-export function guardFigures(text, says) {
-  const known = new Set(says.flatMap(figures)), instead = says.slice(0, 2).join(" ");
+export function guardFigures(text, says, heard = []) {
+  const known = new Set([...says.flatMap(figures), ...QUOTED, ...heard]), instead = says.slice(0, 2).join(" ");
   let dropped = false;
   const lines = text.split("\n").map((line) => {
     const [, mark, rest] = /^(\s*(?:[-*+]\s+|\d+[.)]\s+|#+\s+|>\s*)?)([^]*)$/.exec(line);
@@ -241,13 +257,13 @@ export function guardFigures(text, says) {
 }
 
 /** Hold the kit's engine to it: every answer of a turn in which the rent actions spoke is guarded before it is shown or kept. */
-export function guardTurns(engine, saysNow) {
+export function guardTurns(engine, saysNow, heardNow = () => []) {
   if (typeof engine.runTurn !== "function") return;
   const run = engine.runTurn.bind(engine);
   engine.runTurn = async (...args) => {
     const result = await run(...args), says = saysNow();
     if (!says?.length || typeof result?.text !== "string") return result;
-    const text = guardFigures(result.text, says), last = engine.history?.at(-1);
+    const text = guardFigures(result.text, says, heardNow()), last = engine.history?.at(-1);
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text + last.content.slice(result.text.length);
     return { ...result, text };
   };

@@ -15,7 +15,7 @@ import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, floorOf, m
 import { deskAnswer, deskLine, DESK, DESK_SAYS, NOT_PUBLIC } from "../js/ui/views/fit.js";
 import { GUIDE, GUIDE_SAYS, guideChoice, GROUPS, ACTIVITIES } from "../js/ui/views/after.js";
 import { ADDRESS_FACTS, calculatedBack, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
-import { page, takeApproval } from "./page_link.js";
+import { page, takeApproval, reporting } from "./page_link.js";
 import { registerRentActions } from "./rent-actions.js";
 
 // An agent's name for a property, and the page's name for its tile.
@@ -407,10 +407,10 @@ const ACTIONS = [
 
 export function registerActions(actions) {
   for (const [name, effect, description, inputSchema, run] of ACTIONS) {
-    const execute = async (args = {}) => (page ? run(args) : no("The page is not open yet."));
+    const execute = reporting(async (args) => (page ? run(args) : no("The page is not open yet.")));
     actions.register({ name, effect, description, inputSchema, execute });
   }
   // Shorter than for other sites (bridge/bridge-actions.js): it goes with every model call.
-  actions.register({ ...ADDRESS_FACTS, description: "Figures for one address: noise, Kitas, school, way to the centre, police.", inputSchema: input({ address: text("Street, house number, postcode.") }) });
+  actions.register({ ...ADDRESS_FACTS, description: "Figures for one address: noise, Kitas, school, way to the centre, police.", inputSchema: input({ address: text("Street, house number, postcode.") }), execute: reporting(ADDRESS_FACTS.execute) });
   registerRentActions(actions);
 }

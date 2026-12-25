@@ -11,7 +11,7 @@ import { DESK, deskLine, NOT_PUBLIC } from "./views/fit.js";
 import { aboutSite } from "./views/ladder.js";
 import { QUESTIONS } from "./views/owner.js";
 import { guardMcp } from "../mcp_guard.js";
-import { districtOf, guardTurns } from "../rent_agent.js";
+import { districtOf, guardTurns, heardIn } from "../rent_agent.js";
 import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 
@@ -204,7 +204,7 @@ export class Answers {
     host.textContent = "One moment...";
     this.running = { at, question, free: !AssistantMount.keyed, host, open: true, messages: [], heard: [] };
     this.now = null;
-    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), refused: new Set(), heard: (answer) => void this.running?.heard.push(answer), told: (flat, says) => this.told(flat, says) });
+    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), refused: new Set(), heard: (answer) => void this.running?.heard.push(answer), told: (flat, says) => this.told(flat, says), gave: (result, args) => this.gave(result, args) });
     this.asked.push(this.running);
     if (this.old) this.old.open = false; // the new answer first
     this.panel?.classList?.add?.("new"); // it rises once, not at each redraw
@@ -221,6 +221,11 @@ export class Answers {
   /** The rent actions gave these sentences for the answer that runs: only their figures may stand in it (guardTurns). */
   told(flat, says) {
     if (this.running) this.running.rent = { flat, says: [...(this.running.rent?.says ?? []), ...says] };
+  }
+
+  /** What another tool gave back to the answer that runs: its figures may stand in it too. */
+  gave(result, args) {
+    if (this.running) this.running.gave = [...(this.running.gave ?? []), ...heardIn(result, args)];
   }
 
   /** Close the open answer of a screen. A card that waits in it counts as "Do not send". */
@@ -548,8 +553,8 @@ export class AssistantMount {
         ...setup,
       });
       AssistantMount.watch(engine);
-      guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says);
-      guardMcp(engine, { districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [] });
+      guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
+      guardMcp(engine, { districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = engine.onConsent;

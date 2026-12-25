@@ -10,6 +10,7 @@ import { onRents, replied, siteSaid } from "./store.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const NO_YEAR = "That is not a year from 1850 to this year, so nothing changed.";
+const NO_ANSWER = "That is not an answer the rent check knows, so nothing changed.";
 const STAYS = "The owner has answered this already, so that answer stays.";
 
 /**
@@ -38,8 +39,9 @@ export function createRentDesk(page, { post = (...args) => fetch(...args), visit
       if (!flat || !isRentFact(fact)) return { ok: false, reason: "The rent check knows built, furnished and exception." };
       const words = String(text ?? "").trim(), read = read_reply(words, { flat: id, fact, date: today(), company: flat.company });
       const own = fact === "built" ? /^\d{4}$/.test(words) : /^(?:yes|no|none)$/i.test(words) || Object.hasOwn(RENT_TITLES[fact][1], words);
-      const value = read.settle?.value ?? (own && fact === "exception" ? words.toLowerCase() : undefined);
-      if (value === undefined) return { ok: false, reason: fact === "built" ? NO_YEAR : read.why };
+      const code = fact !== "built" && Object.hasOwn(RENT_TITLES[fact][1], words.toLowerCase()) ? words.toLowerCase() : undefined;
+      const value = read.settle?.value ?? code; // "yes" is no exception: only a code of the list is kept
+      if (value === undefined) return { ok: false, reason: fact === "built" ? NO_YEAR : read.why ?? NO_ANSWER };
       const held = flat.got?.[fact];
       if (own && ["site", "card", "message"].includes(held?.source)) return { ok: false, reason: STAYS };
       page.update(own ? siteSaid(page.get(), id, fact, { answer: { value, source: "visitor", by: "you", date: today() } }) : replied(page.get(), id, fact, read, today()));

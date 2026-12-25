@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { guardMcp } from "../js/mcp_guard.js";
-import { AssistantMount } from "../js/ui/assistant.js";
+import { Answers, AssistantMount } from "../js/ui/assistant.js";
 import { nearSays } from "../js/rent_agent.js";
 import { createRentDesk } from "../js/ui/rent_desk.js";
 import { createState } from "../js/ui/store.js";
@@ -17,6 +17,8 @@ import { registerRentActions } from "../agents/rent-actions.js";
 import { listedYear, rentState } from "../js/rent_agent.js";
 import { startOver } from "../js/ui/store.js";
 import { rentTile } from "../js/ui/views/rent.js";
+import { registerActions } from "../agents/site-actions.js";
+import { guardFigures, heardIn, rentSays } from "../js/rent_agent.js";
 import { findKit, loadKit, unfitKit } from "../tests/conversations/harness.mjs";
 
 const LIMIT = { timeout: 8000 };
@@ -282,4 +284,57 @@ test("a question that was sent and not answered is said to have no answer, and c
 test("a flat with no known district is refused before GUTHMANN is named to anybody", LIMIT, async (t) => {
   const run = actions(t, { ...createState(), flats: [{ id: "a", name: "A" }] });
   assert.deepEqual(await run("rent_asking_rents", { flat: "a" }), { ok: false, reason: "The district of this flat is not known." });
+});
+
+// ---- 5. low findings ----
+// BH-012
+test("a note about an exception takes only an answer the rent check knows, so the confirmed note cannot break it", LIMIT, () => {
+  for (const [fact, text] of [["exception", "yes"], ["exception", "Yes"], ["exception", "maybe"]]) {
+    const run = desk(), before = run.state();
+    const done = run.desk.note("kreuzberg", fact, text);
+    assert.equal(done.ok, false, text);
+    assert.ok(done.reason, text);
+    assert.equal(run.state(), before, text);
+  }
+  for (const [text, value] of [["no", "none"], ["none", "none"], ["modernised", "modernised"]]) assert.deepEqual(desk().desk.note("kreuzberg", "exception", text), { ok: true, value }, text);
+  assert.deepEqual(desk().desk.note("kreuzberg", "furnished", "Yes"), { ok: true, value: "yes" });
+});
+
+// BH-057
+test("the guard keeps the figures of the exception texts and of what other tools gave, and no figure the model sent itself", LIMIT, () => {
+  const says = rentSays(kreuzberg());
+  const quoted = "The rule does not apply to a flat that was first used and let after 1 October 2014.";
+  assert.equal(guardFigures(quoted, says), quoted);
+  const heard = heardIn({ flats: [{ night: "62 dB", monthly_eur: 1377 }] }, {});
+  const other = "It is 62 dB at night, and 1,377 € a month, or 1377.";
+  assert.equal(guardFigures(other, says, heard), other);
+  assert.equal(guardFigures('It is {"x":63} dB.', says, heardIn('{"data":[63,64]}', {})), 'It is {"x":63} dB.');
+  assert.doesNotMatch(guardFigures("The fair rent is 651 €.", says, heardIn({ reason: "651 is not a year" }, { value: "651" })), /651/);
+});
+
+// BH-057
+test("every action of the page tells the guard what it gave", LIMIT, async (t) => {
+  const made = new Map(), gave = [];
+  registerActions({ register: (action) => made.set(action.name, action) });
+  const state = createState();
+  connect({ get: () => state, gave: (result, args) => gave.push([result, args]) });
+  t.after(() => connect(null));
+  const out = await made.get("get_comparison").execute({});
+  assert.deepEqual(gave, [[out, {}]]);
+  await made.get("address_facts").execute({ address: "" });
+  assert.equal(gave.length, 2);
+});
+
+// BH-057
+test("on a runtime the page started, a figure another tool gave stays in an answer that used the rent check", LIMIT, async (t) => {
+  const element = () => ({ innerHTML: "", textContent: "" });
+  const engine = { mockLLM: false, publisherFundedLLM: true, history: [], runTurn: async () => ({ text: "It is 62 dB at night. It should be 651 €." }) };
+  stand(t, { document: { querySelector: element, querySelectorAll: () => [] }, __boot22: async () => ({ engine }) });
+  const before = AssistantMount.answers, answers = Object.assign(Object.create(Answers.prototype), { running: {}, watch() {} });
+  t.after(() => (AssistantMount.answers = before));
+  AssistantMount.answers = answers;
+  await AssistantMount.start();
+  answers.told("kreuzberg", ["The top is 839 €."]);
+  answers.gave({ night: "62 dB" }, {});
+  assert.equal((await engine.runTurn("x")).text, "It is 62 dB at night. The top is 839 €.");
 });
