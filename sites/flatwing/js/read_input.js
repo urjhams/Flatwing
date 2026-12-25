@@ -228,6 +228,10 @@ const HOUSE_NUMBER = "\\d{1,4}(?:\\s?[a-z](?![\\p{L}]))?";
 const SECOND = `(?:\\s?[-–/]\\s?${HOUSE_NUMBER})?`;
 const NUMBER_FIRST = new RegExp(`^(${HOUSE_NUMBER})(${SECOND}),?\\s+([^,\\d]*?${ENDING})(?=\\s*(?:,|$))`, "iu");
 const RANGE_AFTER = new RegExp(`((?:${ENDING}|linden|zeile|steig|pfad|markt|park|hof)\\s*)(${HOUSE_NUMBER})(\\s?[-–/]\\s?${HOUSE_NUMBER})(?![\\p{L}\\d])`, "iu");
+// The same after any other name: "Alt-Moabit 5-7", "Am Friedrichshain 5-7". Whether the name can be a street's is decided
+// where every typed name is (ui/store.js). Here only numbers that can be neighbours count: no phone number and no sum.
+const RANGE_LAST = new RegExp(`^(\\p{L}[^\\n,;:€]*?\\s)(${HOUSE_NUMBER})(\\s?[-–/]\\s?(${HOUSE_NUMBER}))(?![\\p{L}\\d])`, "iu");
+const neighbours = (first, last) => !first.startsWith("0") && parseInt(last) >= parseInt(first) && parseInt(last) - parseInt(first) <= 100;
 // "Oranienstraße Nr. 25" and "Karl-Marx-Allee90".
 const NUMBER_WORD = new RegExp(`(${ENDING}),?\\s*(?:Nr\\.?|Hausnummer)\\s*(?=\\d)`, "iu");
 const GLUED = new RegExp(`(${ENDING})(?=\\d)`, "iu");
@@ -283,7 +287,8 @@ export function typedForm(line) {
   const ordered = spaced
     .replace(FLOOR_AFTER, (...found) => ((floor = floorOf(found)), ""))
     .replace(NUMBER_FIRST, (_, first, second, street) => (second && (range = { typed: first + second, first }), `${street} ${first}`))
-    .replace(RANGE_AFTER, (_, street, first, second) => ((range = { typed: first + second, first }), street + first));
+    .replace(RANGE_AFTER, (_, street, first, second) => ((range = { typed: first + second, first }), street + first))
+    .replace(RANGE_LAST, (all, street, first, second, last) => (range || !neighbours(first, last) ? all : ((range = { typed: first + second, first }), street + first)));
   const district = districtSaid(spaced.replace(NUMBER_FIRST, "$3 $1")); // with the floor's words still there
   const bare = withoutExtras(ordered.replace(DISTRICT_AFTER, "$1"));
   return { line: bare.line, floor: floor ?? bare.floor, ...(district && { district }), ...(range && { range }), ...(bare.parts.length && { left: bare.parts.join(" ") }) };

@@ -228,3 +228,25 @@ test("a typed address gets the places of the four shops it lists, and no more", 
   assert.deepEqual(places, [["Shop 1", 40, 0], ["Shop 2", 80, 0], ["Shop 3", 120, 0], ["Shop 4", 160, 0]]);
   assert.deepEqual(places.map(([name]) => name), value.map(({ name }) => name));
 });
+
+// BH-003, BH-017
+test("a range of numbers after any street's name is its first number, and the page says so", LIMIT, async () => {
+  const { addText, createState, found } = await import("../js/ui/store.js");
+  for (const [text, street, range] of [
+    ["Alt-Moabit 5-7", "Alt-Moabit", "5-7"],
+    ["Alt-Moabit 5 - 7", "Alt-Moabit", "5 - 7"],
+    ["Am Friedrichshain 5-7", "Am Friedrichshain", "5-7"],
+    ["Am Friedrichshain 5a-5c, 10407", "Am Friedrichshain", "5a-5c"],
+    ["Alt-Moabit 5/7, 2. OG", "Alt-Moabit", "5/7"],
+    ["Straße des 17. Juni 110-114", "Straße des 17. Juni", "110-114"],
+  ]) {
+    const first = range.split(/\s?[-/]/)[0];
+    const asked = addText(createState(), text);
+    assert.match(asked.flats.at(-1).query ?? "", new RegExp(`^${street} ${first}(, 10407)?$`, "i"), text);
+    const label = `${street} ${first}, 10559 Moabit`;
+    const state = found(asked, "added-1", [{ id: "m", label, district: "Moabit", area: "010101", at: [387000, 5820000] }]);
+    assert.equal(state.notice, `${label}: You typed ${range}, so I took ${first}.`, text);
+  }
+  // No range of houses: a phone number, a sum, a size. They are answered as before.
+  for (const text of ["Anna 176-2345", "Tel 030-1234", "Miete 500-900", "Wohnung 50-60 m²", "Suche 2-3 Zimmer"]) assert.equal(addText(createState(), text).flats.at(-1).query, undefined, text);
+});
