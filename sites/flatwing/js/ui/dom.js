@@ -872,7 +872,7 @@ async function askAssistant(question) {
   if (state.panel) update(openPanel(state, null)); // one panel at a time
   if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
   const one = answers.begin(question);
-  answers.panel?.scrollIntoView?.({ block: "nearest" });
+  answers.panel?.scrollIntoView?.({ block: "start" }); // its title first, however long it is
   answers.sending = true;
   const loaded = await AssistantMount.ask(question, () => !one.dropped);
   answers.sending = false;

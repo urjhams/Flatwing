@@ -75,6 +75,7 @@ export class Answers {
     host.textContent = "One moment...";
     this.running = { at, question, free: !AssistantMount.keyed, host, open: true };
     this.asked.push(this.running);
+    if (this.old) this.old.open = false; // the new answer first
     this.panel?.classList?.add?.("new"); // it rises once, not at each redraw
     this.paint();
     return this.running;
