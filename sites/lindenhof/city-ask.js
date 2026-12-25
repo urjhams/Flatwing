@@ -1,26 +1,38 @@
-// "What the city says about this address": the card's words, the question to Flatwing and what is kept of its answer.
+// "Check a Berlin address with Flatwing": the card's words, the question to Flatwing and what is kept of its answer.
+// The address is always the visitor's own. The flats of this demo are invented and have none (SPEC.md, section 7).
 // The page (city-part.js) and the assistant's action (site-actions.js) share it. It touches no page.
 import { addressFacts, PARTNER } from "./city.js";
-import { DEMO_ADDRESSES } from "./unit-data.js";
 
 /** The one consent card, in the words and the shape of Flatwing's own cards. */
 export const CARD = {
   title: "Ask Flatwing?",
-  sentence: "Flatwing is another site, by the same team as this demo. It is asked at flatwing.pages.dev. Only the address of this flat is sent, nothing about you. Nothing is sent before you agree.",
+  sentence: "Flatwing is another site, by the same team as this demo. It is asked at flatwing.pages.dev. Only the address you typed is sent, nothing else about you. Nothing is sent before you agree.",
   confirm: "Send it",
   decline: "Do not send",
 };
 export const LABEL = "Says Flatwing, from the city of Berlin's open data. A reason to ask, never a verdict.";
-export const lent = ref => `Flat ${ref} is invented. For the demo it borrows the address of a real house, which has nothing to do with Lindenhof Homes.`;
-
-/** What the card shows as sent: the address of a flat, or undefined for a number that is not ours. */
-export const addressOf = ref => DEMO_ADDRESSES.get(ref);
 
 /** Flatwing's words as plain text of at most `most` characters. What is no text is "". */
 function cut(value, most) {
   if (typeof value !== "string") return "";
   return value.slice(0, most * 4).replace(/\p{Cf}+/gu, "").replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").slice(0, most).replace(/\p{Cs}$/u, "").trim();
 }
+
+/** What the card shows as sent, from what the visitor typed: { address }, or { reason } when there is nothing to ask about. */
+export function askable(typed) {
+  const address = cut(typed, 120).replace(/\s+/g, " ");
+  if (!address) return { reason: "Type a street and number in Berlin." };
+  if (/\bws[-\s]?\d+/i.test(address)) return { reason: "Our flats are invented and have no address. Type a street and number in Berlin." };
+  return { address };
+}
+
+/** Words that can be compared: no capitals, accents or signs, "straße" as "str", and no "Berlin". */
+const plainly = text => " " + text.toLowerCase().replaceAll("ß", "ss").normalize("NFD").replace(/\p{M}/gu, "").replace(/([aou])e/g, "$1")
+  .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s?str(?:asse)?\b/g, "str").replace(/(\d) (?=[a-z]\b)/g, "$1").replace(/\bberlin\b/g, "").replace(/\s+/g, " ").trim() + " ";
+
+/** Whether the visitor's own messages hold this address, so that the assistant cannot bring one of its own. */
+export const saidBy = (messages, address) => plainly(address).trim() !== "" && plainly(messages).includes(plainly(address));
+
 const number = value => Number.isFinite(value) ? String(value) : "an unknown number of";
 
 /** One side of the house. A figure counts only where the city calculated the street in front, as on Flatwing's page. */
@@ -86,16 +98,14 @@ async function whyNot() {
   }
 }
 
-/** Ask Flatwing about the address of a flat. Call it only after the visitor's yes. It never throws. */
-export async function askCityFacts({ ref }) {
-  const address = addressOf(ref);
-  if (!address) return { ok: false, reason: `Lindenhof Homes does not manage ${ref}.` };
-  const reason = await whyNot();
+/** Ask Flatwing about an address that the visitor typed. Call it only after the visitor's yes. It never throws. */
+export async function askCityFacts({ address: typed }) {
+  const { address, reason = await whyNot() } = askable(typed);
   if (reason) return { ok: false, reason };
   const facts = await addressFacts(address);
   if (!facts.ok) return { ok: false, reason: facts.reason };
   try {
-    return { ok: true, ref, says: LABEL, about_the_address: lent(ref), address: cut(facts.address, 120), lines: cityLines(facts) };
+    return { ok: true, says: LABEL, address: cut(facts.address, 120), lines: cityLines(facts) };
   } catch (error) {
     console.error("Could not read Flatwing's answer", error);
     return { ok: false, reason: "Flatwing sent an answer this page cannot read." };

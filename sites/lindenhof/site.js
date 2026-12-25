@@ -1,6 +1,6 @@
 // Mounts the assistant. From the kit's templates/site.js; only the import, GREETING,
 // DIALOGS and reviewDetails are filled in.
-import { addressOf, CARD } from "./city-ask.js";
+import { askable, CARD, saidBy } from "./city-ask.js";
 import { checkBooking, NOT_CHECKED } from "./page.js";
 
 /**
@@ -221,8 +221,11 @@ export class AssistantMount {
       return check.ok ? { "Flat": args.ref, "Time": args.slot } : { refusal: check.reason };
     }
     if (action === "ask_city_facts") {
-      const address = addressOf(args.ref);
-      return address ? { "Sent": address } : { refusal: `Lindenhof Homes does not manage ${args.ref}.` };
+      // Only an address that stands in the visitor's own messages, whatever the model puts together.
+      const said = [...document.querySelectorAll("#ns-msgs .ns-msg.user")].map(message => message.textContent).join("\n");
+      const { address, reason } = askable(args.address);
+      if (address && saidBy(said, address)) return { "Sent": address };
+      return { refusal: address || !args.address ? "You gave no address in this chat. Type a street and number in Berlin." : reason };
     }
     return {};
   }

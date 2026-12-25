@@ -1,9 +1,9 @@
-// Lindenhof asks Flatwing what the city says about a flat's address: the card first, only the address leaves, and the
-// answer is cut, escaped and labelled. The kit's bridge client, the network and the page are stand-ins. The same steps on
+// Lindenhof asks Flatwing what the city says about an address that the visitor types: the card first, only the address
+// leaves, and the answer is cut, escaped and labelled. The kit's bridge client, the network and the page are stand-ins. The same steps on
 // the real page in Chrome: sites/flatwing/scripts/check_two_way.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
@@ -13,13 +13,12 @@ registerHooks({
     ? { url: "data:text/javascript," + encodeURIComponent(STAND_IN), shortCircuit: true }
     : next(specifier, context),
 });
-const { addressOf, askCityFacts, CARD, cityLines, LABEL, lent } = await import("../city-ask.js");
+const { askable, askCityFacts, CARD, cityLines, LABEL, saidBy } = await import("../city-ask.js");
 const { mountCity } = await import("../city-part.js");
-const { DEMO_ADDRESSES, checkUnits } = await import("../unit-data.js");
 
 const LIMIT = { timeout: 5000 };
 const file = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const ADDRESS = "Oranienstraße 25, 10999 Berlin";
+const ADDRESS = "Karl-Marx-Allee 90"; // what this test types as a visitor
 const answer = (change = () => {}) => {
   const facts = JSON.parse(file("tests/fixtures/address_facts.json"));
   facts.noise.value = { street: { db: 59, calculated: true, faces: "SW" }, yard: { db: 39, calculated: false, faces: "NE" }, next: 9 };
@@ -55,14 +54,15 @@ class Element {
   // Markup would be a way in for another site's words, so the stand-in has none.
   set innerHTML(_) { throw new Error("no markup"); }
 }
-function part() {
+function part(typed = ADDRESS) {
   globalThis.document = { createElement: tag => new Element(tag) };
   globalThis.innerHeight = 800;
   const section = new Element("section");
-  section.dataset = { ref: "WS-101" };
-  section.append(Object.assign(new Element("p"), { className: "city-status" }), Object.assign(new Element("div"), { className: "city-place" }));
+  const form = new Element("form"), box = Object.assign(new Element("input"), { value: typed });
+  form.append(box);
+  section.append(form, Object.assign(new Element("p"), { className: "city-status" }), Object.assign(new Element("div"), { className: "city-place" }));
   mountCity(section);
-  return { section, status: () => section.querySelector(".city-status").textContent, press: name => section.querySelector("." + name).click() };
+  return { section, box, status: () => section.querySelector(".city-status").textContent, press: name => section.querySelector("." + name).click(), ask: () => form.submit({ preventDefault() {} }) };
 }
 async function settled(page) {
   for (let i = 0; i < 200 && /^Asking/.test(page.status()); i += 1) await nextTurn();
@@ -70,10 +70,10 @@ async function settled(page) {
 
 test("the button opens one card that says who is asked and what is sent, and nothing leaves before the yes", LIMIT, async () => {
   const left = flatwing(), page = part();
-  page.press("city-ask");
+  page.ask();
   await nextTurn();
   const card = page.section.words();
-  for (const words of ["Ask Flatwing?", ADDRESS, "by the same team", "nothing about you", "Nothing is sent before you agree.", "Send it", "Do not send"]) assert.ok(card.includes(words), words);
+  for (const words of ["Ask Flatwing?", ADDRESS, "by the same team", "Only the address you typed is sent, nothing else about you.", "Nothing is sent before you agree.", "Send it", "Do not send"]) assert.ok(card.includes(words), words);
   assert.deepEqual(left, { fetched: [], executed: [] });
   assert.equal(globalThis.focused.textContent, CARD.title);
   assert.equal(globalThis.scrolled.className, "city-card");
@@ -81,13 +81,51 @@ test("the button opens one card that says who is asked and what is sent, and not
   await nextTurn();
   assert.deepEqual(left, { fetched: [], executed: [] });
   assert.equal(page.status(), "Nothing was sent.");
-  assert.ok(page.section.querySelector(".city-ask"));
+  assert.equal(page.section.querySelector(".city-card"), null);
+  assert.equal(globalThis.focused, page.box, "back in the box, to type another one");
+});
+
+test("an empty box and a flat number open no card, and the part says what to type", LIMIT, async () => {
+  const left = flatwing();
+  for (const typed of ["", "  ", "WS-101", "ws 101", "Flat WS-101, Berlin"]) {
+    const page = part(typed);
+    page.ask();
+    await nextTurn();
+    assert.match(page.status(), /street and number in Berlin/, typed);
+    assert.equal(/invented/.test(page.status()), /ws/i.test(typed), typed);
+    assert.equal(page.section.querySelector(".city-card"), null, typed);
+    assert.equal((await askCityFacts({ address: typed })).ok, false, typed);
+  }
+  assert.equal((await askCityFacts({})).ok, false);
+  assert.deepEqual(left, { fetched: [], executed: [] });
+});
+
+test("an address that Flatwing does not find gives Flatwing's own answer, and the box can be used again", LIMIT, async () => {
+  flatwing({ reply: { ok: false, reason: "The city's register has no such address." } });
+  const page = part("Nowhere 1");
+  page.ask();
+  page.press("city-send");
+  await settled(page);
+  assert.equal(page.status(), "Flatwing said no: The city's register has no such address.");
+  assert.equal(globalThis.focused, page.box);
+});
+
+test("the card sends the address it shows, and a late answer never replaces a newer card", LIMIT, async () => {
+  const left = flatwing(), page = part();
+  page.ask();
+  page.box.value = "Another 2";
+  page.press("city-send");
+  page.ask(); // while the first question is on its way
+  for (let i = 0; i < 50; i += 1) await nextTurn();
+  assert.equal(left.executed[0].args.address, ADDRESS);
+  assert.ok(page.section.querySelector(".city-card").words().includes("Another 2"));
+  assert.equal(page.section.querySelector(".city-answer"), null);
 });
 
 // BH-020
 test("after the yes only the address leaves, and the answer stands there labelled, with each source and date", LIMIT, async () => {
   const left = flatwing(), page = part();
-  page.press("city-ask");
+  page.ask();
   page.press("city-send");
   await settled(page);
   assert.deepEqual(left, {
@@ -124,19 +162,19 @@ test("a hostile reply arrives cut, as plain text and labelled, on the page and f
     facts.transport.value.lines = Array(5000).fill(long);
   });
   flatwing({ reply });
-  const told = await askCityFacts({ ref: "WS-101" });
+  const told = await askCityFacts({ address: ADDRESS });
   assert.equal(told.says, LABEL);
   assert.ok(JSON.stringify(told).length < 8000, String(JSON.stringify(told).length));
   assert.ok(!JSON.stringify(told).includes(String.fromCodePoint(0x202e)) && !JSON.stringify(told).includes("\\n"));
-  assert.deepEqual(Object.keys(told), ["ok", "ref", "says", "about_the_address", "address", "lines"]);
+  assert.deepEqual(Object.keys(told), ["ok", "says", "address", "lines"]);
   const page = part();
-  page.press("city-ask");
+  page.ask();
   page.press("city-send");
   await settled(page);
   const box = page.section.querySelector(".city-answer");
   assert.equal(box.children[0].textContent, LABEL);
   assert.ok(box.words().includes("<img src=x"), "shown as text");
-  assert.ok(box.all().every(one => ["h5", "p", "ul", "li", "span", "div"].includes(one.tag)));
+  assert.ok(box.all().every(one => ["h3", "p", "ul", "li", "span", "div"].includes(one.tag)));
 });
 
 test("when Flatwing is down, too long or does not share the read, the part says so and can be asked again", LIMIT, async () => {
@@ -148,46 +186,60 @@ test("when Flatwing is down, too long or does not share the read, the part says 
   ];
   for (const [how, words] of cases) {
     const left = flatwing(how), page = part();
-    page.press("city-ask");
+    page.ask();
     page.press("city-send");
     await settled(page);
     assert.equal(page.status(), words);
     assert.deepEqual(left.executed, []);
-    assert.ok(page.section.querySelector(".city-ask"));
+    assert.equal(page.box.value, ADDRESS);
   }
 });
 
-test("a flat number that is not ours asks nobody", LIMIT, async () => {
-  const left = flatwing();
-  for (const ref of ["WS-102", "constructor", undefined]) assert.equal((await askCityFacts({ ref })).ok, false);
-  assert.deepEqual(left, { fetched: [], executed: [] });
-  assert.equal(addressOf("WS-102"), undefined);
-});
-
-test("the page says that the address is only borrowed, and check_unit gives no address away", () => {
+// SPEC.md, section 7: real buildings are never named next to an invented claim.
+test("no file of this site gives an invented flat a real street or number", () => {
+  const street = /(?:stra(?:ß|ss)e|str\.|allee|damm|platz|ufer|weg|chaussee)\s+\d|\b1[0-4]\d{3}\s+Berlin/i;
+  assert.match("Example" + "straße 1", street);
+  const files = readdirSync(new URL("../", import.meta.url), { recursive: true }).filter(name => /\.(?:html|js|mjs|json|hocon|css)$/.test(name) && !/^(?:runtime|node_modules|tests)\b/.test(name));
+  assert.ok(files.includes("index.html") && files.includes("unit-data.js") && files.includes("agent-manifest.json"));
+  for (const name of files) assert.doesNotMatch(file(name), street, name);
   const html = file("index.html");
-  for (const [ref, address] of DEMO_ADDRESSES) {
-    assert.ok(html.includes("Address: " + address) && html.includes(lent(ref)), ref);
-    assert.ok(html.includes('data-city data-ref="' + ref + '"'), ref);
-    assert.ok(!JSON.stringify(checkUnits({ refs: [ref] })).includes("Oranien"), ref);
-  }
+  assert.doesNotMatch(/<article class="flat">[\s\S]*?<\/article>/.exec(html)[0], /address|city/i, "the flat has no part about an address");
+  assert.match(html, /<h2 id="city-heading">Check a Berlin address with Flatwing<\/h2>/);
+  assert.match(html, /placeholder="Street and number in Berlin"/);
+  assert.doesNotMatch(/<form class="city-form">[\s\S]*?<\/form>/.exec(html)[0], /\sname=/, "without the script the address never goes into the page's own address");
 });
 
-test("the assistant's action has the same card and waits for the visitor", LIMIT, async () => {
+test("what goes to Flatwing is one short line, as the visitor typed it", () => {
+  assert.deepEqual(askable("  Karl-Marx-Allee \n 90 "), { address: ADDRESS });
+  assert.equal(askable("x".repeat(5000)).address.length, 120);
+  assert.ok(askable(undefined).reason && askable({}).reason);
+});
+
+test("the assistant's address counts only when the visitor's own words hold its street and number", () => {
+  const said = "Is it loud at karl marx allee 90 at night? And at Blütenbeispiel Str. 7 a?";
+  for (const address of [ADDRESS, "Karl-Marx-Allee 90, Berlin", "Blütenbeispiel Straße 7a", "Bluetenbeispielstrasse 7A, Berlin"]) assert.equal(saidBy(said, address), true, address);
+  for (const address of ["Karl-Marx-Allee 91", "Karl-Marx-Straße 90", "Karl-Marx-Allee 90, 10243 Berlin", "Blütenbeispiel Allee 90", "Karl-Marx-Allee 90, Pankow", "Berlin", ""]) assert.equal(saidBy(said, address), false, address);
+  assert.equal(saidBy("", ADDRESS), false);
+});
+
+test("the assistant's action has the same card, waits for the visitor and takes no address of its own", LIMIT, async () => {
   flatwing();
-  // Only what page.js and site.js touch when they load.
-  globalThis.document = { querySelector: () => ({ addEventListener() {} }), querySelectorAll: () => [] };
+  // Only what page.js and site.js touch when they load, and the visitor's messages.
+  let messages = ["Do you manage WS-101?"];
+  globalThis.document = { querySelector: () => ({ addEventListener() {} }), querySelectorAll: selector => selector === "#ns-msgs .ns-msg.user" ? messages.map(textContent => ({ textContent })) : [] };
   const { registerActions } = await import("../site-actions.js");
   const { AssistantMount } = await import("../site.js");
   const actions = new Map();
   registerActions({ register: action => actions.set(action.name, action) });
   const action = actions.get("ask_city_facts");
   assert.equal(action.effect, "irreversible", "the runtime asks the visitor only before such an action");
-  assert.deepEqual(action.inputSchema.properties.ref.enum, ["WS-101"]);
-  assert.equal((await action.execute({ ref: "WS-101" })).says, LABEL);
-  const card = ref => AssistantMount.dialogContent({ action: "ask_city_facts", origin: "https://lindenhof.example", effect: "irreversible", arguments: { ref } });
-  assert.deepEqual({ ...card("WS-101"), exact: undefined }, { ...CARD, details: { Sent: ADDRESS }, refusal: undefined, exact: undefined });
-  assert.equal(card("WS-102").refusal, "Lindenhof Homes does not manage WS-102.");
+  assert.deepEqual(Object.keys(action.inputSchema.properties), ["address"]);
+  assert.equal((await action.execute({ address: ADDRESS })).says, LABEL);
+  const card = address => AssistantMount.dialogContent({ action: "ask_city_facts", origin: "https://lindenhof.example", effect: "irreversible", arguments: { address } });
+  for (const address of [undefined, "", ADDRESS]) assert.equal(card(address).refusal, "You gave no address in this chat. Type a street and number in Berlin.", String(address));
+  assert.match(card("WS-101").refusal, /invented and have no address/);
+  messages = ["Do you manage WS-101?", "And what does the city say about Karl-Marx-Allee 90?"];
+  assert.deepEqual({ ...card(ADDRESS), exact: undefined }, { ...CARD, details: { Sent: ADDRESS }, refusal: undefined, exact: undefined });
 });
 
 test("the manifest, the network and the page name the action, and Flatwing is the only peer", () => {

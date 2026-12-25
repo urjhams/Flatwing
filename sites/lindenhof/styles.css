@@ -12,7 +12,7 @@
 }
 
 /* Not on the assistant: its runtime sets its own box sizes. */
-.opening *, .offer, .offer * { box-sizing: border-box; }
+.opening *, .offer, .offer *, .city, .city * { box-sizing: border-box; }
 body { margin: 0; background: #fff; color: var(--ink); font: 17px/1.5 var(--font); }
 a:focus-visible, .viewing select:focus-visible, .viewing button:focus-visible,
 .assistant-review button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -44,17 +44,23 @@ h1 { max-width: 6em; margin: 0; font-size: min(60px, 15.5vw); font-weight: 700; 
 .flat li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
 .flat .fact { color: var(--muted); }
 
-/* What the city says: Flatwing's words, set apart from the company's own facts. */
-.city { margin-top: 32px; }
-.city h4 { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; }
-.city h5 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; }
-.city h5:focus { outline: none; }
-.city p { margin: 8px 0 0; overflow-wrap: anywhere; }
-.city .city-note, .city .city-source { color: var(--muted); font-size: 15px; line-height: 1.45; }
-.city .city-status { font-weight: 600; }
+/* Check a Berlin address: Flatwing's words, set apart from the company's own flats. */
+.city { padding: 72px var(--edge) 0; scroll-margin-top: 0; }
+.city h2 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; }
+.city h3 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; }
+.city h3:focus { outline: none; }
+.city p { max-width: 40em; margin: 8px 0 0; overflow-wrap: anywhere; }
+.city h2 + p { margin-top: 16px; }
+.city-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; max-width: 40em; margin-top: 24px; }
+.city-form label { display: grid; flex: 1 1 260px; gap: 6px; font-weight: 600; }
+.city-form input { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid #6d7d69; border-radius: 6px; background: #fff; color: var(--ink); font: 400 17px var(--font); }
+.city-form input::placeholder { color: var(--muted); opacity: 1; }
+.city-form input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.city .city-source { color: var(--muted); font-size: 15px; line-height: 1.45; }
+.city .city-status { margin-top: 16px; font-weight: 600; }
 .city .city-status:empty { margin: 0; }
 .city-place { margin-top: 16px; }
-.city-card, .city-answer { padding: 20px; border-radius: 6px; background: var(--leaf); scroll-margin: 16px; }
+.city-card, .city-answer { max-width: 40em; padding: 20px; border-radius: 6px; background: var(--leaf); scroll-margin: 16px; }
 .city .city-sent { padding: 12px 16px; border-radius: 6px; background: #fff; }
 .city button { min-height: 48px; padding: 10px 22px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; font: 600 17px var(--font); cursor: pointer; }
 .city button:hover { background: var(--accent-dark); }
@@ -62,7 +68,9 @@ h1 { max-width: 6em; margin: 0; font-size: min(60px, 15.5vw); font-weight: 700; 
 .city-card button { margin: 16px 8px 0 0; }
 .city .city-decline { background: transparent; color: var(--ink); }
 .city .city-decline:hover { background: #fff; }
-.city-answer ul { margin-top: 12px; }
+.city-answer ul { margin: 12px 0 0; padding: 0; list-style: none; }
+.city-answer li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.city-answer .fact { color: var(--muted); }
 .city-answer li > * { min-width: 0; }
 .city-answer li p:first-child { margin: 0; }
 
@@ -89,7 +97,8 @@ h1 { max-width: 6em; margin: 0; font-size: min(60px, 15.5vw); font-weight: 700; 
   .notice { font-size: 20px; }
   .house-front { height: 100%; min-height: 400px; }
   .offer { --edge: max(40px, calc((100% - 1120px) / 2)); grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(40px, 6vw, 80px); padding-top: 72px; }
-  .flats h2, .viewing h2, .assistant > h2 { font-size: 36px; }
+  .flats h2, .viewing h2, .city h2, .assistant > h2 { font-size: 36px; }
+  .city-answer li { grid-template-columns: 120px minmax(0, 1fr); }
   .flat h3 { font-size: 24px; }
   .flat li { grid-template-columns: 120px minmax(0, 1fr); padding: 14px 0; }
   .viewing { padding: 32px; }

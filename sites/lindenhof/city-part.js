@@ -1,6 +1,7 @@
-// The part "What the city says about this address" of each flat: a button, the consent card, then Flatwing's answer.
+// The part "Check a Berlin address with Flatwing": the visitor types an address, then the consent card, then Flatwing's
+// answer. It belongs to no flat: the flats here are invented, and the address is a real one.
 // Everything of the answer goes in as text, never as markup.
-import { addressOf, askCityFacts, CARD, LABEL } from "./city-ask.js";
+import { askable, askCityFacts, CARD, LABEL } from "./city-ask.js";
 
 function make(tag, className, text) {
   const element = document.createElement(tag);
@@ -25,46 +26,51 @@ function answerBox(answer) {
     item.append(make("span", "fact", `${about}:`), said);
     list.append(item);
   }
-  box.append(make("h5", "", LABEL), make("p", "", `About ${answer.address}`), list);
+  box.append(make("h3", "", LABEL), make("p", "", `About ${answer.address}`), list);
   return box;
 }
 
-/** Runs the part of one flat. The address leaves only when the visitor presses "Send it". */
+/** Runs the part. The address leaves only when the visitor presses "Send it". */
 export function mountCity(part) {
-  const { ref } = part.dataset, place = part.querySelector(".city-place"), status = part.querySelector(".city-status");
-  /** Put something in the part's one place, on screen and with the focus on it. */
-  const show = (element, focus) => {
+  const form = part.querySelector("form"), box = part.querySelector("input");
+  const place = part.querySelector(".city-place"), status = part.querySelector(".city-status");
+  let turn = 0; // an answer that comes after a newer question is dropped
+  /** Put something in the part's one place, on screen and with the focus on its title. */
+  const show = (element, title) => {
     place.replaceChildren(element);
-    if (!focus) return;
-    if (focus !== element) focus.tabIndex = -1;
-    focus.focus({ preventScroll: true });
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
     element.scrollIntoView({ block: element.getBoundingClientRect().height > innerHeight ? "start" : "nearest" });
   };
-  const start = () => button("city-ask", "Ask what the city says", openCard);
   const again = words => {
     status.textContent = words;
-    const ask = start();
-    show(ask, ask);
+    place.replaceChildren();
+    box.focus();
   };
-  async function sendIt() {
+  async function sendIt(address) {
+    const mine = turn;
     status.textContent = "Asking Flatwing about this address, after your yes…";
     place.replaceChildren();
-    const answer = await askCityFacts({ ref });
+    const answer = await askCityFacts({ address });
+    if (mine !== turn) return;
     if (!answer.ok) { again(answer.reason); return; }
     status.textContent = "";
-    const box = answerBox(answer);
-    show(box, box.querySelector("h5"));
+    const shown = answerBox(answer);
+    show(shown, shown.querySelector("h3"));
   }
-  function openCard() {
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    turn += 1;
+    const { address, reason } = askable(box.value);
+    if (reason) { again(reason); return; }
     status.textContent = "";
-    const card = make("div", "city-card"), title = make("h5", "", CARD.title);
+    const card = make("div", "city-card"), title = make("h3", "", CARD.title);
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", CARD.title);
-    card.append(title, make("p", "city-sent", addressOf(ref)), make("p", "", CARD.sentence),
-      button("city-send", CARD.confirm, sendIt), button("city-decline", CARD.decline, () => again("Nothing was sent.")));
+    card.append(title, make("p", "city-sent", address), make("p", "", CARD.sentence),
+      button("city-send", CARD.confirm, () => sendIt(address)), button("city-decline", CARD.decline, () => again("Nothing was sent.")));
     show(card, title);
-  }
-  show(start());
+  });
 }
 
 if (typeof document !== "undefined") for (const part of document.querySelectorAll("[data-city]")) mountCity(part);
