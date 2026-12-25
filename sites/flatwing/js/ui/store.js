@@ -24,6 +24,7 @@ const TYPED_NO_STREET = "There is no street and house number: type both, the str
 const MORE_WORDS = /^([^\n]*?(?:str\.|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|gasse)\s+\d{1,4}(?:\s?[a-z](?!\p{L}))?)(?:\s*,\s*|\s+)(\p{L}[^\n]*?[^\n.!?])$/iu;
 const NOTHING = "I can't find an address or a listing in that. Paste an address or the whole listing.";
 const NO_ADDRESS = "The city's register does not know this address. Check the street and the number.";
+const NO_POSTCODE = "The city's register does not know this street and number under any postcode. Check both.";
 const OUTSIDE = "That place is outside Berlin. Flatwing only knows Berlin.";
 const NO_NUMBER = "The listing gives no house number, so the house cannot be shown yet: ask the owner for it, or type it if you know it.";
 const NO_STREET = "The listing gives no street and house number, so the house cannot be shown yet: ask the owner for them, or type them if you know them.";
@@ -432,10 +433,13 @@ export function found(state, flatId, answered) {
   // A pasted listing stays without its address. A bare address that does not exist goes.
   if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: refusal(read, NO_ADDRESS) });
   const [, retry, plz] = /^(.*), (1\d{4})$/.exec(flat.query ?? "") ?? [];
-  const why = plz ? `The city's register does not know this address with the postcode ${plz}. Check the street and the number, or try it without the postcode.` : NO_ADDRESS;
+  // The register was already asked without the postcode (berlin.js). Trying that again helps only where it did find
+  // houses, in another district than the typed one: without the postcode, the page names them.
+  const again = plz && answered.length;
+  const why = again ? `The city's register does not know this address with the postcode ${plz}. Check the street and the number, or try it without the postcode.` : plz ? NO_POSTCODE : NO_ADDRESS;
   const missed = flat.query && missedIn(flat.query, flat.query.replace(/, 1\d{4}$/, ""), { floor: flat.fix?.floor, place: flat.district ?? plz });
   // Without the postcode, a typed district still counts.
-  return looked(state, { ...without(state, flatId), waiting: null, notice: refusal(read, why), retry: retry ? [retry, flat.district].filter(Boolean).join(", ") : null, missed: missed || null });
+  return looked(state, { ...without(state, flatId), waiting: null, notice: refusal(read, why), retry: again ? [retry, flat.district].filter(Boolean).join(", ") : null, missed: missed || null });
 }
 
 /**
