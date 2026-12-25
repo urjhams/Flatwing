@@ -7,11 +7,13 @@ import { test } from "node:test";
 import { approve, connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { directory } from "../js/directory.js";
-import { AssistantMount } from "../js/ui/assistant.js";
+import { Answers, AssistantMount } from "../js/ui/assistant.js";
 import { read_reply } from "../js/reply.js";
 import { addText, checkFlat, createState, dismiss, open, replied } from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
-import { nearSays } from "../js/rent_agent.js";
+import { nearSays, rentWords } from "../js/rent_agent.js";
+import { marketArgs } from "../js/rent_sources.js";
+import { MIETSPIEGEL } from "../data/baked/mietspiegel2026.js";
 import { createRentDesk } from "../js/ui/rent_desk.js";
 import { siteSaid } from "../js/ui/store.js";
 import { rentCard, rentPanel } from "../js/ui/views/rent.js";
@@ -180,4 +182,32 @@ test("rows that are neither for existing nor for new buildings give the one sent
     assert.ok(html.includes(NONE), html);
     assert.ok(!html.includes("about ."), html);
   }
+});
+
+// ---- two things that no test held ----
+// BH-057, BH-059
+test("on a runtime the page started, a figure that GUTHMANN gave to the model stays in an answer that used the rent check", LIMIT, async (t) => {
+  const before = AssistantMount.answers, answers = Object.assign(Object.create(Answers.prototype), { running: {}, watch() {} });
+  t.after(() => (AssistantMount.answers = before));
+  AssistantMount.answers = answers;
+  connect({ get: () => createState() }); // the samples: one of them stands in Kreuzberg
+  t.after(() => connect(null));
+  const engine = { resolveMcp: client, history: [], runTurn: async () => ({ text: "There are 701 offers. It should be 651 €." }) };
+  await started(t, engine);
+  const held = await engine.resolveMcp(URL_);
+  await held.callTool("berlin_districts", {});
+  const id = invented.districts.find((row) => row.ortsteil_name === "Kreuzberg").ortsteil_id;
+  assert.match(await held.callTool("market_berlin_apartments", marketArgs(id)), /701/);
+  answers.told("kreuzberg", ["The top is 839 €."]);
+  assert.equal((await engine.runTurn("x")).text, "There are 701 offers. The top is 839 €.");
+});
+
+// BH-057
+test("the note about the former east stands for a flat there from 1973 to 1990, and not for one in the west", LIMIT, () => {
+  const [east] = MIETSPIEGEL.footnotes.filter((note) => note.part === "Ost");
+  const notesOf = (part) => rentWords({ rent: 700, size: 60, got: { built: { value: 1980 } }, city: { place: { value: { wohnlage: "mittel", part } } } }).notes;
+  assert.ok(notesOf("Ost").includes(east.says));
+  assert.ok(!notesOf("West").includes(east.says));
+  // The only other note of a part: there is none, so the east's flat has nothing of the west to lack.
+  assert.deepEqual(MIETSPIEGEL.footnotes.filter((note) => note.part === "West"), []);
 });
