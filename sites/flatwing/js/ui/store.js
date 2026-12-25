@@ -667,11 +667,12 @@ export const goesLast = (flat) => flat.company?.knows === false && Boolean(check
 /** A red warning (D-017): the flat is never first, never praised and never one to go and see. */
 export const hardSign = (flat) => checkFlat(flat)?.level === "hard";
 
-/** Ruled out comes last. Before that: flats without a hard sign, with one, then those their company does not know (D-017). */
+/** Flats without a hard sign, then with one (D-017), then those a wish rules out, and last those their company does not know. */
 export function ranking(state) {
   const flats = listed(state);
-  const group = new Map(flats.map((f) => [f.id, goesLast(f) ? 2 : hardSign(f) ? 1 : 0]));
-  return rank(flats, state.wants).sort((a, b) => a.out - b.out || group.get(a.id) - group.get(b.id));
+  const byId = new Map(flats.map((f) => [f.id, f]));
+  const group = (r) => (goesLast(byId.get(r.id)) ? 3 : r.out ? 2 : hardSign(byId.get(r.id)) ? 1 : 0);
+  return rank(flats, state.wants).sort((a, b) => group(a) - group(b));
 }
 
 /**

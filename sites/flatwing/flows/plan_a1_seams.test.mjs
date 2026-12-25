@@ -2,8 +2,9 @@
 // order of the ranking with "Last place.", and what an agent is told about that order.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkFlat, confirm, createState, open, siteSaid } from "../js/ui/store.js";
-import { flatView } from "../js/ui/views/flat.js";
+import { addText, checkFlat, confirm, createState, open, ranking } from "../js/ui/store.js";
+import { allView } from "../js/ui/views/all.js";
+import { flatView, tabs } from "../js/ui/views/flat.js";
 
 const LIMIT = { timeout: 5_000 };
 const DAY = "2026-12-25";
@@ -62,4 +63,33 @@ test("a red floor keeps its headline, and a question the visitor said yes to cou
   const asked = change(createState(), "marzahn", () => ({ text: "Wohnung. Provision: 2 Monatsmieten." }));
   const [question] = checkFlat(flatOf(asked, "marzahn")).ask;
   assert.equal(headline(confirm(asked, "marzahn", question.id), "marzahn"), "A commission is asked. Ask who it is for before you pay anything.");
+});
+
+const unknown = RED.company_unknown;
+// Three flats and an added one: Kreuzberg has no warning, Karlshorst is red, Marzahn's company does not know it, and
+// the added flat is ruled out by a wish that must hold.
+function fourGroups(notOurs = ["marzahn"]) {
+  let state = addText(createState(), "Turmstraße 21, 10559 Berlin");
+  const added = state.flats.at(-1).id;
+  state = { ...state, flats: state.flats.map((f) => ({ ...f, aside: false })) };
+  state = change(state, added, (f) => ({ facts: { ...f.facts, genuine: { value: false } } }));
+  for (const id of notOurs) state = change(state, id, () => unknown);
+  return { state, added };
+}
+/** The names of the flats whose row in "Ask all" says it is in the last place. */
+const saidLast = (state) => [...allView({ ...state, all: { fact: "side", fixed: true, cards: [], notes: [], sending: null } }).matchAll(/data-flat="([^"]+)"[\s\S]*?<\/section>/g)]
+  .filter(([lane]) => lane.includes("Last place.")).map(([, id]) => id);
+
+// BH-034
+test("a flat its company does not know stands last, after the flats a wish rules out and the red ones", LIMIT, () => {
+  const { state, added } = fourGroups();
+  assert.deepEqual(ranking(state).map((r) => r.id), ["kreuzberg", "karlshorst", added, "marzahn"]);
+  assert.deepEqual([...tabs(state).matchAll(/<i>(.*?)<\/i>/g)].map(([, no]) => no), ["1", "-", "-", "-"]);
+});
+
+test("Last place. is said only of the flat that is last, also where two companies do not know their flat", LIMIT, () => {
+  for (const notOurs of [["marzahn"], ["marzahn", "kreuzberg"]]) {
+    const { state } = fourGroups(notOurs);
+    assert.deepEqual(saidLast(state), [ranking(state).at(-1).id], String(notOurs));
+  }
 });

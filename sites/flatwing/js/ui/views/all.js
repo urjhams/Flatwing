@@ -3,7 +3,7 @@
 // flat. The behaviour is in ../../../flows/ask_all.test.mjs and ../../../flows/weak1_ask_all.test.mjs.
 import { write_message } from "../../message.js";
 import { PLAIN } from "../../fit_words.js";
-import { addressOnly, goesLast, listed, messageNumber } from "../store.js";
+import { addressOnly, goesLast, listed, messageNumber, ranking } from "../store.js";
 import { day, esc, WINGS } from "./html.js";
 import { icon } from "./icons.js";
 import { QUESTIONS } from "./owner.js";
@@ -83,7 +83,7 @@ function lane(state, flat) {
   const air = flown?.to[flat.id] || messaged ? flight(flown, listed(state), flat, !to) : { classes: "", style: "" };
   const open = (rest) => `<section class="lane${unknown ? " no" : ""}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
   const line = (text, refs = []) => `<div class="src said" style="grid-column:1/-1">${unbroken(text, refs)}</div>`;
-  const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) ? " Last place." : ""}</p>` : "";
+  const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) && ranking(state).at(-1).id === flat.id ? " Last place." : ""}</p>` : "";
   const answer = got ? `${line([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? line(got.note) : ""}${gone}` : "";
   // An answered flat's row is the answer itself, with its source. While its bird flies, the way stays above it.
   // A flat that was answered before the press has no bird: no way, no door and nothing that flies.
