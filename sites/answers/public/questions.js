@@ -58,10 +58,10 @@ export function saidOf(key, value) {
 
 // The consent is the heading at the switch and the full sentences behind "What is stored". The short lines under the
 // heading only sum them up. Change this whenever the words a person agrees to change.
-export const CONSENT_VERSION = '2026-12-25';
+export const CONSENT_VERSION = '2026-12-25-2';
 
 // "Try it as the owner": a trial card is only for Flatwing's three sample flats and ends after one day.
 // It has its own consent text, and that text's version marks the card as a trial. Keep the "trial-" in front.
-export const TRIAL_CONSENT_VERSION = 'trial-2026-12-25-2';
+export const TRIAL_CONSENT_VERSION = 'trial-2026-12-25-3';
 export const TRIAL_FLATS = { 'WS-101': 'Kreuzberg', 'WS-102': 'Karlshorst', 'WS-103': 'Marzahn' };
 export const isTrial = (version) => version.startsWith('trial-');

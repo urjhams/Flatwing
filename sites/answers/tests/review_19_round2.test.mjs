@@ -177,8 +177,8 @@ test('the consent of the trial form says the same for its one day, in English an
 // BH-027
 // BH-070
 test('the changed consent texts have new versions, and a card made under the old ones keeps its version', LIMIT, async () => {
-  assert.equal(CONSENT_VERSION, '2026-12-25');
-  assert.equal(TRIAL_CONSENT_VERSION, 'trial-2026-12-25-2');
+  assert.equal(CONSENT_VERSION, '2026-12-25-2'); // the words at the switch changed again in fix round 3
+  assert.equal(TRIAL_CONSENT_VERSION, 'trial-2026-12-25-3');
   for (const [listing, old] of [[LISTING, '2026-12-23'], ['WS-103', 'trial-2026-12-25']]) {
     const store = d1();
     const send = (consent_version) => onRequest({ request: new Request(ORIGIN + '/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' },
