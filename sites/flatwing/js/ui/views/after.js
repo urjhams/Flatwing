@@ -45,3 +45,16 @@ export function registerPanel({ after }) {
 <button class="big" data-action="register-send">Send it</button><button class="big q" data-action="register-decline">Do not send</button>`;
   return `<div class="pan">${now}</div>`;
 }
+
+// Where the row stands: at the end of a flat's questions (views/flat.js), and before the last lines of All flats (views/list.js).
+const PLACES = ['<button class="lnk" data-action="remove"', '<details class="samples">'];
+/**
+ * The way to the guide for every flat from the start: a quiet row that opens the two choices, in the HTML of a screen. A screen
+ * that shows the choices already has no second one. On a flat the card and the answer stand under the row, where they were asked for.
+ */
+export function withGuide(html, state) {
+  const place = html.includes('data-action="register"') ? undefined : PLACES.find((one) => html.includes(one));
+  if (!place) return html;
+  const row = `<details class="guide"><summary><span>After you have chosen: what you need to register at this address.</span> <small>Asks the ${GUIDE}, a site by another team.</small></summary>${registerForm(state)}</details>${state.after?.at === state.at ? registerPanel(state) : ""}`;
+  return html.replace(place, () => row + place);
+}
