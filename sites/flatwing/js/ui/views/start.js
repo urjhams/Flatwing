@@ -59,6 +59,9 @@ export function trialForm() {
 /** The way there. The directory is read at the press (dom.js), so that opening the page asks nobody. */
 const TRIAL = `<button class="trial" data-action="trial"><b>Try it as the owner</b><small>Answer for a sample flat as its owner would, then ask Flatwing and see your answer arrive. <span>One minute.</span></small></button>`;
 
+/** The page plays itself (../tour.js). It shares a row with the AI key's line, so that nothing above it moves. */
+const TOUR = `<button class="show" data-action="tour">${icon("play")}Show me in 30 seconds</button>`;
+
 export function startView(state) {
   const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)} cold</small><em>Sample</em></button>`).join("");
   // The flats the visitor added or changed are still there after coming back here.
@@ -71,8 +74,8 @@ export function startView(state) {
 <h1>One of these windows is yours.</h1><p>Show me a flat. I'll fly over and tell you what the listing leaves out.</p>
 ${START_BOX}
 ${status(state)}<p class="enough" id="enough">${ENOUGH}</p>
-<details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
+<div class="ways">${TOUR}<details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
-<p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p></details>
+<p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p></details></div>
 <div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${TRIAL}${yours}</div>`;
 }
