@@ -3,12 +3,14 @@
 // No browser, no network, no model: the company is a stand-in.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerActions } from "../agents/site-actions.js";
 import { approve, connect, page } from "../agents/page_link.js";
 import { partners } from "../js/ui/partners.js";
 import { openPage as openRealPage } from "../tests/conversations/harness.mjs";
 import { addText, checkFlat, createState, found, hardSign, open, ranking, removeFlat, routeOf, undo } from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
+import { startView } from "../js/ui/views/start.js";
 
 const LIMIT = { timeout: 5_000 };
 const DAY = "2026-12-22";
@@ -203,4 +205,22 @@ test("with only red and ruled-out flats left, no notice calls a red flat first",
   document.getElementById("isle").textContent = "";
   running.update(removeFlat(running.get(), top.id));
   assert.doesNotMatch(document.getElementById("isle").textContent, /first choice/);
+});
+
+// ---- 6. the start for a returning visitor ----
+// BH-022
+test("the start's headline rests where it does on a first visit: Your flats and Start over take their room below", LIMIT, () => {
+  const added = addText(createState(), "Oranienstraße 25, 10999 Berlin");
+  const back = startView({ ...added, at: null, waiting: null });
+  const block = /<div class="yours">([\s\S]*?)<\/div><\/div>$/.exec(back);
+  assert.ok(block, "the block is the last thing of the start, on its own");
+  for (const words of ['data-action="list">Your flats', 'data-action="restart">Start over', "Start over forgets"]) assert.ok(block[1].includes(words), words);
+  const first = startView(createState());
+  assert.doesNotMatch(first, /class="yours"/);
+  assert.equal(back.replace(block[0], "</div>"), first.replace(/$/, ""), "all above the block is the first visit's");
+  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+  const round = css.slice(css.indexOf("/* review 17 round 3 */"));
+  // Out of the flow, under the last thing of a first visit: it moves nothing above it, and the start scrolls to it.
+  assert.match(round, /\.tries\{position:relative\}/);
+  assert.match(round, /\.tries \.yours\{position:absolute;top:100%;left:0;right:0;/);
 });
