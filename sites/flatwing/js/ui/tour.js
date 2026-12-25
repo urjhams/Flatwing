@@ -8,7 +8,7 @@ import { createBar } from "./views/tour.js";
 
 /** ms that a scene waits for the picture at most: a slow machine still sees the whole tour, on the flat map. */
 export const WAIT = 8000;
-const LOOK = 2000, STEP = 100, SAME_TAP = 700; // ms to look at a picture that came late; between two looks; from a finger to its click
+const LOOK = 1500, STEP = 100, SAME_TAP = 700; // ms to look at a picture that came late; between two looks; from a finger to its click
 const FIRST = 900_000; // the number of the tour's flat, far from any of the visitor's: the 3D keeps houses by it
 const RECORDED = "demo company, recorded"; // what stands at its answer in place of "from the company's own site"
 
@@ -27,23 +27,23 @@ const flatOf = (state) => state.flats.find((f) => f.id === state.at);
 const fake = (state) => state.flats.find((f) => f.id === "karlshorst");
 /**
  * key, says(record): its one caption. acts: what the page does, one after the other: go(page, record), there(state): the
- * page has done it, hold: ms to read it.
+ * page has done it, then(page): once it has, hold: ms to read it.
  */
 export const SCENES = [
   { key: "address", says: (record) => `${street(record.address)}, a real address. Recorded city data of ${longDay(record.recorded)}.`,
     acts: [{ go: (page, { address }) => page.type(street(address)), there: (state) => flatOf(state)?.address && flatOf(state).asking === false, hold: 4500 }] },
-  { key: "night", says: nightSays, acts: [{ go: (page) => page.tap("panel", "night"), there: (state) => state.panel === "night", hold: 4500 }] },
+  { key: "night", says: nightSays, acts: [{ go: (page) => page.tap("panel", "night"), there: (state) => state.panel === "night", hold: 4000 }] },
   { key: "rent", says: () => `A rent example: ${EXAMPLE.size} m² for ${EXAMPLE.rent} € cold. A reason to ask, never legal advice or a verdict.`,
-    acts: [{ go: (page, { address }) => { page.type(listing(address)); page.tap("panel", "rent"); }, there: (state) => state.panel === "rent" && flatOf(state)?.rent === EXAMPLE.rent, hold: 5000 }] },
+    acts: [{ go: (page, { address }) => { page.type(listing(address)); page.tap("panel", "rent"); }, there: (state) => state.panel === "rent" && flatOf(state)?.rent === EXAMPLE.rent, hold: 4500 }] },
   { key: "offer", says: () => "An invented fake offer: the listing says floor 5, the city counts 3 floors.",
     acts: [{ go: (page) => { page.tap("open", "karlshorst"); page.tap("offer"); }, there: (state) => state.at === "karlshorst" && state.panel === "offer", hold: 4500 }] },
   { key: "ask", says: () => 'The tour presses "Send it" for you. Nothing leaves this device: the demo company\'s answer is recorded.',
     acts: [
-      { go: (page) => page.tap("ask", "genuine"), there: (state) => state.panel === "ask" && Boolean(state.card?.consent), hold: 4000 },
+      { go: (page) => page.tap("ask", "genuine"), there: (state) => state.panel === "ask" && Boolean(state.card?.consent), then: (page) => page.reveal('[data-action="send"]', { block: "end" }), hold: 3500 },
       { go: (page) => page.tap("send"), there: (state) => fake(state)?.company?.knows === false && !state.card.sending, hold: 2500 },
     ] },
-  { key: "ranking", says: () => "Not theirs, so this flat is last. The list says why.",
-    acts: [{ go: (page) => { page.tap("list"); page.reveal(".flats", { block: "center" }); }, there: (state) => state.at === "list", hold: 4500 }] },
+  { key: "ranking", says: () => 'The demo company says "not ours", so this flat is last. The list says why.',
+    acts: [{ go: (page) => { page.tap("list"); page.reveal(".flats", { block: "end" }); }, there: (state) => state.at === "list", hold: 4000 }] },
 ];
 const END = "That was the product. Type your own address.";
 const LEFT = "Your flats are as you left them.";
@@ -96,6 +96,7 @@ export function createTour(page) {
         act.go(page, record);
         const gone = await came(act, mine);
         if (mine !== run) return;
+        act.then?.(page);
         await wait(Math.max(act.hold - gone, LOOK));
         if (mine !== run) return;
       }
