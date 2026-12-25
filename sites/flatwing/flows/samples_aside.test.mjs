@@ -2,6 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { askAll } from "../js/ask_all.js";
+import { connect } from "../agents/page_link.js";
+import { registerActions } from "../agents/site-actions.js";
 import { addText, answer, createState, found, learned, listed, open, openQuestions, partnerSaid, ranking, removeFlat, startOver, undo, onAll } from "../js/ui/store.js";
 import { flatView, tabs } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
@@ -145,4 +147,35 @@ test("under the first flat card the registration step stays, once an owner has a
   const state = list(registered);
   assert.match(note(state), /first flat/);
   assert.match(listView(state), /Moving in\?/);
+});
+
+function actions(state) {
+  const running = { state, get: () => running.state, update: (next) => (running.state = next) };
+  connect(running);
+  const made = new Map();
+  registerActions({ register: (a) => made.set(a.name, a) });
+  return (name, args) => made.get(name).execute(args);
+}
+
+test("an agent reads and asks all of the listed flats only", async (t) => {
+  t.after(() => connect(null));
+  const run = actions(address());
+  const read = await run("get_comparison");
+  assert.deepEqual(read.ranking.map((r) => r.id), ["added-1"]);
+  assert.ok(read.questions.every((q) => q.flat === "added-1"));
+  assert.deepEqual((await run("ask_all", { fact: "pets" })).messages.map((m) => m.flat), ["added-1"]);
+});
+
+test("an agent that names a sample reaches it with its number, and showing it brings the samples back", async (t) => {
+  t.after(() => connect(null));
+  const run = actions(address());
+  assert.match((await run("write_message", { flat: "kreuzberg", question: "pets" })).german, /WS-101/);
+  assert.equal((await run("show_on_map", { flat: "kreuzberg", property: "night" })).ok, true);
+  assert.equal((await run("get_comparison")).ranking.length, 4);
+});
+
+test("when nothing is open about his one flat, the card sends him to see it, without talk of first place", () => {
+  const state = list(answer(addText(createState(), LISTING), "added-1", { genuine: "yes" }, "test"));
+  assert.match(note(state), /^Go and see it: Leipziger Straße 47 What to check there:/);
+  assert.doesNotMatch(note(state), /first place/);
 });

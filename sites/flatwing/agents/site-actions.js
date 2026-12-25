@@ -7,7 +7,7 @@ import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
-import { addText, checkFlat, goesLast, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { addText, checkFlat, goesLast, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { ADDRESS_FACTS } from "./address_facts.js";
 import { page } from "./page_link.js";
 
@@ -18,7 +18,11 @@ const FACTS = ["genuine", "side", "pets", "heating", "floor", "viewings"];
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const NO_FLAT = "There is no such flat on the page. Read the flats with get_comparison.";
 const NO_FACT = `This page can ask about: ${FACTS.join(", ")}.`;
-const flatOf = (id) => page.get().flats.find((f) => f.id === id);
+// An agent that names a flat reaches it, also a sample that left the list: with its number, as when it is opened.
+const flatOf = (id) => {
+  const flat = page.get().flats.find((f) => f.id === id);
+  return flat?.aside ? { ...flat, ref: flat.aside.ref } : flat;
+};
 const messageFor = (flat, question) => write_message({ ref: messageNumber(flat) }, question);
 
 // The version changes whenever the page's state does.
@@ -145,7 +149,7 @@ async function ask(flats, fact, show) {
 }
 
 const askOwner = ({ flat, fact }) => (!flatOf(flat) ? no(NO_FLAT) : !FACTS.includes(fact) ? no(NO_FACT) : ask([flatOf(flat)], fact, page.askOne && (() => page.askOne(flat, fact))));
-const askEvery = ({ fact }) => (FACTS.includes(fact) ? ask(page.get().flats, fact, page.askEvery && (() => page.askEvery(fact))) : no(NO_FACT));
+const askEvery = ({ fact }) => (FACTS.includes(fact) ? ask(listed(page.get()), fact, page.askEvery && (() => page.askEvery(fact))) : no(NO_FACT));
 
 function checkListingOf({ flat }) {
   const target = flatOf(flat);
