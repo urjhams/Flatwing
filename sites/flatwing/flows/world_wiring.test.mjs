@@ -125,4 +125,6 @@ test("in the running page the 3D and the floor plan are connected to the buttons
   noiseMap();
   await until(() => flat("added-1").facts.night_db, "the noise figure that arrives later reaches the ranking");
   assert.equal(flat("added-1").facts.night_db.value, 62);
+  // The page still redraws with each city figure that comes in. The stand-in document stays until the last one is in.
+  await until(() => flat("added-1").asking === false, "the page has every city figure");
 });
