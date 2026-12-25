@@ -1460,6 +1460,7 @@ const keeping = createKeeping({
   },
 });
 globalThis.addEventListener?.("storage", (event) => keeping.elsewhere(event));
+globalThis.addEventListener?.("pageshow", () => keeping.shown());
 function clicked(event) {
   const button = event.target.closest("[data-action]");
   if (!button || AI.some((id) => button.closest?.(`#${id}`)?.id === id)) return; // as fromAssistant(), for presses

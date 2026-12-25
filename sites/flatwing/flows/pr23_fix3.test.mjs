@@ -4,8 +4,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DEVICE, FORGET } from "../js/keep.js";
 import { putTo } from "../js/ui/remember.js";
 import { setWeight, startOver, undo } from "../js/ui/store.js";
+import { GONE } from "../js/ui/views/keep.js";
 import { browser, device, ENTRY, LIMIT, soon, today, visit } from "./remembered_page.mjs";
 
 const KARL = "Karl-Marx-Allee 90", LEIPZIGER = "Leipziger Straße 47";
@@ -105,4 +107,86 @@ test("Forget everything after Start over is for good: no Undo is left", LIMIT, a
   await soon();
   assert.deepEqual([page.own().length, page.state().history, page.kept().includes(KARL)], [0, [], false]);
   assert.doesNotMatch(page.start(), /data-action="undo"/);
+});
+
+// ---- a tab that missed "Forget everything" ----
+/** A second tab that the browser had frozen: the other one forgets, and no event reaches it. */
+async function frozen(t, { yes = true } = {}) {
+  const it = browser(t), a = it.open(), b = it.open();
+  for (const tab of [a, b]) tab.session.set("nsweb-byok-tab-key", "otk-SECRET");
+  b.add(KARL);
+  if (yes) b.press("keep-yes");
+  await it.deliver();
+  a.press("keep-forget-yes");
+  await soon();
+  return { it, a, b };
+}
+const left = (it, tab) => [tab.names(), tab.wiped, it.entry(), [...tab.session.values()].some((v) => v.includes(KARL) || v.includes("SECRET"))];
+
+// BH-064
+for (const [name, yes] of [["with the yes", true], ["without the yes", false]]) {
+  test(`a tab ${name} that missed "Forget everything" writes nothing back when it saves: it wipes itself and says so`, LIMIT, async (t) => {
+    const { it, b } = await frozen(t, { yes });
+    b.add(LEIPZIGER);
+    assert.equal(it.device.has(DEVICE), false, "nothing is written, not even for a moment");
+    await soon();
+    assert.deepEqual(left(it, b), [[], [GONE], null, false]);
+  });
+}
+
+test("the time of the forgetting is all that stays on the device, and it says nothing about the visitor", LIMIT, async (t) => {
+  const before = Date.now(), { it } = await frozen(t);
+  assert.deepEqual([...it.device.keys()], [FORGET]);
+  assert.match(it.device.get(FORGET), /^\d+$/);
+  assert.ok(Number(it.device.get(FORGET)) >= before);
+});
+
+test("a late storage event after the tab has wiped itself takes nothing that is new", LIMIT, async (t) => {
+  const { it, b } = await frozen(t);
+  b.add(LEIPZIGER);
+  await soon();
+  b.add(KARL);
+  await it.deliver();
+  assert.deepEqual([b.names(), b.wiped], [[KARL], [GONE]]);
+});
+
+test("a new yes after a forgetting is kept, by the tab that forgot and by the one that missed it", LIMIT, async (t) => {
+  const { it, a, b } = await frozen(t);
+  a.add(LEIPZIGER);
+  a.press("keep-yes");
+  await soon();
+  assert.deepEqual([a.names(), a.wiped, it.entry().remember, it.entry().flats.map((f) => f.name)], [[LEIPZIGER], [GONE], today(), [LEIPZIGER]]);
+  const again = a.reload();
+  assert.deepEqual([again.names(), again.wiped, again.state.keep.since], [[LEIPZIGER], [], today()]);
+  b.add(KARL); // the frozen one wakes: what it held goes, and the new entry stays
+  await soon();
+  assert.deepEqual([b.names(), b.wiped, it.entry().flats.map((f) => f.name)], [[LEIPZIGER], [GONE], [LEIPZIGER]]);
+});
+
+/** Somewhere else "Forget everything" was pressed, and this tab did not hear it. */
+const forgottenElsewhere = (on) => { on.device.clear(); on.device.set(FORGET, String(Date.now())); };
+
+test("a page that comes back from the back/forward cache after a forgetting wipes itself and says so", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.add(KARL);
+  await page.press("keep-yes");
+  page.on.tab.set("nsweb-byok-tab-key", "otk-SECRET");
+  const show = async () => { for (const listener of page.heard.pageshow ?? []) listener({ persisted: true }); await soon(); };
+  await show();
+  assert.equal(page.own().length, 1, "nothing was forgotten, so nothing changes");
+  forgottenElsewhere(page.on);
+  await show();
+  assert.deepEqual([page.own().length, page.state().at, page.state().notice, page.on.tab.has("nsweb-byok-tab-key"), page.kept().includes(KARL)], [0, null, GONE, false, false]);
+});
+
+test("a tab loaded again after a forgetting it missed starts clean and says so, and only that once", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.add(KARL);
+  page.on.tab.set("nsweb-byok-tab-key", "otk-SECRET");
+  forgottenElsewhere(page.on);
+  const back = await page.reload();
+  assert.deepEqual([back.own().length, back.state().notice, back.on.tab.has("nsweb-byok-tab-key"), back.kept().includes(KARL)], [0, GONE, false, false]);
+  await back.add(LEIPZIGER);
+  const third = await back.reload();
+  assert.deepEqual([third.own().map((f) => f.name), third.state().notice], [[LEIPZIGER], null]);
 });

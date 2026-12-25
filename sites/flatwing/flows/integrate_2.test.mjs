@@ -337,7 +337,8 @@ test("Forget everything also clears the asking rents and GUTHMANN's list of dist
   await ask();
   assert.ok(Object.values(page.state().rents)[0].rents);
   await forget();
-  assert.deepEqual([page.state().rents, page.kept()], [undefined, ""]);
+  assert.equal(page.state().rents, undefined);
+  assert.match(page.kept(), /^(\d{13}(\n\d{13})*)?$/, "only the time of the forgetting");
   hold = [];
   await page.add(LISTING);
   await ask();
@@ -345,7 +346,8 @@ test("Forget everything also clears the asking rents and GUTHMANN's list of dist
   await forget();
   hold.forEach((answer) => answer());
   await soon();
-  assert.deepEqual([page.state().rents, page.kept()], [undefined, ""], "an answer on its way is dropped");
+  assert.equal(page.state().rents, undefined, "an answer on its way is dropped");
+  assert.match(page.kept(), /^(\d{13}(\n\d{13})*)?$/);
 });
 
 test("the rent desk forgets the list it was given to keep", LIMIT, () => {

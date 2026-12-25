@@ -617,7 +617,7 @@ test("Forget everything is there from the start, asks once, and takes the flats,
   await back.press("keep-forget-yes");
   await until(() => back.state().at === null, "the start screen");
   assert.ok(back.shown().includes("Everything this page kept on this device is gone."), back.shown());
-  assert.deepEqual([[...back.on.tab], [...back.on.device]], [[["another-site", "stays"]], [["another-key", "stays"]]]);
+  assert.deepEqual([[...back.on.tab].map(([k]) => k), [...back.on.device].map(([k]) => k)], [["another-site", "flatwing-forget-seen"], ["another-key", FORGET]], "of this site only the time of the forgetting stays");
   assert.equal(back.on.caches.rooms.size, 0);
   assert.deepEqual([back.own().length, back.state().keep.since], [0, null]);
   const third = await back.reload();
@@ -638,7 +638,8 @@ test("an answer on its way when everything is forgotten is dropped, and the hous
   await until(() => back.state().at === null, "the start screen");
   release([{ ref: "WS-201", known: true, pets: "yes" }]);
   await soon();
-  assert.deepEqual([back.own().length, back.state().check, back.kept(), back.on.caches.rooms.size], [0, undefined, "", 0]);
+  assert.deepEqual([back.own().length, back.state().check, back.on.caches.rooms.size], [0, undefined, 0]);
+  assert.match(back.kept(), /^(\d{13}(\n\d{13})*)?$/, "only the time of the forgetting");
 });
 
 test("a browser that does not let the houses go is not said to have forgotten them", LIMIT, async (t) => {
@@ -706,7 +707,7 @@ for (const [name, storage] of Object.entries({
     await page.press("keep-forget");
     await page.press("keep-forget-yes");
     await until(() => page.own().length === 0, "forgotten");
-    assert.equal(page.kept(), "");
+    assert.match(page.kept(), /^(\d{13}(\n\d{13})*)?$/, "only the time of the forgetting");
     assert.equal((await visit(t, page.on, { storage })).own().length, 0);
   });
 }

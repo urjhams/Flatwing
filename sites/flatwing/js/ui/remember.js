@@ -267,6 +267,10 @@ export function createKeeping(page) {
   let gone = []; // the marks of the removed flats in it
   let shared = createState().wants; // the wishes in it
   const marks = new Map(), without = new Set(); // without: the flats whose figures had no room, each said once
+  let forgot = null; // the time of the last "Forget everything" that this tab knows of (../keep.js)
+  let wiping = false; // this tab missed one and is about to empty itself: until then nothing is written
+  const knows = (at) => keep.noteForgotten((forgot = at));
+  const missed = () => { const at = keep.forgottenAt(); return at !== null && at !== forgot; };
   const partsOf = ({ flats, wants, at, plans, put, next, keep: how }) => [flats, wants, at, plans, put, next, how.since, how.later];
   /** Marks the flats that came out of an entry, as they stand on the page now. */
   const markAll = (state, entry) => { for (const { id, born, changed } of entry.flats) { const flat = state.flats.find((f) => f.id === id); if (flat) marks.set(id, { born, changed, flat, plan: state.plans?.[id], here: true }); } };
@@ -276,12 +280,14 @@ export function createKeeping(page) {
 
   /** Before the first picture: the state with what an earlier visit kept. */
   function start(state) {
+    const old = keep.clearForgotten();
+    forgot = keep.forgottenAt();
     const { can, entry, tab } = keep.load();
     if (entry) last = []; // something is kept: with nothing left to keep it is taken away
     const own = { can, since: entry?.remember ?? null, later: entry?.later ?? false };
-    if (!entry) return { ...state, keep: own };
+    if (!entry) return { ...state, keep: own, ...(old && { notice: GONE }) };
     const first = tab ?? entry; // flats of this tab from before the yes in another one join the device's
-    let next = { ...restored(state, first), keep: own };
+    let next = { ...restored(state, first), keep: own, ...(old && { notice: GONE }) };
     markAll(next, first);
     if (tab) next = joined(next, entry, marks, NOTHING, shared);
     if (entry.remember) {
@@ -295,6 +301,9 @@ export function createKeeping(page) {
   function save(state) {
     const { keep: how, flats, at } = state;
     if (!how) return state;
+    // Emptied a moment later: the change that is being drawn would otherwise be put back over the emptied page.
+    if (!wiping && missed()) { wiping = true; queueMicrotask(forgotten); }
+    if (wiping) return state;
     const own = flats.some((f) => !f.sample && f.id !== state.waiting);
     if (!how.can) {
       // Said once: on the screen where the first flat of his own opened, until he leaves it.
@@ -357,7 +366,9 @@ export function createKeeping(page) {
   async function forgotten() {
     const houses = page.houses(); // begun first, so that no answer that is on its way is kept after it
     keep.clear(undefined, ["sessionStorage"]);
+    knows(keep.forgottenAt());
     afresh();
+    wiping = false;
     page.wipe(GONE);
     if (!(await houses) && page.get().notice === GONE) page.update({ ...page.get(), notice: NOT_GONE });
   }
@@ -457,6 +468,7 @@ export function createKeeping(page) {
   async function forget() {
     const gone = await page.houses(); // first, so that no answer that is on its way is kept after it
     keep.forgetAll();
+    knows(keep.forgottenAt());
     afresh();
     page.wipe(gone ? GONE : NOT_GONE);
   }
@@ -474,11 +486,17 @@ export function createKeeping(page) {
   };
   return {
     start, save,
+    /** The page is shown, also again out of the back/forward cache, where no storage event reached it. */
+    shown: () => (!wiping && missed() ? forgotten() : undefined),
     /** A press on one of the buttons of views/keep.js. False for any other. */
     press: (action, id) => Object.hasOwn(does, action) && (does[action](id), true),
     /** Another tab of this page, or the browser, changed the storage. key null: all of it was emptied. */
     elsewhere({ key, newValue }) {
-      if (key === keep.FORGET) return newValue ? forgotten() : undefined;
+      // Any event can be the first that shows the forgetting. One that comes after this tab has emptied itself for that
+      // time is left alone: what is there now is newer.
+      const signal = key === keep.FORGET && newValue && newValue !== forgot;
+      if (!wiping && (signal || missed())) return forgotten();
+      if (key === keep.FORGET) return;
       if ((key !== null && key !== keep.DEVICE) || !page.get().keep?.can) return;
       // What stands there now counts: an event can come after this tab has written something newer.
       let text;
