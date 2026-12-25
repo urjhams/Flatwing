@@ -181,9 +181,9 @@ export function start({ document, location, fetch, copy = toClipboard }) {
           <p lang="en"><b>Trial. Gone in one day.</b></p>
           <p class="en" lang="de">Probe. Nach einem Tag weg.</p>
           <a class="big" href="${flatwingAddress(location.hostname)}#card=${code}">${both('Back to Flatwing and ask', 'Zurück zu Flatwing und fragen')}</a>
-          ${share}
           ${lines('<b>Your private address to change or delete it sooner.</b> It is shown only now.', 'Ihre private Adresse, um sie früher zu ändern oder zu löschen. Sie wird nur jetzt angezeigt.')}
-          ${address}`);
+          ${address}
+          ${share}`);
         return;
       }
       show(`
@@ -191,9 +191,9 @@ export function start({ document, location, fetch, copy = toClipboard }) {
         <h2>Schreiben Sie diesen Code in den Chat, wenn jemand fragt:</h2>
         <p class="code">${code}</p>
         <p class="en" lang="en">Write this code in the chat to people who ask.</p>
-        ${share}
         <p><b>Ihre private Adresse zum Ändern und Löschen.</b> Sie wird nur jetzt angezeigt, speichern Sie sie.</p>
-        ${address}`);
+        ${address}
+        ${share}`);
     });
   });
 
