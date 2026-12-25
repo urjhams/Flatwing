@@ -155,3 +155,38 @@ test("the panel shows a message only while its own question runs, and none for a
   answers.paint();
   assert.equal(shown().textContent, "Kreuzberg.");
 });
+
+// ---- 3. a question for flats with and without a company ----
+/** The real page with a stand-in company that knows WS-101 only, or stays away; the visitor presses "Send it". */
+async function asked(t, name, args) {
+  const opened = await openPage();
+  t.after(() => opened.close());
+  t.mock.method(partners, "ask", async ({ refs }) => refs.map((ref) => ({ ref, known: true, ...(ref === "WS-101" && { pets: "one cat is fine" }), as_of: DAY })));
+  t.mock.method(AssistantMount, "openDialog", (content, resolve) => resolve(true));
+  const here = new Map();
+  opened.registerActions({ register: (a) => here.set(a.name, a) });
+  const wrote = [];
+  opened.running.wrote = (messages) => wrote.push(...messages);
+  assert.equal(await AssistantMount.review([{ action: name, origin: new URL(document.URL).origin, effect: "irreversible", arguments: args }]), true);
+  return { out: await here.get(name).execute(args), wrote };
+}
+
+// BH-009, BH-010
+test("ask_all names who was asked and for whom a message is ready, with its text", LIMIT, async (t) => {
+  const { out, wrote } = await asked(t, "ask_all", { fact: "pets" });
+  assert.deepEqual(out.asked, [{ company: "Lindenhof Homes", flats: ["Kreuzberg", "Karlshorst"], question: "Flats WS-101, WS-102: Are pets allowed?" }]);
+  assert.deepEqual(out.answers.map((a) => a.name), ["Kreuzberg"]);
+  assert.equal(out.message_ready, "A German message is ready for Karlshorst, Marzahn. The visitor sends it.");
+  assert.deepEqual(out.messages.map((m) => [m.flat, m.name, m.german.match(/WS-\d+/)[0]]), [["karlshorst", "Karlshorst", "WS-102"], ["marzahn", "Marzahn", "WS-103"]]);
+  assert.equal(out.messages[1].german, GERMAN);
+  assert.deepEqual(wrote, out.messages, "the page gets the same messages for the answer panel");
+});
+
+test("ask_owner for a flat without a company says that nobody was asked and gives its message", LIMIT, async (t) => {
+  const { out, wrote } = await asked(t, "ask_owner", { flat: "marzahn", fact: "pets" });
+  assert.match(out.sent, /^Nothing was sent/);
+  assert.deepEqual(out.asked, []);
+  assert.equal(out.message_ready, "A German message is ready for Marzahn. The visitor sends it.");
+  assert.deepEqual(out.messages.map((m) => m.german), [GERMAN]);
+  assert.deepEqual(wrote, out.messages);
+});

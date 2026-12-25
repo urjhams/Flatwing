@@ -192,7 +192,11 @@ async function ask(fact, id) {
   // D-015: a flat with only an address has no listing and no owner, so it gets no message.
   const bare = flats.filter(addressOnly);
   const why = bare.map((flat) => ` ${flat.name} has only an address: there is no listing and no owner to ask yet.`).join("");
-  const written = (ids) => ids.filter((one) => !addressOnly(flatOf(one))).map((one) => ({ flat: one, ...messageFor(flatOf(one), fact) }));
+  const written = (ids) => {
+    const messages = flats.filter((flat) => ids.includes(flat.id) && !addressOnly(flat)).map((flat) => ({ flat: flat.id, name: flat.name, ...messageFor(flat, fact) }));
+    page.wrote?.(messages);
+    return { ...(messages.length && { message_ready: `A German message is ready for ${messages.map((m) => m.name).join(", ")}. The visitor sends it.` }), messages };
+  };
   if (agreed) {
     const { answers, messages, companies, notes, reached } = await page.send(fact, id, agreed);
     const asked = reached.map(({ domain, sentence }) => `${agreed.find((card) => card.domain === domain).name} was asked: "${sentence}"`);
@@ -200,10 +204,13 @@ async function ask(fact, id) {
     return {
       ok: true,
       sent: `${asked.join(" ") || "Nothing was sent."}${why}`,
+      asked: reached.map(({ domain, refs, sentence }) => ({
+        company: agreed.find((card) => card.domain === domain).name, flats: flats.filter((f) => refs.includes(f.ref)).map((f) => f.name), question: sentence,
+      })),
       answers: answers.map(({ flat, value, by, label, date }) => ({ ...named(flat), value, company: by, label, date })),
       not_theirs: companies.map(({ flat, name, date }) => ({ ...named(flat), company: name, date })),
       notes,
-      messages: written(messages.filter((one) => !companies.some((c) => c.flat === one))),
+      ...written(messages.filter((one) => !companies.some((c) => c.flat === one))),
     };
   }
   await (all ? page.askEvery?.(fact) : page.askOne?.(id, fact));
@@ -212,8 +219,9 @@ async function ask(fact, id) {
   return {
     ok: true,
     sent: `${alone ? "Nothing was sent." : "Nothing was sent to anybody. Where a company can be asked, the page shows a consent card and only the visitor can send it."}${why}`,
+    asked: [],
     answers,
-    messages: written(messages),
+    ...written(messages),
   };
 }
 
