@@ -9,7 +9,10 @@ import { connect } from "../agents/page_link.js";
 import { refusalOf } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { Answers } from "../js/ui/assistant.js";
-import { addText, createState, replied, siteSaid } from "../js/ui/store.js";
+import { addText, answer, createState, found, learned, open, ranking, replied, siteSaid } from "../js/ui/store.js";
+import { flatView } from "../js/ui/views/flat.js";
+import { listView } from "../js/ui/views/list.js";
+import { bySide } from "../tests/noise_sun.mjs";
 
 const LIMIT = { timeout: 20_000 };
 /** No await waits for ever: 5 s of the real clock. */
@@ -159,4 +162,38 @@ test("text in a listing, a reply or a company's answer cannot lead to a message 
     assert.equal(shown.length, 7, name);
     for (const block of shown) assert.doesNotMatch(block.textContent, FORBIDDEN, name);
   }
+});
+
+/* 2. "Quiet nights" where the city has no point on the yard side */
+
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+/** An address with this night figure, open. */
+function put(state, address, value) {
+  const next = addText(state, address + ", 10243 Berlin"), { id } = next.flats.at(-1);
+  const there = found(next, id, [{ id, label: address + ", 10243 Berlin", at: [0, 0], lonLat: [13.4, 52.5], area: "1" }]);
+  return open(learned(there, id, { noise: { value, source: "Sample map", date: "2022" } }, false), id);
+}
+const QUIET = { quiet: 1, sun: 0, commute: 0, cost: 0, bike: 0, late: 0 };
+/** Two addresses: the first with a calculated street and no point on the yard side, the second louder on both. */
+function noYard() {
+  const first = put(createState(), "Oranienstraße 25", { ...bySide(50, 50), yard: null, points: 1 });
+  const both = put(first, "Turmstraße 21", bySide(58, 66));
+  return { state: { ...both, wants: QUIET }, id: first.at, louder: both.at };
+}
+
+// BH-010, D-018
+test("a flat with a calculated street and no point at the back is compared, and stands above a louder flat", LIMIT, () => {
+  const { state, id, louder } = noYard();
+  assert.deepEqual(ranking(state).map((r) => [r.id, r.noNight]), [[id, false], [louder, false]]);
+  assert.match(words(flatView({ ...state, at: id })), /50 dB at night/, "premise: the tile shows the figure");
+  assert.doesNotMatch(listView({ ...state, at: "list" }), /could not be compared/);
+});
+
+// BH-010, D-018
+test("once the bedroom is known to be on the side without a point, the flat is not praised, and the list names that wall", LIMIT, () => {
+  const { state, id, louder } = noYard();
+  const yard = answer(state, id, { side: "yard" });
+  assert.deepEqual(ranking(yard).map((r) => [r.id, r.noNight]), [[louder, false], [id, true]]);
+  assert.match(words(listView({ ...yard, at: "list" })), /Quiet nights could not be compared for Oranienstraße 25: the city has no figure for the bedroom's wall\./);
+  assert.deepEqual(ranking(answer(state, id, { side: "street" })).map((r) => [r.id, r.noNight]), [[id, false], [louder, false]]);
 });

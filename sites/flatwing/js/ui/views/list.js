@@ -141,7 +141,10 @@ const row = (flat, place, out, wants, flats) => {
 function quietNote(state, flatOf) {
   if (!state.wants.quiet) return "";
   const flats = ranking(state).filter((r) => r.noNight && !r.out).map((r) => flatOf(r.id)).filter((f) => !f.sample && f.city?.noise?.value);
-  return flats.length ? `<p class="src compared">Quiet nights could not be compared for ${flats.map((f) => esc(f.name)).join(", ")}: the city has no figure there that counts.</p>` : "";
+  // Where the street is calculated only the bedroom's own wall, on the yard side, has no point.
+  const isYard = (f) => f.city.noise.value.street?.calculated === true;
+  const said = (some, why) => (some.length ? `<p class="src compared">Quiet nights could not be compared for ${some.map((f) => esc(f.name)).join(", ")}: the city has no figure ${why}.</p>` : "");
+  return said(flats.filter((f) => !isYard(f)), "there that counts") + said(flats.filter(isYard), "for the bedroom's wall");
 }
 
 export function listView(state) {
