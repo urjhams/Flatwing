@@ -5,7 +5,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerActions } from "../agents/site-actions.js";
 import { approve, connect, page } from "../agents/page_link.js";
-import { addText, checkFlat, createState, found, hardSign, open, routeOf, undo } from "../js/ui/store.js";
+import { partners } from "../js/ui/partners.js";
+import { openPage as openRealPage } from "../tests/conversations/harness.mjs";
+import { addText, checkFlat, createState, found, hardSign, open, ranking, removeFlat, routeOf, undo } from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
 
 const LIMIT = { timeout: 5_000 };
@@ -160,4 +162,45 @@ test("a sentence about an open flat that holds a card code opens no answer card,
   assert.equal(state.panel, "offer", "no consent card for the listing's code");
   assert.equal(ui.byId("q").value, "");
   assert.match(ui.byId("isle").textContent, /I took this as what the owner of /);
+});
+
+// ---- 5. one question at a time, and no red flat called first ----
+/** A real question to the company on the real page: partners.ask is the stand-in. */
+// BH-014
+test("a third question before the first answer sends nothing more than the first did", LIMIT, async (t) => {
+  const opened = await openRealPage();
+  t.after(() => opened.close());
+  let calls = 0, answer;
+  const held = new Promise((done) => (answer = done));
+  t.mock.method(partners, "ask", async ({ refs }) => {
+    calls++;
+    await held;
+    return refs.map((ref) => ({ ref, known: true, pets: "one cat is fine", as_of: DAY }));
+  });
+  const cards = await opened.running.cards("pets");
+  const first = opened.running.send("pets", undefined, cards);
+  const second = await opened.running.send("pets", undefined, cards);
+  const third = await Promise.race([opened.running.send("pets", undefined, cards), new Promise((done) => setTimeout(done, 500, "sent, and waiting for the company"))]);
+  answer();
+  await first;
+  assert.equal(calls, 1);
+  for (const out of [second, third]) assert.deepEqual(out.notes, ["A question is still on its way. Nothing was sent."]);
+});
+
+// BH-022, D-017
+test("with only red and ruled-out flats left, no notice calls a red flat first", LIMIT, async (t) => {
+  const opened = await openRealPage();
+  t.after(() => opened.close());
+  const { running } = opened;
+  const red = (rent) => `2 Zimmer, Kaltmiete ${rent} €. Bitte überweisen Sie die Kaution vor der Besichtigung per Western Union.`;
+  let state = running.get();
+  for (const { id } of state.flats) state = removeFlat(state, id);
+  state = addText(addText(state, red(700)), red(1900));
+  running.update({ ...open(state, "list"), notice: null, history: [] });
+  const [top, next] = ranking(running.get());
+  assert.ok(running.get().flats.every(hardSign), "premise: both are red");
+  assert.ok(!top.out && !next.out, "premise: neither is ruled out, so only the warning keeps them from being called first");
+  document.getElementById("isle").textContent = "";
+  running.update(removeFlat(running.get(), top.id));
+  assert.doesNotMatch(document.getElementById("isle").textContent, /first choice/);
 });
