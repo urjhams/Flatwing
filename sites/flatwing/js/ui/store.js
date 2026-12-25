@@ -862,12 +862,24 @@ export function undo(state) {
   // The panel of a press that is taken back goes too: its rows would say that no site answered.
   // A newer press has its own panel and cards, which stay.
   const panel = last.press === undefined || state.all?.id !== last.press ? {} : { all: null };
-  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1), ...panel, ...(state.card?.told && { card: { ...state.card, told: false, said: null } }) });
+  // Only "Start over" takes the plans and the waiting questions away, so only its Undo puts them back.
+  const cleared = last.cleared && { plans: { ...last.plans, ...state.plans }, put: [...(last.put ?? []), ...(state.put ?? [])] };
+  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1), ...cleared, ...panel, ...(state.card?.told && { card: { ...state.card, told: false, said: null } }) });
 }
 
-// The counter goes on, so a late answer from the register cannot land on a newer flat.
+// "Start over" clears this comparison in one step that Undo takes back completely. It is not "Forget everything": the yes
+// to remembering stands. The counter goes on, so a late answer from the register cannot land on a newer flat.
 // It also empties what the browser kept of the houses around looked-up addresses. Nothing waits for that.
-export const startOver = (state) => (forget(), { ...createState(), next: state.next, ...(state.keep && { keep: state.keep }) });
+export function startOver(state) {
+  forget();
+  const fresh = { ...createState(), next: state.next, ...(state.keep && { keep: state.keep }) };
+  const { flats, wants, plans, put, history } = state;
+  const own = flats.some((f) => !f.sample);
+  // A second press with nothing new keeps the step of the first one.
+  if (history.at(-1)?.cleared && !own) return { ...fresh, history };
+  const something = own || history.length || put?.length || Object.keys(plans ?? {}).length || Object.entries(fresh.wants).some(([key, weight]) => wants[key] !== weight);
+  return { ...fresh, history: something ? [...history, { flats, wants, plans, put, cleared: true }] : [] };
+}
 
 /**
  * A flat that comes back from the browser's storage (js/keep.js), which holds only the names of its questions, open and

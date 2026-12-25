@@ -68,9 +68,15 @@ export function startView(state) {
   // The flats the visitor added or changed are still there after coming back here.
   const back = state.flats.some((f) => !f.sample && f.id !== state.waiting) ? `<button class="lnk" data-action="list">Your flats</button>` : "";
   // kept: the browser still holds looked-up houses, for example after a reload. talked: there are questions to forget.
-  const again = state.history.length || state.kept || state.talked || Object.keys(state.plans ?? {}).length ? `<button class="lnk" data-action="restart">Start over</button>` : "";
+  const plans = Object.keys(state.plans ?? {}).length;
+  // Right after "Start over" its Undo stands where the button was, until there is something new to clear.
+  const cleared = state.history.at(-1)?.cleared && !back && !state.talked && !plans;
+  const again = cleared ? `<button class="lnk" data-action="undo">Undo</button>`
+    : state.history.length || state.kept || state.talked || plans ? `<button class="lnk" data-action="restart">Start over</button>` : "";
+  const clears = cleared ? `<p class="clears">Cleared: your flats, wishes and answers in this comparison. Undo brings them back until you reload or close the page.</p>`
+    : `${back || state.history.length || plans ? `<p class="clears">It clears your flats, wishes and answers in this comparison; Undo brings them back until you reload or close the page.</p>` : ""}<p class="enough">Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after ${DAYS} days.</p>`;
   // A block of its own, under all that a first visit shows: the headline rests at the same place for both (page.css).
-  const yours = back || again ? `<div class="yours">${back} ${again}${again && `<p class="enough">Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after ${DAYS} days.</p>`}${deviceView(state)}</div>` : deviceView(state);
+  const yours = back || again ? `<div class="yours">${back} ${again}${again && clears}${deviceView(state)}</div>` : deviceView(state);
   return `<div class="brand">${WINGS(34)}Flatwing</div>
 <h1>One of these windows is yours.</h1><p>Show me a flat. I'll fly over and tell you what the listing leaves out.</p>
 ${START_BOX}

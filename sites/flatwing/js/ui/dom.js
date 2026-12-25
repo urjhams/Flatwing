@@ -1536,6 +1536,7 @@ const tour = createTour({
   },
 });
 globalThis.addEventListener?.("storage", (event) => (tour.stop(), keeping.elsewhere(event)));
+globalThis.addEventListener?.("pageshow", () => (tour.stop(), keeping.shown())); // a page that comes back after a forgetting it missed
 function clicked(event) {
   const button = event.target.closest("[data-action]");
   if (!button || AI.some((id) => button.closest?.(`#${id}`)?.id === id)) return; // as fromAssistant(), for presses

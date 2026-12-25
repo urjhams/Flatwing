@@ -133,10 +133,10 @@ test("one tab forgets: the others are empty too, with a yes and without one, and
   one.press("keep-forget-yes");
   await soon();
   await deliver();
-  for (const tab of [one, other, third]) assert.deepEqual([tab.names(), tab.wiped, tab.state.notice, tab.session.size], [[], [GONE], GONE, 0]);
-  assert.equal(device.size, 0);
+  for (const tab of [one, other, third]) assert.deepEqual([tab.names(), tab.wiped, tab.state.notice, [...tab.session.keys()].filter((k) => k !== "flatwing-forget-seen")], [[], [GONE], GONE, []]);
+  assert.deepEqual([...device.keys()], [FORGET], "only the time of the forgetting stays");
   other.add(B);
-  assert.deepEqual([device.size, other.state.keep.since], [0, null], "it is a first visit again");
+  assert.deepEqual([[...device.keys()], other.state.keep.since], [[FORGET], null], "it is a first visit again");
   const late = open();
   late.add(C);
   assert.equal(late.state.keep.since, null);
@@ -220,7 +220,7 @@ test("the parts of it: what counts as a change, what is taken over, and the stor
   assert.equal(look(), "x");
   assert.deepEqual([save("{}", false), save(null, false), device.get(DEVICE)], [true, true, "x"], "without a yes the device entry stays");
   forgetAll();
-  assert.deepEqual([written, heard, [...device.keys()]], [[FORGET], [false], ["other"]], "the signal comes after the entry is gone, and has room then");
+  assert.deepEqual([written, heard, [...device.keys()]], [[FORGET], [false], ["other", FORGET]], "the signal comes after the entry is gone, and has room then");
 });
 
 // ---- 2. forgetting, and the key ----
@@ -416,7 +416,7 @@ test("Forget everything in this tab takes the key and the runtime that holds it"
   await page.press("keep-forget");
   await page.press("keep-forget-yes");
   await until(() => page.own().length === 0, "forgotten");
-  assert.deepEqual([AssistantMount.keyed, page.get("agent-app").innerHTML, page.on.tab.size], [false, "", 0]);
+  assert.deepEqual([AssistantMount.keyed, page.get("agent-app").innerHTML, [...page.on.tab.keys()]], [false, "", ["flatwing-forget-seen"]]);
 });
 
 test("two answers of one press are one step: Undo takes both back", LIMIT, async (t) => {

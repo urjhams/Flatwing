@@ -128,7 +128,7 @@ test("Forget everything takes the kit's link entries away too", LIMIT, async (t)
   await page.press("keep-forget");
   await page.press("keep-forget-yes");
   await until(() => page.own().length === 0, "forgotten");
-  assert.deepEqual([[...page.on.device.keys()], [...page.on.tab.keys()]], [["another-key"], []]);
+  assert.deepEqual([[...page.on.device.keys()], [...page.on.tab.keys()]], [["another-key", "flatwing-forget"], ["flatwing-forget-seen"]], "of this site only the time of the forgetting stays");
 });
 
 // ---- 4. an honest "nothing here", and several questions on one card ----

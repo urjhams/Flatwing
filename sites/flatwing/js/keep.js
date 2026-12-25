@@ -14,8 +14,11 @@
 //    questions that wait are put together.
 // 3. A flat that is removed in one tab is noted in the entry (gone) and stays removed, also where another tab changed it
 //    meanwhile: only Undo in the tab that removed it brings it back.
-// 4. "Forget everything" is a signal of its own (FORGET), and only it empties the other tabs. When the entry is missing
-//    without it, somebody took it away in the browser: the tab keeps what it shows until it is closed, and says so.
+// 4. "Forget everything" is a signal of its own (FORGET), and only it empties the other tabs. It stays on the device as the
+//    time of the forgetting, so that a tab that missed the storage event (frozen, or kept in the back/forward cache) sees at
+//    load, at pageshow and before it saves that what it holds is older, and empties itself. A later yes starts anew. When
+//    the entry is missing without it, somebody took it away in the browser: the tab keeps what it shows until it is closed,
+//    and says so.
 import { DEMANDS } from "./decide.js";
 import { isDate } from "./directory.js";
 import { LABELS } from "./ladder.js";
@@ -25,8 +28,13 @@ import { blockAges } from "./rent_sources.js";
 export const VERSION = 1;
 /** What this file writes: one entry, in one of the two storages. */
 export const TAB = "flatwing-tab", DEVICE = "flatwing-device";
-/** Written and taken away at once by "Forget everything": the other tabs of this page hear it as a storage event. */
+/**
+ * The time of the last "Forget everything", in milliseconds, and nothing else. It stays on the device: the other tabs hear
+ * it as a storage event, and one that did not reads it later.
+ */
 export const FORGET = "flatwing-forget";
+/** The time of the last forgetting that this tab knows of. For the tab. */
+const SEEN = "flatwing-forget-seen";
 /** The day on which the relay said that its free amount is used up. For the tab. */
 const SPENT = "flatwing-free-used-up";
 // Everything this site writes begins like this: the page's own entries, and the kit's, among them the visitor's AI key
@@ -409,10 +417,45 @@ export function forgetAll() {
   clear();
   try {
     globalThis.localStorage.setItem(FORGET, String(Date.now()));
-    globalThis.localStorage.removeItem(FORGET);
   } catch {
     // A browser that keeps nothing has no other tab that remembers.
   }
+}
+
+/** The time of the last forgetting on this device, or null. */
+export function forgottenAt() {
+  try {
+    return globalThis.localStorage.getItem(FORGET);
+  } catch {
+    return null;
+  }
+}
+
+/** This tab knows of the forgetting at that time: what it holds from now on is newer. */
+export function noteForgotten(at) {
+  try {
+    if (at !== null) globalThis.sessionStorage.setItem(SEEN, at);
+  } catch {
+    // A browser that keeps nothing keeps no flat that could be old.
+  }
+}
+
+/** At load: empties what this tab kept from before a forgetting that it missed. True when there was something of that kind. */
+export function clearForgotten() {
+  const at = forgottenAt();
+  if (at === null) return false;
+  let older = false;
+  try {
+    const { sessionStorage: tab } = globalThis, seen = tab.getItem(SEEN);
+    if (seen !== at) {
+      older = seen !== null || Array.from({ length: tab.length }, (_, i) => tab.key(i)).some((key) => key === TAB || key.startsWith("nsweb-") || key.startsWith("nsdeploy-"));
+      clear(OURS, ["sessionStorage"]);
+    }
+  } catch {
+    // as above
+  }
+  noteForgotten(at);
+  return older;
 }
 
 /** Takes away every entry this site wrote, in both storages or in the one that is named, and nothing else. */
