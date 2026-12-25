@@ -13,7 +13,7 @@ import { sunOf } from "../js/sun.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
 import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { deskAnswer, deskLine, DESK, DESK_SAYS, NOT_PUBLIC } from "../js/ui/views/fit.js";
-import { PART_LEFT_OUT } from "../js/ui/views/html.js";
+import { LEFT_OUT } from "../js/ui/views/who.js";
 import { GUIDE, GUIDE_SAYS, guideChoice, GROUPS, ACTIVITIES } from "../js/ui/views/after.js";
 import { ADDRESS_FACTS, calculatedBack, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
 import { saidOf } from "../js/ui/remember.js";
@@ -369,7 +369,7 @@ async function askGuide({ group, activity }) {
   const answer = reply.applies === false ? { applies: false, why_not: String(reply.why_not ?? "") } : { deadline: reply.deadline.text, documents };
   const sources = [...new Map(reply.sources.map(({ title, url }) => [`${title} ${url}`, shownSource({ title, url })])).values()];
   page.heard?.({
-    title: `From the ${GUIDE}`, lines: [...(reply.applies === false ? [answer.why_not] : [`Deadline: ${answer.deadline}`, ...(documents.length ? [`Documents to bring: ${documents.join("; ")}`] : [])]), ...(reply.shortened ? [PART_LEFT_OUT] : [])],
+    title: `From the ${GUIDE}`, lines: [...(reply.applies === false ? [answer.why_not] : [`Deadline: ${answer.deadline}`, ...(documents.length ? [`Documents to bring: ${documents.join("; ")}`] : [])]), ...(reply.shortened ? [LEFT_OUT] : [])],
     says: GUIDE_SAYS, sources,
   });
   return { ok: true, says: GUIDE_SAYS, ...fromSite({ ...answer, sources, shortened: reply.shortened }) };
@@ -391,7 +391,7 @@ async function checkContact({ company, value }) {
   const { title, lines, sources } = deskAnswer(reply);
   page.heard?.({ title: `${value}: ${title}`, lines, says: DESK_SAYS, sources: sources.map(shownSource) });
   return { ok: true, says: DESK_SAYS, ...fromSite(reply.known === false ? reply
-    : { answer: reply.answer, sentence: reply.sentence, remember: lines.slice(1).filter((line) => line !== PART_LEFT_OUT), sources: reply.sources.map(shownSource), contact_pages: reply.contact_pages, shortened: reply.shortened }) };
+    : { answer: reply.answer, sentence: reply.sentence, remember: lines.slice(1).filter((line) => line !== LEFT_OUT), sources: reply.sources.map(shownSource), contact_pages: reply.contact_pages, shortened: reply.shortened }) };
 }
 
 async function landlordFacts({ company }) {
@@ -406,7 +406,7 @@ async function landlordFacts({ company }) {
   const { name, statements, flat_search: search, contact_page: contact } = reply;
   const more = [...(search ? [{ title: "Its own flat search", ...search }] : []), ...(contact ? [{ title: "Its contact page", url: contact }] : [])];
   page.heard?.({
-    title: `What ${name} says on its own pages`, lines: [...statements.map(({ about, words }) => `About ${about}: ${words}`), "The desk cannot know whether a flat exists.", ...(reply.shortened ? [PART_LEFT_OUT] : [])], says: DESK_SAYS,
+    title: `What ${name} says on its own pages`, lines: [...statements.map(({ about, words }) => `About ${about}: ${words}`), "The desk cannot know whether a flat exists.", ...(reply.shortened ? [LEFT_OUT] : [])], says: DESK_SAYS,
     sources: [...new Map([...statements.map(({ source, date }) => ({ title: "Source", url: source, date })), ...more].map((one) => [one.url, shownSource(one)])).values()],
   });
   return { ok: true, says: DESK_SAYS, ...fromSite(reply), remember: "The desk cannot know whether a flat exists." };

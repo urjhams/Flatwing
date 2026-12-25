@@ -79,6 +79,18 @@ test("the sentence about the listing's year has its source line under it, on the
 });
 
 // ---- who says that something is left out ----
+// BH-021
+test("the page says itself that part of an answer is left out, so nobody reads it as the other site's words", LIMIT, () => {
+  const OWN = "This page: Part of this answer was too long and is left out.";
+  const guide = { ok: true, deadline: { text: "14 days" }, documents: [], sources: [{ title: "Law", url: "https://law.example/a" }] };
+  const panel = (reply) => words(registerPanel({ after: { group: "eu", activity: "student", reply } }));
+  assert.ok(panel({ ...guide, shortened: true }).includes(OWN), panel({ ...guide, shortened: true }));
+  assert.ok(!panel(guide).includes("too long"));
+  const desk = { answer: "official", sentence: "It is.", sources: [], contact_pages: [] };
+  assert.equal(deskAnswer({ ...desk, shortened: true }).lines.at(-1), OWN);
+  assert.ok(!deskAnswer(desk).lines.join(" ").includes("too long"));
+});
+
 // ---- forgetting, and what the design branch added to the page ----
 // BH-064
 test("Forget everything in another tab, while the tour plays here: the flats the tour put aside are gone, and no answer stays", LIMIT, async (t) => {

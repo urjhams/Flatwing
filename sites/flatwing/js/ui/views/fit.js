@@ -3,12 +3,12 @@ import { readInput, thisFlat } from "../../read_input.js";
 import { lineOf as siteOf } from "../../directory.js";
 import { checkFlat, deskOffers, fieldsOf, noData } from "../store.js";
 import { choice, tabs, undoButton } from "./flat.js";
-import { day, esc, PART_LEFT_OUT } from "./html.js";
+import { day, esc } from "./html.js";
 import { aboutSite } from "./ladder.js";
 import { officialRent } from "../../rent_agent.js";
 import { noDataAnswer } from "./owner.js";
 import { ASKING_DESK, askingLine } from "../asking.js";
-import { whoLine, whoTag } from "./who.js";
+import { LEFT_OUT, whoLine, whoTag } from "./who.js";
 import { askRow, button, icon, SAMPLES_NOTE, signRow } from "./signs.js";
 
 // The fields a visitor can correct: [field, label, the words a line with this figure usually holds].
@@ -98,7 +98,7 @@ export function deskAnswer(reply) {
   if (reply.known === false) return { title: "The desk does not know this company", lines: reply.companies.length ? [`It knows ${reply.companies.join(", ")}.`] : [], sources: [] };
   return {
     title: DESK_TITLES[reply.answer],
-    lines: [`“${reply.sentence}”`, ...(reply.answer === "not_listed" ? ["That is a reason to ask, never a verdict."] : []), "The desk cannot know whether a flat exists.", ...(reply.shortened ? [PART_LEFT_OUT] : [])],
+    lines: [`“${reply.sentence}”`, ...(reply.answer === "not_listed" ? ["That is a reason to ask, never a verdict."] : []), "The desk cannot know whether a flat exists.", ...(reply.shortened ? [LEFT_OUT] : [])],
     sources: [...reply.sources, ...reply.contact_pages.map((url) => ({ url, title: "Its contact page" }))],
   };
 }

@@ -1,6 +1,9 @@
 // The one small source line of an answer or a figure (js/who_said.js), as HTML. Its mark is drawn by styles/page.css from data-who.
-import { WHO, whoSaid } from "../../who_said.js";
-import { esc } from "./html.js";
+import { saidLine, WHO, whoSaid } from "../../who_said.js";
+import { esc, PART_LEFT_OUT } from "./html.js";
+
+/** The page's own sentence among the lines of another site's answer, as text. */
+export const LEFT_OUT = saidLine({ source: "page" }, PART_LEFT_OUT);
 
 /** The mark and the words of a kind, such as "The city of Berlin:". */
 export const whoTag = (kind) => `<span class="who" data-who="${esc(kind)}">${WHO[kind]}:</span>`;

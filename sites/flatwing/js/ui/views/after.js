@@ -29,7 +29,7 @@ function answer(reply) {
     : `<p><b>Deadline:</b> ${esc(reply.deadline.text)}</p><p><b>Documents to bring</b></p><ul>${reply.documents.map(({ en, de }) => `<li>${esc(de ? `${en} (${de})` : en)}</li>`).join("")}</ul>`;
   // Only a web address becomes a link, and its host stands beside the title: both are another site's data.
   const links = sources.map(({ title, url }) => `<li>${/^https?:\/\//i.test(url) && URL.canParse(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}: ${esc(new URL(url).host)}</a>` : esc(title)}</li>`).join("");
-  return `${whoLine({ source: "guide" }, `the ${GUIDE}, a site by another team.`)}${body}<p><b>Sources</b></p><ul>${links}</ul>${reply.shortened === true ? `<p class="src">${PART_LEFT_OUT}</p>` : ""}${typeof reply.checked === "string" ? `<p class="src">The guide says it checked these sources on ${esc(reply.checked)}.</p>` : ""}`;
+  return `${whoLine({ source: "guide" }, `the ${GUIDE}, a site by another team.`)}${body}<p><b>Sources</b></p><ul>${links}</ul>${reply.shortened === true ? whoLine({ source: "page" }, PART_LEFT_OUT) : ""}${typeof reply.checked === "string" ? `<p class="src">The guide says it checked these sources on ${esc(reply.checked)}.</p>` : ""}`;
 }
 
 /** The consent card, the wait and the answer, under the note. */

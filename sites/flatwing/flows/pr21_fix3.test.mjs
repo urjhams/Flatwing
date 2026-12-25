@@ -213,7 +213,7 @@ test("a cut answer of the desk says so, on the panel and to the model", LIMIT, a
   assert.ok(got.shortened && got.statements.some(({ about }) => about === "warnings") && got.contact_page);
   const desk = await within(partners.contact({ company: "degewo", value: "degewo.de" }));
   assert.ok(desk.shortened && desk.sources.length > 0);
-  assert.ok(deskAnswer(desk).lines.includes(PART));
+  assert.ok(deskAnswer(desk).lines.includes(`This page: ${PART}`)); // changed by the fifth integration: the page says who says it
   const { out, answer } = await page.act("get_landlord_facts", { company: "degewo" }, true);
   assert.match(out.note, /Shortened/);
   assert.ok(answer.text().includes(PART), answer.text());
