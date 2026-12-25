@@ -8,7 +8,7 @@ import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { addressOnly, addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addressOnly, addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { FIXED, meant } from "./views/all.js";
 import { fitView } from "./views/fit.js";
 import { flatView, NO_3D } from "./views/flat.js";
@@ -500,7 +500,17 @@ function render() {
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
 }
 
-const first = () => ranking(state).find((r) => !r.out)?.id;
+const first = (of) => ranking(of).find((r) => !r.out)?.id;
+/**
+ * The flat that moved to first place among flats that stay listed. Samples that leave the list or come back (D-014)
+ * change who is compared, not how a flat ranks, and a flat that has just come moved past nobody.
+ */
+function newFirst(was) {
+  const id = first(state);
+  const aside = ({ flats }) => flats.some((f) => f.aside);
+  if (state.at === null || id === first(was) || aside(state) !== aside(was)) return undefined;
+  return listed(was).find((f) => f.id === id);
+}
 // What was just opened is brought into view: the flat's tab in its row (every redraw puts the row back to its
 // start), or the pressed fact's panel.
 const OPEN_TAB = '.tabs [aria-current="true"]';
@@ -542,11 +552,11 @@ document.addEventListener("scroll", ({ target }) => {
 
 const update = (next) => {
   if (next === state) return;
-  const before = first();
+  const was = state;
   state = catchUp(next); // a floor plan that waited for the city's noise figure
   render();
   // A new first place is said in the live region (BH-022).
-  const winner = state.at !== null && first() !== before ? state.flats.find((f) => f.id === first()) : null;
+  const winner = newFirst(was);
   const text = state.notice || (winner ? `${winner.name} is now your first choice` : "");
   // A notice alone stands on the page itself: the pill opens for a new first place, and closes when there is no text.
   if (winner || !text) say(text);
