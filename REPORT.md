@@ -1,40 +1,53 @@
-# Report: the plan round of 25 December, 11:00
+# Report: the plan round of 25 December, 14:20
 
-25 December 2026, about 11:00. Written while the round runs; the earlier reports follow below, unchanged. Order of the plan: A, the free model budget, N and S, B, C, then remember and continue, D, E.
+25 December 2026, about 14:20. Written while the round runs; it replaces the report of 11:00. The earlier reports follow below, unchanged. Order of the plan: A, the free model budget, N and S, B, C, remember and continue, D, E.
+
+## Where the plan stands
+
+| Part | State | Pull request |
+|---|---|---|
+| A, the agent core | built, 4 review rounds, on the final address | 17 |
+| The free model budget | built and measured (below) | 20 |
+| N and S, night noise and sun | built; 41 addresses checked; review round 3 running | 20 |
+| B3, landlords desk | built, 4 review rounds (security, correctness, tests pass), **live** | 18 |
+| B2, trial answer cards, card page, QR code | built, 4 review rounds (security, tests pass), not deployed | 19 |
+| B1, B2, B4, the directory, the trial way, the registration guide through the assistant | built, review round 1 running | 21 |
+| C, the rent check | built: page, agent, bridge read, GUTHMANN after consent | 22 |
+| Remember and continue | built | 23 |
+| D1 and D2, a map before the 3D, "Show me in 30 seconds" | built | 24 |
+| D3 and D4, who said it, whom it is asking | being built | 24 |
+| E, finish | not started, except the desk's deploy |
 
 ## What is public now
 
 | Site | Address | State |
 |---|---|---|
-| Flatwing, the product page | https://flatwing.pages.dev | commit `0d42b3d`: plan part A after its last review round (correctness and security pass). Pull requests 15, 16 and 17 behind it are reviewed and not merged |
-| The preview | https://flatwing-spike.pages.dev/next/ | commit `bfd9fcb`: the model budget, noise by wall, sun by floor. In review (pull request 20) |
-| Landlords desk, trial answer cards | nowhere yet | built, in review (pull requests 18 and 19), not deployed |
+| Flatwing, the product page | https://flatwing.pages.dev | commit `0d42b3d`: plan part A. Everything after it is on the preview only |
+| The preview | https://flatwing-spike.pages.dev/next/ | commit `00abc59`: all of the table above except D3 and D4 |
+| Berlin landlords desk (unofficial) | https://landlords-desk.pages.dev | new today, commit `c9c800c`; the relay answers for it |
+| Answer cards | https://answers-8o0.pages.dev | unchanged; the trial cards wait until the product page that reads them is on the final address |
 
-The official check passes on `0d42b3d` at the final address without its model request. Its real model request has not been run on any build of 25 December.
+The official check passes without its model request on the final address, on the preview and on the desk. Its real model request has not been run on any build of 25 December: one run uses most of what one connection may use in a day, and this Mac shares its connection with Quân's devices.
 
 ## The free model budget, measured
 
-Reserved neurons from request sizes, with a scripted model; the page's own code ran. In the one real measurement (24 December) a call was billed about 46 neurons. The full table is in `docs/agent/MODEL_BUDGET.md` on the branch `plan/noise-sun`.
+Reserved neurons from request sizes, with a scripted model; the page's own code ran. In the one real measurement (24 December) a call was billed about 46 neurons. The full table is `docs/agent/MODEL_BUDGET.md` on the branch `plan/design`.
 
-| Flow | Model calls | Characters sent, in all | Neurons reserved | Before this round |
-|---|---|---|---|---|
-| One question about a flat, the first of a visit | 2 | 16,221 | 198 | 216 |
-| The fifth question in a row | 2 | 19,875 | 231 | 260 |
-| A question to a company in words only the model understands, with the card and "Send it" | 3 | 26,944 | 320 | 347 |
-| The same from its button, or in words the page knows | 0 | 0 | 0 | 0 |
-| A question the page's own code answers ("Which flat is first?", "Why is Kreuzberg first?") | 0 | 0 | 0 | not built |
-| One rent check with a missing year | not built yet | | | |
+| Flow | Model calls | Neurons reserved |
+|---|---|---|
+| One question about a flat, the first of a visit | 2 | 198 |
+| The fifth question in a row | 2 | 231 |
+| A question to a company in words only the model understands, with the card and "Send it" | 3 | 320 |
+| A question to the registration guide through the assistant | 4 | 284 |
+| One rent check with a missing year, through the assistant | 6 | 563 |
+| The same from the tile, a button or words the page knows | 0 | 0 |
+| A question the page's own code answers ("Which flat is first?", "Why is Kreuzberg first?") | 0 | 0 |
 
-The first request went from 7,478 to under 6,500 characters. "In the last test 18 calls used up the whole day" was one connection's share (900 neurons), not the day (9,000).
+The first request went from 7,478 to 6,490 characters (limit in the tests: 6,500). "In the last test 18 calls used up the whole day" was one connection's share (900 neurons), not the day (9,000).
 
-**The target, three visitors a day with the official check once and 25 questions each:**
+**The target, three visitors a day with the official check once and 25 questions each:** all three together need 153 calls and about 7,122 neurons, which fits the day (240 calls, 9,000 neurons). One visitor needs about 2,430 neurons and may use 900, which does not fit.
 
-| | Calls | Neurons at 46 a call | Today's limit | Fits |
-|---|---|---|---|---|
-| One visitor, one connection | 51 | 2,430 | 60 calls, 900 neurons | **no** |
-| All three | 153 | 7,122 | 240 calls, 9,000 neurons | yes |
-
-**The real number today: one connection can ask about 8 questions a day, all visitors together about 96.** The free day is enough for the target; one connection's share of it is not.
+**The real number today: one connection can ask about 8 questions a day, all visitors together about 96.**
 
 | Option | Questions for one connection a day | Target met | The price |
 |---|---|---|---|
@@ -42,32 +55,46 @@ The first request went from 7,478 to under 6,500 characters. "In the last test 1
 | B. Raise it to 2,500 | 26 | yes, at 2 calls a question | three connections can use their whole share, then the free day is over for everybody |
 | C. Only what the page saves now, at 900 | about 12, an estimate nobody has measured | no | none |
 
-The relay's limits are NOT changed: this is Quân's decision. My recommendation is B for the judging days, because a judge who runs the official check and then asks questions is exactly the visitor who hits the wall at 900.
+The relay's limits are NOT changed: Quân's decision. My recommendation is B for the judging days. When the free amount is used up the page says so once and everything with a button keeps working, the rent check and the questions to other sites included (tested with a relay that answers 429).
 
-When the free amount is used up, the page says once "Today's free questions are used up. Everything with a button still works, and you can use your own AI key." and sends no further request that day; buttons, consent cards, questions to other sites and the page's own answers keep working (tested with a relay that answers 429).
+## What a visitor can do now that they could not this morning (on the preview)
 
-## What was built in this round
+- Night noise by wall: "62 dB outside the wall", an estimate for the room with the window closed, tilted and open, and "not calculated" where the city did not calculate the street; such a flat is never called quiet and never stands above a flat with a figure when "Quiet nights" is on. 27 of 30 random addresses have no calculated road in front.
+- Sun for the flat's own floor, on three dates, as a range while the floor is unknown.
+- The rent check: the official range of the Berliner Mietspiegel 2026 for this flat in euros a month, what the 10 percent rule would allow, why something is a range, the exceptions with their official links, and "A reason to ask, never legal advice or a verdict." A second reader compared all 567 table values with the PDF: all agree.
+- Asking rents from GUTHMANN®, a public source, after a consent card; only the district is sent.
+- "Try it as the owner": make a trial answer card for a sample flat, come back, ask, and see the answer arrive, labelled "trial card, not a real owner".
+- The assistant asks the Ankommen registration guide and the landlords desk, each after one consent card built from our own directory line.
+- A reload keeps the flats after "Remember my flats on this device?"; "Forget everything on this device" is always there.
+- A typed address shows a map of the place within a second and is never an empty dark scene.
+- "Show me in 30 seconds" plays the real page through six scenes without a model or the network.
 
-- **Plan part A** (pull request 17): a flat with a hard sign is never first or praised; the assistant asks a company through one consent card; every typed line reaches the right place. Four review rounds; the last one's notes are fixed on the next branch.
-- **Night noise and sun** (pull request 20): street and yard are the entrance wall and the wall opposite, with the middle value of each wall; a street the city did not calculate is never called quiet and never above a flat with a figure when "Quiet nights" is on; "57 dB outside the wall" with a labelled estimate for the room; a floor question for every flat, three dates, a range while the floor is unknown (D-018 to D-021).
-- **Rent check, the engine** (in pull request 20): the official table of the Berliner Mietspiegel 2026, 189 rows. A second reader read the PDF again: all 567 values agree. The arithmetic, the exceptions with their official pages, the readers for the city's location class and for asking rents. No page and no agent yet.
-- **Landlords desk** (pull request 18): a new unofficial site with what the six city-owned companies say on their own pages, each statement with its source link and date. A second reader compared every statement with its source and corrected 11. The first review found that a crafted mailto link was answered "official"; the fix is running. Nothing is deployed.
-- **Answers site** (pull request 19): trial cards for the sample flats (one day), a page per card, a QR code from a small own encoder that macOS's own reader read.
-- **The directory** (pull request 21, D-022): Flatwing asks the sites of one data file; a second landlord that no code names answers after one line is added; `owners.json` is not edited.
+## What review found that matters
+
+- **Landlords desk, twice critical, both before any deploy:** a crafted mail link, and then a value that is both a link to the company and a mailbox elsewhere, were answered "official". The address check now accepts only four exact shapes; a test builds 96,876 combinations and none passes as the company's.
+- **Noise and sun, critical:** the English "meaning" of a message the assistant writes in its own words was the model's own claim. It is labelled so now, and own questions about money, papers or a promise are refused in favour of the fixed questions.
+- **The check of 30 addresses** found that agents got the middle floor's sun as the flat's own, and that six answers gave a false reason for a missing figure. Both fixed.
+- **The directory's first reader** found that a 5,400-character "date" from an answer card reached the model. Dates are real dates now, and every text from another site is cut.
+
+## One incident
+
+At about 10:50 the whole temp area of this session vanished (briefs, reports, review pictures, the staged preview site). No agent command deleted it; it looks like a cleanup. Nothing in the repository was touched. The reports came back from the agents' journals, the preview's staging folder was rebuilt from the repository and the live preview (hashes compared) and now lives in the checkout, untracked. The taste review of pull request 20 could not judge in that round and was repeated with new pictures.
 
 ## Checks
 
-- Whole suite on `plan/directory`: 2,829 tests, 0 fail, 1 skipped, 5 todo (the parked ones).
-- Official check without its model request: PASS on `0d42b3d` (final address); on `bfd9fcb` (preview) the first run failed P1 once right after the deploy and the second run passed.
-- Not checked on any build of this round: a real model, Safari, a real phone, a real keyboard, the sound by ear.
+- Whole suite on `plan/design` (`00abc59`): 3,041 tests, 0 fail, 1 skipped, 5 todo (the parked ones).
+- Official check without its model request: PASS on the final address, the preview and the landlords desk.
+- Not checked on any build of this round: a real model, Safari, a real phone, a real keyboard, the sound by ear, a QR code read by a phone camera.
 
 ## What Quân must do
 
-1. Approve the merges, in this order: `python3 scripts/studio/land.py approved 15 16 17`. The later pull requests (18 to 21) are still in review.
+1. Approve the merges, in this order: `python3 scripts/studio/land.py approved 15 16 17`. Pull requests 18 to 24 are stacked on them and are in review or reviewed.
 2. Decide the relay's share for one connection: A, B or C above.
-3. Approve the new screens (the add form, the answer panel, the assistant's consent card, the landlords desk) or say what to change; the taste review keeps failing on "needs the builder's approval".
-4. Approve the lines of `sites/flatwing/data/directory.json`: no company was added by an agent; the desk's line is switched off until it is public.
-5. Confirm the height rule 3.2 m plus 2.8 m a floor: your sun examples shift under it.
+3. Approve the new screens or say what to change: the add form, the answer panel, the assistant's consent card, the landlords desk, the card page, the trial form and its done screen (English first), the rent panel. The taste review keeps failing on "needs the builder's approval".
+4. Approve the lines of `sites/flatwing/data/directory.json` (D-022): the demo landlord, the answers site, the Ankommen guide, our own desk. No company was added by an agent.
+5. Say whether the landlords desk may stay public as it is: it names six real companies, every statement has its source and date, and a second reader corrected 11 of them.
+6. Confirm the height rule 3.2 m plus 2.8 m a floor: your sun examples shift under it.
+7. Decide about the MCP server in the network: it stands in its own agent and in `allowed_peers`, but for free visitors the page declines its tool discovery (37 tool descriptions, about 62,000 characters, which the relay refuses) and asks GUTHMANN itself after consent.
 
 # Report: the real address round of 25 December
 
