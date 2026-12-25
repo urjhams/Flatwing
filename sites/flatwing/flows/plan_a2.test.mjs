@@ -289,6 +289,17 @@ test("a sample that was set aside is not asked with all flats", LIMIT, async (t)
   assert.deepEqual(page.calls.map((c) => c.refs), [[own]]);
 });
 
+test("an answer that another flat already has is returned, and stays as it was on the page", LIMIT, async (t) => {
+  const page = await visit(t);
+  await actions.get("note_reply").execute({ flat: "marzahn", fact: "pets", reply: "Ja" });
+  const before = flat("marzahn");
+  const { result, press } = await page.start("ask_all", { fact: "pets" });
+  press("Send it");
+  const out = await within(result);
+  assert.deepEqual(out.answers.map((a) => [a.flat, a.label]).sort(), [["kreuzberg", "from the company's own site"], ["marzahn", "by message, not checked"]]);
+  assert.equal(flat("marzahn"), before);
+});
+
 test("with no company to ask, the dialog stays as it was and nothing leaves", LIMIT, async (t) => {
   const page = await visit(t);
   const { result, dialog, press } = await page.start("ask_owner", { flat: "marzahn", fact: "pets" });
