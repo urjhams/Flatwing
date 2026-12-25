@@ -995,11 +995,24 @@ async function sendAgreed(fact, id, cards) {
     const result = await forAll(fact, { consent: busy ? [] : cards, ask }, flatsAsked(id));
     if (busy) return { ...result, reached, notes: ["A question is still on its way. Nothing was sent."] };
     if (asked !== round) return { answers: [], messages: [], companies: [], reached, notes: ["The page was started over, so the answer was dropped."] };
+    if (result.cards.length) await showStale(fact, id, result); // only a card that is old comes back
     const theirs = ({ flat }) => flatsAsked(id).some((f) => f.id === flat && cards.some((card) => card.refs.includes(f.ref)));
     keepTyping(partnerSaid(state, fact, result.answers.filter(theirs), result.companies));
     return { ...result, reached };
   } finally {
     if (!busy) sending = false;
+  }
+}
+
+/** BH-015: the card the visitor agreed to is old: the page shows its own, with the question as it reads now. */
+async function showStale(fact, id, { cards, notes }) {
+  keepTyping(open(state, id ?? "list"));
+  if (id === undefined) {
+    await askEveryFlat(fact, undefined, notes);
+    update(onAll(state, { cards }));
+  } else {
+    await openLadder(fact);
+    update(onCard(state, { said: notes[0] }));
   }
 }
 

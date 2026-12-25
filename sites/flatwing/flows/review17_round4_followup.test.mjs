@@ -144,3 +144,26 @@ test("a line in the visitor's own voice is no owner's reply and no listing", LIM
     assert.equal(routeOf(createState(), line), "look", line);
   }
 });
+
+// ---- 7. a consent card of the assistant that is stale at the press (BH-015) ----
+// BH-015
+for (const [name, id, at] of [["one flat", "kreuzberg", "kreuzberg"], ["all flats", undefined, "list"]]) {
+  test(`a stale card of the assistant about ${name} opens the page's own card with the current question, and nothing is sent`, LIMIT, async (t) => {
+    const opened = await openRealPage();
+    t.after(() => opened.close());
+    let calls = 0;
+    t.mock.method(partners, "ask", async () => { calls++; return []; });
+    const { running } = opened;
+    const cards = await running.cards("pets", id);
+    running.update(setWeight(running.get(), "bike", 1));
+    const out = await running.send("pets", id, cards);
+    for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+    const state = running.get();
+    assert.deepEqual(out.notes, ["Something changed since you read the card. Nothing was sent."]);
+    assert.equal(calls, 0);
+    assert.equal(state.at, at);
+    const html = document.getElementById("pages").innerHTML;
+    assert.match(html, /Something changed since you read the card\. Nothing was sent\./);
+    assert.match(html, id ? /Ask Lindenhof Homes\?[\s\S]*data-action="send"/ : /Flats WS-101, WS-102: Are pets allowed\?[\s\S]*data-action="all-send"/);
+  });
+}
