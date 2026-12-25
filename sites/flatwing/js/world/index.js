@@ -129,8 +129,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     return job;
   }
   async function build(job) {
-    const h = city.begin(homeOf(job.id)), first = !at;
-    if (!(await run(job, city.steps(h)))) return;
+    const h = city.begin(homeOf(job.id)), first = !at, rest = target(job.id, "house");
+    if (!(await run(job, city.steps(h, eyeOf(rest, h.house).position)))) return;
     furnish(h);
     if (!(await warm(job, h, looks(h), first))) return;
     built.set(job.id, h);

@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PATIENCE, RADIUS, SOURCE, buildingsAt, requestFor, sift, streetOf } from "../near.js";
 import { HOMES, extentOf, houseFrom, middle, neighbours, onFloor } from "../houses.js";
-import { screenOf, shot } from "../camera.js";
+import { eyeOf, screenOf, shot } from "../camera.js";
 import { near, sameNumbers } from "./helpers.mjs";
 import { ANSWERS, within } from "./answers.mjs";
 
@@ -176,8 +176,12 @@ test("a long house is seen from further away so that all of it is in the picture
   assert.ok(from(house(60, 80)) > 1.9 * from(house(20, 12)));
 });
 
-test("in front of an added tower the houses sink as far as the camera stands away", () => {
-  const seen = (floors) => neighbours(houseFrom({ id: "x", centre: AT, outline: box(0, 0, 20, 20), floors, around: [50, 115, 200].map((far) => ({ outline: box(0, -far, 20, 20), floors: 20 })) })).map((b) => b.clear);
-  assert.deepEqual(seen(5), [true, false, false]);
-  assert.deepEqual(seen(25), [true, true, false]);
+test("in front of an added house only the houses sink that hide its lower half from the camera", () => {
+  const seen = (floors, high) => {
+    const house = houseFrom({ id: "x", centre: AT, outline: box(0, 0, 20, 20), floors, around: [50, 115, 200].map((far) => ({ outline: box(0, -far, 20, 20), floors: high })) });
+    return neighbours(house, null, 0, eyeOf({ lx: 0, lz: 0, ...shot("house", house, screenOf({ width: 1180, height: 820 })) }, house).position).map((b) => b.clear);
+  };
+  assert.deepEqual(seen(5, 20), [true, false, false]);
+  assert.deepEqual(seen(25, 30), [true, true, false], "a tower is looked at from lower down, so a high house 115 m away hides it too");
+  assert.deepEqual(seen(25, 8), [false, false, false], "near, but nothing is hidden");
 });

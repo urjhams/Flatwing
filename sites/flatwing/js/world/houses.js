@@ -21,6 +21,7 @@
 // Shape = a Box with the true outline in it, see shapes.js. The box says where it stands, the outline is what is drawn.
 import { HM } from "./homes.js";
 import { clean, covers, shapeOf } from "./shapes.js";
+import { hiddenBy } from "./sight.js";
 
 export const FLOOR_M = 3;
 
@@ -151,6 +152,12 @@ export function onFloor({ any, ...house }, floor) {
 /** The register can have two buildings in one place: one that stands around the flat's own house is left out, unless it is low. */
 const hides = (shape, house) => shape.h > house.top / 2 && covers(shape, ...house.at);
 
+/**
+ * Of the lower half of an added house a neighbour may hide this share and still stand. A block as high as the house, across a
+ * wide street, hides a sixth to a half of it and must stay; the tower before the saved address "mitte" hides two thirds or more.
+ */
+const MAY_HIDE = 0.5;
+
 /** A long block across the street stands in the way too, though its middle is far to the side. */
 function across({ outline }, { outline: own, at }, [east, north], deep) {
   const ahead = ([x, y]) => (x - at[0]) * east + (y - at[1]) * north, front = Math.max(...own.map(ahead)) + 2;
@@ -168,8 +175,9 @@ function across({ outline }, { outline: own, at }, [east, north], deep) {
  * The boxes of a sample, or the shapes around any other house: `dist` is the distance from the flat (the city grows outward by it), and
  * `clear` for the ones between the camera and the house, which sink when you look at the flat.
  * more: shapes further out, counted on from `from`.
+ * eye: where the camera rests (eyeOf in camera.js). With it a house in front of an added one sinks only when it hides it.
  */
-export function neighbours(house, more = null, from = 0) {
+export function neighbours(house, more = null, from = 0, eye = null) {
   const east = Math.sin(house.yaw), north = -Math.cos(house.yaw), list = [];
   const deep = !house.hm && isTall(house) ? 160 : 95; // a tower is seen from further away, so more can stand in the way
 
@@ -177,7 +185,8 @@ export function neighbours(house, more = null, from = 0) {
     const x = box.x - house.at[0], y = box.y - house.at[1], dist = Math.hypot(x, y);
     if (!box.w || !box.d || !box.h || (house.hm ? dist < 13 : hides(box, house))) return;
     const ahead = x * east + y * north, aside = Math.abs(x * north - y * east);
-    list.push({ ...box, i: from + i, dist, clear: box.h > 6 && ((ahead > 5 && ahead < deep && aside < 30) || (!house.hm && across(box, house, [east, north], deep))) });
+    const before = box.h > 6 && ((ahead > 5 && ahead < deep && aside < 30) || (!house.hm && across(box, house, [east, north], deep)));
+    list.push({ ...box, i: from + i, dist, clear: before && (!eye || !!house.hm || hiddenBy(box, house, eye) > MAY_HIDE) });
   });
   return list;
 }
