@@ -80,3 +80,7 @@ test("a listing without a house number that names another street is a new flat",
   assert.ok(same.filled(same.attach), "premise: the same street fills the flat that is open");
   assert.ok(!other.filled(other.attach) && other.fresh(other.attach));
 });
+
+test("the panel with the model's words is kept out of the kit's form discovery", LIMIT, () => {
+  assert.match(read("../index.html"), /<section id="assistant"[^>]* data-nsdeploy-ignore[ >]/);
+});
