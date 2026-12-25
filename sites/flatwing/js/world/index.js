@@ -93,8 +93,15 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     if (camera.flying || at.house.id !== chosen) return [];
     const plan = plans.get(chosen);
     const ring = view === "work" && ringOf(show);
-    return labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks: show?.marks, sign: at.sign })
+    // With one wall lit the camera has turned to it: a name over a wall behind the house would stand on the lit one.
+    const marks = open === "night" && (hearing ?? wall) ? show?.marks.filter(facesUs) : show?.marks;
+    return labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign })
       .map((label) => { const v = label.at.flat ? at.spot.localToWorld(new T.Vector3(...label.at.flat)) : new T.Vector3(label.at.x, label.at.z, -label.at.y); return { ...label, ...onScreen(v), ...(ring && label.small.endsWith(" on foot") && { ring: ringOn(camera.state, at.house, screen(), ring) }) }; });
+  }
+  /** A wall's mark is on the camera's side of the middle of its house. North is -z in the picture. */
+  function facesUs({ x, y }) {
+    const [e, n] = at.house.at;
+    return (x - e) * (lens.position.x - e) + (y - n) * (-lens.position.z - n) > 0;
   }
   function onScreen(v) { v.project(lens); return { left: ((v.x + 1) / 2) * size[0], top: ((1 - v.y) / 2) * size[1], front: v.z < 1 }; }
 

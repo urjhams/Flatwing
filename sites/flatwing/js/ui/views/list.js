@@ -94,9 +94,11 @@ const GOOD = (score) => score >= 2 / 3, BAD = (score) => score <= 1 / 3;
 function notCompared(flat, wants) {
   if (flat.sample) return [];
   const noise = flat.city?.noise?.value, sides = noise && sidesOf(noise);
+  const floor = floorOf(flat);
   return [
-    wants.quiet && noise && !isKnown(sides, "street") && `night noise not ${sides.street?.calculated === null ? "checked" : "calculated"}`,
-    wants.sun && sunOf(flat, floorOf(flat))?.value?.floor === null && "sun needs the floor",
+    wants.quiet && noise && !isKnown(sides, "street") && (sides.street ? `night noise not ${sides.street.calculated === null ? "checked" : "calculated"}` : "the city has no point on the wall towards the entrance"),
+    // Without a figure of its own floor: none is given, or the register does not count the one that is.
+    wants.sun && sunOf(flat, floor)?.value?.floor === null && (floor === null ? "sun needs the floor" : `the city's register counts no floor ${esc(floor)} in this house`),
   ].filter(Boolean);
 }
 
@@ -144,7 +146,7 @@ function quietNote(state, flatOf) {
   const flats = ranking(state).filter((r) => r.noNight && !r.out).map((r) => flatOf(r.id)).filter((f) => !f.sample && f.city?.noise?.value);
   // Where the street is calculated only the bedroom's own wall, on the yard side, has no point.
   const isYard = (f) => f.city.noise.value.street?.calculated === true;
-  const said = (some, why) => (some.length ? `<p class="src compared">Quiet nights could not be compared for ${some.map((f) => esc(f.name)).join(", ")}: the city has no figure ${why}.</p>` : "");
+  const said = (some, why) => (some.length ? `<p class="compared">Quiet nights could not be compared for ${some.map((f) => esc(f.name)).join(", ")}: the city has no figure ${why}.</p>` : "");
   return said(flats.filter((f) => !isYard(f)), "there that counts") + said(flats.filter(isYard), "for the bedroom's wall");
 }
 
