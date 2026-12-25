@@ -470,7 +470,7 @@ test("asking rents in words: the district, the offers, the flat's size, the open
     "For 72 m² that is about 1,440 € a month for existing flats, 1,944 € a month for new buildings.",
     "What is asked on the market, not what the law allows.", "The year 2026 is not complete yet.", "Source: GUTHMANN®, data of 30 November 2026.",
   ]);
-  assert.deepEqual(agent.nearSays({ reason: "x" }, "Kreuzberg", 72), ["GUTHMANN did not answer. The check above does not need it."]);
+  assert.deepEqual(agent.nearSays({ reason: "GUTHMANN could not be reached." }, "Kreuzberg", 72), ["GUTHMANN did not answer. The check above does not need it."]);
   assert.doesNotMatch(agent.nearSays({ ...NEAR, new_building: null, year_complete: true }, "Kreuzberg").join(" "), /new buildings|complete|null/);
   assert.deepEqual([agent.districtOf(createState().flats[1]), agent.districtOf(flatOf(at90())), agent.districtOf({})], ["Karlshorst", "Friedrichshain", undefined]);
   assert.deepEqual(onRents({ rents: { a: { card: true } } }, "a", { said: "x" }).rents, { a: { card: true, said: "x" } });
@@ -506,7 +506,8 @@ test("GUTHMANN is asked after one consent card, once for a flat, with the distri
 // BH-013
 test("GUTHMANN down, slow or refusing: the page says so once, and the check above stays", LIMIT, async (t) => {
   const never = () => new Promise(() => {});
-  for (const near of [() => new Response("", { status: 429 }), () => new Response("", { status: 500 }), () => "nonsense", () => { throw new TypeError("no network"); }, never]) {
+  const DOWN = /GUTHMANN did not answer\. The check above does not need it\./;
+  for (const [near, sentence] of [[() => new Response("", { status: 429 }), /GUTHMANN has had too many requests from this connection\. Try again in a minute\. The check above does not need it\./], [() => new Response("", { status: 500 }), DOWN], [() => "nonsense", /GUTHMANN sent an answer that could not be read\. The check above does not need it\./], [() => { throw new TypeError("no network"); }, DOWN], [never, DOWN]]) {
     const slow = near === never;
     if (slow) t.mock.timers.enable({ apis: ["setTimeout"] });
     const page = await visit(t, { near });
@@ -518,7 +519,7 @@ test("GUTHMANN down, slow or refusing: the page says so once, and the check abov
       t.mock.timers.tick(8_000);
       await soon();
     }
-    assert.match(page.said(), /GUTHMANN did not answer\. The check above does not need it\./);
+    assert.match(page.said(), sentence);
     assert.match(page.said(), /up to 302 € a month above its top/);
     assert.equal(page.asked.length, 1);
   }

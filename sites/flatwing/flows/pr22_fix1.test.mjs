@@ -7,6 +7,10 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { guardMcp } from "../js/mcp_guard.js";
 import { AssistantMount } from "../js/ui/assistant.js";
+import { nearSays } from "../js/rent_agent.js";
+import { createRentDesk } from "../js/ui/rent_desk.js";
+import { createState } from "../js/ui/store.js";
+import { rentCard, rentPanel } from "../js/ui/views/rent.js";
 import { findKit, loadKit, unfitKit } from "../tests/conversations/harness.mjs";
 
 const LIMIT = { timeout: 8000 };
@@ -152,4 +156,45 @@ test("on the kit's own engine: another tool, an address in an argument and Alway
   assert.doesNotMatch(JSON.stringify(asked), /Oranien/);
   assert.equal(shown.length, 5, "the discovery and each of the four calls had its own card");
   assert.deepEqual(engine.consent, new Map(), "nothing is remembered");
+});
+
+// ---- 2. why there are no asking rents ----
+const DOWN = "GUTHMANN did not answer. The check above does not need it.";
+const wire = (result) => `data: ${JSON.stringify({ result: { content: [{ type: "text", text: JSON.stringify(result) }] } })}\n\n`;
+const districtsAre = (...names) => wire({ success: true, data: names.map((ortsteil_name, i) => ({ ortsteil_id: `990${i + 1}`, ortsteil_name })) });
+/** The desk on a page with the sample flat Kreuzberg open; `replies` answer its calls of GUTHMANN in turn. */
+function desk(...replies) {
+  let state = { ...createState(), at: "kreuzberg" };
+  const said = [], asked = [];
+  const page = { get: () => state, update: (next) => void (state = next), say: (text) => said.push(text) };
+  const post = async (url, options) => {
+    asked.push(JSON.parse(options.body));
+    const reply = replies.shift();
+    return typeof reply === "function" ? reply() : new Response(reply, { headers: { "Content-Type": "text/event-stream" } });
+  };
+  const own = createRentDesk(page, { post, visit: {} });
+  const panel = () => rentPanel({ ...state, panel: "rent" }, state.flats.find((f) => f.id === "kreuzberg")).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  return { desk: own, asked, said, panel, page, state: () => state, restart: () => void (state = { ...createState(), at: "kreuzberg" }) };
+}
+
+// BH-059
+test("no asking rents: the panel, the card and the agent give the true reason, and say did not answer only for a server that was not reached", LIMIT, async () => {
+  const empty = wire({ success: true, data: [], meta: { freshness: { data_as_of: "2026-11-30" } } });
+  const cases = [
+    [[() => new Response("", { status: 429 })], "GUTHMANN has had too many requests from this connection. Try again in a minute. The check above does not need it."],
+    [["nonsense"], "GUTHMANN sent an answer that could not be read. The check above does not need it."],
+    [[districtsAre("Mitte")], "GUTHMANN has no district of this name. The check above does not need it."],
+    [[districtsAre("Kreuzberg"), empty], "GUTHMANN has no asking rents for this district. The check above does not need it."],
+    [[() => new Response("", { status: 500 })], DOWN],
+    [[() => { throw new TypeError("no network"); }], DOWN],
+  ];
+  for (const [replies, sentence] of cases) {
+    const run = desk(...replies), flat = run.state().flats.find((f) => f.id === "kreuzberg");
+    const rents = await run.desk.near("kreuzberg");
+    assert.deepEqual(nearSays(rents, "Kreuzberg", 72), [sentence]);
+    assert.ok(run.panel().includes(sentence), sentence);
+    assert.ok(rentCard(flat, { rents }).includes(sentence), sentence);
+  }
+  assert.deepEqual(nearSays({ reason: "Asking rents can only be looked up for a district of Berlin." }, "", 72), ["Asking rents can only be looked up for a district of Berlin. The check above does not need it."]);
+  assert.deepEqual(nearSays(null, "Kreuzberg", 72), ["GUTHMANN has not answered yet."]);
 });

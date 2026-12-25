@@ -1,7 +1,7 @@
 // The rent of one flat beside the official table: the wide tile under the city's tiles, the panel "Is the rent in the
 // official range?", and the small result card under an answer of the assistant. (flat, state) -> HTML. Every figure and
 // every sentence comes from js/rent_agent.js. The behaviour is in ../../../flows/plan_c.test.mjs.
-import { cityOf, districtOf, LAST_LINE, listedYear, longDay, middleOf, NEAR_DOWN, nearSays, noResult, NOT_FOR_LIST, rentOf, rentState, rentWords, rowOf, sourceOf, trialLine } from "../../rent_agent.js";
+import { cityOf, districtOf, LAST_LINE, listedYear, longDay, middleOf, nearSays, noResult, NOT_FOR_LIST, rentOf, rentState, rentWords, rowOf, sourceOf, trialLine } from "../../rent_agent.js";
 import { MIETSPIEGEL } from "../../../data/baked/mietspiegel2026.js";
 import { exceptions } from "../../rent.js";
 import { isRentFact, RENT_TITLES } from "../../rent_questions.js";
@@ -71,7 +71,7 @@ function near(flat, now = {}) {
   if (!district) return "";
   if (now.sending) return `${head}<p role="status">Asking GUTHMANN...</p>`;
   if (now.rents) {
-    if (now.rents.reason) return `${head}${line(NEAR_DOWN, "say")}`;
+    if (now.rents.reason) return `${head}${line(esc(nearSays(now.rents)[0]), "say")}`;
     const [first, ...rest] = nearSays(now.rents, district, flat.size), source = rest.pop();
     return `${head}<div role="status">${line(`<b>${esc(first)}</b>`)}${rest.map((s) => line(esc(s))).join("")}</div>${line(`${esc(source)} ${link(now.rents.link, "guthmann.estate")}`, "src")}`;
   }

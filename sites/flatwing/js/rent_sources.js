@@ -67,6 +67,9 @@ export function blockAges(counts) {
 export const GUTHMANN = "https://mcp.guthmann.estate/mcp";
 const WAIT = 8_000;
 const UNREADABLE = "GUTHMANN sent an answer that could not be read.";
+/** The two ends at which the server was not reached. */
+export const UNREACHED = "GUTHMANN could not be reached.";
+export const TOO_SLOW = "GUTHMANN did not answer in 8 seconds.";
 /** An end that the visitor reads. Every other error means that the server was not reached. */
 class Said extends Error {}
 
@@ -130,13 +133,13 @@ export async function askingRents(district, { post, visit = VISIT }) {
   if (typeof district !== "string" || !district.trim() || /\d/.test(district)) return { reason: "Asking rents can only be looked up for a district of Berlin." };
   const stop = new AbortController();
   let timer;
-  const late = new Promise((_, reject) => { timer = setTimeout(() => { reject(new Said("GUTHMANN did not answer in 8 seconds.")); stop.abort(); }, WAIT); });
+  const late = new Promise((_, reject) => { timer = setTimeout(() => { reject(new Said(TOO_SLOW)); stop.abort(); }, WAIT); });
   const ask = (name, args) => Promise.race([call(post, stop.signal, name, args), late]);
   try {
     const id = await idOf(district, ask, visit);
     return rentsIn(await ask("market_berlin_apartments", marketArgs(id)), id);
   } catch (error) {
-    return { reason: error instanceof Said ? error.message : "GUTHMANN could not be reached." };
+    return { reason: error instanceof Said ? error.message : UNREACHED };
   } finally {
     clearTimeout(timer);
   }
