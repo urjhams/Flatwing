@@ -1,7 +1,7 @@
 // Between the page's state and the 3D world (contract "World" in docs/agent/CONTRACTS.md). The world is loaded
 // after the page stands, and the page works without it: no WebGL or a failed load leaves everything as it is.
 import { PLACES } from "./sample_places.js";
-import { checkFlat, fieldsOf } from "./store.js";
+import { checkFlat, fieldsOf, listed } from "./store.js";
 
 // What a month is made of, for the samples: the rent, service charges by Berlin's average, the rest is heating.
 export function costOf({ rent, size, facts }) {
@@ -95,6 +95,9 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     else if (asleep && state.at !== null && state.at !== "list") night = asleep = false;
   }
 
+  /** The house the world is at, or starts at, belongs to a sample that left the list (D-014). */
+  const setAside = () => Boolean(state.flats.find((f) => f.id === (at ?? "kreuzberg"))?.aside);
+
   const paint = () => { if (sky && !canvas.hidden) meta.content = sky; };
 
   function apply() {
@@ -130,6 +133,11 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
       world.showLayer(name, places);
       layer = drawn;
     }
+    // All flats marks no house of a sample that left: it goes to a listed one, or the city is not shown.
+    if (state.at === "list" && setAside()) {
+      const other = listed(state).find((f) => houses.has(f.id) && !why(f)); // one that was flown to before
+      if (other) { fly(other); cityView = false; } else canvas.hidden = true;
+    }
     // Last: taking a layer away moves the camera to the house.
     if (state.at === "list" && !cityView) { world.look("city"); cityView = true; }
     paint();
@@ -145,7 +153,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
         const [{ mountWorld }, ...loaded] = await Promise.all([load(), import("../world/houses.js"), import("../world/near.js")]);
         [shapes, register] = loaded;
         world = mountWorld(canvas, {
-          onLabels,
+          onLabels: onLabels && ((names) => onLabels(state.at === "list" && setAside() ? [] : names)),
           flats: state.flats.filter((f) => f.sample).map((f) => ({ id: f.id, name: f.name, places: placesOf(f) })),
           onReady: () => { ready = true; apply(); onChange(); }, // until the first picture the page keeps its own
           onSky: (now) => {

@@ -8,6 +8,7 @@ import { addText, answer, createState, found, learned, listed, open, openQuestio
 import { flatView, tabs } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { allView } from "../js/ui/views/all.js";
+import { createBridge } from "../js/ui/world_bridge.js";
 
 const SAMPLES = ["kreuzberg", "karlshorst", "marzahn"];
 const NAMES = /Kreuzberg|Karlshorst|Marzahn|WS-10\d/;
@@ -178,4 +179,43 @@ test("when nothing is open about his one flat, the card sends him to see it, wit
   const state = list(answer(addText(createState(), LISTING), "added-1", { genuine: "yes" }, "test"));
   assert.match(note(state), /^Go and see it: Leipziger Straße 47 What to check there:/);
   assert.doesNotMatch(note(state), /first place/);
+});
+
+async function world(state) {
+  const calls = [], labels = [];
+  let options;
+  const stand = new Proxy({}, { get: (_, name) => (name === "then" ? undefined : (...args) => (calls.push([name, ...args]), name === "flyTo" ? Promise.resolve(true) : true)) });
+  const canvas = { hidden: true };
+  const bridge = createBridge({ canvas, meta: {}, onLabels: (l) => labels.push(l), load: async () => ({ mountWorld: (_, o) => ((options = o), queueMicrotask(o.onReady), stand) }) });
+  await bridge.start(state);
+  await new Promise((done) => setImmediate(done));
+  return { bridge, canvas, calls, labels, name: (list) => options.onLabels(list) };
+}
+
+test("the City view of All flats marks no house of a sample that left the list", async () => {
+  const { bridge, canvas, labels, name } = await world(createState());
+  const sample = open(createState(), "kreuzberg");
+  bridge.update(sample);
+  bridge.update(list(sample));
+  assert.equal(canvas.hidden, false, "with the samples listed, the city marks one");
+  const mine = list(address(sample));
+  bridge.update(mine);
+  assert.equal(canvas.hidden, true, "his flat has no house in 3D, and the sample's is not marked for it");
+  name([{ id: "house", title: "Kreuzberg" }]);
+  assert.deepEqual(labels.at(-1), []);
+  bridge.update(open(mine, "samples"));
+  assert.equal(canvas.hidden, false);
+});
+
+test("the City view goes to his own house when the samples are hidden after a look at one", async () => {
+  const { bridge, canvas, calls } = await world(createState());
+  const mine = learned(address(), "added-1", BUILT, false);
+  bridge.update(mine);
+  const sample = open(mine, "kreuzberg");
+  bridge.update(sample);
+  bridge.update(list(sample));
+  calls.length = 0;
+  bridge.update(open(list(sample), "samples"));
+  assert.equal(calls.find(([name]) => name === "flyTo")?.[1].id, "added-1");
+  assert.equal(canvas.hidden, false);
 });
