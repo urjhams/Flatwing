@@ -3,6 +3,7 @@
 // nothing is sent before the visitor has seen the sentence and context.consent is true.
 import { isDate } from "./directory.js";
 import { OTHER_FLATS } from "./read_input.js";
+import { isRentFact, RENT_UNIT, rentValue } from "./rent_questions.js";
 
 /** BH-016: what every way of asking says without a network. */
 export const NEEDS_CONNECTION = "Asking needs a connection. Nothing was sent.";
@@ -32,6 +33,7 @@ const UNIT = {
   floor: ["floor", "Which floor is it on?"],
   pets: ["pets", "Are pets allowed?"],
   viewings: ["viewings", "When can it be viewed?"],
+  ...RENT_UNIT,
 };
 
 // An address in a listing: with http or www, or a bare name with a common ending. Not the part of an email.
@@ -102,6 +104,7 @@ function within(ms, reply) {
 function heard(field, value) {
   if (field === "floor" && Number.isInteger(value)) return value;
   if (field === "bedroom") return value === "street" || value === "yard" ? value : null; // the contract's two words
+  if (isRentFact(field)) return rentValue(field, value);
   if (typeof value !== "string") return null;
   return value.replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 300) || null;
 }

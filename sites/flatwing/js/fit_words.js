@@ -162,7 +162,7 @@ export const PLAIN = {
   money_before_viewing: "money before a viewing", viewing_fee: "a fee for a viewing", key_by_post: "a key by post",
   booking_payment: "payment through a booking or money transfer site", id_before_viewing: "an ID copy before a viewing",
   commission: "a commission", abroad: "the owner is abroad", leave_portal: "a request to leave the portal", pressure: "time pressure",
-  floor: "floor", rent_low: "far below the rents nearby", heating: "heating",
+  floor: "floor", rent_low: "far below the rents nearby", rent_official: "low rent", heating: "heating",
   other_listing: "a code from another listing", company_unknown: "the company does not know this flat",
-  genuine: "really on offer?", side: "bedroom side", viewings: "viewing times",
+  genuine: "really on offer?", side: "bedroom side", viewings: "viewing times", built: "year built", exception: "an exception to the rent cap",
 };

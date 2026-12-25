@@ -50,7 +50,7 @@ Three tries are used: two rounds of word rules, then a fresh two-tier build with
 
 ## Checkpoint 1, left open after the review rounds (23 December)
 
-- **A visitor's own flat gets no rent comparison (BH-036).** `berlin.js` has no source for asking rents or the rent index by address, so the page says "The rent is not compared". Needed: a figure with source and date from the data lane.
+- Closed on 25 December: BH-036 for added addresses. The listing check compares the rent with the official range of the Berliner Mietspiegel 2026 (`js/fit_city.js`, `flows/plan_c.test.mjs`).
 - **Commission field values that still raise a question:** "Provision: Nein Kaution: 1800 €", "Provision: Nein / Kaution: 3 Kaltmieten", "Provision: - Kaution: 1800 €", "Provision: k.A.", "Provision: nicht fällig". A "no" value must end before "/" or the next label. Two rounds of rule fixes are used (D-006).
 - **A mixed offer whose clause does not name the stay** ("Short stays are also possible, pay the deposit through Airbnb." beside a long stay with a viewing) is a question now, although the deposit may be meant for the long stay. A refusal in its own clause ("Long-term viewings, sadly, not possible") may read as mixed.
 - **Lindenhof answers "not known" for `ws-101` and for a padded `WS-101 `.** The fixture both sides share demands it. Quân decides whether the company's site should trim and ignore case.

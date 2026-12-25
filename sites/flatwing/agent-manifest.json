@@ -28,7 +28,8 @@
   "allowed_peers": [
     "https://lindenhof-2zx.pages.dev",
     "https://answers-8o0.pages.dev",
-    "https://ankommen-registration.pages.dev"
+    "https://ankommen-registration.pages.dev",
+    "https://mcp.guthmann.estate"
   ],
   "peer_policy": {
     "mode": "closed",
@@ -88,7 +89,11 @@
       "address_facts",
       "ask_registration_guide",
       "check_landlord_contact",
-      "get_landlord_facts"
+      "get_landlord_facts",
+      "rent_check",
+      "rent_ask",
+      "rent_asking_rents",
+      "rent_note"
     ]
   }
 }

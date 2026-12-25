@@ -5,6 +5,7 @@ import { checkFlat, deskOffers, fieldsOf, noData } from "../store.js";
 import { choice, tabs, undoButton } from "./flat.js";
 import { day, esc } from "./html.js";
 import { aboutSite } from "./ladder.js";
+import { officialRent } from "../../rent_agent.js";
 import { noDataAnswer } from "./owner.js";
 import { askRow, button, icon, SAMPLES_NOTE, signRow } from "./signs.js";
 
@@ -57,7 +58,8 @@ function verdictOf(flat, result) {
 
 const ASK = `<button class="big a" data-action="ask" data-id="genuine">Ask the owner</button>`;
 
-// No source gives the rents nearby for an address yet (BH-036), so the page does not leave that unsaid.
+// BH-036: an added address is compared with the official range. Where that is not known, the page says so.
+const COMPARED = `<p class="src">The rent is compared with the official range of the Berliner Mietspiegel 2026.</p><button class="lnk" data-action="panel" data-id="rent">See the rent check</button>`;
 const NO_RENTS = `<p class="src">The rent is not compared: Flatwing has no figure for rents asked nearby or for the rent index at this address.</p>`;
 
 /** A flat added by its address only: there is no listing, but a reply can still carry a sign. */
@@ -69,7 +71,7 @@ function noListing(state, flat) {
 }
 
 function check(state, flat) {
-  return `${verdictOf(flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? NO_RENTS : ""}${undoButton(state)}
+  return `${verdictOf(flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? (officialRent(flat) ? COMPARED : NO_RENTS) : ""}${undoButton(state)}
 ${deskPart(state, flat)}<h3>Read from the listing</h3><p class="src">Wrong? Correct it here.</p>${fieldRows(flat)}`;
 }
 

@@ -448,7 +448,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: planned
 - Source: completion bar
 
-## BH-051 Rent check, the official range
+## BH-057 Rent check, the official range
 
 - Given: the cold rent, the size, the location class, the year of building and the part of the city
 - When: the rent is held against the Berliner Mietspiegel 2026
@@ -458,7 +458,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: planned
 - Source: docs/agent/CONTRACTS.md, "Rent check"
 
-## BH-052 Rent check, something is not known
+## BH-058 Rent check, something is not known
 
 - Given: an answer is missing, or the table is not for this flat
 - When: the rent is checked
@@ -468,7 +468,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: planned
 - Source: docs/agent/CONTRACTS.md, "Rent check"
 
-## BH-053 Rent check, asking rents nearby
+## BH-059 Rent check, asking rents nearby
 
 - Given: the visitor agreed to ask GUTHMANN
 - When: the asking rents of the district are read

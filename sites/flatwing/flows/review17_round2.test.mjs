@@ -79,8 +79,8 @@ test("the dialog of every irreversible action holds its name and each argument v
   pageIn(t, createState());
   const body = documentOf(t);
   const irreversible = [...actions.values()].filter((a) => a.effect === "irreversible");
-  assert.deepEqual(irreversible.map((a) => a.name).sort(), ["ask_all", "ask_owner", "ask_registration_guide", "check_landlord_contact", "get_landlord_facts", "note_reply"]);
-  const sample = { flat: "marzahn", fact: "genuine", reply: "Ja, die Wohnung ist frei." };
+  assert.deepEqual(irreversible.map((a) => a.name).sort(), ["ask_all", "ask_owner", "ask_registration_guide", "check_landlord_contact", "get_landlord_facts", "note_reply", "rent_ask", "rent_asking_rents", "rent_note"]); // the rent check: plan C of 2026-12-25
+  const sample = { flat: "marzahn", fact: "genuine", reply: "Ja, die Wohnung ist frei.", what: "built", value: "1985" };
   // The three that ask another site show a card made from the directory: plan_b_wave2.test.mjs.
   for (const { name, inputSchema } of irreversible.filter((a) => !Object.hasOwn(AssistantMount.SITES, a.name))) {
     const args = Object.fromEntries(inputSchema.required.map((key) => [key, sample[key]]));
@@ -91,7 +91,7 @@ test("the dialog of every irreversible action holds its name and each argument v
     const line = details.children.at(-1).textContent;
     assert.equal(line, `Exactly as sent: ${name} ${JSON.stringify(args)}`);
     for (const value of Object.values(args)) assert.ok(line.includes(JSON.stringify(value)), `${name}: ${value}`);
-    assert.match(details.textContent, /really on offer\?[\s\S]*Exactly as sent:/, "the plain words stand first");
+    if (args.fact) assert.match(details.textContent, /really on offer\?[\s\S]*Exactly as sent:/, "the plain words stand first");
     const unopened = dialog.children.filter((c) => c !== details).map((c) => c.textContent).join(" ");
     assert.doesNotMatch(unopened, /ask_all|ask_owner|note_reply|genuine|marzahn/, name);
   }
@@ -168,12 +168,13 @@ const PHRASES = {
   ask_owner: "Preparing your question", ask_all: "Preparing your question", check_listing: "Checking the listing", write_message: "Writing the message",
   note_reply: "Noting the reply", address_facts: "Looking up the address", check_unit: "Asking about the flat", book_viewing: "Booking the viewing",
   ask_registration_guide: "Preparing your question", check_landlord_contact: "Preparing your question", get_landlord_facts: "Preparing your question",
+  rent_check: "Checking the rent", rent_ask: "Preparing your question", rent_asking_rents: "Preparing your question", rent_note: "Checking the rent again",
 };
 const kitName = (tool) => tool.split(/_/).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 
-test("while an action runs the panel says in plain words what happens, for all fifteen actions", LIMIT, (t) => {
+test("while an action runs the panel says in plain words what happens, for all nineteen actions", LIMIT, (t) => {
   const page = panel(t);
-  assert.equal(Object.keys(PHRASES).length, 15);
+  assert.equal(Object.keys(PHRASES).length, 19); // three that ask another site, four of the rent check: plans B and C of 2026-12-25
   assert.ok([...actions.keys()].every((name) => PHRASES[name]), "every action of this page has a phrase");
   for (const [name, phrase] of Object.entries(PHRASES)) {
     page.status(`Running ${kitName(name.startsWith("check_unit") || name === "book_viewing" ? name : `website_${name}`)}…`);

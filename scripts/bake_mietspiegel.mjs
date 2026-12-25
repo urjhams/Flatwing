@@ -11,6 +11,15 @@ const SOURCES = [
   "https://mietspiegel.berlin.de/wp-content/uploads/2026/05/mietspiegel2026.pdf",
   "https://mietspiegel.berlin.de/wp-content/uploads/2026/05/mietspiegeltabelle2026.pdf",
 ];
+// The Senate's press release of 28 May 2026: the table "tritt mit dem heutigen Tag in Kraft". The brochure names no date.
+const IN_FORCE_SOURCE = "https://www.berlin.de/sen/stadt/presse/pressemeldungen/pressemitteilung.1674998.php";
+// The marks * and ** under the tables (printed pages 16, 18 and 19) with their explanation on printed page 7 to 8.
+// built_from and part name the rows that carry the mark.
+const FOOTNOTES = [
+  { mark: "*", built_from: 1973, part: "Ost", page: 16, says: "The rows for 1973 to 1990 in the former east include flats begun before 3 October 1990 with GDR money and finished later (Wendewohnungen). West-Staaken counts as east. East and west follow the districts as they were on 31 December 2000." },
+  { mark: "**", built_from: 1991, part: null, page: 16, says: "The rows for 1991 to 2001 are without flats begun before 3 October 1990 with GDR money (Wendewohnungen)." },
+];
+const DEDUCTION = { eur_m2: 0.33, page: 19, qualified: false, says: "Flats built until 1949 without central heating or without a bath, with the WC inside: 0.33 EUR per m² a month less. This rests on few rents and is not part of the qualified table." };
 const CLASS = { einfache: "einfach", mittlere: "mittel", gute: "gut" };
 // Number, years (only where a year class begins), size band, three amounts.
 const EURO = "(\\d{1,2},\\d{2}) €";
@@ -56,10 +65,13 @@ export function bake(brochure, onePage, read) {
     edition: "Berliner Mietspiegel 2026",
     data_date: "2025-09-01",
     in_force: "2026-05-28",
+    in_force_source: IN_FORCE_SOURCE,
     read,
     sources: SOURCES,
     unit: "EUR per m² a month, net cold",
     note: "The values hold only for fully equipped flats: central heating, bath and WC inside the flat, provided by the landlord (brochure, page 14).",
+    footnotes: FOOTNOTES,
+    deduction: DEDUCTION,
     fields: "area_from is included, area_to is not. null is an open end. part is set where the years 1973 to 1990 have rows of their own for the west and the east. page is the printed page of the brochure, the first of the two sources.",
     rows: brochure,
   };
@@ -81,7 +93,10 @@ export function main(argv, { target = TARGET, read = textOf, today = new Date().
   const out = bake(readBrochure(read(argv[0])), readOnePage(read(argv[1])), today);
   // One row on one line, so that a new bake reads well in a diff.
   const { rows, ...header } = out;
-  writeFileSync(target, `${JSON.stringify(header, null, 1).slice(0, -2)},\n "rows": [\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]}\n`);
+  const text = `${JSON.stringify(header, null, 1).slice(0, -2)},\n "rows": [\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]}`;
+  writeFileSync(target, `${text}\n`);
+  // The same as a module, so that the page has the table without a request of its own.
+  writeFileSync(String(target.pathname ?? target).replace(/\.json$/, ".js"), `// Written by scripts/bake_mietspiegel.mjs beside mietspiegel2026.json: the same table, for the page.\nexport const MIETSPIEGEL = ${text};\n`);
   return `${rows.length} rows, the same in both files`;
 }
 

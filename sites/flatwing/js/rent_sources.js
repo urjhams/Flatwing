@@ -17,7 +17,7 @@ const features = (answer) => {
 };
 
 const PLACES = "wohnlagenadr2026";
-const PLACES_SOURCE = `Wohnlagen nach Adressen zum Berliner Mietspiegel 2026, City of Berlin, ${WFS}/${PLACES}`;
+export const PLACES_SOURCE = `Wohnlagen nach Adressen zum Berliner Mietspiegel 2026, City of Berlin, ${WFS}/${PLACES}`;
 
 /** The location class and the part of the city: value { wohnlage, part }. `address` is one of findAddress. */
 export async function wohnlageOf(address, { get }) {
@@ -33,6 +33,7 @@ export async function wohnlageOf(address, { get }) {
 }
 
 const AGES = "ua_gebaeudealter:ua_gebaeudealter_baualter";
+export const AGES_SOURCE = `Gebäudealter der Wohngebäude, Umweltatlas Berlin, ${WFS}/ua_gebaeudealter`;
 const BLOCK_ONLY = "The city knows this only for the whole block, as of 2015. It cannot say when this house was built.";
 
 /**
@@ -40,7 +41,7 @@ const BLOCK_ONLY = "The city knows this only for the whole block, as of 2015. It
  * classes, limit }. `built` is the list of spans that rentCheck takes, `classes` the table's year classes it could mean.
  */
 export function builtOf(address, { get }) {
-  return figure(`Gebäudealter der Wohngebäude, Umweltatlas Berlin, ${WFS}/ua_gebaeudealter`, "2015-12-31", async () => {
+  return figure(AGES_SOURCE, "2015-12-31", async () => {
     const blocks = features(await limited(get)(url(AGES, near(address.at, 3), 5)));
     const away = (b) => (blocks.length < 2 || contains(address.at, b.geometry) ? 0 : distance(address.at, b.geometry));
     const block = blocks.sort((a, b) => away(a) - away(b))[0] ?? {};
@@ -49,14 +50,18 @@ export function builtOf(address, { get }) {
       const years = /^x(?:_bis|(\d{4}))_(\d{4})$/.exec(key);
       return years && Number(n) > 0 ? [{ from: years[1] ? +years[1] : null, to: +years[2], houses: Number(n) }] : [];
     }).sort((a, b) => a.to - b.to);
-    if (!counts.length) return null;
-    const built = counts.map(({ from, to }) => ({ from, to }));
-    return {
-      houses: counts.reduce((sum, c) => sum + c.houses, 0), counts, built, classes: classesFor(built, null),
-      predominant: counts.reduce((most, c) => (c.houses > most.houses ? c : most)),
-      limit: `${BLOCK_ONLY} A house finished later is not counted.`,
-    };
+    return counts.length ? blockAges(counts) : null;
   }, "the city has no years for the houses of this block");
+}
+
+/** The value of builtOf from the houses of a block by their years: [{ from, to, houses }]. */
+export function blockAges(counts) {
+  const built = counts.map(({ from, to }) => ({ from, to }));
+  return {
+    houses: counts.reduce((sum, c) => sum + c.houses, 0), counts, built, classes: classesFor(built, null),
+    predominant: counts.reduce((most, c) => (c.houses > most.houses ? c : most)),
+    limit: `${BLOCK_ONLY} A house finished later is not counted.`,
+  };
 }
 
 const GUTHMANN = "https://mcp.guthmann.estate/mcp";

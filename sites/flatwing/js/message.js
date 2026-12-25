@@ -1,5 +1,6 @@
 // The message the visitor sends to an owner (SPEC sections 3 and 4): German text and its meaning.
 // Only the flat number and the question go in (BH-031), and never an address of any site (BH-037).
+import { RENT_ASK } from "./rent_questions.js";
 
 const YES_NO = ["1 = ja, 2 = nein", "1 = yes, 2 = no"];
 // fact: German question, its meaning, German way to answer, its meaning
@@ -11,6 +12,7 @@ const ASK = {
   heating: ["Läuft die Heizung im Haus im Moment?", "Is the heating in the house running at the moment?", ...YES_NO],
   floor: ["In welchem Stock liegt die Wohnung?", "Which floor is the flat on?", "nur die Zahl, 0 = Erdgeschoss", "the number only, 0 = ground floor"],
   viewings: ["Wann kann ich die Wohnung besichtigen?", "When can I see the flat?", "nur Datum und Uhrzeit", "date and time only"],
+  ...RENT_ASK,
 };
 
 // A question that starts with a question word ("Wie hoch", "Ab wann", "How") cannot be answered with yes or no

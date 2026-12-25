@@ -306,11 +306,10 @@ test("where the names of the two walls overlap, the louder wall keeps its name, 
 const modules = (folder) => readdirSync(new URL("../" + folder + "/", import.meta.url), { withFileTypes: true }).flatMap((one) =>
   (one.isDirectory() ? (one.name === "vendor" ? [] : modules(folder + "/" + one.name)) : one.name.endsWith(".js") ? [[folder + "/" + one.name, readFileSync(new URL("../" + folder + "/" + one.name, import.meta.url), "utf8")]] : []));
 
-// BH-053. Open until the rent check's page is wired in: its host is in the header already, and nothing on the page asks it.
-// Whoever wires it takes "todo" away.
-test("the page policy names GUTHMANN only when the page can ask it: through a consent card, or on the rent check panel", { todo: "the rent check panel and its consent card come next" }, () => {
+// BH-059. A module counts only when it takes askingRents from the module that asks the host: an own function of that name does not.
+test("the page policy names GUTHMANN only when the page can ask it: through a consent card, or on the rent check panel", () => {
   const allowed = readFileSync(new URL("../_headers", import.meta.url), "utf8").includes("https://mcp.guthmann.estate");
-  const asks = [...modules("js"), ...modules("agents")].filter(([path, text]) => path !== "js/rent_sources.js" && /\baskingRents\s*\(/.test(text));
-  const panel = modules("js/ui").filter(([, text]) => /from "(?:\.\.\/)+rent\.js"/.test(text));
-  assert.ok(!allowed || asks.length || panel.length, "the header opens a host that no code of the page can reach");
+  const asks = [...modules("js"), ...modules("agents")].filter(([, text]) => /import \{[^}]*\baskingRents\b[^}]*\} from "[./]+rent_sources\.js"/.test(text) && /\bawait askingRents\(/.test(text));
+  assert.ok(allowed, "the page may ask it");
+  assert.deepEqual(asks.map(([path]) => path), ["js/ui/rent_desk.js"], "one place asks it, after the consent card (plan_c.test.mjs)");
 });

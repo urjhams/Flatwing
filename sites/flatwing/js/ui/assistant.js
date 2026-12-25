@@ -10,6 +10,9 @@ import { GUIDE, guideChoice } from "./views/after.js";
 import { DESK, deskLine, NOT_PUBLIC } from "./views/fit.js";
 import { aboutSite } from "./views/ladder.js";
 import { QUESTIONS } from "./views/owner.js";
+import { guardTurns } from "../rent_agent.js";
+import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
+import { rentCard } from "./views/rent.js";
 
 const SITE = new URL("../../", import.meta.url).href;
 // What the kit's runtime needs inside #agent-app. The page has its own key field, so the kit's panels stay hidden.
@@ -42,6 +45,7 @@ const PHRASES = {
   ask_owner: "Preparing your question", ask_all: "Preparing your question", check_listing: "Checking the listing", write_message: "Writing the message",
   note_reply: "Noting the reply", address_facts: "Looking up the address", check_unit: "Asking about the flat", book_viewing: "Booking the viewing",
   ask_registration_guide: "Preparing your question", check_landlord_contact: "Preparing your question", get_landlord_facts: "Preparing your question",
+  rent_check: "Checking the rent", rent_ask: "Preparing your question", rent_asking_rents: "Preparing your question", rent_note: "Checking the rent again",
 };
 const YOUR_YES = "Waiting for your yes";
 
@@ -199,7 +203,7 @@ export class Answers {
     host.textContent = "One moment...";
     this.running = { at, question, free: !AssistantMount.keyed, host, open: true, messages: [], heard: [] };
     this.now = null;
-    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), refused: new Set(), heard: (answer) => void this.running?.heard.push(answer) });
+    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), refused: new Set(), heard: (answer) => void this.running?.heard.push(answer), told: (flat, says) => this.told(flat, says) });
     this.asked.push(this.running);
     if (this.old) this.old.open = false; // the new answer first
     this.panel?.classList?.add?.("new"); // it rises once, not at each redraw
@@ -211,6 +215,11 @@ export class Answers {
   write(messages) {
     const mine = this.running?.messages;
     if (mine) mine.push(...messages.filter((one) => !mine.some((other) => other.german === one.german && other.name === one.name)));
+  }
+
+  /** The rent actions gave these sentences for the answer that runs: only their figures may stand in it (guardTurns). */
+  told(flat, says) {
+    if (this.running) this.running.rent = { flat, says: [...(this.running.rent?.says ?? []), ...says] };
   }
 
   /** Close the open answer of a screen. A card that waits in it counts as "Do not send". */
@@ -339,6 +348,8 @@ export class Answers {
     }
     const said = oneLine(one.host.textContent);
     one.host.append(...(one.heard ?? []).map(heardBlock), ...one.messages.map((message) => messageBlock(message, Boolean(message.german) && said.includes(oneLine(message.german)))));
+    const flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
+    if (flat) one.host.append(Object.assign(line("div", "ai-rent", ""), { innerHTML: rentCard(flat, page.get().rents?.[flat.id]) }));
     if (this.forgetting) this.forget();
   }
 
@@ -425,6 +436,7 @@ export class AssistantMount {
       confirm: "Send it",
       decline: "Do not send",
     },
+    ...RENT_DIALOGS,
   };
 
   /** The site of the directory that an action asks, by the action's name. The others ask a flat's company or nobody. */
@@ -535,6 +547,7 @@ export class AssistantMount {
         ...setup,
       });
       AssistantMount.watch(engine);
+      guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says);
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = engine.onConsent;
@@ -662,8 +675,9 @@ export class AssistantMount {
         throw new Error(content.refusal);
       }
       const { action, arguments: args } = items[0];
-      const cards = asksSite ? [AssistantMount.SITES[action]()] : action !== "note_reply" && page.cards ? await page.cards(args.fact, args.flat) : [];
-      if (cards.length && !asksSite) Object.assign(content, AssistantMount.cardContent(cards));
+      const near = action === "rent_asking_rents"; // like a site of the directory, it has its card already
+      const cards = asksSite ? [AssistantMount.SITES[action]()] : near ? nearCard(page.get(), args.flat) : !["note_reply", "rent_note"].includes(action) && page.cards ? await page.cards(args.fact ?? args.what, args.flat) : [];
+      if (cards.length && !asksSite && !near) Object.assign(content, AssistantMount.cardContent(cards));
       AssistantMount.answers?.say(YOUR_YES);
       confirmed = await new Promise(AssistantMount.openDialog.bind(null, content));
       if (confirmed && cards.length) approve(action, args, cards); // for this one call (agents/site-actions.js ask)
@@ -686,6 +700,8 @@ export class AssistantMount {
    *   declines the call when this returns anything else.
    */
   static async consent(info) {
+    // An MCP server offers the model every tool it has (docs/agent/MODEL_BUDGET.md): the free model never gets them.
+    if (info?.kind === "mcp" && !AssistantMount.keyed) return "decline";
     // defaultConsent() adds the card at once. The card has no role, and the stylesheet
     // hides the status line while it waits, so name the card and focus its title.
     const answer = AssistantMount.defaultConsent(info);
@@ -766,6 +782,7 @@ export class AssistantMount {
    */
   static reviewDetails(action, args) {
     if (Object.hasOwn(AssistantMount.SITES, action)) return AssistantMount.siteCard(action, args);
+    if (Object.hasOwn(RENT_DIALOGS, action)) return rentDetails(action, args, page.get());
     const { flats } = page.get();
     const question = [...FIXED, ...QUESTIONS].find(([fact]) => fact === args.fact)?.[1] ?? args.fact;
     if (action === "ask_all") {

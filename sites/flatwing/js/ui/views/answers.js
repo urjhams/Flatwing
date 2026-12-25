@@ -20,6 +20,9 @@ const SHOW = "(?:please )?(?:(?:can|could) you )?(?:please )?(?:show|give)(?: me
 const RANKING = new RegExp(`^${SHOW}$`, "i"), THEN = new RegExp(`[,.!]? (?:(?:and|then) )?${SHOW}$`, "i");
 const WHY = /^why (?:(?:is|comes) (.+?) (?:first|on top|in first place)|does (.+?) come first)$/i;
 const FIT = /^does (.+?) fit (?:its|the) house$/i;
+// "Check the rent", "Is the rent of Kreuzberg fair?": the panel of the rent check answers it.
+const NAMED = "(?: (?:of|for|in) (.+?))?", RENT_WORDS = "(?:fair|ok|okay|legal|allowed|normal|high|too high|in the official range|inside the official range)";
+const RENT = new RegExp(`^(?:(?:please )?(?:check|show(?: me)?) (?:the |my )?rent(?: check)?${NAMED}|(?:please )?(?:do|run) (?:a|the) rent check${NAMED}|rent check${NAMED}|is (?:the |my )?rent${NAMED} ${RENT_WORDS}|is (.+?)(?:['’]s)? rent ${RENT_WORDS})$`, "i");
 const OFF = /^(.+?) (?:(?:does not|do not|doesn['’]t|don['’]t) (?:really )?matter|(?:is|are) not important)(?: to me)?(?: any ?more)?$/i;
 const ON = /^(.+?) (?:matters?|(?:is|are) important)(?: to me)?$/i;
 
@@ -59,6 +62,11 @@ export function askedOf(state, text) {
   if (fit) {
     const own = /^(?:the|its|this|my)$/i.test(fit), flat = flatOf(state, own ? "it" : fit);
     return flat ? { kind: "fit", flat: flat.id } : own ? { kind: "fit" } : undefined;
+  }
+  const rent = RENT.exec(line);
+  if (rent) {
+    const named = rent.slice(1).find(Boolean), flat = flatOf(state, named && !/^(?:the|my) flat$/i.test(named) ? named : "it");
+    return flat ? { kind: "rent", flat: flat.id } : named ? undefined : { kind: "rent" };
   }
   const said = line.replace(THEN, "");
   for (const [form, weight] of [[OFF, 0], [ON, 1]]) {
@@ -175,6 +183,7 @@ function whyFirst(state, id) {
  */
 export function answerTo(state, asked) {
   if (asked.kind === "fit") return asked.flat ? { state, open: asked.flat } : { state, html: line('Which flat? Open it and ask again, or name it: "Does the Kreuzberg listing fit its house?"') };
+  if (asked.kind === "rent") return asked.flat ? { state, open: asked.flat, panel: "rent" } : { state, html: line('Which flat? Open it and ask again, or name it: "Is the rent of Kreuzberg fair?"') };
   if (asked.kind === "wish") {
     const { wish, weight } = asked, label = DEMANDS[wish].label;
     const already = Boolean(state.wants[wish]) === Boolean(weight);

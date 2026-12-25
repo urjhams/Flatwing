@@ -228,3 +228,14 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .desk .sent{margin-top:9px}.desk .big+.sent{margin-top:16px}.pan .desk div[role=status]{margin-top:11px}.pan .desk [role=status] p+p{margin-top:7px}.pan .desk [role=status] .src{margin-top:7px}
 .ai-heard{border-top:1px solid var(--line);padding-top:10px}.ai-heard>b{display:block;font-size:17px;line-height:1.25;overflow-wrap:anywhere}.ai-heard p,.ai-one .ai-heard .src{margin-top:7px}
 
+/* rent check */
+/* the rent stands under the nine tiles, as wide as the row and lower than they are */
+.tiles:has(.wide){grid-template-rows:repeat(3,112px) 76px}@media(max-width:350px){.tiles:has(.wide){grid-template-rows:repeat(5,112px) 76px}}.tile.wide{min-height:0;grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;align-content:center;align-items:center;column-gap:14px;row-gap:0}.tile.wide svg{grid-row:1/3}.tile.wide :is(b,em){margin:0}
+/* the official range, its middle inside it, and the asked rent as a dark mark. No colour of alarm */
+.rentbar{position:relative;height:16px;margin:14px 0 8px;border-radius:8px;background:var(--fill)}.rentbar :is(i,s,u){position:absolute;top:0;bottom:0}.rentbar i{border-radius:8px;background:#9fb6dc}.rentbar s{min-width:4px;border-radius:3px;background:#4f73b3}.rentbar u{top:-5px;bottom:-5px;width:4px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.rent .key,.ai-rent .key{display:flex;flex-wrap:wrap;gap:3px 14px;margin:0 0 12px;font-size:14px;color:var(--ink2)}.key span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;background:#9fb6dc}.key .k2::before{background:#4f73b3}.key .k3::before{width:4px;height:13px;margin-bottom:-2px;border-radius:2px;background:var(--ink)}
+.rents caption{text-align:left;font-size:16px;font-weight:600;padding-bottom:6px}.rents tbody tr:first-child :is(th,td){border-top:0;padding-top:4px}.rents tbody th{width:24%}.rents td{padding-right:0;font-size:17px}.rents small{display:block;font-size:14px;font-weight:400;color:var(--ink2);line-height:1.3;overflow-wrap:anywhere}
+.rent>p{margin:9px 0 0}.rent>.say{margin:0 0 10px;font-size:19px}.rent .size{margin:9px 0}.rent details p small{display:block}.rent .big{margin-top:9px}.rent .last{margin-top:16px}.rent h4+.big{margin-top:0}
+.news{margin:0 0 12px;padding:11px 14px 3px;border-radius:17px;background:rgba(255,181,46,.24)}.news p{margin:0;font-size:17px;line-height:1.35}
+.plain{margin:4px 0 8px;padding:0;list-style:none}.plain li{padding:10px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.36}.plain li:first-child{border-top:0}.plain .must{display:block;margin-bottom:3px;font-size:15px}.plain small{display:block;margin-top:3px}
+.ai-rent{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.ai-rent p{margin:7px 0 0;font-size:17px;line-height:1.38}.ai-rent .lab{display:block;margin:0 0 4px}.ai-rent .src{font-size:14px}

@@ -226,7 +226,7 @@ function words(key, value) {
   if (key === "built") return yearWords(value);
   if (key === "area") return `${value} m²`;
   if (key === "cold_rent") return `${value.toLocaleString("en-GB")} €`;
-  return typeof value === "boolean" ? (value ? "yes" : "no") : [value].flat().join(", ").replaceAll("_", " ");
+  return typeof value === "boolean" ? (value ? "yes" : "no") : [value].flat().join(", ").replaceAll("_", " ") || "none";
 }
 
 /** What one more answer did, as plain data for one sentence: a and b are two results of rentCheck, before and after. */

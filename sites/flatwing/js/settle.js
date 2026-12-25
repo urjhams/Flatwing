@@ -4,7 +4,7 @@ import { isClear, LABELS } from "./ladder.js";
 const CLAIM = "That is a claim, not proof.";
 // How far an answer is trusted by where it came from. The words of a listing are trusted least,
 // and a trial card never takes the place of what somebody else said.
-const TRUST = { site: 3, card: 2, message: 1, trial: 0.5, listing: 0 };
+const TRUST = { site: 3, card: 2, message: 1, visitor: 0.7, trial: 0.5, listing: 0 };
 
 /** A number answers a question whose options all set the same one figure (the rent question: monthly_eur). */
 function figure(question, value) {
