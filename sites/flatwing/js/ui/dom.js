@@ -6,7 +6,7 @@ import * as berlin from "../berlin.js";
 import { climb, NEEDS_CONNECTION } from "../ladder.js";
 import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
-import { AssistantMount } from "./assistant.js";
+import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
 import { addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { FIXED, meant } from "./views/all.js";
@@ -174,6 +174,7 @@ function say(text) {
 function switchSky() {
   const night = world.toggleNight(), flat = openFlat();
   if (!night || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
+  answers.shut();
   update(openPanel(state, "night"));
   reveal(".pan", { block: "nearest" });
 }
@@ -249,9 +250,10 @@ function offer(question) {
   paintFree();
 }
 AssistantMount.onRefused = (sentence) => {
+  answers.drop(); // the refusal stands at the box, once
   refused = sentence;
   paintFree();
-  reveal(".answers + *", { block: "start" }); // the press brought the chat into view: back to what stands under it
+  reveal(".answers + *", { block: "start" }); // the press brought the answer into view: back to what stands under it
 };
 
 // The start screen has its own question box; every other screen has it at the bottom of the sheet. The start screen
@@ -263,7 +265,7 @@ function placeBox(land) {
   if (land) {
     docked = false;
     if (dock) dock.innerHTML = "";
-    $("land").innerHTML = startView(state);
+    $("land").innerHTML = startView({ ...state, talked: answers.asked.length > 0 });
   } else if (dock && !docked) {
     docked = true;
     $("land").innerHTML = startView(state).replace(START_BOX, LEAVING_BOX);
@@ -279,8 +281,31 @@ const loadPlan = () => {
 };
 const makeStep = () => createStep({ load: loadPlan, box: () => document.createElement("div"), onFlat: (id, reading) => update(takePlan(state, id, reading)) });
 let planStep = makeStep();
-// The assistant's answers (assistant.js) are one element for the whole visit: each redraw puts it back in its place.
-const talk = $("assistant");
+// The assistant's answers (assistant.js, D-013). Their panel is one element for the whole visit: each redraw puts it back
+// where the tiles open. The start screen has no place for it.
+const answers = AssistantMount.answers = new Answers($, () => state.at, () => tellSheet());
+// Who moves from one screen to another. A press of the visitor leaves the answer behind; a step of the assistant, or of
+// another agent, takes a running answer along. visitor: a press is being handled. awaited: the flat they typed, which opens later.
+let visitor = false, awaited = null;
+let shownAt = null, shownWaiting = null; // at the last redraw
+function press(run) {
+  visitor = true;
+  try {
+    return run();
+  } finally {
+    visitor = false;
+  }
+}
+function moveAnswers() {
+  const from = shownAt, theirs = visitor || (awaited !== null && awaited === shownWaiting);
+  shownAt = state.at;
+  shownWaiting = state.waiting;
+  if (from === state.at) return;
+  // The cards of a question for all flats that still wait count as "Do not send" too.
+  if (theirs && from === "list" && state.all?.cards?.length && !state.all.sending?.length) state = { ...state, all: { ...state.all, shut: true } };
+  if (theirs) answers.leave(from);
+  else answers.follow(from, state.at);
+}
 globalThis.addEventListener?.("resize", tellSheet);
 globalThis.addEventListener?.("resize", () => clearTabs());
 
@@ -369,6 +394,7 @@ const titleOf = (fold) => fold.querySelector("summary").textContent;
 let drawn = ""; // what the last redraw showed
 
 function render() {
+  moveAnswers();
   restored = null; // the field is drawn anew: taking the old one away must not apply what stood in it
   const same = drawn === (drawn = `${state.at}/${state.panel}/${state.card?.fact}`);
   const opened = same ? foldsShown().filter((f) => f.open).map(titleOf) : [];
@@ -382,7 +408,6 @@ function render() {
   const picked = ["group", "activity", "free-key", "free-model"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
   const own = { open: $("key-line")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open key line and a key that is being typed
   const unfolded = $("free-key-line")?.open; // the key fields at a refusal
-  const read = $("ns-msgs")?.scrollTop; // how far the answers were read
   document.body.className = land ? "night land" : "work";
   document.querySelector('meta[name="theme-color"]').content = land ? "#050a1f" : "#e9edf3";
   const moved = land ? true : !docked; // the box is drawn anew: what was typed goes into the new one
@@ -400,8 +425,8 @@ function render() {
   liftTabs();
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
   for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
-  document.querySelector(land ? "#land .answers" : "#pages .answers")?.append?.(talk);
-  if (read) $("ns-msgs").scrollTop = read;
+  if (!land) document.querySelector("#pages .answers")?.append?.(answers.panel);
+  answers.paint();
   if (question && $("all")) $("all").value = question;
   paintFree(); // the start screen's box is new
   if (unfolded) $("free-key-line").open = true;
@@ -597,6 +622,7 @@ const openFlat = () => state.flats.find((f) => f.id === state.at);
 const today = () => new Date().toISOString().slice(0, 10);
 
 async function openLadder(fact, code) {
+  if (visitor) answers.shut(); // one panel at a time; what the assistant opens stands under its answer
   const flat = openFlat();
   const { consent, unchecked, owner } = await climbFor(flat, fact, false);
   if (state.at !== flat.id) return;
@@ -712,6 +738,7 @@ const forAll = async (fact, more) => askAll(state.flats, fact, {
 
 async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), first = []) {
   if (!fixed && !typed) return say("Type a yes or no question first.");
+  if (visitor) answers.shut();
   // Words that are one of the offered questions ask that one, and the page says so. Anything else goes by message as typed.
   const known = fixed ? FIXED.find(([fact]) => fact === fixed) : meant(typed);
   const fact = fixed || (known?.[0] ?? typed); // an agent may name a fact that has no button
@@ -778,6 +805,7 @@ function add(text) {
   const before = state.next;
   const added = addText(dropWaiting(state), text);
   const opened = added.next !== before && !added.waiting;
+  awaited = added.waiting;
   if (added.waiting) sent = typed;
   // Text the page refuses or still looks up stays in the box, to be put right.
   if (opened) {
@@ -803,9 +831,8 @@ async function askFromBox(question) {
   showAnswers();
 }
 
-/** The answers to a question from the bottom box open below the fold: their panel comes to the top. */
+/** The answers to a question for all flats stand above the ranking: their panel comes to the top. */
 function showAnswers() {
-  // Not the first panel of the list: "Go and see it" can stand above the question.
   if (state.at === "list") reveal("#asked", { block: "start" });
 }
 
@@ -832,24 +859,40 @@ async function saveKey(from) {
   if (!$("q").value) fill($("q"), lastAsked); // one more press sends it with the key
 }
 
+/** The question's panel opens at once, on this screen; a question typed on the start opens All flats (D-013). */
 async function askAssistant(question) {
+  if (answers.busy()) {
+    consider($("q").value);
+    return say("The answer to your last question is still on its way.");
+  }
   lastAsked = question;
   $("q").value = "";
   offer(null);
-  talk?.scrollIntoView?.({ block: "nearest" }); // the answers stand at the top of the sheet's page
-  if (await AssistantMount.ask(question)) return;
+  if (state.at === null) update(open(state, "list"));
+  if (state.panel) update(openPanel(state, null)); // one panel at a time
+  if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
+  const one = answers.begin(question);
+  answers.panel?.scrollIntoView?.({ block: "nearest" });
+  answers.sending = true;
+  const loaded = await AssistantMount.ask(question, () => !one.dropped);
+  answers.sending = false;
+  if (one.dropped && answers.forgetting && !answers.busy()) answers.forget();
+  if (loaded) return;
+  answers.drop(one);
   fill($("q"), question); // nothing that was typed is lost
   say(AssistantMount.FAILED);
 }
 
 // The assistant's model builds its own forms and fields: what happens in them is never the visitor using the page.
-const fromAssistant = (event) => Boolean(event.target?.closest?.("#agent-app"));
+const fromAssistant = (event) => Boolean(event.target?.closest?.("#agent-app") || event.target?.closest?.("#ai-said"));
+const AI = ["agent-app", "ai-said"]; // the kit's own place, and the part of the panel that holds what it wrote
 
 // "toggle" does not bubble, so it is caught on its way down.
 document.addEventListener("toggle", async ({ target }) => {
   if (target.id === "key-line" && target.open && !(await AssistantMount.load())) say(AssistantMount.FAILED);
 }, true);
-document.addEventListener("submit", async (event) => {
+document.addEventListener("submit", (event) => press(() => submitted(event)));
+async function submitted(event) {
   event.preventDefault();
   if (fromAssistant(event)) return;
   if (event.target?.id === "key-form") return saveKey("ai");
@@ -879,7 +922,7 @@ document.addEventListener("submit", async (event) => {
     // The browser said no: the visitor pastes into the box.
   }
   box.focus();
-});
+}
 document.addEventListener("paste", (event) => {
   if (event.target.id !== "q" || event.target.value) return;
   event.preventDefault();
@@ -891,13 +934,14 @@ document.addEventListener("input", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Enter") return;
-  if (event.target.id === "all") askEveryFlat();
+  if (event.target.id === "all") press(() => askEveryFlat()).then(showAnswers);
   else takeRestored(event);
 });
 document.addEventListener("focusout", takeRestored);
-document.addEventListener("click", (event) => {
+document.addEventListener("click", (event) => press(() => clicked(event)));
+function clicked(event) {
   const button = event.target.closest("[data-action]");
-  if (!button || button.closest?.("#agent-app")?.id === "agent-app") return; // as fromAssistant(), for presses
+  if (!button || AI.some((id) => button.closest?.(`#${id}`)?.id === id)) return; // as fromAssistant(), for presses
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
@@ -914,6 +958,9 @@ document.addEventListener("click", (event) => {
   else if (action === "restart") {
     round++;
     planStep = makeStep();
+    answers.clear();
+    offer(null);
+    lastAsked = "";
     update(startOver(state));
   }
   else if (action === "street") update(turnPlan(state, state.at, id));
@@ -925,10 +972,15 @@ document.addEventListener("click", (event) => {
   }
   else if (action === "look") lookFrom(id);
   else if (action === "sky") switchSky();
-  else if (action === "panel") {
+  else if (action === "answer-shut") {
+    answers.shut();
+    onSheet(OPEN_TAB)?.focus?.(); // the X is gone
+  } else if (action === "panel") {
+    answers.shut();
     update(openPanel(state, id));
     reveal(".pan", { block: "nearest" });
   } else if (action === "offer") {
+    answers.shut();
     update(openFit(state));
     reveal(".pan", { block: "nearest" });
   }
@@ -945,7 +997,7 @@ document.addEventListener("click", (event) => {
   else if (action === "card-decline") update(onCard(state, { code: null, said: "Nothing was sent." }));
   else if (action === "copy") copyMessage(messageNumber(openFlat()), state.card.fact);
   else if (action === "adno") typeNumber();
-  else if (action === "all") askEveryFlat(id);
+  else if (action === "all") askEveryFlat(id).then(showAnswers);
   else if (action === "all-send") sendAll();
   else if (action === "all-shut") update(onAll(state, { shut: true }));
   else if (action === "all-decline") {
@@ -957,7 +1009,7 @@ document.addEventListener("click", (event) => {
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));
   else if (action === "confirm") update(confirm(state, state.at, id));
   else if (action === "dismiss") update(dismiss(state, state.at, id));
-});
+}
 document.addEventListener("change", (event) => {
   if (fromAssistant(event)) return;
   if (event.target.dataset?.field) takeField(event.target);

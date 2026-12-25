@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { addText, createState, listingNumber, open, openAsk, partnerSaid, replied, setWeight } from "../js/ui/store.js";
 import { ladderView } from "../js/ui/views/ladder.js";
 import { listView } from "../js/ui/views/list.js";
-import { allView } from "../js/ui/views/all.js";
+import { allView, askForm } from "../js/ui/views/all.js";
 import { takeAllPlans } from "./plans_taken.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
@@ -92,6 +92,6 @@ test("BH-012: once a reply was read for the question, the place for the reply st
 });
 
 test("BH-026: the box for all flats shows an example that reads as an example, not as a typed question", () => {
-  const placeholder = /id="all"[^>]*placeholder="([^"]+)"/.exec(allView(createState()))[1];
+  const placeholder = /id="all"[^>]*placeholder="([^"]+)"/.exec(askForm())[1];
   assert.equal(placeholder, "Type one, such as: is there a lift?");
 });

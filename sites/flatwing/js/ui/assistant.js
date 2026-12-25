@@ -1,6 +1,6 @@
 // The kit's assistant on the product page: the kit's templates/site.js with its named places filled in, and the
 // visitor's key. The question box of the page (#q, #go) stays the one place to type: it hands a question to the
-// kit's own chat, which shows the answers in #agent-app. The behaviour is in ../../flows/assistant.test.mjs.
+// kit's own chat, whose answers stand in a panel (Answers). The behaviour is in ../../flows/assistant.test.mjs.
 import { page } from "../../agents/page_link.js";
 import { FIXED } from "./views/all.js";
 import { QUESTIONS } from "./views/owner.js";
@@ -21,6 +21,187 @@ function storedKey() {
     return sessionStorage.getItem(LOOSE_KEY) || profiles?.find((p) => p.id === selectedId)?.key || "";
   } catch {
     return ""; // a browser that keeps nothing
+  }
+}
+
+// The buttons that say no on a card of the kit that waits: a partner's consent card, its window, a missing link.
+const SAY_NO = '.ns-consent-actions [data-d="decline"], .ns-consent-actions [data-d="cancel"], .ns-linker-form .ghost';
+const sayNo = (card) => {
+  for (const button of card.querySelectorAll?.(SAY_NO) ?? []) button.click();
+};
+
+/**
+ * The assistant's answers as a panel of the page (D-013), on the screen where the question was asked. The kit's own
+ * thread (#ns-msgs) stays in the page unseen: it holds the questions, and what the kit writes there for an answer is
+ * moved into the panel as it is, so that the buttons of a consent card or a form keep working.
+ */
+export class Answers {
+  /** The questions of this visit, oldest first: { at, question, free, host, open, started, done, failed, dropped }. */
+  asked = [];
+  running = null; // the question whose answer is not complete
+  sending = false; // a question waits for the runtime to load
+  bar = null; // the kit's input bar: it says whether a turn runs
+  forgetting = false; // the kit still holds a conversation the visitor started over
+  take = null; // collect() for the runtime that runs, once there is one
+
+  /**
+   * :param get: Finds an element of the page by its id.
+   * :param at: Gives the screen that is shown.
+   * :param changed: Called when the panel came, went or grew.
+   */
+  constructor(get, at, changed) {
+    const parts = { panel: "assistant", question: "ai-question", answer: "ai-answer", source: "ai-source", old: "ai-old", oldTitle: "ai-old-title", oldList: "ai-old-list" };
+    for (const [name, id] of Object.entries(parts)) this[name] = get(id); // kept: on the start they are not in the page
+    Object.assign(this, { at, changed });
+    this.panel?.addEventListener?.("animationend", () => this.panel.classList.remove("new"));
+  }
+
+  /** The kit answers one question at a time; a second one would be mixed into the first. */
+  busy() {
+    return this.sending || this.bar?.dataset?.turnActive === "true";
+  }
+
+  /** The open answer of a screen. */
+  openAt(at) {
+    return this.asked.find((one) => one.open && one.at === at);
+  }
+
+  /** A new question on the screen that is shown. The answer before it folds. */
+  begin(question) {
+    const at = this.at();
+    this.close(at);
+    const host = document.createElement("div");
+    host.className = "ai-one";
+    host.textContent = "One moment...";
+    this.running = { at, question, free: !AssistantMount.keyed, host, open: true };
+    this.asked.push(this.running);
+    this.panel?.classList?.add?.("new"); // it rises once, not at each redraw
+    this.paint();
+    return this.running;
+  }
+
+  /** Close the open answer of a screen. A card that waits in it counts as "Do not send". */
+  close(at) {
+    const one = this.openAt(at);
+    if (!one) return;
+    one.open = false;
+    sayNo(one.host);
+  }
+
+  /** The visitor pressed X, or opened something else in this place. */
+  shut() {
+    this.close(this.at());
+    this.paint();
+  }
+
+  /** The visitor left a screen: its answer closes. One still on its way is there when they come back, its cards are not. */
+  leave(at) {
+    const one = this.openAt(at);
+    if (one && !one.done) sayNo(one.host);
+    else this.close(at);
+  }
+
+  /** The assistant opened another screen itself: its answer goes there too. */
+  follow(from, to) {
+    const one = this.openAt(from);
+    if (!one || one !== this.running) return this.leave(from);
+    this.close(to);
+    one.at = to;
+  }
+
+  /** This question got no answer, and the page says why at the box. */
+  drop(one = this.running) {
+    if (!one) return;
+    one.dropped = true;
+    this.asked = this.asked.filter((other) => other !== one);
+    this.paint();
+  }
+
+  /** "Start over": nothing of the conversation is left, in the page or in what the kit sends with the next question. */
+  clear() {
+    for (const one of this.asked) {
+      one.dropped = true;
+      sayNo(one.host);
+    }
+    this.asked = [];
+    this.forgetting = true;
+    if (!this.busy()) this.forget();
+    this.paint();
+  }
+
+  forget() {
+    this.forgetting = false;
+    document.querySelector("#ns-newchat")?.click?.(); // it is locked while a turn runs
+  }
+
+  /** Follow the thread of a runtime that has just started. */
+  watch(thread, bar) {
+    if (!thread?.children || !globalThis.MutationObserver) return; // no browser
+    this.bar = bar;
+    const known = new Set(thread.children); // the kit's greeting
+    this.take = () => this.collect(thread, bar, known);
+    const watcher = new MutationObserver(() => this.collect(thread, bar, known));
+    watcher.observe(thread, { childList: true });
+    if (bar) watcher.observe(bar, { attributes: true, attributeFilter: ["data-turn-active"] });
+  }
+
+  /** Move what the kit wrote since the last time into its answer. */
+  collect(thread, bar, known) {
+    for (const node of [...thread.children]) {
+      if (known.has(node)) continue;
+      known.add(node);
+      if (node.classList.contains("user")) {
+        // A question that did not come from the box came from a form of the assistant.
+        if (!this.running || this.running.started) this.begin(node.textContent);
+        this.running.started = true;
+        continue;
+      }
+      const one = this.running ?? this.asked.at(-1);
+      if (!one || one.dropped) continue;
+      if (!one.host.children.length) one.host.textContent = "";
+      one.host.append(node);
+      if (node.textContent.startsWith("⚠️")) one.failed = true;
+      if (!one.open || one.at !== this.at()) sayNo(node); // nobody sees this card
+    }
+    const one = this.running;
+    if (one && (one.started || one.failed) && bar?.dataset.turnActive !== "true") this.finish(one);
+    this.paint();
+  }
+
+  finish(one) {
+    one.done = true;
+    this.running = null;
+    if (!one.host.children.length) {
+      one.failed = true;
+      one.host.textContent = "No answer came back. Ask again, or put it in other words.";
+    }
+    if (this.forgetting) this.forget();
+  }
+
+  /** Draw the panel of the screen that is shown. What did not change stays, so that nothing in it loses the focus. */
+  paint() {
+    if (!this.panel || !this.question) return;
+    const now = this.openAt(this.at());
+    this.panel.hidden = !now;
+    if (now) {
+      this.question.textContent = now.question;
+      if (this.answer.firstElementChild !== now.host) this.answer.replaceChildren?.(now.host);
+      this.source.textContent = now.free ? "Answer from a free AI model. It can be wrong." : "Answer from the AI model of your own key. It can be wrong.";
+      this.source.hidden = !now.done || Boolean(now.failed);
+      const older = this.asked.filter((one) => one.at === now.at && one.done && one !== now).reverse();
+      this.old.hidden = !older.length;
+      this.oldTitle.textContent = `Earlier questions (${older.length})`;
+      if (older.some((one, i) => this.older?.[i] !== one) || older.length !== this.older?.length) {
+        this.older = older;
+        this.oldList.replaceChildren?.(...older.map(({ question, host }) => {
+          const item = document.createElement("div"), title = document.createElement("b");
+          title.textContent = question;
+          item.append(title, host);
+          return item;
+        }));
+      }
+    }
+    this.changed();
   }
 }
 
@@ -59,6 +240,9 @@ export class AssistantMount {
 
   /** What the visitor reads when the details of a confirmation cannot be built. Nothing is confirmed then. */
   static UNCHECKED = "This could not be checked, so nothing was sent.";
+
+  /** The page puts its answer panel here (Answers): it is told of each runtime that starts. */
+  static answers = null;
 
   /** The page puts its own function here: it gets the free relay's sentence when the relay refuses a model call. */
   static onRefused = null;
@@ -132,6 +316,7 @@ export class AssistantMount {
       AssistantMount.defaultConsent = engine.onConsent;
       engine.onConsent = AssistantMount.consent;
       if (!AssistantMount.needsKey(engine)) AssistantMount.greet();
+      AssistantMount.answers?.watch(document.querySelector("#ns-msgs"), document.querySelector("#agent-app .ns-inputbar"));
       return engine;
     } catch (error) {
       console.error("Assistant startup failed", error);
@@ -169,13 +354,14 @@ export class AssistantMount {
   static FAILED = "The assistant could not load. The rest of the page works.";
 
   /**
-   * Hand a question to the kit's chat and show the answers.
+   * Hand a question to the kit's chat. Answers shows what comes back.
    *
+   * :param wanted: Tells, once the runtime is there, whether the question is still to be sent.
    * :return: False when the assistant could not load.
    */
-  static async ask(question) {
+  static async ask(question, wanted = () => true) {
     if (!(await AssistantMount.load())) return false;
-    document.querySelector("#assistant").hidden = false;
+    if (!wanted()) return true; // "Start over" while the runtime was loading: the question stays here
     document.querySelector("#ns-input").value = question;
     document.querySelector("#ns-send").click();
     return true;
@@ -282,6 +468,8 @@ export class AssistantMount {
     const cards = document.querySelectorAll("#ns-msgs .ns-consent");
     const card = cards[cards.length - 1];
     const title = card ? card.querySelector(".ns-consent-title") : null;
+    // The thread is unseen, so the card goes into the panel before it can take the focus.
+    AssistantMount.answers?.take?.();
     if (!title) {
       return;
     }

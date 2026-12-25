@@ -236,9 +236,9 @@ test("one press sends the question, and a later one says so again with the first
   assert.deepEqual(page.asked, [QUESTION]);
   assert.equal(page.boots.length, 1);
   assert.equal(page.atBox(), "");
-  assert.equal(page.byId("go").textContent, "Paste");
+  assert.doesNotMatch(page.byId("go").innerHTML, /Ask/); // D-013: the page is on All flats now, where the button holds an arrow
   await page.type("is there a lift?");
-  assert.equal(page.byId("go").textContent, ASK);
+  assert.equal(page.byId("go").innerHTML, ASK);
   assert.match(words(page.atBox()), /^Your question .*Flatwing's relay\.$/);
   await page.ask("is there a lift?");
   assert.deepEqual(page.asked, [QUESTION, "is there a lift?"]);
