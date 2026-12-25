@@ -35,7 +35,11 @@ Not in the contract yet, but the approved screens need them: `look("house" | "fl
 
 `onSky({ night, themeColor })` comes on every change: put `themeColor` into `<meta name="theme-color">`, and also into the `background-color` of `html` and `body`. Newer Safari versions are said to take the colour of their bars from the page and not from the tag. We found no document from Apple about it, so look at it on the iPhone. `demo.html` sets all three.
 
-`flyTo(flat, { map, onHouse })` takes over from the page's flat map (`flat_map.js`) instead of flying through the haze. Nothing is drawn until the house is built. Then the picture begins where the map looks (`map()` gives `{ at, scale, x, y }`: the place `at` on the pixel `x, y`, `scale` pixels a metre), `onHouse()` tells the page to show the canvas, and the camera goes down in 2.6 s. With reduced motion the picture is the house at once.
+`flyTo(flat, { map, onHouse })` takes over from the page's flat map (`flat_map.js`) instead of flying through the haze. Nothing is drawn until the house is built. Then the picture begins where the map looks (`map()` gives `{ at, scale, x, y }`: the place `at` on the pixel `x, y`, `scale` pixels a metre), `onHouse()` tells the page to show the canvas, the camera stands still for 0.4 s while the page fades the map out, and then goes down in 2.6 s. With reduced motion the picture is the house at once.
+
+`rejoin(map)` does the same for a house that stands already, when the canvas was away for a while and the flat map stood there: the graphics card was gone, or a flight took too long. `onFail()`, an option beside `onReady`, comes instead of it when the first house could not be built.
+
+On All flats the page flies to the first flat of the list (`pictured()` in `js/ui/world_bridge.js`) and looks at it from the height "city". `node sites/flatwing/scripts/check_scene.mjs` measures all of this on the real page in Chrome, `--perf` the times on a processor four times slower.
 
 A flat is `{ id, name, house, places }`. The three samples need no `house`. For any other address: `buildingsAt()` in `near.js` asks the city's register for the house and 150 m around it, and `houseFrom()` in `houses.js` makes the house from its `ground`. `ringOf(ground)` asks for the rest out to 300 m, and `widen()` puts it in. Without a number of floors there is no ground, and then there is no 3D for that flat. The same flat with another `house` (`onFloor()`: the visitor corrected the floor) moves the storey that glows. `places` is described in `shows.js`.
 

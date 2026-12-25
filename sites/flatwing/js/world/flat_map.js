@@ -18,7 +18,7 @@ const touches = (ring) => ring.some((corner) => Math.hypot(...corner) < FAR);
 
 // The caption and its source stand under the drawing as page text: inside it they shrank with it and lay over houses.
 const svg = (name, reach, middle, shapes, [title, ...source], what = "house") => `<figure><svg viewBox="${-reach} ${-reach} ${2 * reach} ${2 * reach}" data-at="${middle}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of ${esc(name)}, north is up, the ${what} is marked">
-${shapes}</svg><figcaption><b>${esc(title)}</b>${source.map((line) => `<span>${esc(line)}</span>`).join("")}</figcaption></figure>`;
+${shapes}</svg><figcaption><b>${esc(title)}</b>${source.map((line) => `<span>${esc(line)}</span>`).join("")}<span class="coming"></span></figcaption></figure>`;
 
 /** The noise points of the night on the walls, where the 3D has its bars: [east, north, dB or null, side] as shows.js gives them. */
 const noiseOf = (house, places) => (showOf("night", house, places)?.what.noise ?? []).map(([east, north, db, side]) => [east, north, db, side ?? (house.hm ? sideAt(house, [east, north]) : "end")]);
@@ -78,6 +78,12 @@ export function mapOf(flat, { flats = [], night = false } = {}) {
     ...(dots.length ? legend(dots, nightWalls(figure.value, names), figure.date) : [others.length ? "With the houses around it, north is up." : "Only this house is in the data: no neighbours, no streets."]),
     `Berlin city register of buildings (ALKIS), read ${day(date)}`,
   ]);
+}
+
+/** Puts the line about the 3D under the map in this element. */
+export function noteOn(element, text) {
+  const line = element?.querySelector?.(".coming");
+  if (line && line.textContent !== text) line.textContent = text;
 }
 
 /** Where the map in this element stands on the screen: { at, scale, x, y } for above() in camera.js, or null without one. */

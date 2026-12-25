@@ -21,16 +21,18 @@ const SPREAD = { from: 110, to: 420, takes: 1600 }; // the houses further out gr
 const KEPT = 3; // added houses that stay on the graphics card, about 2 MB each (analysis-rendering, 24 December 2026)
 const PACE = 100; // ms a frame: slower than this, a flight would stand in the haze for seconds
 const BEHIND = 9000; // the same behind the page's flat map, where asking the card too early would stop the page
+const FADE = 400; // ms the picture stands where the flat map looks, while the page fades it in (#c in page.css, 350 ms)
 const PATIENCE = 3000; // ms to wait for the graphics card before the first picture is drawn anyway
 
 /**
  * flats: [{ id, name, house, places }]. house: see houses.js, not needed for the three samples. places: see shows.js.
  * onReady({ steps, frames, longest, slowest }): the first picture is there. slowest is the name of the longest step.
+ * onFail(): the first house could not be built. No picture comes.
  * onSky({ night, themeColor }): for the page's colours and <meta name="theme-color">.
  * onLabels(list): the names in the picture with their place on the screen, after every picture. onHour(hour): the sun moves by itself.
  * Returns null when the browser has no WebGL, and says why in the console. It never throws.
  */
-export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLabels = null, onHour = () => {}, calm = matchMedia("(prefers-reduced-motion: reduce)").matches } = {}) {
+export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = () => {}, onSky, onLabels = null, onHour = () => {}, calm = matchMedia("(prefers-reduced-motion: reduce)").matches } = {}) {
   let renderer;
   try {
     renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -284,6 +286,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   async function begin() {
     if (!(await ensure(start).done)) { // the page keeps its still picture
       broken = true; for (const f of waiting.splice(0)) f();
+      if (!dead) onFail();
       return;
     }
     place(start);
@@ -326,10 +329,26 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     const seen = map(), day = dark ? 0 : 1;
     camera.stop(); asleep = false;
     Object.assign(camera.state, target(id, "house"), seen && above(at.house, screen(), seen), { haze: 0, wave: GROWN, lift: 1, day });
-    paintSky(); draw(); onHouse();
-    const landing = camera.fly({ from: at.house, to: at.house, target: () => target(id, "house"), ms: DOWN });
+    paintSky();
+    const landing = down(id); // before the picture: no name stands in it while the camera moves
+    draw(); onHouse();
+    return landing;
+  }
+  /** From where the flat map looks down to the house: only when the map has faded out, so that the two never turn against each other. */
+  function down(id) {
+    const landing = camera.fly({ from: at.house, to: at.house, target: () => target(id, "house"), ms: DOWN, wait: FADE });
     if (view !== "house") camera.look(() => target()); // what was asked for meanwhile: after the landing
     return landing;
+  }
+  /** The picture was away and the flat map stood there. It comes back where the map looks: map() as in flyTo(). */
+  function rejoin(map) {
+    if (dead || calm || !at || at.house.id !== chosen || arriving || camera.flying) return false;
+    const seen = map();
+    if (!seen) return false;
+    camera.stop();
+    Object.assign(camera.state, target(chosen, "house"), above(at.house, screen(), seen), { haze: 0, wave: GROWN, lift: 1 });
+    down(chosen); draw();
+    return true;
   }
   async function fly(id, trip) {
     const first = asleep, from = at.house, to = homeOf(id), same = from.id === id, job = ensure(id);
@@ -497,7 +516,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
       if (programs.size) Promise.all(programs).then(free); else free(); // three.js still asks about shaders it is making
     },
     // Not in the contract yet, see README.md
-    look, widen, faster: () => camera.faster(),
+    look, widen, rejoin, faster: () => camera.faster(),
     /** False when the picture stands still: it is there, no flight, view, haze, sun or bar is on its way. The start page still swings a little. */
     get busy() { return !dead && !broken && (!at || arriving || camera.busy || spreading(at) || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
     /** True when a flight to this flat shows no long haze: its house stands, and this machine keeps up. */
