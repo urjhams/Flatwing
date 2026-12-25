@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 import { addText, createState, found, open, openAsk, openPanel } from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { registerActions } from "../agents/site-actions.js";
+import { connect } from "../agents/page_link.js";
+import { allView } from "../js/ui/views/all.js";
 
 const LIMIT = { timeout: 5000 };
 const LABEL = "Oranienstraße 25, 10999 Kreuzberg";
@@ -103,4 +106,49 @@ test("a sample and a pasted listing keep their tiles, their hint and their messa
     assert.ok(words(html).includes("write the message for you"));
     assert.match(asked("pets", state), /Copy the message/);
   }
+});
+
+/** The page's state after one question for all flats. */
+const forAll = (state, fact) => ({ ...open(state, "list"), all: { id: 1, fact, fixed: true, cards: [], notes: [], sending: null, flight: null, declined: [], shut: false } });
+
+// BH-026
+test("Ask all flats names an address-only flat as needs the listing and writes no message for it", LIMIT, () => {
+  const state = addressFlat();
+  const html = allView(forAll(state, "pets"));
+  const lane = words(/<section class="lane[^>]*data-flat="added-1"[\s\S]*?<\/section>/.exec(html)[0]);
+  assert.match(lane, /needs the listing/);
+  assert.doesNotMatch(lane, /message|you send it/i);
+  assert.doesNotMatch(html, /Message for Oranienstraße 25|data-action="all-copy" data-id="added-1"/);
+  assert.match(html, /data-action="all-copy" data-id="marzahn"|data-action="all-copy"/, "the other flats keep theirs");
+});
+
+/** The page's agent actions on a state. */
+function agent(t, start) {
+  let state = start;
+  const shown = [];
+  connect({ get: () => state, update: (next) => (state = next), askOne: (...args) => shown.push(args), askEvery: (...args) => shown.push(args) });
+  t.after(() => connect(null));
+  const actions = {};
+  registerActions({ register: (action) => (actions[action.name] = action.execute) });
+  return { actions, shown, state: () => state };
+}
+
+test("the agent's owner question on an address-only flat says there is no listing and no owner, and sends nothing", LIMIT, async (t) => {
+  const before = addressFlat();
+  const page = agent(t, before);
+  const reply = await page.actions.ask_owner({ flat: "added-1", fact: "pets" });
+  assert.equal(reply.ok, true);
+  assert.equal(reply.sent, "Nothing was sent. Oranienstraße 25 has only an address: there is no listing and no owner to ask yet.");
+  assert.deepEqual([reply.answers, reply.messages], [[], []]);
+  assert.deepEqual(page.shown, [["added-1", "pets"]], "the page shows the same panel");
+  assert.equal(page.state(), before);
+
+  const all = await page.actions.ask_all({ fact: "pets" });
+  assert.ok(!all.messages.some((m) => m.flat === "added-1"));
+  assert.ok(all.messages.length, "the other flats keep theirs");
+  assert.match(all.sent, /Oranienstraße 25 has only an address/);
+
+  const sample = await page.actions.ask_owner({ flat: "marzahn", fact: "pets" });
+  assert.doesNotMatch(sample.sent, /only an address/);
+  assert.equal(sample.messages.length + sample.answers.length > 0, true);
 });

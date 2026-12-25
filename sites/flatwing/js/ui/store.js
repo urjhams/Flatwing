@@ -85,7 +85,8 @@ const NOT_A_NUMBER = /^(?:WBS|DIN|EnEV|KfW|DE)-/i;
 export const isNumber = (text) => /^(?=.*\d)[A-Za-z0-9-]{4,20}$/.test(text);
 
 /** D-015: a flat that has an address and nothing else: no listing text, so no owner, no site and no card to ask. */
-export const addressOnly = (flat) => !flat.sample && !flat.text && !flat.ref && !flat.adNumber && !flat.company && !flat.otherListing;
+export const addressOnly = (flat) => Boolean(flat.address || flat.query || flat.coords)
+  && !flat.sample && !flat.text && !flat.ref && !flat.adNumber && !flat.company && !flat.otherListing;
 /** An owner question about such a flat that nothing has answered: the page has no data on it. */
 export const noData = (flat, fact) => addressOnly(flat) && !flat.got?.[fact] && !flat.replies?.some((r) => r.fact === fact);
 
