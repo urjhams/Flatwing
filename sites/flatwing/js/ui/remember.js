@@ -101,8 +101,10 @@ export const unread = (flat) => !flat.sample && !flat.looking && !flat.asking &&
 const LABEL = { place: "the location class", ages: "the years of the block's houses", house: "the house", ring: "the houses around it", noise: "Night noise", kitas: "Kitas", school: "Primary school", commute: "To Alex", crime: "Safety", shops: "Groceries", parks: "Park", heat: "the heating" };
 const valueOf = (figure) => (figure?.area ? figure.area.value : figure?.value) ?? null;
 const FAILED = /could not be read|did not answer in time/;
+/** The city's roads could not be read, so nobody knows what the night figure's walls are worth (D-018). */
+const roadless = (figure) => [figure?.value?.street, figure?.value?.yard].some((wall) => wall?.calculated === null);
 /** The source of this figure answered, also with "nothing here". The stops near the house are part of the way to Alex (berlin.js, commute). */
-export const isAnsweredBy = (key, figure) => Boolean(figure) && (figure.area ? [figure.area, figure.berlin] : [figure]).every((one) => one && !(one.value === null && FAILED.test(one.reason))) && (key !== "commute" || Boolean(figure.places?.stops));
+export const isAnsweredBy = (key, figure) => Boolean(figure) && (figure.area ? [figure.area, figure.berlin] : [figure]).every((one) => one && !(one.value === null && FAILED.test(one.reason))) && (key !== "commute" || Boolean(figure.places?.stops)) && (key !== "noise" || !roadless(figure));
 /** The figures of the tiles, in their words: [name, figure]. */
 function figuresOf(flat) {
   const { noise, commute, shops, kitas, school, parks, house } = flat.city ?? {}, sun = sunOf(flat, floorOf(flat))?.value, { facts } = flat;
@@ -429,7 +431,8 @@ export function createKeeping(page) {
     const state = page.get(), now = state.flats.find((f) => f.id === id);
     if (asked !== page.round()) return;
     if (!now) return page.update({ ...state, reread: null });
-    const had = (key) => valueOf(now.city?.[key]) !== null, named = (keys) => keys.map((key) => LABEL[key] ?? key).join(", ");
+    const answer = new Map(read), part = (key) => (key === "noise" && roadless(answer.get(key)) ? "the roads for the night noise" : LABEL[key] ?? key);
+    const had = (key) => valueOf(now.city?.[key]) !== null, named = (keys) => keys.map(part).join(", ");
     const failed = read.filter(([key, figure]) => !isAnsweredBy(key, figure)).map(([key]) => key);
     const stays = read.filter(([key, figure]) => had(key) && (failed.includes(key) || valueOf(figure) === null)).map(([key]) => key), never = failed.filter((key) => !had(key));
     const fresh = Object.fromEntries(read.filter(([key, figure]) => figure && !stays.includes(key)));

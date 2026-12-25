@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { noKeys, read, write } from "../js/keep.js";
+import { isAnsweredBy } from "../js/ui/remember.js";
 import { createState } from "../js/ui/store.js";
 import { daysAgo, device, flatOf, LIMIT, LISTING, PRIVATE, rewrite, soon, today, until, visit } from "./remembered_page.mjs";
 
@@ -67,4 +68,50 @@ test("a key across the end of the kept text leaves no half behind, and a long ru
   const flat = kept("x".repeat(4990) + " gsk_" + chars(40));
   assert.ok(!flat.text.includes("gsk_"), flat.text.slice(4980));
   assert.equal(noKeys(".".repeat(200_000)).length, 200_000);
+});
+
+// ---- 2. a night figure whose road question failed ----
+const roadsDown = (url) => url.includes("dc_sonstigestr2022");
+const again = async (page, id) => {
+  await page.press("keep-again", id);
+  await until(() => page.state().reread?.lines, "read again");
+  await soon();
+};
+/** A kept flat whose figures are 40 days old, on a new visit. */
+async function oldFlat(t, city) {
+  const page = await visit(t);
+  const { id } = await page.add(KARL);
+  await page.press("keep-yes");
+  rewrite(page.on, (entry) => void (entry.flats[0].read = daysAgo(40)));
+  return { id, back: await page.reload({ city }) };
+}
+
+// BH-063
+test("a night figure without its road answer counts as unanswered", () => {
+  const night = (calculated) => ({ value: { quiet: 40, loud: 60, street: { db: 60, calculated }, yard: { db: 40, calculated } }, source: "s", date: "2022" });
+  assert.deepEqual([true, false, null].map((c) => isAnsweredBy("noise", night(c))), [true, true, false]);
+  assert.equal(isAnsweredBy("noise", { value: { street: null, yard: { db: 40, calculated: null } }, source: "s" }), false);
+});
+
+// BH-063
+test("only the road question fails when the figures are read again: no day, the old night figure stays, and the page says which part", LIMIT, async (t) => {
+  const { id, back } = await oldFlat(t, { down: roadsDown });
+  const before = back.own()[0].city.noise;
+  assert.equal(before.value.street.calculated, true);
+  await again(back, id);
+  assert.deepEqual([back.own()[0].read, back.own()[0].city.noise], [daysAgo(40), before]);
+  assert.match(back.shown(), /Could not be read again: the roads for the night noise\. The old figures stay\./);
+  assert.match((await back.reload()).shown(), /Read them again\?/);
+});
+
+// BH-063
+test("only the road question fails at the first look: no day, and the next visit offers to read them again", LIMIT, async (t) => {
+  const page = await visit(t, device(), { city: { down: roadsDown } });
+  const { id } = await page.add(KARL);
+  assert.equal(page.own()[0].read, undefined);
+  const back = await page.reload({ city: { down: roadsDown } });
+  assert.match(back.shown(), /were not all read/);
+  await again(back, id);
+  assert.match(back.shown(), /Could not be read again: the roads for the night noise\./);
+  assert.equal(back.own()[0].read, undefined);
 });
