@@ -205,11 +205,14 @@ function unanswered(t) {
   return () => new Promise((_, reject) => waiting.push(reject));
 }
 /** After 10 s of the mocked clock, and not before, the page says this. */
-async function after10s(t, page, start, line) {
+async function after10s(t, page, start, line, warm = 0) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   start();
   await soon();
-  t.mock.timers.tick(9_999);
+  // warm: the sources that do answer take some short waits of their own (the houses around it are unpacked in turns).
+  // These run on the mocked clock too, so it goes on in steps of 1 ms for that long first.
+  for (let i = 0; i < warm; i++) { t.mock.timers.tick(1); await soon(2); }
+  t.mock.timers.tick(9_999 - warm);
   await soon();
   assert.doesNotMatch(page.shown(), line, "not before");
   t.mock.timers.tick(1);
@@ -223,7 +226,7 @@ test("a source that never answers gives the no-answer line after 10 s", LIMIT, a
   const { fetch } = globalThis;
   const never = unanswered(t);
   globalThis.fetch = (url) => (String(url).includes("bvg.transport") ? never() : fetch(url));
-  await after10s(t, back, () => back.press("keep-again", id), /Could not be read again: To Alex\./);
+  await after10s(t, back, () => back.press("keep-again", id), /Could not be read again: To Alex\./, 500);
 });
 
 /** A kept flat with one open question on an answer card, its consent card open. */

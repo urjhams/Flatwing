@@ -62,7 +62,7 @@ test("the sun is this page's own figure, from the city's building model: added a
   const actions = new Map();
   registerActions({ register: (a) => actions.set(a.name, a) });
   const { connect } = await import("../agents/page_link.js"), gave = [];
-  connect({ get: createState, update() {}, gave: (rows) => gave.push(...rows) });
+  connect({ get: createState, update() {}, figures: (rows) => gave.push(...rows) }); // the figures an answer repeats; "gave" is the rent guard's since the merge
   try {
     const { sources } = await inTime(actions.get("get_comparison").execute({}));
     assert.equal(sources.sun, MODEL + "middle floor, clear sky, 21 March, date not known");
