@@ -89,6 +89,9 @@ export const DESK = "landlords desk (unofficial)";
 export const DESK_SAYS = "says the Berlin landlords desk (unofficial)";
 export const NOT_PUBLIC = "The landlords desk is not public yet.";
 export const deskLine = () => siteOf((line) => line.kind === "desk");
+export const UNSEEN = "The company name or the address holds invisible characters, so nothing was sent. Type it again without them.";
+/** Characters that a card cannot show (Unicode Cc and Cf), such as a zero width space or a change of direction: they would leave unseen. */
+export const holdsUnseen = (...words) => words.some((one) => /[\p{Cc}\p{Cf}]/u.test(one));
 const DESK_TITLES = {
   official: "One of the company's own addresses", named_by_company: "Named on the company's own site", another_company: "It belongs to another company",
   not_listed: "Not on the pages the desk read", unreadable: "The desk could not read this address",

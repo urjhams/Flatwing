@@ -13,7 +13,7 @@ import { sunOf } from "../js/sun.js";
 import { saidLine } from "../js/who_said.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
 import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
-import { deskAnswer, deskLine, DESK, DESK_SAYS, NOT_PUBLIC } from "../js/ui/views/fit.js";
+import { deskAnswer, deskLine, DESK, DESK_SAYS, holdsUnseen, NOT_PUBLIC, UNSEEN } from "../js/ui/views/fit.js";
 import { LEFT_OUT } from "../js/ui/views/who.js";
 import { GUIDE, GUIDE_SAYS, guideChoice, GROUPS, ACTIVITIES } from "../js/ui/views/after.js";
 import { ADDRESS_FACTS, calculatedBack, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
@@ -388,6 +388,7 @@ const isShort = (value, most) => typeof value === "string" && value.trim() !== "
 
 async function checkContact({ company, value }) {
   if (!isShort(company, 60) || !isShort(value, 300)) return no("Give the company's name and one address: a domain, an e-mail address or a link.");
+  if (holdsUnseen(company, value)) return no(UNSEEN);
   const { reply, said } = await deskReply("check_landlord_contact", "contact", { company, value });
   if (!reply) return no(said);
   const { title, lines, sources } = deskAnswer(reply);
@@ -398,6 +399,7 @@ async function checkContact({ company, value }) {
 
 async function landlordFacts({ company }) {
   if (!isShort(company, 60)) return no("Give the company's name.");
+  if (holdsUnseen(company)) return no(UNSEEN);
   const { reply, said } = await deskReply("get_landlord_facts", "facts", { company });
   if (!reply) return no(said);
   if (reply.known === false) {

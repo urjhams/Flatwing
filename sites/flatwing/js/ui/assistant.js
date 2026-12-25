@@ -7,7 +7,7 @@ import { PLAIN } from "../fit_words.js";
 import { listed } from "./store.js";
 import { FIXED } from "./views/all.js";
 import { GUIDE, guideChoice } from "./views/after.js";
-import { DESK, deskLine, NOT_PUBLIC } from "./views/fit.js";
+import { DESK, deskLine, holdsUnseen, NOT_PUBLIC, UNSEEN } from "./views/fit.js";
 import { aboutSite } from "./views/ladder.js";
 import { QUESTIONS } from "./views/owner.js";
 import { guardMcp, MCP_CLOSED } from "../mcp_guard.js";
@@ -536,6 +536,7 @@ export class AssistantMount {
     if (!site?.agent) return { refusal: guide ? "The registration guide is not on the page's checked list, so nothing was sent." : NOT_PUBLIC };
     const words = guide ? guideChoice(args) : [args.company, ...(action === "check_landlord_contact" ? [args.value] : [])];
     if (!words || (!guide && !words.every((one) => typeof one === "string" && one.trim()))) return { refusal: "The question is not complete, so nothing was sent." };
+    if (!guide && holdsUnseen(...words)) return { refusal: UNSEEN };
     return { details: {}, leaves: [{ name: site.name, sentence: guide ? words : words.join(": "), about: aboutSite(site) }] };
   }
 

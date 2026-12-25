@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
+import { approve, connect } from "../agents/page_link.js";
+import { registerActions } from "../agents/site-actions.js";
+import { directory } from "../js/directory.js";
 import { AssistantMount } from "../js/ui/assistant.js";
+import { DIRECTORY } from "./peer_stand_in.mjs";
 
 const LIMIT = { timeout: 8000 };
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -68,4 +72,54 @@ test("a kit with both functions: the card for GUTHMANN is shown, also after a ki
   assert.equal(await page.consent(), "allow");
   assert.equal(page.shown.length, 1);
   assert.equal(page.pill.textContent, "");
+});
+
+// ---- the landlords desk: nothing that cannot be seen leaves ----
+const PLAIN_REASON = "The company name or the address holds invisible characters, so nothing was sent. Type it again without them.";
+const char = String.fromCodePoint;
+/** A soft hyphen, a zero width space, a right-to-left override, an isolate, a byte order mark, a tab, a line break and a delete. */
+const UNSEEN = [0xad, 0x200b, 0x202e, 0x2066, 0xfeff, 0x09, 0x0a, 0x7f].map((code) => char(code));
+/** The directory with the desk public, read by the page. */
+async function openDesk(t) {
+  directory.lines = null;
+  t.after(() => (directory.lines = null));
+  stand(t, { fetch: async () => Response.json(DIRECTORY.map(({ public: _, ...line }) => line)) });
+  await directory.list();
+}
+const actions = new Map();
+registerActions({ register: (action) => actions.set(action.name, action) });
+
+// BH-038
+test("the desk's consent card is not built for a company or a value that holds an invisible character", LIMIT, async (t) => {
+  await openDesk(t);
+  for (const mark of UNSEEN) {
+    const code = mark.codePointAt(0).toString(16);
+    for (const args of [{ company: "degewo", value: `dege${mark}wo.de` }, { company: `dege${mark}wo`, value: "degewo.de" }]) {
+      assert.deepEqual(AssistantMount.siteCard("check_landlord_contact", args), { refusal: PLAIN_REASON }, code);
+    }
+    assert.deepEqual(AssistantMount.siteCard("get_landlord_facts", { company: `dege${mark}wo` }), { refusal: PLAIN_REASON }, code);
+  }
+});
+
+// BH-038
+test("the desk's actions send nothing for a value with an invisible character, even after a yes", LIMIT, async (t) => {
+  const asked = [];
+  connect({ get: () => ({ flats: [] }), desk: async (...args) => (asked.push(args), { said: "asked" }) });
+  t.after(() => connect(null));
+  for (const [name, args] of [["check_landlord_contact", { company: "degewo", value: `degewo.de${char(0x200b)}/x` }], ["check_landlord_contact", { company: `${char(0x202e)}degewo`, value: "degewo.de" }], ["get_landlord_facts", { company: `degewo${char(0x2066)}` }]]) {
+    approve(name, args, [{ name: "desk" }]);
+    assert.deepEqual(await actions.get(name).execute(args), { ok: false, reason: PLAIN_REASON }, name);
+  }
+  assert.deepEqual(asked, []);
+});
+
+// BH-038
+test("German words with umlauts and ß stand on the card as they are", LIMIT, async (t) => {
+  await openDesk(t);
+  const args = { company: "Wohnungsbaugesellschaft Müller & Söhne, Straße Ärger Öl Über", value: "https://wohnungsbörse.example/straße?für=große" };
+  const card = AssistantMount.siteCard("check_landlord_contact", args);
+  assert.equal(card.refusal, undefined);
+  assert.equal(card.leaves[0].sentence, `${args.company}: ${args.value}`);
+  // An umlaut written as two marks: the second one is no invisible format character.
+  assert.equal(AssistantMount.siteCard("get_landlord_facts", { company: `Mu${char(0x308)}ller` }).refusal, undefined);
 });
