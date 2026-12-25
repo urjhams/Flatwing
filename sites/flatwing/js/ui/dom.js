@@ -97,9 +97,10 @@ const controlsNow = () => ({
  * Where a name goes, or null when it is not shown. boxes: what the names before it take. tag: its element, filled.
  * slides: a name that would cover another one may move sideways, as far as its arrow stays on its place.
  * own: the name of the house, which is placed first. house: what it takes, which no other name may cover. heads: the
- * numbered pins. A goal that is off the screen is a note: no arrow, and clear of all of these (`note` in the answer).
+ * numbered pins. boarding: the stop where the visitor boards, which has to be named. way: a stop on the way, which is
+ * named only over its own point. A goal that is off the screen is a note: no arrow, and clear of all of these (`note` in the answer).
  */
-function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag, { controls, sheet, slides, own, house = [], heads = [] }) {
+function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag, { controls, sheet, slides, own, boarding, way, house = [], heads = [] }) {
   const screen = globalThis.innerWidth ?? Infinity, tall = globalThis.innerHeight ?? Infinity;
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const crosses = (box, r) => box[0] < r.right && box[2] > r.left && box[1] < r.bottom && box[3] > r.top;
@@ -167,6 +168,23 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
     else move(aside, 0);
   }
   const covered = (at) => boxes.filter(([l, t, r, b]) => crosses(at, { left: l, top: t, right: r, bottom: b }));
+  const hitsHouse = (at) => house.some(([l, t, r, b]) => crosses(at, { left: l, top: t, right: r, bottom: b }));
+  if (boarding) { // where it is, or aside, or else under its pin: never on a pin or on the house
+    const clear = (dx, dy = 0) => {
+      const at = [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy];
+      return !covered(at).length && !hitsHouse(at) && at[0] >= 10 && at[2] <= screen - 10
+        && ![...controls, ...(panel ? [panel] : [])].some((r) => crosses(at, r));
+    };
+    const aside = [0, ...[...boxes, ...house].flatMap(([l, , r]) => [r + 2 - box[0], l - 2 - box[2]])].find((dx) => (!dx || room(dx)) && clear(dx));
+    if (aside !== undefined) {
+      move(aside, 0);
+      return placed(clamp(-shift, -reach, reach), false);
+    }
+    const under = [clamp(x - width / 2, 10, screen - 10 - width) - box[0], top + 30 - box[1]]; // the pin is 28 px high
+    if (!clear(...under)) return null;
+    move(...under);
+    return placed(0, true); // no arrow: it would point away from the pin
+  }
   const others = covered(box);
   if (others.length && (slides || own || !first)) { // a name that has to be shown moves aside if it can, and stays if not
     if (!slides && !first) return null;
@@ -176,7 +194,8 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
     move(aside ?? 0, 0);
   }
   // Every name gives way to the house's: a goal moves, any other is left out and its numbered pin stays.
-  if (house.some(([l, t, r, b]) => crosses(box, { left: l, top: t, right: r, bottom: b }))) return edge ? note() : null;
+  if (hitsHouse(box)) return edge ? note() : null;
+  if (way && down) return null; // pushed off its point, below the controls or onto the line: its dot on the line stays
   return placed(clamp(-shift, -reach, reach), false);
 }
 
@@ -206,8 +225,11 @@ function drawNames(labels) {
   const numbered = ["food", "kids", "work"].includes(state.panel);
   const slides = numbered && state.flats.some((f) => f.id === state.at && !f.sample);
   // Below its name each listed place has a pin with the number of its row: no other name may cover it.
-  // The house is placed first: the visitor never loses the flat. Then the goal of a trip, then the rest.
-  const rank = (l) => (l.id === "house" ? 0 : l.edge ? 1 : 2);
+  // The house is placed first: the visitor never loses the flat. Then, on a trip, the stop where the visitor boards
+  // (with its minutes on foot), then the goal, then the rest.
+  const trip = state.panel === "work";
+  const boards = (l) => trip && Boolean(l.small?.endsWith(" on foot"));
+  const rank = (l) => (l.id === "house" ? 0 : boards(l) ? 1 : l.edge ? 2 : 3);
   const house3d = [], inOrder = [...shown].sort((a, b) => rank(a) - rank(b));
   const heads = numbered ? shown.filter((l) => l.kind === "roof" && l.top >= 0) : [];
   const headOf = ({ left, top }) => [left - 14, top, left + 14, top + 28];
@@ -218,7 +240,9 @@ function drawNames(labels) {
     // A new name gets its element only if it has room by a guess of its size.
     const pins = heads.filter((l) => l !== label).map(headOf);
     const taken = [...boxes, ...pins];
-    const where = { ...around, own, house: house3d, heads: [...pins, ...house3d] };
+    // A stop on the way has no line below its name; a listed stop near the flat has its distance there.
+    const way = trip && !own && !label.small && !label.edge;
+    const where = { ...around, own, boarding: boards(label), way, house: house3d, heads: [...pins, ...house3d] };
     if (!own && !tags.has(label.id) && !placeOf(label, [...taken], {}, where)) continue;
     const tag = own ? house : tagFor(label.id);
     tag.className = className; // its words and its look first: the size measured is the size drawn
@@ -231,6 +255,7 @@ function drawNames(labels) {
     const place = placeOf(own ? { ...label, first: true } : label, taken, tag, where);
     if (!place) continue;
     boxes.push(taken.at(-1)); // the room this name takes
+    if (boards(label)) house3d.push(taken.at(-1)); // the goal gives way to it, as to the house
     // The house's name, and the roof under its arrow.
     if (own) house3d.push(taken.at(-1), [label.left - 20, label.top, label.left + 20, label.top + 40]);
     if (place.note) tag.className = `${className} away`; // no arrow: it points at nothing near
