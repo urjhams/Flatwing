@@ -127,9 +127,9 @@ test("a pasted listing with a street but no house number is added and says what 
 test("an address the register does not know is named as it was read", () => {
   for (const [text, read] of [["Nirgendweg 999", "Nirgendweg 999"], ["Gibtesnicht Str. 4, 10559 Berlin", "Gibtesnicht Straße 4, 10559"], [listing("Nirgendweg 9, 10559 Berlin"), "Nirgendweg 9, 10559"]]) {
     const state = addText(createState(), text);
-    // A bare address with a postcode is told about the postcode, and can be tried without it.
+    // A bare address with a postcode is told that no postcode has it: the register was asked without it too.
     const plz = text.includes("\n") ? null : /, (1\d{4})$/.exec(read)?.[1];
-    const why = plz ? `this address with the postcode ${plz}. Check the street and the number, or try it without the postcode.` : "this address. Check the street and the number.";
+    const why = plz ? "this street and number under any postcode. Check both." : "this address. Check the street and the number.";
     assert.equal(found(state, "added-1", []).notice, `I read: ${read}. The city's register does not know ${why}`, text);
   }
 });

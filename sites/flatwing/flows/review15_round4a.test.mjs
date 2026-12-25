@@ -32,3 +32,22 @@ test("address_facts refuses an address that the register has under another postc
   assert.equal((await ADDRESS_FACTS.execute({ address: "Oranienstraße 25, 10999" })).ok, true);
   assert.match(read("../../../docs/agent/CONTRACTS.md").split("## address_facts")[1].split("\n## ")[0], /another postcode/);
 });
+
+// BH-017
+test("an address unknown under any postcode is said so, with nothing to try without the postcode", LIMIT, async () => {
+  const { addText, createState, found } = await import("../js/ui/store.js");
+  const { findAddress } = await import("../js/berlin.js");
+  const { startView } = await import("../js/ui/views/start.js");
+  const type = async (text) => {
+    const state = addText(createState(), text);
+    return found(state, "added-1", await findAddress(state.flats.at(-1).query, async (url) => register(url)));
+  };
+  const none = await type("Nirgendweg 9, 10999");
+  assert.equal(none.notice, "I read: Nirgendweg 9, 10999. The city's register does not know this street and number under any postcode. Check both.");
+  assert.equal(none.retry, null);
+  assert.doesNotMatch(startView(none), /data-action="retry"/);
+  // With a district that does not fit, the register does have the house: the offer leads to it.
+  const astray = await type("Oranienstraße 25, 10997 Spandau");
+  assert.equal(astray.retry, "Oranienstraße 25, Spandau");
+  assert.equal((await type(astray.retry)).take, "Oranienstraße 25, 10999 Kreuzberg");
+});
