@@ -87,3 +87,23 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's plan of 2026-12-25, part A1, after he saw "Karlshorst: Best for sleep" live: the fake offer scored full marks for quiet nights, and the ranking knew only the answer "not ours". This supersedes SPEC line 97 where it sends only that flat last.
 - Commit: b5d22f6
 - Status: active
+
+## D-018 · 2026-12-25 · When "Quiet nights" is on, a flat whose street the city did not calculate never stands above a flat that has a night figure, and gets no praise for quiet. Its noise is left out of the score, not guessed: the figure it has is only traffic from further away, and the page says that quiet nights could not be compared. The same holds when the road data could not be read.
+- Why: Quân's plan of 2026-12-25, part N1: the noise map 2022 covers only part of the streets (59 of 72 sampled addresses had no mapped road within 45 m), and a flat without a figure scored 50 and could win over a loud flat.
+- Commit: 57cc39f
+- Status: active
+
+## D-019 · 2026-12-25 · Street side and yard side mean the wall at the entrance and the wall opposite, for noise and for sun alike, each with the middle value of its points, not the loudest and the quietest point. Where that is unclear (a free-standing block, a back that is louder than the entrance side, a street in front that is not calculated), the walls are named by compass direction and the visitor chooses his own wall.
+- Why: Quân's plan of 2026-12-25, part N2 and its correction: on 6 of 21 houses the wall away from the entrance is louder than the street side, so "street = loudest" was wrong, and noise and sun could mean different walls.
+- Commit: 57cc39f
+- Status: active
+
+## D-020 · 2026-12-25 · The night figure the page shows first is outside the wall: traffic only, the average from 22:00 to 6:00. Under it stands an estimate for the room with the window closed, tilted and open, from the outside figure minus 28, 16 and 10 dB(A) (the median differences in Locher et al. 2018), labelled as an estimate, with the note that old windows let in more; below 25 dB it says "under 25 dB". The ranking, other sites and the message use only the outside figure.
+- Why: Quân's correction of 2026-12-25 to part N3: the visitor compares the figure with what he hears in bed, and ours is outside the wall. The ranking keeps the outside figure so that flats stay comparable.
+- Commit: 57cc39f
+- Status: active
+
+## D-021 · 2026-12-25 · Sun is worked out for the flat's own floor, on 21 March, 21 June and 21 December, as a range where one side has several walls. Without a floor the page shows the range from the lowest to the highest floor and asks "Which floor?" for every flat, also for an address without a listing; the ground floor (Erdgeschoss) is 0 and "1. OG" is 1. The ranking uses 21 March and no sun figure until the floor is known. Houses are as high as 3.2 m plus 2.8 m for each floor, in the sun and in the 3D.
+- Why: Quân's plan of 2026-12-25, part S and its correction: the middle floor was used for every flat, and in tall houses the floor changes the hours by half a day. The height rule is the one he names from the city's noise model; his example hours were worked out with the old 3 m rule and will shift.
+- Commit: 57cc39f
+- Status: active
