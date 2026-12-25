@@ -123,3 +123,37 @@ test("a redraw that leaves the form as it is leaves its list open; closing the f
   await page.press("add-close");
   assert.equal(page.list().hidden, true);
 });
+
+// ---- "Did you mean" in the form ----
+// BH-017
+test("close names stand in the form under the field that was sent, and a tap looks the address up from there", LIMIT, async (t) => {
+  for (const [which, end] of [["street", /The address is enough/], ["text", /Portal links cannot/]]) {
+    const page = await form(t);
+    await page.give(which, "Karl-Marks-Allee 90");
+    const after = page.html().split(`id="add-${which}"`)[1].split(end)[0];
+    assert.match(words(after), /I read: Karl-Marks-Allee 90\. Did you mean Karl-Marx-Allee 90\?/, which);
+    assert.match(after, /<div class="meant"><button type="button" data-action="meant" data-id="0">Karl-Marx-Allee 90<\/button><\/div>/, which);
+    assert.equal(page.html().match(/data-action="meant"/g).length, 1, which);
+    assert.equal(page.byId("meant").innerHTML, "", "not above the box at the bottom");
+    assert.doesNotMatch(page.byId("land").innerHTML, /data-action="meant"/, "not on the start screen");
+    await page.press("meant", "0");
+    assert.equal(page.byId("q").value, "", "the question box is not used");
+    assert.doesNotMatch(page.html(), FORM);
+    assert.match(words(page.html()), /Karl-Marx-Allee 90, 10243 Friedrichshain/, which);
+  }
+});
+
+// BH-017
+test("a corrected postcode is said on the flat that opens, or in the form above the choice", LIMIT, async (t) => {
+  const one = await form(t);
+  await one.give("street", "Oranienstraße 25, 10997");
+  assert.doesNotMatch(one.html(), FORM);
+  assert.match(words(one.html()), /I read: Oranienstraße 25, 10997\. The register has it under 10999\./);
+  const several = await form(t);
+  await several.give("street", "Schloßstraße 7, 10115");
+  assert.match(several.html(), FORM);
+  assert.match(words(several.html()), /The register does not have it under 10115, so choose the house\. Which one do you mean\? Schloßstraße 7, 13507 Tegel Schloßstraße 7, 14059 Charlottenburg The address is enough/);
+  await several.press("choose", "Schloßstraße 7 14059");
+  assert.doesNotMatch(several.html(), FORM);
+  assert.match(words(several.html()), /Schloßstraße 7, 14059 Charlottenburg/);
+});

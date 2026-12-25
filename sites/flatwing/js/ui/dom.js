@@ -290,10 +290,10 @@ const suggest = createSuggest({ doc: document, load: streets });
 const takesAddress = (field) => field?.dataset?.suggest === "street" || (field?.id === "q" && state.at === null);
 document.addEventListener("mousedown", (event) => suggest.hold(event));
 globalThis.visualViewport?.addEventListener?.("resize", () => suggest.place());
-// Under the box of the other screens; the start screen draws its own (views/start.js).
+// Under the box of the other screens; the start screen and the form draw their own (views/start.js, views/add.js).
 function paintMeant() {
   const slot = $("meant");
-  if (slot) slot.innerHTML = state.at === null ? "" : meantButtons(state.meant);
+  if (slot) slot.innerHTML = state.at === null || state.adding ? "" : meantButtons(state.meant);
 }
 /** The index came after the refusal: the close names are offered now, if that line still stands. */
 function offerStreets({ missed }) {
@@ -1153,7 +1153,9 @@ function clicked(event) {
   }
   else if (action === "meant") {
     const take = state.meant?.[Number(id)]?.text;
-    if (take) add(($("q").value = take));
+    if (!take) return;
+    const field = state.adding && "street"; // in the form the name goes into the form's own field
+    add(($(field ? "add-street" : "q").value = take), field);
   }
   else if (action === "retry") {
     if (state.retry !== true) $("q").value = state.retry;

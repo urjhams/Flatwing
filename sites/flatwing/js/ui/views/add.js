@@ -2,17 +2,19 @@
 // The behaviour is in ../../../flows/add_flat.test.mjs.
 import { esc } from "./html.js";
 import { icon } from "./icons.js";
+import { meantButtons } from "./start.js";
 
-/** What happens with what was sent, right under its field: the wait, the choice between houses, or why no flat. */
-function status({ flats, waiting, notice, retry, take }) {
+/** What happens with what was sent, right under its field: the wait, the choice between houses or close names, or why no flat. */
+function status({ flats, waiting, notice, retry, take, meant }) {
   if (waiting) {
     const matches = flats.find((f) => f.id === waiting)?.matches;
     if (!matches) return `<p class="wait" role="status">Looking this address up.</p>`;
-    return `<p class="wait" role="status">Which one do you mean?</p>${matches.map((m) => `<button type="button" class="big q" data-action="choose" data-id="${esc(m.id)}">${esc(m.label)}</button>`).join("")}`;
+    // What was read differently from what was typed, such as another postcode, stands above the choice.
+    return `<p class="wait" role="status">${notice ? `${esc(notice)} ` : ""}Which one do you mean?</p>${matches.map((m) => `<button type="button" class="big q" data-action="choose" data-id="${esc(m.id)}">${esc(m.label)}</button>`).join("")}`;
   }
   if (!notice) return "";
   const label = take ? `Take ${esc(take)}` : retry === true ? "Try again" : `Try ${esc(retry)} without the postcode`;
-  return `<p class="wait" role="status">${esc(notice)}${retry ? ` <button type="button" class="lnk" data-action="retry">${label}</button>` : ""}</p>`;
+  return `<p class="wait" role="status">${esc(notice)}${retry ? ` <button type="button" class="lnk" data-action="retry">${label}</button>` : ""}</p>${meant ? `<div class="meant">${meantButtons(meant)}</div>` : ""}`;
 }
 
 // The page's one question box stays #q: these fields have other ids, and no agent mark.
