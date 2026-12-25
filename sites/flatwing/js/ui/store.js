@@ -11,6 +11,7 @@ import { normalise, split, suggest } from "../streets.js";
 import { districtsOf } from "./suggest.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
 import { withListing } from "./samples.js";
+import { meant } from "./views/all.js";
 import { day } from "./views/html.js";
 
 // For dom.js, which takes nothing from js/world directly.
@@ -230,6 +231,23 @@ function sameHome(flat, at, plz, line) {
   return !apart(plz, own?.plz) && !apart(bare(line && houseless(line)), bare(own?.street));
 }
 
+// The plan of 2026-12-25, part A: only a line that IS an address is looked up. These words are how a sentence reads.
+// No street of the city's index holds one (flows/plan_a34.test.mjs).
+const oneOf = (list) => new RegExp(`(?<![\\p{L}\\p{N}'’-])(?:${list})(?![\\p{L}\\p{N}'’-])`, "iu");
+// Somebody speaking or asking. A listing on one line says none of these, unless it is a whole one (below).
+const SPEAKS = oneOf("i|i['’]m|my|me|we|add|show|tell|ask|check|compare|find|please|how|what|why|which|ich|mein|meine|wir|mir|mich|bitte|zeig|zeige|füge|prüfe|wie|warum|welche");
+// Further words of a sentence. A listing has these too, so they count only where the line names no rent, size or room.
+const TALKS = oneOf("hello|hi|hey|you|your|it|is|are|does|do|can|could|will|would|should|when|where|who|look|open|remove|this|that|there|and|or|not|need|want|like|loud|quiet|noise|rent|flat|ist|sind|gibt|was|wann|wo|kann|darf|habe|hat|und|oder|nicht|wohnung|laut|ruhig");
+
+/** Words that stand before a street of the index: "Thoughts regarding Turmstraße 21" is no street's name. */
+function spokenBefore(line, streets) {
+  const words = (line.length <= 120 && parseAddress(typedForm(line).line)?.street.split(/\s+/)) || [];
+  return words.length > 2 && !held(streets, words.join(" ")) && words.some((_, i) => i > 1 && held(streets, words.slice(i).join(" ")));
+}
+
+const isSentence = (line, listed, streets) => !line.includes("\n")
+  && (ASKS.test(line) || SPEAKS.test(line) || (!listed && (TALKS.test(line) || spokenBefore(line, streets))));
+
 // The form that adds a flat (D-016, views/add.js). state.adding: the field that was last sent, "street" or "text".
 const shut = (state) => (state.adding ? { adding: null } : {});
 export const openAdd = (state) => show(state, { adding: "street" });
@@ -253,6 +271,11 @@ export function addText(state, text, { attach, join, streets } = {}) {
   const { kind, place, flat: says } = readInput(bareLink ? `https://${typed}` : tidied.line);
 
   const listed = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
+  // A sentence, also one with an address in it, is never looked up, so none reaches the city's register. A listing on
+  // one line needs more than one amount and a room count to be taken from a sentence; the form's text field says what it is.
+  const amounts = ["rent", "price", "warm", "size", "service", "heat"].filter((key) => says[key] !== undefined).length;
+  const whole = listed && (join || (amounts > 1 && says.rooms !== undefined));
+  if (kind === "text" && !bareLink && !whole && isSentence(typed, listed, streets)) return show(state, { notice: NOTHING });
   const at = place.address && streetLike(place.address, kind === "text" && !listed, streets) ? place.address : undefined;
   // A number over 999 is read as a year in a listing. Typed behind a street, it is a house the register cannot have.
   const big = !listed && !place.address && kind === "text" && !typed.includes("\n") && parseAddress(tidied.line);
@@ -293,7 +316,10 @@ export function addText(state, text, { attach, join, streets } = {}) {
     };
     const next = step(state, { flats: state.flats.map((f) => (f === home ? filled : f)), at: home.id, panel: null, waiting: null, notice: long ? CUT : null, ...shut(state) });
     if (!twin) return next;
-    const said = `This is the address of flat ${ranking(next).findIndex((r) => r.id === home.id) + 1}. The listing text was added to it.`;
+    // D-017: a red flat shows no number, so it is named.
+    const now = next.flats.find((f) => f.id === home.id);
+    const which = hardSign(now) ? now.name : `flat ${ranking(next).findIndex((r) => r.id === home.id) + 1}`;
+    const said = `This is the address of ${which}. The listing text was added to it.`;
     return { ...next, notice: long ? `${said} ${CUT}` : said };
   }
   const flat = {
@@ -362,23 +388,25 @@ function without(state, flatId) {
 /** A new press while the register is still asked: the newer text takes the place of the one before it. */
 export const dropWaiting = (state) => (state.waiting ? looked(state, { ...without(state, state.waiting), waiting: null }) : state);
 
-/** With a key, the assistant gets what the page itself can do nothing with, and any one line that ends as a question. */
-export function isQuestion(state, text, streets) {
-  const read = addText(state, text, { streets });
-  // A misspelled address is no question: the page asks which street was meant.
-  if (didYouMean(read, streets).meant) return false;
-  const { notice } = read;
-  return notice === NOTHING || (notice !== CANNOT_OPEN && notice !== PORTAL && /^[^\n]*\?\s*$/.test(text));
-}
-
 // How a question begins, in English and in German. "Am" and "An" are left out: they begin street names.
 const ASKS = /^(?:can|may|is|are|does|do|will|would|could|should|how|what|when|where|which|who|why|has|have|darf|kann|ist|sind|gibt|hat|haben|wie|was|wann|wo|welche[rsn]?|wer|warum|muss|müssen|dürfen|können|wird)\s+\S/iu;
 
-/** Without a key, a question goes to all flats: one line that is no link, address or listing and reads as a question. */
-export function forAllFlats(state, text) {
+/**
+ * What a typed line does, when it is typed and when it is sent, with a key and without one:
+ * "look" (a link, a listing, an address, also a misspelled one: the page reads or looks it up),
+ * "page" (a question the page knows, answered by its own code), "assistant" (any other text of two words or more),
+ * "word" (one word: the page says that it found nothing in it).
+ */
+export function routeOf(state, text, streets) {
   const line = text.trim();
-  return addText(state, text).notice === NOTHING && !line.includes("\n") && (line.endsWith("?") || ASKS.test(line));
+  const read = addText(state, text, { streets });
+  // Without the index nobody can tell yet which street a misspelled address means: the page looks, and fetches it.
+  if (read.notice !== NOTHING || (read.missed && (!streets || didYouMean(read, streets).meant))) return "look";
+  if (!line.includes("\n") && meant(line)) return "page";
+  return /\s/.test(line) ? "assistant" : "word";
 }
+
+export const isQuestion = (state, text, streets) => routeOf(state, text, streets) === "assistant";
 
 /** Change one flat now and in every step Undo can go back to, so that Undo never brings back an old lookup. */
 const everywhere = (state, id, change) => {

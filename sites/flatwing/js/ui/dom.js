@@ -9,7 +9,7 @@ import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
 import { hardSign } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
@@ -329,12 +329,8 @@ function lookFrom(name) {
 let offered = null, agreed = false;
 // The relay's refusal and the question it was about, until the visitor's next question or a saved key.
 let refused = null, lastAsked = "";
-// A question, or a whole sentence of four words or more, such as a request. No address and no listing.
-const SENTENCE = /^(?:\S+\s+){3,}\S*[.!]$/;
-// forAllFlats tells that it is none, when it is put as a question.
-const saysSomething = (line) => SENTENCE.test(line) && forAllFlats(state, `${line.slice(0, -1)}?`);
-// The questions the page answers by code never go to a model.
-const forFree = (text) => (forAllFlats(state, text) || saysSomething(text.trim())) && !meant(text.trim());
+// A pasted listing shows on one line in the box and is read with its lines.
+const typedOrPasted = (shown) => (pasted !== null && oneLine(pasted) === shown ? pasted : shown);
 /** The send control says what a press does now. */
 function paintGo() {
   const go = $("go");
@@ -381,7 +377,7 @@ function offerStreets({ missed }) {
 }
 /** What is in the box now: the line and the label stand for it, or go. */
 function consider(text) {
-  if (!AssistantMount.keyed && forFree(text)) return offer(text);
+  if (!AssistantMount.keyed && routeOf(state, typedOrPasted(text), streetList()) === "assistant") return offer(text);
   offered = null; // a refusal stays until the next question for the assistant
   paintFree();
 }
@@ -1175,14 +1171,16 @@ async function submitted(event) {
     // A pasted listing gets its lines back. A question the page showed on one line goes as it was shown.
     const text = pasted !== null && shown !== box.value && oneLine(pasted) === box.value ? pasted : box.value;
     offer(null);
-    if (AssistantMount.keyed && isQuestion(state, text, streetList())) return askAssistant(text);
-    // Words the page has not shown the line for are not sent: the line comes first.
-    if (!AssistantMount.keyed && forFree(text)) {
-      if (shown !== text) return offer(text);
-      agreed = true;
+    const route = routeOf(state, typedOrPasted(box.value), streetList());
+    if (route === "assistant") {
+      // Words the page has not shown the line for are not sent without a key: the line comes first.
+      if (!AssistantMount.keyed) {
+        if (shown !== text) return offer(text);
+        agreed = true;
+      }
       return askAssistant(text);
     }
-    if (!forAllFlats(state, text)) return add(text);
+    if (route !== "page") return add(text);
     const open = openFlat();
     const fact = open && addressOnly(open) && meant(text.trim())?.[0];
     return fact ? askThisFlat(fact) : askFromBox(text.trim());
