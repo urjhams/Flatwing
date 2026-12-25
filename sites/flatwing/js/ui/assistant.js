@@ -173,6 +173,7 @@ export class Answers {
   bar = null; // the kit's input bar: it says whether a turn runs
   forgetting = false; // the kit still holds a conversation the visitor started over
   take = null; // collect() for the runtime that runs, once there is one
+  watchers = []; // what follows the kit's thread
   status = null; // the kit's status line of the running turn
   now = null; // what the page knows better than that line: the visitor is asked, or a company is
   kitSaid = ""; // the line as the kit wrote it
@@ -346,6 +347,16 @@ export class Answers {
     if (line.textContent !== this.worded) line.textContent = this.worded;
   }
 
+  /**
+   * The runtime goes away with a turn that may still run: nothing of its thread is followed any more, so what it writes
+   * late reaches no answer, and the next question does not wait for it.
+   */
+  unwatch() {
+    for (const watcher of this.watchers.splice(0)) watcher.disconnect();
+    this.drop();
+    Object.assign(this, { running: null, bar: null, take: null, status: null, now: null, forgetting: false });
+  }
+
   /** Follow the thread of a runtime that has just started. */
   watch(thread, bar) {
     if (!thread?.children || !globalThis.MutationObserver) return; // no browser
@@ -353,6 +364,7 @@ export class Answers {
     const known = new Set(thread.children); // the kit's greeting
     this.take = () => this.collect(thread, bar, known);
     const watcher = new MutationObserver(() => this.collect(thread, bar, known));
+    this.watchers.push(watcher);
     watcher.observe(thread, { childList: true });
     if (bar) watcher.observe(bar, { attributes: true, attributeFilter: ["data-turn-active"] });
   }
@@ -469,6 +481,37 @@ const KEEP = 6;
 export function recent(history) {
   const last = history.slice(-KEEP);
   return last.slice(Math.max(0, last.findIndex((message) => message.role === "user")));
+}
+
+const STOPPED = "Everything was forgotten, so this turn was stopped.";
+const stopped = async () => { throw new Error(STOPPED); };
+
+/**
+ * What stops a runtime for good, also while a turn of it runs. The kit has no way to stop a turn and is not edited, so
+ * the page takes from the engine what a turn needs: the key, from the engine and from every client that holds a copy;
+ * the signal of the message's deadline, which aborts a model call on its way and refuses every later one (runner.js,
+ * runModelCallInTime); the page's actions, which the turn may still call; and every yes to a card. A request to another
+ * site that is already on its way is not called back. It carries no key.
+ *
+ * Call it before the runtime's first turn: it notes what each turn is given.
+ */
+function stopper(engine) {
+  const turns = new Set(), make = engine._makeCtx?.bind(engine);
+  if (make) engine._makeCtx = (...args) => { const turn = make(...args); turns.add(turn); return turn; };
+  return () => {
+    engine.byokKey = "";
+    for (const { llm } of [engine.top ?? {}, ...turns]) if (llm) llm.apiKey = "";
+    for (const turn of turns) {
+      turn.apiKey = "";
+      turn.composition?.clock?.controller.abort();
+    }
+    turns.clear();
+    engine.runTurn = stopped;
+    if (engine.actions) engine.actions.execute = stopped;
+    engine.onActionConfirm = async () => false;
+    engine.onConsent = async () => "decline";
+    engine.consent?.clear(); // an "always" would let a partner be asked without a card
+  };
 }
 
 /** Mounts the browser runtime, confirms each irreversible action in the visitor's words and hands questions over. */
@@ -625,12 +668,20 @@ export class AssistantMount {
   static async start(setup = {}) {
     try {
       const { boot } = await import(new URL("runtime/index.js", SITE).href);
+      const { forgotten } = AssistantMount;
       document.querySelector("#agent-app").innerHTML = SLOTS;
       const { engine } = await boot("#agent-app", {
         originUrl: SITE,
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", SITE).href,
         ...setup,
       });
+      const stop = stopper(engine);
+      if (forgotten !== AssistantMount.forgotten && engine.byokKey) {
+        stop(); // it loaded with the key while everything was forgotten
+        document.querySelector("#agent-app").innerHTML = "";
+        return engine;
+      }
+      AssistantMount.stops.add(stop);
       AssistantMount.watch(engine);
       const figures = guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
       const reads = guardMcp(engine, { closed: !figures, districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
@@ -692,7 +743,15 @@ export class AssistantMount {
   static forgotten = 0;
   static TOO_LATE = "Everything was forgotten, so your key was not saved.";
 
+  /** What stops each runtime that was started (stopper). */
+  static stops = new Set();
+
+  /** The runtime goes, after whatever it is doing is stopped: a running turn would go on with the key. */
   static dropRuntime() {
+    for (const stop of AssistantMount.stops) stop();
+    AssistantMount.stops.clear();
+    AssistantMount.answers?.unwatch();
+    document.querySelector("dialog.assistant-review")?.close?.("decline");
     AssistantMount.keyed = false;
     AssistantMount.booting = null;
     const app = document.querySelector("#agent-app");

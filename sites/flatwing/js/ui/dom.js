@@ -1511,11 +1511,11 @@ const keeping = createKeeping({
     if (fold) fold.open = true;
     $("reply")?.focus?.();
   },
-  houses: async () => !globalThis.caches || (await forget()) || !(await holds()),
+  // Both forgettings begin here, so the key and a running turn go at once, not after the browser's cache answered.
+  houses: async () => AssistantMount.forgetKey() || !globalThis.caches || (await forget()) || !(await holds()),
   wipe(notice) {
     leaveAll();
     rentDesk.forget();
-    AssistantMount.forgetKey();
     for (const id of ["ai-key", "free-key"]) if ($(id)) $(id).value = ""; // one that was typed and not saved
     spent = pasted = null;
     sent = lost = ""; // the addresses that "Try again" would send
