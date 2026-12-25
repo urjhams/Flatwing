@@ -33,7 +33,7 @@ async function visit(t) {
   const element = () => ({ innerHTML: "", textContent: "", value: "", dataset: {}, classList: { add() {}, remove() {} }, focus() {}, querySelector: () => null });
   const byId = (id) => (elements[id] ||= element());
   const listeners = {};
-  const document = { body: { className: "night land" }, getElementById: byId, querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) };
+  const document = { body: { className: "night land" }, getElementById: byId, createElement: element, querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) };
   const asked = [];
   const fetch = async (url) => {
     asked.push(decodeURIComponent(String(url).replaceAll("+", " ")));
