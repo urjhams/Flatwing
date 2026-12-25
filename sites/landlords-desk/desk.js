@@ -4,6 +4,10 @@ import data from "./data/landlords.json" with { type: "json" };
 
 export const UNOFFICIAL = "This desk is unofficial. It cannot know whether a flat exists or is free.";
 export const NOT_LISTED = "This address is not on the company's own pages that we read. That is a reason to ask the company through its official contact page, not proof of anything.";
+// The sentences for a value that is not read. The page chooses its heading by WRITES_TO_MANY.
+export const WRITES_TO_MANY = "A link that writes to more than one address cannot be judged.";
+const TOO_LONG = "This is longer than 300 characters. Paste only the domain, the e-mail address or the start of the link up to the first slash.";
+const UNREAD = "We could not read this. Paste one address only: a domain (degewo.de), an e-mail address (name@degewo.de) or a link (https://www.degewo.de/...).";
 export const NAMES = data.companies.map(company => company.name);
 export const DATE_WORDS = "25 December 2026";
 export const notFound = what => `We found no statement on its site, read on ${DATE_WORDS}${what ? ": " + what : ""}.`;
@@ -31,39 +35,62 @@ export function getLandlordFacts({ company } = {}) {
   });
 }
 
+// A value is read only when the whole of it is one of these four shapes. Anything else is unreadable, so no rule
+// has to know the ways to hide a second address. Letters outside a to z are let in only to name a look-alike.
+const NAME = String.raw`[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)+\.?`;
+const BARE_HOST = new RegExp(`^(${NAME})$`, "u");
+const MAILBOX = new RegExp(`^(?:mailto:)?[a-z0-9._+-]+@(${NAME})$`, "u");
+// Behind the host: plain printable signs, but no "@" and no backslash. "%40" is an "@" for whoever decodes it.
+const TAIL = String.raw`[/?#](?:(?!%40)[!-?A-\[\]-~])*`;
+const LINK = new RegExp(String.raw`^https?://(${NAME})(?::[0-9]{1,5})?(?:${TAIL})?$`, "u");
+// The same link as people type it, without the scheme and without a port. It is read as the https link it stands for.
+const BARE_LINK = new RegExp(`^${NAME}${TAIL}$`, "u");
+const PLAIN_HOST = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
+
 /**
- * The host a typed value points to, as a browser would read it, and whether it was typed as an e-mail
- * address. Null when it is no domain, e-mail address or web link.
+ * The host as the URL parser reads it, and whether it has letters outside a to z. Null when the parser
+ * refuses it or reads another name than the one typed.
  */
+function hostOf(typed, url) {
+  let host;
+  try { host = new URL(url).hostname.replace(/\.$/, ""); } catch { return null; }
+  if (host.length > 253 || !PLAIN_HOST.test(host)) return null;
+  const foreign = host.split(".").some(label => label.startsWith("xn--"));
+  return foreign || host === typed.replace(/\.$/, "") ? { host, foreign } : null;
+}
+
+/** A typed value as it is compared: trimmed, with A to Z in lower case. Other letters stay as they are. */
+const plain = value => value.trim().replace(/[A-Z]+/g, letters => letters.toLowerCase());
+
+/** The host a typed value points to, whether it is an e-mail address, and whether the name is foreign. Or null. */
 export function readHost(value) {
   if (typeof value !== "string" || value.length > MAX_VALUE) return null;
-  let text = value.trim();
-  // No spaces and no invisible characters: an address has none.
-  if (!text || /[\s\p{Cc}\p{Cf}]/u.test(text)) return null;
-  const mailto = /^mailto:/i.test(text);
-  if (mailto) text = text.slice(7).split("?")[0];
-  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(text)?.[1].toLowerCase();
-  if (scheme && scheme !== "http" && scheme !== "https") return null;
-  // A slash or a backslash makes it a link, so that "evil.example/@degewo.de" is read as evil.example.
-  const email = !scheme && text.includes("@") && (mailto || !/[/\\?#]/.test(text));
-  if (mailto && !email) return null;
-  if (email) {
-    const domain = text.slice(text.lastIndexOf("@") + 1);
-    if (/[,;<>()[\]"':]/.test(text) || /[/\\?#%]/.test(domain)) return null;
-    text = domain;
-  }
-  let host;
-  try { host = new URL(scheme ? text : "https://" + text).hostname.toLowerCase(); } catch { return null; }
-  if (host.endsWith(".")) host = host.slice(0, -1);
-  const labels = host.split(".");
-  if (host.length > 253 || labels.length < 2 || labels.some(label => !label)) return null;
-  return { host, email };
+  const written = plain(value);
+  const text = BARE_LINK.test(written) ? "https://" + written : written;
+  const link = LINK.exec(text);
+  const mailbox = MAILBOX.exec(text);
+  const typed = (link ?? mailbox ?? BARE_HOST.exec(text))?.[1];
+  const read = typed && hostOf(typed, link ? text : "https://" + typed);
+  return read ? { ...read, email: Boolean(mailbox) } : null;
+}
+
+/** Whether an unreadable value is a mail link to several addresses. It only chooses the words of that answer. */
+function writesToMany(value) {
+  if (typeof value !== "string" || value.length > MAX_VALUE || !/^mailto:/i.test(value.trim())) return false;
+  const [address, ...query] = value.trim().slice(7).split("?");
+  return /[,;]|%2c|%3b|@.*@/is.test(address) || query.join("?").split("&").some(pair => pair && !/^(subject|body)(=|$)/i.test(pair));
 }
 
 const bare = host => host.replace(/^www\./, "");
-const owns = (company, host) => company.domains.some(domain => bare(host) === bare(domain.host) || host.endsWith("." + bare(domain.host)));
+// The company's domain entry that a host is or lies below. The longest one, so that its own source is cited.
+const owned = (company, host) => company.domains
+  .filter(domain => bare(host) === bare(domain.host) || host.endsWith("." + bare(domain.host)))
+  .sort((one, two) => bare(two.host).length - bare(one.host).length)[0];
+// Two spellings of one portal: Gewobag's page writes the short one.
+const ALIASES = { "immoscout24.de": "immobilienscout24.de" };
+const spelled = host => ALIASES[bare(host)] ?? bare(host);
 // A third party's host counts only as named: not its subdomains and not the rest of that firm.
-const named = (company, host) => company.third_party_hosts.find(third => bare(third.host) === bare(host));
+const named = (company, host) => company.third_party_hosts.find(third => spelled(third.host) === spelled(host));
 
 /** Whether a domain, e-mail address or link belongs to one of the six, as far as their own pages say. */
 export function checkContact({ company, value } = {}) {
@@ -88,27 +115,33 @@ export function checkContact({ company, value } = {}) {
   });
   const domainSources = list => list.map(each => source(each, each.domains[0]));
 
-  if (!read) return answer("unreadable", "We could not read a domain, an e-mail address or a web link in this. Paste only the address itself.", [], domainSources(scope));
+  const unreadable = sentence => ({ ...answer("unreadable", sentence, [], domainSources(scope)), host: null });
+  if (!host && typeof value === "string" && value.length > MAX_VALUE) return unreadable(TOO_LONG);
+  if (!host) return unreadable(writesToMany(value) ? WRITES_TO_MANY : UNREAD);
 
-  const own = scope.find(each => owns(each, host));
+  // A name with letters outside a to z is never a company's own, not even below its domain.
+  const owns = each => !read.foreign && owned(each, host);
+  const own = scope.find(owns);
   if (own) {
     const forged = read.email ? " A sender address can be forged." : "";
-    return answer("official", `${host} is on ${own.name}'s own domain. That does not show that a message or an offer is real.${forged}`, [own], domainSources([own]));
+    return answer("official", `${host} is on ${own.name}'s own domain. That does not show that a message or an offer is real.${forged}`, [own], [source(own, owns(own))]);
   }
   const naming = scope.filter(each => named(each, host));
   if (naming.length) {
     const first = named(naming[0], host);
     const mail = read.email ? " Its site names this website, not this mail address." : "";
     const who = naming.map(each => each.name).join(", ");
-    return answer("named_by_company", `Named on the site of ${who}, though it is not a company's own domain: ${first.what_for}.${mail}`, naming,
+    // Such a provider puts many customers on one host and tells them apart by the path.
+    const shared = /under the path \//.test(first.what_for) ? " Only the host was compared, not the path. Other customers of that provider use the same host." : "";
+    return answer("named_by_company", `Named on the site of ${who}, though it is not a company's own domain: ${first.what_for}.${mail}${shared}`, naming,
       naming.map(each => source(each, named(each, host))), { what_for: first.what_for });
   }
-  const other = data.companies.find(each => owns(each, host));
+  const other = data.companies.find(owns);
   if (other) {
     return answer("another_company", `${host} belongs to ${other.name}, not to ${asked.name}. That is a reason to ask ${asked.name} through its official contact page.`,
-      [other], [...domainSources([other]), ...domainSources([asked])]);
+      [other], [source(other, owns(other)), ...domainSources([asked])]);
   }
-  const lookalike = host.split(".").some(label => label.startsWith("xn--"))
+  const lookalike = read.foreign
     ? " This name uses letters outside plain a to z, so it only looks similar to a name at most. It is not one of the names listed here."
     : "";
   const elsewhere = data.companies.filter(each => named(each, host)).map(each => each.name);

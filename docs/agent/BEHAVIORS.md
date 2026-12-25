@@ -448,6 +448,96 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: planned
 - Source: completion bar
 
+## BH-045 Desk, a company's own address
+
+- Given: a domain, e-mail address or link of one of the six, or one a company's site names
+- When: it is checked
+- Then: whose it is, in plain words, with sources and dates, and no word that a message or an offer is real
+- Observable: whose it is, in plain words, with sources and dates, and no word that a message or an offer is real
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Landlords desk"
+
+## BH-046 Desk, a trick address
+
+- Given: a value made to look like a company's: a second address, another host behind an @, a mail link with cc, bcc or to
+- When: it is checked
+- Then: never "a company's own": another host is named as it is, or the value is not judged
+- Observable: never "a company's own": another host is named as it is, or the value is not judged
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Landlords desk"
+
+## BH-047 Desk, a long paste
+
+- Given: more than 300 characters in the field
+- When: Check is pressed
+- Then: the whole value is refused, never a cut part of it, and the answer says it is too long
+- Observable: the whole value is refused, never a cut part of it, and the answer says it is too long
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Landlords desk"
+
+## BH-048 Desk, what is typed stays
+
+- Given: the desk's page is open
+- When: the visitor types in the field or presses Check
+- Then: nothing is sent, loaded or opened, and no typed text becomes markup
+- Observable: nothing is sent, loaded or opened, and no typed text becomes markup
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Landlords desk"
+
+## BH-049 Desk, not listed
+
+- Given: an address that is not on the companies' pages
+- When: it is checked
+- Then: a reason to ask the company through its contact page, never a verdict
+- Observable: a reason to ask the company through its contact page, never a verdict
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Landlords desk"
+
+## BH-050 Desk, what a company says
+
+- Given: one of the six companies
+- When: it is read, on the page or by an agent
+- Then: each statement with its source and date, what was not found said as such, and "unofficial" every time
+- Observable: each statement with its source and date, what was not found said as such, and "unofficial" every time
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Landlords desk"
+
+## BH-051 Desk, easy to read
+
+- Given: the desk's page on a phone or a desktop, in light or dark
+- When: a company, an answer or the assistant is read
+- Then: only Check is amber, no text is under 14 px, and no name or checked value is cut off
+- Observable: only Check is amber, no text is under 14 px, and no name or checked value is cut off
+- Hero: no
+- Status: planned
+- Source: taste board, statement 6, and the review of pull request 18
+
+## BH-054 Desk, what another site can call
+
+- Given: another site, or its agent
+- When: it reads the desk's agent files or calls its bridge
+- Then: it finds the two reads and nothing else, with the same answers and answer words as the desk's own assistant
+- Observable: it finds the two reads and nothing else, with the same answers and answer words as the desk's own assistant
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Landlords desk"
+
+## BH-055 Desk, the assistant's start
+
+- Given: the desk's page with its assistant
+- When: the page opens
+- Then: the network its hocon file describes runs on the free relay without a key, a key is asked for only when there is no such relay, and the page works without the assistant
+- Observable: the network its hocon file describes runs on the free relay without a key, a key is asked for only when there is no such relay, and the page works without the assistant
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Landlords desk"
+
 ## BH-057 Rent check, the official range
 
 - Given: the cold rent, the size, the location class, the year of building and the part of the city

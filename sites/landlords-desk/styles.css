@@ -25,19 +25,21 @@ input, select, button { font: inherit; color: inherit; min-height: 48px; border-
 input { width: 100%; }
 option { background: var(--card); color: var(--ink); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
-button, .button { background: var(--amber); color: #1c1300; border: 0; font-weight: 600; cursor: pointer; }
-button { padding: 8px 26px; }
+button, .button { font-weight: 600; cursor: pointer; }
+/* The one amber action of the page. */
+#check button { background: var(--amber); color: #1c1300; border: 0; padding: 8px 26px; }
 :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .answer { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 4px; animation: rise .3s ease-out; }
 @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
 .answer h2 { margin: 14px 0 8px; }
+.value bdi { font-weight: 600; overflow-wrap: anywhere; }
 .contacts { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 #companies { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; align-items: start; }
 #companies > ul, #companies > noscript { grid-column: 1 / -1; }
 article, .portal { background: var(--card); border-radius: 26px; padding: 20px 18px; }
 .portal { margin-top: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
-.button { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 20px; border-radius: 24px; text-decoration: none; }
+.button { background: var(--fill); color: var(--ink); border: 1px solid var(--line); display: inline-flex; align-items: center; min-height: 48px; padding: 8px 20px; border-radius: 24px; text-decoration: none; }
 .quote { display: block; margin: 6px 0; }
 details { margin-top: 16px; border-top: 1px solid var(--line); }
 summary { min-height: 44px; padding-top: 10px; cursor: pointer; font-weight: 600; }
@@ -46,9 +48,10 @@ pre { background: var(--card); border-radius: 16px; padding: 14px; white-space: 
 
 /* The assistant, from the kit's templates/assistant.css. */
 #agent-app {
-  --ns-font: system-ui, sans-serif; --ns-bg: #ffffff; --ns-fg: #111318; --ns-primary: #2f3a5f; --ns-accent: #2f3a5f;
+  --ns-font: system-ui, sans-serif; --ns-bg: #ffffff; --ns-fg: #111318; --ns-primary: #111318; --ns-accent: #111318;
   --ns-border: #d0d7de; --ns-panelbg: #ffffff; --ns-msgbg: #f1f3f7; --ns-muted: #565b66; color: var(--ns-fg);
-  /* The runtime's chat is light in both schemes, so it gets its own light card: its header text is dark. */
+  /* The runtime's chat is light in both schemes, so it gets its own light card: its header text is dark.
+     White on #111318 is readable on it in both. The manifest's theme.primary is set over --ns-primary: keep them equal. */
   background: #ffffff; border-radius: 20px; padding: 10px;
 }
 .assistant-panels { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; margin-top: 16px; }
@@ -61,6 +64,65 @@ pre { background: var(--card); border-radius: 16px; padding: 14px; white-space: 
 #agent-app .ns-settings-body label { margin: 4px 0; font-weight: 400; }
 #agent-app .ns-msg { overflow-wrap: break-word; }
 body > dialog button { margin-right: 8px; }
+/* From sites/lindenhof/styles.css. */
+/* The runtime sets much of its small print at 10 to 13 px. Nothing a visitor reads here is under 14 px. */
+#agent-app .ns-agents h3,
+#agent-app .ns-anode .ns-aaddr,
+#agent-app .ns-anode .ns-aname,
+#agent-app .ns-anode .ns-arole,
+#agent-app .ns-breadcrumb,
+#agent-app .ns-chart-data,
+#agent-app .ns-chart-legend,
+#agent-app .ns-consent-actions button,
+#agent-app .ns-consent-req,
+#agent-app .ns-consent-sub,
+#agent-app .ns-devtoggle,
+#agent-app .ns-graph,
+#agent-app .ns-graph h3,
+#agent-app .ns-log h3,
+#agent-app .ns-hint,
+#agent-app .ns-in-use,
+#agent-app .ns-key-providers small,
+#agent-app .ns-linker-sub,
+#agent-app .ns-llmbadge,
+#agent-app .ns-mact,
+#agent-app .ns-modal-card .ns-mrole,
+#agent-app .ns-modal-card h5,
+#agent-app .ns-modal-card pre,
+#agent-app .ns-node,
+#agent-app .ns-pill,
+#agent-app .ns-private-note strong,
+#agent-app .ns-rich table,
+#agent-app .ns-row,
+#agent-app .ns-settings,
+#agent-app .ns-status,
+#agent-app .ns-tbox .ns-ticon,
+#agent-app .ns-tbox,
+#agent-app .ns-turn-status-text,
+#agent-app .ns-w-cmeta,
+#agent-app .ns-w-csub,
+#agent-app .ns-w-desc,
+#agent-app .ns-w-fdesc,
+#agent-app .ns-w-field,
+#agent-app .ns-w-label,
+#agent-app .ns-w-radio,
+#agent-app .ns-w-multi { font-size: 14px; }
+/* Buttons and fields. The runtime leaves some at the browser's 13 px and sets the key field to 12 px.
+   A field under 16 px makes a phone zoom in when it is tapped. The close cross keeps its size. */
+#agent-app button { font-size: 14px; }
+#agent-app .ns-modal-close { font-size: 20px; }
+#agent-app input,
+#agent-app select,
+#agent-app textarea { font-size: 16px; }
+/* A long agent name wraps instead of being cut. */
+#agent-app .ns-anode .ns-aname { white-space: normal; overflow: visible; text-overflow: clip; }
+/* A few runtime lines carry their size in a style attribute. */
+#agent-app [style*="font-size:10px"], #agent-app [style*="font-size:11px"], #agent-app [style*="font-size:12px"], #agent-app [style*="font-size:13px"] { font-size: 14px !important; }
+/* A browser rewrites a style set by script with a space after the colon. */
+#agent-app [style*="font-size: 10px"], #agent-app [style*="font-size: 11px"], #agent-app [style*="font-size: 12px"], #agent-app [style*="font-size: 13px"],
+#agent-app .ns-action-status { font-size: 14px !important; }
+/* The kit's badge words hold a long dash, and the status line above the chat already says how the assistant is. */
+#agent-app .ns-llmbadge { display: none; }
 @media (max-width: 760px) { .assistant-panels { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

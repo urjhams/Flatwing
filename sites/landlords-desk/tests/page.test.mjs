@@ -11,11 +11,13 @@ const html = read("index.html");
 const words = markup => markup.replace(/<!--[^]*?-->|<(script|style)\b[^]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const links = markup => [...markup.matchAll(/<a\b[^>]*>/g)].map(match => match[0]);
 
+// BH-050
 test("the title and the first line say unofficial", () => {
   assert.match(html, /<title>Berlin landlords desk [(]unofficial[)]<\/title>/);
   assert.match(html, /<h1>Berlin landlords desk [(]unofficial[)]<\/h1>\s*<p class="first">Unofficial[.] Not run by the city or by any of these companies[.] Read from their own public pages on 25 December 2026[.]<\/p>/);
 });
 
+// BH-050
 test("the page says what the desk cannot do, gives agents both reads and links the manifest", () => {
   const text = words(html);
   for (const part of ["What this desk cannot do", "cannot know whether a flat exists or is free", "not legal advice",
@@ -27,17 +29,19 @@ test("the page says what the desk cannot do, gives agents both reads and links t
 // BH-022
 test("the field has a label, never travels in an address, and its answer is announced", () => {
   assert.match(html, /<label for="value">Is this address theirs[?]<\/label>/);
-  assert.match(html, /<input id="value"(?![^>]*\bname=)[^>]*maxlength="300"/);
+  assert.match(html, /<input id="value"(?![^>]*\bname=)/);
   assert.match(html, /<div id="answer" role="status"/);
   assert.match(html, /<option value="any">any of the six<\/option>/);
   for (const company of data.companies) assert.ok(html.includes('<option value="' + company.id + '">' + company.name + "</option>"), company.name);
   assert.ok(!/<form\b[^>]*\saction=/.test(html));
 });
 
+// BH-050
 test("without a script the page still links each company's own flat search", () => {
   for (const company of data.companies) assert.ok(html.includes('href="' + company.flat_search.url + '"'), company.name);
 });
 
+// BH-050
 test("each company shows its flat search, contact, money claims, quote, sources, dates and what was not found", () => {
   const all = companiesHtml();
   const cards = all.split("<article ").slice(1);
@@ -58,12 +62,15 @@ test("each company shows its flat search, contact, money claims, quote, sources,
   assert.match(words(cards[5]), /Commission We found no statement on its site, read on 25 December 2026[.]/);
 });
 
-test("the BBU's portal is shown as the portal's words, not a company's", () => {
+// BH-050
+test("the shared portal is shown as the portal's words, not a company's", () => {
   const text = words(portalHtml());
-  assert.match(text, /BBU/);
+  assert.match(text, /The shared portal inberlinwohnen[.]de/);
+  for (const claim of data.shared_portal.claims) assert.ok(!words(companiesHtml()).includes(claim.words), claim.words);
   assert.match(text, /not a statement by any of the six/);
 });
 
+// BH-048
 test("every outside link is closed to its opener", () => {
   const all = [...links(html), ...links(companiesHtml()), ...links(portalHtml()), ...links(answerHtml(checkContact({ value: "howoge.de" })))];
   const outside = all.filter(link => link.includes('href="http'));
@@ -71,20 +78,22 @@ test("every outside link is closed to its opener", () => {
   for (const link of outside) assert.ok(link.includes('rel="noopener noreferrer"'), link);
 });
 
+// BH-048
 test("an answer is shown in plain words with its sources, and typed text cannot become markup", () => {
-  const shown = answerHtml(checkContact({ value: "https://degewo.de@evil.example" }));
-  assert.match(words(shown), /Not listed/);
+  const shown = answerHtml(checkContact({ value: "https://evil.example/degewo.de" }));
+  assert.match(words(shown), /Ask the company before you reply/);
   assert.ok(words(shown).includes(escape(NOT_LISTED)));
   assert.ok(words(shown).includes("evil.example"));
   assert.ok(shown.includes('href="' + data.companies[0].domains[0].source + '"'));
   assert.ok(shown.includes('href="' + data.companies[0].contact.page + '"'));
-  assert.match(words(answerHtml(checkContact({ value: "<img src=x>" }))), /Could not read that/);
+  assert.match(words(answerHtml(checkContact({ value: "<img src=x>" }))), /We could not read this address/);
   assert.equal(escape('<a href="x">&\''), "&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
-  assert.match(words(answerHtml(checkContact({ company: "degewo", value: "howoge.de" }))), /Another company's domain/);
-  assert.match(words(answerHtml(checkContact({ value: "wbm.de" }))), /On a company's own domain/);
-  assert.match(words(answerHtml(checkContact({ value: "tenant.immomio.com" }))), /Named on a company's site/);
+  assert.match(words(answerHtml(checkContact({ company: "degewo", value: "howoge.de" }))), /This address belongs to HOWOGE, not to degewo/);
+  assert.match(words(answerHtml(checkContact({ value: "wbm.de" }))), /This is one of WBM&#39;s own addresses/);
+  assert.match(words(answerHtml(checkContact({ value: "tenant.immomio.com" }))), /GESOBAU&#39;s own site names this address/);
 });
 
+// BH-048
 test("mount fills the companies and answers the form without sending anything", () => {
   const listeners = {};
   const elements = Object.fromEntries(["companies", "portal", "check", "value", "company", "answer"].map(id =>
@@ -97,7 +106,7 @@ test("mount fills the companies and answers the form without sending anything", 
   let stopped = false;
   listeners["check submit"]({ preventDefault: () => { stopped = true; } });
   assert.ok(stopped);
-  assert.equal(elements.answer.innerHTML, answerHtml(checkContact({ company: "gewobag", value: "info@gewobag.de" })));
+  assert.equal(elements.answer.innerHTML, answerHtml(checkContact({ company: "gewobag", value: "info@gewobag.de" }), "info@gewobag.de"));
 });
 
 // BH-023
@@ -108,6 +117,7 @@ test("light and dark, and no motion when the visitor asks for less", () => {
   assert.match(css, /#agent-app [{][^}]*background: #ffffff/, "the runtime's dark header text stays readable in the dark scheme");
 });
 
+// BH-048
 test("_headers gives the page a strict policy with no inline script, and lets every site read the agent files", () => {
   const headers = read("_headers");
   for (const path of ["/", "/index.html"]) {
@@ -119,6 +129,9 @@ test("_headers gives the page a strict policy with no inline script, and lets ev
     assert.ok(headers.includes(file + "\n  Access-Control-Allow-Origin: *"), file);
   }
   assert.ok(headers.includes("/runtime/sandbox-worker.js\n  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'"));
-  assert.doesNotMatch(headers, /x-frame-options|frame-ancestors/i);
+  assert.doesNotMatch(headers, /x-frame-options/i);
+  const others = headers.split(/\n(?=\/)/).slice(1).filter(rule => !/^\/(index[.]html|[*])?\n/.test(rule)).join("\n");
+  assert.ok(others.includes("sandbox-worker.js"));
+  assert.doesNotMatch(others, /frame-ancestors/i);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)|\son[a-z]+=|\sstyle=/);
 });

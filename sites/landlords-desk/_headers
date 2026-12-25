@@ -1,9 +1,16 @@
+# Every rule that matches a path applies, from the top, and a header set twice is joined with a comma. A line with "!"
+# first takes away what the rules above gave, so each exception below has exactly one policy, whatever the order of its lines.
+# The default is for every path nobody named, such as the 404 page: no script, no request, and no site may frame it.
+/*
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 # The page holds the visitor's AI key, so it names what it may load: itself, the free relay (llm_router in
-# agent-manifest.json) and the key providers. It calls no other site. The bridge folder must stay frameable.
+# agent-manifest.json) and the key providers. It calls no other site, and no site may frame it.
 /
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://relay.dimi-missing-moon.workers.dev https://api.otari.ai https://eu.api.otari.ai https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.openai.com https://api.anthropic.com; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://relay.dimi-missing-moon.workers.dev https://api.otari.ai https://eu.api.otari.ai https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.openai.com https://api.anthropic.com; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  ! Content-Security-Policy
 /index.html
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://relay.dimi-missing-moon.workers.dev https://api.otari.ai https://eu.api.otari.ai https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.openai.com https://api.anthropic.com; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://relay.dimi-missing-moon.workers.dev https://api.otari.ai https://eu.api.otari.ai https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.openai.com https://api.anthropic.com; frame-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  ! Content-Security-Policy
 /agent-manifest.json
   Access-Control-Allow-Origin: *
 /landlords_desk.network.json
@@ -20,3 +27,9 @@
   Access-Control-Allow-Origin: *
 /runtime/sandbox-worker.js
   Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
+  ! Content-Security-Policy
+# Other agent sites load the bridge page in a frame, so it alone must stay frameable. The host serves it without .html too.
+/bridge/action-bridge.html
+  ! Content-Security-Policy
+/bridge/action-bridge
+  ! Content-Security-Policy

@@ -1,6 +1,11 @@
 {
   "date": "2026-12-25",
   "who_checked": "read by an automated reader on 2026-12-25, not confirmed by the company",
+  "second_read": {
+    "date": "2026-12-25",
+    "by": "an automated second reader",
+    "result": "11 statements corrected"
+  },
   "companies": [
     {
       "id": "degewo",
@@ -47,7 +52,7 @@
           "date": "2026-12-25"
         },
         {
-          "words": "It says not to sign preliminary contracts, not to transfer money, and not to pay an unreasonable take-over sum to a previous tenant.",
+          "words": "It says not to sign preliminary contracts and not to transfer money. On finding a successor tenant, it asks not to pay unreasonable compensation for taking over a tenant's property or similar.",
           "source": "https://www.degewo.de/wohnung-finden/vermietungsablauf",
           "date": "2026-12-25"
         }
@@ -213,7 +218,7 @@
           "date": "2026-12-25"
         },
         {
-          "host": "immobilienscout24.de",
+          "host": "immoscout24.de",
           "what_for": "a property portal named as a place where the company's offers appear. Other people can post there too, so this does not show that a listing is from the company",
           "source": "https://www.gewobag.de/fuer-mietinteressentinnen/wohnungssuche/",
           "date": "2026-12-25"
@@ -253,7 +258,7 @@
       ],
       "warnings": [
         {
-          "words": "It says fake e-mails and letters in its design are going round. Check where links and replies go, and do not pay or give personal data.",
+          "words": "It says it can happen from time to time that criminals send fake e-mails or put letters in its design into letterboxes. Check where a button, link or your reply would go, make no payments and give out no personal data.",
           "source": "https://www.gewobag.de/phishing-hinweis/",
           "date": "2026-12-25"
         }
@@ -308,7 +313,7 @@
       },
       "contact": {
         "page": "https://www.howoge.de/fragen-und-antworten.html",
-        "email": "kundenzentrum@howoge.de",
+        "email": null,
         "source": "https://www.howoge.de/fragen-und-antworten.html",
         "date": "2026-12-25"
       },
@@ -335,12 +340,12 @@
       ],
       "warnings": [
         {
-          "words": "It says a fake site called howoge-immo asked for an advance fee through PayPal. If you paid, report it to compliance@howoge.de and the police.",
+          "words": "It says a fake site called howoge-immo asks for an advance 'processing fee' through PayPal. If you have paid, contact the police at once. Suspicious cases can also be reported to compliance@howoge.de.",
           "source": "https://www.howoge.de/en/anschreiben/warnung-vor-betruegerischen-wohnungsangeboten-im-namen-der-howoge-wohnungsbaugesellschaft-mbh.html",
           "date": "2026-12-25"
         },
         {
-          "words": "It says people have offered flats in its name, that you should never pay go-betweens, and that only HOWOGE staff let its flats.",
+          "words": "It says it has information that people in a housing estate are trying to offer and rent flats in its name, that you should never pay go-betweens, and that only HOWOGE staff let its flats.",
           "source": "https://www.howoge.de/en/anschreiben/rental-process-warning.html",
           "date": "2026-12-25"
         },
@@ -352,7 +357,7 @@
       ],
       "applying": [
         {
-          "words": "With the enquiry button on the listing or in its app. Selection is random and automatic, there is no waiting list, and household net income has to be at least three times the total rent.",
+          "words": "With the enquiry button on the listing. Selection is random and automatic, there is no waiting list, and household net income has to be at least three times the total rent.",
           "source": "https://www.howoge.de/fragen-und-antworten.html",
           "date": "2026-12-25"
         }
@@ -381,7 +386,7 @@
         },
         {
           "host": "wwb-space-3.de",
-          "what_for": "a link in its legal notice labelled PlanNet; what it is for is not stated there",
+          "what_for": "a link in its website footer labelled PlanNet; what it is for is not stated there",
           "source": "https://www.stadtundland.de/impressum",
           "date": "2026-12-25"
         },
@@ -406,8 +411,8 @@
       "commission": [
         {
           "words": "It says others sometimes pose as its agents and ask for commission, and that the company asks for no commission and no signature on preliminary contracts.",
-          "quote": "Leisten Sie daher bitte keine Zahlungen",
-          "meaning": "So please make no payments",
+          "quote": "Leisten Sie daher bitte keine Zahlungen an solche Personen",
+          "meaning": "So please make no payments to such persons",
           "source": "https://www.stadtundland.de/mieten/hinweise-zur-anmietung",
           "date": "2026-12-25"
         }
@@ -428,6 +433,7 @@
         }
       ],
       "not_found": [
+        "a payment before a viewing",
         "a deposit or other fees",
         "which e-mail domains it writes from"
       ]
@@ -470,7 +476,7 @@
       },
       "contact": {
         "page": "https://www.wbm.de/wohnungen-berlin/angebote/",
-        "email": "info@wbm.de",
+        "email": null,
         "source": "https://www.wbm.de/wohnungen-berlin/angebote/",
         "date": "2026-12-25"
       },
@@ -503,7 +509,7 @@
   ],
   "shared_portal": {
     "name": "inberlinwohnen.de",
-    "note": "inberlinwohnen.de is the portal of the BBU, the housing industry association of Berlin and Brandenburg. What it says is not a statement by any of the six companies.",
+    "note": "inberlinwohnen.de is a flat finder of Berlin's city-owned housing companies. What it says here is not a statement by any of the six companies on its own site.",
     "claims": [
       {
         "words": "The portal says renters of these companies pay no broker commission.",
@@ -516,5 +522,24 @@
         "date": "2026-12-25"
       }
     ]
-  }
+  },
+  "worth_knowing": [
+    {
+      "topic": "Paying the deposit in instalments",
+      "statements": [
+        {
+          "by": "HOWOGE",
+          "words": "HOWOGE says paying its deposit in instalments is possible in exceptional cases.",
+          "source": "https://www.howoge.de/fragen-und-antworten.html",
+          "date": "2026-12-25"
+        },
+        {
+          "by": "inberlinwohnen.de",
+          "words": "The shared portal says you have the right to pay the deposit in three monthly instalments.",
+          "source": "https://www.inberlinwohnen.de/stichwort-kaution",
+          "date": "2026-12-25"
+        }
+      ]
+    }
+  ]
 }

@@ -16,6 +16,7 @@ const json = path => JSON.parse(read(path));
 const manifest = json("agent-manifest.json");
 const network = () => json("landlords_desk.network.json");
 
+// BH-050
 test("the manifest has one network, its front agent, the two reads and the bridge, and calls no other site", () => {
   const [only, ...rest] = manifest.networks;
   assert.deepEqual([rest.length, only.name, only.front_man, only.hocon], [0, "landlords_desk", "landlords_desk_assistant", "./landlords_desk.network.json"]);
@@ -25,6 +26,7 @@ test("the manifest has one network, its front agent, the two reads and the bridg
   assert.deepEqual(manifest.llm_router, { base_url: "https://relay.dimi-missing-moon.workers.dev/v1", publisher_funded: true, mock: false, byok_router: "https://api.otari.ai/api/v1" });
 });
 
+// BH-050
 test("one agent whose only tools are the two reads, with short instructions that hold the rules", () => {
   const { tools, commondefs, llm_config, cruse } = network();
   assert.equal(llm_config.model_name, "@cf/google/gemma-4-26b-a4b-it");
@@ -50,6 +52,7 @@ function kitSkill() {
 const KIT = kitSkill();
 const NO_KIT = !KIT && "the challenge kit (agentic-web) is not beside the repository";
 
+// BH-055
 test("the network json is what the kit's build makes from the hocon", { skip: NO_KIT, timeout: 30_000 }, t => {
   const temp = mkdtempSync(join(tmpdir(), "landlords-desk-network-"));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
@@ -59,6 +62,7 @@ test("the network json is what the kit's build makes from the hocon", { skip: NO
   assert.equal(read("landlords_desk.network.json"), readFileSync(join(temp, "landlords_desk.network.json"), "utf8"));
 });
 
+// BH-054
 test("the discovery files the kit's build writes are there", () => {
   assert.equal(json("agent-mcp.json").network, "landlords_desk");
   assert.equal(json(".well-known/nsdeploy.json").exports[0].network, "landlords_desk");

@@ -10,7 +10,7 @@ A small static site about Berlin's six city-owned housing companies: degewo, GES
 - Not a fraud detector. A domain that is not listed is a reason to ask, not a verdict. A listed domain does not show that a message is real.
 - No logos and no copied listings. Our own words, and at most one short quote per company.
 
-The pages were read on 25 December 2026 by an automated reader with a tool that condenses pages. Only the quoted phrase of each company was checked again on its page. Open a source before you rely on its exact wording.
+The pages were read on 25 December 2026 by an automated reader with a tool that condenses pages. A second automated reader then compared every statement with its source page the same day, and 11 statements were corrected (`second_read` in the data file). Both readers used a tool that condenses pages, so a quote was not compared letter by letter. Where two sources differ, both are kept side by side in `worth_knowing`. Open a source before you rely on its exact wording.
 
 ## Correct or add a fact
 
@@ -18,7 +18,7 @@ Everything is in `data/landlords.json`. One fact is one line of data with its `s
 
 ## For agents
 
-The bridge (`bridge/action-bridge.html`) shares two reads with every origin: `get_landlord_facts({ company })` and `check_contact({ company?, value })`. Their answers are in `docs/agent/CONTRACTS.md`, section "Landlords desk".
+The bridge (`bridge/action-bridge.html`) shares two reads with every origin: `get_landlord_facts({ company })` and `check_contact({ company?, value })`. Their answers are in `docs/agent/CONTRACTS.md`, section "Landlords desk". `check_contact` reads a value only when the whole of it is a bare host, one e-mail address (`mailto:` in front is fine, a subject behind it is not) or one link with no `@` in it, with `http://` or `https://` in front or without (`www.degewo.de/immosuche`). Anything else, and anything over 300 characters, is `unreadable`.
 
 ## Run
 
