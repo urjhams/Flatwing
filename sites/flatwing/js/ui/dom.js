@@ -9,7 +9,7 @@ import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
 import { hardSign } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
@@ -1025,11 +1025,13 @@ function add(text, field) {
   awaited = added.waiting;
   if (added.waiting) sent = typed;
   // Text the page refuses or still looks up stays in the box, to be put right.
-  if (opened) {
+  // DS-06: a line that only says the card's code adds no flat: it opens the consent card instead.
+  const said = !field && !opened && !added.waiting && typedCode(kept, text.trim());
+  if (opened || said) {
     box.value = ""; // free for the next flat
     paintGo();
   }
-  update(added);
+  update(said ? { ...added, notice: null, missed: null } : added);
   offerStreets(added);
   if (added.waiting && state.at !== null && !state.adding) say("Looking it up"); // the form says it in place
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
@@ -1037,7 +1039,7 @@ function add(text, field) {
   const now = opened ? openFlat().text ?? "" : "";
   const code = opened && now !== kept.flats.find((f) => f.id === state.at)?.text && cardCode(now);
   if (opened && state.panel === "offer") reveal(".pan", { block: "nearest" });
-  if (code) openLadder("genuine", code);
+  if (code || said) openLadder("genuine", code || said);
 }
 
 function addFromForm(field) {

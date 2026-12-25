@@ -1,0 +1,83 @@
+// Follow-up of review round 4 on pull request 17: a card code said in words, a demand for money or an ID that the
+// page asks about, the assistant's own message, the bedroom side from a partner, the visitor's own voice, a stale
+// consent card and two small things. No browser, no network, no model: the company is a stand-in.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerActions } from "../agents/site-actions.js";
+import { connect } from "../agents/page_link.js";
+import { climb } from "../js/ladder.js";
+import { partners } from "../js/ui/partners.js";
+import { openPage as openRealPage } from "../tests/conversations/harness.mjs";
+import { addText, createState, open, routeOf, setWeight } from "../js/ui/store.js";
+import { fitView } from "../js/ui/views/fit.js";
+import { icon } from "../js/ui/views/signs.js";
+
+const LIMIT = { timeout: 5_000 };
+
+const actions = new Map();
+registerActions({ register: (a) => actions.set(a.name, a) });
+const run = (name, args = {}) => actions.get(name).execute(args);
+
+/** The real page on a stand-in document that hears a submit. Nothing may leave. */
+let visits = 0;
+async function openPage(t) {
+  const element = () => ({ innerHTML: "", textContent: "", value: "", dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, focus() {}, querySelector: () => null, querySelectorAll: () => [], setAttribute() {}, removeAttribute() {}, append() {}, scrollIntoView() {} });
+  const made = {}, listeners = {}, sent = [];
+  const byId = (id) => (made[id] ||= { ...element(), id });
+  const document = {
+    URL: "https://flatwing.example/index.html", baseURI: "https://flatwing.example/", body: element(), head: element(),
+    getElementById: byId,
+    querySelector: (s) => (/^#[\w-]+$/.test(s) ? byId(s.slice(1)) : element()),
+    querySelectorAll: () => [],
+    createElement: element,
+    addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
+  };
+  const fetch = async (url) => {
+    if (!String(url).endsWith("owners.json")) sent.push(String(url));
+    return { ok: false, json: async () => ({}) };
+  };
+  for (const [name, value] of [["document", document], ["fetch", fetch]]) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  const card = partners.card;
+  partners.card = async (request) => { sent.push(request); return { known: false }; };
+  t.after(() => { partners.card = card; connect(null); });
+  await import(`../js/ui/dom.js?round4=${++visits}`);
+  const { page } = await import("../agents/page_link.js");
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
+  return {
+    byId, settle, running: page, sent,
+    async send(text) {
+      byId("q").value = text;
+      for (const listener of listeners.submit ?? []) listener({ type: "submit", target: byId("ask-bar"), preventDefault() {}, stopPropagation() {} });
+      await settle();
+    },
+  };
+}
+
+// ---- 1. a card code said in words (DS-06) ----
+// DS-06
+for (const line of ["Her code is FW-7K2M", "Card code: FW-7K2M", "code FW-7K2M", "FW-7K2M"]) {
+  test(`with a flat open and no key, "${line}" opens the card consent card and sends nothing`, LIMIT, async (t) => {
+    const ui = await openPage(t);
+    ui.running.update(open(ui.running.get(), "marzahn"));
+    await ui.send(line);
+    const state = ui.running.get();
+    assert.equal(state.card?.code, "FW-7K2M");
+    assert.match(ui.byId("pages").innerHTML, /Open the answer card\?[\s\S]*FW-7K2M, listing WS-103[\s\S]*data-action="card-send"/);
+    assert.equal(ui.byId("q").value, "", "the box is free again");
+    assert.deepEqual(ui.sent, []);
+  });
+}
+
+// DS-06
+test("a question about a code is not the code: it stays with the assistant", LIMIT, () => {
+  const state = open(createState(), "marzahn");
+  for (const line of ["Is FW-7K2M her code?", "What is FW-7K2M", "Can I use the code FW-7K2M"]) assert.equal(routeOf(state, line), "assistant", line);
+  for (const line of ["Her code is FW-7K2M", "Card code: FW-7K2M"]) {
+    assert.equal(routeOf(state, line), "look", line);
+    assert.equal(routeOf(createState(), line), "assistant", "no flat is open: " + line);
+  }
+});

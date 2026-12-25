@@ -106,6 +106,9 @@ export function cardCode(listing) {
   return codes.size === 1 ? [...codes][0] : undefined;
 }
 
+/** DS-06: the card code of a typed line that is no question, for the open flat. A bare address has no card. */
+export const typedCode = (state, line) => (!line.includes("\n") && !asks(line) && state.flats.some((f) => f.id === state.at && !addressOnly(f)) ? cardCode(line) : undefined);
+
 /** ref: what a company is asked by. adNumber: what an answer card belongs to. A portal's number never goes to a company. */
 function numbersOf(listing) {
   const text = thisFlat(listing); // not the numbers of the other offers on the page
@@ -453,6 +456,7 @@ const ASKS = /^(?:can|may|is|are|does|do|will|would|could|should|how|what|when|w
  */
 export function routeOf(state, text, streets) {
   const line = text.trim();
+  if (typedCode(state, line)) return "look"; // dom.js add() opens the card consent card
   const read = addText(state, text, { attach: state.at, streets });
   // Without the index nobody can tell yet which street a misspelled address means: the page looks, and fetches it.
   if (read.notice !== NOTHING || (read.missed && (!streets || didYouMean(read, streets).meant))) return "look";
