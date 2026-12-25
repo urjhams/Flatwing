@@ -235,3 +235,40 @@ test("on the page the company's no does not send the visitor to the panel he is 
   await page.press("send");
   assert.match(page.shown(), /does not know flat WS-102\. "Really on offer\?" shows why this matters\./);
 });
+
+/* 4. The reason in a ruled-out row */
+
+/** What the rules of page.css give an element of a flat's row. matches: whether one selector means it. The later rule of the same weight wins. */
+function styleOf(matches) {
+  const found = {}, weight = (s) => (s.match(/[.:][\w-]+/g) ?? []).filter((c) => c !== ":is").length * 100 + (s.match(/(?:^|[ >])[a-z]/g) ?? []).length;
+  for (const [, selectors, body] of CSS.replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) for (const selector of selectors.split(/,(?![^(]*\))/).map((s) => s.trim()).filter(matches)) {
+    for (const [key, value] of body.split(";").map((d) => d.split(/:(.*)/)).filter(([, v]) => v)) if (!(found[key]?.weight > weight(selector))) found[key] = { value, weight: weight(selector) };
+  }
+  return (key) => found[key]?.value;
+}
+const rgba = (colour) => (colour[0] === "#" ? [...(colour.length === 4 ? [...colour.slice(1)].map((c) => c + c) : colour.slice(1).match(/../g)).map((c) => parseInt(c, 16)), 1] : colour.match(/[\d.]+/g).map(Number));
+const over = ([r, g, b, a = 1], under) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
+const light = (rgb) => rgb.map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const [low, high] = [light(a), light(b)].sort((x, y) => x - y); return (high + 0.05) / (low + 0.05); };
+
+// BH-022
+test("in a ruled-out row only the place and the rent step back, and every word of it has 4.5 to 1 over the day and over the night", () => {
+  const token = Object.fromEntries([...CSS.slice(CSS.indexOf(":root{"), CSS.indexOf("}")).matchAll(/(--[\w]+):([^;]+)/g)].map(([, k, v]) => [k, v]));
+  const value = (v) => rgba(v.replace(/var\((--\w+)\)/, (_, name) => token[name]));
+  const OUT = String.raw`^\.flat(?:\.out)?(?::first-child)?`, says = (part) => styleOf((s) => new RegExp(OUT + part + "$").test(s));
+  const row = styleOf((s) => [".flat", ".out", ".flat.out"].includes(s));
+  assert.equal(row("opacity"), undefined, "the row itself is not dimmed");
+  const NO = String.raw` (?:\.no|:is\(\.no,\.p\))`, P = String.raw` (?:\.p|:is\(\.no,\.p\))`;
+  const reason = says(String.raw` span\.s`), number = says(NO), rent = says(P), month = says(String.raw` \.p small`), name = says(" b");
+  assert.deepEqual([reason("font-size"), reason("color"), reason("opacity")], ["17px", "var(--ink)", undefined], "the reason stands in full ink");
+  assert.equal(name("color") ?? "var(--ink)", "var(--ink)");
+  assert.ok(Number(number("opacity")) < 1 && number("opacity") === rent("opacity"), "the place and the rent step back");
+  for (const [sky, behind] of [["day", "#c2c6cc"], ["night", "#050a1f"]]) {
+    const ground = over(value(row("background")), over(value(token["--sheet"]), rgba(behind)));
+    const at = (style, under = ground) => contrast(over([...value(style("color") ?? "var(--ink)").slice(0, 3), Number(style("opacity") ?? 1)], under), under);
+    const dim = (style) => ({ color: style("color"), opacity: rent("opacity") });
+    const disc = over([...value(number("background")).slice(0, 3), value(number("background"))[3] * number("opacity")], ground);
+    const ratios = { name: at(name), reason: at(reason), rent: at(rent), month: at((key) => dim(month)[key]), number: at(number, disc) };
+    for (const [part, ratio] of Object.entries(ratios)) assert.ok(ratio >= 4.5, `${part} by ${sky}: ${ratio.toFixed(2)}`);
+  }
+});
