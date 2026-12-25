@@ -59,7 +59,7 @@ The relay's limits are NOT changed: Quân's decision. My recommendation is B for
 
 ## What a visitor can do now that they could not this morning (on the preview)
 
-- Night noise by wall: "62 dB outside the wall", an estimate for the room with the window closed, tilted and open, and "not calculated" where the city did not calculate the street; such a flat is never called quiet and never stands above a flat with a figure when "Quiet nights" is on. 27 of 30 random addresses have no calculated road in front.
+- Night noise by wall: "62 dB outside the wall", an estimate for the room with the window closed, tilted and open, and "not calculated" where the city did not calculate the street; such a flat is never called quiet and never stands above a flat with a figure when "Quiet nights" is on. 28 of 30 random addresses have no calculated road in front (docs/agent/NIGHT_CHECK.md on the branch plan/noise-sun).
 - Sun for the flat's own floor, on three dates, as a range while the floor is unknown.
 - The rent check: the official range of the Berliner Mietspiegel 2026 for this flat in euros a month, what the 10 percent rule would allow, why something is a range, the exceptions with their official links, and "A reason to ask, never legal advice or a verdict." A second reader compared all 567 table values with the PDF: all agree.
 - Asking rents from GUTHMANN®, a public source, after a consent card; only the district is sent.
