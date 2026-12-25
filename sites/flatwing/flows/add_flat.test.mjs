@@ -289,6 +289,26 @@ test("the arrows beside All and the plus take the tabs that are not clear of the
   assert.ok(!on.has("after"));
 });
 
+test("the form starts at its top on All flats too, and closing it goes back to where the list stood", LIMIT, async (t) => {
+  const page = await visit(t);
+  // A page element as the browser has it: writing the pages anew puts it back to its top.
+  const scroller = { scrollTop: 0 };
+  const pages = page.byId("pages");
+  let written = "";
+  Object.defineProperty(pages, "innerHTML", { get: () => written, set: (html) => { written = html; scroller.scrollTop = 0; } });
+  pages.querySelector = (selector) => (selector === ".page" ? scroller : null);
+  await page.press("list");
+  scroller.scrollTop = 320;
+  await page.press("add-flat");
+  assert.equal(scroller.scrollTop, 0, "the heading and the first field are in view");
+  await page.press("add-close");
+  assert.equal(scroller.scrollTop, 320);
+  scroller.scrollTop = 200;
+  await page.press("add-flat");
+  await page.press("open", "marzahn");
+  assert.equal(scroller.scrollTop, 0, "another screen starts at its top");
+});
+
 // ---- a listing given in the form ----
 const MATCH = { id: "a1", label: "Oranienstraße 25, 10999 Berlin", district: "Kreuzberg", area: "020101", at: [392000, 5818000] };
 const LISTING = "2-Zimmer-Wohnung\nOranienstr. 25, 10999 Berlin\nKaltmiete 900 €\nWohnfläche 60 m²";

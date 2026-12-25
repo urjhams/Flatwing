@@ -430,6 +430,7 @@ const foldsShown = () => [...($("pages").querySelectorAll?.("details") ?? [])];
 const titleOf = (fold) => fold.querySelector("summary").textContent;
 let drawn = ""; // what the last redraw showed
 let drawnForm = ""; // the form that adds a flat, as it was last written
+let leftAt = 0; // how far the screen was scrolled when the form took its place
 const ADD_FIELDS = ["add-street", "add-text"];
 
 function render() {
@@ -439,8 +440,12 @@ function render() {
   const opened = same ? foldsShown().filter((f) => f.open).map(titleOf) : [];
   const filled = same ? FOLD_FIELDS.map((id) => [id, $(id)?.value]) : [];
   const land = state.at === null;
-  // All flats keeps its place over a redraw: the answers to a question stay where they were brought into view.
-  const scrolled = state.at === "list" && viewOf === `${state.at}/${state.panel}` ? $("pages").querySelector?.(".page")?.scrollTop : 0;
+  // All flats keeps its place over a redraw: the answers to a question stay where they were brought into view. The
+  // form that adds a flat starts at its top, and closing it goes back to where the screen stood.
+  const top = () => $("pages").querySelector?.(".page")?.scrollTop ?? 0;
+  if (state.adding && !drawnForm) leftAt = top();
+  const stayed = viewOf === `${state.at}/${state.panel}`;
+  const scrolled = state.adding ? (drawnForm ? top() : 0) : !stayed ? 0 : drawnForm ? leftAt : state.at === "list" ? top() : 0;
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
