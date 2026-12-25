@@ -151,7 +151,7 @@ test("the start screen begins with its name again after another screen, and afte
   await press("keep-forget");
   assert.equal(land.scrollTop, 40, "a redraw of the start screen itself moves nothing");
   await press("keep-forget-yes");
-  await new Promise((done) => setTimeout(done, 50));
+  for (let i = 0; i < 200 && land.scrollTop !== 0; i++) await new Promise((done) => setTimeout(done, 10)); // the kept houses go first
   assert.equal(land.scrollTop, 0);
 });
 
