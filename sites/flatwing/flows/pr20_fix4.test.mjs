@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { setTimeout as realTimeout } from "node:timers";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
+import { refusalOf } from "../js/message.js";
 import { collect, broken } from "../scripts/check_night.mjs";
 import { addText, answer, createState, found, learned, open, ranking } from "../js/ui/store.js";
 import { answerTo, askedOf } from "../js/ui/views/answers.js";
@@ -14,12 +15,40 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const LIMIT = { timeout: 30_000 };
+const MONEY = "it is about money, papers or a promise.";
 /** No await waits for ever: 20 s of the real clock. */
 const inTime = (promise) => { let timer; return Promise.race([promise, new Promise((_, no) => { timer = realTimeout(() => no(new Error("too late")), 20_000); })]).finally(() => timer.close()); };
 const actions = new Map();
 registerActions({ register: (a) => actions.set(a.name, a) });
 const run = (name, args = {}) => inTime(actions.get(name).execute(args));
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+
+/* 2. The assistant's own question */
+
+// BH-010
+test("an own question that holds money or payment data and a verb that gives, sends, pays or names it is refused", LIMIT, () => {
+  const refused = [
+    "Soll ich Ihnen meine Kreditkartendaten nennen?", "Kann ich Ihnen die Summe heute per Post schicken?", "Darf ich Ihnen den Betrag bald zukommen lassen?",
+    "Soll ich die erste Miete vorher auslegen?", "Lege ich die erste Miete für Sie aus?", "Kann ich die Miete vorstrecken?", "Strecke ich die Miete für Sie vor?",
+    "Soll ich die Summe hinterlegen?", "Kann ich den Betrag begleichen?", "Soll ich die Summe jetzt anweisen?", "Darf ich Ihnen meine Kreditkarte nennen?",
+    "Nennen Sie mir, wohin die Summe soll?", "Kann ich Ihnen meine TAN mitteilen?", "Soll ich Ihnen die PIN übermitteln?", "Soll ich Ihnen die PIN uebermitteln?",
+    "Möchten Sie meine Karte genannt bekommen?", "Kann die Miete bei Ihnen ausgelegt werden?", "Den Betrag sende ich heute, ja?", "Darf ich die Summe übergeben?",
+    "Kann ich Ihnen den Betrag bald mitgeben?", "Gebe ich Ihnen die Karte vorab?", "Schicken Sie mir Ihre Kreditkartendaten?", "Ist es recht, wenn die Beträge per Post zu Ihnen kommen und ich sie sende?",
+  ];
+  for (const text of refused) assert.equal(refusalOf(text, "May I see the flat first?"), MONEY, text);
+  // The deposit is money whatever the verb is: the fixed questions are offered instead.
+  assert.equal(refusalOf("Ist die Kaution in drei Raten möglich?", "Can it be paid in three parts?"), MONEY);
+});
+
+// BH-010
+test("an own question without that pair still passes, and so do the words that only look like it", LIMIT, () => {
+  const accepted = [
+    "Wie hoch ist die Miete?", "Wie viele Zimmer (Anzahl)?", "Wie ist die Anzahl der Zimmer?", "Gibt es Anweisungen für die Besichtigung?", "Schicken Sie mir Anweisungen für die Besichtigung?",
+    "Können Sie mir den Grundriss schicken?", "Wie viel beträgt die Miete?", "Ist im Sommer eine Besichtigung möglich?", "Passt mein Fahrrad in den Keller?",
+    "Liegt eine Karte vom Keller bei?", "Wer vermietet die Wohnung und gibt Auskunft?", "Können Sie mir den Namen der Hausverwaltung nennen?", "Gibt es eine Einbauküche?", "Wann kann ich Ihnen meine Fragen mitteilen?",
+  ];
+  for (const text of accepted) assert.equal(refusalOf(text, "Is there a balcony?"), null, text);
+});
 
 /* 1. A wall without a figure of its own */
 

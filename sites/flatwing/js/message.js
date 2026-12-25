@@ -53,11 +53,13 @@ const CURRENCY = /\p{Sc}/u;
 // An amount without its currency: a figure of three digits or more, or one in words, in a sentence that sends, brings or gives.
 const AMOUNT = /\d{3}|\d[ .,']\d{3}|hundert|tausend|hundred|thousand/;
 const HANDS_OVER = /schick|\b(?:(?:zu|ueber|ein|ab|ver)?(?:send(?:en?|e?t|est|s|ing)?|gesendet|sandte?)|sent|per post|post(?:e|en|ed|ing)?|mail(?:e|en|ed|ing)?|wir(?:e|ed|ing)|\w*bring(?:e|en|t|st|s|ing)?|\w*gebracht|brought|(?:ab|mit|ueber|weiter|zurueck)?(?:zu)?(?:geben?|gebt|gib(?:t|st)?|gegeben)|give[sn]?|giving|gave|hand(?:ed|ing)? over)\b/;
-// Rent, a card or a PIN is money only where something is sent or paid: "Wie hoch ist die Miete?" asks about it.
-const HELD = /(?<!ver)mieten?\b|karten?\b|\bpins?\b/;
+// Money, or what one pays or proves oneself with. Such a word alone may stand: "Wie hoch ist die Miete?" asks about it.
+// Beside a verb that gives, sends, pays or names it, it may not, in either order.
+const NOUN = /betrag|betraege|summen?\b|geld|kaution|gebuehr|anzahlung|(?<!ver)(?:mieten?|mietzins)\b|karten?(?:daten|nummer)?\b|kont(?:o|en)|iban|\b(?:pins?|tans?|pass|passes|paesse)\b|ausweis|gehaltsnachweis|schufa/;
+// Beside those of HANDS_OVER. "Anzahl" counts things and an "Anweisung" is an instruction: neither pays.
+const GIVES = /ueberwei[sz]|ueberwies|(?<!an)zahl|bezahl|\bnenn|genannt|mitteil|mitzuteil|mitgeteilt|uebermitt|zukomm|zukaem|ausleg|auszuleg|ausgelegt|\bleg(?:e|t|st|en)?\b.*\baus\b|vorstreck|vorzustreck|vorgestreckt|\bstreck(?:e|t|st|en)?\b.*\bvor\b|hinterleg|begleich|beglichen|anweis(?!ung)|anzuweis|angewiesen|(?:aus|her)(?:zu)?geben|\bsende/;
 // To settle or to order a payment needs no word for money beside it.
-const PAYS = /begleich|beglichen|anweis|anzuweis|angewiesen/;
-const TRANSFERS = /uebermitt/;
+const PAYS = /begleich|beglichen|anweis(?!ung)|anzuweis|angewiesen/;
 const THERE_IS = /\bgibt es\b|\bes gibt\b/g;
 const MONTH_OF = /\b(?:jan|feb|maer|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)\p{L}*\.?(?: \d{1,2},)? 20[23]\d\b/gu;
 // "24.12.2026" and "18:30" hold figures and are no phone number.
@@ -69,7 +71,7 @@ const NEXT_SENTENCE = /[!?…]\s*[\p{L}\p{N}]|(?<!\d|(?<!\p{L})\p{L}|(?<!\p{L})(
 /** The sentence hands over an amount. A date is none, and "gibt es" (is there) gives nothing. */
 function handsOver(low) {
   const said = low.replace(DATE, " ").replace(MONTH_OF, " ").replace(THERE_IS, " ");
-  return PAYS.test(said) || (AMOUNT.test(said) && HANDS_OVER.test(said)) || (HELD.test(said) && (HANDS_OVER.test(said) || TRANSFERS.test(said)));
+  return PAYS.test(said) || (AMOUNT.test(said) && HANDS_OVER.test(said)) || (NOUN.test(said) && (HANDS_OVER.test(said) || GIVES.test(said)));
 }
 
 function refused(text) {
