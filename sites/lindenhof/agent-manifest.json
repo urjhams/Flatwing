@@ -23,11 +23,13 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "https://flatwing.pages.dev"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only."
+    "note": "Only city.js may ask Flatwing, for the city's facts of an address. The page does not use it yet, and no agent calls another site."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
