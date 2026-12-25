@@ -93,3 +93,33 @@ test("a new first place is not announced when only the samples left or came back
   assert.equal(page.rows().length, 3, "premise: Undo took his flat away");
   assert.doesNotMatch(page.pill(), /first choice/);
 });
+
+// BH-026
+test("with one address-only flat: Ask all names it as needing the listing, a pasted listing fills it, and the samples stay aside", async (t) => {
+  const page = await visit(t);
+  const samples = /Kreuzberg|Karlshorst|Marzahn|WS-10\d/;
+  const lanes = () => [...page.html().matchAll(/<section class="lane[^>]*data-flat="([^"]+)"[\s\S]*?<\/section>/g)];
+  const asked = () => /<div class="pan" id="asked">([\s\S]*?)<div class="note">/.exec(page.html())[1];
+  await page.submit("Oranienstraße 25, 10999 Berlin");
+  await page.press("list");
+  await page.press("all", "pets");
+  assert.deepEqual(lanes().map((lane) => lane[1]), ["added-1"]);
+  assert.match(words(lanes()[0][0]), /^Oranienstraße 25 No owner yet needs the listing/);
+  assert.doesNotMatch(asked(), samples);
+  assert.doesNotMatch(asked(), /all-copy|all-send|message/i, "nobody to write to or to ask yet");
+
+  await page.press("open", "added-1");
+  await page.submit("Kaltmiete: 700 €\n60 m²\nHaustiere sind erlaubt.");
+  assert.match(words(page.html()), /60 m²/, "the listing is on the open flat");
+  assert.doesNotMatch(words(page.html()), /needs the listing/);
+  await page.press("list");
+  assert.deepEqual(page.rows(), ["added-1"], "no second flat, and no sample came back");
+  assert.match(words(page.html()), /The three samples left your list/);
+  await page.press("all", "pets");
+  assert.deepEqual(lanes().map((lane) => lane[1]), ["added-1"]);
+  assert.match(words(asked()), /Message for Oranienstraße 25/, "with a listing there is an owner to write to");
+  assert.doesNotMatch(asked(), samples);
+
+  await page.press("open", "samples");
+  assert.deepEqual(page.rows().sort(), ["added-1", "karlshorst", "kreuzberg", "marzahn"]);
+});
