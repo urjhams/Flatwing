@@ -22,8 +22,7 @@
 import { HM } from "./homes.js";
 import { clean, covers, shapeOf } from "./shapes.js";
 import { hiddenBy } from "./sight.js";
-
-export const FLOOR_M = 3;
+import { heights } from "../walls.js";
 
 /** The three samples. Numbers from prototype/world.js (HOMES), prototype/app.js (PLACE_KM and the ghost floor). */
 export const HOMES = {
@@ -79,7 +78,7 @@ export function boxOf(outline, floors) {
     const u = outline.map(([x, y]) => x * cos + y * sin), v = outline.map(([x, y]) => y * cos - x * sin);
     const [u0, u1, v0, v1] = [Math.min(...u), Math.max(...u), Math.min(...v), Math.max(...v)];
     const w = u1 - u0, d = v1 - v0, mu = (u0 + u1) / 2, mv = (v0 + v1) / 2;
-    if (!best || w * d < best.w * best.d) best = { x: mu * cos - mv * sin, y: mu * sin + mv * cos, w, d, a, h: floors * FLOOR_M };
+    if (!best || w * d < best.w * best.d) best = { x: mu * cos - mv * sin, y: mu * sin + mv * cos, w, d, a, h: heights(floors).roof };
   });
   return best;
 }
@@ -108,7 +107,7 @@ function middleOf(outline) {
  */
 export function houseFrom({ id, centre, outline, holes = [], floors, floor = null, street = [0, -1], around = [], later = false }) {
   if (!(outline?.length >= 3) || !(floors > 0)) return null;
-  const local = localTo(centre), own = clean(local(outline)), yards = holes.map((hole) => clean(local(hole), true)), top = floors * FLOOR_M;
+  const local = localTo(centre), own = clean(local(outline)), yards = holes.map((hole) => clean(local(hole), true)), top = heights(floors).roof;
   const makers = shapesFrom(centre, around);
   const length = Math.hypot(...street) || 1, to = street.map((v) => v / length);
   return onFloor({
@@ -146,7 +145,7 @@ function standIn(outline, holes) {
 /** The same house with the flat on this floor, or glowing as a whole when the floor is unknown or higher than the house. */
 export function onFloor({ any, ...house }, floor) {
   const placed = floor !== null && floor < house.n;
-  return { ...house, z: placed ? floor * FLOOR_M : house.top / 2, ...(placed ? {} : { any: house.top }) };
+  return { ...house, z: placed ? heights(floor).floor : house.top / 2, ...(placed ? {} : { any: house.top }) };
 }
 
 /** The register can have two buildings in one place: one that stands around the flat's own house is left out, unless it is low. */

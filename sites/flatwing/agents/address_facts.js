@@ -35,6 +35,13 @@ function short({ value, ...figure }) {
 }
 // Where things stand is for the page's own picture. What other sites get is the figure (docs/agent/CONTRACTS.md).
 const bare = ({ places, ...figure }) => figure;
+/** The night noise for other sites. Where the city did not calculate the street, or that is not known, no figure is called quiet (D-018). */
+function noiseOf(noise) {
+  const { value, ...figure } = bare(noise);
+  if (!value || value.street?.calculated === true) return { value, ...figure };
+  const { quiet, ...rest } = value;
+  return { value: rest, ...figure };
+}
 const COUNTED = "Cases per 100,000 residents in the police area. Areas with many visitors look worse, because the count is per resident.";
 
 async function addressFacts({ address } = {}) {
@@ -55,7 +62,7 @@ async function addressFacts({ address } = {}) {
     berlin.minutesTo(a.lonLat, ALEXANDERPLATZ, tuesday(), get), berlin.crime(a.area, get),
   ]);
   return {
-    ok: true, address: a.label, noise: bare(noise), kitas: bare(kitas), school: bare(school), transport: { to: "Alexanderplatz, the city centre", ...bare(transport) },
+    ok: true, address: a.label, noise: noiseOf(noise), kitas: bare(kitas), school: bare(school), transport: { to: "Alexanderplatz, the city centre", ...bare(transport) },
     safety: { counted: COUNTED, area: short(safety.area), berlin: short(safety.berlin) },
   };
 }

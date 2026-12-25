@@ -37,7 +37,8 @@ test("a thing on the ground is turned against the clock, as large as asked, and 
 // BH-003
 test("any other house gets one flat roof and a line for every floor", () => {
   const house = houseFrom(block), roofs = roofsOf(house), { walls, lines } = frameOf(roofs, house.n);
-  assert.deepEqual(roofs, [[[-10, -6, 15], [10, -6, 15], [10, 6, 15], [-10, 6, 15]]], "the outline is closed once");
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  assert.deepEqual(roofs, [[[-10, -6, 17.2], [10, -6, 17.2], [10, 6, 17.2], [-10, 6, 17.2]]], "the outline is closed once");
   assert.equal(walls.length, 4 * 6);
   assert.equal(lines.length, 4 * (4 + 2 * 4), "four lines between five floors on each wall");
 });
@@ -46,7 +47,8 @@ test("any other house gets one flat roof and a line for every floor", () => {
 test("a floor the city does not know floats on top of the house, in the sample as high as in the approved picture", () => {
   assert.deepEqual(signHeight(HOMES.karlshorst), [17.6, 20.4]);
   sameNumbers(signHeight({ ...HOMES.karlshorst, ghost: undefined }), [17.6, 20.4], "the rule gives the same");
-  sameNumbers(signHeight(houseFrom(block)), [14.6, 17.4], "any house");
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  sameNumbers(signHeight(houseFrom(block)), [16.8, 19.6], "any house");
 });
 
 // BH-034

@@ -22,7 +22,9 @@ test("noise uses only this building's walls and skips garages", async () => {
     gebaeude: [{ properties: { bezgfk: "Tiefgarage" }, geometry: box(-2, -2, 4, 4) }, { properties: { bezgfk: "Wohnhaus" }, geometry: box(5, 0, 10, 10) }],
     aa_fp_gesamt2022: [point(4, 5, 61.2), point(16, 5, 36.4), point(30, 5, 75), point(4, 6, null)],
   });
-  assert.deepEqual((await nightNoise([0, 0], get)).value, { quiet: 36, loud: 61, points: 2 });
+  // changed by the plan of 2026-12-25, parts N and S (D-019): the figure also has its two sides, held in plan_ns_engine.test.mjs
+  const { street, yard, ...house } = (await nightNoise([0, 0], get)).value;
+  assert.deepEqual(house, { quiet: 36, loud: 61, points: 2 });
 });
 
 test("no building or no figures gives null, not a guess", async () => {

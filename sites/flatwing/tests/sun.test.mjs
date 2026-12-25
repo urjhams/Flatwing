@@ -42,10 +42,11 @@ test("a wall built against another house gives no figure for that side", () => {
 });
 
 // BH-003
-test("the figure is for the middle floor: a low neighbour shades the ground floor more than the fifth", () => {
+// changed by the plan of 2026-12-25, parts N and S (D-021): the sun is for the floor that is asked, not for the middle one
+test("the figure is for the floor that is asked: a low neighbour shades the ground floor more than the fourth", () => {
   const low = [{ outline: box(-40, -16, 40, -10), floors: 3 }];
-  const bungalow = sunHours(ground(SOUTH, low, 1));
-  const tall = sunHours(ground(SOUTH, low, 9));
+  const bungalow = sunHours(ground(SOUTH, low, 1), 0);
+  const tall = sunHours(ground(SOUTH, low, 9), 4);
   assert.equal(bungalow.floor, 0);
   assert.equal(tall.floor, 4);
   assert.ok(tall.street > bungalow.street, `${tall.street} against ${bungalow.street}`);

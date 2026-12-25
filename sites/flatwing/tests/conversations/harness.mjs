@@ -54,7 +54,10 @@ const HOUSE = { geometry: { type: "Point", coordinates: AT }, properties: { adre
 const BUILDING = { geometry: { type: "Polygon", coordinates: [[[388990, 5819990], [389010, 5819990], [389010, 5820010], [388990, 5820010], [388990, 5819990]]] }, properties: { aog: 5, bezgfk: "Wohnhaus" } };
 const NOISE = [[389000, 5819990, 41], [389000, 5820010, 63]].map(([x, y, ges_n]) => ({ properties: { x, y, ges_n } }));
 
-/** What the faked city answers: one house at Turmstraße 21, its walls 41 and 63 dB at night, three Kitas. */
+// The road before its south wall: without one the city's figure is not called quiet (D-018).
+const ROAD = { properties: { str_name: "Turmstr.", kfz: 12000 }, geometry: { type: "MultiLineString", coordinates: [[[388900, 5819975], [389100, 5819975]]] } };
+
+/** What the faked city answers: one house at Turmstraße 21, its walls 41 and 63 dB at night, its street calculated, three Kitas. */
 function city(url) {
   if (url.startsWith("file:")) return JSON.parse(readFileSync(new URL(url), "utf8"));
   if (url.startsWith("https://v6.bvg.transport.rest/")) return { journeys: [] };
@@ -62,7 +65,7 @@ function city(url) {
   const asked = decodeURIComponent(url);
   const features = asked.includes("adressen_berlin:") ? (/ILIKE 'Turmstraße'/i.test(asked) ? [HOUSE] : [])
     : asked.includes("alkis_gebaeude:") ? [BUILDING]
-      : asked.includes("ua_stratlaerm") ? NOISE
+      : asked.includes("dc_sonstigestr2022") ? [ROAD] : asked.includes("ua_stratlaerm") ? NOISE
         : asked.includes("kita:kita") ? [{}, {}, {}] : [];
   return { features };
 }
