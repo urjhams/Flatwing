@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { SAMPLE_STOPS } from "../data/baked/sample_stops.js";
 import { PLACES } from "../js/ui/sample_places.js";
-import { goalClear, ringOf, screenAt, screenOf, shot } from "../js/world/camera.js";
+import { goalClear, ringOf, screenAt, screenOf, shot, ringOn } from "../js/world/camera.js";
 import { HOMES } from "../js/world/houses.js";
 import { showOf } from "../js/world/shows.js";
 
@@ -305,4 +305,149 @@ test("on a trip a listed stop keeps its name, with its distance, when it has to 
   const { Listed, Way } = send([{ title: "Listed", small: "114 m", left: 195, top: 78 }, { title: "Way", left: 80, top: 78 }]);
   assert.equal(Way, null, "premise: a stop on the way at this height is left out");
   assert.ok(Listed && Listed.box[1] >= 58, `below the switch: ${Listed?.box}`);
+});
+
+/** A mark that the camera at this pose shows at [x, y]: two of its values are moved until it stands there. */
+function markAt(pose, x, y, mark = {}, [a, b] = ["x", "y"], home = HOMES.kreuzberg) {
+  const at = { x: 0, y: 0, z: 8, title: "Stop", small: "100 m", ...mark };
+  for (let i = 0; i < 40; i++) {
+    const here = spot(pose, WINDOW, at), da = spot(pose, WINDOW, { ...at, [a]: at[a] + 1 }), db = spot(pose, WINDOW, { ...at, [b]: at[b] + 1 });
+    const [p, q, r, s] = [da[0] - here[0], db[0] - here[0], da[1] - here[1], db[1] - here[1]], det = p * s - q * r;
+    at[a] += ((x - here[0]) * s - (y - here[1]) * q) / det;
+    at[b] += ((y - here[1]) * p - (x - here[0]) * r) / det;
+  }
+  const there = spot(pose, WINDOW, at);
+  assert.ok(Math.hypot(there[0] - x, there[1] - y) < 1, `premise: a mark at ${x}, ${y}: ${there}`);
+  return at;
+}
+const framing = () => shot("work", HOMES.kreuzberg, WINDOW, show.more);
+
+// BH-005
+test("on a wide screen a stop behind the panel moves the picture sideways, and nothing else", () => {
+  const pose = framing(), end = markAt(pose, 900, 300, { edge: true, small: "9 min" }), stop = markAt(pose, 350, 500);
+  const framed = goalClear(pose, HOMES.kreuzberg, WINDOW, [end, stop]);
+  assert.ok(spot(framed, WINDOW, stop)[0] - 14 >= WIDE.sheet.right, `right of the panel: ${spot(framed, WINDOW, stop)}`);
+  assert.deepEqual({ ...framed, offx: pose.offx }, pose);
+});
+
+// The boarding stop far out to the south-west: its ring lies on the ground, below its pin head.
+const SOUTH = { stops: [["Board", -400, -600]], trip: { legs: [["U8", "#000000", [["Board", 5, -400, -600], PLACES.kreuzberg.trip.legs.at(-1)[2].at(-1)]]] } };
+/** The frame keeps 70 pixels free under the lowest listed thing. */
+const FOOT = WINDOW.height - 70;
+
+// BH-005
+test("the boarding stop's ring is in the frame also where its pin head alone would be", () => {
+  const south = showOf("work", HOMES.kreuzberg, SOUTH), pose = shot("work", HOMES.kreuzberg, WINDOW, south.more);
+  const low = (ring) => ringOn(goalClear(pose, HOMES.kreuzberg, WINDOW, south.marks, ring), HOMES.kreuzberg, WINDOW, ringOf(south))[3];
+  assert.ok(low(null) > WINDOW.height, `premise: without the ring it is out of the picture: ${low(null)}`);
+  assert.ok(low(ringOf(south)) <= FOOT, `the ring ends at ${low(ringOf(south))}`);
+});
+
+// BH-005
+test("the world frames the trip with the boarding stop's ring", LIMIT, async () => {
+  const { openPage, mountWorld } = await import("../js/world/tests/stage.mjs");
+  const page = openPage({ width: 1280, height: 820, reduced: true });
+  let names = [];
+  const world = mountWorld(page.canvas, { onLabels: (list) => (names = list) });
+  const flown = world.flyTo("kreuzberg");
+  for (let i = 0; i < 40; i++) await page.frame(100);
+  assert.equal(await flown, true);
+  world.showLayer("work", SOUTH);
+  for (let i = 0; i < 10; i++) await page.frame(100);
+  const at = names.find((name) => name.title === "Board");
+  world.dispose();
+  assert.ok(at?.ring?.[3] <= FOOT, `the ring ends at ${at?.ring?.[3]}`);
+});
+
+// BH-005
+test("a screen without the side panel keeps its frame, also one that is wide enough to move", () => {
+  const narrow = screenOf({ width: 768, height: 1024, sheet: 460 }), pose = shot("work", HOMES.kreuzberg, narrow, show.more);
+  const marks = [{ ...goal, x: 0, y: 0, z: 8 }, { x: -400, y: 0, z: 8, title: "Stop", small: "400 m" }];
+  assert.equal(narrow.wide, false);
+  assert.notEqual(goalClear(pose, HOMES.kreuzberg, { ...narrow, wide: true }, marks), pose, "premise: these marks force a move");
+  assert.equal(goalClear(pose, HOMES.kreuzberg, narrow, marks), pose);
+});
+
+// BH-005
+test("a goal far above the screen forces no move down and none sideways: a stop behind the panel moves only itself in", () => {
+  const pose = framing(), stop = markAt(pose, 350, 500);
+  // Above the screen, and further right than the frame reaches.
+  const end = markAt(pose, 1500, -300, { edge: true, small: "9 min", y: 300 }, ["x", "z"]);
+  const framed = goalClear(pose, HOMES.kreuzberg, WINDOW, [end, stop]);
+  assert.ok(spot(framed, WINDOW, stop)[0] - 14 >= WIDE.sheet.right, `the stop is in: ${spot(framed, WINDOW, stop)}`);
+  assert.deepEqual({ ...framed, offx: pose.offx }, pose, "no step back and no move down for the goal");
+});
+
+// The sample Kreuzberg as the page asks for it, with the stops of the panel. Moritzplatz is a stop on the way.
+const SAMPLE = showOf("work", HOMES.kreuzberg, { ...PLACES.kreuzberg, stops: SAMPLE_STOPS.stops.kreuzberg.places, numbered: true });
+const onTheWay = (mark) => !mark.edge && !mark.small;
+function framedOn(window) {
+  const pose = shot("work", HOMES.kreuzberg, window, SAMPLE.more);
+  const frame = (marks) => goalClear(pose, HOMES.kreuzberg, window, marks, ringOf(SAMPLE));
+  return { frame, all: frame(SAMPLE.marks), without: frame(SAMPLE.marks.filter((mark) => !onTheWay(mark))) };
+}
+const moritz = SAMPLE.marks.find((mark) => mark.title === "Moritzplatz");
+
+// BH-005
+test("a stop on the way is part of the frame when that steps the camera back by 15 percent at most", () => {
+  const { all, without } = framedOn(WINDOW);
+  assert.ok(onTheWay(moritz), "premise");
+  assert.ok(spot(without, WINDOW, moritz)[0] < WIDE.sheet.right, "premise: it lies behind the panel");
+  assert.ok(spot(all, WINDOW, moritz)[0] - 14 >= WIDE.sheet.right, `Moritzplatz: ${spot(all, WINDOW, moritz)}`);
+  assert.ok(all.dist > without.dist && all.dist <= without.dist * 1.15 + 1e-9, `${all.dist / without.dist}`);
+});
+
+// BH-005
+test("a stop on the way that does not fit within 15 percent is left out of the frame, and the others still count", () => {
+  const small = screenOf({ width: 1024, height: 768 }), { all, without } = framedOn(small);
+  assert.ok(spot(without, small, moritz)[0] < WIDE.sheet.right, "premise: it lies behind the panel");
+  assert.deepEqual(all, without);
+  const pose = framing(), end = markAt(pose, 900, 300, { edge: true, small: "9 min" });
+  const far = markAt(pose, -900, 500, { small: "" }), near = markAt(pose, 350, 500, { small: "" });
+  const framed = goalClear(pose, HOMES.kreuzberg, WINDOW, [end, far, near]);
+  assert.ok(spot(framed, WINDOW, near)[0] - 14 >= WIDE.sheet.right, `the near one: ${spot(framed, WINDOW, near)}`);
+  assert.ok(spot(framed, WINDOW, far)[0] < 0 && framed.dist === pose.dist, "the far one is not followed");
+});
+
+// BH-005
+test("a stop on the way does not pull a far goal down to the switch", () => {
+  const home = HOMES.karlshorst;
+  const trip = showOf("work", home, { ...PLACES.karlshorst, stops: SAMPLE_STOPS.stops.karlshorst.places, numbered: true });
+  const framed = goalClear(shot("work", home, WINDOW, trip.more), home, WINDOW, trip.marks, ringOf(trip));
+  const end = trip.marks.find((mark) => mark.edge), [, y] = screenAt(framed, home, WINDOW, [end.x, end.y, end.z]);
+  assert.ok(y < -40, `the goal stays above the screen, named at the edge: ${y}`);
+});
+
+// The boarding stop's point at 195, 250 with its ring around it. A pin takes the place above it, one below it takes
+// both places under it, so only the two places beside the ring are left: left first, then right.
+const RINGED = { title: "Boarding", small: "3 min on foot", left: 195, top: 250, ring: [181, 236, 209, 264] };
+const AROUND = [{ title: "Above", small: "20 m", left: 195, top: 202 }, { title: "Under", small: "30 m", left: 195, top: 290 }];
+
+// BH-005
+test("on a trip the boarding stop's name stands left of its ring when there is no room above or under", LIMIT, async (t) => {
+  const send = await trip(t, PHONE);
+  const { Boarding } = send([RINGED, ...AROUND]);
+  assert.ok(Boarding, "named");
+  assert.ok(Boarding.box[2] <= RINGED.ring[0] && Boarding.classes.includes("away"), `left of the ring: ${Boarding.box}`);
+});
+
+// BH-005
+test("on a trip the boarding stop's name stands right of its ring when a pin takes the left side", LIMIT, async (t) => {
+  const send = await trip(t, PHONE);
+  const { Boarding } = send([RINGED, ...AROUND, { title: "Left", small: "40 m", left: 40, top: 240 }]);
+  assert.ok(Boarding, "named");
+  assert.ok(Boarding.box[0] >= RINGED.ring[2], `right of the ring: ${Boarding.box}`);
+});
+
+// BH-005
+test("on a trip the boarding stop's name does not go under its pin onto the panel", LIMIT, async (t) => {
+  const send = await trip(t, PHONE);
+  const low = [{ ...BOARDING, top: 345 }, { ...ABOVE, top: 297 }];
+  assert.equal(send(low).Boarding, null, `the place under the pin reaches the panel at ${PHONE.sheet.top}`);
+});
+
+// BH-005
+test("on a trip the boarding stop's name does not go under its pin onto a control", LIMIT, async (t) => {
+  const send = await trip(t, { ...PHONE, controls: [rect(123, 290, 268, 336)] });
+  assert.equal(send([{ ...BOARDING, top: 250 }, { ...ABOVE, top: 202 }]).Boarding, null);
 });
