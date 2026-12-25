@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 import { setTimeout as realTimeout } from "node:timers"; // the stage below puts its own clock in place of the global one
 import { addText, createState, found, learned, open } from "../js/ui/store.js";
 import { listView } from "../js/ui/views/list.js";
+import { houseFrom } from "../js/world/houses.js";
+import { openWorld } from "../js/world/tests/stage.mjs";
 
 const LIMIT = { timeout: 20_000 };
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
@@ -33,4 +35,26 @@ test("the night hints, the figures in the room and the line about quiet nights a
   const far = { yard: { db: 38, faces: "S", calculated: false, road: null }, street: { db: 38, faces: "N", calculated: false, road: null }, points: 2 };
   const html = list(put(createState(), "Oranienstraße 25", { noise: night(far) }), "quiet");
   assert.match(html, /<p class="compared">Quiet nights could not be compared for Oranienstraße 25:/);
+});
+
+/* 2. The name of the wall behind */
+
+/** No await waits for ever: 5 s of the real clock. */
+const inTime = (promise) => { let timer; return Promise.race([promise, new Promise((_, no) => { timer = realTimeout(() => no(new Error("too late")), 5000); })]).finally(() => timer.close()); };
+const HOUSE = houseFrom({ id: "a", centre: [0, 0], outline: [[-10, -6], [10, -6], [10, 6], [-10, 6]], floors: 5, floor: 2, street: [0, -1] });
+const NOISE = [[0, -6, 60, "street"], [0, 6, 40, "yard"]], WALLS = { street: { db: 60, calculated: true, faces: "S" }, yard: { db: 40, calculated: false, faces: "N" } };
+
+// BH-005, D-019
+test("with a wall chosen, the wall behind the house has no name in the picture; with none chosen both have theirs", LIMIT, async () => {
+  const { page, world, heard } = await inTime(openWorld([{ id: "a", name: "Flat A", house: HOUSE, places: { noise: NOISE, walls: WALLS } }]));
+  const walls = () => heard.labels.filter((l) => l.kind === "roof").map((l) => l.title).sort();
+  const after = async (act) => { act(); await inTime(page.play(1700)); return walls(); };
+  const landed = world.flyTo("a");
+  await inTime(page.play(5400)); await inTime(landed);
+  assert.deepEqual(await after(() => world.showLayer("night")), ["Street side", "Yard side"]);
+  assert.deepEqual(await after(() => world.showWall("yard")), ["Yard side"]);
+  assert.deepEqual(await after(() => world.showWall("street")), ["Street side"]);
+  assert.deepEqual(await after(() => world.showWall(null)), ["Street side", "Yard side"]);
+  assert.deepEqual(await after(() => world.hear("yard")), ["Yard side"], "a wall that is heard is lit too");
+  world.dispose();
 });
