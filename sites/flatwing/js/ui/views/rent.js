@@ -51,7 +51,7 @@ const listingOf = (flat) => ({ source: flat.sample ? "the sample listing, invent
 function listedLine(flat) {
   const listed = listedBuilt(flat), { ages } = cityOf(flat);
   // The visitor corrects a rent or a size, never this year: it is always the listing's own.
-  return listed ? line(`${esc(listedSays(flat))}${whoSmall(listingOf({ ...flat, fix: undefined }))}${listed.apart ? whoSmall({ source: ages.source, date: "as of 2015" }) : ""}`) : "";
+  return listed ? `${line(esc(listedSays(flat)))}${whoLine(listingOf({ ...flat, fix: undefined }))}${listed.apart ? whoLine({ source: ages.source, date: "as of 2015" }) : ""}` : "";
 }
 /** Why something is unknown, one line each. */
 const reasonLines = (words, flat) => words.reasons.map(({ says }) => (says === listedSays(flat) ? listedLine(flat) : line(esc(says)))).join("");

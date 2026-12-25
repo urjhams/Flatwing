@@ -80,6 +80,7 @@ test("the sentence about the listing's year has its source line under it, on the
   for (const said of both(rented("Baujahr: 1955", OLD))) assert.ok(said.includes(`the listing says 1955 ${listing}`) && !said.includes(city), said);
   for (const said of both(rented(LISTED, OLD))) assert.ok(said.includes(`So the range is for both. An owner: the listing you pasted, not checked ${city}`), said);
   for (const said of both(rented("", OLD))) assert.ok(!said.includes("the listing says"), said);
+  for (const html of [rentPanel({ panel: "rent" }, rented(LISTED, OLD)), rentCard(rented(LISTED, OLD))]) assert.match(html, /So the range is for both\.<\/p><p class="src">[^]*?An owner:[^]*?<\/p><p class="src">[^]*?The city of Berlin:/, "each on a line of its own");
   const none = rented("Baujahr: 2025");
   for (const said of both(none)) assert.ok(said.includes(`the listing says 2025 ${listing}`), said);
 });
