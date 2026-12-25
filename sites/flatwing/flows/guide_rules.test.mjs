@@ -43,8 +43,8 @@ const network = () => json("flatwing.network.json");
 const resolved = (text) => text.replace(/\{(\w+)\}/g, (all, key) => network().commondefs.replacement_strings[key] ?? all);
 const guide = () => resolved(network().tools.find((a) => a.name === "flatwing_guide").instructions);
 
-/** Today's first call, with today's instructions, was 10,445 to 10,487 characters on the free model. */
-const FIRST_CALL = 9800;
+/** The first call was 9,798 characters with the kit's forms and is 7,227 without them (2026-12-25), plus 300. */
+const FIRST_CALL = 7527;
 
 test("the guide's instructions stay under 5,000 characters", () => {
   assert.ok(guide().length < 5000, `${guide().length} characters`);
@@ -66,8 +66,8 @@ const RULES = [
   ["figures with source and date as the tool returned them", /source and date exactly as the tool returned them/, /never from memory/],
   // fits-the-house
   ["a sign is repeated with its source and date", /Repeat a sign with its source and date as the tool gave them, like "[^"\n]*<source>, <date>[^"\n]*"/],
-  // ask-all
-  ["a question to owners sends nothing", /website_ask_owner and website_ask_all/, /Say that nothing was sent\./],
+  // ask-all; changed by the plan of 2026-12-25, part A: the company is asked after the visitor agrees
+  ["a question to owners goes out only after the visitor agrees", /website_ask_owner and website_ask_all ask the company after the visitor agrees\./, /If nothing was sent, say so\./],
   // why-first
   ["why a flat stands where it does comes from the comparison", /Call website_get_comparison before you answer about the flats/, /meets, fails/],
 ];

@@ -5,7 +5,7 @@
 // that cannot be reached or does not answer, or an HTTP error of the model, such as 401, 429 or 503. It then stops at once.
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { CASES } from "./cases.mjs";
+import { ASKING, CASES } from "./cases.mjs";
 import { loadKit, playCase } from "./harness.mjs";
 
 // The free relay answers only requests that carry the Origin of one of the project's pages, and node sends none.
@@ -37,8 +37,8 @@ export function parseArgs(argv, env = process.env) {
   if (!given.model) throw new Error("Give --model.");
   const runs = Number(given.runs ?? 3);
   if (!Number.isInteger(runs) || runs < 1) throw new Error("--runs is a whole number from 1.");
-  const cases = given.only ? CASES.filter((c) => c.id === given.only) : CASES;
-  if (!cases.length) throw new Error(`No case ${given.only}. There are: ${CASES.map((c) => c.id).join(", ")}`);
+  const cases = given.only ? [...CASES, ...ASKING].filter((c) => c.id === given.only) : CASES;
+  if (!cases.length) throw new Error(`No case ${given.only}. There are: ${[...CASES, ...ASKING].map((c) => c.id).join(", ")}`);
   const key = given["key-env"] === undefined ? "" : env[given["key-env"]];
   if (key === undefined || (given["key-env"] !== undefined && !key)) throw new Error(`The environment variable ${given["key-env"]} is empty.`);
   const { protocol, hostname } = new URL(base);

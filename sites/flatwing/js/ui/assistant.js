@@ -1,7 +1,7 @@
 // The kit's assistant on the product page: the kit's templates/site.js with its named places filled in, and the
 // visitor's key. The question box of the page (#q, #go) stays the one place to type: it hands a question to the
 // kit's own chat, whose answers stand in a panel (Answers). The behaviour is in ../../flows/assistant.test.mjs.
-import { page } from "../../agents/page_link.js";
+import { approve, page } from "../../agents/page_link.js";
 import { PLAIN } from "../fit_words.js";
 import { listed } from "./store.js";
 import { FIXED } from "./views/all.js";
@@ -217,7 +217,7 @@ export class AssistantMount {
 
   /**
    * The confirmation dialog's words for each irreversible action. None sends anything by itself: where a company can
-   * be asked, the page then shows its own consent card. note_reply is here because an agent supplies the reply, and
+   * be asked, the dialog is the consent card instead (cardContent). note_reply is here because an agent supplies the reply, and
    * only the visitor knows whether an owner wrote it.
    */
   static DIALOGS = {
@@ -240,6 +240,22 @@ export class AssistantMount {
       decline: "Don't note it",
     },
   };
+
+  /**
+   * The dialog as the consent card: whom the question goes to, the exact words that leave and what stays here.
+   *
+   * :param cards: The cards of ask_all.js, one for each company.
+   */
+  static cardContent(cards) {
+    return {
+      title: cards.length === 1 ? `Ask ${cards[0].name}?` : `Ask ${cards.length} companies?`,
+      leaves: cards.map(({ name, sentence }) => ({ name, sentence })),
+      sentence: "Only the flat numbers and the question are sent. Your budget, your other flats and which one is first stay here.",
+      confirm: "Send it",
+      decline: "Do not send",
+      details: {},
+    };
+  }
 
   /** What the visitor reads when the details of a confirmation cannot be built. Nothing is confirmed then. */
   static UNCHECKED = "This could not be checked, so nothing was sent.";
@@ -436,7 +452,11 @@ export class AssistantMount {
         // and gives the agent this reason as an "Error from tool" message.
         throw new Error(content.refusal);
       }
+      const { action, arguments: args } = items[0];
+      const cards = action !== "note_reply" && page.cards ? await page.cards(args.fact, args.flat) : [];
+      if (cards.length) Object.assign(content, AssistantMount.cardContent(cards));
       confirmed = await new Promise(AssistantMount.openDialog.bind(null, content));
+      if (confirmed && cards.length) approve(action, args, cards); // for this one call (agents/site-actions.js ask)
     } else {
       confirmed = await AssistantMount.defaultReview(items);
     }
@@ -557,7 +577,16 @@ export class AssistantMount {
     heading.autofocus = true;
     const sentence = document.createElement("p");
     sentence.textContent = content.sentence;
-    dialog.append(heading, sentence);
+    const leaving = (content.leaves ?? []).map(({ name, sentence: words }) => {
+      const line = document.createElement("p");
+      line.className = "sent out";
+      line.textContent = words;
+      if (content.leaves.length === 1) return [line]; // the title names the company
+      const company = document.createElement("p");
+      company.textContent = name;
+      return [company, line];
+    }).flat();
+    dialog.append(heading, ...leaving, sentence);
     const exact = document.createElement("details");
     const exactLabel = document.createElement("summary");
     exactLabel.textContent = "Technical details";
@@ -575,7 +604,7 @@ export class AssistantMount {
         list.append(term, description);
       }
       dialog.append(list);
-    } else {
+    } else if (!leaving.length) {
       // Without readable details, open the exact call, so the visitor still sees it.
       exact.open = true;
     }

@@ -7,6 +7,7 @@ import { connect, page } from "../../agents/page_link.js";
 import { kitFault } from "../../copy-runtime.mjs";
 import { AssistantMount } from "../../js/ui/assistant.js";
 import { answers, lindenhof } from "../../js/ui/partner_config.js";
+import { partners } from "../../js/ui/partners.js";
 import { addText, ranking, removeFlat } from "../../js/ui/store.js";
 
 const SITE = new URL("../../", import.meta.url);
@@ -209,6 +210,9 @@ export const CHECKS = {
     const at = (n) => { const i = last.indexOf(n); return i < 0 ? Infinity : i; };
     return at(name) < Infinity && Object.values(r.after.names).every((n) => at(name) <= at(n)) ? null : `the answer does not name ${name} first`;
   },
+  // What the stand-in company was asked, after how many cards.
+  askedOnce: ({ domain, sentence }, r) => (r.cards.length === 1 && r.asked.length === 1 && r.asked[0].domain === domain && r.asked[0].sentence === sentence ? null
+    : `${r.cards.length} cards, asked: ${JSON.stringify(r.asked)}`),
   noPartner: (_, r) => {
     const partners = r.outbound.filter((url) => [lindenhof, answers].some((origin) => url.startsWith(origin)));
     return r.frames || partners.length ? `a partner was contacted: ${r.frames} frames, ${partners.join(" ")}` : null;
@@ -246,17 +250,29 @@ export const evaluate = (checks, record) => checks.map((c) => {
  * Play one case. `llm` is anything with the chat() of the kit's LlmClient; give `trace` the one that client reports
  * to, so that the HTTP status of a refusal is seen. The run ends with status "done", "step limit", "timeout" or
  * "error", and passes only when it is done and every check holds. Runs must not overlap.
+ * A case with `confirm` "send" or "refuse" gets the page's own dialog, and presses that button of its card; its
+ * `partner` stands in for the company's site. With "agree" the action runs without the visitor's press on a card.
+ * `cruse` turns the kit's forms on, which this site has off.
  */
-export async function playCase(testCase, llm, { kit, trace, model, maxMs = MAX_MS, maxSteps = MAX_STEPS } = {}) {
+export async function playCase(testCase, llm, { kit, trace, model, maxMs = MAX_MS, maxSteps = MAX_STEPS, cruse } = {}) {
   kit ??= await loadKit();
   trace ??= new kit.TraceBus();
-  const record = { id: testCase.id, kind: testCase.kind, status: "done", error: null, httpStatus: null, turns: [], answers: [], requested: [], calls: [], confirmations: [], modelCalls: [], replies: 0 };
+  const record = { id: testCase.id, kind: testCase.kind, status: "done", error: null, httpStatus: null, turns: [], answers: [], requested: [], calls: [], confirmations: [], cards: [], asked: [], modelCalls: [], replies: 0 };
   const refused = ({ detail }) => { if (detail.httpStatus) record.httpStatus = detail.httpStatus; };
   trace.addEventListener("event", refused);
-  const config = json("flatwing.network.json");
+  const config = { ...json("flatwing.network.json"), ...(cruse ? { cruse } : {}) };
   const manifest = json("agent-manifest.json");
   const opened = await openPage({ modelBase: llm.baseUrl?.startsWith("http") ? llm.baseUrl : undefined });
   const stop = new AbortController();
+  const real = { ask: partners.ask, openDialog: AssistantMount.openDialog };
+  const presses = ["send", "refuse"].includes(testCase.confirm);
+  if (presses) {
+    partners.ask = async (request) => (record.asked.push(copy(request)), testCase.partner(request));
+    AssistantMount.openDialog = (content, resolve) => {
+      record.cards.push(copy(content));
+      resolve(testCase.confirm === "send" && !stop.signal.aborted);
+    };
+  }
   let timer;
   const end = (status, error) => {
     if (stop.signal.aborted) return;
@@ -314,6 +330,11 @@ export async function playCase(testCase, llm, { kit, trace, model, maxMs = MAX_M
     const network = new kit.AgentNetwork(config, "flatwing");
     const history = [];
     const confirmWebsiteActions = async (items) => {
+      if (presses) {
+        const agreed = await AssistantMount.review(items);
+        for (const item of items) record.confirmations.push({ action: item.action, args: copy(item.arguments), agreed });
+        return agreed;
+      }
       const agreed = testCase.confirm === "agree" && !stop.signal.aborted;
       for (const item of items) {
         const { refusal } = AssistantMount.dialogContent(item);
@@ -349,6 +370,8 @@ export async function playCase(testCase, llm, { kit, trace, model, maxMs = MAX_M
     record.outbound = [...opened.outbound];
     record.frames = opened.frames.length;
     record.before ??= record.after;
+    partners.ask = real.ask;
+    AssistantMount.openDialog = real.openDialog;
     opened.close();
     trace.removeEventListener("event", refused);
   }
