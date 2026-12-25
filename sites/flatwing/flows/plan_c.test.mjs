@@ -457,7 +457,7 @@ test("the visitor's own word counts as his own, a wrong year is not taken, and t
   await page.press("read");
   assert.deepEqual(page.link.page.rent.note("added-1", "built", "1970"), { ok: false, reason: "The owner has answered this already, so that answer stays." });
   assert.equal(flatOf(page.state()).got.built.value, 1960);
-  assert.equal(page.link.page.rent.note("added-1", "built", "Baujahr 1961").ok, true, "a newer reply of the owner corrects the first");
+  assert.equal(page.link.page.rent.note("added-1", "built", "Baujahr 1961", "owner").ok, true, "a newer reply of the owner corrects the first");
   assert.equal(page.link.page.rent.note("added-1", "exception", "first_use").value, "first_use");
   assert.equal(page.link.page.rent.note("nobody", "built", "1955").ok, false);
 });
@@ -599,7 +599,7 @@ test("after the press on the assistant's card the answer comes back with the new
   assert.match((await run(page, "rent_asking_rents", flat)).say[0], /^Asking rents in Kreuzberg in 2026/);
   assert.equal(page.asked.length, 2);
   await agree("rent_note", { flat: "kreuzberg", what: "furnished", value: "möbliert" });
-  assert.deepEqual(opened[2].details, { Question: "Furnished?", Flat: "Kreuzberg", Answer: "möbliert" });
+  assert.deepEqual(opened[2].details, { Question: "Furnished?", Flat: "Kreuzberg", "You said": "möbliert" });
   assert.match((await run(page, "rent_note", { flat: "kreuzberg", what: "furnished", value: "möbliert" })).say[0], /^The flat is furnished\./);
   assert.match((await run(page, "rent_note", { flat: "kreuzberg", what: "built", value: "soon" })).reason, /not a year/);
   const state = createState();

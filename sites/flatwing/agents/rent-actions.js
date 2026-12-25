@@ -73,10 +73,10 @@ async function askingRents({ flat: id }) {
   return { ok: true, flat: id, say: told(id, nearSays(rents, districtOf(flat), flat.size)) };
 }
 
-function rentNote({ flat: id, what, value }) {
+function rentNote({ flat: id, what, value, who }) {
   if (!flatOf(id)) return no(NO_FLAT);
   if (!isRentFact(what)) return no(NO_WHAT);
-  const done = page.rent.note(id, what, value);
+  const done = page.rent.note(id, what, value, who);
   if (!done.ok) return no(done.reason);
   const news = flatOf(id).rent_news;
   return { ok: true, flat: id, say: told(id, news ? [news] : []) };
@@ -84,13 +84,14 @@ function rentNote({ flat: id, what, value }) {
 
 const FLAT = { type: "string" };
 const WHAT = { type: "string", enum: ["built", "furnished", "exception"] };
-const input = (properties) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+const WHO = { type: "string", enum: ["visitor", "owner"], description: "Who said it. owner: only when the visitor pasted or quoted the owner's reply. Never guess." };
+const input = (required, optional) => ({ type: "object", additionalProperties: false, required: Object.keys(required), properties: { ...required, ...optional } });
 
 const ACTIONS = [
   ["rent_check", "read", "Compare a flat's cold rent with the official range. Returns say, what is missing and who knows it, exceptions, sources.", input({ flat: FLAT }), rentCheck],
   ["rent_ask", "irreversible", "Ask the owner one open point, after the visitor agrees. Returns the answer and the new check, or a German message.", input({ flat: FLAT, what: WHAT }), rentAsk],
   ["rent_asking_rents", "irreversible", "Asking rents in the flat's district from GUTHMANN, a public source, after the visitor agrees.", input({ flat: FLAT }), askingRents],
-  ["rent_note", "irreversible", "Take in what the visitor knows or the owner wrote, word for word, and check again.", input({ flat: FLAT, what: WHAT, value: { type: "string", description: "The visitor's or the owner's own words." } }), rentNote],
+  ["rent_note", "irreversible", "Take in what the visitor knows or the owner wrote, word for word, and check again.", input({ flat: FLAT, what: WHAT, value: { type: "string", description: "The visitor's or the owner's own words." } }, { who: WHO }), rentNote],
 ];
 
 export function registerRentActions(actions) {

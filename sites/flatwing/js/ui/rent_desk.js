@@ -33,17 +33,20 @@ export function createRentDesk(page, { post = (...args) => fetch(...args), visit
       return flats.some((f, i) => f !== next.flats[i]) ? { ...next, flats } : next;
     },
 
-    /** The visitor's own word, or a reply that was pasted: { ok, reason }. A bare answer is his word, a sentence is a reply. */
-    note(id, fact, text) {
+    /**
+     * An answer in words: { ok, value } or { ok, reason }. It is the visitor's own word unless `who` is "owner", which
+     * means that the owner wrote these words to the visitor. Never decided from the words themselves.
+     */
+    note(id, fact, text, who = "visitor") {
       const flat = flatOf(id);
       if (!flat || !isRentFact(fact)) return { ok: false, reason: "The rent check knows built, furnished and exception." };
       const words = String(text ?? "").trim(), read = read_reply(words, { flat: id, fact, date: today(), company: flat.company });
-      const own = fact === "built" ? /^\d{4}$/.test(words) : /^(?:yes|no|none)$/i.test(words) || Object.hasOwn(RENT_TITLES[fact][1], words);
-      const code = fact !== "built" && Object.hasOwn(RENT_TITLES[fact][1], words.toLowerCase()) ? words.toLowerCase() : undefined;
+      const own = who !== "owner";
+      const code = own && fact !== "built" && Object.hasOwn(RENT_TITLES[fact][1], words.toLowerCase()) ? words.toLowerCase() : undefined;
       const value = read.settle?.value ?? code; // "yes" is no exception: only a code of the list is kept
-      if (value === undefined) return { ok: false, reason: fact === "built" ? NO_YEAR : read.why ?? NO_ANSWER };
-      const held = flat.got?.[fact];
-      if (own && ["site", "card", "message"].includes(held?.source)) return { ok: false, reason: STAYS };
+      if (value === undefined) return { ok: false, reason: fact === "built" ? NO_YEAR : own ? NO_ANSWER : read.why };
+      // BH-012: the visitor's own word never takes the place of what came from somebody else.
+      if (own && ["site", "card", "message"].includes(flat.got?.[fact]?.source)) return { ok: false, reason: STAYS };
       page.update(own ? siteSaid(page.get(), id, fact, { answer: { value, source: "visitor", by: "you", date: today() } }) : replied(page.get(), id, fact, read, today()));
       if (flatOf(id)?.got?.[fact]?.value !== value) return { ok: false, reason: STAYS };
       return { ok: true, value };
@@ -84,12 +87,12 @@ export const RENT_DIALOGS = {
 };
 const NO_FLAT = "There is no such flat on the page. Read the flats with get_comparison.";
 /** The readable details of one of these actions, or its refusal. */
-export function rentDetails(action, { flat: id, what, value }, state) {
+export function rentDetails(action, { flat: id, what, value, who }, state) {
   const flat = state.flats.find((f) => f.id === id);
   if (!flat) return { refusal: NO_FLAT };
   if (action === "rent_asking_rents") return districtOf(flat) ? { "Sent, and nothing else": `the district ${districtOf(flat)}` } : { refusal: "The district of this flat is not known." };
   if (!isRentFact(what)) return { refusal: "The rent check asks about built, furnished or exception." };
-  return { Question: RENT_TITLES[what][0], Flat: flat.name, ...(action === "rent_note" && { Answer: String(value) }) };
+  return { Question: RENT_TITLES[what][0], Flat: flat.name, ...(action === "rent_note" && { [who === "owner" ? "The owner wrote" : "You said"]: String(value) }) };
 }
 /** What stands on the card for GUTHMANN, so that the press counts for this one call (agents/rent-actions.js). */
 export const nearCard = (state, id) => [{ name: "GUTHMANN", sentence: districtOf(state.flats.find((f) => f.id === id)) }];

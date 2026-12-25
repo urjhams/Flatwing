@@ -1,0 +1,125 @@
+// The second fix round of pull request 22 (the rent check), after the review of 7d58795. The server and every figure of
+// another site here are stand-ins: no network.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { connect } from "../agents/page_link.js";
+import { registerRentActions } from "../agents/rent-actions.js";
+import { createRentDesk, rentDetails } from "../js/ui/rent_desk.js";
+import { createState, replied, siteSaid } from "../js/ui/store.js";
+import { read_reply } from "../js/reply.js";
+
+const LIMIT = { timeout: 8000 };
+
+// ---- 1. whose word a note is ----
+/** The desk on a page with the sample flat Kreuzberg open. */
+function desk() {
+  let state = { ...createState(), at: "kreuzberg" };
+  const page = { get: () => state, update: (next) => void (state = next), say() {} };
+  const own = createRentDesk(page, { post: async () => assert.fail("nothing is asked here"), visit: {} });
+  const flat = () => state.flats.find((f) => f.id === "kreuzberg");
+  /** An answer from anywhere, the way the page keeps it. */
+  const answer = (fact, value, source) => page.update(siteSaid(state, "kreuzberg", fact, { answer: { value, source, by: source, date: "2026-12-25" } }));
+  return { desk: own, page, answer, flat, got: (fact) => flat().got?.[fact] };
+}
+// Per fact: what the visitor says, what the owner says against it, and another value for a site or a card.
+const SAID = [
+  ["furnished", "not furnished", "no", "yes", "yes"],
+  ["built", "it was built in 1955", 1955, "1960", 1960],
+  ["exception", "no exception", "none", "a higher rent before", "previous_rent"],
+];
+
+// BH-012
+test("a note is the visitor's own word unless somebody says that the owner wrote it", LIMIT, () => {
+  for (const [fact, words, value] of SAID) {
+    const run = desk();
+    assert.deepEqual(run.desk.note("kreuzberg", fact, words), { ok: true, value }, words);
+    assert.deepEqual([run.got(fact).source, run.got(fact).by], ["visitor", "you"], words);
+    assert.equal(run.flat().replies, undefined, "no reply of a company is made up");
+    const owners = desk();
+    assert.deepEqual(owners.desk.note("kreuzberg", fact, words, "owner"), { ok: true, value }, words);
+    assert.equal(owners.got(fact).source, "message", words);
+    assert.equal(owners.flat().replies.length, 1);
+  }
+});
+
+// BH-012
+test("the visitor's own word never blocks a later answer of the owner, a card or a company's site", LIMIT, () => {
+  for (const [fact, words, mine, theirs, value] of SAID) {
+    const later = {
+      "the assistant's note": (run) => assert.deepEqual(run.desk.note("kreuzberg", fact, theirs, "owner"), { ok: true, value }),
+      "a pasted reply": (run) => run.page.update(replied(run.page.get(), "kreuzberg", fact, read_reply(theirs, { flat: "kreuzberg", fact, date: "2026-12-25" }), "2026-12-25")),
+      card: (run) => run.answer(fact, value, "card"),
+      site: (run) => run.answer(fact, value, "site"),
+    };
+    for (const [name, give] of Object.entries(later)) {
+      const run = desk();
+      run.desk.note("kreuzberg", fact, words);
+      assert.equal(run.got(fact).value, mine);
+      give(run);
+      assert.equal(run.got(fact).value, value, `${fact}: ${name}`);
+      assert.notEqual(run.got(fact).source, "visitor", `${fact}: ${name}`);
+    }
+  }
+});
+
+// The order of the contract "Rent check" and of settle(): a later answer replaces one from a place trusted as much or less.
+const ORDER = ["trial", "visitor", "message", "card", "site"];
+// BH-012
+test("who replaces whom: a trial card, the visitor, the owner's message, a card, a company's site", LIMIT, () => {
+  for (const [fact, , first, , second] of SAID) {
+    for (const held of ORDER) {
+      for (const next of ORDER) {
+        const run = desk();
+        run.answer(fact, first, held);
+        run.answer(fact, second, next);
+        const wins = ORDER.indexOf(next) >= ORDER.indexOf(held);
+        assert.deepEqual([run.got(fact).value, run.got(fact).source], wins ? [second, next] : [first, held], `${fact}: ${next} after ${held}`);
+      }
+    }
+  }
+  // The note keeps the same order, from either speaker.
+  for (const held of ORDER) {
+    for (const [who, mine] of [["visitor", "visitor"], ["owner", "message"]]) {
+      const run = desk();
+      run.answer("furnished", "yes", held);
+      const done = run.desk.note("kreuzberg", "furnished", "not furnished", who);
+      const wins = ORDER.indexOf(mine) >= ORDER.indexOf(held);
+      assert.equal(done.ok, wins, `${who} after ${held}`);
+      assert.equal(run.got("furnished").source, wins ? mine : held);
+      if (!wins) assert.match(done.reason, /stays\.$/);
+    }
+  }
+});
+
+// BH-012
+test("a sentence that answers nothing changes nothing, whoever said it", LIMIT, () => {
+  for (const who of ["visitor", "owner"]) {
+    const run = desk(), before = run.page.get();
+    assert.equal(run.desk.note("kreuzberg", "furnished", "let me think about it", who).ok, false, who);
+    assert.equal(run.page.get(), before, who);
+  }
+});
+
+// BH-012, BH-014
+test("the assistant's card says who said it, and the action counts it as that person's word", LIMIT, async (t) => {
+  const args = { flat: "kreuzberg", what: "furnished", value: "not furnished" };
+  const details = (more) => rentDetails("rent_note", { ...args, ...more }, createState());
+  assert.deepEqual(details(), { Question: "Furnished?", Flat: "Kreuzberg", "You said": "not furnished" });
+  assert.deepEqual(details({ who: "visitor" }), details());
+  assert.deepEqual(details({ who: "owner" }), { Question: "Furnished?", Flat: "Kreuzberg", "The owner wrote": "not furnished" });
+  assert.deepEqual(details({ who: "the model guesses" }), details());
+
+  const made = new Map();
+  registerRentActions({ register: (action) => made.set(action.name, action) });
+  const note = made.get("rent_note"), schema = note.inputSchema;
+  assert.deepEqual(schema.properties.who.enum, ["visitor", "owner"]);
+  assert.deepEqual(schema.required, ["flat", "what", "value"]);
+  assert.match(schema.properties.who.description, /pasted or quoted/);
+  t.after(() => connect(null));
+  for (const [more, source] of [[{}, "visitor"], [{ who: "visitor" }, "visitor"], [{ who: "owner" }, "message"]]) {
+    const run = desk();
+    connect({ ...run.page, rent: run.desk });
+    assert.equal((await note.execute({ ...args, ...more })).ok, true);
+    assert.equal(run.got("furnished").source, source, JSON.stringify(more));
+  }
+});
