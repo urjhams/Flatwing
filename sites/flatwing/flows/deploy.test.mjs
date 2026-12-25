@@ -27,6 +27,7 @@ const OTHER = { lindenhof: "https://lindenhof.pages.dev", answers: "https://answ
 const LINDENHOF = "https://lindenhof-2zx.pages.dev";
 const ANSWERS = "https://answers-8o0.pages.dev";
 const GUIDE = "https://ankommen-registration.pages.dev";
+const DESK = "https://landlords-desk.pages.dev";
 const SOURCE = "https://mcp.guthmann.estate"; // plan C of 2026-12-25: the MCP server that the agent market_rents names
 const CARD = { ref: "WS-103", known: false };
 
@@ -80,7 +81,7 @@ test("the page asks the addresses that the deploy wrote into directory.json", as
 });
 
 /** A folder as it would be deployed; `runtime: false` leaves the kit's runtime out. */
-function folder(t, { runtime = true, lindenhof = LINDENHOF, answers = ANSWERS, peers = [lindenhof, answers, GUIDE, SOURCE] } = {}) {
+function folder(t, { runtime = true, lindenhof = LINDENHOF, answers = ANSWERS, peers = [lindenhof, answers, GUIDE, DESK, SOURCE] } = {}) {
   const root = mkdtempSync(join(tmpdir(), "flatwing-deploy-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, "data"), { recursive: true });
@@ -129,7 +130,7 @@ test("an empty or a local address in directory.json is stopped", async (t) => {
   for (const address of bad) {
     for (const key of ["lindenhof", "answers"]) {
       await t.test(`${key}: "${address}"`, (t) => {
-        const root = folder(t, { [key]: address, peers: [LINDENHOF, ANSWERS, GUIDE, SOURCE, address] });
+        const root = folder(t, { [key]: address, peers: [LINDENHOF, ANSWERS, GUIDE, DESK, SOURCE, address] });
         stops(root, /directory\.json.*"page" must be/);
       });
     }
@@ -137,9 +138,9 @@ test("an empty or a local address in directory.json is stopped", async (t) => {
 });
 
 test("allowed_peers without both partner addresses is stopped", async (t) => {
-  const cases = { none: [], "only Lindenhof": [LINDENHOF, GUIDE, SOURCE], "only the answer cards": [ANSWERS, GUIDE, SOURCE] };
+  const cases = { none: [], "only Lindenhof": [LINDENHOF, GUIDE, DESK, SOURCE], "only the answer cards": [ANSWERS, GUIDE, DESK, SOURCE] };
   for (const [name, peers] of Object.entries(cases)) {
     await t.test(name, (t) => stops(folder(t, { peers }), /allowed_peers/));
   }
-  await t.test("the old addresses after a deploy changed them", (t) => stops(folder(t, { ...OTHER, peers: [LINDENHOF, ANSWERS, GUIDE, SOURCE] }), /allowed_peers/));
+  await t.test("the old addresses after a deploy changed them", (t) => stops(folder(t, { ...OTHER, peers: [LINDENHOF, ANSWERS, GUIDE, DESK, SOURCE] }), /allowed_peers/));
 });

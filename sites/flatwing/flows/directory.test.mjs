@@ -103,10 +103,11 @@ test("the committed directory has no wrong line and holds only what the code tru
     ["landlord", "https://lindenhof-2zx.pages.dev", true],
     ["answers", "https://answers-8o0.pages.dev", true],
     ["guide", "https://ankommen-registration.pages.dev", true],
-    ["desk", "https://landlords-desk.pages.dev", false],
+    ["desk", "https://landlords-desk.pages.dev", true],
   ]);
   assert.equal(LINDENHOF.demo, true);
-  assert.match(DESK.source, /not public yet/);
+  assert.equal(DESK.source, "our own site, unofficial");
+  assert.ok(!Object.hasOwn(DESK, "public"), "the desk is public");
   const [owner] = JSON.parse(read("data/owners.json"));
   for (const key of ["name", "domain", "source", "date", "demo"]) assert.equal(LINDENHOF[key], owner[key], key);
 });
@@ -270,7 +271,9 @@ test("after 10 seconds a silent site is given up at every step, and nothing leav
 test("a line without an agent page, or one that is not public, is never opened", LIMIT, async (t) => {
   const seen = network(t);
   const { page, ...bare } = REAL;
-  for (const line of [undefined, REAL, askable(bare), askable(DESK)]) await assert.rejects(within(askPeer(line, "check_unit", { refs: [] })), /cannot be asked/);
+  const hidden = askable({ ...DESK, public: false });
+  assert.deepEqual([hidden.page, hidden.agent], [DESK.page, false], "it has an agent page and is still not asked");
+  for (const line of [undefined, REAL, askable(bare), hidden]) await assert.rejects(within(askPeer(line, "check_unit", { refs: [] })), /cannot be asked/);
   assert.deepEqual(seen.fetched, []);
 });
 
@@ -560,14 +563,15 @@ test("the committed _headers, agent-manifest.json and links.json fit the directo
   assert.deepEqual(run("--check"), { status: 0, said: "The files fit data/directory.json." });
   const manifest = JSON.parse(read("agent-manifest.json"));
   // changed by plan C of 2026-12-25: the agent market_rents names GUTHMANN's MCP server, so its origin is allowed too
-  assert.deepEqual(manifest.allowed_peers, [...[LINDENHOF, ANSWERS, GUIDE].map((l) => new URL(l.page).origin), "https://mcp.guthmann.estate"]);
+  assert.deepEqual(manifest.allowed_peers, [...[LINDENHOF, ANSWERS, GUIDE, DESK].map((l) => new URL(l.page).origin), "https://mcp.guthmann.estate"]);
   assert.deepEqual([manifest.peer_policy.mode, manifest.peer_policy.note], ["closed", "This page asks the sites in allowed_peers, each after the visitor agrees."]);
-  assert.deepEqual(JSON.parse(read("links.json")).networks.flatwing, { lindenhof_homes: LINDENHOF.page, flatwing_answers: ANSWERS.page, registration_desk: GUIDE.page });
+  assert.deepEqual(JSON.parse(read("links.json")).networks.flatwing, { lindenhof_homes: LINDENHOF.page, flatwing_answers: ANSWERS.page, registration_desk: GUIDE.page, landlords_desk: DESK.page });
   const policies = read("_headers").split("\n").filter((line) => line.includes("frame-src"));
   assert.equal(policies.length, 2);
   for (const line of policies) {
     assert.match(line, /connect-src [^;]*https:\/\/mcp\.guthmann\.estate/);
-    assert.ok(!/frame-src [^;]*guthmann/.test(line) && !line.includes("landlords-desk") && !line.includes("*"), line);
+    for (const directive of ["connect-src", "frame-src"]) assert.match(line, new RegExp(`${directive} [^;]* https://landlords-desk\\.pages\\.dev[ ;]`));
+    assert.ok(!/frame-src [^;]*guthmann/.test(line) && !line.includes("*"), line);
     assert.ok(line.length <= LINE_LIMIT);
   }
   assert.equal(LINE_LIMIT, 2_000);

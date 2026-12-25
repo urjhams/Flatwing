@@ -18,8 +18,8 @@ takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => readFileSync(join(SITE, path), "utf8");
-const [lindenhof, answers, guide] = ["landlord", "answers", "guide"].map(originOf);
-const PARTNERS = [lindenhof, answers, guide];
+const [lindenhof, answers, guide, desk] = ["landlord", "answers", "guide", "desk"].map(originOf);
+const PARTNERS = [lindenhof, answers, guide, desk];
 
 function temporary(t) {
   const root = mkdtempSync(join(tmpdir(), "flatwing-fix2-"));

@@ -34,8 +34,10 @@ registerHooks({
 const ORIGIN = "https://flatwing.pages.dev", LIMIT = { timeout: 8_000 }, EM_DASH = String.fromCodePoint(8212);
 const TRIAL = "trial card, not a real owner", CODE = "FW-7K2M", DAY = "2026-12-25";
 const FORM = "https://answers-8o0.pages.dev/#trial=WS-103";
-/** The directory once the desk is public. */
-const OPEN = DIRECTORY.map(({ public: _, ...line }) => line);
+/** The committed directory: the desk is public. */
+const OPEN = DIRECTORY;
+/** A copy in which the desk's line says it is not public. */
+const HIDDEN = DIRECTORY.map((line) => (line.kind === "desk" ? { ...line, public: false } : line));
 const READS = { check_unit: ["refs", "code", "ref"], get_requirements: ["step", "group", "activity"], check_contact: ["value", "company"], get_landlord_facts: ["company"] };
 const MANIFEST = { networks: OPEN.map(({ page }) => ({ name: page.slice(page.lastIndexOf("/") + 1) })), actions: { version: 1, bridge: "bridge/action-bridge.html", agentTools: Object.keys(READS) } };
 const CATALOG = Object.entries(READS).map(([name, keys]) => ({ name, effect: "read", availability: "bridge", inputSchema: { type: "object", properties: Object.fromEntries(keys.map((key) => [key, { type: "string" }])) } }));
@@ -386,7 +388,7 @@ const ANSWERS = {
   another_company: "www.howoge.de belongs to HOWOGE, not to degewo.", not_listed: NOT_THERE, unreadable: "We could not read a domain, an e-mail address or a web link in this.",
 };
 test("while the desk is not public both actions and the panel ask nobody, and the actions say so", LIMIT, async (t) => {
-  const page = await visit(t, { list: DIRECTORY });
+  const page = await visit(t, { list: HIDDEN });
   for (const [name, args] of [["check_landlord_contact", ASKED], ["get_landlord_facts", { company: "degewo" }]]) {
     await assert.rejects(page.act(name, args, true), { message: "The landlords desk is not public yet." });
     assert.deepEqual(await within(actions.get(name).execute(args)), { ok: false, reason: NOT_PUBLIC });
@@ -397,6 +399,35 @@ test("while the desk is not public both actions and the panel ask nobody, and th
   await page.press("offer", "genuine");
   assert.ok(!page.html().includes('data-action="desk"'), "no offer that leads nowhere");
   assert.deepEqual([page.seen.fetched, page.seen.asked], [[], []]);
+});
+
+// BH-014
+test("on the committed directory line both desk actions open their consent card and ask only after Send it", LIMIT, async (t) => {
+  const asked = [["check_landlord_contact", "check_contact", ASKED, contact("official", "A sample sentence.")], ["get_landlord_facts", "get_landlord_facts", { company: "degewo" }, FACTS]];
+  for (const [action, read, args, reply] of asked) {
+    const page = await visit(t, { list: DIRECTORY, replies: { [read]: reply } });
+    const no = await page.act(action, args, false);
+    assert.deepEqual([no.out, no.dialogs.length, page.seen.fetched, page.seen.asked], [null, 1, [], []], action);
+    const yes = await page.act(action, args, true);
+    assert.deepEqual([yes.dialogs.length, yes.before, yes.out.ok], [1, 0, true], action);
+    assert.match(yes.dialogs[0].text(), /Ask the landlords desk \(unofficial\)\?.*Site: landlords-desk\.pages\.dev\b.*our own site, unofficial/);
+    assert.deepEqual(page.seen.asked, [{ site: "https://landlords-desk.pages.dev", name: read, args }]);
+  }
+});
+
+// BH-014, BH-031
+test("on the committed directory line the panel offers the desk for each of the six companies with a link, and sends nothing before the yes", LIMIT, async (t) => {
+  for (const company of ["degewo", "GESOBAU", "Gewobag", "HOWOGE", "STADT UND LAND", "WBM"]) {
+    const page = await visit(t, { list: DIRECTORY, replies: { check_contact: contact("not_listed", NOT_THERE) } });
+    await page.type(FAKE.replace("Anbieter: degewo", `Anbieter: ${company}`).replace("degewo-mieten", "mieten"));
+    await page.press("offer", "genuine");
+    assert.match(page.shown(), /Whose address is this\? https:\/\/mieten\.example\/kontakt Check this address with the landlords desk/, company);
+    await page.press("desk", "0");
+    assert.match(page.shown(), /Ask the landlords desk \(unofficial\)\?/, company);
+    assert.deepEqual([page.seen.fetched, page.seen.asked], [[], []], company);
+    await page.press("desk-send");
+    assert.deepEqual(page.seen.asked, [{ site: "https://landlords-desk.pages.dev", name: "check_contact", args: { company, value: "https://mieten.example/kontakt" } }], company);
+  }
 });
 
 test("each answer of the desk reaches the assistant and its reply with the source, the date and who says it", LIMIT, async (t) => {

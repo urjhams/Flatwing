@@ -157,5 +157,5 @@ What the page asks of three sites beyond a flat's company, each through `askPeer
 - "Really on offer?": a listing or a pasted reply that names one of the six companies and holds a link, an e-mail address or a domain gets at most three offers "Check this address with the landlords desk"
 - Invariants: a card is built from the directory's line. The address is never opened or fetched. Other sites' words are data and shown as text, a source is a link only when it is a web address, and its host stands beside it. "not_listed" always comes with "a reason to ask, never a verdict". No answer of the desk or of the guide changes a flat or the ranking
 - Fixture or mock: `sites/flatwing/flows/plan_b_wave2.test.mjs`
-- Change log: 2026-12-25, new
+- Change log: 2026-12-25, new. The desk's line in the directory is public since 25 December 2026
 
