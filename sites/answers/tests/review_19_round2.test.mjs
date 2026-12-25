@@ -241,3 +241,8 @@ test('on both done screens the private address stands before the QR code and the
     if (bottom !== undefined) assert.ok(bottom <= 844, `the private address of "${hash}" ends at ${bottom} px`);
   }
 });
+
+// BH-073
+test('the hint under an invalid year is 17 px', LIMIT, () => {
+  assert.match(read('page.css'), /\.year:has\(input:invalid\) \.hint\{[^}]*font-size:17px/);
+});

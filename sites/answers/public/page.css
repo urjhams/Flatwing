@@ -49,7 +49,7 @@ summary .en{font-weight:400}
 .count{display:block;color:#157a4a}
 .count:empty,details[open] .count{display:none}
 .year .hint{margin-top:4px}
-.year:has(input:invalid) .hint{color:#b3261e;font-weight:600}
+.year:has(input:invalid) .hint{color:#b3261e;font-weight:600;font-size:17px}
 .year input:invalid{box-shadow:inset 0 0 0 2px #b3261e}
 .q.long{flex-direction:column;align-items:stretch}
 .long .sw{flex-direction:column;gap:2px}
