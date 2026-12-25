@@ -1,9 +1,9 @@
 // The official table of the Berliner Mietspiegel 2026, as baked by scripts/bake_mietspiegel.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { bake, lines, main, readBrochure, readOnePage } from "../../../scripts/bake_mietspiegel.mjs";
 
 const table = JSON.parse(readFileSync(new URL("../data/baked/mietspiegel2026.json", import.meta.url), "utf8"));
@@ -98,7 +98,7 @@ test("the table prints as plain lines for a second reader", () => {
   assert.equal(lines({ rows: [at(81)] })[0], "81;mittel;1919-1949;;from 60;5.90;7.30;9.55;17");
 });
 
-test("the script prints the file that is there, and bakes the same file again from the two texts", () => {
+test("the script prints the file that is there, and bakes the same file again from the two texts", (t) => {
   assert.equal(main(["--print"]).split("\n").length, 190);
   // The brochure's text again from the baked rows, so that no copy of the brochure has to live here.
   const euro = (n) => `${n.toFixed(2).replace(".", ",")} €`;
@@ -110,7 +110,17 @@ test("the script prints the file that is there, and bakes the same file again fr
     const rows = table.rows.filter((r) => r.page === page);
     return rows.map((r, i) => (r.wohnlage === rows[i - 1]?.wohnlage ? "" : `9 Mietspiegeltabelle 2026 – ${word[r.wohnlage]} Wohnlage\n`) + line(r)).join("\n") + `\n${page}\n`;
   }).join("\f");
-  const target = join(mkdtempSync(join(tmpdir(), "rent-")), "out.json");
+  const folder = mkdtempSync(join(tmpdir(), "rent-")), target = join(folder, "out.json");
   assert.match(main(["brochure", "table"], { target, read: (name) => (name === "brochure" ? text : table.rows.map(line).join("\n")), today: table.read }), /189 rows/);
   assert.equal(readFileSync(target, "utf8"), readFileSync(new URL("../data/baked/mietspiegel2026.json", import.meta.url), "utf8"));
+
+  // With pdftotext itself: a stand-in on the path that prints the file it is given.
+  const [tool, brochure, onePage] = ["pdftotext", "brochure.pdf", "table.pdf"].map((name) => join(folder, name)), path = process.env.PATH;
+  writeFileSync(tool, "#!/bin/sh\n[ \"$1\" = -layout ] && [ \"$3\" = - ] && cat \"$2\"\n");
+  chmodSync(tool, 0o755);
+  writeFileSync(brochure, text);
+  writeFileSync(onePage, table.rows.map(line).join("\n"));
+  t.after(() => { process.env.PATH = path; });
+  process.env.PATH = `${folder}${delimiter}${path}`;
+  assert.match(main([brochure, onePage], { target, today: table.read }), /189 rows/);
 });
