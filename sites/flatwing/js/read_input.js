@@ -366,7 +366,8 @@ export function readInput(text) {
     if (d && away === null) out.place.district = d;
     if (away) out.place.elsewhere = away;
     // "700 € kalt, 120 € NK" is a list: each figure stands with the word behind it, not with the next one.
-    const items = lines.flatMap((l) => l.split(/, (?=\d[\d.,]*\s*(?:€|EUR\b|Euro\b))/));
+    // Only where such a line names all three parts of a month: other lines are read as they were.
+    const items = lines.flatMap((l) => (/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz/i.test(l) ? l.split(/, (?=\d)/) : [l]));
     const cost = (...labels) => firstOf(labels, (l) => beside(items, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS));
     const flat = {
       rent: cost("Netto-?\\s?kaltmiete", "Kaltmiete", "Grundmiete", "kalt\\b"),
