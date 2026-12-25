@@ -103,8 +103,9 @@ test("an own question needs the German words and their English meaning, and both
   t.after(() => connect(null));
   const wrote = [];
   connect({ get: () => createState(), update() {}, wrote: (messages) => wrote.push(...messages) });
-  const german = "Wie viel Kaution nehmen Sie?", meaning = "How much is the deposit?";
-  for (const args of [{ question: german }, { question: german, meaning: "  " }, { question: meaning, meaning }, { question: german, meaning: "wie viel  kaution nehmen sie?" }]) {
+  // Changed by the review of pull request 20: an own question about money is refused, so this one asks about the kitchen
+  const german = "Ist eine Einbauküche dabei?", meaning = "Is there a fitted kitchen?";
+  for (const args of [{ question: german }, { question: german, meaning: "  " }, { question: meaning, meaning }, { question: german, meaning: "ist eine  einbauküche dabei?" }]) {
     const out = await run("write_message", { flat: "marzahn", ...args });
     assert.equal(out.ok, false, JSON.stringify(args));
     assert.equal(out.reason, "An own question needs two things: the question in German, and its English meaning in meaning. The two must differ.");

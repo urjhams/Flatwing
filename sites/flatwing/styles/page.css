@@ -194,7 +194,7 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 /* "That is enough" speaks about an address: it steps aside while the box holds a question for the assistant */
 #land:has(>#free-words:not(:empty))>#enough{display:none}
 /* a message to an owner under the assistant's answer */
-.ai-message .lab{display:block}.ai-message .big{margin-top:4px}.ai-message .src:empty{display:none}
+.ai-message .lab{display:block}.ai-message .big{margin-top:4px}.ai-message .src:empty{display:none}.ai-message .means{font-weight:600;color:var(--ink)}.ai-message .fixed{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
 /* review 17 round 2 */
 /* the call as it is sent, under the plain words in the dialog's details */
 .assistant-review details p{font-size:14px;overflow-wrap:anywhere}

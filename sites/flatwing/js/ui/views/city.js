@@ -193,8 +193,11 @@ function night(flat, figure, value) {
   const about = known.length ? `<b>${names.street}.</b> ` : "";
   const why = isKnown(sides, "street") ? "" : line(about + whyUnknown(sides, figure.mapped)) + line("Ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00.");
   return (value.next ? nextDoor(value.next) : "") + walls(flat, sides, names) + why + line(`Traffic only, the average from 22:00 to 6:00.${known.length ? " Calculated by the city." : ""}`) + line(src(figure)) + wallChoice(flat, names)
-    + (known.length ? `<div class="room">${known.map((side) => roomLine(names[side], sides[side].db)).join("")}${ESTIMATE}</div>${HEAR}` : "") + hintRows(flat.city?.hints);
+    + (known.length ? `<div class="room">${known.map((side) => roomLine(names[side], sides[side].db)).join("")}${ESTIMATE}</div>${HEAR}` : "") + hintRows(flat.city?.hints) + unreadHints(flat.city);
 }
+
+/** What could not be read of them: the page asks again when the panel opens the next time. */
+const unreadHints = ({ hints, hintsUnread } = {}) => (hintsUnread ? `<p class="src">${hints?.length ? "Some of the night hints" : "The night hints"} could not be read just now.</p>` : "");
 
 const nextDoor = (metres) => line(`The city calculated no night noise for the walls of the house at this address. These are the walls of the house next door, ${metres} m from the address.`);
 

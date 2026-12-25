@@ -73,10 +73,10 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 - Owner lane: world
 - Consumers: page
-- Shape: `mountWorld(canvas, { flats, onReady }) -> { flyTo(flat), setNight(bool), showLayer(name), setFlat(flat, plan), setFloorSign(flat, { listed, register, colour }), showWall(name), dispose() }`. The places of the layer "night" are `{ noise, walls }`: the points of the noise figure and its `value`, so that each side is drawn as calculated or not. `showWall(name) -> boolean` turns the camera to a wall and lights it while the layer "night" is open: `"street"`, `"yard"`, a compass word, or null to end it; false when no wall looks that way
+- Shape: `mountWorld(canvas, { flats, onReady }) -> { flyTo(flat), setNight(bool), showLayer(name), setFlat(flat, plan), setFloorSign(flat, { listed, register, colour }), showWall(name), dispose() }`. The places of the layer "night" are `{ noise, walls, names }`: the points of the noise figure and its `value`, so that each side is drawn as calculated or not, and what the panel calls the two walls, `{ street, yard, compass }` (`wallNames` in `js/ui/noise.js`; `compass` is true when the names say where the walls look). Without `names` the walls are "Street side" and "Yard side". `showWall(name) -> boolean` turns the camera to a wall and lights it while the layer "night" is open: `"street"`, `"yard"`, a compass word, or null to end it; false when no wall looks that way
 - Invariants: the page works without it (no WebGL: a flat map picture). Reduced motion: the picture changes at once. No frame over 50 ms after loading on a phone
 - Fixture or mock: the prototype's `world.js` stands in until the lane lands
-- Change log: 2026-12-25, `showWall` and `walls` (D-018, D-019)
+- Change log: 2026-12-25, `showWall` and `walls` (D-018, D-019). 2026-12-25, `names` beside `walls`: the 3D names the walls as the panel does (D-019)
 
 ## Changing something
 
