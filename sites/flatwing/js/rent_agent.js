@@ -160,10 +160,10 @@ export function rentMissing(flat) {
 
 const NAMES = { built: "year built", furnished: "answer about the furniture", exceptions: "answer about an exception", area: "size", cold_rent: "cold rent" };
 /** Whether a person said something new, in words. What the city sends is no answer: a year from it is a list of spans. */
-function answered(a, b) {
+function answered(a, b, exception) {
   if (typeof b.built === "number" && a.built !== b.built) return typeof a.built === "number" ? `The year built changed from ${a.built} to ${b.built}.` : `The year built is now known: ${b.built}.`;
   if (b.furnished !== undefined && a.furnished !== b.furnished) return `The flat is ${b.furnished ? "" : "not "}furnished.`;
-  if (b.exceptions && String(a.exceptions) !== String(b.exceptions)) return b.exceptions.length ? `An exception was named. ${EXCEPTIONS.get(b.exceptions[0]).says}` : "The owner names no exception.";
+  if (b.exceptions && String(a.exceptions) !== String(b.exceptions)) return b.exceptions.length ? `An exception was named. ${EXCEPTIONS.get(b.exceptions[0]).says}` : `No exception was named (${exception?.source === "visitor" ? "you said so" : LABELS[exception?.source]}).`;
   for (const key of ["area", "cold_rent"]) if (a[key] && b[key] && a[key] !== b[key]) return `The ${NAMES[key]} changed from ${key === "area" ? `${a[key]} to ${b[key]} m²` : `${n(a[key])} to ${eur(b[key])}`}.`;
   return "";
 }
@@ -176,7 +176,7 @@ const after = ({ position, over_high: over, under_low: under }) => (position ===
 /** What a new answer changed, in one line, or "" when no answer came. `was` and `flat` are the same flat, before and after. */
 export function rentChange(was, flat) {
   if (was === flat) return "";
-  const what = answered(rentInput(was), rentInput(flat));
+  const what = answered(rentInput(was), rentInput(flat), flat.got?.exception);
   if (!what) return "";
   const a = rentOf(was), b = rentOf(flat);
   if (b.kind === "out") return `${what} ${noResult(flat, b)}`;

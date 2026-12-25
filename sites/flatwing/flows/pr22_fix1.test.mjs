@@ -11,6 +11,7 @@ import { nearSays } from "../js/rent_agent.js";
 import { createRentDesk } from "../js/ui/rent_desk.js";
 import { createState } from "../js/ui/store.js";
 import { rentCard, rentPanel } from "../js/ui/views/rent.js";
+import { rentChange } from "../js/rent_agent.js";
 import { findKit, loadKit, unfitKit } from "../tests/conversations/harness.mjs";
 
 const LIMIT = { timeout: 8000 };
@@ -197,4 +198,15 @@ test("no asking rents: the panel, the card and the agent give the true reason, a
   }
   assert.deepEqual(nearSays({ reason: "Asking rents can only be looked up for a district of Berlin." }, "", 72), ["Asking rents can only be looked up for a district of Berlin. The check above does not need it."]);
   assert.deepEqual(nearSays(null, "Kreuzberg", 72), ["GUTHMANN has not answered yet."]);
+});
+
+// ---- 3. who said that there is no exception ----
+// BH-012, BH-058
+test("no exception is worded by who said it, never as the owner's word when it was not", LIMIT, () => {
+  const flat = createState().flats.find((f) => f.id === "kreuzberg");
+  const news = (source) => rentChange(flat, { ...flat, got: { exception: { value: "none", source, by: "x", date: "2026-12-25" } } });
+  for (const [source, who] of [["visitor", "you said so"], ["trial", "trial card, not a real owner"], ["message", "by message, not checked"], ["site", "from the company's own site"], ["card", "by the person who runs this listing"]]) {
+    assert.ok(news(source).startsWith(`No exception was named (${who}). The range `), `${source}: ${news(source)}`);
+    assert.doesNotMatch(news(source), /owner names/);
+  }
 });

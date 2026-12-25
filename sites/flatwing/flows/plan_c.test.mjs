@@ -213,7 +213,7 @@ test("an answer says in one line what it changed, Undo takes it back, and what t
   const known = answered(flat, { built: 1955 });
   assert.match(agent.rentChange(known, answered(flat, { built: 1960 })), /^The year built changed from 1955 to 1960\. The range stays 354 to 555 € a month;/);
   assert.match(agent.rentChange(known, answered(known, { furnished: "yes" })), /^The flat is furnished\. The range stays/);
-  assert.match(agent.rentChange(known, answered(known, { exception: "none" })), /^The owner names no exception\./);
+  assert.match(agent.rentChange(known, answered(known, { exception: "none" })), /^No exception was named \(by message, not checked\)\./);
   assert.match(agent.rentChange(known, answered(known, { exception: "first_use" })), /^An exception was named\. The rule does not apply to a flat that was first used/);
   assert.match(agent.rentChange(known, { ...known, rent: 500 }), /^The cold rent changed from 700 to 500 €\..*the asked rent is inside it\.$/);
   assert.match(agent.rentChange(known, answered(flat, { built: 2025 })), /^The year built changed from 1955 to 2025\. The table is not for this flat/);
