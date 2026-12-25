@@ -477,3 +477,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: review of pull request 19
+
+## BH-073 The rent questions of a card
+
+- Given: an owner makes or changes a card, or tries it on a sample flat
+- When: she answers the optional block for the rent check: year built, furnished, an exception to the rent cap
+- Then: only the fixed codes or a year from 1850 to this year are taken, a card with only these is valid, and check_unit and the card page give them back
+- Observable: only the fixed codes or a year from 1850 to this year are taken, a card with only these is valid, and check_unit and the card page give them back
+- Hero: no
+- Status: planned
+- Source: plan part C

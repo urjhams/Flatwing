@@ -1,6 +1,6 @@
 // The page of one card, /c/<code>#<listing number>. The function in functions/c sends the frame. This script takes the
 // number from after the # (or asks for it), sends it in the body of the question, and shows the card.
-import { ENGLISH, QUESTIONS } from './questions.js';
+import { ENGLISH, QUESTIONS, RENT_QUESTIONS, saidOf } from './questions.js';
 import { both, cardLink, esc, lines, shareHtml, toClipboard, wireCopy } from './share.js';
 
 const LISTING = /^[A-Za-z0-9-]{4,20}$/; // as the function checks it
@@ -22,11 +22,16 @@ const at = (time, locale, word) => {
 };
 
 export function cardHtml({ ref, answers, trial, as_of, expires }, code, origin) {
-  const rows = Object.keys(QUESTIONS).filter((key) => Object.hasOwn(QUESTIONS[key][1], answers[key])).map((key) => `
-    <div class="q">
-      <dt lang="en">${ENGLISH[key][0]}<span class="en" lang="de">${QUESTIONS[key][0]}</span></dt>
-      <dd lang="en">${ENGLISH[key][1][answers[key]]}<span class="en" lang="de">${QUESTIONS[key][1][answers[key]]}</span></dd>
-    </div>`).join('');
+  const rows = Object.entries({ ...QUESTIONS, ...RENT_QUESTIONS }).map(([key, [label]]) => {
+    const said = saidOf(key, answers[key]);
+    if (!said) return '';
+    const [german, english] = said;
+    return `
+    <div class="q${key === 'exception' ? ' long' : ''}">
+      <dt lang="en">${ENGLISH[key][0]}<span class="en" lang="de">${label}</span></dt>
+      <dd lang="en">${english}${key === 'built' ? '' : `<span class="en" lang="de">${german}</span>`}</dd>
+    </div>`;
+  }).join('');
   return `
     <h1><span lang="en">Listing</span> ${esc(ref)}</h1>
     <p class="kind"><span lang="en">${trial ? 'trial card, not a real owner' : 'by message, not checked'}</span>

@@ -18,6 +18,44 @@ export const ENGLISH = {
   heat: ['Heating works', YES_NO],
 };
 
+// For the rent check, all optional: what only the owner can say about the rent. The keys and codes are the ones the
+// Flatwing page takes from a card (docs/agent/CONTRACTS.md). The year built is a number, so it has no codes.
+export const RENT_HEADING = ['Für die Mietprüfung (freiwillig)', 'For the rent check (optional)'];
+// The exceptions of § 556g Abs. 1a BGB first, then the flats that the cap does not cover: { code: [German, English] }.
+const EXCEPTIONS = {
+  none: ['Keine', 'None'],
+  first_use: ['Erste Nutzung nach dem 1. Oktober 2014', 'First used after 1 October 2014'],
+  full_modernisation: ['Erste Vermietung nach umfassender Modernisierung', 'First letting after a comprehensive modernisation'],
+  previous_rent: ['Die Vormiete war schon höher', 'The tenant before already paid more'],
+  modernised: ['Modernisiert in den letzten drei Jahren', 'Modernised in the last three years'],
+  temporary: ['Nur zum vorübergehenden Gebrauch vermietet', 'Let only for temporary use'],
+  landlords_home: ['Teil der Wohnung, in der die Vermieterin selbst wohnt', "Part of the landlord's own home"],
+  welfare: ['Für Menschen in dringender Wohnungsnot vermietet', 'Let for people in urgent need of housing'],
+  dormitory: ['Zimmer in einem Studenten- oder Jugendwohnheim', 'A room in a student or youth residence'],
+};
+const inLanguage = (i) => Object.fromEntries(Object.entries(EXCEPTIONS).map(([code, words]) => [code, words[i]]));
+export const RENT_QUESTIONS = {
+  built: ['Baujahr'],
+  furnished: ['Möbliert', yesNo],
+  exception: ['Ausnahme von der Mietpreisbremse', inLanguage(0)],
+};
+Object.assign(ENGLISH, {
+  built: ['Year built'],
+  furnished: ['Furnished', YES_NO],
+  exception: ['An exception to the rent cap', inLanguage(1)],
+});
+
+export const FIRST_YEAR = 1850;
+/** A year a house can have been built in: a whole number from 1850 to this year. */
+export const isBuiltYear = (n) => Number.isInteger(n) && n >= FIRST_YEAR && n <= new Date().getFullYear();
+
+/** One answer of a card in words, [German, English], or null when it is none of the fixed ones. */
+export function saidOf(key, value) {
+  if (key === 'built') return isBuiltYear(value) ? [value, value] : null;
+  const codes = Object.hasOwn(ENGLISH, key) ? (QUESTIONS[key] ?? RENT_QUESTIONS[key])[1] : {};
+  return typeof value === 'string' && Object.hasOwn(codes, value) ? [codes[value], ENGLISH[key][1][value]] : null;
+}
+
 // Change this whenever the consent text changes.
 export const CONSENT_VERSION = '2026-12-23';
 

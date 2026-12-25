@@ -1,6 +1,6 @@
 // The answer cards: GET /api/cards?code=&ref= (the shared read), POST /api/cards, PUT and DELETE /api/cards/:code with X-Edit-Key.
 // Of the caller only the address is used, to limit making and reading: kept as a hash with a salt of the day, never in clear.
-import { CONSENT_VERSION, QUESTIONS, TRIAL_CONSENT_VERSION, TRIAL_FLATS, isTrial } from '../../../public/questions.js';
+import { CONSENT_VERSION, FIRST_YEAR, TRIAL_CONSENT_VERSION, TRIAL_FLATS, isTrial, saidOf } from '../../../public/questions.js';
 import { LISTING, MAX_BODY, hex, isJson, overLimit, reply, sha256 } from '../../../shared/cards.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -35,12 +35,12 @@ async function readBody(request, fields) {
   return body;
 }
 
-// At least one answer, and only fixed questions with their fixed codes.
-function validAnswers(answers) {
-  if (!answers || typeof answers !== 'object') return false;
-  const entries = Object.entries(answers);
-  return entries.length > 0 && entries.every(([key, code]) =>
-    Object.hasOwn(QUESTIONS, key) && typeof code === 'string' && Object.hasOwn(QUESTIONS[key][1], code));
+// At least one answer, and only fixed questions with their fixed codes, or a year built. Says what is wrong, or null.
+function refusal(answers) {
+  const entries = answers && typeof answers === 'object' ? Object.entries(answers) : [];
+  const wrong = entries.find(([key, value]) => !saidOf(key, value));
+  if (wrong?.[0] === 'built') return `Please give the year built as a year from ${FIRST_YEAR} to ${new Date().getFullYear()}, in four digits.`;
+  return wrong || !entries.length ? 'Please choose from the given answers.' : null;
 }
 
 async function create(request, db) {
@@ -51,7 +51,8 @@ async function create(request, db) {
   // Which consent text was agreed to says which kind of card it is. A trial can never answer for a real listing.
   const trial = isTrial(body.consent_version);
   if (trial && !Object.hasOwn(TRIAL_FLATS, listing)) return fail('A trial card is only for the sample flats WS-101, WS-102 and WS-103.');
-  if (!validAnswers(answers)) return fail('Please choose from the given answers.');
+  const wrong = refusal(answers);
+  if (wrong) return fail(wrong);
 
   const key = hex(crypto.getRandomValues(new Uint8Array(16)));
   const keyHash = await sha256(key);
@@ -86,7 +87,8 @@ async function changeOrDelete(request, db, code) {
   }
   const body = await readBody(request, ['answers']);
   if (body.error) return fail(body.error);
-  if (!validAnswers(body.answers)) return fail('Please choose from the given answers.');
+  const wrong = refusal(body.answers);
+  if (wrong) return fail(wrong);
   // The kind stays: with the other kind's consent text a trial would become a real card.
   const stored = await db.prepare(`SELECT consent_version FROM cards WHERE ${mine}`).bind(code, keyHash, time).first('consent_version');
   if (stored === null) return noCard();

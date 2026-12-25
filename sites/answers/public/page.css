@@ -38,6 +38,16 @@ a.big{text-align:center;text-decoration:none}
 .said .en{font-weight:400}
 summary{padding:12px 0;font-weight:600;cursor:pointer}
 summary .en{font-weight:400}
+/* The rent questions: the year as a number, and a list of long answers under each other. */
+.rent{margin-top:18px;font-size:20px}
+.rent .en{font-weight:400;letter-spacing:0}
+.year .hint{margin-top:4px}
+.year:has(input:invalid) .hint{color:#b3261e;font-weight:600}
+.year input:invalid{box-shadow:inset 0 0 0 2px #b3261e}
+.q.long{flex-direction:column;align-items:stretch}
+.long .sw{flex-direction:column;gap:2px}
+.long .sw button{padding:6px 13px;text-align:left;line-height:1.25}
+.said .long dd{text-align:left}
 .agents{margin-top:16px}
 .agents h2{font-size:20px}
 .agents pre{margin:0;padding:11px 15px;border-radius:17px;background:rgba(112,116,130,.14);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
