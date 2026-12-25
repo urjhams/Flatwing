@@ -2,7 +2,7 @@
 // The register and the trips below are stand-ins written by hand: no network.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findAddress } from "../js/berlin.js";
+import { commute, findAddress } from "../js/berlin.js";
 import { addText, createState, found } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5000 };
@@ -48,4 +48,49 @@ test("a district that is neither the locality nor the borough still asks, and a 
 test("a borough that holds two houses of one street name asks between those two only", LIMIT, async () => {
   const state = await typed("Berliner Straße 10, Reinickendorf");
   assert.deepEqual(state.choices.matches.map((m) => m.district), ["Tegel", "Hermsdorf"]);
+});
+
+// A trip with two rides, written by hand. Home is at 52.5 north, 13.4 east.
+const DOOR = [13.4, 52.5];
+const at = (minute) => `2027-01-12T08:${minute}:00+01:00`;
+const stop = (name, latitude, plannedArrival, plannedDeparture) => ({ stop: { name, location: { latitude, longitude: 13.4 } }, plannedArrival, plannedDeparture });
+const rides = () => [
+  { line: { name: "U8", product: "subway" }, plannedDeparture: at(36), plannedArrival: at(39), stopovers: [stop("First", 52.501, at(34), at(36)), stop("Middle", 52.505, at(37), at(38)), stop("Change", 52.51, at(39), at(40))] },
+  { line: { name: "M4", product: "tram" }, plannedDeparture: at(41), plannedArrival: at(45), stopovers: [stop("Change", 52.51, at(40), at(41)), stop("Between", 52.515, at(42), at(43)), stop("Last", 52.52, at(45), at(46))] },
+];
+const trip = async (legs) => {
+  let timer;
+  const late = new Promise((_, no) => (timer = setTimeout(() => no(new Error("still waiting after 3 s")), 3000)));
+  return Promise.race([commute(DOOR, "900100003", at(30), async () => ({ journeys: [{ legs }] })), late]).finally(() => clearTimeout(timer));
+};
+const without = { place: (s) => (s.stop = { name: s.stop.name }), time: (s) => (s.plannedArrival = s.plannedDeparture = null) };
+
+// BH-005
+test("there is no trip to draw when the first or the last stop of any ride lacks a place or a time", LIMIT, async () => {
+  for (const [what, spoil] of Object.entries(without)) {
+    for (const [ride, end] of [[0, 0], [0, 2], [1, 0], [1, 2]]) {
+      const legs = rides();
+      spoil(legs[ride].stopovers[end]);
+      const f = await trip(legs);
+      assert.ok(f.value, "the minutes stay");
+      assert.equal(f.places, undefined, `ride ${ride}, stop ${end}, no ${what}`);
+    }
+  }
+});
+
+// BH-005
+test("a stop on the way without a place or a time is left out and the trip stays", LIMIT, async () => {
+  for (const spoil of Object.values(without)) {
+    const legs = rides();
+    spoil(legs[0].stopovers[1]);
+    const f = await trip(legs);
+    assert.deepEqual(f.places.legs.map(([, , stops]) => stops.map(([name]) => name)), [["First", "Change"], ["Change", "Between", "Last"]]);
+    assert.ok(f.places.legs.flatMap(([, , stops]) => stops).every((s) => s.every((v) => v === s[0] || Number.isFinite(v))));
+  }
+});
+
+// BH-005
+test("a ride is timed by when its first stop is left and when every later stop is reached", LIMIT, async () => {
+  const f = await trip(rides());
+  assert.deepEqual(f.places.legs.map(([, , stops]) => stops.map(([, minute]) => minute)), [[0, 1, 3], [5, 6, 9]]);
 });

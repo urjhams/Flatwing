@@ -397,19 +397,20 @@ const stopName = (name) => name.replace(/\s*\(Berlin\)/g, "").replace(/^(?:S\+U|
 
 /**
  * The rides of a trip with their stops: { legs: [[line, colour, [[stop, minute, east, north]]]] }, the minute counted
- * from the departure from home. Walks are left out. Nothing without a ride, or when a ride's stops are not all given:
- * the picture would end at the wrong stop.
+ * from the departure from home. Walks are left out. A stop on the way without a place or a time is left out. Nothing
+ * without a ride, or when a ride's first or last stop is not given: the picture would end at the wrong stop.
  */
 function ridden(lonLat, legs) {
   const home = toMetres(lonLat[1], lonLat[0]), start = Date.parse(legs[0].plannedDeparture);
   const rides = legs.filter((leg) => leg.line && !leg.walking).map(({ line, stopovers = [] }) => [line.name, line.color?.bg ?? LINE_COLOURS[line.product] ?? "#0a5fd0",
-    stopovers.flatMap(({ stop, plannedArrival, plannedDeparture }, i) => {
+    stopovers.map(({ stop, plannedArrival, plannedDeparture }, i) => {
       // Where the ride begins the stop is left, everywhere else it is reached.
       const time = Date.parse((i ? plannedArrival ?? plannedDeparture : plannedDeparture ?? plannedArrival) ?? "");
       const { latitude, longitude } = stop?.location ?? {};
-      return time && latitude && longitude ? [[stopName(stop.name), Math.round((time - start) / 60000), ...offset(home, toMetres(latitude, longitude))]] : [];
+      return time && latitude && longitude ? [stopName(stop.name), Math.round((time - start) / 60000), ...offset(home, toMetres(latitude, longitude))] : null;
     })]);
-  return rides.length && rides.every(([, , stops]) => stops.length > 1) ? { legs: rides } : undefined;
+  const whole = rides.every(([, , stops]) => stops.length > 1 && stops[0] && stops.at(-1));
+  return rides.length && whole ? { legs: rides.map(([name, colour, stops]) => [name, colour, stops.filter(Boolean)]) } : undefined;
 }
 
 async function fastest(lonLat, toStop, when, get, note) {
