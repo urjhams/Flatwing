@@ -56,10 +56,13 @@ const web = (url) => typeof url === "string" && /^https?:\/\//i.test(url) && URL
 const day = (date) => (isDate(date) ? date.slice(0, 10) : null);
 const items = (list) => (Array.isArray(list) ? list.filter((one) => one !== null && typeof one === "object") : []);
 const unknownTo = (reply) => (reply?.known === false ? { known: false, companies: (Array.isArray(reply.companies) ? reply.companies : []).filter(isText) } : null);
+/** peer.js left part of the answer out: the panel and the assistant say so. */
+const cutOff = ({ shortened } = {}) => (shortened === true ? { shortened } : {});
 
 const contact = async ({ company, value }) => {
   const reply = await read(desk, "check_contact", { company, value });
   return unknownTo(reply) ?? {
+    ...cutOff(reply),
     ...shaped({ answer: reply?.answer, sentence: reply?.sentence }, DESK_WORDS.includes(reply?.answer) && isText(reply.sentence)),
     host: isText(reply.host) ? reply.host : null,
     sources: items(reply.sources).filter(({ url }) => web(url)).map(({ url, date }) => ({ url, date: day(date) })),
@@ -71,6 +74,7 @@ const ABOUT = { commission: "commission", money_before_viewing: "money before a 
 const facts = async ({ company }) => {
   const reply = await read(desk, "get_landlord_facts", { company });
   return unknownTo(reply) ?? {
+    ...cutOff(reply),
     ...shaped({ name: reply?.name }, reply?.known === true && isText(reply.name)),
     statements: Object.entries(ABOUT).flatMap(([key, about]) => items(reply[key]).filter(({ words, source }) => isText(words) && web(source)).map(({ words, source, date }) => ({ about, words, source, date: day(date) }))),
     flat_search: web(reply.flat_search?.url) ? { url: reply.flat_search.url, date: day(reply.flat_search.date) } : null,

@@ -18,11 +18,11 @@ function cleanText(text) {
 }
 
 /**
- * A reply as the page may use it: texts of 600 characters, lists of 50, 6 levels, 8,000 characters as JSON. What goes
- * past a limit is left out.
+ * A reply as the page may use it: texts of 600 characters, lists of 50, 6 levels, `all` (8,000) characters as JSON. What
+ * goes past a limit is left out.
  */
-export function clean(reply) {
-  let left = MOST.all;
+export function clean(reply, all = MOST.all) {
+  let left = all;
   /** The value, or undefined when there is no room for it any more. */
   const walk = (value, level) => {
     let kept = null; // what is neither text, a number, yes or no, a list nor a plain object
@@ -54,6 +54,49 @@ export function clean(reply) {
     return kept;
   };
   return walk(reply, 1) ?? null;
+}
+
+// What the page shows of each read, or gives the model (js/ui/partners.js, js/ladder.js, cardSaid in js/ui/store.js).
+// 1 is a text, a number or yes or no. { list, room } is a list and its share of the 8,000 characters. What a field is read
+// by or comes from stands first, so that the cut takes it last.
+const list = (of, room = MOST.all) => ({ list: of, room });
+const SOURCE = { url: 1, date: 1 };
+const QUOTES = list({ source: 1, date: 1, words: 1 }, 1_400);
+const USED = {
+  check_unit: {
+    ref: 1, known: 1, other_listing: 1, by: 1, as_of: 1, trial: 1, answers: { side: 1, cats: 1, offer: 1, heat: 1 },
+    units: list({ ref: 1, known: 1, as_of: 1, bedroom: 1, floor: 1, pets: 1, viewings: 1 }, 6_000),
+  },
+  get_requirements: {
+    ok: 1, applies: 1, checked: 1, deadline: { text: 1 }, why_not: 1,
+    sources: list({ url: 1, title: 1 }, 2_800), documents: list({ en: 1, de: 1 }, 2_500),
+  },
+  check_contact: { known: 1, answer: 1, sentence: 1, host: 1, companies: list(1, 600), sources: list(SOURCE, 2_500), contact_pages: list({ url: 1 }, 2_000) },
+  get_landlord_facts: {
+    known: 1, name: 1, companies: list(1, 600), flat_search: SOURCE, contact: { page: 1 },
+    commission: QUOTES, money_before_viewing: QUOTES, warnings: QUOTES, applying: QUOTES,
+  },
+};
+
+/**
+ * The fields of a reply that the page uses, cut to the limits: a field it never uses takes no room. `shortened` is true
+ * where something of a used field was left out. A reply that is no object has none of the fields.
+ */
+function used(reply, fields) {
+  let shortened = false;
+  /** The value in the form of `shape`. A value of another form is null. The shape bounds the depth. */
+  const pick = (value, shape) => {
+    if (typeof value === "string") shortened ||= value.length > MOST.text;
+    if (value === null || typeof value !== "object") return value;
+    if (shape === 1 || Array.isArray(value) !== Boolean(shape.list)) return null;
+    if (!shape.list) return Object.fromEntries(Object.entries(shape).filter(([key]) => Object.hasOwn(value, key)).map(([key, of]) => [key, pick(value[key], of)]));
+    shortened ||= value.length > MOST.list;
+    const kept = clean(value.slice(0, MOST.list).map((one) => pick(one, shape.list)), Infinity);
+    for (; size(kept) > shape.room; kept.pop()) shortened = true; // whole entries only
+    return kept;
+  };
+  const kept = clean(typeof reply === "object" && reply !== null && !Array.isArray(reply) ? pick(reply, fields) : {});
+  return shortened ? { ...kept, shortened } : kept;
 }
 
 /** The manifest's text, up to the limit. A longer one is not read to its end. */
@@ -117,7 +160,7 @@ export async function askPeer(line, read, args) {
     const catalog = await client.request("catalog");
     if (!Array.isArray(catalog) || !fits(catalog.find((one) => one?.name === read), args)) throw notShared(line);
     abort.signal.throwIfAborted();
-    return clean(await client.request("execute", { name: read, args, requestId: crypto.randomUUID(), slyData: {} }));
+    return used(await client.request("execute", { name: read, args, requestId: crypto.randomUUID(), slyData: {} }), USED[read]);
   };
   try {
     return await Promise.race([work(), late]);
