@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
 import { Answers, AssistantMount } from "../js/ui/assistant.js";
-import { addText, checkFlat, createState, found, routeOf } from "../js/ui/store.js";
+import { addText, checkFlat, createState, found, hardSign, partnerSaid, ranking, routeOf, setWeight } from "../js/ui/store.js";
+import { listView } from "../js/ui/views/list.js";
 
 const LIMIT = { timeout: 5_000 };
 const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
@@ -298,4 +299,28 @@ test("a line with an amount and a demand to pay or to send an ID is read by the 
     assert.equal(check.level, "hard", line);
     assert.ok(check.signs.some((s) => s.check === sign), line);
   }
+});
+
+// ---- 6. two pins ----
+const DAY = "2026-12-22";
+
+// BH-009
+test("get_comparison still names the company of a flat that has its answer", LIMIT, async (t) => {
+  const answered = partnerSaid(createState(), "pets", [{ flat: "kreuzberg", value: "yes", source: "site", by: "Lindenhof Homes", label: "from their site", date: DAY }], []);
+  pageIn(t, answered);
+  assert.equal(answered.flats.find((f) => f.id === "kreuzberg").got?.pets?.by, "Lindenhof Homes", "premise: the answer is there");
+  const row = (await run("get_comparison")).ranking.find((r) => r.id === "kreuzberg");
+  assert.deepEqual([row.company, row.ask], ["Lindenhof Homes", "its company can be asked after you agree"]);
+});
+
+// D-017
+test("when every flat has a red warning and is ruled out, the list says that no flat is left", LIMIT, () => {
+  const pay = "Bitte vor der Besichtigung die Kaution überweisen.";
+  let state = setWeight(createState(), "quiet", 1);
+  state = { ...state, at: "list", flats: state.flats.map((f) => ({ ...f, text: pay, facts: { ...f.facts, genuine: { value: false } } })) };
+  assert.ok(state.flats.every(hardSign), "premise: red");
+  assert.ok(ranking(state).every((r) => r.out), "premise: ruled out");
+  const html = listView(state);
+  assert.match(html, /No flat is left/);
+  assert.doesNotMatch(html, /Every flat left here has a red warning/);
 });
