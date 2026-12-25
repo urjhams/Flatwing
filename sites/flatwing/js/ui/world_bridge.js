@@ -2,7 +2,7 @@
 // after the page stands, and the page works without it: no WebGL or a failed load leaves everything as it is.
 import { SAMPLE_STOPS } from "../../data/baked/sample_stops.js";
 import { PLACES } from "./sample_places.js";
-import { checkFlat, fieldsOf, listed } from "./store.js";
+import { checkFlat, fieldsOf, floorOf, listed } from "./store.js";
 
 // What a month is made of, for the samples: the rent, service charges by Berlin's average, the rest is heating.
 export function costOf({ rent, size, facts }) {
@@ -16,11 +16,11 @@ export function costOf({ rent, size, facts }) {
 const partsOf = (flat) => (!flat.sample && flat.text && fieldsOf(flat).warm !== undefined ? [] : costOf(flat));
 // An added flat's places come with the city's figures (js/berlin.js), in the shape of a sample's (world/shows.js).
 const foundBy = ({ noise, shops, kitas, school, parks, commute } = {}) =>
-  ({ noise: noise?.places, shops: shops?.places, kitas: kitas?.places, school: school?.places, parks: parks?.places, trip: commute?.places, stops: commute?.places?.stops?.places });
+  ({ noise: noise?.places, walls: noise?.value, shops: shops?.places, kitas: kitas?.places, school: school?.places, parks: parks?.places, trip: commute?.places, stops: commute?.places?.stops?.places });
 // numbered: the panels number their rows, and each pin carries its row's number (world/shows.js).
 const placesOf = (flat) => ({ ...(flat.sample ? { ...PLACES[flat.id], stops: SAMPLE_STOPS.stops[flat.id]?.places } : foundBy(flat.city)), cost: partsOf(flat), numbered: true });
 // What of them each tile draws: the picture is redrawn, and the camera moves, only when this changes.
-const DRAWN = { night: ["noise"], food: ["shops"], kids: ["kitas", "school"], green: ["parks"], work: ["trip", "stops"], safety: ["area"], money: ["cost"] };
+const DRAWN = { night: ["noise", "walls"], food: ["shops"], kids: ["kitas", "school"], green: ["parks"], work: ["trip", "stops"], safety: ["area"], money: ["cost"] };
 
 /** ms from the ask for a flight until the house of an added flat must be in the picture. Else the flat map shows until the landing. */
 export const PATIENCE = 6000;
@@ -43,7 +43,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
 
   /** The house of an added flat for the world, with the flat on the floor the listing gives or that was typed with the address. */
   function houseOf(flat) {
-    const { ground } = flat.city.house.value, floor = (flat.text ? fieldsOf(flat) : flat.fix)?.floor ?? null, kept = houses.get(flat.id);
+    const { ground } = flat.city.house.value, floor = floorOf(flat), kept = houses.get(flat.id);
     if (kept?.ground !== ground) houses.set(flat.id, { ground, floor, house: shapes.houseFrom({ ...ground, id: flat.id, floor, later: true }) });
     else if (kept.floor !== floor) houses.set(flat.id, { ground, floor, house: shapes.onFloor(kept.house, floor) });
     return houses.get(flat.id).house;
@@ -183,6 +183,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     look(name) { world?.look(name); },
     /** The wall that is heard: "yard", "street" or null. Its noise bars beat and the camera turns to it. */
     hear(side) { world?.hear?.(side); },
+    /** Turns the picture to one wall of the open flat while its night panel is open: "street", "yard", a compass word, or null to end it. True when the house has that wall. */
+    showWall(name) { return world?.showWall?.(name) ?? false; },
     /** Night to day and back. True when it is night now: the page keeps no night of its own. */
     toggleNight() { night = !night; world?.setNight(night); return night; },
     tap() { world?.faster(); },

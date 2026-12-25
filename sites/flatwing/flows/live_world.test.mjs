@@ -172,7 +172,8 @@ test("the panel says in one plain sentence why there is no 3D, and else where it
   }
   assert.equal(new Set(Object.values(NO_3D)).size, 8, "each reason has its own words");
   for (const why of ["soon", "address"]) assert.ok(!note(why).includes(NO_3D[why]), "the tiles say that the page is looking");
-  assert.match(note(null), /The houses in the 3D: Berlin city register of buildings \(ALKIS\), read 24 Dec 2026\. Each floor is drawn 3 m high\./);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is as high as 3.2 m plus 2.8 m for each floor
+  assert.match(note(null), /The houses in the 3D: Berlin city register of buildings \(ALKIS\), read 24 Dec 2026\. A house is drawn 3\.2 m high plus 2\.8 m a floor\./);
   assert.doesNotMatch(note(null, open(createState(), "kreuzberg")), /The houses in the 3D/, "a sample has another source");
 });
 

@@ -1,5 +1,6 @@
 // Fix round 2 of the product page: the sound cards, the shops, the plan's credit and place, the tiles' source lines.
 import assert from "node:assert/strict";
+import { bySide } from "../tests/noise_sun.mjs";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createStep, withPlan } from "../js/ui/plan.js";
@@ -25,12 +26,13 @@ test("each wall card of the night noise has a button that offers to play its own
 });
 
 // BH-003, BH-022
-test("an added address says quiet and loud on its sound buttons, not yard and street", () => {
+// changed by the plan of 2026-12-25, parts N and S (D-019): the two walls are street and yard, not the loudest and the quietest point
+test("an added address says yard and street on its sound buttons, not quiet and loud", () => {
   const s = state("night");
-  Object.assign(s.flats[0], { id: "added", sample: false, city: { noise: { value: { quiet: 41, loud: 55 }, source: "Noise map", date: "2022" } } });
+  Object.assign(s.flats[0], { id: "added", sample: false, city: { noise: { value: bySide(41, 55), source: "Noise map", date: "2022" } } });
   s.at = "added";
-  assert.match(panelOf(s), /data-id="yard" data-db="41"[^>]*aria-label="Listen to the quiet side, 41 dB"/);
-  assert.match(panelOf(s), /data-id="street" data-db="55"[^>]*aria-label="Listen to the loud side, 55 dB"/);
+  assert.match(panelOf(s), /data-id="yard" data-db="41"[^>]*aria-label="Listen to the yard side, 41 dB"/);
+  assert.match(panelOf(s), /data-id="street" data-db="55"[^>]*aria-label="Listen to the street side, 55 dB"/);
 });
 
 // BH-005

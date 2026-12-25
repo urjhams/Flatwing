@@ -4,13 +4,14 @@
 // The page, the register and the 3D are stand-ins: no browser and no network.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { bySide } from "../tests/noise_sun.mjs";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { page as link } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { sunHours, sunOf } from "../js/sun.js";
 import { catchUp, takePlan, turnPlan } from "../js/ui/plan.js";
-import { addText, createState, found, learned, openPanel, ranking, setWeight, siteSaid, undo } from "../js/ui/store.js";
+import { addText, createState, found, learned, openPanel, ranking, setFloor, setWeight, siteSaid, undo } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { createBridge } from "../js/ui/world_bridge.js";
 import { buildingsAt, ringFigure } from "../js/world/near.js";
@@ -140,15 +141,17 @@ const source = { source: "Sample register", date: "2026-12-24" };
 const houseWith = (around) => ({ value: { floors: 5, outline: [OWN], around, ground: { centre: AT, outline: OWN, floors: 5, street: [0, -1], around } }, ...source });
 const SUNNY = { house: houseWith([]), ring: { value: [], ...source } };
 const DARK = { house: houseWith([{ outline: box(0, -20, 200, 10), floors: 20 }]), ring: { value: [], ...source } };
-const NOISE = { value: { quiet: 40, loud: 55 }, ...source };
+const NOISE = { value: bySide(40, 55), ...source };
 const add = (state, city, asking = false) => { const next = addText(state, "Turmstraße 21, 10559 Berlin"), { id } = next.flats.at(-1); return learned(found(next, id, [MATCH]), id, city, asking); };
+const floored = (state, id = "added-1") => setFloor(state, id, 2);
 const ONLY_SUN = { quiet: 0, sun: 1, commute: 0, cost: 0, bike: 0, late: 0 };
 const flatOf = (state, id = "added-1") => state.flats.find((f) => f.id === id);
 const sideOf = (flat) => flat.open.filter((q) => q.id === "side").map((q) => q.options.map((o) => o.sets));
 
 test("with Sun in the room on, an added address with much sun stands above one with little", () => {
+  // changed by the plan of 2026-12-25, parts N and S (D-021): the sun counts once the floor is known
   for (const noise of [{}, { noise: NOISE }]) {
-    const state = { ...add(add(createState(), { ...DARK, ...noise }), { ...SUNNY, ...noise }), wants: ONLY_SUN };
+    const state = { ...floored(floored(add(add(createState(), { ...DARK, ...noise }), { ...SUNNY, ...noise })), "added-2"), wants: ONLY_SUN };
     const order = ranking(state).map((r) => r.id);
     assert.ok(order.indexOf("added-2") < order.indexOf("added-1"), order.join());
     const [dark, sunny] = ["added-1", "added-2"].map((id) => ranking(state).find((r) => r.id === id));
@@ -157,13 +160,14 @@ test("with Sun in the room on, an added address with much sun stands above one w
 });
 
 test("the bedroom's side settles the noise and the sun together, as on a sample, whichever of them comes first", () => {
-  const { street, yard } = sunOf({ city: SUNNY }).value;
+  // changed by the plan of 2026-12-25, parts N and S (D-021): the sun counts once the floor is known
+  const { street, yard } = sunOf({ city: SUNNY }, 2).value;
   const both = [[{ night_db: 40, sun_h: yard }, { night_db: 55, sun_h: street }]];
-  assert.deepEqual(sideOf(flatOf(add(createState(), { ...SUNNY, noise: NOISE }))), both);
-  const quiet = add(createState(), { noise: NOISE }, true);
+  assert.deepEqual(sideOf(flatOf(floored(add(createState(), { ...SUNNY, noise: NOISE })))), both);
+  const quiet = floored(add(createState(), { noise: NOISE }, true));
   assert.deepEqual(sideOf(flatOf(quiet)), [[{ night_db: 40 }, { night_db: 55 }]]);
   assert.deepEqual(sideOf(flatOf(learned(quiet, "added-1", SUNNY, false))), both, "one question, with both");
-  assert.deepEqual(sideOf(flatOf(learned(add(createState(), SUNNY, true), "added-1", { noise: NOISE }, false))), both);
+  assert.deepEqual(sideOf(flatOf(learned(floored(add(createState(), SUNNY, true)), "added-1", { noise: NOISE }, false))), both);
 
   const told = siteSaid(quiet, "added-1", "side", { answer: { value: "street", source: "site", by: "Sample Homes", date: "2026-12-24" } });
   assert.equal(flatOf(told).facts.night_db.value, 55, "premise");
@@ -174,8 +178,9 @@ test("the bedroom's side settles the noise and the sun together, as on a sample,
 test("a plan that answered the bedroom before the sun was there counts for the sun too, and turns with the street", () => {
   const plan = structuredClone(KREUZBERG_FLAT), room = plan.rooms.find((r) => r.sides?.includes("top"));
   for (const r of plan.rooms) r.name = null;
-  const { street, yard } = sunOf({ city: SUNNY }).value;
-  let state = takePlan(add(createState(), { noise: NOISE }, true), "added-1", { ...plan, street: "top", sleep: room.id });
+  // changed by the plan of 2026-12-25, parts N and S (D-021): the sun counts once the floor is known
+  const { street, yard } = sunOf({ city: SUNNY }, 2).value;
+  let state = takePlan(floored(add(createState(), { noise: NOISE }, true)), "added-1", { ...plan, street: "top", sleep: room.id });
   state = turnPlan({ ...state, plans: { "added-1": { ...state.plans["added-1"], sleep: room.id } } }, "added-1", "top");
   assert.equal(flatOf(state).got.side.value, "street", "premise");
   state = learned(state, "added-1", SUNNY, false);
@@ -190,10 +195,11 @@ test("a plan that answered the bedroom before the sun was there counts for the s
 test("a plan read before the city answered counts when only the sun has a figure", () => {
   const plan = structuredClone(KREUZBERG_FLAT), room = plan.rooms.find((r) => r.sides?.includes("top"));
   for (const r of plan.rooms) r.name = null;
-  let state = turnPlan(takePlan(add(createState(), {}, true), "added-1", { ...plan, sleep: room.id }), "added-1", "top");
+  let state = turnPlan(takePlan(floored(add(createState(), {}, true)), "added-1", { ...plan, sleep: room.id }), "added-1", "top");
   state = { ...state, plans: { "added-1": { ...state.plans["added-1"], sleep: room.id } } };
   state = catchUp(learned(state, "added-1", SUNNY, false));
-  assert.equal(flatOf(state).facts.sun_h.value, sunOf({ city: SUNNY }).value.street);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): the sun counts once the floor is known
+  assert.equal(flatOf(state).facts.sun_h.value, sunOf({ city: SUNNY }, 2).value.street);
   assert.equal(flatOf(state).facts.night_db, undefined);
 });
 

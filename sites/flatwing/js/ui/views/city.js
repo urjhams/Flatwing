@@ -3,9 +3,12 @@
 // stand next to the figure in the panel the tile opens.
 import { AREAS, BERLIN, BERLIN_MORE, SOURCES } from "../../flats.js";
 import { sunOf } from "../../sun.js";
+import { inRoom, WINDOW_SOURCE } from "../../walls.js";
 import { SAMPLE_STOPS } from "../../../data/baked/sample_stops.js";
 import { PLACES } from "../sample_places.js";
-import { fieldsOf } from "../store.js";
+import { isKnown, sidesOf, wallNames } from "../noise.js";
+import { VOLUME_NOTE, WINDOW_CHOICES } from "../sound.js";
+import { fieldsOf, floorOf, picksWall } from "../store.js";
 import { costOf } from "../world_bridge.js";
 import { esc, eur } from "./html.js";
 import { icon } from "./icons.js";
@@ -71,7 +74,7 @@ function moneyOf(flat) {
   const from = flat.sample ? SOURCES.monthly_eur : { source: "The listing's cold rent, plus Berlin's average service charges 2024 and the national average heating cost 2025", date: "2024 and 2025" };
   return { value, source: from.source, date: from.date };
 }
-const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat) }), money: moneyOf(flat) });
+const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat, floorOf(flat)) }), money: moneyOf(flat) });
 
 function money(flat, value) {
   const parts = warmOf(flat) === undefined ? costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("")
@@ -136,14 +139,93 @@ const bedroom = (flat) => flat.facts.night_db?.value;
 // The rooms a flat is let with: the kitchen counts here as in the reference, a hall, a bath or a storage room does not.
 const roomCount = (plan) => plan.rooms.filter((r) => !/hall|flur|diele|bath|bad|toilet|wc|storage|abstell/i.test(r.name ?? "")).length;
 
-/** The two walls of the house as cards, each with its sound button. The bedroom is named only when an answer gave its side. */
-function walls(flat, { quiet, loud }) {
-  // The button lies over its whole card, as in the prototype. Its action is wired in dom.js.
-  const card = (id, name, db) => `<div class="wall${bedroom(flat) === db ? " on" : ""}"><span>${name} wall</span><b>${esc(db)}<small> dB</small></b><em>${bedroom(flat) === db ? "bedroom" : "at night"}</em><button data-action="listen" data-id="${esc(id)}" data-db="${esc(db)}" aria-pressed="false" aria-label="Listen to the ${esc(name.toLowerCase())} side, ${esc(db)} dB">${icon("play")}</button></div>`;
-  return `<div class="side">${card("yard", flat.sample ? "Yard" : "Quiet", quiet)}${card("street", flat.sample ? "Street" : "Loud", loud)}</div>`;
+/** The side the bedroom is on, from an answer, a plan or the visitor's own choice. */
+const ownSide = (flat) => ["street", "yard"].find((side) => side === flat.got?.side?.value);
+const yours = (flat) => (flat.got?.side?.source === "visitor" ? "your wall" : "bedroom");
+
+// What a wall without a night figure of its own is called, for the two reasons (D-018).
+const UNKNOWN = (sides) => (sides.street && sides.street.calculated !== false ? "not checked" : "not calculated");
+/** Why a wall has no night figure of its own. The first sentence would be wrong where the street is in the city's map. */
+function whyUnknown(sides, mapped) {
+  if (!sides.street) return "The city has no point on the wall towards the entrance, so this house is not judged.";
+  if (sides.street.calculated !== false) return "The road data could not be read just now, so this side is not judged.";
+  return `${mapped ? "No calculated road runs in front of this wall." : "The city did not calculate this street."} The figure is only traffic from further away.`;
 }
+
+/** The two walls of the house as cards. One with a figure of its own has a sound button over the whole card, wired in dom.js. */
+function walls(flat, sides, names) {
+  const card = (side) => {
+    const own = ownSide(flat) === side, known = isKnown(sides, side), db = sides[side]?.db, name = names[side];
+    const hint = [names.compass && side === "street" && "towards the entrance", own && yours(flat)].filter(Boolean).join(", ");
+    const said = names.compass ? `the ${name.toLowerCase()}` : `the ${side} side`;
+    const figure = known ? `<b>${esc(db)}<small> dB</small></b> <em>outside the wall</em><button data-action="listen" data-id="${side}" data-db="${esc(db)}" aria-pressed="false" aria-label="Listen to ${esc(said)}, ${esc(db)} dB">${icon("play")}</button>`
+      : `<b class="none">${UNKNOWN(sides)}</b> <em>${db == null ? "no figure for this wall" : `${esc(db)} dB from further away`}</em>`;
+    return `<div class="wall${own ? " on" : ""}${known ? "" : " far"}"><span>${name}</span>${hint && `<small class="at">${hint}</small>`}${figure}</div>`;
+  };
+  return `<div class="side">${card("yard")}${card("street")}</div>`;
+}
+
+/** The night in the room, for a wall with a figure (D-020). */
+function roomLine(name, db) {
+  const { closed, tilted, open } = inRoom(db), about = (said) => (said.startsWith("under") ? said : `about ${said}`);
+  // "about" stands once, at the first figure that is one.
+  const [a, b, c] = closed.startsWith("under") ? [closed, about(tilted), tilted.startsWith("under") ? about(open) : open] : [about(closed), tilted, open];
+  return line(`<b>${name}.</b> In the room ${a} with the window closed, ${b} tilted, ${c} open.`);
+}
+const [STUDY, STUDY_AT] = WINDOW_SOURCE.source.split(", ");
+const ESTIMATE = line("An estimate: old windows let in more.") + line(`<small class="src">What a window keeps out: <a href="${STUDY_AT}" target="_blank" rel="noopener">${STUDY}</a></small>`);
+const HEAR = `<p class="lab">Listen from</p><div class="sw through" role="group" aria-label="Where you listen from">${WINDOW_CHOICES.map(([id, name]) => `<button data-action="through" data-id="${id}" aria-pressed="${id === "outside"}">${name}</button>`).join("")}</div>`
+  + line(`<small class="src">${VOLUME_NOTE} The sound is generated, the difference in loudness is true.</small>`);
+
+/** Where the walls go by compass word, the visitor says which one is his. */
+function wallChoice(flat, names) {
+  if (!names.compass || !picksWall(flat)) return "";
+  const button = (side) => `<button data-action="wall" data-id="${side}" aria-pressed="${flat.fix?.wall === side}">${names[side]}</button>`;
+  return `<p class="lab">Which wall is your bedroom on?</p><div class="sw pick" role="group" aria-label="Which wall is your bedroom on?">${button("yard")}${button("street")}</div>`;
+}
+
+/** Reasons to ask or to visit at night (night_hints.js). Never a figure of loudness, and nothing when there are none. */
+const hintRows = (hints) => (hints?.length ? `<h4>Worth a look at night</h4><div class="hints">${hints.map(({ text, why, source, date }) => `<p><b>${esc(text[0].toUpperCase() + text.slice(1))}</b>, ${esc(why)}.<small class="src">${esc(source)}, ${esc(date ?? "date not known")}</small></p>`).join("")}</div>` : "");
+
+function night(flat, figure, value) {
+  const sides = sidesOf(value, flat.sample), names = wallNames(flat), known = ["yard", "street"].filter((side) => isKnown(sides, side));
+  // Where the other wall has a figure, the sentence names the wall it is about.
+  const about = known.length ? `<b>${names.street}.</b> ` : "";
+  const why = isKnown(sides, "street") ? "" : line(about + whyUnknown(sides, figure.mapped)) + line("Ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00.");
+  return (value.next ? nextDoor(value.next) : "") + walls(flat, sides, names) + why + line(`Traffic only, the average from 22:00 to 6:00.${known.length ? " Calculated by the city." : ""}`) + line(src(figure)) + wallChoice(flat, names)
+    + (known.length ? `<div class="room">${known.map((side) => roomLine(names[side], sides[side].db)).join("")}${ESTIMATE}</div>${HEAR}` : "") + hintRows(flat.city?.hints);
+}
+
 const nextDoor = (metres) => line(`The city calculated no night noise for the walls of the house at this address. These are the walls of the house next door, ${metres} m from the address.`);
-const hoursOf = (h) => (h == null ? "no figure, the house has no free wall on that side" : `${h} h`);
+
+/** Hours of sun as one figure, or as a range where the floor is not known or the walls of a side differ (D-021). */
+const hours = (range) => (!range ? "" : range.low === range.high ? `${range.low} h` : `${range.low} to ${range.high} h`);
+/** The sun of a side on 21 March. A sample has one figure for it, from flats.js. */
+const marchOf = (v, side) => (v.dates ? hours(v.dates.march[side]) : v[side] == null ? "" : `${v[side]} h`);
+const DAYS = [["march", "21 March"], ["june", "21 June"], ["december", "21 December"]];
+const floorName = (n) => (n === 0 ? "the ground floor" : `floor ${n} (${n}. OG)`);
+
+/** "Which floor?", for every added flat whose house is known. The answer can be changed. */
+function floorChoice(flat) {
+  const { floors } = flat.city?.house?.value?.ground ?? {}, floor = floorOf(flat);
+  if (!floors) return "";
+  const buttons = Array.from({ length: floors }, (_, n) => `<button data-action="floor" data-id="${n}" aria-pressed="${n === floor}">${n}</button>`).join("");
+  return `<p class="lab">Which floor?</p><p class="src">Ground floor (Erdgeschoss) is 0, 1. OG is 1.</p><div class="floors" role="group" aria-label="Which floor?">${buttons}</div>`;
+}
+
+function sunPanel(flat, figure) {
+  const v = figure.value;
+  const names = wallNames(flat), own = ownSide(flat), floor = floorOf(flat);
+  const head = ["street", "yard"].map((side) => `<th scope="col"${own === side ? ' class="on"' : ""}>${names[side]}${own === side ? `<small>${yours(flat)}</small>` : ""}</th>`).join("");
+  const cell = (key, side) => `<td>${(v.dates ? hours(v.dates[key][side]) : marchOf(v, side)) || "no free wall"}</td>`;
+  const rows = DAYS.filter(([key]) => v.dates || key === "march").map(([key, day]) => `<tr><th scope="row">${day}</th>${cell(key, "street")}${cell(key, "yard")}</tr>`).join("");
+  const about = flat.sample ? "For the middle floor. June and December are not worked out for the samples."
+    : v.floor !== null ? `For ${floorName(v.floor)}. A range means that the walls of one side differ.`
+    : floor !== null ? `The city's register counts no floor ${esc(floor)} in this house, so this is the range from the lowest to the highest floor.`
+    : "From the lowest to the highest floor, until you say which one is yours.";
+  return `${flat.sample ? "" : floorChoice(flat)}<table class="hours"><thead><tr><td></td>${head}</tr></thead><tbody>${rows}</tbody></table>`
+    + line(src(figure)) + line(about) + line("Trees, balconies and roof shapes are not counted.");
+}
 
 /** The number of a row, in the colour of its pin: the pin's head carries the same one (world/shows.js). */
 const numberOf = (i, colour) => `<i class="no" style="--pin:${esc(colour)}">${i + 1}</i>`;
@@ -212,13 +294,20 @@ function kids(flat, city) {
   return `<div class="near">${rows}</div><small class="src">${total} ${esc(kitas.source)}, ${esc(kitas.date ?? kitas.reason ?? "date not known")}.</small>` + (own.length ? "" : schoolLine());
 }
 
+/** The night on the tile. Without a calculated street no figure stands there alone (D-018). */
+function nightTile(value, city, flat) {
+  const sides = sidesOf(value, flat.sample);
+  if (bedroom(flat) !== undefined) return `${bedroom(flat)} dB`;
+  if (!isKnown(sides, "street")) return UNKNOWN(sides);
+  return sides.yard ? `${sides.yard.db} or ${sides.street.db}` : `${sides.street.db}`;
+}
+
 // [id, name, the key of its figure, its icon, the figure on the tile, the label under it, the panel]
 const TILES = [
-  ["night", "Night noise", "noise", "moon", (v, city, flat) => (bedroom(flat) === undefined ? `${v.quiet} or ${v.loud}` : `${bedroom(flat)} dB`), (city, flat) => (bedroom(flat) !== undefined ? "bedroom" : !city.noise?.value ? "at night" : city.noise.value.next ? "dB next door" : "dB at night"),
-    (city, flat) => shown(city.noise, (v) => (v.next ? nextDoor(v.next) : "") + walls(flat, v) + line("Calculated by the city for each wall, at night, outside. The sound is generated, the difference in loudness is true."))],
-  ["sun", "Sun", "sun", "sun", (v) => v.street != null && `${v.street} h`, () => "street side",
-    (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : shown(city.sun, (v) => line(`<b>Street side: ${hoursOf(v.street)}</b>`) + line(`<b>Yard side: ${hoursOf(v.yard)}</b>`)
-      + (flat.sample ? "" : line("For the middle floor, at the wall nearest the address. Trees, balconies and roof shapes are not counted."))))],
+  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !isKnown(sidesOf(city.noise.value, flat.sample), "street") ? "street side" : city.noise.value.next ? "dB next door" : "dB at night"),
+    (city, flat) => (city.noise?.value == null ? missing(city.noise) : night(flat, city.noise, city.noise.value))],
+  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street"), (city, flat) => (flat.fix?.wall ? "your wall" : `${ownSide(flat) ?? "street"} side`),
+    (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : city.sun?.value == null ? missing(city.sun) : sunPanel(flat, city.sun))],
   ["rooms"], // the plan step, not a figure of the city (plan.js)
   ["work", "To Alex", "commute", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),
     (city, flat) => (city.commute?.value == null ? missing(city.commute) : tripLine(flat, city)) + stopsList(flat, city)],
@@ -253,7 +342,7 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const waits = key !== "money" && (flat.looking || (!flat.sample && flat.asking && !flat.city?.[asked] && !NOT_ASKED.includes(key)));
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
-  return `<button class="tile${waits ? " wait" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(name)}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+  return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun"].includes(id) ? " long" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(name)}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
