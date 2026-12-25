@@ -35,9 +35,19 @@ const texts = (list, key) => Array.isArray(list) && list.every((entry) => typeof
 
 const register = async ({ step, group, activity }) => {
   const reply = await read((line) => line.kind === "guide", "get_requirements", { step, group, activity });
-  return shaped(reply, reply?.ok === true && texts(reply.sources, "title") && reply.sources.length > 0
+  shaped(reply, reply?.ok === true && texts(reply.sources, "title") && reply.sources.length > 0
     && (reply.applies === false || (typeof reply.deadline?.text === "string" && texts(reply.documents, "en"))));
+  return guideTexts(reply);
 };
+
+/** The other words of the guide's answer are texts too, or they are dropped: an object in a text's place can throw. */
+const guideTexts = ({ why_not, documents, sources, ...reply }) => ({
+  ...reply,
+  why_not: textOr(why_not),
+  documents: texts(documents, "en") ? documents.map(({ en, de }) => ({ en, de: textOr(de) })) : [],
+  sources: sources.map(({ title, url }) => ({ title, url: textOr(url) })),
+});
+const textOr = (value) => (typeof value === "string" ? value : "");
 
 // The landlords desk (docs/agent/CONTRACTS.md): only its five answer words count, and only a web address stays a link.
 const DESK_WORDS = ["official", "named_by_company", "another_company", "not_listed", "unreadable"];

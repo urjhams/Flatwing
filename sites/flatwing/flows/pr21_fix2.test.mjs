@@ -227,3 +227,26 @@ test("a page whose host is not a host name is a fault, and the build script refu
   assert.equal(run.status, 1, run.stdout);
   assert.match(run.stderr, /wrong line\. Sample Wildcard GmbH: "page"/);
 });
+
+// ---- 4. the guide's words are texts, or they are dropped ----
+const ODD = { toString: 1 };
+const SOURCES = [{ title: "Sample law", url: "https://law.example/a" }, { title: "Sample odd", url: ODD }];
+const CHOICE = { group: "eu", activity: "student" };
+const panel = (reply) => words(registerPanel({ after: { ...CHOICE, reply } }));
+
+// BH-021
+test("a reason or a German name that is no text is dropped, and neither the panel nor the action throws", LIMIT, async (t) => {
+  for (const reply of [
+    { ok: true, applies: false, why_not: ODD, sources: SOURCES },
+    { ok: true, applies: true, deadline: { text: "Sample deadline." }, documents: [{ en: "Sample passport", de: ODD }], sources: SOURCES },
+  ]) {
+    const page = await visit(t, { replies: { get_requirements: reply } });
+    const got = await within(partners.register({ step: "registration", ...CHOICE }));
+    const shown = panel(got);
+    assert.ok(shown.includes("Sample law") && shown.includes("Sample odd") && !shown.includes("object") && !shown.includes("undefined"), shown);
+    const { out } = await page.act("ask_registration_guide", CHOICE, true);
+    assert.equal(out.ok, true);
+    if (reply.applies) assert.deepEqual(out.documents, ["Sample passport"]);
+    else assert.equal(out.why_not, "");
+  }
+});
