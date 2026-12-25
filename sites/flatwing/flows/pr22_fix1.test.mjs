@@ -68,7 +68,7 @@ test("a model gets the page's two reads of GUTHMANN and no other tool, and no ar
   await refused("market_berlin_apartments", { ...MARKET, ortsteil_id: "9901" }); // a district without a flat of the visitor
   await refused("market_berlin_apartments", { ...MARKET, recent: 700 });
   await refused("market_berlin_apartments", undefined);
-  assert.equal(await client.callTool("market_berlin_apartments", { ...MARKET }), answerOf("market_berlin_apartments"));
+  assert.equal(await client.callTool("market_berlin_apartments", { ...MARKET }), "GUTHMANN sent an answer that could not be read.", "the bare answer of this stand-in has no date");
   assert.deepEqual(sent, [["berlin_districts", {}], ["market_berlin_apartments", MARKET]]);
   assert.equal(gave.length, 2, "what came back is told to the guard of the figures");
 });

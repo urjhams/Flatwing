@@ -2,8 +2,10 @@
 // model every tool of a server, whatever the network file lists, and sends what the model writes. So the client that the
 // runtime gets for this server is this one: it names two tools and lets a call go only with arguments that the page
 // would build itself, for the district of a flat on the page. No text of the model, no address and no rent can leave.
+// Of an answer the model gets only what the page reads too, named numbers, dates and ids: never the server's own words.
 // The runtime's own consent card stands before each call (ui/assistant.js consent).
-import { GUTHMANN, marketArgs, plain } from "./rent_sources.js";
+import { DISTRICTS } from "./berlin.js";
+import { GUTHMANN, marketArgs, plain, readDistricts, readMarket, reasonOf } from "./rent_sources.js";
 
 const HOST = new URL(GUTHMANN).hostname;
 const object = (properties) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
@@ -27,15 +29,6 @@ const isHeld = (url) => {
 };
 const same = (args, wanted) => args !== null && typeof args === "object" && Object.keys(args).length === Object.keys(wanted).length
   && Object.entries(wanted).every(([key, value]) => args[key] === value);
-const rowsOf = (text) => {
-  try {
-    const { data } = JSON.parse(text);
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-};
-
 function held(client, { districts, gave }) {
   const ids = new Map(); // by name, from the server's own list
   /** The arguments as the page builds them, or null when the call is none of its two reads. */
@@ -51,10 +44,19 @@ function held(client, { districts, gave }) {
     async callTool(name, args, span) {
       const sent = built(name, args);
       if (!sent) return REFUSED;
-      const text = await client.callTool(name, sent, span);
-      if (name === "berlin_districts") for (const row of rowsOf(text)) ids.set(plain(row?.ortsteil_name), row?.ortsteil_id);
-      gave?.(text, sent);
-      return text;
+      let given;
+      try {
+        const text = await client.callTool(name, sent, span);
+        if (name === "berlin_districts") {
+          const data = readDistricts(text, [...DISTRICTS, ...districts()]);
+          for (const row of data) ids.set(plain(row.ortsteil_name), row.ortsteil_id);
+          given = JSON.stringify({ success: true, data });
+        } else given = JSON.stringify(readMarket(text, sent.ortsteil_id));
+      } catch (error) {
+        given = reasonOf(error); // the server's error can hold any text too
+      }
+      gave?.(given, sent);
+      return given;
     },
   };
 }
