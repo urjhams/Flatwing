@@ -15,6 +15,7 @@ import { districtOf, guardTurns, heardIn } from "../rent_agent.js";
 import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
+import { BUILDERS } from "./views/start.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -968,7 +969,10 @@ export class AssistantMount {
       refusal: details.refusal,
       // The official check, and SPEC's consent rule: the action and its values as they are sent stand in the dialog too.
       sent: `${item.action} ${JSON.stringify(item.arguments)}`,
-      exact: `${item.action} on ${item.origin} (${item.effect})\n${JSON.stringify(item.arguments, (key, value) => (key === "fact" && Object.hasOwn(PLAIN, value) ? PLAIN[value] : value), 2)}`,
+      // The request stands once, as it is sent (below). Where it uses a short name for a question, the visitor's words say which.
+      exact: `${item.action} on ${item.origin} (${item.effect})`,
+      ...(Object.hasOwn(PLAIN, item.arguments?.fact) && PLAIN[item.arguments.fact] !== item.arguments.fact
+        && { named: `"${item.arguments.fact}" is the request's name for your question: ${PLAIN[item.arguments.fact]}` }),
     };
   }
 
@@ -1036,7 +1040,11 @@ export class AssistantMount {
     exactText.textContent = content.exact;
     const sent = document.createElement("p"); // under the plain words, for whoever opens the details
     sent.textContent = `Exactly as sent: ${content.sent}`;
-    exact.append(exactLabel, exactText, sent);
+    const builders = document.createElement("p");
+    builders.className = "src";
+    builders.append(Object.assign(document.createElement("a"), { href: BUILDERS.url, textContent: BUILDERS.words, target: "_blank", rel: "noopener noreferrer" }));
+    const named = content.named ? [Object.assign(document.createElement("p"), { textContent: content.named })] : [];
+    exact.append(exactLabel, exactText, ...named, builders, sent);
     const entries = Object.entries(content.details);
     if (entries.length) {
       const list = document.createElement("dl");

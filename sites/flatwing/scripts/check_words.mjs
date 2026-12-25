@@ -291,6 +291,9 @@ check("6 the technical details show one request, in the visitor's words", async 
 check("7 the start screen's foot has the link for builders", async (at, reduced) => {
   const page = await visit(at, reduced);
   const link = await page.run(MEASURE + "const a=document.querySelector('a[href=\"https://github.com/urjhams/Flatwing/blob/main/docs/TOOLS.md\"]');return a&&seen(a)");
+  const moved = await page.run("const h=()=>document.querySelector('#land h1').getBoundingClientRect().top;document.querySelector('#land').scrollTop=0;const a=h();document.querySelector('.builders').style.display='none';const b=h();document.querySelector('.builders').style.display='';return a-b");
+  need(moved === 0, "the link moves the headline by this many pixels", moved);
+  await page.run(MEASURE + "seen(document.querySelector('a.builders'))");
   await page.shot("7-start-foot");
   need(link?.text === "For builders: four tools you can reuse" && link.shown && !link.cut, "the link", link);
   await page.close();

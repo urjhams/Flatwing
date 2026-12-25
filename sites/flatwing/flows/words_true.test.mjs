@@ -16,6 +16,8 @@ import { readInput } from "../js/read_input.js";
 import { read_reply } from "../js/reply.js";
 import { replied } from "../js/ui/store.js";
 import { listView } from "../js/ui/views/list.js";
+import { AssistantMount } from "../js/ui/assistant.js";
+import { startView } from "../js/ui/views/start.js";
 
 const LIMIT = { timeout: 8_000 };
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -190,4 +192,36 @@ test("every tile of the city names what its figure is, in at most three words, a
     assert.match(html, /aria-label="Safety, street robbery: [\d.]+×, Berlin&#39;s rate"/);
   }
   assert.match(read("styles/page.css"), /\.tile\[data-head\]::before\{content:attr\(data-head\)/);
+});
+
+// ---- 6 and 7. one request in the technical details, and the link for builders ----
+const TOOLS_PAGE = "https://github.com/urjhams/Flatwing/blob/main/docs/TOOLS.md";
+
+/** The "Technical details" of the consent card of one call, as its lines. */
+function details(t, action, args) {
+  const element = (tag) => ({ tag, children: [], append(...more) { this.children.push(...more); }, setAttribute() {}, addEventListener() {}, showModal() {}, close() {} });
+  const body = element("body");
+  const before = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { value: { body, createElement: element }, configurable: true });
+  t.after(() => (before ? Object.defineProperty(globalThis, "document", before) : delete globalThis.document));
+  AssistantMount.openDialog({ title: "Ask?", sentence: "s", details: { Question: "Is it really on offer?" }, sent: `${action} ${JSON.stringify(args)}`, exact: AssistantMount.dialogContent({ action, origin: "https://flatwing.example", effect: "irreversible", arguments: args }).exact, named: AssistantMount.dialogContent({ action, origin: "x", effect: "irreversible", arguments: args }).named }, () => {});
+  return body.children[0].children.find((c) => c.tag === "details").children;
+}
+
+// BH-009
+test("the technical details hold one request, and say what its short name stands for in the visitor's words", LIMIT, (t) => {
+  connect({ get: () => createState() });
+  t.after(() => connect(null));
+  const lines = details(t, "ask_owner", { flat: "marzahn", fact: "genuine" }).map((c) => c.textContent ?? "").join("\n");
+  assert.equal(lines.split("marzahn").length, 2, lines);
+  assert.match(lines, /"genuine" is the request's name for your question: really on offer\?[\s\S]*Exactly as sent: ask_owner \{"flat":"marzahn","fact":"genuine"\}$/);
+});
+
+test("the start screen's foot and the technical details lead builders to the four tools", LIMIT, (t) => {
+  connect({ get: () => createState() });
+  t.after(() => connect(null));
+  const start = startView(createState());
+  assert.match(start, new RegExp(`<a class="builders" href="${TOOLS_PAGE}" target="_blank" rel="noopener noreferrer">For builders: four tools you can reuse</a><div class="device">`));
+  const link = details(t, "ask_owner", { flat: "marzahn", fact: "pets" }).flatMap((c) => c.children ?? []).find((c) => c.tag === "a");
+  assert.deepEqual([link.href, link.textContent, link.target, link.rel], [TOOLS_PAGE, "For builders: four tools you can reuse", "_blank", "noopener noreferrer"]);
 });

@@ -195,7 +195,8 @@ test("without the 3D an open flat has a flat picture of its place, and it follow
     assert.equal(named.length, 1, `one picture behind the sheet for ${name}`);
     assert.ok(named[0].includes(name), `"${named[0]}" says it is ${name}`);
   }
-  assert.doesNotMatch(Object.values(page.made).map((e) => e.innerHTML).join(""), /(src|href)="(https?:)?\/\//i, "from no other host");
+  // changed by the judge's report of 2026-12-25: the one link for builders, which loads nothing, is left out of the look
+  assert.doesNotMatch(Object.values(page.made).map((e) => e.innerHTML).join("").replace(/<a class="builders"[^>]*>/g, ""), /(src|href)="(https?:)?\/\//i, "from no other host");
   assert.equal(asked.length, 0, "and it needs no network");
 });
 
