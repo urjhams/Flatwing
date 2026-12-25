@@ -240,6 +240,7 @@ async function pressAll(page, name, report, { skip = [], late = 0 } = {}) {
     await sleep(60);
   }
   // Every line that unfolds, too: its first line under the title is seen.
+  await sleep(700); // the last press may have led to the start screen: the sheet comes up again
   const folds = await page.run(() => [...document.querySelectorAll("#pages summary")].filter(window.view.seen).map((e, i) => { e.dataset.check = i; return e.textContent.trim().slice(0, 40); }));
   for (const [i, title] of folds.entries()) {
     await page.press('#pages summary[data-check="' + i + '"]', { wait: 200 });
