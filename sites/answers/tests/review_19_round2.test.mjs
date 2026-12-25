@@ -10,6 +10,8 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 import { onRequest } from '../functions/api/cards/[[path]].js';
 import { start } from '../public/page.js';
 import { CONSENT_VERSION, TRIAL_CONSENT_VERSION } from '../public/questions.js';
+import { qrSvg } from '../public/qr.js';
+import { cardHtml } from '../public/card.js';
 import { d1 } from './fake_d1.mjs';
 
 const ORIGIN = 'https://answers.example';
@@ -186,5 +188,36 @@ test('the changed consent texts have new versions, and a card made under the old
     const read = await onRequest({ request: new Request(`${ORIGIN}/api/cards?code=${code}&ref=${listing}`), env: { DB: store.db } });
     assert.equal((await read.json()).known, true);
     assert.equal(store.cards()[0].consent_version, old);
+  }
+});
+
+const svgs = (markup) => markup.match(/<svg[\s\S]*?<\/svg>/g) ?? [];
+const CARD = { known: true, ref: LISTING, answers: { heat: 'no' }, trial: false, as_of: '2026-12-25T12:00:00.000Z', expires: '2027-01-24T12:00:00.000Z' };
+
+// BH-072
+test('the QR code of a done screen and of the card page holds exactly the link of that card', LIMIT, async () => {
+  for (const [hash, listing] of [['', LISTING], ['#trial=WS-101', 'WS-101']]) {
+    const { card, markup } = await made(hash);
+    assert.deepEqual(svgs(markup), [qrSvg(`${ORIGIN}/c/${card.code}#${listing}`)]);
+  }
+  assert.deepEqual(svgs(cardHtml(CARD, 'FW-7K2M', ORIGIN)), [qrSvg(`${ORIGIN}/c/FW-7K2M#${LISTING}`)]);
+});
+
+// BH-072
+test('the private address stands in no QR code and in no link that is shown for sharing', LIMIT, async () => {
+  for (const hash of ['', '#trial=WS-101']) {
+    const page = open(hash);
+    page.agree();
+    page.tap('heat:no');
+    page.$('make').fire('click');
+    await until(() => page.$('result').innerHTML, 'no done screen');
+    const markup = page.$('result').innerHTML;
+    const [code, key] = [page.store.cards()[0].code, markup.match(/key=([0-9a-f]{32})/)[1]];
+    const address = markup.match(/<p class="address">([^<]*key=[^<]*)<\/p>/)[1].replaceAll('&amp;', '&');
+    assert.equal(markup.split(key).length - 1, 1, 'the delete key is written once, in the private address');
+    for (const secret of [address, address.replaceAll('&', '&amp;')]) assert.ok(!svgs(markup).includes(qrSvg(secret)), 'a QR code of the private address');
+    const shared = [...markup.matchAll(/(?:data-copy|href)="([^"]*)"/g)].map((m) => m[1]);
+    assert.ok(shared.length, code);
+    for (const link of shared) assert.doesNotMatch(link, new RegExp(`key|${key}`));
   }
 });
