@@ -65,7 +65,8 @@ const RULES = [
   // figure-with-source, fits-the-house
   ["figures with source and date as the tool returned them", /source and date exactly as the tool returned them/, /never from memory/],
   // fits-the-house
-  ["a sign is repeated with its source and date", /Repeat a sign with its source and date as the tool gave them, like "[^"\n]*<source>, <date>[^"\n]*"/],
+  // changed by the judge's report of 2026-12-25: the pattern with <source> was copied onto the screen as "<source not provided>"
+  ["a sign is repeated with its source and date", /Name a sign's source and date only as website_check_listing gave them; else name none\./],
   // figure-with-source, D-018
   ["a street that is not calculated is said and never called quiet", /If a street is not calculated, say so and offer the next step; never call it quiet\./],
   // ask-all; changed by the plan of 2026-12-25, part A: the company is asked after the visitor agrees
