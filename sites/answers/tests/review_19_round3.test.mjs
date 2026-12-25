@@ -80,6 +80,36 @@ test('every counted call deletes expired cards, also one that is not the first o
   }
 });
 
+// Makes cards until the address is refused, and says how many were made.
+async function fill(store, send) {
+  for (let made = 0; made < 100; made++) {
+    const { status, data } = await send(store);
+    if (status === 429) {
+      assert.match(data.error, /^Too many cards made from this address today\./);
+      return made;
+    }
+    assert.equal(status, 201);
+  }
+  return assert.fail('no limit');
+}
+
+// BH-070
+test('an address can make 30 trial cards a day, and a full day of trials blocks no real card', LIMIT, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const store = d1();
+  assert.equal(await fill(store, trial), 30);
+  assert.equal((await real(store)).status, 201);
+});
+
+// BH-029
+// BH-070
+test('an address can make 30 real cards a day, and a full day of them blocks no trial', LIMIT, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const store = d1();
+  assert.equal(await fill(store, real), 30);
+  assert.equal((await trial(store)).status, 201);
+});
+
 const FULL = {
   '': [
     'Leser meines Inserats dürfen diese Antworten 30 Tage lang sehen: wer Code und Inseratsnummer hat.',

@@ -128,7 +128,7 @@ test('a real card still lives 30 days, also for a sample number, and its address
 });
 
 // BH-070
-test('making trial cards counts against the same limit per address and day', LIMIT, async () => {
+test('making trial cards counts against a limit per address and day', LIMIT, async () => {
   const store = d1();
   for (let i = 0; i < 30; i++) assert.equal((await make(store, 'WS-103')).status, 201);
   assert.equal((await make(store, 'WS-103')).status, 429);

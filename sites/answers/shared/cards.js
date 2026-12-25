@@ -1,7 +1,8 @@
 // What both functions of the answer cards need: the answers' headers, the hash and the limits.
 export const LISTING = /^[A-Za-z0-9-]{4,20}$/;
 export const MAX_BODY = 2048; // characters
-const PER_DAY = { make: 30, read: 200 }; // calls per address and day (UTC)
+// Calls per address and day (UTC). Trial cards count apart, so that visitors trying it block no real card on their line.
+const PER_DAY = { make: 30, trial: 30, read: 200 };
 
 // _headers does not apply to Functions, so headers are set here.
 export const reply = (data, status = 200, headers = {}) => Response.json(data, {

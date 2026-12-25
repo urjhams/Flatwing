@@ -45,6 +45,10 @@ function refusal(answers) {
 
 async function create(request, db) {
   const body = await readBody(request, ['listing', 'answers']);
+  // The consent says which kind is asked for, and each kind has its own limit. What has no current consent counts as real.
+  if (await overLimit(request, db, !body.error && isTrial(body.consent_version) ? 'trial' : 'make')) {
+    return fail('Too many cards made from this address today. Please try again tomorrow.', 429);
+  }
   if (body.error) return fail(body.error);
   const { listing, answers } = body;
   if (typeof listing !== 'string' || !LISTING.test(listing)) return fail('Please enter the listing number only.');
@@ -123,7 +127,6 @@ export async function onRequest({ request, env }) {
   if (path === '' && request.method === 'GET') return read(request, url.searchParams, env.DB);
   if (path === '' && request.method === 'POST') {
     if (!isJson(request)) return fail('Please send the card as JSON.', 415);
-    if (await overLimit(request, env.DB, 'make')) return fail('Too many cards made from this address today. Please try again tomorrow.', 429);
     return create(request, env.DB);
   }
   if (path.startsWith('/') && ['PUT', 'DELETE'].includes(request.method)) {
