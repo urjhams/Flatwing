@@ -1106,10 +1106,11 @@ async function sendAll() {
   update(onAll(state, { notes, sending: cards.map((c) => c.domain), flight: { at: Date.now(), to, back: {} } }));
   reveal(".all3", { block: "nearest" });
   await Promise.all(cards.map(async (card) => {
-    const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });
+    let reached = false; // offline no site is asked, so no question waits for one
+    const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => ((reached = true), partners.ask(request)) });
     if (asked !== round) return;
     const theirs = (said) => card.refs.includes(state.flats.find((f) => f.id === said.flat)?.ref);
-    const put = putTo(state, state.flats.filter((f) => card.refs.includes(f.ref)).map((f) => f.id), fact, { kind: "site", name: card.name, domain: card.domain });
+    const put = !reached ? state : putTo(state, state.flats.filter((f) => card.refs.includes(f.ref)).map((f) => f.id), fact, { kind: "site", name: card.name, domain: card.domain });
     update(partnerSaid(put, fact, answers.filter(theirs), companies, id));
     if (state.all?.id !== id) return;
     const { sending: waiting, cards: left, notes: said, flight } = state.all;

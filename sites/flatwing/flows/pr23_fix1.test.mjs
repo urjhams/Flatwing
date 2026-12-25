@@ -4,11 +4,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DEVICE, FORGET, forgetAll, isSame, look, read, save, TAB, write } from "../js/keep.js";
+import { page as running } from "../agents/page_link.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { isAnsweredBy, joined, noteChanges } from "../js/ui/remember.js";
 import { createState, fromElsewhere, removeFlat, setWeight, undo } from "../js/ui/store.js";
 import { DROPPED, GONE, keepView, NO_ROOM, NOT_GONE } from "../js/ui/views/keep.js";
-import { browser, device, El, flatOf, LIMIT, model, soon, stand, store, today, until, visit } from "./remembered_page.mjs";
+import { browser, daysAgo, device, El, flatOf, LIMIT, LISTING, model, PRIVATE, rewrite, soon, stand, store, today, until, visit } from "./remembered_page.mjs";
 
 const A = "Karl-Marx-Allee 90", B = "Leipziger Straße 47", C = "Oranienstraße 25";
 const ORDER = [A, B, C].sort();
@@ -334,4 +335,103 @@ test("which figures count as answered: an honest no does, a failure and a part t
   assert.deepEqual([good, none, down, { ...down, reason: "the source did not answer in time" }, null, undefined].map((figure) => isAnsweredBy("kitas", figure)), [true, true, false, false, false, false]);
   assert.deepEqual([isAnsweredBy("crime", { area: good, berlin: good }), isAnsweredBy("crime", { area: good, berlin: down })], [true, false]);
   assert.deepEqual([isAnsweredBy("commute", { ...good, places: { stops: good } }), isAnsweredBy("commute", good)], [true, false], "the stops come with it, or could not be read");
+});
+
+// ---- 4. the questions each way of asking leaves open, and undoing one press ----
+const ONE_OPEN = /1 question is still open\. Check now\?/;
+const silent = async () => { throw new Error("down"); };
+const nothing = async ({ refs }) => refs.map((ref) => ({ ref, known: true }));
+const OFF = { navigator: { onLine: false, clipboard: { writeText: async () => {}, readText: async () => "" } } };
+
+// BH-062
+for (const [name, ask] of [["did not know", nothing], ["did not answer", silent]]) {
+  test("a question for all flats that a site " + name + " is open after a reload, once", LIMIT, async (t) => {
+    const page = await visit(t, device(), { ask });
+    await page.addListed(A, LISTING);
+    await page.press("list");
+    await page.press("all", "pets");
+    await page.press("all-send");
+    assert.equal(page.seen.asked.length, 1);
+    const back = await page.reload();
+    assert.match(back.shown(), ONE_OPEN);
+    assert.deepEqual(back.state().put.map(({ fact, to }) => [fact, to.kind, to.domain]), [["pets", "site", "lindenhof.example"]]);
+  });
+}
+
+// BH-062
+test("a question the assistant asked for the visitor is open after a reload, once", LIMIT, async (t) => {
+  const page = await visit(t, device(), { ask: nothing });
+  await page.addListed(A, LISTING);
+  const { id } = page.own()[0], cards = await running.cards("pets", id);
+  const { reached } = await running.send("pets", id, cards);
+  assert.equal(reached.length, 1);
+  const back = await page.reload();
+  assert.match(back.shown(), ONE_OPEN);
+  assert.deepEqual(back.state().put.map(({ flat, fact, to }) => [flat, fact, to.domain]), [[id, "pets", "lindenhof.example"]]);
+});
+
+// BH-062
+test("a question on an answer card that could not be read is open after a reload, once", LIMIT, async (t) => {
+  const page = await visit(t, device(), { card: silent });
+  await page.addListed(B, PRIVATE);
+  await page.press("ask", "heating");
+  page.get("code").value = "FW-7K2M";
+  await page.press("code");
+  await page.press("card-send");
+  assert.equal(page.seen.cards.length, 1);
+  assert.match(page.shown(), /The answers site did not answer\. Nothing changed\./);
+  const back = await page.reload();
+  assert.match(back.shown(), ONE_OPEN);
+  assert.deepEqual(back.state().put.map(({ fact, to }) => [fact, to]), [["heating", { kind: "card", code: "FW-7K2M" }]]);
+});
+
+// BH-016
+test("without a network nothing was asked, so nothing waits after a reload: one flat, all flats, the assistant and a card", LIMIT, async (t) => {
+  const page = await visit(t, device(), { more: OFF });
+  await page.addListed(A, LISTING);
+  const { id } = page.own()[0];
+  await page.press("ask", "pets");
+  await page.press("send");
+  assert.match(page.shown(), /Asking needs a connection/);
+  await page.press("list");
+  await page.press("all", "pets");
+  await page.press("all-send");
+  await running.send("pets", id, await running.cards("pets", id));
+  await page.addListed(B, PRIVATE);
+  await page.press("ask", "heating");
+  page.get("code").value = "FW-7K2M";
+  await page.press("code");
+  await page.press("card-send");
+  assert.deepEqual([page.seen.asked, page.seen.cards], [[], []]);
+  const back = await page.reload();
+  assert.deepEqual([back.own().length, back.state().put], [2, []]);
+  assert.doesNotMatch(back.shown(), /still open/);
+});
+
+// BH-064
+test("Forget everything in this tab takes the key and the runtime that holds it", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.add(A);
+  await withKey(t, page);
+  await page.press("home");
+  await page.press("keep-forget");
+  await page.press("keep-forget-yes");
+  await until(() => page.own().length === 0, "forgotten");
+  assert.deepEqual([AssistantMount.keyed, page.get("agent-app").innerHTML, page.on.tab.size], [false, "", 0]);
+});
+
+test("two answers of one press are one step: Undo takes both back", LIMIT, async (t) => {
+  const page = await visit(t, device(), { ask: nothing });
+  await page.addListed(A, LISTING);
+  for (const fact of ["pets", "viewings"]) {
+    await page.press("ask", fact);
+    await page.press("send");
+  }
+  const back = await page.reload({ ask: async ({ refs }) => refs.map((ref) => ({ ref, known: true, pets: "yes", viewings: "Tuesday 18:00", as_of: today() })) });
+  await back.press("keep-check");
+  await back.press("keep-send", "lindenhof.example");
+  assert.equal(back.seen.asked.length, 1);
+  assert.deepEqual([back.own()[0].got?.pets?.value, back.own()[0].got?.viewings?.value], ["yes", "Tuesday 18:00"]);
+  await back.press("undo");
+  assert.deepEqual([back.own()[0].got?.pets, back.own()[0].got?.viewings], [undefined, undefined]);
 });
