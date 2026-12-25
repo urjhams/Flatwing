@@ -276,6 +276,7 @@ const CHECKS = {
     const link = await page.run(() => document.querySelector("dialog.assistant-review details a").href);
     must(link === "https://github.com/urjhams/Flatwing/blob/main/docs/TOOLS.md", "the link goes to " + link);
     must(!(await page.run(inView, ["dialog.assistant-review details a"])), "the link is out of sight");
+    must(await page.run(() => getComputedStyle(document.querySelector("dialog.assistant-review details a")).color) === "rgb(17, 19, 24)", "the link is too pale on the white dialog");
     await page.shot("flatwing-technical-details");
     return page;
   },
