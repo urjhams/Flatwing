@@ -162,7 +162,7 @@ const inView = (selectors) => {
   const out = selectors.filter((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return !r || !r.width || r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth; });
   return out.length ? out.join(", ") + " is out of sight" : "";
 };
-const scrollTo = (selector) => { document.querySelector(selector)?.scrollIntoView({ block: "center" }); return true; };
+const scrollTo = (selector) => { document.querySelector(selector)?.scrollIntoView({ block: "center", behavior: "instant" }); return true; };
 const toFlatwing = (page) => page.world.requests.filter((url) => url.startsWith(FLATWING));
 const executed = (page) => page.run(() => window.crossed.filter((one) => one.type === "execute").map(({ name, args, slyData }) => ({ name, args, slyData })));
 const ready = (page) => page.until("the assistant", () => /connected to this page|mit dieser Seite/.test(document.querySelector("#assistant-status")?.textContent ?? ""));
@@ -234,7 +234,7 @@ const CHECKS = {
   "Lindenhof's assistant asks Flatwing behind the same card (scripted model)": async (size) => {
     const page = await visit(LINDENHOF + "/", size, { tool: { name: "website_ask_city_facts", args: { ref: "WS-101" } } });
     await ready(page);
-    await page.run(() => { const box = document.querySelector("#ns-input"); box.scrollIntoView({ block: "center" }); box.value = "What does the city say about WS-101's address?"; document.querySelector("#ns-send").click(); });
+    await page.run(() => { const box = document.querySelector("#ns-input"); box.scrollIntoView({ block: "center", behavior: "instant" }); box.value = "What does the city say about WS-101's address?"; document.querySelector("#ns-send").click(); });
     await page.until("the dialog", () => Boolean(document.querySelector("dialog.assistant-review[open]")));
     const card = await page.run(() => document.querySelector("dialog.assistant-review").innerText);
     for (const words of ["Ask Flatwing?", ADDRESS, "nothing about you", "Send it", "Do not send"]) must(card.includes(words), "the card does not say: " + words + "\n" + card);
@@ -251,8 +251,8 @@ const CHECKS = {
     await ready(page);
     const words = await page.run(() => document.body.innerText);
     for (const left of ["LLM configured", "awaiting verification", "Developer", "website actions connected"]) must(!words.includes(left), "the page says: " + left);
-    must(await page.run(() => { const box = document.querySelector("#ns-input"); box.scrollIntoView({ block: "center" }); const r = box.getBoundingClientRect(); return r.width > 100 && r.top >= 0 && r.bottom <= innerHeight; }), "the assistant's box is not there");
-    await page.run(() => { document.querySelector("#agent-app").scrollIntoView({ block: "start" }); });
+    must(await page.run(() => { const box = document.querySelector("#ns-input"); box.scrollIntoView({ block: "center", behavior: "instant" }); const r = box.getBoundingClientRect(); return r.width > 100 && r.top >= 0 && r.bottom <= innerHeight; }), "the assistant's box is not there");
+    await page.run(() => { document.querySelector("#agent-app").scrollIntoView({ block: "start", behavior: "instant" }); });
     await page.shot("widget-" + new URL(site).host.split(/[-.]/)[0]);
     await page.close();
     const developer = await visit(site + "/?dev=1", size);

@@ -178,3 +178,6 @@ body > dialog button { margin-right: 8px; }
 #agent-app [style*="size:10px"], #agent-app [style*="size:11px"], #agent-app [style*="size:12px"], #agent-app [style*="size:13px"],
 #agent-app [style*="size: 10px"], #agent-app [style*="size: 11px"], #agent-app [style*="size: 12px"], #agent-app [style*="size: 13px"],
 #agent-app .ns-action-status { font-size: 14px !important; }
+/* The kit has no option to leave out its readings for developers: the model badge, the Developer button and the list of
+   connected actions. They show with ?dev=1, the kit's own switch. A badge that reports an error always shows. */
+#agent-app:not([data-dev="true"]) :is(.ns-devtoggle, .ns-action-status, .ns-llmbadge:is(.pending, .real)) { display: none !important; }
