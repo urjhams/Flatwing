@@ -103,7 +103,7 @@ ${open ? yearRow(flat, !now?.card) : ""}
 ${figures(check.range, "Official range, cold, a month")}${line(esc(words.middle))}${line(official, "src")}
 ${words.named.map((one) => `<div class="general"><p>${esc(one.words)}</p>${line(link(one.links[0], one.paragraph), "src")}</div>`).join("")}
 ${figures(check.ten_percent, `What the 10 percent rule would allow${off ? ", without that exception" : ""}`)}${line(esc(words.above))}${small("Every value inside the range can be the comparison rent, so this is a range too (brochure, page 9).")}${line(`${esc(rule.says)} ${link(rule.link, rule.paragraph)}, ${link(rule.regulation.link, `Berlin's regulation of ${longDay(rule.regulation.date)}`)}`, "src")}
-${words.deduction ? small(words.deduction) : ""}${words.notes.map(small).join("")}${used(flat)}`;
+${words.notes.map(small).join("")}${used(flat)}`;
 }
 
 /** Why there is no result, and the one thing to do. */

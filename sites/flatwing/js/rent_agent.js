@@ -102,7 +102,7 @@ const WHO = { built: ["the listing", "the owner", "the visitor"], part: ["the ci
 export function rentWords(flat) {
   const { kind, check } = rentOf(flat);
   if (kind !== "ok") return null;
-  const { asked, range, distance, ten_percent: ten, deduction } = check;
+  const { asked, range, distance, ten_percent: ten } = check;
   // The notes of the table that touch these rows: the west and the east from 1973 to 1990, and the years after.
   const rows = MIETSPIEGEL.rows.filter((r) => check.rows.includes(r.row));
   const marks = MIETSPIEGEL.footnotes.filter(({ built_from, part }) => rows.some((r) => r.built_from === built_from && (!part || r.part === part)));
@@ -111,7 +111,7 @@ export function rentWords(flat) {
     standing: standing(distance), middle: besideMiddle(distance.over_middle),
     range: `The official range for this flat is ${span({ from: range.low.eur_month, to: range.high.eur_month })} a month, with ${middleOf(range.middle)} in the middle.`,
     rule: `The 10 percent rule would allow ${span({ from: ten.low.eur_month, to: ten.high.eur_month })} a month: every value inside the range can be the comparison rent.`,
-    above: aboveRule(ten.over), reasons: reasons(check, flat), named: namedIn(check), deduction: deduction?.says,
+    above: aboveRule(ten.over), reasons: reasons(check, flat), named: namedIn(check),
     notes: [MIETSPIEGEL.note, ...marks.map((m) => m.says)], source: `Source: ${sourceOf()}.`,
   };
 }
@@ -131,7 +131,7 @@ export function rentSays(flat) {
   const off = words.named.some((one) => one.off);
   return [
     words.standing, words.range, ...trial, words.asked, words.middle, ...words.reasons.map((r) => r.says), ...words.named.map((one) => one.words),
-    `${off ? "Without that exception: " : ""}${words.rule}`, words.above, ...(words.deduction ? [words.deduction] : []), words.source, LAST_LINE,
+    `${off ? "Without that exception: " : ""}${words.rule}`, words.above, words.source, LAST_LINE,
   ];
 }
 

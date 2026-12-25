@@ -208,3 +208,46 @@ test("a timeout is not final either, and Do not send after it says that nothing 
   assert.match(run.panel(), BUTTON);
   assert.deepEqual(run.asked, []);
 });
+
+// ---- 4. a year that is half typed ----
+const soon = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
+/** The running page on a stand-in document that, as a browser, gives a new and empty year field at each redraw. */
+async function visit(t) {
+  const element = () => ({ innerHTML: "", textContent: "", value: "", dataset: {}, style: { setProperty() {} }, classList: { add() {}, remove() {} }, focus() {}, append() {}, setAttribute() {}, appendChild() {}, querySelector: () => null });
+  const elements = { c: null };
+  let sheet = "", year = null, redraws = 0;
+  const get = (id) => {
+    if (id === "rent-year") return sheet.includes('id="rent-year"') ? (year ??= element()) : null;
+    return id in elements ? elements[id] : (elements[id] = element());
+  };
+  Object.defineProperty(get("pages"), "innerHTML", { get: () => sheet, set: (html) => void ([sheet, year, redraws] = [html, null, redraws + 1]) });
+  get("pages").querySelectorAll = () => [];
+  const listeners = {};
+  const document = { body: element(), head: element(), activeElement: null, getElementById: get, querySelector: () => ({ content: "" }), createElement: element, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+  const fetch = async () => ({ ok: true, status: 200, json: async () => ({ features: [], journeys: [] }) });
+  for (const [name, value] of Object.entries({ document, fetch, localStorage: storage(), sessionStorage: storage(), innerWidth: 390 })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import("../js/ui/dom.js?pr22-year");
+  await soon();
+  const click = async (action, id) => {
+    listeners.click({ target: { closest: () => ({ dataset: { action, ...(id && { id }) } }) } });
+    await soon();
+  };
+  return { get, click, redraws: () => redraws };
+}
+
+test("a half typed year stays in its field over a redraw of the rent panel", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.click("open", "kreuzberg");
+  await page.click("panel", "rent");
+  const field = page.get("rent-year"), before = page.redraws();
+  field.value = "19";
+  await page.click("want", "quiet"); // any redraw
+  assert.ok(page.redraws() > before);
+  assert.notEqual(page.get("rent-year"), field, "the field is a new one");
+  assert.equal(page.get("rent-year").value, "19");
+});
