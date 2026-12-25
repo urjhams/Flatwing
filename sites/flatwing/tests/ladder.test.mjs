@@ -35,12 +35,13 @@ const agreed = (more = {}) => context({ consent: true, ...more });
 const offered = (r) => assert.deepEqual([...r.offers].sort(), ["message", "reply"]);
 
 // BH-009
-test("the four trust labels are those of SPEC section 3, word for word", () => {
+test("the four trust labels are those of SPEC section 3, word for word, and a trial card has its own", () => {
   assert.deepEqual(LABELS, {
     site: "from the company's own site",
     card: "by the person who runs this listing",
     message: "by message, not checked",
     unchecked: "address from the listing, not checked",
+    trial: "trial card, not a real owner", // decided with "Try it as the owner" (plan of 2026-12-25, part B)
   });
 });
 
