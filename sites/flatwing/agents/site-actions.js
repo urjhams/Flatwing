@@ -119,7 +119,7 @@ async function comparison() {
   return {
     ok: true,
     demands: state.wants,
-    order: "Best first by the demands that matter, flats with a warning after the others. What is open counts in the middle. Ruled out is last.",
+    order: "Best first by demand, then flats with a warning, ruled out, and last not known to their company. Open counts in the middle.",
     ranking: rows,
     questions,
     sources,
