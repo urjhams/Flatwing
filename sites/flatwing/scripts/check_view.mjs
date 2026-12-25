@@ -1,4 +1,4 @@
-// node scripts/check_view.mjs [<folder>] [--shots <folder>] [--size 390|1280] [--only <words>] [--motion full|less]
+// node scripts/check_view.mjs [<folder>] [--size 390|1280] [--only <words>] [--motion full|less]
 // The check that what a visitor presses comes into view (the judge's report of 2026-12-25). It opens the real page in headless
 // Chrome at 390 by 844 and 1280 by 820, with and without "less motion", presses every control with data-action by a real
 // mouse press, and measures 400 ms later where the first line of what opened stands: inside the visible part of the
@@ -6,7 +6,7 @@
 // Nothing leaves the machine: the files come from <folder> (the staged site, or this site after its copy-*.mjs), the city's
 // figures from data/baked/tour.json, and the other sites answer with words of this file.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,6 +58,15 @@ function filesOf(root) {
   };
 }
 
+/** The scripted model's next words, or its next call of an action, as the relay streams them. Nothing when the script is over. */
+export function says(script) {
+  const next = script.shift();
+  if (!next) return {};
+  const delta = next.text ? { content: next.text } : { tool_calls: [{ index: 0, id: "c" + script.length, type: "function", function: { name: next.tool, arguments: JSON.stringify(next.args ?? {}) } }] };
+  const parts = [{ delta: { role: "assistant", ...delta }, finish_reason: null }, { delta: {}, finish_reason: next.text ? "stop" : "tool_calls" }];
+  return { code: 200, type: "text/event-stream", body: Buffer.from(parts.map((part) => "data: " + JSON.stringify({ choices: [{ index: 0, ...part }] }) + "\n\n").join("") + "data: [DONE]\n\n") };
+}
+
 /** Headless Chrome over a pipe: no port is opened. */
 export async function startChrome() {
   const profile = mkdtempSync(join(tmpdir(), "check-view-"));
@@ -89,7 +98,7 @@ export async function startChrome() {
 }
 
 /** The page of the site in a tab of its own. */
-export async function openPage(chrome, root, { size = "390", less = false } = {}) {
+export async function openPage(chrome, root, { size = "390", less = false, model = [] } = {}) {
   const files = filesOf(root), [width, height, mobile] = SIZES[size];
   const { browserContextId } = await chrome.send("Target.createBrowserContext"), { targetId } = await chrome.send("Target.createTarget", { url: "about:blank", browserContextId });
   const { sessionId } = await chrome.send("Target.attachToTarget", { targetId, flatten: true }), send = (method, params) => chrome.send(method, params, sessionId);
@@ -99,9 +108,8 @@ export async function openPage(chrome, root, { size = "390", less = false } = {}
     if (message.method === "Runtime.exceptionThrown") errors.push(message.params.exceptionDetails.exception?.description ?? "an error");
     if (message.method !== "Fetch.requestPaused") return;
     const { requestId, request } = message.params, own = request.url.startsWith(SITE);
-    if (!own) outside.push(request.url);
-    const { code, type, body, policy } = own ? files(request.url) : { code: 503, type: "application/json", body: Buffer.from("{}") };
-    const headers = { "content-type": type, "access-control-allow-origin": "*", ...(policy && { "content-security-policy": policy }) };
+    if (!own) outside.push(request.url);    const { code, type, body, policy } = own ? files(request.url) : { code: 503, type: "application/json", body: Buffer.from("{}"), ...(/workers\.dev/.test(request.url) && (request.method === "OPTIONS" ? { code: 204 } : says(model))) };
+    const headers = { "content-type": type, "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, authorization, *", ...(policy && { "content-security-policy": policy }) };
     send("Fetch.fulfillRequest", { requestId, responseCode: code, responseHeaders: Object.entries(headers).map(([name, value]) => ({ name, value })), body: body.toString("base64") }).catch(() => {});
   });
   await send("Page.enable");
@@ -122,7 +130,7 @@ export async function openPage(chrome, root, { size = "390", less = false } = {}
     throw new Error("the page did not get there: " + String(work).slice(0, 120));
   };
   const page = {
-    size, outside, errors, run, until, send,
+    size, outside, errors, model, run, until, send,
     async load() {
       await send("Page.navigate", { url: SITE });
       await until(() => Boolean(document.querySelector("#q") && window.view));
@@ -361,6 +369,48 @@ export const SCENES = {
     await page.run(SHOW, "list", null);
     await answer(page, "the open questions", act("keep-check"), act("keep-send"), report);
   },
+  async scroll(page, report) {
+    // His own scroll after a press stays, also when the page is drawn anew because a figure arrives.
+    await page.run(SETUP, null, 50);
+    await sleep(600);
+    await page.press(act("panel", "safety"));
+    const [x, y] = page.size === "390" ? [195, 620] : [225, 400];
+    await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: 260 });
+    await sleep(500);
+    const depth = () => Math.round(document.querySelector("#pages .page").scrollTop), his = await page.run(depth);
+    await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
+    await sleep(300);
+    const then = await page.run(depth);
+    report("his own scroll after a press", his > 100 && Math.abs(then - his) <= 1 ? [] : ["he scrolled to " + his + " and the page stands at " + then]);
+  },
+  async tour(page, report) {
+    await page.press('#land [data-action="tour"]', { wait: 200 });
+    for (let last = "", end = Date.now() + 60_000; Date.now() < end; await sleep(100)) {
+      const caption = await page.run(() => document.querySelector("#tour-says")?.textContent ?? "");
+      if (caption === last) continue;
+      last = caption;
+      if (/^That was the product/.test(caption)) return;
+      await page.until(() => Boolean(document.querySelector("#pages .page")));
+      await sleep(1500);
+      report("the tour: " + caption.slice(0, 50), await page.run((ranking) => { const { find, inside, line } = window.view, card = find("#pages .pan [data-action=send]"), one = card ? [...card.closest(".pan").querySelectorAll("p > b")].filter((b) => /\?$/.test(b.textContent) && b.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1) : find(ranking ? "#pages .flats" : "#pages .pan") ?? find("#pages .lead"); return one && inside(line(one)) ? [] : ["its first line is not in view"]; }, /last\. The list/.test(caption)));
+    }
+    report("the tour", ["it did not come to its end"]);
+  },
+  async assistant(page, report, root) {
+    if (!existsSync(join(root, "runtime/index.js"))) return console.log("The runtime of the assistant is not in this folder, so its card was not looked at.");
+    page.model.push({ tool: "website_ask_owner", args: { flat: "kreuzberg", fact: "pets" } }, { text: "Sample words." });
+    await page.press('#land [data-action="open"][data-id="kreuzberg"]', { wait: 1000 });
+    await page.run(() => { const box = document.querySelector("#q"); box.value = "Would you find out for me what the landlord thinks about a parrot?"; box.dispatchEvent(new Event("input", { bubbles: true })); });
+    await page.press("#go", { scroll: null, wait: 800 });
+    if (await page.run(() => Boolean(document.querySelector("#go.say")))) await page.press("#go", { scroll: null });
+    await page.until(() => Boolean(document.querySelector("dialog[open]")));
+    await sleep(WAIT);
+    report("the assistant's card", await page.run(() => {
+      const dialog = document.querySelector("dialog[open]"), shown = (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; };
+      const first = window.view.line(dialog), buttons = [...dialog.querySelectorAll("button")].filter(window.view.seen);
+      return [...(first && first.top >= 0 && first.bottom <= innerHeight ? [] : ["its heading is not in view"]), ...buttons.filter((b) => !shown(b)).map((b) => '"' + b.textContent.trim() + '" is not in view'), ...(dialog.contains(document.activeElement) ? [] : ["the focus is not in it"])];
+    }));
+  },
   async start(page, report) {
     const brand = () => { const land = document.querySelector("#land"), { top } = document.querySelector("#land .brand").getBoundingClientRect(); return land.scrollTop <= 1 && top >= 0 ? [] : ["the start screen is scrolled by " + Math.round(land.scrollTop) + " px, its name stands at " + Math.round(top)]; };
     await page.press('#land [data-action="tour"]', { wait: 6000 });
@@ -392,22 +442,21 @@ export const SCENES = {
 
 async function main(args) {
   const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-  const named = ["--shots", "--size", "--only", "--motion"].flatMap((name) => (args.includes(name) ? [args.indexOf(name) + 1] : []));
+  const named = ["--size", "--only", "--motion"].flatMap((name) => (args.includes(name) ? [args.indexOf(name) + 1] : []));
   const root = args.find((arg, i) => !arg.startsWith("--") && !named.includes(i)) ?? fileURLToPath(new URL("..", import.meta.url));
   if (!chromePath()) { console.log("Chrome is not on this machine, so nothing was checked. CHROME=<path> names it."); return 2; }
   if (!existsSync(join(root, "js/vendor/three.module.js"))) { console.log("Copy three.js and the plan step in first: node copy-three.mjs && node copy-plan-reader.mjs"); return 2; }
   const chrome = await startChrome().catch((error) => error);
   if (chrome instanceof Error) { console.log("Chrome cannot start here, so nothing was checked: " + chrome.message); return 2; }
-  const shots = value("--shots"), faults = [];
+  const faults = [];
   let count = 0;
-  if (shots) mkdirSync(shots, { recursive: true });
   try {
     for (const size of value("--size") ? [value("--size")] : Object.keys(SIZES)) for (const less of { full: [false], less: [true] }[value("--motion")] ?? [false, true]) for (const [name, scene] of Object.entries(SCENES)) {
       if (value("--only") && !value("--only").split(",").includes(name)) continue;
       const page = await openPage(chrome, root, { size, less }), at = size + (less ? ", less motion" : "") + ": ";
       try {
         await page.load();
-        await scene(page, (what, wrong) => { count++; for (const one of wrong) { faults.push(at + what + ": " + one); console.log("NOT SEEN  " + faults.at(-1)); } }, shots);
+        await scene(page, (what, wrong) => { count++; for (const one of wrong) { faults.push(at + what + ": " + one); console.log("NOT SEEN  " + faults.at(-1)); } }, root);
       } catch (error) { faults.push(at + name + ": " + error.message); console.log("FAILED  " + faults.at(-1)); }
       for (const error of page.errors) { faults.push(at + name + ": " + error); console.log("ERROR  " + faults.at(-1)); }
       await page.close();

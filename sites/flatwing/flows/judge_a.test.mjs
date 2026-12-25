@@ -2,6 +2,9 @@
 // layout: the places of its parts are numbers. The same rule on the real page, in Chrome: scripts/check_view.mjs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { chromePath, openPage, SCENES, says, startChrome } from "../scripts/check_view.mjs";
 import { visit } from "./remembered_page.mjs";
 
 const LIMIT = { timeout: 20_000 };
@@ -210,4 +213,32 @@ test("a card that grows while its site's line is read is placed again, unless he
   sheet.scrollTop = 410;
   link.update({ ...page.state() });
   assert.equal(sheet.scrollTop, 410);
+});
+
+test("the scripted model of the Chrome check gives each of its lines once, as the relay streams them", () => {
+  const script = [{ tool: "website_ask_owner", args: { flat: "kreuzberg" } }, { text: "Sample words." }];
+  const parts = () => says(script).body.toString().split("\n\n").filter((one) => one.startsWith("data: {")).map((one) => JSON.parse(one.slice(6)).choices[0]);
+  const [call, end] = parts();
+  assert.deepEqual(call.delta.tool_calls[0].function, { name: "website_ask_owner", arguments: '{"flat":"kreuzberg"}' });
+  assert.equal(end.finish_reason, "tool_calls");
+  assert.equal(parts()[0].delta.content, "Sample words.");
+  assert.deepEqual(says(script), {});
+});
+
+// The whole check is node sites/flatwing/scripts/check_view.mjs <the staged site>: some minutes, so only its shortest scene is here.
+test("in Chrome the guide's card is whole in view after the first press of a visit", { timeout: 90_000 }, async (t) => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  if (!chromePath()) return t.skip("Chrome is not on this machine");
+  if (!existsSync(root + "js/vendor/three.module.js")) return t.skip("three.js is not copied in: node sites/flatwing/copy-three.mjs");
+  const chrome = await startChrome().catch((error) => error);
+  if (chrome instanceof Error) return t.skip("Chrome cannot start here: " + chrome.message);
+  const wrong = [];
+  try {
+    const page = await openPage(chrome, root, { size: "390", less: true });
+    await page.load();
+    await SCENES.first(page, (_what, faults) => wrong.push(...faults));
+  } finally {
+    await chrome.stop();
+  }
+  assert.deepEqual(wrong, []);
 });
