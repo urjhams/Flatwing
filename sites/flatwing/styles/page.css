@@ -188,3 +188,5 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 /* review 15 round 3 */
 /* a goal off the screen is a note at the edge: it points at nothing, so it has no arrow */
 .tag.away::after{display:none}
+/* on a phone the trip scrolls sideways: it fades out at the cut edge, and at its end the room under the fade is empty */
+@media(max-width:859px){.trip{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}.trip::after{content:"";flex:none;width:22px}}

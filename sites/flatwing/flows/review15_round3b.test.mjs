@@ -82,7 +82,6 @@ const boxOf = (r) => [r.left, r.top, r.right, r.bottom];
 const headOf = (left, top) => [left - 14, top, left + 14, top + 28];
 const roofOf = (left, top) => [left - 20, top, left + 20, top + 40];
 
-
 // BH-005
 test("on a sample's trip the house's name is placed first: a stop that would cover it is left out", LIMIT, async (t) => {
   const send = await trip(t, PHONE);
@@ -93,7 +92,6 @@ test("on a sample's trip the house's name is placed first: a stop that would cov
   assert.equal(Stop, null);
   assert.ok(Far, "a stop that is clear of it keeps its name");
 });
-
 
 // BH-005
 test("at a typed address a stop's name slides off the house or is left out", LIMIT, async (t) => {
@@ -107,7 +105,6 @@ test("at a typed address a stop's name slides off the house or is left out", LIM
   }
 });
 
-
 // BH-005
 test("the house's name is not dropped for the pin of a stop", LIMIT, async (t) => {
   for (const address of [null, "Karl-Marx-Allee 90, 10243 Berlin"]) {
@@ -116,7 +113,6 @@ test("the house's name is not dropped for the pin of a stop", LIMIT, async (t) =
   }
 });
 
-
 // BH-005
 test("a goal in view that would cover the house moves and keeps its name", LIMIT, async (t) => {
   const send = await trip(t, PHONE, "Karl-Marx-Allee 90, 10243 Berlin");
@@ -124,7 +120,6 @@ test("a goal in view that would cover the house moves and keeps its name", LIMIT
   assert.ok(Goal);
   assert.ok(!near(Goal.box, Marzahn.box) && !near(Goal.box, roofOf(195, 250)), `${Goal.box}`);
 });
-
 
 // BH-005
 test("a goal that is off the screen is a note: no arrow, 8 px clear of the pins, the buttons and the switch", LIMIT, async (t) => {
@@ -147,14 +142,12 @@ test("a goal that is off the screen is a note: no arrow, 8 px clear of the pins,
   assert.equal(css.match(/\.away\b/g).length, 1);
 });
 
-
 // BH-005
 test("a goal in view keeps its arrow", LIMIT, async (t) => {
   const send = await trip(t, PHONE);
   const { Goal } = send([{ title: "Goal", left: 195, top: 250, edge: true, first: true }]);
   assert.ok(!Goal.classes.includes("away"));
 });
-
 
 // BH-017
 test("the street list: what begins so, then a later word, and no stranger", () => {
@@ -171,10 +164,17 @@ test("the street list: what begins so, then a later word, and no stranger", () =
   assert.deepEqual(names("Lindenw", made("Lindenweg", "Lindenwall", "Lindenwerder", "Lindemw")), ["Lindenweg", "Lindenwall", "Lindenwerder"]);
 });
 
-
 // BH-022
 test("the bird at the top left is named for where it goes, and only the plus adds a flat", () => {
   const top = /<header id="top">.*?<\/header>/s.exec(read("../index.html"))[0];
   assert.match(top, /data-action="home" aria-label="Start screen" title="Start screen">/);
   assert.doesNotMatch(top, /Add a flat/);
+});
+
+test("on a phone the trip strip scrolls and fades at its cut edge, and a wide screen stays as it is", () => {
+  const phone = [...css.matchAll(/@media\(max-width:859px\)\{((?:[^{}]*\{[^{}]*\})*)\}/g)].map(([, body]) => body).join("");
+  assert.match(css, /\.trip\{[^}]*overflow-x:auto/);
+  assert.match(phone, /\.trip\{[^}]*[;{]?mask-image:linear-gradient\(90deg,#000 calc\(100% - 36px\),transparent\)/);
+  assert.match(phone, /\.trip::after\{content:"";flex:none;width:22px\}/);
+  assert.equal(css.match(/\.trip[^{]*\{[^}]*mask-image/g).length, 1, "only inside the phone's rule");
 });
