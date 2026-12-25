@@ -100,7 +100,7 @@ function meter(mine, all) {
   const k = mine / all;
   const top = Math.max(mine, all) * 1.04;
   const at = (n) => `${((n / top) * 100).toFixed(1)}%`;
-  return `<b>${k.toFixed(1)} times</b><div class="m ${k > 1.5 ? "high" : k > 1.12 ? "mid" : "low"}"><i style="width:${at(mine)}"></i><u style="left:${at(all)}"></u></div>`;
+  return `<b>${k.toFixed(1)} times</b><div class="m ${k > 1.5 ? "high" : k > 1.12 ? "mid" : "low"}"><i style="width:${esc(at(mine))}"></i><u style="left:${esc(at(all))}"></u></div>`;
 }
 const known = (mine, all) => mine != null && all > 0;
 
@@ -139,14 +139,14 @@ const roomCount = (plan) => plan.rooms.filter((r) => !/hall|flur|diele|bath|bad|
 /** The two walls of the house as cards, each with its sound button. The bedroom is named only when an answer gave its side. */
 function walls(flat, { quiet, loud }) {
   // The button lies over its whole card, as in the prototype. Its action is wired in dom.js.
-  const card = (id, name, db) => `<div class="wall${bedroom(flat) === db ? " on" : ""}"><span>${name} wall</span><b>${db}<small> dB</small></b><em>${bedroom(flat) === db ? "bedroom" : "at night"}</em><button data-action="listen" data-id="${id}" data-db="${db}" aria-pressed="false" aria-label="Listen to the ${name.toLowerCase()} side, ${db} dB">${icon("play")}</button></div>`;
+  const card = (id, name, db) => `<div class="wall${bedroom(flat) === db ? " on" : ""}"><span>${name} wall</span><b>${esc(db)}<small> dB</small></b><em>${bedroom(flat) === db ? "bedroom" : "at night"}</em><button data-action="listen" data-id="${esc(id)}" data-db="${esc(db)}" aria-pressed="false" aria-label="Listen to the ${esc(name.toLowerCase())} side, ${esc(db)} dB">${icon("play")}</button></div>`;
   return `<div class="side">${card("yard", flat.sample ? "Yard" : "Quiet", quiet)}${card("street", flat.sample ? "Street" : "Loud", loud)}</div>`;
 }
 const nextDoor = (metres) => line(`The city calculated no night noise for the walls of the house at this address. These are the walls of the house next door, ${metres} m from the address.`);
 const hoursOf = (h) => (h == null ? "no figure, the house has no free wall on that side" : `${h} h`);
 
 /** The number of a row, in the colour of its pin: the pin's head carries the same one (world/shows.js). */
-const numberOf = (i, colour) => `<i class="no" style="--pin:${colour}">${i + 1}</i>`;
+const numberOf = (i, colour) => `<i class="no" style="--pin:${esc(colour)}">${i + 1}</i>`;
 
 /** The shops around the flat, the nearest first. */
 function shopRows(shops) {
@@ -154,7 +154,7 @@ function shopRows(shops) {
   return `<div class="near">${rows.map((s, i) => `<div>${numberOf(i, "#ff8a3d")}<span>${esc(s.name)}</span><b>${s.metres} m</b></div>`).join("")}</div>`;
 }
 
-const badge = (line, colour) => `<span class="ln" style="background:${colour}">${esc(line)}</span>`;
+const badge = (line, colour) => `<span class="ln" style="background:${esc(colour)}">${esc(line)}</span>`;
 // The colours of the city's own signs, by the kind of the line; a line of the trip keeps the trip's colour.
 const KIND_COLOURS = { suburban: "#00713f", subway: "#0a4c9e", tram: "#be1414", bus: "#95276e" };
 const legsOf = (flat, city) => (flat.sample ? PLACES[flat.id]?.trip : city.commute?.places)?.legs ?? [];
@@ -178,7 +178,7 @@ function tripLine(flat, city) {
   const figure = city.commute;
   const { minutes, lines = [] } = figure.value;
   const source = (when) => `<small class="src">${when} ${esc(figure.source)}, ${esc(figure.date ?? figure.reason ?? "date not known")}</small>`;
-  const stop = (name, under, color, kind = "") => `<div${kind} style="--c:${color}"><b>${name}</b>${under}</div>`;
+  const stop = (name, under, color, kind = "") => `<div${kind} style="--c:${esc(color)}"><b>${name}</b>${under}</div>`;
   const goal = (after) => `<small>city centre</small>${after} min`;
   const colours = new Map(legsOf(flat, city).map(([name, colour]) => [name, colour]));
   const trip = flat.sample ? PLACES[flat.id]?.trip : undefined;
@@ -203,7 +203,7 @@ function kids(flat, city) {
   const count = () => shown(kitas, (v) => line(`<b>${v} Kitas within 500 m</b>`));
   const schoolLine = () => shown(school, (v) => line(`Primary school of the catchment: <b>${esc(v.name)}, ${v.metres} m</b>`));
   if (!list?.length || kitas?.value == null) return count() + schoolLine();
-  const near = list.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${count} places` }))
+  const near = list.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${esc(count)} places` }))
     .sort((a, b) => a.metres - b.metres).slice(0, 3);
   const own = school?.value == null ? [] : [{ name: places?.school[0] ?? school.value.name, metres: school.value.metres, under: `Primary school of this address. ${esc(school.source)}${school.source.includes(school.date) ? "" : `, ${esc(school.date ?? "date not known")}`}` }];
   const rows = [...own, ...near]
@@ -239,7 +239,7 @@ const TILES = [
 function roomsTile(flat, open, plan, no3d) {
   const count = plan && roomCount(plan);
   const [figure, label] = plan ? [`${count} ${count === 1 ? "room" : "rooms"}`, flat.sample || no3d === null ? "walk in" : "in the plan"] : ["Add plan", no3d === null ? "see it in 3D" : "see the rooms"];
-  return `<button class="tile" data-action="panel" data-id="rooms" aria-pressed="${open === "rooms"}">${icon("plan")}<b>${figure}</b><em>${label}</em></button>`;
+  return `<button class="tile" data-action="panel" data-id="rooms" aria-pressed="${esc(open === "rooms")}">${icon("plan")}<b>${figure}</b><em>${label}</em></button>`;
 }
 
 // What the page already knows or never asks for: no "looking it up" for it.
@@ -253,7 +253,7 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const waits = key !== "money" && (flat.looking || (!flat.sample && flat.asking && !flat.city?.[asked] && !NOT_ASKED.includes(key)));
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
-  return `<button class="tile${waits ? " wait" : ""}" data-action="panel" data-id="${id}" aria-pressed="${open === id}" aria-label="${name}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+  return `<button class="tile${waits ? " wait" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(name)}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
@@ -266,7 +266,7 @@ export function cityPanel(flat, open) {
   const panel = TILES.find(([id]) => id === open && id !== "rooms");
   if (!panel) return "";
   const [, name, , glyph, , , body] = panel;
-  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${flat.id}" aria-label="Close">${CLOSE}</button></header>${body(cityOf(flat), flat)}</div>`;
+  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${body(cityOf(flat), flat)}</div>`;
 }
 
 /** The nine tiles. */
