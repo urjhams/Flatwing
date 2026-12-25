@@ -2,6 +2,26 @@
 
 Open work, not cuts. Each entry: what fails, what was tried, what is known. Every checkpoint starts here.
 
+
+## Parked on 25 December (pull requests 15 and 16, plan part A)
+
+Low findings of the last review rounds, not fixed, and things that were not checked. Each line says where.
+
+- **Safari and a real phone were not run.** The tab chips were rebuilt for the grey box Quân saw on his iPhone (the name in its own span, an opaque background, no clip on the button), from reading the code only. Needs his eye on the final address.
+- **The official check's real model request was not run on the builds of 25 December.** The scripted part passes. One run costs about what one connection may use in a day.
+- **Look-up: the page's own street index was wired in without Quân's choice** between it and Photon, because he hit the exact-spelling problem again. Photon is not used. The comparison page is still at /lookup/ on the preview.
+- **On a phone only one flat tab shows** between "All" and the plus. The arrows step through. A design question, not a fault.
+- `sites/flatwing/js/ui/dom.js:141`: a goal that is off the screen stands without an arrow near another stop's unnamed dot and can read as that stop's name.
+- `sites/flatwing/js/ui/dom.js:166`: on the Karl-Marx-Allee 90 phone trip the arrow of "Singerstr." covers the top edge of its own pin.
+- `sites/flatwing/js/ui/dom.js:175`: the placing check knows the left, right and top screen edges, not the bottom.
+- `sites/flatwing/js/world/camera.js:163` and `:171`: the switch clearance for listed stops and the fallback when no frame holds them have no test.
+- `sites/flatwing/flows/all_figures.test.mjs`, "the running page asks for the shops and parks of an added address": fails now and then under load, because the page still works after the test removed its stand-in document. The same fault was fixed in `world_wiring.test.mjs` by waiting for the page.
+- `spike/lookup-compare`: its tests run in neither test command (15 of 15 by hand), and its `package.json` has no lock file, which the merge policy holds.
+- A sentence with no word from the page's list, typed before the street index is fetched ("Thoughts regarding Turmstraße 21"), is still looked up as an address.
+- A listing without a house number that writes "Oranienstr." does not match a flat on "Oranienstraße" and becomes a new flat.
+- Register addresses with 15xxx postcodes are refused as outside Berlin.
+- After a house is chosen for a wrong postcode, the sentence "... so choose the house." stays on the flat.
+
 ## Plan step with four corners (`packages/plan-reader/ui`)
 
 Two polish rounds are used up (PLAN allows two per checkpoint). The tests pass. With exact corners 15 of 15 fixture photos reach 75 percent of the area (bare reader: 13).
