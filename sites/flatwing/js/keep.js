@@ -1,0 +1,305 @@
+// What the page keeps on the visitor's device: the one place that reads and writes the browser's storage for it. Without
+// his yes it is kept for this tab only (sessionStorage), with it until he forgets it (localStorage). No cookie, nothing
+// on a server. The contract is "What the page keeps on the device" in docs/agent/CONTRACTS.md.
+//
+// What comes out of the storage is data from outside: only what fits the shapes below comes back, field by field. The same
+// shapes decide what goes in, so a field that is not named here (a picture, a key, a conversation) is never written.
+import { DEMANDS } from "./decide.js";
+import { isDate } from "./directory.js";
+
+export const VERSION = 1;
+/** What this file writes: one entry, in one of the two storages. */
+export const TAB = "flatwing-tab", DEVICE = "flatwing-device";
+/** The day on which the relay said that its free amount is used up. For the tab. */
+const SPENT = "flatwing-free-used-up";
+// Everything this site writes begins like this: the page's own entries, and the kit's, among them the visitor's AI key.
+const OURS = ["flatwing-", "nsweb-"];
+const MOST_FLATS = 60, MOST_CHARACTERS = 4_500_000; // a browser gives a site about 5 million
+
+// ---- the shapes ----
+// A shape is a function: the clean value, or undefined for what does not fit.
+const CONTROL = /(?![\n\t])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+/** Text that the page's own code or a source wrote. No tag can stand in it. */
+const text = (most) => (v) => (typeof v === "string" && v.length <= most ? v.replace(CONTROL, " ").replace(/[<>]/g, "") : undefined);
+/** A listing or a reply as it was pasted, which the page escapes wherever it shows it. It may hold a "<". */
+const pasted = (v) => (typeof v === "string" && v.length <= 200_000 ? v.replace(CONTROL, " ").slice(0, 5000) : undefined);
+const like = (pattern) => (v) => (typeof v === "string" && pattern.test(v) ? v : undefined);
+const number = (v) => (Number.isFinite(v) && Math.abs(v) < 1e9 ? v : undefined);
+const whole = (v) => (Number.isInteger(v) && v >= 0 && v < 1e6 ? v : undefined);
+const flag = (v) => (typeof v === "boolean" ? v : undefined);
+const day = (v) => (isDate(v) ? v : undefined);
+const oneOf = (...all) => (v) => (all.includes(v) ? v : undefined);
+const either = (...shapes) => (v) => shapes.reduce((got, shape) => (got === undefined ? shape(v) : got), undefined);
+const orNull = (shape) => (v) => (v === null ? null : shape(v));
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+/** Every item fits, or none is taken. */
+const list = (shape, most) => (v) => {
+  if (!Array.isArray(v) || v.length > most) return undefined;
+  const all = v.map((one) => shape(one));
+  return all.includes(undefined) ? undefined : all;
+};
+const row = (...shapes) => (v) => {
+  if (!Array.isArray(v) || v.length !== shapes.length) return undefined;
+  const all = shapes.map((shape, i) => shape(v[i]));
+  return all.includes(undefined) ? undefined : all;
+};
+/** Fields with a name of ours. One that does not fit is left out, and without one of the needed the whole does not fit. */
+const fields = (needed, more = {}) => (v) => {
+  if (!isObject(v)) return undefined;
+  const out = {};
+  for (const [name, shape] of Object.entries({ ...needed, ...more })) {
+    const got = Object.hasOwn(v, name) ? shape(v[name]) : undefined;
+    if (got !== undefined) out[name] = got;
+    else if (Object.hasOwn(needed, name)) return undefined;
+  }
+  return out;
+};
+/** Fields whose names are data, such as a year or a fact. */
+const table = (names, shape, most = 40) => (v) => {
+  if (!isObject(v) || Object.keys(v).length > most) return undefined;
+  const good = Object.entries(v).filter(([name]) => names.test(name) && !(name in Object.prototype));
+  return Object.fromEntries(good.map(([name, one]) => [name, shape(one)]).filter(([, one]) => one !== undefined));
+};
+const NAME = /^[a-z][a-z\d_]{0,29}$/i;
+/** A small value of a figure that has no shape of its own here yet. */
+const small = (depth) => (v) => either(orNull(number), flag, text(400), ...(depth ? [list(small(depth - 1), 60), table(NAME, small(depth - 1))] : []))(v);
+
+/** A city figure (docs/agent/CONTRACTS.md, "City figure"). */
+const figure = (value, more = {}) => fields({ value: orNull(value), source: text(400) }, { date: orNull(text(40)), reason: text(400), why: text(20), mapped: flag, ...more });
+const metres = { name: text(200), metres: number };
+const wall = orNull(fields({ db: number, calculated: orNull(flag) }, {
+  points: whole, road: orNull(fields({ metres: number }, { name: orNull(text(200)) })), faces: oneOf("N", "NE", "E", "SE", "S", "SW", "W", "NW"),
+}));
+const place = row(text(200), number, number);
+const rates = table(/^[^<>]{1,60}$/, orNull(number));
+const police = figure(fields({ years: table(/^\d{4}$/, rates) }, { name: text(200), rank: fields({ of: whole, higher: rates }) }));
+const CITY = {
+  noise: figure(fields({ quiet: number, loud: number }, { street: wall, yard: wall, points: whole, next: number }), { places: list(row(number, number, number, oneOf("street", "yard", "end")), 2000) }),
+  kitas: figure(whole, { places: list(row(text(200), number, number, either(number, text(40))), 300) }),
+  school: figure(fields(metres), { places: place }),
+  commute: figure(fields({ minutes: number, lines: list(text(40), 20) }), { places: fields({}, {
+    legs: list(row(text(40), like(/^#[\da-f]{3,6}$/i), list(row(text(200), number, number, number), 100)), 20),
+    stops: figure(list(fields({ ...metres, lines: list(row(text(40), text(40)), 60) }), 20), { places: list(place, 20) }),
+  }) }),
+  shops: figure(list(fields(metres), 20), { places: list(place, 20) }),
+  parks: figure(list(fields(metres), 20), { places: list(place, 20) }),
+  crime: fields({ area: police, berlin: police }),
+  heat: figure(small(1)),
+  hints: list(fields({ text: like(/^[^<>]{1,300}$/), why: text(400), source: text(400) }, { date: orNull(text(40)) }), 20),
+};
+
+// ---- the houses, packed ----
+// A ring of corners as whole millimetres, each counted from the one before, as js/world/near.js packs them: it comes back
+// exactly as the register gave it.
+const mm = (v) => Math.round(v * 1000);
+const pack = (ring, [east, north]) => {
+  let x = mm(east), y = mm(north);
+  return ring.flatMap(([e, n]) => {
+    const step = [mm(e) - x, mm(n) - y];
+    [x, y] = [mm(e), mm(n)];
+    return step;
+  });
+};
+/** The ring again. Not one with fewer than three corners or without an area. */
+function unpack(steps, [east, north]) {
+  if (!Array.isArray(steps) || steps.length < 6 || steps.length > 8000 || steps.length % 2 || !steps.every((v) => Number.isInteger(v) && Math.abs(v) < 1e7)) return undefined;
+  const ring = [];
+  for (let i = 0, x = mm(east), y = mm(north); i < steps.length; i += 2) {
+    x += steps[i];
+    y += steps[i + 1];
+    ring.push([x / 1000, y / 1000]);
+  }
+  const [[ox, oy]] = ring;
+  const twice = ring.reduce((sum, [ax, ay], i) => {
+    const [bx, by] = ring[(i + 1) % ring.length];
+    return sum + (ax - ox) * (by - oy) - (bx - ox) * (ay - oy);
+  }, 0);
+  return Math.abs(twice) > 0.1 ? ring : undefined;
+}
+const packHouse = (centre) => ({ outline, floors, holes = [] }) => [floors, pack(outline, centre), ...holes.map((ring) => pack(ring, centre))];
+const unpackHouse = (centre) => (v) => {
+  if (!Array.isArray(v) || !(whole(v[0]) > 0) || v[0] > 200) return undefined;
+  const [outline, ...holes] = v.slice(1).map((ring) => unpack(ring, centre));
+  return !outline || holes.includes(undefined) ? undefined : { outline, floors: v[0], ...(holes.length && { holes }) };
+};
+const houses = (centre) => list(unpackHouse(centre), 5000);
+
+function packGround({ ground, floors, outline, around }) {
+  const centre = ground?.centre ?? outline[0][0];
+  return { centre, ...(floors && { floors }), outline: outline.map((ring) => pack(ring, centre)), around: around.map(packHouse(centre)), ...(ground && { ground: packHouse(centre)(ground), street: ground.street }) };
+}
+function unpackGround(v) {
+  const centre = isObject(v) ? row(number, number)(v.centre) : undefined;
+  const got = centre && fields({ outline: list((ring) => unpack(ring, centre), 50), around: houses(centre) }, { floors: whole, ground: unpackHouse(centre), street: row(number, number) })(v);
+  if (!got) return undefined;
+  const { ground, street, ...rest } = got;
+  return { ...rest, ground: ground && street ? { centre, ...ground, around: rest.around, street } : null };
+}
+const packed = new WeakMap(); // the register's answer is large and does not change: it is packed once
+/** What cannot be packed is not kept. */
+function packOnce(one, value) {
+  if (packed.has(one)) return packed.get(one);
+  let whole;
+  try {
+    whole = { ...one, ...value(one) };
+  } catch {
+    // Not in the shape that near.js gives.
+  }
+  packed.set(one, whole);
+  return whole;
+}
+const packedHouse = (house) => packOnce(house, ({ value }) => ({ value: value && packGround(value) }));
+const packedRing = (ring) => packOnce(ring, ({ value }) => {
+  const at = value?.[0]?.outline[0] ?? [0, 0];
+  return { at, value: value && value.map(packHouse(at)) };
+});
+
+/** The figures of one address. One that does not fit is left out, and the others stay. */
+function cityOf(v) {
+  if (!isObject(v)) return undefined;
+  const out = {};
+  for (const [name, one] of Object.entries(v).slice(0, 30)) {
+    if (!NAME.test(name) || name in Object.prototype) continue;
+    const shape = name === "house" ? figure(unpackGround)
+      : name === "ring" ? figure(houses(row(number, number)(one?.at) ?? [0, 0]))
+        : Object.hasOwn(CITY, name) ? CITY[name] : figure(small(4));
+    const got = shape(one);
+    if (got !== undefined) out[name] = got;
+  }
+  return out;
+}
+
+// ---- a flat, a floor plan, a question ----
+const FLAT = /^added-\d{1,6}$/, FACT = /^[a-z][a-z\d_]{0,29}$/;
+const source = like(/^[a-z_]{1,20}$/);
+const said = { by: text(200), date: day, label: text(120), note: text(600), quote: either(number, text(600)), unit: flag };
+const flatShape = fields({
+  id: like(FLAT), name: text(200), open: list(like(FACT), 20),
+  facts: table(FACT, fields({}, { value: either(number, flag), source: text(400), date: orNull(text(40)), by: text(200) })),
+}, {
+  closed: list(like(FACT), 20), text: pasted, rent: number, size: number, ref: like(/^[\w-]{1,30}$/), adNumber: like(/^[\w-]{1,30}$/), numberTyped: flag,
+  query: text(200), coords: row(number, number), rough: flag, district: text(80), side: oneOf("street", "yard"), read: day,
+  address: fields({ id: text(120), label: text(200), at: row(number, number), lonLat: row(number, number) }, { district: text(80), borough: text(80), area: text(20) }),
+  fix: table(NAME, small(1)), got: table(FACT, fields({ value: either(number, text(600)), source }, said)),
+  apart: list(fields({ fact: like(FACT), quote: either(number, text(600)), source }, said), 100),
+  replies: list(fields({ words: pasted, clear: flag }, { fact: like(FACT), date: day }), 100),
+  company: fields({ name: text(200), knows: flag }, { onList: flag, date: day }), otherListing: day,
+  dismissed: list(pasted, 100), confirmed: list(pasted, 100), city: cityOf,
+});
+const box = row(number, number, number, number), sides = oneOf("left", "right", "top", "bottom");
+const room = fields({ id: whole, m2: number, at: row(number, number), floor: list(box, 4000), sides: list(sides, 4) }, { name: orNull(text(60)) });
+// Only the measured rooms, as numbers. The picture is no field here.
+const planShape = fields({
+  w: number, d: number, walls: list(box, 4000), rooms: list(room, 60),
+  open: list(fields({ r: box, axis: number, kind: oneOf("door", "window"), side: orNull(sides), rooms: list(whole, 10) }), 500),
+}, { size: number, scale: oneOf("bar", "size"), turn: number, px: table(NAME, number), street: sides, sleep: whole, gone: list(room, 60) });
+const putShape = fields({
+  flat: like(FLAT), fact: like(FACT), date: day,
+  to: fields({ kind: oneOf("site", "card", "message") }, { name: text(120), domain: like(/^[a-z\d.-]{1,120}$/), code: like(/^FW-[A-Z\d]{4}$/) }),
+});
+/** The items that fit. The others are left out. */
+const good = (shape, most) => (v) => (Array.isArray(v) ? v.slice(0, most).map((one) => shape(one)).filter((one) => one !== undefined) : []);
+
+const cleaned = new WeakMap(); // a flat that did not change is not cleaned again
+function plain(flat) {
+  if (cleaned.has(flat)) return cleaned.get(flat);
+  const { city, open, closed, ...rest } = flat;
+  const clean = flatShape({ ...rest, open: open.map((q) => q.id), closed: Object.keys(closed ?? {}) });
+  if (clean && city) {
+    const { house, ring, ...others } = city;
+    clean.city = { ...cityOf(others), ...(house && { house: packedHouse(house) }), ...(ring && { ring: packedRing(ring) }) };
+  }
+  cleaned.set(flat, clean);
+  return clean;
+}
+/** One flat can be kept: it has an address or a listing. A sample is code. */
+const isKept = (flat) => !flat.sample && Boolean(flat.address || flat.text);
+
+/** The entry as text, or null when there is nothing to keep. today: the day it is written. */
+export function write(state, { remember = null, later = false, today }) {
+  const flats = state.flats.filter(isKept).map(plain).filter(Boolean), ids = new Set(flats.map((f) => f.id));
+  const plans = Object.fromEntries(Object.entries(state.plans ?? {}).filter(([id]) => ids.has(id)).map(([id, plan]) => [id, planShape(plan)]).filter(([, plan]) => plan));
+  const put = good(putShape, 500)(state.put).filter((one) => ids.has(one.flat));
+  return JSON.stringify({ v: VERSION, written: today, remember, later, at: state.at === null || ids.has(state.at) ? state.at : "list", next: state.next, wants: state.wants, flats, plans, put });
+}
+
+/** What an entry holds, clean, or null when it is none of ours: broken, too large, or of another version. */
+export function read(entry) {
+  let v = null;
+  try {
+    if (typeof entry === "string" && entry.length <= MOST_CHARACTERS) v = JSON.parse(entry);
+  } catch {
+    // Not ours.
+  }
+  if (!isObject(v) || v.v !== VERSION || !day(v.written)) return null;
+  const flats = good(flatShape, MOST_FLATS)(v.flats).filter((f, i, all) => isKept(f) && all.findIndex((other) => other.id === f.id) === i);
+  const ids = new Set(flats.map((f) => f.id)), wants = table(NAME, oneOf(0, 1, 2, 3))(v.wants) ?? {};
+  return {
+    written: v.written, remember: day(v.remember) ?? null, later: v.later === true, flats,
+    at: ids.has(v.at) || v.at === "list" ? v.at : null,
+    next: Math.max(whole(v.next) ?? 1, 1, ...flats.map((f) => Number(f.id.slice(6)) + 1)),
+    wants: Object.fromEntries(Object.entries(wants).filter(([key]) => Object.hasOwn(DEMANDS, key))),
+    plans: Object.fromEntries(Object.entries(table(FLAT, planShape, MOST_FLATS)(v.plans) ?? {}).filter(([id]) => ids.has(id))),
+    put: good(putShape, 500)(v.put).filter((one) => ids.has(one.flat)),
+  };
+}
+
+// ---- the browser's storage ----
+// Each of the two can be missing, blocked or full, and then throws. A browser that fails with one of them is taken as one
+// that keeps nothing, so that what the page says about it is true.
+
+/** { can, entry }: whether this browser keeps anything, and what an earlier visit kept (read()), or null. */
+export function load() {
+  try {
+    const kept = read(globalThis.localStorage.getItem(DEVICE)), tab = read(globalThis.sessionStorage.getItem(TAB));
+    return { can: true, entry: kept?.remember ? kept : tab };
+  } catch {
+    return { can: false, entry: null };
+  }
+}
+
+/**
+ * Keeps the entry in the one storage and takes it out of the other; null keeps nothing. False when the browser refuses:
+ * then nothing is left in either.
+ */
+export function save(entry, onDevice) {
+  try {
+    const { sessionStorage: tab, localStorage: device } = globalThis;
+    if (entry && onDevice) device.setItem(DEVICE, entry);
+    else if (entry) tab.setItem(TAB, entry);
+    if (!entry || onDevice) tab.removeItem(TAB);
+    if (!entry || !onDevice) device.removeItem(DEVICE);
+    return true;
+  } catch {
+    clear([TAB, DEVICE]);
+    return false;
+  }
+}
+
+/** Takes away every entry this site wrote, in both storages, and nothing else. */
+export function clear(starts = OURS) {
+  for (const name of ["sessionStorage", "localStorage"]) {
+    try {
+      const store = globalThis[name], keys = Array.from({ length: store.length }, (_, i) => store.key(i));
+      for (const key of keys) if (starts.some((start) => key?.startsWith(start))) store.removeItem(key);
+    } catch {
+      // A browser that keeps nothing has nothing to forget.
+    }
+  }
+}
+
+/** The day the relay said that its free amount is used up, or null. */
+export function spentDay() {
+  try {
+    return globalThis.sessionStorage.getItem(SPENT);
+  } catch {
+    return null; // a browser that keeps nothing: known until the page is closed
+  }
+}
+export function noteSpent(day) {
+  try {
+    globalThis.sessionStorage.setItem(SPENT, day);
+  } catch {
+    // as above
+  }
+}

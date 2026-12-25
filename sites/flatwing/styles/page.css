@@ -239,3 +239,14 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .news{margin:0 0 12px;padding:11px 14px 3px;border-radius:17px;background:rgba(255,181,46,.24)}.news p{margin:0;font-size:17px;line-height:1.35}
 .plain{margin:4px 0 8px;padding:0;list-style:none}.plain li{padding:10px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.36}.plain li:first-child{border-top:0}.plain .must{display:block;margin-bottom:3px;font-size:15px}.plain small{display:block;margin-top:3px}
 .ai-rent{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.ai-rent p{margin:7px 0 0;font-size:17px;line-height:1.38}.ai-rent .lab{display:block;margin:0 0 4px}.ai-rent .src{font-size:14px}
+/* remember and continue */
+/* one line that is a button: what is still open, or from when the figures are, and what a press does */
+.back-line{display:block;width:100%;min-height:48px;margin-top:10px;padding:12px 16px;border-radius:20px;background:var(--card);text-align:left;font-size:16px;line-height:1.3;text-wrap:pretty}.back-line b{font-weight:600;color:var(--link);white-space:nowrap}
+.keep-ask{margin-top:10px;padding:13px 16px 14px;border-radius:20px;background:var(--card)}.keep-ask p{margin:0;font-size:17px;line-height:1.3}.keep-ask .row{margin:10px 0 9px}.keep-ask .src{font-size:14px;line-height:1.35}.keep-ask .yes{background:var(--ink);color:#fff}.night .keep-ask .yes{color:#111a3c}
+.kept-not{margin:12px 4px 0;font-size:15px;line-height:1.35;color:var(--ink2)}
+/* the open questions: what is new, a consent card for each site, and what waits for a message */
+.news{margin-top:10px;padding:12px 16px;border-radius:20px;background:var(--card);font-size:16px;line-height:1.35}.pan .news{margin:0 0 12px;padding:0;background:none}.news p{margin:0;overflow-wrap:anywhere}.news p+p{margin-top:7px}
+.check+.check,.check+.waits,.waits+.waits{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.check .sent+.sent{margin-top:6px}.waits p{margin:0 0 9px}
+/* what is kept on this device: under All flats, and on the start out of the flow like "Start over", so that nothing above it moves */
+.device{margin:18px 4px 0;font-size:15px;line-height:1.4}.device p{margin:0 0 4px}.device .lnk{margin-left:0;text-align:left}.device .pill{margin:8px 4px 0 0}
+.tries>.device{position:absolute;top:100%;left:0;right:0;margin:0;padding:calc(env(safe-area-inset-bottom,0px) + 14px) 0}.tries .yours .device{margin:14px 0 0}.tries .device{padding-left:4px!important;scroll-margin-bottom:22px}#land .device p{margin:0 0 6px;font-size:15px}

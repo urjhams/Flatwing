@@ -89,7 +89,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     });
     at = flat.id; layer = null;
     // The house and 150 m around it fly at once. The houses out to 300 m are asked for now and grow when they are there.
-    if (!flat.sample) register.ringOf(flat.city.house.value.ground)?.then((more) => { if (more.length) world.widen(flat.id, more); });
+    // A flat that came back from the browser's storage has them already (js/keep.js): nothing is asked.
+    if (!flat.sample) (register.ringOf(flat.city.house.value.ground) ?? Promise.resolve(flat.city.ring?.value ?? [])).then((more) => { if (more.length) world.widen(flat.id, more); });
   }
 
   /** Without a world nothing tells the night: the start page is dark, and the first flat brings the day, as in the 3D. */
@@ -138,7 +139,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     }
     // All flats marks no house of a sample that left: it goes to a listed one, or the city is not shown.
     if (state.at === "list" && setAside()) {
-      const other = listed(state).find((f) => houses.has(f.id) && !why(f)); // one that was flown to before
+      // One that was flown to before, or one that came back from the browser's storage with its houses (remember.js).
+      const near = listed(state).filter((f) => !f.sample && !why(f)), other = near.find((f) => houses.has(f.id)) ?? near.find((f) => f.back);
       if (other) { fly(other); cityView = false; } else canvas.hidden = true;
     }
     // Last: taking a layer away moves the camera to the house.

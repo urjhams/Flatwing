@@ -1,6 +1,7 @@
 // The start screen: (state) -> HTML. The behaviour is in ../../../flows/start.test.mjs.
 import { esc, eur, WINGS } from "./html.js";
 import { icon } from "./icons.js";
+import { deviceView } from "./device.js";
 import { DAYS } from "../../world/kept.js";
 import { addressOf, lineOf } from "../../directory.js";
 
@@ -65,7 +66,7 @@ export function startView(state) {
   // kept: the browser still holds looked-up houses, for example after a reload. talked: there are questions to forget.
   const again = state.history.length || state.kept || state.talked || Object.keys(state.plans ?? {}).length ? `<button class="lnk" data-action="restart">Start over</button>` : "";
   // A block of its own, under all that a first visit shows: the headline rests at the same place for both (page.css).
-  const yours = back || again ? `<div class="yours">${back} ${again}${again && `<p class="enough">Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after ${DAYS} days.</p>`}</div>` : "";
+  const yours = back || again ? `<div class="yours">${back} ${again}${again && `<p class="enough">Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after ${DAYS} days.</p>`}${deviceView(state)}</div>` : deviceView(state);
   return `<div class="brand">${WINGS(34)}Flatwing</div>
 <h1>One of these windows is yours.</h1><p>Show me a flat. I'll fly over and tell you what the listing leaves out.</p>
 ${START_BOX}

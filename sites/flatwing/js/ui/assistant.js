@@ -588,6 +588,15 @@ export class AssistantMount {
     return AssistantMount.keyed ? "Your key is ready. Ask in the box." : AssistantMount.FAILED;
   }
 
+  /** "Forget everything on this device": the runtime with the key in it goes. The next question loads it anew, without one. */
+  static forgetKey() {
+    if (!AssistantMount.keyed) return;
+    AssistantMount.keyed = false;
+    AssistantMount.booting = null;
+    const app = document.querySelector("#agent-app");
+    if (app) app.innerHTML = "";
+  }
+
   static FAILED = "The assistant could not load. The rest of the page works.";
 
   /**

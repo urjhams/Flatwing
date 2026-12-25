@@ -21,7 +21,7 @@ import { officialRent } from "../rent_agent.js";
 import { isRentFact, RENT_TITLES, rentValue } from "../rent_questions.js";
 
 // For dom.js, which takes nothing from js/world directly.
-export { holds };
+export { forget, holds };
 const LIMIT = 5000;
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
 const PORTAL = "I can't open this link. Type the address, or paste the listing text.";
@@ -571,11 +571,11 @@ function factsOf({ commute, shops, kitas, school, crime }) {
   return Object.fromEntries(facts.filter(([, value]) => value != null).map(([key, value, from]) => [key, { value, source: from.source, date: from.date }]));
 }
 
-/** What the city said about an added flat (contract "City figure"), as it comes in. `asking`: more is on its way. */
-export const learned = (state, flatId, city, asking) =>
+/** What the city said about an added flat (contract "City figure"), as it comes in. `asking`: more is on its way. `read`: the day on which all of it was read. */
+export const learned = (state, flatId, city, asking, read) =>
   looked(state, everywhere(state, flatId, (flat) => {
     const all = { ...flat.city, ...city };
-    return [withSide({ ...flat, city: all, asking, facts: { ...flat.facts, ...factsOf(all) } })];
+    return [withSide({ ...flat, city: all, asking, ...(read && { read }), facts: { ...flat.facts, ...factsOf(all) } })];
   }));
 
 export function choose(state, matchId) {
@@ -735,8 +735,8 @@ function trialTold(key, value) {
   return value === "none" ? "no exception to the rent cap" : `an exception to the rent cap (${small})`;
 }
 
-/** Where the flat stands now, if a trial card moved it. */
-function placeNow(before, after, flatId) {
+/** Where the flat stands now, if an answer moved it. */
+export function placeNow(before, after, flatId) {
   const place = (state) => ranking(state).findIndex((r) => r.id === flatId);
   const now = place(after), order = ranking(after);
   if (now === place(before)) return "Its place did not change.";
@@ -848,7 +848,18 @@ export function undo(state) {
 
 // The counter goes on, so a late answer from the register cannot land on a newer flat.
 // It also empties what the browser kept of the houses around looked-up addresses. Nothing waits for that.
-export const startOver = (state) => (forget(), { ...createState(), next: state.next });
+export const startOver = (state) => (forget(), { ...createState(), next: state.next, ...(state.keep && { keep: state.keep }) });
+
+/**
+ * A flat that comes back from the browser's storage (js/keep.js), which holds only the names of its questions, open and
+ * closed. The questions themselves are made here, so that nothing in the storage can say what an answer sets.
+ */
+export function withQuestions({ open, closed = [], ...flat }) {
+  const noise = flat.city?.noise?.value, sun = sunOf(flat, floorOf(flat))?.value;
+  const all = { genuine: GENUINE, heating: HEATING, ...((noise || sun) && { side: sideQuestion(noise, sun) }) };
+  const known = (ids) => ids.filter((id) => Object.hasOwn(all, id));
+  return { info: {}, ...flat, open: known(open).map((id) => all[id]), ...(closed.length && { closed: Object.fromEntries(known(closed).map((id) => [id, all[id]])) }) };
+}
 
 /** A flat its listed company does not know (SPEC section 3): a hard sign, and the flat goes last. */
 export const goesLast = (flat) => flat.company?.knows === false && Boolean(checkFlat(flat)?.last);
