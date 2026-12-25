@@ -21,7 +21,7 @@ const within = (promise) => {
 const table = async () => ({ ...TABLE });
 
 /* Kitas and school */
-const rows = (html) => [...html.matchAll(/<div><span>([^<]*)<small>([^<]*)<\/small><\/span><b>(\d+) m<\/b><\/div>/g)].map((m) => [words(m[1]), m[2], +m[3]]);
+const rows = (html) => [...html.matchAll(/<div><i class="no"[^>]*>\d<\/i><span>([^<]*)<small>([^<]*)<\/small><\/span><b>(\d+) m<\/b><\/div>/g)].map((m) => [words(m[1]), m[2], +m[3]]);
 
 // BH-005
 test("the Kitas panel of a sample lists the school, then the three nearest Kitas, nearest first", () => {
@@ -105,7 +105,7 @@ const count = (text, part) => text.split(part).length - 1;
 // BH-005
 test("the trip panel says the minutes and each line once, with one source line", () => {
   for (const [id, minutes, lines] of [["kreuzberg", 13, ["U8"]], ["karlshorst", 23, ["S3", "S9"]], ["marzahn", 28, ["S7"]]]) {
-    const html = panel(id, "work");
+    const [html] = panel(id, "work").split("<h4>Stops nearby</h4>"); // the stops around the house stand below the trip
     const text = words(html);
     assert.equal(count(text, `${minutes} min`), 1, text);
     for (const line of lines) assert.equal(count(text, line), 1, text);

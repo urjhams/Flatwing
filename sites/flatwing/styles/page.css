@@ -164,3 +164,6 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .tabs button:focus-visible{outline-offset:-3px}.tabs button:focus-visible[aria-current=true]{outline-color:currentColor;outline-offset:-5px}
 /* the panel of one question for all flats takes the whole height of a phone, as in the prototype (reference 12_ask_all) */
 @media(max-width:859px){body.work #sheet:has(#asked){height:calc(100dvh - env(safe-area-inset-top,0px) - 66px)}}
+/* stops and pins */
+.near .no{flex:none;width:24px;height:24px;margin:-1px 0;border-radius:12px;background:var(--pin);color:#111318;display:grid;place-items:center;font-size:14px;font-weight:700;font-style:normal;line-height:1}.near .no+span{flex:1;min-width:0;overflow-wrap:anywhere}
+.near .lns{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.pan h4{margin:16px 0 9px;font-size:16px;font-weight:600}.trip small{display:block;font-size:14px}.pan>header b{text-wrap:balance}

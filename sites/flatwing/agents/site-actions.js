@@ -30,7 +30,7 @@ let seen = null, version = 0;
 
 // The city figures of get_comparison: [name, fact of the page, unit]. One is given when a demand that uses it matters.
 const CITY = [
-  ["commute", "commute_min", " min"], ["street_robbery", "street_robbery", " per 100,000 residents"],
+  ["commute", "commute_min", " min to Alexanderplatz, the city centre"], ["street_robbery", "street_robbery", " per 100,000 residents"],
   ["break_ins", "break_ins", " per 100,000 residents"], ["bike_theft", "bike_theft", " per 100,000 residents"],
   ["kitas_500m", "kitas_500m", ""], ["school_m", "school_m", " m"], ["supermarket_m", "supermarket_m", " m"],
 ];

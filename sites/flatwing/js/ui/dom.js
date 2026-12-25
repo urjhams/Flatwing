@@ -125,10 +125,11 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
     else move(0, panel.top - 8 - box[3]);
   }
   const reach = Math.max(0, width / 2 - 14); // the arrow stays on the name
+  const slide = pinned ? width : reach; // the goal at the top edge points at nothing near
   /** The name can stand dx further along: on the screen, its arrow still on its place, under no control. */
   const room = (dx) => {
     const at = [box[0] + dx, box[1], box[2] + dx, box[3]];
-    return Math.abs(shift + dx) <= reach && at[0] >= 10 && at[2] <= screen - 10
+    return Math.abs(shift + dx) <= slide && at[0] >= 10 && at[2] <= screen - 10
       && !controls.some((r) => crosses(at, r)) && !(panel && crosses(at, panel));
   };
   const crossed = controls.filter((r) => crosses(box, r));
@@ -138,13 +139,13 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
     else move(aside, 0);
   }
   const covered = (at) => boxes.filter(([l, t, r, b]) => crosses(at, { left: l, top: t, right: r, bottom: b }));
-  const others = first ? [] : covered(box);
-  if (others.length) {
+  const others = covered(box);
+  if (others.length && (slides || !first)) { // a name that has to be shown moves aside if it can, and stays if not
     if (!slides) return null;
     const free = (dx) => room(dx) && !covered([box[0] + dx, box[1], box[2] + dx, box[3]]).length;
     const aside = [Math.max(...others.map((b) => b[2])) + 2 - box[0], Math.min(...others.map((b) => b[0])) - 2 - box[2]].find(free);
-    if (aside === undefined) return null;
-    move(aside, 0);
+    if (aside === undefined && !first) return null;
+    move(aside ?? 0, 0);
   }
   boxes.push(box);
   const across = kind === "right" ? "26px" : kind === "left" ? "calc(-100% - 26px)" : "-50%";
@@ -173,14 +174,19 @@ function drawNames(labels) {
   const named = state.at === "list" ? (l) => state.flats.some((f) => f.name === l.title)
     : () => in3D(state.flats.find((f) => f.id === state.at));
   const shown = labels.filter((l) => l.front && named(l));
-  // The shops of a typed address all get their names, also where two stand close; a sample's picture stays as it is.
-  const slides = state.panel === "food" && state.flats.some((f) => f.id === state.at && !f.sample);
+  // The numbered places of a typed address all get their names, also where two stand close; a sample's picture stays as it is.
+  const numbered = ["food", "kids", "work"].includes(state.panel);
+  const slides = numbered && state.flats.some((f) => f.id === state.at && !f.sample);
+  // Below its name each listed place has a pin with the number of its row: no other name may cover it.
+  const heads = numbered ? shown.filter((l) => l.kind === "roof" && l.top >= 0) : [];
+  const headOf = ({ left, top }) => [left - 14, top, left + 14, top + 28];
   const boxes = [], used = new Set(), around = { ...controlsNow(), slides };
   for (const label of shown) {
     const className = `tag ${TAG_STYLE[label.kind] ?? ""}`;
     const own = label.id === "house";
     // A new name gets its element only if it has room by a guess of its size.
-    if (!own && !tags.has(label.id) && !placeOf(label, [...boxes], {}, around)) continue;
+    const taken = [...boxes, ...heads.filter((l) => l !== label).map(headOf)];
+    if (!own && !tags.has(label.id) && !placeOf(label, [...taken], {}, around)) continue;
     const tag = own ? house : tagFor(label.id);
     tag.className = className; // its words and its look first: the size measured is the size drawn
     if (own) {
@@ -189,8 +195,9 @@ function drawNames(labels) {
       const html = esc(label.title) + (label.small ? `<small>${esc(label.small)}</small>` : "");
       if (tag.innerHTML !== html) tag.innerHTML = html;
     }
-    const place = placeOf(label, boxes, tag, around);
+    const place = placeOf(label, taken, tag, around);
     if (!place) continue;
+    boxes.push(taken.at(-1)); // the room this name takes
     used.add(tag);
     tag.style.opacity = "1";
     tag.style.transform = place.transform;

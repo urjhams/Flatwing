@@ -1,5 +1,6 @@
 // Between the page's state and the 3D world (contract "World" in docs/agent/CONTRACTS.md). The world is loaded
 // after the page stands, and the page works without it: no WebGL or a failed load leaves everything as it is.
+import { SAMPLE_STOPS } from "../../data/baked/sample_stops.js";
 import { PLACES } from "./sample_places.js";
 import { checkFlat, fieldsOf, listed } from "./store.js";
 
@@ -15,10 +16,11 @@ export function costOf({ rent, size, facts }) {
 const partsOf = (flat) => (!flat.sample && flat.text && fieldsOf(flat).warm !== undefined ? [] : costOf(flat));
 // An added flat's places come with the city's figures (js/berlin.js), in the shape of a sample's (world/shows.js).
 const foundBy = ({ noise, shops, kitas, school, parks, commute } = {}) =>
-  ({ noise: noise?.places, shops: shops?.places, kitas: kitas?.places, school: school?.places, parks: parks?.places, trip: commute?.places });
-const placesOf = (flat) => ({ ...(flat.sample ? PLACES[flat.id] : foundBy(flat.city)), cost: partsOf(flat) });
+  ({ noise: noise?.places, shops: shops?.places, kitas: kitas?.places, school: school?.places, parks: parks?.places, trip: commute?.places, stops: commute?.places?.stops?.places });
+// numbered: the panels number their rows, and each pin carries its row's number (world/shows.js).
+const placesOf = (flat) => ({ ...(flat.sample ? { ...PLACES[flat.id], stops: SAMPLE_STOPS.stops[flat.id]?.places } : foundBy(flat.city)), cost: partsOf(flat), numbered: true });
 // What of them each tile draws: the picture is redrawn, and the camera moves, only when this changes.
-const DRAWN = { night: ["noise"], food: ["shops"], kids: ["kitas", "school"], green: ["parks"], work: ["trip"], safety: ["area"], money: ["cost"] };
+const DRAWN = { night: ["noise"], food: ["shops"], kids: ["kitas", "school"], green: ["parks"], work: ["trip", "stops"], safety: ["area"], money: ["cost"] };
 
 /** ms from the ask for a flight until the house of an added flat must be in the picture. Else the flat map shows until the landing. */
 export const PATIENCE = 6000;
