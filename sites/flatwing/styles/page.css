@@ -222,7 +222,7 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 :is(.pan .sw:is(.through,.pick),.floors) [aria-pressed=true]{background:var(--ink);color:#fff}.night :is(.pan .sw:is(.through,.pick),.floors) [aria-pressed=true]{color:#111a3c}
 .pan .lab:has(+.sw,+.src){margin:14px 0 6px}.pan .lab+.src{margin:0 0 8px}.floors{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}.floors button{height:44px;border-radius:15px;background:var(--fill);font-weight:600;font-variant-numeric:tabular-nums}
 .pan>header+.lab{margin-top:0}
-.hours{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:14px;font-size:17px;line-height:1.25;font-variant-numeric:tabular-nums}.hours :is(th,td){padding:9px 6px 9px 0;text-align:left;vertical-align:top;border-top:1px solid var(--line)}.hours thead :is(th,td){border-top:0;padding-top:0}.hours small{display:block;font-weight:400;font-size:14px;color:var(--ink2)}.hours thead td{width:35%}.hours tbody th{font-weight:400;color:var(--ink2)}.hours td{font-weight:600}
+.hours{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:14px;font-size:17px;line-height:1.25;font-variant-numeric:tabular-nums}.hours :is(th,td){padding:9px 6px 9px 0;text-align:left;vertical-align:top;border-top:1px solid var(--line)}.hours thead :is(th,td){border-top:0;padding-top:0}.hours small{display:block;font-weight:400;font-size:14px;color:var(--ink2)}.hours thead td{width:31%}.hours tbody th{font-weight:400;color:var(--ink2)}.hours td{font-weight:600}
 .hints p{font-size:17px}.hints .src{display:block;margin-top:2px}.compared{margin:8px 4px 0;font-size:17px;line-height:1.38}.pan .room p{font-size:17px}
 /* trial way and desk */
 /* the way to the trial form: one quiet row under the samples, in their look */
@@ -313,5 +313,7 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 /* a tile of the city says what its figure is: its name under the icon, in two lines where it needs them, the tile keeps its height */
 .tile[data-head]{padding:9px 7px 8px 10px}.tile[data-head] svg{flex:none;order:-2;width:18px;height:18px;margin:0}.tile[data-head]::before{content:attr(data-head);order:-1;margin:2px 0 auto;font-size:14px;font-weight:600;line-height:1.05;color:var(--ink2)}.tile[data-head] b{margin-top:2px;line-height:1.15}.tile[data-head] em{margin-top:0;line-height:1.15}.tile[data-head][aria-pressed=true]::before{color:#3d2b00}
 /* the one link for builders, quiet, at the foot of the start screen: out of the flow, so the headline rests where it did */
-.tries>.builders{position:absolute;top:100%;left:2px;margin-top:calc(env(safe-area-inset-bottom,0px) + 14px);padding:8px 2px;font-size:14px;color:#dbe3fb;text-decoration:underline;text-underline-offset:3px}
+.tries>.builders{position:absolute;top:100%;left:4px;margin-top:calc(env(safe-area-inset-bottom,0px) + 14px);padding:8px 2px;font-size:14px;color:#dbe3fb;text-decoration:underline;text-underline-offset:3px}
 .tries>.builders~.device,.tries>.builders~.yours{margin-top:38px}
+/* the hours of sun stay on one line, their unit with them */
+.hours tbody td{white-space:nowrap}.hours td small{white-space:normal}

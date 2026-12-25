@@ -35,3 +35,7 @@ test("a month without a figure names every way to one, also the listing's own se
   const flat = { id: "added-1", name: "An address", open: [], facts: {}, city: {}, got: {} };
   assert.match(words(cityPanel(flat, "money")), /No figure: it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing\./);
 });
+
+test("the hours of sun stay on one line, their unit with them", LIMIT, () => {
+  assert.match(readFileSync(new URL("../styles/page.css", import.meta.url), "utf8"), /\.hours tbody td\{white-space:nowrap\}\.hours td small\{white-space:normal\}/);
+});
