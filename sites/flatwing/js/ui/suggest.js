@@ -125,8 +125,10 @@ export function createSuggest({ doc, load, win = globalThis }) {
     /** True where the key was the list's: the page then does nothing else with it. */
     key(event) {
       if (event.target !== field || !shown.length) {
-        if (event.target === field && event.key === "Escape") close();
-        return false;
+        if (event.target !== field || event.key !== "Escape" || box.hidden) return false;
+        close(); // the hint about the house number takes its own Escape too
+        event.preventDefault();
+        return true;
       }
       const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
       if (step) {

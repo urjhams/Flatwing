@@ -465,7 +465,9 @@ const ADD_FIELDS = ["add-street", "add-text"];
 function render() {
   moveAnswers();
   restored = null;
-  suggest.close(); // the field is drawn anew: taking the old one away must not apply what stood in it
+  // The form is written only when it changes: a figure of the city that arrives leaves the field, its caret and its list alone.
+  const form = state.adding ? addView(state) : "";
+  if (!form || form !== drawnForm) suggest.close(); // the field is drawn anew: taking the old one away must not apply what stood in it
   const same = drawn === (drawn = `${state.at}/${state.panel}/${state.card?.fact}`);
   const opened = same ? foldsShown().filter((f) => f.open).map(titleOf) : [];
   const filled = same ? FOLD_FIELDS.map((id) => [id, $(id)?.value]) : [];
@@ -496,8 +498,6 @@ function render() {
     if (own.model) $("ai-model").value = own.model;
   }
   const open3d = openFlat();
-  // The form is written only when it changes: a figure of the city that arrives leaves the field and its caret alone.
-  const form = state.adding ? addView(state) : "";
   if (form && form === drawnForm) {
     if ($("strip")) $("strip").innerHTML = tabs(state);
   } else {

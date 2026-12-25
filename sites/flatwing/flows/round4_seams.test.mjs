@@ -1,0 +1,125 @@
+// Where the parts of this round meet: the form that adds a flat (D-016) with the street names and "Did you mean" of the
+// forgiving look-up, what other sites are told, and three findings of the review. No network: the register is a stand-in.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const LIMIT = { timeout: 5000 };
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const BAKED = JSON.parse(read("data/baked/streets.json"));
+const house = (str_name, hnr, plz, ort_name) => ({ geometry: { type: "Point", coordinates: [393000, 5819000] }, properties: { adressid: `${str_name} ${hnr} ${plz}`, str_name, hnr, plz, ort_name, plr_nr: "02100101" } });
+const HOUSES = [
+  house("Karl-Marx-Allee", 90, "10243", "Friedrichshain"),
+  house("Oranienstraße", 25, "10999", "Kreuzberg"),
+  house("Schloßstraße", 7, "13507", "Tegel"),
+  house("Schloßstraße", 7, "14059", "Charlottenburg"),
+];
+const register = (url) => {
+  const filter = new URL(url).searchParams.get("cql_filter") ?? "";
+  const name = /str_name ILIKE '((?:[^']|'')*)'/.exec(filter)?.[1].toLowerCase();
+  const hnr = Number(/hnr=(\d+)/.exec(filter)?.[1]), plz = /plz='(\d+)'/.exec(filter)?.[1];
+  return { features: HOUSES.filter(({ properties: p }) => p.str_name.toLowerCase() === name && p.hnr === hnr && (!plz || p.plz === plz)) };
+};
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+
+/** The running page with the form open on a sample. The document is a stand-in: an element is made when it is asked for. */
+let visits = 0;
+async function form(t) {
+  const made = {}, listeners = {};
+  const element = (id) => {
+    const on = new Set(), attributes = {};
+    return { id, on, attributes, dataset: {}, style: { setProperty() {} }, children: [], textContent: "", innerHTML: "", value: "", hidden: false, classList: { add: (c) => on.add(c), remove: (c) => on.delete(c), toggle() {} }, append(...more) { this.children.push(...more); }, setAttribute: (n, v) => (attributes[n] = v), removeAttribute: (n) => delete attributes[n], getAttribute: () => null, querySelector: () => null, querySelectorAll: () => [], focus() {}, closest: () => null };
+  };
+  const byId = (id) => (made[id] ||= element(id));
+  const body = element("body");
+  const document = { baseURI: new URL("../", import.meta.url).href, body, head: element("head"), activeElement: body, getElementById: byId, querySelector: (s) => element(s), querySelectorAll: () => [], createElement: () => element(), addEventListener: (type, listener) => (listeners[type] ??= []).push(listener) };
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).includes("streets.json") ? BAKED : register(url)) });
+  const globals = { document, fetch, navigator: {}, history: { pushState() {}, back() {} }, innerHeight: 844, innerWidth: 390, addEventListener() {} };
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import(`../js/ui/dom.js?seams=${++visits}`);
+  const settle = async () => { for (let i = 0; i < 30; i++) await new Promise((done) => setImmediate(done)); };
+  const fire = async (type, event) => {
+    for (const listener of listeners[type] ?? []) listener(event);
+    await settle();
+  };
+  const press = (action, id) => {
+    const button = { dataset: { action, id }, closest: (s) => (s === "[data-action]" ? button : null) };
+    return fire("click", { target: button });
+  };
+  await press("open", "marzahn");
+  await press("add-flat");
+  // The field as the form draws it: its own mark, and the form it stands in.
+  const field = byId("add-street");
+  const [drawn] = byId("pages").innerHTML.match(/<input id="add-street"[^>]*>/);
+  field.dataset.suggest = /data-suggest="([^"]*)"/.exec(drawn)?.[1];
+  field.isConnected = true;
+  const place = { left: 16, width: 358, top: 200, bottom: 280 };
+  field.closest = (s) => (s === "form" ? { getBoundingClientRect: () => place } : null);
+  return {
+    byId, press, fire, field, place, body,
+    html: () => byId("pages").innerHTML,
+    list: () => body.children[0],
+    async type(value) { field.value = value; await fire("input", { target: field }); },
+    async give(which, text) {
+      byId(`add-${which}`).value = text;
+      await fire("submit", { target: { id: which === "street" ? "add-bar" : "add-more" }, preventDefault() {} });
+    },
+    key(key) {
+      const event = { key, target: field, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+      return fire("keydown", event);
+    },
+  };
+}
+const FORM = /<h2>Add a flat to compare<\/h2>/;
+
+// ---- street names while typing, in the form ----
+// BH-017
+test("the form's street field lists streets under its own form, and a tap writes the street into that field", LIMIT, async (t) => {
+  const page = await form(t);
+  await page.fire("focusin", { target: page.field });
+  assert.equal(page.field.attributes.role, "combobox");
+  await page.type("Oranienstr");
+  assert.equal(page.list().hidden, false);
+  assert.match(page.list().children[0].innerHTML, /data-action="pick-street" data-id="0"><b>Oranienstraße<\/b>/);
+  assert.equal(page.list().style.top, "288px", "under the form, so its Go button stays free");
+  await page.press("pick-street", "0");
+  assert.equal(page.field.value, "Oranienstraße ");
+  assert.equal(page.byId("q").value, "", "not into the page's question box");
+  assert.match(page.html(), FORM, "nothing was sent");
+  await page.type("Oranienstraße 25");
+  assert.equal(page.list().hidden, true);
+  await page.give("street", "Oranienstraße 25");
+  assert.match(words(page.html()), /Oranienstraße 25, 10999 Kreuzberg/);
+});
+
+test("Escape closes the list, then the hint, and only then the form", LIMIT, async (t) => {
+  const page = await form(t);
+  await page.fire("focusin", { target: page.field });
+  await page.type("Oranienstr");
+  await page.key("Escape");
+  assert.equal(page.list().hidden, true);
+  assert.match(page.html(), FORM);
+  await page.type("Oranienstra");
+  await page.press("pick-street", "0");
+  assert.equal(page.list().hidden, false, "premise: the hint about the house number stands");
+  await page.key("Escape");
+  assert.equal(page.list().hidden, true);
+  assert.match(page.html(), FORM);
+  await page.key("Escape");
+  assert.doesNotMatch(page.html(), FORM);
+});
+
+test("a redraw that leaves the form as it is leaves its list open; closing the form closes it", LIMIT, async (t) => {
+  const page = await form(t);
+  await page.fire("focusin", { target: page.field });
+  await page.type("Oranienstr");
+  await page.press("want", "bike"); // any change of the page that is not in the form, as a figure that arrives
+  assert.match(page.html(), FORM);
+  assert.equal(page.list().hidden, false);
+  await page.press("add-close");
+  assert.equal(page.list().hidden, true);
+});
