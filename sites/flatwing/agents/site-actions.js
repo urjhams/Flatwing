@@ -33,9 +33,9 @@ let seen = null, version = 0;
 
 // The city figures of get_comparison: [name, fact of the page, unit]. One is given when a demand that uses it matters.
 const CITY = [
-  ["commute", "commute_min", " min to Alexanderplatz, the city centre"], ["street_robbery", "street_robbery", " per 100,000 residents"],
-  ["break_ins", "break_ins", " per 100,000 residents"], ["bike_theft", "bike_theft", " per 100,000 residents"],
-  ["kitas_500m", "kitas_500m", ""], ["school_m", "school_m", " m"], ["supermarket_m", "supermarket_m", " m"],
+  ["commute", "commute_min", " min to Alexanderplatz, the city centre"], ["street robbery", "street_robbery", " per 100,000 residents"],
+  ["break-ins", "break_ins", " per 100,000 residents"], ["bike theft", "bike_theft", " per 100,000 residents"],
+  ["Kitas in 500 m", "kitas_500m", ""], ["school", "school_m", " m"], ["shop", "supermarket_m", " m"],
 ];
 const dated = ({ source, date }) => `${source}, ${date ?? "date not known"}`;
 
@@ -78,8 +78,30 @@ async function companyOf(flat, list) {
   return list.find((o) => o.domain === consent?.domain)?.name;
 }
 
+/** Whom a question about this flat goes to, in plain words. */
+function askWhom(flat, company) {
+  if (flat.company?.knows === false) return "nobody to ask: its company says it is not theirs";
+  if (company) return "its company can be asked after you agree";
+  if (addressOnly(flat)) return "nobody to ask yet: only an address, the visitor adds the listing text"; // D-015
+  return "no company to ask: the visitor sends a German message, which website_write_message writes";
+}
+
+// Who else than the owner can answer an open question. The page's own name for each kind stays inside the page.
+const WHO = { you: "the visitor", supplier: "heat supplier" };
+/** An open question of the ranking as agents get it: who answers it, and which flat an answer could put first. */
+const openQuestion = ({ flat, owner, asks, changes }) => ({
+  flat, asks: asks.map(plain), ...(WHO[owner] && { who: WHO[owner] }), could_put_first: [...new Set(changes.map((c) => c.first ?? "no flat"))].join(", "),
+});
+
+/** The sources, each written once: figures that share one stand together before it. */
+function once(sources) {
+  const names = new Map();
+  for (const [name, source] of Object.entries(sources)) names.set(source, [...(names.get(source) ?? []), name]);
+  return Object.fromEntries([...names].map(([source, of]) => [of.join(", "), source]));
+}
+
 /** A sign or a question of checkListing as agents get it: no id, and the check in plain words. */
-const said = ({ id, check, ...rest }) => ({ check: plain(check), ...rest });
+const said = ({ id, check, from, ...rest }) => ({ check: plain(check), ...(from && { from: `the ${from}` }), ...rest });
 
 /** What decided the flat's place: the demands it meets and fails (as decide.js scores them), what is open, the signs. */
 function placeOf(flat, wants) {
@@ -110,19 +132,18 @@ async function comparison() {
       figures[name] = sources[name] === dated(from) ? value : `${value} (${dated(from)})`;
     });
     const month = flat.facts.monthly_eur;
-    if (month?.source) sources.monthly_eur ??= dated(month);
+    if (month?.source) sources["monthly cost"] ??= dated(month);
     const warning = hardSign(flat) ? checkFlat(flat).headline : undefined;
     const company = await companyOf(flat, list);
-    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), out: Boolean(r.out), monthly_eur: month?.value ?? null, ...placeOf(flat, state.wants), figures };
+    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), "monthly cost": month?.value ?? null, ...placeOf(flat, state.wants), figures };
   }));
-  const questions = openQuestions(state).map((q) => ({ ...q, asks: q.asks.map(plain) }));
   return {
     ok: true,
-    demands: state.wants,
+    demands: Object.keys(DEMANDS).filter((key) => state.wants[key]).map((key) => DEMANDS[key].label), // those that matter
     order: "Best first by demand, then flats with a warning, ruled out, and last not known to their company. Open counts in the middle.",
     ranking: rows,
-    questions,
-    sources,
+    questions: openQuestions(state).map(openQuestion),
+    sources: once(sources),
     version,
   };
 }
