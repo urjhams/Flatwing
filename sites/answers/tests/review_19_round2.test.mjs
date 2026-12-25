@@ -158,8 +158,10 @@ test('the consent of the real form says at the switch what is stored, for how lo
     "Leser meines Inserats dürfen das sehen",
     "Code und Nummer zeigen es 30 Tage.",
     "Die private Adresse löscht die Karte.",
+    "Gespeichert: Nummer, Antworten, Uhrzeit. Name und Adresse nicht.",
     "Code and number show it for 30 days.",
     "The private address deletes the card.",
+    "Stored: number, answers, time. Name and address are not.",
   ].join(' '));
 });
 
@@ -169,16 +171,18 @@ test('the consent of the trial form says the same for its one day, in English an
     "Trial card for a sample flat (Probekarte)",
     "Code and number show it for one day.",
     "The private address deletes the card.",
+    "Stored: number, answers, time. Name and address are not.",
     "Code und Nummer zeigen es einen Tag.",
     "Die private Adresse löscht die Karte.",
+    "Gespeichert: Nummer, Antworten, Uhrzeit. Name und Adresse nicht.",
   ].join(' '));
 });
 
 // BH-027
 // BH-070
 test('the changed consent texts have new versions, and a card made under the old ones keeps its version', LIMIT, async () => {
-  assert.equal(CONSENT_VERSION, '2026-12-25-2'); // the words at the switch changed again in fix round 3
-  assert.equal(TRIAL_CONSENT_VERSION, 'trial-2026-12-25-3');
+  assert.equal(CONSENT_VERSION, '2026-12-25-3'); // the switch says again what is stored (pull request 25, fix round 1)
+  assert.equal(TRIAL_CONSENT_VERSION, 'trial-2026-12-25-4');
   for (const [listing, old] of [[LISTING, '2026-12-23'], ['WS-103', 'trial-2026-12-25']]) {
     const store = d1();
     const send = (consent_version) => onRequest({ request: new Request(ORIGIN + '/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' },

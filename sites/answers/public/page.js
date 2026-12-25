@@ -28,8 +28,10 @@ function showTrial($, listing) {
     <b lang="en">Trial card for a sample flat <span lang="de">(Probekarte)</span></b>
     <span class="terms" lang="en">Code and number show it for one day.</span>
     <span class="terms" lang="en">The private address deletes the card.</span>
+    <span class="terms" lang="en">Stored: number, answers, time. Name and address are not.</span>
     <span class="en" lang="de">Code und Nummer zeigen es einen Tag.</span>
-    <span class="en" lang="de">Die private Adresse löscht die Karte.</span>`;
+    <span class="en" lang="de">Die private Adresse löscht die Karte.</span>
+    <span class="en" lang="de">Gespeichert: Nummer, Antworten, Uhrzeit. Name und Adresse nicht.</span>`;
   $('stored').innerHTML = 'What is stored <span lang="de">/ Was gespeichert wird</span>';
   $('full').innerHTML = lines(
     'The sample number, the answers and the time are stored for one day, and anyone who has the code and the listing number can see them. To delete them sooner, use the private address, shown once after the card is made.',

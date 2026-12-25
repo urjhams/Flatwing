@@ -188,10 +188,10 @@ test('the answer pills and the rent heading keep the gaps of the approved screen
 
 // BH-027
 // BH-070
-test('at the switch there are two short lines in each language, and none of them wraps', LIMIT, (t) => {
+test('at the switch the two short lines in each language do not wrap, and what is stored takes two lines at most', LIMIT, (t) => {
   for (const hash of ['', '#trial=WS-103']) {
     const seen = measure(t, hash, 390);
     if (!seen) return;
-    assert.deepEqual(seen.lines, [1, 1, 1, 1], `"${hash}"`);
+    assert.deepEqual(seen.lines, [1, 1, 2, 1, 1, 2], `"${hash}"`);
   }
 });
