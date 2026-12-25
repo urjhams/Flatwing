@@ -3,6 +3,7 @@
 // No browser, no network, no model.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { setTimeout as realTimeout } from "node:timers";
 import { registerActions } from "../agents/site-actions.js";
@@ -295,4 +296,19 @@ test("where the names of the two walls overlap, the louder wall keeps its name, 
   assert.deepEqual(draw({ ...far, left: 200, top: 314 }, { ...near, left: 200, top: 300 }, house), ["North-east wall 57 dB"]);
   const [, , up] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(page.house());
   assert.ok(Number(up) - 10 <= 240 && Number(up) >= 200, "the house's name moves up, clear of the wall's, and stays: " + up);
+});
+
+/* 6. Who the page may ask */
+
+/** The page's own modules, without what is copied in: [path, text]. */
+const modules = (folder) => readdirSync(new URL("../" + folder + "/", import.meta.url), { withFileTypes: true }).flatMap((one) =>
+  (one.isDirectory() ? (one.name === "vendor" ? [] : modules(folder + "/" + one.name)) : one.name.endsWith(".js") ? [[folder + "/" + one.name, readFileSync(new URL("../" + folder + "/" + one.name, import.meta.url), "utf8")]] : []));
+
+// BH-053. Open until the rent check's page is wired in: its host is in the header already, and nothing on the page asks it.
+// Whoever wires it takes "todo" away.
+test("the page policy names GUTHMANN only when the page can ask it: through a consent card, or on the rent check panel", { todo: "the rent check panel and its consent card come next" }, () => {
+  const allowed = readFileSync(new URL("../_headers", import.meta.url), "utf8").includes("https://mcp.guthmann.estate");
+  const asks = [...modules("js"), ...modules("agents")].filter(([path, text]) => path !== "js/rent_sources.js" && /\baskingRents\s*\(/.test(text));
+  const panel = modules("js/ui").filter(([, text]) => /from "(?:\.\.\/)+rent\.js"/.test(text));
+  assert.ok(!allowed || asks.length || panel.length, "the header opens a host that no code of the page can reach");
 });
