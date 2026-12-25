@@ -40,7 +40,9 @@ const SPENT = "flatwing-free-used-up";
 // Everything this site writes begins like this: the page's own entries, and the kit's, among them the visitor's AI key
 // (nsweb-) and the links to partner networks (nsdeploy-).
 const OURS = ["flatwing-", "nsweb-", "nsdeploy-"];
-const MOST_GONE = 500, MOST_FLATS = 60, MOST_CHARACTERS = 4_500_000; // a browser gives a site about 5 million
+/** What an entry holds at most. write() writes no more than read() takes: beyond it the newest are kept. */
+export const MOST_FLATS = 60, MOST_PUT = 500;
+const MOST_GONE = 500, MOST_CHARACTERS = 4_500_000; // a browser gives a site about 5 million
 
 // ---- the shapes ----
 // A shape is a function: the clean value, or undefined for what does not fit.
@@ -343,9 +345,15 @@ const wishes = (v) => Object.fromEntries(Object.entries(table(NAME, oneOf(0, 1, 
  * The entry as text. today: the day it is written. marks: { born, changed } of each flat by its id. gone: the marks of the
  * flats that were removed. An entry that would be too large loses figures of the city, which can be read again, and left
  * gets the ids of their flats. When that is not enough it throws: an answer of the visitor is never left out silently.
+ * Beyond MOST_FLATS flats and MOST_PUT questions that were put, the oldest are not written, and full gets "flats" or "put".
  */
-export function write(state, { remember = null, later = false, today, marks = new Map(), gone = [], left = [] }) {
-  const { flats, put } = withoutTrials(state.flats.filter(isKept).map(plain).filter(Boolean), good(putShape, 500)(state.put), Date.now()), ids = new Set(flats.map((f) => f.id));
+export function write(state, { remember = null, later = false, today, marks = new Map(), gone = [], left = [], full = [] }) {
+  const held = withoutTrials(state.flats.filter(isKept).map(plain).filter(Boolean), good(putShape, Infinity)(state.put), Date.now());
+  const flats = held.flats.slice(-MOST_FLATS), ids = new Set(flats.map((f) => f.id));
+  // A flat is added at the end, and so is a question: the end is the newest.
+  const asked = held.put.filter((one) => ids.has(one.flat)), put = asked.slice(-MOST_PUT);
+  if (held.flats.length > flats.length) full.push("flats");
+  if (asked.length > put.length) full.push("put");
   const plans = Object.fromEntries(Object.entries(state.plans ?? {}).filter(([id]) => ids.has(id)).map(([id, plan]) => [id, planShape(plan)]).filter(([, plan]) => plan));
   if (whole(state.next) === undefined) throw new Error("the next flat number is none");
   const entry = { v: VERSION, written: today, remember: day(remember) ?? null, later: later === true, at: state.at === null || ids.has(state.at) ? state.at : "list", next: state.next, wants: wishes(state.wants), flats: flats.map((f) => { const mark = marks.get(f.id); return mark ? { ...f, born: mark.born, changed: mark.changed } : f; }), plans, put, ...(gone.length && { gone: gone.slice(-MOST_GONE) }) };
@@ -365,7 +373,7 @@ export function read(entry, now = Date.now()) {
     // Not ours.
   }
   if (!isObject(v) || v.v !== VERSION || !day(v.written)) return null;
-  const { flats, put } = withoutTrials(good(flatShape, MOST_FLATS)(v.flats).filter((f, i, all) => isKept(f) && all.findIndex((other) => other.id === f.id) === i), good(putShape, 500)(v.put), now);
+  const { flats, put } = withoutTrials(good(flatShape, MOST_FLATS)(v.flats).filter((f, i, all) => isKept(f) && all.findIndex((other) => other.id === f.id) === i), good(putShape, MOST_PUT)(v.put), now);
   const ids = new Set(flats.map((f) => f.id));
   return {
     written: v.written, remember: day(v.remember) ?? null, later: v.later === true,

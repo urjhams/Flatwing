@@ -1,6 +1,7 @@
 // What the page says about keeping: the question whether to remember, what is open when the visitor comes back, figures
 // that are old, and "Forget everything on this device". (state) -> HTML. The behaviour is in ../../../flows/remember.test.mjs.
 import { lineOf } from "../../directory.js";
+import { MOST_FLATS, MOST_PUT } from "../../keep.js";
 import { checkable, isOld, stillOpen, unread, wayOf } from "../remember.js";
 import { day, esc } from "./html.js";
 import { icon } from "./icons.js";
@@ -12,6 +13,11 @@ export const BLOCKED = "This browser does not let the page keep anything, so you
 export const NO_ROOM = "This browser has no room for your latest changes, so they are gone when you close or reload the page. What it kept before them is still there.";
 /** The city's figures of these flats are too large for the browser (../../keep.js, write). */
 export const tooLarge = (names) => `This browser has no room for all of the city's figures. Some of ${names.join(", ")} are left out, and the page offers to read them again when you come back. Your own entries and answers are kept.`;
+/** More than an entry holds (../../keep.js, write): what of it is not kept. */
+export const FULL = {
+  flats: `The page keeps your newest ${MOST_FLATS} flats. Older ones are not kept, so they are gone when you close or reload it.`,
+  put: `The page keeps your newest ${MOST_PUT} questions to owners and companies. Older ones are not kept.`,
+};
 /** The entry was taken away in the browser, not with "Forget everything". */
 export const DROPPED = "This browser no longer remembers your flats: what the page kept was removed. They stay here until you close this tab.";
 export const GONE = "Everything this page kept on this device is gone.";
