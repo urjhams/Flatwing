@@ -217,3 +217,11 @@ test("the guide panel shows the host beside each source's title, whatever title 
   assert.ok(html.includes('<a href="https://elsewhere.example/anmeldung" target="_blank" rel="noopener noreferrer">Federal law (official): elsewhere.example</a>'), html);
   assert.ok(html.includes("<li>Broken</li>") && html.includes("<li>No link</li>"), html);
 });
+
+// BH-038: the model can take the address from a listing or a reply, so the card does not say who typed it.
+test("the desk's consent card says that the address shown above is sent", LIMIT, async (t) => {
+  const page = await visit(t);
+  const { dialogs } = await page.act("check_landlord_contact", { company: "degewo", value: "degewo.de" }, false);
+  const card = dialogs[0].text();
+  assert.match(card, /degewo: degewo\.de.*Sent: the company name and the address shown above\. Not your flats\. Nobody opens the address\./);
+});

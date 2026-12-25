@@ -406,7 +406,7 @@ test("each answer of the desk reaches the assistant and its reply with the sourc
     assert.equal(before, 0);
     const card = dialogs[0].text();
     assert.ok(card.includes("Ask the landlords desk (unofficial)?") && card.includes("degewo: https://degewo-mieten.example/kontakt"), card);
-    assert.ok(card.includes("Sent: the company name and the address you typed. Not your flats."), card);
+    assert.ok(card.includes("Sent: the company name and the address shown above. Not your flats."), card);
     assert.deepEqual(page.seen.asked, [{ site: "https://landlords-desk.pages.dev", name: "check_contact", args: ASKED }]);
     assert.ok(page.seen.fetched.every((url) => url.startsWith("https://landlords-desk.pages.dev/")), "the address itself is never opened");
     assert.deepEqual([out.ok, out.answer, out.sentence, out.says], [true, word, sentence, "says the Berlin landlords desk (unofficial)"]);
