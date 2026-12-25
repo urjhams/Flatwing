@@ -20,7 +20,8 @@ const TABLE = [
   ["Ask Lindenhof Homes if my cat is allowed", "page"],
   ["Ask Lindenhof Homes if my cat is allowed.", "page"],
   ["I have a cat", "page"],
-  ["Show me the ranking again", "assistant"],
+  // changed by the plan of 2026-12-25, free model budget: the page's own code has the ranking
+  ["Show me the ranking again", "page"],
   ["Tell me about the noise", "assistant"],
   ["I sleep badly", "assistant"],
   ["How loud is Karl-Marx-Allee 90", "assistant"],
@@ -36,7 +37,7 @@ const TABLE = [
   ["Please check Oranienstraße 25", "assistant"],
   ["hello there", "assistant"],
   ["Thank you.", "assistant"],
-  ["Which of my flats comes first, and why?", "assistant"],
+  ["Which of my flats comes first, and why?", "page"], // changed as above
   // review 17: a listing on one line that asks or commands is still the assistant's
   ["How loud is Karl-Marx-Allee 90, 900 € warm?", "assistant"],
   ["Karl-Marx-Allee 90, 900 € warm, how loud is it", "assistant"],
