@@ -142,3 +142,30 @@ test("the 3D turns to the wall the owner named, and to no wall the visitor chose
   await page.press("undo"); await soon();
   assert.equal(walls3D().at(-1), "street");
 });
+
+/* 2. "Which flat is first?" where the first flat has no night figure */
+
+const WANTS = (...on) => Object.fromEntries(["quiet", "sun", "commute", "cost", "bike", "late"].map((key) => [key, on.includes(key) ? 1 : 0]));
+const FAR = { ...bySide(38, 38), street: { db: 38, faces: "N", calculated: false, road: null } };
+const trip = (minutes) => ({ value: { minutes, lines: [] }, source: "Sample timetable", date: DAY });
+const night = (value) => ({ value, source: "Sample map", date: "2022" });
+const firstOf = (state) => words(answerTo(state, { kind: "first" }).html);
+
+// BH-010, D-018
+test("a first flat without a night figure is not praised: it is first, and quiet nights could not be compared", LIMIT, () => {
+  const one = put(createState(), "Oranienstraße 25", { noise: night(FAR), commute: trip(12) });
+  const two = put(one, "Turmstraße 21", { noise: night(FAR), commute: trip(30) });
+  const said = firstOf({ ...two, wants: WANTS("quiet", "commute") });
+  assert.match(said, /^Oranienstraße 25 is first\. Quiet nights could not be compared: the city did not calculate the noise of its street\. On your other wishes, taken together, it does best of the flats that can be ranked\./);
+  assert.doesNotMatch(said, /does best on what matters to you|stands behind the flats with a night figure/);
+  assert.match(firstOf({ ...two, wants: WANTS("quiet") }), /^Oranienstraße 25 is first\. Quiet nights could not be compared: the city did not calculate the noise of its street\. No other wish is on, so the flats stand in the order they were added\./);
+  assert.match(firstOf({ ...two, wants: WANTS("commute") }), /it does best on what matters to you, taken together/, "without that wish nothing is missing");
+  const bare = put(put(createState(), "Oranienstraße 25", { commute: trip(12) }), "Turmstraße 21", { commute: trip(30) });
+  assert.match(firstOf({ ...bare, wants: WANTS("quiet", "commute") }), /Quiet nights could not be compared: the city has no night figure for this house\./);
+  const known = put(one, "Turmstraße 21", { noise: night(bySide(58, 66)), commute: trip(30) });
+  const loud = firstOf({ ...known, wants: WANTS("quiet", "commute") });
+  assert.match(loud, /^Turmstraße 21 is first\. Of the flats that can be ranked, it does best on what matters to you, taken together\./);
+  assert.match(loud, /Oranienstraße 25 stands behind the flats with a night figure: the city did not calculate the noise of its street\./);
+  const noYard = (state, name) => { const next = put(state, name, { noise: night({ ...bySide(50, 50), yard: null, points: 1 }), commute: trip(12) }); return siteSaid(next, next.at, "side", { answer: YARD }); };
+  assert.match(firstOf({ ...noYard(noYard(createState(), "Oranienstraße 25"), "Turmstraße 21"), wants: WANTS("quiet") }), /could not be compared: the city has no figure for the bedroom's wall\./);
+});
