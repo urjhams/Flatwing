@@ -51,6 +51,15 @@ function stand(t, globals) {
   }
 }
 
+// ---- a source line names its source once ----
+test("the city's own layers are not called the city twice in one line", LIMIT, () => {
+  const layer = "City of Berlin, layer kita:kita, https://gdi.berlin.de/services/wfs";
+  assert.equal(saidLine({ source: layer, date: "2026" }), "The city of Berlin: layer kita:kita, https://gdi.berlin.de/services/wfs, 2026");
+  assert.equal(saidLine({ source: "Berlin noise map 2022", date: "2022" }), "The city of Berlin: Berlin noise map 2022, 2022", "another name stays whole");
+  const flat = { ...createState().flats[0], sample: false, city: {}, facts: { kitas_500m: { value: 4, source: layer, date: null } } };
+  assert.doesNotMatch(words(cityPanel(flat, "kids")), /The city of Berlin: City of Berlin/);
+});
+
 class El {
   constructor(more = {}) {
     Object.assign(this, { children: [], dataset: {}, style: { setProperty() {} }, className: "", own: "", innerHTML: "", value: "", hidden: false, open: false }, more);

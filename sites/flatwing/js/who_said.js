@@ -52,7 +52,8 @@ function answerSays({ source, label, by, date }) {
 export function whoSaid(given, says) {
   const from = withSource(given);
   const kind = kindOf(from);
-  const own = Object.hasOwn(ANSWERS, from.source) ? answerSays(from) : `${from.source}, ${from.date ?? from.reason ?? "date not known"}`;
+  const name = () => (kind === "city" ? from.source.replace(/^City of Berlin, /, "") : from.source); // whose it is stands before it already
+  const own = Object.hasOwn(ANSWERS, from.source) ? answerSays(from) : `${name()}, ${from.date ?? from.reason ?? "date not known"}`;
   return { kind, who: WHO[kind], says: says ?? own };
 }
 /** The same as one line of text. */

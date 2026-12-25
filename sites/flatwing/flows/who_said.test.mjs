@@ -96,7 +96,7 @@ test("an answer's own source field decides who said it, and the line says how fa
   assert.equal(kindOf({ label: LABELS.site }), "site", "an answer that kept only its label");
   assert.equal(saidLine({ source: "message", label: LABELS.message }), "An owner: by message, not checked, date not known");
   assert.deepEqual(whoSaid({ source: "free" }, "words."), { kind: "free", who: "The free AI model", says: "words." });
-  assert.equal(saidLine({ source: "City of Berlin, x", date: "2022" }), "The city of Berlin: City of Berlin, x, 2022");
+  assert.equal(saidLine({ source: "City of Berlin, x", date: "2022" }), "The city of Berlin: x, 2022");
   assert.deepEqual([demoOf("Lindenhof Homes"), demoOf("Ankommen registration guide"), demoOf("nobody")], ["demo company", "", ""]);
 });
 
