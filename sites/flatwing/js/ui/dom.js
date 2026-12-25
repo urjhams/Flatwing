@@ -935,7 +935,7 @@ async function askFacts(flat) {
 const checkedList = () => directory.list();
 const climbFor = async (flat, fact, consent) => {
   const owners = await checkedList();
-  const result = await climb(flat, fact, { owners, listing: flat.text, consent, ask: (request) => partners.ask(request) });
+  const result = await climb(flat, fact, { owners: directory.lines && owners, listing: flat.text, consent, ask: (request) => partners.ask(request) });
   return { ...result, owner: owners.find((o) => o.domain === result.consent?.domain) };
 };
 /** What is shown needs a line of the directory: the page is drawn again once the file is there. */
@@ -946,11 +946,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 async function openLadder(fact, code) {
   if (visitor) answers.shut(); // one panel at a time; what the assistant opens stands under its answer
   const flat = openFlat();
-  const { consent, unchecked, owner } = await climbFor(flat, fact, false);
+  const { consent, unchecked, unlisted, unloaded, owner } = await climbFor(flat, fact, false);
   if (state.at !== flat.id) return;
   const said = offline() ? NEEDS_CONNECTION : null;
   const { notice } = state;
-  const next = openAsk(state, { fact, consent, unchecked, owner, code, said });
+  const next = openAsk(state, { fact, consent, unchecked, unlisted, unloaded, owner, code, said });
   update(code ? { ...next, notice } : next); // a card opened by a paste keeps what the page said about the paste
   reveal(".pan", { block: "nearest" });
 }
@@ -1090,9 +1090,9 @@ const askDesk = async (read, args) => {
   return deskLine()?.agent ? reach(`The ${DESK}`, () => partners[read](args)) : { said: NOT_PUBLIC };
 };
 
-/** "Try it as the owner": the form of the answers site, in another tab where the visitor has flats of his own, which only this one holds. */
+/** "Try it as the owner": the form of the answers site, in another tab once the visitor has done anything here, which only this one holds. */
 async function openTrial() {
-  const own = state.flats.some((f) => !f.sample);
+  const own = state.history.length > 0; // a flat of his own, or an answer, a wish or a floor on a sample
   const tab = own ? globalThis.open?.("", "_blank") : null; // opened within the press, or the browser blocks it
   await checkedList();
   const form = trialForm();

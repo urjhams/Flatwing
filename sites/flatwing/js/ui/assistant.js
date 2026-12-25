@@ -504,7 +504,7 @@ export class AssistantMount {
     },
     check_landlord_contact: {
       title: `Ask the ${DESK}?`,
-      sentence: "Sent: the company name and the address you typed. Not your flats. Nobody opens the address.",
+      sentence: "Sent: the company name and the address shown above. Not your flats. Nobody opens the address.",
       confirm: "Send it",
       decline: "Do not send",
     },

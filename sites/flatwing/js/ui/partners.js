@@ -35,9 +35,18 @@ const texts = (list, key) => Array.isArray(list) && list.every((entry) => typeof
 
 const register = async ({ step, group, activity }) => {
   const reply = await read((line) => line.kind === "guide", "get_requirements", { step, group, activity });
-  return shaped(reply, reply?.ok === true && texts(reply.sources, "title") && reply.sources.length > 0
+  shaped(reply, reply?.ok === true && texts(reply.sources, "title") && reply.sources.length > 0
     && (reply.applies === false || (typeof reply.deadline?.text === "string" && texts(reply.documents, "en"))));
+  return guideTexts(reply);
 };
+
+/** The other words of the guide's answer are texts too, or they are dropped: an object in a text's place can throw. */
+const guideTexts = ({ why_not, documents, sources, ...reply }) => ({
+  ...reply,
+  ...(typeof why_not === "string" && { why_not }),
+  ...(texts(documents, "en") && { documents: documents.map(({ en, de }) => ({ en, ...(typeof de === "string" && { de }) })) }),
+  sources: sources.map(({ title, url }) => ({ title, url: web(url) ? url : "" })),
+});
 
 // The landlords desk (docs/agent/CONTRACTS.md): only its five answer words count, and only a web address stays a link.
 const DESK_WORDS = ["official", "named_by_company", "another_company", "not_listed", "unreadable"];
@@ -47,10 +56,13 @@ const web = (url) => typeof url === "string" && /^https?:\/\//i.test(url) && URL
 const day = (date) => (isDate(date) ? date.slice(0, 10) : null);
 const items = (list) => (Array.isArray(list) ? list.filter((one) => one !== null && typeof one === "object") : []);
 const unknownTo = (reply) => (reply?.known === false ? { known: false, companies: (Array.isArray(reply.companies) ? reply.companies : []).filter(isText) } : null);
+/** peer.js left part of the answer out: the panel and the assistant say so. */
+const cutOff = ({ shortened } = {}) => (shortened === true ? { shortened } : {});
 
 const contact = async ({ company, value }) => {
   const reply = await read(desk, "check_contact", { company, value });
   return unknownTo(reply) ?? {
+    ...cutOff(reply),
     ...shaped({ answer: reply?.answer, sentence: reply?.sentence }, DESK_WORDS.includes(reply?.answer) && isText(reply.sentence)),
     host: isText(reply.host) ? reply.host : null,
     sources: items(reply.sources).filter(({ url }) => web(url)).map(({ url, date }) => ({ url, date: day(date) })),
@@ -62,6 +74,7 @@ const ABOUT = { commission: "commission", money_before_viewing: "money before a 
 const facts = async ({ company }) => {
   const reply = await read(desk, "get_landlord_facts", { company });
   return unknownTo(reply) ?? {
+    ...cutOff(reply),
     ...shaped({ name: reply?.name }, reply?.known === true && isText(reply.name)),
     statements: Object.entries(ABOUT).flatMap(([key, about]) => items(reply[key]).filter(({ words, source }) => isText(words) && web(source)).map(({ words, source, date }) => ({ about, words, source, date: day(date) }))),
     flat_search: web(reply.flat_search?.url) ? { url: reply.flat_search.url, date: day(reply.flat_search.date) } : null,

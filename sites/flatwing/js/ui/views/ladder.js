@@ -1,7 +1,7 @@
 // The ladder of one dashed button: what was looked up, the owner's site behind a consent card, and always
 // the message and a place for the reply (BH-009 to BH-015). The behaviour is in ../../../flows/ladder.test.mjs.
 import { addressOf, lineOf } from "../../directory.js";
-import { LABELS, NOT_LISTED } from "../../ladder.js";
+import { LABELS, NOT_LISTED, NOT_LOADED } from "../../ladder.js";
 import { write_message } from "../../message.js";
 import { thisFlat } from "../../read_input.js";
 import { cardNumber, checkFlat, messageNumber, noData } from "../store.js";
@@ -109,7 +109,7 @@ export function ladderView(state, flat) {
     : lookedUp(flat, fact);
   // A listing can name a site or a company that is not in the directory. Neither is opened.
   const { domain, label } = card.unchecked ?? {};
-  const unlisted = card.unchecked && !card.consent ? NOT_LISTED : "";
+  const unlisted = card.unlisted ? NOT_LISTED : "";
   const unchecked = domain ? `<p>${esc(domain)}: ${esc(label)}. Flatwing does not ask it or open it. ${unlisted}</p>` : unlisted && `<p>${unlisted}</p>`;
   // A code on a listing without a number waits for the number: nothing of the card can be sent yet.
   const code = cardNumber(flat) ? card.code : undefined;
@@ -122,7 +122,7 @@ export function ladderView(state, flat) {
   const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>
 <button class="big" data-action="read">Read it</button>`;
   return `${header}
-${answer}${rentBack(flat, fact)}${replied(flat, fact)}${unchecked}${card.said ? `<p class="say" role="status">${esc(card.said)}</p>` : ""}${site}
+${answer}${rentBack(flat, fact)}${replied(flat, fact)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status">${esc(card.said)}</p>` : ""}${site}
 ${first ? `<span class="lab">Ask the owner with this message</span>${message}` : ""}
 ${codeBox(flat, card)}
 ${first ? "" : fold("Ask the owner with this message", false, message)}

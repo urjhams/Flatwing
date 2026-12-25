@@ -38,7 +38,7 @@ export function faultOf(line) {
   for (const key of ["demo", "public"]) if (line[key] !== undefined && typeof line[key] !== "boolean") return `${who}: "${key}" must be true or false.`;
   if (line.page !== undefined) {
     const page = network(line.page);
-    if (page?.protocol !== "https:" || isLocal(page.hostname)) return `${who}: "page" must be the https address of the site's network.`;
+    if (page?.protocol !== "https:" || !HOST.test(page.hostname) || isLocal(page.hostname)) return `${who}: "page" must be the https address of the site's network.`;
     if (!line.demo && page.hostname !== line.domain && !page.hostname.endsWith(`.${line.domain}`)) return `${who}: "page" must be on ${line.domain}.`;
   }
   if (line.local !== undefined && !(line.page && isLocal(network(line.local)?.hostname ?? ""))) return `${who}: "local" must be an address on this machine, beside a "page".`;
