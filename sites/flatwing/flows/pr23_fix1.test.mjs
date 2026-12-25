@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DEVICE, FORGET, forgetAll, isSame, look, read, save, TAB, write } from "../js/keep.js";
 import { AssistantMount } from "../js/ui/assistant.js";
-import { joined, noteChanges } from "../js/ui/remember.js";
+import { isAnsweredBy, joined, noteChanges } from "../js/ui/remember.js";
 import { createState, fromElsewhere, removeFlat, setWeight, undo } from "../js/ui/store.js";
 import { DROPPED, GONE, keepView, NO_ROOM, NOT_GONE } from "../js/ui/views/keep.js";
 import { browser, device, El, flatOf, LIMIT, model, soon, stand, store, today, until, visit } from "./remembered_page.mjs";
@@ -302,4 +302,36 @@ test("no key gets into the entry, wherever the page holds one", () => {
   assert.throws(() => write({ ...createState(), next: KEY }, { today: today() }));
   const listing = "2-Zi.-Whg., S-Bahn, 85 m2, Objekt WS-201, TK-Anschluss";
   assert.equal(read(write({ ...createState(), flats: [flatOf("added-1", A, { text: listing })], next: 2 }, { today: today() })).flats[0].text, listing);
+});
+
+// ---- 3. a source that did not answer ----
+const bvgDown = (url) => url.includes("bvg.transport");
+
+// BH-063
+test("a source that failed gives no day to the figures, and the next visit offers to read them again", LIMIT, async (t) => {
+  const page = await visit(t, device(), { city: { down: bvgDown } });
+  const { id } = await page.add(A);
+  assert.deepEqual([page.own()[0].read, page.own()[0].city.commute.value], [undefined, null]);
+  assert.doesNotMatch(page.shown(), /were not all read/, "not on the visit that has just tried");
+  const still = await page.reload({ city: { down: bvgDown } });
+  assert.match(still.shown(), /The city's figures were not all read\. Read them now\?/);
+  assert.deepEqual(still.seen.fetched, [], "nothing before the press");
+  await still.press("keep-again", id);
+  await until(() => still.state().reread?.lines, "it was tried");
+  assert.match(still.shown(), /Could not be read: To Alex\./);
+  assert.doesNotMatch(still.shown(), /The old figures stay/, "there are none");
+  assert.equal(still.own()[0].read, undefined);
+  const back = await still.reload();
+  assert.match(back.shown(), /were not all read/);
+  await back.press("keep-again", id);
+  await until(() => back.own()[0].read === today(), "all of them are there");
+  assert.match(back.shown(), /To Alex: 13 min, before no figure\./);
+  assert.doesNotMatch((await back.reload()).shown(), /were not all read/);
+});
+
+test("which figures count as answered: an honest no does, a failure and a part that failed do not", () => {
+  const down = { value: null, source: "s", reason: "the source could not be read" }, none = { value: null, source: "s", date: "2026", reason: "the source has no figure for this place" }, good = { value: 3, source: "s", date: "2026" };
+  assert.deepEqual([good, none, down, { ...down, reason: "the source did not answer in time" }, null, undefined].map((figure) => isAnsweredBy("kitas", figure)), [true, true, false, false, false, false]);
+  assert.deepEqual([isAnsweredBy("crime", { area: good, berlin: good }), isAnsweredBy("crime", { area: good, berlin: down })], [true, false]);
+  assert.deepEqual([isAnsweredBy("commute", { ...good, places: { stops: good } }), isAnsweredBy("commute", good)], [true, false], "the stops come with it, or could not be read");
 });

@@ -184,7 +184,7 @@ test("a location class that is read again and is another one runs the rent check
   await soon();
   assert.match(back.shown(), /The location class changed from einfach to mittel\. The range (?:is now|stays) \d+ to \d[\d,]* € a month; the asked rent can be inside it or up to 302 € above its top\./);
   assert.doesNotMatch(back.shown(), /Nothing changed/);
-  assert.deepEqual([back.own()[0].read, modelCalls], [today(), 0]);
+  assert.deepEqual([back.own()[0].read, modelCalls], [daysAgo(40), 0], "the timetable does not answer here, so the day stays");
 });
 
 test("the lines of the rent check: none without an answer it uses, none for a check that cannot be made", LIMIT, () => {

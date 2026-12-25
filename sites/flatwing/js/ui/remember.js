@@ -98,8 +98,11 @@ export const isOld = (flat, now = Date.now()) => Boolean(flat.address && flat.re
 /** The page was closed while this flat was still looked up. */
 export const unread = (flat) => !flat.sample && !flat.looking && !flat.asking && !flat.read && flat.back === true && Boolean(flat.address || flat.query);
 
-const LABEL = { house: "the house", ring: "the houses around it", noise: "Night noise", kitas: "Kitas", school: "Primary school", commute: "To Alex", crime: "Safety", shops: "Groceries", parks: "Park", heat: "the heating" };
+const LABEL = { place: "the location class", ages: "the years of the block's houses", house: "the house", ring: "the houses around it", noise: "Night noise", kitas: "Kitas", school: "Primary school", commute: "To Alex", crime: "Safety", shops: "Groceries", parks: "Park", heat: "the heating" };
 const valueOf = (figure) => (figure?.area ? figure.area.value : figure?.value) ?? null;
+const FAILED = /could not be read|did not answer in time/;
+/** The source of this figure answered, also with "nothing here". The stops near the house are part of the way to Alex (berlin.js, commute). */
+export const isAnsweredBy = (key, figure) => Boolean(figure) && (figure.area ? [figure.area, figure.berlin] : [figure]).every((one) => one && !(one.value === null && FAILED.test(one.reason))) && (key !== "commute" || Boolean(figure.places?.stops));
 /** The figures of the tiles, in their words: [name, figure]. */
 function figuresOf(flat) {
   const { noise, commute, shops, kitas, school, parks, house } = flat.city ?? {}, sun = sunOf(flat, floorOf(flat))?.value, { facts } = flat;
@@ -423,12 +426,14 @@ export function createKeeping(page) {
     const state = page.get(), now = state.flats.find((f) => f.id === id);
     if (asked !== page.round()) return;
     if (!now) return page.update({ ...state, reread: null });
-    const stays = read.filter(([key, figure]) => !figure || (valueOf(figure) === null && valueOf(now.city?.[key]) !== null)).map(([key]) => key);
-    const fresh = Object.fromEntries(read.filter(([key]) => !stays.includes(key)));
-    const after = learned(state, id, fresh, false, stays.length ? undefined : today()), next = after.flats.find((f) => f.id === id);
+    const had = (key) => valueOf(now.city?.[key]) !== null, named = (keys) => keys.map((key) => LABEL[key] ?? key).join(", ");
+    const failed = read.filter(([key, figure]) => !isAnsweredBy(key, figure)).map(([key]) => key);
+    const stays = read.filter(([key, figure]) => had(key) && (failed.includes(key) || valueOf(figure) === null)).map(([key]) => key), never = failed.filter((key) => !had(key));
+    const fresh = Object.fromEntries(read.filter(([key, figure]) => figure && !stays.includes(key)));
+    const after = learned(state, id, fresh, false, stays.length || never.length ? undefined : today()), next = after.flats.find((f) => f.id === id);
     const place = listed(after).length > 1 ? placeNow(state, after, id) : "";
     const rent = rentCheckAgain(state, after, id), moved = whatMoved(now, next).filter((line) => line !== SAME || !rent.length);
-    const lines = [...(stays.length ? [`Could not be read again: ${stays.map((key) => LABEL[key] ?? key).join(", ")}. The old figures stay.`] : []),
+    const lines = [...(stays.length ? [`Could not be read again: ${named(stays)}. The old figures stay.`] : []), ...(never.length ? [`Could not be read: ${named(never)}.`] : []),
       ...(stays.length && Object.keys(fresh).length === 0 ? [] : [...moved, ...rent]), ...(place && !place.includes("did not") ? [place] : [])];
     page.update({ ...after, reread: { flat: id, lines } });
   }
