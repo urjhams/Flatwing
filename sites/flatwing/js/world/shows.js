@@ -46,7 +46,9 @@ const SHOW = {
     return noise?.length ? { what: { noise }, marks: [] } : null;
   },
   sun: () => ({ what: { sun: SUN_PATH }, marks: [] }),
-  food: ({ shops }) => nearby(shops, "#ff8a3d", 4),
+  // At a typed address (no baked hm) the pins are the four shops the panel lists, each with its name. The samples keep
+  // the prototype's small pins further out.
+  food: ({ shops }, house) => nearby(!shops || house.hm ? shops : nearest(shops).slice(0, 4), "#ff8a3d", 4),
   green: ({ parks }) => nearby(parks, "#4fa83d", 3),
   kids({ kitas = [], school }) {
     if (!kitas.length && !school) return null;
