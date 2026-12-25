@@ -7,6 +7,8 @@ import { FLATS, monthly } from "../flats.js";
 import { sunOf } from "../sun.js";
 import { BERLIN_ONLY, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
+import { normalise, split, suggest } from "../streets.js";
+import { districtsOf } from "./suggest.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { day } from "./views/html.js";
@@ -121,7 +123,7 @@ function numbersOf(listing) {
 export const cardNumber = (flat) => flat.adNumber ?? flat.ref;
 export const messageNumber = (flat) => flat.ref ?? flat.adNumber;
 
-export const createState = () => ({ flats: FLATS.map(withListing), wants: { quiet: 1, sun: 1, commute: 1, cost: 1, bike: 0, late: 0 }, at: null, waiting: null, notice: null, retry: null, take: null, choices: null, history: [], next: 1 });
+export const createState = () => ({ flats: FLATS.map(withListing), wants: { quiet: 1, sun: 1, commute: 1, cost: 1, bike: 0, late: 0 }, at: null, waiting: null, notice: null, retry: null, take: null, choices: null, history: [], next: 1, meant: null, missed: null });
 
 // D-014: the samples are listed only while the visitor has no flat of his own. A sample that is set aside also gives
 // up its flat number, so that nothing that asks for every flat of the page can ask about it (ask_all.js).
@@ -140,7 +142,7 @@ export const listed = (state) => state.flats.filter((f) => !f.aside);
 
 /** The new state, with the choice the visitor still has to make, if there is one. */
 const show = (state, changes) => {
-  const next = { ...state, notice: null, retry: null, take: null, ...changes };
+  const next = { ...state, notice: null, retry: null, take: null, meant: null, missed: null, ...changes };
   if (next.waiting && !next.flats.some((f) => f.id === next.waiting)) next.waiting = null;
   // "list" is the screen of all flats. If the open flat is gone, the page goes back to the start screen.
   if (next.at !== "list" && !next.flats.some((f) => f.id === next.at)) next.at = null;
@@ -193,7 +195,15 @@ const NOT_A_STREET = /(?<![\p{L}-])(?:herrn?|frau|budget)(?![\p{L}-])/iu;
 // begin like no German street. The register decides whether there is such a one.
 const OWN_NUMBER = /^((?:Straße|Fußweg|Weg|Jagen) )\d{1,4}$|( von )\d{4}$/i;
 const OWN_START = /^(?:Rue|Neben|Zu den) /i;
-const streetLike = ({ street, plz }, typed) => {
+// A name that the street index holds is a street, however unusual it looks. Its keys are worked out once.
+const indexed = new WeakMap();
+function held(streets, street) {
+  if (!streets) return false;
+  if (!indexed.has(streets)) indexed.set(streets, new Set(streets.map((s) => s.key)));
+  return indexed.get(streets).has(normalise(street));
+}
+const streetLike = ({ street, plz }, typed, streets) => {
+  if (!NOT_A_STREET.test(street) && held(streets, street)) return true;
   const name = street.replace(OWN_NUMBER, "$1$2"); // without that number
   if (NOT_A_STREET.test(name) || /[,:;@€]|\d{3}|\d\s+\d/.test(name) || name.split(" ").length > 6) return false;
   return Boolean(plz || name !== street || OWN_START.test(name) || STREET_WORD.test(name) || (typed && NAME.test(name)));
@@ -219,7 +229,7 @@ function sameHome(flat, at, plz, line) {
 }
 
 /** `attach`: the flat that is open. A listing pasted for it fills it where it has only an address (D-015). */
-export function addText(state, text, { attach } = {}) {
+export function addText(state, text, { attach, streets } = {}) {
   const long = text.length > LIMIT;
   const kept = long ? cut(text) : text;
   const typed = kept.trim();
@@ -231,7 +241,7 @@ export function addText(state, text, { attach } = {}) {
   const { kind, place, flat: says } = readInput(bareLink ? `https://${typed}` : tidied.line);
 
   const listed = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
-  const at = place.address && streetLike(place.address, kind === "text" && !listed) ? place.address : undefined;
+  const at = place.address && streetLike(place.address, kind === "text" && !listed, streets) ? place.address : undefined;
   // A number over 999 is read as a year in a listing. Typed behind a street, it is a house the register cannot have.
   const big = !listed && !place.address && kind === "text" && !typed.includes("\n") && parseAddress(tidied.line);
   if (big && big.number > 999 && STREET_WORD.test(big.street)) return show(state, { notice: refusal(readBack(typed), NO_ADDRESS) });
@@ -245,7 +255,8 @@ export function addText(state, text, { attach } = {}) {
     if (link && readLink(only)?.kind === "portal") return show(state, { notice: PORTAL });
     const more = !link && typed.length <= 120 && !ASKS.test(typed) ? MORE_WORDS.exec(typed) : null;
     if (more) return show(state, { notice: refusal(more[1], `I can't use "${more[2]}", so type only the street and house number.`) });
-    return show(state, { notice: link ? CANNOT_OPEN : NOTHING });
+    const missed = !link && missedIn(typed, tidied.line, { floor: tidied.floor, place: district ?? /\b1[0-4]\d{3}\b/.exec(typed)?.[0] });
+    return show(state, { notice: link ? CANNOT_OPEN : NOTHING, ...(missed && { missed }) });
   }
 
   // A listing that names a street but no house keeps its flat, and says what is missing.
@@ -290,6 +301,40 @@ export function addText(state, text, { attach } = {}) {
   return step(state, { flats: [...state.flats, flat], next: state.next + 1, ...view, notice: long ? CUT : missing }, flat.id);
 }
 
+// A floor as a visitor types it.
+const floorWords = (floor) => (floor === undefined ? "" : floor ? `${floor}. OG` : "EG");
+
+/** A typed line that reads as a street and a number but gave no house: what "Did you mean" starts from. */
+function missedIn(typed, line, { floor, place }) {
+  const { street, number, suffix } = split(line);
+  if (number === null || typed.length > 120 || typed.includes("\n") || ASKS.test(typed) || NOT_A_STREET.test(street) || /[€@:;?]/.test(typed)) return null;
+  return { read: readBack(typed), street, house: `${number}${suffix}`, tail: [floorWords(floor), place].filter(Boolean) };
+}
+
+/**
+ * The close names the street index holds for a line that gave no house: up to three, the closest first, each a button.
+ * Nothing is looked up until one is pressed. `streets` is null while the index is not there: the state stays.
+ */
+export function didYouMean(state, streets) {
+  if (!streets || !state.missed) return state;
+  const { read, street, house, tail } = state.missed;
+  const own = (parseAddress(`${street} 1`)?.street ?? street).toLowerCase();
+  const exists = streets.some((s) => s.name.toLowerCase() === own);
+  // Where the street is there as typed, only the number is unknown: another name must be one slip away at most.
+  // A name that the typed one only begins counts where no more than two letters are missing.
+  const short = (s) => s.how === "start" && normalise(s.name).length - normalise(own).length <= 2;
+  const close = suggest(`${own} ${house}`, streets, 40).filter((s) => (s.how === "exact" || s.how === "near" || short(s)) && s.name.toLowerCase() !== own && (!exists || (s.how !== "start" && s.distance <= 1)));
+  const names = [...new Set(close.map((s) => s.name))].slice(0, 3);
+  if (!names.length) return state;
+  const meant = names.map((name) => ({
+    label: `${name} ${house}`,
+    where: streets.filter((s) => s.name === name).length > 1 ? districtsOf(name, streets) : "",
+    text: [`${name} ${house}`, ...tail].join(", "),
+  }));
+  const notice = refusal(read, meant.length === 1 ? `Did you mean ${meant[0].label}?` : "Did you mean one of these?");
+  return { ...state, notice, retry: null, take: null, meant };
+}
+
 /** A flat that never got an address leaves no trace, also not in Undo. */
 function without(state, flatId) {
   const gone = everywhere(state, flatId, () => []);
@@ -300,8 +345,11 @@ function without(state, flatId) {
 export const dropWaiting = (state) => (state.waiting ? looked(state, { ...without(state, state.waiting), waiting: null }) : state);
 
 /** With a key, the assistant gets what the page itself can do nothing with, and any one line that ends as a question. */
-export function isQuestion(state, text) {
-  const { notice } = addText(state, text);
+export function isQuestion(state, text, streets) {
+  const read = addText(state, text, { streets });
+  // A misspelled address is no question: the page asks which street was meant.
+  if (didYouMean(read, streets).meant) return false;
+  const { notice } = read;
   return notice === NOTHING || (notice !== CANNOT_OPEN && notice !== PORTAL && /^[^\n]*\?\s*$/.test(text));
 }
 
@@ -321,7 +369,7 @@ const everywhere = (state, id, change) => {
 };
 
 // A lookup is not a step of the visitor, so it keeps the sentence that is on the page.
-const looked = (state, changes) => show(state, { notice: state.notice, retry: state.retry, take: state.take, ...changes });
+const looked = (state, changes) => show(state, { notice: state.notice, retry: state.retry, take: state.take, meant: state.meant, missed: state.missed, ...changes });
 // A flat from a map link has no name of its own yet: it gets the house that was found.
 const settled = (state, id, address, view) => looked(state, { ...everywhere(state, id, ({ looking, matches, district, note, ...flat }) => [{ ...flat, name: flat.coords ? address.label.split(",")[0] : flat.name, address }]), ...view });
 
@@ -331,18 +379,22 @@ const settled = (state, id, address, view) => looked(state, { ...everywhere(stat
  */
 function otherDistrict(state, flat, match) {
   const [house, place] = match.label.split(", ");
-  const floor = flat.fix?.floor;
-  const retry = [house, floor === undefined ? "" : floor ? `${floor}. OG` : "EG", place.slice(0, 5)].filter(Boolean).join(", ");
+  const retry = [house, floorWords(flat.fix?.floor), place.slice(0, 5)].filter(Boolean).join(", ");
   const notice = `I found ${house} in ${place}, not in ${flat.district}. Take it, or type the address again.`;
   const view = state.waiting === flat.id ? { at: null, panel: null, waiting: null } : {};
   return looked(state, { ...without(state, flat.id), ...view, notice, retry, take: match.label });
 }
 
-export function found(state, flatId, matches) {
+export function found(state, flatId, answered) {
   const flat = state.flats.find((f) => f.id === flatId);
   if (!flat) return state; // removed while the register was answering
   // The visitor still waits for this flat: now there is something to show, so it opens.
   const view = state.waiting === flatId ? { at: flatId, panel: null, waiting: null } : {};
+  // The typed postcode, where the register has the address under another one (berlin.js). With a district that does not
+  // fit either, two things are wrong, so nothing is guessed: the page says it does not know the address.
+  const moved = answered[0]?.asked;
+  const elsewhere = moved && flat.district && !answered.some((m) => m.district === flat.district || m.borough === flat.district);
+  const matches = elsewhere ? [] : answered.map(({ asked, ...m }) => m);
   // A typed district narrows the houses to those in it. It may name the locality or the borough; the locality wins.
   const local = flat.district ? matches.filter((m) => m.district === flat.district) : [];
   const fit = local.length || !flat.district ? local : matches.filter((m) => m.borough === flat.district);
@@ -350,15 +402,18 @@ export function found(state, flatId, matches) {
   const houses = fit.length ? fit : matches;
   // The note stands on the flat that opens now, never on a screen the visitor went to.
   const said = flat.note && view.at && { notice: houses.length === 1 ? `${houses[0].label}: ${flat.note}` : flat.note };
-  if (houses.length === 1) return settled(state, flatId, houses[0], { ...view, ...said });
-  if (houses.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches: houses }]), ...view, ...said });
+  const right = houses.length === 1 ? `The register has it under ${/\b\d{5}\b/.exec(houses[0].label)?.[0]}.` : `The register does not have it under ${moved}, so choose the house.`;
+  const corrected = moved && (view.at || state.at === flatId) && { notice: [refusal(flat.query, right), flat.note].filter(Boolean).join(" ") };
+  if (houses.length === 1) return settled(state, flatId, houses[0], { ...view, ...said, ...corrected });
+  if (houses.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches: houses }]), ...view, ...said, ...corrected });
   const read = flat.query ?? `the map pin ${flat.coords.join(", ")}`;
   // A pasted listing stays without its address. A bare address that does not exist goes.
   if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: refusal(read, NO_ADDRESS) });
   const [, retry, plz] = /^(.*), (1\d{4})$/.exec(flat.query ?? "") ?? [];
   const why = plz ? `The city's register does not know this address with the postcode ${plz}. Check the street and the number, or try it without the postcode.` : NO_ADDRESS;
+  const missed = flat.query && missedIn(flat.query, flat.query.replace(/, 1\d{4}$/, ""), { floor: flat.fix?.floor, place: flat.district ?? plz });
   // Without the postcode, a typed district still counts.
-  return looked(state, { ...without(state, flatId), waiting: null, notice: refusal(read, why), retry: retry ? [retry, flat.district].filter(Boolean).join(", ") : null });
+  return looked(state, { ...without(state, flatId), waiting: null, notice: refusal(read, why), retry: retry ? [retry, flat.district].filter(Boolean).join(", ") : null, missed: missed || null });
 }
 
 /**

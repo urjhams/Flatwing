@@ -8,14 +8,15 @@ import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { addressOnly, addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { createSuggest, loadStreets, streetList } from "./suggest.js";
+import { addressOnly, addText, askAgain, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { FIXED, meant } from "./views/all.js";
 import { fitView } from "./views/fit.js";
 import { flatView, NO_3D } from "./views/flat.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
-import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, refusedView, START_BOX, startView } from "./views/start.js";
+import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView } from "./views/start.js";
 import { createBridge } from "./world_bridge.js";import { playWall, stopSound } from "./sound.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
@@ -271,7 +272,31 @@ function paintFree() {
   if (slot && (slot.written !== html || !slot.innerHTML)) slot.innerHTML = slot.written = html;
   const words = $("free-words");
   if (words) words.textContent = offered === null ? "" : `Your words: “${offered}”`;
+  paintMeant();
   paintGo();
+}
+// Street names while typing and "Did you mean" (suggest.js). The box on the start screen takes an address; so does
+// every field that says data-suggest="street".
+const streets = () => loadStreets(get);
+const suggest = createSuggest({ doc: document, load: streets });
+const takesAddress = (field) => field?.dataset?.suggest === "street" || (field?.id === "q" && state.at === null);
+document.addEventListener("focusin", ({ target }) => {
+  if (takesAddress(target)) suggest.focus(target);
+});
+document.addEventListener("mousedown", (event) => suggest.hold(event));
+globalThis.visualViewport?.addEventListener?.("resize", () => suggest.place());
+// Under the box of the other screens; the start screen draws its own (views/start.js).
+function paintMeant() {
+  const slot = $("meant");
+  if (slot) slot.innerHTML = state.at === null ? "" : meantButtons(state.meant);
+}
+/** The index came after the refusal: the close names are offered now, if that line still stands. */
+function offerStreets({ missed }) {
+  if (!missed || streetList()) return;
+  streets().then((list) => {
+    if (state.missed !== missed) return;
+    update(didYouMean(state, list));
+  });
 }
 /** What is in the box now: the line and the label stand for it, or go. */
 function consider(text) {
@@ -431,7 +456,8 @@ let drawn = ""; // what the last redraw showed
 
 function render() {
   moveAnswers();
-  restored = null; // the field is drawn anew: taking the old one away must not apply what stood in it
+  restored = null;
+  suggest.close(); // the field is drawn anew: taking the old one away must not apply what stood in it
   const same = drawn === (drawn = `${state.at}/${state.panel}/${state.card?.fact}`);
   const opened = same ? foldsShown().filter((f) => f.open).map(titleOf) : [];
   const filled = same ? FOLD_FIELDS.map((id) => [id, $(id)?.value]) : [];
@@ -493,6 +519,7 @@ function render() {
   else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
   else if (held?.id === "all") $("all")?.focus();
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus();
+  suggest.redrawn();
   if (flat) {
     reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
   }
@@ -548,6 +575,7 @@ function tabsBack() {
 // A scroll does not bubble, so it is caught on its way down.
 document.addEventListener("scroll", ({ target }) => {
   if (target.classList?.contains("tabs")) clearTabs(target);
+  suggest.place(); // the list of street names moves with its field
 }, true);
 
 const update = (next) => {
@@ -603,7 +631,9 @@ async function lookUp(flat) {
   try {
     const matches = flat.query ? await city.findAddress(flat.query) : [await city.addressAt(...flat.coords)].filter(Boolean);
     asking.delete(flat.id);
-    answered(flat.id, found(state, flat.id, matches));
+    const next = didYouMean(found(state, flat.id, matches), streetList());
+    answered(flat.id, next);
+    offerStreets(next);
   } catch {
     asking.delete(flat.id);
     const waited = state.waiting === flat.id;
@@ -850,7 +880,7 @@ function add(text) {
   const typed = $("q").value;
   if (state.waiting && typed === sent) return; // pressed again while the register is still asked
   const kept = dropWaiting(state);
-  const added = addText(kept, text, { attach: state.at });
+  const added = didYouMean(addText(kept, text, { attach: state.at, streets: streetList() }), streetList());
   const opened = added.history.length > kept.history.length && !added.waiting; // a new flat, or the open one filled
   awaited = added.waiting;
   if (added.waiting) sent = typed;
@@ -860,6 +890,7 @@ function add(text) {
     paintGo();
   }
   update(added);
+  offerStreets(added);
   if (added.waiting && state.at !== null) say("Looking it up");
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
   const code = opened && cardCode(openFlat().text ?? "");
@@ -967,13 +998,14 @@ async function submitted(event) {
   if (fromAssistant(event)) return;
   if (event.target?.id === "key-form") return saveKey("ai");
   if (event.target?.id === "free-key-form") return saveKey("free");
+  suggest.close();
   const box = $("q");
   if (box.value.trim()) {
     const shown = offered;
     // A pasted listing gets its lines back. A question the page showed on one line goes as it was shown.
     const text = pasted !== null && shown !== box.value && oneLine(pasted) === box.value ? pasted : box.value;
     offer(null);
-    if (AssistantMount.keyed && isQuestion(state, text)) return askAssistant(text);
+    if (AssistantMount.keyed && isQuestion(state, text, streetList())) return askAssistant(text);
     // Words the page has not shown the line for are not sent: the line comes first.
     if (!AssistantMount.keyed && forFree(text)) {
       if (shown !== text) return offer(text);
@@ -1002,15 +1034,20 @@ document.addEventListener("paste", (event) => {
   fill(event.target, event.clipboardData.getData("text"));
 });
 document.addEventListener("input", (event) => {
+  suggest.input(event.target);
   if (event.target.id !== "q") return;
   consider(event.target.value);
 });
 document.addEventListener("keydown", (event) => {
+  if (suggest.key(event)) return consider($("q")?.value ?? "");
   if (event.key !== "Enter") return;
   if (event.target.id === "all") press(() => askEveryFlat()).then(showAnswers);
   else takeRestored(event);
 });
-document.addEventListener("focusout", takeRestored);
+document.addEventListener("focusout", (event) => {
+  suggest.blur(event.target);
+  takeRestored(event);
+});
 document.addEventListener("click", (event) => press(() => clicked(event)));
 function clicked(event) {
   const button = event.target.closest("[data-action]");
@@ -1022,6 +1059,13 @@ function clicked(event) {
   else if (action === "tabs-back") tabsBack();
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
+  else if (action === "pick-street") {
+    if (suggest.pick(Number(id))) consider($("q")?.value ?? "");
+  }
+  else if (action === "meant") {
+    const take = state.meant?.[Number(id)]?.text;
+    if (take) add(($("q").value = take));
+  }
   else if (action === "retry") {
     if (state.retry !== true) $("q").value = state.retry;
     else if (!$("q").value.trim()) $("q").value = lost;
