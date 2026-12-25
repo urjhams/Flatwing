@@ -1030,9 +1030,9 @@ const askDesk = async (read, args) => {
   return deskLine()?.agent ? reach(`The ${DESK}`, () => partners[read](args)) : { said: NOT_PUBLIC };
 };
 
-/** "Try it as the owner": the form of the answers site, in another tab where the visitor has flats of his own, which only this one holds. */
+/** "Try it as the owner": the form of the answers site, in another tab once the visitor has done anything here, which only this one holds. */
 async function openTrial() {
-  const own = state.flats.some((f) => !f.sample);
+  const own = state.history.length > 0; // a flat of his own, or an answer, a wish or a floor on a sample
   const tab = own ? globalThis.open?.("", "_blank") : null; // opened within the press, or the browser blocks it
   await checkedList();
   const form = trialForm();

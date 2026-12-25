@@ -243,3 +243,33 @@ test("a guide source that is no http or https address reaches neither the panel 
   assert.equal(out.sources.length, 5, "the titles stay");
   assert.ok(!/javascript:|data:|file:/.test(JSON.stringify(out)), JSON.stringify(out));
 });
+
+// ---- 3. the trial leaves alone a tab in which the visitor has done something ----
+const trial = async (page) => {
+  await page.press("trial");
+  return [page.seen.went, page.seen.tabs];
+};
+
+test("the trial opens in this tab while the visitor has done nothing in it", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.press("open", "marzahn");
+  await page.press("home");
+  assert.deepEqual(running.get().history, []);
+  assert.deepEqual(await trial(page), [[FORM], []]);
+});
+
+test("the trial opens in a new tab once the visitor has changed anything on the sample flats", LIMIT, async (t) => {
+  for (const change of [
+    (page) => actions.get("set_demand").execute({ demand: "bike", weight: 0 }),
+    async (page) => {
+      await page.press("open", "marzahn");
+      await page.press("ask", "pets");
+      await page.reply("Ja.");
+    },
+  ]) {
+    const page = await visit(t);
+    await change(page);
+    await soon();    assert.ok(running.get().flats.every((f) => f.sample) && running.get().history.length > 0);
+    assert.deepEqual(await trial(page), [[], [FORM]]);
+  }
+});
