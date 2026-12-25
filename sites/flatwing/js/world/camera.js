@@ -120,6 +120,32 @@ export function shot(view, house, screen, { plan, side, reach = 240, stop, end, 
   return { ...rest, ...from, dist, glass: 1, clear: 1, ...(!house.hm && wholeHouse(house, from, screen, dist)) };
 }
 
+/** Where a place, as [east, north, up], is on the screen from this camera position: [x, y] in pixels. */
+export function screenAt(pose, house, screen, [east, north, up]) {
+  const { position, target } = eyeOf(pose, house), from = (p) => p.map((n, i) => n - position[i]), dot = (a, b) => a.reduce((sum, n, i) => sum + n * b[i], 0);
+  const unit = (a) => a.map((n) => n / Math.hypot(...a)), ahead = unit(from(target)), right = unit([-ahead[2], 0, ahead[0]]);
+  const above = [right[1] * ahead[2] - right[2] * ahead[1], right[2] * ahead[0] - right[0] * ahead[2], right[0] * ahead[1] - right[1] * ahead[0]];
+  const place = from([east, up, -north]), size = screen.height / (LENS * dot(place, ahead));
+  return [screen.width / 2 + dot(place, right) * size - pose.offx, screen.height / 2 - dot(place, above) * size - pose.offy];
+}
+
+/**
+ * Where the goal of a trip stands on a wide screen, in pixels from the top. The switch ends at 66: `top` leaves room for the
+ * marker and the name above it. A goal above `off` is out of the picture. `foot` is kept under the lowest listed place.
+ */
+const GOAL = { top: 140, off: -40, foot: 70 };
+
+/** The frame of a trip, moved down so far that the goal is clear of the switch and every listed place stays in the picture. */
+export function goalClear(pose, house, screen, marks = []) {
+  const goal = marks.find((m) => m.edge);
+  if (!screen.wide || !goal) return pose;
+  const at = (place) => screenAt(pose, house, screen, place)[1], y = at([goal.x, goal.y, goal.z]);
+  if (y < GOAL.off || y >= GOAL.top) return pose;
+  const low = [[...house.at, house.top], ...marks.filter((m) => !m.edge).map((m) => [m.x, m.y, m.z])].map(at).filter((n) => n <= screen.height);
+  const down = Math.max(0, Math.min(GOAL.top - y, screen.height - GOAL.foot - Math.max(...low)));
+  return { ...pose, offy: pose.offy - down };
+}
+
 /** Where the camera goes to look at the side of the house that is heard, "street" or "yard". */
 export const heardFrom = (side, house) => (side === "yard" ? { yaw: house.yaw + Math.PI * 0.86, pitch: 0.86 } : { yaw: house.yaw, pitch: 0.6 });
 

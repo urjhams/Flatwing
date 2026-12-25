@@ -2,6 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { PLACES } from "../js/ui/sample_places.js";
+import { goalClear, screenAt, screenOf, shot } from "../js/world/camera.js";
+import { HOMES } from "../js/world/houses.js";
+import { showOf } from "../js/world/shows.js";
 
 // The 3D, stood in for: it keeps what the page gave it, so that a test can send the names.
 registerHooks({
@@ -113,4 +117,48 @@ test("the goal of a trip gives way to the boarding stop, not the other way round
   const { Goal, Boarding } = send([{ title: "Goal", small: "9 min", left: 200, top: 250, edge: true, first: true }, { title: "Boarding", small: "3 min on foot", left: 200, top: 250 }]);
   assert.ok(Math.abs((Boarding.box[0] + Boarding.box[2]) / 2 - 200) < 1 && !Boarding.classes.includes("away"), `${Boarding.box}`);
   assert.ok(Goal && !near(Goal.box, Boarding.box), `${Goal?.box}`);
+});
+
+// The trip of the sample Kreuzberg on a wide screen. In headless Chrome the goal's marker stood at 852, 28: behind the switch.
+const WINDOW = screenOf({ width: 1280, height: 820 });
+const PHONE_WINDOW = screenOf({ width: 390, height: 844, sheet: 456 });
+const show = showOf("work", HOMES.kreuzberg, PLACES.kreuzberg);
+const goal = show.marks.find((mark) => mark.edge);
+const spot = (pose, screen, m) => screenAt(pose, HOMES.kreuzberg, screen, [m.x, m.y, m.z]);
+
+// BH-005
+test("on a wide screen the trip is framed with the goal's marker below the switch, and the listed stops stay in the picture", () => {
+  const pose = shot("work", HOMES.kreuzberg, WINDOW, show.more), framed = goalClear(pose, HOMES.kreuzberg, WINDOW, show.marks);
+  assert.ok(spot(pose, WINDOW, goal)[1] < 66, "premise: the goal stands at the switch");
+  assert.ok(spot(framed, WINDOW, goal)[1] >= 135, `room for the marker and the name above it: ${spot(framed, WINDOW, goal)}`);
+  assert.deepEqual({ ...framed, offy: pose.offy }, pose, "the picture only moves down");
+  for (const mark of show.marks.filter((m) => !m.edge)) {
+    const [, before] = spot(pose, WINDOW, mark), [, after] = spot(framed, WINDOW, mark);
+    if (before <= WINDOW.height) assert.ok(after <= WINDOW.height - 60, `${mark.title} stays in the picture: ${after}`);
+  }
+});
+
+// BH-005
+test("a phone, and a goal far above the screen, keep the frame they had", () => {
+  const phone = shot("work", HOMES.kreuzberg, PHONE_WINDOW, show.more);
+  assert.equal(goalClear(phone, HOMES.kreuzberg, PHONE_WINDOW, show.marks), phone);
+  const pose = shot("work", HOMES.kreuzberg, WINDOW, show.more), far = [{ ...goal, z: 4000 }];
+  assert.equal(goalClear(pose, HOMES.kreuzberg, WINDOW, far), pose);
+  assert.equal(goalClear(pose, HOMES.kreuzberg, WINDOW, []), pose, "no goal");
+});
+
+// BH-005
+test("the world shows the goal below the switch once the trip is opened", LIMIT, async () => {
+  const { openPage, mountWorld } = await import("../js/world/tests/stage.mjs");
+  const page = openPage({ width: 1280, height: 820, reduced: true });
+  let names = [];
+  const world = mountWorld(page.canvas, { onLabels: (list) => (names = list) });
+  const flown = world.flyTo("kreuzberg");
+  for (let i = 0; i < 40; i++) await page.frame(100);
+  assert.equal(await flown, true);
+  world.showLayer("work", PLACES.kreuzberg);
+  for (let i = 0; i < 10; i++) await page.frame(100);
+  const at = names.find((name) => name.title === "Alexanderplatz");
+  world.dispose();
+  assert.ok(at?.top >= 135, `the goal is drawn at ${at?.left}, ${at?.top}`);
 });

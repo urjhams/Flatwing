@@ -1,7 +1,7 @@
 // The 3D city of Flatwing. mountWorld() is the only thing the page needs: see README.md and docs/agent/CONTRACTS.md, "World".
 // This file ties the pieces together: what is built when, what is drawn when, and which flat the picture belongs to.
 import * as T from "three";
-import { GROWN, LAYER_VIEW, TIMES, createCamera, ease, eyeOf, heardFrom, screenOf, shot, soft, turnTo } from "./camera.js";
+import { GROWN, LAYER_VIEW, TIMES, createCamera, ease, eyeOf, goalClear, heardFrom, screenOf, shot, soft, turnTo } from "./camera.js";
 import { HOMES, flatTurn, streetSide, widen as wider } from "./houses.js";
 import { createSkyReport, skyAt, skyCss } from "./sky.js";
 import { SUN_RUN, showOf, solar } from "./shows.js";
@@ -52,7 +52,10 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
 
   // ---------- the picture ----------
   const screen = () => screenOf({ width: size[0], height: size[1], sheet });
-  const target = (id = chosen, name = view) => { const plan = plans.get(id); return shot(name, homeOf(id), screen(), { plan: plan?.plan, side: plan?.side, ...(id === chosen && show?.more) }); };
+  const target = (id = chosen, name = view) => {
+    const plan = plans.get(id), pose = shot(name, homeOf(id), screen(), { plan: plan?.plan, side: plan?.side, ...(id === chosen && show?.more) });
+    return name === "work" && id === chosen ? goalClear(pose, homeOf(id), screen(), show?.marks) : pose;
+  };
 
   function paintSky() { // the sky is the page behind the see-through canvas
     const { day } = camera.state;
