@@ -6,6 +6,12 @@ export const UNITS = new Map([
   ["WS-101", { building: "LH-1", bedroom: "street", floor: 2, pets: "one cat is fine, ask us before you bring a dog", viewings: "Thursday 7 January 17:30, Saturday 9 January 11:00", built: 1895 }], // built: demo data, in the years of the block
 ]);
 
+/**
+ * The address that the city is asked about for a flat. The flat is invented and the house is real, so the page says beside it
+ * that the address is only lent for the demo. It stands apart from UNITS: check_unit tells no other site an address.
+ */
+export const DEMO_ADDRESSES = new Map([["WS-101", "Oranienstraße 25, 10999 Berlin"]]);
+
 /** One answer per flat number, in the order asked. An unknown or malformed number is simply not known. */
 export function checkUnits({ refs }) {
   const as_of = new Date().toISOString().slice(0, 10);

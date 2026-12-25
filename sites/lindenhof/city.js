@@ -1,5 +1,5 @@
 // Asks Flatwing for the city's facts of an address, through the kit's bridge client.
-// The page does not show them yet: a real address must not stand beside an invented flat.
+// It asks nobody for consent: city-ask.js and the page show the card first, and cut what comes back.
 
 /** The one partner this file asks. */
 export const PARTNER = "https://flatwing.pages.dev";

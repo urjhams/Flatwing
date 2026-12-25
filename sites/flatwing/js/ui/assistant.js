@@ -1040,9 +1040,11 @@ export class AssistantMount {
     exactText.textContent = content.exact;
     const sent = document.createElement("p"); // under the plain words, for whoever opens the details
     sent.textContent = `Exactly as sent: ${content.sent}`;
-    const builders = document.createElement("p");
-    builders.className = "src";
-    builders.append(Object.assign(document.createElement("a"), { href: BUILDERS.url, textContent: BUILDERS.words, target: "_blank", rel: "noopener noreferrer" }));
+    // the other direction, this page's two shared reads, with the one link for builders
+    const builders = document.createElement("p"), link = document.createElement("a");
+    builders.textContent = "Other sites can ask Flatwing too, for address_facts and rent_check. ";
+    Object.assign(link, { href: BUILDERS.url, textContent: BUILDERS.words, target: "_blank", rel: "noopener noreferrer", style: "color:inherit" }); // the dialog is white also at night
+    builders.append(link);
     const named = content.named ? [Object.assign(document.createElement("p"), { textContent: content.named })] : [];
     exact.append(exactLabel, exactText, ...named, builders, sent);
     const entries = Object.entries(content.details);
