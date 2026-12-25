@@ -353,7 +353,7 @@ function roomsTile(flat, open, plan, no3d) {
 const NOT_ASKED = ["money"];
 
 /** The figure of a tile is on its way. */
-function waitsFor(flat, key) {
+export function waitsFor(flat, key) {
   const asked = key === "sun" ? "ring" : key; // the sun is worked out once the houses further out are there
   return key !== "money" && Boolean(flat.looking || (!flat.sample && flat.asking && !flat.city?.[asked] && !NOT_ASKED.includes(key)));
 }

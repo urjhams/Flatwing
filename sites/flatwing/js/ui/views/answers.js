@@ -6,6 +6,8 @@ import { sunOf } from "../../sun.js";
 import { nightOf } from "../../walls.js";
 import { whyNotCompared } from "../noise.js";
 import { checkFlat, fieldsOf, goesLast, hardSign, listed, openQuestions, ranking, setWeight } from "../store.js";
+import { askingFigure, CITY, isDown } from "../asking.js";
+import { waitsFor } from "./city.js";
 import { esc, eur } from "./html.js";
 import { KEY_FOLD } from "./start.js";
 import { whoSmall } from "./who.js";
@@ -135,7 +137,10 @@ function figures(state, flat) {
 }
 
 /** Why the first flat has no night figure to compare, as the end of a sentence. The bedroom's own wall can lack one where the street has one. */
-function whyNoNight({ city, open }) {
+function whyNoNight(flat) {
+  const { city, open } = flat;
+  if (waitsFor(flat, "noise")) return `the page is still a${askingFigure("night").slice(1)}`;
+  if (isDown(city?.noise)) return `${CITY} did not answer`;
   if (!city?.noise?.value) return "the city has no night figure for this house";
   if (city.noise.value.street?.calculated !== true) return whyNotCompared(city.noise);
   // While the side is open nobody knows that the bedroom is behind the wall without a point.
@@ -173,7 +178,7 @@ function most(state, wish) {
   const row = (flat) => line(`<b>${esc(flat.name)}:</b> ${esc(SAYS[fact](valueOf(flat, fact)))}.${cite(sourceOf(flat, fact))}`);
   const lacks = (flat) => {
     const open = either(flat, fact);
-    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.${cite(sourceOf(flat, fact))}` : wish === "quiet" && flat.city?.noise?.value ? `${whyNoNight(flat)}.` : "there is no figure for it."}`);
+    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.${cite(sourceOf(flat, fact))}` : wish === "quiet" && (flat.address || flat.city?.noise?.value) ? `${whyNoNight(flat)}.` : "there is no figure for it."}`);
   };
   const said = !known.length ? "<b>I can't say.</b> No flat that can be ranked has a figure for this."
     : known.length === 1 ? `<b>Nothing to compare yet.</b> Only one flat that can be ranked has a figure for this.`

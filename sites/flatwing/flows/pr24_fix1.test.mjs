@@ -12,6 +12,7 @@ import { partners } from "../js/ui/partners.js";
 import { addText, checkFlat, createState, openAsk, openFit, siteSaid } from "../js/ui/store.js";
 import { createTour } from "../js/ui/tour.js";
 import { answerTo } from "../js/ui/views/answers.js";
+import { cityPanel } from "../js/ui/views/city.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { ladderView } from "../js/ui/views/ladder.js";
 import { createBridge } from "../js/ui/world_bridge.js";
@@ -271,4 +272,27 @@ test("in a ruled-out row only the place and the rent step back, and every word o
     const ratios = { name: at(name), reason: at(reason), rent: at(rent), month: at((key) => dim(month)[key]), number: at(number, disc) };
     for (const [part, ratio] of Object.entries(ratios)) assert.ok(ratio >= 4.5, `${part} by ${sky}: ${ratio.toFixed(2)}`);
   }
+});
+
+/* 5. A night figure that is not there */
+
+// BH-004, BH-013, D-018
+test("why quiet nights are not compared: still asked, no answer and no figure each have their own words, as in the night panel", () => {
+  const start = createState(), figure = (reason) => ({ value: null, source: "Berlin noise map 2022", reason });
+  /** Two flats of his own that differ in nothing the ranking knows. */
+  const state = (changes) => ({ ...start, at: "list", wants: { quiet: 1 }, flats: ["a", "b"].map((id) => ({ id, name: "Flat " + id, facts: {}, open: [], address: { id, label: "Oranienstraße 25", at: [0, 0] }, city: {}, ...changes })) });
+  const cases = {
+    "the page is still asking the city of Berlin for the night noise": { asking: true },
+    "the city of Berlin did not answer": { city: { noise: figure("the source could not be read") } },
+    "the city has no night figure for this house": { city: { noise: figure("no point within 30 m") } },
+  };
+  for (const [why, changes] of Object.entries(cases)) {
+    const first = words(answerTo(state(changes), { kind: "first" }).html), most = words(answerTo(state(changes), { kind: "most", wish: "quiet" }).html);
+    assert.ok(first.includes("Quiet nights could not be compared: " + why + "."), first);
+    assert.ok(most.includes("Flat a is not compared: " + why + "."), most);
+    for (const other of Object.keys(cases)) if (other !== why) assert.ok(!(first + most).includes(other), other);
+  }
+  const panel = (changes) => words(cityPanel(state(changes).flats[0], "night"));
+  assert.match(panel({ asking: true }), /Asking the city of Berlin for the night noise/);
+  assert.match(panel(cases["the city of Berlin did not answer"]), /The city of Berlin did not answer\./);
 });
