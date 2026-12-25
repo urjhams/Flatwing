@@ -12,6 +12,11 @@ import { createRentDesk } from "../js/ui/rent_desk.js";
 import { createState } from "../js/ui/store.js";
 import { rentCard, rentPanel } from "../js/ui/views/rent.js";
 import { rentChange } from "../js/rent_agent.js";
+import { approve, connect } from "../agents/page_link.js";
+import { registerRentActions } from "../agents/rent-actions.js";
+import { listedYear, rentState } from "../js/rent_agent.js";
+import { startOver } from "../js/ui/store.js";
+import { rentTile } from "../js/ui/views/rent.js";
 import { findKit, loadKit, unfitKit } from "../tests/conversations/harness.mjs";
 
 const LIMIT = { timeout: 8000 };
@@ -209,4 +214,73 @@ test("no exception is worded by who said it, never as the owner's word when it w
     assert.ok(news(source).startsWith(`No exception was named (${who}). The range `), `${source}: ${news(source)}`);
     assert.doesNotMatch(news(source), /owner names/);
   }
+});
+
+// ---- 4. paths that no test read ----
+const kreuzberg = () => createState().flats.find((f) => f.id === "kreuzberg");
+const plainText = (html) => html.replace(/&nbsp;/g, " ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+
+// BH-057
+test("a rent below the official range is said to be below: in the panel, about the middle and on the tile", LIMIT, () => {
+  const flat = { ...kreuzberg(), rent: 300 }, state = { ...createState(), at: "kreuzberg", panel: "rent" };
+  const panel = plainText(rentPanel(state, flat));
+  assert.match(panel, /The asked rent is 115 to \d+ € a month below the bottom of the official range\./);
+  assert.match(panel, /It is \d+(?: to \d+)? € below the middle\./);
+  assert.match(plainText(rentTile(flat)), /(?:up to )?\d+ € below/);
+  assert.doesNotMatch(`${panel} ${rentState(flat)}`, /above the (?:top|middle)|€ above/);
+});
+
+// BH-058
+test("the year built of another offer on the pasted page is not this flat's", LIMIT, () => {
+  const own = "2 Zimmer in Kreuzberg\nKaltmiete: 700 €\n", other = "Ähnliche Angebote\n3 Zimmer in Mitte\nBaujahr: 1975\n";
+  assert.equal(listedYear(own + other), undefined);
+  assert.equal(listedYear(`${own}Baujahr: 1902\n${other}`), 1902);
+});
+
+// BH-013, BH-059
+test("without a connection nothing is sent to GUTHMANN, and the panel says so", LIMIT, async (t) => {
+  stand(t, { navigator: { onLine: false } });
+  const run = desk();
+  assert.deepEqual(await run.desk.near("kreuzberg"), { reason: "Asking needs a connection. Nothing was sent." });
+  assert.deepEqual(run.asked, []);
+  assert.ok(run.panel().includes("Asking needs a connection. Nothing was sent."));
+});
+
+// BH-059
+test("Send pressed twice asks GUTHMANN once, and its answer does not come back after Start over", LIMIT, async () => {
+  let answer;
+  const run = desk(() => new Promise((done) => (answer = done)), wire({ success: true, data: [] }));
+  run.desk.press("rent-near-send");
+  run.desk.press("rent-near-send");
+  assert.equal(await run.desk.near("kreuzberg"), null);
+  assert.equal(run.asked.length, 1);
+  run.page.update({ ...startOver(run.state()), at: "kreuzberg" });
+  answer(new Response(districtsAre("Kreuzberg")));
+  for (let i = 0; i < 40; i++) await new Promise((done) => setImmediate(done));
+  assert.equal(run.asked.length, 2, "the answer came");
+  assert.equal(run.state().rents?.kreuzberg, undefined);
+});
+
+/** The rent actions on a stand-in of the running page. */
+function actions(t, state) {
+  const made = new Map();
+  registerRentActions({ register: (action) => made.set(action.name, action) });
+  connect({ get: () => state, update: (next) => void (state = next), send: async () => ({ answers: [], companies: [], notes: [] }) });
+  t.after(() => connect(null));
+  return (name, args) => made.get(name).execute(args);
+}
+
+// BH-013
+test("a question that was sent and not answered is said to have no answer, and changes nothing", LIMIT, async (t) => {
+  const run = actions(t, createState()), args = { flat: "kreuzberg", what: "built" };
+  approve("rent_ask", args, [{ name: "Lindenhof Homes" }]);
+  const out = await run("rent_ask", args);
+  assert.equal(out.say[0], "No answer came, so nothing changed.");
+  assert.equal(out.answer, undefined);
+});
+
+// BH-059
+test("a flat with no known district is refused before GUTHMANN is named to anybody", LIMIT, async (t) => {
+  const run = actions(t, { ...createState(), flats: [{ id: "a", name: "A" }] });
+  assert.deepEqual(await run("rent_asking_rents", { flat: "a" }), { ok: false, reason: "The district of this flat is not known." });
 });
