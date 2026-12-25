@@ -36,6 +36,7 @@ const ask = async (store, code, ref) => {
   return { status: response.status, headers: response.headers, data: await response.json() };
 };
 
+// BH-071
 test('the page sets its own headers: a strict policy, not indexed, no referrer, not kept', LIMIT, async () => {
   const store = d1();
   const { code } = await make(store);
@@ -61,6 +62,7 @@ test('the page sets its own headers: a strict policy, not indexed, no referrer, 
   }
 });
 
+// BH-071
 test('the page itself looks nothing up: it is the same for a card and for a code that never was', LIMIT, async () => {
   const store = d1();
   const { code } = await make(store);
@@ -71,6 +73,7 @@ test('the page itself looks nothing up: it is the same for a card and for a code
   assert.deepEqual(store.asked, []);
 });
 
+// BH-071
 test('for agents the page has the manifest and the exact check_unit call', LIMIT, async () => {
   const html = await (await send(d1(), page, 'GET', '/c/fw-7k2m')).text();
   assert.match(html, /For agents/);
@@ -78,6 +81,7 @@ test('for agents the page has the manifest and the exact check_unit call', LIMIT
   assert.ok(html.includes('check_unit({&#34;code&#34;:&#34;FW-7K2M&#34;,&#34;ref&#34;:&#34;the listing number&#34;})'), html);
 });
 
+// BH-071
 test('what is no code is not looked up and not repeated', LIMIT, async () => {
   const store = d1();
   for (const path of ['nonsense', '%3Cscript%3Ealert(1)%3C%2Fscript%3E', 'FW-7K2M%22%3E', 'FW-OOOO', 'FW-7K2MM']) {
@@ -97,6 +101,7 @@ test('what is no code is not looked up and not repeated', LIMIT, async () => {
 });
 
 // BH-033
+// BH-071
 test('a wrong number, a wrong code, an old card and a deleted card all answer the same', LIMIT, async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
   const store = d1();
@@ -110,6 +115,7 @@ test('a wrong number, a wrong code, an old card and a deleted card all answer th
 });
 
 // BH-029
+// BH-071
 test('with the code and the number the page gets the answers, the kind and the end', LIMIT, async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
   const store = d1();
@@ -122,6 +128,7 @@ test('with the code and the number the page gets the answers, the kind and the e
   assert.deepEqual([data.ref, data.trial, data.expires], ['WS-103', true, new Date(NOW + DAY).toISOString()]);
 });
 
+// BH-071
 test('reading on the page counts against the same limit as the shared read, also for wrong codes', LIMIT, async () => {
   const store = d1();
   for (let i = 0; i < 100; i++) await ask(store, 'nonsense', LISTING);
@@ -131,6 +138,7 @@ test('reading on the page counts against the same limit as the shared read, also
   assert.deepEqual(Object.keys(data), ['error']);
 });
 
+// BH-071
 test('the page answers only a JSON question of a small size, and no other method', LIMIT, async () => {
   const store = d1();
   const { code } = await make(store);
@@ -147,6 +155,7 @@ const plain = (markup) => markup.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 const CARD = { known: true, ref: LISTING, answers: { heat: 'no', side: 'yard' }, trial: false, as_of: '2026-12-25T12:00:00.000Z', expires: '2027-01-24T12:00:00.000Z' };
 
 // BH-029
+// BH-071
 test('people read the number, each answer in two languages, the label and the end', LIMIT, () => {
   const text = plain(cardHtml(CARD, 'FW-7K2M', ORIGIN));
   assert.match(text, /by message, not checked/);
@@ -163,6 +172,8 @@ test('people read the number, each answer in two languages, the label and the en
   assert.doesNotMatch(trial, /by message, not checked/);
 });
 
+// BH-071
+// BH-072
 test('the card page carries its own link and QR code, and links to no other site', LIMIT, () => {
   const markup = cardHtml(CARD, 'FW-7K2M', ORIGIN);
   assert.ok(markup.includes(`data-copy="${ORIGIN}/c/FW-7K2M#${LISTING}"`));
@@ -171,6 +182,7 @@ test('the card page carries its own link and QR code, and links to no other site
   assert.doesNotMatch(markup, /href=/);
 });
 
+// BH-071
 test('every value is escaped, and an answer that is none of the fixed ones is left out', LIMIT, () => {
   const bad = '<img src=x onerror="alert(1)">';
   const markup = cardHtml({ ...CARD, ref: bad, as_of: bad, expires: bad, answers: { heat: bad, [bad]: 'yes', constructor: 'name', cats: 'yes' } }, bad, ORIGIN);
@@ -207,6 +219,7 @@ async function until(done, what) {
   assert.ok(done(), what);
 }
 
+// BH-071
 test('the number after # opens the card, and it never stands in an address that is asked', LIMIT, async () => {
   const store = d1();
   const { code } = await make(store);
@@ -218,6 +231,7 @@ test('the number after # opens the card, and it never stands in an address that 
   assert.equal($('ask').hidden, true);
 });
 
+// BH-071
 test('without a number the page asks for it and sends nothing', LIMIT, async () => {
   const store = d1();
   const { code } = await make(store);
@@ -230,6 +244,7 @@ test('without a number the page asks for it and sends nothing', LIMIT, async () 
   assert.match(plain($('result').innerHTML), /Listing 160384221/);
 });
 
+// BH-071
 test('a wrong number gives the same plain page as a wrong code, with nothing for agents left on it', LIMIT, async () => {
   const store = d1();
   const { code } = await make(store);
@@ -246,6 +261,7 @@ test('a wrong number gives the same plain page as a wrong code, with nothing for
   assert.ok(html.includes(seen[0][0]), 'the page for what is no code says the same');
 });
 
+// BH-071
 test('when the card cannot be read the page says so and keeps the number for another try', LIMIT, async () => {
   const store = d1();
   const { code } = await make(store);
@@ -257,6 +273,21 @@ test('when the card cannot be read the page says so and keeps the number for ano
   assert.equal($('listing').value, LISTING);
 });
 
+// BH-071
+// BH-071
+test('when this address read too many cards the page says so and keeps the number', LIMIT, async () => {
+  const store = d1();
+  const { code } = await make(store);
+  // The page's own calls carry no address here, so the day is filled the same way.
+  for (let i = 0; i < 200; i++) await send(store, cards, 'GET', `/api/cards?code=${code}&ref=${LISTING}`, undefined, { 'CF-Connecting-IP': '' });
+  const { $ } = open(store, code, '#' + LISTING);
+  await until(() => $('result').innerHTML, 'no answer');
+  assert.match(plain($('result').innerHTML), /Too many cards read from this address today\. .*zu viele Karten gelesen/);
+  assert.equal($('ask').hidden, false);
+  assert.equal($('listing').value, LISTING);
+});
+
+// BH-071
 test('"Delete this card" works only with the delete key from the private address', LIMIT, async () => {
   const store = d1();
   const mine = await make(store);
@@ -280,6 +311,7 @@ test('"Delete this card" works only with the delete key from the private address
   assert.equal($('agents').hidden, true);
 });
 
+// BH-071
 test('in a browser the script starts itself', LIMIT, async () => {
   const code = 'FW-7K2M';
   const parts = {};

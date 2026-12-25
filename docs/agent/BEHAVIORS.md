@@ -447,3 +447,33 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: completion bar
+
+## BH-070 Try it as the owner
+
+- Given: a sample flat WS-101, WS-102 or WS-103
+- When: the trial form on the answers site is filled and sent
+- Then: a trial card that is marked as not from a real owner, ends after one day and never becomes a real card; if it cannot be made, the form says why in English and German
+- Observable: a trial card that is marked as not from a real owner, ends after one day and never becomes a real card; if it cannot be made, the form says why in English and German
+- Hero: no
+- Status: planned
+- Source: review of pull request 19
+
+## BH-071 The page of a card
+
+- Given: the link of a card, /c/<code>#<listing number>
+- When: it is opened, or the number is typed
+- Then: the answers with their date and kind; a wrong code, a wrong number, an old and a deleted card look the same; an empty or malformed number keeps the form and nothing is asked
+- Observable: the answers with their date and kind; a wrong code, a wrong number, an old and a deleted card look the same; an empty or malformed number keeps the form and nothing is asked
+- Hero: no
+- Status: planned
+- Source: review of pull request 19
+
+## BH-072 The link and the QR code of a card
+
+- Given: a card was made or its page is open
+- When: the owner or a reader wants to pass it on
+- Then: the link of the card page, its QR code and a copy button, without the delete key, and the words that they belong into a listing only where the portal clearly allows it
+- Observable: the link of the card page, its QR code and a copy button, without the delete key, and the words that they belong into a listing only where the portal clearly allows it
+- Hero: no
+- Status: planned
+- Source: review of pull request 19

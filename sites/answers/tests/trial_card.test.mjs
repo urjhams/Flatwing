@@ -34,6 +34,7 @@ const make = (store, listing, version = TRIAL_CONSENT_VERSION) => call(store, 'P
 const read = async (store, code, ref) => (await call(store, 'GET', '/api/cards?' + new URLSearchParams({ code, ref }))).data;
 const keyOf = (data) => new URLSearchParams(new URL(data.private_address).hash.slice(1)).get('key');
 
+// BH-070
 test('a trial card is made for each sample number and ends 24 hours later', LIMIT, async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
   for (const listing of ['WS-101', 'WS-102', 'WS-103']) {
@@ -51,6 +52,7 @@ test('a trial card is made for each sample number and ends 24 hours later', LIMI
   }
 });
 
+// BH-070
 test('a trial for any other number is refused in plain words, and nothing is stored', LIMIT, async () => {
   const store = d1();
   for (const listing of ['160384221', 'WS-104', 'WS-1033', 'constructor']) {
@@ -61,6 +63,7 @@ test('a trial for any other number is refused in plain words, and nothing is sto
   assert.deepEqual(store.cards(), []);
 });
 
+// BH-070
 test('the shared read says trial: true for a trial card and keeps its shape for a real one', LIMIT, async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
   const store = d1();
@@ -77,6 +80,7 @@ test('the shared read says trial: true for a trial card and keeps its shape for 
     { ref: '160384221', known: true, answers: { heat: 'no' }, as_of, by: 'card' });
 });
 
+// BH-070
 test('a change to a trial keeps it a trial and does not make it live longer', LIMIT, async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOW });
   const store = d1();
@@ -90,6 +94,7 @@ test('a change to a trial keeps it a trial and does not make it live longer', LI
   assert.equal((await read(store, data.code, 'WS-103')).known, false);
 });
 
+// BH-070
 test('the consent text of the other kind of card never turns a trial into a real card, or a real one into a trial', LIMIT, async () => {
   const store = d1();
   for (const [listing, mine, other] of [['WS-103', TRIAL_CONSENT_VERSION, CONSENT_VERSION], ['160384221', CONSENT_VERSION, TRIAL_CONSENT_VERSION]]) {
@@ -101,6 +106,7 @@ test('the consent text of the other kind of card never turns a trial into a real
   }
 });
 
+// BH-070
 test('the private address of a trial opens the trial form, and deletes the card', LIMIT, async () => {
   const store = d1();
   const { data } = await make(store, 'WS-102');
@@ -121,6 +127,7 @@ test('a real card still lives 30 days, also for a sample number, and its address
   assert.equal(Object.hasOwn(await read(store, data.code, 'WS-103'), 'trial'), false);
 });
 
+// BH-070
 test('making trial cards counts against the same limit per address and day', LIMIT, async () => {
   const store = d1();
   for (let i = 0; i < 30; i++) assert.equal((await make(store, 'WS-103')).status, 201);
@@ -158,6 +165,7 @@ async function until(done, what) {
 }
 const plain = (markup) => markup.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
+// BH-070
 test('the trial form names the sample flat, asks about the heating first, and needs no typing', LIMIT, async () => {
   const { $, sent, tap } = open(d1(), '#trial=WS-103');
   assert.match(plain($('intro').innerHTML), /^ ?Trial .*Marzahn.*WS-103/);
@@ -178,6 +186,28 @@ test('the trial form names the sample flat, asks about the heating first, and ne
   assert.deepEqual(sent, [order('WS-103', TRIAL_CONSENT_VERSION)]);
 });
 
+// BH-070
+test('when a trial card cannot be made, the trial form says so in English first, and then in German', LIMIT, async () => {
+  for (const [full, words] of [
+    [true, /^ ?Too many cards came from this connection today\. Please try again tomorrow\. Heute kamen zu viele Karten/],
+    [false, /^ ?That did not work\. Please try again\. Das hat nicht geklappt\./],
+  ]) {
+    const store = d1();
+    // The page's own calls carry no address here, so the day is filled the same way.
+    const send = () => onRequest({ request: new Request(ORIGIN + '/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order('WS-103', TRIAL_CONSENT_VERSION)) }), env: { DB: store.db } });
+    if (full) for (let i = 0; i < 30; i++) await send();
+    else store.db.prepare = () => { throw new Error('the store is down'); };
+    const { $, tap } = open(store, '#trial=WS-103');
+    tap('heat:no');
+    $('share').checked = true;
+    $('share').fire('change');
+    $('make').fire('click');
+    await until(() => $('result').innerHTML, 'the form says nothing');
+    assert.match(plain($('result').innerHTML), words);
+  }
+});
+
+// BH-070
 test('any other value after #trial= is ignored: the normal form shows', LIMIT, () => {
   for (const hash of ['#trial=160384221', '#trial=ws-103', '#trial=', '#trial=constructor', '#trial=<b>x</b>', '']) {
     const { $ } = open(d1(), hash);
@@ -199,6 +229,7 @@ async function made(hash, hostname, copy) {
   return { ...page, card: store.cards()[0], markup: page.$('result').innerHTML };
 }
 
+// BH-070
 test('after a trial: the code, "Trial. Gone in one day.", and the way back to Flatwing', LIMIT, async () => {
   for (const [hostname, home] of [['answers.example', 'https://flatwing.pages.dev/'], ['127.0.0.1', 'http://localhost:8080/sites/flatwing/']]) {
     const { card, markup } = await made('#trial=WS-103', hostname);
@@ -211,6 +242,7 @@ test('after a trial: the code, "Trial. Gone in one day.", and the way back to Fl
 });
 
 // BH-027
+// BH-072
 test('every done screen has the link of the card page, its QR code and the copy button, without the delete key', LIMIT, async () => {
   for (const [hash, listing] of [['', '160384221'], ['#trial=WS-101', 'WS-101']]) {
     const { card, markup } = await made(hash);
@@ -224,6 +256,7 @@ test('every done screen has the link of the card page, its QR code and the copy 
   assert.doesNotMatch((await made('')).markup, /Flatwing|Trial/i);
 });
 
+// BH-072
 test('"Copy the link" copies the link and says so, and says when it could not', LIMIT, async () => {
   const copied = [];
   for (const [copy, words] of [[async (text) => { copied.push(text); }, /Copied/], [async () => { throw new Error('refused'); }, /Not copied/]]) {
@@ -236,6 +269,7 @@ test('"Copy the link" copies the link and says so, and says when it could not', 
   assert.deepEqual(copied, ['https://answers.example/c/FW-7K2M#WS-103']);
 });
 
+// BH-072
 test('in a browser the link goes to the clipboard', LIMIT, async (t) => {
   const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   t.after(() => (was ? Object.defineProperty(globalThis, 'navigator', was) : delete globalThis.navigator));
@@ -245,6 +279,7 @@ test('in a browser the link goes to the clipboard', LIMIT, async (t) => {
   assert.deepEqual(written, ['https://answers.example/c/FW-7K2M#WS-103']);
 });
 
+// BH-070
 test('a trial opened by its private address is changed as a trial', LIMIT, async () => {
   const store = d1();
   const { data } = await make(store, 'WS-103');
@@ -260,6 +295,7 @@ test('a trial opened by its private address is changed as a trial', LIMIT, async
   assert.equal(store.cards()[0].consent_version, TRIAL_CONSENT_VERSION);
 });
 
+// BH-070
 test('the way back is one of two fixed addresses, whatever the host is called', LIMIT, () => {
   for (const host of ['localhost', '127.0.0.1', '[::1]', 'answers.localhost']) {
     assert.equal(flatwingAddress(host), 'http://localhost:8080/sites/flatwing/', host);
