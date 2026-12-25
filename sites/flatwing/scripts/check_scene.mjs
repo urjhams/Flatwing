@@ -1,7 +1,7 @@
 // Is the picture ever empty, wrong or turned? The real page in headless Chrome, with recorded answers of the city.
-//   node sites/flatwing/scripts/check_scene.mjs [--only <part of a name>] [--root <another sites/flatwing>] [--out <folder for pictures>] [--perf]
+//   node sites/flatwing/scripts/check_scene.mjs [--only <part of a name>] [--root <another sites/flatwing>] [--out <folder for pictures>] [--perf] [--kit <the kit>]
 // It serves the folder itself on 127.0.0.1 and copies nothing. It needs Chrome (CHROME=<path> for another place) and
-// node_modules/three. No live site is asked: a request to any other host is answered from the fixtures, or with 503.
+// node_modules/three; without the kit the assistant stays silent. No live site is asked: a request to any other host is answered from the fixtures, or with 503.
 // Exit 0 when all is well, 1 with the faults, 2 with one sentence when Chrome cannot start here.
 import http from "node:http";
 import { spawn } from "node:child_process";
@@ -297,7 +297,7 @@ async function main(args) {
     console.log("Not checked: " + error.message);
     return 2;
   }
-  const site = await serve(root), open = new Map(), errors = [];
+  const site = await serve(root, option("--kit") ? resolve(option("--kit"), "skills/agentify-website/runtime") : KIT), open = new Map(), errors = [];
   let count = 0;
   const raw = (method, params = {}, sessionId) => new Promise((done) => { open.set(++count, done); browser.socket.send(JSON.stringify({ id: count, method, params, sessionId })); });
   browser.socket.onmessage = async ({ data }) => {
