@@ -234,7 +234,7 @@ test("a field that is not a number gets a sentence", async (t) => {
 test("a map link is named by the house found, and an area is called a guess", async (t) => {
   const page = await visit(t);
   await page.add("https://www.google.com/maps/@52.5262,13.3425,17z");
-  assert.match(page.html(), /aria-current="true"><i>[^<]*<\/i>Turmstraße 21<\/button>/);
+  assert.match(page.html(), /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 21<\/span><\/button>/);
   assert.match(page.shown(), /Turmstraße 21, 10559 Moabit/);
   assert.match(page.shown(), /area, not a pin.*Check that it is yours/);
 });

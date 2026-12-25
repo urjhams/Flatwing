@@ -185,7 +185,7 @@ test("add_listing puts the flat on the page", async (t) => {
   const out = await run("add_listing", { text: "Turmstraße 21, 10559 Berlin" });
   assert.notEqual(out.ok, false, out.reason);
   // lead's ruling, 23 December: the h2 says what the facts mean, the selected tab shows which flat is open.
-  assert.match(page.html(), /data-id="added-1" aria-current="true"><i>\d+<\/i>Turmstraße 21</);
+  assert.match(page.html(), /data-id="added-1" aria-current="true"><i>\d+<\/i><span>Turmstraße 21</);
 });
 
 test("add_listing never opens a portal and says why", async (t) => {

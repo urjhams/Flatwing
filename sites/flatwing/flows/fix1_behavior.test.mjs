@@ -148,7 +148,7 @@ test("on All flats, the arrow on the empty box asks the question the box shows",
 test("an address that ends in a question mark is still an address, and other words are not a question", async (t) => {
   const page = await visit(t);
   await page.type("Turmstraße 5, 10559 Berlin?");
-  assert.match(page.html(), /aria-current="true"><i>[^<]*<\/i>Turmstraße 5<\/button>/);
+  assert.match(page.html(), /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 5<\/span><\/button>/);
   await page.type("nice sunny home");
   assert.doesNotMatch(page.shown(), /One question for all flats/);
   assert.match(page.shown(), /I can't find an address or a listing/);

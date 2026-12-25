@@ -110,13 +110,13 @@ test("opening the page shows the box and the samples and asks nobody", async (t)
 test("a sample opens its flat, a tab leads to another and the home button leads back", async (t) => {
   const page = await visit(t);
   await page.press(/data-id="marzahn"/);
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Marzahn<\/button>/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Marzahn<\/span><\/button>/);
   assert.match(page.body.className, /\bwork\b/);
   assert.doesNotMatch(page.body.className, /\bland\b/);
   const barByDay = page.meta.content;
 
   await page.press(/data-id="karlshorst"/);
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Karlshorst<\/button>/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Karlshorst<\/span><\/button>/);
 
   await page.press(/data-action="home"/);
   assert.equal(page.pages.innerHTML, "");
@@ -134,7 +134,7 @@ test("an added address waits on the start screen until the register answers, and
   assert.ok(page.asked.length >= 1, "the city's register is asked");
 
   await page.release();
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Turmstr\. 21<\/button>/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Turmstr\. 21<\/span><\/button>/);
   assert.doesNotMatch(page.shown(), /looking it up/);
 });
 
@@ -158,7 +158,7 @@ test("a city that cannot answer is named on the start screen, no flat is added, 
   assert.match(page.isle.textContent, /needs a connection/);
   assert.equal(page.pages.innerHTML, "", "no flat was added, the start screen says why");
   await page.press(/data-id="marzahn"/);
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Marzahn<\/button>/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Marzahn<\/span><\/button>/);
 });
 
 // BH-017
@@ -208,7 +208,7 @@ test("a listing pasted into the box keeps its lines, so the address is found", a
   assert.equal(page.q.value, LISTING.replace(/\n/g, " "), "the box shows it on one line");
   assert.equal(page.go.textContent, "Go");
   await page.submit();
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Turmstraße 21<\/button>/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 21<\/span><\/button>/);
 });
 
 test("the Paste button fills the box from the clipboard, and Go adds it", async (t) => {
@@ -220,7 +220,7 @@ test("the Paste button fills the box from the clipboard, and Go adds it", async 
   assert.equal(page.pages.innerHTML, "", "nothing is added before Go");
 
   await page.submit();
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Turmstraße 21<\/button>/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 21<\/span><\/button>/);
 });
 
 test("when the browser keeps the clipboard shut, the box is ready for the visitor", async (t) => {
@@ -243,7 +243,7 @@ test("what the visitor changed after pasting is what gets added", async (t) => {
   page.paste(LISTING);
   page.type("Sonnenallee 1");
   await page.submit();
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Sonnenallee 1<\/button>/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Sonnenallee 1<\/span><\/button>/);
 });
 
 test("pasting next to what is already typed is left to the browser", async (t) => {

@@ -203,7 +203,7 @@ test("without the 3D an open flat has a flat picture of its place, and it follow
 test("offline, the buttons the page already has still open", async (t) => {
   const page = await visit(t);
   await page.press(/data-id="kreuzberg"/);
-  assert.match(page.made.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Kreuzberg<\/button>/);
+  assert.match(page.made.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Kreuzberg<\/span><\/button>/);
   await page.press(/data-action="offer"/);
   assert.match(page.shown(), /Where to report a listing/);
   await page.press(/data-action="list"/);

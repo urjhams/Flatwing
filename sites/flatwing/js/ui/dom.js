@@ -8,10 +8,11 @@ import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { addressOnly, addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addView } from "./views/add.js";
 import { FIXED, meant } from "./views/all.js";
 import { fitView } from "./views/fit.js";
-import { flatView, NO_3D } from "./views/flat.js";
+import { flatView, NO_3D, tabs } from "./views/flat.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
@@ -428,6 +429,9 @@ const FOLD_FIELDS = ["reply", "adno", "code"];
 const foldsShown = () => [...($("pages").querySelectorAll?.("details") ?? [])];
 const titleOf = (fold) => fold.querySelector("summary").textContent;
 let drawn = ""; // what the last redraw showed
+let drawnForm = ""; // the form that adds a flat, as it was last written
+let leftAt = 0; // how far the screen was scrolled when the form took its place
+const ADD_FIELDS = ["add-street", "add-text"];
 
 function render() {
   moveAnswers();
@@ -436,8 +440,12 @@ function render() {
   const opened = same ? foldsShown().filter((f) => f.open).map(titleOf) : [];
   const filled = same ? FOLD_FIELDS.map((id) => [id, $(id)?.value]) : [];
   const land = state.at === null;
-  // All flats keeps its place over a redraw: the answers to a question stay where they were brought into view.
-  const scrolled = state.at === "list" && viewOf === `${state.at}/${state.panel}` ? $("pages").querySelector?.(".page")?.scrollTop : 0;
+  // All flats keeps its place over a redraw: the answers to a question stay where they were brought into view. The
+  // form that adds a flat starts at its top, and closing it goes back to where the screen stood.
+  const top = () => $("pages").querySelector?.(".page")?.scrollTop ?? 0;
+  if (state.adding && !drawnForm) leftAt = top();
+  const stayed = viewOf === `${state.at}/${state.panel}`;
+  const scrolled = state.adding ? (drawnForm ? top() : 0) : !stayed ? 0 : drawnForm ? leftAt : state.at === "list" ? top() : 0;
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
@@ -458,8 +466,22 @@ function render() {
     if (own.model) $("ai-model").value = own.model;
   }
   const open3d = openFlat();
-  $("pages").innerHTML = land ? "" : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
-  liftTabs();
+  // The form is written only when it changes: a figure of the city that arrives leaves the field and its caret alone.
+  const form = state.adding ? addView(state) : "";
+  if (form && form === drawnForm) {
+    if ($("strip")) $("strip").innerHTML = tabs(state);
+  } else {
+    const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
+    liftTabs();
+    for (const [id, value] of kept) if (value) $(id).value = value;
+    if (kept.length && ADD_FIELDS.includes(held?.id)) $(held.id)?.focus();
+  }
+  drawnForm = form;
+  // While the form is open it takes the place of the box at the bottom, which stays in the page.
+  if ($("dock")) $("dock").hidden = Boolean(form);
+  if (!form) $("sheet")?.classList?.remove("typing");
+  keepBack();
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
   for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
   if (!land) document.querySelector("#pages .answers")?.append?.(answers.panel);
@@ -524,26 +546,31 @@ function liftTabs() {
 const onSheet = (selector) => $("strip")?.querySelector?.(selector) ?? $("pages").querySelector?.(selector);
 const reveal = (selector, options) => onSheet(selector)?.scrollIntoView?.(options);
 const offline = () => globalThis.navigator?.onLine === false;
-// The strip of flat tabs: no half tab shows beside All. A tab that is not clear of All and of the arrow beside it is
-// hidden, and the arrow (.more) stands while one is. Returns the hidden tabs, from the first on.
+// The strip of flat tabs: no half tab shows beside All or beside the plus. A tab that is not clear of the arrow beside
+// either is taken out with visibility, which keeps its place and takes it from the keyboard too. The arrow beside All
+// (.more) and the one beside the plus (.after) stand while a tab is hidden on their side. Returns those tabs, in order.
 function clearTabs(strip = onSheet(".tabs")) {
+  const before = [], after = [];
   const arrow = strip?.querySelector?.(".prev");
-  if (!arrow?.getBoundingClientRect) return []; // no picture of the page, nothing to measure
-  const edge = arrow.getBoundingClientRect().right - 1; // a part of a pixel is not half a tab
-  const hidden = [...strip.querySelectorAll('[data-action="open"]')].filter((tab) => {
-    const under = tab.getBoundingClientRect().left < edge;
-    tab.style.visibility = under ? "hidden" : "";
-    return under;
-  });
-  strip.classList.toggle("more", hidden.length > 0);
-  return hidden;
+  if (!arrow?.getBoundingClientRect) return { before, after }; // no picture of the page, nothing to measure
+  const from = arrow.getBoundingClientRect().right - 1; // a part of a pixel is not half a tab
+  const to = strip.querySelector(".next")?.getBoundingClientRect().left + 1;
+  for (const tab of strip.querySelectorAll('[data-action="open"]')) {
+    const { left, right } = tab.getBoundingClientRect();
+    const side = left < from ? before : right > to ? after : null;
+    side?.push(tab);
+    tab.style.visibility = side ? "hidden" : "";
+  }
+  strip.classList.toggle("more", before.length > 0);
+  strip.classList.toggle("after", after.length > 0);
+  return { before, after };
 }
-/** The arrow beside All: one tab back. When it goes with that, the keyboard goes to the tab it brought. */
-function tabsBack() {
-  const tab = clearTabs().at(-1);
+/** An arrow of the strip: one tab back or on. When it goes with that, the keyboard goes to the tab it brought. */
+function stepTabs(side) {
+  const tab = clearTabs()[side].at(side === "before" ? -1 : 0);
   if (!tab) return;
   tab.scrollIntoView({ inline: "nearest", block: "nearest" });
-  if (!clearTabs().length) tab.focus({ preventScroll: true });
+  if (!clearTabs()[side].length) tab.focus({ preventScroll: true });
 }
 // A scroll does not bubble, so it is caught on its way down.
 document.addEventListener("scroll", ({ target }) => {
@@ -595,7 +622,7 @@ function answered(flatId, next) {
   const added = next.at === flatId;
   if (added && $("q").value === sent) $("q").value = "";
   keepTyping(next);
-  if (!added && next.at !== null) say(next.notice); // the start screen shows the sentence by its box
+  if (!added && next.at !== null && !next.adding) say(next.notice); // the start screen and the form show the sentence by their field
 }
 
 async function lookUp(flat) {
@@ -611,7 +638,7 @@ async function lookUp(flat) {
     if (next === state) return; // removed while the register was answering
     if (waited) lost = flat.query ?? "";
     // A map link from an agent left nothing that could be sent again.
-    if (waited && !lost && !$("q").value.trim()) next = { ...next, retry: null };
+    if (waited && !lost && !state.adding && !$("q").value.trim()) next = { ...next, retry: null };
     answered(flat.id, next);
     say(OFFLINE);
   }
@@ -846,25 +873,61 @@ async function copyMessage(ref, fact) {
   }
 }
 
-function add(text) {
-  const typed = $("q").value;
+/** `field`: the field of the form that was sent ("street" or "text"), or none for the one question box. */
+function add(text, field) {
+  const box = $(field ? `add-${field}` : "q");
+  const typed = box.value;
   if (state.waiting && typed === sent) return; // pressed again while the register is still asked
   const kept = dropWaiting(state);
-  const added = addText(kept, text, { attach: state.at });
+  const added = field ? addText({ ...kept, adding: field }, text, { join: true }) : addText(kept, text, { attach: state.at });
   const opened = added.history.length > kept.history.length && !added.waiting; // a new flat, or the open one filled
   awaited = added.waiting;
   if (added.waiting) sent = typed;
   // Text the page refuses or still looks up stays in the box, to be put right.
   if (opened) {
-    $("q").value = ""; // the box is free for the next flat
+    box.value = ""; // free for the next flat
     paintGo();
   }
   update(added);
-  if (added.waiting && state.at !== null) say("Looking it up");
+  if (added.waiting && state.at !== null && !state.adding) say("Looking it up"); // the form says it in place
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
   const code = opened && cardCode(openFlat().text ?? "");
   if (code) openLadder("genuine", code);
 }
+
+function addFromForm(field) {
+  const box = $(`add-${field}`);
+  if (!box.value.trim()) return box.focus();
+  add(box.value, field);
+}
+
+function closeForm() {
+  update(closeAdd(state));
+  onSheet('[data-action="add-flat"]')?.focus?.(); // the X is gone
+}
+
+// The back gesture closes the form: opening it adds one step to the browser's history. A close by the page takes that
+// step back; after the gesture it is gone already.
+let pushed = false;
+function keepBack() {
+  const open = Boolean(state.adding);
+  if (open === pushed) return;
+  pushed = open;
+  if (open) globalThis.history?.pushState?.({ add: true }, "");
+  else globalThis.history?.back?.();
+}
+globalThis.addEventListener?.("popstate", () => {
+  if (!state.adding) return;
+  pushed = false;
+  closeForm();
+});
+// On a phone the sheet takes its full height once a field of the form is used, so that the keyboard does not cover it.
+// It keeps it until the form closes: a sheet that shrank at once would move the button from under the finger.
+document.addEventListener("focusin", ({ target }) => {
+  if (!ADD_FIELDS.includes(target.id)) return;
+  $("sheet")?.classList.add("typing");
+  tellSheet();
+});
 
 // D-015: a flat with only an address has no owner to ask, so a typed question the page knows gets that flat's own answer.
 function askThisFlat(fact) {
@@ -967,6 +1030,8 @@ async function submitted(event) {
   if (fromAssistant(event)) return;
   if (event.target?.id === "key-form") return saveKey("ai");
   if (event.target?.id === "free-key-form") return saveKey("free");
+  if (event.target?.id === "add-bar") return addFromForm("street");
+  if (event.target?.id === "add-more") return addFromForm("text");
   const box = $("q");
   if (box.value.trim()) {
     const shown = offered;
@@ -1006,6 +1071,8 @@ document.addEventListener("input", (event) => {
   consider(event.target.value);
 });
 document.addEventListener("keydown", (event) => {
+  // A list of street names that is open takes its own Escape first.
+  if (event.key === "Escape" && state.adding && !event.defaultPrevented) return closeForm();
   if (event.key !== "Enter") return;
   if (event.target.id === "all") press(() => askEveryFlat()).then(showAnswers);
   else takeRestored(event);
@@ -1019,7 +1086,21 @@ function clicked(event) {
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
   else if (action === "list") update(open(state, "list"));
-  else if (action === "tabs-back") tabsBack();
+  else if (action === "tabs-back") stepTabs("before");
+  else if (action === "tabs-next") stepTabs("after");
+  else if (action === "add-flat") {
+    answers.shut();
+    update(openAdd(state));
+  }
+  else if (action === "add-close") closeForm();
+  else if (action === "retry" && state.adding) {
+    // An address the page offers goes into the street field; "Try again" sends what was sent.
+    const which = state.retry === true ? state.adding : "street";
+    const field = $(`add-${which}`);
+    if (state.retry !== true) field.value = state.retry;
+    else if (!field.value) field.value = lost;
+    addFromForm(which);
+  }
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
   else if (action === "retry") {

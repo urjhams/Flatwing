@@ -144,6 +144,7 @@ const show = (state, changes) => {
   if (next.waiting && !next.flats.some((f) => f.id === next.waiting)) next.waiting = null;
   // "list" is the screen of all flats. If the open flat is gone, the page goes back to the start screen.
   if (next.at !== "list" && !next.flats.some((f) => f.id === next.at)) next.at = null;
+  if (next.adding && next.at === null) next.adding = null; // the form lives in the sheet (D-016)
   const his = own(next);
   // A sample that is opened beside flats of his own is shown in the list too.
   if (his.length && next.flats.some((f) => f.sample && f.id === next.at)) next.shown = next.next;
@@ -218,8 +219,17 @@ function sameHome(flat, at, plz, line) {
   return !apart(plz, own?.plz) && !apart(bare(line && houseless(line)), bare(own?.street));
 }
 
-/** `attach`: the flat that is open. A listing pasted for it fills it where it has only an address (D-015). */
-export function addText(state, text, { attach } = {}) {
+// The form that adds a flat (D-016, views/add.js). state.adding: the field that was last sent, "street" or "text".
+const shut = (state) => (state.adding ? { adding: null } : {});
+export const openAdd = (state) => show(state, { adding: "street" });
+/** Closing the form ends a wait that was started in it: the visitor is back where he was, and nothing is added. */
+export const closeAdd = (state) => show(state.adding ? dropWaiting(state) : state, { adding: null });
+
+/**
+ * `attach`: the flat that is open. A listing pasted for it fills it where it has only an address (D-015).
+ * `join`: the listing was given in the form, so it fills the one flat of this address that has none (D-016).
+ */
+export function addText(state, text, { attach, join } = {}) {
   const long = text.length > LIMIT;
   const kept = long ? cut(text) : text;
   const typed = kept.trim();
@@ -256,8 +266,11 @@ export function addText(state, text, { attach } = {}) {
   // A typed address keeps the visitor's own spelling as its name; the register gets the full one.
   const spelled = kind === "text" && !listed ? /^\p{L}[^\d\n,]*\d+\s?[a-z]?(?=,|\s+1\d{4}\b|$)/iu.exec(tidied.line)?.[0] : undefined;
   const cost = costOf(says, says);
-  const home = listed && state.flats.find((f) => f.id === attach && addressOnly(f));
-  if (home && sameHome(home, at, place.plz, line)) {
+  // Without an address of its own a listing is nobody's twin, and between two flats of one address the page does not guess.
+  const twins = join && listed && at ? state.flats.filter((f) => addressOnly(f) && sameHome(f, at, place.plz)) : [];
+  const twin = twins.length === 1 ? twins[0] : undefined;
+  const home = twin ?? (listed && state.flats.find((f) => f.id === attach && addressOnly(f) && sameHome(f, at, place.plz, line)));
+  if (home) {
     // A floor the visitor typed with the address gives way to the one the listing names.
     const { floor, ...fix } = home.fix ?? {};
     const filled = {
@@ -265,7 +278,10 @@ export function addText(state, text, { attach } = {}) {
       ...(says.floor !== undefined && { fix }),
       facts: { ...home.facts, ...(cost && { monthly_eur: { value: cost } }) },
     };
-    return step(state, { flats: state.flats.map((f) => (f === home ? filled : f)), at: home.id, panel: null, waiting: null, notice: long ? CUT : null });
+    const next = step(state, { flats: state.flats.map((f) => (f === home ? filled : f)), at: home.id, panel: null, waiting: null, notice: long ? CUT : null, ...shut(state) });
+    if (!twin) return next;
+    const said = `This is the address of flat ${ranking(next).findIndex((r) => r.id === home.id) + 1}. The listing text was added to it.`;
+    return { ...next, notice: long ? `${said} ${CUT}` : said };
   }
   const flat = {
     id: `added-${state.next}`,
@@ -284,9 +300,9 @@ export function addText(state, text, { attach } = {}) {
   };
   // The same address again while it is still looked up, after leaving the start: that flat is waited for, not added twice.
   const pending = !listed && state.flats.find((f) => f.looking && !f.text && f.query === flat.query && f.district === flat.district && String(f.coords) === String(flat.coords));
-  if (pending) return show(state, { ...everywhere(state, pending.id, (f) => [{ ...f, ...(flat.fix && { fix: flat.fix }) }]), ...(pending.matches ? { at: pending.id, panel: null, waiting: null } : { waiting: pending.id }) });
+  if (pending) return show(state, { ...everywhere(state, pending.id, (f) => [{ ...f, ...(flat.fix && { fix: flat.fix }) }]), ...(pending.matches ? { at: pending.id, panel: null, waiting: null, ...shut(state) } : { waiting: pending.id }) });
   // A listing has something to show at once. A bare address or a pin waits for the register, and the screen stays.
-  const view = listed || !flat.looking ? { at: flat.id, panel: null, waiting: null } : { waiting: flat.id };
+  const view = listed || !flat.looking ? { at: flat.id, panel: null, waiting: null, ...shut(state) } : { waiting: flat.id };
   return step(state, { flats: [...state.flats, flat], next: state.next + 1, ...view, notice: long ? CUT : missing }, flat.id);
 }
 
@@ -334,7 +350,7 @@ function otherDistrict(state, flat, match) {
   const floor = flat.fix?.floor;
   const retry = [house, floor === undefined ? "" : floor ? `${floor}. OG` : "EG", place.slice(0, 5)].filter(Boolean).join(", ");
   const notice = `I found ${house} in ${place}, not in ${flat.district}. Take it, or type the address again.`;
-  const view = state.waiting === flat.id ? { at: null, panel: null, waiting: null } : {};
+  const view = state.waiting !== flat.id ? {} : state.adding ? { waiting: null } : { at: null, panel: null, waiting: null };
   return looked(state, { ...without(state, flat.id), ...view, notice, retry, take: match.label });
 }
 
@@ -342,7 +358,7 @@ export function found(state, flatId, matches) {
   const flat = state.flats.find((f) => f.id === flatId);
   if (!flat) return state; // removed while the register was answering
   // The visitor still waits for this flat: now there is something to show, so it opens.
-  const view = state.waiting === flatId ? { at: flatId, panel: null, waiting: null } : {};
+  const view = state.waiting === flatId ? { at: flatId, panel: null, waiting: null, ...shut(state) } : {};
   // A typed district narrows the houses to those in it. It may name the locality or the borough; the locality wins.
   const local = flat.district ? matches.filter((m) => m.district === flat.district) : [];
   const fit = local.length || !flat.district ? local : matches.filter((m) => m.borough === flat.district);
@@ -351,7 +367,8 @@ export function found(state, flatId, matches) {
   // The note stands on the flat that opens now, never on a screen the visitor went to.
   const said = flat.note && view.at && { notice: houses.length === 1 ? `${houses[0].label}: ${flat.note}` : flat.note };
   if (houses.length === 1) return settled(state, flatId, houses[0], { ...view, ...said });
-  if (houses.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches: houses }]), ...view, ...said });
+  // In the form the choice is made there, so the wait goes on until it is (views/add.js).
+  if (houses.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches: houses }]), ...(state.adding ? {} : { ...view, ...said }) });
   const read = flat.query ?? `the map pin ${flat.coords.join(", ")}`;
   // A pasted listing stays without its address. A bare address that does not exist goes.
   if (flat.text) return looked(state, { ...everywhere(state, flatId, ({ looking, ...f }) => [f]), notice: refusal(read, NO_ADDRESS) });
@@ -394,17 +411,20 @@ export const learned = (state, flatId, city, asking) =>
   }));
 
 export function choose(state, matchId) {
-  const match = state.choices?.matches.find((m) => m.id === matchId);
-  return match ? settled(state, state.choices.flat, match) : state;
+  // The choice that stands in the form is about the flat that is waited for, and opens it.
+  const asked = state.adding && state.flats.find((f) => f.id === state.waiting && f.matches);
+  const match = (asked ? asked.matches : state.choices?.matches)?.find((m) => m.id === matchId);
+  if (!match) return state;
+  return asked ? settled(state, asked.id, match, { at: asked.id, panel: null, waiting: null, adding: null }) : settled(state, state.choices.flat, match);
 }
 
 // Going somewhere else ends the wait: the answer of the register no longer moves the visitor.
 // "samples" is not a flat: it is the button on All flats that shows the samples, or hides them again.
 export const open = (state, flatId) => (flatId === "samples"
   ? show(state, { notice: state.notice, shown: state.flats.some((f) => f.aside) ? state.next : 0 })
-  : show(state, { at: flatId, panel: null, waiting: null }));
+  : show(state, { at: flatId, panel: null, waiting: null, ...shut(state) }));
 
-export const openPanel = (state, panel) => show(state, { panel });
+export const openPanel = (state, panel) => show(state, { panel, ...shut(state) });
 
 export const openFit = (state) => openPanel(state, "offer");
 
@@ -471,7 +491,7 @@ export const answer = (state, flatId, answers, by) => step(state, { flats: settl
 
 // The ladder of a dashed button. state.card is what the open one shows; it keeps the demands it was opened with.
 const demands = (state) => JSON.stringify(state.wants);
-export const openAsk = (state, card) => show(state, { panel: "ask", card: { ...card, flat: state.at, wants: demands(state) } });
+export const openAsk = (state, card) => show(state, { panel: "ask", ...shut(state), card: { ...card, flat: state.at, wants: demands(state) } });
 export const onCard = (state, changes) => show(state, { notice: state.notice, card: { ...state.card, ...changes } });
 export const cardIsStale = (state) => state.card.wants !== demands(state);
 /** BH-015: the demands changed while the card was open, so the question is shown again before anything is sent. */
