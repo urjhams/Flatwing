@@ -903,11 +903,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 async function openLadder(fact, code) {
   if (visitor) answers.shut(); // one panel at a time; what the assistant opens stands under its answer
   const flat = openFlat();
-  const { consent, unchecked, owner } = await climbFor(flat, fact, false);
+  const { consent, unchecked, unlisted, owner } = await climbFor(flat, fact, false);
   if (state.at !== flat.id) return;
   const said = offline() ? NEEDS_CONNECTION : null;
   const { notice } = state;
-  const next = openAsk(state, { fact, consent, unchecked, owner, code, said });
+  const next = openAsk(state, { fact, consent, unchecked, unlisted, owner, code, said });
   update(code ? { ...next, notice } : next); // a card opened by a paste keeps what the page said about the paste
   reveal(".pan", { block: "nearest" });
 }

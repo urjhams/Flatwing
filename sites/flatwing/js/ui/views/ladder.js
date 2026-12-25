@@ -102,7 +102,7 @@ export function ladderView(state, flat) {
     : lookedUp(flat, fact);
   // A listing can name a site or a company that is not in the directory. Neither is opened.
   const { domain, label } = card.unchecked ?? {};
-  const unlisted = card.unchecked && !card.consent ? NOT_LISTED : "";
+  const unlisted = card.unlisted ? NOT_LISTED : "";
   const unchecked = domain ? `<p>${esc(domain)}: ${esc(label)}. Flatwing does not ask it or open it. ${unlisted}</p>` : unlisted && `<p>${unlisted}</p>`;
   // A code on a listing without a number waits for the number: nothing of the card can be sent yet.
   const code = cardNumber(flat) ? card.code : undefined;
