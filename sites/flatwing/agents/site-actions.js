@@ -17,7 +17,7 @@ import { PART_LEFT_OUT } from "../js/ui/views/html.js";
 import { GUIDE, GUIDE_SAYS, guideChoice, GROUPS, ACTIVITIES } from "../js/ui/views/after.js";
 import { ADDRESS_FACTS, calculatedBack, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
 import { saidOf } from "../js/ui/remember.js";
-import { page, takeApproval } from "./page_link.js";
+import { page, takeApproval, reporting } from "./page_link.js";
 import { registerRentActions } from "./rent-actions.js";
 
 // An agent's name for a property, and the page's name for its tile.
@@ -174,7 +174,7 @@ async function comparison() {
     const company = await companyOf(flat, list);
     return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), "monthly cost": month?.value ?? null, ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
   }));
-  page.gave?.(given);
+  page.figures?.(given);
   return {
     ok: true,
     demands: Object.keys(DEMANDS).filter((key) => state.wants[key]).map((key) => DEMANDS[key].label), // those that matter
@@ -281,7 +281,7 @@ function checkListingOf({ flat }) {
     // A source and its date stand in one field, so that the guide repeats both.
     return said({ ...s, source: date === undefined ? source : dated({ source: source.replace(` (${date})`, ""), date }) });
   });
-  page.gave?.(result.signs.filter((s) => s.source).map((s) => ({ flat: target.name, name: s.check, value: s.says, from: { source: target.sample ? s.source.replace("The listing you pasted", "The sample listing, invented") : s.source, date: s.date } })));
+  page.figures?.(result.signs.filter((s) => s.source).map((s) => ({ flat: target.name, name: s.check, value: s.says, from: { source: target.sample ? s.source.replace("The listing you pasted", "The sample listing, invented") : s.source, date: s.date } })));
   const cite = signs.find((s) => s.check === "floor")?.source;
   const floor = result.floor && { listed: result.floor.listed, register: result.floor.register, source: cite, colour: result.floor.colour };
   return { ok: true, flat, ...result, signs, ask: result.ask.map(said), floor };
@@ -458,15 +458,15 @@ const ACTIONS = [
 
 export function registerActions(actions) {
   for (const [name, effect, description, inputSchema, run] of ACTIONS) {
-    const execute = async (args = {}) => (page ? run(args) : no("The page is not open yet."));
+    const execute = reporting(async (args) => (page ? run(args) : no("The page is not open yet.")));
     actions.register({ name, effect, description, inputSchema, execute });
   }
   // Shorter than for other sites (bridge/bridge-actions.js): it goes with every model call.
   const execute = async (args) => {
     const out = await ADDRESS_FACTS.execute(args);
-    if (out.ok) page?.gave?.(addressFigures(out));
+    if (out.ok) page?.figures?.(addressFigures(out));
     return out;
   };
-  actions.register({ ...ADDRESS_FACTS, execute, description: "Figures for one address: noise, Kitas, school, way to the centre, police.", inputSchema: input({ address: text("Street, house number, postcode.") }) });
+  actions.register({ ...ADDRESS_FACTS, execute: reporting(execute), description: "Figures for one address: noise, Kitas, school, way to the centre, police.", inputSchema: input({ address: text("Street, house number, postcode.") }) });
   registerRentActions(actions);
 }

@@ -21,6 +21,9 @@ function told(id, first = []) {
   return say;
 }
 
+/** The line about what an answer changed, if a step since the state `was` made one. An older line is not told again. */
+const newsSince = (was, id) => (page.get().history.length > was.history.length ? flatOf(id)?.rent_news : undefined);
+
 /** The figures of a check in euros a month, without their rows: those stand in the panel. */
 function figuresOf({ check }) {
   if (!check?.ok) return undefined;
@@ -45,7 +48,7 @@ async function rentAsk({ flat: id, what }) {
   const flat = flatOf(id);
   if (!flat) return no(NO_FLAT);
   if (!isRentFact(what)) return no(NO_WHAT);
-  const agreed = takeApproval("rent_ask", { flat: id, what });
+  const was = page.get(), agreed = takeApproval("rent_ask", { flat: id, what });
   if (!agreed) await page.askOne?.(id, what); // the page's own panel, with its consent card or the message
   const { answers, companies, notes } = agreed ? await page.send(what, id, agreed) : { answers: [], companies: [], notes: [] };
   const [answer] = answers, now = flatOf(id);
@@ -53,7 +56,7 @@ async function rentAsk({ flat: id, what }) {
   const none = agreed && !answer ? ["No answer came, so nothing changed."] : [];
   const message = !answer && !companies.length && !addressOnly(now) ? { name: now.name, ...write_message({ ref: messageNumber(now) }, what) } : null;
   if (agreed && message) page.wrote?.([message]);
-  const first = answer ? [now.rent_news ?? `${answer.by} answered: ${answer.value}.`] : none;
+  const first = answer ? [newsSince(was, id) ?? `${answer.by} answered: ${answer.value}.`] : none;
   return {
     ok: true, flat: id, ...(sent && { sent }), ...(answer && { answer: { value: answer.value, company: answer.by, label: answer.label, date: answer.date } }),
     ...(companies.length && { not_theirs: companies.map((c) => c.name) }), ...(notes.length && { notes }), ...(message && { message: { german: message.german, meaning: message.meaning } }), say: told(id, first),
@@ -73,24 +76,25 @@ async function askingRents({ flat: id }) {
   return { ok: true, flat: id, say: told(id, nearSays(rents, districtOf(flat), flat.size)) };
 }
 
-function rentNote({ flat: id, what, value }) {
+function rentNote({ flat: id, what, value, who }) {
   if (!flatOf(id)) return no(NO_FLAT);
   if (!isRentFact(what)) return no(NO_WHAT);
-  const done = page.rent.note(id, what, value);
+  const was = page.get(), done = page.rent.note(id, what, value, who);
   if (!done.ok) return no(done.reason);
-  const news = flatOf(id).rent_news;
+  const news = newsSince(was, id);
   return { ok: true, flat: id, say: told(id, news ? [news] : []) };
 }
 
 const FLAT = { type: "string" };
 const WHAT = { type: "string", enum: ["built", "furnished", "exception"] };
-const input = (properties) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+const WHO = { type: "string", enum: ["visitor", "owner"], description: "Who said it. owner: only when the visitor pasted or quoted the owner's reply. Never guess." };
+const input = (required, optional) => ({ type: "object", additionalProperties: false, required: Object.keys(required), properties: { ...required, ...optional } });
 
 const ACTIONS = [
   ["rent_check", "read", "Compare a flat's cold rent with the official range. Returns say, what is missing and who knows it, exceptions, sources.", input({ flat: FLAT }), rentCheck],
   ["rent_ask", "irreversible", "Ask the owner one open point, after the visitor agrees. Returns the answer and the new check, or a German message.", input({ flat: FLAT, what: WHAT }), rentAsk],
   ["rent_asking_rents", "irreversible", "Asking rents in the flat's district from GUTHMANN, a public source, after the visitor agrees.", input({ flat: FLAT }), askingRents],
-  ["rent_note", "irreversible", "Take in what the visitor knows or the owner wrote, word for word, and check again.", input({ flat: FLAT, what: WHAT, value: { type: "string", description: "The visitor's or the owner's own words." } }), rentNote],
+  ["rent_note", "irreversible", "Take in what the visitor knows or the owner wrote, word for word, and check again.", input({ flat: FLAT, what: WHAT, value: { type: "string", description: "The visitor's or the owner's own words." } }, { who: WHO }), rentNote],
 ];
 
 export function registerRentActions(actions) {

@@ -109,7 +109,7 @@ test("what can change this: every exception with its official link, the four the
 });
 
 test("a flat the table is not for shows only why, and no figure", LIMIT, () => {
-  const state = at90(listing(1200, 60, "Baujahr: 2025")), said = words(panelOf(state));
+  const state = at90(listing(1200, 60, "Baujahr: 2025"), { place: PLACE, ages: { value: null, source: "x", reason: "no answer" } }), said = words(panelOf(state));
   assert.match(said, /The table is not for this flat, so there is no result\. The table is not for flats that were ready to move into from 1 January 2025 on\./);
   assert.doesNotMatch(said, /What the 10 percent rule would allow|per m²|Official range/);
   assert.equal(agent.rentState(flatOf(state)), "not for this flat");
@@ -213,7 +213,7 @@ test("an answer says in one line what it changed, Undo takes it back, and what t
   const known = answered(flat, { built: 1955 });
   assert.match(agent.rentChange(known, answered(flat, { built: 1960 })), /^The year built changed from 1955 to 1960\. The range stays 354 to 555 € a month;/);
   assert.match(agent.rentChange(known, answered(known, { furnished: "yes" })), /^The flat is furnished\. The range stays/);
-  assert.match(agent.rentChange(known, answered(known, { exception: "none" })), /^The owner names no exception\./);
+  assert.match(agent.rentChange(known, answered(known, { exception: "none" })), /^No exception was named \(by message, not checked\)\./);
   assert.match(agent.rentChange(known, answered(known, { exception: "first_use" })), /^An exception was named\. The rule does not apply to a flat that was first used/);
   assert.match(agent.rentChange(known, { ...known, rent: 500 }), /^The cold rent changed from 700 to 500 €\..*the asked rent is inside it\.$/);
   assert.match(agent.rentChange(known, answered(flat, { built: 2025 })), /^The year built changed from 1955 to 2025\. The table is not for this flat/);
@@ -457,7 +457,7 @@ test("the visitor's own word counts as his own, a wrong year is not taken, and t
   await page.press("read");
   assert.deepEqual(page.link.page.rent.note("added-1", "built", "1970"), { ok: false, reason: "The owner has answered this already, so that answer stays." });
   assert.equal(flatOf(page.state()).got.built.value, 1960);
-  assert.equal(page.link.page.rent.note("added-1", "built", "Baujahr 1961").ok, true, "a newer reply of the owner corrects the first");
+  assert.equal(page.link.page.rent.note("added-1", "built", "Baujahr 1961", "owner").ok, true, "a newer reply of the owner corrects the first");
   assert.equal(page.link.page.rent.note("added-1", "exception", "first_use").value, "first_use");
   assert.equal(page.link.page.rent.note("nobody", "built", "1955").ok, false);
 });
@@ -470,7 +470,7 @@ test("asking rents in words: the district, the offers, the flat's size, the open
     "For 72 m² that is about 1,440 € a month for existing flats, 1,944 € a month for new buildings.",
     "What is asked on the market, not what the law allows.", "The year 2026 is not complete yet.", "Source: GUTHMANN®, data of 30 November 2026.",
   ]);
-  assert.deepEqual(agent.nearSays({ reason: "x" }, "Kreuzberg", 72), ["GUTHMANN did not answer. The check above does not need it."]);
+  assert.deepEqual(agent.nearSays({ reason: "GUTHMANN could not be reached." }, "Kreuzberg", 72), ["GUTHMANN did not answer. The check above does not need it."]);
   assert.doesNotMatch(agent.nearSays({ ...NEAR, new_building: null, year_complete: true }, "Kreuzberg").join(" "), /new buildings|complete|null/);
   assert.deepEqual([agent.districtOf(createState().flats[1]), agent.districtOf(flatOf(at90())), agent.districtOf({})], ["Karlshorst", "Friedrichshain", undefined]);
   assert.deepEqual(onRents({ rents: { a: { card: true } } }, "a", { said: "x" }).rents, { a: { card: true, said: "x" } });
@@ -506,7 +506,8 @@ test("GUTHMANN is asked after one consent card, once for a flat, with the distri
 // BH-013
 test("GUTHMANN down, slow or refusing: the page says so once, and the check above stays", LIMIT, async (t) => {
   const never = () => new Promise(() => {});
-  for (const near of [() => new Response("", { status: 429 }), () => new Response("", { status: 500 }), () => "nonsense", () => { throw new TypeError("no network"); }, never]) {
+  const DOWN = /GUTHMANN did not answer\. The check above does not need it\./;
+  for (const [near, sentence] of [[() => new Response("", { status: 429 }), /GUTHMANN has had too many requests from this connection\. Try again in a minute\. The check above does not need it\./], [() => new Response("", { status: 500 }), DOWN], [() => "nonsense", /GUTHMANN sent an answer that could not be read\. The check above does not need it\./], [() => { throw new TypeError("no network"); }, DOWN], [never, DOWN]]) {
     const slow = near === never;
     if (slow) t.mock.timers.enable({ apis: ["setTimeout"] });
     const page = await visit(t, { near });
@@ -518,7 +519,7 @@ test("GUTHMANN down, slow or refusing: the page says so once, and the check abov
       t.mock.timers.tick(8_000);
       await soon();
     }
-    assert.match(page.said(), /GUTHMANN did not answer\. The check above does not need it\./);
+    assert.match(page.said(), sentence);
     assert.match(page.said(), /up to 302 € a month above its top/);
     assert.equal(page.asked.length, 1);
   }
@@ -598,7 +599,7 @@ test("after the press on the assistant's card the answer comes back with the new
   assert.match((await run(page, "rent_asking_rents", flat)).say[0], /^Asking rents in Kreuzberg in 2026/);
   assert.equal(page.asked.length, 2);
   await agree("rent_note", { flat: "kreuzberg", what: "furnished", value: "möbliert" });
-  assert.deepEqual(opened[2].details, { Question: "Furnished?", Flat: "Kreuzberg", Answer: "möbliert" });
+  assert.deepEqual(opened[2].details, { Question: "Furnished?", Flat: "Kreuzberg", "You said": "möbliert" });
   assert.match((await run(page, "rent_note", { flat: "kreuzberg", what: "furnished", value: "möbliert" })).say[0], /^The flat is furnished\./);
   assert.match((await run(page, "rent_note", { flat: "kreuzberg", what: "built", value: "soon" })).reason, /not a year/);
   const state = createState();
@@ -655,7 +656,7 @@ test("a model that invents a figure: the visitor reads the code's sentence and t
 });
 
 test("the card says it too where there is no result, and with GUTHMANN's answer where there is one", LIMIT, () => {
-  const flat = flatOf(at90(listing(1200, 60, "Baujahr: 2025")));
+  const flat = flatOf(at90(listing(1200, 60, "Baujahr: 2025"), { place: PLACE, ages: { value: null, source: "x", reason: "no answer" } }));
   assert.match(words(rentCard(flat)), /The table is not for this flat/);
   assert.match(words(rentCard(createState().flats[0], { rents: NEAR })), /Asking rents in Kreuzberg in 2026: about 20 €/);
 });

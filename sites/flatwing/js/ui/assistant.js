@@ -10,7 +10,8 @@ import { GUIDE, guideChoice } from "./views/after.js";
 import { DESK, deskLine, NOT_PUBLIC } from "./views/fit.js";
 import { aboutSite } from "./views/ladder.js";
 import { QUESTIONS } from "./views/owner.js";
-import { guardTurns } from "../rent_agent.js";
+import { guardMcp } from "../mcp_guard.js";
+import { districtOf, guardTurns, heardIn } from "../rent_agent.js";
 import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
@@ -237,7 +238,7 @@ export class Answers {
     host.append?.(wait);
     this.running = { at, question, free, host, wait, open: true, messages: [], heard: [], figures: [] };
     this.now = null;
-    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), refused: new Set(), heard: (answer) => void this.running?.heard.push(answer), told: (flat, says) => this.told(flat, says), gave: (figures) => void this.running?.figures.push(...figures) });
+    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), refused: new Set(), heard: (answer) => void this.running?.heard.push(answer), told: (flat, says) => this.told(flat, says), gave: (result, args) => this.gave(result, args), figures: (rows) => void this.running?.figures.push(...rows) });
     this.asked.push(this.running);
     if (this.old) this.old.open = false; // the new answer first
     this.panel?.classList?.add?.("new"); // it rises once, not at each redraw
@@ -254,6 +255,11 @@ export class Answers {
   /** The rent actions gave these sentences for the answer that runs: only their figures may stand in it (guardTurns). */
   told(flat, says) {
     if (this.running) this.running.rent = { flat, says: [...(this.running.rent?.says ?? []), ...says] };
+  }
+
+  /** What another tool gave back to the answer that runs: its figures may stand in it too. */
+  gave(result, args) {
+    if (this.running) this.running.gave = [...(this.running.gave ?? []), ...heardIn(result, args)];
   }
 
   /** Close the open answer of a screen. A card that waits in it counts as "Do not send". */
@@ -625,7 +631,8 @@ export class AssistantMount {
         ...setup,
       });
       AssistantMount.watch(engine);
-      guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says);
+      guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
+      guardMcp(engine, { districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = engine.onConsent;
@@ -784,13 +791,15 @@ export class AssistantMount {
    *
    * :param info: What the card shows, such as the partner's label and host and the request.
    * :return: The card's answer, unchanged: "allow", "always" or "decline". The runtime
-   *   declines the call when this returns anything else.
+   *   declines the call when this returns anything else. For an MCP server "always" is
+   *   "allow": each call needs its own card.
    */
   static async consent(info) {
     // An MCP server offers the model every tool it has (docs/agent/MODEL_BUDGET.md): the free model never gets them.
     if (info?.kind === "mcp" && !AssistantMount.keyed) return "decline";
     // defaultConsent() adds the card at once. The card has no role, so name it and focus its title.
     const answer = AssistantMount.defaultConsent(info);
+    if (info?.kind === "mcp") AssistantMount.newestCard()?.querySelector('[data-d="always"]')?.remove();
     AssistantMount.focusConsentCard();
     const names = info?.peerLabel ? [info.peerLabel] : [];
     AssistantMount.answers?.say(waiting(names));
@@ -798,7 +807,13 @@ export class AssistantMount {
     AssistantMount.answers?.say(names.length && ["allow", "always"].includes(decision) ? askingSites([{ name: names[0] }]) : null);
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
-    return decision;
+    return info?.kind === "mcp" && decision === "always" ? "allow" : decision;
+  }
+
+  /** The consent card that the runtime added last. */
+  static newestCard() {
+    const cards = document.querySelectorAll("#ns-msgs .ns-consent");
+    return cards[cards.length - 1];
   }
 
   /**
@@ -806,8 +821,7 @@ export class AssistantMount {
    * title when focus is in the chat or on the page body, not from the page's own form.
    */
   static focusConsentCard() {
-    const cards = document.querySelectorAll("#ns-msgs .ns-consent");
-    const card = cards[cards.length - 1];
+    const card = AssistantMount.newestCard();
     const title = card ? card.querySelector(".ns-consent-title") : null;
     // The thread is unseen, so the card goes into the panel before it can take the focus.
     AssistantMount.answers?.take?.();

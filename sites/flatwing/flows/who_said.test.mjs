@@ -189,7 +189,7 @@ registerActions({ register: (a) => actions.set(a.name, a) });
 async function given(t) {
   const { connect } = await import("../agents/page_link.js"), gave = [];
   t.after(() => connect(null));
-  connect({ get: createState, update() {}, gave: (rows) => gave.push(...rows) });
+  connect({ get: createState, update() {}, figures: (rows) => gave.push(...rows) });
   return gave;
 }
 test("get_comparison names the same sources as the page's panels", LIMIT, async (t) => {

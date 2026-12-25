@@ -64,9 +64,12 @@ export function blockAges(counts) {
   };
 }
 
-const GUTHMANN = "https://mcp.guthmann.estate/mcp";
+export const GUTHMANN = "https://mcp.guthmann.estate/mcp";
 const WAIT = 8_000;
 const UNREADABLE = "GUTHMANN sent an answer that could not be read.";
+/** The two ends at which the server was not reached. */
+export const UNREACHED = "GUTHMANN could not be reached.";
+export const TOO_SLOW = "GUTHMANN did not answer in 8 seconds.";
 /** An end that the visitor reads. Every other error means that the server was not reached. */
 class Said extends Error {}
 
@@ -80,9 +83,19 @@ async function call(post, signal, name, args) {
   if (reply.status === 429) throw new Said("GUTHMANN has had too many requests from this connection. Try again in a minute.");
   if (!reply.ok) throw new Error(`status ${reply.status}`);
   const text = await reply.text();
+  let inner;
   try {
     const line = text.split(/\r?\n/).find((l) => l.startsWith("data:"));
-    const inner = JSON.parse(JSON.parse(line ? line.slice(5) : text).result.content[0].text);
+    inner = JSON.parse(line ? line.slice(5) : text).result.content[0].text;
+  } catch {
+    throw new Said(UNREADABLE);
+  }
+  return innerOf(inner);
+}
+/** The JSON inside an answer: { data: [...], meta }. */
+function innerOf(text) {
+  try {
+    const inner = JSON.parse(text);
     if (inner.success === true && Array.isArray(inner.data)) return inner;
   } catch {
     // Said below.
@@ -90,7 +103,9 @@ async function call(post, signal, name, args) {
   throw new Said(UNREADABLE);
 }
 
-const plain = (name) => String(name).normalize("NFC").trim().toLowerCase();
+/** What is asked about one district. Nothing but the district's id is filled in. */
+export const marketArgs = (ortsteil_id) => ({ rbs: "ortsteil", ortsteil_id, recent: 3, fields: "mietangebotspreis_m2,anzahl_mietangebote" });
+export const plain = (name) => String(name).normalize("NFC").trim().toLowerCase();
 /** The ids by name, from the server's own list. Kept for this visit only: never baked, never stored. */
 async function idOf(district, ask, visit) {
   visit.districts ??= ask("berlin_districts", {}).then(({ data }) => new Map(data.map((d) => [plain(d?.ortsteil_name), d?.ortsteil_id])));
@@ -118,6 +133,19 @@ function rentsIn({ data, meta }, id) {
   return { existing: of("Bestand"), new_building: of("Neubau"), year, year_complete: day >= `${year}-12-31`, data_as_of: day, source: "GUTHMANN®", link: "https://guthmann.estate/" };
 }
 
+// The same two answers for the model's own calls (mcp_guard.js), which come as text. Nothing the server wrote in words is
+// in what these give. Both throw as the reads above do; reasonOf() is the sentence for it.
+/** The lines of the server's list for the districts in `names`, in our spelling of the name: [{ ortsteil_id, ortsteil_name }]. */
+export function readDistricts(text, names) {
+  const ours = new Map(names.map((name) => [plain(name), name]));
+  return innerOf(text).data.filter((d) => ours.has(plain(d?.ortsteil_name)) && typeof d.ortsteil_id === "string" && /^\d{4}$/.test(d.ortsteil_id))
+    .map((d) => ({ ortsteil_id: d.ortsteil_id, ortsteil_name: ours.get(plain(d.ortsteil_name)) }));
+}
+/** The asking rents of the district with this id, as askingRents gives them. */
+export const readMarket = (text, id) => rentsIn(innerOf(text), id);
+/** Why a read gave nothing, in a sentence of ours: never the words of the server. */
+export const reasonOf = (error) => (error instanceof Said ? error.message : UNREACHED);
+
 const VISIT = {}; // the open tab
 /**
  * What flats in this district are offered for, per m² and month, net cold. Call it only after the visitor said yes: the
@@ -128,13 +156,13 @@ export async function askingRents(district, { post, visit = VISIT }) {
   if (typeof district !== "string" || !district.trim() || /\d/.test(district)) return { reason: "Asking rents can only be looked up for a district of Berlin." };
   const stop = new AbortController();
   let timer;
-  const late = new Promise((_, reject) => { timer = setTimeout(() => { reject(new Said("GUTHMANN did not answer in 8 seconds.")); stop.abort(); }, WAIT); });
+  const late = new Promise((_, reject) => { timer = setTimeout(() => { reject(new Said(TOO_SLOW)); stop.abort(); }, WAIT); });
   const ask = (name, args) => Promise.race([call(post, stop.signal, name, args), late]);
   try {
     const id = await idOf(district, ask, visit);
-    return rentsIn(await ask("market_berlin_apartments", { rbs: "ortsteil", ortsteil_id: id, recent: 3, fields: "mietangebotspreis_m2,anzahl_mietangebote" }), id);
+    return rentsIn(await ask("market_berlin_apartments", marketArgs(id)), id);
   } catch (error) {
-    return { reason: error instanceof Said ? error.message : "GUTHMANN could not be reached." };
+    return { reason: reasonOf(error) };
   } finally {
     clearTimeout(timer);
   }

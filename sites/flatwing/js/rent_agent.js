@@ -1,8 +1,8 @@
 // The rent check for one flat of the page: what is known and from whom, the engine's result (rent.js), and every sentence
 // the page, the assistant and other sites say about it. Code writes all figures: the model of the agent rent_checker
 // repeats these sentences, and guardFigures() takes out each one of its own that holds another figure. No DOM.
-import { exceptions, outOfScope, rentCheck, whatChanged } from "./rent.js";
-import { AGES_SOURCE, blockAges, builtOf, PLACES_SOURCE, wohnlageOf } from "./rent_sources.js";
+import { classesFor, exceptions, outOfScope, rentCheck, whatChanged } from "./rent.js";
+import { AGES_SOURCE, blockAges, builtOf, PLACES_SOURCE, TOO_SLOW, UNREACHED, wohnlageOf } from "./rent_sources.js";
 import { LABELS } from "./ladder.js";
 import { isBuiltYear, isRentFact } from "./rent_questions.js";
 import { thisFlat } from "./read_input.js";
@@ -19,19 +19,65 @@ const samples = new Map(Object.entries(SAMPLE_RENT).map(([id, { place, counts }]
 }]));
 export const cityOf = (flat) => (flat.sample ? samples.get(flat.id) : flat.city) ?? {};
 
-const YEAR_LINE = /(?<!\p{L})(?:Baujahr|Year built|Built in)(?!\p{L})[^\S\n]*:?\s*(\d{4})(?!\s*(?:[-–/]\s*\d|bis\b|to\b)|\d)/giu;
-/** The year built that the listing names, when it names one and only one. */
+// A year in a listing is the house's year only where the listing says it of the house: on a line that is only
+// "Baujahr: 1912" (its year may stand on the next line), or in a phrase that begins with the house. A year of the kitchen,
+// the heating or a renovation is none, so no word for equipment or work may stand in the same clause.
+const WORK = /k(?:ü|ue)che|heiz|therme|kessel|bad(?!en)|b(?:ä|ae)der|fenster|dach|aufz(?:u|ü)g|fahrstuhl|sani|moderni|renovi|erneuer|(?:um|aus|an)(?:ge)?bau|kitchen|heating|heater|boiler|bath|window|roof|lift|elevator|renovat|refurbish|replac|rebuil|exten/iu;
+const ONLY = /^(?:Baujahr|Year built)\s*:?\s*(\d{4})[.,]?$/iu, LABEL = /^(?:Baujahr|Year built)\s*:?$/iu;
+// "Heizung" or "Letzte Modernisierung:" alone on the line before: the year below it is of that.
+const HEADING = /^(?:(?:Einbau)?küche|Heizung|Therme|Bad|Badezimmer|Fenster|Dach|Aufzug|Kitchen|Heating|Boiler|Bathroom|Windows|Roof|Lift)$|:$/iu;
+const BUILDING = "(?:Wohn|Miets)?(?:haus|gebäude)", AFTER = "(?=$|\\s*[,()]|\\s+(?:and|und|by|von|with|mit)\\s)";
+const PHRASES = [
+  `Baujahr (?:des )?(?:Wohn|Miets)?(?:haus(?:es)?|gebäudes?)\\s*:?\\s*(\\d{4})${AFTER}`, `(?:the|this) (?:house|building) was (?:originally )?built in (?:the year )?(\\d{4})${AFTER}`,
+  `(?:das|dieses) ${BUILDING} (?:wurde|ist) (?:im Jahre? )?(\\d{4}) (?:gebaut|erbaut|errichtet|fertiggestellt)${AFTER}`,
+].map((phrase) => new RegExp(`^${phrase}`, "iu"));
+
+/** The year that one clause gives the house, or undefined. A clause with another year in it is not clear enough. */
+function yearIn(clause) {
+  const words = clause.trim().replace(/[.!]+$/, "");
+  if (WORK.test(words) || words.match(/(?<!\d)\d{4}(?!\d)/g)?.length !== 1) return undefined;
+  return PHRASES.map((phrase) => phrase.exec(words)?.[1]).find(Boolean);
+}
+/** The year built that the listing gives the house, when it names one and only one. Nobody has checked it. */
 export function listedYear(text) {
-  const years = new Set([...thisFlat(text ?? "").matchAll(YEAR_LINE)].map((m) => Number(m[1])).filter((n) => isBuiltYear(n)));
+  const lines = thisFlat(text ?? "").normalize("NFC").split("\n").map((line) => line.replaceAll("*", "").replace(/^[\s•·–-]+/u, "").trim()).filter(Boolean);
+  const found = lines.flatMap((line, i) => {
+    const under = HEADING.test(lines[i - 1] ?? "") && WORK.test(lines[i - 1]);
+    const [, only] = ONLY.exec(LABEL.test(line) ? `${line} ${lines[i + 1] ?? ""}` : line) ?? [];
+    return only ? (under ? [] : [only]) : line.split(/[;•·|]|(?<=[.!?])\s+/u).map(yearIn);
+  });
+  const years = new Set(found.map(Number).filter((n) => isBuiltYear(n)));
   return years.size === 1 ? [...years][0] : undefined;
 }
 
-/** What rentCheck takes, from the listing, the city, the owner and the visitor. The year of a person goes before the block's. */
+/** The listing's year while no person has said one, else null. apart: no house of the city's block is of that year. late: and the table has no row for it. */
+export function listedBuilt(flat) {
+  const year = flat.got?.built ? undefined : listedYear(flat.text), block = cityOf(flat).ages?.value?.built;
+  if (!year) return null;
+  const apart = Boolean(block) && !block.some(({ from, to }) => (from ?? 0) <= year && year <= (to ?? 9999));
+  return { year, apart, late: apart && !classesFor(year, null).length };
+}
+/** The one sentence about the listing's year, or "". */
+export function listedSays(flat) {
+  const listed = listedBuilt(flat);
+  if (!listed) return "";
+  const { year, apart, late } = listed, says = `About the year built, the listing says ${year} (not checked).`;
+  if (!apart) return says;
+  const both = late ? `The table is not for a house of ${year}, so the range is only for the years the city knows.` : "So the range is for both.";
+  return `${says} The city's data as of 2015 has no house of that year in this block${year > 2015 ? ", and a later house is not in it" : ""}. ${both}`;
+}
+/** What the check counts with while no person has said a year: the listing's, the block's, or both where they differ. */
+function yearsKnown(flat) {
+  const listed = listedBuilt(flat), block = cityOf(flat).ages?.value?.built;
+  return !listed ? block : listed.apart ? [...block, { from: listed.year, to: listed.year }] : listed.year;
+}
+
+/** What rentCheck takes, from the listing, the city, the owner and the visitor. The year of a person goes before the listing's and the block's. */
 export function rentInput(flat) {
-  const { place, ages } = cityOf(flat), { built, furnished, exception } = flat.got ?? {};
+  const { place } = cityOf(flat), { built, furnished, exception } = flat.got ?? {};
   return {
     cold_rent: flat.rent, area: flat.size, wohnlage: place?.value?.wohnlage, part: place?.value?.part,
-    built: built?.value ?? listedYear(flat.text) ?? ages?.value?.built,
+    built: built?.value ?? yearsKnown(flat),
     ...(furnished && { furnished: furnished.value === "yes" }), ...(exception && { exceptions: exception.value === "none" ? [] : [exception.value] }),
   };
 }
@@ -49,7 +95,7 @@ export function rentOf(flat) {
 /** The official range for the listing check of an added flat (fit_city.js, BH-036): euros per m², or undefined. */
 export function officialRent(flat) {
   const { kind, check } = flat.sample ? {} : rentOf(flat);
-  if (kind !== "ok" || !check.input.wohnlage) return undefined; // without the location class it is no figure for this address
+  if (kind !== "ok" || !check.input.wohnlage || listedBuilt(flat)?.late) return undefined; // without the location class it is no figure for this address
   const { low, middle, high } = check.range;
   return { official: { low: low.eur_m2, middle: middle.from.eur_m2, high: high.eur_m2, source: low.source, date: low.date } };
 }
@@ -78,12 +124,12 @@ const besideMiddle = ({ from, to }) => (from === 0 && to === 0 ? "It is the midd
 const aboveRule = ({ from, to }) => (!to ? "The asked rent is not above that." : from ? `The asked rent is ${span({ from, to })} above that.` : `The asked rent is inside that, or up to ${eur(to)} above it.`);
 
 const years = ({ from, to }) => (from === null ? `until ${to}` : `from ${from} to ${to}`);
-/** Why something is unknown, in one line each. */
+/** What the listing says about the year, and why something is unknown, in one line each. */
 function reasons({ unknown, input }, flat) {
-  const ages = cityOf(flat).ages?.value;
-  return unknown.map(({ what, reason }) => ({ what, says: what !== "built" || typeof input.built === "object" && !Array.isArray(input.built) ? reason
+  const ages = cityOf(flat).ages?.value, listed = listedSays(flat);
+  return [...(listed ? [{ what: "built", says: listed }] : []), ...unknown.map(({ what, reason }) => ({ what, says: what !== "built" || typeof input.built === "object" && !Array.isArray(input.built) ? reason
     : !ages ? "The year built is not known, and the city has no years for this block."
-      : `The year built is not known: the city knows it only for the whole block, as of 2015. Of ${ages.houses} houses there, ${ages.predominant.houses} were built ${years(ages.predominant)}.` }));
+      : `The year built is not known: the city knows it only for the whole block, as of 2015. Of ${ages.houses} houses there, ${ages.predominant.houses} were built ${years(ages.predominant)}.` }))];
 }
 
 const EXCEPTIONS = new Map(exceptions().map((one) => [one.id, one]));
@@ -102,16 +148,16 @@ const WHO = { built: ["the listing", "the owner", "the visitor"], part: ["the ci
 export function rentWords(flat) {
   const { kind, check } = rentOf(flat);
   if (kind !== "ok") return null;
-  const { asked, range, distance, ten_percent: ten, deduction } = check;
+  const { asked, range, distance, ten_percent: ten } = check, stands = standing(distance);
   // The notes of the table that touch these rows: the west and the east from 1973 to 1990, and the years after.
   const rows = MIETSPIEGEL.rows.filter((r) => check.rows.includes(r.row));
   const marks = MIETSPIEGEL.footnotes.filter(({ built_from, part }) => rows.some((r) => r.built_from === built_from && (!part || r.part === part)));
   return {
     check, asked: `The asked cold rent is ${eur(asked.eur_month)} a month for ${asked.area} m².`,
-    standing: standing(distance), middle: besideMiddle(distance.over_middle),
+    standing: listedBuilt(flat)?.late ? `For the years the city knows, ${stands[0].toLowerCase()}${stands.slice(1)}` : stands, middle: besideMiddle(distance.over_middle),
     range: `The official range for this flat is ${span({ from: range.low.eur_month, to: range.high.eur_month })} a month, with ${middleOf(range.middle)} in the middle.`,
     rule: `The 10 percent rule would allow ${span({ from: ten.low.eur_month, to: ten.high.eur_month })} a month: every value inside the range can be the comparison rent.`,
-    above: aboveRule(ten.over), reasons: reasons(check, flat), named: namedIn(check), deduction: deduction?.says,
+    above: aboveRule(ten.over), reasons: reasons(check, flat), named: namedIn(check),
     notes: [MIETSPIEGEL.note, ...marks.map((m) => m.says)], source: `Source: ${sourceOf()}.`,
   };
 }
@@ -127,11 +173,11 @@ export function noResult(flat, { kind, missing, check }) {
 /** Every sentence of the check that the agent may repeat, the most important first. */
 export function rentSays(flat) {
   const state = rentOf(flat), words = rentWords(flat), trial = trialLine(flat) ? [trialLine(flat)] : [];
-  if (!words) return [noResult(flat, state), ...trial, LAST_LINE];
+  if (!words) return [noResult(flat, state), ...(state.kind === "out" && listedSays(flat) ? [listedSays(flat)] : []), ...trial, LAST_LINE];
   const off = words.named.some((one) => one.off);
   return [
     words.standing, words.range, ...trial, words.asked, words.middle, ...words.reasons.map((r) => r.says), ...words.named.map((one) => one.words),
-    `${off ? "Without that exception: " : ""}${words.rule}`, words.above, ...(words.deduction ? [words.deduction] : []), words.source, LAST_LINE,
+    `${off ? "Without that exception: " : ""}${words.rule}`, words.above, words.source, LAST_LINE,
   ];
 }
 
@@ -143,6 +189,7 @@ export function rentState(flat) {
   const { kind, missing, check } = rentOf(flat);
   if (kind === "missing") return `needs the ${missing.join(" and the ")}`;
   if (kind !== "ok") return kind === "wait" ? "looking it up" : "not for this flat";
+  if (listedBuilt(flat)?.late) return "needs the year built";
   const { position, over_high: over, under_low: under } = check.distance;
   if (position === "inside") return "inside the range";
   if (over.to) return `${over.from === over.to ? "" : "up to "}${eur(over.to)} above`;
@@ -159,11 +206,13 @@ export function rentMissing(flat) {
 }
 
 const NAMES = { built: "year built", furnished: "answer about the furniture", exceptions: "answer about an exception", area: "size", cold_rent: "cold rent" };
-/** Whether a person said something new, in words. What the city sends is no answer: a year from it is a list of spans. */
-function answered(a, b) {
-  if (typeof b.built === "number" && a.built !== b.built) return typeof a.built === "number" ? `The year built changed from ${a.built} to ${b.built}.` : `The year built is now known: ${b.built}.`;
+/** Whether a person or a listing said something new, in words. What the city sends is no answer. A listing's year is never "known". */
+function answered(was, flat) {
+  const a = rentInput(was), b = rentInput(flat), before = was.got?.built?.value, built = flat.got?.built?.value, exception = flat.got?.exception;
+  if (built !== undefined && built !== before) return before === undefined ? `The year built is now known: ${built}.` : `The year built changed from ${before} to ${built}.`;
+  if (listedBuilt(flat) && listedBuilt(flat).year !== listedBuilt(was)?.year) return listedSays(flat);
   if (b.furnished !== undefined && a.furnished !== b.furnished) return `The flat is ${b.furnished ? "" : "not "}furnished.`;
-  if (b.exceptions && String(a.exceptions) !== String(b.exceptions)) return b.exceptions.length ? `An exception was named. ${EXCEPTIONS.get(b.exceptions[0]).says}` : "The owner names no exception.";
+  if (b.exceptions && String(a.exceptions) !== String(b.exceptions)) return b.exceptions.length ? `An exception was named. ${EXCEPTIONS.get(b.exceptions[0]).says}` : `No exception was named (${exception?.source === "visitor" ? "you said so" : LABELS[exception?.source]}).`;
   for (const key of ["area", "cold_rent"]) if (a[key] && b[key] && a[key] !== b[key]) return `The ${NAMES[key]} changed from ${key === "area" ? `${a[key]} to ${b[key]} m²` : `${n(a[key])} to ${eur(b[key])}`}.`;
   return "";
 }
@@ -186,7 +235,7 @@ function changeLine(what, was, flat) {
 
 /** What a new answer changed, in one line, or "" when no answer came. `was` and `flat` are the same flat, before and after. */
 export function rentChange(was, flat) {
-  return was === flat ? "" : changeLine(answered(rentInput(was), rentInput(flat)), was, flat);
+  return was === flat ? "" : changeLine(answered(was, flat), was, flat);
 }
 
 const FROM_CITY = ["wohnlage", "part", "built"];
@@ -198,12 +247,19 @@ export function rentReread(was, flat) {
 
 // ---- asking rents (GUTHMANN) ----
 export const NEAR_LABEL = "What is asked on the market, not what the law allows.";
-export const NEAR_DOWN = "GUTHMANN did not answer. The check above does not need it.";
+const NEAR_DOWN = "GUTHMANN did not answer. The check above does not need it.";
 /** The city's own name of the flat's district. A sample is named by its district. */
 export const districtOf = (flat) => (flat.sample ? flat.name : flat.address?.district);
-/** askingRents() in words, or the one sentence when there is no answer. */
+/** A server that was not reached may answer the next time, so this is no final answer. */
+export const isDown = (rents) => [UNREACHED, TOO_SLOW].includes(rents?.reason);
+/** Why there are no asking rents. "Did not answer" only for a server that was not reached. */
+function noNear(rents) {
+  if (!rents) return "GUTHMANN has not answered yet."; // one call for a flat runs already
+  return isDown(rents) ? NEAR_DOWN : `${rents.reason} The check above does not need it.`;
+}
+/** askingRents() in words, or the one sentence when there is none. */
 export function nearSays(rents, district, area) {
-  if (!rents || rents.reason) return [NEAR_DOWN];
+  if (!rents || rents.reason) return [noNear(rents)];
   const { existing, new_building: fresh, year, year_complete, data_as_of } = rents;
   const kinds = [[existing, "for existing flats"], [fresh, "for new buildings"]].filter(([kind]) => kind);
   const offers = ({ offers: count }) => `(${count.toLocaleString("en-US")} ${count === 1 ? "offer" : "offers"})`;
@@ -225,12 +281,31 @@ const figures = (text) => { const plain = text.normalize("NFKC"); return [...(pl
 // A sentence ends before a capital letter, so "approx. 650 €" stays one.
 const SENTENCES = /(?<=[.!?][)"”*_]*)\s+(?=[\p{Lu}"“*_#(])/u;
 
+const QUOTED = exceptions().flatMap(({ says, paragraph }) => [...figures(says), ...figures(paragraph)]);
+const numbers = (value) => (typeof value === "number" ? [String(value), value.toLocaleString("en-US")]
+  : value && typeof value === "object" ? Object.values(value).flatMap(numbers) : []);
+const texts = (value) => (typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(texts) : []);
+/**
+ * The figures in the number fields of what another tool of the page gave back, without those that the model itself sent
+ * in `args`. No text of a result is read: it can hold the words of a listing or of another site. A result that is one
+ * JSON text counts by its number fields.
+ */
+export function heardIn(result, args) {
+  let data = result;
+  if (typeof result === "string") {
+    try { data = JSON.parse(result); } catch { return []; }
+  }
+  const sent = new Set([...numbers(args), ...texts(args)].flatMap(figures));
+  return numbers(data).flatMap(figures).filter((figure) => !sent.has(figure));
+}
+
 /**
  * The model's text without any sentence that holds a figure which is not, digit for digit, in `says`, the sentences that
- * code wrote in this turn. Where the first one stood, the code's own first sentences stand.
+ * code wrote in this turn, in the texts of the exceptions, or in `heard` (heardIn). Where the first one stood, the code's
+ * own first sentences stand.
  */
-export function guardFigures(text, says) {
-  const known = new Set(says.flatMap(figures)), instead = says.slice(0, 2).join(" ");
+export function guardFigures(text, says, heard = []) {
+  const known = new Set([...says.flatMap(figures), ...QUOTED, ...heard]), instead = says.slice(0, 2).join(" ");
   let dropped = false;
   const lines = text.split("\n").map((line) => {
     const [, mark, rest] = /^(\s*(?:[-*+]\s+|\d+[.)]\s+|#+\s+|>\s*)?)([^]*)$/.exec(line);
@@ -246,13 +321,13 @@ export function guardFigures(text, says) {
 }
 
 /** Hold the kit's engine to it: every answer of a turn in which the rent actions spoke is guarded before it is shown or kept. */
-export function guardTurns(engine, saysNow) {
+export function guardTurns(engine, saysNow, heardNow = () => []) {
   if (typeof engine.runTurn !== "function") return;
   const run = engine.runTurn.bind(engine);
   engine.runTurn = async (...args) => {
     const result = await run(...args), says = saysNow();
     if (!says?.length || typeof result?.text !== "string") return result;
-    const text = guardFigures(result.text, says), last = engine.history?.at(-1);
+    const text = guardFigures(result.text, says, heardNow()), last = engine.history?.at(-1);
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text + last.content.slice(result.text.length);
     return { ...result, text };
   };
