@@ -37,6 +37,11 @@ const TABLE = [
   ["hello there", "assistant"],
   ["Thank you.", "assistant"],
   ["Which of my flats comes first, and why?", "assistant"],
+  // review 17: a listing on one line that asks or commands is still the assistant's
+  ["How loud is Karl-Marx-Allee 90, 900 € warm?", "assistant"],
+  ["Karl-Marx-Allee 90, 900 € warm, how loud is it", "assistant"],
+  ["Add Turmstraße 21, 2 rooms, 700 € warm", "assistant"],
+  ["Is Turmstraße 21 with 60 m² and 900 € warm quiet", "assistant"],
   ["my cat likes quiet streets", "assistant"],
   // real addresses, with their usual additions
   ["Karl-Marx-Allee 90", "look"],
@@ -48,6 +53,16 @@ const TABLE = [
   ["Turmstraße 21 Hinterhaus 2. OG", "look"],
   ["Turmstraße", "look"],
   ["52.5200, 13.4050", "look"],
+  // review 17: a unit label with its number is no word of a sentence
+  ["Turmstraße 21 flat 5", "look"],
+  ["Turmstraße 21, Wohnung 3", "look"],
+  ["Karl-Marx-Allee 90 WE 12", "look"],
+  ["Leipziger Straße 47, Whg. Nr. 7", "look"],
+  ["Oranienstraße 25, apartment 4", "look"],
+  // review 17: an address with a rent or a size is a listing, whatever else it says
+  ["Turmstraße 21, 2 rooms, 700 € warm, we look forward to your call", "look"],
+  ["Karl-Marx-Allee 90, 850 € warm, you can view it on Saturday", "look"],
+  ["Oranienstraße 25, 60 m², 900 € kalt, wir freuen uns auf Ihre Nachricht", "look"],
   // a pasted listing, a listing on one line, links
   ["2-Zimmer-Wohnung\nOranienstr. 25, 10999 Berlin\nKaltmiete 900 €\nWohnfläche 60 m²", "look"],
   ["2 Zimmer, 60 m², Kaltmiete 900 €, Oranienstraße 25", "look"],
