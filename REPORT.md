@@ -1,4 +1,56 @@
-# Report: checkpoints 1 and 2, and the plan for real addresses
+# Report: the real address round of 25 December
+
+25 December 2026, about 06:30. The report of 24 December follows below, unchanged.
+
+## What is public now
+
+| Site | Address | State |
+|---|---|---|
+| Flatwing, the product page | https://flatwing.pages.dev | commit `a628b07`: pull requests 15 and 16 together, reviewed, not merged yet |
+| The preview | https://flatwing-spike.pages.dev/next/ | the same commit |
+| Chat view concepts | https://flatwing-spike.pages.dev/chat/ | three working prototypes, for Quân to choose |
+| Lindenhof Homes, Answer cards, Spree Heat, the relay | as on 24 December | unchanged |
+
+The official check (`check_site.mjs` of the kit at `1dea725`) passes on this build with `--scripted-only`: files, P1, P3, P4, P5, P6. Its real model request was NOT run on this build: one run costs about as much as one connection may use in a day, and the day's share of this Mac was partly used. One real question typed by hand on the preview was answered by the free model.
+
+## What a visitor can do now that they could not yesterday
+
+- A misspelled street gets "Did you mean ...?" as a button, and street names are suggested while typing, from the page's own list of Berlin streets. No keystroke leaves the device.
+- A typed address shows its shops, Kitas, school and the trip in the 3D, with numbered pins that match the list.
+- "To Alexanderplatz, the city centre" lists the stops nearby with their lines.
+- A plus at the end of the flat tabs opens "Add a flat" inside the sheet (D-016).
+- The three samples leave the list once the visitor has a flat of his own (D-014).
+- A flat with only an address answers an owner question with "no data", one general line and "Add the listing text", and offers no message to copy (D-015).
+- The assistant's answer opens as a panel; the start screen shows no conversation (D-013).
+
+## Checks
+
+- Whole suite at `a628b07`: 2486 tests, 2480 pass, 0 fail, 1 skipped, 5 todo.
+- Pull request 15: four review rounds, three fix rounds, every round posted on the pull request. Last round on `3b3c202`: security passes; correctness fails with two medium findings; tests fail with two medium gaps; taste and demo impact fail on points that need Quân (below).
+- Pull request 16 (the follow-up, stacked on 15): first round on `a628b07`: correctness, security, tests and demo impact pass, so the two correctness findings of pull request 15 are closed. Taste fails on two details of the trip view, which are being fixed.
+- By eye, in headless Chrome at 390 and 1280 px: 18 pictures of round 4 and 6 of the follow-up. Not run: Safari, a real phone, a real on-screen keyboard.
+
+## What review found that matters
+
+- **A colour from the transit service was written into the page unescaped** (review round 3, critical). It came in with the line badges of this round, stood on the preview for about three hours and never on the final address. Fixed at the source (only a plain hex colour is taken) and at the sink (every value in an attribute of the city's panels is escaped), with an audit of every outside value that reaches the page.
+- A listing pasted into a flat that was still being looked up could be deleted by the district check. Fixed.
+- Our shared read `address_facts` answered for a house under another postcode than the one named. It now refuses and names the matches; the contract says so.
+
+## The three weakest things a judge would notice now
+
+1. **The assistant answers weakly.** Asked which side of a sample flat is quieter, the free model said it does not know, although the page holds the figure. A flat with a red warning can still be called best for a wish. This is part A of the plan and is being built.
+2. **The free model lasts for about nine questions a day from one connection** (900 of the day's 9,000 neurons, about 46 a call, two or three calls a question).
+3. **On a phone only one flat tab shows** between "All" and the plus; arrows step through the others.
+
+## What Quân must do
+
+1. Approve the merges when he agrees: `python3 scripts/studio/land.py approved 15 16`. The policy holds both: the diff is far over its size limit and no lens reported high confidence on pull request 15.
+2. Say yes or no to two new screens, the add form and the answer panel (on the preview). With a yes their pictures go into the reference list.
+3. Reword DS-07 and DS-08 in `live-demo.md` (his file): the samples now step aside, so "a fourth flat enters the ranking" is no longer true. A suggested wording is in the conversation of 25 December.
+4. Choose between the answer panel as built and the chat view (concept A is the designer's pick).
+5. One question for the plan's budget part: may one connection use more of the day (about 2,500 neurons instead of 900)? Then about four connections could use up the free day instead of ten.
+
+## The report of 24 December: checkpoints 1 and 2, and the plan for real addresses
 
 24 December 2026. The report of checkpoint 0 follows below, unchanged.
 
