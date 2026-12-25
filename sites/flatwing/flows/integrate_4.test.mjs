@@ -94,6 +94,33 @@ test("a card of the open questions no longer says that nothing is sent once it i
   }
 });
 
+// ---- what a company answered to the assistant ----
+const actions = new Map();
+registerActions({ register: (action) => actions.set(action.name, action) });
+const CARDS = [{ domain: "lindenhof.example", name: "Lindenhof Homes", refs: ["WS-101", "WS-102"], sentence: "x" }];
+/** What ask_owner hands to the answer panel when the company said this. */
+async function heardFrom(t, fact, said, id = "kreuzberg") {
+  const heard = [];
+  t.after(() => connect(null));
+  connect({ get: createState, update() {}, wrote() {}, heard: (one) => heard.push(one), send: async () => ({ answers: [], messages: [], companies: [], notes: [], reached: [{ ...CARDS[0] }], ...said }) });
+  approve("ask_owner", { flat: id, fact }, CARDS);
+  assert.equal((await actions.get("ask_owner").execute({ flat: id, fact })).ok, true);
+  return heard;
+}
+
+// BH-020
+test("a company's answer to the assistant stands under the model's words with the company's own source", LIMIT, async (t) => {
+  listed(t);
+  const answer = { flat: "kreuzberg", value: "yes", source: "site", label: LABELS.site, by: "Lindenhof Homes", date: DAY };
+  const heard = await heardFrom(t, "pets", { answers: [answer] });
+  assert.deepEqual(heard.map(({ title, lines }) => [title, lines]), [["Kreuzberg: Pets: yes", []]]);
+  assert.equal(saidLine(heard[0].from), "Another site: from the company's own site, Lindenhof Homes (demo company), 25 Dec 2026", "as in the panel of the button");
+  const [none, ...more] = await heardFrom(t, "genuine", { companies: [{ flat: "karlshorst", name: "Lindenhof Homes", knows: false, date: DAY }] }, "karlshorst");
+  assert.deepEqual([none.title, none.lines, more], ["Karlshorst: Not ours", ["Lindenhof Homes does not know this flat."], []]);
+  assert.match(saidLine(none.from), /^Another site: .*Lindenhof Homes \(demo company\), 25 Dec 2026$/);
+  assert.deepEqual(await heardFrom(t, "pets", {}), [], "no answer, no card");
+});
+
 class El {
   constructor(more = {}) {
     Object.assign(this, { children: [], dataset: {}, style: { setProperty() {} }, className: "", own: "", innerHTML: "", value: "", hidden: false, open: false }, more);
@@ -117,6 +144,22 @@ class El {
   focus() {}
   click() {}
 }
+
+test("the answer panel writes that source, and keeps a site's own words for the guide and the desk", LIMIT, (t) => {
+  listed(t);
+  stand(t, { document: { createElement: () => new El(), querySelector: () => null } });
+  t.after(() => connect(null));
+  connect({ get: createState });
+  const made = {}, answers = new Answers((id) => (made[id] ??= new El()), () => "kreuzberg", () => {});
+  const one = answers.begin("May I keep a parrot?");
+  running.heard({ title: "Kreuzberg: Pets: yes", lines: [], from: { source: "site", label: LABELS.site, by: "Lindenhof Homes", date: DAY }, sources: [] });
+  running.heard({ title: "From the guide", lines: ["x"], says: "says the Ankommen registration guide", sources: [] });
+  answers.unwait(one);
+  one.host.append(new El({ own: "Pets are allowed.", className: "ns-msg bot" }));
+  answers.finish(one);
+  assert.deepEqual(one.host.children.map((c) => c.textContent), ["Pets are allowed.", "The free AI model: it wrote these words. It can be wrong.",
+    "Kreuzberg: Pets: yesAnother site: from the company's own site, Lindenhof Homes (demo company), 25 Dec 2026", "From the guidexAnother site: the Ankommen registration guide."]);
+});
 
 // ---- the first line of an answer that a press asked for ----
 const EDGE = 100, GAP = 12; // where the scrolling page starts, and how far its first panel stands below that

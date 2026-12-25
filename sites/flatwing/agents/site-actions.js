@@ -15,6 +15,7 @@ import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, floorOf, m
 import { deskAnswer, deskLine, DESK, DESK_SAYS, NOT_PUBLIC } from "../js/ui/views/fit.js";
 import { GUIDE, GUIDE_SAYS, guideChoice, GROUPS, ACTIVITIES } from "../js/ui/views/after.js";
 import { ADDRESS_FACTS, calculatedBack, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
+import { saidOf } from "../js/ui/remember.js";
 import { page, takeApproval } from "./page_link.js";
 import { registerRentActions } from "./rent-actions.js";
 
@@ -236,6 +237,9 @@ async function ask(fact, id) {
     const { answers, messages, companies, notes, reached } = await page.send(fact, id, agreed);
     const asked = reached.map(({ domain, sentence }) => `${agreed.find((card) => card.domain === domain).name} was asked: "${sentence}"`);
     const named = (flat) => ({ flat, name: flatOf(flat).name });
+    // Under the assistant's words stands what was answered, with its own source, as in the page's panels.
+    for (const { flat, value, source, label, by, date } of answers) if (!companies.some((c) => c.flat === flat)) page.heard?.({ title: `${named(flat).name}: ${saidOf(fact, value)}`, lines: [], from: { source, label, by, date }, sources: [] });
+    for (const { flat, name, date } of companies) page.heard?.({ title: `${named(flat).name}: Not ours`, lines: [`${name} does not know this flat.`], from: { source: "site", label: LABELS.site, by: name, date }, sources: [] });
     return {
       ok: true,
       sent: `${asked.join(" ") || "Nothing was sent."}${why}`,

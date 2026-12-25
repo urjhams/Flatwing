@@ -137,12 +137,13 @@ function fixedButtons(block, name, fixed) {
 }
 
 /**
- * What another site answered, under the assistant's words: { title, lines, says, sources }. All of it is that site's text, so
+ * What another site answered, under the assistant's words: { title, lines, says, sources }. from: an answer about a flat, which
+ * says itself who gave it (js/who_said.js), in place of says. All of it is that site's text, so
  * it is written as text. A source is a link only when it is a web address, and the host it leads to stands beside it.
  */
-function heardBlock({ title, lines, says, sources }) {
+function heardBlock({ title, lines, says, from, sources }) {
   const block = line("div", "ai-heard", "");
-  block.append(line("b", "", title), ...lines.map((words) => line("p", "", words)), whoNode({ source: "site" }, `${says.replace(/^says /, "")}.`), ...sources.map(({ title: name = "Source", url, site, date }) => {
+  block.append(line("b", "", title), ...lines.map((words) => line("p", "", words)), from ? whoNode(from) : whoNode({ source: "site" }, `${says.replace(/^says /, "")}.`), ...sources.map(({ title: name = "Source", url, site, date }) => {
     const row = line("p", "src", ""), web = /^https?:\/\//i.test(url) && site;
     row.append(web ? Object.assign(line("a", "", `${name}: ${site}`), { href: url, target: "_blank", rel: "noopener noreferrer" }) : line("span", "", name));
     if (date) row.append(line("span", "", `, ${date}`));

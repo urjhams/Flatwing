@@ -71,7 +71,7 @@ export const again = { rentCheck: null };
 
 const rentCheckAgain = (...states) => (typeof again.rentCheck === "function" ? again.rentCheck(...states) : []);
 /** An answer in words, with its question where the answer alone does not say it. */
-function saidOf(fact, value) {
+export function saidOf(fact, value) {
   if (isRentFact(fact)) return `${titleOf(fact)}${titleOf(fact).endsWith("?") ? "" : ":"} ${RENT_TITLES[fact][1][value] ?? value}`;
   return QUESTIONS.find(([id]) => id === fact)?.[3][value] ?? `${titleOf(fact)} “${value}”`;
 }
