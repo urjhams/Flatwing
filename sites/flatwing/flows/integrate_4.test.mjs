@@ -60,6 +60,13 @@ test("the city's own layers are not called the city twice in one line", LIMIT, (
   assert.doesNotMatch(words(cityPanel(flat, "kids")), /The city of Berlin: City of Berlin/);
 });
 
+test("the recorded answer of the tour says once that the company is a demo", LIMIT, (t) => {
+  listed(t);
+  const answer = { source: "site", by: "Lindenhof Homes", date: DAY };
+  assert.equal(saidLine({ ...answer, label: "demo company, recorded" }), "A demo: demo company, recorded, Lindenhof Homes, 25 Dec 2026");
+  assert.equal(saidLine({ ...answer, label: LABELS.site }), "Another site: from the company's own site, Lindenhof Homes (demo company), 25 Dec 2026", "without it the name says so");
+});
+
 class El {
   constructor(more = {}) {
     Object.assign(this, { children: [], dataset: {}, style: { setProperty() {} }, className: "", own: "", innerHTML: "", value: "", hidden: false, open: false }, more);

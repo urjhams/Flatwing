@@ -43,7 +43,7 @@ export const demoOf = (name) => (lineOf((line) => line.name === name)?.demo ? "d
 /** An answer: how far it is trusted, who gave it and when, each once. */
 function answerSays({ source, label, by, date }) {
   if (PLACED[by]) return "sample data, invented";
-  const demo = source === "site" && demoOf(by);
+  const demo = source === "site" && !/\bdemo company\b/.test(label) && demoOf(by); // the tour's label says it already
   const who = source === "visitor" ? ["you said so"] : [label, demo ? `${by} (${demo})` : by];
   return [...new Set([...who, date ? longDay(date) : "date not known"])].filter(Boolean).join(", ");
 }
