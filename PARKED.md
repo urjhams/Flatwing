@@ -103,7 +103,6 @@ Security and tests pass on the last head; correctness asks for the first item.
 ## A real address (pull request 12), left open after review round 1 (24 December)
 
 - **A slow flight.** On a machine that needs seconds per picture, the flight to an added address showed a plain night sky for up to 90 s. The flight always arrived. Since round 1 the flat map shows after 6 s with "The 3D view of this house is on its way." until the house stands. Still open: "All flats" opened during a slow flight can show an empty sky, the samples have no such limit, and for the first 6 s the night flight is all there is. Measured only in headless Chrome with software rendering, on a busy Mac.
-- Closed on 25 December: "Start over" and the kept houses. "Forget everything on this device" stands on the start screen and under "All flats" at all times, also right after a reload, and takes the houses away; a lookup under way writes nothing back (`js/world/kept.js` mark, `flows/remember.test.mjs`).
 - **Towns inside Berlin's postcode range.** Schönefeld, Waltersdorf, Waßmannsdorf and Großziethen are refused from general knowledge, not from a source in the repository.
 - **Size.** About 9,400 lines in one pull request, against a limit of 800: three lenses said they could not read all of it. It is one day's work on one stack and was not split.
 
