@@ -1,0 +1,154 @@
+// First fix round of the review of pull request 24: the moon over the flat map, the noise bars behind the house, the warning beside
+// a company's "not ours", the reason in a ruled-out row, and what an answer says of a night figure that is not there.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { setTimeout as realTimeout } from "node:timers";
+import { connect, page as running } from "../agents/page_link.js";
+import { directory } from "../js/directory.js";
+import { AssistantMount } from "../js/ui/assistant.js";
+import { partners } from "../js/ui/partners.js";
+import { addText, checkFlat, createState, openAsk, openFit, siteSaid } from "../js/ui/store.js";
+import { createTour } from "../js/ui/tour.js";
+import { answerTo } from "../js/ui/views/answers.js";
+import { fitView } from "../js/ui/views/fit.js";
+import { ladderView } from "../js/ui/views/ladder.js";
+import { createBridge } from "../js/ui/world_bridge.js";
+import { houseFrom } from "../js/world/houses.js";
+import { T, createCity, createLayers, houseIn, mountWorld, openPage, openWorld } from "../js/world/tests/stage.mjs";
+
+const LIMIT = { timeout: 20_000 };
+const CSS = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8"), INDEX = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const RECORD = JSON.parse(readFileSync(new URL("../data/baked/tour.json", import.meta.url), "utf8"));
+const real = { setTimeout, clearTimeout, performance: Object.getOwnPropertyDescriptor(globalThis, "performance") };
+/** What the stage put in place of the browser goes again. */
+const unstage = () => { Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout }); Object.defineProperty(globalThis, "performance", real.performance); };
+const soon = async (times = 20) => { for (let i = 0; i < times; i++) await new Promise((done) => setImmediate(done)); };
+/** No await waits for ever: 5 s of the real clock. */
+const inTime = (promise) => { let timer; return Promise.race([promise, new Promise((_, no) => { timer = realTimeout(() => no(new Error("too late")), 5000); })]).finally(() => timer.close()); };
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+
+/* 1. The moon over the flat map */
+const NIGHT = "#050a1f", DAY = "#b4d0ec", PAGE = "#e9edf3"; // the 3D's two skies, and the page's own colour by day
+
+/** The bridge with the first flat open and its flat map on the screen. world: a 3D that is still being made, or none. */
+async function overTheMap({ world }) {
+  const asked = [], canvas = { hidden: true }, meta = { content: "" }, state = createState();
+  const mountWorld = (_, { onReady, onSky }) => {
+    const sky = (night) => onSky({ night, themeColor: night ? NIGHT : DAY });
+    sky(true);
+    queueMicrotask(() => onReady({}));
+    const known = { flies: () => false, flyTo: () => new Promise(() => {}), setNight: (night) => { asked.push(night); sky(night); } };
+    return new Proxy({}, { get: (_, name) => known[name] ?? (() => true) });
+  };
+  const bridge = createBridge({ canvas, meta, load: async () => ({ mountWorld: world ? mountWorld : () => null }) });
+  await inTime(bridge.start(state));
+  await soon();
+  meta.content = PAGE; // what a redraw writes
+  bridge.update({ ...state, at: "marzahn" });
+  assert.deepEqual([canvas.hidden, bridge.night], [true, false], "premise: the map stands, by day");
+  return { bridge, meta, asked };
+}
+
+// BH-005, BH-024
+for (const world of [true, false]) test(`the first press of the moon over the flat map is night, the next one day, ${world ? "while the 3D is made" : "and where there is no 3D"}`, LIMIT, async () => {
+  const { bridge, meta, asked } = await overTheMap({ world });
+  for (const night of [true, false, true]) {
+    assert.equal(bridge.toggleNight(), night);
+    assert.equal(bridge.night, night, "the map has the same sky");
+    assert.equal(meta.content, night ? NIGHT : PAGE, "and so have the browser's bars");
+  }
+  assert.deepEqual(asked, world ? [true, false, true] : [], "the 3D is told");
+});
+
+// BH-005
+test("a night that is asked for while the 3D still loads is told to it with the first flight, and a day too", LIMIT, async () => {
+  for (const presses of [1, 2]) {
+    const calls = [], canvas = { hidden: true }, state = { ...createState(), at: "marzahn" };
+    let loaded, ready;
+    const mountWorld = (_, { onReady, onSky }) => {
+      ready = onReady;
+      onSky({ night: true, themeColor: NIGHT });
+      const known = { flies: () => false, flyTo: () => { calls.push("flight"); return new Promise(() => {}); }, setNight: (night) => calls.push(night) };
+      return new Proxy({}, { get: (_, name) => known[name] ?? (() => true) });
+    };
+    const bridge = createBridge({ canvas, meta: {}, load: () => new Promise((done) => { loaded = () => done({ mountWorld }); }) });
+    const started = bridge.start({ ...state, at: null });
+    bridge.update(state);
+    for (let i = 0; i < presses; i++) bridge.toggleNight();
+    const night = presses === 1;
+    loaded();
+    await inTime(started);
+    ready();
+    assert.equal(bridge.night, night, "the map keeps it");
+    assert.deepEqual(calls, ["flight", night]);
+  }
+});
+
+const block = (x, y) => [[x - 6, y - 6], [x + 6, y - 6], [x + 6, y + 6], [x - 6, y + 6]];
+const HOUSE = (id = "added-1") => ({ id, name: "A", house: houseFrom({ centre: [0, 0], outline: block(0, 0), floors: 5, around: [{ outline: block(30, 0), floors: 4 }], id, later: true }) });
+// BH-005
+for (const [name, options] of [["behind the flat map", { map: () => null }], ["in the haze", undefined]]) test(`a night that is asked for before the first house stands is there when it does, ${name}`, LIMIT, async (t) => {
+  t.after(unstage);
+  const { page, world, heard } = await openWorld([{ id: "kreuzberg", name: "K" }]);
+  const landed = world.flyTo(HOUSE(), options);
+  world.setNight(true);
+  await page.play(12_000);
+  assert.equal(await inTime(landed), true);
+  assert.equal(heard.sky.at(-1).night, true, "the first flat does not take the night away again");
+  world.home();
+  await page.play(3000);
+  const next = world.flyTo(HOUSE(), options);
+  await page.play(12_000);
+  assert.equal(await inTime(next), true);
+  assert.equal(heard.sky.at(-1).night, false, "after the start page the first flat brings the day, as before");
+  world.dispose();
+});
+
+/* The running page */
+registerHooks({
+  resolve: (specifier, context, next) => (specifier === "../world/index.js" && context.parentURL.includes("/world_bridge.js") ? { url: "data:text/javascript,export const mountWorld = (...all) => globalThis.fix24World(...all);", shortCircuit: true } : next(specifier, context)),
+});
+let visits = 0;
+/** The real page on a stand-in document. Only its own files can be read. mount: its 3D, or none. */
+async function visit(t, { mount = () => null } = {}) {
+  const made = {}, listeners = {}, meta = { content: "" };
+  const classes = () => { const all = new Set(); return { all, add: (c) => all.add(c), remove: (c) => all.delete(c), toggle: (c, on) => (on ? all.add(c) : all.delete(c)) }; };
+  const element = () => ({ innerHTML: "", textContent: "", value: "", style: {}, dataset: {}, classList: classes(), focus() {}, setAttribute() {}, addEventListener() {}, append() {}, querySelector: () => null });
+  const get = (id) => (made[id] ??= element());
+  get("c").hidden = true;
+  const document = { body: { className: "", appendChild() {} }, head: element(), activeElement: null, getElementById: get, querySelector: (selector) => (selector.includes("theme-color") ? meta : null), createElement: element, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const fetch = async (url) => {
+    if (!String(url).startsWith("file:")) throw new Error("no network in this test");
+    const body = JSON.parse(readFileSync(new URL(url), "utf8"));
+    return { ok: true, status: 200, json: async () => body };
+  };
+  directory.lines = null;
+  AssistantMount.keyed = false;
+  for (const [name, value] of Object.entries({ document, fetch, fix24World: mount })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import("../js/ui/dom.js?fix24=" + ++visits);
+  t.after(() => connect(null));
+  await soon();
+  return {
+    get, meta, state: () => running.get(), night: () => get("sky").classList.all.has("night"), html: () => get("pages").innerHTML, shown: () => words(get("pages").innerHTML),
+    async press(action, id) { listeners.click({ target: { closest: (selector) => (selector === "[data-action]" ? { dataset: { action, id } } : null) } }); await soon(); },
+  };
+}
+
+// BH-005, BH-024
+test("on the page the moon stands over the flat map, turns it to night with the night panel, and back to day", LIMIT, async (t) => {
+  assert.doesNotMatch(INDEX + CSS, /#c\[hidden\]~#top \[data-action="?sky"?\]\{display:none\}/, "it can be pressed there");
+  const page = await visit(t);
+  await page.press("open", "marzahn");
+  assert.deepEqual([page.get("c").hidden, page.night(), page.meta.content], [true, false, PAGE], "premise");
+  await page.press("sky");
+  assert.match(page.shown(), /Night noise/);
+  assert.deepEqual([page.night(), page.meta.content], [true, NIGHT]);
+  await page.press("sky");
+  assert.deepEqual([page.night(), page.meta.content], [false, PAGE]);
+});
