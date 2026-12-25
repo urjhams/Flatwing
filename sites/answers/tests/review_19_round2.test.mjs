@@ -67,10 +67,10 @@ async function made(hash = '') {
 // The page as a browser lays it out at 390 px: index.html with what the script filled in, measured by the installed
 // Chrome. Without a Chrome that can start (another system, or a sandbox) the measuring is skipped, never passed.
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-function bottomOf(t, page, selector, done) {
+function bottomOf(t, page, selector, done, width = 390) {
   if (!existsSync(CHROME)) return t.skip('no Chrome to lay the page out');
   let html = read('index.html')
-    .replace('<link rel="stylesheet" href="page.css">', () => `<style>${read('page.css')}html{width:390px}</style>`)
+    .replace('<link rel="stylesheet" href="page.css">', () => `<style>${read('page.css')}html{width:${width}px}</style>`)
     .replace(/<script[\s\S]*?<\/script>/g, '')
     .replace('<div id="questions"></div>', () => `<div id="questions">${page.$('questions').innerHTML}</div>`);
   if (page.$('intro').innerHTML) { // the trial form
@@ -141,11 +141,13 @@ test('the closed block says in its heading how many answers it holds, and sends 
 });
 
 // BH-073
-test('on a fresh form at 390 by 844 the questions, the consent and the button are on one screen', LIMIT, (t) => {
-  for (const hash of ['', '#trial=WS-103']) {
-    const bottom = bottomOf(t, open(hash), '#make');
-    if (bottom === undefined) return;
-    assert.ok(bottom > 400 && bottom <= 844, `the button of "${hash}" ends at ${bottom} px`);
+test('on a fresh form at 390 by 844 and at 1280 by 820 the questions, the consent and the button are on one screen', LIMIT, (t) => {
+  for (const [width, height] of [[390, 844], [1280, 820]]) {
+    for (const hash of ['', '#trial=WS-103']) {
+      const bottom = bottomOf(t, open(hash), '#make', false, width);
+      if (bottom === undefined) return;
+      assert.ok(bottom > 400 && bottom <= height, `the button of "${hash}" ends at ${bottom} px of ${height}`);
+    }
   }
 });
 

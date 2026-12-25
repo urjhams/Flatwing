@@ -2,14 +2,14 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;padding:8px 12px 32px;background:#e8ebef;color:#111318;font:400 17px/1.36 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word}
-main{max-width:380px;margin:0 auto;background:#fff;border-radius:34px;padding:16px 20px 16px}
+main{max-width:380px;margin:0 auto;background:#fff;border-radius:34px;padding:12px 20px 16px}
 h1,h2{margin:0;font-size:24px;line-height:1.2;letter-spacing:-.025em}
 p{margin:12px 0}
 .en{display:block;font-size:14px;color:#565b66}
 h1+.en{margin-top:4px}
 .number{display:block;margin:8px 0 2px}
 .number>b+.en{display:inline;margin-left:8px}
-.number input{width:100%;min-height:46px;margin-top:2px;border:0;border-radius:17px;background:rgba(112,116,130,.14);padding:0 15px;font:inherit}
+.number input{width:100%;min-height:44px;margin-top:2px;border:0;border-radius:17px;background:rgba(112,116,130,.14);padding:0 15px;font:inherit}
 .q{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:1px 0}
 .q b{display:block}
 .sw{display:flex;flex:none;background:rgba(112,116,130,.14);border-radius:17px;padding:2px}
@@ -17,11 +17,11 @@ h1+.en{margin-top:4px}
 .sw [aria-pressed=true]{background:#fff;color:#111318;font-weight:600;box-shadow:0 1px 5px rgba(8,14,40,.22)}
 .consent{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 12px;align-items:center;margin-top:4px;cursor:pointer}
 #terms{display:contents}
-#terms>.terms,#terms>.en{grid-column:1/-1;line-height:1.28}
+#terms>.terms,#terms>.en{grid-column:1/-1;line-height:1.22}
 .consent b{display:block;margin-bottom:2px}
 .consent input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;margin:0;border-radius:16px;background:radial-gradient(circle at 16px 16px,#fff 13px,transparent 14px) #c9ccd3;cursor:pointer}
 .consent input:checked{background:radial-gradient(circle at 36px 16px,#fff 13px,transparent 14px) #157a4a}
-.big{display:block;width:100%;min-height:54px;margin-top:10px;border:0;border-radius:27px;background:#ffb52e;color:#1c1300;padding:8px 20px;font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;cursor:pointer}
+.big{display:block;width:100%;min-height:54px;margin-top:8px;border:0;border-radius:27px;background:#ffb52e;color:#1c1300;padding:8px 20px;font-family:inherit;font-size:17px;font-weight:600;line-height:1.2;cursor:pointer}
 .big small{display:block;font-size:14px;font-weight:400}
 .big:disabled{opacity:.45;cursor:default}
 .quiet{background:rgba(112,116,130,.14)}
@@ -42,7 +42,7 @@ a.big{text-align:center;text-decoration:none}
 summary{padding:12px 0;font-weight:600;cursor:pointer}
 summary .en{font-weight:400}
 /* The rent questions: the year as a number, and a list of long answers under each other. */
-.rentbox summary{padding:0}
+.rentbox summary{padding:0;line-height:1.22}
 .rent{display:inline;font-size:17px;letter-spacing:0}
 .rent .en{font-weight:400}
 .rentbox summary>.en{font-weight:400}
