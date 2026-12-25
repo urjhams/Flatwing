@@ -169,3 +169,19 @@ test("a first flat without a night figure is not praised: it is first, and quiet
   const noYard = (state, name) => { const next = put(state, name, { noise: night({ ...bySide(50, 50), yard: null, points: 1 }), commute: trip(12) }); return siteSaid(next, next.at, "side", { answer: YARD }); };
   assert.match(firstOf({ ...noYard(noYard(createState(), "Oranienstraße 25"), "Turmstraße 21"), wants: WANTS("quiet") }), /could not be compared: the city has no figure for the bedroom's wall\./);
 });
+
+/* 3 and 4. The look of the night and sun panels */
+
+const CSS = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+/** Every rule of the style sheet as [selector, declarations], a rule inside @media too. */
+const RULES = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
+const styleOf = (selector) => RULES.filter(([s]) => s === selector).map(([, body]) => body).join(";");
+
+// D-019, D-020, D-021
+test("a pressed choice of the night and sun panels is ink, as the pressed view switch, and never amber", LIMIT, () => {
+  const pressed = RULES.filter(([s]) => /\[aria-pressed=true\]/.test(s) && /\.through|\.pick|\.floors/.test(s));
+  assert.ok(pressed.length);
+  for (const [selector, body] of pressed) assert.doesNotMatch(body, /amber|#ffb52e/, selector);
+  for (const name of [".through", ".pick", ".floors"]) assert.ok(pressed.some(([s, body]) => s.includes(name) && !s.includes(".night") && /background:var\(--ink\);color:#fff/.test(body)), name);
+  for (const name of [".through", ".pick", ".floors"]) assert.ok(pressed.some(([s, body]) => s.includes(name) && s.includes(".night") && /color:#111a3c/.test(body)), name + " by night");
+});
