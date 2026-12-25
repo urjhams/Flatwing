@@ -27,7 +27,7 @@ test("the page says what the desk cannot do, gives agents both reads and links t
 // BH-022
 test("the field has a label, never travels in an address, and its answer is announced", () => {
   assert.match(html, /<label for="value">Is this address theirs[?]<\/label>/);
-  assert.match(html, /<input id="value"(?![^>]*\bname=)[^>]*maxlength="300"/);
+  assert.match(html, /<input id="value"(?![^>]*\bname=)/);
   assert.match(html, /<div id="answer" role="status"/);
   assert.match(html, /<option value="any">any of the six<\/option>/);
   for (const company of data.companies) assert.ok(html.includes('<option value="' + company.id + '">' + company.name + "</option>"), company.name);

@@ -54,7 +54,7 @@ export function answerHtml(answer) {
   const host = answer.host ? `<p class="host">Host read from it: <strong>${escape(answer.host)}</strong></p>` : "";
   const sources = answer.sources.map(each => out(each.url, each.company, ' class="source"')).join(" ");
   const contacts = answer.contact_pages.map(each => out(each.url, `${each.company} contact page`)).join(" ");
-  return `<div class="answer ${answer.answer}"><h2>${HEADINGS[answer.answer]}</h2>${host}<p>${escape(answer.sentence)}</p>
+  return `<div class="answer ${escape(answer.answer)}"><h2>${escape(HEADINGS[answer.answer] ?? answer.answer)}</h2>${host}<p>${escape(answer.sentence)}</p>
 <p class="small">Read ${DATE_WORDS} from: ${sources}</p>
 <p class="contacts">${contacts}</p></div>`;
 }
