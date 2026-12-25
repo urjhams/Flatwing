@@ -23,9 +23,11 @@ function showTrial($, listing) {
     <p class="en" lang="de">Antworten Sie wie die Vermieterin einer Musterwohnung.</p>
     <p class="flat"><b lang="en">Sample flat in ${TRIAL_FLATS[listing]}</b> ${listing}</p>`;
   $('number').hidden = true;
+  // What is stored, for how long, who sees it and how to delete it sooner, right at the switch.
   $('terms').innerHTML = `
-    <b lang="en">This is a trial card for a sample flat. It is deleted after one day.</b>
-    <span class="en" lang="de">Das ist eine Probekarte für eine Musterwohnung. Sie wird nach einem Tag gelöscht.</span>`;
+    <b lang="en">Trial card for a sample flat <span lang="de">(Probekarte)</span></b>
+    <span class="terms" lang="en">The sample number, the answers and the time are stored for one day, and anyone who has the code and the listing number can see them. To delete them sooner, use the private address, shown once after the card is made.</span>
+    <span class="en" lang="de">Musternummer, Antworten und Uhrzeit werden einen Tag lang gespeichert, und sehen kann sie, wer Code und Inseratsnummer hat. Früher löschen geht mit der privaten Adresse, die nur einmal nach dem Erstellen erscheint.</span>`;
   $('make').innerHTML = both('Make the trial card', 'Probekarte erstellen');
   $('delete').innerHTML = both('Delete the card', 'Karte löschen');
   $('about').innerHTML = lines(
@@ -55,7 +57,7 @@ function rentBlock(trial) {
   const [label, smallLabel] = trial ? [ENGLISH.built[0], RENT_QUESTIONS.built[0]] : [RENT_QUESTIONS.built[0], ENGLISH.built[0]];
   const year = new Date().getFullYear();
   const hints = { de: `Vier Ziffern, von ${FIRST_YEAR} bis ${year}.`, en: `Four digits, from ${FIRST_YEAR} to ${year}.` };
-  const why = ['Damit sich die Miete prüfen lässt.', 'To check the rent.'];
+  const why = ['Zum Prüfen der Miete.', 'To check the rent.'];
   const [what, smallWhat] = trial ? [why[1], why[0]] : why;
   return `
     <details class="rentbox">

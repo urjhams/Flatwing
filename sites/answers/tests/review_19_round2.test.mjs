@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { onRequest } from '../functions/api/cards/[[path]].js';
 import { start } from '../public/page.js';
+import { CONSENT_VERSION, TRIAL_CONSENT_VERSION } from '../public/questions.js';
 import { d1 } from './fake_d1.mjs';
 
 const ORIGIN = 'https://answers.example';
@@ -98,8 +99,8 @@ function bottomOf(t, page, selector, done) {
 // BH-073
 test('the rent block of both forms is closed behind its heading, with one line on what it is for', LIMIT, () => {
   for (const [hash, heading, why] of [
-    ['', 'Für die Mietprüfung (freiwillig) For the rent check (optional)', 'Damit sich die Miete prüfen lässt. To check the rent.'],
-    ['#trial=WS-103', 'For the rent check (optional) Für die Mietprüfung (freiwillig)', 'To check the rent. Damit sich die Miete prüfen lässt.'],
+    ['', 'Für die Mietprüfung (freiwillig) For the rent check (optional)', 'Zum Prüfen der Miete. To check the rent.'],
+    ['#trial=WS-103', 'For the rent check (optional) Für die Mietprüfung (freiwillig)', 'To check the rent. Zum Prüfen der Miete.'],
   ]) {
     const questions = open(hash).$('questions').innerHTML;
     const [, tag, summary, inside] = questions.match(/(<details[^>]*>)\s*<summary>([\s\S]*?)<\/summary>([\s\S]*)<\/details>/) ?? [];
@@ -143,5 +144,47 @@ test('on a fresh form at 390 by 844 the questions, the consent and the button ar
     const bottom = bottomOf(t, open(hash), '#make');
     if (bottom === undefined) return;
     assert.ok(bottom > 400 && bottom <= 844, `the button of "${hash}" ends at ${bottom} px`);
+  }
+});
+
+// BH-027
+test('the consent of the real form says at the switch what is stored, for how long, who sees it and how to delete it', LIMIT, () => {
+  const label = read('index.html').match(/<label class="consent">[\s\S]*?<\/label>/)[0];
+  assert.equal(plain(label), [
+    "Leser meines Inserats dürfen das sehen",
+    "Leser meines Inserats dürfen diese Antworten 30 Tage lang sehen: wer Code und Inseratsnummer hat.",
+    "Gespeichert werden Nummer, Antworten, Uhrzeit, kein Name, keine Adresse; mit der privaten Adresse (einmal nach dem Erstellen) ändere oder lösche ich jederzeit.",
+    "Readers of my listing may see these answers for 30 days: anyone with the code and listing number.",
+    "Stored are number, answers and time, no name or address; my private address, shown once after making the card, changes or deletes it anytime.",
+  ].join(' '));
+});
+
+// BH-070
+test('the consent of the trial form says the same for its one day, in English and German', LIMIT, () => {
+  assert.equal(plain(open('#trial=WS-103').$('terms').innerHTML), [
+    "Trial card for a sample flat (Probekarte)",
+    "The sample number, the answers and the time are stored for one day, and anyone who has the code and the listing number can see them.",
+    "To delete them sooner, use the private address, shown once after the card is made.",
+    "Musternummer, Antworten und Uhrzeit werden einen Tag lang gespeichert, und sehen kann sie, wer Code und Inseratsnummer hat.",
+    "Früher löschen geht mit der privaten Adresse, die nur einmal nach dem Erstellen erscheint.",
+  ].join(' '));
+});
+
+// BH-027
+// BH-070
+test('the changed consent texts have new versions, and a card made under the old ones keeps its version', LIMIT, async () => {
+  assert.equal(CONSENT_VERSION, '2026-12-25');
+  assert.equal(TRIAL_CONSENT_VERSION, 'trial-2026-12-25-2');
+  for (const [listing, old] of [[LISTING, '2026-12-23'], ['WS-103', 'trial-2026-12-25']]) {
+    const store = d1();
+    const send = (consent_version) => onRequest({ request: new Request(ORIGIN + '/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ listing, answers: { heat: 'no' }, consent: true, consent_version }) }), env: { DB: store.db } });
+    assert.equal((await send(old)).status, 400, old + ' is no longer the text on the page');
+    assert.equal((await send(old.startsWith('trial-') ? TRIAL_CONSENT_VERSION : CONSENT_VERSION)).status, 201);
+    store.db.prepare('UPDATE cards SET consent_version = ?').bind(old).run();
+    const { code } = store.cards()[0];
+    const read = await onRequest({ request: new Request(`${ORIGIN}/api/cards?code=${code}&ref=${listing}`), env: { DB: store.db } });
+    assert.equal((await read.json()).known, true);
+    assert.equal(store.cards()[0].consent_version, old);
   }
 });

@@ -15,7 +15,9 @@ h1+.en{margin-top:4px}
 .sw{display:flex;flex:none;background:rgba(112,116,130,.14);border-radius:17px;padding:2px}
 .sw button{min-width:56px;min-height:44px;border:0;border-radius:15px;background:none;padding:0 13px;font-family:inherit;font-size:17px;color:#565b66;cursor:pointer}
 .sw [aria-pressed=true]{background:#fff;color:#111318;font-weight:600;box-shadow:0 1px 5px rgba(8,14,40,.22)}
-.consent{display:flex;gap:12px;margin-top:4px;cursor:pointer}
+.consent{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 12px;align-items:center;margin-top:4px;cursor:pointer}
+#terms{display:contents}
+#terms>.terms,#terms>.en{grid-column:1/-1;line-height:1.28}
 .consent b{display:block;margin-bottom:2px}
 .consent input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;margin:0;border-radius:16px;background:radial-gradient(circle at 16px 16px,#fff 13px,transparent 14px) #c9ccd3;cursor:pointer}
 .consent input:checked{background:radial-gradient(circle at 36px 16px,#fff 13px,transparent 14px) #157a4a}
@@ -40,7 +42,7 @@ a.big{text-align:center;text-decoration:none}
 summary{padding:12px 0;font-weight:600;cursor:pointer}
 summary .en{font-weight:400}
 /* The rent questions: the year as a number, and a list of long answers under each other. */
-.rentbox summary{padding:4px 0}
+.rentbox summary{padding:0}
 .rent{display:inline;font-size:17px;letter-spacing:0}
 .rent .en{font-weight:400}
 .rentbox summary>.en{font-weight:400}
@@ -61,7 +63,7 @@ summary .en{font-weight:400}
 #form[hidden]~.about .how{display:none}
 /* Nor are they needed while a card is being changed. */
 #form:has(#edit:not([hidden]))~.about .how{display:none}
-.consent .terms{display:block;margin-bottom:4px}
+.consent .terms{display:block}
 /* The assistant: a second card below the first, from the kit's assistant.css in this page's colours. */
 .assistant{max-width:380px;margin:12px auto 0;background:#fff;border-radius:34px;padding:20px}
 /* White text sits on --ns-primary and --ns-accent, so both are the page's ink. */
