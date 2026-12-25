@@ -185,3 +185,36 @@ test("the house's name goes upwards when that is the shorter way off a pin", LIM
   assert.ok(Math.abs((Marzahn.box[0] + Marzahn.box[2]) / 2 - 195) < 1, "still over the house");
   assert.ok(Marzahn.box[3] <= 200 && Marzahn.box[3] >= 250 - 48 * 0.2 - 60, `${Marzahn.box}`);
 });
+
+// BH-005
+test("on a trip the boarding stop's name never covers its own station ring: it stands beside or below it", LIMIT, async (t) => {
+  const send = await trip(t, PHONE);
+  // The ring of a listed boarding stop lies on the ground, under its pin.
+  const ring = [4, 308, 36, 332];
+  const listed = send(KREUZBERG.map((l) => (l.title === "Kottbusser Tor" ? { ...l, ring } : l)))["Kottbusser Tor"];
+  assert.ok(listed, "the boarding stop is named");
+  assert.ok(!near(listed.box, ring) && !near(listed.box, headOf(18, 280)), `ring and pin stay free: ${listed.box}`);
+  // A boarding stop the panel does not list: its ring lies at the point of its name.
+  const own = [181, 286, 209, 314];
+  const { Boarding } = send([{ title: "Boarding", small: "3 min on foot", left: 195, top: 300, ring: own }]);
+  assert.ok(Boarding && !near(Boarding.box, own), `${Boarding?.box}`);
+});
+
+// BH-005
+test("the world sends the boarding stop's ring with its name, as a box on the screen", LIMIT, async () => {
+  const { openPage, mountWorld } = await import("../js/world/tests/stage.mjs");
+  const page = openPage({ width: 1280, height: 820, reduced: true });
+  let names = [];
+  const world = mountWorld(page.canvas, { onLabels: (list) => (names = list) });
+  const flown = world.flyTo("kreuzberg");
+  for (let i = 0; i < 40; i++) await page.frame(100);
+  assert.equal(await flown, true);
+  world.showLayer("work", PLACES.kreuzberg);
+  for (let i = 0; i < 10; i++) await page.frame(100);
+  const at = names.find((name) => name.title === "Kottbusser Tor");
+  world.dispose();
+  const [left, top, right, bottom] = at.ring ?? [];
+  assert.ok(right - left > 4 && bottom > top, `${at.ring}`);
+  assert.ok(at.left > left && at.left < right, "around the stop");
+  assert.deepEqual(names.filter((name) => name.ring).map((name) => name.title), ["Kottbusser Tor"]);
+});

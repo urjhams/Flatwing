@@ -1,7 +1,7 @@
 // The 3D city of Flatwing. mountWorld() is the only thing the page needs: see README.md and docs/agent/CONTRACTS.md, "World".
 // This file ties the pieces together: what is built when, what is drawn when, and which flat the picture belongs to.
 import * as T from "three";
-import { GROWN, LAYER_VIEW, TIMES, createCamera, ease, eyeOf, goalClear, heardFrom, screenOf, shot, soft, turnTo } from "./camera.js";
+import { GROWN, LAYER_VIEW, TIMES, createCamera, ease, eyeOf, goalClear, heardFrom, ringOf, ringOn, screenOf, shot, soft, turnTo } from "./camera.js";
 import { HOMES, flatTurn, streetSide, widen as wider } from "./houses.js";
 import { createSkyReport, skyAt, skyCss } from "./sky.js";
 import { SUN_RUN, showOf, solar } from "./shows.js";
@@ -86,8 +86,9 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   function labels() {
     if (camera.flying || at.house.id !== chosen) return [];
     const plan = plans.get(chosen);
+    const ring = view === "work" && ringOf(show);
     return labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks: show?.marks, sign: at.sign })
-      .map((label) => { const v = label.at.flat ? at.spot.localToWorld(new T.Vector3(...label.at.flat)) : new T.Vector3(label.at.x, label.at.z, -label.at.y); return { ...label, ...onScreen(v) }; });
+      .map((label) => { const v = label.at.flat ? at.spot.localToWorld(new T.Vector3(...label.at.flat)) : new T.Vector3(label.at.x, label.at.z, -label.at.y); return { ...label, ...onScreen(v), ...(ring && label.small.endsWith(" on foot") && { ring: ringOn(camera.state, at.house, screen(), ring) }) }; });
   }
   function onScreen(v) { v.project(lens); return { left: ((v.x + 1) / 2) * size[0], top: ((1 - v.y) / 2) * size[1], front: v.z < 1 }; }
 

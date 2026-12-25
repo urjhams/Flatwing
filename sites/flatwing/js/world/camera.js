@@ -146,6 +146,19 @@ export function goalClear(pose, house, screen, marks = []) {
   return { ...pose, offy: pose.offy - down };
 }
 
+/** The station ring where the visitor boards, as [east, north, radius]: the dot at the end of the walk. */
+export function ringOf(show) {
+  const walk = show?.what.paths?.[0], dot = walk && show.what.dots?.find(([x, y]) => x === walk[0] && y === walk[1]);
+  return dot ? [dot[0], dot[1], dot[3]] : null;
+}
+
+/** What this ring takes on the screen from this camera position: [left, top, right, bottom] in pixels. */
+export function ringOn(pose, house, screen, [x, y, r]) {
+  const rim = [[x - r, y], [x + r, y], [x, y - r], [x, y + r]].map(([east, north]) => screenAt(pose, house, screen, [east, north, 3]));
+  const across = rim.map((p) => p[0]), down = rim.map((p) => p[1]);
+  return [Math.min(...across), Math.min(...down), Math.max(...across), Math.max(...down)];
+}
+
 /** Where the camera goes to look at the side of the house that is heard, "street" or "yard". */
 export const heardFrom = (side, house) => (side === "yard" ? { yaw: house.yaw + Math.PI * 0.86, pitch: 0.86 } : { yaw: house.yaw, pitch: 0.6 });
 
