@@ -10,6 +10,7 @@ import { directory } from "../js/directory.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { partners } from "../js/ui/partners.js";
 import { addText, checkFlat, createState, openAsk, openFit, siteSaid } from "../js/ui/store.js";
+import { createTour } from "../js/ui/tour.js";
 import { answerTo } from "../js/ui/views/answers.js";
 import { cityPanel } from "../js/ui/views/city.js";
 import { fitView } from "../js/ui/views/fit.js";
@@ -304,4 +305,37 @@ test("the houses of the flat map fade out before its four edges, and its own hou
   assert.match(mask, /mask-composite:intersect/, "both at once, so that a corner fades too");
   // The open house reaches at most 1 / 1.8 of the way from the middle to the edge (mapOf), which is 22 % from it.
   for (const [from, to] of fades) assert.ok(from === to && from >= 5 && from <= 20, String([from, to]));
+});
+
+// ---- the tour, loaded slowly ----
+/** The player on a page of plain functions, whose recorded answers come when free() is called. */
+function slowTour() {
+  let state = { ...createState(), at: null }, free;
+  const swapped = [], said = [], real = async () => "real", outside = { ask: real }, held = new Promise((done) => { free = () => done([structuredClone(RECORD), []]); });
+  const element = () => ({ style: { setProperty() {} }, setAttribute() {}, addEventListener() {}, append() {}, focus() {}, contains: () => false });
+  const doc = { body: { prepend() {} }, activeElement: null, createElement: element, addEventListener() {}, querySelector: () => null };
+  const tour = createTour({
+    doc, get: () => state, outside: { partners: outside }, busy: () => false, arriving: () => false, say: (text) => said.push(text), reveal() {}, box: element, tap() {}, type() {}, load: () => held,
+    swap: (next) => { swapped.push(next); const was = { state }; state = next.state; return was; },
+  });
+  return { tour, free, swapped, said, asks: () => outside.ask === real, get: () => state, open: (id) => { state = { ...state, at: id }; } };
+}
+
+test("a visitor who opens a sample while the tour is still loading stays there: the tour does not start", LIMIT, async (t) => {
+  const page = slowTour();
+  t.after(() => page.tour.stop());
+  const played = page.tour.play();
+  page.open("marzahn");
+  const his = page.get();
+  page.free();
+  await inTime(played);
+  assert.deepEqual([page.tour.playing, page.swapped.length, page.said.length], [false, 0, 0]);
+  assert.ok(page.asks(), "the page still asks the real sites");
+  assert.equal(page.get(), his);
+  const stayed = slowTour();
+  t.after(() => stayed.tour.stop());
+  const other = stayed.tour.play();
+  stayed.free();
+  await inTime(other);
+  assert.equal(stayed.tour.playing, true, "a visitor who waits on the start screen sees it");
 });
