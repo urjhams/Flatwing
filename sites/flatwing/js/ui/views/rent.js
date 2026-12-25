@@ -1,7 +1,7 @@
 // The rent of one flat beside the official table: the wide tile under the city's tiles, the panel "Is the rent in the
 // official range?", and the small result card under an answer of the assistant. (flat, state) -> HTML. Every figure and
 // every sentence comes from js/rent_agent.js. The behaviour is in ../../../flows/plan_c.test.mjs.
-import { cityOf, districtOf, LAST_LINE, listedYear, longDay, middleOf, nearSays, noResult, NOT_FOR_LIST, rentOf, rentState, rentWords, rowOf, sourceOf, trialLine } from "../../rent_agent.js";
+import { cityOf, districtOf, isDown, LAST_LINE, listedYear, longDay, middleOf, nearSays, noResult, NOT_FOR_LIST, rentOf, rentState, rentWords, rowOf, sourceOf, trialLine } from "../../rent_agent.js";
 import { MIETSPIEGEL } from "../../../data/baked/mietspiegel2026.js";
 import { exceptions } from "../../rent.js";
 import { isRentFact, RENT_TITLES } from "../../rent_questions.js";
@@ -70,14 +70,15 @@ function near(flat, now = {}) {
   const district = districtOf(flat), head = "<h4>Asking rents nearby</h4>";
   if (!district) return "";
   if (now.sending) return `${head}<p role="status">Asking GUTHMANN...</p>`;
-  if (now.rents) {
+  if (now.rents && !isDown(now.rents)) {
     if (now.rents.reason) return `${head}${line(esc(nearSays(now.rents)[0]), "say")}`;
     const [first, ...rest] = nearSays(now.rents, district, flat.size), source = rest.pop();
     return `${head}<div role="status">${line(`<b>${esc(first)}</b>`)}${rest.map((s) => line(esc(s))).join("")}</div>${line(`${esc(source)} ${link(now.rents.link, "guthmann.estate")}`, "src")}`;
   }
   if (now.card) return `${head}<p><b>Ask GUTHMANN, a public source?</b></p><p class="sent out">Sent: only the district of this flat (${esc(district)}).</p>${small("Not the address, not the rent. Your browser asks mcp.guthmann.estate. Source of what comes back: GUTHMANN®.")}
 <button class="big a" data-action="rent-near-send">Send it</button><button class="big q" data-action="rent-near-decline">Do not send</button>`;
-  return `${head}${now.said ? `<p role="status">${esc(now.said)}</p>` : ""}<button class="big q" data-action="rent-near">Compare with asking rents nearby (GUTHMANN®, a public source)</button>`;
+  const said = now.said ?? (now.rents && nearSays(now.rents)[0]); // why the last try gave nothing
+  return `${head}${said ? `<p role="status">${esc(said)}</p>` : ""}<button class="big q" data-action="rent-near">Compare with asking rents nearby (GUTHMANN®, a public source)</button>`;
 }
 
 /** The exceptions in plain words, each with its official links. */

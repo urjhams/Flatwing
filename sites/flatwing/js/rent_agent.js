@@ -191,10 +191,12 @@ export const NEAR_LABEL = "What is asked on the market, not what the law allows.
 const NEAR_DOWN = "GUTHMANN did not answer. The check above does not need it.";
 /** The city's own name of the flat's district. A sample is named by its district. */
 export const districtOf = (flat) => (flat.sample ? flat.name : flat.address?.district);
+/** A server that was not reached may answer the next time, so this is no final answer. */
+export const isDown = (rents) => [UNREACHED, TOO_SLOW].includes(rents?.reason);
 /** Why there are no asking rents. "Did not answer" only for a server that was not reached. */
 function noNear(rents) {
   if (!rents) return "GUTHMANN has not answered yet."; // one call for a flat runs already
-  return [UNREACHED, TOO_SLOW].includes(rents.reason) ? NEAR_DOWN : `${rents.reason} The check above does not need it.`;
+  return isDown(rents) ? NEAR_DOWN : `${rents.reason} The check above does not need it.`;
 }
 /** askingRents() in words, or the one sentence when there is none. */
 export function nearSays(rents, district, area) {

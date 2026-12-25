@@ -5,7 +5,10 @@ import { test } from "node:test";
 import { connect } from "../agents/page_link.js";
 import { registerRentActions } from "../agents/rent-actions.js";
 import { createRentDesk, rentDetails } from "../js/ui/rent_desk.js";
-import { createState, replied, siteSaid } from "../js/ui/store.js";
+import { createState, onRents, replied, siteSaid } from "../js/ui/store.js";
+import { rentPanel } from "../js/ui/views/rent.js";
+import { TOO_SLOW, UNREACHED } from "../js/rent_sources.js";
+import invented from "../tests/fixtures/rent/asking_rents_invented.json" with { type: "json" };
 import { read_reply } from "../js/reply.js";
 import { guardFigures, heardIn, rentSays } from "../js/rent_agent.js";
 
@@ -153,4 +156,55 @@ test("a figure in another site's words does not pass, also not as a list or JSON
 test("a number in a typed field of another tool still passes, unless the model sent it", LIMIT, () => {
   for (const result of [{ flats: [{ monthly_eur: 651 }] }, '{"data":[651]}']) assert.equal(rentAnswer(result), CLAIM);
   for (const sent of [{ value: 651 }, { value: "651 €" }]) assert.doesNotMatch(rentAnswer({ monthly_eur: 651 }, sent), /651/);
+});
+
+// ---- 3. a server that was not reached can be asked again ----
+const wire = (result) => `data: ${JSON.stringify({ result: { content: [{ type: "text", text: JSON.stringify(result) }] } })}\n\n`;
+const DISTRICTS = wire({ success: true, data: invented.districts });
+/** The panel's HTML for Kreuzberg, and a desk whose calls of GUTHMANN are answered by `replies` in turn. */
+function nearDesk(...replies) {
+  let state = { ...createState(), at: "kreuzberg", panel: "rent" };
+  const asked = [], page = { get: () => state, update: (next) => void (state = next), say() {} };
+  const post = async () => {
+    asked.push(1);
+    const reply = replies.shift();
+    if (reply instanceof Error) throw reply;
+    return new Response(reply, { headers: { "Content-Type": "text/event-stream" } });
+  };
+  const own = createRentDesk(page, { post, visit: {} });
+  return { desk: own, page, asked, panel: () => rentPanel(state, state.flats.find((f) => f.id === "kreuzberg")) };
+}
+const BUTTON = /data-action="rent-near">/;
+const settled = async () => { for (let i = 0; i < 40; i++) await new Promise((done) => setImmediate(done)); };
+
+// BH-059
+test("after GUTHMANN could not be reached the button is back, and only the card's press asks again", LIMIT, async () => {
+  const run = nearDesk(new TypeError("no network"), DISTRICTS, wire(invented.market));
+  assert.deepEqual(await run.desk.near("kreuzberg"), { reason: UNREACHED });
+  assert.match(run.panel(), /GUTHMANN did not answer\./);
+  assert.match(run.panel(), BUTTON);
+  assert.doesNotMatch(run.panel(), /rent-near-send/);
+  run.desk.press("rent-near");
+  assert.match(run.panel(), /data-action="rent-near-send"/);
+  assert.equal(run.asked.length, 1, "the card alone sends nothing");
+  run.desk.press("rent-near-send");
+  assert.match(run.panel(), /Asking GUTHMANN/);
+  await settled();
+  assert.equal(run.asked.length, 3);
+  assert.doesNotMatch(run.panel(), /did not answer/);
+  assert.match(run.panel(), /Asking rents in Kreuzberg/);
+  assert.doesNotMatch(run.panel(), BUTTON);
+});
+
+// BH-059
+test("a timeout is not final either, and Do not send after it says that nothing was sent", LIMIT, () => {
+  const run = nearDesk();
+  run.page.update(onRents(run.page.get(), "kreuzberg", { rents: { reason: TOO_SLOW } }));
+  assert.match(run.panel(), /GUTHMANN did not answer\./);
+  assert.match(run.panel(), BUTTON);
+  run.desk.press("rent-near");
+  run.desk.press("rent-near-decline");
+  assert.match(run.panel(), /Nothing was sent\./);
+  assert.match(run.panel(), BUTTON);
+  assert.deepEqual(run.asked, []);
 });

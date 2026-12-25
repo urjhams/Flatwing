@@ -2,7 +2,7 @@
 // asks GUTHMANN after the consent card. dom.js gives it the page (get, update, say) and hands it every press "rent-...".
 // The behaviour is in ../../flows/plan_c.test.mjs.
 import { NEEDS_CONNECTION } from "../ladder.js";
-import { districtOf, rentChange } from "../rent_agent.js";
+import { districtOf, isDown, rentChange } from "../rent_agent.js";
 import { isBuiltYear, isRentFact, RENT_TITLES } from "../rent_questions.js";
 import { askingRents } from "../rent_sources.js";
 import { read_reply } from "../reply.js";
@@ -52,10 +52,10 @@ export function createRentDesk(page, { post = (...args) => fetch(...args), visit
       return { ok: true, value };
     },
 
-    /** Ask GUTHMANN once for this flat, after the yes. Only the name of the district is handed on, and only its id leaves. */
+    /** Ask GUTHMANN for this flat, after the yes, until it has answered once. Only the name of the district is handed on, and only its id leaves. */
     async near(id) {
       const flat = flatOf(id), now = page.get().rents?.[id];
-      if (!flat || now?.sending || now?.rents) return now?.rents ?? null;
+      if (!flat || now?.sending || (now?.rents && !isDown(now.rents))) return now?.rents ?? null;
       if (globalThis.navigator?.onLine === false) return note(id, { card: false, said: NEEDS_CONNECTION }), { reason: NEEDS_CONNECTION };
       note(id, { card: false, said: null, sending: true });
       const mine = page.get().rents[id];
