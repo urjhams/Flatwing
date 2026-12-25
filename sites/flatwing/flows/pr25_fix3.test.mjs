@@ -142,3 +142,68 @@ test("a figure that the page repeats in the same words counts once", LIMIT, () =
   assert.equal(month("700 € Kaltmiete\n120 € NK\nKaltmiete: 700 €\nNebenkosten: 120 €\nHeizkosten: 80 €").value, 900);
   assert.deepEqual(month("Kaltmiete: 700 €\nNebenkosten (kalt): 90 €\nNebenkosten (warm): 90 €").range, [790, 880]);
 });
+
+// ---- 4. the reviewer's lines, everywhere ----
+for (const [lines, says, value] of [
+  ["Kaltmiete: 700 €, Nebenkosten (kalt): 150 €, Nebenkosten (warm): 90 €", "850 to 940 €", `850 to 940 €. ${UNSORTED}`],
+  ["Kaltmiete: 700 €, Nebenkosten warm 250 €", "950 €", 950],
+  ["Kaltmiete: 700 €\nNebenkosten: 150 €\nHeiz- und Warmwasserkosten: 80 €", "930 €", 930],
+  ["Kaltmiete: 700 €\nNebenkosten: 150 €\nHeizung: 80 €", "930 €", 930],
+]) {
+  test(`"${lines.replaceAll("\n", " / ")}" is ${says} in the tile, the panel, the page's answer, the assistant's figures and get_comparison`, LIMIT, async (t) => {
+    const { state, tile, panel } = month(lines), page = agent(t);
+    const wished = setWeight(state, "cost", 1), answer = words(answerTo(wished, askedOf(wished, "Which flat is the cheapest?")).html);
+    const row = await page.row(state), given = page.given.find((g) => g.name === "monthly cost" && g.flat === row.name).value;
+    assert.equal(row["monthly cost"], value);
+    for (const text of [tile, panel, answer, given]) assert.ok(text.includes(says), `${says} | ${text}`);
+    for (const text of [tile, panel, answer, given]) assert.doesNotMatch(text, /(?<!\d)(?:250|850) €(?! ?\.)(?= a month)/);
+  });
+}
+
+// ---- the invariant, over whole listings ----
+const NOUNS = ["Nebenkosten", "Betriebskosten", "NK", "BK", "Umlagen", "Heizkosten", "Heizung", "Heiz- und Warmwasserkosten", "Warmwasser", "Service charges", "Utilities", "Heating", "Heating costs", "Hot water"];
+const WORDS = ["warm", "kalt", "cold", "inkl.", "zzgl.", "ohne", "bis auf", "ca.", "ab", "mtl.", "monatlich", "teilweise", "?", "inkl. Heizkosten", "zzgl. Heizkosten", "ohne Heizung", "bis auf Heizung", "nicht inkl. Heizkosten", "including heating", "excluding heating", "inkl. Wasser", "warm inkl. Wasser", "zur Kaltmiete"];
+const COSTS = [
+  (n, w, v) => `${n}: ${v} €`, (n, w, v) => `${n} ${v} €`, (n, w, v) => `${v} € ${n}`, (n, w, v) => `${n} ${w} ${v} €`, (n, w, v) => `${n} (${w}): ${v} €`, (n, w, v) => `${n} (${w}) ${v} €`,
+  (n, w, v) => `${n} ${w}: ${v} €`, (n, w, v) => `${n}: ${v} € ${w}`, (n, w, v) => `${n}: ${v} € (${w})`, (n, w, v) => `${w} ${n}: ${v} €`, (n, w, v) => `${v} € ${n} ${w}`, (n, w, v) => `${v} € ${n} (${w})`,
+  (n, w, v) => `${v} € ${w} ${n}`, (n, w, v) => `${n}: €${v} ${w}`, (n, w, v) => `${n} (${w}): ${v} EUR/Monat`, (n, w, v) => `${n}, ${w}: ${v} €`,
+];
+const COLDS = [(v) => `Kaltmiete: ${v} €`, (v) => `Nettokaltmiete ${v} €`, (v) => `${v} € Kaltmiete`, (v) => `Cold rent: €${v}`, (v) => `Grundmiete: ${v} EUR`];
+const WARMS = [(v) => `Warmmiete: ${v} €`, (v) => `Gesamtmiete ${v} €`, (v) => `Miete (warm): ${v} €`, (v) => `${v} € warm`, (v) => `Warm rent: €${v}`];
+// The only wordings that may leave a heating figure out: the test's own list, not the page's.
+const INCLUDES = /^(?:(?:nebenkosten|betriebskosten|nk|service charges|utilities) (?:warm|inkl heizkosten|including heating)|warm (?:nebenkosten|betriebskosten|nk|service charges|utilities))$/;
+const INSIDE = [(v) => `Nebenkosten warm: ${v} €`, (v) => `NK inkl. Heizkosten ${v} €`, (v) => `Service charges including heating: €${v}`];
+const shapeOf = (line) => line.toLowerCase().replace(/€?\d+(?: €| eur\/monat)?/g, " ").replace(/[():,.]/g, " ").replace(/\s+/g, " ").trim();
+
+/** 4,000 listings, the same ones on every run: one cold rent, 0 to 3 cost lines, in some a warm rent, in any order, on lines of their own or on one. */
+function* listings() {
+  let seed = 2512;
+  const next = (n) => (seed = (seed * 48271) % 2147483647) % n, pick = (list) => list[next(list.length)];
+  for (let i = 0; i < 4000; i++) {
+    const rent = 500 + next(900), costs = Array.from({ length: next(4) }, (_, k) => ({ value: 40 + k * 130 + next(120) }));
+    for (const cost of costs) cost.line = pick(COSTS)(pick(NOUNS), pick(WORDS), cost.value);
+    if (costs.length === 2 && next(2)) [costs[0].line, costs[1].line] = [pick(INSIDE)(costs[0].value), `Heizkosten: ${costs[1].value} €`];
+    const lines = [pick(COLDS)(rent), ...costs.map((c) => c.line), ...(next(3) ? [] : [pick(WARMS)(60 + next(1900))])];
+    for (let k = lines.length - 1; k > 0; k--) { const at = next(k + 1); [lines[k], lines[at]] = [lines[at], lines[k]]; }
+    yield { rent, costs, text: lines.join(next(3) ? "\n" : ", ") + (next(2) ? "\nFernwärme" : "") };
+  }
+}
+const topOf = (text) => { const m = /(?:[\d,]+ to )?([\d,]+) €/.exec(text); return m ? Number(m[1].replaceAll(",", "")) : undefined; };
+
+test("over thousands of listings no month, no top of a range, is below the cold rent plus every cost figure on a cost line", { timeout: 120_000 }, async (t) => {
+  const page = agent(t), wrong = [];
+  let sums = 0, ranges = 0, included = 0, count = 0;
+  for (const { rent, costs, text } of listings()) {
+    count++;
+    const { state, value, range, tile, panel } = month(text), row = (await page.row(state))["monthly cost"];
+    const inside = costs.length < 3 && costs.find((c) => INCLUDES.test(shapeOf(c.line)));
+    const least = rent + (inside ? inside.value : costs.reduce((sum, c) => sum + c.value, 0));
+    const shown = [value ?? range?.[1], topOf(tile), topOf(/([\d,]+ to )?[\d,]+ € a month/.exec(panel)?.[0] ?? ""), typeof row === "string" ? topOf(row) : row].filter((v) => v !== undefined);
+    if (shown.some((v) => v < least) || new Set(shown).size > 1 || (shown.length && shown.length < 4) || costs.some((c) => c.value === value)) wrong.push({ text, least, shown });
+    if (value !== undefined) sums++;
+    if (range) ranges++;
+    if (value !== undefined && inside && value < rent + costs.reduce((sum, c) => sum + c.value, 0)) included++;
+  }
+  assert.deepEqual(wrong.slice(0, 12), [], `${wrong.length} of ${count} listings`);
+  assert.ok(count >= 3000 && sums >= 700 && ranges >= 700 && included >= 100, `${sums} sums, ${ranges} ranges, ${included} without the heating figure: too few to prove anything`);
+});
