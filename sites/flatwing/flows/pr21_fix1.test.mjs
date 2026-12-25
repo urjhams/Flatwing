@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { connect, page as running } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
-import { directory } from "../js/directory.js";
-import { climb, NOT_LISTED } from "../js/ladder.js";
+import { directory, faultOf, readDirectory } from "../js/directory.js";
+import { climb, NEEDS_CONNECTION, NOT_LISTED } from "../js/ladder.js";
+import { settle } from "../js/settle.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { registerPanel } from "../js/ui/views/after.js";
 import { ranking } from "../js/ui/store.js";
@@ -224,4 +225,56 @@ test("the desk's consent card says that the address shown above is sent", LIMIT,
   const { dialogs } = await page.act("check_landlord_contact", { company: "degewo", value: "degewo.de" }, false);
   const card = dialogs[0].text();
   assert.match(card, /degewo: degewo\.de.*Sent: the company name and the address shown above\. Not your flats\. Nobody opens the address\./);
+});
+
+// ---- 3. offline, the trust of a trial card and the limits of the directory ----
+// BH-016
+test("offline, the desk's button and the assistant's actions say that asking needs a connection, and nothing goes out", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.type("degewo, Karl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 700 €\n60 m²\nKontakt: https://degewo-mieten.example/kontakt");
+  await page.press("offer", "genuine");
+  await page.press("desk", "0");
+  stand(t, { navigator: { onLine: false } });
+  const before = page.seen.fetched.length;
+  await page.press("desk-send");
+  assert.ok(page.shown().includes(NEEDS_CONNECTION), page.shown());
+  for (const [name, args] of [["check_landlord_contact", { company: "degewo", value: "degewo.de" }], ["get_landlord_facts", { company: "degewo" }]]) {
+    const { out } = await page.act(name, args, true);
+    assert.deepEqual(out, { ok: false, reason: NEEDS_CONNECTION }, name);
+  }
+  assert.deepEqual([page.seen.fetched.length, page.seen.asked], [before, []]);
+});
+
+const heard = (source, value) => ({ flat: "k", fact: "pets", value, source, by: source, date: DAY });
+const held = (...answers) => answers.reduce((state, answer) => settle(state, answer), { flats: [{ id: "k", open: [], facts: {} }] }).flats[0];
+
+// BH-012: CONTRACTS, a trial card ranks below every real answer and above the words of a listing.
+test("a trial card takes the place of a listing's words, and a listing's words never take its place", () => {
+  const after = held(heard("listing", "yes"), heard("trial", "no"));
+  assert.deepEqual([after.got.pets.source, after.got.pets.value, after.apart], ["trial", "no", undefined]);
+  const back = held(heard("trial", "no"), heard("listing", "yes"));
+  assert.deepEqual([back.got.pets.source, back.got.pets.value, back.apart.map((a) => a.source)], ["trial", "no", ["listing"]]);
+});
+
+const LINE = DIRECTORY[0];
+
+// BH-038
+test("a text of the directory has at most 120 characters: a line with 121 is refused", () => {
+  for (const key of ["name", "source", "checked_by"]) {
+    assert.equal(faultOf({ ...LINE, [key]: "x".repeat(120) }), null, key);
+    assert.match(faultOf({ ...LINE, [key]: "x".repeat(121) }) ?? "", new RegExp(`"${key}" must be a text of at most 120 characters`), key);
+  }
+  assert.deepEqual(readDirectory([{ ...LINE, source: "x".repeat(121) }]).lines, []);
+});
+
+// BH-013, BH-038
+test("the read of the directory is given up after 10 seconds", LIMIT, async (t) => {
+  directory.lines = null;
+  t.after(() => (directory.lines = null));
+  const limit = t.mock.method(AbortSignal, "timeout", () => new AbortController().signal);
+  let signal;
+  stand(t, { fetch: async (_, options) => ((signal = options?.signal), Response.json([LINE])) });
+  assert.equal((await within(directory.list())).length, 1);
+  assert.deepEqual(limit.mock.calls.map((call) => call.arguments), [[10_000]]);
+  assert.equal(signal, limit.mock.calls[0].result);
 });
