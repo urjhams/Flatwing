@@ -1,6 +1,6 @@
 // The list screen: (state) -> HTML. The behaviour is in ../../../flows/list.test.mjs.
 import { DEMANDS, utility } from "../../decide.js";
-import { checkFlat, goesLast, openQuestions, ranking } from "../store.js";
+import { checkFlat, goesLast, listed, openQuestions, ranking } from "../store.js";
 import { registerForm, registerPanel } from "./after.js";
 import { allView } from "./all.js";
 import { tabs, undoButton } from "./flat.js";
@@ -20,7 +20,7 @@ const look = (flat) => `<button class="big" data-action="open" data-id="${flat.i
 // answered something, so the first screen keeps to the flats. Sample data and a plan are no answer. It never
 // goes away once it was used.
 const FROM_OTHERS = ["site", "card", "message"];
-const answered = (state) => state.after || state.flats.some((f) => Object.values(f.got ?? {}).some((g) => FROM_OTHERS.includes(g.source)));
+const answered = (state) => state.after || listed(state).some((f) => Object.values(f.got ?? {}).some((g) => FROM_OTHERS.includes(g.source)));
 const moveIn = (state) => (answered(state) ? `<div class="pan"><p><b>Moving in?</b></p>${registerForm(state)}</div>${registerPanel(state)}` : "");
 
 const checkThere = (flat, hard) => `<ul>${[
@@ -41,18 +41,35 @@ function goAndSee(state, flat) {
   return `<div class="pan"><p><b>Go and see it: ${esc(flat.name)}</b></p><p class="src">It is in first place now. The question above could still change that. What to check there:</p>${checkThere(flat)}${then}</div>${then ? registerPanel(state) : ""}`;
 }
 
+/** One flat of his own has nothing to be ranked against (D-014). */
+const firstFlat = (state, flat) => `<div class="note"><b>${esc(flat.name)} is your first flat.</b><p>${flat.text ? "Add a second flat and I will rank them." : "Add the listing text to see rent and checks, or add a second flat and I will rank them."}</p><button class="big" data-action="home">Add a flat</button></div>${moveIn(state)}`;
+
+/** Says where the samples are, once he has a flat of his own, with the button that brings them or takes them away. */
+function samplesLine(state) {
+  const samples = state.flats.filter((f) => f.sample);
+  if (!samples.length || samples.length === state.flats.length) return "";
+  const gone = samples.some((f) => f.aside);
+  // Fewer than three are left once he removed some.
+  const [the, are, them] = samples.length === 3 ? ["The three samples", "are", "samples"] : samples.length === 2 ? ["The two samples", "are", "samples"] : ["The sample", "is", "sample"];
+  const said = gone ? `${the} left your list when you added a flat of your own.` : `${the} ${are} back in your list.`;
+  return `<p class="src setline">${said}</p><button class="lnk" data-action="open" data-id="samples">${gone ? "Show" : "Hide"} the ${them}</button>`;
+}
+
 /** The one thing to do next: the question that can still change the first place, or go and see it. */
 function note(state, flatOf) {
   const top = ranking(state).find((r) => !r.out && !goesLast(flatOf(r.id)));
   const [question] = openQuestions(state);
+  const flats = listed(state);
+  const alone = flats.length === 1 && !flats[0].sample;
+  if (question && alone) return firstFlat(state, flats[0]);
   if (question) {
     const flat = flatOf(question.flat);
     const [, ask] = ASKS.find(([id]) => question.asks.includes(id));
     return `<div class="note"><b>${ask(esc(flat.name))}</b><p>The answer could change which flat is in first place.</p>${look(flat)}</div>${goAndSee(state, top && flatOf(top.id))}`;
   }
-  if (!top) return `<div class="note"><b>No flat is left</b><p>${state.flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p></div>`;
+  if (!top) return `<div class="note"><b>No flat is left</b><p>${flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p></div>`;
   const flat = flatOf(top.id);
-  return `<div class="note"><b>Go and see it: ${esc(flat.name)}</b><p>No open question can move it from first place. What to check there:</p>${checkThere(flat, redSign(flat))}${look(flat)}${registerForm(state)}</div>${registerPanel(state)}`;
+  return `<div class="note"><b>Go and see it: ${esc(flat.name)}</b><p>${alone ? "" : "No open question can move it from first place. "}What to check there:</p>${checkThere(flat, redSign(flat))}${look(flat)}${registerForm(state)}</div>${registerPanel(state)}`;
 }
 
 const want = (state) => ([key, weight]) => `<button class="pill" data-action="want" data-id="${key}" aria-pressed="${weight > 0}">${DEMANDS[key].label}</button>`;
@@ -112,7 +129,8 @@ export function listView(state) {
   const flatOf = (id) => state.flats.find((f) => f.id === id);
   return `${tabs(state)}${note(state, flatOf)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}
 <div class="lead"><h2>What matters to you?</h2></div><div class="chips" role="group" aria-label="What matters to you">${Object.entries(state.wants).map(want(state)).join("")}</div>
-<div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants, state.flats)).join("")}</div>
+<div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants, listed(state))).join("")}</div>
+${samplesLine(state)}
 ${allView(state)}
 <button class="lnk" data-action="home">Add a flat</button> ${undoButton(state)}
 <details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>`;

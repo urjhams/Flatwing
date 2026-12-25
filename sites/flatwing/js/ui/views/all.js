@@ -2,7 +2,7 @@
 // one button that agrees to them, a bird for each flat, the answers as they come and a message for every other
 // flat. The behaviour is in ../../../flows/ask_all.test.mjs and ../../../flows/weak1_ask_all.test.mjs.
 import { write_message } from "../../message.js";
-import { goesLast, messageNumber } from "../store.js";
+import { goesLast, listed, messageNumber } from "../store.js";
 import { day, esc, WINGS } from "./html.js";
 import { icon } from "./icons.js";
 import { QUESTIONS } from "./owner.js";
@@ -79,7 +79,7 @@ function lane(state, flat) {
   const unknown = unknownTo(flat);
   // A bird leaves a flat that is asked at a site in this press, and one that gets a message and has a number.
   const messaged = flown && !got && !unknown && flat.ref && !state.all.declined?.includes(flat.ref);
-  const air = flown?.to[flat.id] || messaged ? flight(flown, state.flats, flat, !to) : { classes: "", style: "" };
+  const air = flown?.to[flat.id] || messaged ? flight(flown, listed(state), flat, !to) : { classes: "", style: "" };
   const open = (rest) => `<section class="lane${unknown ? " no" : ""}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
   const line = (text, refs = []) => `<div class="src said" style="grid-column:1/-1">${unbroken(text, refs)}</div>`;
   const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) ? " Last place." : ""}</p>` : "";
@@ -115,20 +115,21 @@ function result(state) {
   const { fact, fixed, cards, notes, sending, declined = [] } = state.all;
   const got = (flat) => (fixed ? flat.got?.[fact] : undefined);
   // What a flat's row says ("Not ours.") is not said a second time as a note.
-  const inRows = state.flats.filter(unknownTo).map((flat) => `${flat.company.name} does not know flat ${flat.ref}.`);
+  const flats = listed(state);
+  const inRows = flats.filter(unknownTo).map((flat) => `${flat.company.name} does not know flat ${flat.ref}.`);
   // Every flat with no answer and no card waiting gets the message, but not one its company does not know.
-  const messages = state.flats.filter((flat) => !got(flat) && !unknownTo(flat) && !cards.some((c) => c.refs.includes(flat.ref))).map((flat) => {
+  const messages = flats.filter((flat) => !got(flat) && !unknownTo(flat) && !cards.some((c) => c.refs.includes(flat.ref))).map((flat) => {
     const { german, meaning } = write_message({ ref: messageNumber(flat) }, fact);
     return `<span class="lab">Message for ${esc(flat.name)}</span><p class="sent out">${esc(german)}</p><p class="src">${esc(meaning)}</p><button class="big q" data-action="all-copy" data-id="${flat.id}">Copy the message</button>`;
   });
   const waiting = cards.length ? `<p class="src">Only the flat numbers and the question are sent. Your budget, your other flats and which one is first stay here.</p>` : "";
-  const rows = `<div class="all3">${state.flats.map((flat) => lane(state, flat)).join("")}</div>`;
+  const rows = `<div class="all3">${flats.map((flat) => lane(state, flat)).join("")}</div>`;
   // Who is asked what stands above the button that agrees to it, and each company can still be left out.
   const consent = `${cards.map((c) => card(c, sending)).join("")}${waiting}`;
   // A company that was left out is not part of the press any more: its flats' messages are already below.
-  const left = state.flats.filter((flat) => cards.some((c) => c.refs.includes(flat.ref)) || (!got(flat) && !unknownTo(flat) && !declined.includes(flat.ref)));
+  const left = flats.filter((flat) => cards.some((c) => c.refs.includes(flat.ref)) || (!got(flat) && !unknownTo(flat) && !declined.includes(flat.ref)));
   const agree = cards.length && !sending?.length ? askButton(left.length) : "";
-  return `${notes.filter((n) => !inRows.includes(n)).map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${asking(cards, state.flats, messages.length)}${agree}${messages.join("")}`;
+  return `${notes.filter((n) => !inRows.includes(n)).map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${asking(cards, flats, messages.length)}${agree}${messages.join("")}`;
 }
 
 /** The panel opens with the question that is asked, and can be closed (reference 12_ask_all). */

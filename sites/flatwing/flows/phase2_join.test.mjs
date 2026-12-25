@@ -203,9 +203,11 @@ test("an agent that compares flats gets the sun of an added address with its sou
   const state = add(createState(), SUNNY);
   connect({ get: () => state, update() {} });
   t.after(() => connect(before ? { get: before } : null));
-  const { ranking: rows } = await actions.get("get_comparison").execute();
+  const { ranking: rows, sources } = await actions.get("get_comparison").execute();
   const { street, yard } = sunOf({ city: SUNNY }).value;
-  assert.match(rows.find((r) => r.id === "added-1").figures.sun, new RegExp(`^${yard} to ${street} h \\(Our own calculation from the register's outlines`));
+  // D-014: no sample is listed beside it, so the sun's source stands once, under its name.
+  assert.equal(rows.find((r) => r.id === "added-1").figures.sun, `${yard} to ${street} h`);
+  assert.match(sources.sun, /^Our own calculation from the register's outlines/);
 });
 
 /* The moon */

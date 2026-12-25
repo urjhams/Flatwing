@@ -100,7 +100,7 @@ async function visit(t, { ask = () => UNITS, owners = OWNERS } = {}) {
 }
 
 // BH-026, BH-029, BH-003, BH-025, BH-021
-test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, an address, Go and see it, the registration step", async (t) => {
+test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, Go and see it, the registration step, an address", async (t) => {
   let release;
   const reply = new Promise((done) => (release = done));
   const page = await visit(t, { ask: () => reply });
@@ -157,13 +157,9 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, an a
   assert.deepEqual(page.sent.at(-1), ["card", { code: "FW-7K2M", ref: "WS-103" }]);
   assert.match(page.shown(), /by message, not checked/);
 
-  // DS-07
-  await page.submit("Turmstraße 21, 10559 Berlin");
-  await page.click({ action: "list" });
-  assert.equal(page.order().length, 4, page.shown());
-
   // DS-08
-  assert.match(page.shown(), QUESTION, "premise: a deciding question is open again");
+  await page.click({ action: "list" });
+  assert.match(page.shown(), QUESTION, "premise: a deciding question is open");
   const first = page.order()[0];
   const name = buttons(page.html()).find((b) => b.row && b.data.id === first).text;
   const go = /Go and see it: (\S+)/.exec(page.shown());
@@ -179,6 +175,13 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, an a
   assert.deepEqual(page.sent.at(-1), ["register", { step: "anmeldung", group: "eu", activity: "student" }]);
   assert.match(page.shown(), /Answer from the Ankommen registration guide, a site by another team/);
   assert.ok(page.html().includes('href="https://law.example/anmeldung"'), "with its source");
+
+  // DS-07 (D-014: it comes after DS-08, and the samples step aside)
+  await page.submit("Turmstraße 21, 10559 Berlin");
+  await page.click({ action: "list" });
+  assert.equal(page.order().length, 1, page.shown());
+  assert.match(page.shown(), /Turmstraße 21 is your first flat\./);
+  assert.match(page.shown(), /The three samples left your list when you added a flat of your own\. Show the samples/);
 });
 
 // BH-026, BH-014
