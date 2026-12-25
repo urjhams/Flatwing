@@ -87,6 +87,20 @@ test("a listing pasted while the address is looked up stays when the register an
   }
 });
 
+// ---- 3b: 21A is another house than 21 ----
+// BH-017
+test("a listing for the house with a letter is a new flat beside the one without it, and the other way round", LIMIT, () => {
+  for (const [has, listed] of [["25", "25A"], ["25A", "25"]]) {
+    const asked = addText(createState(), `Oranienstraße ${has}, 10999 Berlin`);
+    const mine = found(asked, "added-1", [{ ...MATCH, label: `Oranienstraße ${has}, 10999 Berlin` }]);
+    const listing = LISTING.replace("Oranienstr. 25", `Oranienstr. ${listed}`);
+    for (const [how, state] of [["join", addText(openAdd(mine), listing, { join: true })], ["attach", addText(mine, listing, { attach: "added-1" })]]) {
+      assert.ok(!state.flats.find((f) => f.id === "added-1").text, `${how} ${has}: the listing of ${listed} fills nothing`);
+      assert.equal(state.flats.find((f) => f.id === "added-2")?.text, listing, `${how} ${has}`);
+    }
+  }
+});
+
 // ---- 3a: what the assistant's model wrote is never the visitor using the page ----
 const soon = async () => {
   for (let i = 0; i < 30; i++) await new Promise((done) => setImmediate(done));
