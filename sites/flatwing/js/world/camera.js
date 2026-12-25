@@ -139,26 +139,47 @@ const GOAL = { panel: 430, side: 20, high: 80, top: 140, off: -40, foot: 70 };
 /**
  * The frame of a trip, so that the house, the stop where one boards with its ring, every listed stop's pin head and the
  * goal's marker are in the picture: right of the panel and clear of the controls. The picture moves, and the camera steps
- * back only when they do not fit. A goal far above the screen stays there, and is named at the edge.
+ * back only when they do not fit. A goal far above the screen stays there, and is named at the edge. A stop on the way
+ * counts too, when the camera need not step back more than 15 percent further for it.
  */
 export function goalClear(pose, house, screen, marks = [], ring = null) {
   const goal = marks.find((m) => m.edge);
   if (!screen.wide || !goal) return pose;
-  const listed = marks.filter((m) => !m.edge && / (m|on foot)$/.test(m.small)); // not the stops on the way
+  const listed = marks.filter((m) => !m.edge && / (m|on foot)$/.test(m.small));
   const far = screenAt(pose, house, screen, [goal.x, goal.y, goal.z])[1] < GOAL.off;
-  for (let framed = pose, step = 0; step < 40; step++, framed = { ...framed, dist: framed.dist * 1.05 }) {
-    const at = (place) => screenAt(framed, house, screen, place);
-    const [end, high] = at([goal.x, goal.y, goal.z]), heads = listed.map((m) => at([m.x, m.y, m.z]));
-    const rim = ring ? ringOn(framed, house, screen, ring) : [], own = at([...house.at, house.top]);
-    const across = [own[0], ...heads.flatMap(([x]) => [x - 14, x + 14]), ...rim.filter((_, i) => i % 2 === 0), ...(far ? [] : [end])];
-    const down = [own[1], ...heads.flatMap(([, y]) => [y, y + 28]), ...rim.filter((_, i) => i % 2)];
-    const west = GOAL.panel + GOAL.side - Math.min(...across), east = screen.width - GOAL.side - Math.max(...across);
-    const north = Math.max(GOAL.high - Math.min(...down), far ? -Infinity : GOAL.top - high), south = screen.height - GOAL.foot - Math.max(...down);
-    if (west > east || north > south) continue;
-    const right = clamp(0, west, east), lower = clamp(0, north, south); // as little as it takes
-    return right || lower ? { ...framed, offx: framed.offx - right, offy: framed.offy - lower } : framed;
+  /**
+   * The first frame, from here back to `most` metres away, that holds these stops. Null if none does.
+   * `lowest`: how far down the picture may bring the goal, in pixels.
+   */
+  const holding = (stops, most = Infinity, lowest = Infinity) => {
+    for (let dist = pose.dist, step = 0; step < 40; step++, dist = Math.min(dist * 1.05, most)) {
+      const framed = step ? { ...pose, dist } : pose;
+      const at = (place) => screenAt(framed, house, screen, place);
+      const [end, high] = at([goal.x, goal.y, goal.z]), heads = stops.map((m) => at([m.x, m.y, m.z]));
+      const rim = ring ? ringOn(framed, house, screen, ring) : [], own = at([...house.at, house.top]);
+      const across = [own[0], ...heads.flatMap(([x]) => [x - 14, x + 14]), ...rim.filter((_, i) => i % 2 === 0), ...(far ? [] : [end])];
+      const down = [own[1], ...heads.flatMap(([, y]) => [y, y + 28]), ...rim.filter((_, i) => i % 2)];
+      const west = GOAL.panel + GOAL.side - Math.min(...across), east = screen.width - GOAL.side - Math.max(...across);
+      const north = Math.max(GOAL.high - Math.min(...down), far ? -Infinity : GOAL.top - high), south = screen.height - GOAL.foot - Math.max(...down);
+      const right = clamp(0, west, east), lower = clamp(0, north, south); // as little as it takes
+      if (west > east || north > south || high + lower > lowest) continue;
+      return right || lower ? { ...framed, offx: framed.offx - right, offy: framed.offy - lower } : framed;
+    }
+    return null;
+  };
+  let best = holding(listed);
+  if (!best) return pose;
+  // A goal that is far above is not pulled down under the switch for a stop on the way.
+  const lowest = far ? Math.max(GOAL.off, screenAt(best, house, screen, [goal.x, goal.y, goal.z])[1]) : Infinity;
+  const most = best.dist * 1.15, held = [...listed];
+  for (const stop of marks.filter((m) => !m.edge && !listed.includes(m))) { // the stops on the way
+    const wider = holding([...held, stop], most, lowest);
+    if (wider) {
+      held.push(stop);
+      best = wider;
+    }
   }
-  return pose;
+  return best;
 }
 
 /** The station ring where the visitor boards, as [east, north, radius]: the dot at the end of the walk. */

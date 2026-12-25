@@ -92,7 +92,19 @@ test("a refusal gives its reason, cut short, and never throws", LIMIT, async () 
 test("a refusal with several matches passes its reason on", LIMIT, async () => {
   const reason = "That address exists more than once. Add the postcode.";
   bridge({ request: async () => ({ ok: false, reason, matches: [ADDRESS, "Erfundene Straße 1, 10001 Berlin"] }) });
-  assert.deepEqual(await addressFacts(ADDRESS), { ok: false, reason: `Flatwing said no: ${reason}` });
+  assert.deepEqual(await addressFacts(ADDRESS), { ok: false, reason: `Flatwing said no: ${reason} It names "${ADDRESS}", "Erfundene Straße 1, 10001 Berlin".` });
+});
+
+// BH-020
+test("a refusal names at most three of the addresses Flatwing offers, as escaped text, each cut short", LIMIT, async () => {
+  const reason = "The register has this street and number under another postcode.";
+  const refusal = async (matches) => {
+    bridge({ request: async () => ({ ok: false, reason, matches }) });
+    return (await addressFacts(ADDRESS)).reason;
+  };
+  assert.equal(await refusal(['<b>"A"\nnow', 7, { label: "no" }, "B", "C", "D"]), `Flatwing said no: ${reason} It names "&lt;b&gt;\\"A\\"\\nnow", "B", "C".`);
+  assert.equal(await refusal(["y".repeat(500)]), `Flatwing said no: ${reason} It names "${"y".repeat(100)}".`);
+  for (const nothing of [[], "Erfundene Straße 1", [7], undefined]) assert.equal(await refusal(nothing), `Flatwing said no: ${reason}`, JSON.stringify(nothing));
 });
 
 /** Each change makes the real answer wrong in one way. */
