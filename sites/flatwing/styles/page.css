@@ -305,3 +305,5 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .chips[role=group]{flex-wrap:wrap;overflow:visible;touch-action:auto}
 /* the size under the floor plan step is a field like the others */
 .pan label:has(>[data-plan-size]){display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}.pan [data-plan-size]{flex:none;width:88px;height:44px;border:0;border-radius:14px;background:var(--fill);color:inherit;font:inherit;font-weight:600;text-align:right;padding:0 12px}
+/* the line under the flat map about the 3D (js/ui/world_bridge.js): its room is always there, so the map keeps its size */
+#sky figcaption .coming{min-height:1.3em;font-weight:600;color:var(--ink)}
