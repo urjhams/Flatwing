@@ -96,3 +96,24 @@ test("while a money or ID question is open the panel leads with the line, the qu
   }
   assert.match(fitView(open(createState(), "kreuzberg")), /Nothing contradicts the city/, "without the question the headline stands");
 });
+
+// ---- 4. the assistant's own message (BH-010) ----
+// BH-010
+test("an own question needs the German words and their English meaning, and both are shown", LIMIT, async (t) => {
+  t.after(() => connect(null));
+  const wrote = [];
+  connect({ get: () => createState(), update() {}, wrote: (messages) => wrote.push(...messages) });
+  const german = "Wie viel Kaution nehmen Sie?", meaning = "How much is the deposit?";
+  for (const args of [{ question: german }, { question: german, meaning: "  " }, { question: meaning, meaning }, { question: german, meaning: "wie viel  kaution nehmen sie?" }]) {
+    const out = await run("write_message", { flat: "marzahn", ...args });
+    assert.equal(out.ok, false, JSON.stringify(args));
+    assert.equal(out.reason, "An own question needs two things: the question in German, and its English meaning in meaning. The two must differ.");
+  }
+  assert.deepEqual(wrote, []);
+  const out = await run("write_message", { flat: "marzahn", question: german, meaning });
+  assert.ok(out.german.includes(german));
+  assert.ok(out.meaning.includes(meaning));
+  assert.doesNotMatch(out.meaning, /Your own question|not translated/);
+  assert.equal(wrote[0].meaning, out.meaning);
+  assert.equal((await run("write_message", { flat: "marzahn", question: "pets", meaning: "" })).ok, true, "a fixed question has its meaning");
+});
