@@ -8,6 +8,13 @@ export const PARTNER = "https://flatwing.pages.dev";
 const TIME_LIMIT = 30_000;
 
 const failed = reason => ({ ok: false, reason });
+
+/** The addresses a refusal offers, at most three, as quoted text with nothing a page could read as markup. "" without one. */
+function named(matches) {
+  const some = (Array.isArray(matches) ? matches : []).filter(match => typeof match === "string").slice(0, 3)
+    .map(match => JSON.stringify(match.slice(0, 100)).replaceAll("<", "&lt;").replaceAll(">", "&gt;"));
+  return some.length ? ` It names ${some.join(", ")}.` : "";
+}
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
 const text = value => typeof value === "string" && value !== "";
@@ -41,7 +48,7 @@ export async function addressFacts(address) {
     client = new ActionBridgeClient(`${PARTNER}/bridge/action-bridge.html`);
     await client.connect();
     const answer = await client.request("execute", { name: "address_facts", args: { address }, requestId: crypto.randomUUID(), slyData: {} });
-    if (answer?.ok === false && typeof answer.reason === "string") return failed(`Flatwing said no: ${answer.reason.slice(0, 300)}`);
+    if (answer?.ok === false && typeof answer.reason === "string") return failed(`Flatwing said no: ${answer.reason.slice(0, 300)}${named(answer.matches)}`);
     return isFacts(answer) ? answer : failed("Flatwing sent an answer this page cannot read.");
   };
   try {
