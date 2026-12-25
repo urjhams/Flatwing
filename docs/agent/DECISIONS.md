@@ -77,3 +77,8 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân, 25 December 2026: a message to copy makes no sense with only an address; he wants a plain 'no data' and what holds in general, to try first and refine after
 - Commit: f114042
 - Status: active
+
+## D-016 · 2026-12-25 · A flat is added from a plus pinned at the end of the flat tabs, and from an "Add a flat" row on All flats. Both open the address and listing form inside the sheet: the 3D and the open flat stay, the wait for the register and a refusal are shown in that form. A listing given there is a new flat, or joins the flat that has the same address; "Add the listing text" on a flat stays the way to fill that flat (D-015). The strip keeps scrolling as it does; tabs are not reduced to their number. The start screen stays the front door and is no longer needed to add.
+- Why: Quân chose option A of the design round on 2026-12-25 (plus in the tabs, against a search field on top and one box for asking and adding). Adding is seen where flats are counted and nothing is guessed. The page already reads an address or a listing from one function, so only the entry point and the state inside the sheet are new.
+- Commit: 705c202
+- Status: active
