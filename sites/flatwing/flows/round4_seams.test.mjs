@@ -218,3 +218,13 @@ test("the contract of a city figure names the places the page draws, and that ot
   assert.equal(answer.transport.value.minutes, 11);
   assert.doesNotMatch(JSON.stringify(answer), /places"|Near stop|Home stop/);
 });
+
+// ---- findings of the review ----
+// BH-005
+test("a typed address gets the places of the four shops it lists, and no more", LIMIT, async () => {
+  const { shops } = await import("../js/berlin.js");
+  const near = Array.from({ length: 9 }, (_, i) => [`Shop ${i + 1}`, "supermarket", 393000 + 40 * (i + 1), 5819000]);
+  const { value, places } = await shops([393000, 5819000], async () => ({ date: "2026-12-24", shops: near }));
+  assert.deepEqual(places, [["Shop 1", 40, 0], ["Shop 2", 80, 0], ["Shop 3", 120, 0], ["Shop 4", 160, 0]]);
+  assert.deepEqual(places.map(([name]) => name), value.map(({ name }) => name));
+});

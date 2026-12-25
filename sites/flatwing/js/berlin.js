@@ -353,12 +353,10 @@ export async function shops(at, load) {
     const baked = await limited(load)();
     const found = baked.shops.map(([name, kind, east, north]) => ({ name: name || (kind === "grocery" ? "Grocery shop" : "Supermarket"), where: offset(at, [east, north]) }))
       .map((shop) => ({ ...shop, metres: away(shop.where) }))
-      .sort((a, b) => a.metres - b.metres);
-    const value = found.slice(0, 4).map(({ name, metres }) => ({ name, metres }));
-    if (!value.length) throw new Error("empty");
-    // The picture has room for more than the panel: the four of the panel, and up to four more close by.
-    const places = found.filter((shop, i) => i < 4 || (i < 8 && shop.metres <= 600)).map(({ name, where }) => [name, ...where]);
-    return { value, source: SHOPS, date: baked.date, places };
+      .sort((a, b) => a.metres - b.metres)
+      .slice(0, 4); // the panel lists them and the picture draws them (world/shows.js): the same four
+    if (!found.length) throw new Error("empty");
+    return { value: found.map(({ name, metres }) => ({ name, metres })), source: SHOPS, date: baked.date, places: found.map(({ name, where }) => [name, ...where]) };
   } catch {
     return { value: null, source: SHOPS, reason: "the list of shops could not be read" };
   }
