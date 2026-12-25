@@ -54,7 +54,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   const screen = () => screenOf({ width: size[0], height: size[1], sheet });
   const target = (id = chosen, name = view) => {
     const plan = plans.get(id), pose = shot(name, homeOf(id), screen(), { plan: plan?.plan, side: plan?.side, ...(id === chosen && show?.more) });
-    return name === "work" && id === chosen ? goalClear(pose, homeOf(id), screen(), show?.marks) : pose;
+    return name === "work" && id === chosen ? goalClear(pose, homeOf(id), screen(), show?.marks, ringOf(show)) : pose;
   };
 
   function paintSky() { // the sky is the page behind the see-through canvas

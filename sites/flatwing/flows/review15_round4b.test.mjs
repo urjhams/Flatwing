@@ -2,8 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { SAMPLE_STOPS } from "../data/baked/sample_stops.js";
 import { PLACES } from "../js/ui/sample_places.js";
-import { goalClear, screenAt, screenOf, shot } from "../js/world/camera.js";
+import { goalClear, ringOf, screenAt, screenOf, shot } from "../js/world/camera.js";
 import { HOMES } from "../js/world/houses.js";
 import { showOf } from "../js/world/shows.js";
 
@@ -217,4 +218,25 @@ test("the world sends the boarding stop's ring with its name, as a box on the sc
   assert.ok(right - left > 4 && bottom > top, `${at.ring}`);
   assert.ok(at.left > left && at.left < right, "around the stop");
   assert.deepEqual(names.filter((name) => name.ring).map((name) => name.title), ["Kottbusser Tor"]);
+});
+
+// BH-005
+test("on a wide screen the trip is framed sideways too: the boarding stop, its ring and every listed stop are right of the panel", () => {
+  // As the page asks for it: with the stops the panel of the trip lists, each with its number (js/ui/world_bridge.js).
+  const listed = showOf("work", HOMES.kreuzberg, { ...PLACES.kreuzberg, stops: SAMPLE_STOPS.stops.kreuzberg.places, numbered: true });
+  const pose = shot("work", HOMES.kreuzberg, WINDOW, listed.more), framed = goalClear(pose, HOMES.kreuzberg, WINDOW, listed.marks, ringOf(listed));
+  const on = (east, north, up) => screenAt(framed, HOMES.kreuzberg, WINDOW, [east, north, up]);
+  const inside = (what, [left, top, right, bottom]) => {
+    assert.ok(left >= WIDE.sheet.right && right <= WINDOW.width && top >= 0 && bottom <= WINDOW.height, `${what} is in the picture right of the panel: ${[left, top, right, bottom].map(Math.round)}`);
+    for (const control of WIDE.controls) assert.ok(!near([left, top, right, bottom], boxOf(control)), `${what} is clear of the controls: ${[left, top, right, bottom].map(Math.round)}`);
+  };
+  const stops = listed.marks.filter((mark) => mark.small.endsWith(" m") || mark.small.endsWith(" on foot"));
+  assert.equal(stops.length, SAMPLE_STOPS.stops.kreuzberg.places.length, "premise: every listed stop, the boarding one among them");
+  for (const mark of stops) inside(mark.title, headOf(...on(mark.x, mark.y, mark.z)));
+  const [x, y, r] = ringOf(listed);
+  for (const [east, north] of [[x - r, y], [x + r, y], [x, y - r], [x, y + r]]) inside("the ring", [...on(east, north, 3), ...on(east, north, 3)]);
+  inside("the house", [...on(...HOMES.kreuzberg.at, HOMES.kreuzberg.top), ...on(...HOMES.kreuzberg.at, HOMES.kreuzberg.top)]);
+  const end = listed.marks.find((mark) => mark.edge), at = on(end.x, end.y, end.z);
+  assert.ok(at[1] >= 135, `room for the goal's marker and name: ${at}`);
+  inside("the goal", [...at, ...at]);
 });
