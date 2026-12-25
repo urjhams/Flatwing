@@ -2,6 +2,7 @@
 // old figures, and forgetting. The storage itself is ../keep.js, the words are views/keep.js. Nothing here calls a model.
 import { climb, isClear, NEEDS_CONNECTION } from "../ladder.js";
 import * as keep from "../keep.js";
+import { isRentFact, RENT_TITLES, rentValue } from "../rent_questions.js";
 import { sunOf } from "../sun.js";
 import { cardNumber, cardSaid, createState, floorOf, learned, listed, open, openPanel, placeNow, siteSaid, withQuestions } from "./store.js";
 import { day } from "./views/html.js";
@@ -27,13 +28,15 @@ export function putTo(state, flatIds, fact, to, date = today()) {
 /** An answer is there. A quote that nobody could read as one leaves the question open. */
 function isAnswered(flat, fact) {
   const got = flat.got?.[fact];
-  return flat.company?.knows === false || Boolean(got && (got.quote === undefined || ["site", "card", "trial"].includes(got.source) || isClear(got.value)));
+  if (flat.company?.knows === false) return true;
+  if (got && isRentFact(fact)) return rentValue(fact, got.value) !== null;
+  return Boolean(got && (got.quote === undefined || ["site", "card", "trial"].includes(got.source) || isClear(got.value)));
 }
 /** The questions that were put to somebody and have no answer yet. */
 export const stillOpen = (state) => (state.put ?? []).filter((one) => { const flat = state.flats.find((f) => f.id === one.flat); return flat && !isAnswered(flat, one.fact); });
 /** The page can ask again by itself: a site or an answer card. A message was sent by the visitor. */
 export const checkable = ({ to }) => to.kind !== "message";
-const titleOf = (fact) => QUESTIONS.find(([id]) => id === fact)?.[1] ?? (fact === "floor" ? "Which floor?" : fact.replaceAll("_", " "));
+const titleOf = (fact) => QUESTIONS.find(([id]) => id === fact)?.[1] ?? (isRentFact(fact) ? RENT_TITLES[fact][0] : null) ?? (fact === "floor" ? "Which floor?" : fact.replaceAll("_", " "));
 export const wayOf = titleOf;
 
 /** One consent card for each site: { id, kind, name, domain, refs, sentences, parts }. Nothing is sent. lines: the directory. */
@@ -63,8 +66,15 @@ export async function cardsFor(state, lines) {
   return cards;
 }
 
-/** The rent check has a page of its own. Where it is built it is set here: (before, after, flatId) -> lines that say what changed in it. */
+/** The rent check, set by dom.js (rentLines in rent_desk.js): (before, after, flatId) -> lines that say what changed in it. */
 export const again = { rentCheck: null };
+
+const rentCheckAgain = (...states) => (typeof again.rentCheck === "function" ? again.rentCheck(...states) : []);
+/** An answer in words, with its question where the answer alone does not say it. */
+function saidOf(fact, value) {
+  if (isRentFact(fact)) return `${titleOf(fact)}${titleOf(fact).endsWith("?") ? "" : ":"} ${RENT_TITLES[fact][1][value] ?? value}`;
+  return QUESTIONS.find(([id]) => id === fact)?.[3][value] ?? `${titleOf(fact)} “${value}”`;
+}
 
 /** What is new about one flat between two states, one line for each change. */
 export function whatIsNew(before, after, flatId) {
@@ -72,14 +82,13 @@ export function whatIsNew(before, after, flatId) {
   for (const [fact, got] of Object.entries(now.got ?? {})) {
     const old = was.got?.[fact];
     if (old && old.value === got.value && old.source === got.source && old.by === got.by) continue;
-    const known = QUESTIONS.find(([id]) => id === fact)?.[3][got.value];
     const from = [...new Set([got.by, got.label, day(got.date)])].filter(Boolean).join(", ");
-    lines.push(`${now.name}: ${known ?? `${titleOf(fact)} “${got.value}”`}. ${from[0].toUpperCase()}${from.slice(1)}.`);
+    lines.push(`${now.name}: ${saidOf(fact, got.value)}. ${from[0].toUpperCase()}${from.slice(1)}.`);
   }
   if (now.company?.knows === false && was.company?.knows !== false) lines.push(`${now.name}: Not ours. ${now.company.name} does not know this flat.`);
   if (now.otherListing && !was.otherListing) lines.push(`${now.name}: This code belongs to another listing. The text may be copied.`);
   if (!lines.length) return lines;
-  if (typeof again.rentCheck === "function") lines.push(...again.rentCheck(before, after, flatId));
+  lines.push(...rentCheckAgain(before, after, flatId));
   const place = listed(after).length > 1 ? placeNow(before, after, flatId) : "";
   return place && !place.includes("did not") ? [...lines, `${now.name}: ${place}`] : lines;
 }
@@ -101,14 +110,15 @@ function figuresOf(flat) {
     ["Street robbery per 100,000 residents", rate("street_robbery"), ""], ["Break-ins per 100,000 residents", rate("break_ins"), ""], ["Bike theft per 100,000 residents", rate("bike_theft"), ""], ["Floors of the house", house?.value?.floors, ""],
   ].map(([name, value, unit]) => [name, value == null ? "no figure" : `${value}${unit}`]));
 }
+const SAME = "Read again today. Nothing changed.";
 /** What a new reading changed, one line for each figure. */
 export function whatMoved(before, after) {
   const was = figuresOf(before), lines = [...figuresOf(after)].filter(([name, now]) => was.get(name) !== now).map(([name, now]) => `${name}: ${now}, before ${was.get(name)}.`);
-  return lines.length ? lines : ["Read again today. Nothing changed."];
+  return lines.length ? lines : [SAME];
 }
 
 // ---- after a reload ----
-const PANELS = [null, "night", "sun", "rooms", "work", "food", "kids", "safety", "green", "money"];
+const PANELS = [null, "night", "sun", "rooms", "work", "food", "kids", "safety", "green", "money", "rent"];
 /** Every screen of this flat can be drawn. What passed the shapes of keep.js and still cannot is left out. */
 function stands(state, id) {
   try {
@@ -273,8 +283,9 @@ export function createKeeping(page) {
     const fresh = Object.fromEntries(read.filter(([key]) => !stays.includes(key)));
     const after = learned(state, id, fresh, false, stays.length ? undefined : today()), next = after.flats.find((f) => f.id === id);
     const place = listed(after).length > 1 ? placeNow(state, after, id) : "";
+    const rent = rentCheckAgain(state, after, id), moved = whatMoved(now, next).filter((line) => line !== SAME || !rent.length);
     const lines = [...(stays.length ? [`Could not be read again: ${stays.map((key) => LABEL[key] ?? key).join(", ")}. The old figures stay.`] : []),
-      ...(stays.length && Object.keys(fresh).length === 0 ? [] : whatMoved(now, next)), ...(place && !place.includes("did not") ? [place] : [])];
+      ...(stays.length && Object.keys(fresh).length === 0 ? [] : [...moved, ...rent]), ...(place && !place.includes("did not") ? [place] : [])];
     page.update({ ...after, reread: { flat: id, lines } });
   }
 

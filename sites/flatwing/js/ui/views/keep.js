@@ -22,7 +22,7 @@ const ask = (action, id, says, does) => `<button class="back-line" data-action="
 function remember({ keep }) {
   if (!keep.can) return keep.told ? "" : `<p class="kept-not" role="status">${BLOCKED}</p>`;
   if (keep.since || keep.later) return "";
-  return `<section class="keep-ask" aria-label="Remember my flats"><p><b>Remember my flats on this device?</b></p><div class="row"><button class="pill yes" data-action="keep-yes">Remember</button><button class="pill" data-action="keep-later">Not now</button></div>${small("Kept in this browser only. No account, nothing on a server. You can forget everything at any time.")}</section>`;
+  return `<section class="keep-ask" aria-label="Remember my flats"><p><b>Remember my flats on this device?</b></p><div class="row"><button class="pill yes" data-action="keep-yes">Remember</button><button class="pill" data-action="keep-later">Not now</button></div>${small("Kept in this browser only: your flats with their listing text, your wishes and the answers. No account, nothing on a server. You can forget everything at any time.")}</section>`;
 }
 
 function card({ id, kind, name, sentences, refs }, sending) {
@@ -43,14 +43,14 @@ function check(state) {
     return `<div class="waits"><p><b>${esc(flat.name)}, ${esc(wayOf(one.fact))}</b> Asked on ${day(one.date)}. Waiting for the owner's message: paste the reply when it comes.</p><button class="pill" data-action="keep-reply" data-id="${i}">Paste the reply</button></div>`;
   }).join("");
   const news = notes.map((note) => `<p>${esc(note)}</p>`).join("");
-  return `<div class="pan" id="check"><header><b>Your open questions</b><button class="x" data-action="keep-shut" aria-label="Close">${icon("no")}</button></header>${news && `<div class="news" role="status">${news}</div>`}${cards.map((one) => card(one, sending)).join("")}${rows}</div>`;
+  return `<div class="pan" id="check"><header><b>Your open questions</b><button class="x" data-action="keep-shut" aria-label="Close">${icon("no")}</button></header>${news && `<div class="fresh" role="status">${news}</div>`}${cards.map((one) => card(one, sending)).join("")}${rows}</div>`;
 }
 
 /** The city's figures of the open flat: from when they are, once they are old, and what a new reading changed. */
 function figures(state) {
   const flat = state.flats.find((f) => f.id === state.at);
   if (!flat || flat.sample) return "";
-  if (state.reread?.flat === flat.id) return state.reread.lines ? `<div class="news" role="status">${state.reread.lines.map((line) => `<p>${esc(line)}</p>`).join("")}</div>` : `<p class="src" role="status">Reading the city's figures again.</p>`;
+  if (state.reread?.flat === flat.id) return state.reread.lines ? `<div class="fresh" role="status">${state.reread.lines.map((line) => `<p>${esc(line)}</p>`).join("")}</div>` : `<p class="src" role="status">Reading the city's figures again.</p>`;
   if (unread(flat)) return ask("keep-again", flat.id, flat.address ? "The city's figures were not all read." : "This address was not looked up yet.", flat.address ? "Read them now?" : "Look it up now?");
   return isOld(flat) ? ask("keep-again", flat.id, `These figures are from ${longDay(flat.read)}.`, "Read them again?") : "";
 }

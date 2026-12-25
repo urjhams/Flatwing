@@ -6,6 +6,9 @@
 // shapes decide what goes in, so a field that is not named here (a picture, a key, a conversation) is never written.
 import { DEMANDS } from "./decide.js";
 import { isDate } from "./directory.js";
+import { LABELS } from "./ladder.js";
+import { isRentFact, rentValue } from "./rent_questions.js";
+import { blockAges } from "./rent_sources.js";
 
 export const VERSION = 1;
 /** What this file writes: one entry, in one of the two storages. */
@@ -73,7 +76,16 @@ const wall = orNull(fields({ db: number, calculated: orNull(flag) }, {
 const place = row(text(200), number, number);
 const rates = table(/^[^<>]{1,60}$/, orNull(number));
 const police = figure(fields({ years: table(/^\d{4}$/, rates) }, { name: text(200), rank: fields({ of: whole, higher: rates }) }));
+/** The years of a block's houses (js/rent_sources.js): only the counts are read back, and code works out the rest of them anew. */
+const year = (v) => (whole(v) >= 1000 && v <= 2100 ? v : undefined);
+const counted = list(fields({ from: orNull(year), to: year, houses: whole }), 40);
+function ages(v) {
+  const counts = counted(v?.counts);
+  return counts?.length && counts.every(({ from, to, houses }) => houses > 0 && (from === null || from <= to)) ? blockAges(counts) : undefined;
+}
 const CITY = {
+  place: figure(fields({ wohnlage: oneOf("einfach", "mittel", "gut"), part: oneOf("West", "Ost") })),
+  ages: figure(ages),
   noise: figure(fields({ quiet: number, loud: number }, { street: wall, yard: wall, points: whole, next: number }), { places: list(row(number, number, number, oneOf("street", "yard", "end")), 2000) }),
   kitas: figure(whole, { places: list(row(text(200), number, number, either(number, text(40))), 300) }),
   school: figure(fields(metres), { places: place }),
@@ -173,6 +185,12 @@ function cityOf(v) {
 const FLAT = /^added-\d{1,6}$/, FACT = /^[a-z][a-z\d_]{0,29}$/;
 const source = like(/^[a-z_]{1,20}$/);
 const said = { by: text(200), date: day, label: text(120), note: text(600), quote: either(number, text(600)), unit: flag };
+const answers = table(FACT, fields({ value: either(number, text(600)), source }, said));
+/** What was answered. The rent check counts with its three, so each has to be one of the answers the contract allows. */
+function gotOf(v) {
+  const got = answers(v);
+  return got && Object.fromEntries(Object.entries(got).filter(([fact, one]) => !isRentFact(fact) || rentValue(fact, one.value) !== null));
+}
 const flatShape = fields({
   id: like(FLAT), name: text(200), open: list(like(FACT), 20),
   facts: table(FACT, fields({}, { value: either(number, flag), source: text(400), date: orNull(text(40)), by: text(200) })),
@@ -180,7 +198,7 @@ const flatShape = fields({
   closed: list(like(FACT), 20), text: pasted, rent: number, size: number, ref: like(/^[\w-]{1,30}$/), adNumber: like(/^[\w-]{1,30}$/), numberTyped: flag,
   query: text(200), coords: row(number, number), rough: flag, district: text(80), side: oneOf("street", "yard"), read: day,
   address: fields({ id: text(120), label: text(200), at: row(number, number), lonLat: row(number, number) }, { district: text(80), borough: text(80), area: text(20) }),
-  fix: table(NAME, small(1)), got: table(FACT, fields({ value: either(number, text(600)), source }, said)),
+  fix: table(NAME, small(1)), got: gotOf,
   apart: list(fields({ fact: like(FACT), quote: either(number, text(600)), source }, said), 100),
   replies: list(fields({ words: pasted, clear: flag }, { fact: like(FACT), date: day }), 100),
   company: fields({ name: text(200), knows: flag }, { onList: flag, date: day }), otherListing: day,
@@ -200,6 +218,30 @@ const putShape = fields({
 /** The items that fit. The others are left out. */
 const good = (shape, most) => (v) => (Array.isArray(v) ? v.slice(0, most).map((one) => shape(one)).filter((one) => one !== undefined) : []);
 
+// ---- a trial card ----
+const ONE_DAY = 86_400_000;
+/** A trial card ("Try it as the owner") lives for a day. Where only a day is known its answer goes with that day (UTC). */
+const isOver = ({ source, date }, now) => source === "trial" && !(Date.parse(date) <= now + 300_000 && now < Date.parse(date) + ONE_DAY);
+/** The flat without what a trial card said once its day is over: the answers, what they set, and the questions are open again. */
+function withoutOver(flat, now) {
+  const { got = {}, apart, closed = [] } = flat, held = apart?.filter((one) => !isOver(one, now));
+  const next = apart && held.length < apart.length ? { ...flat, apart: held } : flat;
+  if (!Object.values(got).some((one) => isOver(one, now))) return next;
+  // Two trial cards on one flat go together: what one set cannot be told from what the other did.
+  const gone = Object.keys(got).filter((fact) => got[fact].source === "trial"), without = (all, drop) => Object.fromEntries(Object.entries(all).filter(([name, one]) => !drop(name, one)));
+  const still = closed.filter((fact) => !gone.includes(fact)), { closed: _, ...rest } = next;
+  return {
+    ...rest, got: without(got, (fact) => gone.includes(fact)), facts: without(flat.facts, (_name, one) => one.by === LABELS.trial),
+    open: [...flat.open, ...closed.filter((fact) => gone.includes(fact) && fact !== "heating" && !flat.open.includes(fact))], ...(still.length && { closed: still }), // heating is never asked by itself
+  };
+}
+/** All flats, and to whom the questions went. A card whose day is over is not asked again. */
+function withoutTrials(flats, put, now) {
+  const kept = flats.map((flat) => withoutOver(flat, now)), was = new Map(flats.map((f, i) => [f.id, [f, kept[i]]]));
+  const over = ({ flat, fact, to }) => { const [before, after] = was.get(flat); return to.kind === "card" && Boolean(before.got?.[fact]) && !after.got?.[fact]; };
+  return { flats: kept, put: put.filter((one) => was.has(one.flat) && !over(one)) };
+}
+
 const cleaned = new WeakMap(); // a flat that did not change is not cleaned again
 function plain(flat) {
   if (cleaned.has(flat)) return cleaned.get(flat);
@@ -217,14 +259,13 @@ const isKept = (flat) => !flat.sample && Boolean(flat.address || flat.text);
 
 /** The entry as text, or null when there is nothing to keep. today: the day it is written. */
 export function write(state, { remember = null, later = false, today }) {
-  const flats = state.flats.filter(isKept).map(plain).filter(Boolean), ids = new Set(flats.map((f) => f.id));
+  const { flats, put } = withoutTrials(state.flats.filter(isKept).map(plain).filter(Boolean), good(putShape, 500)(state.put), Date.now()), ids = new Set(flats.map((f) => f.id));
   const plans = Object.fromEntries(Object.entries(state.plans ?? {}).filter(([id]) => ids.has(id)).map(([id, plan]) => [id, planShape(plan)]).filter(([, plan]) => plan));
-  const put = good(putShape, 500)(state.put).filter((one) => ids.has(one.flat));
   return JSON.stringify({ v: VERSION, written: today, remember, later, at: state.at === null || ids.has(state.at) ? state.at : "list", next: state.next, wants: state.wants, flats, plans, put });
 }
 
-/** What an entry holds, clean, or null when it is none of ours: broken, too large, or of another version. */
-export function read(entry) {
+/** What an entry holds, clean, or null when it is none of ours: broken, too large, or of another version. now: the time it is read. */
+export function read(entry, now = Date.now()) {
   let v = null;
   try {
     if (typeof entry === "string" && entry.length <= MOST_CHARACTERS) v = JSON.parse(entry);
@@ -232,7 +273,7 @@ export function read(entry) {
     // Not ours.
   }
   if (!isObject(v) || v.v !== VERSION || !day(v.written)) return null;
-  const flats = good(flatShape, MOST_FLATS)(v.flats).filter((f, i, all) => isKept(f) && all.findIndex((other) => other.id === f.id) === i);
+  const { flats, put } = withoutTrials(good(flatShape, MOST_FLATS)(v.flats).filter((f, i, all) => isKept(f) && all.findIndex((other) => other.id === f.id) === i), good(putShape, 500)(v.put), now);
   const ids = new Set(flats.map((f) => f.id)), wants = table(NAME, oneOf(0, 1, 2, 3))(v.wants) ?? {};
   return {
     written: v.written, remember: day(v.remember) ?? null, later: v.later === true, flats,
@@ -240,7 +281,7 @@ export function read(entry) {
     next: Math.max(whole(v.next) ?? 1, 1, ...flats.map((f) => Number(f.id.slice(6)) + 1)),
     wants: Object.fromEntries(Object.entries(wants).filter(([key]) => Object.hasOwn(DEMANDS, key))),
     plans: Object.fromEntries(Object.entries(table(FLAT, planShape, MOST_FLATS)(v.plans) ?? {}).filter(([id]) => ids.has(id))),
-    put: good(putShape, 500)(v.put).filter((one) => ids.has(one.flat)),
+    put,
   };
 }
 

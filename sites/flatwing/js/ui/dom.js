@@ -10,7 +10,7 @@ import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { directory } from "../directory.js";
 import { noteSpent, spentDay } from "../keep.js";
-import { createKeeping, putTo } from "./remember.js";
+import { again, createKeeping, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
@@ -30,7 +30,7 @@ import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, 
 import { createBridge } from "./world_bridge.js";
 import { hearWall, stopSound } from "./sound.js";
 import { rentFacts } from "../rent_agent.js";
-import { createRentDesk } from "./rent_desk.js";
+import { createRentDesk, rentLines } from "./rent_desk.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
@@ -776,6 +776,7 @@ const update = (next) => {
 };
 // The rent check of the page (rent_desk.js).
 const rentDesk = createRentDesk({ get: () => state, update: (next) => keepTyping(next), say });
+again.rentCheck = rentLines; // it runs again when a returning visitor's press brings something new (remember.js)
 
 // The houses of an earlier visit, or of a step that Undo took back, can still be in the browser: then the start says so.
 async function offerForget() {
@@ -1448,8 +1449,10 @@ const keeping = createKeeping({
   houses: async () => !globalThis.caches || (await forget()) || !(await holds()),
   wipe(notice) {
     leaveAll();
+    rentDesk.forget();
     AssistantMount.forgetKey();
-    spent = null;
+    spent = pasted = null;
+    sent = lost = ""; // the addresses that "Try again" would send
     update({ ...createState(), next: state.next, keep: { can: state.keep.can, since: null, later: false }, notice });
   },
 });

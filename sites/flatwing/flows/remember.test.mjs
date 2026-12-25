@@ -383,7 +383,7 @@ test("the question comes once, with the first flat of his own, in the sheet and 
   await page.press("open", "marzahn");
   assert.ok(!page.shown().includes(REMEMBER), "a sample is not his");
   await page.add(KARL);
-  assert.ok(page.shown().includes(REMEMBER + " Remember Not now Kept in this browser only. No account, nothing on a server. You can forget everything at any time."), page.shown());
+  assert.ok(page.shown().includes(REMEMBER + " Remember Not now Kept in this browser only: your flats with their listing text, your wishes and the answers. No account, nothing on a server. You can forget everything at any time."), page.shown());
   assert.ok(!page.html().includes(EM_DASH));
   await page.press("panel", "work");
   assert.ok(!page.shown().includes(REMEMBER), "it gives way to a panel");

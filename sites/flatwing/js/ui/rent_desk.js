@@ -2,7 +2,7 @@
 // asks GUTHMANN after the consent card. dom.js gives it the page (get, update, say) and hands it every press "rent-...".
 // The behaviour is in ../../flows/plan_c.test.mjs.
 import { NEEDS_CONNECTION } from "../ladder.js";
-import { districtOf, rentChange } from "../rent_agent.js";
+import { districtOf, rentChange, rentReread } from "../rent_agent.js";
 import { isBuiltYear, isRentFact, RENT_TITLES } from "../rent_questions.js";
 import { askingRents } from "../rent_sources.js";
 import { read_reply } from "../reply.js";
@@ -11,6 +11,13 @@ import { onRents, replied, siteSaid } from "./store.js";
 const today = () => new Date().toISOString().slice(0, 10);
 const NO_YEAR = "That is not a year from 1850 to this year, so nothing changed.";
 const STAYS = "The owner has answered this already, so that answer stays.";
+
+/** For "Remember and continue" (remember.js, again.rentCheck): what new answers, or figures read again, did to one flat's check. */
+export function rentLines(before, after, flatId) {
+  const [was, now] = [before, after].map((state) => state.flats.find((f) => f.id === flatId));
+  const line = was && now && (rentChange(was, now) || rentReread(was, now));
+  return line ? [`${now.name}: ${line}`] : [];
+}
 
 /**
  * page: { get, update(state), say(text) }. `post` is fetch, `visit` keeps the server's district ids
@@ -57,6 +64,11 @@ export function createRentDesk(page, { post = (...args) => fetch(...args), visit
       const rents = await askingRents(districtOf(flat), { post, visit });
       if (page.get().rents?.[id] === mine) note(id, { sending: false, rents }); // not after "Start over"
       return rents;
+    },
+
+    /** "Forget everything on this device": the server's list of districts goes. The asking rents go with the page's state. */
+    forget() {
+      delete visit.districts;
     },
 
     /** A press in the panel. `field` gives the element of the year. */

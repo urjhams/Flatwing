@@ -1,7 +1,7 @@
 // The rent check for one flat of the page: what is known and from whom, the engine's result (rent.js), and every sentence
 // the page, the assistant and other sites say about it. Code writes all figures: the model of the agent rent_checker
 // repeats these sentences, and guardFigures() takes out each one of its own that holds another figure. No DOM.
-import { exceptions, outOfScope, rentCheck } from "./rent.js";
+import { exceptions, outOfScope, rentCheck, whatChanged } from "./rent.js";
 import { AGES_SOURCE, blockAges, builtOf, PLACES_SOURCE, wohnlageOf } from "./rent_sources.js";
 import { LABELS } from "./ladder.js";
 import { isBuiltYear, isRentFact } from "./rent_questions.js";
@@ -173,10 +173,8 @@ const after = ({ position, over_high: over, under_low: under }) => (position ===
     : over.to && under.to ? `the asked rent can be anywhere from ${eur(under.to)} below its bottom to ${eur(over.to)} above its top`
     : `the asked rent can be inside it or ${over.to ? `up to ${eur(over.to)} above its top` : `up to ${eur(under.to)} below its bottom`}`);
 
-/** What a new answer changed, in one line, or "" when no answer came. `was` and `flat` are the same flat, before and after. */
-export function rentChange(was, flat) {
-  if (was === flat) return "";
-  const what = answered(rentInput(was), rentInput(flat));
+/** What happened (`what`), and where the check of `flat` stands now beside that of `was`. "" when there is nothing to check. */
+function changeLine(what, was, flat) {
   if (!what) return "";
   const a = rentOf(was), b = rentOf(flat);
   if (b.kind === "out") return `${what} ${noResult(flat, b)}`;
@@ -184,6 +182,18 @@ export function rentChange(was, flat) {
   const ends = ({ check: { range } }) => span({ from: range.low.eur_month, to: range.high.eur_month });
   const same = a.kind === "ok" && ends(a) === ends(b) ? "stays" : "is now";
   return `${what} The range ${same} ${ends(b)} a month; ${after(b.check.distance)}.`;
+}
+
+/** What a new answer changed, in one line, or "" when no answer came. `was` and `flat` are the same flat, before and after. */
+export function rentChange(was, flat) {
+  return was === flat ? "" : changeLine(answered(rentInput(was), rentInput(flat)), was, flat);
+}
+
+const FROM_CITY = ["wohnlage", "part", "built"];
+/** The same after the city's figures of a flat were read again: what is another one now, such as the location class. */
+export function rentReread(was, flat) {
+  const a = rentOf(was).check, b = rentOf(flat).check;
+  return a && b ? changeLine(whatChanged(a, b).answers.filter(({ what }) => FROM_CITY.includes(what)).map(({ says }) => says).join(" "), was, flat) : "";
 }
 
 // ---- asking rents (GUTHMANN) ----
