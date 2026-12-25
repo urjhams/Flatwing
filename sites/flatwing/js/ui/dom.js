@@ -28,7 +28,7 @@ import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
-import { createBridge } from "./world_bridge.js";
+import { createBridge, pictured } from "./world_bridge.js";
 import { hearWall, stopSound } from "./sound.js";
 import { rentFacts } from "../rent_agent.js";
 import { createRentDesk, rentLines } from "./rent_desk.js";
@@ -89,8 +89,9 @@ const $ = (id) => document.getElementById(id);
 let state = createState();
 let pasted = null; // a pasted listing with its line breaks, which the one-line box would lose
 // The 3D (world_bridge.js calls mountWorld). On a phone it is told how much of the screen the sheet covers.
-const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames, mapView: () => flatMap?.mapViewOf($("sky")) ?? null, onChange: () => {
-  if (state.flats.some((f) => f.id === state.at && !f.sample)) keepTyping({ ...state }); // its sentence and its picture
+let mapNote = "", mapIn = null; // what the flat map says about the 3D, and the element it was drawn in
+const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames, mapView: () => flatMap?.mapViewOf($("sky")) ?? null, onNote: (text) => flatMap?.noteOn(mapIn, (mapNote = text)), onChange: () => {
+  if (state.at === "list" || state.flats.some((f) => f.id === state.at && !f.sample)) keepTyping({ ...state }); // its sentence and its picture
 } });
 
 // The names in the picture: the house, the pins on the map, the floor the city does not know, the rooms. The world
@@ -559,12 +560,13 @@ const drawing = (name) => `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidY
 <path fill="#8b97b3" d="M135 110h120v137H135z"/><path fill="#6d7995" d="M127 112l68-42 68 42z"/>
 <path fill="#eef1f7" d="M152 130h22v26h-22zM216 130h22v26h-22zM152 174h22v26h-22zM184 214h22v33h-22zM216 174h22v26h-22z"/><path fill="#ffb52e" d="M184 130h22v26h-22z"/></svg>`;
 let painted = "";
-/** The picture behind the sheet: of the open flat. The start has the map of the house its night city begins at, until that is there. */
+/** The picture behind the sheet: of the open flat, on All flats of the first in the list. The start has the map of the house its night city begins at, until that is there. */
 function paintSky() {
-  const sky = $("sky"), flat = state.at === null ? state.flats.find((f) => f.id === "kreuzberg") : openFlat();
+  const sky = $("sky"), flat = state.at === null ? state.flats.find((f) => f.id === "kreuzberg") : pictured(state);
   if (!sky) return;
   const picture = !flat ? "" : flatMap?.mapOf(flat, { flats: state.flats, night: state.panel === "night" }) ?? (state.at === null ? "" : drawing(flat.name));
   if (picture !== painted || !sky.innerHTML) sky.innerHTML = painted = picture; // the same map stays: the 3D begins where it looks
+  flatMap?.noteOn((mapIn = sky), mapNote);
 }
 
 // A redraw takes the pressed button with it: the keyboard goes to its successor, not to the top of the page.
@@ -685,12 +687,11 @@ function render() {
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
   const flat = state.flats.find((f) => f.id === state.at);
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
-  const city = state.at === "list" && state.flats.some(in3D); // All flats shows it with a flat marked
-  if (state.at === null) marked = null; // the world is back at its first house
-  marked = in3D(flat) ? flat.id : marked ?? (listed(state).find(in3D) ?? state.flats.find((f) => f.sample))?.id;
+  const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
+  marked = pictured(state)?.id;
   if (viewOf !== `${state.at}/${state.panel}`) {
     viewOf = `${state.at}/${state.panel}`;
-    view = city ? "city" : "house";
+    view = state.at === "list" ? "city" : "house"; // also while its 3D is still on its way
     hush(); // the panel was closed, or another screen is open
   }
   paintViews();

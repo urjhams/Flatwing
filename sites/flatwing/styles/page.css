@@ -295,3 +295,5 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 @media(prefers-reduced-motion:reduce){.asking::before,.ai-one .ns-turn-status-spinner{width:8px;height:8px;border:0;background:var(--link);margin-left:2px}}
 /* an answer that goes on below the visible part fades out at the edge of its panel (dom.js moreBelow) */
 .page.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 44px),transparent);mask-image:linear-gradient(#000 calc(100% - 44px),transparent)}
+/* the line under the flat map about the 3D (js/ui/world_bridge.js): its room is always there, so the map keeps its size */
+#sky figcaption .coming{min-height:1.3em;font-weight:600;color:var(--ink)}

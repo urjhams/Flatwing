@@ -346,7 +346,7 @@ test("no WebGL: the map stands within 2 s of the press and stays, with its line,
 });
 
 // BH-024
-test("the 3D is not there at the limit: the map stays, the line says so, and a 3D that comes later still takes over", LIMIT, async (t) => {
+test("the 3D is not there at the limit: the map stays, nobody says that it could not be drawn, and a 3D that comes later still takes over", LIMIT, async (t) => {
   const page = await visit(t);
   page.type();
   await page.until(() => page.d1.flights.length && !link.get().flats.at(-1).asking, "the house has come");
@@ -355,7 +355,8 @@ test("the 3D is not there at the limit: the map stays, the line says so, and a 3
   assert.deepEqual([page.limits.length, DRAWING], [limits, 10_000], "a redraw starts no new limit");
   assert.ok(!page.shown().includes(NO_3D.slow));
   page.limits.forEach((over) => over()); // the register's own limit is as long, and it has answered
-  assert.ok(page.shown().includes(NO_3D.slow));
+  // changed by the judge's defect 8: the 3D is still on its way, so the sentence would be untrue
+  assert.ok(!page.shown().includes(NO_3D.slow));
   assert.deepEqual([page.get("c").hidden, page.map().includes('class="own"')], [true, true]);
   page.d1.flights[0].onHouse();
   assert.equal(page.get("c").hidden, false);
