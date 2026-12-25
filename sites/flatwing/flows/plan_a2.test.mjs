@@ -318,6 +318,17 @@ test("a card for two companies names each one beside its own sentence", LIMIT, (
   assert.deepEqual(content.leaves, cards);
 });
 
+// BH-009
+test("noting a reply keeps its own dialog and never becomes a Send it card", LIMIT, async (t) => {
+  const page = await visit(t);
+  const { result, dialog, press } = await page.start("note_reply", { flat: "kreuzberg", fact: "pets", reply: "Ja" });
+  assert.equal(dialog.all("h2")[0].textContent, "Is this the owner's reply?");
+  assert.deepEqual(dialog.all("button").map((b) => b.textContent), ["Note the reply", "Don't note it"]);
+  press("Don't note it");
+  assert.equal(await within(result), null);
+  assert.deepEqual(page.calls, []);
+});
+
 // ---- the guide ----
 test("the guide asks after the visitor agrees, says a warning first and offers the question for an unknown wish", () => {
   const network = JSON.parse(readFileSync(new URL("../flatwing.network.json", import.meta.url), "utf8"));
