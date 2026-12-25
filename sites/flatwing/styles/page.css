@@ -198,3 +198,8 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 /* review 17 round 2 */
 /* the call as it is sent, under the plain words in the dialog's details */
 .assistant-review details p{font-size:14px;overflow-wrap:anywhere}
+/* review 17 round 3 */
+/* "Your flats" and "Start over" stand out of the flow, under all that a first visit shows: the headline rests at the same
+   place for a first visit and a return, and the start scrolls down to them */
+.tries{position:relative}
+.tries .yours{position:absolute;top:100%;left:0;right:0;padding:calc(env(safe-area-inset-bottom,0px) + 22px) 0}

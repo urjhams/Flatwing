@@ -20,7 +20,8 @@ const FACTS = ["genuine", "side", "pets", "heating", "floor", "viewings"];
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const NO_FLAT = "There is no such flat on the page. Read the flats with get_comparison.";
 const plain = (name) => (Object.hasOwn(PLAIN, name) ? PLAIN[name] : name);
-const NO_FACT = `This page can ask about: ${FACTS.map((fact) => plain(fact).replace("?", "")).join(", ")}.`;
+// A refusal is read by an agent only: it gives the accepted value beside each label.
+const NO_FACT = `This page can ask about: ${FACTS.map((fact) => `${plain(fact).replace("?", "")} (${fact})`).join(", ")}.`;
 // An agent that names a flat reaches it, also a sample that left the list: with its number, as when it is opened.
 const flatOf = (id) => {
   const flat = page.get().flats.find((f) => f.id === id);
@@ -176,7 +177,7 @@ async function addListing({ text }) {
 }
 
 function setDemand({ demand, weight }) {
-  if (!Object.hasOwn(DEMANDS, demand)) return no(`This page can weigh: ${Object.values(DEMANDS).map((d) => d.label).join(", ")}.`);
+  if (!Object.hasOwn(DEMANDS, demand)) return no(`This page can weigh: ${Object.entries(DEMANDS).map(([key, d]) => `${d.label} (${key})`).join(", ")}.`);
   if (weight !== 0 && weight !== 1) return no("The weight is 1 when it matters and 0 when it does not.");
   page.update(setWeight(page.get(), demand, weight));
   return comparison();
@@ -207,7 +208,7 @@ async function ask(fact, id) {
       asked: reached.map(({ domain, refs, sentence }) => ({
         company: agreed.find((card) => card.domain === domain).name, flats: flats.filter((f) => refs.includes(f.ref)).map((f) => f.name), question: sentence,
       })),
-      answers: answers.map(({ flat, value, by, label, date }) => ({ ...named(flat), value, company: by, label, date })),
+      answers: answers.map(({ flat, value, source, by, label, date }) => ({ ...named(flat), value, ...(source === "site" && { company: by }), label, date })),
       not_theirs: companies.map(({ flat, name, date }) => ({ ...named(flat), company: name, date })),
       notes,
       ...written(messages.filter((one) => !companies.some((c) => c.flat === one))),

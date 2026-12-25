@@ -226,15 +226,17 @@ test("no agent result holds an internal name", LIMIT, async (t) => {
   ];
   for (const [name, args] of calls) {
     const out = await run(name, args);
-    assert.deepEqual(internalNames(out), [], `${name} ${JSON.stringify(args)}: ${JSON.stringify(out)}`);
+    // Review 17 round 3: a refusal gives the value an action accepts beside its label, and one value is "genuine".
+    const read = out.ok ? out : { ...out, reason: out.reason?.replace("really on offer (genuine)", "really on offer") };
+    assert.deepEqual(internalNames(read), [], `${name} ${JSON.stringify(args)}: ${JSON.stringify(out)}`);
   }
 });
 
 test("a refusal lists what the page can do in plain words", LIMIT, async (t) => {
   const run = await actions(t, createState());
-  assert.equal((await run("ask_all", { fact: "nothing" })).reason, "This page can ask about: really on offer, bedroom side, pets, heating, floor, viewing times.");
+  assert.equal((await run("ask_all", { fact: "nothing" })).reason, "This page can ask about: really on offer (genuine), bedroom side (side), pets (pets), heating (heating), floor (floor), viewing times (viewings).");
   const { reason } = await run("set_demand", { demand: "nothing", weight: 1 });
-  assert.equal(reason, `This page can weigh: ${Object.values(DEMANDS).map((d) => d.label).join(", ")}.`);
+  assert.equal(reason, `This page can weigh: ${Object.entries(DEMANDS).map(([key, d]) => `${d.label} (${key})`).join(", ")}.`);
 });
 
 test("the Technical details of the dialog give what is asked in plain words", LIMIT, async () => {

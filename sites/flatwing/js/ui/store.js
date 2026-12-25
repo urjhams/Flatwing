@@ -5,6 +5,7 @@ import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
 import { sunOf } from "../sun.js";
+import { read_reply } from "../reply.js";
 import { BERLIN_ONLY, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { normalise, split, suggest } from "../streets.js";
@@ -255,7 +256,21 @@ const asks = (line) => line.includes("?") || ASKS.test(line) || COMMANDS.test(li
 // address: the page's own checks read it, so that its warning shows. A question about such a demand is not.
 const AMOUNT_SAID = /\d\s?(?:€|EUR(?![\p{L}])|Euro(?![\p{L}]))|(?:€|EUR)\s?\d/iu;
 const DEMANDED = ["money_before_viewing", "id_before_viewing"];
-const demand = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line) && checkListing({ text: line }).signs.some((s) => DEMANDED.includes(s.check));
+const stated = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line);
+const demand = (line) => stated(line) && checkListing({ text: line }).signs.some((s) => DEMANDED.includes(s.check));
+// With a flat open such a line is what its owner wrote, also where the words leave it open and the page asks about it.
+const told = (line) => {
+  if (!stated(line)) return false;
+  const { signs, ask } = checkListing({ text: line });
+  return [...signs, ...ask].some((s) => DEMANDED.includes(s.check));
+};
+
+/** The line is kept at the open flat as a reply the visitor noted, shown where it is marked, and Undo takes it back. */
+function noted(state, flat, line) {
+  const date = new Date().toISOString().slice(0, 10);
+  const next = replied(state, flat.id, undefined, read_reply(line, { flat: flat.id, date, company: flat.company }), date);
+  return { ...next, panel: "offer", notice: `I took this as what the owner of ${flat.name} wrote.` };
+}
 
 /** `addressed`: the line has an address and a rent or a size. Then it is a listing unless it asks or commands. */
 function isSentence(typed, { addressed, listed }, streets) {
@@ -263,6 +278,18 @@ function isSentence(typed, { addressed, listed }, streets) {
   const line = typed.replace(UNIT_NUMBER, " ");
   if (addressed) return asks(line);
   return ASKS.test(line) || SPEAKS.test(line) || (!listed && (TALKS.test(line) || spokenBefore(line, streets)));
+}
+
+// Two house numbers joined by a word, at the end of the address: "Turmstraße 21 and 23". It is a range, read before the
+// sentence test, so that "and" does not make a sentence of it. The first number counts.
+const TWO_HOUSES = /^([^\n\d,]*?\p{L}\.?\s*)(\d{1,4}(?:\s?[a-z](?!\p{L}))?)(\s+(?:and|und)\s+(\d{1,4}(?:\s?[a-z](?!\p{L}))?))(?=\s*(?:,|\.?$)|\s+1\d{4}(?!\d))/iu;
+function twoHouses(typed, streets) {
+  const found = TWO_HOUSES.exec(typed);
+  if (!found) return undefined;
+  const [all, name, first, more, second] = found;
+  const apart = parseInt(second) - parseInt(first);
+  if (apart < 0 || apart > 100 || !(STREET_WORD.test(name.trim()) || held(streets, name.trim()))) return undefined;
+  return { line: name + first + typed.slice(all.length), range: { typed: first + more, first } };
 }
 
 // The form that adds a flat (D-016, views/add.js). state.adding: the field that was last sent, "street" or "text".
@@ -279,16 +306,22 @@ export const closeAdd = (state) => show(state.adding ? dropWaiting(state) : stat
 export function addText(state, text, { attach, join, streets } = {}) {
   const long = text.length > LIMIT;
   const kept = long ? cut(text) : text;
-  const typed = kept.trim();
+  const two = twoHouses(kept.trim(), streets);
+  const typed = two?.line ?? kept.trim();
   const bareLink = /^(www\.|[\w-]+(\.[\w-]+)+\/)\S*$/i.test(typed);
   // A short typed line may come in another order or with more in it than the reader of listings takes.
   const form = !bareLink && typed.length <= 120 && !typed.includes("\n") && !ASKS.test(typed) ? typedForm(typed) : { line: typed };
   const district = form.district;
-  const tidied = form.line !== typed && readInput(form.line).place.address ? form : { line: typed };
+  const read = form.line !== typed && readInput(form.line).place.address ? form : { line: typed };
+  const tidied = two ? { ...read, range: two.range } : read;
   const { kind, place, flat: says } = readInput(bareLink ? `https://${typed}` : tidied.line);
 
-  const demanded = kind === "text" && !bareLink && !place.address && !place.coords && demand(typed);
-  const listed = demanded || ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
+  const loose = kind === "text" && !bareLink && !place.address && !place.coords;
+  const figures = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
+  const about = !join && state.flats.find((f) => f.id === attach);
+  if (about && loose && !figures && told(typed)) return noted(state, about, typed);
+  const demanded = loose && demand(typed);
+  const listed = demanded || figures;
   // A sentence, also one with an address in it, is never looked up, so none reaches the city's register. A listing on
   // one line needs more than one amount and a room count to be taken from a sentence; the form's text field says what it is.
   const amounts = ["rent", "price", "warm", "size", "service", "heat"].filter((key) => says[key] !== undefined).length;
@@ -420,7 +453,7 @@ const ASKS = /^(?:can|may|is|are|does|do|will|would|could|should|how|what|when|w
  */
 export function routeOf(state, text, streets) {
   const line = text.trim();
-  const read = addText(state, text, { streets });
+  const read = addText(state, text, { attach: state.at, streets });
   // Without the index nobody can tell yet which street a misspelled address means: the page looks, and fetches it.
   if (read.notice !== NOTHING || (read.missed && (!streets || didYouMean(read, streets).meant))) return "look";
   if (!line.includes("\n") && meant(line)) return "page";
