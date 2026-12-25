@@ -25,8 +25,8 @@ function answer(reply) {
   const sources = [...new Map(reply.sources.map((s) => [`${s.title} ${s.url}`, s])).values()];
   const body = reply.applies === false ? `<p>${esc(reply.why_not)}</p>`
     : `<p><b>Deadline:</b> ${esc(reply.deadline.text)}</p><p><b>Documents to bring</b></p><ul>${reply.documents.map(({ en, de }) => `<li>${esc(de ? `${en} (${de})` : en)}</li>`).join("")}</ul>`;
-  // Only a web address becomes a link: the reply is another site's data.
-  const links = sources.map(({ title, url }) => `<li>${/^https?:\/\//i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : esc(title)}</li>`).join("");
+  // Only a web address becomes a link, and its host stands beside the title: both are another site's data.
+  const links = sources.map(({ title, url }) => `<li>${/^https?:\/\//i.test(url) && URL.canParse(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}: ${esc(new URL(url).host)}</a>` : esc(title)}</li>`).join("");
   return `<p class="src">Answer from the ${GUIDE}, a site by another team.</p>${body}<p><b>Sources</b></p><ul>${links}</ul>${typeof reply.checked === "string" ? `<p class="src">The guide says it checked these sources on ${esc(reply.checked)}.</p>` : ""}`;
 }
 

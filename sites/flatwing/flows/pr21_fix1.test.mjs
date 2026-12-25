@@ -8,6 +8,7 @@ import { registerActions } from "../agents/site-actions.js";
 import { directory } from "../js/directory.js";
 import { climb, NOT_LISTED } from "../js/ladder.js";
 import { AssistantMount } from "../js/ui/assistant.js";
+import { registerPanel } from "../js/ui/views/after.js";
 import { ranking } from "../js/ui/store.js";
 import { DIRECTORY } from "./peer_stand_in.mjs";
 import { takeAllPlans } from "./plans_taken.mjs";
@@ -206,4 +207,13 @@ test("climb() says unlisted only when no listed owner matches", async () => {
   assert.equal((await look(`Anbieter: Ahornhof GmbH`)).unlisted, true);
   assert.equal((await look(PORTAL)).unlisted, true);
   assert.equal((await look("Schöne Wohnung")).unlisted, undefined);
+});
+
+// ---- 2. a source shows where it leads, and a card says only what is true ----
+// BH-021
+test("the guide panel shows the host beside each source's title, whatever title that site chose", () => {
+  const sources = [{ title: "Federal law (official)", url: "https://elsewhere.example/anmeldung" }, { title: "Broken", url: "https://" }, { title: "No link", url: "javascript:alert(1)" }];
+  const html = registerPanel({ after: { group: "eu", activity: "student", reply: { applies: false, why_not: "Sample reason.", sources } } });
+  assert.ok(html.includes('<a href="https://elsewhere.example/anmeldung" target="_blank" rel="noopener noreferrer">Federal law (official): elsewhere.example</a>'), html);
+  assert.ok(html.includes("<li>Broken</li>") && html.includes("<li>No link</li>"), html);
 });
