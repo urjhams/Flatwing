@@ -120,9 +120,10 @@ test("in the running page the sun is being worked out until the ring is there, t
   await until(() => !page.flat().asking, "the ring arrived");
   await soon();
   const right = sunHours({ ...page.flat().city.house.value.ground, around: [...page.flat().city.house.value.ground.around, { outline: TOWER, floors: 70 }] }).street;
-  assert.equal(tile(page.html(), "sun"), `${right} h street side`);
+  // changed by the check of 2026-12-25 (D-021): a single figure while the floor is not known says that it is the same on every floor
+  assert.equal(tile(page.html(), "sun"), `${right} h on every floor street side`);
   const shown = new Set(page.drawn.filter((html) => html.includes('data-id="sun"')).map((html) => tile(html, "sun")).filter((text) => /\d h/.test(text)));
-  assert.deepEqual([...shown], [`${right} h street side`], "no other figure was ever on the page");
+  assert.deepEqual([...shown], [`${right} h on every floor street side`], "no other figure was ever on the page");
 });
 
 // BH-003, BH-024
@@ -212,7 +213,8 @@ test("an agent that compares flats gets the sun of an added address with its sou
   const { ranking: rows, sources } = await actions.get("get_comparison").execute();
   const { street, yard } = sunOf({ city: SUNNY }).value;
   // D-014: no sample is listed beside it, so the sun's source stands once, under its name.
-  assert.equal(rows.find((r) => r.id === "added-1").figures.sun, `${yard} to ${street} h`);
+  // changed by the check of 2026-12-25 (D-021): the range by side, and that the floor is not known, instead of the middle floor
+  assert.equal(rows.find((r) => r.id === "added-1").figures.sun, `street side ${street} h, yard side ${yard} h on 21 March, from the lowest to the highest floor: the floor is not known`);
   assert.match(sources.sun, /^Our own calculation from the register's outlines/);
 });
 

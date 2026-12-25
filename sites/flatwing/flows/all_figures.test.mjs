@@ -56,10 +56,11 @@ test("without a figure near the house the panel says why, and the headline does 
 
 test("the sun of an added address is worked out from the register's house, and waits for it", () => {
   const state = flatWith({ house: HOUSE });
-  assert.match(tile(state, "sun"), /^1[12](\.\d)? h street side$/);
+  // changed by the check of 2026-12-25 (D-021): a single figure while the floor is not known says that it is the same on every floor
+  assert.match(tile(state, "sun"), /^1[12](\.\d)? h on every floor street side$/);
   const text = panel(state, "sun");
   // changed by the plan of 2026-12-25, parts N and S (D-021): three dates, and the walls in two columns
-  assert.match(text, /Street wall Yard wall 21 March 1[12](\.\d)? h 0(\.\d)? h/);
+  assert.match(text, /Street wall Yard wall 21 March 1[12](\.\d)? h on every floor 0(\.\d)? h on every floor/);
   assert.match(text, /Our own calculation from the register's outlines and floors, clear sky, 21 March, 21 June and 21 December, 2026-12-24/);
   assert.equal(tile(flatWith({}, true), "sun"), "looking it up street side");
 });

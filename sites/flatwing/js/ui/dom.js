@@ -252,7 +252,10 @@ function drawNames(labels) {
   const trip = state.panel === "work";
   const boards = (l) => trip && Boolean(l.small?.endsWith(" on foot"));
   const rank = (l) => (l.id === "house" ? 0 : boards(l) ? 1 : l.edge ? 2 : 3);
-  const house3d = [], inOrder = [...shown].sort((a, b) => rank(a) - rank(b));
+  // At night the louder of the two walls goes before all: the house's name moves up from it, and the other wall's gives way.
+  const loud = (l) => (state.panel === "night" ? Number(/(\d+) dB$/.exec(l.small)?.[1] ?? 0) : 0);
+  const loudest = Math.max(1, ...shown.map(loud));
+  const house3d = [], inOrder = [...shown].sort((a, b) => (loud(b) === loudest) - (loud(a) === loudest) || rank(a) - rank(b));
   const heads = numbered ? shown.filter((l) => l.kind === "roof" && l.top >= 0) : [];
   const headOf = ({ left, top }) => [left - 14, top, left + 14, top + 28];
   const rings = shown.flatMap((l) => (l.ring ? [l.ring] : [])); // the ring where one boards counts as taken, like a pin head
@@ -277,7 +280,8 @@ function drawNames(labels) {
     }
     const place = placeOf(own ? { ...label, first: true } : label, taken, tag, where);
     if (!place) continue;
-    boxes.push(taken.at(-1)); // the room this name takes
+    const [l, t, r, b] = taken.at(-1); // the room this name takes; over the louder wall's there is room for the arrow of the house's
+    boxes.push(label !== inOrder[0] || own || !loud(label) ? taken.at(-1) : [l, t - 8, r, b]);
     if (boards(label)) house3d.push(taken.at(-1)); // the goal gives way to it, as to the house
     // The house's name, and the roof under its arrow.
     if (own) house3d.push(taken.at(-1), [label.left - 20, label.top, label.left + 20, label.top + 40]);
@@ -793,15 +797,22 @@ function askTheCity() {
 }
 
 // What is worth a look at night (night_hints.js), asked once for a flat, when its night panel is open and its house is read.
-const hinted = new Set();
+// What could not be read is asked for again when the panel opens the next time.
+const hinted = new Set(), unread = new Set();
 async function askHints() {
   const flat = openFlat();
+  for (const id of unread) {
+    if (state.panel === "night" && flat?.id === id) continue; // still open: no second try by itself
+    unread.delete(id);
+    hinted.delete(id);
+  }
   if (state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
   hinted.add(flat.id);
   const { at, label } = flat.address;
-  const { hints } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch(() => ({ hints: [] }));
+  const { hints, reason } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch((error) => ({ hints: [], reason: error.message }));
+  if (reason) unread.add(flat.id);
   const now = state.flats.find((f) => f.id === flat.id);
-  if (now && hints.length) keepTyping(learned(state, flat.id, { hints }, now.asking));
+  if (now && (hints.length || reason || now.city?.hintsUnread)) keepTyping(learned(state, flat.id, { hints, hintsUnread: Boolean(reason) }, now.asking));
 }
 
 // What the box held when the flat that is waited for was sent.
@@ -1448,6 +1459,8 @@ function clicked(event) {
     answers.clear();
     offer(null);
     lastAsked = "";
+    through = "outside"; // where the next visitor listens from
+    hush();
     update(startOver(state));
   }
   else if (action === "street") update(turnPlan(state, state.at, id));

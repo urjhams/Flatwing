@@ -36,6 +36,38 @@ const clean = (text) =>
     .join(" ")
     .trim();
 
+// What the assistant may not write in its own words: money, papers and promises. A text it read (a listing, a reply, a
+// company's answer) can steer those words, and the visitor may not read German. Lower case, ae oe ue ss.
+const PARTS = /zahl|ueberw(?:eis|ies)|kaution|vorkasse|gebuehr|provision|iban|kont(?:o|en)|paypal|western ?union|geld|ausweis|schufa|gehaltsnachweis|unter(?:schr|zeichn)|vertr(?:ag|aeg)|zusag|verbindlich|garant|reisepa(?:ss|ess)/;
+const WHOLE = new RegExp(String.raw`\b(?:${[
+  "miete im voraus", "pass(?:es|kopie|foto|nummer)?", "paesse", "(?:ich|wir) (?:nehmen?|mieten?)", "(?:nehmen?|mieten?) (?:ich|wir)",
+  "pay\\w*", "paid", "transfer\\w*", "deposit\\w*", "fees?", "commission\\w*", "bank\\w*", "accounts?", "money", "cash", "id[ -]?cards?", "ids?", "passports?", "payslips?",
+  "sign(?:s|ed|ing|atures?)?", "contract\\w*", "commit\\w*", "guarant\\w*", "promis\\w*", "(?:i|we)(?: will|'ll) (?:take|rent)", "(?:i|we) accept",
+  "euros?", "eur", "dollars?", "usd", "pounds?", "gbp", "chf", "franken",
+].join("|")})\b`);
+const CURRENCY = /\p{Sc}/u;
+// "24.12.2026" and "18:30" hold figures and are no phone number.
+const DATE = /\b\d{1,2}\.\s?\d{1,2}\.(?:\s?20\d\d)?|\b\d{1,2}[:.]\d\d(?= ?uhr)/g;
+const PHONE = /\+\s?\d|(?:\d[\s()/.-]*){6}/;
+// A sentence that ends before the text does. "3. OG", "z. B." and "inkl. Heizung" do not end one.
+const NEXT_SENTENCE = /[!?…]\s*[\p{L}\p{N}]|(?<!\d|(?<!\p{L})\p{L}|(?<!\p{L})(?:ca|nr|str|inkl|exkl|incl|zzgl|bzw|ggf|evtl|usw|etc))\.\s+[\p{L}\p{N}]|\S\s*\n\s*\S/u;
+
+function refused(text) {
+  const all = String(text ?? "").normalize("NFKC").replace(/\p{Cf}/gu, "").trim();
+  const low = all.toLowerCase().replace(/[‘’]/g, "'").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ");
+  // "K a u t i o n" and "Kau-tion" are read as one word too.
+  const joined = low.replace(/(?<!\p{L})\p{L}(?:[\s._*-]+\p{L}(?!\p{L})){3,}/gu, (run) => run.replace(/[^\p{L}]/gu, "")).replace(/(?<=\p{L})[._*'|/-]+(?=\p{L})/gu, "");
+  if (CURRENCY.test(all) || [low, joined].some((words) => PARTS.test(words) || WHOLE.test(words))) return "it is about money, papers or a promise.";
+  if (/@/.test(all) || PHONE.test(low.replace(DATE, " ")) || all.split(/\s+/).some((word) => ADDRESS.test(word) && !WORD.test(word))) return "it holds a link, an e-mail address or a phone number.";
+  // A letter of another alphabet, or a figure inside a word, can hide one of the words above.
+  if (/(?!\p{Script=Latin})\p{L}|\p{L}\d+\p{L}/u.test(all)) return "it is not written in plain letters.";
+  if (all.length > 200) return "it is longer than 200 characters.";
+  return NEXT_SENTENCE.test(all.toLowerCase()) ? "it has more than one sentence." : null;
+}
+
+/** Why the page does not write this question of the assistant, as the end of a sentence, or null. Its German and its meaning are held to the same. */
+export const refusalOf = (question, meaning) => refused(question) ?? refused(meaning);
+
 /** `meaning`: the English meaning of words that the assistant wrote. */
 export function write_message(flat, question, meaning) {
   const ref = clean(flat?.ref);

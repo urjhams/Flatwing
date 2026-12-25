@@ -192,22 +192,25 @@ test("a flat that is ruled out stays below an unknown one, and unknown flats kee
 
 const side = (yard, street) => ({ id: "side", owner: "owner", options: [{ id: "yard", says: "yard", sets: yard }, { id: "street", says: "street", sets: street }] });
 // D-018
-test("a bedroom question counts as a night figure only when each of its answers gives one", () => {
+// Changed by the review of pull request 20: one side with a figure is enough. A street that is calculated always sets one, and
+// the yard may have no point of the city.
+test("a bedroom question counts as a night figure when the street gives one", () => {
   const loud = flat("loud", { night_db: 60 });
   assert.deepEqual(order([flat("sun", {}, [side({ sun_h: 1 }, { sun_h: 7 })]), loud], { quiet: 1 }), ["loud", "sun"]);
-  assert.deepEqual(order([flat("half", {}, [side({}, { night_db: 50 })]), loud], { quiet: 1 }), ["loud", "half"]);
+  assert.deepEqual(order([flat("half", {}, [side({}, { night_db: 50 })]), loud], { quiet: 1 }), ["half", "loud"]);
   assert.deepEqual(order([flat("both", {}, [side({ night_db: 40 }, { night_db: 58 })]), loud], { quiet: 1 }), ["both", "loud"]);
 });
 
 // D-018
-test("no question is asked about an unknown flat that no answer can lift, and one that an answer can lift is asked", () => {
+test("no question is asked about an unknown flat that no answer can lift, and one whose place an answer can change is asked", () => {
   const loud = flat("loud", { night_db: 60, commute_min: 40 }), wants = { quiet: 1, commute: 3, sun: 1 };
   const never = flat("never", { commute_min: 10 }, [side({ sun_h: 1 }, { sun_h: 7 })]);
   assert.deepEqual(questions([loud, never], wants), []);
   assert.equal(verdict([loud, never], wants).flat, "loud");
   const may = flat("may", { commute_min: 10 }, [side({}, { night_db: 50 })]);
   const [asked] = questions([loud, may], wants);
-  assert.deepEqual([asked.flat, asked.changes.map((c) => c.first)], ["may", ["may"]]);
+  // Changed by the review of pull request 20: with a calculated street it is compared, and the yard's missing figure takes it back
+  assert.deepEqual([asked.flat, asked.changes.map((c) => c.first)], ["may", ["loud"]]);
   assert.equal(order(settle([loud, may], "may", { side: "street" }), wants)[0], "may");
 });
 

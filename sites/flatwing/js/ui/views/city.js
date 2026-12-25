@@ -193,8 +193,11 @@ function night(flat, figure, value) {
   const about = known.length ? `<b>${names.street}.</b> ` : "";
   const why = isKnown(sides, "street") ? "" : line(about + whyUnknown(sides, figure.mapped)) + line("Ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00.");
   return (value.next ? nextDoor(value.next) : "") + walls(flat, sides, names) + why + line(`Traffic only, the average from 22:00 to 6:00.${known.length ? " Calculated by the city." : ""}`) + line(src(figure)) + wallChoice(flat, names)
-    + (known.length ? `<div class="room">${known.map((side) => roomLine(names[side], sides[side].db)).join("")}${ESTIMATE}</div>${HEAR}` : "") + hintRows(flat.city?.hints);
+    + (known.length ? `<div class="room">${known.map((side) => roomLine(names[side], sides[side].db)).join("")}${ESTIMATE}</div>${HEAR}` : "") + hintRows(flat.city?.hints) + unreadHints(flat.city);
 }
+
+/** What could not be read of them: the page asks again when the panel opens the next time. */
+const unreadHints = ({ hints, hintsUnread } = {}) => (hintsUnread ? `<p class="src">${hints?.length ? "Some of the night hints" : "The night hints"} could not be read just now.</p>` : "");
 
 const nextDoor = (metres) => line(`The city calculated no night noise for the walls of the house at this address. These are the walls of the house next door, ${metres} m from the address.`);
 
@@ -202,6 +205,8 @@ const nextDoor = (metres) => line(`The city calculated no night noise for the wa
 const hours = (range) => (!range ? "" : range.low === range.high ? `${range.low} h` : `${range.low} to ${range.high} h`);
 /** The sun of a side on 21 March. A sample has one figure for it, from flats.js. */
 const marchOf = (v, side) => (v.dates ? hours(v.dates.march[side]) : v[side] == null ? "" : `${v[side]} h`);
+/** The floor is not known, and a side has the same hours on all of them. */
+const sameEverywhere = (v, key, side) => Boolean(v?.dates && v.floor === null && v.dates[key][side] && v.dates[key][side].low === v.dates[key][side].high);
 const DAYS = [["march", "21 March"], ["june", "21 June"], ["december", "21 December"]];
 const floorName = (n) => (n === 0 ? "the ground floor" : `floor ${n} (${n}. OG)`);
 
@@ -217,7 +222,9 @@ function sunPanel(flat, figure) {
   const v = figure.value;
   const names = wallNames(flat), own = ownSide(flat), floor = floorOf(flat);
   const head = ["street", "yard"].map((side) => `<th scope="col"${own === side ? ' class="on"' : ""}>${names[side]}${own === side ? `<small>${yours(flat)}</small>` : ""}</th>`).join("");
-  const cell = (key, side) => `<td>${(v.dates ? hours(v.dates[key][side]) : marchOf(v, side)) || "no free wall"}</td>`;
+  // One figure for all floors is no figure of the flat's own floor: it says so (D-021).
+  const every = (key, side) => (sameEverywhere(v, key, side) ? " <small>on every floor</small>" : "");
+  const cell = (key, side) => `<td>${(v.dates ? hours(v.dates[key][side]) : marchOf(v, side)) || "no free wall"}${every(key, side)}</td>`;
   const rows = DAYS.filter(([key]) => v.dates || key === "march").map(([key, day]) => `<tr><th scope="row">${day}</th>${cell(key, "street")}${cell(key, "yard")}</tr>`).join("");
   const about = flat.sample ? "For the middle floor. June and December are not worked out for the samples."
     : v.floor !== null ? `For ${floorName(v.floor)}. A range means that the walls of one side differ.`
@@ -306,7 +313,7 @@ function nightTile(value, city, flat) {
 const TILES = [
   ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !isKnown(sidesOf(city.noise.value, flat.sample), "street") ? "street side" : city.noise.value.next ? "dB next door" : "dB at night"),
     (city, flat) => (city.noise?.value == null ? missing(city.noise) : night(flat, city.noise, city.noise.value))],
-  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street"), (city, flat) => (flat.fix?.wall ? "your wall" : `${ownSide(flat) ?? "street"} side`),
+  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street") + (sameEverywhere(v, "march", ownSide(flat) ?? "street") ? " on every floor" : ""), (city, flat) => (flat.fix?.wall ? "your wall" : `${ownSide(flat) ?? "street"} side`),
     (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : city.sun?.value == null ? missing(city.sun) : sunPanel(flat, city.sun))],
   ["rooms"], // the plan step, not a figure of the city (plan.js)
   ["work", "To Alex", "commute", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),

@@ -66,8 +66,12 @@ const line = (tag, className, text) => Object.assign(document.createElement(tag)
  *
  * :param quoted: The answer above holds the German text already, so it is not written a second time.
  */
-function messageBlock({ name, german, meaning, written }, quoted) {
+function messageBlock({ name, german, meaning, written, refused, fixed }, quoted) {
   const block = line("div", "ai-message", ""), done = line("p", "src", "");
+  if (refused) {
+    block.append(line("span", "lab", `Message for ${name}`), line("p", "", `The assistant wanted to ask something in its own words. This page did not write it: ${refused}`), line("p", "src", "Use one of the fixed questions instead."), fixedButtons(block, name, fixed));
+    return block;
+  }
   const copy = line("button", "big q", "Copy the message");
   copy.type = "button";
   copy.addEventListener("click", async () => {
@@ -81,8 +85,27 @@ function messageBlock({ name, german, meaning, written }, quoted) {
   // Words the assistant wrote can be steered by what it read: they are always shown, under a label that says whose they are.
   const text = quoted && !written ? [] : [Object.assign(line("p", "sent out", german), { lang: "de" })];
   if (written) text.unshift(line("p", "src", "Written by the assistant. Read it before you send it."));
-  block.append(line("span", "lab", `Message for ${name}`), ...text, line("p", "src", meaning), copy, done);
+  const means = written ? [line("p", "src means", "What the assistant says this means. Not a checked translation.")] : [];
+  block.append(line("span", "lab", `Message for ${name}`), ...text, ...means, line("p", "src", meaning), copy, done);
+  if (fixed) block.append(line("p", "src", "If you do not read German, use one of the fixed questions instead."), fixedButtons(block, name, fixed));
   return block;
+}
+
+/** The questions the page offers (views/all.js), whose meanings are checked. The one that is pressed takes the place of the block. */
+function fixedButtons(block, name, fixed) {
+  const row = line("div", "fixed", "");
+  for (const [fact, label] of FIXED) {
+    const button = line("button", "pill", label);
+    button.type = "button";
+    button.addEventListener("click", () => {
+      const chosen = messageBlock({ name, ...fixed[fact] });
+      block.replaceWith(chosen);
+      [...chosen.children].find((part) => part.className === "big q")?.focus({ preventScroll: true });
+      chosen.scrollIntoView?.({ block: "nearest" }); // the panel got shorter: the new message is read from its top
+    });
+    row.append(button);
+  }
+  return row;
 }
 
 /**
@@ -176,7 +199,7 @@ export class Answers {
     host.textContent = "One moment...";
     this.running = { at, question, free: !AssistantMount.keyed, host, open: true, messages: [], heard: [] };
     this.now = null;
-    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), heard: (answer) => void this.running?.heard.push(answer) });
+    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), refused: new Set(), heard: (answer) => void this.running?.heard.push(answer) });
     this.asked.push(this.running);
     if (this.old) this.old.open = false; // the new answer first
     this.panel?.classList?.add?.("new"); // it rises once, not at each redraw
@@ -184,7 +207,7 @@ export class Answers {
     return this.running;
   }
 
-  /** The page's actions wrote these messages to owners ({ name, german, meaning }): they stand under the answer that runs. */
+  /** The page's actions wrote these messages to owners ({ name, german, meaning }), or refused one ({ name, refused, fixed }): they stand under the answer that runs. */
   write(messages) {
     const mine = this.running?.messages;
     if (mine) mine.push(...messages.filter((one) => !mine.some((other) => other.german === one.german && other.name === one.name)));
@@ -315,7 +338,7 @@ export class Answers {
       one.host.textContent = "No answer came back. Ask again, or put it in other words.";
     }
     const said = oneLine(one.host.textContent);
-    one.host.append(...(one.heard ?? []).map(heardBlock), ...one.messages.map((message) => messageBlock(message, said.includes(oneLine(message.german)))));
+    one.host.append(...(one.heard ?? []).map(heardBlock), ...one.messages.map((message) => messageBlock(message, Boolean(message.german) && said.includes(oneLine(message.german)))));
     if (this.forgetting) this.forget();
   }
 
