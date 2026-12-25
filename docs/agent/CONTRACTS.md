@@ -93,3 +93,20 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 | An honest test listing turns red | A bug of the highest kind. No release with it |
 | A partner site or the Ankommen guide does not answer within 10 seconds | A plain sentence that names who did not answer, nothing changes, the message is offered |
 | The World lane is not done at checkpoint 1 | The prototype's 3D stands in |
+
+## Rent check
+
+- Owner lane: core (`sites/flatwing/js/rent.js`, `sites/flatwing/js/rent_sources.js`, `sites/flatwing/data/baked/mietspiegel2026.json`)
+- Consumers: page, the agent `rent_checker` (later)
+- Shape of the input, every key optional: `{ cold_rent, area, wohnlage: "einfach"|"mittel"|"gut", part: "West"|"Ost", built, building: "one_or_two_flats"|"terraced", price_fixed, wc_outside, central_heating, bath, furnished, exceptions: [id] }`. `built` is a year, or `{ from, to }` for a span that somebody named, or a list of spans when only the mix of the street block is known. null in `from` or `to` is an open end. A list always leaves `built` missing
+- Shape of a rent figure: `{ eur_month, eur_m2, rows, pages, source, date, link }`. `eur_month` is in whole euros for this flat's size, `eur_m2` has two decimals, `pages` are printed pages of the brochure
+- Shape of `rentCheck(input, table)`: `{ ok: true, settled, rows, asked: { eur_month, eur_m2, area }, range, distance, ten_percent, deduction, unknown: [{ what, reason }], missing: [{ what, who, why }], notes, help, input }`. `range` is `{ low, middle: { from, to }, high }` in rent figures, over all rows that could apply. `distance` is `{ position: "above"|"inside"|"below"|"depends", over_high, under_low, over_middle, says }`, each distance `{ from, to }` in euros a month, the best and the worst case. A negative `over_middle` is below the middle. `ten_percent` is `{ low, middle: { from, to }, high, over, over_middle, exceptions: [id], rule }`: 1.1 times the range, and how far the asked rent is above it. `asked`, `distance` and the two `over` are null without a cold rent
+- A check that cannot be done: `{ ok: false, reason, out_of_scope: [{ id, says, page }], missing, help, input }`
+- Shape of `whatChanged(before, after)`, two results of `rentCheck`: `{ answers: [{ what, before, after, says }], rows, range, over_high, over_ten_percent, narrowed, settled, still_missing }`. `rows`, `range` (`{ low, high }`), `over_high` and `over_ten_percent` are each `{ before, after }`, null on the side of a check that could not be done
+- Also in `rent.js`: `rowsFor(input, table)`, `missing(input)`, `outOfScope(input)`, `exceptions()`, `classesFor(built, part)`. `loadTable(get)` in `rent_sources.js` gives the table
+- Shape of `wohnlageOf(address, { get })`: a city figure with `value: { wohnlage, part }`. `address` is one that `findAddress` gave
+- Shape of `builtOf(address, { get })`: a city figure with `value: { houses, counts: [{ from, to, houses }], built, classes: [{ from, to, part }], predominant: { from, to, houses }, limit }`. `built` goes into `rentCheck` as it is. `limit` is shown next to it
+- Shape of `askingRents(district, { post, visit })`: `{ existing, new_building, year, year_complete, data_as_of, source: "GUTHMANN®", link }`, `existing` and `new_building` each `{ eur_m2, offers }` or null, or `{ reason }`. `post` is `fetch`. `visit` is an object that keeps the server's district ids for the open tab; without it the module's own is used
+- Invariants: code does all arithmetic, the same input gives the same output, and nothing here is a verdict. `askingRents` is called only after the visitor agreed on the consent card. It sends the district's id and nothing else about the flat, never throws and never tries again on its own. GUTHMANN is a public source, not a partner: its answers are not baked, not stored and not logged, and only the named numbers and dates are read. An asking rent is not the comparative rent and never enters `rentCheck`
+- Fixture or mock: `sites/flatwing/tests/fixtures/rent/`. `asking_rents_invented.json` is invented
+- Change log: 2026-12-25, new: the engine of the rent check, without a page and without an agent

@@ -1,0 +1,80 @@
+{
+ "about": "INVENTED. Every id, rent and count in this file is made up. Only the shape is that of the answers of the GUTHMANN MCP server; none of its data is in this repository.",
+ "districts": [
+  {
+   "ortsteil_id": "9901",
+   "ortsteil_name": "Mitte"
+  },
+  {
+   "ortsteil_id": "9902",
+   "ortsteil_name": "Kreuzberg"
+  }
+ ],
+ "market": {
+  "success": true,
+  "data": [
+   {
+    "bezirk_id": "99",
+    "bezirk_name": "Invented",
+    "ortsteil_id": "9902",
+    "ortsteil_name": "Kreuzberg",
+    "datum": "2026-01-01",
+    "periode": "2026",
+    "baualtertyp": "Bestand",
+    "mietangebotspreis_m2": 11,
+    "anzahl_mietangebote": 701
+   },
+   {
+    "bezirk_id": "99",
+    "bezirk_name": "Invented",
+    "ortsteil_id": "9902",
+    "ortsteil_name": "Kreuzberg",
+    "datum": "2026-01-01",
+    "periode": "2026",
+    "baualtertyp": "Neubau",
+    "mietangebotspreis_m2": 33,
+    "anzahl_mietangebote": 41
+   },
+   {
+    "bezirk_id": "99",
+    "bezirk_name": "Invented",
+    "ortsteil_id": "9902",
+    "ortsteil_name": "Kreuzberg",
+    "datum": "2025-01-01",
+    "periode": "2025",
+    "baualtertyp": "Bestand",
+    "mietangebotspreis_m2": 12,
+    "anzahl_mietangebote": 702
+   },
+   {
+    "bezirk_id": "99",
+    "bezirk_name": "Invented",
+    "ortsteil_id": "9902",
+    "ortsteil_name": "Kreuzberg",
+    "datum": "2025-01-01",
+    "periode": "2025",
+    "baualtertyp": "Neubau",
+    "mietangebotspreis_m2": 34,
+    "anzahl_mietangebote": 42
+   }
+  ],
+  "meta": {
+   "api": {
+    "version": "0"
+   },
+   "generated_at": "2026-12-25T00:00:00Z",
+   "freshness": {
+    "data_as_of": "2026-11-11",
+    "sources": [
+     {
+      "source": "imv",
+      "as_of": "2026-11-10"
+     }
+    ]
+   },
+   "result": {
+    "count": 4
+   }
+  }
+ }
+}

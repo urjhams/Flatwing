@@ -1,0 +1,221 @@
+{
+ "about": "Answers of https://gdi.berlin.de/services/wfs/ua_gebaeudealter, recorded on 25 December 2026 at the point of each house (the samples: known to 10 m). The outlines of the blocks are left out. Datenlizenz Deutschland Zero 2.0.",
+ "answers": {
+  "Karl-Marx-Allee 90": {
+   "type": "FeatureCollection",
+   "features": [
+    {
+     "type": "Feature",
+     "id": "ua_gebaeudealter_baualter.0501170171000100",
+     "geometry": null,
+     "properties": {
+      "schluessel": "0501170171000100",
+      "freistehen": 1,
+      "anderertyp": 21,
+      "doppelhaus": 2,
+      "gereihtes": 9,
+      "x_bis_1900": 3,
+      "x1901_1910": 6,
+      "x1911_1920": null,
+      "x1921_1930": null,
+      "x1931_1940": null,
+      "x1941_1950": 2,
+      "x1951_1960": 16,
+      "x1961_1970": null,
+      "x1971_1980": 2,
+      "x1981_1990": 4,
+      "x1991_2000": null,
+      "x2001_2010": null,
+      "x2011_2015": null,
+      "ueberw_dekade_woh_neu": "1951-1960",
+      "ew2015": 1539,
+      "typ": 9,
+      "typklar": "Großsiedlungen und Punkthochhäuser (1960er-1980er), 4–11-geschossig"
+     }
+    }
+   ],
+   "numberMatched": 1,
+   "timeStamp": "2026-12-25T09:12:59.515Z"
+  },
+  "Oranienstraße 25": {
+   "type": "FeatureCollection",
+   "features": [
+    {
+     "type": "Feature",
+     "id": "ua_gebaeudealter_baualter.0600140791000000",
+     "geometry": null,
+     "properties": {
+      "schluessel": "0600140791000000",
+      "freistehen": null,
+      "anderertyp": 7,
+      "doppelhaus": null,
+      "gereihtes": 43,
+      "x_bis_1900": 40,
+      "x1901_1910": 6,
+      "x1911_1920": null,
+      "x1921_1930": null,
+      "x1931_1940": null,
+      "x1941_1950": null,
+      "x1951_1960": 4,
+      "x1961_1970": null,
+      "x1971_1980": null,
+      "x1981_1990": null,
+      "x1991_2000": null,
+      "x2001_2010": null,
+      "x2011_2015": null,
+      "ueberw_dekade_woh_neu": "bis 1900",
+      "ew2015": 920,
+      "typ": 2,
+      "typklar": "Geschlossene Blockbebauung, Hinterhof (1870er-1918), 5-geschossig"
+     }
+    }
+   ],
+   "numberMatched": 1,
+   "timeStamp": "2026-12-25T09:12:51.884Z"
+  },
+  "Leipziger Straße 47": {
+   "type": "FeatureCollection",
+   "features": [
+    {
+     "type": "Feature",
+     "id": "ua_gebaeudealter_baualter.0101030641000200",
+     "geometry": null,
+     "properties": {
+      "schluessel": "0101030641000200",
+      "freistehen": null,
+      "anderertyp": 4,
+      "doppelhaus": null,
+      "gereihtes": 2,
+      "x_bis_1900": null,
+      "x1901_1910": null,
+      "x1911_1920": null,
+      "x1921_1930": null,
+      "x1931_1940": null,
+      "x1941_1950": null,
+      "x1951_1960": null,
+      "x1961_1970": 1,
+      "x1971_1980": 5,
+      "x1981_1990": null,
+      "x1991_2000": null,
+      "x2001_2010": null,
+      "x2011_2015": null,
+      "ueberw_dekade_woh_neu": "1971-1980",
+      "ew2015": 1603,
+      "typ": 29,
+      "typklar": "Kerngebiet"
+     }
+    }
+   ],
+   "numberMatched": 1,
+   "timeStamp": "2026-12-25T09:12:55.594Z"
+  },
+  "sample Kreuzberg": {
+   "type": "FeatureCollection",
+   "features": [
+    {
+     "type": "Feature",
+     "id": "ua_gebaeudealter_baualter.0600140791000000",
+     "geometry": null,
+     "properties": {
+      "schluessel": "0600140791000000",
+      "freistehen": null,
+      "anderertyp": 7,
+      "doppelhaus": null,
+      "gereihtes": 43,
+      "x_bis_1900": 40,
+      "x1901_1910": 6,
+      "x1911_1920": null,
+      "x1921_1930": null,
+      "x1931_1940": null,
+      "x1941_1950": null,
+      "x1951_1960": 4,
+      "x1961_1970": null,
+      "x1971_1980": null,
+      "x1981_1990": null,
+      "x1991_2000": null,
+      "x2001_2010": null,
+      "x2011_2015": null,
+      "ueberw_dekade_woh_neu": "bis 1900",
+      "ew2015": 920,
+      "typ": 2,
+      "typklar": "Geschlossene Blockbebauung, Hinterhof (1870er-1918), 5-geschossig"
+     }
+    }
+   ],
+   "numberMatched": 1,
+   "timeStamp": "2026-12-25T09:13:03.325Z"
+  },
+  "sample Karlshorst": {
+   "type": "FeatureCollection",
+   "features": [
+    {
+     "type": "Feature",
+     "id": "ua_gebaeudealter_baualter.1701450951000000",
+     "geometry": null,
+     "properties": {
+      "schluessel": "1701450951000000",
+      "freistehen": 6,
+      "anderertyp": 5,
+      "doppelhaus": 4,
+      "gereihtes": 10,
+      "x_bis_1900": null,
+      "x1901_1910": 1,
+      "x1911_1920": 4,
+      "x1921_1930": 8,
+      "x1931_1940": 4,
+      "x1941_1950": null,
+      "x1951_1960": 2,
+      "x1961_1970": null,
+      "x1971_1980": null,
+      "x1981_1990": null,
+      "x1991_2000": 4,
+      "x2001_2010": 2,
+      "x2011_2015": null,
+      "ueberw_dekade_woh_neu": "1921-1930",
+      "ew2015": 308,
+      "typ": 10,
+      "typklar": "Blockrandbebauung mit Großhöfen (1920er-1940er), 3–5-geschossig"
+     }
+    }
+   ],
+   "numberMatched": 1,
+   "timeStamp": "2026-12-25T09:13:08.168Z"
+  },
+  "sample Marzahn": {
+   "type": "FeatureCollection",
+   "features": [
+    {
+     "type": "Feature",
+     "id": "ua_gebaeudealter_baualter.2101820041000100",
+     "geometry": null,
+     "properties": {
+      "schluessel": "2101820041000100",
+      "freistehen": null,
+      "anderertyp": null,
+      "doppelhaus": null,
+      "gereihtes": 33,
+      "x_bis_1900": null,
+      "x1901_1910": null,
+      "x1911_1920": null,
+      "x1921_1930": null,
+      "x1931_1940": null,
+      "x1941_1950": null,
+      "x1951_1960": null,
+      "x1961_1970": null,
+      "x1971_1980": null,
+      "x1981_1990": 33,
+      "x1991_2000": null,
+      "x2001_2010": null,
+      "x2011_2015": null,
+      "ueberw_dekade_woh_neu": "1981-1990",
+      "ew2015": 2741,
+      "typ": 29,
+      "typklar": "Kerngebiet"
+     }
+    }
+   ],
+   "numberMatched": 1,
+   "timeStamp": "2026-12-25T09:13:12.368Z"
+  }
+ }
+}
