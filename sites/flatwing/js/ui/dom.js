@@ -1451,6 +1451,7 @@ const keeping = createKeeping({
     leaveAll();
     rentDesk.forget();
     AssistantMount.forgetKey();
+    for (const id of ["ai-key", "free-key"]) if ($(id)) $(id).value = ""; // one that was typed and not saved
     spent = pasted = null;
     sent = lost = ""; // the addresses that "Try again" would send
     update({ ...createState(), next: state.next, keep: { can: state.keep.can, since: null, later: false }, notice });

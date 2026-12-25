@@ -4,10 +4,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DEVICE, FORGET, forgetAll, isSame, look, read, save, TAB, write } from "../js/keep.js";
+import { AssistantMount } from "../js/ui/assistant.js";
 import { joined, noteChanges } from "../js/ui/remember.js";
 import { createState, fromElsewhere, removeFlat, setWeight, undo } from "../js/ui/store.js";
-import { DROPPED, GONE, keepView, NO_ROOM } from "../js/ui/views/keep.js";
-import { browser, flatOf, LIMIT, soon, stand, store, today } from "./remembered_page.mjs";
+import { DROPPED, GONE, keepView, NO_ROOM, NOT_GONE } from "../js/ui/views/keep.js";
+import { browser, device, El, flatOf, LIMIT, model, soon, stand, store, today, until, visit } from "./remembered_page.mjs";
 
 const A = "Karl-Marx-Allee 90", B = "Leipziger Straße 47", C = "Oranienstraße 25";
 const ORDER = [A, B, C].sort();
@@ -219,4 +220,86 @@ test("the parts of it: what counts as a change, what is taken over, and the stor
   assert.deepEqual([save("{}", false), save(null, false), device.get(DEVICE)], [true, true, "x"], "without a yes the device entry stays");
   forgetAll();
   assert.deepEqual([written, [...device.keys()]], [[FORGET], ["other"]], "a full storage still sends the signal");
+});
+
+// ---- 2. forgetting, and the key ----
+const KEY = "sk-ant-" + "abcdef0123456789".repeat(3);
+/** The visitor saves his key in this tab. */
+async function withKey(t, page) {
+  t.mock.method(AssistantMount, "start", async () => { page.get("agent-app").innerHTML = "the runtime with the key"; return {}; });
+  page.get("ai-key").value = KEY;
+  await page.fire("submit", Object.assign(new El("form"), { id: "key-form" }));
+  await until(() => AssistantMount.keyed, "the key is ready");
+  assert.equal(page.on.tab.get("nsweb-byok-tab-key"), KEY);
+}
+const heardForget = (page) => { for (const listener of page.heard.storage) listener({ key: FORGET, newValue: "1" }); };
+
+// BH-064
+for (const yes of [true, false]) {
+  test("Forget everything in another tab takes this tab's key, flats and questions, " + (yes ? "with" : "without") + " a yes, and says so once", LIMIT, async (t) => {
+    const page = await visit(t);
+    await page.add(A);
+    if (yes) await page.press("keep-yes");
+    await page.press("ask", "pets");
+    await page.press("copy");
+    assert.equal(page.state().put.length, 1);
+    await withKey(t, page);
+    page.get("ai-key").value = page.get("free-key").value = KEY; // typed again, and not saved
+    page.on.device.clear();
+    heardForget(page);
+    assert.deepEqual([AssistantMount.keyed, page.get("agent-app").innerHTML, page.on.tab.size, page.get("ai-key").value, page.get("free-key").value], [false, "", 0, "", ""], "at once");
+    await soon();
+    assert.deepEqual([page.own().length, page.state().put, page.state().at, page.on.device.size], [0, undefined, null, 0]);
+    assert.equal(page.shown().split(GONE).length - 1, 1);
+    await page.press("open", "kreuzberg");
+    await page.press("home");
+    assert.ok(!page.shown().includes(GONE), "once");
+  });
+}
+
+test("Forget everything while the key is still being saved: the key does not come back", LIMIT, async (t) => {
+  const page = await visit(t);
+  let ready;
+  AssistantMount.booting = new Promise((done) => (ready = done));
+  const saved = AssistantMount.useKey(KEY);
+  heardForget(page);
+  ready(null);
+  assert.equal(await saved, "Everything was forgotten, so your key was not saved.");
+  assert.deepEqual([AssistantMount.keyed, page.on.tab.size, page.get("agent-app").innerHTML], [false, 0, ""]);
+  t.mock.method(AssistantMount, "start", async () => { page.get("agent-app").innerHTML = "the runtime with the key"; heardForget(page); page.get("agent-app").innerHTML = "the runtime with the key"; return {}; });
+  assert.equal(await AssistantMount.useKey(KEY), "Everything was forgotten, so your key was not saved.");
+  assert.deepEqual([AssistantMount.keyed, AssistantMount.booting, page.on.tab.size, page.get("agent-app").innerHTML], [false, null, 0, ""]);
+});
+
+test("the houses that another tab's browser does not let go are said to be there", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.add(A);
+  page.on.caches.delete = async () => { throw new Error("no"); };
+  heardForget(page);
+  await until(() => page.state().notice === NOT_GONE, "it says so");
+  assert.equal(page.own().length, 0);
+});
+
+// BH-060
+test("no key gets into the entry, wherever the page holds one", () => {
+  for (const key of [KEY, "sk-proj-" + "Ab1_".repeat(10), "otk_v1_eu_" + "Ab1".repeat(10), "tk-" + "Ab1".repeat(10)]) {
+    const said = { value: "yes " + key, source: "message", by: key, label: key, note: key, quote: "see " + key };
+    const flat = flatOf("added-1", "Flat " + key, {
+      text: "Kaltmiete 900\n" + key, query: key, district: key, ref: key.slice(0, 30), adNumber: key.slice(0, 30), key, got: { pets: said, [key]: said }, fix: { note: key }, facts: { night_db: { value: 1, source: key, by: key } },
+      replies: [{ words: key, clear: true, fact: "pets" }], apart: [{ fact: "pets", ...said }], company: { name: key, knows: true }, dismissed: [key], confirmed: [key],
+      city: { kitas: { value: 1, source: key, date: key }, hints: [{ text: key, why: key, source: key }], odd: { value: { a: key }, source: key }, [key]: { value: key, source: key } },
+    });
+    const state = {
+      ...createState(), flats: [flat], next: 2, at: key, wants: { bike: 1, [key]: 1, late: key }, notice: key, key, card: { said: key }, keep: { since: key, key }, rents: { a: key },
+      plans: { "added-1": { w: 1, d: 1, walls: [], rooms: [{ id: 1, m2: 9, at: [0, 0], floor: [], sides: [], name: key }], open: [], key }, [key]: {} },
+      put: [{ flat: "added-1", fact: "pets", to: { kind: "site", name: key, domain: "a.example", key }, date: "2026-12-01" }],
+    };
+    const entry = write(state, { remember: key, later: key, today: today() });
+    assert.ok(!entry.includes(key) && !entry.includes(key.slice(0, 30)), entry);
+    const back = read(entry);
+    assert.deepEqual([back.flats.length, back.flats[0].got.pets.value, back.wants.bike], [1, "yes ", 1], "the rest is kept");
+  }
+  assert.throws(() => write({ ...createState(), next: KEY }, { today: today() }));
+  const listing = "2-Zi.-Whg., S-Bahn, 85 m2, Objekt WS-201, TK-Anschluss";
+  assert.equal(read(write({ ...createState(), flats: [flatOf("added-1", A, { text: listing })], next: 2 }, { today: today() })).flats[0].text, listing);
 });

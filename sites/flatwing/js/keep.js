@@ -40,6 +40,9 @@ const CONTROL = /(?![\n\t])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 const text = (most) => (v) => (typeof v === "string" && v.length <= most ? v.replace(CONTROL, " ").replace(/[<>]/g, "") : undefined);
 /** A listing or a reply as it was pasted, which the page escapes wherever it shows it. It may hold a "<". */
 const pasted = (v) => (typeof v === "string" && v.length <= 200_000 ? v.replace(CONTROL, " ").slice(0, 5000) : undefined);
+/** An AI key of a provider the assistant knows (the kit's runtime/ui.js), also inside a text that was pasted. It is never written. */
+const KEYS = /(?<![A-Za-z\d])(?:sk-|tk-|otk_)[\w-]{12,}/g;
+const withoutKeys = (name, v) => (name.search(KEYS) >= 0 ? undefined : typeof v === "string" ? v.replace(KEYS, "") : v);
 const like = (pattern) => (v) => (typeof v === "string" && pattern.test(v) ? v : undefined);
 const number = (v) => (Number.isFinite(v) && Math.abs(v) < 1e9 ? v : undefined);
 const whole = (v) => (Number.isInteger(v) && v >= 0 && v < 1e6 ? v : undefined);
@@ -276,6 +279,9 @@ export const isKept = (flat) => !flat.sample && Boolean(flat.address || flat.tex
 /** Both would be written down the same way: only what is kept counts as a change. */
 export const isSame = (a, b) => a === b || JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 
+/** The wishes the page knows, with a weight it knows. */
+const wishes = (v) => Object.fromEntries(Object.entries(table(NAME, oneOf(0, 1, 2, 3))(v) ?? {}).filter(([key]) => Object.hasOwn(DEMANDS, key)));
+
 /**
  * The entry as text. today: the day it is written. marks: { born, changed } of each flat by its id. gone: the marks of the
  * flats that were removed.
@@ -283,7 +289,8 @@ export const isSame = (a, b) => a === b || JSON.stringify(plain(a)) === JSON.str
 export function write(state, { remember = null, later = false, today, marks = new Map(), gone = [] }) {
   const { flats, put } = withoutTrials(state.flats.filter(isKept).map(plain).filter(Boolean), good(putShape, 500)(state.put), Date.now()), ids = new Set(flats.map((f) => f.id));
   const plans = Object.fromEntries(Object.entries(state.plans ?? {}).filter(([id]) => ids.has(id)).map(([id, plan]) => [id, planShape(plan)]).filter(([, plan]) => plan));
-  return JSON.stringify({ v: VERSION, written: today, remember, later, at: state.at === null || ids.has(state.at) ? state.at : "list", next: state.next, wants: state.wants, flats: flats.map((f) => { const mark = marks.get(f.id); return mark ? { ...f, born: mark.born, changed: mark.changed } : f; }), plans, put, ...(gone.length && { gone: gone.slice(-MOST_GONE) }) });
+  if (whole(state.next) === undefined) throw new Error("the next flat number is none");
+  return JSON.stringify({ v: VERSION, written: today, remember: day(remember) ?? null, later: later === true, at: state.at === null || ids.has(state.at) ? state.at : "list", next: state.next, wants: wishes(state.wants), flats: flats.map((f) => { const mark = marks.get(f.id); return mark ? { ...f, born: mark.born, changed: mark.changed } : f; }), plans, put, ...(gone.length && { gone: gone.slice(-MOST_GONE) }) }, withoutKeys);
 }
 
 /** What an entry holds, clean, or null when it is none of ours: broken, too large, or of another version. now: the time it is read. */
@@ -296,13 +303,13 @@ export function read(entry, now = Date.now()) {
   }
   if (!isObject(v) || v.v !== VERSION || !day(v.written)) return null;
   const { flats, put } = withoutTrials(good(flatShape, MOST_FLATS)(v.flats).filter((f, i, all) => isKept(f) && all.findIndex((other) => other.id === f.id) === i), good(putShape, 500)(v.put), now);
-  const ids = new Set(flats.map((f) => f.id)), wants = table(NAME, oneOf(0, 1, 2, 3))(v.wants) ?? {};
+  const ids = new Set(flats.map((f) => f.id));
   return {
     written: v.written, remember: day(v.remember) ?? null, later: v.later === true,
     flats: flats.map((f) => ({ ...f, born: f.born ?? f.id, changed: f.changed ?? 0 })), gone: list(born, MOST_GONE)(v.gone) ?? [],
     at: ids.has(v.at) || v.at === "list" ? v.at : null,
     next: Math.max(whole(v.next) ?? 1, 1, ...flats.map((f) => Number(f.id.slice(6)) + 1)),
-    wants: Object.fromEntries(Object.entries(wants).filter(([key]) => Object.hasOwn(DEMANDS, key))),
+    wants: wishes(v.wants),
     plans: Object.fromEntries(Object.entries(table(FLAT, planShape, MOST_FLATS)(v.plans) ?? {}).filter(([id]) => ids.has(id))),
     put,
   };

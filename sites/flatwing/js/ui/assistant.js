@@ -570,6 +570,7 @@ export class AssistantMount {
    */
   static async useKey(key, model = "") {
     if (!key) return "Paste your key first.";
+    const { forgotten } = AssistantMount;
     await AssistantMount.booting;
     // The kit knows each provider by the start of its key. A key goes to its own provider only, so without the
     // kit's list nothing is kept: the runtime would send a key with no router to its default one.
@@ -577,6 +578,7 @@ export class AssistantMount {
     if (!kit) return "The assistant could not load, so your key was not saved.";
     const provider = kit.providerForApiKey(key);
     if (!provider) return "I can't tell which provider this key is from. Nothing was saved.";
+    if (forgotten !== AssistantMount.forgotten) return AssistantMount.TOO_LATE;
     const setup = { key, model: model || provider.model, router: provider.router };
     try {
       for (const [name, item] of Object.entries(TAB)) sessionStorage.setItem(item, setup[name]);
@@ -584,13 +586,26 @@ export class AssistantMount {
       // A browser that keeps nothing: the key works until the page is closed.
     }
     AssistantMount.booting = AssistantMount.start({ byokKey: key, model: setup.model, router: setup.router });
-    AssistantMount.keyed = Boolean(await AssistantMount.booting);
+    const engine = await AssistantMount.booting;
+    if (forgotten !== AssistantMount.forgotten) {
+      AssistantMount.dropRuntime(); // it started with the key after everything was forgotten
+      return AssistantMount.TOO_LATE;
+    }
+    AssistantMount.keyed = Boolean(engine);
     return AssistantMount.keyed ? "Your key is ready. Ask in the box." : AssistantMount.FAILED;
   }
 
   /** "Forget everything on this device": the runtime with the key in it goes. The next question loads it anew, without one. */
   static forgetKey() {
-    if (!AssistantMount.keyed) return;
+    AssistantMount.forgotten++;
+    if (AssistantMount.keyed) AssistantMount.dropRuntime();
+  }
+
+  /** Counts up at each "Forget everything": a key whose saving began before it is not kept. */
+  static forgotten = 0;
+  static TOO_LATE = "Everything was forgotten, so your key was not saved.";
+
+  static dropRuntime() {
     AssistantMount.keyed = false;
     AssistantMount.booting = null;
     const app = document.querySelector("#agent-app");
