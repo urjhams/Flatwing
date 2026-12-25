@@ -4,10 +4,9 @@
 import * as T from "three";
 import { isTall } from "./houses.js";
 import { roofsOf, stand } from "./fronts.js";
-import { sideAt, wallsNamed, windAt } from "./sides.js";
+import { PALE, SIDE, sideAt, wallsNamed, windAt } from "./sides.js";
 
 const HEAD = 0.0165; // a numbered head, by the height of the screen: 26 px on a phone of 844 px
-const SIDE = { street: "#ee5a2a", yard: "#3d7bff", end: "#ffb52e" }, PALE = "#e3e7ee";
 const NO_VALUE = 6; // metres: how high a bar without a figure stands
 
 /** calm (reduced motion): the bars stand at once and never beat. */

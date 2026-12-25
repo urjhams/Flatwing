@@ -170,7 +170,8 @@ test("the panel says in one plain sentence why there is no 3D, and else where it
     assert.equal(NO_3D[why].match(/\./g).length, 1, "one sentence");
     assert.doesNotMatch(NO_3D[why], /\p{Pd}(?<!-)/u, "no long dash");
   }
-  assert.equal(new Set(Object.values(NO_3D)).size, 8, "each reason has its own words");
+  // changed by plan part D1: "slow" is new, the 3D is not there after 10 seconds
+  assert.equal(new Set(Object.values(NO_3D)).size, 9, "each reason has its own words");
   for (const why of ["soon", "address"]) assert.ok(!note(why).includes(NO_3D[why]), "the tiles say that the page is looking");
   // changed by the plan of 2026-12-25, parts N and S (D-021): a house is as high as 3.2 m plus 2.8 m for each floor
   assert.match(note(null), /The houses in the 3D: Berlin city register of buildings \(ALKIS\), read 24 Dec 2026\. A house is drawn 3\.2 m high plus 2\.8 m a floor\./);
@@ -267,7 +268,8 @@ test("the register is down, or has no floors for the house: the page says which,
   const down = await visit(t, { register: () => { throw new Error("no connection"); } });
   await down.add();
   assert.ok(down.shown().includes(NO_3D.failed), down.shown());
-  assert.match(down.map(), /aria-label="Drawing of a house/);
+  // changed by plan part D1: a typed address keeps its map, with the address point, where the register gives no house
+  assert.match(down.map(), /aria-label="Map of Oranienstraße 25, north is up, the address is marked"[^]*class="point"/);
   assert.deepEqual([down.get("c").hidden, down.of("flyTo").length], [true, 0]);
 
   const flatOnly = { features: ANSWERS.kreuzberg.features.map((f) => ({ ...f, properties: { ...f.properties, aog: f.properties.bezgfk === "Fabrik" ? null : f.properties.aog } })) };

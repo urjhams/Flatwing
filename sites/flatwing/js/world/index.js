@@ -1,7 +1,7 @@
 // The 3D city of Flatwing. mountWorld() is the only thing the page needs: see README.md and docs/agent/CONTRACTS.md, "World".
 // This file ties the pieces together: what is built when, what is drawn when, and which flat the picture belongs to.
 import * as T from "three";
-import { GROWN, LAYER_VIEW, TIMES, createCamera, ease, eyeOf, goalClear, heardFrom, ringOf, ringOn, screenOf, shot, soft, turnTo } from "./camera.js";
+import { DOWN, GROWN, LAYER_VIEW, TIMES, above, createCamera, ease, eyeOf, goalClear, heardFrom, ringOf, ringOn, screenOf, shot, soft, turnTo } from "./camera.js";
 import { HOMES, flatTurn, streetSide, widen as wider } from "./houses.js";
 import { createSkyReport, skyAt, skyCss } from "./sky.js";
 import { SUN_RUN, showOf, solar } from "./shows.js";
@@ -19,6 +19,8 @@ const FIRST_LIGHT = { after: 150, takes: 2200 }; // the first picture comes out 
 const RISE = { after: 1000, takes: 1500 }; // the walls of a flat that was just read
 const SPREAD = { from: 110, to: 420, takes: 1600 }; // the houses further out grow in a ring that runs outward, metres and ms
 const KEPT = 3; // added houses that stay on the graphics card, about 2 MB each (analysis-rendering, 24 December 2026)
+const PACE = 100; // ms a frame: slower than this, a flight would stand in the haze for seconds
+const BEHIND = 9000; // the same behind the page's flat map, where asking the card too early would stop the page
 const PATIENCE = 3000; // ms to wait for the graphics card before the first picture is drawn anyway
 
 /**
@@ -37,7 +39,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     return null;
   }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-  renderer.toneMapping = T.NoToneMapping; renderer.setClearColor(0, 0);
+  renderer.debug.checkShaderErrors = false; renderer.toneMapping = T.NoToneMapping; renderer.setClearColor(0, 0);
 
   const scene = new T.Scene(), lens = new T.PerspectiveCamera(30, 1, 1, 2600);
   const light = createLight(scene), city = createCity(scene), rooms = createRooms(), layers = createLayers({ calm });
@@ -49,6 +51,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   let chosen = start, at = null; // the flat the page is at, and the house in the picture (another one until the flight is half way)
   let asleep = true; // the night of the start page: the next flight is the first one, and ends it
   let view = "land", open = null, show = null, hearing = null, wall = null, hour = 12, sunRun = null, sheet = 0;
+  let arriving = false, dark = true, pace = 0; // the next house is made behind the page's flat map; the night was asked for; ms a frame, lately
   let size = [1, 1], dirty = true, shadows = null, painted = null, trips = 0, dead = false, frame = 0, clock = 0, last = null;
 
   // ---------- the picture ----------
@@ -98,15 +101,17 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   function loop(time) {
     if (dead) return;
     frame = requestAnimationFrame(loop);
-    clock += Math.min(250, last === null ? 0 : Math.max(0, time - last)); last = time; // a pause of the browser is no jump in a flight
-    const job = nextJob([...jobs.values()].filter((j) => j.next), { target: chosen, busy: !!at && camera.busy });
+    const passed = last === null ? 0 : Math.max(0, time - last);
+    if (at && !arriving) pace += (Math.min(1000, passed) - pace) * 0.2; // not while it builds behind the map
+    clock += Math.min(250, passed); last = time; // a pause of the browser is no jump in a flight
+    const job = nextJob([...jobs.values()].filter((j) => j.next), { target: chosen, busy: !!at && !arriving && camera.busy });
     if (job) { const work = job.next; job.next = null; work(); }
     if (dead) return;
     moveSun();
     if (at) spread(at);
     const moved = camera.tick(clock);
     paintSky();
-    if (at && (moved || dirty || at.layer?.live?.(clock / 1000, hearing))) draw();
+    if (at && !arriving && (moved || dirty || at.layer?.live?.(clock / 1000, hearing))) draw();
   }
 
   // ---------- building, in small steps before the picture of each frame ----------
@@ -117,7 +122,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   const named = (what, f) => Object.assign(f, { what });
   async function run(job, steps) {
     const first = !at, work = runSteps(steps, {
-      budget: first ? START_BUDGET : LATER_BUDGET, frame: (f) => { job.next = f; },
+      budget: first || arriving ? START_BUDGET : LATER_BUDGET, frame: (f) => { job.next = f; },
       each(step, ms) { if (first && ms > total.longest) { total.longest = ms; total.slowest = step.what ?? "building houses"; } },
     });
     working.add(work);
@@ -201,7 +206,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
       programs.add(program); made.push(program);
     }));
     if (!(await run(job, [...(first ? city.common : []), ...parts].map(compile)))) return false;
-    await Promise.race([Promise.all(made), new Promise((yes) => setTimeout(yes, PATIENCE))]);
+    await Promise.race([Promise.all(made), new Promise((yes) => setTimeout(yes, arriving ? BEHIND : PATIENCE))]);
     return !dead && run(job, glimpses(h, parts, first));
   }
   /**
@@ -288,12 +293,34 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   const idOf = (flat) => (typeof flat === "string" ? flat : flat?.id);
   const learn = (flat) => { if (flat && typeof flat === "object") known.set(flat.id, { ...known.get(flat.id), ...flat }); fit(idOf(flat)); return idOf(flat); };
 
-  /** Flies to a flat. The first time out of the night, about 5 to 7 seconds, later about 3. True on arrival. */
-  function flyTo(flat) {
+  /**
+   * Flies to a flat. The first time out of the night, about 5 to 7 seconds, later about 3. True on arrival.
+   * map: the page shows a flat map of this flat. Then nothing is drawn until the house is built, the picture begins where
+   * the map looks (what map() gives: see above() in camera.js), onHouse() is called with it drawn, and the camera goes down.
+   */
+  function flyTo(flat, { map = null, onHouse = () => {} } = {}) {
     const id = learn(flat), trip = ++trips;
+    arriving = false;
     if (!homeOf(id)) return Promise.resolve(false);
     chosen = id; // at once: a layer the page asks for right after this belongs to this flat
-    return new Promise((done) => whenReady(() => { if (trip !== trips || broken || dead) done(false); else fly(id, trip).then(done); }));
+    return new Promise((done) => whenReady(() => { if (trip !== trips || broken || dead) done(false); else (map ? arrive(id, trip, map, onHouse) : fly(id, trip)).then(done); }));
+  }
+  async function arrive(id, trip, map, onHouse) {
+    const before = at.house.id, job = ensure(id);
+    for (const h of built.values()) layers.clear(h);
+    camera.stop(); view = "house"; open = show = sunRun = wall = null; arriving = true;
+    await job.done;
+    if (trip !== trips || dead) return false;
+    arriving = false; dirty = true;
+    if (!place(id)) { chosen = before; view = "house"; open = show = null; camera.look(() => target(), TIMES.settle); return false; }
+    if (asleep) dark = false; // the first flat brings the day
+    const seen = map(), day = dark ? 0 : 1;
+    camera.stop(); asleep = false;
+    Object.assign(camera.state, target(id, "house"), seen && above(at.house, screen(), seen), { haze: 0, wave: GROWN, lift: 1, day });
+    paintSky(); draw(); onHouse();
+    const landing = camera.fly({ from: at.house, to: at.house, target: () => target(id, "house"), ms: DOWN });
+    if (view !== "house") camera.look(() => target()); // what was asked for meanwhile: after the landing
+    return landing;
   }
   async function fly(id, trip) {
     const first = asleep, from = at.house, to = homeOf(id), same = from.id === id, job = ensure(id);
@@ -303,6 +330,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     if (calm && !job.over) { await job.done; if (trip !== trips || dead) return false; }
     let missing = false;
     asleep = false;
+    if (first) dark = false;
     const landed = await camera.fly({
       from, to, target: () => target(id, "house"), ms: first ? (same ? TIMES.arriveHere : TIMES.arriveThere) : TIMES.between,
       dawn: first, night: !first && camera.state.day < 0.5, ready: () => job.over, onHouse: () => { missing = !place(id); if (missing) camera.stop(); },
@@ -323,7 +351,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     return true;
   }
 
-  function setNight(night) { camera.setNight(!!night); if (calm) paintSky(); }
+  function setNight(night) { dark = !!night; camera.setNight(!!night); if (calm) paintSky(); }
 
   /**
    * night, sun, rooms, work, food, kids, green, safety, money, ghost, or null for the house alone. places: data that came
@@ -461,7 +489,9 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     // Not in the contract yet, see README.md
     look, widen, faster: () => camera.faster(),
     /** False when the picture stands still: it is there, no flight, view, haze, sun or bar is on its way. The start page still swings a little. */
-    get busy() { return !dead && !broken && (!at || camera.busy || spreading(at) || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
+    get busy() { return !dead && !broken && (!at || arriving || camera.busy || spreading(at) || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
+    /** True when a flight to this flat shows no long haze: its house stands, and this machine keeps up. */
+    flies(flat) { return built.has(idOf(flat)) && pace < PACE; },
     /** True when the house of this flat can be seen: it is in the picture and the haze is open. */
     shows(flat) { return !!at && at.house.id === idOf(flat) && camera.state.haze < 0.5; },
     /** The height of the panel on a phone, in pixels: the picture moves into the free part. */
@@ -496,7 +526,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     home() {
       whenReady(() => {
         if (dead || broken) return;
-        trips++; camera.stop();
+        trips++; arriving = false; dark = true; camera.stop();
         for (const h of built.values()) layers.clear(h);
         chosen = start; asleep = true; view = "land"; open = show = sunRun = wall = null; place(start);
         Object.assign(camera.state, { lift: 1, wave: GROWN, haze: calm ? 0 : 0.9 });

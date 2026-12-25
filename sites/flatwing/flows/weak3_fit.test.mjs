@@ -166,8 +166,10 @@ test("without the 3D an added address has a map of its own outline, and says wha
 });
 
 // BH-024
-test("with no outline for the house the drawing stays", LIMIT, async (t) => {
+test("with no outline for the house the map keeps the address point", LIMIT, async (t) => {
   const page = await visit(t, []);
   await page.add("Turmstr. 21, 10559 Berlin");
-  assert.match(page.made.sky.innerHTML, /aria-label="Drawing of a house: Turmstr\. 21"/);
+  // changed by plan part D1: the map with the address point stands where the drawing of any house stood
+  assert.match(page.made.sky.innerHTML, /aria-label="Map of Turmstr\. 21, north is up, the address is marked"[^]*class="point"/);
+  assert.doesNotMatch(page.made.sky.innerHTML, /class="own"/);
 });

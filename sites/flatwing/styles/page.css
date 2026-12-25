@@ -239,3 +239,11 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .news{margin:0 0 12px;padding:11px 14px 3px;border-radius:17px;background:rgba(255,181,46,.24)}.news p{margin:0;font-size:17px;line-height:1.35}
 .plain{margin:4px 0 8px;padding:0;list-style:none}.plain li{padding:10px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.36}.plain li:first-child{border-top:0}.plain .must{display:block;margin-bottom:3px;font-size:15px}.plain small{display:block;margin-top:3px}
 .ai-rent{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.ai-rent p{margin:7px 0 0;font-size:17px;line-height:1.38}.ai-rent .lab{display:block;margin:0 0 4px}.ai-rent .src{font-size:14px}
+
+/* scene until the 3D is ready */
+/* the flat map in the colours of the night, and its caption in a room of one height: the map keeps its size when the houses arrive */
+#sky.night{background:linear-gradient(#050a1f,#24376f);--ink:#fff;--ink2:#bcc6e2}#sky.night .near{fill:#40528f}#sky .noise{stroke:#fff;stroke-width:.7}#sky.night .ring{stroke:#6d80bd}#sky figure figcaption{flex:none;min-height:88px;text-wrap:balance}
+.land #sky figcaption{visibility:hidden}
+/* the 3D comes over the map. The rule for reduced motion above takes this away too */
+#c{animation:come .35s ease-out}@keyframes come{from{opacity:0}}
+.page .drawing{margin:-32px 4px 9px;text-align:right;font-size:15px;line-height:23px;color:var(--ink2)}

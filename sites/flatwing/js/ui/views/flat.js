@@ -65,6 +65,7 @@ function facts(flat) {
 export const NO_3D = {
   soon: "The 3D view of this house is on its way.",
   address: "The 3D view needs one house: a street and a house number.",
+  slow: "The 3D of this house could not be drawn. The map and the figures are complete.",
   webgl: "This browser shows no 3D, so there is only a flat picture of this house.",
   late: "The city's register of buildings did not answer in time, so there is no 3D view of this house.",
   failed: "The city's register of buildings could not be read, so there is no 3D view of this house.",
@@ -74,6 +75,8 @@ export const NO_3D = {
 };
 /** Why an added flat has no 3D. While it is on its way the page says nothing: the tiles do. */
 const noPicture = (flat, no3d) => (flat.sample || !no3d || no3d === "soon" || no3d === "address" ? "" : `<p class="say">${NO_3D[no3d]}</p>`);
+/** While the 3D is made behind the flat map. It stands beside the title of the tiles, so that nothing moves when it goes. */
+const DRAWING = `<p class="drawing">Drawing the house...</p>`;
 /** Where the houses in the 3D of an added flat come from. */
 const pictureSource = (flat, no3d) => (flat.sample || no3d !== null ? ""
   : `<p class="src">The houses in the 3D: Berlin city register of buildings (ALKIS), read ${day(flat.city.house.date)}. A house is drawn 3.2 m high plus 2.8 m a floor.</p>`);
@@ -85,7 +88,7 @@ export function flatView(state) {
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}
 ${cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || `<div class="lead"><h2>${esc(headline(state, flat, hard))}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}</div>`}${guess}${noPicture(flat, state.no3d)}${choice(state)}
-<h3>What the city knows</h3>${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : cityView(flat, state.panel, planOf(state, flat.id), state.no3d)}
+<h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : cityView(flat, state.panel, planOf(state, flat.id), state.no3d)}
 ${pictureSource(flat, state.no3d)}
 ${ownerView(flat)}
 <button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}
