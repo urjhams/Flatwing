@@ -549,8 +549,8 @@ export class AssistantMount {
    *
    * :param item: An action waiting for confirmation, with action, origin, effect and
    *   arguments.
-   * :return: The title, sentence, button labels, details, exact call text and the
-   *   site's refusal, if any.
+   * :return: The title, sentence, button labels, details, the call in plain words and as
+   *   it is sent, and the site's refusal, if any.
    */
   static dialogContent(item) {
     let details = {};
@@ -565,6 +565,8 @@ export class AssistantMount {
       ...AssistantMount.DIALOGS[item.action],
       details: details,
       refusal: details.refusal,
+      // The official check, and SPEC's consent rule: the action and its values as they are sent stand in the dialog too.
+      sent: `${item.action} ${JSON.stringify(item.arguments)}`,
       exact: `${item.action} on ${item.origin} (${item.effect})\n${JSON.stringify(item.arguments, (key, value) => (key === "fact" && Object.hasOwn(PLAIN, value) ? PLAIN[value] : value), 2)}`,
     };
   }
@@ -626,7 +628,9 @@ export class AssistantMount {
     exactLabel.textContent = "Technical details";
     const exactText = document.createElement("pre");
     exactText.textContent = content.exact;
-    exact.append(exactLabel, exactText);
+    const sent = document.createElement("p"); // under the plain words, for whoever opens the details
+    sent.textContent = `Exactly as sent: ${content.sent}`;
+    exact.append(exactLabel, exactText, sent);
     const entries = Object.entries(content.details);
     if (entries.length) {
       const list = document.createElement("dl");
