@@ -64,7 +64,7 @@ export function blockAges(counts) {
   };
 }
 
-const GUTHMANN = "https://mcp.guthmann.estate/mcp";
+export const GUTHMANN = "https://mcp.guthmann.estate/mcp";
 const WAIT = 8_000;
 const UNREADABLE = "GUTHMANN sent an answer that could not be read.";
 /** An end that the visitor reads. Every other error means that the server was not reached. */
@@ -90,7 +90,9 @@ async function call(post, signal, name, args) {
   throw new Said(UNREADABLE);
 }
 
-const plain = (name) => String(name).normalize("NFC").trim().toLowerCase();
+/** What is asked about one district. Nothing but the district's id is filled in. */
+export const marketArgs = (ortsteil_id) => ({ rbs: "ortsteil", ortsteil_id, recent: 3, fields: "mietangebotspreis_m2,anzahl_mietangebote" });
+export const plain = (name) => String(name).normalize("NFC").trim().toLowerCase();
 /** The ids by name, from the server's own list. Kept for this visit only: never baked, never stored. */
 async function idOf(district, ask, visit) {
   visit.districts ??= ask("berlin_districts", {}).then(({ data }) => new Map(data.map((d) => [plain(d?.ortsteil_name), d?.ortsteil_id])));
@@ -132,7 +134,7 @@ export async function askingRents(district, { post, visit = VISIT }) {
   const ask = (name, args) => Promise.race([call(post, stop.signal, name, args), late]);
   try {
     const id = await idOf(district, ask, visit);
-    return rentsIn(await ask("market_berlin_apartments", { rbs: "ortsteil", ortsteil_id: id, recent: 3, fields: "mietangebotspreis_m2,anzahl_mietangebote" }), id);
+    return rentsIn(await ask("market_berlin_apartments", marketArgs(id)), id);
   } catch (error) {
     return { reason: error instanceof Said ? error.message : "GUTHMANN could not be reached." };
   } finally {

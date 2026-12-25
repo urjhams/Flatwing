@@ -1,0 +1,155 @@
+// The first fix round of pull request 22 (the rent check), after the review of 79738aa. The server, the model, the
+// document and every figure of GUTHMANN here are stand-ins: no network.
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { join } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { guardMcp } from "../js/mcp_guard.js";
+import { AssistantMount } from "../js/ui/assistant.js";
+import { findKit, loadKit, unfitKit } from "../tests/conversations/harness.mjs";
+
+const LIMIT = { timeout: 8000 };
+const needsKit = { skip: unfitKit() ?? false, timeout: 25_000 };
+/** Put globals in place for one test. */
+function stand(t, globals) {
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+}
+
+// ---- 1. GUTHMANN's MCP server: only the page's two reads, each behind its own card ----
+const URL_ = "https://mcp.guthmann.estate/mcp";
+const MARKET = { rbs: "ortsteil", ortsteil_id: "9902", recent: 3, fields: "mietangebotspreis_m2,anzahl_mietangebote" };
+const DISTRICTS = [{ ortsteil_id: "9901", ortsteil_name: "Mitte" }, { ortsteil_id: "9902", ortsteil_name: "Kreuzberg" }];
+const answerOf = (name) => JSON.stringify(name === "berlin_districts" ? { success: true, data: DISTRICTS } : { success: true, data: [{ mietangebotspreis_m2: 11 }] });
+
+/** A stand-in of the kit's engine with its MCP client; `sent` holds every call that reached the server. */
+function standIn() {
+  const sent = [];
+  const engine = { resolveMcp: async (ref) => ({ url: ref.url ?? ref, listTools: async () => [{ name: "market_vacancy" }], callTool: async (name, args) => (sent.push([name, args]), answerOf(name)) }) };
+  return { engine, sent };
+}
+
+// BH-014, BH-059
+test("a model gets the page's two reads of GUTHMANN and no other tool, and no argument but the district's id leaves", LIMIT, async () => {
+  const { engine, sent } = standIn(), gave = [];
+  guardMcp(engine, { districts: () => ["Kreuzberg"], gave: (result) => gave.push(result) });
+  const client = await engine.resolveMcp({ url: URL_ });
+  assert.equal(client.url, URL_);
+  const tools = await client.listTools();
+  assert.deepEqual(tools.map((tool) => tool.name), ["berlin_districts", "market_berlin_apartments"]);
+  assert.ok(tools.every((tool) => tool.inputSchema.additionalProperties === false));
+  const refused = async (name, args) => assert.match(await client.callTool(name, args), /^Not sent\./, JSON.stringify([name, args]));
+  await refused("market_berlin_apartments", MARKET); // before the list of districts, no id is known to be the flat's
+  await refused("market_vacancy", {});
+  await refused("berlin_districts", { q: "Oranienstraße 25" });
+  await refused("berlin_districts", "700");
+  assert.deepEqual(sent, []);
+  assert.equal(await client.callTool("berlin_districts", {}), answerOf("berlin_districts"));
+  await refused("market_berlin_apartments", { ...MARKET, address: "Oranienstraße 25" });
+  await refused("market_berlin_apartments", { ...MARKET, fields: "Oranienstraße 25" });
+  await refused("market_berlin_apartments", { ...MARKET, ortsteil_id: "Oranienstraße 25" });
+  await refused("market_berlin_apartments", { ...MARKET, ortsteil_id: "0700" }); // a rent in the place of an id
+  await refused("market_berlin_apartments", { ...MARKET, ortsteil_id: "9901" }); // a district without a flat of the visitor
+  await refused("market_berlin_apartments", { ...MARKET, recent: 700 });
+  await refused("market_berlin_apartments", undefined);
+  assert.equal(await client.callTool("market_berlin_apartments", { ...MARKET }), answerOf("market_berlin_apartments"));
+  assert.deepEqual(sent, [["berlin_districts", {}], ["market_berlin_apartments", MARKET]]);
+  assert.equal(gave.length, 2, "what came back is told to the guard of the figures");
+});
+
+test("another server's client is left as it is, and an engine without MCP too", LIMIT, async () => {
+  const { engine } = standIn();
+  guardMcp(engine, { districts: () => [] });
+  assert.deepEqual((await (await engine.resolveMcp("https://tools.example/mcp")).listTools()).map((tool) => tool.name), ["market_vacancy"]);
+  assert.doesNotThrow(() => guardMcp({}, { districts: () => [] }));
+});
+
+/** The kit's consent card as far as the page touches it: three buttons, one of which can be taken away. */
+function cardStandIn(t) {
+  const cards = [];
+  const document = { activeElement: null, body: null, querySelector: () => null, querySelectorAll: (selector) => (selector === "#ns-msgs .ns-consent" ? cards : []) };
+  stand(t, { document });
+  const before = [AssistantMount.keyed, AssistantMount.defaultConsent];
+  t.after(() => ([AssistantMount.keyed, AssistantMount.defaultConsent] = before));
+  AssistantMount.keyed = true;
+  const shown = [];
+  AssistantMount.defaultConsent = async (info) => {
+    const buttons = new Set(["allow", "always", "decline"]);
+    cards.push({
+      querySelector: (selector) => {
+        const name = /data-d="(\w+)"/.exec(selector)?.[1];
+        return name && buttons.has(name) ? { remove: () => buttons.delete(name) } : null;
+      },
+    });
+    shown.push({ info, buttons });
+    await null;
+    return "always"; // pressed although, or because, the card still offered it
+  };
+  return shown;
+}
+
+// BH-014
+test("a card for an MCP server offers no Always allow, and a press that says always counts for one call", LIMIT, async (t) => {
+  const shown = cardStandIn(t);
+  assert.equal(await AssistantMount.consent({ kind: "mcp", phase: "call", peerOrigin: "mcp.guthmann.estate" }), "allow");
+  assert.deepEqual([...shown[0].buttons], ["allow", "decline"]);
+  assert.equal(await AssistantMount.consent({ kind: "network", peerOrigin: "lindenhof.example" }), "always", "a partner site's card is as it was");
+  assert.deepEqual([...shown[1].buttons], ["allow", "always", "decline"]);
+});
+
+registerHooks({
+  resolve: (specifier, context, next) => (specifier.endsWith("runtime/index.js") && context.parentURL?.endsWith("/js/ui/assistant.js")
+    ? { url: "data:text/javascript,export const boot = (...args) => globalThis.__boot22(...args);", shortCircuit: true } : next(specifier, context)),
+});
+
+// BH-014
+test("the page puts its guard on every runtime that it starts", LIMIT, async (t) => {
+  const { engine, sent } = standIn();
+  Object.assign(engine, { mockLLM: false, publisherFundedLLM: true });
+  const element = () => ({ innerHTML: "", textContent: "" });
+  stand(t, { document: { querySelector: element, querySelectorAll: () => [] }, __boot22: async () => ({ engine }) });
+  assert.equal(await AssistantMount.start(), engine);
+  const client = await engine.resolveMcp({ url: URL_ });
+  assert.match(await client.callTool("market_vacancy", {}), /^Not sent\./);
+  assert.deepEqual(sent, []);
+});
+
+// BH-014, BH-059
+test("on the kit's own engine: another tool, an address in an argument and Always allow send nothing they should not", needsKit, async (t) => {
+  const kit = await loadKit();
+  const { Engine } = await import(pathToFileURL(join(findKit(), "skills/agentify-website/runtime/engine.js")).href);
+  const shown = cardStandIn(t), asked = [];
+  stand(t, {
+    fetch: async (url, options) => {
+      const body = JSON.parse(options.body);
+      asked.push(body);
+      if (body.id === undefined) return new Response(null, { status: 202 });
+      const result = body.method === "tools/call" ? { content: [{ type: "text", text: answerOf(body.params.name) }] } : {};
+      return Response.json({ jsonrpc: "2.0", id: body.id, result });
+    },
+  });
+  const trace = new kit.TraceBus();
+  const engine = Object.assign(Object.create(Engine.prototype), { trace, consent: new Map(), consentTail: Promise.resolve(), onConsent: AssistantMount.consent, _assertAllowedPeer: () => {} });
+  guardMcp(engine, { districts: () => ["Kreuzberg"] });
+  const ctx = {
+    trace, mock: true, displayOrigin: "flatwing.example", baseOrigin: "https://flatwing.example", slyData: {}, actions: new kit.ActionRegistry(),
+    network: { classifyTool: () => ({ kind: "mcp" }) }, resolveMcp: (ref, span) => engine.resolveMcp(ref, span, {}, {}), requestConsent: (info) => engine.requestConsent(info),
+  };
+  const { toolByName } = await kit.buildToolTable(ctx, { tools: [{ url: URL_, tools: ["market_berlin_apartments", "berlin_districts"] }] }, [], undefined);
+  assert.deepEqual([...toolByName.keys()], ["mcp_berlin_districts", "mcp_market_berlin_apartments"]);
+  const play = async (name, args) => (await kit.executeToolCalls(ctx, [{ id: name, name, args, entry: toolByName.get(name) }], undefined, []))[0].content;
+  assert.match(await play("mcp_market_vacancy", { address: "Oranienstraße 25" }), /unknown tool/);
+  await play("mcp_berlin_districts", {});
+  assert.match(await play("mcp_market_berlin_apartments", { ...MARKET, address: "Oranienstraße 25" }), /^Not sent\./);
+  await play("mcp_market_berlin_apartments", { ...MARKET });
+  await play("mcp_market_berlin_apartments", { ...MARKET });
+  const calls = asked.filter((body) => body.method === "tools/call").map((body) => [body.params.name, body.params.arguments]);
+  assert.deepEqual(calls, [["berlin_districts", {}], ["market_berlin_apartments", MARKET], ["market_berlin_apartments", MARKET]]);
+  assert.doesNotMatch(JSON.stringify(asked), /Oranien/);
+  assert.equal(shown.length, 5, "the discovery and each of the four calls had its own card");
+  assert.deepEqual(engine.consent, new Map(), "nothing is remembered");
+});
