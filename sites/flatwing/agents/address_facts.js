@@ -46,6 +46,8 @@ async function addressFacts({ address } = {}) {
     return { ok: false, reason: "The city's address register could not be read. Try again later." };
   }
   if (!matches.length) return { ok: false, reason: "The city's address register has no such address." };
+  // The page opens such a house and says the right postcode. Here a named postcode is part of the question.
+  if (matches.some((m) => m.asked)) return { ok: false, reason: "The register has this street and number under another postcode.", matches: matches.map((m) => m.label) };
   if (matches.length > 1) return { ok: false, reason: "That address exists more than once. Add the postcode.", matches: matches.map((m) => m.label) };
   const [a] = matches;
   const [noise, kitas, school, transport, safety] = await Promise.all([
