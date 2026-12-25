@@ -221,3 +221,10 @@ test('the private address stands in no QR code and in no link that is shown for 
     for (const link of shared) assert.doesNotMatch(link, new RegExp(`key|${key}`));
   }
 });
+
+// BH-071
+test('the card page dates the answers and says when the card ends, in English and in German', LIMIT, () => {
+  const text = plain(cardHtml(CARD, 'FW-7K2M', ORIGIN));
+  assert.ok(text.includes('Answered on 25 December 2026 at 13:00. This card ends on 24 January 2027 at 13:00.'), text); // Berlin time
+  assert.ok(text.includes('Beantwortet am 25. Dezember 2026 um 13:00. Die Karte endet am 24. Januar 2027 um 13:00.'), text);
+});
