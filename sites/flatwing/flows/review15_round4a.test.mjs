@@ -51,3 +51,32 @@ test("an address unknown under any postcode is said so, with nothing to try with
   assert.equal(astray.retry, "Oranienstraße 25, Spandau");
   assert.equal((await type(astray.retry)).take, "Oranienstraße 25, 10999 Kreuzberg");
 });
+
+/** A state with one flat that has only an address, and a listing that names `where`. */
+async function beside(where) {
+  const { addText, createState, found, openAdd } = await import("../js/ui/store.js");
+  const match = { id: "o25", label: "Oranienstraße 25, 10999 Kreuzberg", district: "Kreuzberg", area: "021001", at: [393000, 5819000], lonLat: [13.42, 52.5] };
+  const mine = found(addText(createState(), "Oranienstraße 25, 10999 Berlin"), "added-1", [match]);
+  const listing = ["Helle Wohnung", where, "Kaltmiete: 700 €", "Wohnfläche: 60 m²", "Zimmer: 2"].join("\n");
+  const filled = (state) => state.flats.find((f) => f.id === "added-1").text === listing;
+  const fresh = (state) => state.flats.find((f) => f.id === "added-2")?.text === listing;
+  return { join: addText(openAdd(mine), listing, { join: true }), attach: addText(mine, listing, { attach: "added-1" }), filled, fresh };
+}
+
+// BH-017
+test("a listing with the same street and number under another postcode is a new flat", LIMIT, async () => {
+  const same = await beside("Oranienstraße 25, 10999 Berlin");
+  const other = await beside("Oranienstraße 25, 10997 Berlin");
+  for (const how of ["join", "attach"]) {
+    assert.ok(same.filled(same[how]), `premise ${how}: the same postcode fills the flat`);
+    assert.ok(!other.filled(other[how]) && other.fresh(other[how]), how);
+  }
+});
+
+// BH-017
+test("a listing without a house number that names another street is a new flat", LIMIT, async () => {
+  const same = await beside("Oranienstraße, 10999 Berlin");
+  const other = await beside("Leipziger Straße, 10999 Berlin");
+  assert.ok(same.filled(same.attach), "premise: the same street fills the flat that is open");
+  assert.ok(!other.filled(other.attach) && other.fresh(other.attach));
+});
