@@ -57,6 +57,16 @@ const LISTED = "Kaltmiete: 900 €\nWohnfläche: 60 m²\nBaujahr: 2020";
 const rented = (text, ages) => ({ id: "added-1", name: "Karl-Marx-Allee 90", address: { district: "Friedrichshain" }, text, rent: 900, size: 60, got: {}, facts: {}, open: [], city: { place: PLACE, ...(ages && { ages }) } });
 const OLD = agesOf([1951, 1960, 16]), MORE = agesOf([1951, 1960, 16], [2003, 2015, 4]);
 
+// BH-058
+test("after the city is read again the listing's year is still not checked, never known", LIMIT, () => {
+  for (const [before, after] of [[undefined, OLD], [OLD, undefined], [OLD, MORE]]) {
+    const line = rentReread(rented(LISTED, before), rented(LISTED, after));
+    assert.doesNotMatch(line, /now known|The year built changed/, line);
+    assert.match(line, /^About the year built, the listing says 2020 \(not checked\)\./);
+  }
+  assert.match(rentReread(rented("", OLD), rented("", MORE)), /^The year built changed from 1951 to 1960 to /, "without a year in the listing the block's years are named as before");
+});
+
 // ---- who says that something is left out ----
 // ---- forgetting, and what the design branch added to the page ----
 // BH-064

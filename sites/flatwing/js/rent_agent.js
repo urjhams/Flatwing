@@ -239,10 +239,10 @@ export function rentChange(was, flat) {
 }
 
 const FROM_CITY = ["wohnlage", "part", "built"];
-/** The same after the city's figures of a flat were read again: what is another one now, such as the location class. */
+/** The same after the city's figures of a flat were read again: what is another one now, such as the location class. A listing's year stays "not checked". */
 export function rentReread(was, flat) {
   const a = rentOf(was).check, b = rentOf(flat).check;
-  return a && b ? changeLine(whatChanged(a, b).answers.filter(({ what }) => FROM_CITY.includes(what)).map(({ says }) => says).join(" "), was, flat) : "";
+  return a && b ? changeLine(whatChanged(a, b).answers.filter(({ what }) => FROM_CITY.includes(what)).map(({ what, says }) => (what === "built" && listedSays(flat)) || says).join(" "), was, flat) : "";
 }
 
 // ---- asking rents (GUTHMANN) ----
