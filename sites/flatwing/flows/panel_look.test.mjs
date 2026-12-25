@@ -90,7 +90,7 @@ test("the city's tiles are 112 px high with 9 px gaps, one value line at 20 px a
 test("every opened panel of a sample gives the source and date at its figures", () => {
   const rows = {
     night: [/39 dB/, /Berlin noise map 2022/, /2022/],
-    sun: [/6\.8 h/, /Our own calculation/, /2026-12-22/],
+    sun: [/6\.8 h/, /our own calculation/, /2026-12-22/],
     work: [/13 min/, /VBB timetable/, /2026-12-22/],
     food: [/151 m/, /OpenStreetMap/, /2026-12-22/],
     kids: [/19 Kitas/, /Berlin Kita register/, /2026-12-22/],

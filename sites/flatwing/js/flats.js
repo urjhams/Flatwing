@@ -11,11 +11,11 @@ const police = on("2025", "Police Berlin 2025, per 100,000 residents");
 export const SOURCES = {
   street_robbery: police, break_ins: police, bike_theft: police,
   asking: undated("miet-check.de, average for the postcode"), parking: undated("City of Berlin, parking zones"),
-  night: on("2022", "Berlin noise map 2022, calculated for each wall, night"), sun: undated("Our own calculation from outlines and floors, middle floor, clear sky, 21 March"),
+  night: on("2022", "Berlin noise map 2022, calculated for each wall, night"), sun: undated("Our own calculation from the city of Berlin's building model, middle floor, clear sky, 21 March"),
   heat: undated("Berlin heat plan, share of the block's use"), age: undated("Berlin building age map"), protect: undated("City of Berlin, protected areas"), summer: on("2022", "Berlin climate map 2022"),
-  commute_min: on("2026-12-22", "VBB timetable, to Alexanderplatz, Tue 08:30, date it was read"), supermarket_m: undated("OpenStreetMap, straight line"), kitas_500m: undated("Berlin Kita register"), school_m: on("2026/27", "Berlin school catchment 2026/27"),
+  commute_min: on("2026-12-22", "VBB timetable to Alexanderplatz Tue 8:30"), supermarket_m: undated("OpenStreetMap"), kitas_500m: undated("Berlin Kita register"), school_m: on("2026/27", "Berlin school catchment 2026/27"),
   index: on("2026", "Berlin rent index 2026, for this age, area and size"), rent: undated("The listing, an invented sample"),
-  monthly_eur: on("2024 and 2025", "Invented sample rent, plus Berlin's average service charges 2024 and the national average heating cost 2025 for this source"),
+  monthly_eur: on("2024 and 2025", "Invented sample rent plus Berlin's average service charges 2024 and the national average heating cost 2025"),
   genuine: undated("Property manager"), side: undated("Property manager"), heating: undated("Heat supplier"),
 };
 export const BERLIN = { street_robbery: 74, break_ins: 272, bike_theft: 580 };

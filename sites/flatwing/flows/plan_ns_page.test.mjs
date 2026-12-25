@@ -48,7 +48,7 @@ const listens = (html) => [...html.matchAll(/data-action="listen" data-id="(\w+)
 // BH-003, D-018
 test("Weserstraße 50: nothing calls it quiet, no side has a sound, and the far traffic is named as such", LIMIT, async () => {
   const state = await at("weserstrasse_50"), said = panel(state, "night");
-  assert.equal(tile(state, "night"), "not calculated street side");
+  assert.equal(tile(state, "night"), "not calculated North-east wall");
   assert.match(said, /The city did not calculate this street\. The figure is only traffic from further away\./);
   assert.match(said, /North-east wall towards the entrance not calculated 38 dB from further away/);
   assert.match(said, /South-west wall not calculated 33 dB from further away/);
@@ -59,7 +59,7 @@ test("Weserstraße 50: nothing calls it quiet, no side has a sound, and the far 
   assert.match(rowOf(only, state.at), /Night noise not calculated/);
   for (const side of [undefined, "yard", "street"]) {
     const now = side ? setWall(only, state.at, side) : only;
-    for (const text of [tile(now, "night"), panel(now, "night"), lead(now), rowOf(now, state.at)]) assert.doesNotMatch(text, /quiet|measured|\p{Pd}(?<!-)/iu, side);
+    for (const text of [tile(now, "night"), panel(now, "night"), lead(now), rowOf(now, state.at)]) assert.doesNotMatch(text, /quiet|computed|\p{Pd}(?<!-)/iu, side);
     assert.equal(flatOf(now).facts.night_db, undefined);
   }
   assert.match(words(listView({ ...only, at: "list" })), /Quiet nights could not be compared for Weserstraße 50: the city has no figure there that counts\./);
@@ -80,7 +80,7 @@ test("where the street is in the city's map but not in front of the house, the p
 // BH-004, D-018
 test("when the road data could not be read, no side is judged and the page says so", LIMIT, async () => {
   const state = await at("roads_not_read"), said = panel(state, "night");
-  assert.equal(tile(state, "night"), "not checked street side");
+  assert.equal(tile(state, "night"), "not checked North wall");
   assert.match(said, /The road data could not be read just now, so this side is not judged\./);
   assert.doesNotMatch(said, /did not calculate|quiet/i);
   assert.deepEqual(listens(panelHtml(state, "night")), []);
@@ -133,7 +133,7 @@ test("Rathenaustraße 47: the walls go by compass word, the visitor picks his, a
   assert.deepEqual(listens(panelHtml(state, "night")), ["yard"], "the back has a calculated road, the entrance side has none");
   assert.match(panelHtml(state, "night"), /aria-label="Listen to the north-east wall, 57 dB"/);
   assert.match(said, /Which wall is your bedroom on\? North-east wall South-west wall/);
-  assert.equal(tile(state, "night"), "not calculated street side");
+  assert.equal(tile(state, "night"), "not calculated South-west wall");
 
   const mine = setWall(state, state.at, "yard");
   assert.equal(flatOf(mine).fix.wall, "yard");
@@ -325,7 +325,7 @@ test("the running page asks for the night hints once, when the panel opens, and 
   await page.press("panel", "sun"); await page.press("panel", "night");
   assert.equal(files(), 1);
   const said = words(page.html().slice(page.html().indexOf("<h4>Worth a look at night"), page.html().indexOf("<h3>What the city knows")));
-  assert.match(said, /^Worth a look at night 2 bars or pubs within 100 m , a reason to ask or to visit at night\. A public source: © OpenStreetMap contributors \(ODbL\), 2026-12-25/);
+  assert.match(said, /^Worth a look at night 2 bars or pubs within 100 m , a reason to ask or to visit at night\. This page: computed from © OpenStreetMap contributors \(ODbL\), 2026-12-25/);
   assert.doesNotMatch(said, /\bdB\b|quiet/);
   assert.deepEqual(ranking(link.get()).map((r) => [r.id, r.mid]), before);
 });

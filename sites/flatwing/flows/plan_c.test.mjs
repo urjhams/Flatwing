@@ -68,7 +68,7 @@ test("the year missing: the widest range over the rows that could apply, with th
   assert.match(said, /It is 191 to 347 € above the middle\./);
   assert.match(said, /What the 10 percent rule would allow Low 350 € .* Middle 389 to 560 € .* High 831 €/);
   assert.match(said, /inside that, or up to 350 € above it\. Every value inside the range can be the comparison rent/);
-  assert.match(said, /Official table: Berliner Mietspiegel 2026, data of 1 September 2025\. In force since 28 May 2026/);
+  assert.match(said, /This page: our own calculation from the official table, Berliner Mietspiegel 2026, data of 1 September 2025\. In force since 28 May 2026/);
   assert.match(said, /A reason to ask, never legal advice or a verdict\.$/);
   assert.match(words(rentTile(flatOf(state), "rent")), /^up to 302 € above Rent, official range$/);
   assert.match(rentTile(flatOf(state), "rent"), /aria-pressed="true"/);
