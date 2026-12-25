@@ -173,7 +173,7 @@ function most(state, wish) {
   const row = (flat) => line(`<b>${esc(flat.name)}:</b> ${esc(SAYS[fact](valueOf(flat, fact)))}.${cite(sourceOf(flat, fact))}`);
   const lacks = (flat) => {
     const open = either(flat, fact);
-    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.` : wish === "quiet" && flat.city?.noise?.value ? `${whyNoNight(flat)}.` : "there is no figure for it."}`);
+    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.${cite(sourceOf(flat, fact))}` : wish === "quiet" && flat.city?.noise?.value ? `${whyNoNight(flat)}.` : "there is no figure for it."}`);
   };
   const said = !known.length ? "<b>I can't say.</b> No flat that can be ranked has a figure for this."
     : known.length === 1 ? `<b>Nothing to compare yet.</b> Only one flat that can be ranked has a figure for this.`

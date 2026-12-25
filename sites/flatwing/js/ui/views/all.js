@@ -148,7 +148,8 @@ function result(state) {
   // A company that was left out is not part of the press any more: its flats' messages are already below.
   const left = flats.filter((flat) => cards.some((c) => c.refs.includes(flat.ref)) || (!got(flat) && !unknownTo(flat) && !addressOnly(flat) && !declined.includes(flat.ref)));
   const agree = cards.length && !sending?.length ? askButton(left.length) : "";
-  return `${notes.filter((n) => !inRows.includes(n)).map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${asking(cards, flats, messages.length)}${agree}${messages.join("")}`;
+  const ifYes = sending?.length ? "" : asking(cards, flats, messages.length); // he has agreed already
+  return `${notes.filter((n) => !inRows.includes(n)).map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${ifYes}${agree}${messages.join("")}`;
 }
 
 /** The panel opens with the question that is asked, and can be closed (reference 12_ask_all). */

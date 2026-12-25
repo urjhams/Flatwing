@@ -43,7 +43,7 @@ export const demoOf = (name) => (lineOf((line) => line.name === name)?.demo ? "d
 /** An answer: how far it is trusted, who gave it and when, each once. */
 function answerSays({ source, label, by, date }) {
   if (PLACED[by]) return "sample data, invented";
-  const demo = source === "site" && demoOf(by);
+  const demo = source === "site" && !/\bdemo company\b/.test(label) && demoOf(by); // the tour's label says it already
   const who = source === "visitor" ? ["you said so"] : [label, demo ? `${by} (${demo})` : by];
   return [...new Set([...who, date ? longDay(date) : "date not known"])].filter(Boolean).join(", ");
 }
@@ -52,7 +52,8 @@ function answerSays({ source, label, by, date }) {
 export function whoSaid(given, says) {
   const from = withSource(given);
   const kind = kindOf(from);
-  const own = Object.hasOwn(ANSWERS, from.source) ? answerSays(from) : `${from.source}, ${from.date ?? from.reason ?? "date not known"}`;
+  const name = () => (kind === "city" ? from.source.replace(/^City of Berlin, /, "") : from.source); // whose it is stands before it already
+  const own = Object.hasOwn(ANSWERS, from.source) ? answerSays(from) : `${name()}, ${from.date ?? from.reason ?? "date not known"}`;
   return { kind, who: WHO[kind], says: says ?? own };
 }
 /** The same as one line of text. */
