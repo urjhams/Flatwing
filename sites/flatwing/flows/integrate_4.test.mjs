@@ -3,6 +3,7 @@
 // and said different things, or the same thing twice.
 //   js/ui/dom.js           an answer that a press asked for stands at its first line
 //   js/who_said.js         a source line names a source once
+//   js/ui/views/answers.js every city figure of the page's own answers has its source, also one that is not compared
 //   js/ui/views/all.js, js/ui/views/keep.js   after the yes nothing speaks as before it
 //   agents/site-actions.js, js/ui/assistant.js   what a company answered stands with its own source under the model's words
 // The real js/ui/dom.js runs where the page is needed. Document, city and companies are stand-ins: no browser, no network, no model.
@@ -18,6 +19,7 @@ import { partners } from "../js/ui/partners.js";
 import { putTo } from "../js/ui/remember.js";
 import { createState, onAll, open, openPanel } from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
+import { answerTo, askedOf } from "../js/ui/views/answers.js";
 import { cityPanel } from "../js/ui/views/city.js";
 import { keepView } from "../js/ui/views/keep.js";
 import { saidLine } from "../js/who_said.js";
@@ -65,6 +67,14 @@ test("the recorded answer of the tour says once that the company is a demo", LIM
   const answer = { source: "site", by: "Lindenhof Homes", date: DAY };
   assert.equal(saidLine({ ...answer, label: "demo company, recorded" }), "A demo: demo company, recorded, Lindenhof Homes, 25 Dec 2026");
   assert.equal(saidLine({ ...answer, label: LABELS.site }), "Another site: from the company's own site, Lindenhof Homes (demo company), 25 Dec 2026", "without it the name says so");
+});
+
+test("a night figure that is not compared stands beside the city's name too, not only under the page's own", LIMIT, () => {
+  const state = createState(), noise = { value: { quiet: 40, loud: 62, street: { db: 62, calculated: true }, yard: { db: 40, calculated: false } }, source: "City of Berlin, layer noise", date: "2022" };
+  const side = { id: "side", options: [{ sets: { night_db: 40 } }, { sets: { night_db: 62 } }] };
+  const flats = state.flats.slice(0, 1).map((f) => ({ ...f, sample: false, info: {}, facts: {}, got: {}, open: [side], city: { noise } }));
+  const asked = { ...state, flats }, { html } = answerTo(asked, askedOf(asked, "Which flat is quietest?"));
+  assert.match(words(html), /is not compared: 40 or 62 dB at night, outside the bedroom's wall, the bedroom side is open\. The city of Berlin: layer noise, 2022/);
 });
 
 // ---- after the yes ----
