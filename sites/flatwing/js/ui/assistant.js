@@ -1024,7 +1024,12 @@ export class AssistantMount {
     exactText.textContent = content.exact;
     const sent = document.createElement("p"); // under the plain words, for whoever opens the details
     sent.textContent = `Exactly as sent: ${content.sent}`;
-    exact.append(exactLabel, exactText, sent);
+    const others = document.createElement("p"), how = document.createElement("a"); // the other direction: this page's two shared reads
+    how.textContent = "How it works";
+    Object.assign(how, { href: "https://github.com/urjhams/Flatwing/blob/main/docs/TOOLS.md", target: "_blank", rel: "noopener" });
+    others.textContent = "Other sites can ask Flatwing too, for address_facts and rent_check. ";
+    others.append(how);
+    exact.append(exactLabel, exactText, others, sent);
     const entries = Object.entries(content.details);
     if (entries.length) {
       const list = document.createElement("dl");
