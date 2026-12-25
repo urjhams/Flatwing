@@ -1,37 +1,39 @@
-# Report: the plan round of 25 December, 14:20
+# Report: the plan round of 25 December, 17:30
 
-25 December 2026, about 14:20. Written while the round runs; it replaces the report of 11:00. The earlier reports follow below, unchanged. Order of the plan: A, the free model budget, N and S, B, C, remember and continue, D, E.
+25 December 2026, about 17:30. Written while the round runs; it replaces the report of 14:20. The earlier reports follow below, unchanged. Order of the plan: A, the free model budget, N and S, B, C, remember and continue, D, E.
 
 ## Where the plan stands
 
-| Part | State | Pull request |
-|---|---|---|
-| A, the agent core | built, 4 review rounds, on the final address | 17 |
-| The free model budget | built and measured (below) | 20 |
-| N and S, night noise and sun | built; 41 addresses checked; review round 3 running | 20 |
-| B3, landlords desk | built, 4 review rounds (security, correctness, tests pass), **live** | 18 |
-| B2, trial answer cards, card page, QR code | built, 4 review rounds (security, tests pass), not deployed | 19 |
-| B1, B2, B4, the directory, the trial way, the registration guide through the assistant | built, review round 1 running | 21 |
-| C, the rent check | built: page, agent, bridge read, GUTHMANN after consent | 22 |
-| Remember and continue | built | 23 |
-| D1 and D2, a map before the 3D, "Show me in 30 seconds" | built | 24 |
-| D3 and D4, who said it, whom it is asking | being built | 24 |
-| E, finish | not started, except the desk's deploy |
+| Part | State | Pull request | Review (security, correctness) |
+|---|---|---|---|
+| A, the agent core | on the final address | 17 | pass, pass |
+| The free model budget; N and S, night noise and sun | built, 41 addresses checked, 4 review rounds | 20 | pass, pass |
+| B3, landlords desk | **live**, 4 review rounds | 18 | pass, pass |
+| B2, trial answer cards, card page, QR code | built, 4 review rounds, not deployed | 19 | pass, pass (one contract line corrected after it) |
+| B1, B2, B4, the directory, the trial way, the registration guide | built, 4 review rounds | 21 | pass, pass |
+| C, the rent check | built, 4 review rounds | 22 | pass, pass |
+| Remember and continue | built, 3 review rounds, last fix running | 23 | pass, one medium open |
+| D1 to D4, the map before the 3D, the tour, who said it, whom it is asking | built, 1 review round, first fix running | 24 | pass, one medium open; taste three mediums open |
+| E3 to E5, README, tools others can use, the prepared upstream text | written, in pull request 24 | 24 | |
+| Everything in one branch | merged and checked where the branches meet | 25 | not reviewed as a whole yet |
+| E1, E2, E6 | not done: see "What is left" | | |
 
 ## What is public now
 
 | Site | Address | State |
 |---|---|---|
-| Flatwing, the product page | https://flatwing.pages.dev | commit `0d42b3d`: plan part A. Everything after it is on the preview only |
-| The preview | https://flatwing-spike.pages.dev/next/ | commit `00abc59`: all of the table above except D3 and D4 |
-| Berlin landlords desk (unofficial) | https://landlords-desk.pages.dev | new today, commit `c9c800c`; the relay answers for it |
-| Answer cards | https://answers-8o0.pages.dev | unchanged; the trial cards wait until the product page that reads them is on the final address |
+| Flatwing, the product page | https://flatwing.pages.dev | commit `0d42b3d`: plan part A only |
+| The preview | https://flatwing-spike.pages.dev/next/ | commit `50c3eb5`: everything in the table above |
+| Berlin landlords desk (unofficial) | https://landlords-desk.pages.dev | commit `c9c800c`; the relay answers for it |
+| Answer cards | https://answers-8o0.pages.dev | unchanged. The trial form goes live together with the product page that reads trial cards, not before |
 
-The official check passes without its model request on the final address, on the preview and on the desk. Its real model request has not been run on any build of 25 December: one run uses most of what one connection may use in a day, and this Mac shares its connection with Quân's devices.
+On the preview "Try it as the owner" therefore still ends at the old answers site. The whole loop was run on local builds.
+
+The official check passes without its model request on the final address, on the preview and on the desk. Its real model request has not been run on any build of 25 December.
 
 ## The free model budget, measured
 
-Reserved neurons from request sizes, with a scripted model; the page's own code ran. In the one real measurement (24 December) a call was billed about 46 neurons. The full table is `docs/agent/MODEL_BUDGET.md` on the branch `plan/design`.
+Reserved neurons from request sizes, with a scripted model; the page's own code ran. In the one real measurement (24 December) a call was billed about 46 neurons. The full table is `docs/agent/MODEL_BUDGET.md` on the branch `plan/finish`.
 
 | Flow | Model calls | Neurons reserved |
 |---|---|---|
@@ -69,32 +71,59 @@ The relay's limits are NOT changed: Quân's decision. My recommendation is B for
 - A typed address shows a map of the place within a second and is never an empty dark scene.
 - "Show me in 30 seconds" plays the real page through six scenes without a model or the network.
 
+- Every answer and figure names who said it: the city of Berlin, a public source, another site, an owner, a demo, you, the free AI model, or this page for what it computes itself.
+- While the page works, one line says whom it is asking and why; before a consent card is answered it says "Waiting for your yes to ask ...".
+- Remembered flats survive a second tab; "Forget everything" in one tab empties the others, the AI key included.
+
 ## What review found that matters
 
-- **Landlords desk, twice critical, both before any deploy:** a crafted mail link, and then a value that is both a link to the company and a mailbox elsewhere, were answered "official". The address check now accepts only four exact shapes; a test builds 96,876 combinations and none passes as the company's.
-- **Noise and sun, critical:** the English "meaning" of a message the assistant writes in its own words was the model's own claim. It is labelled so now, and own questions about money, papers or a promise are refused in favour of the fixed questions.
-- **The check of 30 addresses** found that agents got the middle floor's sun as the flat's own, and that six answers gave a false reason for a missing figure. Both fixed.
-- **The directory's first reader** found that a 5,400-character "date" from an answer card reached the model. Dates are real dates now, and every text from another site is cut.
+Each of these was found by a reviewer agent, fixed, and reviewed again. Every round is posted on its pull request.
+
+- **Rent check, high:** "Einbauküche Baujahr 2020" was read as the year the house was built. That moved a flat from "145 € above the top" to "inside the official range". A year from a listing now counts only in a field or phrase about the house itself, is shown as "the listing says ... (not checked)", and never hides the year field.
+- **Rent check, medium:** a model with the visitor's own key got all 37 tools of GUTHMANN's server, and "Always allow" then let later calls go out without a card. A guard now offers two reads only, with the district's id and nothing else, each with its own card; if the kit ever renames what the guard wraps, it is to refuse everything (that last part is being built).
+- **Remember, critical:** a second tab opened before the yes deleted what the first tab remembered. There is a written rule for several tabs now, and forgetting is its own signal.
+- **Remember, medium:** keys of two more providers pasted into a listing would have been kept on the device. Anything that looks like a key is left out of what is kept.
+- **Directory, three mediums in three rounds:** a listed company could be called "not on our checked list" (twice, for different reasons), and a long reply of another site could lose its sources.
+- **Noise and sun, follow-up:** a wall without a city point counted as quiet in the ranking. It counts as "no night figure" now.
+- **Landlords desk, twice critical before any deploy,** and **noise and sun, critical:** as in the report of 14:20.
+- **Where branches met:** five integration passes found 13 places where two correct pieces contradicted each other on the page, among them a company's answer shown without its source and the rent answers of a card lost on the way.
+
+## Decisions I made without you
+
+- **D-023:** noise bars and map dots take the colour of their wall's side; a wall without a figure of its own is pale. Reference picture 03_night still shows colour by loudness.
+- **The sun, distances and the rent range in euros are "This page: our own calculation from ..."**, not "The city of Berlin". The city never said these figures.
+- **The night tile uses the panel's wall names** ("North-east wall") where the street is not calculated, instead of "street side".
+- **Both consent versions of the answers site are new**, because the words at the switch changed.
+- **"Start over" gets an Undo and says what it clears** (being built): it must not erase remembered flats for good with one press.
 
 ## One incident
 
-At about 10:50 the whole temp area of this session vanished (briefs, reports, review pictures, the staged preview site). No agent command deleted it; it looks like a cleanup. Nothing in the repository was touched. The reports came back from the agents' journals, the preview's staging folder was rebuilt from the repository and the live preview (hashes compared) and now lives in the checkout, untracked. The taste review of pull request 20 could not judge in that round and was repeated with new pictures.
+At about 10:50 the whole temp area of this session vanished. Nothing in the repository was touched. Reports came back from the agents' journals; the preview's staging folder now lives in the checkout, untracked.
 
 ## Checks
 
-- Whole suite on `plan/design` (`00abc59`): 3,041 tests, 0 fail, 1 skipped, 5 todo (the parked ones).
-- Official check without its model request: PASS on the final address, the preview and the landlords desk.
-- Not checked on any build of this round: a real model, Safari, a real phone, a real keyboard, the sound by ear, a QR code read by a phone camera.
+- Whole suite on `plan/finish` (`50c3eb5`): 3,414 tests, 0 fail, 1 skipped, 5 todo (the parked ones).
+- On the integrated commit: answers site 170 of 170 with Chrome, landlords desk 83 of 83, relay 74 of 74; official check without its model request PASS for Flatwing, the answers site and the landlords desk on local builds, and for the preview.
+- Not checked on any build of this round: a real model, the live sites together, GUTHMANN's real server, Safari, a real phone, a real keyboard, the sound by ear, a QR code read by a phone camera, movement.
+
+## What is left
+
+1. The running fixes (pull requests 23 and 24, low notes of 21 and 22), then one review of the finish branch as a whole.
+2. Deploy: only a commit whose review shows no security or correctness finding of medium or higher goes to a final address. Then the product page and the answers site go live together.
+3. E2, the official check with its real model request on every site. One run uses most of what one connection may use in a day.
+4. E6, an agent that has not seen the build scores the live site on the four criteria. It waits for the deploy.
+5. E1 needs your decision about the relay (below).
 
 ## What Quân must do
 
-1. Approve the merges, in this order: `python3 scripts/studio/land.py approved 15 16 17`. Pull requests 18 to 24 are stacked on them and are in review or reviewed.
-2. Decide the relay's share for one connection: A, B or C above.
-3. Approve the new screens or say what to change: the add form, the answer panel, the assistant's consent card, the landlords desk, the card page, the trial form and its done screen (English first), the rent panel. The taste review keeps failing on "needs the builder's approval".
-4. Approve the lines of `sites/flatwing/data/directory.json` (D-022): the demo landlord, the answers site, the Ankommen guide, our own desk. No company was added by an agent.
-5. Say whether the landlords desk may stay public as it is: it names six real companies, every statement has its source and date, and a second reader corrected 11 of them.
-6. Confirm the height rule 3.2 m plus 2.8 m a floor: your sun examples shift under it.
-7. Decide about the MCP server in the network: it stands in its own agent and in `allowed_peers`, but for free visitors the page declines its tool discovery (37 tool descriptions, about 62,000 characters, which the relay refuses) and asks GUTHMANN itself after consent.
+1. Approve the merges, in this order: `python3 scripts/studio/land.py approved 15 16 17`. Pull requests 18 to 25 are stacked on them.
+2. Decide the relay's share for one connection: A, B or C above. My recommendation is B for the judging days.
+3. Approve the new screens or say what to change: the add form, the answer panel, the assistant's consent card, the landlords desk, the card page, the trial form and its done screen (English first), the rent panel, the tour, the source lines. The taste review keeps failing on "needs the builder's approval".
+4. Approve the lines of `sites/flatwing/data/directory.json` (D-022). No company was added by an agent.
+5. Say whether the landlords desk may stay public as it is: it names six real companies; every statement has its source and date.
+6. Confirm the height rule 3.2 m plus 2.8 m a floor.
+7. Fill in the DevPost team name in `docs/agent/UPSTREAM_PR.md` (on `plan/finish`) and open that pull request yourself when you agree with its text. Nothing was opened.
+8. Behaviours: the tour and "who said it" have tests but no entry in BEHAVIORS.md; agents added BH-045 to BH-073. A person rules on these.
 
 # Report: the real address round of 25 December
 
