@@ -121,9 +121,11 @@ export function start({ document, location, fetch, copy = toClipboard }) {
       send('PUT', `/api/cards/${card.code}`, { answers }, () => say('Saved. Your new answers count now.', 'Gespeichert. Ihre neuen Antworten gelten jetzt.'));
       return;
     }
-    send('POST', '/api/cards', { listing: number(), answers }, ({ code, private_address }) => {
+    // Read once: the field stays open while the request runs.
+    const listing = number();
+    send('POST', '/api/cards', { listing, answers }, ({ code, private_address }) => {
       $('form').hidden = true;
-      const share = shareHtml(cardLink(private_address.split('/#')[0], code, number()), !trial);
+      const share = shareHtml(cardLink(private_address.split('/#')[0], code, listing), !trial);
       const address = `<p class="address">${private_address.replaceAll('&', '&amp;')}</p>`;
       if (trial) {
         show(`

@@ -66,10 +66,15 @@ export function start({ document, location, fetch, copy = toClipboard }) {
     show(lines(en, de));
   };
 
-  async function open(typed) {
+  async function open(typed, fromForm) {
     // Spaces between digits are grouping, as on the owner's page.
     const ref = /^[\d\s]+$/.test(typed) ? typed.replace(/\s/g, '') : typed.trim();
-    if (!LISTING.test(ref)) return end(NO_CARD);
+    if (!LISTING.test(ref)) {
+      // A slip in the form is put right there. A link with such a number is a wrong link, like any other.
+      if (!fromForm) return end(NO_CARD);
+      return again('Type the listing number as it stands in the listing, for example WS-103.',
+        'Tippen Sie die Inseratsnummer so ein, wie sie im Inserat steht, zum Beispiel WS-103.', typed);
+    }
     try {
       const response = await fetch(`/c/${code}`, {
         method: 'POST',
@@ -112,7 +117,7 @@ export function start({ document, location, fetch, copy = toClipboard }) {
   $('result').addEventListener('click', (event) => { if (event.target.closest('#delete')) remove(); });
   $('ask').addEventListener('submit', (event) => {
     event.preventDefault();
-    open($('listing').value);
+    open($('listing').value, true);
   });
 
   let hash = location.hash.slice(1);
