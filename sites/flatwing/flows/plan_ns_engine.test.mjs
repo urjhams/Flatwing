@@ -234,7 +234,8 @@ test("other sites get no quiet figure for a street the city did not calculate, a
     assert.ok(!("quiet" in noise.value) && !("places" in noise), name);
   }
   const { places, ...whole } = readCase("karl_marx_allee_90").expected.noise;
-  assert.deepEqual(await ask("karl_marx_allee_90"), whole);
+  const { means, ...figure } = await ask("karl_marx_allee_90"); // D-020: what the figure is stands beside it (plan_ns_world.test.mjs)
+  assert.deepEqual(figure, whole);
   assert.equal((await ask("no_points")).value, null, "no figure stays no figure, with its reason");
 });
 

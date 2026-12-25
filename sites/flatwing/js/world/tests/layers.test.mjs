@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { T, createLayers, edges, hex, middleOf, sizeOf } from "./stage.mjs";
 import { HOMES, sampleNoise } from "../houses.js";
+import { sideAt } from "../sides.js";
 import { CITY, near, sameNumbers } from "./helpers.mjs";
 
 const put = (id, what, layers = createLayers()) => { const h = { house: HOMES[id], g: new T.Group(), layer: null }; layers.put(h, what); return { layers, h, layer: h.layer, parts: [...h.layer.g.children] }; };
@@ -87,10 +88,11 @@ test("the stack has the colours of the cost, and casts a shadow", () => {
   assert.ok(parts.every((o) => o.castShadow && o.receiveShadow));
 });
 
-test("the noise bars: one for each figure of the city, as high as it is loud, green, amber and red", () => {
+// changed by the plan of 2026-12-25, parts N and S (D-019): the colour is the side of the wall, not the loudness
+test("the noise bars: one for each figure of the city, as high as it is loud, in the colour of their side", () => {
   const noise = sampleNoise("kreuz"), { layer, parts: [bars] } = put("kreuzberg", { noise }), c = new T.Color();
   assert.equal(bars.count, CITY.houses.kreuzberg.noise.length);
-  noise.forEach(([, , db], i) => { bars.getColorAt(i, c); assert.equal(hex(c), db < 45 ? "#2fae78" : db < 53 ? "#ffb52e" : "#ee5a2a"); });
+  noise.forEach(([x, y], i) => { bars.getColorAt(i, c); assert.equal(hex(c), { street: "#ee5a2a", yard: "#3d7bff", end: "#ffb52e" }[sideAt(HOMES.kreuzberg, [x, y])]); });
   assert.equal(bars.castShadow, true);
   layer.tick(10, null); near(size(bars, 0)[1], 0.01, "they start on the ground", 1e-6);
   layer.tick(10.4, null); near(size(bars, 0)[1], (noise[0][2] - 26) * 0.5 * (1 - 0.5 ** 3), "half the time", 1e-5);
@@ -100,7 +102,8 @@ test("the noise bars: one for each figure of the city, as high as it is loud, gr
 });
 
 test("while one side is heard its bars beat and the others are thin and lower", () => {
-  const noise = [[0, -9, 59.5], [0, 9, 38.4], [5, 0, 50]], { layer, parts: [bars] } = put("kreuzberg", { noise });
+  // changed by the plan of 2026-12-25, parts N and S (D-019): a bar belongs to its side, not to its loudness
+  const noise = [[0, -9, 59.5, "street"], [0, 9, 38.4, "yard"], [5, 0, 50, "end"]], { layer, parts: [bars] } = put("kreuzberg", { noise });
   assert.equal(!!layer.live(0, null), true, "they are about to grow");
   layer.tick(0, null); assert.equal(!!layer.live(1, null), true); assert.equal(!!layer.live(1.2, null), false, "and then the picture stands still");
   assert.equal(!!layer.live(1.2, "street"), true);

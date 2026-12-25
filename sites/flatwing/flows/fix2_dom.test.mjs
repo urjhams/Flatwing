@@ -280,7 +280,8 @@ test("a wall button plays its wall, a second press stops it, and closing the pan
     assert.equal(audio.log.levels.at(-1), 0, leave.join(" "));
     assert.deepEqual(heard(), ["false", "false"]);
   }
-  assert.equal(audio.log.started, audio.log.contexts, "one looped street for each context");
+  // changed by the plan of 2026-12-25, parts N and S (N5): the yard has a sound of its own, without passing cars
+  assert.equal(audio.log.started, 2 * audio.log.contexts, "one looped street and one looped yard for each context");
 });
 
 test("without audio in the browser nothing is played, nothing is marked and nothing breaks", async (t) => {

@@ -40,7 +40,8 @@ test("another site gets the figures of an address without the places on the map"
   assert.equal(answer.school.value.name, "Sample school");
   assert.equal(answer.transport.value.minutes, 11);
   assert.doesNotMatch(JSON.stringify(answer), /places":|legs|Kita One|Home stop/);
-  for (const key of ["noise", "kitas", "school", "transport"]) assert.deepEqual(Object.keys(answer[key]).filter((k) => !["to", "value", "source", "date", "reason"].includes(k)), [], key);
+  // changed by the plan of 2026-12-25, parts N and S (D-018, D-020): the noise says what it means, and the next step for a street that is not calculated
+  for (const key of ["noise", "kitas", "school", "transport"]) assert.deepEqual(Object.keys(answer[key]).filter((k) => !["to", "value", "source", "date", "reason", ...(key === "noise" ? ["means", "next_step"] : [])].includes(k)), [], key);
 });
 
 const WFS = "City of Berlin, layer kita:kita, https://gdi.berlin.de/services/wfs/kita";

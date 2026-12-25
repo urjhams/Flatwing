@@ -9,13 +9,15 @@ import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
+import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
 import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
-import { ADDRESS_FACTS } from "./address_facts.js";
+import { ADDRESS_FACTS, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
 import { page, takeApproval } from "./page_link.js";
 
 // An agent's name for a property, and the page's name for its tile.
 const PANELS = { night: "night", sun: "sun", rooms: "rooms", trip: "work", groceries: "food", kitas: "kids", safety: "safety", parks: "green", cost: "money" };
 const FACTS = ["genuine", "side", "pets", "heating", "floor", "viewings"];
+const WRITTEN = [...FACTS, "night"]; // the fixed questions of js/message.js: the night noise can only be written, no answer settles a fact
 
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const NO_FLAT = "There is no such flat on the page. Read the flats with get_comparison.";
@@ -39,15 +41,28 @@ const CITY = [
 ];
 const dated = ({ source, date }) => `${source}, ${date ?? "date not known"}`;
 
+/** An added flat whose night figure is only traffic from further away, or may be: it is never praised for quiet nights (D-018). */
+const unknownNight = ({ info, city }) => Boolean(!info?.night && city?.noise?.value && !isCalculated(city.noise.value));
+
+const ESTIMATE = { ...WINDOW_SOURCE, source: `An estimate, old windows let in more: ${WINDOW_SOURCE.source}` };
+const roomOf = (name, db) => { const { closed, tilted, open: wide } = inRoom(db); return `${name} ${closed} window closed, ${tilted} tilted, ${wide} open`; };
+/** The night noise as agents get it: outside, by side where the city's points have one, and an estimate for the room (D-020). */
+function nightTo(flat, noise, add) {
+  const { quiet, loud, next, street, yard } = noise.value; // next: these are the walls of a house this many metres away
+  const door = next ? `, from the house next door, ${next} m from the address` : "";
+  if (unknownNight(flat)) return add("night_noise", `${notCalculated(noise.value)} (${quiet} to ${loud} dB outside)${door}`, noise);
+  const bedroom = flat.facts.night_db?.value, walls = [["street side", street], ["yard side", yard]].filter(([, wall]) => wall);
+  const said = walls.length ? walls.map(([name, wall]) => `${wall.db} dB ${name} (${wall.faces})`).join(", ") : `${quiet} to ${loud} dB`;
+  add("night_noise", `${said}${bedroom != null ? `, bedroom ${bedroom} dB` : ""}${door}`, noise);
+  const rooms = bedroom != null ? [["bedroom", { db: bedroom }]] : walls; // a sample without a known bedroom has no room to estimate
+  if (rooms.length) add("room_estimate", rooms.map(([name, wall]) => roomOf(name, wall.db)).join("; "), ESTIMATE);
+}
+
 /** Night noise, sun and what else the visitor weighs. A sample keeps its two walls in flats.js, an added flat in city. */
 function figuresOf(flat, needed, add) {
   const { info, city, facts } = flat;
   const noise = info?.night ? { value: { quiet: info.night[0], loud: info.night[1] }, ...SOURCES.night } : city?.noise;
-  if (noise?.value) {
-    const bedroom = facts.night_db ? `, bedroom ${facts.night_db.value} dB` : "";
-    const { quiet, loud, next } = noise.value; // next: these are the walls of a house this many metres away
-    add("night_noise", `${quiet} to ${loud} dB${bedroom}${next ? `, from the house next door, ${next} m from the address` : ""}`, noise);
-  }
+  if (noise?.value) nightTo(flat, noise, add);
   const sun = info?.sun ? { value: { yard: info.sun[0], street: info.sun[1] }, ...SOURCES.sun } : sunOf(flat);
   const hours = [sun?.value?.yard, sun?.value?.street].filter((h) => h != null); // a side without a free wall has none
   if (hours.length && needed.has("sun_h")) add("sun", `${hours.join(" to ")} h`, sun);
@@ -107,6 +122,7 @@ const said = ({ id, check, from, ...rest }) => ({ check: plain(check), ...(from 
 function placeOf(flat, wants) {
   const meets = [], fails = [];
   for (const [key, { label, parts }] of Object.entries(DEMANDS)) {
+    if (key === "quiet" && unknownNight(flat)) continue;
     const scores = wants[key] ? parts.filter((p) => flat.facts[p.fact]).map((p) => utility(p, flat.facts[p.fact].value)) : [];
     const score = scores.reduce((a, b) => a + b, 0) / scores.length; // NaN without a figure: neither list
     if (score >= 2 / 3) meets.push(label);
@@ -135,12 +151,13 @@ async function comparison() {
     if (month?.source) sources["monthly cost"] ??= dated(month);
     const warning = hardSign(flat) ? checkFlat(flat).headline : undefined;
     const company = await companyOf(flat, list);
-    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), "monthly cost": month?.value ?? null, ...placeOf(flat, state.wants), figures };
+    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), "monthly cost": month?.value ?? null, ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
   }));
   return {
     ok: true,
     demands: Object.keys(DEMANDS).filter((key) => state.wants[key]).map((key) => DEMANDS[key].label), // those that matter
     order: "Best first by demand, then flats with a warning, ruled out, and last not known to their company. Open counts in the middle.",
+    night_noise: OUTSIDE,
     ranking: rows,
     questions: openQuestions(state).map(openQuestion),
     sources: once(sources),
@@ -249,7 +266,7 @@ function writeMessage({ flat, question }) {
   if (typeof question !== "string" || !question.trim()) return no("Say what to ask.");
   const message = messageFor(flatOf(flat), question);
   // D-015: no message to copy without a listing. `written`: not one of the fixed questions, so the panel says whose words.
-  if (!addressOnly(flatOf(flat))) page.wrote?.([{ flat, name: flatOf(flat).name, ...message, written: !FACTS.includes(question) }]);
+  if (!addressOnly(flatOf(flat))) page.wrote?.([{ flat, name: flatOf(flat).name, ...message, written: !WRITTEN.includes(question) }]);
   return { ok: true, ...message };
 }
 
@@ -290,7 +307,7 @@ const ACTIONS = [
   ["check_listing", "read", "Check a flat's listing against house and city: warning signs, what was compared, sources.",
     input({ flat: FLAT }), checkListingOf],
   ["write_message", "read", "German message to a flat's owner, with its English meaning. Sends nothing.",
-    input({ flat: FLAT, question: text(`${FACTS.join(", ")}, or own words in German.`) }), writeMessage],
+    input({ flat: FLAT, question: text(`${WRITTEN.join(", ")}, or own words in German.`) }), writeMessage],
   ["ask_all", "irreversible", "Like ask_owner, for all flats.",
     input({ fact: FACT }), askEvery],
   ["note_reply", "irreversible", "Take in an owner's reply. The visitor confirms it first. Only a clear answer changes the ranking.",
