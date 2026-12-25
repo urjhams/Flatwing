@@ -1395,6 +1395,8 @@ function clicked(event) {
     answers.clear();
     offer(null);
     lastAsked = "";
+    through = "outside"; // where the next visitor listens from
+    hush();
     update(startOver(state));
   }
   else if (action === "street") update(turnPlan(state, state.at, id));

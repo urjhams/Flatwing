@@ -5,14 +5,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as realTimeout } from "node:timers";
 import { registerActions } from "../agents/site-actions.js";
-import { connect } from "../agents/page_link.js";
+import { connect, page as link } from "../agents/page_link.js";
 import { refusalOf } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { Answers } from "../js/ui/assistant.js";
 import { addText, answer, createState, found, learned, open, ranking, replied, siteSaid } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
-import { bySide } from "../tests/noise_sun.mjs";
+import { bySide, cityOf, readCase } from "../tests/noise_sun.mjs";
 
 const LIMIT = { timeout: 20_000 };
 /** No await waits for ever: 5 s of the real clock. */
@@ -196,4 +196,60 @@ test("once the bedroom is known to be on the side without a point, the flat is n
   assert.deepEqual(ranking(yard).map((r) => [r.id, r.noNight]), [[louder, false], [id, true]]);
   assert.match(words(listView({ ...yard, at: "list" })), /Quiet nights could not be compared for Oranienstraße 25: the city has no figure for the bedroom's wall\./);
   assert.deepEqual(ranking(answer(state, id, { side: "street" })).map((r) => [r.id, r.noNight]), [[id, false], [louder, false]]);
+});
+
+/* 3 and 4. The running page: "Start over", and night hints that could not be read */
+
+/** The running page with a recorded house. "hints.down" says whether the file with the hints answers. */
+let visits = 0;
+async function visit(t, name) {
+  const one = readCase(name), city = cityOf(one), elements = {}, listeners = {}, sounds = [], hints = { down: false, asked: 0 };
+  const element = () => ({ innerHTML: "", textContent: "", value: "", dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} }, focus() {}, setAttribute() {}, querySelector: () => null });
+  const get = (id) => (elements[id] ??= element());
+  // The buttons that choose where one listens from: what is marked on them is what the visitor sees.
+  const through = ["outside", "tilted", "closed"].map((id) => ({ dataset: { id }, setAttribute(_, value) { this.pressed = value; } }));
+  get("pages").querySelectorAll = (selector) => (selector.includes("through") ? through : []);
+  const [street, number] = one.address.split(/ (?=\d)/);
+  const POINT = { geometry: { type: "Point", coordinates: one.at }, properties: { adressid: "a1", str_name: street, hnr: Number(number), plz: "10243", ort_name: "Mitte", plr_nr: "01100101" } };
+  const baked = { date: "2026-12-25", bars: [["bar", one.at[0] + 20, one.at[1]]], cobbles: {} };
+  const node = () => ({ connect: (to) => to, start() {}, frequency: {}, gain: { value: 0, setTargetAtTime: (value) => sounds.push(value) } });
+  class AudioContext { sampleRate = 40; currentTime = 0; resume() {} createBuffer() { return { getChannelData: () => ({ set() {} }) }; } createBufferSource = node; createBiquadFilter = node; createGain = node; }
+  standIn(t, "document", { body: { className: "" }, getElementById: get, querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) });
+  standIn(t, "AudioContext", AudioContext);
+  standIn(t, "fetch", async (from) => {
+    const url = String(from);
+    if (url.endsWith("night.json")) {
+      hints.asked++;
+      return hints.down ? { ok: false, status: 503 } : { ok: true, status: 200, json: async () => baked };
+    }
+    const read = url.includes("adressen_berlin") ? { features: [POINT] } : /gebaeude|stratlaerm/.test(url) ? await city(url) : { features: [], journeys: [], areas: {}, berlin: {}, groups: [], shops: [] };
+    return { ok: true, status: 200, json: async () => read };
+  });
+  const soon = async (times = 8) => { for (let i = 0; i < times; i++) await new Promise((done) => setImmediate(done)); };
+  await inTime(import("../js/ui/dom.js?pr20=" + ++visits));
+  const add = async () => {
+    get("q").value = one.address + ", 10243 Berlin";
+    listeners.submit({ target: {}, preventDefault() {} });
+    for (const end = Date.now() + 5000; !(link.get().flats.at(-1).city?.noise && !link.get().flats.at(-1).asking); await soon(1)) assert.ok(Date.now() < end, "the city answered");
+    await soon();
+  };
+  const press = async (action, id) => { listeners.click({ target: { closest: (selector) => (selector === "[data-action]" ? { dataset: { action, id } } : null) } }); await soon(); };
+  await add();
+  return { add, press, sounds, hints, from: () => through.find((b) => b.pressed === "true")?.dataset.id, said: () => words(get("pages").innerHTML) };
+}
+
+// BH-001
+test("Start over ends the sound and listens from outside again", LIMIT, async (t) => {
+  const page = await visit(t, "karl_marx_allee_90");
+  await page.press("panel", "night"); await page.press("listen", "street");
+  const outside = page.sounds.at(-1);
+  await page.press("through", "closed");
+  assert.ok(page.sounds.at(-1) < outside, "premise: softer behind a closed window");
+  assert.equal(page.from(), "closed");
+  await page.press("restart");
+  assert.equal(page.sounds.at(-1), 0, "nothing sounds on the start");
+  await page.add(); await page.press("panel", "night");
+  assert.equal(page.from(), "outside");
+  await page.press("listen", "street");
+  assert.equal(page.sounds.at(-1), outside);
 });
