@@ -93,9 +93,11 @@ const GOOD = (score) => score >= 2 / 3, BAD = (score) => score <= 1 / 3;
 function notCompared(flat, wants) {
   if (flat.sample) return [];
   const noise = flat.city?.noise?.value, sides = noise && sidesOf(noise);
+  const floor = floorOf(flat);
   return [
-    wants.quiet && noise && !isKnown(sides, "street") && `night noise not ${sides.street?.calculated === null ? "checked" : "calculated"}`,
-    wants.sun && sunOf(flat, floorOf(flat))?.value?.floor === null && "sun needs the floor",
+    wants.quiet && noise && !isKnown(sides, "street") && (sides.street ? `night noise not ${sides.street.calculated === null ? "checked" : "calculated"}` : "the city has no point on the wall towards the entrance"),
+    // Without a figure of its own floor: none is given, or the register does not count the one that is.
+    wants.sun && sunOf(flat, floor)?.value?.floor === null && (floor === null ? "sun needs the floor" : `the city's register counts no floor ${esc(floor)} in this house`),
   ].filter(Boolean);
 }
 

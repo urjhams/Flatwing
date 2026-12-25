@@ -58,3 +58,26 @@ test("with a wall chosen, the wall behind the house has no name in the picture; 
   assert.deepEqual(await after(() => world.hear("yard")), ["Yard side"], "a wall that is heard is lit too");
   world.dispose();
 });
+
+/* 3. The true reason in the list */
+
+const rowOf = (html) => words(/<span class="s">([\s\S]*?)<\/span>/.exec(html)[1]);
+
+// D-018
+test("a row says that the city has no point on the entrance wall, not that the night was not calculated", LIMIT, () => {
+  const noStreet = { yard: { db: 40, faces: "S", calculated: true, road: "Testweg" }, street: null, points: 1 };
+  const row = rowOf(list(put(createState(), "Oranienstraße 25", { noise: night(noStreet) }), "quiet"));
+  assert.match(row, /The city has no point on the wall towards the entrance/);
+  assert.doesNotMatch(row, /not calculated|not checked/i);
+});
+
+// D-021
+test("a row says that the register counts no such floor, and asks for a floor only while none is given", LIMIT, () => {
+  const ground = { outline: [[-10, -6], [10, -6], [10, 6], [-10, 6]], around: [], floors: 5, street: [0, -1], centre: [0, 0] };
+  const start = put(createState(), "Oranienstraße 25", { house: { value: { floors: 5, ground }, source: "Sample register", date: "2026-12-25" }, ring: { value: [], source: "Sample register" } });
+  assert.match(rowOf(list(start, "sun")), /Sun needs the floor/, "premise");
+  const high = { ...start, flats: start.flats.map((f) => (f.id === start.at ? { ...f, fix: { ...f.fix, floor: 9 } } : f)) };
+  assert.equal(rowOf(list(high, "sun")).includes("floor 9"), true);
+  assert.match(rowOf(list(high, "sun")), /The city's register counts no floor 9 in this house/);
+  assert.doesNotMatch(rowOf(list(high, "sun")), /needs the floor/);
+});
