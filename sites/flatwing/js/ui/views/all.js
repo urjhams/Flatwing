@@ -2,6 +2,7 @@
 // one button that agrees to them, a bird for each flat, the answers as they come and a message for every other
 // flat. The behaviour is in ../../../flows/ask_all.test.mjs and ../../../flows/weak1_ask_all.test.mjs.
 import { write_message } from "../../message.js";
+import { PLAIN } from "../../fit_words.js";
 import { addressOnly, goesLast, listed, messageNumber } from "../store.js";
 import { day, esc, WINGS } from "./html.js";
 import { icon } from "./icons.js";
@@ -133,7 +134,7 @@ function result(state) {
 }
 
 /** The panel opens with the question that is asked, and can be closed (reference 12_ask_all). */
-const title = (fact) => `<header>${WINGS(22)}<b>${esc(FIXED.find(([id]) => id === fact)?.[3] ?? fact)}</b><button class="x" data-action="all-shut" aria-label="Close">${icon("no")}</button></header>`;
+const title = (fact) => `<header>${WINGS(22)}<b>${esc(FIXED.find(([id]) => id === fact)?.[3] ?? (Object.hasOwn(PLAIN, fact) ? `About the ${PLAIN[fact]}` : fact))}</b><button class="x" data-action="all-shut" aria-label="Close">${icon("no")}</button></header>`;
 
 /** The box and the buttons for such a question. */
 export const askForm = () => `<div class="lead"><h2>One question for all flats</h2></div>

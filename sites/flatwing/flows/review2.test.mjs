@@ -119,6 +119,8 @@ test("a yard bedroom behind a loud wall is not called the street, and not called
 test("a flat its company does not know goes last, whatever was asked", () => {
   let state = store.createState();
   state = { ...state, wants: { quiet: 0, sun: 0, commute: 0, cost: 0, bike: 0, late: 1 } };
+  // changed by the plan of 2026-12-25, part A (D-017): a red flat is never first, so its listing's signs are dismissed first.
+  for (const sign of store.checkFlat(flatOf(state, "karlshorst")).signs.filter((s) => s.kind === "hard")) state = store.dismiss(state, "karlshorst", sign.id);
   assert.equal(store.ranking(state)[0].id, "karlshorst", "premise");
   const after = store.partnerSaid(state, "pets", [], [{ flat: "karlshorst", name: "Lindenhof Homes", onList: true, knows: false, date: DAY }]);
   assert.equal(store.ranking(after).at(-1).id, "karlshorst");

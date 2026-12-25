@@ -271,7 +271,8 @@ test("a hard sign is said on the flat and in the list, also next to Go and see i
   for (const id of ["kreuzberg", "karlshorst", "marzahn"]) state = store.removeFlat(state, id);
   state = store.answer(state, "added-1", { genuine: "yes" }, "test");
   const list = words(listView(store.open(state, "list")));
-  assert.match(list, /Go and see it/);
+  // changed by the plan of 2026-12-25, part A (D-017): only a red flat is left, so nobody is sent to see it.
+  assert.doesNotMatch(list, /Go and see it/);
   assert.ok(list.includes(HARD), list);
 });
 

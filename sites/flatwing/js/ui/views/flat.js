@@ -1,6 +1,6 @@
 // One flat: (state) -> HTML, for the flat in state.at. The behaviour is in ../../../flows/start.test.mjs.
 import { planOf } from "../plan.js";
-import { checkFlat, fieldsOf, listed, OFFLINE, ranking } from "../store.js";
+import { checkFlat, fieldsOf, hardSign, listed, OFFLINE, ranking } from "../store.js";
 import { cityPanel, cityView } from "./city.js";
 import { day, esc, eur } from "./html.js";
 import { ladderView } from "./ladder.js";
@@ -11,7 +11,7 @@ const GRID = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke
 
 export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><button class="all" data-action="list" aria-label="All flats" aria-current="${state.at === "list"}">${GRID}</button><button class="prev" data-action="tabs-back" aria-label="Show the flat before"></button>${ranking(state).filter((r) => !(state.adding && r.id === state.waiting)).map((r, i) => { // no tab before there is a house
   const flat = state.flats.find((f) => f.id === r.id);
-  return `<button data-action="open" data-id="${flat.id}" aria-current="${flat.id === state.at}"><i>${r.out ? "-" : i + 1}</i><span>${esc(flat.name)}</span></button>`;
+  return `<button data-action="open" data-id="${flat.id}" aria-current="${flat.id === state.at}"><i>${r.out || hardSign(flat) ? "-" : i + 1}</i><span>${esc(flat.name)}</span></button>`;
 }).join("")}<button class="next" data-action="tabs-next" aria-label="Show the flat after"></button><button class="add-tab" data-action="add-flat" aria-label="Add a flat"></button></nav>`;
 
 /** Undo is there once the visitor has done something (BH-018). */

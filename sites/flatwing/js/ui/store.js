@@ -664,18 +664,22 @@ export const startOver = (state) => (forget(), { ...createState(), next: state.n
 /** A flat its listed company does not know (SPEC section 3): a hard sign, and the flat goes last. */
 export const goesLast = (flat) => flat.company?.knows === false && Boolean(checkFlat(flat)?.last);
 
+/** A red warning (D-017): the flat is never first, never praised and never one to go and see. */
+export const hardSign = (flat) => checkFlat(flat)?.level === "hard";
+
+/** Ruled out comes last. Before that: flats without a hard sign, with one, then those their company does not know (D-017). */
 export function ranking(state) {
   const flats = listed(state);
-  const last = new Set(flats.filter(goesLast).map((f) => f.id));
-  return rank(flats, state.wants).sort((a, b) => last.has(a.id) - last.has(b.id));
+  const group = new Map(flats.map((f) => [f.id, goesLast(f) ? 2 : hardSign(f) ? 1 : 0]));
+  return rank(flats, state.wants).sort((a, b) => a.out - b.out || group.get(a.id) - group.get(b.id));
 }
 
 /**
  * The questions that can still change the first place (decide.js). A yes by message or card to "Really on offer?"
- * stays a claim, so nothing more can be asked: it is checked at the flat. A flat that goes last cannot be first.
+ * stays a claim, so nothing more can be asked: it is checked at the flat. A flat with a hard sign cannot be first.
  */
 export function openQuestions(state) {
   const claimed = (f) => f.got?.genuine?.value === "yes";
-  const flats = listed(state).filter((f) => !goesLast(f)).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
+  const flats = listed(state).filter((f) => !hardSign(f)).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
   return questions(flats, state.wants);
 }

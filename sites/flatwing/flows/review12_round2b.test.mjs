@@ -34,7 +34,8 @@ const reasons = (state) => Object.fromEntries([...listView(state).matchAll(/data
 // BH-025
 test("the three sample rows give three different reasons, each on what sets that flat apart", () => {
   // Kreuzberg: 13 minutes against 23 and 28, and 1318 euros against 928 and 700. Marzahn: 700 against 928.
-  assert.deepEqual(reasons(createState()), { kreuzberg: "Short commute, high monthly cost", karlshorst: "Low monthly cost", marzahn: "Lowest monthly cost" });
+  // changed by the plan of 2026-12-25, part A (D-017): a red flat's line is only its warning
+  assert.deepEqual(reasons(createState()), { kreuzberg: "Short commute, high monthly cost", karlshorst: "Don't pay yet", marzahn: "Lowest monthly cost" });
 });
 
 // BH-025

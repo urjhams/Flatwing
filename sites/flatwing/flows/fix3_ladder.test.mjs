@@ -80,5 +80,6 @@ test("BH-026: an answer and an unknown flat are shown in that flat's row", () =>
 test("BH-025: a ranking row gives the size first and the most important reason second", () => {
   const state = open(createState(), "list");
   const line = words(/data-id="karlshorst">.*?<span class="s">(.*?)<\/span>/s.exec(listView(state))[1]);
-  assert.equal(line, "72 m², Don't pay yet, Low monthly cost");
+  // changed by the plan of 2026-12-25, part A (D-017): a red flat gets no praise, only its warning
+  assert.equal(line, "72 m², Don't pay yet");
 });

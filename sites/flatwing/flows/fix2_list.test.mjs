@@ -19,7 +19,8 @@ test("BH-025: each row says in one line why the flat stands there, from the dema
   const state = list();
   assert.equal(subline(state, "kreuzberg"), "72 m², Short commute, high monthly cost");
   assert.equal(subline(state, "marzahn"), "72 m², Lowest monthly cost");
-  assert.equal(subline(state, "karlshorst"), "72 m², Don't pay yet, Low monthly cost");
+  // changed by the plan of 2026-12-25, part A (D-017): a red flat gets no praise, only its warning
+  assert.equal(subline(state, "karlshorst"), "72 m², Don't pay yet");
 });
 
 test("BH-025: the line follows the demands the visitor chose", () => {
