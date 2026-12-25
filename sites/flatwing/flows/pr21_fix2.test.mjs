@@ -210,3 +210,20 @@ test("a link with no company name is called not checked, and no company is calle
   assert.equal(bare.unchecked.domain, "portal.example");
   assert.deepEqual([result.unlisted, bare.unlisted], [undefined, undefined]);
 });
+
+// ---- 3. no wildcard comes into the policy ----
+const WILD = { name: "Sample Wildcard GmbH", kind: "landlord", domain: "wildcard.example", page: "https://*.wildcard.example/name", source: "sample", checked_by: "test", date: DAY };
+
+// BH-038
+test("a page whose host is not a host name is a fault, and the build script refuses the line", LIMIT, (t) => {
+  assert.match(faultOf(WILD), /"page" must be the https address/);
+  assert.equal(faultOf({ ...WILD, page: "https://www.wildcard.example/name" }), null);
+  assert.match(faultOf({ ...WILD, demo: true, page: "https://*.pages.dev/name" }), /"page" must be/);
+  const folder = mkdtempSync(join(tmpdir(), "directory-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  mkdirSync(join(folder, "data"));
+  writeFileSync(join(folder, "data/directory.json"), JSON.stringify([WILD]));
+  const run = spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/build_directory.mjs", import.meta.url)), "--check", folder], { encoding: "utf8", timeout: 5_000 });
+  assert.equal(run.status, 1, run.stdout);
+  assert.match(run.stderr, /wrong line\. Sample Wildcard GmbH: "page"/);
+});
