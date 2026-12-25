@@ -18,6 +18,7 @@ const PAGES = [
   'https://lindenhof-2zx.pages.dev',
   'https://answers-8o0.pages.dev',
   'https://spree-heat.pages.dev',
+  'https://landlords-desk.pages.dev',
 ];
 const THIS_MACHINE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const SAY = {

@@ -241,7 +241,7 @@ const from = (e, origin) => worker.fetch(new Request(CHAT, {
 test('a POST from a page of this project, or from this machine, is answered', LIMIT, async () => {
   for (const origin of [
     PAGE, 'https://flatwing-spike.pages.dev', 'https://lindenhof-2zx.pages.dev', 'https://answers-8o0.pages.dev',
-    'https://spree-heat.pages.dev', 'http://localhost', 'http://localhost:8788', 'http://127.0.0.1', 'http://127.0.0.1:5173',
+    'https://spree-heat.pages.dev', 'https://landlords-desk.pages.dev', 'http://localhost', 'http://localhost:8788', 'http://127.0.0.1', 'http://127.0.0.1:5173',
   ]) {
     assert.equal((await from(env(), origin)).status, 200, origin);
   }
@@ -251,7 +251,7 @@ test('a POST from another website or without an origin is a plain 403, and nothi
   const untouched = { prepare: () => { throw new Error('the database was asked'); } };
   for (const origin of [
     undefined, '', 'null', 'https://example.com', 'http://flatwing.pages.dev', 'https://flatwing.pages.dev.example.com',
-    'https://other.flatwing.pages.dev', 'https://localhost', 'http://localhost.example.com', 'http://127.0.0.1.example.com',
+    'https://other.flatwing.pages.dev', 'https://landlords-desk.pages.dev.example.com', 'https://x.landlords-desk.pages.dev', 'https://localhost', 'http://localhost.example.com', 'http://127.0.0.1.example.com',
     'http://localhost:8788/x',
   ]) {
     const e = { ...env(), DB: untouched };
