@@ -29,7 +29,7 @@ In the contract (`docs/agent/CONTRACTS.md`, "World"):
 
 Not in the contract yet: `widen(flat, houses)` for the houses further out around an added address, which come later. They grow in a ring that runs outward, and the camera does not move.
 
-Not in the contract yet, but the approved screens need them: `look("house" | "flat" | "city")` for the three buttons on top, `setSheet(pixels)` for the panel on a phone, `faster()` for a tap beside the canvas, `setHour(hour)` and `onHour` for the slider of the sun, `hear("street" | "yard" | null)` for the noise bars (with "night" open the camera goes to that side of the house), `busy` (false when the picture stands still), `shows(flat)` (its house is in the picture and out of the haze: the page shows the flat map when that takes too long), `home()` for the start page, and `onLabels(list)` for the names in the picture (`labels.js` says what is in the list; the page draws them and decides which ones fit).
+Not in the contract yet, but the approved screens need them: `look("house" | "flat" | "city")` for the three buttons on top, `setSheet(pixels)` for the panel on a phone, `faster()` for a tap beside the canvas, `setHour(hour)` and `onHour` for the slider of the sun, `hear("street" | "yard" | null)` for the noise bars (with "night" open the camera goes to that side of the house), `showWall("street" | "yard" | "N" | "NE" | ... | null)` for the wall buttons (the same without a sound, and the wall is lit; false when the house has no wall that looks there), `busy` (false when the picture stands still), `shows(flat)` (its house is in the picture and out of the haze: the page shows the flat map when that takes too long), `home()` for the start page, and `onLabels(list)` for the names in the picture (`labels.js` says what is in the list; the page draws them and decides which ones fit).
 
 `onSky({ night, themeColor })` comes on every change: put `themeColor` into `<meta name="theme-color">`, and also into the `background-color` of `html` and `body`. Newer Safari versions are said to take the colour of their bars from the page and not from the tag. We found no document from Apple about it, so look at it on the iPhone. `demo.html` sets all three.
 
@@ -52,6 +52,7 @@ A flat is `{ id, name, house, places }`. The three samples need no `house`. For 
 | `shapes.js` | the true shape of a neighbour: outline, courtyards, roof and walls as typed arrays | no |
 | `budget.js` | what one neighbourhood may cost, and what is given up when it costs more | no |
 | `fronts.js` | windows, walls and lines of a house | no |
+| `sides.js` | which wall is the street, the yard, or the one a compass word means | no |
 | `shows.js`, `labels.js` | the data behind each button, the names in the picture | no |
 | `steps.js` | builds in small steps within a budget for each frame | no |
 | `sample_flat.js` | the invented flat of the Kreuzberg sample | no |
@@ -63,7 +64,7 @@ Nothing was tuned again. The tests compare our numbers with what the prototype's
 | Numbers | From |
 |---|---|
 | Sky, light, haze, glow, lamp | `prototype/world.js`: SKY, draw |
-| Houses, windows, shades, lines, shaders, the flat, all layers | `prototype/world.js`: home, patch, setFlat, layer |
+| Houses, windows, shades, lines, shaders, the flat, all layers (the noise bars have the colour of their side since 25 December 2026: street orange, yard blue, the ends amber, and pale without a value where the street is not calculated) | `prototype/world.js`: home, patch, setFlat, layer |
 | Camera, flights, timings, drag and zoom | `prototype/app.js`: shot, go, fly, look; `prototype/world.js`: draw |
 | Pins, reach, sun path, names | `prototype/app.js`: showOnMap, solar, names |
 | Kreuzberg flat and its furniture | `prototype/plans.json`, `prototype/app.js`: FURN |
@@ -98,7 +99,7 @@ Then open `/sites/flatwing/js/world/demo.html` on that server. The box on the to
 | First frame | reload, wait for "3D after ... ms", read "max" and "worst". The name in brackets is the longest step |
 | First tap on a button | `?go=kreuzberg`, tap the box to reset it, then "Night" |
 | The rooms, when the plan comes in the air | `?go=marzahn&late` ends inside the flat |
-| The side that is heard | `?go=kreuzberg&show=night&hear=yard`: the green bars are in front |
+| The side that is heard | `?go=kreuzberg&show=night&hear=yard`: the blue bars are in front |
 | First flight after the layers were cleared | `?go=kreuzberg&clear` ends by day |
 | Bars of Safari | fly to a flat, then "Night / day": light by day, dark at night |
 | A view asked for in flight | press Marzahn and at once Food: the pins come after the landing, without a jump |
@@ -132,7 +133,7 @@ Measured on 24 December 2026 with the three saved answers in `tests/fixtures/nea
 ## Limits
 
 - The samples stay in memory until `dispose()`, for a dense neighbourhood like Kreuzberg about 2.7 MB on the graphics card and the same again in the page. Of the added addresses the last three stay, an older one is built again when somebody returns.
-- Any other address: a neighbour has its real outline with its courtyards, a flat roof, and its floors times 3 m as height. Parts of buildings that the register keeps apart, such as a higher staircase, are left out. The street is taken to be at the wall nearest to the register's address point, or at the longest free wall when that point is in the middle of the house.
+- Any other address: a neighbour has its real outline with its courtyards, a flat roof, and is 3.2 m plus 2.8 m for each floor high: the rule of the sun (`heights` in `js/walls.js`, D-021). The three samples keep the roofs they were drawn with. Parts of buildings that the register keeps apart, such as a higher staircase, are left out. The street is taken to be at the wall nearest to the register's address point, or at the longest free wall when that point is in the middle of the house.
 - The budget (65,000 triangles, 12 draw calls, 3 MB of instance data for one picture without its shadows) is a proposal from the size of the Kreuzberg sample, not a measured limit of a phone.
 - An address that uses the kept answer of one next door has its houses out to at least 243 m, not 300 m, on one side.
 - A ring that does not come is not mentioned on the page: the city ends at 150 m, and the next flight to the flat asks again.

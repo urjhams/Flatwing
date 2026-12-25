@@ -6,6 +6,7 @@ const YES_NO = ["1 = ja, 2 = nein", "1 = yes, 2 = no"];
 const ASK = {
   genuine: ["Ist die Wohnung noch frei?", "Is the flat still free?", "1 = ja, noch frei, 2 = vergeben", "1 = yes, still free, 2 = taken"],
   side: ["Liegt das Schlafzimmer zum Hof oder zur Straße?", "Is the bedroom on the yard or on the street?", "1 = zum Hof, 2 = zur Straße", "1 = on the yard, 2 = on the street"],
+  night: ["Wie laut ist es nachts im Schlafzimmer, und liegt das Schlafzimmer zum Hof oder zur Straße?", "How loud is it in the bedroom at night, and is the bedroom on the yard or on the street?", "1 = zum Hof, 2 = zur Straße, und dazu ein Satz, was man nachts hört", "1 = on the yard, 2 = on the street, and one sentence about what you hear at night"],
   pets: ["Sind Haustiere erlaubt?", "Are pets allowed?", ...YES_NO],
   heating: ["Läuft die Heizung im Haus im Moment?", "Is the heating in the house running at the moment?", ...YES_NO],
   floor: ["In welchem Stock liegt die Wohnung?", "Which floor is the flat on?", "nur die Zahl, 0 = Erdgeschoss", "the number only, 0 = ground floor"],

@@ -38,7 +38,13 @@ const house = (x, bezgfk) => ({ properties: { bezgfk }, geometry: box(x, 0, 4, 4
 const point = (x, ges_n) => ({ properties: { x, y: 2, ges_n } });
 const layers = (map) => async (url) => ({ features: map[/typeNames=[^&]*?(?::|%3A)([^&]+)/.exec(url)[1]] ?? [] });
 /** The night noise at [0, 2], where the house at the address has no figure of its own. */
-const noise = async (others, points) => (await nightNoise([0, 2], layers({ gebaeude: [house(-2, "Fabrik"), ...others], aa_fp_gesamt2022: points }))).value;
+// changed by the plan of 2026-12-25, parts N and S (D-019): the figure also has its two sides, held in plan_ns_engine.test.mjs
+const noise = async (others, points) => {
+  const { value } = await nightNoise([0, 2], layers({ gebaeude: [house(-2, "Fabrik"), ...others], aa_fp_gesamt2022: points }));
+  if (!value) return value;
+  const { street, yard, ...whole } = value;
+  return whole;
+};
 
 // BH-003
 test("a house next door stands in for the night noise up to 25 m from the address, and not beyond", LIMIT, async () => {

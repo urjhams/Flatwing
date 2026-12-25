@@ -278,7 +278,8 @@ test("a floor typed with a bare address is the storey that glows", LIMIT, async 
   const bridge = createBridge({ canvas: { hidden: true }, meta: {}, load: async () => ({ mountWorld }) });
   await within(bridge.start(createState()));
   await soon(3);
-  for (const [text, height, any] of [["Turmstraße 21, 2. OG, 10559 Berlin", 6, undefined], ["Turmstraße 21, 10559 Berlin", 7.5, 15]]) {
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  for (const [text, height, any] of [["Turmstraße 21, 2. OG, 10559 Berlin", 5.6, undefined], ["Turmstraße 21, 10559 Berlin", 8.6, 17.2]]) {
     const typed = addText(createState(), text), { id } = typed.flats.at(-1);
     bridge.update({ ...typed, at: null });
     bridge.update(learned(found(typed, id, [MATCH]), id, SUNNY, false));

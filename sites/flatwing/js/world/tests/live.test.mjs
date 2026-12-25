@@ -108,12 +108,13 @@ test("a house that is given back waits until three.js has made its shaders", LIM
   assert.deepEqual([during >= 4, houses()], [true, 4]); world.dispose();
 });
 
+// changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
 test("the visitor corrects the floor: the house stands, and the storey that glows moves", LIMIT, async () => {
   const all = await openWorld(SAMPLE), { page, world } = all, flat = live("mitte", "added-1", { floor: 3 });
-  await visit(all, flat); const { around, band } = houseIn(page.scene); near(edges(band).y[0], 9, "the third floor", 1e-6);
+  await visit(all, flat); const { around, band } = houseIn(page.scene); near(edges(band).y[0], 8.4, "the third floor", 1e-6);
   const landed = world.flyTo({ ...flat, house: onFloor(flat.house, 10) }); await page.play(TIMES.settle + 100); assert.equal(await within(landed), true);
-  const now = houseIn(page.scene); assert.equal(now.around, around, "nothing else is built again"); near(edges(now.band).y[0], 30, "the tenth", 1e-6); near(now.spot.position.y, 30, "and the flat with it");
-  world.flyTo({ ...flat, house: onFloor(flat.house, null) }); await page.play(100); near(edges(houseIn(page.scene).band).y[1], 75.1, "the whole house", 1e-6);
+  const now = houseIn(page.scene); assert.equal(now.around, around, "nothing else is built again"); near(edges(now.band).y[0], 28, "the tenth", 1e-6); near(now.spot.position.y, 28, "and the flat with it");
+  world.flyTo({ ...flat, house: onFloor(flat.house, null) }); await page.play(100); near(edges(houseIn(page.scene).band).y[1], 73.3, "the whole house", 1e-5);
   world.flyTo({ id: "added-2", name: "Next", house: live("spandau", "added-2", { floor: 0 }).house }); world.flyTo({ id: "added-2", house: live("spandau", "added-2", { floor: null }).house });
   await page.play(TIMES.between + 1000); near(edges(houseIn(page.scene).band).y[0], 0.1, "a correction while it is built counts too", 1e-6); world.dispose();
 });

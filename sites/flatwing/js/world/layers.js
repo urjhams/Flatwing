@@ -1,13 +1,17 @@
 // What a button shows in the city: noise bars, the sun, the trip, pins, the police area, the cost as a stack.
-// The data comes from shows.js. Sizes and colours are prototype/world.js (layer).
+// The data comes from shows.js. Sizes and colours are prototype/world.js (layer), except the noise bars: they have the
+// colour of the side they stand on (D-019), not of their loudness, and a street that is not calculated is pale (D-018).
 import * as T from "three";
 import { isTall } from "./houses.js";
 import { roofsOf, stand } from "./fronts.js";
+import { sideAt, wallsNamed, windAt } from "./sides.js";
 
 const HEAD = 0.0165; // a numbered head, by the height of the screen: 26 px on a phone of 844 px
-const LOUD = 53, QUIET = 45; // dB: from here on red, below this green
+const SIDE = { street: "#ee5a2a", yard: "#3d7bff", end: "#ffb52e" }, PALE = "#e3e7ee";
+const NO_VALUE = 6; // metres: how high a bar without a figure stands
 
-export function createLayers() {
+/** calm (reduced motion): the bars stand at once and never beat. */
+export function createLayers({ calm = false } = {}) {
   const G = {
     bar: new T.CylinderGeometry(0.62, 0.62, 1, 12).translate(0, 0.5, 0), ball: new T.SphereGeometry(1, 20, 14), pole: new T.CylinderGeometry(1, 1, 1, 8),
     step: new T.SphereGeometry(1.9, 10, 8), box: new T.BoxGeometry(1, 1, 1), disc: new T.CylinderGeometry(1, 1, 2, 24), hour: new T.SphereGeometry(1.5, 8, 6), sun: new T.SphereGeometry(1, 24, 18),
@@ -19,6 +23,7 @@ export function createLayers() {
   const block = (color) => once(`block ${color}`, () => new T.MeshStandardMaterial({ color, roughness: 0.8 }));
   const bright = (color) => once(`bright ${color}`, () => new T.MeshBasicMaterial({ color, fog: false }));
   const bars = () => once("bars", () => new T.MeshStandardMaterial({ roughness: 0.5 }));
+  const wall = (color) => once(`wall ${color}`, () => new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, fog: false, depthWrite: false }));
   const area = () => once("area", () => new T.MeshBasicMaterial({ color: "#ffd257", transparent: true, opacity: 0.5, fog: false, depthWrite: false }));
 
   /** The head of a pin with its row's number: a disc of one size on the screen, seen through every house. */
@@ -39,19 +44,36 @@ export function createLayers() {
   const shapeOf = (points) => new T.Shape(points.map((p) => new T.Vector2(p[0], p[1])));
   const lying = (geometry, material, up) => { const m = new T.Mesh(geometry, material); m.rotation.x = -Math.PI / 2; m.position.y = up; return m; };
 
+  /** Lights the walls of a house that this name means (sides.js) in this colour, in place of the ones before. Null puts the light out. */
+  function light(layer, house, name, colour) {
+    if (layer.wall === name) return;
+    layer.wall = name;
+    if (layer.glow) { layer.g.remove(layer.glow); layer.glow.geometry.dispose(); layer.glow = null; }
+    const places = name ? wallsNamed(house, name).flatMap(({ a, b, out, high }) => {
+      const at = ([x, y], up) => [x + out[0] * 0.2, up, -(y + out[1] * 0.2)], [low, right, top, left] = [at(a, 0), at(b, 0), at(b, high), at(a, high)];
+      return [low, right, top, low, top, left].flat();
+    }) : [];
+    if (!places.length) return;
+    const geometry = new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(places, 3));
+    layer.glow = new T.Mesh(geometry, wall(colour)); layer.glow.renderOrder = 5; layer.g.add(layer.glow);
+  }
+
   const DRAW = {
-    noise(points, { g, layer }) {
+    noise(points, { g, layer, house }) {
       const m = many(G.bar, bars(), points.length), c = new T.Color();
-      points.forEach(([, , db], i) => m.setColorAt(i, c.set(db < QUIET ? "#2fae78" : db < LOUD ? "#ffb52e" : "#ee5a2a")));
+      const sides = points.map(([x, y, , side]) => side ?? sideAt(house, [x, y])), winds = points.map((p) => windAt(house, p));
+      points.forEach(([, , db], i) => m.setColorAt(i, c.set(db === null ? PALE : SIDE[sides[i]])));
       m.castShadow = true; g.add(m);
       let start = null;
-      layer.live = (t, side) => side || start === null || t < start + 1.1; // the bars grow once, and beat while one side is heard
-      layer.tick = (t, side) => {
+      layer.live = (t, heard) => (heard && !calm) || start === null || (!calm && t < start + 1.1); // the bars grow once, and beat while one side is heard
+      // name: the wall that is heard or shown. beats: it is heard
+      layer.tick = (t, name, beats = !!name) => {
         start ??= t;
-        const grown = 1 - (1 - Math.min(1, (t - start) / 0.8)) ** 3;
+        light(layer, house, name, points.some(([, , db], i) => db === null && sides[i] === name) ? PALE : SIDE[name] ?? SIDE.end);
+        const grown = calm ? 1 : 1 - (1 - Math.min(1, (t - start) / 0.8)) ** 3;
         points.forEach(([x, y, db], i) => {
-          const on = !side || (side === "street" ? db >= LOUD : db < QUIET), beat = on && side ? 1 + Math.sin(t * (3 + (i % 5)) + i) * 0.09 : 1, wide = on ? 1 : 0.55;
-          stand(m.instanceMatrix.array, i, x, y, 0, [wide, Math.max(0.01, (db - 26) * 0.5 * grown * beat * (on ? 1 : 0.75)), wide]);
+          const on = !name || sides[i] === name || winds[i] === name, beat = on && beats && !calm ? 1 + Math.sin(t * (3 + (i % 5)) + i) * 0.09 : 1, wide = on ? 1 : 0.55;
+          stand(m.instanceMatrix.array, i, x, y, 0, [wide, Math.max(0.01, (db === null ? NO_VALUE : (db - 26) * 0.5) * grown * beat * (on ? 1 : 0.75)), wide]);
         });
         m.instanceMatrix.needsUpdate = true;
       };
@@ -116,7 +138,7 @@ export function createLayers() {
   function clear(h) {
     if (!h?.layer) return;
     const { g, own } = h.layer;
-    h.g.remove(g); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); own.forEach((geometry) => geometry.dispose());
+    h.g.remove(g); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); own.forEach((geometry) => geometry.dispose()); h.layer.glow?.geometry.dispose();
     h.layer = null;
   }
   return {
@@ -125,7 +147,7 @@ export function createLayers() {
     put(h, what) {
       clear(h);
       if (!what) return;
-      const layer = h.layer = { g: new T.Group(), own: [], stack: false, sunAt: null, tick: null, live: null };
+      const layer = h.layer = { g: new T.Group(), own: [], stack: false, sunAt: null, tick: null, live: null, wall: null, glow: null };
       for (const [name, data] of Object.entries(what)) DRAW[name](data, { g: layer.g, own: layer.own, layer, house: h.house });
       h.g.add(layer.g);
     },

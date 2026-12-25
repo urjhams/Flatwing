@@ -28,14 +28,17 @@ const HOUSE = { value: { floors: 5, outline: [RING], around: [], ground: { centr
 
 test("a house with no noise figure of its own gets the figures of the house next door, and says so", async () => {
   const noise = await berlin.nightNoise(MATCH.at, stand(read("noise_oranienstrasse_25")));
-  assert.deepEqual(noise.value, { quiet: 39, loud: 60, points: 10, next: 9 });
+  // changed by the plan of 2026-12-25, parts N and S (D-019): the figure also has its two sides, held in plan_ns_engine.test.mjs
+  const { street, yard, ...house } = noise.value;
+  assert.deepEqual(house, { quiet: 39, loud: 60, points: 10, next: 9 });
   const state = flatWith({ noise });
   assert.equal(tile(state, "night"), "39 or 60 dB next door");
   assert.match(panel(state, "night"), /no night noise for the walls of the house at this address.*house next door, 9 m from the address/);
 });
 
 test("a house with its own figures is read as before", async () => {
-  const { value } = await berlin.nightNoise([391255.121, 5818992.894], stand(read("noise_leipziger_47")));
+  // changed by the plan of 2026-12-25, parts N and S (D-019): the figure also has its two sides, held in plan_ns_engine.test.mjs
+  const { street, yard, ...value } = (await berlin.nightNoise([391255.121, 5818992.894], stand(read("noise_leipziger_47")))).value;
   assert.deepEqual(value, { quiet: 40, loud: 55, points: 22 });
 });
 

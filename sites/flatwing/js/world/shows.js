@@ -8,7 +8,8 @@
 //   area:         [name, "east,north;east,north;..."] or a list of [east, north]
 //   stops:        [[name, east, north], ...]               the stops the panel of the trip lists
 //   numbered      true: a pin the panel lists carries the number of its row on its head
-//   noise:        [[east, north, dB], ...]                 the samples have their own
+//   noise:        [[east, north, dB, side], ...]           side: "street", "yard" or "end". The samples have their own, without a side
+//   walls:        { street, yard }                         the value of the noise figure (js/berlin.js): whether the street in front is calculated
 //   cost:         [{ title, value, share, colour }, ...]   value in € a month, the shares add up to 1
 // }
 import { sampleNoise } from "./houses.js";
@@ -81,9 +82,19 @@ function lookAt(places, [east, north]) {
 }
 
 const SHOW = {
-  night(places, house) {
-    const noise = places.noise ?? (house.hm ? sampleNoise(house.hm) : null);
-    return noise?.length ? { what: { noise }, marks: [] } : null;
+  // Only a street that is known to be calculated has values (D-018): otherwise its bars have none (null), and its figure is
+  // only traffic from further away. So is the yard's then: its bars stay, and its name says no figure.
+  night({ noise: given, walls }, house) {
+    const noise = given ?? (house.hm ? sampleNoise(house.hm) : null), known = walls?.street?.calculated === true;
+    if (!noise?.length) return null;
+    const rows = noise.map((row) => (row[3] === "street" && !known ? [row[0], row[1], null, row[3]] : row));
+    const names = [["street", "Street side", walls?.street?.calculated === false ? "not calculated" : "not checked"], ["yard", "Yard side"]].flatMap(([side, title, unknown]) => {
+      const mine = rows.filter((row) => row[3] === side), { db, faces } = walls?.[side] ?? {};
+      if (!mine.length || !faces) return [];
+      const middle = (k) => mine.reduce((sum, row) => sum + row[k], 0) / mine.length, high = Math.max(...mine.map((row) => (row[2] === null ? 6 : (row[2] - 26) / 2)));
+      return [{ x: middle(0), y: middle(1), z: high + 2, title, small: [faces, known ? `${db} dB` : unknown].filter(Boolean).join(", ") }];
+    });
+    return { what: { noise: rows }, marks: names };
   },
   sun: () => ({ what: { sun: SUN_PATH }, marks: [] }),
   // At a typed address (no baked hm) the pins are the four shops the panel lists, each with its name. The samples keep
