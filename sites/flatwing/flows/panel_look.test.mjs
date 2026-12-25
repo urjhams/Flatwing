@@ -118,7 +118,7 @@ test("every opened panel of an added address gives the source and date, or why t
     green: [/No figure yet\. Nothing here is guessed\./],
   };
   for (const [id, expected] of Object.entries(rows)) for (const what of expected) assert.match(panel(state, id), what, id);
-  assert.match(panel(added(FOUND()), "money"), /No figure: it needs a warm rent, or the cold rent, the size and the heating, from a listing\./);
+  assert.match(panel(added(FOUND()), "money"), /No figure: it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing\./);
   assert.match(panel(state, "rooms"), /plan/i);
 });
 

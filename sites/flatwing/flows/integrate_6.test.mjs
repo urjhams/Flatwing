@@ -30,3 +30,8 @@ test("an answer by message says once that it came by message, also in the row of
   const row = words(listView(replied(state, "marzahn", "heating", read, "2026-12-25")));
   assert.match(row, /Ruled out\. Heating: no\. An owner: by message, not checked, 25 Dec 2026/);
 });
+
+test("a month without a figure names every way to one, also the listing's own service charges and heating", LIMIT, () => {
+  const flat = { id: "added-1", name: "An address", open: [], facts: {}, city: {}, got: {} };
+  assert.match(words(cityPanel(flat, "money")), /No figure: it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing\./);
+});

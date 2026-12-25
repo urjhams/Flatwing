@@ -351,7 +351,7 @@ const TILES = [
     (city, flat) => shown(city.parks, (v) => v.map((p) => line(`<b>${esc(p.name)}: ${p.metres} m</b>, straight line.`)).join("")
       + (flat.sample ? "" : line("Public green spaces of 3,000 m² or more, to their nearest edge.")))],
   ["money", "Monthly cost", "money", "coins", (v) => eur(v), () => "a month, all in",
-    (city, flat) => shown(city.money, (v) => money(flat, v), "it needs a warm rent, or the cold rent, the size and the heating, from a listing.")],
+    (city, flat) => shown(city.money, (v) => money(flat, v), "it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.")],
 ];
 
 // A plan is stood up in 3D where the flat has its house there (why() in world_bridge.js gives null).
