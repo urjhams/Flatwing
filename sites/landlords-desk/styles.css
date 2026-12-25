@@ -48,6 +48,8 @@ pre { background: var(--card); border-radius: 16px; padding: 14px; white-space: 
 #agent-app {
   --ns-font: system-ui, sans-serif; --ns-bg: #ffffff; --ns-fg: #111318; --ns-primary: #2f3a5f; --ns-accent: #2f3a5f;
   --ns-border: #d0d7de; --ns-panelbg: #ffffff; --ns-msgbg: #f1f3f7; --ns-muted: #565b66; color: var(--ns-fg);
+  /* The runtime's chat is light in both schemes, so it gets its own light card: its header text is dark. */
+  background: #ffffff; border-radius: 20px; padding: 10px;
 }
 .assistant-panels { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; margin-top: 16px; }
 .assistant-panels > [data-ns-slot="agents"] { background: var(--ns-bg); }

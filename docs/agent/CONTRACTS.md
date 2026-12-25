@@ -93,3 +93,35 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 | An honest test listing turns red | A bug of the highest kind. No release with it |
 | A partner site or the Ankommen guide does not answer within 10 seconds | A plain sentence that names who did not answer, nothing changes, the message is offered |
 | The World lane is not done at checkpoint 1 | The prototype's 3D stands in |
+
+## Landlords desk
+
+Two shared reads of `sites/landlords-desk` ("Berlin landlords desk (unofficial)").
+
+- Owner lane: landlords desk
+- Consumers: its page and assistant, any other site
+- Invariants: reads only, `availability: "bridge"`, shared with `["*"]`. Nothing is written, kept, fetched or opened. Answers are plain strings and links from `data/landlords.json`, no HTML. A foreign domain is a reason to ask, never a verdict. The desk never says a flat exists
+- Fixture or mock: `sites/landlords-desk/data/landlords.json` with `tests/desk.test.mjs`
+
+### get_landlord_facts
+
+Request `{ company: "<name or id, at most 60 characters>" }`: degewo, GESOBAU, Gewobag, HOWOGE, STADT UND LAND, WBM.
+
+- Known: `{ known: true, id, name, domains: [{ host, what, source, date }], third_party_hosts: [{ host, what_for, source, date }], flat_search: { url, source, date }, contact: { page, email: string|null, source, date }, commission, money_before_viewing, warnings, applying, not_found: [sentence], date, who_checked, unofficial, shared_portal_says: { name, note, claims }, next_step: { words, url } }`. `commission`, `money_before_viewing`, `warnings` and `applying` are lists of `{ words, quote?, meaning?, source, date }`; an empty list means no statement was found, and `not_found` says so
+- Unknown: `{ known: false, companies: [the six names], unofficial }`
+
+### check_contact
+
+Request `{ value: "<domain, e-mail address or link>", company?: "<name, id or any>" }`, value at most 300 characters.
+
+Every answer for a known company or "any": `{ answer, host: string|null, asked: "<name>"|"any of the six", companies: [matching names], sentence, sources: [{ company, url, date }], date, contact_pages: [{ company, url }], unofficial }`. An unknown `company` gets `{ known: false, companies, unofficial }`.
+
+| `answer` | When | Extra |
+| --- | --- | --- |
+| `official` | the host is a company's listed domain (a leading www aside) or a subdomain of one | none |
+| `named_by_company` | exactly a third-party host that a company's own site names | `what_for` |
+| `another_company` | a company was asked and the host is another one's own domain | none |
+| `not_listed` | anything else; a look-alike (`xn--`) name says it only looks similar | `also_named_by` when another company's site names the host |
+| `unreadable` | no domain, e-mail address or web link could be read; `host` is null | none |
+
+- Change log: 2026-12-25, both reads added

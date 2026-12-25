@@ -105,6 +105,7 @@ test("light and dark, and no motion when the visitor asks for less", () => {
   const css = read("styles.css");
   assert.match(css, /prefers-color-scheme: dark/);
   assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.match(css, /#agent-app [{][^}]*background: #ffffff/, "the runtime's dark header text stays readable in the dark scheme");
 });
 
 test("_headers gives the page a strict policy with no inline script, and lets every site read the agent files", () => {
