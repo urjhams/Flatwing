@@ -1,0 +1,222 @@
+// The first fix round of "Remember and continue": several tabs of one browser, forgetting in all of them, sources that did not
+// answer, the questions each way of asking leaves behind, and an entry that is too large. The pages and the tabs are in
+// remembered_page.mjs: no browser, no network, no model.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DEVICE, FORGET, forgetAll, isSame, look, read, save, TAB, write } from "../js/keep.js";
+import { joined, noteChanges } from "../js/ui/remember.js";
+import { createState, fromElsewhere, removeFlat, setWeight, undo } from "../js/ui/store.js";
+import { DROPPED, GONE, keepView, NO_ROOM } from "../js/ui/views/keep.js";
+import { browser, flatOf, LIMIT, soon, stand, store, today } from "./remembered_page.mjs";
+
+const A = "Karl-Marx-Allee 90", B = "Leipziger Straße 47", C = "Oranienstraße 25";
+const ORDER = [A, B, C].sort();
+
+// ---- 1. several tabs ----
+// BH-061
+test("a tab opened before the yes changes something: the tab that said yes loses nothing, and both flats are kept", LIMIT, async (t) => {
+  const { open, device, entry, deliver } = browser(t), one = open(), other = open();
+  other.add(B);
+  one.add(A);
+  one.press("keep-yes");
+  assert.deepEqual(entry().flats.map((f) => f.name), [A]);
+  // No event has come yet: the other tab sees the entry at its next change.
+  other.change(B, { rent: 700 });
+  assert.deepEqual(entry().flats.map((f) => f.name).sort(), [A, B].sort());
+  assert.deepEqual([other.state.keep.since, other.state.keep.later, [...other.session.keys()]], [today(), false, []], "it took the yes over");
+  await deliver();
+  assert.deepEqual([one.names(), other.names(), one.wiped, other.wiped], [[A, B].sort(), [A, B].sort(), [], []]);
+  assert.equal(new Set(entry().flats.map((f) => f.id)).size, 2, "both began to count at 1");
+  assert.equal(one.flat(B).rent, 700);
+  assert.deepEqual([...device.keys()], [DEVICE]);
+  assert.deepEqual(open().names(), [A, B].sort(), "after a reload too");
+});
+
+// BH-061
+test("a tab without a yes takes it over at the event, and without the entry it never touches the device", LIMIT, async (t) => {
+  const { open, device, entry, deliver } = browser(t), one = open(), other = open();
+  other.add(B);
+  other.press("keep-later");
+  other.update(removeFlat(other.state, "added-1"));
+  other.add(C);
+  assert.equal(device.size, 0);
+  one.add(A);
+  one.press("keep-yes");
+  await deliver();
+  assert.deepEqual([other.names(), one.names(), other.state.keep.since, other.session.size], [[A, C].sort(), [A, C].sort(), today(), 0]);
+  assert.deepEqual(entry().flats.map((f) => f.name).sort(), [A, C].sort());
+  assert.equal(other.state.at, other.flat(C).id, "it stays on its own screen");
+});
+
+test("three tabs each add a flat: all three are in each tab and after a reload, and Undo takes back only its own", LIMIT, async (t) => {
+  const { open, entry, deliver } = browser(t), tabs = [open(), open({ hidden: true }), open()];
+  tabs[0].add(A);
+  tabs[0].press("keep-yes");
+  await deliver();
+  tabs[1].add(B);
+  tabs[2].add(C); // before the event of the other
+  await deliver();
+  for (const tab of tabs) assert.deepEqual(tab.names(), ORDER);
+  tabs[2].update(undo(tabs[2].state));
+  await deliver();
+  for (const tab of tabs) assert.deepEqual(tab.names(), [A, B].sort());
+  assert.deepEqual(entry().flats.map((f) => f.name).sort(), [A, B].sort());
+  assert.deepEqual(tabs[0].reload().names(), [A, B].sort());
+  assert.deepEqual(open().names(), [A, B].sort());
+});
+
+test("two tabs change one flat: the newer change wins in both, and the city's figures of both stay", LIMIT, async (t) => {
+  const { open, deliver, entry } = browser(t), one = open(), other = open();
+  one.add(A);
+  one.press("keep-yes");
+  await deliver();
+  one.change(A, { rent: 800, city: { kitas: { value: 3, source: "s", date: "2026" } } });
+  other.change(A, { rent: 900 }); // it has not heard of the 800
+  await deliver();
+  assert.deepEqual([one.flat(A).rent, other.flat(A).rent, entry().flats[0].rent], [900, 900, 900]);
+  assert.equal(one.flat(A).city.kitas.value, 3, "a figure is nobody's change");
+  one.change(A, { size: 60 });
+  await deliver();
+  assert.deepEqual([other.flat(A).rent, other.flat(A).size], [900, 60]);
+  assert.ok(entry().flats[0].changed >= entry().flats[0].born.length);
+});
+
+test("a flat removed in one tab stays removed, also where another tab changes it meanwhile. Undo brings it back to both", LIMIT, async (t) => {
+  const { open, deliver, entry } = browser(t), one = open(), other = open();
+  one.add(A);
+  one.add(B);
+  one.press("keep-yes");
+  await deliver();
+  other.update({ ...other.state, at: other.flat(A).id });
+  one.update(removeFlat(one.state, one.flat(A).id));
+  other.change(A, { rent: 1 });
+  await deliver();
+  assert.deepEqual([one.names(), other.names(), entry().flats.length, entry().gone.length], [[B], [B], 1, 1]);
+  assert.deepEqual([other.state.at, other.state.notice], ["list", A + " was removed in another tab."]);
+  other.update(setWeight(other.state, "bike", 1));
+  other.update(undo(other.state));
+  assert.deepEqual(other.names(), [B], "Undo of something else does not bring it back");
+  await deliver();
+  one.update(undo(one.state));
+  await deliver();
+  assert.deepEqual([one.names(), other.names(), entry().gone], [[A, B].sort(), [A, B].sort(), undefined]);
+  assert.deepEqual(open().names(), [A, B].sort());
+});
+
+test("wishes and waiting questions of two tabs are put together", LIMIT, async (t) => {
+  const { open, deliver, entry } = browser(t), one = open(), other = open();
+  one.add(A);
+  one.press("keep-yes");
+  await deliver();
+  const id = one.flat(A).id, asked = (fact, date) => ({ flat: id, fact, to: { kind: "message" }, date });
+  one.update({ ...setWeight(one.state, "bike", 1), put: [asked("pets", "2026-12-01")] });
+  other.update({ ...setWeight(other.state, "late", 1), put: [asked("viewings", "2026-12-02")] });
+  assert.deepEqual([entry().wants.bike, entry().wants.late], [1, 1]);
+  assert.deepEqual(entry().put.map((p) => p.fact).sort(), ["pets", "viewings"]);
+  await deliver();
+  assert.equal(one.state.put.length, 2);
+  assert.equal(one.state.wants.late, 0, "the visitor is looking at this one");
+  one.change(A, { rent: 5 });
+  assert.deepEqual([one.state.wants.bike, one.state.wants.late], [1, 1], "with its next change it has them");
+});
+
+// BH-064
+test("one tab forgets: the others are empty too, with a yes and without one, and it is said once", LIMIT, async (t) => {
+  const { open, deliver, device } = browser(t), one = open(), other = open();
+  one.add(A);
+  one.press("keep-yes");
+  await deliver();
+  const third = open({ blocked: true });
+  third.add(C);
+  one.press("keep-forget-yes");
+  await soon();
+  await deliver();
+  for (const tab of [one, other, third]) assert.deepEqual([tab.names(), tab.wiped, tab.state.notice, tab.session.size], [[], [GONE], GONE, 0]);
+  assert.equal(device.size, 0);
+  other.add(B);
+  assert.deepEqual([device.size, other.state.keep.since], [0, null], "it is a first visit again");
+  const late = open();
+  late.add(C);
+  assert.equal(late.state.keep.since, null);
+  one.press("keep-forget-yes");
+  await soon();
+  await deliver();
+  assert.deepEqual([other.names(), late.names()], [[], []], "without a yes too");
+});
+
+// BH-065
+test("storage that is blocked in one tab only: that tab remembers nothing and takes nothing from the others", LIMIT, async (t) => {
+  const { open, deliver, entry } = browser(t), one = open(), other = open({ blocked: true });
+  one.add(A);
+  one.press("keep-yes");
+  other.add(B);
+  await deliver();
+  other.change(B, { rent: 3 });
+  await deliver();
+  assert.deepEqual([one.names(), other.names(), other.state.keep.can, one.wiped], [[A], [B], false, []]);
+  assert.deepEqual(entry().flats.map((f) => f.name), [A]);
+});
+
+// BH-065
+test("no room for a change: what the device kept before stays, and the page says so", LIMIT, async (t) => {
+  const { open, entry, device } = browser(t), one = open();
+  one.add(A);
+  one.press("keep-yes");
+  const full = store(device, { writeFails: true });
+  one.enter = () => Object.assign(globalThis, { sessionStorage: store(one.session), localStorage: full });
+  one.add(B);
+  assert.deepEqual([one.names(), one.state.keep.can, entry().flats.length], [[A, B].sort(), false, 1]);
+  assert.ok(keepView(one.state).includes(NO_ROOM));
+});
+
+test("the entry is removed by hand: the tabs keep what they show, say that they no longer remember, and do not write it again", LIMIT, async (t) => {
+  const { open, deliver, device, removeByHand } = browser(t), one = open(), other = open();
+  one.add(A);
+  one.press("keep-yes");
+  await deliver();
+  removeByHand();
+  other.change(A, { rent: 4 }); // before the event
+  await deliver();
+  for (const tab of [one, other]) assert.deepEqual([tab.names(), tab.wiped, tab.state.keep.since, tab.state.notice, [...tab.session.keys()]], [[A], [], null, DROPPED, [TAB]]);
+  one.change(A, { rent: 5 });
+  assert.equal(device.size, 0);
+  assert.deepEqual(one.reload().names(), [A], "for the tab it is still kept");
+  assert.doesNotMatch(keepView(one.state), /Remember my flats on this device\?/, "it asked once");
+  one.press("keep-yes");
+  assert.equal(device.size, 1, "a new yes holds");
+});
+
+test("a tab that comes back with flats of its own beside the device's shows both", LIMIT, async (t) => {
+  const { open } = browser(t), one = open(), other = open();
+  other.add(B);
+  other.close();
+  one.add(A);
+  one.press("keep-yes");
+  const back = open({ session: other.session });
+  assert.deepEqual([back.names(), back.state.keep.since], [[A, B].sort(), today()]);
+});
+
+test("the parts of it: what counts as a change, what is taken over, and the storage's own calls", (t) => {
+  const flat = flatOf("added-1", A), state = { ...createState(), flats: [flat], next: 2 }, marks = new Map();
+  assert.ok(isSame(flat, { ...flat, asking: true }));
+  assert.ok(!isSame(flat, { ...flat, rent: 5 }));
+  assert.deepEqual(noteChanges(marks, state, 100), { removed: new Set(), returned: new Set(), changed: new Set() });
+  const { born } = marks.get("added-1");
+  assert.deepEqual([...noteChanges(marks, { ...state, flats: [] }, 200).removed], [born]);
+  assert.deepEqual([...noteChanges(marks, state, 50).returned], [born]);
+  assert.equal(marks.get("added-1").changed, 101, "a clock that goes back makes no change older");
+  const entry = read(write(state, { remember: today(), today: today(), marks, gone: ["b1"] }));
+  assert.deepEqual([entry.flats[0].born, entry.flats[0].changed, entry.gone], [born, 101, ["b1"]]);
+  assert.equal(joined(state, entry, marks), state, "nothing newer: the same state");
+  const next = fromElsewhere({ ...state, history: [{ flats: [], wants: state.wants }] }, { flats: new Map([["added-2", flatOf("added-2", B)]]), gone: new Set(["added-1"]), wants: { bike: 1 } });
+  assert.deepEqual([next.flats.map((f) => f.id), next.history[0].flats.map((f) => f.id), next.history[0].wants.bike], [["added-2"], ["added-2"], 1]);
+  const device = new Map([[DEVICE, "x"], ["other", "y"]]), written = [];
+  const local = store(device), set = local.setItem;
+  let full = true;
+  local.setItem = (k, v) => { if (full && device.has(DEVICE)) throw new Error("QuotaExceededError"); written.push(k); set(k, v); };
+  stand(t, { sessionStorage: store(new Map()), localStorage: local });
+  assert.equal(look(), "x");
+  assert.deepEqual([save("{}", false), save(null, false), device.get(DEVICE)], [true, true, "x"], "without a yes the device entry stays");
+  forgetAll();
+  assert.deepEqual([written, [...device.keys()]], [[FORGET], ["other"]], "a full storage still sends the signal");
+});

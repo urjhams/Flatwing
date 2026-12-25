@@ -4,11 +4,11 @@ import { climb, isClear, NEEDS_CONNECTION } from "../ladder.js";
 import * as keep from "../keep.js";
 import { isRentFact, RENT_TITLES, rentValue } from "../rent_questions.js";
 import { sunOf } from "../sun.js";
-import { cardNumber, cardSaid, createState, floorOf, learned, listed, open, openPanel, placeNow, siteSaid, withQuestions } from "./store.js";
+import { cardNumber, cardSaid, createState, floorOf, fromElsewhere, learned, listed, open, openPanel, placeNow, siteSaid, withQuestions } from "./store.js";
 import { day } from "./views/html.js";
 import { fitView } from "./views/fit.js";
 import { flatView } from "./views/flat.js";
-import { GONE, NOT_GONE } from "./views/keep.js";
+import { DROPPED, GONE, NOT_GONE } from "./views/keep.js";
 import { listView } from "./views/list.js";
 import { QUESTIONS } from "./views/owner.js";
 
@@ -132,22 +132,108 @@ function stands(state, id) {
   }
 }
 
+/** A flat of the storage as the page holds it, or null when it cannot be put together or its screens cannot be drawn. */
+function drawn(state, { born, changed, ...kept }) {
+  try {
+    const flat = { ...withQuestions(kept), back: true };
+    return stands({ ...state, flats: [...state.flats.filter((f) => f.id !== flat.id), flat] }, flat.id) ? flat : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The state with the flats of an earlier visit: on the flat that was open, else on All flats. */
 export function restored(state, entry) {
   const base = { ...state, wants: { ...state.wants, ...entry.wants }, next: entry.next, put: entry.put, plans: entry.plans, back: true };
   const flats = [];
   for (const kept of entry.flats) {
-    const of = (flat) => ({ ...base, flats: [...state.flats, ...flats, flat] });
-    let flat = null;
-    try {
-      flat = { ...withQuestions(kept), back: true };
-    } catch {
-      // It cannot be put together, so it is left out.
-    }
-    if (flat && stands(of(flat), flat.id)) flats.push(flat);
+    const flat = drawn({ ...base, flats: [...state.flats, ...flats] }, kept);
+    if (flat) flats.push(flat);
   }
   if (!flats.length) return { ...state, wants: base.wants, next: entry.next };
   return open({ ...base, flats: [...state.flats, ...flats] }, flats.some((f) => f.id === entry.at) ? entry.at : "list");
+}
+
+// ---- several tabs ----
+// The rule is in the head of ../keep.js. marks: of each flat of his own by its id here, { born, changed, flat, plan, here }:
+// what the entry knows it by, the time of its last change, how it was then, and whether it is still on this page.
+const newMark = () => `b${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** Compares the page with the marks and brings them up to date: the marks of the flats that were removed here, of those Undo brought back, and of those that changed. */
+export function noteChanges(marks, state, now = Date.now()) {
+  const removed = new Set(), returned = new Set(), changed = new Set(), kept = new Map(state.flats.filter(keep.isKept).map((f) => [f.id, f]));
+  for (const [id, flat] of kept) {
+    const plan = state.plans?.[id], mark = marks.get(id);
+    if (!mark) marks.set(id, { born: newMark(), changed: now, flat, plan, here: true });
+    else {
+      if (!mark.here) returned.add(mark.born);
+      if (!mark.here || mark.plan !== plan || !keep.isSame(mark.flat, flat)) {
+        mark.changed = Math.max(now, mark.changed + 1);
+        changed.add(mark.born);
+      }
+      Object.assign(mark, { flat, plan, here: true });
+    }
+  }
+  for (const [id, mark] of marks) {
+    if (!mark.here || kept.has(id)) continue;
+    removed.add(mark.born);
+    Object.assign(mark, { flat: null, plan: undefined, here: false });
+  }
+  return { removed, returned, changed };
+}
+
+const NOTHING = { removed: new Set(), returned: new Set(), changed: new Set() };
+/** What only this tab knows of a flat: that it is still looked up. */
+const underWay = (flat) => Object.fromEntries(["asking", "looking", "matches", "back"].filter((name) => name in flat).map((name) => [name, flat[name]]));
+const waitingKey = ({ flat, fact, to }) => `${flat} ${fact} ${to.kind} ${to.code ?? ""}`;
+
+/**
+ * The state with what the device entry has newer. The same state when it has nothing.
+ * news: what noteChanges() found just now. base: the wishes as this tab last shared them, or null to leave the wishes alone.
+ */
+export function joined(state, entry, marks, news = NOTHING, base = null) {
+  const ids = new Map([...marks].map(([id, mark]) => [mark.born, id])), here = new Map(state.flats.map((f) => [f.id, f]));
+  const flats = new Map(), plans = { ...state.plans }, local = new Map();
+  let { next } = state;
+  for (const { id: there, ...kept } of entry.flats) {
+    if (news.removed.has(kept.born)) continue;
+    let id = ids.get(kept.born);
+    const mark = marks.get(id), mine = mark?.here ? here.get(id) : undefined;
+    if (news.changed.has(kept.born)) mark.changed = Math.max(mark.changed, kept.changed + 1); // changed at this moment, so it is the newer one
+    // Two tabs both begin to count at 1: a flat that is new here gets a number that is free here.
+    if (!id) id = Number(there.slice(6)) >= next ? there : `added-${next}`;
+    if (!mine || mark.changed < kept.changed) {
+      const { [id]: _, ...others } = plans, plan = entry.plans[there];
+      const same = mine?.address?.id === kept.address?.id, city = same && mine?.city ? { ...mine.city, ...kept.city } : kept.city;
+      const read = kept.read ?? (same ? mine?.read : undefined);
+      const flat = drawn({ ...state, plans: plan ? { ...others, [id]: plan } : others }, { ...kept, id, ...(city && { city }), ...(read && { read }) });
+      if (!flat) continue;
+      flats.set(id, { ...flat, ...(mine && underWay(mine)) });
+      delete plans[id];
+      if (plan) plans[id] = plan;
+      marks.set(id, { born: kept.born, changed: kept.changed, flat: flats.get(id), plan, here: true });
+      next = Math.max(next, Number(id.slice(6)) + 1);
+    }
+    local.set(there, id);
+  }
+  const lost = entry.gone.filter((one) => !news.returned.has(one)).map((one) => ids.get(one)).filter((id) => marks.get(id)?.here && !flats.has(id)), gone = new Set(lost);
+  for (const id of gone) {
+    Object.assign(marks.get(id), { flat: null, plan: undefined, here: false });
+    delete plans[id];
+  }
+  const wants = base ? Object.fromEntries(Object.entries(entry.wants).filter(([key, weight]) => state.wants[key] === base[key] && state.wants[key] !== weight)) : {};
+  const put = new Map((state.put ?? []).filter((one) => !gone.has(one.flat)).map((one) => [waitingKey(one), one]));
+  let asked = put.size !== (state.put ?? []).length;
+  for (const { flat, ...one } of entry.put) {
+    const there = { flat: local.get(flat), ...one }, mine = put.get(waitingKey(there));
+    if (!there.flat || mine?.date >= there.date) continue;
+    put.set(waitingKey(there), there);
+    asked = true;
+  }
+  if (!flats.size && !gone.size && !asked && !Object.keys(wants).length) return state;
+  const open = state.flats.find((f) => gone.has(state.at) && f.id === state.at);
+  const after = fromElsewhere({ ...state, next, plans, put: [...put.values()] }, { flats, gone, wants });
+  return open ? { ...after, notice: `${open.name} was removed in another tab.` } : after;
 }
 
 /** The answer, or a failure after 10 seconds. */
@@ -170,20 +256,37 @@ function inTime(promise) {
  */
 export function createKeeping(page) {
   let last = null; // what was saved: the parts of the state, to see that something changed
+  let known = null; // the device entry as this tab last read or wrote it
+  let gone = []; // the marks of the removed flats in it
+  let shared = createState().wants; // the wishes in it
+  const marks = new Map();
+  const partsOf = ({ flats, wants, at, plans, put, next, keep: how }) => [flats, wants, at, plans, put, next, how.since, how.later];
+  /** Marks the flats that came out of an entry, as they stand on the page now. */
+  const markAll = (state, entry) => { for (const { id, born, changed } of entry.flats) { const flat = state.flats.find((f) => f.id === id); if (flat) marks.set(id, { born, changed, flat, plan: state.plans?.[id], here: true }); } };
+  const afresh = () => { last = known = null; gone = []; shared = createState().wants; marks.clear(); };
   const keeps = (state, more) => ({ ...state, keep: { ...state.keep, ...more } });
   const checks = (more) => { const state = page.get(); page.update({ ...state, check: { ...state.check, ...more } }); };
 
   /** Before the first picture: the state with what an earlier visit kept. */
   function start(state) {
-    const { can, entry } = keep.load();
+    const { can, entry, tab } = keep.load();
     if (entry) last = []; // something is kept: with nothing left to keep it is taken away
     const own = { can, since: entry?.remember ?? null, later: entry?.later ?? false };
-    return { ...(entry ? restored(state, entry) : state), keep: own };
+    if (!entry) return { ...state, keep: own };
+    const first = tab ?? entry; // flats of this tab from before the yes in another one join the device's
+    let next = { ...restored(state, first), keep: own };
+    markAll(next, first);
+    if (tab) next = joined(next, entry, marks, NOTHING, shared);
+    if (entry.remember) {
+      known = keep.look();
+      ({ gone, wants: shared } = { gone: entry.gone, wants: next.wants });
+    }
+    return next;
   }
 
   /** At every change of the state. The state comes back, with a note where the browser keeps nothing. */
   function save(state) {
-    const { keep: how, flats, wants, at, plans, put, next } = state;
+    const { keep: how, flats, at } = state;
     if (!how) return state;
     const own = flats.some((f) => !f.sample && f.id !== state.waiting);
     if (!how.can) {
@@ -192,20 +295,61 @@ export function createKeeping(page) {
       if (how.saidAt === undefined) return keeps(state, { saidAt: at });
       return how.saidAt === at ? state : keeps(state, { told: true });
     }
-    const now = [flats, wants, at, plans, put, next, how.since, how.later];
-    if (last && now.every((part, i) => part === last[i])) return state;
-    const changed = Object.entries(createState().wants).some(([key, weight]) => wants[key] !== weight);
-    const wanted = own || changed || how.since || how.later;
-    if (!wanted && !last) return state; // nothing was ever kept, so nothing is taken away
-    last = now;
-    let kept = false;
+    if (last && partsOf(state).every((part, i) => part === last[i])) return state;
+    const news = noteChanges(marks, state);
+    let device = null, kept = false;
     try {
-      kept = keep.save(wanted ? keep.write(state, { remember: how.since, later: how.later, today: today() }) : null, Boolean(how.since));
+      device = keep.look();
+      if (device !== known) {
+        const entry = keep.read(device);
+        if (entry?.remember) {
+          state = adopted(joined(state, entry, marks, news, shared), entry);
+          gone = entry.gone;
+        } else if (how.since && known !== null) state = dropped(state);
+      }
+      known = device;
+      const { since, later } = state.keep, onDevice = Boolean(since);
+      const changed = Object.entries(createState().wants).some(([key, weight]) => state.wants[key] !== weight);
+      const wanted = changed || since || later || state.flats.some((f) => !f.sample && f.id !== state.waiting);
+      if (!wanted && !last) return state; // nothing was ever kept, so nothing is taken away
+      if (onDevice) gone = [...new Set([...gone.filter((one) => !news.returned.has(one)), ...news.removed])];
+      const entry = wanted ? keep.write(state, { remember: since, later, today: today(), marks, gone: onDevice ? gone : [] }) : null;
+      kept = keep.save(entry, onDevice);
+      if (kept && onDevice) [known, shared] = [entry, state.wants];
     } catch (error) {
       console.error("The flats could not be kept", error); // the page goes on, and says that it keeps nothing
       keep.save(null);
     }
-    return kept ? state : save(keeps(state, { can: false, since: null }));
+    last = partsOf(state);
+    return kept ? state : save(keeps(state, { can: false, since: null, old: Boolean(state.keep.since && device !== null) }));
+  }
+
+  /** The yes that another tab was given holds for this one too. */
+  const adopted = (state, { remember }) => (state.keep.since === remember ? state : keeps(state, { since: remember, later: false }));
+  /** The device entry is not there any more, and nobody pressed "Forget everything": from here on this tab keeps its flats for itself. */
+  const dropped = (state) => { gone = []; return { ...keeps(state, { since: null, later: true }), notice: DROPPED }; };
+
+  /** Another tab wrote the device entry. A tab nobody looks at takes over its wishes too. */
+  function follow(text) {
+    const entry = keep.read(text), before = page.get();
+    if (!entry?.remember) return;
+    const all = Boolean(globalThis.document?.hidden) && !page.busy();
+    const after = adopted(joined(before, entry, marks, NOTHING, all ? shared : null), entry);
+    if (all) [known, gone, shared] = [text, entry.gone, after.wants];
+    // What the entry lacks is written into it. Otherwise nothing is, or two tabs would answer each other for ever.
+    const there = new Map(entry.flats.map((f) => [f.born, f.changed]));
+    const lacks = !before.keep.since || [...marks.values()].some((mark) => mark.here && !(there.get(mark.born) >= mark.changed));
+    last = lacks ? [] : partsOf(after);
+    if (after !== before || lacks) page.update(after === before ? { ...after } : after);
+  }
+
+  /** "Forget everything" was pressed in another tab: this one has nothing left either. */
+  async function forgotten() {
+    const houses = page.houses(); // begun first, so that no answer that is on its way is kept after it
+    keep.clear(undefined, ["sessionStorage"]);
+    afresh();
+    page.wipe(GONE);
+    if (!(await houses) && page.get().notice === GONE) page.update({ ...page.get(), notice: NOT_GONE });
   }
 
   async function check() {
@@ -291,8 +435,8 @@ export function createKeeping(page) {
 
   async function forget() {
     const gone = await page.houses(); // first, so that no answer that is on its way is kept after it
-    keep.clear();
-    last = null;
+    keep.forgetAll();
+    afresh();
     page.wipe(gone ? GONE : NOT_GONE);
   }
 
@@ -311,13 +455,22 @@ export function createKeeping(page) {
     start, save,
     /** A press on one of the buttons of views/keep.js. False for any other. */
     press: (action, id) => Object.hasOwn(does, action) && (does[action](id), true),
-    /** Another tab of this page wrote to the storage: what it forgot is not written again, and a tab nobody looks at follows it. */
+    /** Another tab of this page, or the browser, changed the storage. key null: all of it was emptied. */
     elsewhere({ key, newValue }) {
-      if (key !== null && key !== keep.DEVICE) return;
-      if (!page.get().keep?.since) return;
-      if (!newValue) return page.wipe(GONE);
-      const entry = globalThis.document?.hidden && !page.busy() ? keep.read(newValue) : null;
-      if (entry?.remember) page.update({ ...restored(createState(), entry), keep: page.get().keep });
+      if (key === keep.FORGET) return newValue ? forgotten() : undefined;
+      if ((key !== null && key !== keep.DEVICE) || !page.get().keep?.can) return;
+      // What stands there now counts: an event can come after this tab has written something newer.
+      let text;
+      try {
+        text = keep.look();
+      } catch {
+        return; // blocked since: the next save says so
+      }
+      if (text === known) return;
+      if (text !== null) return follow(text);
+      if (!page.get().keep.since) return;
+      last = [];
+      page.update({ ...page.get() }); // save() sees that the entry is gone
     },
   };
 }
