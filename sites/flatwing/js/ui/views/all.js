@@ -99,7 +99,7 @@ function lane(state, flat) {
   const open = (rest) => `<section class="lane${unknown ? " no" : ""}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
   const line = (text, refs = []) => `<div class="src said" style="grid-column:1/-1">${unbroken(text, refs)}</div>`;
   const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) && ranking(state).at(-1).id === flat.id ? " Last place." : ""}</p>` : "";
-  const answer = got ? `${line([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? line(got.note) : ""}${gone}` : "";
+  const answer = got ? `${line([...new Set([got.label, got.by, day(got.date)])].filter(Boolean).join(", "))}${got.note ? line(got.note) : ""}${gone}` : "";
   // An answered flat's row is the answer itself, with its source. While its bird flies, the way stays above it.
   // A flat that was answered before the press has no bird: no way, no door and nothing that flies.
   if (got && !flown?.to[flat.id]) return `<section class="lane${unknown ? " no" : ""}" data-flat="${flat.id}"><p><b>${esc(flat.name)}: ${esc(words(fact, got.value))}</b></p>${answer}</section>`;

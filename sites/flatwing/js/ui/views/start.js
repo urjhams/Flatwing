@@ -2,6 +2,7 @@
 import { esc, eur, WINGS } from "./html.js";
 import { icon } from "./icons.js";
 import { DAYS } from "../../world/kept.js";
+import { addressOf, lineOf } from "../../directory.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
 const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false">${go}</form>`;
@@ -47,6 +48,16 @@ function status({ waiting, notice, retry, take, meant }) {
   return `<p role="status">${esc(notice)}${again}</p>${meant ? `<div class="meant">${meantButtons(meant)}</div>` : ""}`;
 }
 
+/** The sample flat of "Try it as the owner": the one whose card moves the order. */
+export const TRIAL_REF = "WS-103";
+/** The trial form of the answers site, or null while the directory is not read or does not hold that site. */
+export function trialForm() {
+  const site = lineOf((line) => line.kind === "answers");
+  return site?.agent ? `${new URL(addressOf(site)).origin}/#trial=${TRIAL_REF}` : null;
+}
+/** The way there. The directory is read at the press (dom.js), so that opening the page asks nobody. */
+const TRIAL = `<button class="trial" data-action="trial"><b>Try it as the owner</b><small>Answer for a sample flat as its owner would, then ask Flatwing and see your answer arrive. One minute.</small></button>`;
+
 export function startView(state) {
   const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)} cold</small><em>Sample</em></button>`).join("");
   // The flats the visitor added or changed are still there after coming back here.
@@ -62,5 +73,5 @@ ${status(state)}<p class="enough" id="enough">${ENOUGH}</p>
 <details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p></details>
-<div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${yours}</div>`;
+<div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${TRIAL}${yours}</div>`;
 }

@@ -12,17 +12,18 @@ import { directory } from "../directory.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
 import { answerTo, askedOf, usedUpView } from "./views/answers.js";
-import { fitView } from "./views/fit.js";
+import { deskLine, DESK, fitView, NOT_PUBLIC } from "./views/fit.js";
+import { GUIDE } from "./views/after.js";
 import { flatView, NO_3D, tabs } from "./views/flat.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
-import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView } from "./views/start.js";
+import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge } from "./world_bridge.js";
 import { hearWall, stopSound } from "./sound.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
@@ -769,6 +770,7 @@ const update = (next) => {
   else $("isle").textContent = text;
   askTheCity();
   askHints();
+  if (state.panel === "offer" && openFlat() && deskOffers(openFlat()).length) needList(); // is the desk public?
   offerForget();
 };
 
@@ -882,6 +884,8 @@ const climbFor = async (flat, fact, consent) => {
   const result = await climb(flat, fact, { owners, listing: flat.text, consent, ask: (request) => partners.ask(request) });
   return { ...result, owner: owners.find((o) => o.domain === result.consent?.domain) };
 };
+/** What is shown needs a line of the directory: the page is drawn again once the file is there. */
+const needList = () => directory.lines || checkedList().then(() => directory.lines && keepTyping({ ...state }));
 const openFlat = () => state.flats.find((f) => f.id === state.at);
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -933,13 +937,14 @@ async function sendCode() {
   sending = true;
   update(onCard(state, { sending: "card", said: null }));
   // The page keeps the time limit too (BH-013), as climb() does for a site.
-  let timer, said;
+  let timer, said, answered = fact;
   try {
     const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("no answer in time")), 10_000)));
     const reply = await Promise.race([partners.card({ code, ref: cardNumber(flat) }), late]);
     if (asked === round) {
       const next = cardSaid(state, flat.id, reply, today());
       said = next.said;
+      answered = next.fact ?? fact; // a trial card: its panel shows what it answered
       update(next.state);
     }
   } catch {
@@ -948,7 +953,7 @@ async function sendCode() {
   clearTimeout(timer);
   sending = false;
   if (asked !== round) return;
-  if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { code: null, sending: false, said }));
+  if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { code: null, sending: false, said, fact: answered, told: true }));
   else if (said) say(said);
 }
 
@@ -971,27 +976,77 @@ function readReply() {
 }
 
 // What a move needs, from the registration guide (BH-021). Only the three choices leave.
-const askGuide = () => update(onAfter(state, { group: $("group").value || "non_eu", activity: $("activity").value || "employee" }));
+const askGuide = () => {
+  update(onAfter(state, { group: $("group").value || "non_eu", activity: $("activity").value || "employee" }));
+  needList(); // the card says whose site it is
+};
 
 async function sendGuide() {
   if (sending) return say("A question is still on its way.");
   if (!state.after) return;
   const { group, activity } = state.after;
   if (offline()) return update(onAfter(state, { group, activity, said: NEEDS_CONNECTION }));
-  sending = true;
   update(onAfter(state, { group, activity, sending: true }));
   const mine = state.after;
+  const result = await registration({ group, activity });
+  if (state.after === mine) update(onAfter(state, { group, activity, ...result }));
+}
+
+/** One read of another site that the visitor agreed to: its reply, or `said`, why there is none. One request at a time. */
+async function reach(name, ask) {
+  if (sending) return { said: "A question is still on its way. Nothing was sent." };
+  if (offline()) return { said: NEEDS_CONNECTION };
+  const asked = round;
+  sending = true;
   // The page keeps the time limit too (BH-013), as for the answer card.
-  let timer, result;
+  let timer;
   try {
     const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("no answer in time")), 10_000)));
-    result = { reply: await Promise.race([partners.register({ step: "anmeldung", group, activity }), late]) };
-  } catch {
-    result = { said: "Ankommen registration guide did not answer. Nothing changed." };
+    const reply = await Promise.race([ask(), late]);
+    return asked === round ? { reply } : { said: "The page was started over, so the answer was dropped." };
+  } catch (error) {
+    return { said: error?.says ?? `${name} did not answer. Nothing changed.` }; // `says` is our own sentence (peer.js)
+  } finally {
+    clearTimeout(timer);
+    sending = false;
   }
-  clearTimeout(timer);
-  sending = false;
-  if (state.after === mine) update(onAfter(state, { group, activity, ...result }));
+}
+/** The guide, for the button and for the assistant (agents/site-actions.js). */
+const registration = ({ group, activity }) => reach(GUIDE, () => partners.register({ step: "anmeldung", group, activity }));
+/** The landlords desk, for the panel and for the assistant. `read`: "contact" or "facts" (partners.js). */
+const askDesk = async (read, args) => {
+  await checkedList();
+  return deskLine()?.agent ? reach(`The ${DESK}`, () => partners[read](args)) : { said: NOT_PUBLIC };
+};
+
+/** "Try it as the owner": the form of the answers site, in another tab where the visitor has flats of his own, which only this one holds. */
+async function openTrial() {
+  const own = state.flats.some((f) => !f.sample);
+  const tab = own ? globalThis.open?.("", "_blank") : null; // opened within the press, or the browser blocks it
+  await checkedList();
+  const form = trialForm();
+  if (!form || (own && !tab)) {
+    tab?.close();
+    return say(form ? "The browser blocked the new tab. Allow it and press again." : "The answers site could not be found. Try again.");
+  }
+  if (tab) tab.opener = null;
+  (tab ?? globalThis).location.assign(form);
+}
+
+/** "Check this address with the landlords desk" (views/fit.js): the consent card, then one read. */
+function openDesk(i) {
+  const flat = openFlat(), offer = deskOffers(flat)[i];
+  if (offer) update(onDesk(state, { flat: flat.id, ...offer }));
+  reveal(".desk", { block: "nearest" });
+}
+async function sendDesk() {
+  if (sending) return say("A question is still on its way.");
+  if (!state.desk || state.desk.sending) return;
+  const { flat, company, value } = state.desk;
+  update(onDesk(state, { flat, company, value, sending: true }));
+  const mine = state.desk;
+  const result = await askDesk("contact", { company, value });
+  if (state.desk === mine) keepTyping(onDesk(state, { flat, company, value, ...result }));
 }
 
 // One question for all flats (ask_all.js): a card for each partner, and one call for each card agreed to.
@@ -1353,6 +1408,7 @@ function clicked(event) {
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
+  else if (action === "trial") openTrial();
   else if (action === "list") update(open(state, "list"));
   else if (action === "tabs-back") stepTabs("before");
   else if (action === "tabs-next") stepTabs("after");
@@ -1427,6 +1483,9 @@ function clicked(event) {
   else if (action === "register") askGuide();
   else if (action === "register-send") sendGuide();
   else if (action === "register-decline") update(onAfter(state, { ...state.after, said: "Nothing was sent." }));
+  else if (action === "desk") openDesk(Number(id));
+  else if (action === "desk-send") sendDesk();
+  else if (action === "desk-decline") update(onDesk(state, { ...state.desk, said: "Nothing was sent." }));
   else if (action === "code") typeCode();
   else if (action === "card-send") sendCode();
   else if (action === "card-decline") update(onCard(state, { code: null, said: "Nothing was sent." }));
@@ -1460,8 +1519,25 @@ connect({
   askEvery: (fact) => (keepTyping(open(state, "list")), askEveryFlat(fact)),
   cards: async (fact, id) => (await forAll(fact, {}, flatsAsked(id))).cards,
   send: sendAgreed,
+  register: registration,
+  desk: askDesk,
 });
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
 offerForget();
+/** Back from there with #card=<code>: the sample flat opens with the consent card for that code. Nothing is sent. */
+function cardInAddress() {
+  const { location, history } = globalThis;
+  const code = /^#card=(.*)$/s.exec(location?.hash ?? "")?.[1];
+  if (code === undefined || !CARD_CODE.test(code)) return;
+  const flat = state.flats.find((f) => f.sample && (f.aside?.ref ?? cardNumber(f)) === TRIAL_REF);
+  if (flat) {
+    answers.shut();
+    update(open(state, flat.id));
+    openLadder("heating", code);
+  }
+  history?.replaceState?.(history.state, "", `${location.pathname}${location.search}`); // a reload opens no old card
+}
+cardInAddress();
+globalThis.addEventListener?.("hashchange", cardInAddress);
 AssistantMount.resume(); // last too: the first picture never waits for the runtime

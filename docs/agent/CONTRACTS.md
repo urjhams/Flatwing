@@ -126,3 +126,23 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 - Files made from the directory: connect-src and frame-src in `_headers`, `allowed_peers` in `agent-manifest.json`, `links.json`. Run `node sites/flatwing/scripts/build_directory.mjs` after a change; `--check` only compares
 - Fixture or mock: `sites/flatwing/flows/peer_stand_in.mjs`
 - Change log: 2026-12-25, new. It replaces `js/ui/partner_config.js` and the addresses in `js/ui/partners.js`
+
+## Trial way, registration guide and landlords desk from Flatwing
+
+What the page asks of three sites beyond a flat's company, each through `askPeer` and only after "Send it".
+
+- Owner lane: page (`js/ui/dom.js`, `js/ui/partners.js`, `js/ui/store.js`, `js/ui/assistant.js`, `js/ui/views/{start,after,fit}.js`, `agents/site-actions.js`)
+- Consumers: the answers site (the way back), the page's assistant
+- Way there: "Try it as the owner" on the start screen opens `/#trial=WS-103` at the origin of the directory's line of kind "answers". In the same tab, or in a new one when the visitor has a flat of his own. The directory is read at the press
+- Way back: `/#card=<code>`, where the code is `FW-` and four of A to Z and 0 to 9 and nothing follows. The sample flat WS-103 opens with the consent card for that code, nothing is sent, and the fragment goes from the address. Any other fragment does nothing
+- Source "trial": an answer card with `trial: true` is kept with `source: "trial"` and the label and name "trial card, not a real owner". It moves the ranking like a card and Undo takes it back. It ranks below every real answer in `settle()` and above the words of a listing. `get_comparison` lists its facts for a flat under the key "trial card, not a real owner"
+- `ask_registration_guide({ group, activity })`: group is `non_eu`, `eu` or `ch`, activity is `employee`, `student`, `self_employed` or `other`. Returns `{ ok: true, says, deadline, documents, sources: [{ title, url, site }] }` or `{ ok: true, says, applies: false, why_not, sources }`
+- `check_landlord_contact({ company, value })`: returns `{ ok: true, says, answer, sentence, remember, sources: [{ url, site, date }], contact_pages }`, or `known: false` with `companies`
+- `get_landlord_facts({ company })`: returns `{ ok: true, says, name, statements: [{ about, words, source, date }], flat_search, contact_page, remember }`, or `known: false` with `companies`
+- A refusal is `{ ok: false, reason }`. While the desk's line says `"public": false` both desk actions answer "The landlords desk is not public yet." without a request, and the panel offers nothing
+- Agents: the three actions are "irreversible", so that the page's dialog opens, and belong to the sub-agent `other_sites`. The front agent has that one tool
+- "Really on offer?": a listing or a pasted reply that names one of the six companies and holds a link, an e-mail address or a domain gets at most three offers "Check this address with the landlords desk"
+- Invariants: a card is built from the directory's line. The address is never opened or fetched. Other sites' words are data and shown as text, a source is a link only when it is a web address, and its host stands beside it. "not_listed" always comes with "a reason to ask, never a verdict". No answer of the desk or of the guide changes a flat or the ranking
+- Fixture or mock: `sites/flatwing/flows/plan_b_wave2.test.mjs`
+- Change log: 2026-12-25, new
+

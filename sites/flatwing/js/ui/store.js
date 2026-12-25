@@ -3,6 +3,7 @@
 import { questions, rank, settle } from "../decide.js";
 import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
+import { LABELS } from "../ladder.js";
 import { FLATS, monthly } from "../flats.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
@@ -718,6 +719,26 @@ const allows = (words) => !REFUSING.test(words) && (/^\s*(?:yes|ja)[\s.!]*$/i.te
 const agrees = (key, words, value) => key === "cats" && !SAID[key][words]
   && (value === "yes" ? allows(words) : REFUSAL.test(words));
 
+// The same after "Marzahn:", for the one line about a trial card, the most telling answer first.
+const TOLD = { heat: SAID.heat, offer: SAID.offer, side: { yard: "the bedroom faces the yard", street: "the bedroom faces the street" }, cats: SAID.cats };
+
+/** Where the flat stands now, if a trial card moved it. */
+function placeNow(before, after, flatId) {
+  const place = (state) => ranking(state).findIndex((r) => r.id === flatId);
+  const now = place(after), order = ranking(after);
+  if (now === place(before)) return "Its place did not change.";
+  if (now === order.length - 1) return "It is now last.";
+  return order[now].out ? "It is now ruled out." : now ? `It is now number ${now + 1}.` : "It is now first.";
+}
+
+/** What a trial card did, in one line, and the question whose answer the page shows then. */
+function trialSaid(before, after, flatId, answers) {
+  const { name, got } = after.flats.find((f) => f.id === flatId);
+  const taken = Object.keys(TOLD).filter((key) => answers[key] && got?.[CARD[key][0]]?.source === "trial" && got[CARD[key][0]].value === answers[key]);
+  if (!taken.length) return { said: "The trial card changed nothing: an answer that counts more is already here." };
+  return { said: `${name}: ${taken.map((key) => TOLD[key][answers[key]]).join(", ")}, says a trial card. ${placeNow(before, after, flatId)}`, fact: CARD[taken[0]][0] };
+}
+
 /** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
 function outranked(flat, key, fact, value) {
   const held = flat.got?.[fact];
@@ -728,7 +749,8 @@ function outranked(flat, key, fact, value) {
 
 /**
  * What the answers site said about a typed code, as one step that Undo can take back. A typed code is a message.
- * `said` is the sentence for the visitor where there is nothing to take.
+ * `said` is the sentence for the visitor where there is nothing to take. A trial card ("Try it as the owner") keeps its
+ * own label everywhere, and `said` tells what it did; `fact` is then the question it answered.
  */
 export function cardSaid(state, flatId, reply, date) {
   if (!state.flats.some((f) => f.id === flatId)) return { state, said: null };
@@ -740,10 +762,14 @@ export function cardSaid(state, flatId, reply, date) {
   const cleared = wrong ? { ...state, flats: change(state.flats, flatId, () => ({ otherListing: undefined })) } : state;
   const answers = Object.entries(CARD).filter(([key, [, codes]]) => codes.includes(reply.answers[key]));
   if (!answers.length) return { state: wrong ? step(state, { flats: cleared.flats }) : state, said: "The card has no answer to these questions." };
-  const { flats } = answers.reduce((now, [key, [fact]]) => settleFact(heated(now, flatId, fact), { flat: flatId, fact, value: reply.answers[key], source: "message", by: "answer card", date: reply.as_of }), cleared);
+  const from = reply.trial === true ? { source: "trial", by: LABELS.trial } : { source: "message", by: "answer card" };
+  const { flats } = answers.reduce((now, [key, [fact]]) => settleFact(heated(now, flatId, fact), { flat: flatId, fact, value: reply.answers[key], ...from, date: reply.as_of }), cleared);
   const flat = flats.find((f) => f.id === flatId);
   const lost = answers.map(([key, [fact]]) => outranked(flat, key, fact, reply.answers[key])).filter(Boolean);
-  return { state: step(state, { flats }), said: lost.join(" ") || null };
+  const next = step(state, { flats });
+  if (from.source !== "trial") return { state: next, said: lost.join(" ") || null };
+  const { said, fact } = trialSaid(state, next, flatId, Object.fromEntries(answers.map(([key]) => [key, reply.answers[key]])));
+  return { state: next, said: [said, ...lost].join(" "), ...(fact && { fact }) };
 }
 
 /** The listing number the visitor typed, for a listing that names none. */
@@ -751,6 +777,30 @@ export const listingNumber = (state, flatId, adNumber) => stepFlat(state, flatId
 
 // The registration guide after the choice (views/after.js).
 export const onAfter = (state, after) => show(state, { notice: state.notice, after });
+
+// "Check this address with the landlords desk" (views/fit.js): the six city-owned companies, as the desk names them. "in
+// Stadt und Land" is no company, so that name counts only in capitals or with the word that follows it.
+const CITY_OWNED = [
+  ["degewo", /(?<![\p{L}\d])degewo(?![\p{L}\d])/iu], ["GESOBAU", /(?<![\p{L}\d])gesobau(?![\p{L}\d])/iu], ["Gewobag", /(?<![\p{L}\d])gewobag(?![\p{L}\d])/iu],
+  ["HOWOGE", /(?<![\p{L}\d])howoge(?![\p{L}\d])/iu], ["STADT UND LAND", /STADT UND LAND|Stadt und Land Wohnbauten|stadtundland/u], ["WBM", /(?<![\p{L}\d])WBM(?![\p{L}\d])|(?<![\p{L}\d])wbm\.de/u],
+];
+// A link, an e-mail address or a bare domain. It is text here and at the desk: nothing opens it.
+const CONTACTS = /https?:\/\/[^\s<>"]+|(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@(?:[\p{L}\p{N}-]{1,63}\.){1,8}\p{L}{2,24}|(?<![\p{L}\p{N}.@-])(?:[\p{L}\p{N}-]{1,63}\.){1,8}(?:de|com|net|org|info|eu|io|berlin|example|online|shop|site|xyz|biz|app|immo|homes|me|co)(?![\p{L}\p{N}-])(?:\/[^\s<>"]*)?/giu;
+const DESK_MOST = 300; // what the desk reads (CONTRACTS, "Landlords desk")
+
+/** The addresses of a listing or of a pasted reply that names one of the six: [{ company, value }], at most three. */
+export function deskOffers(flat) {
+  const texts = [flat.text ? thisFlat(flat.text) : "", ...(flat.replies ?? []).map((r) => r.words)];
+  const all = texts.flatMap((text) => {
+    // The name the text gives counts before one that only an address holds: that one can be false.
+    const of = (words) => CITY_OWNED.find(([, named]) => named.test(words))?.[0];
+    const company = of(text.replace(CONTACTS, " ")) ?? of(text);
+    return company ? [...text.matchAll(CONTACTS)].map(([found]) => ({ company, value: found.replace(/[.,;:!?)\]'’”]+$/u, "") })).filter(({ value }) => value.length <= DESK_MOST) : [];
+  });
+  return [...new Map(all.map((one) => [`${one.company} ${one.value}`, one])).values()].slice(0, 3);
+}
+/** state.desk: { flat, company, value, sending, said, reply }, what the panel shows about the desk. */
+export const onDesk = (state, desk) => show(state, { notice: state.notice, desk });
 
 // One question for all flats. state.all: { id, fact, fixed, cards, notes, sending, flight } (views/all.js).
 // sending: the domains still asked. flight: { at, to, back }, what the birds are drawn from.
@@ -780,7 +830,7 @@ export function undo(state) {
   // The panel of a press that is taken back goes too: its rows would say that no site answered.
   // A newer press has its own panel and cards, which stay.
   const panel = last.press === undefined || state.all?.id !== last.press ? {} : { all: null };
-  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1), ...panel });
+  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1), ...panel, ...(state.card?.told && { card: { ...state.card, told: false, said: null } }) });
 }
 
 // The counter goes on, so a late answer from the register cannot land on a newer flat.

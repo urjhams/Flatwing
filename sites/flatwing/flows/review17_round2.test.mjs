@@ -79,9 +79,10 @@ test("the dialog of every irreversible action holds its name and each argument v
   pageIn(t, createState());
   const body = documentOf(t);
   const irreversible = [...actions.values()].filter((a) => a.effect === "irreversible");
-  assert.deepEqual(irreversible.map((a) => a.name).sort(), ["ask_all", "ask_owner", "note_reply"]);
+  assert.deepEqual(irreversible.map((a) => a.name).sort(), ["ask_all", "ask_owner", "ask_registration_guide", "check_landlord_contact", "get_landlord_facts", "note_reply"]);
   const sample = { flat: "marzahn", fact: "genuine", reply: "Ja, die Wohnung ist frei." };
-  for (const { name, inputSchema } of irreversible) {
+  // The three that ask another site show a card made from the directory: plan_b_wave2.test.mjs.
+  for (const { name, inputSchema } of irreversible.filter((a) => !Object.hasOwn(AssistantMount.SITES, a.name))) {
     const args = Object.fromEntries(inputSchema.required.map((key) => [key, sample[key]]));
     AssistantMount.openDialog(AssistantMount.dialogContent({ action: name, origin: "https://flatwing.example", effect: "irreversible", arguments: args }), () => {});
     const dialog = body.children.at(-1);
@@ -166,12 +167,13 @@ const PHRASES = {
   get_comparison: "Comparing your flats", show_on_map: "Showing it on the page", add_listing: "Reading the listing", set_demand: "Ranking your flats again",
   ask_owner: "Preparing your question", ask_all: "Preparing your question", check_listing: "Checking the listing", write_message: "Writing the message",
   note_reply: "Noting the reply", address_facts: "Looking up the address", check_unit: "Asking about the flat", book_viewing: "Booking the viewing",
+  ask_registration_guide: "Preparing your question", check_landlord_contact: "Preparing your question", get_landlord_facts: "Preparing your question",
 };
 const kitName = (tool) => tool.split(/_/).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 
-test("while an action runs the panel says in plain words what happens, for all twelve actions", LIMIT, (t) => {
+test("while an action runs the panel says in plain words what happens, for all fifteen actions", LIMIT, (t) => {
   const page = panel(t);
-  assert.equal(Object.keys(PHRASES).length, 12);
+  assert.equal(Object.keys(PHRASES).length, 15);
   assert.ok([...actions.keys()].every((name) => PHRASES[name]), "every action of this page has a phrase");
   for (const [name, phrase] of Object.entries(PHRASES)) {
     page.status(`Running ${kitName(name.startsWith("check_unit") || name === "book_viewing" ? name : `website_${name}`)}…`);

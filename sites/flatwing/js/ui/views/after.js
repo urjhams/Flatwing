@@ -1,10 +1,18 @@
 // After the choice (BH-025, BH-021): what a move needs, asked from the Ankommen registration guide, a site
 // by another team. state.after: { group, activity, sending, said, reply }. Behaviour: ../../../flows/after.test.mjs.
+import { lineOf } from "../../directory.js";
 import { esc } from "./html.js";
+import { aboutSite } from "./ladder.js";
 
 export const GUIDE = "Ankommen registration guide";
-const GROUPS = { non_eu: "Not an EU citizen", eu: "EU citizen", ch: "Swiss citizen" };
-const ACTIVITIES = { employee: "Employee", student: "Student", self_employed: "Self-employed", other: "Something else" };
+/** Who says it, wherever an answer of the guide stands. */
+export const GUIDE_SAYS = `says the ${GUIDE}, a site by another team`;
+export const GROUPS = { non_eu: "Not an EU citizen", eu: "EU citizen", ch: "Swiss citizen" };
+export const ACTIVITIES = { employee: "Employee", student: "Student", self_employed: "Self-employed", other: "Something else" };
+
+/** The two choices in words, as the consent cards show them, or null for values the form does not have. */
+export const guideChoice = ({ group, activity } = {}) => (Object.hasOwn(GROUPS, group) && Object.hasOwn(ACTIVITIES, activity)
+  ? `Anmeldung (register your address). ${GROUPS[group]}. ${ACTIVITIES[activity]}.` : null);
 
 const select = (id, label, choices, chosen) => `<label class="lab" for="${id}">${label}</label><select id="${id}">${Object.entries(choices).map(([value, text]) =>
   `<option value="${value}"${value === chosen ? " selected" : ""}>${text}</option>`).join("")}</select>`;
@@ -26,11 +34,12 @@ function answer(reply) {
 export function registerPanel({ after }) {
   if (!after) return "";
   const { group, activity, sending, said, reply } = after;
-  const sent = `<p class="sent out">Anmeldung (register your address). ${GROUPS[group]}. ${ACTIVITIES[activity]}.</p>`;
+  const sent = `<p class="sent out">${guideChoice(after)}</p>`;
+  const about = aboutSite(lineOf((line) => line.kind === "guide"));
   const now = said ? `<p class="say" role="status">${esc(said)}</p>`
     : sending ? `<p role="status">Asking the ${GUIDE}...</p>`
     : reply ? `${sent}${answer(reply)}`
-    : `<p><b>Ask the ${GUIDE}?</b></p>${sent}<p class="src">Only these three choices are sent. Nothing is sent before you agree.</p>
+    : `<p><b>Ask the ${GUIDE}?</b></p>${sent}${about ? `<p class="src">${esc(about)}</p>` : ""}<p class="src">Only these three choices are sent. Nothing is sent before you agree.</p>
 <button class="big" data-action="register-send">Send it</button><button class="big q" data-action="register-decline">Do not send</button>`;
   return `<div class="pan">${now}</div>`;
 }

@@ -85,7 +85,10 @@
       "write_message",
       "ask_all",
       "note_reply",
-      "address_facts"
+      "address_facts",
+      "ask_registration_guide",
+      "check_landlord_contact",
+      "get_landlord_facts"
     ]
   }
 }

@@ -98,7 +98,7 @@ export function ladderView(state, flat) {
   // A claim or a kept quote leaves the question open: only then is the owner's site still worth asking.
   const settled = got && (flat.closed?.[fact] || got.source === "site" || got.source === "card");
   const answer = got
-    ? `<p><b>${esc(words[got.value] ?? got.value)}</b></p>${src([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? `<p>${esc(got.note)}</p>` : ""}`
+    ? `<p><b>${esc(words[got.value] ?? got.value)}</b></p>${src([...new Set([got.label, got.by, day(got.date)])].filter(Boolean).join(", "))}${got.note ? `<p>${esc(got.note)}</p>` : ""}`
     : lookedUp(flat, fact);
   // A listing can name a site or a company that is not in the directory. Neither is opened.
   const { domain, label } = card.unchecked ?? {};

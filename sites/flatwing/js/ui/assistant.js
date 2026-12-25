@@ -2,10 +2,12 @@
 // visitor's key. The question box of the page (#q, #go) stays the one place to type: it hands a question to the
 // kit's own chat, whose answers stand in a panel (Answers). The behaviour is in ../../flows/assistant.test.mjs.
 import { approve, page } from "../../agents/page_link.js";
-import { lineOf } from "../directory.js";
+import { directory, lineOf } from "../directory.js";
 import { PLAIN } from "../fit_words.js";
 import { listed } from "./store.js";
 import { FIXED } from "./views/all.js";
+import { GUIDE, guideChoice } from "./views/after.js";
+import { DESK, deskLine, NOT_PUBLIC } from "./views/fit.js";
 import { aboutSite } from "./views/ladder.js";
 import { QUESTIONS } from "./views/owner.js";
 
@@ -39,6 +41,7 @@ const PHRASES = {
   get_comparison: "Comparing your flats", show_on_map: "Showing it on the page", add_listing: "Reading the listing", set_demand: "Ranking your flats again",
   ask_owner: "Preparing your question", ask_all: "Preparing your question", check_listing: "Checking the listing", write_message: "Writing the message",
   note_reply: "Noting the reply", address_facts: "Looking up the address", check_unit: "Asking about the flat", book_viewing: "Booking the viewing",
+  ask_registration_guide: "Preparing your question", check_landlord_contact: "Preparing your question", get_landlord_facts: "Preparing your question",
 };
 const YOUR_YES = "Waiting for your yes";
 
@@ -79,6 +82,21 @@ function messageBlock({ name, german, meaning, written }, quoted) {
   const text = quoted && !written ? [] : [Object.assign(line("p", "sent out", german), { lang: "de" })];
   if (written) text.unshift(line("p", "src", "Written by the assistant. Read it before you send it."));
   block.append(line("span", "lab", `Message for ${name}`), ...text, line("p", "src", meaning), copy, done);
+  return block;
+}
+
+/**
+ * What another site answered, under the assistant's words: { title, lines, says, sources }. All of it is that site's text, so
+ * it is written as text. A source is a link only when it is a web address, and the host it leads to stands beside it.
+ */
+function heardBlock({ title, lines, says, sources }) {
+  const block = line("div", "ai-heard", "");
+  block.append(line("b", "", title), ...lines.map((words) => line("p", "", words)), line("p", "src", says), ...sources.map(({ title: name = "Source", url, site, date }) => {
+    const row = line("p", "src", ""), web = /^https?:\/\//i.test(url) && site;
+    row.append(web ? Object.assign(line("a", "", `${name}: ${site}`), { href: url, target: "_blank", rel: "noopener noreferrer" }) : line("span", "", name));
+    if (date) row.append(line("span", "", `, ${date}`));
+    return row;
+  }));
   return block;
 }
 
@@ -156,9 +174,9 @@ export class Answers {
     const host = document.createElement("div");
     host.className = "ai-one";
     host.textContent = "One moment...";
-    this.running = { at, question, free: !AssistantMount.keyed, host, open: true, messages: [] };
+    this.running = { at, question, free: !AssistantMount.keyed, host, open: true, messages: [], heard: [] };
     this.now = null;
-    if (page) page.wrote = (messages) => this.write(messages);
+    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), heard: (answer) => void this.running?.heard.push(answer) });
     this.asked.push(this.running);
     if (this.old) this.old.open = false; // the new answer first
     this.panel?.classList?.add?.("new"); // it rises once, not at each redraw
@@ -297,7 +315,7 @@ export class Answers {
       one.host.textContent = "No answer came back. Ask again, or put it in other words.";
     }
     const said = oneLine(one.host.textContent);
-    one.host.append(...one.messages.map((message) => messageBlock(message, said.includes(oneLine(message.german)))));
+    one.host.append(...(one.heard ?? []).map(heardBlock), ...one.messages.map((message) => messageBlock(message, said.includes(oneLine(message.german)))));
     if (this.forgetting) this.forget();
   }
 
@@ -366,7 +384,41 @@ export class AssistantMount {
       confirm: "Note the reply",
       decline: "Don't note it",
     },
+    ask_registration_guide: {
+      title: `Ask the ${GUIDE}?`,
+      sentence: "Only these three choices are sent. Nothing is sent before you agree.",
+      confirm: "Send it",
+      decline: "Do not send",
+    },
+    check_landlord_contact: {
+      title: `Ask the ${DESK}?`,
+      sentence: "Sent: the company name and the address you typed. Not your flats. Nobody opens the address.",
+      confirm: "Send it",
+      decline: "Do not send",
+    },
+    get_landlord_facts: {
+      title: `Ask the ${DESK}?`,
+      sentence: "Sent: the company name. Not your flats.",
+      confirm: "Send it",
+      decline: "Do not send",
+    },
   };
+
+  /** The site of the directory that an action asks, by the action's name. The others ask a flat's company or nobody. */
+  static SITES = {
+    ask_registration_guide: () => lineOf((line) => line.kind === "guide"),
+    check_landlord_contact: deskLine,
+    get_landlord_facts: deskLine,
+  };
+
+  /** What the consent card of such an action adds: the exact values and whose site it is, or the reason why nothing is asked. */
+  static siteCard(action, args) {
+    const site = AssistantMount.SITES[action](), guide = action === "ask_registration_guide";
+    if (!site?.agent) return { refusal: guide ? "The registration guide is not on the page's checked list, so nothing was sent." : NOT_PUBLIC };
+    const words = guide ? guideChoice(args) : [args.company, ...(action === "check_landlord_contact" ? [args.value] : [])];
+    if (!words || (!guide && !words.every((one) => typeof one === "string" && one.trim()))) return { refusal: "The question is not complete, so nothing was sent." };
+    return { details: {}, leaves: [{ name: site.name, sentence: guide ? words : words.join(": "), about: aboutSite(site) }] };
+  }
 
   /**
    * The dialog as the consent card: whom the question goes to, the exact words that leave and what stays here.
@@ -570,6 +622,8 @@ export class AssistantMount {
     // runtime's dialog, which names the partner's origin, and this page's check never runs.
     const own = items.length === 1 && items[0].origin === pageOrigin;
     if (own && Object.hasOwn(AssistantMount.DIALOGS, items[0].action)) {
+      const asksSite = Object.hasOwn(AssistantMount.SITES, items[0].action);
+      if (asksSite) await directory.list(); // our own file, read before the card is built from it
       const content = AssistantMount.dialogContent(items[0]);
       if (content.refusal === AssistantMount.UNCHECKED) {
         // The other reasons are for the agent. This one is for the visitor too: it is on the page's status line.
@@ -585,8 +639,8 @@ export class AssistantMount {
         throw new Error(content.refusal);
       }
       const { action, arguments: args } = items[0];
-      const cards = action !== "note_reply" && page.cards ? await page.cards(args.fact, args.flat) : [];
-      if (cards.length) Object.assign(content, AssistantMount.cardContent(cards));
+      const cards = asksSite ? [AssistantMount.SITES[action]()] : action !== "note_reply" && page.cards ? await page.cards(args.fact, args.flat) : [];
+      if (cards.length && !asksSite) Object.assign(content, AssistantMount.cardContent(cards));
       AssistantMount.answers?.say(YOUR_YES);
       confirmed = await new Promise(AssistantMount.openDialog.bind(null, content));
       if (confirmed && cards.length) approve(action, args, cards); // for this one call (agents/site-actions.js ask)
@@ -665,9 +719,11 @@ export class AssistantMount {
       console.error("Could not add details to the confirmation dialog", error);
       details = { refusal: AssistantMount.UNCHECKED };
     }
+    const { leaves, ...site } = Object.hasOwn(AssistantMount.SITES, item.action) ? details : {};
     return {
       ...AssistantMount.DIALOGS[item.action],
-      details: details,
+      ...(leaves && { leaves }),
+      details: leaves ? site.details : details,
       refusal: details.refusal,
       // The official check, and SPEC's consent rule: the action and its values as they are sent stand in the dialog too.
       sent: `${item.action} ${JSON.stringify(item.arguments)}`,
@@ -686,6 +742,7 @@ export class AssistantMount {
    * :return: Details by label, {refusal: reason}, or {} when the action has none.
    */
   static reviewDetails(action, args) {
+    if (Object.hasOwn(AssistantMount.SITES, action)) return AssistantMount.siteCard(action, args);
     const { flats } = page.get();
     const question = [...FIXED, ...QUESTIONS].find(([fact]) => fact === args.fact)?.[1] ?? args.fact;
     if (action === "ask_all") {

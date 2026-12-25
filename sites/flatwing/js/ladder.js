@@ -14,6 +14,7 @@ export const LABELS = {
   site: "from the company's own site",
   card: "by the person who runs this listing",
   message: "by message, not checked",
+  trial: "trial card, not a real owner", // "Try it as the owner": the visitor answered it himself
   unchecked: "address from the listing, not checked",
 };
 
@@ -129,7 +130,7 @@ export async function climb(flat, fact, { owners: lines = [], listing = "", open
   // What settle() stored counts if it settled its question. About a fact with no question it counts if a site or a
   // card said it, or if it came by message and is clear.
   const got = flat.got?.[fact];
-  const counts = ["site", "card"].includes(got?.source) || (got?.source === "message" && isClear(got.value));
+  const counts = ["site", "card"].includes(got?.source) || (["message", "trial"].includes(got?.source) && isClear(got.value));
   const stored = got && (flat.closed?.[fact] || (counts && !flat.open?.some((q) => q.id === fact)));
   const read = flat.facts?.[fact];
   const data = open[fact];

@@ -220,3 +220,11 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .pan>header+.lab{margin-top:0}
 .hours{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:14px;font-size:16px;line-height:1.25;font-variant-numeric:tabular-nums}.hours :is(th,td){padding:9px 6px 9px 0;text-align:left;vertical-align:top;border-top:1px solid var(--line)}.hours thead :is(th,td){border-top:0;padding-top:0;font-size:15px}.hours thead small{display:block;font-weight:400;font-size:14px;color:var(--ink2)}.hours thead td{width:35%}.hours tbody th{font-weight:400;color:var(--ink2)}.hours td{font-weight:600}
 .hints p{font-size:16px}.hints .src{display:block;margin-top:2px}.compared{margin:8px 4px 0}
+/* trial way and desk */
+/* the way to the trial form: one quiet row under the samples, in their look */
+.trial{display:block;width:100%;margin-top:8px;border-radius:18px;padding:10px 12px 11px;text-align:left;color:#fff;font-size:16px;line-height:1.25;box-shadow:inset 0 0 0 1px rgba(255,255,255,.34)}.trial b{display:block;font-weight:600}.trial small{display:block;margin-top:2px;font-size:14px;line-height:1.35;color:#dbe3fb}.trial:hover{background:rgba(255,255,255,.08)}
+@media(min-width:860px){.trial{width:min(560px,46vw)}}@media(min-width:860px) and (max-width:1100px){.trial{width:480px}}
+/* the desk's part of "Really on offer?", and what another site said under the assistant's words */
+.desk .sent{margin-top:9px}.desk .big+.sent{margin-top:16px}.pan .desk [role=status] p+p{margin-top:7px}.pan .desk [role=status] .src{margin-top:7px}
+.ai-heard{border-top:1px solid var(--line);padding-top:10px}.ai-heard>b{display:block;font-size:17px;line-height:1.25;overflow-wrap:anywhere}.ai-heard p{margin-top:6px}
+

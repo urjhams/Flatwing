@@ -2,6 +2,7 @@
 //   ask({ domain, refs, sentence }) -> the units of the site's check_unit answer (js/ladder.js)
 //   card({ code, ref }) -> the answers site's check_unit answer for one answer card
 //   register({ step, group, activity }) -> the registration guide's get_requirements answer (views/after.js)
+//   contact({ company, value }) and facts({ company }) -> the landlords desk's check_contact and get_landlord_facts
 // Each is a line of data/directory.json, asked by the one client js/peer.js. Neither asks for consent: the page shows
 // its consent card before it calls this.
 import { directory, isDate } from "../directory.js";
@@ -38,4 +39,34 @@ const register = async ({ step, group, activity }) => {
     && (reply.applies === false || (typeof reply.deadline?.text === "string" && texts(reply.documents, "en"))));
 };
 
-export const partners = { ask, card, register };
+// The landlords desk (docs/agent/CONTRACTS.md): only its five answer words count, and only a web address stays a link.
+const DESK_WORDS = ["official", "named_by_company", "another_company", "not_listed", "unreadable"];
+const desk = (line) => line.kind === "desk";
+const isText = (value) => typeof value === "string" && value.trim() !== "";
+const web = (url) => typeof url === "string" && /^https?:\/\//i.test(url) && URL.canParse(url);
+const day = (date) => (isDate(date) ? date.slice(0, 10) : null);
+const items = (list) => (Array.isArray(list) ? list.filter((one) => one !== null && typeof one === "object") : []);
+const unknownTo = (reply) => (reply?.known === false ? { known: false, companies: (Array.isArray(reply.companies) ? reply.companies : []).filter(isText) } : null);
+
+const contact = async ({ company, value }) => {
+  const reply = await read(desk, "check_contact", { company, value });
+  return unknownTo(reply) ?? {
+    ...shaped({ answer: reply?.answer, sentence: reply?.sentence }, DESK_WORDS.includes(reply?.answer) && isText(reply.sentence)),
+    host: isText(reply.host) ? reply.host : null,
+    sources: items(reply.sources).filter(({ url }) => web(url)).map(({ url, date }) => ({ url, date: day(date) })),
+    contact_pages: items(reply.contact_pages).filter(({ url }) => web(url)).map(({ url }) => url),
+  };
+};
+
+const ABOUT = { commission: "commission", money_before_viewing: "money before a viewing", warnings: "warnings", applying: "how to apply" };
+const facts = async ({ company }) => {
+  const reply = await read(desk, "get_landlord_facts", { company });
+  return unknownTo(reply) ?? {
+    ...shaped({ name: reply?.name }, reply?.known === true && isText(reply.name)),
+    statements: Object.entries(ABOUT).flatMap(([key, about]) => items(reply[key]).filter(({ words, source }) => isText(words) && web(source)).map(({ words, source, date }) => ({ about, words, source, date: day(date) }))),
+    flat_search: web(reply.flat_search?.url) ? { url: reply.flat_search.url, date: day(reply.flat_search.date) } : null,
+    contact_page: web(reply.contact?.page) ? reply.contact.page : null,
+  };
+};
+
+export const partners = { ask, card, register, contact, facts };

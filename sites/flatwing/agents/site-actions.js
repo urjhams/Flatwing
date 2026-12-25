@@ -5,13 +5,15 @@ import { askAll } from "../js/ask_all.js";
 import { DEMANDS, utility } from "../js/decide.js";
 import { PLAIN } from "../js/fit_words.js";
 import { directory } from "../js/directory.js";
-import { climb } from "../js/ladder.js";
+import { climb, LABELS } from "../js/ladder.js";
 import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
 import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { deskAnswer, deskLine, DESK, DESK_SAYS, NOT_PUBLIC } from "../js/ui/views/fit.js";
+import { GUIDE, GUIDE_SAYS, guideChoice, GROUPS, ACTIVITIES } from "../js/ui/views/after.js";
 import { ADDRESS_FACTS, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
 import { page, takeApproval } from "./page_link.js";
 
@@ -124,7 +126,9 @@ function placeOf(flat, wants) {
     if (score <= 1 / 3) fails.push(label);
   }
   // A red flat meets nothing: its warning is what there is to say (D-017).
-  return { ruled_out: ruledOut(flat), meets: hardSign(flat) ? undefined : meets, fails, open: flat.open.map((q) => plain(q.id)), signs: checkFlat(flat)?.signs.map((s) => plain(s.check)) };
+  // What only a trial card said is named, so that no agent takes it for an owner's word.
+  const tried = Object.entries(flat.got ?? {}).filter(([, got]) => got.source === "trial").map(([fact]) => plain(fact));
+  return { ...(tried.length && { [LABELS.trial]: tried }), ruled_out: ruledOut(flat), meets: hardSign(flat) ? undefined : meets, fails, open: flat.open.map((q) => plain(q.id)), signs: checkFlat(flat)?.signs.map((s) => plain(s.check)) };
 }
 
 async function comparison() {
@@ -289,29 +293,93 @@ async function noteReply({ flat, fact, reply }) {
   return { ...(await comparison()), flat, fact: plain(fact), value: read.settle.value, quote, signs, ask: toAsk };
 }
 
+// ---- two other sites, each after the visitor's "Send it" on the assistant's consent card ----
+const NOT_AGREED = "Nothing was sent: the visitor did not agree to it.";
+const shownSource = ({ url, title, date }) => ({ ...(title && { title }), url, site: URL.canParse(url) ? new URL(url).host : null, ...(date && { date }) });
+
+/** The registration guide, through the function of the page's own button. Its answer is data: it goes to the assistant and stands in the answer panel. */
+async function askGuide({ group, activity }) {
+  if (!guideChoice({ group, activity })) return no("Give the citizenship and what the visitor does, as the tool lists them.");
+  if (!takeApproval("ask_registration_guide", { group, activity })) return no(NOT_AGREED);
+  const { reply, said } = await page.register({ group, activity });
+  if (!reply) return no(said);
+  const documents = reply.applies === false ? [] : reply.documents.map(({ en, de }) => (de ? `${en} (${de})` : en));
+  const answer = reply.applies === false ? { applies: false, why_not: String(reply.why_not ?? "") } : { deadline: reply.deadline.text, documents };
+  const sources = [...new Map(reply.sources.map(({ title, url }) => [`${title} ${url}`, shownSource({ title, url })])).values()];
+  page.heard?.({
+    title: `From the ${GUIDE}`, lines: reply.applies === false ? [answer.why_not] : [`Deadline: ${answer.deadline}`, ...(documents.length ? [`Documents to bring: ${documents.join("; ")}`] : [])],
+    says: GUIDE_SAYS, sources,
+  });
+  return { ok: true, says: GUIDE_SAYS, ...answer, sources };
+}
+
+/** The desk's answer, or why there is none. While the desk is not public nothing is asked, whoever agreed. */
+async function deskReply(action, read, args) {
+  await checkedList();
+  if (!deskLine()?.agent) return { said: NOT_PUBLIC };
+  if (!takeApproval(action, args)) return { said: NOT_AGREED };
+  return page.desk(read, args);
+}
+const isShort = (value, most) => typeof value === "string" && value.trim() !== "" && value.length <= most;
+
+async function checkContact({ company, value }) {
+  if (!isShort(company, 60) || !isShort(value, 300)) return no("Give the company's name and one address: a domain, an e-mail address or a link.");
+  const { reply, said } = await deskReply("check_landlord_contact", "contact", { company, value });
+  if (!reply) return no(said);
+  const { title, lines, sources } = deskAnswer(reply);
+  page.heard?.({ title: `${value}: ${title}`, lines, says: DESK_SAYS, sources: sources.map(shownSource) });
+  return reply.known === false ? { ok: true, says: DESK_SAYS, ...reply }
+    : { ok: true, says: DESK_SAYS, answer: reply.answer, sentence: reply.sentence, remember: lines.slice(1), sources: reply.sources.map(shownSource), contact_pages: reply.contact_pages };
+}
+
+async function landlordFacts({ company }) {
+  if (!isShort(company, 60)) return no("Give the company's name.");
+  const { reply, said } = await deskReply("get_landlord_facts", "facts", { company });
+  if (!reply) return no(said);
+  if (reply.known === false) {
+    const { title, lines } = deskAnswer(reply);
+    page.heard?.({ title, lines, says: DESK_SAYS, sources: [] });
+    return { ok: true, says: DESK_SAYS, ...reply };
+  }
+  const { name, statements, flat_search: search, contact_page: contact } = reply;
+  const more = [...(search ? [{ title: "Its own flat search", ...search }] : []), ...(contact ? [{ title: "Its contact page", url: contact }] : [])];
+  page.heard?.({
+    title: `What ${name} says on its own pages`, lines: [...statements.map(({ about, words }) => `About ${about}: ${words}`), "The desk cannot know whether a flat exists."], says: DESK_SAYS,
+    sources: [...new Map([...statements.map(({ source, date }) => ({ title: "Source", url: source, date })), ...more].map((one) => [one.url, shownSource(one)])).values()],
+  });
+  return { ok: true, says: DESK_SAYS, ...reply, remember: "The desk cannot know whether a flat exists." };
+}
+
 const text = (description) => ({ type: "string", description });
 const FLAT = { type: "string" }; // its id is in get_comparison, which says so
 const FACT = { type: "string", enum: FACTS };
 const input = (properties = {}) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 
 const ACTIONS = [
-  ["get_comparison", "read", "Read the ranking: each flat's id, reasons, open questions, sources.", input(), comparison],
+  ["get_comparison", "read", "The ranking: ids, reasons, open questions, sources.", input(), comparison],
   ["show_on_map", "read", "Show one property of a flat.",
     input({ flat: FLAT, property: { type: "string", enum: Object.keys(PANELS) } }), showOnMap],
   ["add_listing", "write", "Add a flat from a Berlin address or a pasted listing.",
     input({ text: { type: "string" } }), addListing],
   ["set_demand", "write", "Set a demand: it matters (1) or not (0).",
     input({ demand: { type: "string", enum: Object.keys(DEMANDS) }, weight: { type: "integer", minimum: 0, maximum: 1 } }), setDemand],
-  ["ask_owner", "irreversible", "Ask one fact of one flat. Returns what is known, or a German message.",
+  ["ask_owner", "irreversible", "Ask one fact of one flat: the answer, or a German message.",
     input({ flat: FLAT, fact: FACT }), askOwner],
-  ["check_listing", "read", "Check a flat's listing against house and city: signs, sources.",
+  ["check_listing", "read", "Check a flat's listing against house and city.",
     input({ flat: FLAT }), checkListingOf],
   ["write_message", "read", "German message to a flat's owner. Sends nothing.",
-    { ...input({ flat: FLAT, question: text(`${WRITTEN.join(", ")}, or own words in German.`), meaning: text("Own words: in English.") }), required: ["flat", "question"] }, writeMessage],
+    { ...input({ flat: FLAT, question: text("A fact as in ask_owner, night, or own words in German."), meaning: text("Own words: in English.") }), required: ["flat", "question"] }, writeMessage],
   ["ask_all", "irreversible", "Like ask_owner, for all flats.",
     input({ fact: FACT }), askEvery],
   ["note_reply", "irreversible", "Take in an owner's reply. Only a clear answer changes the ranking.",
     input({ flat: FLAT, fact: text("As in ask_owner."), reply: text("Word for word.") }), noteReply],
+  // For the sub-agent other_sites (flatwing.hocon): the first request of a question does not carry these.
+  ["ask_registration_guide", "irreversible", "Ask the registration guide what registering an address takes.",
+    input({ group: { type: "string", enum: Object.keys(GROUPS) }, activity: { type: "string", enum: Object.keys(ACTIVITIES) } }), askGuide],
+  ["check_landlord_contact", "irreversible", `Ask the ${DESK} if an address is the company's own.`,
+    input({ company: text("degewo, GESOBAU, Gewobag, HOWOGE, STADT UND LAND or WBM."), value: text("One domain, e-mail address or link, as received.") }), checkContact],
+  ["get_landlord_facts", "irreversible", `Ask the ${DESK} what the company says on its own pages.`,
+    input({ company: text("As in check_landlord_contact.") }), landlordFacts],
 ];
 
 export function registerActions(actions) {
@@ -319,5 +387,6 @@ export function registerActions(actions) {
     const execute = async (args = {}) => (page ? run(args) : no("The page is not open yet."));
     actions.register({ name, effect, description, inputSchema, execute });
   }
-  actions.register(ADDRESS_FACTS);
+  // Shorter than for other sites (bridge/bridge-actions.js): it goes with every model call.
+  actions.register({ ...ADDRESS_FACTS, description: "Berlin's figures for one address: noise, Kitas, school, way to the centre, police.", inputSchema: input({ address: text("Street, house number, postcode.") }) });
 }

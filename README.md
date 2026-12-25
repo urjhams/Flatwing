@@ -17,6 +17,15 @@ You give it the listings you found: a link, an address, the listing text, a pict
 
 `spike/` holds throwaway code from checkpoint 0 and goes when the real sites replace it.
 
+## Try it as the owner
+
+Answer for a sample flat as its owner would, then see your answer arrive in Flatwing. It takes about a minute.
+
+1. Open the [trial form](https://answers-8o0.pages.dev/#trial=WS-103) of the answers site. It is for the sample flat WS-103 in Marzahn.
+2. Tap your answers, such as "the heating does not work", agree and make the trial card. It is deleted after one day.
+3. Follow the link back to Flatwing. The sample flat opens with your card's code. Nothing is sent before you press "Send it".
+4. Press "Send it". Your answer stands there with the label "trial card, not a real owner", and the order of the flats changes with it. Undo takes it back.
+
 ## Run the tests
 
 Node.js 22 or newer.
