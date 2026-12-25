@@ -218,11 +218,11 @@ async function visit(t, { status = 429, keyed = false, kept = new Map() } = {}) 
     addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
   };
   const store = (map) => ({ getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) });
-  const copied = [], owners = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+  const copied = [], owners = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
   const globals = {
     document, __boot: async (_, setup) => ({ engine: Object.assign(engine, setup.byokKey && { byokKey: setup.byokKey, publisherFundedLLM: false }) }), sessionStorage: store(kept), localStorage: store(new Map()),
     navigator: { clipboard: { writeText: async (text) => void copied.push(text), readText: async () => "" } },
-    fetch: async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? owners : { features: [] }) }),
+    fetch: async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("directory.json") ? owners : { features: [] }) }),
   };
   for (const [name, value] of Object.entries(globals)) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);

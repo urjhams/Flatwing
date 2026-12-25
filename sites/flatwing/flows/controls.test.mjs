@@ -5,18 +5,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { answers } from "../js/ui/partner_config.js";
 import { partners } from "../js/ui/partners.js";
 import * as store from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
+import { originOf } from "./peer_stand_in.mjs";
 import { takeAllPlans } from "./plans_taken.mjs";
+
+const answers = originOf("answers");
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const LIMIT = { timeout: 5000 };
 const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a1", str_name: "Turmstraße", hnr: 21, plz: "10559", ort_name: "Mitte", plr_nr: "01100101" } };
 const UNITS = [{ ref: "WS-101", known: true, pets: "yes", as_of: "2026-12-22" }, { ref: "WS-102", known: false }];
 
@@ -51,7 +53,7 @@ async function visit(t, { width = 390, hold = false, ask = () => [] } = {}) {
   const fetch = async (url) => {
     const address = String(url);
     asked.push(address);
-    if (address.endsWith("owners.json")) return { ok: true, status: 200, json: async () => OWNERS };
+    if (address.endsWith("directory.json")) return { ok: true, status: 200, json: async () => OWNERS };
     if (hold && !address.includes("adressen_berlin")) await held;
     return { ok: true, status: 200, json: async () => ({ features: address.includes("adressen_berlin") ? [HOUSE] : [] }) };
   };

@@ -2,9 +2,11 @@
 // visitor's key. The question box of the page (#q, #go) stays the one place to type: it hands a question to the
 // kit's own chat, whose answers stand in a panel (Answers). The behaviour is in ../../flows/assistant.test.mjs.
 import { approve, page } from "../../agents/page_link.js";
+import { lineOf } from "../directory.js";
 import { PLAIN } from "../fit_words.js";
 import { listed } from "./store.js";
 import { FIXED } from "./views/all.js";
+import { aboutSite } from "./views/ladder.js";
 import { QUESTIONS } from "./views/owner.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -374,7 +376,10 @@ export class AssistantMount {
   static cardContent(cards) {
     return {
       title: cards.length === 1 ? `Ask ${cards[0].name}?` : `Ask ${cards.length} companies?`,
-      leaves: cards.map(({ name, sentence }) => ({ name, sentence })),
+      leaves: cards.map(({ name, sentence, domain }) => {
+        const about = aboutSite(lineOf((line) => line.domain === domain));
+        return { name, sentence, ...(about && { about }) };
+      }),
       sentence: "Only the flat numbers and the question are sent. Your budget, your other flats and which one is first stay here.",
       confirm: "Send it",
       decline: "Do not send",
@@ -712,14 +717,17 @@ export class AssistantMount {
     heading.autofocus = true;
     const sentence = document.createElement("p");
     sentence.textContent = content.sentence;
-    const leaving = (content.leaves ?? []).map(({ name, sentence: words }) => {
+    const leaving = (content.leaves ?? []).map(({ name, sentence: words, about }) => {
       const line = document.createElement("p");
       line.className = "sent out";
       line.textContent = words;
-      if (content.leaves.length === 1) return [line]; // the title names the company
+      const site = document.createElement("p"); // whose site it is, from our own directory
+      site.textContent = about;
+      const lines = about ? [line, site] : [line];
+      if (content.leaves.length === 1) return lines; // the title names the company
       const company = document.createElement("p");
       company.textContent = name;
-      return [company, line];
+      return [company, ...lines];
     }).flat();
     dialog.append(heading, ...leaving, sentence);
     const exact = document.createElement("details");

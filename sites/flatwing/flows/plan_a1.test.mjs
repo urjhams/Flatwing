@@ -146,10 +146,10 @@ async function actions(t, state) {
   t.after(() => connect(null));
   return (name, args = {}) => found.get(name).execute(args);
 }
-const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 function ownersOnline(t) {
   const before = globalThis.fetch;
-  globalThis.fetch = async (url) => (String(url).endsWith("data/owners.json") ? { ok: true, json: async () => OWNERS } : { ok: false, json: async () => ({}) });
+  globalThis.fetch = async (url) => (String(url).endsWith("data/directory.json") ? { ok: true, json: async () => OWNERS } : { ok: false, json: async () => ({}) });
   t.after(() => (globalThis.fetch = before));
 }
 

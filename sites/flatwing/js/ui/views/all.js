@@ -2,10 +2,12 @@
 // one button that agrees to them, a bird for each flat, the answers as they come and a message for every other
 // flat. The behaviour is in ../../../flows/ask_all.test.mjs and ../../../flows/weak1_ask_all.test.mjs.
 import { write_message } from "../../message.js";
+import { lineOf } from "../../directory.js";
 import { PLAIN } from "../../fit_words.js";
 import { addressOnly, goesLast, listed, messageNumber, ranking } from "../store.js";
 import { day, esc, WINGS } from "./html.js";
 import { icon } from "./icons.js";
+import { aboutSite } from "./ladder.js";
 import { QUESTIONS } from "./owner.js";
 
 // A whole question, from its first word to its last: a single word such as "dog" or "viewing" in another question means nothing.
@@ -50,7 +52,8 @@ const unbroken = (text, refs) => text.split(/(\s+)/).map((word) => (refs.some((r
 function card({ domain, name, sentence, refs }, sending) {
   const leave = sending?.includes(domain) ? `<p role="status">Asking ${esc(name)}...</p>`
     : `<button class="pill" data-action="all-decline" data-id="${esc(domain)}">Do not send</button>`;
-  return `<p><b>Ask ${esc(name)}?</b></p><p class="sent out">${unbroken(sentence, refs)}</p>${leave}`;
+  const about = aboutSite(lineOf((line) => line.domain === domain));
+  return `<p><b>Ask ${esc(name)}?</b></p><p class="sent out">${unbroken(sentence, refs)}</p>${about ? `<p class="src">${esc(about)}</p>` : ""}${leave}`;
 }
 
 const COUNTS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];

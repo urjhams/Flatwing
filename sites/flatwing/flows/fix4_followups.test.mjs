@@ -93,7 +93,7 @@ test("the page for an unknown path runs no script, loads no file and links to th
 test("the deploy check stops a folder without 404.html, with one sentence", (t) => {
   const root = mkdtempSync(join(tmpdir(), "flatwing-fix4-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const file of ["js/ui/partner_config.js", "agent-manifest.json", "_headers", "404.html"]) {
+  for (const file of ["data/directory.json", "agent-manifest.json", "_headers", "404.html"]) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     cpSync(join(SITE, file), join(root, file));
   }

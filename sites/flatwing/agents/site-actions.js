@@ -4,6 +4,7 @@
 import { askAll } from "../js/ask_all.js";
 import { DEMANDS, utility } from "../js/decide.js";
 import { PLAIN } from "../js/fit_words.js";
+import { directory } from "../js/directory.js";
 import { climb } from "../js/ladder.js";
 import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
@@ -77,15 +78,8 @@ function ruledOut(flat) {
   return flat.facts.heating?.value === false ? "the building is not heated" : undefined;
 }
 
-// The companies on the page's checked list, read when first needed.
-let owners;
-const checkedList = () => (owners ??= fetch(new URL("../data/owners.json", import.meta.url))
-  .then((read) => read.json())
-  .then((list) => (Array.isArray(list) ? list : []))
-  .catch(() => {
-    owners = undefined; // read again next time
-    return [];
-  }));
+// The sites on the page's checked list, read when first needed.
+const checkedList = () => directory.list();
 
 /** The company that can be asked about this flat: the one the ladder would put on a consent card. */
 async function companyOf(flat, list) {

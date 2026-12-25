@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
-import { answers, lindenhof } from "../js/ui/partner_config.js";
+import { originOf } from "./peer_stand_in.mjs";
 import { createState } from "../js/ui/store.js";
 
 const module = (code) => `data:text/javascript,${encodeURIComponent(code)}`;
@@ -170,7 +170,7 @@ test("the page that holds the visitor's key sends a policy that lets through wha
     const csp = policy(path);
     assert.deepEqual(csp["default-src"], ["'self'"]);
     assert.deepEqual(csp["script-src"], ["'self'", hash], "no inline or foreign script; the import map by its hash");
-    for (const partner of [lindenhof, answers]) {
+    for (const partner of ["landlord", "answers"].map(originOf)) {
       assert.ok(csp["connect-src"].includes(partner), `connect-src ${partner}`);
       assert.ok(csp["frame-src"].includes(partner), `frame-src ${partner}`);
     }

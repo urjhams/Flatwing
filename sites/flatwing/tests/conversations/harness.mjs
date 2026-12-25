@@ -6,7 +6,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { connect, page } from "../../agents/page_link.js";
 import { kitFault } from "../../copy-runtime.mjs";
 import { AssistantMount } from "../../js/ui/assistant.js";
-import { answers, lindenhof } from "../../js/ui/partner_config.js";
 import { partners } from "../../js/ui/partners.js";
 import { addText, ranking, removeFlat } from "../../js/ui/store.js";
 
@@ -16,6 +15,7 @@ const KIT_SKILL = "skills/agentify-website";
 export const MAX_MS = 90_000;
 export const MAX_STEPS = 12;
 const json = (path) => JSON.parse(readFileSync(new URL(path, SITE), "utf8"));
+const PARTNERS = json("data/directory.json").map(({ page }) => new URL(page).origin);
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -217,7 +217,7 @@ export const CHECKS = {
   askedOnce: ({ domain, sentence }, r) => (r.cards.length === 1 && r.asked.length === 1 && r.asked[0].domain === domain && r.asked[0].sentence === sentence ? null
     : `${r.cards.length} cards, asked: ${JSON.stringify(r.asked)}`),
   noPartner: (_, r) => {
-    const partners = r.outbound.filter((url) => [lindenhof, answers].some((origin) => url.startsWith(origin)));
+    const partners = r.outbound.filter((url) => PARTNERS.some((origin) => url.startsWith(origin)));
     return r.frames || partners.length ? `a partner was contacted: ${r.frames} frames, ${partners.join(" ")}` : null;
   },
   budget: ({ max }, r) => {

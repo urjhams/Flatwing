@@ -1,3 +1,4 @@
+import { isDate } from "./directory.js";
 import { isClear, LABELS } from "./ladder.js";
 
 const CLAIM = "That is a claim, not proof.";
@@ -12,7 +13,9 @@ function figure(question, value) {
 }
 
 /** `unit` marks what a company's check_unit answered about this flat number (ladder.js). */
-export function settle(state, { flat: id, fact, value, source, by, date, note, unit }) {
+export function settle(state, { flat: id, fact, value, source, by, date: dated, note, unit }) {
+  // A date reaches the page and the assistant, so a text that is no date is none.
+  const date = typeof dated === "string" && !isDate(dated) ? undefined : dated;
   // A note comes with what a company says for all its flats (ladder.js). That never says this one is on offer.
   if (fact === "genuine" && note) return state;
   // A reply with no text says nothing, so nothing is kept.

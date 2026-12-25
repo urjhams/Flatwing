@@ -2,7 +2,7 @@
 //
 //   js/ui/partners.js  export const partners = { ask({ domain, refs, sentence }) } -> the units of check_unit.
 //                      dom.js calls partners.ask; this test puts a stand-in there.
-//   data/owners.json   the checked list. The page may import it or fetch it.
+//   data/directory.json  the checked list. The page may import it or fetch it.
 //   a dashed tile      opens the ladder on the flat's page. For "Really on offer?" the ladder may sit behind
 //                      a second button with data-action="ask" on the page that the tile opens.
 //   consent card       buttons "Send it" and "Do not send".
@@ -18,7 +18,7 @@ import { takeAllPlans } from "./plans_taken.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
-const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a1", str_name: "Turmstraße", hnr: 21, plz: "10559", ort_name: "Mitte", plr_nr: "01100101" } };
 const ASKED_SIDE = "Flat WS-101: Does the bedroom face the street or the yard?";
 const SITE = "from the company's own site";
@@ -54,7 +54,7 @@ async function visit(t, { units = [], ask } = {}) {
   const navigator = { clipboard: { writeText: async (text) => void copied.push(text), readText: async () => { throw new Error("not allowed"); } } };
   const fetch = async (url) => {
     fetched.push(String(url));
-    const body = String(url).endsWith("owners.json") ? OWNERS : { features: [HOUSE] };
+    const body = String(url).endsWith("directory.json") ? OWNERS : { features: [HOUSE] };
     return { ok: true, status: 200, json: async () => body };
   };
   for (const [name, value] of Object.entries({ document, navigator, fetch })) {

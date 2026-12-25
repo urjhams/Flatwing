@@ -14,7 +14,7 @@ import { addText, createState, setWeight, siteSaid } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5_000 };
 const DAY = "2026-12-22";
-const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 
 const actions = new Map();
 registerActions({ register: (a) => actions.set(a.name, a) });
@@ -23,7 +23,7 @@ const run = (name, args = {}) => actions.get(name).execute(args);
 /** A page in this state. The list of companies can be read, the city cannot. */
 function pageIn(t, state) {
   const before = globalThis.fetch;
-  globalThis.fetch = async (url) => (String(url).endsWith("data/owners.json") ? { ok: true, json: async () => OWNERS } : { ok: false, json: async () => ({}) });
+  globalThis.fetch = async (url) => (String(url).endsWith("data/directory.json") ? { ok: true, json: async () => OWNERS } : { ok: false, json: async () => ({}) });
   const holder = { state };
   connect({ get: () => holder.state, update: (next) => (holder.state = next) });
   t.after(() => {

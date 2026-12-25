@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { write_message } from "../js/message.js";
+import { directory } from "../js/directory.js";
 import { partners } from "../js/ui/partners.js";
 import { allView } from "../js/ui/views/all.js";
 import { listView } from "../js/ui/views/list.js";
@@ -52,7 +53,9 @@ async function visit(t, { ask = () => UNITS, owners = OWNERS } = {}) {
   const sent = [];
   const document = { body: { className: "" }, getElementById: get, querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
   const navigator = { clipboard: { writeText: async () => {}, readText: async () => "" } };
-  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? owners : { features: [HOUSE] }) });
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => ({ features: [HOUSE] }) });
+  directory.lines = owners; // the list of this visit
+  t.after(() => (directory.lines = null));
   for (const [name, value] of Object.entries({ document, navigator, fetch })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });

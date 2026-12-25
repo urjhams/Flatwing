@@ -7,6 +7,7 @@ import { climb, NEEDS_CONNECTION } from "../ladder.js";
 import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
+import { directory } from "../directory.js";
 import { partners } from "./partners.js";
 import { hardSign } from "./store.js";
 import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
@@ -824,11 +825,7 @@ async function askFacts(flat) {
 }
 
 // The ladder of a dashed button. The checked list is read when it is first needed.
-let list;
-const checkedList = () => (list ??= get(new URL("../../data/owners.json", import.meta.url)).then((read) => (Array.isArray(read) ? read : [])).catch(() => {
-  list = undefined; // read again next time
-  return [];
-}));
+const checkedList = () => directory.list();
 const climbFor = async (flat, fact, consent) => {
   const owners = await checkedList();
   const result = await climb(flat, fact, { owners, listing: flat.text, consent, ask: (request) => partners.ask(request) });

@@ -13,7 +13,7 @@
 /runtime/sandbox-worker.js
   Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
 # The page holds the visitor's AI key, so it names what it may load. The hash is the import map in index.html. The
-# hosts are the city's data, the partner sites (js/ui/partner_config.js, js/ui/partners.js), the free relay
+# hosts are the city's data, the sites of data/directory.json (written by scripts/build_directory.mjs), the free relay
 # (llm_router in agent-manifest.json) and the key providers.
 /
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-n26A3Y8/SJD7c8ZfEyl8kkEHPWh08J9GzdHivPcVvOE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://gdi.berlin.de https://v6.bvg.transport.rest https://mcp.guthmann.estate https://lindenhof-2zx.pages.dev https://answers-8o0.pages.dev https://ankommen-registration.pages.dev https://relay.dimi-missing-moon.workers.dev https://api.otari.ai https://eu.api.otari.ai https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://api.openai.com https://api.anthropic.com; frame-src 'self' https://lindenhof-2zx.pages.dev https://answers-8o0.pages.dev https://ankommen-registration.pages.dev; worker-src 'self'; object-src 'none'; base-uri 'self'

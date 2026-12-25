@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { partners } from "../js/ui/partners.js";
 
 const FILE = "fix1-behavior";
-const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a5", str_name: "Turmstraße", hnr: 5, plz: "10559", ort_name: "Moabit", plr_nr: "01100101" } };
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const soon = async () => {
@@ -45,7 +45,7 @@ async function visit(t, { onLine, clipboard = "", buildings, hold = false, ask =
   const held = new Promise((done) => (release = done));
   const fetch = async (url) => {
     fetched.push(String(url));
-    if (String(url).endsWith("owners.json")) return { ok: true, status: 200, json: async () => OWNERS };
+    if (String(url).endsWith("directory.json")) return { ok: true, status: 200, json: async () => OWNERS };
     if (hold) await held;
     const layer = /typeNames=([^&]+)/.exec(url)?.[1] ?? "";
     const features = layer.startsWith("adressen") ? [HOUSE] : layer.startsWith("alkis") ? (buildings ?? []) : [];

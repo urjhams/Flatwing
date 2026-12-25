@@ -10,6 +10,7 @@ import { DEMANDS } from "../js/decide.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { partners } from "../js/ui/partners.js";
 import { createState, ranking, setWeight } from "../js/ui/store.js";
+import { CATALOG, MANIFEST, ownFile } from "./peer_stand_in.mjs";
 
 const RUNTIME = `data:text/javascript,
 export const sameOriginAsset = (base, path) => new URL(path, base + "/").href;
@@ -112,8 +113,8 @@ const CARD = { ref: "WS-103", known: true, answers: { side: "yard" }, as_of: "20
 
 function answersSite(t, reply) {
   standIn(t, {
-    fetch: async () => ({ ok: true, status: 200, json: async () => ({ actions: { bridge: "bridge/action-bridge.html" } }) }),
-    __kit: { connect: async () => {}, request: async () => structuredClone(reply), dispose() {} },
+    fetch: async (url) => ownFile(url) ?? Response.json(MANIFEST),
+    __kit: { connect: async () => {}, request: async (type) => structuredClone(type === "catalog" ? CATALOG : reply), dispose() {} },
   });
   return partners.card({ code: "FW-7K2M", ref: "WS-103" });
 }

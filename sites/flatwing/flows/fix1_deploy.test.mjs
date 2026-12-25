@@ -43,10 +43,8 @@ function copied(t) {
 /** A folder that passes the deploy check. */
 function ready(t) {
   const root = temporary(t);
-  const peers = ["https://lindenhof.pages.dev", "https://answers.pages.dev"];
   put(root, "runtime/action-transport.js");
-  put(root, "js/ui/partner_config.js", `export const lindenhof = "${peers[0]}";\nexport const answers = "${peers[1]}";\n`);
-  put(root, "agent-manifest.json", JSON.stringify({ allowed_peers: peers }));
+  for (const file of ["data/directory.json", "agent-manifest.json", "_headers"]) put(root, file, readFileSync(join(SITE, file), "utf8"));
   for (const path of VENDOR) put(root, path);
   put(root, "404.html", "");
   cpSync(join(copied(t), "plan-reader"), join(root, "plan-reader"), { recursive: true });

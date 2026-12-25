@@ -1,9 +1,9 @@
 // The ladder of one dashed button: what was looked up, the owner's site behind a consent card, and always
 // the message and a place for the reply (BH-009 to BH-015). The behaviour is in ../../../flows/ladder.test.mjs.
-import { LABELS } from "../../ladder.js";
+import { addressOf, lineOf } from "../../directory.js";
+import { LABELS, NOT_LISTED } from "../../ladder.js";
 import { write_message } from "../../message.js";
 import { thisFlat } from "../../read_input.js";
-import { answers as ANSWER_CARDS } from "../partner_config.js";
 import { cardNumber, checkFlat, messageNumber, noData } from "../store.js";
 import { day, esc } from "./html.js";
 import { icon } from "./icons.js";
@@ -12,14 +12,28 @@ import { askRow, signRow } from "./signs.js";
 
 const src = (text) => `<p class="src">${esc(text)}</p>`;
 
+/**
+ * The site behind a consent card, from our own directory line: nothing of the site is read before "Send it".
+ * "" for a line that is not there.
+ */
+export function aboutSite(line) {
+  if (!line?.page) return "";
+  const { host } = new URL(addressOf(line));
+  return `${line.demo ? "Demo company, not a real landlord. " : ""}Site: ${line.domain}${host === line.domain ? "" : `, asked at ${host}`}. On our checked list: ${line.source}, checked by ${line.checked_by}, ${day(line.date)}.`;
+}
+
 function consent(flat, { consent: { sentence }, owner }) {
   return `<p><b>Ask ${esc(owner.name)}?</b></p><p class="sent out">${esc(sentence)}</p>
-${src(`Only the flat number ${flat.ref} is sent. On our checked list: ${owner.source}, ${day(owner.date)}. Nothing is sent before you agree.`)}
+${src(aboutSite(owner))}
+${src(`Only the flat number ${flat.ref} is sent. Nothing is sent before you agree.`)}
 <button class="big a" data-action="send">Send it</button><button class="big q" data-action="decline">Do not send</button>`;
 }
 
+const answerSite = () => lineOf((line) => line.kind === "answers");
+
 function cardConsent(flat, code) {
   return `<p><b>Open the answer card?</b></p><p class="sent out">${esc(code)}, listing ${esc(cardNumber(flat))}</p>
+${src(aboutSite(answerSite()))}
 ${src("Only this code and the listing number are sent to Flatwing's answers site. Nothing is sent before you agree.")}
 <button class="big a" data-action="card-send">Send it</button><button class="big q" data-action="card-decline">Do not send</button>`;
 }
@@ -28,7 +42,7 @@ ${src("Only this code and the listing number are sent to Flatwing's answers site
 const fold = (title, open, body) => `<details${open ? " open" : ""}><summary class="lnk">${title}</summary>${body}</details>`;
 
 // Where an owner gets such a code: the answer card site. Only the visitor's press opens it.
-const NO_WEBSITE = `<p class="src">An owner without a website can <a href="${ANSWER_CARDS}" target="_blank" rel="noopener">make an answer card</a>.</p>`;
+const noWebsite = (site = answerSite()) => (site?.page ? `<p class="src">An owner without a website can <a href="${esc(new URL(site.page).origin)}" target="_blank" rel="noopener">make an answer card</a>.</p>` : "");
 
 /** A card belongs to a listing number, so only a flat that has one can take a code (BH-029). */
 function codeBox(flat, { code, sending, said }) {
@@ -37,9 +51,9 @@ function codeBox(flat, { code, sending, said }) {
   // What the page says about a code, or a number that was just typed, is followed by the field for it.
   const open = flat.numberTyped || /\bcode\b|\bcard\b|answers site/i.test(said ?? "");
   if (!cardNumber(flat)) return fold("A code from the chat? First type the listing number", open || Boolean(code), `${code ? `<p class="say" role="status">The number of the listing is needed for the card ${esc(code)}.</p>` : ""}<input id="adno" autocomplete="off" aria-label="Listing number">
-<button class="big q" data-action="adno">Use this number</button>`) + NO_WEBSITE;
+<button class="big q" data-action="adno">Use this number</button>`) + noWebsite();
   return fold("A code from the chat? (FW-XXXX)", open, `<input id="code" autocomplete="off" autocapitalize="characters" aria-label="A code from the chat? (FW-XXXX)">
-<button class="big q" data-action="code">Open the card</button>`) + NO_WEBSITE;
+<button class="big q" data-action="code">Open the card</button>`) + noWebsite();
 }
 
 // The lines of a listing that speak about a question. They are shown as the listing's words, never counted as an answer.
@@ -86,7 +100,10 @@ export function ladderView(state, flat) {
   const answer = got
     ? `<p><b>${esc(words[got.value] ?? got.value)}</b></p>${src([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? `<p>${esc(got.note)}</p>` : ""}`
     : lookedUp(flat, fact);
-  const unchecked = card.unchecked ? `<p>${esc(card.unchecked.domain)}: ${esc(card.unchecked.label)}. Flatwing does not ask it or open it.</p>` : "";
+  // A listing can name a site or a company that is not in the directory. Neither is opened.
+  const { domain, label } = card.unchecked ?? {};
+  const unlisted = card.unchecked && !card.consent ? NOT_LISTED : "";
+  const unchecked = domain ? `<p>${esc(domain)}: ${esc(label)}. Flatwing does not ask it or open it. ${unlisted}</p>` : unlisted && `<p>${unlisted}</p>`;
   // A code on a listing without a number waits for the number: nothing of the card can be sent yet.
   const code = cardNumber(flat) ? card.code : undefined;
   const site = code || card.sending === "card" ? "" : card.sending ? `<p role="status">Asking ${esc(card.owner.name)}...</p>` : card.consent && !settled && !card.declined ? consent(flat, card) : "";

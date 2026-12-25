@@ -12,7 +12,7 @@ import { addText, setWeight } from "../js/ui/store.js";
 import { ASKING } from "../tests/conversations/cases.mjs";
 import { playCase, unfitKit } from "../tests/conversations/harness.mjs";
 
-const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const ORIGIN = "https://flatwing.example";
 const LIMIT = { timeout: 5_000 };
 const CAT = "one cat is fine, ask us before you bring a dog";
@@ -75,7 +75,7 @@ async function visit(t, site = lindenhof) {
     createElement: (tag) => new Element(tag),
     addEventListener: (type, listener) => (listeners[type] = listener),
   };
-  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? OWNERS : { features: [] }) });
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("directory.json") ? OWNERS : { features: [] }) });
   for (const [name, value] of Object.entries({ document, fetch })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
