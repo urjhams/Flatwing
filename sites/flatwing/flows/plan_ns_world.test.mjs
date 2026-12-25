@@ -49,13 +49,13 @@ test("where the street in front is not calculated its bars are pale, all of one 
   for (const name of ["weserstrasse_50", "gersdorfstrasse_85", "roads_not_read"]) {
     const { value } = noiseOf(name), rows = [[0, 0, 38, "street"], [2, 0, 61, "street"], [4, 0, 33, "yard"]];
     const { what, marks } = showOf("night", houseOf(name), { noise: rows, walls: value });
-    assert.deepEqual(what.noise.map((row) => row[2]), [null, null, 33], name);
+    assert.deepEqual(what.noise.map((row) => row[2]), [null, null, null], name);
     assert.deepEqual(marks.map((m) => m.title), ["Street side", "Yard side"], name);
     assert.doesNotMatch(JSON.stringify(marks), /dB|quiet/i, `${name}: nor does the yard, whose figure is only traffic from further away`);
     const seen = put(houseOf(name), what.noise); seen.layer.tick(0, null); seen.layer.tick(9, null);
     assert.equal(high(seen, 0), high(seen, 1)); assert.ok(high(seen, 0) > 1);
     const [pale, , yard] = colours(seen, 3), [street] = colours(put(houseOf(name), [[0, 0, 38, "street"]]), 1);
-    assert.ok(pale !== street && pale !== yard, name);
+    assert.ok(pale !== street && pale === yard, name);
   }
   const small = (name) => showOf("night", houseOf(name), { noise: [[0, 0, 38, "street"]], walls: noiseOf(name).value }).marks[0].small;
   assert.deepEqual(["weserstrasse_50", "roads_not_read"].map(small), ["NE, not calculated", "N, not checked"]);
@@ -68,7 +68,7 @@ test("a wall is drawn with its value only when the page says that its street is 
   assert.deepEqual(known.what.noise, rows);
   assert.deepEqual(known.marks.map((m) => [m.title, m.small]), [["Street side", "N, 62 dB"], ["Yard side", "S, 40 dB"]]);
   assert.ok(known.marks[0].z > (62 - 26) / 2, "above the bars");
-  assert.deepEqual(showOf("night", house, { noise: rows }).what.noise.map((row) => row[2]), [null, 40], "not told is not known");
+  assert.deepEqual(showOf("night", house, { noise: rows }).what.noise.map((row) => row[2]), [null, null], "not told is not known");
 });
 
 test("the walls of a sample have their sides too: where a loud wall is, there is the street", () => {

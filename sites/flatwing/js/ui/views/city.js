@@ -6,7 +6,7 @@ import { sunOf } from "../../sun.js";
 import { inRoom, WINDOW_SOURCE } from "../../walls.js";
 import { SAMPLE_STOPS } from "../../../data/baked/sample_stops.js";
 import { PLACES } from "../sample_places.js";
-import { isKnown, sidesOf, wallNames } from "../noise.js";
+import { nightWalls, wallNames } from "../noise.js";
 import { VOLUME_NOTE, WINDOW_CHOICES } from "../sound.js";
 import { fieldsOf, floorOf, picksWall } from "../store.js";
 import { costOf } from "../world_bridge.js";
@@ -144,23 +144,21 @@ const roomCount = (plan) => plan.rooms.filter((r) => !/hall|flur|diele|bath|bad|
 const ownSide = (flat) => ["street", "yard"].find((side) => side === flat.got?.side?.value);
 const yours = (flat) => (flat.got?.side?.source === "visitor" ? "your wall" : "bedroom");
 
-// What a wall without a night figure of its own is called, for the two reasons (D-018).
-const UNKNOWN = (sides) => (sides.street && sides.street.calculated !== false ? "not checked" : "not calculated");
 /** Why a wall has no night figure of its own. The first sentence would be wrong where the street is in the city's map. */
-function whyUnknown(sides, mapped) {
-  if (!sides.street) return "The city has no point on the wall towards the entrance, so this house is not judged.";
-  if (sides.street.calculated !== false) return "The road data could not be read just now, so this side is not judged.";
+function whyUnknown({ street }, mapped) {
+  if (!street) return "The city has no point on the wall towards the entrance, so this house is not judged.";
+  if (street.calculated !== false) return "The road data could not be read just now, so this side is not judged.";
   return `${mapped ? "No calculated road runs in front of this wall." : "The city did not calculate this street."} The figure is only traffic from further away.`;
 }
 
 /** The two walls of the house as cards. One with a figure of its own has a sound button over the whole card, wired in dom.js. */
-function walls(flat, sides, names) {
+function walls(flat, night, names) {
   const card = (side) => {
-    const own = ownSide(flat) === side, known = isKnown(sides, side), db = sides[side]?.db, name = names[side];
+    const own = ownSide(flat) === side, { known, db, name, said: state } = night[side];
     const hint = [names.compass && side === "street" && "towards the entrance", own && yours(flat)].filter(Boolean).join(", ");
     const said = names.compass ? `the ${name.toLowerCase()}` : `the ${side} side`;
     const figure = known ? `<b>${esc(db)}<small> dB</small></b> <em>outside the wall</em><button data-action="listen" data-id="${side}" data-db="${esc(db)}" aria-pressed="false" aria-label="Listen to ${esc(said)}, ${esc(db)} dB">${icon("play")}</button>`
-      : `<b class="none">${UNKNOWN(sides)}</b> <em>${db == null ? "no figure for this wall" : `${esc(db)} dB from further away`}</em>`;
+      : `<b class="none">${state}</b> <em>${db === null ? "no figure for this wall" : `${esc(db)} dB from further away`}</em>`;
     return `<div class="wall${own ? " on" : ""}${known ? "" : " far"}"><span>${name}</span>${hint && `<small class="at">${hint}</small>`}${figure}</div>`;
   };
   return `<div class="side">${card("yard")}${card("street")}</div>`;
@@ -189,12 +187,12 @@ function wallChoice(flat, names) {
 const hintRows = (hints) => (hints?.length ? `<h4>Worth a look at night</h4><div class="hints">${hints.map(({ text, why, source, date }) => `<p><b>${esc(text[0].toUpperCase() + text.slice(1))}</b>, ${esc(why)}.<small class="src">${esc(source)}, ${esc(date ?? "date not known")}</small></p>`).join("")}</div>` : "");
 
 function night(flat, figure, value) {
-  const sides = sidesOf(value, flat.sample), names = wallNames(flat), known = ["yard", "street"].filter((side) => isKnown(sides, side));
+  const names = wallNames(flat), at = nightWalls(value, names, flat.sample), known = ["yard", "street"].filter((side) => at[side].known);
   // Where the other wall has a figure, the sentence names the wall it is about.
   const about = known.length ? `<b>${names.street}.</b> ` : "";
-  const why = isKnown(sides, "street") ? "" : line(about + whyUnknown(sides, figure.mapped)) + line("Ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00.");
-  return (value.next ? nextDoor(value.next) : "") + walls(flat, sides, names) + why + line(`Traffic only, the average from 22:00 to 6:00.${known.length ? " Calculated by the city." : ""}`) + line(src(figure)) + wallChoice(flat, names)
-    + (known.length ? `<div class="room">${known.map((side) => roomLine(names[side], sides[side].db)).join("")}${ESTIMATE}</div>${HEAR}` : "") + hintRows(flat.city?.hints) + unreadHints(flat.city);
+  const why = at.street.known ? "" : line(about + whyUnknown(value, figure.mapped)) + line("Ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00.");
+  return (value.next ? nextDoor(value.next) : "") + walls(flat, at, names) + why + line(`Traffic only, the average from 22:00 to 6:00.${known.length ? " Calculated by the city." : ""}`) + line(src(figure)) + wallChoice(flat, names)
+    + (known.length ? `<div class="room">${known.map((side) => roomLine(names[side], at[side].db)).join("")}${ESTIMATE}</div>${HEAR}` : "") + hintRows(flat.city?.hints) + unreadHints(flat.city);
 }
 
 /** What could not be read of them: the page asks again when the panel opens the next time. */
@@ -304,15 +302,15 @@ function kids(flat, city) {
 
 /** The night on the tile. Without a calculated street no figure stands there alone (D-018). */
 function nightTile(value, city, flat) {
-  const sides = sidesOf(value, flat.sample);
+  const { street, yard } = nightWalls(value, wallNames(flat), flat.sample);
   if (bedroom(flat) !== undefined) return `${bedroom(flat)} dB`;
-  if (!isKnown(sides, "street")) return UNKNOWN(sides);
-  return sides.yard ? `${sides.yard.db} or ${sides.street.db}` : `${sides.street.db}`;
+  if (!street.known) return street.said;
+  return yard.known ? `${yard.db} or ${street.db}` : `${street.db}`;
 }
 
 // [id, name, the key of its figure, its icon, the figure on the tile, the label under it, the panel]
 const TILES = [
-  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !isKnown(sidesOf(city.noise.value, flat.sample), "street") ? "street side" : city.noise.value.next ? "dB next door" : "dB at night"),
+  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !nightWalls(city.noise.value, wallNames(flat), flat.sample).street.known ? "street side" : city.noise.value.next ? "dB next door" : "dB at night"),
     (city, flat) => (city.noise?.value == null ? missing(city.noise) : night(flat, city.noise, city.noise.value))],
   ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street") + (sameEverywhere(v, "march", ownSide(flat) ?? "street") ? " on every floor" : ""), (city, flat) => (flat.got?.side?.source === "visitor" ? "your wall" : `${ownSide(flat) ?? "street"} side`),
     (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : city.sun?.value == null ? missing(city.sun) : sunPanel(flat, city.sun))],

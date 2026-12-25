@@ -34,6 +34,18 @@ export const sidesOf = ({ quiet, loud, street = null, yard = null }, sample) => 
 /** The figure of this wall is the wall's own: its road is calculated, or it is the back of a house whose street is. */
 export const isKnown = (sides, side) => sides[side] != null && (sides.street?.calculated === true || sides[side].calculated === true);
 
+/**
+ * What the page says of each wall at night, the same in the panel, on the flat map and in the 3D: { street, yard }, each
+ * { name, db, known, said }. known: the figure is the wall's own. said: its dB, or why it has none (D-018). end: the walls
+ * between the two. The panel has no line for them, and without the street's road they too have only traffic from further away.
+ * value: of a night figure, names: from wallNames().
+ */
+export function nightWalls(value, names, sample) {
+  const sides = sidesOf(value ?? {}, sample), none = sides.street && sides.street.calculated !== false ? "not checked" : "not calculated";
+  const wall = (side) => { const known = isKnown(sides, side), db = sides[side]?.db ?? null; return { name: names[side], db, known, said: known ? `${db} dB` : none }; };
+  return { street: wall("street"), yard: wall("yard"), end: { known: sides.street?.calculated === true } };
+}
+
 /** No other house is built against this one. A neighbour can touch only a part of a wall, so each is tried in three places. */
 export function standsFree({ outline, around }) {
   return !wallsOf(outline).filter((w) => w.long >= 3).some(({ a, b, out }) => [0.2, 0.5, 0.8].some((k) => {

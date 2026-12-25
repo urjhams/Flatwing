@@ -67,7 +67,7 @@ test("with the night panel open the map marks the noise points on the walls in t
   const dots = (html) => [...html.matchAll(/class="noise" cx="([^"]+)" cy="([^"]+)"[^>]*fill="([^"]+)"/g)].map((m) => m.slice(1));
   const known = mapOf({ ...flat, city: { ...flat.city, noise: noise(true) } }, { night: true });
   assert.deepEqual(dots(known), [["0", "5", "#ee5a2a"], ["0", "-5", "#3d7bff"]], "north is up");
-  assert.match(words(known), /orange to the street, blue to the yard/);
+  assert.match(words(known), /Orange: the street wall, 62 dB\. Blue: the yard wall, 40 dB\./);
   assert.equal(dots(mapOf({ ...flat, city: { ...flat.city, noise: noise(false) } }, { night: true }))[0][2], "#e3e7ee");
   assert.deepEqual(dots(mapOf({ ...flat, city: { ...flat.city, noise: noise(true) } })), [], "only while it is open");
   const sample = dots(mapOf(createState().flats[0], { night: true }));

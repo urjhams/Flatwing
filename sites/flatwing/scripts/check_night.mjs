@@ -16,7 +16,9 @@ import { url, WFS } from "../js/berlin.js";
 import { isKnown } from "../js/ui/noise.js";
 import { answerTo, askedOf } from "../js/ui/views/answers.js";
 import { compass, median, sideOf, wallsOf } from "../js/walls.js";
+import { mapOf } from "../js/world/flat_map.js";
 import { showOf } from "../js/world/shows.js";
+import { colourOf, PALE, SIDE } from "../js/world/sides.js";
 
 /** The fixed cases, each with its place in the city's metres: some of these streets exist more than once. */
 export const FIXED = [
@@ -137,6 +139,40 @@ async function withGlobals(given, work) {
   }
 }
 
+/** The two walls as the night panel shows them: { yard, street }, each { name, db, state }, db null without a figure of its own. Null without a panel of walls. */
+export function cardsOf(panel) {
+  const [yard, street] = [...panel.matchAll(/<div class="wall[^"]*"><span>(.*?)<\/span>(.*?)<\/div>/g)].map(([, name, card]) => ({
+    name, db: Number(/<b>(\d+)<small> dB/.exec(card)?.[1] ?? NaN) || null, state: /<b class="none">(.*?)<\/b>/.exec(card)?.[1] ?? null }));
+  return street ? { yard, street } : null;
+}
+/** The flat map with the night panel open: the colour of each dot, and the lines under the name. */
+export const dotsOf = (map) => ({ dots: [...map.matchAll(/class="noise"[^>]*fill="([^"]+)"/g)].map((m) => m[1]), caption: [...map.matchAll(/<span>(.*?)<\/span>/g)].map((m) => words(m[1])).join(" ") });
+/**
+ * Where the flat map or the 3D says something else about a wall than the panel's cards, as [place, what is wrong].
+ * sides: of each noise point. bars: [dB or null, colour] of each point in the 3D. house: which of the two has a house to mark.
+ */
+export function wrongWalls({ cards, sides, dots, caption, bars, house = { map: true, world: true } }) {
+  const found = [], fail = (where, what) => found.push([where, what]);
+  if (!cards) return dots.length || bars.length ? [["map", "marks walls that the panel does not have"]] : [];
+  for (const [where, list, drawn] of [["map", dots, house.map], ["3D", bars, house.world]]) if (list.length !== (drawn ? sides.length : 0)) fail(where, list.length + " marks for " + sides.length + " points");
+  // The walls between the two have no card. Their points count as the street's do: without its road they are only traffic from further away.
+  const own = (side) => cards[side === "end" ? "street" : side].db !== null;
+  sides.forEach((side, i) => {
+    const want = own(side) ? SIDE[side] : PALE;
+    if (house.map && dots[i] !== want) fail("map", "a dot on the " + side + " side is " + dots[i] + ", not " + want);
+    if (!house.world) return;
+    if (bars[i]?.[1] !== want) fail("3D", "a bar on the " + side + " side is " + bars[i]?.[1] + ", not " + want);
+    if (own(side) !== Number.isFinite(bars[i]?.[0])) fail("3D", "a bar on the " + side + " side has " + (own(side) ? "no value" : "a value"));
+  });
+  if (house.map) for (const [side, colour] of [["street", "Orange"], ["yard", "Blue"]]) {
+    const { name, db, state } = cards[side], line = caption.split(/(?<=\.) /).find((part) => part.includes("the " + name.toLowerCase())) ?? "";
+    const right = db !== null ? line === colour + ": the " + name.toLowerCase() + ", " + db + " dB." : sides.includes(side) ? line.startsWith("Pale: ") && line.endsWith(", " + state + ".") : line.startsWith("No dots: ");
+    if (!right) fail("map, caption", "says of the " + name.toLowerCase() + ": " + (line || "nothing"));
+    if (!/^(?:Street|Yard) /.test(name) && /\b(?:street|yard)\b/i.test(caption)) fail("map, caption", "says street or yard where the panel names the walls by compass");
+  }
+  return found;
+}
+
 /** Opens one address in the running page and collects all it says about the night and the sun, to the visitor and to agents. */
 export function collect(address, { fetch, near, limit = 60_000 }) {
   hook();
@@ -171,7 +207,7 @@ export function collect(address, { fetch, near, limit = 60_000 }) {
       await press("panel", "night");
       await until(() => flat().city.hints || !fetch.waits?.(), "the hints", limit); await soon(12);
       const night = panel();
-      return { headline, tile: tile("night"), sunTile: tile("sun"), panel: words(night), listens: listens(night) };
+      return { headline, tile: tile("night"), sunTile: tile("sun"), panel: words(night), listens: listens(night), cards: cardsOf(night) };
     };
     const sunPanel = async () => { await press("open", id); await press("panel", "sun"); return { tile: tile("sun"), panel: words(panel()) }; };
 
@@ -182,6 +218,9 @@ export function collect(address, { fetch, near, limit = 60_000 }) {
     // The names in the 3D, from what the page told it when the night panel opened.
     const layer = toldWorld.findLast(([name, what]) => name === "showLayer" && what === "night"), flown = toldWorld.findLast(([name, where]) => name === "flyTo" && where?.house);
     out.labels = (layer && flown && showOf("night", flown[1].house, layer[2])?.marks.map(({ title, small }) => title + ": " + small)) || [];
+    // The marks on the walls, on the flat map and in the 3D, for the same places.
+    const bars = (layer && flown && showOf("night", flown[1].house, layer[2])?.what.noise) || [];
+    out.walls = { cards: out.flat.cards, sides: (noise.places ?? []).map((place) => place[3]), ...dotsOf(mapOf(flat(), { flats: link.get().flats, night: true })), bars: bars.map(([, , db, side]) => [db, colourOf(db, side)]), house: { map: Boolean(house?.value?.outline?.length), world: Boolean(house?.value?.ground) } };
     out.chosen = {};
     for (const side of ["yard", "street"]) {
       await press("panel", "night");
@@ -325,6 +364,7 @@ export function broken(seen) {
     if (!/^outside the wall/.test(seen.facts.noise.means ?? "")) fail("address_facts", "does not say that the figure is outside the wall");
   }
   for (const label of seen.labels) if (!flat.panel.includes(label.split(":")[0])) fail("3D", "another name for the wall than in the panel: " + label);
+  found.push(...wrongWalls(seen.walls));
   const again = middles(seen);
   if (again) for (const side of ["street", "yard"]) if ((value[side]?.db ?? null) !== again[side]) fail("figures", side + " is " + value[side]?.db + ", worked out again " + again[side]);
 

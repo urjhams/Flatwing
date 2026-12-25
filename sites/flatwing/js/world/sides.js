@@ -7,6 +7,9 @@ import { inside } from "./shapes.js";
 /** The colour of the noise on each side, in the 3D and on the flat map (D-019), and where the city calculated none (D-018). */
 export const SIDE = { street: "#ee5a2a", yard: "#3d7bff", end: "#ffb52e" }, PALE = "#e3e7ee";
 
+/** The colour of one noise point on this side: pale without a value of its own (null). */
+export const colourOf = (db, side) => (db === null ? PALE : SIDE[side]);
+
 const kept = new WeakMap();
 /** The outer walls of a house: { a, b, long, mid, out, high }, as wallsOf() gives them. A sample has only its roofs: an edge with no other roof behind it is a wall. */
 function wallsIn(house) {

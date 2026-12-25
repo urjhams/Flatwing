@@ -1,10 +1,10 @@
 // What a button shows in the city: noise bars, the sun, the trip, pins, the police area, the cost as a stack.
 // The data comes from shows.js. Sizes and colours are prototype/world.js (layer), except the noise bars: they have the
-// colour of the side they stand on (D-019), not of their loudness, and a street that is not calculated is pale (D-018).
+// colour of the side they stand on (D-019), not of their loudness, and a wall without a figure of its own is pale (D-018).
 import * as T from "three";
 import { isTall } from "./houses.js";
 import { roofsOf, stand } from "./fronts.js";
-import { PALE, SIDE, sideAt, wallsNamed, windAt } from "./sides.js";
+import { colourOf, PALE, SIDE, sideAt, wallsNamed, windAt } from "./sides.js";
 
 const HEAD = 0.0165; // a numbered head, by the height of the screen: 26 px on a phone of 844 px
 const NO_VALUE = 6; // metres: how high a bar without a figure stands
@@ -60,18 +60,18 @@ export function createLayers({ calm = false } = {}) {
   const DRAW = {
     noise(points, { g, layer, house }) {
       const m = many(G.bar, bars(), points.length), c = new T.Color();
-      const sides = points.map(([x, y, , side]) => side ?? sideAt(house, [x, y])), winds = points.map((p) => windAt(house, p));
-      points.forEach(([, , db], i) => m.setColorAt(i, c.set(db === null ? PALE : SIDE[sides[i]])));
+      const sides = points.map(([x, y, , side]) => side ?? sideAt(house, [x, y])), winds = points.map((p) => windAt(house, p)), isOn = (i, name) => sides[i] === name || winds[i] === name;
+      points.forEach(([, , db], i) => m.setColorAt(i, c.set(colourOf(db, sides[i]))));
       m.castShadow = true; g.add(m);
       let start = null;
       layer.live = (t, heard) => (heard && !calm) || start === null || (!calm && t < start + 1.1); // the bars grow once, and beat while one side is heard
       // name: the wall that is heard or shown. beats: it is heard
       layer.tick = (t, name, beats = !!name) => {
         start ??= t;
-        light(layer, house, name, points.some(([, , db], i) => db === null && sides[i] === name) ? PALE : SIDE[name] ?? SIDE.end);
+        light(layer, house, name, points.some(([, , db], i) => db !== null && isOn(i, name)) ? SIDE[name] ?? SIDE.end : PALE);
         const grown = calm ? 1 : 1 - (1 - Math.min(1, (t - start) / 0.8)) ** 3;
         points.forEach(([x, y, db], i) => {
-          const on = !name || sides[i] === name || winds[i] === name, beat = on && beats && !calm ? 1 + Math.sin(t * (3 + (i % 5)) + i) * 0.09 : 1, wide = on ? 1 : 0.55;
+          const on = !name || isOn(i, name), beat = on && beats && !calm ? 1 + Math.sin(t * (3 + (i % 5)) + i) * 0.09 : 1, wide = on ? 1 : 0.55;
           stand(m.instanceMatrix.array, i, x, y, 0, [wide, Math.max(0.01, (db === null ? NO_VALUE : (db - 26) * 0.5) * grown * beat * (on ? 1 : 0.75)), wide]);
         });
         m.instanceMatrix.needsUpdate = true;
