@@ -177,8 +177,15 @@ const show = (state, changes) => {
   return { ...next, choices: flat ? { flat: flat.id, matches: flat.matches } : null };
 };
 
+/** What somebody else answered counts more than the visitor's own choice of a wall (BH-012): his choice goes, and Undo brings it back. */
+function ownWall(flat) {
+  if (!flat.fix?.wall || flat.got?.side?.source === "visitor") return flat;
+  const { wall, ...fix } = flat.fix;
+  return { ...flat, fix };
+}
+
 /** A step that Undo can take back. */
-const step = (state, changes, added) => show(state, { ...changes, history: [...state.history, { flats: state.flats, wants: state.wants, added }] });
+const step = (state, changes, added) => show(state, { ...changes, ...(changes.flats && { flats: changes.flats.map(ownWall) }), history: [...state.history, { flats: state.flats, wants: state.wants, added }] });
 
 /** The monthly cost: the warm rent of the listing, moved by a corrected cold rent, or else worked out from the cold rent. */
 function costOf(read, now) {

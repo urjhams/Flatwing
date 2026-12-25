@@ -45,21 +45,34 @@ const WHOLE = new RegExp(String.raw`\b(?:${[
   "miete im voraus", "pass(?:es|kopie|foto|nummer)?", "paesse", "(?:ich|wir) (?:nehmen?|mieten?)", "(?:nehmen?|mieten?) (?:ich|wir)",
   "pay\\w*", "paid", "transfer\\w*", "deposit\\w*", "fees?", "commission\\w*", "bank\\w*", "accounts?", "money", "cash", "id[ -]?cards?", "ids?", "passports?", "payslips?",
   "sign(?:s|ed|ing|atures?)?", "contract\\w*", "commit\\w*", "guarant\\w*", "promis\\w*", "(?:i|we)(?: will|'ll) (?:take|rent)", "(?:i|we) accept",
+  "vorab", "im voraus", "in advance", "up[ -]?front", "perso", "\\w*kopien?", "cop(?:y|ies)", "(?:ein|ge)?scan\\w*", "fotos?", "photos?", "selfies?",
+  "moneygram", "wise", "revolut", "[ck]rypto\\w*", "bitcoins?", "\\w*gutscheine?", "vouchers?", "gift ?cards?", "geschenkkarten?", "amazon",
   "euros?", "eur", "dollars?", "usd", "pounds?", "gbp", "chf", "franken",
 ].join("|")})\b`);
 const CURRENCY = /\p{Sc}/u;
+// An amount without its currency: a figure of three digits or more, or one in words, in a sentence that sends, brings or gives.
+const AMOUNT = /\d{3}|\d[ .,']\d{3}|hundert|tausend|hundred|thousand/;
+const HANDS_OVER = /schick|\b(?:(?:zu|ueber|ein|ab|ver)?(?:send(?:en?|e?t|est|s|ing)?|gesendet|sandte?)|sent|per post|post(?:e|en|ed|ing)?|mail(?:e|en|ed|ing)?|wir(?:e|ed|ing)|\w*bring(?:e|en|t|st|s|ing)?|\w*gebracht|brought|(?:ab|mit|ueber|weiter|zurueck)?(?:zu)?(?:geben?|gebt|gib(?:t|st)?|gegeben)|give[sn]?|giving|gave|hand(?:ed|ing)? over)\b/;
+const THERE_IS = /\bgibt es\b|\bes gibt\b/g;
+const MONTH_OF = /\b(?:jan|feb|maer|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)\p{L}*\.?(?: \d{1,2},)? 20[23]\d\b/gu;
 // "24.12.2026" and "18:30" hold figures and are no phone number.
 const DATE = /\b\d{1,2}\.\s?\d{1,2}\.(?:\s?20\d\d)?|\b\d{1,2}[:.]\d\d(?= ?uhr)/g;
 const PHONE = /\+\s?\d|(?:\d[\s()/.-]*){6}/;
 // A sentence that ends before the text does. "3. OG", "z. B." and "inkl. Heizung" do not end one.
 const NEXT_SENTENCE = /[!?…]\s*[\p{L}\p{N}]|(?<!\d|(?<!\p{L})\p{L}|(?<!\p{L})(?:ca|nr|str|inkl|exkl|incl|zzgl|bzw|ggf|evtl|usw|etc))\.\s+[\p{L}\p{N}]|\S\s*\n\s*\S/u;
 
+/** The sentence hands over an amount. A date is none, and "gibt es" (is there) gives nothing. */
+function handsOver(low) {
+  const said = low.replace(DATE, " ").replace(MONTH_OF, " ").replace(THERE_IS, " ");
+  return AMOUNT.test(said) && HANDS_OVER.test(said);
+}
+
 function refused(text) {
   const all = String(text ?? "").normalize("NFKC").replace(/\p{Cf}/gu, "").trim();
   const low = all.toLowerCase().replace(/[‘’]/g, "'").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ");
   // "K a u t i o n" and "Kau-tion" are read as one word too.
   const joined = low.replace(/(?<!\p{L})\p{L}(?:[\s._*-]+\p{L}(?!\p{L})){3,}/gu, (run) => run.replace(/[^\p{L}]/gu, "")).replace(/(?<=\p{L})[._*'|/-]+(?=\p{L})/gu, "");
-  if (CURRENCY.test(all) || [low, joined].some((words) => PARTS.test(words) || WHOLE.test(words))) return "it is about money, papers or a promise.";
+  if (CURRENCY.test(all) || [low, joined].some((words) => PARTS.test(words) || WHOLE.test(words) || handsOver(words))) return "it is about money, papers or a promise.";
   if (/@/.test(all) || PHONE.test(low.replace(DATE, " ")) || all.split(/\s+/).some((word) => ADDRESS.test(word) && !WORD.test(word))) return "it holds a link, an e-mail address or a phone number.";
   // A letter of another alphabet, or a figure inside a word, can hide one of the words above.
   if (/(?!\p{Script=Latin})\p{L}|\p{L}\d+\p{L}/u.test(all)) return "it is not written in plain letters.";
