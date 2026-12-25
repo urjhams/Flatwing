@@ -415,13 +415,17 @@ export function found(state, flatId, answered) {
   // A typed district narrows the houses to those in it. It may name the locality or the borough; the locality wins.
   const local = flat.district ? matches.filter((m) => m.district === flat.district) : [];
   const fit = local.length || !flat.district ? local : matches.filter((m) => m.borough === flat.district);
-  if (flat.district && matches.length === 1 && !fit.length) return otherDistrict(state, flat, matches[0]);
+  const astray = flat.district && matches.length === 1 && !fit.length;
+  // A flat that holds a listing is never removed for it (pasted while the register was asked): it gets the house, said.
+  if (astray && !flat.text) return otherDistrict(state, flat, matches[0]);
   const houses = fit.length ? fit : matches;
   // The note stands on the flat that opens now, never on a screen the visitor went to.
   const said = flat.note && view.at && { notice: houses.length === 1 ? `${houses[0].label}: ${flat.note}` : flat.note };
   const right = houses.length === 1 ? `The register has it under ${/\b\d{5}\b/.exec(houses[0].label)?.[0]}.` : `The register does not have it under ${moved}, so choose the house.`;
   const corrected = moved && (view.at || state.at === flatId) && { notice: [refusal(flat.query, right), flat.note].filter(Boolean).join(" ") };
-  if (houses.length === 1) return settled(state, flatId, houses[0], { ...view, ...said, ...corrected });
+  const [house, place] = astray ? matches[0].label.split(", ") : [];
+  const kept = astray && { notice: [`I found ${house} in ${place}, not in ${flat.district}. The listing text stays with it.`, flat.note].filter(Boolean).join(" "), retry: null, take: null };
+  if (houses.length === 1) return settled(state, flatId, houses[0], { ...view, ...said, ...corrected, ...kept });
   // In the form the choice is made there, under the sentence, so the wait goes on until it is (views/add.js).
   if (houses.length) return looked(state, { ...everywhere(state, flatId, (f) => [{ ...f, matches: houses }]), ...(state.adding ? {} : view), ...said, ...corrected });
   const read = flat.query ?? `the map pin ${flat.coords.join(", ")}`;

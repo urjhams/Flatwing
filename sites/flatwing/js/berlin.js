@@ -414,6 +414,10 @@ function minutesTo(lonLat, toStop, when, get) {
 
 // The colour of a line in the picture, where the answer gives none.
 const LINE_COLOURS = { suburban: "#008d4f", subway: "#0a4c9e", tram: "#be1414", bus: "#95276e" };
+// The service's colour goes into the page, so only a plain hex colour is taken from it.
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const colourOf = ({ color, product }) => (typeof color?.bg === "string" && HEX.test(color.bg) ? color.bg
+  : Object.hasOwn(LINE_COLOURS, product) ? LINE_COLOURS[product] : "#0a5fd0");
 export const stopName = (name) => name.replace(/\s*\((?:Berlin|Bln)\)/g, "").replace(/^(?:S\+U|S|U) /, "").replace(/ Bhf\b/, "");
 
 /**
@@ -423,7 +427,7 @@ export const stopName = (name) => name.replace(/\s*\((?:Berlin|Bln)\)/g, "").rep
  */
 function ridden(lonLat, legs) {
   const home = toMetres(lonLat[1], lonLat[0]), start = Date.parse(legs[0].plannedDeparture);
-  const rides = legs.filter((leg) => leg.line && !leg.walking).map(({ line, stopovers = [] }) => [line.name, line.color?.bg ?? LINE_COLOURS[line.product] ?? "#0a5fd0",
+  const rides = legs.filter((leg) => leg.line && !leg.walking).map(({ line, stopovers = [] }) => [line.name, colourOf(line),
     stopovers.map(({ stop, plannedArrival, plannedDeparture }, i) => {
       // Where the ride begins the stop is left, everywhere else it is reached.
       const time = Date.parse((i ? plannedArrival ?? plannedDeparture : plannedDeparture ?? plannedArrival) ?? "");
