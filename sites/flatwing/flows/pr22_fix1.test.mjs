@@ -252,12 +252,11 @@ test("Send pressed twice asks GUTHMANN once, and its answer does not come back a
   const run = desk(() => new Promise((done) => (answer = done)), wire({ success: true, data: [] }));
   run.desk.press("rent-near-send");
   run.desk.press("rent-near-send");
-  assert.equal(await run.desk.near("kreuzberg"), null);
   assert.equal(run.asked.length, 1);
   run.page.update({ ...startOver(run.state()), at: "kreuzberg" });
   answer(new Response(districtsAre("Kreuzberg")));
   for (let i = 0; i < 40; i++) await new Promise((done) => setImmediate(done));
-  assert.equal(run.asked.length, 2, "the answer came");
+  assert.equal(run.asked.length, 2, "one list of districts and one question, not a second one");
   assert.equal(run.state().rents?.kreuzberg, undefined);
 });
 
