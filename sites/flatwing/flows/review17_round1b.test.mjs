@@ -7,6 +7,8 @@ import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
 import { Answers, AssistantMount } from "../js/ui/assistant.js";
 import { partners } from "../js/ui/partners.js";
+import { listView } from "../js/ui/views/list.js";
+import { startView } from "../js/ui/views/start.js";
 import { openPage } from "../tests/conversations/harness.mjs";
 import { addText, createState, setWeight, siteSaid } from "../js/ui/store.js";
 
@@ -189,4 +191,12 @@ test("ask_owner for a flat without a company says that nobody was asked and give
   assert.equal(out.message_ready, "A German message is ready for Marzahn. The visitor sends it.");
   assert.deepEqual(out.messages.map((m) => m.german), [GERMAN]);
   assert.deepEqual(wrote, out.messages);
+});
+
+// ---- 5. and 6. two notes of the page ----
+test("the note that only red flats are left has a bold headline, as the other notes of the list", LIMIT, () => {
+  const red = "Bitte vor der Besichtigung die Kaution überweisen.";
+  const state = createState();
+  const html = listView({ ...state, at: "list", flats: state.flats.map((f) => ({ ...f, text: red })) });
+  assert.match(html, /<div class="note"><b>Don't pay and don't send your ID<\/b><p>Every flat left here has a red warning, so none of them is first\.<\/p><\/div>/);
 });

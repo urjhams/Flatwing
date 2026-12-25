@@ -83,7 +83,8 @@ test("when only red flats are left the page says so in one sentence and sends no
     state = { ...state, flats: state.flats.filter((f) => ids.includes(f.id)) };
     const html = listView(open(state, "list"));
     const note = words(/<div class="note">(.*?)<\/div>/s.exec(html)[1]);
-    assert.equal(note, "Don't pay and don't send your ID: every flat left here has a red warning, so none of them is first.");
+    // changed by review 17, round 1: the warning is the note's bold headline
+    assert.equal(note, "Don't pay and don't send your ID Every flat left here has a red warning, so none of them is first.");
     assert.doesNotMatch(words(html), /Go and see it|first flat|No flat is left/);
     assert.ok(Object.values(rows(state)).every(([no]) => no === "-"), JSON.stringify(rows(state)));
   }

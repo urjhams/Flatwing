@@ -63,7 +63,7 @@ function note(state, flatOf) {
   }
   // A flat its company does not know is no flat that is left.
   if (!top && flats.some((f) => hardSign(f) && !goesLast(f) && !ranking(state).find((r) => r.id === f.id).out))
-    return `<div class="note"><p>Don't pay and don't send your ID: every flat left here has a red warning, so none of them is first.</p></div>${moveIn(state)}`;
+    return `<div class="note"><b>Don't pay and don't send your ID</b><p>Every flat left here has a red warning, so none of them is first.</p></div>${moveIn(state)}`;
   if (!top) return `<div class="note"><b>No flat is left</b><p>${flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p></div>`;
   const flat = flatOf(top.id);
   return `<div class="note"><b>Go and see it: ${esc(flat.name)}</b><p>${alone ? "" : "No open question can move it from first place. "}What to check there:</p>${checkThere(flat)}${look(flat)}${registerForm(state)}</div>${registerPanel(state)}`;
