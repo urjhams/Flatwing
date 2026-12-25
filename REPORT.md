@@ -1,35 +1,60 @@
-# Report: the plan round of 25 December, 17:30
+# Report: the plan round of 25 December, 20:50
 
-25 December 2026, about 17:30. Written while the round runs; it replaces the report of 14:20. The earlier reports follow below, unchanged. Order of the plan: A, the free model budget, N and S, B, C, remember and continue, D, E.
+25 December 2026, about 20:50. Written while the round runs; it replaces the report of 17:30. The earlier reports follow below, unchanged. Order of the plan: A, the free model budget, N and S, B, C, remember and continue, D, E.
+
+## The short version
+
+- **Everything in the plan up to E5 is built, reviewed and live** on https://flatwing.pages.dev since about 18:40 (commit `ac327fb`).
+- **The honest score is 15.5 of 20**, from an agent that had never seen the build and used only the link: Technology 4.0, Design 3.5, Impact 4.0, Idea 4.0. Your goal is 18. The first of two fix rounds is built and being merged; it is not live yet.
+- **Nothing is merged to dev or main.** Ten pull requests wait for you (15 to 25, stacked).
 
 ## Where the plan stands
 
 | Part | State | Pull request | Review (security, correctness) |
 |---|---|---|---|
-| A, the agent core | on the final address | 17 | pass, pass |
-| The free model budget; N and S, night noise and sun | built, 41 addresses checked, 4 review rounds | 20 | pass, pass |
-| B3, landlords desk | **live**, 4 review rounds | 18 | pass, pass |
-| B2, trial answer cards, card page, QR code | built, 4 review rounds, not deployed | 19 | pass, pass (one contract line corrected after it) |
-| B1, B2, B4, the directory, the trial way, the registration guide | built, 4 review rounds | 21 | pass, pass |
-| C, the rent check | built, 4 review rounds | 22 | pass, pass |
-| Remember and continue | built, 3 review rounds, last fix running | 23 | pass, one medium open |
-| D1 to D4, the map before the 3D, the tour, who said it, whom it is asking | built, 1 review round, first fix running | 24 | pass, one medium open; taste three mediums open |
-| E3 to E5, README, tools others can use, the prepared upstream text | written, in pull request 24 | 24 | |
-| Everything in one branch | merged and checked where the branches meet | 25 | not reviewed as a whole yet |
-| E1, E2, E6 | not done: see "What is left" | | |
+| A, the agent core | live | 17 | pass, pass |
+| The free model budget; N and S, night noise and sun | live | 20 | pass, pass |
+| B3, landlords desk | live | 18 | pass, pass |
+| B2, trial answer cards, card page, QR code | live | 19 | pass, pass |
+| B1, B2, B4, the directory, the trial way, the registration guide | live | 21 | pass, pass |
+| C, the rent check | live | 22 | pass, pass |
+| Remember and continue | live | 23 | pass, pass |
+| D1 to D4, the map before the 3D, the tour, who said it, whom it is asking | live | 24 | pass, pass; taste pass |
+| E3 to E5, README, tools others can use, the prepared upstream text | written | 24, 25 | |
+| Everything in one branch (`plan/finish`) | live | 25 | pass, pass; tests pass |
+| E6, the blind score | done once: 15.5 of 20; fix round 1 of 2 running | 25 | |
+| E1, E2 | not done: see "What is left" | | |
 
 ## What is public now
 
-| Site | Address | State |
+| Site | Address | Commit |
 |---|---|---|
-| Flatwing, the product page | https://flatwing.pages.dev | commit `0d42b3d`: plan part A only |
-| The preview | https://flatwing-spike.pages.dev/next/ | commit `50c3eb5`: everything in the table above |
-| Berlin landlords desk (unofficial) | https://landlords-desk.pages.dev | commit `c9c800c`; the relay answers for it |
-| Answer cards | https://answers-8o0.pages.dev | unchanged. The trial form goes live together with the product page that reads trial cards, not before |
+| Flatwing | https://flatwing.pages.dev | `ac327fb` |
+| Answer cards, with the trial form and the card pages | https://answers-8o0.pages.dev | `ac327fb` |
+| Berlin landlords desk (unofficial) | https://landlords-desk.pages.dev | `c9c800c` (unchanged since) |
+| Lindenhof Homes and Spree Heat (demo) | https://lindenhof-2zx.pages.dev , https://spree-heat.pages.dev | `ac327fb` |
+| The preview | https://flatwing-spike.pages.dev/next/ | `ac327fb` |
 
-On the preview "Try it as the owner" therefore still ends at the old answers site. The whole loop was run on local builds.
+The official check passes without its model request on all five final addresses. An agent then drove the live sites against each other across their real origins: the tour, a typed address, the rent check with GUTHMANN's real answer (only the district was sent), "Try it as the owner" end to end (one trial card was made; it ends on 26 December), a question to the demo company, the landlords desk, the registration guide of the other team (one request), remember and forget in two tabs. Every step worked; no request was blocked and no page had a console error.
 
-The official check passes without its model request on the final address, on the preview and on the desk. Its real model request has not been run on any build of 25 December.
+## The honest score, and what the judge saw
+
+15.5 of 20. Its whole report is in the checkout at `.claude/worktrees/_preview-keep/judge-1-report.md`, with 93 pictures beside it.
+
+| Criterion | Score | What carries it | The biggest reason it is not 5 |
+|---|---|---|---|
+| Technological Implementation | 4.0 | five live connections worked first time, two to sites we did not build (the Ankommen guide, GUTHMANN) | traffic runs one way: no site asks Flatwing |
+| Design | 3.5 | the start, the red missing floors, short honest words, clear consent cards | you press a tile and its answer opens out of sight, at both sizes |
+| Potential Impact | 4.0 | works today for a real address without an account | "Is it really on offer?" cannot be answered by a site for a real flat |
+| Quality of the Idea | 4.0 | "what the city knows" against "what only the owner knows" | most of the value came from city data, and the strongest agent moment depends on an invented landlord |
+
+Fix round 1, built by four agents and being merged now:
+- **What you press comes into view.** The cause was one function that put the focus back on the pressed tile, so the browser scrolled back down. Measured with real mouse presses in Chrome: 254 of 345 presses at phone size broke the rule before, 0 of 898 after. Consent cards come into view too, and the way to the registration guide of the other team stands under every flat from the start.
+- **The second direction.** The demo company's page asks Flatwing for what the city says about an address the visitor types, after one consent card. (A first version gave the invented flat a real address. That breaks SPEC section 7 and is being taken out before anything is merged.)
+- **Untrue or cryptic words.** No template text in the assistant's answers; "a good sign" no longer stands beside the desk's "not on the company's pages"; the monthly cost is added from a listing's three lines; a ruled-out flat says why in its row; every tile names its figure; a link for builders.
+- **The 3D never looks broken.** "Could not be drawn" was said by a fixed 10 second timer while the 3D was still coming; All flats could stay empty after a reload; All flats showed the last opened flat, not the list's first. All three were real and are fixed.
+
+What a fix round cannot change: the only landlord a site can answer for is invented, because no company was contacted (your rule).
 
 ## The free model budget, measured
 
@@ -108,22 +133,21 @@ At about 10:50 the whole temp area of this session vanished. Nothing in the repo
 
 ## What is left
 
-1. The running fixes (pull requests 23 and 24, low notes of 21 and 22), then one review of the finish branch as a whole.
-2. Deploy: only a commit whose review shows no security or correctness finding of medium or higher goes to a final address. Then the product page and the answers site go live together.
-3. E2, the official check with its real model request on every site. One run uses most of what one connection may use in a day.
-4. E6, an agent that has not seen the build scores the live site on the four criteria. It waits for the deploy.
-5. E1 needs your decision about the relay (below).
+1. Merge and review fix round 1, deploy it, and let a second blind judge score the live site. One more fix round is allowed after that.
+2. E2, the official check with its real model request on every site. One run uses most of what one connection may use in a day; the day's amount of this connection is nearly used up and comes back at 01:00.
+3. E1 needs your decision about the relay (below).
 
 ## What Quân must do
 
-1. Approve the merges, in this order: `python3 scripts/studio/land.py approved 15 16 17`. Pull requests 18 to 25 are stacked on them.
+1. Approve the merges, in this order: `python3 scripts/studio/land.py approved 15 16 17`, then 20, 18, 19, 21, 22, 23, 24, 25. Every one has passed its security and correctness review.
 2. Decide the relay's share for one connection: A, B or C above. My recommendation is B for the judging days.
-3. Approve the new screens or say what to change: the add form, the answer panel, the assistant's consent card, the landlords desk, the card page, the trial form and its done screen (English first), the rent panel, the tour, the source lines. The taste review keeps failing on "needs the builder's approval".
+3. Approve the new screens or say what to change: the add form, the answer panel, the consent cards, the landlords desk, the card page, the trial form and its done screen (English first), the rent panel, the tour, the source lines. Taste passed on pull request 24; on the others it fails only on "needs the builder's approval".
 4. Approve the lines of `sites/flatwing/data/directory.json` (D-022). No company was added by an agent.
-5. Say whether the landlords desk may stay public as it is: it names six real companies; every statement has its source and date.
+5. Say whether the landlords desk may stay public as it is: it names six real companies; every statement has its source and date. It is in no step of your demo script (`live-demo.md` is yours to edit).
 6. Confirm the height rule 3.2 m plus 2.8 m a floor.
 7. Fill in the DevPost team name in `docs/agent/UPSTREAM_PR.md` (on `plan/finish`) and open that pull request yourself when you agree with its text. Nothing was opened.
 8. Behaviours: the tour and "who said it" have tests but no entry in BEHAVIORS.md; agents added BH-045 to BH-073. A person rules on these.
+9. One thing to look at in the demo story: Flatwing's sample "Kreuzberg" shows the bedroom to the yard, and the demo company's page says "Bedroom: to the street" for the same flat. If that is the story, fine; if not, say which is right.
 
 # Report: the real address round of 25 December
 
