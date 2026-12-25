@@ -112,3 +112,8 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: The plan asks for one trusted directory file, TEAM.md keeps owners.json for Quân alone, and the kit's spec wants approval before a third-party manifest is fetched; which companies are trusted stays Quân's call, so no new company is added by an agent.
 - Commit: d1b7715
 - Status: active
+
+## D-023 · 2026-12-25 · Noise bars and map dots take the colour of their wall's side (orange street, blue yard, yellow side walls), not of their loudness; a wall without a calculated figure of its own is pale and has no value
+- Why: Loudness is already the bar's height and the number; colour by side lets a visitor find their own wall, and pale keeps an uncalculated street from looking quiet (D-018, D-019). Reference picture 03_night still shows colour by loudness: the builder decides whether to update it.
+- Commit: 3fae270
+- Status: active
