@@ -2,6 +2,7 @@
 // visitor's key. The question box of the page (#q, #go) stays the one place to type: it hands a question to the
 // kit's own chat, whose answers stand in a panel (Answers). The behaviour is in ../../flows/assistant.test.mjs.
 import { page } from "../../agents/page_link.js";
+import { listed } from "./store.js";
 import { FIXED } from "./views/all.js";
 import { QUESTIONS } from "./views/owner.js";
 
@@ -527,7 +528,7 @@ export class AssistantMount {
     const { flats } = page.get();
     const question = [...FIXED, ...QUESTIONS].find(([fact]) => fact === args.fact)?.[1] ?? args.fact;
     if (action === "ask_all") {
-      return { Question: question, Flats: flats.map((flat) => flat.name).join(", ") };
+      return { Question: question, Flats: listed(page.get()).map((flat) => flat.name).join(", ") };
     }
     const flat = flats.find((one) => one.id === args.flat);
     if (!flat) return { refusal: "There is no such flat on the page. Read the flats with get_comparison." };
