@@ -3,7 +3,7 @@
 // pasted while such a flat is open is attached to it. A flat with a listing and the samples behave as before.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addText, createState, found, open, openAsk, openPanel } from "../js/ui/store.js";
+import { addText, checkFlat, createState, fieldsOf, found, open, openAsk, openPanel, undo } from "../js/ui/store.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { registerActions } from "../agents/site-actions.js";
@@ -20,7 +20,7 @@ const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").rep
 /** A state with one flat added by its address only, found and open. */
 const addressFlat = () => found(addText(createState(), "Oranienstraße 25, 10999 Berlin"), "added-1", [MATCH]);
 /** The panel a view shows, without what stands around it. */
-const panel = (html) => (/<div class="pan">[\s\S]*?(?=<h3|<details|$)/.exec(html)?.[0] ?? "").replace(/<button class="lnk" data-action="undo">Undo<\/button>/, "");
+const panel = (html) => (/<div class="pan">[\s\S]*?(?=<p class="say"|<h3|<details|$)/.exec(html)?.[0] ?? "").replace(/<button class="lnk" data-action="undo">Undo<\/button>/, "");
 const asked = (fact, state = addressFlat()) => panel(flatView(openAsk(state, { fact })));
 /** Nothing of the message, the code, the answer card or the reply. */
 const offersNothing = (html) => {
@@ -151,4 +151,117 @@ test("the agent's owner question on an address-only flat says there is no listin
   const sample = await page.actions.ask_owner({ flat: "marzahn", fact: "pets" });
   assert.doesNotMatch(sample.sent, /only an address/);
   assert.equal(sample.messages.length + sample.answers.length > 0, true);
+});
+
+const FIGURES = "Kaltmiete: 700 €\n60 m²\n3. OG\nAnbieter: Frau Weber, privat\nHaustiere sind erlaubt.";
+const paste = (state, text) => addText(state, text, { attach: state.at });
+const added = (state) => state.flats.filter((f) => !f.sample);
+
+test("a pasted listing that names no address is attached to the open address-only flat", LIMIT, () => {
+  const before = addressFlat();
+  const state = paste(before, FIGURES);
+  assert.equal(added(state).length, 1);
+  const [flat] = added(state);
+  assert.deepEqual([state.at, flat.id, flat.name, flat.address.label, state.next], ["added-1", "added-1", "Oranienstraße 25", LABEL, before.next]);
+  assert.deepEqual([flat.text, flat.rent, flat.size, fieldsOf(flat).floor], [FIGURES, 700, 60, 3]);
+  assert.ok(checkFlat(flat), "it is checked like any listing");
+  const html = flatView(state);
+  assert.ok(!words(html).includes("needs the listing"));
+  assert.match(words(html), /Frau Weber/);
+  assert.match(asked("pets", state), /Haustiere sind erlaubt[\s\S]*Copy the message/);
+  assert.match(words(fitView(openPanel(state, "offer"))), /Ask the owner[\s\S]*Read from the listing/);
+  assert.equal(added(undo(state))[0].text, undefined, "Undo takes the listing off again");
+});
+
+test("a pasted listing that names the same address is attached too", LIMIT, () => {
+  for (const address of ["Oranienstr. 25, 10999 Berlin", "Oranienstraße 25\n10999 Berlin", "10999 Berlin Kreuzberg"]) {
+    const state = paste(addressFlat(), `Schöne Wohnung\n${address}\nWarmmiete: 900 €`);
+    assert.equal(added(state).length, 1, address);
+    assert.equal(added(state)[0].facts.monthly_eur.value, 900, address);
+  }
+});
+
+test("a pasted listing with another address becomes a new flat", LIMIT, () => {
+  for (const address of ["Leipziger Straße 47, 10117 Berlin", "Oranienstraße 26, 10999 Berlin", "Leipziger Straße\n10117 Berlin", "10117 Berlin"]) {
+    const state = paste(addressFlat(), `Schöne Wohnung\n${address}\nWarmmiete: 900 €`);
+    assert.equal(added(state).length, 2, address);
+    assert.equal(added(state)[0].text, undefined, address);
+  }
+});
+
+test("a listing is attached to no sample and to no flat that has one already", LIMIT, () => {
+  const sample = paste(open(createState(), "marzahn"), FIGURES);
+  assert.equal(added(sample).length, 1);
+  assert.equal(sample.flats.find((f) => f.id === "marzahn").text, createState().flats.find((f) => f.id === "marzahn").text);
+  const twice = paste(paste(addressFlat(), FIGURES), "Kaltmiete: 800 €\n70 m²");
+  assert.deepEqual(added(twice).map((f) => f.rent), [700, 800]);
+});
+
+// ---- the running page ----
+const HOUSE = { geometry: { type: "Point", coordinates: [392000, 5818000] }, properties: { adressid: "a1", str_name: "Oranienstraße", hnr: 25, plz: "10999", ort_name: "Kreuzberg", plr_nr: "02010100" } };
+const soon = async () => {
+  for (let i = 0; i < 30; i++) await new Promise((done) => setImmediate(done));
+};
+let visits = 0;
+/** The real js/ui/dom.js on a stand-in page, with the address-only flat added and open. */
+async function visit(t) {
+  const element = () => ({ innerHTML: "", textContent: "", value: "", placeholder: "", focused: 0, classList: { add() {}, remove() {}, toggle() {} }, focus() { this.focused++; } });
+  const elements = { land: element(), pages: element(), isle: element(), q: element(), go: element() };
+  const listeners = {}, meta = { content: "" };
+  const document = { body: { className: "night land" }, getElementById: (id) => elements[id], querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const fetch = async () => ({ ok: true, status: 200, json: async () => ({ features: [HOUSE] }) });
+  for (const [name, value] of Object.entries({ document, fetch })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import(`../js/ui/dom.js?address_only=${++visits}`);
+  const submit = async (text) => {
+    elements.q.value = text;
+    await listeners.submit({ target: {}, preventDefault() {} });
+    await soon();
+  };
+  const press = async (action, id) => {
+    listeners.click({ target: { closest: (selector) => (selector === "[data-action]" ? { dataset: { action, id } } : null) } });
+    await soon();
+  };
+  await submit("Oranienstraße 25, 10999 Berlin");
+  assert.match(words(elements.pages.innerHTML), /needs the listing/, "premise: the flat is open");
+  return { ...elements, submit, press, shown: () => words(panel(elements.pages.innerHTML)) };
+}
+
+test("a question typed into the box, and the arrow with an empty box, open the same answer", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.submit("Can I bring my cat?");
+  assert.equal(page.shown(), PETS);
+  assert.equal(page.q.value, "", "the box is free again");
+  await page.press("shut");
+  await page.submit("");
+  assert.equal(page.shown(), PETS);
+  await page.submit("Is it still available?");
+  assert.equal(page.shown(), OFFER);
+  await page.press("open", "added-1");
+  await page.press("ask", "side");
+  assert.equal(page.shown(), SIDE);
+});
+
+test("Add the listing text puts the cursor into the box, and the listing pasted there fills this flat", LIMIT, async (t) => {
+  const page = await visit(t);
+  assert.equal(page.q.placeholder, "Can I bring my cat?");
+  await page.press("ask", "pets");
+  await page.press("add-listing");
+  assert.equal(page.q.focused > 0, true);
+  assert.equal(page.q.placeholder, "Paste the listing text of this flat");
+  await page.press("open", "marzahn");
+  assert.equal(page.q.placeholder, "Can I bring my cat?", "another flat, the usual words");
+  await page.press("open", "added-1");
+  await page.press("ask", "pets");
+  await page.press("add-listing");
+  await page.submit(FIGURES);
+  assert.equal(page.q.value, "");
+  assert.equal(page.q.placeholder, "Can I bring my cat?");
+  assert.match(words(page.pages.innerHTML), /60 m²/);
+  assert.doesNotMatch(words(page.pages.innerHTML), /needs the listing/);
+  await page.press("ask", "pets");
+  assert.match(page.shown(), /Copy the message/);
 });

@@ -8,7 +8,7 @@ import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addressOnly, addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
 import { FIXED, meant } from "./views/all.js";
 import { fitView } from "./views/fit.js";
 import { flatView, NO_3D } from "./views/flat.js";
@@ -415,6 +415,7 @@ function render() {
   if (moved && typed) {
     $("q").value = typed;
   }
+  paintBox();
   if (land && own.open) {
     $("key-line").open = true;
     $("ai-key").value = own.key;
@@ -802,9 +803,9 @@ async function copyMessage(ref, fact) {
 function add(text) {
   const typed = $("q").value;
   if (state.waiting && typed === sent) return; // pressed again while the register is still asked
-  const before = state.next;
-  const added = addText(dropWaiting(state), text);
-  const opened = added.next !== before && !added.waiting;
+  const kept = dropWaiting(state);
+  const added = addText(kept, text, { attach: state.at });
+  const opened = added.history.length > kept.history.length && !added.waiting; // a new flat, or the open one filled
   awaited = added.waiting;
   if (added.waiting) sent = typed;
   // Text the page refuses or still looks up stays in the box, to be put right.
@@ -817,6 +818,29 @@ function add(text) {
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
   const code = opened && cardCode(openFlat().text ?? "");
   if (code) openLadder("genuine", code);
+}
+
+// D-015: a flat with only an address has no owner to ask, so a typed question the page knows gets that flat's own answer.
+function askThisFlat(fact) {
+  $("q").value = "";
+  paintGo();
+  if (fact !== "genuine") return openLadder(fact);
+  answers.shut();
+  update(openFit(state));
+  reveal(".pan", { block: "nearest" });
+}
+
+// "Add the listing text" (views/owner.js): the box asks for the listing of this flat while it is open and has none.
+let wantsListing = null;
+function askForListing() {
+  wantsListing = state.at;
+  paintBox();
+  $("q").focus();
+}
+function paintBox() {
+  const wanted = wantsListing === state.at && addressOnly(openFlat() ?? {});
+  if (!wanted) wantsListing = null;
+  if (state.at !== null) $("q").placeholder = wanted ? "Paste the listing text of this flat" : "Can I bring my cat?";
 }
 
 /** A question typed into the box is asked of all flats, as if typed into the box of that screen (BH-026). */
@@ -910,7 +934,10 @@ async function submitted(event) {
       agreed = true;
       return askAssistant(text);
     }
-    return forAllFlats(state, text) ? askFromBox(text.trim()) : add(text);
+    if (!forAllFlats(state, text)) return add(text);
+    const open = openFlat();
+    const fact = open && addressOnly(open) && meant(text.trim())?.[0];
+    return fact ? askThisFlat(fact) : askFromBox(text.trim());
   }
   // DS-05: on All flats the empty box shows a question, and its arrow asks that one. On one flat it asks it for that
   // flat: the ladder, so nothing is sent before the visitor agrees.
@@ -985,6 +1012,7 @@ function clicked(event) {
     reveal(".pan", { block: "nearest" });
   }
   else if (action === "ask") openLadder(id);
+  else if (action === "add-listing") askForListing();
   else if (action === "shut") update(openPanel(state, null));
   else if (action === "listen") listen(id, Number(button.dataset.db));
   else if (action === "send") send();
