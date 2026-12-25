@@ -157,6 +157,8 @@ test("no central heating or no bath: 0.33 € per m² less until 1949, named as 
   assert.match(r.deduction.says, /not part of the qualified table/);
   assert.equal(outOfScope({ built: 1900, bath: false }).deduction.eur_m2, 0.33);
   assert.equal(outOfScope({ built: 1900 }).deduction, null);
+  const builtIn = (built) => { const r = outOfScope({ built, bath: false }); return [r.deduction?.eur_m2 ?? null, r.reasons.map((o) => o.id)]; };
+  assert.deepEqual([builtIn(1949), builtIn(1950)], [[0.33, []], [null, ["not_fully_equipped"]]]);
   assert.match(outOfScope({ built: null, bath: false }).deduction.says, /until 1949/);
   assert.deepEqual(outOfScope({ built: 1960, bath: false }).reasons.map((o) => [o.id, o.page]), [["not_fully_equipped", 14]]);
 });
