@@ -55,6 +55,7 @@ const PLACES = ['<button class="lnk" data-action="remove"', '<details class="sam
 export function withGuide(html, state) {
   const place = html.includes('data-action="register"') ? undefined : PLACES.find((one) => html.includes(one));
   if (!place) return html;
-  const row = `<details class="guide"><summary><span>After you have chosen: what you need to register at this address.</span> <small>Asks the ${GUIDE}, a site by another team.</small></summary>${registerForm(state)}</details>${state.after?.at === state.at ? registerPanel(state) : ""}`;
+  const words = state.at === "list" ? "After you have chosen a flat: what you need to register there." : "After you have chosen: what you need to register at this address.";
+  const row = `<details class="guide"><summary><span>${words}</span> <small>Asks the ${GUIDE}, a site by another team.</small></summary>${registerForm(state)}</details>${state.after?.at === state.at ? registerPanel(state) : ""}`;
   return html.replace(place, () => row + place);
 }

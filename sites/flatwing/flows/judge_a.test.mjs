@@ -156,7 +156,7 @@ test("the start screen begins with its name again after another screen, and afte
 });
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
-const ROW = /After you have chosen: what you need to register at this address\. Asks the Ankommen registration guide, a site by another team\./;
+const ROW = /After you have chosen(?:: what you need to register at this address| a flat: what you need to register there)\. Asks the Ankommen registration guide, a site by another team\./;
 
 // BH-025
 test("every flat and All flats show the way to the registration guide from the start, once, after the flat's own questions", LIMIT, async (t) => {
