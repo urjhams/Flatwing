@@ -36,9 +36,9 @@ function score(values, weights) {
 }
 
 const known = (flat) => Object.fromEntries(Object.entries(flat.facts).map(([k, f]) => [k, f.value]));
-// A night figure of its own, or a bedroom that is still asked for in a house whose street is calculated: only then does a side
-// set a figure (nightOf in walls.js). The yard may have no point of the city.
-const hasNight = (flat) => flat.facts.night_db?.value != null || flat.open.some((q) => q.options.some((o) => o.sets.night_db != null));
+// A night figure of its own, or a bedroom that is still asked for where every answer sets a figure (nightOf in walls.js). A
+// wall without a point of the city has none, so while the bedroom may be behind it the flat has none either (D-018).
+const hasNight = (flat) => flat.facts.night_db?.value != null || flat.open.some((q) => q.options.every((o) => o.sets.night_db != null));
 const isGate = (question) => question.options.some((o) => GATES.some((g) => g in o.sets));
 const matters = (question, weights) => { const n = needed(weights); return question.options.some((o) => Object.keys(o.sets).some((f) => n.includes(f))); };
 const failed = (values) => GATES.some((g) => values[g] === false);

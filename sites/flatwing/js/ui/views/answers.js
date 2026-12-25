@@ -135,10 +135,15 @@ function figures(state, flat) {
 }
 
 /** Why the first flat has no night figure to compare, as the end of a sentence. The bedroom's own wall can lack one where the street has one. */
-function whyNoNight({ city }) {
+function whyNoNight({ city, open }) {
   if (!city?.noise?.value) return "the city has no night figure for this house";
-  return city.noise.value.street?.calculated === true ? "the city has no figure for the bedroom's wall" : whyNotCompared(city.noise);
+  if (city.noise.value.street?.calculated !== true) return whyNotCompared(city.noise);
+  // While the side is open nobody knows that the bedroom is behind the wall without a point.
+  return open.some((q) => q.id === "side") ? "the city has no figure for the yard wall, and the bedroom side is open" : "the city has no figure for the bedroom's wall";
 }
+
+/** D-018: the flats that rank() puts below those with a night figure. */
+const unfigured = (state) => new Set(ranking(state).filter((r) => r.noNight).map((r) => r.id));
 
 /** `said`: a flat the answer has already spoken about. */
 function first(state, said) {
@@ -153,7 +158,8 @@ function first(state, said) {
   const why = noNight ? `${name} is first.</b> Quiet nights could not be compared: ${whyNoNight(top)}. ${byOther}` : alone ? `${name} is the only flat to rank.</b>` : wished ? `${name} is first.</b> Of the flats that can be ranked, it does best on what matters to you, taken together.`
     : `${name} is first.</b> No wish is on, so the flats stand in the order they were added.`;
   const moves = !alone && openQuestions(state).length ? line("An open question can still change which flat is first.") : "";
-  const behind = state.wants.quiet && !noNight ? good.slice(1).filter(uncalculated).map((f) => line(`<b>${esc(f.name)}</b> stands behind the flats with a night figure: ${whyNotCompared(f.city.noise)}.`)).join("") : "";
+  const last = unfigured(state);
+  const behind = !state.wants.quiet || noNight ? "" : good.slice(1).filter((f) => (uncalculated(f) || last.has(f.id)) && f.city?.noise?.value).map((f) => line(`<b>${esc(f.name)}</b> stands behind the flats with a night figure: ${whyNoNight(f)}.`)).join("");
   return line(why) + figures(state, top) + moves + behind + others(rest);
 }
 
@@ -167,7 +173,7 @@ function most(state, wish) {
   const row = (flat) => line(`<b>${esc(flat.name)}:</b> ${esc(SAYS[fact](valueOf(flat, fact)))}.${cite(sourceOf(flat, fact))}`);
   const lacks = (flat) => {
     const open = either(flat, fact);
-    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.` : wish === "quiet" && uncalculated(flat) ? `${whyNotCompared(flat.city.noise)}.` : "there is no figure for it."}`);
+    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.` : wish === "quiet" && flat.city?.noise?.value ? `${whyNoNight(flat)}.` : "there is no figure for it."}`);
   };
   const said = !known.length ? "<b>I can't say.</b> No flat that can be ranked has a figure for this."
     : known.length === 1 ? `<b>Nothing to compare yet.</b> Only one flat that can be ranked has a figure for this.`

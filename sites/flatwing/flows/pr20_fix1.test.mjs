@@ -186,11 +186,11 @@ function noYard() {
 }
 
 // BH-010, D-018
-test("a flat with a calculated street and no point at the back is compared, and stands above a louder flat", LIMIT, () => {
+test("while the bedroom may be at the back without a point, the flat stands below a louder flat that has a figure", LIMIT, () => {
   const { state, id, louder } = noYard();
-  assert.deepEqual(ranking(state).map((r) => [r.id, r.noNight]), [[id, false], [louder, false]]);
+  assert.deepEqual(ranking(state).map((r) => [r.id, r.noNight]), [[louder, false], [id, true]]);
   assert.match(words(flatView({ ...state, at: id })), /50 dB at night/, "premise: the tile shows the figure");
-  assert.doesNotMatch(listView({ ...state, at: "list" }), /could not be compared/);
+  assert.match(words(listView({ ...state, at: "list" })), /could not be compared for Oranienstraße 25: the city has no figure for the yard wall, and the bedroom side is open\./);
 });
 
 // BH-010, D-018

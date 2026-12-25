@@ -62,7 +62,9 @@ function nightTo(flat, noise, add) {
   }
   const bedroom = flat.facts.night_db?.value, walls = [["street side", street], ["yard side", yard]].filter(([, wall]) => wall);
   const said = walls.length ? walls.map(([name, wall]) => `${wall.db} dB ${name} (${wall.faces})`).join(", ") : `${quiet} to ${loud} dB`;
-  add("night_noise", `${said}${bedroom != null ? `, bedroom ${bedroom} dB` : ""}${door}`, noise);
+  // D-018: the bedroom may be behind a wall without a point, so the street's figure is not the flat's.
+  const open = !flat.sample && !yard && flat.open.some((q) => q.id === "side") ? ", not compared for Quiet nights: the city has no point on the yard side and the bedroom side is open" : "";
+  add("night_noise", `${said}${bedroom != null ? `, bedroom ${bedroom} dB` : ""}${open}${door}`, noise);
   const rooms = bedroom != null ? [["bedroom", { db: bedroom }]] : walls; // a sample without a known bedroom has no room to estimate
   if (rooms.length) add("room_estimate", rooms.map(([name, wall]) => roomOf(name, wall.db)).join("; "), ESTIMATE);
 }

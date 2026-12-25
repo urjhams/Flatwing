@@ -319,6 +319,13 @@ export function broken(seen) {
   // (d) nothing internal
   for (const [where, text] of [...texts, ...sunTexts]) if (INTERNAL.test(text)) fail(where, "holds an internal word: " + INTERNAL.exec(text)[0]);
 
+  /** A flat without a night figure that counts: it stands last, is not judged for Quiet nights and is never called best. */
+  const withoutFigure = (wishes, l) => {
+    for (const [where, order] of [["list", l.order], ["get_comparison", l.agentOrder]]) if (order.at(-1) !== "added-1") fail(where + ", " + wishes, "above a flat with a night figure");
+    if (l.agent.meets.includes("Quiet nights") || l.agent.fails.includes("Quiet nights")) fail("get_comparison, " + wishes, "Quiet nights is met or failed");
+    for (const q of ["quietest", "first", "sleep"]) if (words(l[q]).startsWith(name)) fail("answer " + q + ", " + wishes, "called first or best");
+  };
+
   if (kind !== "calculated") { // (a)
     const sides = { street: value?.street ?? null, yard: value?.yard ?? null };
     for (const [where, text] of texts) {
@@ -337,11 +344,9 @@ export function broken(seen) {
     if (value && isKnown(sides, "yard") && seen.labels.length && !seen.labels.some((label) => label.includes(sides.yard.db + " dB"))) fail("3D", "no " + sides.yard.db + " dB at the back, whose road is calculated");
     for (const label of seen.labels) if (/dB/.test(label) && !["street", "yard"].some((side) => value && isKnown(sides, side) && label.includes(sides[side].db + " dB"))) fail("3D", "a figure that is not the wall's own: " + label);
     for (const [wishes, l] of Object.entries(lists)) {
-      for (const [where, order] of [["list", l.order], ["get_comparison", l.agentOrder]]) if (order.at(-1) !== "added-1") fail(where + ", " + wishes, "above a flat with a night figure");
-      if (l.agent.meets.includes("Quiet nights") || l.agent.fails.includes("Quiet nights")) fail("get_comparison, " + wishes, "Quiet nights is met or failed");
+      withoutFigure(wishes, l);
       if (l.agent.figures.room_estimate) fail("get_comparison, " + wishes, "an estimate for the room");
       if (value && !/not calculated|could not be checked|has no point/.test(l.agent.figures.night_noise)) fail("get_comparison, " + wishes, "does not say that the street is not calculated");
-      for (const q of ["quietest", "first", "sleep"]) if (words(l[q]).startsWith(name)) fail("answer " + q + ", " + wishes, "called first or best");
     }
     // What is said about the street has to be true: it can be in the city's map and not in front of the house, or nobody could check it.
     if (seen.noise.mapped || kind !== "not calculated") for (const [where, text] of texts) if (/did not calculate (?:this street|the noise of its street)/.test(text)) fail(where, "says that the city left the street out, which is not so or not known");
@@ -362,6 +367,8 @@ export function broken(seen) {
       if (!onlyQuiet.agent.figures.room_estimate?.includes(closed + " window closed, " + tilted + " tilted, " + open + " open")) fail("get_comparison", "no right estimate for the room for " + db + " dB");
     }
     if (!/^outside the wall/.test(seen.facts.noise.means ?? "")) fail("address_facts", "does not say that the figure is outside the wall");
+    // A wall without a point: the bedroom may be behind it until the side is picked.
+    if (!yard) for (const [wishes, l] of Object.entries(lists)) withoutFigure(wishes, l);
   }
   for (const label of seen.labels) if (!flat.panel.includes(label.split(":")[0])) fail("3D", "another name for the wall than in the panel: " + label);
   found.push(...wrongWalls(seen.walls));
