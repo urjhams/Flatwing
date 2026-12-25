@@ -9,6 +9,8 @@ import { day, esc } from "./html.js";
 import { icon } from "./icons.js";
 import { RENT_TITLES } from "../../rent_questions.js";
 import { rentBack } from "./rent.js";
+import { ASKING_CARD, askingLine, askingSites } from "../asking.js";
+import { whoLine } from "./who.js";
 import { noDataAnswer, QUESTIONS } from "./owner.js";
 import { askRow, signRow } from "./signs.js";
 
@@ -48,7 +50,7 @@ const noWebsite = (site = answerSite()) => (site?.page ? `<p class="src">An owne
 
 /** A card belongs to a listing number, so only a flat that has one can take a code (BH-029). */
 function codeBox(flat, { code, sending, said, told }) {
-  if (sending === "card") return `<p role="status">Asking the answers site...</p>`;
+  if (sending === "card") return askingLine(ASKING_CARD);
   if (code && cardNumber(flat)) return cardConsent(flat, code);
   // What the page says about a code, or a number that was just typed, is followed by the field for it.
   const open = flat.numberTyped || (!told && /\bcode\b|\bcard\b|answers site/i.test(said ?? "")); // told: what a trial card did
@@ -75,7 +77,7 @@ function lookedUp(flat, fact) {
   if (!flat.text) return "<p>There is no listing text for this flat, and the city's data does not answer this.</p>";
   const lines = thisFlat(flat.text).split("\n").map((l) => l.trim()).filter((l) => ABOUT[fact]?.test(l)).slice(0, 3);
   return lines.length
-    ? `<p>The listing says:</p>${lines.map((l) => `<p>“${esc(l.slice(0, 200))}”</p>`).join("")}${src("Flatwing does not count this as an answer. The city's data does not answer it.")}`
+    ? `<p>The listing says:</p>${lines.map((l) => `<p>“${esc(l.slice(0, 200))}”</p>`).join("")}${whoLine({ source: flat.sample ? "The sample listing, invented" : "The listing you pasted", date: "not checked" })}${src("Flatwing does not count this as an answer. The city's data does not answer it.")}`
     : "<p>Flatwing found no line about this in the listing text. The city's data does not answer it.</p>";
 }
 
@@ -85,7 +87,7 @@ function replied(flat, fact) {
   if (!mine.length) return "";
   const { signs, ask } = checkFlat(flat);
   const theirs = (s) => s.from === "reply" && mine.some((r) => r.words.includes(s.quote));
-  const quotes = mine.filter((r) => r.clear).map((r) => `<p>The owner wrote: “${esc(r.words)}”</p>${src(`${LABELS.message}, ${day(r.date)}`)}`).join("");
+  const quotes = mine.filter((r) => r.clear).map((r) => `<p>The owner wrote: “${esc(r.words)}”</p>${whoLine({ source: "message", label: LABELS.message, date: r.date })}`).join("");
   const rows = signs.filter(theirs).map(signRow(flat)).join("") + ask.filter(theirs).map(askRow).join("");
   return quotes + (rows ? `<div class="fit">${rows}</div>` : "");
 }
@@ -103,7 +105,7 @@ export function ladderView(state, flat) {
   // A claim or a kept quote leaves the question open: only then is the owner's site still worth asking.
   const settled = got && (flat.closed?.[fact] || got.source === "site" || got.source === "card");
   const answer = got
-    ? `<p><b>${esc(words[got.value] ?? got.value)}</b></p>${src([...new Set([got.label, got.by, day(got.date)])].filter(Boolean).join(", "))}${got.note ? `<p>${esc(got.note)}</p>` : ""}`
+    ? `<p><b>${esc(words[got.value] ?? got.value)}</b></p>${whoLine(got)}${got.note ? `<p>${esc(got.note)}</p>` : ""}`
     : lookedUp(flat, fact);
   // A listing can name a site or a company that is not in the directory. Neither is opened.
   const { domain, label } = card.unchecked ?? {};
@@ -111,7 +113,7 @@ export function ladderView(state, flat) {
   const unchecked = domain ? `<p>${esc(domain)}: ${esc(label)}. Flatwing does not ask it or open it. ${unlisted}</p>` : unlisted && `<p>${unlisted}</p>`;
   // A code on a listing without a number waits for the number: nothing of the card can be sent yet.
   const code = cardNumber(flat) ? card.code : undefined;
-  const site = code || card.sending === "card" ? "" : card.sending ? `<p role="status">Asking ${esc(card.owner.name)}...</p>` : card.consent && !settled && !card.declined ? consent(flat, card) : "";
+  const site = code || card.sending === "card" ? "" : card.sending ? askingLine(askingSites([{ name: card.owner.name, refs: [flat.ref] }])) : card.consent && !settled && !card.declined ? consent(flat, card) : "";
   const { german, meaning } = write_message({ ref: messageNumber(flat) }, fact);
   // The message is the main step when no site or card is waiting to be asked and no answer is in yet.
   const first = !site && !code && !card.sending && !settled;

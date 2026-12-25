@@ -4,6 +4,7 @@
 import { addressOnly, checkFlat } from "../store.js";
 import { esc } from "./html.js";
 import { icon } from "./icons.js";
+import { whoTag } from "./who.js";
 
 // [fact, the question, its icon, the words for an answer]
 export const QUESTIONS = [
@@ -42,7 +43,7 @@ const ADD_LISTING = `<button class="big a" data-action="add-listing">Add the lis
 export function noDataAnswer(fact) {
   const a = NO_LISTING[fact];
   if (!a) return `<p><b>${NO_DATA}</b></p>${ADD_LISTING}`;
-  const source = a.source ? `<p class="src">${a.source}</p>` : "";
+  const source = a.source ? `<p class="src">${whoTag("public")} ${a.source}</p>` : "";
   return `<p><b>${a.head}</b> ${a.why}</p><div class="general"><b>In general, not about this flat</b><p>${a.general}</p>${source}</div><p>${a.confirm}</p>${ADD_LISTING}<p class="src">${a.then}</p>`;
 }
 

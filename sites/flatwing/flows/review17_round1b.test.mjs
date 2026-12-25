@@ -123,7 +123,7 @@ test("a message the assistant asked for stands under its answer with its meaning
   await run("write_message", { flat: "marzahn", question: "pets" });
   await run("write_message", { flat: "marzahn", question: "pets" });
   end("Marzahn has no company to ask. Send this message.");
-  assert.match(shown().textContent, /^Marzahn has no company to ask\. Send this message\. Message for Marzahn Guten Tag/);
+  assert.match(shown().textContent, /^Marzahn has no company to ask\. Send this message\. The free AI model: +it wrote these words\. It can be wrong\. Message for Marzahn Guten Tag/);
   assert.equal(shown().all("p").filter((p) => p.textContent === GERMAN).length, 1, "once, also when it was written twice");
   assert.match(shown().textContent, /Hello, I have a question about flat WS-103: Are pets allowed\?/);
   const [button, ...more] = shown().all("button");

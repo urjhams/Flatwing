@@ -70,7 +70,7 @@ test("after Go the start screen stays and says Looking it up, and the flat opens
   await page.add("Karl-Marx-Allee 90");
   assert.equal(page.pages.innerHTML, "");
   assert.equal(page.q.value, "Karl-Marx-Allee 90");
-  assert.match(page.shown(), /Looking it up/);
+  assert.match(page.shown(), /Asking the city of Berlin for this address/);
   assert.doesNotMatch(page.shown(), /Your flats/);
   await page.release();
   assert.match(page.pages.innerHTML, /data-id="added-1" aria-current="true"/);
@@ -85,7 +85,7 @@ test("on a miss the typed text stays in the box, with one sentence beside it", L
   assert.equal(page.pages.innerHTML, "");
   assert.equal(page.q.value, "Nirgendweg 999");
   assert.match(page.shown(), /I read: Nirgendweg 999\. The city's register does not know this address\./);
-  assert.doesNotMatch(page.shown(), /Looking it up/);
+  assert.doesNotMatch(page.shown(), /Asking the city of Berlin for this address/);
 });
 
 // BH-016

@@ -10,9 +10,11 @@ import { nightWalls, wallNames } from "../noise.js";
 import { VOLUME_NOTE, WINDOW_CHOICES } from "../sound.js";
 import { fieldsOf, floorOf, picksWall } from "../store.js";
 import { costOf } from "../world_bridge.js";
+import { askingFigure, askingLine, isDown, notAnswered, sourceOfPanel } from "../asking.js";
 import { esc, eur } from "./html.js";
 import { icon } from "./icons.js";
 import { rentTile } from "./rent.js";
+import { whoSmall, whoTag, whoWords } from "./who.js";
 
 const READ = "read 2026-12-22"; // the figures of the samples (flats.js)
 // The safety panel by situation: [name, the police table's group, the sample's key in flats.js].
@@ -85,7 +87,7 @@ function money(flat, value) {
 
 const latest = (figure) => figure?.value?.years && figure.value.years[Math.max(...Object.keys(figure.value.years))];
 const count = (n) => (n == null ? "no figure" : n.toLocaleString("en-US"));
-const src = (figure) => `<small class="src">${esc(figure.source)}, ${esc(figure.date ?? figure.reason ?? "date not known")}</small>`;
+const src = (figure) => whoSmall(figure);
 const line = (text) => `<p>${text}</p>`;
 /** A figure that is not there is named, with its source and the reason. Never a guess. */
 const missing = (figure, why) => (figure
@@ -172,7 +174,7 @@ function roomLine(name, db) {
   return line(`<b>${name}.</b> In the room ${a} with the window closed, ${b} tilted, ${c} open.`);
 }
 const [STUDY, STUDY_AT] = WINDOW_SOURCE.source.split(", ");
-const ESTIMATE = line("An estimate: old windows let in more.") + line(`<small class="src">What a window keeps out: <a href="${STUDY_AT}" target="_blank" rel="noopener">${STUDY}</a></small>`);
+const ESTIMATE = line("An estimate: old windows let in more.") + line(`<small class="src">${whoTag("public")} what a window keeps out, <a href="${STUDY_AT}" target="_blank" rel="noopener">${STUDY}</a></small>`);
 const HEAR = `<p class="lab">Listen from</p><div class="sw through" role="group" aria-label="Where you listen from">${WINDOW_CHOICES.map(([id, name]) => `<button data-action="through" data-id="${id}" aria-pressed="${id === "outside"}">${name}</button>`).join("")}</div>`
   + line(`<small class="src">${VOLUME_NOTE} The sound is generated, the difference in loudness is true.</small>`);
 
@@ -184,7 +186,7 @@ function wallChoice(flat, names) {
 }
 
 /** Reasons to ask or to visit at night (night_hints.js). Never a figure of loudness, and nothing when there are none. */
-const hintRows = (hints) => (hints?.length ? `<h4>Worth a look at night</h4><div class="hints">${hints.map(({ text, why, source, date }) => `<p><b>${esc(text[0].toUpperCase() + text.slice(1))}</b>, ${esc(why)}.<small class="src">${esc(source)}, ${esc(date ?? "date not known")}</small></p>`).join("")}</div>` : "");
+const hintRows = (hints) => (hints?.length ? `<h4>Worth a look at night</h4><div class="hints">${hints.map(({ text, why, source, date }) => `<p><b>${esc(text[0].toUpperCase() + text.slice(1))}</b>, ${esc(why)}.${whoSmall({ source, date })}</p>`).join("")}</div>` : "");
 
 function night(flat, figure, value) {
   const names = wallNames(flat), at = nightWalls(value, names, flat.sample), known = ["yard", "street"].filter((side) => at[side].known);
@@ -265,7 +267,7 @@ function stopsList(flat, city) {
 function tripLine(flat, city) {
   const figure = city.commute;
   const { minutes, lines = [] } = figure.value;
-  const source = (when) => `<small class="src">${when} ${esc(figure.source)}, ${esc(figure.date ?? figure.reason ?? "date not known")}</small>`;
+  const source = (when) => `<small class="src">${when} ${whoWords(figure)}</small>`;
   const stop = (name, under, color, kind = "") => `<div${kind} style="--c:${esc(color)}"><b>${name}</b>${under}</div>`;
   const goal = (after) => `<small>city centre</small>${after} min`;
   const colours = new Map(legsOf(flat, city).map(([name, colour]) => [name, colour]));
@@ -293,11 +295,11 @@ function kids(flat, city) {
   if (!list?.length || kitas?.value == null) return count() + schoolLine();
   const near = list.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${esc(count)} places` }))
     .sort((a, b) => a.metres - b.metres).slice(0, 3);
-  const own = school?.value == null ? [] : [{ name: places?.school[0] ?? school.value.name, metres: school.value.metres, under: `Primary school of this address. ${esc(school.source)}${school.source.includes(school.date) ? "" : `, ${esc(school.date ?? "date not known")}`}` }];
+  const own = school?.value == null ? [] : [{ name: places?.school[0] ?? school.value.name, metres: school.value.metres, under: `Primary school of this address. ${whoWords(school, `${school.source}${school.source.includes(school.date) ? "" : `, ${school.date ?? "date not known"}`}`)}` }];
   const rows = [...own, ...near]
     .map((r, i) => `<div>${numberOf(i, i < own.length ? "#3d7bff" : "#2fb8a0")}<span>${esc(r.name)}<small>${r.under}</small></span><b>${r.metres} m</b></div>`).join("");
   const total = `${kitas.value} ${kitas.value === 1 ? "Kita" : "Kitas"} within 500 m. Places are all places, not free ones.`;
-  return `<div class="near">${rows}</div><small class="src">${total} ${esc(kitas.source)}, ${esc(kitas.date ?? kitas.reason ?? "date not known")}.</small>` + (own.length ? "" : schoolLine());
+  return `<div class="near">${rows}</div><small class="src">${total} ${whoWords(kitas)}.</small>` + (own.length ? "" : schoolLine());
 }
 
 /** The night on the tile. Without a calculated street no figure stands there alone (D-018). */
@@ -340,12 +342,18 @@ function roomsTile(flat, open, plan, no3d) {
 // What the page already knows or never asks for: no "looking it up" for it.
 const NOT_ASKED = ["money"];
 
+/** The figure of a tile is on its way. */
+function waitsFor(flat, key) {
+  const asked = key === "sun" ? "ring" : key; // the sun is worked out once the houses further out are there
+  return key !== "money" && Boolean(flat.looking || (!flat.sample && flat.asking && !flat.city?.[asked] && !NOT_ASKED.includes(key)));
+}
+const figureOf = (city, key) => (key === "crime" ? city.crime?.area : city[key]);
+
 function tile(flat, city, open, [id, name, key, glyph, text, under]) {
-  const figure = key === "crime" ? city.crime?.area : city[key];
+  const figure = figureOf(city, key);
   const missingValue = key === "crime" ? robberies(city) == null : figure?.value == null;
   const found = missingValue ? "" : text(figure.value, city, flat);
-  const asked = key === "sun" ? "ring" : key; // the sun is worked out once the houses further out are there
-  const waits = key !== "money" && (flat.looking || (!flat.sample && flat.asking && !flat.city?.[asked] && !NOT_ASKED.includes(key)));
+  const waits = waitsFor(flat, key);
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
   return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun"].includes(id) ? " long" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(name)}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
@@ -360,8 +368,11 @@ const TITLES = { kids: "Kitas and school", work: "To Alexanderplatz, the city ce
 export function cityPanel(flat, open) {
   const panel = TILES.find(([id]) => id === open && id !== "rooms");
   if (!panel) return "";
-  const [, name, , glyph, , , body] = panel;
-  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${body(cityOf(flat), flat)}</div>`;
+  const [, name, key, glyph, , , body] = panel, city = cityOf(flat);
+  const down = isDown(figureOf(city, key));
+  // Who did not answer stands first; who is asked now stands where the figure will be.
+  const failed = down ? line(`<b>${esc(notAnswered(sourceOfPanel(open), Object.keys(flat.city ?? {}).filter((other) => other !== key).map((other) => figureOf(flat.city, other))))}</b>`) : "";
+  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${waitsFor(flat, key) ? askingLine(askingFigure(open)) : failed + body(city, flat)}</div>`;
 }
 
 /** The nine tiles, and under them the rent, as wide as the row. */

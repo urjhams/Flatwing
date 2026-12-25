@@ -159,7 +159,7 @@ test("coming back: the company's answer to an open question about the year runs 
   assert.deepEqual(back.seen.asked, [], "the press only shows the card");
   await back.press("keep-send", "lindenhof.example");
   assert.deepEqual(back.seen.asked, [["WS-201"]]);
-  assert.match(back.shown(), /Karl-Marx-Allee 90: Year built: 1955\. Lindenhof Homes, from the company's own site, /);
+  assert.match(back.shown(), /Karl-Marx-Allee 90: Year built: 1955\. Another site: from the company's own site, Lindenhof Homes \(demo company\), /);
   assert.ok(back.shown().includes("Karl-Marx-Allee 90: " + KNOWN), back.shown());
   assert.doesNotMatch(back.shown(), /still open/);
   await back.press("open", back.own()[0].id);
@@ -199,7 +199,7 @@ test("the lines of the rent check: none without an answer it uses, none for a ch
   assert.match(rentReread(flat, good), /^The location class changed from mittel to gut\. The range /);
   assert.equal(rentReread(flat, flat), "");
   assert.equal(rentReread({ ...flat, size: undefined }, { ...good, size: undefined }), "");
-  assert.match(whatIsNew(state(flat), state(got({ exception: { ...year, value: "first_use" } })), "added-1")[0], /^A: An exception to the rent cap\? First used after 1 October 2014\. B, 25 Dec 2026\.$/);
+  assert.match(whatIsNew(state(flat), state(got({ exception: { ...year, value: "first_use" } })), "added-1")[0], /^A: An exception to the rent cap\? First used after 1 October 2014\. Another site: B, 25 Dec 2026\.$/);
   assert.deepEqual([wayOf("built"), wayOf("exception")], ["Year built", "An exception to the rent cap?"]);
   const put = (fact, source, value) => stillOpen({ ...state(got({ [fact]: { value, source, quote: value } })), put: [{ flat: "added-1", fact, to: { kind: "message" }, date: "2026-12-25" }] }).length;
   assert.deepEqual([put("exception", "message", "first_use"), put("built", "message", 1955), put("exception", "message", "perhaps")], [0, 0, 1]);
@@ -226,8 +226,8 @@ test("the year, the furniture, the exception, the location class and the block's
   assert.equal(again.rent_news, undefined, "the news of the last press goes with its Undo");
   assert.equal(rentState(again), rentState(flat));
   await back.press("panel", "rent");
-  assert.match(back.shown(), /Year built: 1955 you said so, /);
-  assert.match(back.shown(), /Furnished\?: Furnished by message, not checked/);
+  assert.match(back.shown(), /Year built: 1955 You: you said so, /);
+  assert.match(back.shown(), /Furnished\?: Furnished An owner: by message, not checked/);
   assert.match(back.shown(), /Location class: mittel, former east .*, 2026/);
   assert.match(back.shown(), /The asked rent is 145 € a month above the top of the official range\./);
   assert.deepEqual([back.seen.fetched, back.seen.asked], [[], []]);

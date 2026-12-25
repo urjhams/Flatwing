@@ -22,7 +22,7 @@ test("a trial card with a year built says what it did, and the rent panel, the c
   assert.deepEqual([said, fact], ["Marzahn: the house was built in 1985, says a trial card. Its place did not change.", "built"]);
   assert.deepEqual([marzahn(state).got.built.source, marzahn(state).got.built.label], ["trial", TRIAL]);
   assert.ok(panel(state).includes(LINE), panel(state));
-  assert.match(panel(state), /Year built: 1985 trial card, not a real owner, 25 Dec 2026/, "the source stands once");
+  assert.match(panel(state), /Year built: 1985 An owner: trial card, not a real owner, 25 Dec 2026/, "the source stands once");
   assert.ok(words(rentCard(marzahn(state))).includes(LINE));
   assert.ok(rentSays(marzahn(state)).includes(LINE));
 });

@@ -77,7 +77,7 @@ test("DS-05 to DS-08: ask all, an answer card by code, the registration guide, t
   await click({ action: "list" });
   await submit("");
   await press((b) => b.data.action === "all-send");
-  assert.match(shown(), /Kreuzberg: Pets: yes from the company's own site, Lindenhof Homes/, "Kreuzberg is answered");
+  assert.match(shown(), /Kreuzberg: Pets: yes Another site: from the company's own site, Lindenhof Homes \(demo company\)/, "Kreuzberg is answered");
   assert.match(shown(), /Lindenhof Homes does not know this flat/);
   assert.equal(order().at(-1), "karlshorst", "last place");
   assert.ok(shown().includes(write_message({ ref: "WS-103" }, "pets").german), "a message is ready for Marzahn");
@@ -103,7 +103,7 @@ test("DS-05 to DS-08: ask all, an answer card by code, the registration guide, t
   assert.equal(sent.filter(([kind]) => kind === "register").length, 0, "nothing before Send it");
   await press((b) => b.data.action === "register-send");
   assert.deepEqual(sent.at(-1), ["register", { step: "anmeldung", group: "eu", activity: "student" }]);
-  assert.match(shown(), /Answer from the Ankommen registration guide, a site by another team/);
+  assert.match(shown(), /Another site: the Ankommen registration guide, a site by another team/);
   assert.ok(html().includes('href="https://law.example/anmeldung"'), "with its source");
 
   // DS-07: any address in Berlin (D-014: it comes after DS-08, and the samples step aside).

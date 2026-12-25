@@ -159,7 +159,7 @@ test("the two rents the sign compares are headline figures in ink, their sources
   const html = signRow(flat)({ id: "r", check: "rent_low", kind: "hm", says: "The rent is far below.", source: "x", date: null });
   const big = [...html.matchAll(/<strong>([^<]*)<\/strong>/g)].map((m) => m[1]);
   assert.deepEqual(big, ["This flat: 9.58 € per m²", "Others nearby ask: 16.39 € per m²."]);
-  assert.match(words(html), /\(690 € cold, 72 m²\)\. The sample listing, invented, date not known\..*miet-check\.de, average for the postcode, 2026-12-22\./);
+  assert.match(words(html), /\(690 € cold, 72 m²\)\. A demo: The sample listing, invented, date not known\..*miet-check\.de, average for the postcode, 2026-12-22\./);
   const rule = /\.fit strong\{([^}]*)\}/.exec(css)?.[1] ?? "";
   assert.ok(+/font-size:([\d.]+)px/.exec(rule)?.[1] >= 17, rule);
   assert.match(rule, /color:var\(--ink\)/);

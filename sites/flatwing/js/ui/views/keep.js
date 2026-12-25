@@ -5,6 +5,7 @@ import { checkable, isOld, stillOpen, unread, wayOf } from "../remember.js";
 import { day, esc } from "./html.js";
 import { icon } from "./icons.js";
 import { aboutSite } from "./ladder.js";
+import { ASKING_CARD, askingLine, askingSites, READING_AGAIN } from "../asking.js";
 
 export const BLOCKED = "This browser does not let the page keep anything, so your flats are gone when you close or reload it.";
 export const GONE = "Everything this page kept on this device is gone.";
@@ -29,7 +30,7 @@ function card({ id, kind, name, sentences, refs }, sending) {
   const site = lineOf((line) => (kind === "card" ? line.kind === "answers" : line.kind === "landlord" && line.name === name));
   const [title, only] = kind === "card" ? [sentences.length > 1 ? "Open the answer cards?" : "Open the answer card?", "Only the code and the listing number are sent to Flatwing's answers site."]
     : [`Ask ${esc(name)}?`, `Only the flat ${refs.length > 1 ? "numbers" : "number"} ${esc(refs.join(", "))} ${refs.length > 1 ? "are" : "is"} sent.`];
-  const buttons = sending === id ? `<p role="status">Asking ${esc(name)}...</p>`
+  const buttons = sending === id ? askingLine(kind === "card" ? ASKING_CARD : askingSites([{ name, refs }]))
     : `<button class="big a" data-action="keep-send" data-id="${esc(id)}">Send it</button><button class="big q" data-action="keep-decline" data-id="${esc(id)}">Do not send</button>`;
   return `<section class="check"><p><b>${title}</b></p>${sentences.map((s) => `<p class="sent out">${esc(s)}</p>`).join("")}${small(esc(aboutSite(site)))}${small(`${only} Nothing is sent before you agree.`)}${buttons}</section>`;
 }
@@ -50,7 +51,7 @@ function check(state) {
 function figures(state) {
   const flat = state.flats.find((f) => f.id === state.at);
   if (!flat || flat.sample) return "";
-  if (state.reread?.flat === flat.id) return state.reread.lines ? `<div class="fresh" role="status">${state.reread.lines.map((line) => `<p>${esc(line)}</p>`).join("")}</div>` : `<p class="src" role="status">Reading the city's figures again.</p>`;
+  if (state.reread?.flat === flat.id) return state.reread.lines ? `<div class="fresh" role="status">${state.reread.lines.map((line) => `<p>${esc(line)}</p>`).join("")}</div>` : askingLine(READING_AGAIN);
   if (unread(flat)) return ask("keep-again", flat.id, flat.address ? "The city's figures were not all read." : "This address was not looked up yet.", flat.address ? "Read them now?" : "Look it up now?");
   return isOld(flat) ? ask("keep-again", flat.id, `These figures are from ${longDay(flat.read)}.`, "Read them again?") : "";
 }

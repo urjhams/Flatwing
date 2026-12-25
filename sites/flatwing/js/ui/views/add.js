@@ -3,12 +3,13 @@
 import { esc } from "./html.js";
 import { icon } from "./icons.js";
 import { meantButtons } from "./start.js";
+import { askingLine, LOOKING_UP } from "../asking.js";
 
 /** What happens with what was sent, right under its field: the wait, the choice between houses or close names, or why no flat. */
 function status({ flats, waiting, notice, retry, take, meant }) {
   if (waiting) {
     const matches = flats.find((f) => f.id === waiting)?.matches;
-    if (!matches) return `<p class="wait" role="status">Looking this address up.</p>`;
+    if (!matches) return askingLine(LOOKING_UP);
     // What was read differently from what was typed, such as another postcode, stands above the choice.
     return `<p class="wait" role="status">${notice ? `${esc(notice)} ` : ""}Which one do you mean?</p>${matches.map((m) => `<button type="button" class="big q" data-action="choose" data-id="${esc(m.id)}">${esc(m.label)}</button>`).join("")}`;
   }

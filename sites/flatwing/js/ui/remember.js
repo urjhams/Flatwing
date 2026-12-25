@@ -4,8 +4,8 @@ import { climb, isClear, NEEDS_CONNECTION } from "../ladder.js";
 import * as keep from "../keep.js";
 import { isRentFact, RENT_TITLES, rentValue } from "../rent_questions.js";
 import { sunOf } from "../sun.js";
+import { saidLine } from "../who_said.js";
 import { cardNumber, cardSaid, createState, floorOf, learned, listed, open, openPanel, placeNow, siteSaid, withQuestions } from "./store.js";
-import { day } from "./views/html.js";
 import { fitView } from "./views/fit.js";
 import { flatView } from "./views/flat.js";
 import { GONE, NOT_GONE } from "./views/keep.js";
@@ -82,8 +82,7 @@ export function whatIsNew(before, after, flatId) {
   for (const [fact, got] of Object.entries(now.got ?? {})) {
     const old = was.got?.[fact];
     if (old && old.value === got.value && old.source === got.source && old.by === got.by) continue;
-    const from = [...new Set([got.by, got.label, day(got.date)])].filter(Boolean).join(", ");
-    lines.push(`${now.name}: ${saidOf(fact, got.value)}. ${from[0].toUpperCase()}${from.slice(1)}.`);
+    lines.push(`${now.name}: ${saidOf(fact, got.value)}. ${saidLine(got)}.`);
   }
   if (now.company?.knows === false && was.company?.knows !== false) lines.push(`${now.name}: Not ours. ${now.company.name} does not know this flat.`);
   if (now.otherListing && !was.otherListing) lines.push(`${now.name}: This code belongs to another listing. The text may be copied.`);

@@ -126,7 +126,7 @@ test("every opened panel of an added address gives the source and date, or why t
 test("a school whose source names no year gets its date, and Berlin's own source is named when it differs", () => {
   const city = FOUND();
   city.crime.berlin = figure(city.crime.berlin.value, "Sample city table", "2024");
-  assert.match(panel(added(city), "safety"), /Berlin's figures: Sample city table, 2024/);
+  assert.match(panel(added(city), "safety"), /Berlin's figures: A demo: Sample city table, 2024/);
   assert.doesNotMatch(panel(added(FOUND()), "safety"), /Berlin's figures:/);
 });
 

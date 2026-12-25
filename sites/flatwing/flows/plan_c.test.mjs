@@ -68,7 +68,7 @@ test("the year missing: the widest range over the rows that could apply, with th
   assert.match(said, /It is 191 to 347 € above the middle\./);
   assert.match(said, /What the 10 percent rule would allow Low 350 € .* Middle 389 to 560 € .* High 831 €/);
   assert.match(said, /inside that, or up to 350 € above it\. Every value inside the range can be the comparison rent/);
-  assert.match(said, /Source: Berliner Mietspiegel 2026, data of 1 September 2025\. In force since 28 May 2026/);
+  assert.match(said, /Official table: Berliner Mietspiegel 2026, data of 1 September 2025\. In force since 28 May 2026/);
   assert.match(said, /A reason to ask, never legal advice or a verdict\.$/);
   assert.match(words(rentTile(flatOf(state), "rent")), /^up to 302 € above Rent, official range$/);
   assert.match(rentTile(flatOf(state), "rent"), /aria-pressed="true"/);
@@ -81,7 +81,7 @@ test("the year known: one row, and the one distance to its top and its middle", 
   assert.match(said, /It is 275 € above the middle\./);
   assert.match(said, /The asked rent is 89 to 311 € above that\./);
   assert.doesNotMatch(said, /not known/);
-  assert.match(said, /Year built: 1955 by message, not checked, the owner, by message, 25 Dec 2026/);
+  assert.match(said, /Year built: 1955 An owner: by message, not checked, the owner, by message, 25 Dec 2026/);
   assert.equal(agent.rentState(flat), "145 € above");
 });
 
@@ -407,7 +407,7 @@ test("the whole loop: a missing year, the button, the consent card, the company'
   assert.deepEqual(page.partner.map((r) => r.refs), [["WS-101"]]);
   assert.deepEqual([page.partner[0].site, page.partner[0].read, page.partner[0].sent], [LANDLORD, "check_unit", ["refs"]], "the site of the directory's line, through js/peer.js");
   const LINE = "The year built is now known: 1895. The range is now 449 to 839 € a month; the asked rent is 241 € above its top.";
-  assert.ok(page.said().includes(`1895 from the company's own site, Lindenhof Homes, 22 Dec 2026 ${LINE} Undo`), page.said());
+  assert.ok(page.said().includes(`1895 Another site: from the company's own site, Lindenhof Homes (demo company), 22 Dec 2026 ${LINE} Undo`), page.said());
   await page.press("panel", "rent");
   assert.ok(page.said().includes(LINE));
   assert.match(page.said(), /Low 449 € [^M]*row 9, page 15 Middle 609 €/);
@@ -449,7 +449,7 @@ test("the visitor's own word counts as his own, a wrong year is not taken, and t
   page.get("rent-year").id = "rent-year";
   page.get("rent-year").value = "1955";
   await page.fire("keydown", page.get("rent-year"));
-  assert.match(page.said(), /Year built: 1955 you said so, /);
+  assert.match(page.said(), /Year built: 1955 You: you said so, /);
   assert.match(page.said(), /The year built is now known: 1955\./);
   await page.press("undo");
   await page.press("ask", "built");
@@ -514,7 +514,7 @@ test("GUTHMANN down, slow or refusing: the page says so once, and the check abov
     await page.press("rent-near");
     await page.press("rent-near-send");
     if (slow) {
-      assert.match(page.said(), /Asking GUTHMANN\.\.\./);
+      assert.match(page.said(), /Asking GUTHMANN, a public source, for asking rents in Friedrichshain, after your yes/);
       t.mock.timers.tick(8_000);
       await soon();
     }

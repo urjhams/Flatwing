@@ -6,14 +6,19 @@ import { MIETSPIEGEL } from "../../../data/baked/mietspiegel2026.js";
 import { exceptions } from "../../rent.js";
 import { isRentFact, RENT_TITLES } from "../../rent_questions.js";
 import { addressOnly } from "../store.js";
-import { day, esc as plain, eur } from "./html.js";
+import { esc as plain, eur } from "./html.js";
 import { icon } from "./icons.js";
+import { askingFigure, askingLine, askingNear } from "../asking.js";
+import { whoLine, whoSmall, whoTag } from "./who.js";
 
 /** Escaped, and an amount stays on one line with its €. */
 const esc = (text) => plain(text).replace(/(?<=\d) €/g, "&nbsp;€");
 const line = (html, look = "") => `<p${look && ` class="${look}"`}>${html}</p>`;
 const small = (text) => line(esc(text), "src");
 const link = (href, words) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(words)}</a>`;
+
+/** "Source: X" without its first word, where the line says already whose word it is. */
+const bareSource = (text) => text.replace(/^Source: /, "");
 
 /** The tile. It says one short state and never warns by its colour. */
 export function rentTile(flat, open) {
@@ -39,17 +44,17 @@ function figures(range, caption) {
   return `<table class="hours rents"><caption>${caption}</caption><tbody>${row("Low", eur(low.eur_month), [cite(low)])}${row("Middle", middleOf(middle), same ? [cite(middle.from)] : [cite(middle.from), cite(middle.to)])}${row("High", eur(high.eur_month), [cite(high)])}</tbody></table>`;
 }
 
-const from = (got) => [...new Set([got.source === "visitor" ? "you said so" : got.label, got.source === "visitor" ? "" : got.by, day(got.date)])].filter(Boolean).join(", ");
 /** That an answer is only a trial, in the open: the fold below is closed at first. */
 const trial = (flat) => (trialLine(flat) ? line(`<b>${esc(trialLine(flat))}</b>`) : "");
 /** What the check used, each with where it is from. */
 function used(flat) {
   const { place, ages } = cityOf(flat), got = flat.got ?? {}, listing = flat.sample ? "the sample listing, invented" : flat.fix?.rent !== undefined || flat.fix?.size !== undefined ? "the listing, corrected by you" : "the listing you pasted";
-  const row = (name, value, source) => line(`${name}: <b>${esc(value)}</b><small class="src">${esc(source)}</small>`);
+  const row = (name, value, from) => line(`${name}: <b>${esc(value)}</b>${whoSmall(from)}`);
+  const own = { source: listing, date: "not checked" };
   const said = listedYear(flat.text);
-  const year = got.built ? row("Year built", got.built.value, from(got.built)) : said ? row("Year built", said, listing)
-    : ages?.value ? row("Year built", "only the block's houses are known", `${ages.source}, as of 2015. ${ages.value.limit}`) : "";
-  return `<details><summary class="lnk">What the check used</summary>${row("Cold rent and size", `${eur(flat.rent)}, ${flat.size} m²`, listing)}${place?.value ? row("Location class", `${place.value.wohnlage}, ${place.value.part === "Ost" ? "former east" : "former west"}`, `${place.source}, ${place.date}`) : ""}${year}${["furnished", "exception"].filter((fact) => got[fact]).map((fact) => row(RENT_TITLES[fact][0], RENT_TITLES[fact][1][got[fact].value], from(got[fact]))).join("")}</details>`;
+  const year = got.built ? row("Year built", got.built.value, got.built) : said ? row("Year built", said, own)
+    : ages?.value ? row("Year built", "only the block's houses are known", { source: ages.source, date: `as of 2015. ${ages.value.limit}` }) : "";
+  return `<details><summary class="lnk">What the check used</summary>${row("Cold rent and size", `${eur(flat.rent)}, ${flat.size} m²`, own)}${place?.value ? row("Location class", `${place.value.wohnlage}, ${place.value.part === "Ost" ? "former east" : "former west"}`, place) : ""}${year}${["furnished", "exception"].filter((fact) => got[fact]).map((fact) => row(RENT_TITLES[fact][0], RENT_TITLES[fact][1][got[fact].value], got[fact])).join("")}</details>`;
 }
 
 /** What the last answer changed, with Undo. */
@@ -69,11 +74,11 @@ function yearRow(flat, main) {
 function near(flat, now = {}) {
   const district = districtOf(flat), head = "<h4>Asking rents nearby</h4>";
   if (!district) return "";
-  if (now.sending) return `${head}<p role="status">Asking GUTHMANN...</p>`;
+  if (now.sending) return `${head}${askingLine(askingNear(flat))}`;
   if (now.rents) {
     if (now.rents.reason) return `${head}${line(NEAR_DOWN, "say")}`;
     const [first, ...rest] = nearSays(now.rents, district, flat.size), source = rest.pop();
-    return `${head}<div role="status">${line(`<b>${esc(first)}</b>`)}${rest.map((s) => line(esc(s))).join("")}</div>${line(`${esc(source)} ${link(now.rents.link, "guthmann.estate")}`, "src")}`;
+    return `${head}<div role="status">${line(`<b>${esc(first)}</b>`)}${rest.map((s) => line(esc(s))).join("")}</div>${line(`${whoTag("public")} ${esc(bareSource(source))} ${link(now.rents.link, "guthmann.estate")}`, "src")}`;
   }
   if (now.card) return `${head}<p><b>Ask GUTHMANN, a public source?</b></p><p class="sent out">Sent: only the district of this flat (${esc(district)}).</p>${small("Not the address, not the rent. Your browser asks mcp.guthmann.estate. Source of what comes back: GUTHMANN®.")}
 <button class="big a" data-action="rent-near-send">Send it</button><button class="big q" data-action="rent-near-decline">Do not send</button>`;
@@ -95,7 +100,7 @@ const END = `<p class="last"><b>${LAST_LINE}</b></p>`;
 function result(flat, words, now) {
   const { check } = words, { rule } = check.ten_percent;
   const open = check.missing.some((m) => m.what === "built");
-  const official = `${esc(words.source)} In force since ${link(MIETSPIEGEL.in_force_source, longDay(MIETSPIEGEL.in_force))}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`;
+  const official = `${whoTag("table")} ${esc(bareSource(words.source))} In force since ${link(MIETSPIEGEL.in_force_source, longDay(MIETSPIEGEL.in_force))}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`;
   const off = words.named.some((one) => one.off);
   return `${line(`<b>${esc(words.standing)}</b>`, "say")}${rentNews(flat)}${trial(flat)}${band(check)}${words.reasons.map((r) => line(esc(r.says))).join("")}
 ${open ? yearRow(flat, !now?.card) : ""}
@@ -113,8 +118,8 @@ function none(flat, state) {
     const field = (name, label) => (state.missing.includes(name) ? `<label class="size"><span>${label}</span><input data-field="${name === "size" ? "size" : "rent"}" inputmode="decimal"></label>` : "");
     return say + field("size", "Size in m²") + field("cold rent", "Cold rent in €");
   }
-  if (state.kind !== "out") return say;
-  return `${say}${rentNews(flat)}${trial(flat)}${state.check.out_of_scope.map(({ page }) => line(`${esc(sourceOf())}, brochure, page ${page}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`, "src")).slice(0, 1).join("")}${used(flat)}`;
+  if (state.kind !== "out") return askingLine(askingFigure("rent"));
+  return `${say}${rentNews(flat)}${trial(flat)}${state.check.out_of_scope.map(({ page }) => line(`${whoTag("table")} ${esc(sourceOf())}, brochure, page ${page}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`, "src")).slice(0, 1).join("")}${used(flat)}`;
 }
 
 /** The panel, or "" while another one is open. */
@@ -129,8 +134,10 @@ export function rentPanel(state, flat) {
 export function rentCard(flat, asked) {
   const words = rentWords(flat);
   const head = `<span class="lab">Rent check of ${esc(flat.name)}, worked out by this page</span>`;
-  const rents = asked?.rents ? nearSays(asked.rents, districtOf(flat), flat.size).map((s) => line(esc(s))).join("") : "";
+  const rents = asked?.rents ? nearSays(asked.rents, districtOf(flat), flat.size).map((s) => (s.startsWith("Source: ") ? line(`${whoTag("public")} ${esc(bareSource(s))}`, "src") : line(esc(s)))).join("") : "";
+  // What an owner, a site or the visitor said, and the check counts with, stands with its own source.
+  const answers = Object.entries(flat.got ?? {}).filter(([fact]) => isRentFact(fact)).map(([fact, got]) => line(`${RENT_TITLES[fact][0]} <b>${esc(RENT_TITLES[fact][1]?.[got.value] ?? got.value)}</b>${whoSmall(got)}`)).join("");
   const news = flat.rent_news ? line(esc(flat.rent_news)) : "";
-  if (!words) return `${head}${line(`<b>${esc(noResult(flat, rentOf(flat)))}</b>`)}${trial(flat)}${rents}${small(LAST_LINE)}`;
-  return `${head}${line(`<b>${esc(words.standing)}</b>`)}${band(words.check)}${line(esc(words.range))}${news}${trial(flat)}${words.reasons.map((r) => line(esc(r.says))).join("")}${line(`${esc(words.rule)} ${esc(words.above)}`)}${words.named.map((one) => line(esc(one.words))).join("")}${rents}${small(`${words.source} ${LAST_LINE}`)}`;
+  if (!words) return `${head}${line(`<b>${esc(noResult(flat, rentOf(flat)))}</b>`)}${trial(flat)}${answers}${rents}${whoLine({ source: "page" }, "this sentence, from what is known about the flat.")}${small(LAST_LINE)}`;
+  return `${head}${line(`<b>${esc(words.standing)}</b>`)}${band(words.check)}${line(esc(words.range))}${news}${trial(flat)}${words.reasons.map((r) => line(esc(r.says))).join("")}${line(`${esc(words.rule)} ${esc(words.above)}`)}${words.named.map((one) => line(esc(one.words))).join("")}${line(`${whoTag("table")} ${esc(bareSource(words.source))}`, "src")}${answers}${rents}${small(LAST_LINE)}`;
 }

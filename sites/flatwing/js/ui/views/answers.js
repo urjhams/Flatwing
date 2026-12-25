@@ -5,9 +5,10 @@ import { DEMANDS } from "../../decide.js";
 import { sunOf } from "../../sun.js";
 import { nightOf } from "../../walls.js";
 import { whyNotCompared } from "../noise.js";
-import { checkFlat, goesLast, hardSign, listed, openQuestions, ranking, setWeight } from "../store.js";
+import { checkFlat, fieldsOf, goesLast, hardSign, listed, openQuestions, ranking, setWeight } from "../store.js";
 import { esc, eur } from "./html.js";
 import { KEY_FOLD } from "./start.js";
+import { whoSmall } from "./who.js";
 
 /** The relay's free amount is used up for today: one sentence, and the visitor's own key beside it (BH-019). */
 export const USED_UP = "Today's free questions are used up. Everything with a button still works, and you can use your own AI key.";
@@ -90,9 +91,10 @@ const LISTING = { source: "The listing you pasted. Where it names no warm rent: 
 function sourceOf(flat, fact) {
   const own = flat.facts[fact];
   if (own?.source) return own;
-  return { night_db: flat.city?.noise, sun_h: sunOf(flat), monthly_eur: LISTING }[fact] ?? {};
+  const month = !flat.sample && flat.text && fieldsOf(flat).warm !== undefined ? { source: "The listing you pasted", date: "not checked" } : LISTING;
+  return { night_db: flat.city?.noise, sun_h: sunOf(flat), monthly_eur: month }[fact] ?? {};
 }
-const cite = ({ source, date }) => (source ? `<small class="src">${esc(source)}, ${esc(date ?? "date not known")}</small>` : "");
+const cite = ({ source, date }) => (source ? whoSmall({ source, date }) : "");
 const line = (html) => `<p>${html}</p>`;
 
 /** D-018: the city did not calculate this flat's street, so its night figure is not compared. */

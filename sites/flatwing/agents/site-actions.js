@@ -151,21 +151,26 @@ async function comparison() {
   if (state !== seen) [seen, version] = [state, version + 1];
   const needed = new Set(Object.entries(state.wants).flatMap(([key, weight]) => (weight ? DEMANDS[key].parts.map((p) => p.fact) : [])));
   // Each source stands once, by the figure's name. A flat whose source differs carries its own.
-  const sources = {};
+  const sources = {}, given = []; // given: for the card of figures under the assistant's answer (js/ui/assistant.js)
   const rows = await Promise.all(ranking(state).map(async (r) => {
     const flat = flatOf(r.id);
     const figures = {};
     figuresOf(flat, needed, (name, value, from) => {
       if (!from.source) return void (figures[name] = value);
+      given.push({ flat: flat.name, name, value, from });
       sources[name] ??= dated(from);
       figures[name] = sources[name] === dated(from) ? value : `${value} (${dated(from)})`;
     });
     const month = flat.facts.monthly_eur;
-    if (month?.source) sources["monthly cost"] ??= dated(month);
+    if (month?.source) {
+      sources["monthly cost"] ??= dated(month);
+      given.push({ flat: flat.name, name: "monthly cost", value: `${month.value} € a month, all in`, from: month });
+    }
     const warning = hardSign(flat) ? checkFlat(flat).headline : undefined;
     const company = await companyOf(flat, list);
     return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), "monthly cost": month?.value ?? null, ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
   }));
+  page.gave?.(given);
   return {
     ok: true,
     demands: Object.keys(DEMANDS).filter((key) => state.wants[key]).map((key) => DEMANDS[key].label), // those that matter
@@ -269,6 +274,7 @@ function checkListingOf({ flat }) {
     // A source and its date stand in one field, so that the guide repeats both.
     return said({ ...s, source: date === undefined ? source : dated({ source: source.replace(` (${date})`, ""), date }) });
   });
+  page.gave?.(result.signs.filter((s) => s.source).map((s) => ({ flat: target.name, name: s.check, value: s.says, from: { source: target.sample ? s.source.replace("The listing you pasted", "The sample listing, invented") : s.source, date: s.date } })));
   const cite = signs.find((s) => s.check === "floor")?.source;
   const floor = result.floor && { listed: result.floor.listed, register: result.floor.register, source: cite, colour: result.floor.colour };
   return { ok: true, flat, ...result, signs, ask: result.ask.map(said), floor };
@@ -373,6 +379,18 @@ async function landlordFacts({ company }) {
   return { ok: true, says: DESK_SAYS, ...reply, remember: "The desk cannot know whether a flat exists." };
 }
 
+/** The figures of an address, for the card under the assistant's answer. */
+function addressFigures({ address, noise, kitas, school, transport, safety }) {
+  const { quiet, loud, street } = noise?.value ?? {}, name = address.split(",")[0], area = safety?.area;
+  const rows = [
+    ["night_noise", loud != null && `${quiet != null ? `${quiet} to ` : ""}${loud} dB${street?.calculated === false ? ", only traffic from further away" : ""}`, noise],
+    ["Kitas in 500 m", kitas?.value != null && String(kitas.value), kitas], ["school", school?.value && `${school.value.name}, ${school.value.metres} m`, school],
+    ["commute", transport?.value != null && `${transport.value.minutes ?? transport.value} min to Alexanderplatz`, transport],
+    ...[["street robbery", "street_robbery"], ["break-ins", "break_ins"], ["bike theft", "bike_theft"]].map(([label, key]) => [label, area?.value?.[key] != null && `${area.value[key]} per 100,000 residents`, area]),
+  ];
+  return rows.filter(([, value]) => value).map(([label, value, { source, date }]) => ({ flat: name, name: label, value, from: { source, date } }));
+}
+
 const text = (description) => ({ type: "string", description });
 const FLAT = { type: "string" }; // its id is in get_comparison, which says so
 const FACT = { type: "string", enum: FACTS };
@@ -411,6 +429,11 @@ export function registerActions(actions) {
     actions.register({ name, effect, description, inputSchema, execute });
   }
   // Shorter than for other sites (bridge/bridge-actions.js): it goes with every model call.
-  actions.register({ ...ADDRESS_FACTS, description: "Figures for one address: noise, Kitas, school, way to the centre, police.", inputSchema: input({ address: text("Street, house number, postcode.") }) });
+  const execute = async (args) => {
+    const out = await ADDRESS_FACTS.execute(args);
+    if (out.ok) page?.gave?.(addressFigures(out));
+    return out;
+  };
+  actions.register({ ...ADDRESS_FACTS, execute, description: "Figures for one address: noise, Kitas, school, way to the centre, police.", inputSchema: input({ address: text("Street, house number, postcode.") }) });
   registerRentActions(actions);
 }

@@ -3,6 +3,8 @@
 import { lineOf } from "../../directory.js";
 import { esc } from "./html.js";
 import { aboutSite } from "./ladder.js";
+import { ASKING_GUIDE, askingLine } from "../asking.js";
+import { whoLine } from "./who.js";
 
 export const GUIDE = "Ankommen registration guide";
 /** Who says it, wherever an answer of the guide stands. */
@@ -27,7 +29,7 @@ function answer(reply) {
     : `<p><b>Deadline:</b> ${esc(reply.deadline.text)}</p><p><b>Documents to bring</b></p><ul>${reply.documents.map(({ en, de }) => `<li>${esc(de ? `${en} (${de})` : en)}</li>`).join("")}</ul>`;
   // Only a web address becomes a link: the reply is another site's data.
   const links = sources.map(({ title, url }) => `<li>${/^https?:\/\//i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : esc(title)}</li>`).join("");
-  return `<p class="src">Answer from the ${GUIDE}, a site by another team.</p>${body}<p><b>Sources</b></p><ul>${links}</ul>${typeof reply.checked === "string" ? `<p class="src">The guide says it checked these sources on ${esc(reply.checked)}.</p>` : ""}`;
+  return `${whoLine({ source: "guide" }, `the ${GUIDE}, a site by another team.`)}${body}<p><b>Sources</b></p><ul>${links}</ul>${typeof reply.checked === "string" ? `<p class="src">The guide says it checked these sources on ${esc(reply.checked)}.</p>` : ""}`;
 }
 
 /** The consent card, the wait and the answer, under the note. */
@@ -37,7 +39,7 @@ export function registerPanel({ after }) {
   const sent = `<p class="sent out">${guideChoice(after)}</p>`;
   const about = aboutSite(lineOf((line) => line.kind === "guide"));
   const now = said ? `<p class="say" role="status">${esc(said)}</p>`
-    : sending ? `<p role="status">Asking the ${GUIDE}...</p>`
+    : sending ? askingLine(ASKING_GUIDE)
     : reply ? `${sent}${answer(reply)}`
     : `<p><b>Ask the ${GUIDE}?</b></p>${sent}${about ? `<p class="src">${esc(about)}</p>` : ""}<p class="src">Only these three choices are sent. Nothing is sent before you agree.</p>
 <button class="big" data-action="register-send">Send it</button><button class="big q" data-action="register-decline">Do not send</button>`;
