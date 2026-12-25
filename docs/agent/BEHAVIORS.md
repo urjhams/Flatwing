@@ -447,3 +447,33 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: completion bar
+
+## BH-051 Rent check, the official range
+
+- Given: the cold rent, the size, the location class, the year of building and the part of the city
+- When: the rent is held against the Berliner Mietspiegel 2026
+- Then: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict
+- Observable: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Rent check"
+
+## BH-052 Rent check, something is not known
+
+- Given: an answer is missing, or the table is not for this flat
+- When: the rent is checked
+- Then: the widest range over all rows that could apply and what would narrow it, or a plain reason and no range; nothing is guessed
+- Observable: the widest range over all rows that could apply and what would narrow it, or a plain reason and no range; nothing is guessed
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Rent check"
+
+## BH-053 Rent check, asking rents nearby
+
+- Given: the visitor agreed to ask GUTHMANN
+- When: the asking rents of the district are read
+- Then: only the district's id leaves, the figures carry their source and date, and when nothing comes there is a plain reason
+- Observable: only the district's id leaves, the figures carry their source and date, and when nothing comes there is a plain reason
+- Hero: no
+- Status: planned
+- Source: docs/agent/CONTRACTS.md, "Rent check"
