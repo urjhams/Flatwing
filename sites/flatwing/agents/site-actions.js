@@ -195,7 +195,7 @@ async function ask(fact, id) {
   const written = (ids) => {
     const messages = flats.filter((flat) => ids.includes(flat.id) && !addressOnly(flat)).map((flat) => ({ flat: flat.id, name: flat.name, ...messageFor(flat, fact) }));
     if (agreed) page.wrote?.(messages); // without a card the page opens its own panel, which shows them
-    return { ...(messages.length && { message_ready: `A German message is ready for ${messages.map((m) => m.name).join(", ")}. The visitor sends it.` }), messages };
+    return { ...(messages.length && { message_ready: `A German message is ready for ${messages.map((m) => m.name).join(", ")}, to copy and send.` }), messages };
   };
   if (agreed) {
     const { answers, messages, companies, notes, reached } = await page.send(fact, id, agreed);

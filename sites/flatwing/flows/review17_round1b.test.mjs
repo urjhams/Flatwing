@@ -178,7 +178,7 @@ test("ask_all names who was asked and for whom a message is ready, with its text
   const { out, wrote } = await asked(t, "ask_all", { fact: "pets" });
   assert.deepEqual(out.asked, [{ company: "Lindenhof Homes", flats: ["Kreuzberg", "Karlshorst"], question: "Flats WS-101, WS-102: Are pets allowed?" }]);
   assert.deepEqual(out.answers.map((a) => a.name), ["Kreuzberg"]);
-  assert.equal(out.message_ready, "A German message is ready for Karlshorst, Marzahn. The visitor sends it.");
+  assert.equal(out.message_ready, "A German message is ready for Karlshorst, Marzahn, to copy and send.");
   assert.deepEqual(out.messages.map((m) => [m.flat, m.name, m.german.match(/WS-\d+/)[0]]), [["karlshorst", "Karlshorst", "WS-102"], ["marzahn", "Marzahn", "WS-103"]]);
   assert.equal(out.messages[1].german, GERMAN);
   assert.deepEqual(wrote, out.messages, "the page gets the same messages for the answer panel");
@@ -188,7 +188,7 @@ test("ask_owner for a flat without a company says that nobody was asked and give
   const { out, wrote, opened } = await asked(t, "ask_owner", { flat: "marzahn", fact: "pets" });
   assert.match(out.sent, /^Nothing was sent/);
   assert.deepEqual(out.asked, []);
-  assert.equal(out.message_ready, "A German message is ready for Marzahn. The visitor sends it.");
+  assert.equal(out.message_ready, "A German message is ready for Marzahn, to copy and send.");
   assert.deepEqual(out.messages.map((m) => m.german), [GERMAN]);
   assert.equal(opened.running.get().card.fact, "pets", "the page opened its panel, with the message and its copy button");
   assert.deepEqual(wrote, [], "so the answer panel right above does not show it a second time");
