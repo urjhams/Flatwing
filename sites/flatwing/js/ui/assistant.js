@@ -121,6 +121,33 @@ export class Answers {
     return this.asked.find((one) => one.open && one.at === at);
   }
 
+  /**
+   * An answer of the page's own code, complete at once. `notice` is no answer but why there is none: it stands once, and
+   * is gone when it is closed.
+   */
+  tell(question, html, { at = this.at(), notice = false } = {}) {
+    this.close(at);
+    const host = document.createElement("div");
+    host.className = "ai-one";
+    host.innerHTML = html;
+    this.asked.push({ at, question, host, open: true, done: true, own: true, notice, messages: [] });
+    if (this.old) this.old.open = false;
+    this.panel?.classList?.add?.("new");
+    this.paint();
+  }
+
+  /** What was pressed stands in an answer the page wrote itself, not in one of the assistant's. */
+  owns(target) {
+    return this.asked.some((one) => one.own && one.host.contains?.(target));
+  }
+
+  /** Take the notice away. True when there was one. */
+  dropNotice() {
+    const one = this.asked.find((other) => other.notice);
+    this.drop(one ?? null);
+    return Boolean(one);
+  }
+
   /** A new question on the screen that is shown. The answer before it folds. */
   begin(question) {
     const at = this.at();
@@ -150,6 +177,7 @@ export class Answers {
     if (!one) return;
     one.open = false;
     sayNo(one.host);
+    if (one.notice) this.asked = this.asked.filter((other) => other !== one);
   }
 
   /** The visitor pressed X, or opened something else in this place. */
@@ -247,7 +275,7 @@ export class Answers {
         this.running.started = true;
         continue;
       }
-      const one = this.running ?? this.asked.at(-1);
+      const one = this.running ?? this.asked.findLast((other) => !other.own);
       if (!one || one.dropped) continue;
       if (!one.host.children.length) one.host.textContent = "";
       one.host.append(node);
@@ -280,8 +308,8 @@ export class Answers {
     if (now) {
       this.question.textContent = now.question;
       if (this.answer.firstElementChild !== now.host) this.answer.replaceChildren?.(now.host);
-      this.source.textContent = now.free ? "Answer from a free AI model. It can be wrong." : "Answer from the AI model of your own key. It can be wrong.";
-      this.source.hidden = !now.done || Boolean(now.failed);
+      this.source.textContent = now.own ? "Answered by this page itself, without AI." : now.free ? "Answer from a free AI model. It can be wrong." : "Answer from the AI model of your own key. It can be wrong.";
+      this.source.hidden = !now.done || Boolean(now.failed || now.notice);
       const older = this.asked.filter((one) => one.at === now.at && one.done && one !== now).reverse();
       this.old.hidden = !older.length;
       this.oldTitle.textContent = `Earlier questions (${older.length})`;
@@ -297,6 +325,13 @@ export class Answers {
     }
     this.changed();
   }
+}
+
+const KEEP = 6;
+/** The last messages of a conversation, from a question of the visitor on: what the kit sends again with the next one. */
+export function recent(history) {
+  const last = history.slice(-KEEP);
+  return last.slice(Math.max(0, last.findIndex((message) => message.role === "user")));
 }
 
 /** Mounts the browser runtime, confirms each irreversible action in the visitor's words and hands questions over. */
@@ -354,7 +389,7 @@ export class AssistantMount {
   /** The page puts its answer panel here (Answers): it is told of each runtime that starts. */
   static answers = null;
 
-  /** The page puts its own function here: it gets the free relay's sentence when the relay refuses a model call. */
+  /** The page puts its own function here: it gets the free relay's sentence and status when the relay refuses a model call. */
   static onRefused = null;
 
   /**
@@ -366,7 +401,7 @@ export class AssistantMount {
       const { kind, phase, httpStatus, responseText, error } = detail;
       if (!engine.publisherFundedLLM || kind !== "model_call" || phase !== "end" || !httpStatus) return;
       if (httpStatus !== 429 && responseText !== undefined) return;
-      AssistantMount.onRefused?.(error);
+      AssistantMount.onRefused?.(error, httpStatus);
       AssistantMount.dropBubble(error);
     });
   }
@@ -470,8 +505,10 @@ export class AssistantMount {
    * :return: False when the assistant could not load.
    */
   static async ask(question, wanted = () => true) {
-    if (!(await AssistantMount.load())) return false;
+    const engine = await AssistantMount.load();
+    if (!engine) return false;
     if (!wanted()) return true; // "Start over" while the runtime was loading: the question stays here
+    if (engine.history) engine.history = recent(engine.history); // the kit would send up to 24 again, with each call
     document.querySelector("#ns-input").value = question;
     document.querySelector("#ns-send").click();
     return true;

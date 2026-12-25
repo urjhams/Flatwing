@@ -458,7 +458,8 @@ test("a refusal of the free relay stands at the box only: its question leaves no
   await page.press("open", "marzahn");
   await page.ask(FIRST);
   const sentence = "The free assistant is used up for today.";
-  page.engine.trace.dispatchEvent(new CustomEvent("event", { detail: { kind: "model_call", phase: "end", httpStatus: 429, error: sentence } }));
+  // changed by the plan of 2026-12-25, free model budget: 429 (used up) stands in the answer panel now (flows/budget.test.mjs); any other refusal still stands at the box
+  page.engine.trace.dispatchEvent(new CustomEvent("event", { detail: { kind: "model_call", phase: "end", httpStatus: 502, error: sentence } }));
   await page.kit.answer("⚠️ " + sentence);
   assert.equal(page.title(), null);
   assert.match(page.get("free-ask").innerHTML, /used up for today/);

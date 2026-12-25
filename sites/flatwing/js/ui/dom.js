@@ -13,6 +13,7 @@ import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD
 import { addView } from "./views/add.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
+import { answerTo, askedOf, usedUpView } from "./views/answers.js";
 import { fitView } from "./views/fit.js";
 import { flatView, NO_3D, tabs } from "./views/flat.js";
 import { day, esc } from "./views/html.js";
@@ -331,6 +332,24 @@ let offered = null, agreed = false;
 let refused = null, lastAsked = "";
 // A pasted listing shows on one line in the box and is read with its lines.
 const typedOrPasted = (shown) => (pasted !== null && oneLine(pasted) === shown ? pasted : shown);
+// The day on which the relay said that its free amount is used up. Its day ends at 00:00 UTC, and until then no question
+// is sent to it. Kept for this tab, so that a reload does not ask again. With the visitor's own key nothing of it applies.
+const SPENT = "flatwing-free-used-up";
+let spent = null;
+try {
+  spent = sessionStorage.getItem(SPENT);
+} catch {
+  // a browser that keeps nothing: known until the page is closed
+}
+const usedUp = () => !AssistantMount.keyed && spent === today();
+function noteUsedUp() {
+  spent = today();
+  try {
+    sessionStorage.setItem(SPENT, spent);
+  } catch {
+    // as above
+  }
+}
 /** The send control says what a press does now. */
 function paintGo() {
   const go = $("go");
@@ -389,7 +408,7 @@ function offerStreets({ missed }) {
 }
 /** What is in the box now: the line and the label stand for it, or go. */
 function consider(text) {
-  if (!AssistantMount.keyed && routeOf(state, typedOrPasted(text), streetList()) === "assistant") return offer(text);
+  if (!AssistantMount.keyed && !usedUp() && routeOf(state, typedOrPasted(text), streetList()) === "assistant") return offer(text);
   offered = null; // a refusal stays until the next question for the assistant
   paintFree();
 }
@@ -399,8 +418,13 @@ function offer(question) {
   refused = null;
   paintFree();
 }
-AssistantMount.onRefused = (sentence) => {
+AssistantMount.onRefused = (sentence, status) => {
+  const { question = lastAsked, at } = answers.running ?? {};
   answers.drop(); // the refusal stands at the box, once
+  if (status === 429) { // used up for today: that stands where the answer would
+    noteUsedUp();
+    return answers.tell(question, usedUpView, { at, notice: true });
+  }
   refused = sentence;
   paintFree();
   reveal(".answers + *", { block: "start" }); // the press brought the answer into view: back to what stands under it
@@ -1133,24 +1157,48 @@ async function saveKey(from) {
   if ($(`${from}-model`)) $(`${from}-model`).value = "";
   say(await AssistantMount.useKey(key, model));
   if (!AssistantMount.keyed) return;
-  const was = refused;
+  const was = answers.dropNotice() || refused !== null;
   offer(null);
-  if (was === null) return;
+  if (!was) return;
   if (!$("q").value) fill($("q"), lastAsked); // one more press sends it with the key
 }
 
-/** The question's panel opens at once, on this screen; a question typed on the start opens All flats (D-013). */
+/** The answer's panel opens on this screen; a question typed on the start opens All flats (D-013). */
+function makeRoom() {
+  $("q").value = "";
+  offer(null);
+  if (state.at === null) update(open(state, "list"));
+  if (state.panel) update(openPanel(state, null)); // one panel at a time
+  if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
+}
+
+/** A question the page's own code answers (views/answers.js), without a model. */
+function answerHere(question) {
+  const asked = askedOf(state, question);
+  makeRoom();
+  const { state: next, html, open: check } = answerTo(state, asked);
+  if (check) {
+    answers.shut();
+    update(openFit(open(state, check)));
+    return reveal(".pan", { block: "nearest" });
+  }
+  update(next); // a wish is set as its button sets it, with Undo
+  answers.tell(question, html);
+  answers.panel?.scrollIntoView?.({ block: "start" });
+}
+
+/** The question's panel opens at once. */
 async function askAssistant(question) {
   if (answers.busy()) {
     consider($("q").value);
     return say("The answer to your last question is still on its way.");
   }
   lastAsked = question;
-  $("q").value = "";
-  offer(null);
-  if (state.at === null) update(open(state, "list"));
-  if (state.panel) update(openPanel(state, null)); // one panel at a time
-  if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
+  makeRoom();
+  if (usedUp()) {
+    answers.tell(question, usedUpView, { notice: true });
+    return answers.panel?.scrollIntoView?.({ block: "start" });
+  }
   const one = answers.begin(question);
   answers.panel?.scrollIntoView?.({ block: "start" }); // its title first, however long it is
   answers.sending = true;
@@ -1164,7 +1212,8 @@ async function askAssistant(question) {
 }
 
 // The assistant's model builds its own forms and fields: what happens in them is never the visitor using the page.
-const fromAssistant = (event) => Boolean(event.target?.closest?.("#agent-app") || event.target?.closest?.("#ai-said"));
+// What the page wrote there itself is its own.
+const fromAssistant = (event) => !answers.owns(event.target) && Boolean(event.target?.closest?.("#agent-app") || event.target?.closest?.("#ai-said"));
 const AI = ["agent-app", "ai-said"]; // the kit's own place, and the part of the panel that holds what it wrote
 
 // "toggle" does not bubble, so it is caught on its way down.
@@ -1189,13 +1238,14 @@ async function submitted(event) {
     const route = routeOf(state, typedOrPasted(box.value), streetList());
     if (route === "assistant") {
       // Words the page has not shown the line for are not sent without a key: the line comes first.
-      if (!AssistantMount.keyed) {
+      if (!AssistantMount.keyed && !usedUp()) {
         if (shown !== text) return offer(text);
         agreed = true;
       }
       return askAssistant(text);
     }
     if (route !== "page") return add(text);
+    if (!meant(text.trim())) return answerHere(text.trim());
     const open = openFlat();
     const fact = open && addressOnly(open) && meant(text.trim())?.[0];
     return fact ? askThisFlat(fact) : askFromBox(text.trim());

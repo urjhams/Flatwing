@@ -291,28 +291,28 @@ async function noteReply({ flat, fact, reply }) {
 }
 
 const text = (description) => ({ type: "string", description });
-const FLAT = text("From get_comparison.");
+const FLAT = { type: "string" }; // its id is in get_comparison, which says so
 const FACT = { type: "string", enum: FACTS };
 const input = (properties = {}) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 
 const ACTIONS = [
-  ["get_comparison", "read", "Read the demands, the ranking with why each flat stands there, the open questions and the sources. Changes nothing.", input(), comparison],
+  ["get_comparison", "read", "Read the ranking with each flat's id and reasons, the open questions and the sources.", input(), comparison],
   ["show_on_map", "read", "Show one property of one flat on the page.",
     input({ flat: FLAT, property: { type: "string", enum: Object.keys(PANELS) } }), showOnMap],
-  ["add_listing", "write", "Add a flat from a Berlin address or a pasted listing. Opens no listing site.",
-    input({ text: text("The address or the whole listing.") }), addListing],
-  ["set_demand", "write", "Set a demand: it matters (1) or not (0). Returns the new ranking.",
+  ["add_listing", "write", "Add a flat from a Berlin address or a pasted listing.",
+    input({ text: { type: "string" } }), addListing],
+  ["set_demand", "write", "Set a demand: it matters (1) or not (0).",
     input({ demand: { type: "string", enum: Object.keys(DEMANDS) }, weight: { type: "integer", minimum: 0, maximum: 1 } }), setDemand],
-  ["ask_owner", "irreversible", "Ask about one fact of one flat. Returns what is known, or a German message to send. A company is asked only after the visitor agrees.",
+  ["ask_owner", "irreversible", "Ask about one fact of one flat. Returns what is known, or a German message to send.",
     input({ flat: FLAT, fact: FACT }), askOwner],
-  ["check_listing", "read", "Check a flat's listing against house and city: warning signs, what was compared, sources.",
+  ["check_listing", "read", "Check a flat's listing against house and city: signs, sources.",
     input({ flat: FLAT }), checkListingOf],
-  ["write_message", "read", "German message to a flat's owner, with its English meaning. Sends nothing.",
+  ["write_message", "read", "Write a German message to a flat's owner. Sends nothing.",
     input({ flat: FLAT, question: text(`${WRITTEN.join(", ")}, or own words in German.`) }), writeMessage],
   ["ask_all", "irreversible", "Like ask_owner, for all flats.",
     input({ fact: FACT }), askEvery],
-  ["note_reply", "irreversible", "Take in an owner's reply. The visitor confirms it first. Only a clear answer changes the ranking.",
-    input({ flat: FLAT, fact: text(`What was asked: ${FACTS.join(", ")}.`), reply: text("The reply, word for word.") }), noteReply],
+  ["note_reply", "irreversible", "Take in an owner's reply. Only a clear answer changes the ranking.",
+    input({ flat: FLAT, fact: text("What was asked, as in ask_owner."), reply: text("Word for word.") }), noteReply],
 ];
 
 export function registerActions(actions) {

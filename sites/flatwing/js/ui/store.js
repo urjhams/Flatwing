@@ -13,6 +13,7 @@ import { districtsOf } from "./suggest.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
+import { askedOf } from "./views/answers.js";
 import { day } from "./views/html.js";
 
 // For dom.js, which takes nothing from js/world directly.
@@ -456,7 +457,7 @@ export function routeOf(state, text, streets) {
   const read = addText(state, text, { attach: state.at, streets });
   // Without the index nobody can tell yet which street a misspelled address means: the page looks, and fetches it.
   if (read.notice !== NOTHING || (read.missed && (!streets || didYouMean(read, streets).meant))) return "look";
-  if (!line.includes("\n") && meant(line)) return "page";
+  if (!line.includes("\n") && (meant(line) || askedOf(state, line))) return "page";
   return /\s/.test(line) ? "assistant" : "word";
 }
 

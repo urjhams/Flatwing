@@ -43,8 +43,8 @@ const network = () => json("flatwing.network.json");
 const resolved = (text) => text.replace(/\{(\w+)\}/g, (all, key) => network().commondefs.replacement_strings[key] ?? all);
 const guide = () => resolved(network().tools.find((a) => a.name === "flatwing_guide").instructions);
 
-/** The first call was 9,798 characters with the kit's forms and is 7,227 without them (2026-12-25), plus 300. */
-const FIRST_CALL = 7527;
+/** The first call was 7,478 characters and is 6,483 since the rules said twice went (2026-12-25, free model budget), plus 300. */
+const FIRST_CALL = 6783;
 
 test("the guide's instructions stay under 5,000 characters", () => {
   assert.ok(guide().length < 5000, `${guide().length} characters`);

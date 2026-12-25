@@ -203,3 +203,6 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
    place for a first visit and a return, and the start scrolls down to them */
 .tries{position:relative}
 .tries .yours{position:absolute;top:100%;left:0;right:0;padding:calc(env(safe-area-inset-bottom,0px) + 22px) 0}
+/* free model budget */
+/* an answer the page gives itself: the figure in words, its source small under it. The notice that the free questions are used up stands there too, with the key field of .free */
+.ai-one>p,.ai-one .spent p{font-size:17px}.ai-one .src{display:block;margin-top:2px}.ai-one .spent{margin-top:0}.ai-one .spent summary{color:var(--link);font-weight:500}

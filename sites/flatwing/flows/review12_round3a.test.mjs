@@ -18,7 +18,8 @@ const SITE = new URL("../", import.meta.url).href;
 const INDEX = read("index.html");
 const KEY = "otk_sample-not-a-real-key";
 const SENTENCE = "The free assistant is used up for today. The rest of the page works without it. It is back tomorrow, or you can use your own AI key.";
-const QUESTION = "Which of my flats comes first, and why?";
+// changed by the plan of 2026-12-25, free model budget: "Which of my flats comes first, and why?" is answered by the page itself now
+const QUESTION = "Would any of my flats suit a musician?";
 const ASK = "Ask the free assistant";
 const CHECK_MESSAGE = "This is an automated check of this site. Please use one of your tools to help me.";
 
@@ -184,7 +185,8 @@ async function visit(t, { stored = false, refusal = null, relay = null } = {}) {
 }
 
 
-const USED_UP = { status: 429, sentence: SENTENCE };
+// changed by the plan of 2026-12-25, free model budget: 429 (used up) stands in the answer panel now (flows/budget.test.mjs); any other refusal still stands at the box
+const USED_UP = { status: 502, sentence: SENTENCE };
 const refused = async (t) => {
   const page = await visit(t, { refusal: USED_UP });
   await page.type(QUESTION);
@@ -301,8 +303,8 @@ test("at a refusal the sheet's page comes back to what stands under the chat", L
   assert.deepEqual(calls, ["start"]);
 });
 
-const LINES = "Which of my flats\ncomes first, and why?";
-const SHOWN = "Which of my flats comes first, and why?";
+const LINES = "Would any of my flats\nsuit a musician?"; // changed as QUESTION above
+const SHOWN = "Would any of my flats suit a musician?";
 
 // BH-001
 test("a pasted or script-filled question with a line break goes at the first press, as it is shown", LIMIT, async (t) => {
