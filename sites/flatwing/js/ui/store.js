@@ -259,7 +259,10 @@ const asks = (line) => line.includes("?") || ASKS.test(line) || COMMANDS.test(li
 // address: the page's own checks read it, so that its warning shows. A question about such a demand is not.
 const AMOUNT_SAID = /\d\s?(?:€|EUR(?![\p{L}])|Euro(?![\p{L}]))|(?:€|EUR)\s?\d/iu;
 const DEMANDED = ["money_before_viewing", "id_before_viewing"];
-const stated = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line);
+// The visitor's own voice ("We can pay ...") is no owner's words, unless the demand is addressed to the reader.
+const OWN_VOICE = oneOf("i|i['’]m|we|we['’]re|ich|wir");
+const TO_READER = /(?<!\p{L})(?:[Pp]lease|[Bb]itte|[Yy]ou|[Yy]our|Sie|Ihr\p{L}*)(?!\p{L})|(?:^|[.!]\s+)(?:[Ss]end|[Tt]ransfer|[Pp]ay|[Ww]ire)(?!\p{L})/u;
+const stated = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line) && (!OWN_VOICE.test(line) || TO_READER.test(line));
 const demand = (line) => stated(line) && checkListing({ text: line }).signs.some((s) => DEMANDED.includes(s.check));
 // With a flat open such a line is what its owner wrote, also where the words leave it open and the page asks about it.
 const told = (line) => {
