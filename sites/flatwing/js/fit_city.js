@@ -43,12 +43,12 @@ function rentLine(text, euros) {
  * BH-036 for an added address, where no source gives the rents asked nearby: low is a rent nearer to the bottom of the
  * official range than to its middle. The soft sign says whether it is still inside the range.
  */
-function officialSign(text, flat, perMetre, { low, middle, date }) {
+function officialSign(text, flat, perMetre, { low, middle, source, date }) {
   if (perMetre >= (low + middle) / 2) return null;
   const quote = rentLine(text, flat.rent);
   if (!quote) return UNSTATED;
   const says = `The rent is low. It is ${perMetre < low ? "under" : "still inside"} the official range. See the flat first.`;
-  return citySign("rent_official", "soft", quote, says, "Berliner Mietspiegel 2026", date);
+  return citySign("rent_official", "soft", quote, says, source, date);
 }
 
 /** BH-036: an honest cheap flat gets a soft sign, and hears when it is still inside the rent index. */

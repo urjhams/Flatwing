@@ -50,7 +50,7 @@ export function officialRent(flat) {
   const { kind, check } = flat.sample ? {} : rentOf(flat);
   if (kind !== "ok" || !check.input.wohnlage) return undefined; // without the location class it is no figure for this address
   const { low, middle, high } = check.range;
-  return { official: { low: low.eur_m2, middle: middle.from.eur_m2, high: high.eur_m2, date: low.date } };
+  return { official: { low: low.eur_m2, middle: middle.from.eur_m2, high: high.eur_m2, source: low.source, date: low.date } };
 }
 
 // ---- the words ----
