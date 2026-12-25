@@ -10,7 +10,6 @@ import { directory } from "../js/directory.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { partners } from "../js/ui/partners.js";
 import { addText, checkFlat, createState, openAsk, openFit, siteSaid } from "../js/ui/store.js";
-import { createTour } from "../js/ui/tour.js";
 import { answerTo } from "../js/ui/views/answers.js";
 import { cityPanel } from "../js/ui/views/city.js";
 import { fitView } from "../js/ui/views/fit.js";
@@ -295,4 +294,14 @@ test("why quiet nights are not compared: still asked, no answer and no figure ea
   const panel = (changes) => words(cityPanel(state(changes).flats[0], "night"));
   assert.match(panel({ asking: true }), /Asking the city of Berlin for the night noise/);
   assert.match(panel(cases["the city of Berlin did not answer"]), /The city of Berlin did not answer\./);
+});
+
+// BH-024
+test("the houses of the flat map fade out before its four edges, and its own house and its walls never do", () => {
+  const css = CSS.replace(/\s+/g, ""), mask = /#skyfiguresvg\{([^}]*mask-image[^}]*)\}/.exec(css)?.[1] ?? "";
+  const fades = [...mask.matchAll(/linear-gradient\((?:90deg,)?transparent,#000(\d+)%,#000(\d+)%,transparent\)/g)].map(([, from, to]) => [+from, 100 - to]);
+  assert.equal(fades.length, 2, "across and down");
+  assert.match(mask, /mask-composite:intersect/, "both at once, so that a corner fades too");
+  // The open house reaches at most 1 / 1.8 of the way from the middle to the edge (mapOf), which is 22 % from it.
+  for (const [from, to] of fades) assert.ok(from === to && from >= 5 && from <= 20, String([from, to]));
 });

@@ -258,6 +258,8 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 /* scene until the 3D is ready */
 /* the flat map in the colours of the night, and its caption in a room of one height: the map keeps its size when the houses arrive */
 #sky.night{background:linear-gradient(#050a1f,#24376f);--ink:#fff;--ink2:#bcc6e2}#sky.night .near{fill:#40528f}#sky .noise{stroke:#fff;stroke-width:.7}#sky.night .ring{stroke:#6d80bd}#sky figure figcaption{flex:none;min-height:88px;text-wrap:balance}
+/* the houses go on past the map: they fade out before its edges instead of being cut there */
+#sky figure svg{mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent),linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-composite:intersect}
 .land #sky figcaption{visibility:hidden}
 /* the 3D comes over the map. The rule for reduced motion above takes this away too */
 #c{animation:come .35s ease-out}@keyframes come{from{opacity:0}}
