@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerActions } from "../agents/site-actions.js";
 import { approve, connect } from "../agents/page_link.js";
-import { createState } from "../js/ui/store.js";
+import { addText, createState, found, routeOf } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 5_000 };
 const DAY = "2026-12-22";
@@ -41,4 +41,26 @@ test("a refusal of set_demand and ask_owner gives the accepted value beside each
     assert.deepEqual(values(reason), actions.get(name === "set_demand" ? name : "ask_owner").inputSchema.properties[key].enum, name);
   }
   assert.match((await run("set_demand", { demand: "x", weight: 1 })).reason, /Quiet nights \(quiet\)/);
+});
+
+// ---- 3. two houses joined by "and" ----
+// BH-003
+test('two house numbers joined by "and" or "und" are read as a range: the first is looked up, and the page says so', LIMIT, () => {
+  for (const [line, street, typed] of [["Turmstraße 21 and 23", "Turmstraße 21", "21 and 23"], ["Turmstraße 21 und 23", "Turmstraße 21", "21 und 23"],
+    ["Oranienstraße 25 and 27, 10999 Berlin", "Oranienstraße 25", "25 and 27"], ["Karl-Marx-Allee 90 und 92", "Karl-Marx-Allee 90", "90 und 92"]]) {
+    assert.equal(routeOf(createState(), line), "look", line);
+    const state = addText(createState(), line);
+    assert.equal(state.history.length, 1, line);
+    const flat = state.flats.at(-1);
+    assert.deepEqual([flat.name, flat.query.split(",")[0]], [street, street], line);
+    const there = found(state, flat.id, [{ id: "a1", label: `${street}, 10999 Berlin`, district: "Mitte", at: [13.4, 52.5] }]);
+    assert.match(there.notice, new RegExp(`You typed ${typed}, so I took ${typed.split(" ")[0]}\\.`), line);
+  }
+});
+
+test('a sentence with "and", and numbers that are no neighbours, are no range', LIMIT, () => {
+  for (const line of ["Compare Turmstraße 21 and 23", "Is Turmstraße 21 and 23 quiet", "I like Turmstraße 21 and 23", "Room 2 and 3",
+    "Turmstraße 21 and a balcony", "Turmstraße 23 and 21", "Budget Turmstraße 5 und 7"]) {
+    assert.equal(addText(createState(), line).history.length, 0, line);
+  }
 });

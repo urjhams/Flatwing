@@ -265,6 +265,18 @@ function isSentence(typed, { addressed, listed }, streets) {
   return ASKS.test(line) || SPEAKS.test(line) || (!listed && (TALKS.test(line) || spokenBefore(line, streets)));
 }
 
+// Two house numbers joined by a word, at the end of the address: "Turmstraße 21 and 23". It is a range, read before the
+// sentence test, so that "and" does not make a sentence of it. The first number counts.
+const TWO_HOUSES = /^([^\n\d,]*?\p{L}\.?\s*)(\d{1,4}(?:\s?[a-z](?!\p{L}))?)(\s+(?:and|und)\s+(\d{1,4}(?:\s?[a-z](?!\p{L}))?))(?=\s*(?:,|\.?$)|\s+1\d{4}(?!\d))/iu;
+function twoHouses(typed, streets) {
+  const found = TWO_HOUSES.exec(typed);
+  if (!found) return undefined;
+  const [all, name, first, more, second] = found;
+  const apart = parseInt(second) - parseInt(first);
+  if (apart < 0 || apart > 100 || !(STREET_WORD.test(name.trim()) || held(streets, name.trim()))) return undefined;
+  return { line: name + first + typed.slice(all.length), range: { typed: first + more, first } };
+}
+
 // The form that adds a flat (D-016, views/add.js). state.adding: the field that was last sent, "street" or "text".
 const shut = (state) => (state.adding ? { adding: null } : {});
 export const openAdd = (state) => show(state, { adding: "street" });
@@ -279,12 +291,14 @@ export const closeAdd = (state) => show(state.adding ? dropWaiting(state) : stat
 export function addText(state, text, { attach, join, streets } = {}) {
   const long = text.length > LIMIT;
   const kept = long ? cut(text) : text;
-  const typed = kept.trim();
+  const two = twoHouses(kept.trim(), streets);
+  const typed = two?.line ?? kept.trim();
   const bareLink = /^(www\.|[\w-]+(\.[\w-]+)+\/)\S*$/i.test(typed);
   // A short typed line may come in another order or with more in it than the reader of listings takes.
   const form = !bareLink && typed.length <= 120 && !typed.includes("\n") && !ASKS.test(typed) ? typedForm(typed) : { line: typed };
   const district = form.district;
-  const tidied = form.line !== typed && readInput(form.line).place.address ? form : { line: typed };
+  const read = form.line !== typed && readInput(form.line).place.address ? form : { line: typed };
+  const tidied = two ? { ...read, range: two.range } : read;
   const { kind, place, flat: says } = readInput(bareLink ? `https://${typed}` : tidied.line);
 
   const demanded = kind === "text" && !bareLink && !place.address && !place.coords && demand(typed);
