@@ -67,6 +67,17 @@ test("after the city is read again the listing's year is still not checked, neve
   assert.match(rentReread(rented("", OLD), rented("", MORE)), /^The year built changed from 1951 to 1960 to /, "without a year in the listing the block's years are named as before");
 });
 
+// BH-058
+test("the sentence about the listing's year has its source line under it, on the panel and on the assistant's card", LIMIT, () => {
+  const listing = "(not checked). An owner: the listing you pasted, not checked", city = "The city of Berlin: Gebäudealter der Wohngebäude, as of 2015";
+  const both = (flat) => [rentPanel({ panel: "rent" }, flat), rentCard(flat)].map((html) => words(html).replaceAll("&nbsp;", " "));
+  for (const said of both(rented("Baujahr: 1955", OLD))) assert.ok(said.includes(`the listing says 1955 ${listing}`) && !said.includes(city), said);
+  for (const said of both(rented(LISTED, OLD))) assert.ok(said.includes(`So the range is for both. An owner: the listing you pasted, not checked ${city}`), said);
+  for (const said of both(rented("", OLD))) assert.ok(!said.includes("the listing says"), said);
+  const none = rented("Baujahr: 2025");
+  for (const said of both(none)) assert.ok(said.includes(`the listing says 2025 ${listing}`), said);
+});
+
 // ---- who says that something is left out ----
 // ---- forgetting, and what the design branch added to the page ----
 // BH-064
