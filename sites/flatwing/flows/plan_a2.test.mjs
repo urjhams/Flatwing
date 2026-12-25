@@ -318,6 +318,38 @@ test("a card for two companies names each one beside its own sentence", LIMIT, (
   assert.deepEqual(content.leaves, cards);
 });
 
+// BH-009
+test("noting a reply keeps its own dialog and never becomes a Send it card", LIMIT, async (t) => {
+  const page = await visit(t);
+  const { result, dialog, press } = await page.start("note_reply", { flat: "kreuzberg", fact: "pets", reply: "Ja" });
+  assert.equal(dialog.all("h2")[0].textContent, "Is this the owner's reply?");
+  assert.deepEqual(dialog.all("button").map((b) => b.textContent), ["Note the reply", "Don't note it"]);
+  press("Don't note it");
+  assert.equal(await within(result), null);
+  assert.deepEqual(page.calls, []);
+});
+
+// BH-009
+test("the open card for two companies shows both names, each above its sentence", LIMIT, async (t) => {
+  await visit(t);
+  const cards = [{ name: "A Homes", sentence: "Flat A-1: Are pets allowed?" }, { name: "B Homes", sentence: "Flat B-1: Are pets allowed?" }];
+  AssistantMount.openDialog(AssistantMount.cardContent(cards), () => {});
+  const [dialog] = document.body.all("dialog");
+  assert.deepEqual(dialog.all("p").map((p) => p.textContent).slice(0, 4), ["A Homes", cards[0].sentence, "B Homes", cards[1].sentence]);
+});
+
+// D-014
+test("a question about a sample that was set aside asks with its own flat number", LIMIT, async (t) => {
+  const page = await visit(t);
+  running.update(addText(running.get(), "Anbieter: Lindenhof Homes, Wohnung WS-201\nTurmstraße 21, 10559 Berlin\nKaltmiete: 700 €\n60 m²"));
+  assert.ok(flat("kreuzberg").aside, "the sample is set aside");
+  const { result, dialog, press } = await page.start("ask_owner", { flat: "kreuzberg", fact: "pets" });
+  assert.match(said(dialog), /Flat WS-101: Are pets allowed[?]/);
+  press("Send it");
+  await within(result);
+  assert.deepEqual(page.calls.map((c) => c.refs), [["WS-101"]]);
+});
+
 // ---- the guide ----
 test("the guide asks after the visitor agrees, says a warning first and offers the question for an unknown wish", () => {
   const network = JSON.parse(readFileSync(new URL("../flatwing.network.json", import.meta.url), "utf8"));

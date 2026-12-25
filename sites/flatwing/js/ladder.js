@@ -85,6 +85,16 @@ function within(ms, reply) {
   return Promise.race([reply, late]).finally(() => clearTimeout(timer));
 }
 
+/**
+ * A company's answer is text from outside and reaches the page and the assistant: text only, at most 300 characters,
+ * no control characters. The floor is a number by the contract of check_unit.
+ */
+function heard(field, value) {
+  if (field === "floor" && Number.isInteger(value)) return value;
+  if (typeof value !== "string") return null;
+  return value.replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 300) || null;
+}
+
 /** One answer with its owner and date, or what is left to do. Never throws because of a partner. */
 export async function climb(flat, fact, { owners = [], listing = "", open = {}, published = {}, consent = false, ask, limit = 10_000, today = new Date().toISOString().slice(0, 10) } = {}) {
   const text = thisPart(listing); // a company or a link under "other listings" is not about this flat
@@ -128,10 +138,10 @@ export async function climb(flat, fact, { owners = [], listing = "", open = {}, 
   result.steps.push("site");
   try {
     const unit = (await within(limit, ask({ domain: owner.domain, refs: [flat.ref], sentence }))).find((u) => u.ref === flat.ref);
-    const date = unit?.as_of ?? today;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(unit?.as_of) ? unit.as_of : today;
     // SPEC section 3: a listed company that does not know the flat is a hard sign (answerSigns in fit_city.js).
     if (unit?.known === false) result.company = { name: owner.name, onList: true, knows: false, date };
-    const value = fact === "genuine" ? { true: "yes", false: "no" }[unit?.known] : unit?.known ? unit[field] : null;
+    const value = fact === "genuine" ? { true: "yes", false: "no" }[unit?.known] : unit?.known ? heard(field, unit[field]) : null;
     if (value != null) result.answer = labelled({ value, source: "site", by: owner.name, date, unit: true });
   } catch {
     result.noAnswer = `${owner.name} did not answer. Nothing changed.`; // the message is still offered

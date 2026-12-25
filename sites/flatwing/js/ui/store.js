@@ -245,8 +245,20 @@ function spokenBefore(line, streets) {
   return words.length > 2 && !held(streets, words.join(" ")) && words.some((_, i) => i > 1 && held(streets, words.slice(i).join(" ")));
 }
 
-const isSentence = (line, listed, streets) => !line.includes("\n")
-  && (ASKS.test(line) || SPEAKS.test(line) || (!listed && (TALKS.test(line) || spokenBefore(line, streets))));
+// A unit label with its number says where the flat is: "flat 5", "Wohnung Nr. 3", "WE 12" are no words of a sentence.
+const UNIT_NUMBER = /(?<![\p{L}\p{N}])(?:flat|apartment|apt|app|unit|floor|wohnung|whg|we|etage|og|eg|stock|obergeschoss|erdgeschoss)\.?\s*(?:(?:number|nummer|no|nr)\.?\s*|#\s*)?(?:[a-z]{1,5}-)?\d{1,4}[a-z]?(?![\p{L}\p{N}])/giu;
+// A question or a command, at the start of the line or inside it.
+const COMMANDS = /^(?:(?:please|bitte)\s+)?(?:add|show|tell|ask|check|compare|find|look|open|remove|zeig|zeige|füge|prüfe|frag|frage|vergleiche)(?![\p{L}-])/iu;
+const ASKS_INSIDE = oneOf("how (?:loud|quiet|much|far|is)|what (?:is|are|about|do|does)|why|is (?:it|this|that)|(?:can|may|should|do) i|tell me|show me|wie (?:laut|ruhig|weit|ist)|ist (?:es|das|sie)");
+const asks = (line) => line.includes("?") || ASKS.test(line) || COMMANDS.test(line) || ASKS_INSIDE.test(line);
+
+/** `addressed`: the line has an address and a rent or a size. Then it is a listing unless it asks or commands. */
+function isSentence(typed, { addressed, listed }, streets) {
+  if (typed.includes("\n")) return false;
+  const line = typed.replace(UNIT_NUMBER, " ");
+  if (addressed) return asks(line);
+  return ASKS.test(line) || SPEAKS.test(line) || (!listed && (TALKS.test(line) || spokenBefore(line, streets)));
+}
 
 // The form that adds a flat (D-016, views/add.js). state.adding: the field that was last sent, "street" or "text".
 const shut = (state) => (state.adding ? { adding: null } : {});
@@ -275,7 +287,10 @@ export function addText(state, text, { attach, join, streets } = {}) {
   // one line needs more than one amount and a room count to be taken from a sentence; the form's text field says what it is.
   const amounts = ["rent", "price", "warm", "size", "service", "heat"].filter((key) => says[key] !== undefined).length;
   const whole = listed && (join || (amounts > 1 && says.rooms !== undefined));
-  if (kind === "text" && !bareLink && !whole && isSentence(typed, listed, streets)) return show(state, { notice: NOTHING });
+  // A listing on one line gives readInput no address of its own, so its parts are looked through for one.
+  const addressed = ["rent", "price", "warm", "size"].some((key) => says[key] !== undefined) && (Boolean(place.address)
+    || typed.split(/[,;|•]/).some((part) => { const found = parseAddress(part.trim()); return found && streetLike(found, false, streets); }));
+  if (kind === "text" && !bareLink && !whole && isSentence(typed, { addressed, listed }, streets)) return show(state, { notice: NOTHING });
   const at = place.address && streetLike(place.address, kind === "text" && !listed, streets) ? place.address : undefined;
   // A number over 999 is read as a year in a listing. Typed behind a street, it is a house the register cannot have.
   const big = !listed && !place.address && kind === "text" && !typed.includes("\n") && parseAddress(tidied.line);
