@@ -111,7 +111,9 @@ export function figuresOn(line) {
     first ??= head;
     const yearly = A_YEAR.test(rest), month = yearly ? value / 12 : value;
     // "700 € + 150 € + 80 € = 930 €": what stands after "=" is a total of what stood before it, never one more part
-    const total = /=[^=\d]*$/.test(line.slice(i ? found[i - 1].end : 0, start));
+    // On a line whose labels come first, a label before the "=" owns the figure behind it ("Nebenkosten = 400 €"): that is no total.
+    const gap = i ? line.slice(found[i - 1].end, start) : "", equals = gap.lastIndexOf("=");
+    const total = equals >= 0 && !headOf(gap.slice(equals + 1)) && !(labelFirst && headOf(gap.slice(0, equals)));
     return { text: line.slice(from, to), value: month, head, inherit, total, area: PER_AREA.test(rest) || AREA_LABEL.test(line.slice(from, start)),
       cost: costOf(month, label, [...new Set([label, before[0], after[0]])].join(" "), vague || yearly) };
   });

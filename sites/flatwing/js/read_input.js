@@ -141,12 +141,20 @@ const HEAT_APART = `${HEAT_LABEL} \\(?(?:sind )?nicht in (?:den )?(?:Neben|Betri
 // "Miete inkl. NK" is a warm rent. LABELS: the lines of a table that name a figure of a month.
 const RENT_WITH = "Miete (?:inkl\\.?|inklusive|einschl\\.?|einschließlich) (?:der |aller )?(?:NK|Nebenkosten|Betriebskosten|Heizkosten|Heizung)";
 const LABELS = { test: (line) => COSTS.test(line) || EN_COSTS.test(line) || /^(?:NK|BK|Umlagen?|Heiz|Warmwasser|Brutto|utilities|heating|hot water)/i.test(line) };
+// "Kaltmiete 700 € zzgl. 150 € Nebenkosten zzgl. 80 € Heizkosten": behind the rent the parts stand figure first, so the line is a list too.
+const FIGURE_THEN_CHARGES = /(?<![\d.,])\d[\d.,]*\s*(?:€|EUR\b|Euro\b)\s*(?:\bNK\b|Nebenkosten|Betriebskosten)/i; // a figure starts where no digit stands before it, or a long run of digits is tried from each of them
 const FIGURE_FIRST = new RegExp(`^(\\d[\\d.,]*\\s*(?:€|EUR|Euro)\\s*${CHARGES})\\s*\\(?(${WITH_OR_WITHOUT}[^\\d\\n]*Heiz.*)$`, "i");
 
-/** The value beside a label: on its line, on the line below or on the line above, whichever way the page is built. past false: the label does not reach past "=". */
+/** The value beside a label: on its line, on the line below or on the line above, whichever way the page is built. past false: see below. */
 function beside(lines, label, value, known, past = true) {
-  const starts = new RegExp(`^(?:${label})`, "i"), same = new RegExp(`(?:${label})[^\\d\\n${past ? "" : "="}]{0,25}${value}`, "i"), before = new RegExp(`${value}[^\\S\\n]*(?:${label})`, "i"), alone = new RegExp(`^[+\\s]*(?:ca\\.\\s*)?${value}$`, "i");
-  for (const line of lines) { const m = same.exec(line) || before.exec(line); if (m) return m[1]; }
+  const starts = new RegExp(`^(?:${label})`, "i"), same = new RegExp(`(?:${label})[^\\d\\n]{0,25}${value}`, "i"), before = new RegExp(`${value}[^\\S\\n]*(?:${label})`, "i"), alone = new RegExp(`^[+\\s]*(?:ca\\.\\s*)?${value}$`, "i");
+  for (const line of lines) {
+    let m = same.exec(line);
+    // past false: where a figure stands right before the label ("230 € NK = 930 € warm"), the label has its figure already and what follows "=" is the line's total
+    if (m && !past && m[0].includes("=") && /(?<![\d.,])\d[\d.,]*\s*(?:€|EUR|Euro)\s*$/i.test(line.slice(0, m.index))) m = null;
+    m ||= before.exec(line);
+    if (m) return m[1];
+  }
   for (let i = 0; i < lines.length; i++) {
     const found = starts.test(lines[i]) ? valueNear(lines, i, alone, known) : undefined;
     if (found !== undefined) return found;
@@ -394,7 +402,7 @@ export function readInput(text) {
     if (away) out.place.elsewhere = away;
     // "700 € kalt, 120 € NK" is a list: each figure stands with the word behind it, not with the next one.
     // Only where such a line names all three parts of a month: other lines are read as they were.
-    const items = lines.map(forCosts).flatMap((l) => (/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz|\bHK\b/i.test(l) ? l.split(/(?:,|\s*\+|\s+und)\s+(?=\d)/) : [l]))
+    const items = lines.map(forCosts).flatMap((l) => ((/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) || FIGURE_THEN_CHARGES.test(l)) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz|\bHK\b/i.test(l) ? l.split(/(?:,|\s*\+|\s+und|\s+zzgl\.?|\s+zuzüglich|\s+plus)\s+(?=\d)/) : [l]))
       // "120 € Nebenkosten zzgl. Heizkosten 90 €": the first figure is the charges', what follows is the heating's
       .flatMap((l) => FIGURE_FIRST.exec(l)?.slice(1) ?? [l]);
     const rents = lines.flatMap(forRents); // on a line about a cost, "warm" and "kalt" describe that cost

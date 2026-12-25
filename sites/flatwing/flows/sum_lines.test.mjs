@@ -46,7 +46,10 @@ test("a line that adds its own parts gives the month it names, in every shape tr
 test("a figure after the equals sign is a total, never one more cost", () => {
   const figures = figuresOn("Kaltmiete 700 € + Nebenkosten 150 € + Heizkosten 80 € = 930 €");
   assert.deepEqual(figures.map((f) => [f.value, Boolean(f.total)]), [[700, false], [150, false], [80, false], [930, true]]);
-  assert.deepEqual(figuresOn("Summe = 930 €").map((f) => Boolean(f.total)), [true]);
+  // label = value is no total, alone on a line or in a list of labelled parts
+  assert.deepEqual(figuresOn("Nebenkosten = 400 €").map((f) => Boolean(f.total)), [false]);
+  assert.deepEqual(figuresOn("Kaltmiete: 700 €, Nebenkosten = 400 €, Heizkosten = 200 €").map((f) => [f.value, Boolean(f.total)]), [[700, false], [400, false], [200, false]]);
+  assert.deepEqual(figuresOn("700 € kalt + 230 € NK = 930 € warm").map((f) => [f.value, Boolean(f.total)]), [[700, false], [230, false], [930, true]]);
   assert.deepEqual(figuresOn("Nebenkosten: 150 €").map((f) => Boolean(f.total)), [false]);
 });
 
@@ -75,4 +78,24 @@ test("a long run of letters in a pasted listing does not freeze the reader", { t
     const took = performance.now() - before;
     assert.ok(took < 2_000, `${run.slice(0, 12)}…: ${Math.round(took)} ms`);
   }
+});
+
+// The review of bc60acb: "label = value" was taken for a total and dropped, so an estimate with averages (908 €) stood below what the listing names.
+test("a cost written with an equals sign counts, and no month stands below the listing's own figures", () => {
+  for (const [lines, least] of [
+    ["Kaltmiete: 700 €, Nebenkosten = 400 €, Heizkosten = 200 €, 60 m², Fernwärme", 1300],
+    ["Kaltmiete = 700 €\nNebenkosten = 400 €\nHeizkosten = 200 €\nFernwärme", 1300],
+    ["Kaltmiete: 700 €\nNebenkosten = 400 €", 1100],
+  ]) {
+    const got = month(lines), top = got.value ?? (got.range ? Math.max(...got.range) : undefined);
+    assert.ok(top === undefined || top >= least, `${lines}: ${top}`);
+    assert.equal(got.read.service, 400, lines);
+  }
+});
+
+test("behind the rent label the parts may stand figure first", () => {
+  const got = month("Kaltmiete 700 € zzgl. 150 € Nebenkosten zzgl. 80 € Heizkosten");
+  assert.deepEqual([got.read.rent, got.read.service, got.read.heat], [700, 150, 80]);
+  const top = got.value ?? Math.max(...got.range);
+  assert.equal(top, 930);
 });
