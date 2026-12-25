@@ -49,7 +49,7 @@ function verdictOf(flat, result) {
 <div class="fit">${rowsOf(flat, result)}</div>`;
   const rest = result.ask.filter((q) => q !== asked);
   return `<div class="fit">${askRow(asked)}</div>
-<p class="stop"><b>${esc(STEP[asked.check])}</b></p>${rest.length ? `<div class="fit">${rest.map(askRow).join("")}</div>` : ""}`;
+<p class="say"><b>${esc(STEP[asked.check])}</b></p>${rest.length ? `<div class="fit">${rest.map(askRow).join("")}</div>` : ""}`;
 }
 
 const ASK = `<button class="big a" data-action="ask" data-id="genuine">Ask the owner</button>`;

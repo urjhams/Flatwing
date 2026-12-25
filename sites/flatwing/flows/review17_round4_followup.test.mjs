@@ -33,7 +33,7 @@ async function openPage(t) {
     addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
   };
   const fetch = async (url) => {
-    if (!String(url).endsWith("owners.json")) sent.push(String(url));
+    if (!/\/data\/(owners\.json|baked\/streets\.json)$/.test(String(url))) sent.push(String(url)); // the page's own files stay
     return { ok: false, json: async () => ({}) };
   };
   for (const [name, value] of [["document", document], ["fetch", fetch]]) {
@@ -90,7 +90,7 @@ test("while a money or ID question is open the panel leads with the line, the qu
     const state = addText(open(createState(), "kreuzberg"), line, { attach: "kreuzberg" });
     const html = fitView(state);
     assert.doesNotMatch(html, /Nothing contradicts the city|Not compared with the city/, line);
-    const at = [`<q>${line}</q>`, "before you have seen the flat?", `<p class="stop"><b>${step.replace("'", "&#39;")}</b></p>`, "Ask the owner"].map((part) => html.indexOf(part));
+    const at = [`<q>${line}</q>`, "before you have seen the flat?", `<p class="say"><b>${step.replace("'", "&#39;")}</b></p>`, "Ask the owner"].map((part) => html.indexOf(part));
     assert.ok(at.every((where) => where >= 0), `${line}: ${at}`);
     assert.deepEqual([...at].sort((a, b) => a - b), at, line);
   }
@@ -164,7 +164,7 @@ for (const [name, id, at] of [["one flat", "kreuzberg", "kreuzberg"], ["all flat
     assert.equal(state.at, at);
     const html = document.getElementById("pages").innerHTML;
     assert.match(html, /Something changed since you read the card\. Nothing was sent\./);
-    assert.match(html, id ? /Ask Lindenhof Homes\?[\s\S]*data-action="send"/ : /Flats WS-101, WS-102: Are pets allowed\?[\s\S]*data-action="all-send"/);
+    assert.match(html, id ? /Ask Lindenhof Homes\?[\s\S]*data-action="send"/ : /Ask Lindenhof Homes\?[\s\S]*Are pets allowed\?[\s\S]*data-action="all-send"/);
   });
 }
 

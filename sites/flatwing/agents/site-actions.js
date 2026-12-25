@@ -312,7 +312,7 @@ const ACTIONS = [
     input({ flat: FLAT, fact: FACT }), askOwner],
   ["check_listing", "read", "Check a flat's listing against house and city: warning signs, what was compared, sources.",
     input({ flat: FLAT }), checkListingOf],
-  ["write_message", "read", "German message to a flat's owner, with its English meaning. Sends nothing.",
+  ["write_message", "read", "German message to a flat's owner. Sends nothing.",
     { ...input({ flat: FLAT, question: text(`${WRITTEN.join(", ")}, or own words in German.`), meaning: text("Own words: in English.") }), required: ["flat", "question"] }, writeMessage],
   ["ask_all", "irreversible", "Like ask_owner, for all flats.",
     input({ fact: FACT }), askEvery],
