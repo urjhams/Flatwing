@@ -177,3 +177,11 @@ test('house numbers joined by "and" are a range up to 100 apart, and no further'
     assert.equal(state.history.length, 0, line);
   }
 });
+
+// ---- 9. the dot of the question mark ----
+test("the question mark icon has a round dot inside its view box", LIMIT, () => {
+  const svg = icon("ask");
+  assert.match(svg, /stroke-linecap="round"/);
+  assert.match(svg, /M12 18h\.01"/);
+  assert.doesNotMatch(icon("no"), /stroke-linecap/);
+});
