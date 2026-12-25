@@ -247,6 +247,8 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 /* the open questions: what is new, a consent card for each site, and what waits for a message */
 .fresh{margin-top:10px;padding:12px 16px;border-radius:20px;background:var(--card);font-size:16px;line-height:1.35}.pan .fresh{margin:0 0 12px;padding:0;background:none}.fresh p{margin:0;overflow-wrap:anywhere}.fresh p+p{margin-top:7px}
 .check+.check,.check+.waits,.waits+.waits{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.check .sent+.sent{margin-top:6px}.waits p{margin:0 0 9px}
+/* what "Start over" clears: read before the press, so 17 px */
+#land p.clears{margin:6px 4px 0;font-size:17px;line-height:1.35;text-wrap:pretty}
 /* what is kept on this device: under All flats, and on the start out of the flow like "Start over", so that nothing above it moves */
 .device{margin:18px 4px 0;font-size:15px;line-height:1.4}.device p{margin:0 0 4px}.device .lnk{margin-left:0;text-align:left}.device .pill{margin:8px 4px 0 0}
 .tries>.device{position:absolute;top:100%;left:0;right:0;margin:0;padding:calc(env(safe-area-inset-bottom,0px) + 14px) 0}.tries .yours .device{margin:14px 0 0}.tries .device{padding-left:4px!important;scroll-margin-bottom:22px}#land .device p{margin:0 0 6px;font-size:15px}
