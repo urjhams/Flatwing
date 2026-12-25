@@ -113,7 +113,7 @@ export function start({ document, location, fetch, copy = toClipboard }) {
       else if (!response.ok) throw new Error(`the card store answered ${response.status}`);
       else end(lines('The card is deleted.', 'Die Karte ist gelöscht.'));
     } catch {
-      $('deleted').innerHTML = lines('That did not work. Please try again.', 'Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.');
+      $('deleted').innerHTML = lines('The card is not deleted. Please try again.', 'Die Karte ist nicht gelöscht. Bitte versuchen Sie es noch einmal.');
     }
     busy = false;
   }

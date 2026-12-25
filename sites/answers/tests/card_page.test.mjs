@@ -207,8 +207,12 @@ function open(store, code, hash, copy = async () => {}) {
   const fetch = async (path, init) => {
     paths.push(path);
     const handler = path.startsWith('/api/') ? cards : page;
-    const response = await handler({ request: new Request(ORIGIN + path, init), env: { DB: store.db } });
-    return response;
+    // A function that throws answers 500, as on Pages.
+    try {
+      return await handler({ request: new Request(ORIGIN + path, init), env: { DB: store.db } });
+    } catch {
+      return new Response('', { status: 500 });
+    }
   };
   start({ document: { getElementById: $ }, location: { hash, origin: ORIGIN }, fetch, copy });
   return { $, paths };
@@ -324,6 +328,27 @@ test('the copy button of the card page copies the link of that card and says so'
   await until(() => button.innerHTML, 'the button says nothing');
   assert.deepEqual(copied, [`${ORIGIN}/c/${code}#${LISTING}`]);
   assert.match(plain(button.innerHTML), /Copied Kopiert/);
+});
+
+// BH-071
+test('when the store fails, the page says that the card was not deleted and keeps it', LIMIT, async () => {
+  const store = d1();
+  const mine = await make(store);
+  const { $ } = open(store, mine.code, '#' + LISTING);
+  await until(() => $('result').innerHTML, 'no card');
+  const card = $('result').innerHTML;
+  const { prepare } = store.db;
+  store.db.prepare = () => { throw new Error('the store is down'); };
+  const button = { closest: (what) => (what === '#delete' ? button : null) };
+  $('key').value = mine.private_address;
+  $('result').fire('click', button);
+  await until(() => $('deleted').innerHTML, 'no answer');
+  assert.match(plain($('deleted').innerHTML), /The card is not deleted\. Please try again\. .*Die Karte ist nicht gelöscht\./);
+  assert.equal($('result').innerHTML, card, 'the card stays on the page');
+  assert.equal(store.cards().length, 1);
+  store.db.prepare = prepare;
+  $('result').fire('click', button);
+  await until(() => store.cards().length === 0, 'a second try does not delete');
 });
 
 // BH-071

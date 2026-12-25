@@ -305,7 +305,9 @@ test('the way back is one of two fixed addresses, whatever the host is called', 
   }
 });
 
+// BH-070
 test('the page has the places that the trial form fills, and the sending stays off in the markup', LIMIT, () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<button id="make"[^>]*\sdisabled[\s>]/);
   for (const id of ['intro', 'terms', 'about', 'number', 'questions']) assert.match(html, new RegExp(`id="${id}"`), id);
 });
