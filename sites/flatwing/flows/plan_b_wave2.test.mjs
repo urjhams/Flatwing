@@ -316,7 +316,7 @@ test("the assistant asks the guide after one consent card from our own line, and
   const { out, dialogs, before, answer } = await page.act("ask_registration_guide", CHOICE, true);
   assert.equal(dialogs.length, 1);
   const card = dialogs[0].text();
-  for (const said of ["Ask the Ankommen registration guide?", "Anmeldung (register your address). Not an EU citizen. Employee.", "Site: ankommen-registration.pages.dev. On our checked list: a site by another team, checked by ", "Only these three choices are sent.",
+  for (const said of ["Ask the Ankommen registration guide?", "Anmeldung (register your address). Not an EU citizen. Employee.", "Site: ankommen-registration.pages.dev. On our checked list: a site by another team in the same challenge, checked by the Flatwing team, by reading its public manifest, 25 Dec 2026.", "Only these three choices are sent.",
     `Exactly as sent: ask_registration_guide ${JSON.stringify(CHOICE)}`]) assert.ok(card.includes(said), `${said} in: ${card}`);
   assert.ok(!card.includes(EM_DASH));
   assert.equal(before, 0, "nothing was asked before the press");
