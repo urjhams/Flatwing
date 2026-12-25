@@ -185,3 +185,14 @@ test("a pressed choice of the night and sun panels is ink, as the pressed view s
   for (const name of [".through", ".pick", ".floors"]) assert.ok(pressed.some(([s, body]) => s.includes(name) && !s.includes(".night") && /background:var\(--ink\);color:#fff/.test(body)), name);
   for (const name of [".through", ".pick", ".floors"]) assert.ok(pressed.some(([s, body]) => s.includes(name) && s.includes(".night") && /color:#111a3c/.test(body)), name + " by night");
 });
+
+// BH-003
+test("a long night or sun value on a tile and the table of sun hours are at least 17 px, and long values wrap", LIMIT, () => {
+  const sizes = (body) => [...body.matchAll(/font-size:([\d.]+)px/g)].map((m) => Number(m[1]));
+  const long = styleOf(".tile.long b");
+  assert.ok(sizes(long).length && sizes(long).every((px) => px >= 17), long);
+  assert.match(long, /white-space:normal/);
+  assert.ok(sizes(styleOf(".hours")).length && sizes(styleOf(".hours")).every((px) => px >= 17));
+  // Only the small print inside a cell ("on every floor") is smaller.
+  for (const [selector, body] of RULES.filter(([s]) => s.startsWith(".hours ") && !s.endsWith(" small"))) for (const px of sizes(body)) assert.ok(px >= 17, selector);
+});
