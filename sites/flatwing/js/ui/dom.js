@@ -91,8 +91,11 @@ const controlsNow = () => ({
   sheet: $("sheet")?.getBoundingClientRect?.(),
 });
 
-/** Where a name goes, or null when it is not shown. boxes: what the names before it take. tag: its element, filled. */
-function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag, { controls, sheet }) {
+/**
+ * Where a name goes, or null when it is not shown. boxes: what the names before it take. tag: its element, filled.
+ * slides: a name that would cover another one may move sideways, as far as its arrow stays on its place.
+ */
+function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag, { controls, sheet, slides }) {
   const screen = globalThis.innerWidth ?? Infinity, tall = globalThis.innerHeight ?? Infinity;
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const crosses = (box, r) => box[0] < r.right && box[2] > r.left && box[1] < r.bottom && box[3] > r.top;
@@ -121,12 +124,30 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
     if (panel.width < screen) move(panel.right + 8 - box[0], 0);
     else move(0, panel.top - 8 - box[3]);
   }
+  const reach = Math.max(0, width / 2 - 14); // the arrow stays on the name
+  /** The name can stand dx further along: on the screen, its arrow still on its place, under no control. */
+  const room = (dx) => {
+    const at = [box[0] + dx, box[1], box[2] + dx, box[3]];
+    return Math.abs(shift + dx) <= reach && at[0] >= 10 && at[2] <= screen - 10
+      && !controls.some((r) => crosses(at, r)) && !(panel && crosses(at, panel));
+  };
   const crossed = controls.filter((r) => crosses(box, r));
-  if (crossed.length) move(0, Math.max(...crossed.map((r) => r.bottom)) + 8 - box[1]);
-  if (!first && boxes.some(([l, t, r, b]) => crosses(box, { left: l, top: t, right: r, bottom: b }))) return null;
+  if (crossed.length) { // aside if that is enough, else below them
+    const aside = crossed.flatMap((r) => [r.left - 8 - box[2], r.right + 8 - box[0]]).find(room);
+    if (aside === undefined) move(0, Math.max(...crossed.map((r) => r.bottom)) + 8 - box[1]);
+    else move(aside, 0);
+  }
+  const covered = (at) => boxes.filter(([l, t, r, b]) => crosses(at, { left: l, top: t, right: r, bottom: b }));
+  const others = first ? [] : covered(box);
+  if (others.length) {
+    if (!slides) return null;
+    const free = (dx) => room(dx) && !covered([box[0] + dx, box[1], box[2] + dx, box[3]]).length;
+    const aside = [Math.max(...others.map((b) => b[2])) + 2 - box[0], Math.min(...others.map((b) => b[0])) - 2 - box[2]].find(free);
+    if (aside === undefined) return null;
+    move(aside, 0);
+  }
   boxes.push(box);
   const across = kind === "right" ? "26px" : kind === "left" ? "calc(-100% - 26px)" : "-50%";
-  const reach = Math.max(0, width / 2 - 14); // the arrow stays on the name
   return { arrow: clamp(-shift, -reach, reach), transform: `translate(${x + shift}px, ${(pinned ? 118 : top) + down}px) translate(${across}, ${above ? "-120%" : "-50%"})` };
 }
 
@@ -152,7 +173,9 @@ function drawNames(labels) {
   const named = state.at === "list" ? (l) => state.flats.some((f) => f.name === l.title)
     : () => in3D(state.flats.find((f) => f.id === state.at));
   const shown = labels.filter((l) => l.front && named(l));
-  const boxes = [], used = new Set(), around = controlsNow();
+  // The shops of a typed address all get their names, also where two stand close; a sample's picture stays as it is.
+  const slides = state.panel === "food" && state.flats.some((f) => f.id === state.at && !f.sample);
+  const boxes = [], used = new Set(), around = { ...controlsNow(), slides };
   for (const label of shown) {
     const className = `tag ${TAG_STYLE[label.kind] ?? ""}`;
     const own = label.id === "house";

@@ -3,6 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { HOMES } from "../js/world/houses.js";
+import { showOf } from "../js/world/shows.js";
+import { PLACES } from "../js/ui/sample_places.js";
 
 // The 3D, stood in for: it keeps what the page gave it, so that a test can send the names.
 registerHooks({
@@ -36,7 +39,7 @@ const element = (id) => ({ id, dataset: {}, style: { props: {}, setProperty(name
 
 /** A sample flat is open on a screen of this size. send(labels) is what the world does after a picture. */
 let visits = 0;
-async function screen(t, { width, height, sheet, controls }) {
+async function screen(t, { width, height, sheet, controls }, address = null) {
   const made = {}, listeners = {}, tags = [];
   const byId = (id) => (made[id] ||= element(id));
   const body = Object.assign(element("body"), { className: "night land", appendChild: (tag) => tags.push(tag) });
@@ -44,7 +47,7 @@ async function screen(t, { width, height, sheet, controls }) {
   Object.assign(byId("name"), { offsetWidth: SIZE.width, offsetHeight: SIZE.height });
   byId("sheet").getBoundingClientRect = () => sheet;
   const store = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
-  const globals = { innerWidth: width, innerHeight: height, document, location: { hostname: "flatwing.example", origin: "https://flatwing.example", href: "https://flatwing.example/", pathname: "/", search: "", hash: "" }, sessionStorage: store(), localStorage: store(), fetch: async () => ({ ok: true, status: 200, json: async () => ({ features: [] }) }), addEventListener() {} };
+  const globals = { innerWidth: width, innerHeight: height, document, location: { hostname: "flatwing.example", origin: "https://flatwing.example", href: "https://flatwing.example/", pathname: "/", search: "", hash: "" }, sessionStorage: store(), localStorage: store(), fetch: async (url) => ({ ok: true, status: 200, json: async () => ({ features: city(String(url)) }) }), addEventListener() {} };
   for (const [name, value] of Object.entries(globals)) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -52,9 +55,17 @@ async function screen(t, { width, height, sheet, controls }) {
   }
   await import(`../js/ui/dom.js?review15_round1b=${++visits}`);
   await soon();
-  const button = { dataset: { action: "open", id: "marzahn" }, closest: (selector) => (selector === "[data-action]" ? button : null) };
-  for (const listener of listeners.click) listener({ target: button });
-  await soon();
+  const press = async (action, id) => {
+    const button = { dataset: { action, id }, closest: (selector) => (selector === "[data-action]" ? button : null) };
+    for (const listener of listeners.click) listener({ target: button });
+    await soon();
+  };
+  if (address) { // typed on the start: the page opens the added flat
+    byId("q").value = address;
+    for (const listener of listeners.submit) listener({ preventDefault() {} });
+    await soon();
+  } else await press("open", "marzahn");
+  await press("panel", "food");
   assert.ok(globalThis.worldOptions, "premise: the page asked the world for its names");
 
   /** Where the name is drawn, as [left, top, right, bottom], or null when it is not. */
@@ -65,12 +76,13 @@ async function screen(t, { width, height, sheet, controls }) {
     const top = Number(y) - SIZE.height * (ay === "-120%" ? 1.2 : 0.5);
     return [left, top, left + SIZE.width, top + SIZE.height];
   };
-  return (label) => {
+  const send = (label) => {
     const house = label.id === "house";
     globalThis.worldOptions.onLabels([{ small: "", kind: "roof", front: true, title: house ? "Marzahn" : "Weberwiese", id: "mark0", ...label }]);
     const tag = house ? byId("name") : tags.find((each) => each.style.opacity === "1") ?? null;
     return { box: boxOf(tag), arrow: parseFloat(tag?.style.props["--a"] ?? "0") };
   };
+  return Object.assign(send, { boxOf, tags: () => tags });
 }
 
 const crosses = ([left, top, right, bottom], r) => left < r.right && right > r.left && top < r.bottom && bottom > r.top;
@@ -80,6 +92,11 @@ function clear(box, { width, height, sheet, controls }, message) {
   for (const r of [sheet, ...controls]) assert.ok(!crosses(box, r), `${message}: ${box} lies under a control at ${r.left},${r.top}`);
 }
 const LIMIT = { timeout: 5000 };
+
+// What the city's register answers for a typed address: the house and its five floors.
+const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a1", str_name: "Karl-Marx-Allee", hnr: 90, plz: "10243", ort_name: "Friedrichshain", plr_nr: "02100101" } };
+const BUILDING = { geometry: { type: "Polygon", coordinates: [[[388995, 5819995], [389005, 5819995], [389005, 5820005], [388995, 5820005], [388995, 5819995]]] }, properties: { aog: 5 } };
+const city = (url) => (url.includes("adressen_berlin") ? [HOUSE] : url.includes("alkis_gebaeude") ? [BUILDING] : []);
 
 test("on a phone a name moves clear of the round buttons, the switch and the sheet", LIMIT, async (t) => {
   const send = await screen(t, PHONE);
@@ -96,6 +113,13 @@ test("on a wide screen a name moves clear of the panel and the round buttons", L
   clear(send({ id: "house", left: 440, top: 400, kind: "house" }).box, WIDE, "the house");
 });
 
+test("a name a round button only clips steps aside and stays over its place", LIMIT, async (t) => {
+  const send = await screen(t, WIDE);
+  const { box } = send({ left: 1140, top: 100 }); // its right end would lie 6 px under the night button
+  clear(box, WIDE, "the clipped name");
+  assert.ok(Math.abs(box[1] - (100 - SIZE.height * 1.2)) < 0.01, `it did not move down: ${box}`);
+});
+
 test("a name whose place is off the screen or under the sheet is dropped", LIMIT, async (t) => {
   const send = await screen(t, PHONE);
   for (const [left, top] of [[420, 200], [-5, 200], [200, -5], [200, 500]]) assert.equal(send({ left, top }).box, null, `${left},${top}`);
@@ -109,4 +133,40 @@ test("a name the screen's edge would cut is shifted fully inside, and its arrow 
     clear(box, { ...PHONE, controls: [] }, `${left},${top}`);
     assert.ok(Math.abs(arrow) <= SIZE.width / 2 - 14, "the arrow stays on the name");
   }
+});
+
+/** Two shops whose names would cover each other, and where the second one is drawn. */
+function pair(send, first, second) {
+  globalThis.worldOptions.onLabels([
+    { id: "mark0", title: "EDEKA Kelz", small: "108 m", kind: "roof", left: first, top: 200, front: true },
+    { id: "mark1", title: "EDEKA Kelz", small: "339 m", kind: "roof", left: second, top: 190, front: true },
+  ]);
+  return send.tags().map(send.boxOf);
+}
+
+test("at a typed address a shop's name slides aside on its pin instead of being left out", LIMIT, async (t) => {
+  const send = await screen(t, PHONE, "Karl-Marx-Allee 90, 10243 Berlin");
+  for (const [first, second] of [[125, 250], [260, 135]]) {
+    const [a, b] = pair(send, first, second);
+    clear(a, PHONE, "the nearer shop");
+    clear(b, PHONE, "the further shop");
+    assert.ok(!crosses(b, rect(...a)), `they do not cover each other: ${a} and ${b}`);
+    assert.ok(Math.abs((b[0] + b[2]) / 2 - second) <= SIZE.width / 2 - 14, "its arrow still reaches its pin");
+  }
+});
+
+test("a sample's shops keep their picture: a name that would cover another one is left out", LIMIT, async (t) => {
+  const send = await screen(t, PHONE);
+  assert.equal(pair(send, 125, 250).filter(Boolean).length, 1);
+});
+
+// BH-005
+test("at a typed address the map has a pin for each shop the panel lists, and no other", () => {
+  // Out of order, and more than the panel's four, as berlin.js gives them.
+  const shops = [["Five", 0, -500], ["Two", 200, 0], ["One", 100, 0], ["Four", 0, 400], ["Six", 550, 0], ["Three", -300, 0]];
+  const { what, marks } = showOf("food", { at: [0, 0], top: 20 }, { shops });
+  assert.deepEqual(marks.map((m) => [m.title, m.small]), [["One", "100 m"], ["Two", "200 m"], ["Three", "300 m"], ["Four", "400 m"]]);
+  assert.deepEqual(what.pins.map(([x, y]) => [x, y]), marks.map((m) => [m.x, m.y]), "a name at every pin");
+  // A sample keeps the small pins of the shops further out.
+  assert.equal(showOf("food", HOMES.kreuzberg, PLACES.kreuzberg).what.pins.length, PLACES.kreuzberg.shops.length);
 });
