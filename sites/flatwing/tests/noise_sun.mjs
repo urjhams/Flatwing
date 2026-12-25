@@ -8,6 +8,10 @@ import { sift } from "../js/world/near.js";
 
 export const readCase = (name) => JSON.parse(readFileSync(new URL(`./fixtures/noise_sun/${name}.json`, import.meta.url), "utf8"));
 
+/** An invented night figure whose street the city calculated: the yard's and the street's dB, as nightNoise() gives the value. */
+export const bySide = (yard, street) => ({ quiet: Math.min(yard, street), loud: Math.max(yard, street), points: 2,
+  street: { db: street, points: 1, calculated: true, road: { name: "Sample road", metres: 15 }, faces: "S" }, yard: { db: yard, points: 1, calculated: false, road: null, faces: "N" } });
+
 /** The network of a case: `get` for js/berlin.js. The requests are written down in `asked`, when given. */
 export const cityOf = ({ answers }, asked = []) => async (url) => {
   const text = decodeURIComponent(url);

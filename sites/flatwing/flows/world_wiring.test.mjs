@@ -34,7 +34,9 @@ async function until(condition, what) {
 
 const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a1", str_name: "Turmstraße", hnr: 21, plz: "10559", ort_name: "Mitte", plr_nr: "01100101" } };
 const BUILDING = { geometry: { type: "Polygon", coordinates: [[[388995, 5819995], [389005, 5819995], [389005, 5820005], [388995, 5820005], [388995, 5819995]]] }, properties: {} };
-const WALLS = [40, 62].map((ges_n) => ({ properties: { x: 389005, y: 5820000, ges_n } }));
+// changed by the plan of 2026-12-25, parts N and S (D-018, D-019): the points lie on the two sides, and a road runs in front of the street
+const WALLS = [[40, 5], [62, -5]].map(([ges_n, y]) => ({ properties: { x: 389000, y: 5820000 + y, ges_n } }));
+const ROAD = { properties: { kfz: 900 }, geometry: { type: "LineString", coordinates: [[388900, 5819985], [389100, 5819985]] } };
 
 test("in the running page the 3D and the floor plan are connected to the buttons", async (t) => {
   // A site root with a stand-in plan step where the deploy puts the real one.
@@ -52,7 +54,7 @@ test("in the running page the 3D and the floor plan are connected to the buttons
   globalThis.fetch = async (url) => {
     const u = String(url);
     if (u.includes("alkis_gebaeude") || u.includes("ua_stratlaerm")) await held;
-    const features = u.includes("adressen_berlin") ? [HOUSE] : u.includes("ua_stratlaerm_2022%3Aaa") || u.includes("ua_stratlaerm_2022:aa") ? WALLS : u.includes("alkis_gebaeude") ? [BUILDING] : [];
+    const features = u.includes("adressen_berlin") ? [HOUSE] : u.includes("dc_sonstigestr2022") ? [ROAD] : u.includes("ua_stratlaerm_2022%3Aaa") || u.includes("ua_stratlaerm_2022:aa") ? WALLS : u.includes("alkis_gebaeude") ? [BUILDING] : [];
     return { ok: true, status: 200, json: async () => (u.includes("journeys") ? { journeys: [] } : u.endsWith("crime.json") ? { areas: {}, berlin: {}, groups: [] } : { features }) };
   };
   globalThis.innerWidth = 390;

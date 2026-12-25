@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import * as berlin from "../js/berlin.js";
+import { cityOf, readCase } from "../tests/noise_sun.mjs";
 import { addText, createState, found, learned, openPanel } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { connect, page } from "../agents/page_link.js";
@@ -31,8 +32,9 @@ test("a house with no noise figure of its own gets the figures of the house next
   // changed by the plan of 2026-12-25, parts N and S (D-019): the figure also has its two sides, held in plan_ns_engine.test.mjs
   const { street, yard, ...house } = noise.value;
   assert.deepEqual(house, { quiet: 39, loud: 60, points: 10, next: 9 });
-  const state = flatWith({ noise });
-  assert.equal(tile(state, "night"), "39 or 60 dB next door");
+  // changed by the plan of 2026-12-25, parts N and S (D-018, D-019): the tile gives the middle of each side, and only with the road data
+  const state = flatWith({ noise: await berlin.nightNoise(MATCH.at, cityOf(readCase("no_points_next_door"))) });
+  assert.equal(tile(state, "night"), "39 or 59 dB next door");
   assert.match(panel(state, "night"), /no night noise for the walls of the house at this address.*house next door, 9 m from the address/);
 });
 
@@ -56,8 +58,9 @@ test("the sun of an added address is worked out from the register's house, and w
   const state = flatWith({ house: HOUSE });
   assert.match(tile(state, "sun"), /^1[12](\.\d)? h street side$/);
   const text = panel(state, "sun");
-  assert.match(text, /Street side: 1[12](\.\d)? h Yard side: 0(\.\d)? h/);
-  assert.match(text, /Our own calculation from the register's outlines and floors, 21 March, clear sky, 2026-12-24/);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): three dates, and the walls in two columns
+  assert.match(text, /Street wall Yard wall 21 March 1[12](\.\d)? h 0(\.\d)? h/);
+  assert.match(text, /Our own calculation from the register's outlines and floors, clear sky, 21 March, 21 June and 21 December, 2026-12-24/);
   assert.equal(tile(flatWith({}, true), "sun"), "looking it up street side");
 });
 

@@ -1,6 +1,7 @@
 // One flat: (state) -> HTML, for the flat in state.at. The behaviour is in ../../../flows/start.test.mjs.
+import { wallNames } from "../noise.js";
 import { planOf } from "../plan.js";
-import { checkFlat, fieldsOf, hardSign, listed, OFFLINE, ranking } from "../store.js";
+import { checkFlat, floorOf, hardSign, listed, OFFLINE, ranking } from "../store.js";
 import { cityPanel, cityView } from "./city.js";
 import { day, esc, eur } from "./html.js";
 import { ladderView } from "./ladder.js";
@@ -32,6 +33,8 @@ function headline(state, flat, check) {
   if (red.length) return red.some((s) => s.check === "floor") ? "The listing names a floor that isn't there." : red[0].says;
   const night = flat.facts.night_db?.value;
   const side = flat.got?.side?.value;
+  const names = wallNames(flat), wall = names.compass && names[side]?.toLowerCase();
+  if (wall && !(night < 50)) return `The bedroom is on the ${wall}${night >= 50 ? ", and it is loud there" : ""}.`;
   if (night >= 50) return side === "yard" ? "The bedroom is on the yard, and it is still loud there." : "The bedroom gets the street. Listen first.";
   // The answer is there, the noise map is not: the side is said, and nothing about the noise.
   if (night === undefined && (side === "yard" || side === "street")) return `The bedroom is on the ${side} side.`;
@@ -51,10 +54,10 @@ const ordinal = (n) => (n === 0 ? "ground floor" : `${n}${(n % 100 > 10 && n % 1
 
 /** Size, floor and monthly cost, only what is known. A floor the city's register does not count is only what the listing says. */
 function facts(flat) {
-  const floor = flat.text ? fieldsOf(flat).floor : undefined;
+  const floor = floorOf(flat);
   const says = floor > flat.city?.house?.value?.floors ? ", it says" : "";
   const month = flat.facts.monthly_eur;
-  return [flat.size && `${esc(flat.size)} m²`, floor !== undefined && `${ordinal(floor)}${says}`, month && `<b>${eur(month.value)}</b> a month, all in`].filter(Boolean).join(", ");
+  return [flat.size && `${esc(flat.size)} m²`, floor !== null && `${ordinal(floor)}${says}`, month && `<b>${eur(month.value)}</b> a month, all in`].filter(Boolean).join(", ");
 }
 
 /** Why an added flat is not in 3D (why() in world_bridge.js), in one sentence each. */
@@ -72,7 +75,7 @@ export const NO_3D = {
 const noPicture = (flat, no3d) => (flat.sample || !no3d || no3d === "soon" || no3d === "address" ? "" : `<p class="say">${NO_3D[no3d]}</p>`);
 /** Where the houses in the 3D of an added flat come from. */
 const pictureSource = (flat, no3d) => (flat.sample || no3d !== null ? ""
-  : `<p class="src">The houses in the 3D: Berlin city register of buildings (ALKIS), read ${day(flat.city.house.date)}. Each floor is drawn 3 m high.</p>`);
+  : `<p class="src">The houses in the 3D: Berlin city register of buildings (ALKIS), read ${day(flat.city.house.date)}. A house is drawn 3.2 m high plus 2.8 m a floor.</p>`);
 
 export function flatView(state) {
   const flat = state.flats.find((f) => f.id === state.at);

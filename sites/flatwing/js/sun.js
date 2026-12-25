@@ -20,7 +20,8 @@ const pathOn = (declination) => Array.from({ length: (24 * 60) / STEP }, (_, i) 
 }).filter(([, , climb]) => climb > 0);
 const PATHS = Object.entries(DECLINATION).map(([date, declination]) => [date, pathOn(declination)]);
 
-const inRing = ([x, y], ring) => edges(ring).reduce((odd, [[ax, ay], [bx, by]]) => ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd), false);
+/** Whether a point lies inside an outline. */
+export const inRing = ([x, y], ring) => edges(ring).reduce((odd, [[ax, ay], [bx, by]]) => ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd), false);
 
 /** The height above which a point has the sun: what the houses in the way leave. The sun only climbs, so each wall counts where the way meets it. */
 function shadeAt([x, y], [east, north, climb], walls) {
@@ -67,7 +68,7 @@ export function sunHours({ centre, outline, floors, street, around }, floor = nu
   };
 }
 
-const SUN = "Our own calculation from the register's outlines and floors, 21 March, clear sky";
+const SUN = "Our own calculation from the register's outlines and floors, clear sky, 21 March, 21 June and 21 December";
 const workedOut = new WeakMap(); // for each answer of the register the last ring, and the figure of each floor worked out from it
 
 /**

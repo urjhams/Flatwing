@@ -24,7 +24,9 @@ function reply(url, houses) {
   const layer = /typeNames=([^&]+)/.exec(url)?.[1] ?? "";
   if (layer.startsWith("adressen")) return { features: houses };
   if (layer.startsWith("alkis")) return { features: [WALL] };
-  if (layer.startsWith("ua_stratlaerm")) return { features: [41, 57].map((ges_n) => ({ properties: { x: 389000, y: 5820000, ges_n } })) };
+  // changed by the plan of 2026-12-25, parts N and S (D-018, D-019): the points lie on the two sides, and roads run in front
+  if (url.includes("dc_sonstigestr2022")) return { features: [[[388900, 5819985], [389100, 5819985]], [[388985, 5819900], [388985, 5820100]]].map((line) => ({ properties: { kfz: 900 }, geometry: { type: "LineString", coordinates: line } })) };
+  if (layer.startsWith("ua_stratlaerm")) return { features: [[41, 5, 10], [41, 10, 5], [57, 5, 0], [57, 0, 5]].map(([ges_n, x, y]) => ({ properties: { x: 389000 + x, y: 5820000 + y, ges_n } })) };
   if (layer === "kita:kita") return { features: [{}, {}, {}, {}, {}, {}, {}] };
   if (layer === "schulen:schulen_esb") return { features: [{ properties: { esb: "0101" } }] };
   if (layer === "schulen:schulen") return { features: [{ properties: { schulname: "Sample School" }, geometry: { coordinates: [389433, 5820000] } }] };

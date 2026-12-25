@@ -1,6 +1,7 @@
 // The flat panel as the approved prototype draws it (prototype/index.html, reference 02_flat): short city tiles,
 // the sources in the opened panels, owner tiles with the bird and a sublabel, the hint line and the tab row.
 import assert from "node:assert/strict";
+import { bySide } from "../tests/noise_sun.mjs";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { addText, answer, createState, dismiss, open, openPanel } from "../js/ui/store.js";
@@ -37,7 +38,7 @@ function added(city, text = "Turmstraße 21\n10559 Berlin") {
   return open({ ...state, flats }, "added-1");
 }
 const FOUND = () => ({
-  noise: figure({ quiet: 41, loud: 57 }, "Sample noise map", "2022"),
+  noise: figure(bySide(41, 57), "Sample noise map", "2022"),
   commute: figure({ minutes: 17, lines: ["M10"] }, "Sample timetable", "2027-01-12"),
   kitas: figure(7, "Sample Kita register", "2026-12-01"),
   school: figure({ name: "Sample School", metres: 433 }, "Sample catchments", "2026/27"),

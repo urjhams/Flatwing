@@ -2,6 +2,7 @@
 // room keeps, a flat added by address. The readings here come from the real reader on the package's own drawings.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { bySide } from "../tests/noise_sun.mjs";
 import * as plans from "../js/ui/plan.js";
 import { addText, createState, fieldsOf, found, learned, open, openPanel, ranking, undo } from "../js/ui/store.js";
 import { settle } from "../js/settle.js";
@@ -112,7 +113,7 @@ test("a bedroom that is tapped away, or whose number now means another room, is 
 });
 
 const HOUSE = { id: "a1", label: "Turmstraße 21, 10559 Mitte", at: [389000, 5820000], lonLat: [13.34, 52.52], area: "011001" };
-const NOISE = { value: { quiet: 40, loud: 62 }, source: "Berlin noise map 2022, calculated for each wall", date: "2022" };
+const NOISE = { value: bySide(40, 62), source: "Berlin noise map 2022, calculated for each wall", date: "2022" };
 /** A flat added by address, with or without the city's noise figure. */
 function added(noise = NOISE, text = "Turmstraße 21, 10559 Berlin") {
   const state = found(addText(createState(), text), "added-1", [HOUSE]);
