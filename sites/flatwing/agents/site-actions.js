@@ -7,7 +7,7 @@ import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
-import { addText, checkFlat, goesLast, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { addressOnly, addText, checkFlat, goesLast, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { ADDRESS_FACTS } from "./address_facts.js";
 import { page } from "./page_link.js";
 
@@ -136,11 +136,15 @@ function setDemand({ demand, weight }) {
 async function ask(flats, fact, show) {
   await show?.();
   const { answers, messages } = await askAll(flats, fact);
+  // D-015: a flat with only an address has no listing and no owner, so it gets no message.
+  const bare = messages.map(flatOf).filter(addressOnly);
+  const alone = bare.length && bare.length === flats.length;
+  const why = bare.map((flat) => ` ${flat.name} has only an address: there is no listing and no owner to ask yet.`).join("");
   return {
     ok: true,
-    sent: "Nothing was sent to anybody. Where a company can be asked, the page shows a consent card and only the visitor can send it.",
+    sent: `${alone ? "Nothing was sent." : "Nothing was sent to anybody. Where a company can be asked, the page shows a consent card and only the visitor can send it."}${why}`,
     answers,
-    messages: messages.map((id) => ({ flat: id, ...messageFor(flatOf(id), fact) })),
+    messages: messages.filter((id) => !addressOnly(flatOf(id))).map((id) => ({ flat: id, ...messageFor(flatOf(id), fact) })),
   };
 }
 

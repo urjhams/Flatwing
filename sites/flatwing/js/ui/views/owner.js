@@ -1,7 +1,7 @@
 // "What only the owner knows": one button for each question the city cannot answer. Dashed until answered.
 // An answer is read from flat.got (js/settle.js); who said it and when stand on the button. An open question says
 // how it would be asked, and a flat with hard signs counts them on a red "Really on offer?" (the prototype's tiles).
-import { checkFlat } from "../store.js";
+import { addressOnly, checkFlat } from "../store.js";
 import { esc } from "./html.js";
 import { icon } from "./icons.js";
 
@@ -13,6 +13,38 @@ export const QUESTIONS = [
   ["viewings", "See it", "cal", {}],
   ["heating", "Heating works?", "flame", { yes: "Heating: yes", no: "Heating: no" }],
 ];
+
+// D-015: what an owner question says on a flat that has only an address. These words are decided. The one general line
+// about tenancy law the page says stands here, with its source; SPEC section 11 otherwise excludes rent-law advice.
+const NO_DATA = "I have no data on this for this flat.";
+const ONLY_OWNER = "Only the owner can confirm it.";
+const NO_LISTING = {
+  pets: {
+    head: NO_DATA, why: "There is only an address, so there is no owner to ask yet.",
+    general: "Small animals such as hamsters need no permission. A cat or a dog usually needs the owner's consent. A standard contract cannot rule out every cat and dog.",
+    source: "General tenancy law in Germany: Federal Court of Justice, VIII ZR 340/06 (2007) and VIII ZR 168/12 (2013).",
+    confirm: ONLY_OWNER, then: "I look for a line about pets, then help you ask.",
+  },
+  genuine: {
+    head: "I can't tell.", why: "The city knows the house, but not whether a flat in it is free. There is no listing to check yet.",
+    general: "See the flat and meet the owner before you pay anything or send a copy of your ID.",
+    confirm: ONLY_OWNER, then: "I compare it with the house, then help you ask.",
+  },
+  side: {
+    head: NO_DATA, why: "The city knows the walls of the house, not the rooms behind them.",
+    general: "A room away from the street is often quieter at night. The first tile below shows the night noise at the walls.",
+    confirm: "The owner or a floor plan can confirm it.", then: "I look for a line about the bedroom, then help you ask.",
+  },
+};
+const ADD_LISTING = `<button class="big a" data-action="add-listing">Add the listing text</button>`;
+
+/** The body of that panel: no data, what holds in general where something does, and the one next step. */
+export function noDataAnswer(fact) {
+  const a = NO_LISTING[fact];
+  if (!a) return `<p><b>${NO_DATA}</b></p>${ADD_LISTING}`;
+  const source = a.source ? `<p class="src">${a.source}</p>` : "";
+  return `<p><b>${a.head}</b> ${a.why}</p><div class="general"><b>In general, not about this flat</b><p>${a.general}</p>${source}</div><p>${a.confirm}</p>${ADD_LISTING}<p class="src">${a.then}</p>`;
+}
 
 // The amber bird of the prototype: a question Flatwing can take to the owner.
 const BIRD = (size) => `<svg class="bd" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 13c9-1 14 3 17 10 3-7 8-11 17-10-3 9-8 14-17 20C11 27 6 22 3 13z" fill="#ffb52e"/></svg>`;
@@ -29,10 +61,11 @@ const day = (date) => (date ? new Date(date).toLocaleDateString("en-GB", { day: 
 
 /**
  * How an open question would be asked. A private person the listing names is asked by name. A company is asked by
- * the flat number, at its site or by message. Without a number, and about the heating, which no site is asked
+ * the flat number, at its site or by message; a flat with only an address needs the listing first. Without a number, and about the heating, which no site is asked
  * (js/ladder.js), only a message goes.
  */
 function way(flat, fact) {
+  if (addressOnly(flat)) return "needs the listing";
   const person = /^Anbieter: ([^,\n]{1,40}), privat\b/m.exec(flat.text ?? "")?.[1];
   if (fact === "heating") return "by message";
   return person ?? (flat.ref ? "ask owner" : "by message");
@@ -61,5 +94,5 @@ function button(flat, check, [fact, question, glyph, words]) {
 export function ownerView(flat) {
   const check = checkFlat(flat);
   return `<h3>${BIRD(24)}What only the owner knows</h3><div class="tiles owner">${QUESTIONS.map((q) => button(flat, check, q)).join("")}</div>
-<p class="hint">Solid buttons show. Dashed ones look it up, ask the owner's site, or write the message for you.</p>`;
+<p class="hint">Solid buttons show. ${addressOnly(flat) ? "Dashed ones need the owner. Add the listing text and I can help you ask." : "Dashed ones look it up, ask the owner's site, or write the message for you."}</p>`;
 }

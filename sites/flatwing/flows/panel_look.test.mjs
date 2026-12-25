@@ -145,7 +145,7 @@ test("every dashed owner tile carries the amber bird, and so does their heading"
 test("an owner tile's sublabel says how its question would be asked", () => {
   assert.deepEqual(subs(sample()), ["ask owner", "ask owner", "ask owner", "ask owner", "by message"]);
   assert.deepEqual(subs(sample("marzahn")), ["Frau Weber", "Frau Weber", "Frau Weber", "Frau Weber", "by message"]);
-  assert.deepEqual(subs(added({})), Array(5).fill("by message"), "no flat number, so nothing can be asked at a site");
+  assert.deepEqual(subs(added({})), Array(5).fill("needs the listing"), "an address only: there is no owner to ask yet");
   const odd = added({}, "Turmstraße 21\n10559 Berlin\nAnbieter: <b>Max</b>, privat, Wohnung 12\nKaltmiete: 700 €");
   assert.doesNotMatch(tiles(page(odd)).get("pets").inside, /<b>Max/, "a name from a listing is data");
 });

@@ -84,6 +84,12 @@ const NOT_A_NUMBER = /^(?:WBS|DIN|EnEV|KfW|DE)-/i;
 // What the answers site takes as a listing number (check_unit), with a digit in it.
 export const isNumber = (text) => /^(?=.*\d)[A-Za-z0-9-]{4,20}$/.test(text);
 
+/** D-015: a flat that has an address and nothing else: no listing text, so no owner, no site and no card to ask. */
+export const addressOnly = (flat) => Boolean(flat.address || flat.query || flat.coords)
+  && !flat.sample && !flat.text && !flat.ref && !flat.adNumber && !flat.company && !flat.otherListing;
+/** An owner question about such a flat that nothing has answered: the page has no data on it. */
+export const noData = (flat, fact) => addressOnly(flat) && !flat.got?.[fact] && !flat.replies?.some((r) => r.fact === fact);
+
 // An answer card's code (BH-029, BH-032), as typed or inside a pasted listing.
 export const CARD_CODE = /^FW-[A-Z0-9]{4}$/;
 const LINKS = /\S*(?:https?:\/\/|www\.)\S*|\S+\.[a-z]{2,}\/\S*/gi;
@@ -177,7 +183,22 @@ const noteOf = ({ range, left }) => [
   left && `I left out "${left}", the city's register knows the house only.`,
 ].filter(Boolean).join(" ");
 
-export function addText(state, text) {
+/** A street's name, however it is spelled. */
+const bare = (name) => String(name ?? "").toLowerCase().replaceAll("ß", "ss").replace(/[^\p{L}\p{N}]/gu, "");
+
+/**
+ * Whether a pasted listing is about the flat at this address: it names no address, or the same one. `at` is its street
+ * and house; a listing without one can still name another postcode, or another street (`line`).
+ */
+function sameHome(flat, at, plz, line) {
+  const own = parseAddress(flat.address?.label ?? flat.query ?? "");
+  const apart = (a, b) => Boolean(a && b && a !== b);
+  if (at) return bare(at.street) === bare(own?.street) && at.number === own.number && at.suffix === own.suffix && !apart(at.plz, own.plz);
+  return !apart(plz, own?.plz) && !apart(bare(line && houseless(line)), bare(own?.street));
+}
+
+/** `attach`: the flat that is open. A listing pasted for it fills it where it has only an address (D-015). */
+export function addText(state, text, { attach } = {}) {
   const long = text.length > LIMIT;
   const kept = long ? cut(text) : text;
   const typed = kept.trim();
@@ -214,6 +235,17 @@ export function addText(state, text) {
   // A typed address keeps the visitor's own spelling as its name; the register gets the full one.
   const spelled = kind === "text" && !listed ? /^\p{L}[^\d\n,]*\d+\s?[a-z]?(?=,|\s+1\d{4}\b|$)/iu.exec(tidied.line)?.[0] : undefined;
   const cost = costOf(says, says);
+  const home = listed && state.flats.find((f) => f.id === attach && addressOnly(f));
+  if (home && sameHome(home, at, place.plz, line)) {
+    // A floor the visitor typed with the address gives way to the one the listing names.
+    const { floor, ...fix } = home.fix ?? {};
+    const filled = {
+      ...home, text: kept, rent: says.rent, size: says.size, ...numbersOf(kept),
+      ...(says.floor !== undefined && { fix }),
+      facts: { ...home.facts, ...(cost && { monthly_eur: { value: cost } }) },
+    };
+    return step(state, { flats: state.flats.map((f) => (f === home ? filled : f)), at: home.id, panel: null, waiting: null, notice: long ? CUT : null });
+  }
   const flat = {
     id: `added-${state.next}`,
     name: (at && spelled) || street || place.district || "Pasted listing",

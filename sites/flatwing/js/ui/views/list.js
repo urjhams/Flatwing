@@ -2,7 +2,7 @@
 import { DEMANDS, utility } from "../../decide.js";
 import { checkFlat, goesLast, openQuestions, ranking } from "../store.js";
 import { registerForm, registerPanel } from "./after.js";
-import { allView } from "./all.js";
+import { allView, askForm } from "./all.js";
 import { tabs, undoButton } from "./flat.js";
 import { esc, eur } from "./html.js";
 
@@ -110,10 +110,10 @@ const row = (flat, place, out, wants, flats) => {
 
 export function listView(state) {
   const flatOf = (id) => state.flats.find((f) => f.id === id);
-  return `${tabs(state)}${note(state, flatOf)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}
+  return `${tabs(state)}${allView(state)}${note(state, flatOf)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}
 <div class="lead"><h2>What matters to you?</h2></div><div class="chips" role="group" aria-label="What matters to you">${Object.entries(state.wants).map(want(state)).join("")}</div>
 <div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants, state.flats)).join("")}</div>
-${allView(state)}
+${askForm()}
 <button class="lnk" data-action="home">Add a flat</button> ${undoButton(state)}
 <details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>`;
 }

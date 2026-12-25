@@ -1,8 +1,9 @@
 // "Really on offer?": (state) -> HTML, the listing check of the flat in state.at. The behaviour is in ../../../flows/fit.test.mjs.
 import { readInput, thisFlat } from "../../read_input.js";
-import { checkFlat, fieldsOf } from "../store.js";
+import { checkFlat, fieldsOf, noData } from "../store.js";
 import { choice, tabs, undoButton } from "./flat.js";
 import { esc } from "./html.js";
+import { noDataAnswer } from "./owner.js";
 import { askRow, button, icon, SAMPLES_NOTE, signRow } from "./signs.js";
 
 // The fields a visitor can correct: [field, label, the words a line with this figure usually holds].
@@ -51,6 +52,7 @@ const NO_RENTS = `<p class="src">The rent is not compared: Flatwing has no figur
 function noListing(state, flat) {
   const result = checkFlat(flat);
   const found = result && (result.signs.length || result.ask.length) ? verdictOf(flat, result) : "";
+  if (!found && noData(flat, "genuine")) return `${noDataAnswer("genuine")}${undoButton(state)}`;
   return `${found}${ASK}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}`;
 }
 
@@ -68,7 +70,10 @@ const ELSEWHERE = `<details><summary class="big q">Search the pictures and the t
 
 export function fitView(state) {
   const flat = state.flats.find((f) => f.id === state.at);
+  const signs = checkFlat(flat);
+  // Without a listing and without a sign there are no pictures and no text to search for elsewhere (D-015).
+  const bare = noData(flat, "genuine") && !signs?.signs.length && !signs?.ask.length;
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${choice(state)}<div class="pan"><header><b>Really on offer?</b><button class="x" data-action="open" data-id="${flat.id}" aria-label="Close">${icon("no")}</button></header>
 ${flat.text ? check(state, flat) : noListing(state, flat)}
-${ELSEWHERE}${SAMPLES_NOTE}</div>`;
+${bare ? "" : ELSEWHERE}${SAMPLES_NOTE}</div>`;
 }
