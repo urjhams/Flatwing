@@ -240,3 +240,13 @@ test("on a wide screen the trip is framed sideways too: the boarding stop, its r
   assert.ok(at[1] >= 135, `room for the goal's marker and name: ${at}`);
   inside("the goal", [...at, ...at]);
 });
+
+// BH-005
+test("a short house name slides no further than its arrow can follow: the arrow ends on the roof", LIMIT, async (t) => {
+  const send = await trip(t, PHONE, "Karl-Marx-Allee 90, 10243 Berlin", "food");
+  globalThis.document.getElementById("name").offsetWidth = 60;
+  // Off this pin is 42 px aside, or further up than the name may go.
+  const { Marzahn } = send([{ title: "Shop", small: "20 m", left: 199, top: 180 }, house(195, 250)]);
+  const centre = (Marzahn.box[0] + Marzahn.box[2]) / 2; // drawn() measures with SIZE: its centre is the name's
+  assert.ok(Math.abs(centre + Marzahn.arrow - 195) <= 20, `the arrow is ${centre + Marzahn.arrow - 195} px from the house`);
+});

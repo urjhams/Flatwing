@@ -178,7 +178,7 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
   // The house's name keeps off the numbered pins, the only boxes before it: sideways as far as its arrow still meets the
   // roof (20 px to each side of its point), or upwards, whichever is shorter and within that room.
   if (own && covered(box).length) {
-    const dxs = [0, ...boxes.flatMap(([l, , r]) => [r + 2 - box[0], l - 2 - box[2]])].filter((dx) => Math.abs(shift + dx) <= Math.max(60, reach + 20));
+    const dxs = [0, ...boxes.flatMap(([l, , r]) => [r + 2 - box[0], l - 2 - box[2]])].filter((dx) => Math.abs(shift + dx) <= reach + 20);
     const dys = [0, ...boxes.map(([, t]) => t - 2 - box[3])].filter((dy) => dy <= 0 && dy >= -60);
     const way = dxs.flatMap((dx) => dys.map((dy) => [dx, dy])).filter(([dx, dy]) => clear(dx, dy))
       .sort(([x1, y1], [x2, y2]) => Math.abs(x1) - y1 - (Math.abs(x2) - y2))[0];
