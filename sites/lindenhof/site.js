@@ -1,5 +1,6 @@
 // Mounts the assistant. From the kit's templates/site.js; only the import, GREETING,
 // DIALOGS and reviewDetails are filled in.
+import { addressOf, CARD } from "./city-ask.js";
 import { checkBooking, NOT_CHECKED } from "./page.js";
 
 /**
@@ -26,7 +27,8 @@ export class AssistantMount {
       "sentence": "This is a demo: nothing is really booked and nobody is told.",
       "confirm": "Book the viewing",
       "decline": "Don't book"
-    }
+    },
+    "ask_city_facts": CARD
   };
 
   /**
@@ -217,6 +219,10 @@ export class AssistantMount {
     if (action === "book_viewing") {
       const check = checkBooking(args);
       return check.ok ? { "Flat": args.ref, "Time": args.slot } : { refusal: check.reason };
+    }
+    if (action === "ask_city_facts") {
+      const address = addressOf(args.ref);
+      return address ? { "Sent": address } : { refusal: `Lindenhof Homes does not manage ${args.ref}.` };
     }
     return {};
   }

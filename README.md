@@ -55,6 +55,7 @@ Every question to another site or to GUTHMANN needs your yes on a card first. Th
 | Flatwing | Landlords desk | a company name, and the address to check if there is one |
 | Flatwing | [Ankommen registration guide](https://ankommen-registration.pages.dev), by another team | the step, your kind of citizenship and what you do |
 | Flatwing | GUTHMANN, a public source with an MCP server | only the district. Your own browser asks |
+| Lindenhof Homes (demo) | Flatwing, for `address_facts` | the address of one flat, nothing about the visitor |
 
 What each site lets any other agent site read, through its bridge:
 
@@ -69,7 +70,8 @@ What each site lets any other agent site read, through its bridge:
 - The shared reads change nothing and give out nothing about a visitor of Flatwing.
 - Flatwing asks only the sites in `sites/flatwing/data/directory.json`, whatever a listing says.
 - The agent `market_rents` can use GUTHMANN's server only with your own AI key.
-- Lindenhof Homes may ask Flatwing for `address_facts`, but its page does not do it yet. Flatwing does not ask Spree Heat yet.
+- Answers travel in both directions. On the page of Lindenhof Homes, "Ask what the city says" asks Flatwing for `address_facts` after your yes, and its assistant can do the same. The flat is invented, so it borrows the address of a real house for the demo, and the page says so.
+- Flatwing does not ask Spree Heat yet.
 - **No card for the city's data:** when you look up an address, your browser asks the city's servers and the timetable service for it at once. A question to the free assistant goes to an AI model on Cloudflare through our relay, with the facts of your flats. The page says so at the box.
 
 How to call these reads from your own site: [docs/TOOLS.md](docs/TOOLS.md).

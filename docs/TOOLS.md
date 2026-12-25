@@ -236,7 +236,11 @@ The year 1955 is our example, not a fact about this house. The answer, cut:
 
 Without `built`, the range for the same flat is 318 to 755 € and `missing` names the year built.
 
-The city's facts of the same address:
+### The city's facts of an address
+
+A site that asks for them today: the demo company Lindenhof Homes, in `sites/lindenhof/city-ask.js` (what is asked and what is kept of the answer) and `city-part.js` (the consent card and the answer on the page). It checks Flatwing's manifest, sends only the address after the visitor's yes, cuts each text, shows it as text and never as markup, and says whose words they are.
+
+The same address as above:
 
 ```js
 const READ = "address_facts";
