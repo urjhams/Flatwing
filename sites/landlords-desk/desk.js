@@ -154,7 +154,9 @@ export function checkContact({ company, value } = {}) {
     const first = named(naming[0], host);
     const mail = read.email ? " Its site names this website, not this mail address." : "";
     const who = naming.map(each => each.name).join(", ");
-    return answer("named_by_company", `Named on the site of ${who}, though it is not a company's own domain: ${first.what_for}.${mail}`, naming,
+    // Such a provider puts many customers on one host and tells them apart by the path.
+    const shared = /under the path \//.test(first.what_for) ? " Only the host was compared, not the path. Other customers of that provider use the same host." : "";
+    return answer("named_by_company", `Named on the site of ${who}, though it is not a company's own domain: ${first.what_for}.${mail}${shared}`, naming,
       naming.map(each => source(each, named(each, host))), { what_for: first.what_for });
   }
   const other = data.companies.find(each => owns(each, host));
