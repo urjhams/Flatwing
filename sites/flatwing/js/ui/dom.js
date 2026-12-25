@@ -909,7 +909,7 @@ async function sendGuide() {
 
 // One question for all flats (ask_all.js): a card for each partner, and one call for each card agreed to.
 let questionsAsked = 0, undos = 0;
-const forAll = async (fact, more) => askAll(state.flats, fact, {
+const forAll = async (fact, more, flats = state.flats) => askAll(flats, fact, {
   owners: await checkedList(), listings: Object.fromEntries(state.flats.map((f) => [f.id, f.text])), demands: state.wants, ...more,
 });
 
@@ -965,6 +965,27 @@ async function sendAll() {
     reveal(".all3", { block: "nearest" });
   }));
   sending = false;
+}
+
+// The same question from the assistant: its dialog is the consent card (assistant.js review), so the page opens none.
+/** One flat, with its number also when it left the list, or every flat that is listed (D-014). */
+const flatsAsked = (id) => (id === undefined ? listed(state) : state.flats.filter((f) => f.id === id).map((f) => (f.aside ? { ...f, ref: f.aside.ref } : f)));
+
+/** Ask the companies on the cards the visitor agreed to. The answers are kept as after a press on the page, and returned. */
+async function sendAgreed(fact, id, cards) {
+  const busy = sending, asked = round, reached = [];
+  const ask = (request) => (reached.push(request), partners.ask(request));
+  sending = true;
+  try {
+    const result = await forAll(fact, { consent: busy ? [] : cards, ask }, flatsAsked(id));
+    if (busy) return { ...result, reached, notes: ["A question is still on its way. Nothing was sent."] };
+    if (asked !== round) return { answers: [], messages: [], companies: [], reached, notes: ["The page was started over, so the answer was dropped."] };
+    const theirs = ({ flat }) => flatsAsked(id).some((f) => f.id === flat && cards.some((card) => card.refs.includes(f.ref)));
+    keepTyping(partnerSaid(state, fact, result.answers.filter(theirs), result.companies));
+    return { ...result, reached };
+  } finally {
+    if (!busy) sending = false;
+  }
 }
 
 async function copyMessage(ref, fact) {
@@ -1294,12 +1315,15 @@ document.addEventListener("change", (event) => {
 });
 
 // The actions of agents (agents/site-actions.js). A question goes the way of the buttons: it shows the consent
-// card, and only the visitor's press sends it.
+// card, and only the visitor's press sends it. With the assistant that card is its dialog: cards() says whom a
+// question would go to, and send() asks them after the press.
 connect({
   get: () => state,
   update: keepTyping,
   askOne: (id, fact) => (keepTyping(open(state, id)), openLadder(fact)),
   askEvery: (fact) => (keepTyping(open(state, "list")), askEveryFlat(fact)),
+  cards: async (fact, id) => (await forAll(fact, {}, flatsAsked(id))).cards,
+  send: sendAgreed,
 });
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)

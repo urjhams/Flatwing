@@ -9,7 +9,7 @@ import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
 import { addressOnly, addText, checkFlat, goesLast, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { ADDRESS_FACTS } from "./address_facts.js";
-import { page } from "./page_link.js";
+import { page, takeApproval } from "./page_link.js";
 
 // An agent's name for a property, and the page's name for its tile.
 const PANELS = { night: "night", sun: "sun", rooms: "rooms", trip: "work", groceries: "food", kitas: "kids", safety: "safety", parks: "green", cost: "money" };
@@ -135,25 +135,43 @@ function setDemand({ demand, weight }) {
   return comparison();
 }
 
-// The page shows the question as its buttons do, with a consent card where a company can be asked. The agent
-// gets what the page already has: askAll without a partner reaches nobody.
-async function ask(flats, fact, show) {
-  await show?.();
-  const { answers, messages } = await askAll(flats, fact);
+// One question about one flat, or about every flat that is listed. When the visitor pressed "Send it" on the
+// assistant's consent card, the page asks the company and the answers come back here. Without that press nothing is
+// sent: the page shows the question as its buttons do, and askAll without a partner reaches nobody.
+async function ask(fact, id) {
+  const all = id === undefined;
+  const flats = all ? listed(page.get()) : [flatOf(id)];
+  const agreed = takeApproval(all ? "ask_all" : "ask_owner", all ? { fact } : { flat: id, fact });
   // D-015: a flat with only an address has no listing and no owner, so it gets no message.
-  const bare = messages.map(flatOf).filter(addressOnly);
-  const alone = bare.length && bare.length === flats.length;
+  const bare = flats.filter(addressOnly);
   const why = bare.map((flat) => ` ${flat.name} has only an address: there is no listing and no owner to ask yet.`).join("");
+  const written = (ids) => ids.filter((one) => !addressOnly(flatOf(one))).map((one) => ({ flat: one, ...messageFor(flatOf(one), fact) }));
+  if (agreed) {
+    const { answers, messages, companies, notes, reached } = await page.send(fact, id, agreed);
+    const asked = reached.map(({ domain, sentence }) => `${agreed.find((card) => card.domain === domain).name} was asked: "${sentence}"`);
+    const named = (flat) => ({ flat, name: flatOf(flat).name });
+    return {
+      ok: true,
+      sent: `${asked.join(" ") || "Nothing was sent."}${why}`,
+      answers: answers.map(({ flat, value, by, label, date }) => ({ ...named(flat), value, company: by, label, date })),
+      not_theirs: companies.map(({ flat, name, date }) => ({ ...named(flat), company: name, date })),
+      notes,
+      messages: written(messages.filter((one) => !companies.some((c) => c.flat === one))),
+    };
+  }
+  await (all ? page.askEvery?.(fact) : page.askOne?.(id, fact));
+  const { answers, messages } = await askAll(flats, fact);
+  const alone = bare.length && bare.length === flats.length;
   return {
     ok: true,
     sent: `${alone ? "Nothing was sent." : "Nothing was sent to anybody. Where a company can be asked, the page shows a consent card and only the visitor can send it."}${why}`,
     answers,
-    messages: messages.filter((id) => !addressOnly(flatOf(id))).map((id) => ({ flat: id, ...messageFor(flatOf(id), fact) })),
+    messages: written(messages),
   };
 }
 
-const askOwner = ({ flat, fact }) => (!flatOf(flat) ? no(NO_FLAT) : !FACTS.includes(fact) ? no(NO_FACT) : ask([flatOf(flat)], fact, page.askOne && (() => page.askOne(flat, fact))));
-const askEvery = ({ fact }) => (FACTS.includes(fact) ? ask(listed(page.get()), fact, page.askEvery && (() => page.askEvery(fact))) : no(NO_FACT));
+const askOwner = ({ flat, fact }) => (!flatOf(flat) ? no(NO_FLAT) : !FACTS.includes(fact) ? no(NO_FACT) : ask(fact, flat));
+const askEvery = ({ fact }) => (FACTS.includes(fact) ? ask(fact) : no(NO_FACT));
 
 function checkListingOf({ flat }) {
   const target = flatOf(flat);
