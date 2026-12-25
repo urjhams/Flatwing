@@ -240,7 +240,6 @@ test("the panel is Kitas and school: the school first, then the Kitas nearest fi
 // No behavior in BEHAVIORS.md fits: the room under a button and the ground of the tabs are a look of references 09_ask and 12_ask_all.
 test("Do not send stands clear of the question box, and nothing shows through the flat tabs", () => {
   assert.match(css, /\.pan \.sent\+\.pill\{margin-top:8px\}/);
-  const tabs = /\n\.page>\.tabs\{([^}]*)\}/.exec(css)[1];
-  assert.match(tabs, /--sheet:#f3f5f8;background:var\(--sheet\)/);
-  assert.match(css, /body\.night \.page>\.tabs\{--sheet:#111938\}/);
+  assert.match(readFileSync(new URL("../index.html", import.meta.url), "utf8"), /<div id="strip"><\/div><div id="pages">/, "nothing scrolls under the tabs");
+  assert.doesNotMatch(css, /\.page>\.tabs/);
 });

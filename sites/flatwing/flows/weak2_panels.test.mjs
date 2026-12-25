@@ -126,7 +126,8 @@ test("the trip of an added address says the minutes once, and when the timetable
 
 /* The flat tabs */
 // No behavior in BEHAVIORS.md fits: where the tabs stay is a look of reference 09_ask.
-test("the row of flat tabs stays at the top of the sheet's page while a long panel scrolls", () => {
-  const rule = /\n\.page>\.tabs\{([^}]*)\}/.exec(css)?.[1] ?? "";
-  for (const part of [/position:sticky/, /top:0/, /z-index:\d/, /background:var\(--sheet\)/]) assert.match(rule, part);
+test("the row of flat tabs stays at the top of the sheet while a long panel scrolls", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<div id="strip"><\/div><div id="pages">/, "above what scrolls, not in it");
+  assert.match(css, /\n#strip\{[^}]*flex:none/);
 });

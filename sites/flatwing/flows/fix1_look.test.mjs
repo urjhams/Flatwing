@@ -100,5 +100,5 @@ test("the list's box for all flats shows another example than the box at the bot
 
 test("the question box at the bottom takes the panel's width, and the sheet has its grab handle", () => {
   assert.match(declared("#dock .bar"), /width:auto/);
-  assert.match(read("../index.html"), /<section id="sheet"[^>]*><div id="grab" aria-hidden="true"><i><\/i><\/div><div id="pages">/);
+  assert.match(read("../index.html"), /<section id="sheet"[^>]*><div id="grab" aria-hidden="true"><i><\/i><\/div><div id="strip"><\/div><div id="pages">/);
 });

@@ -295,9 +295,9 @@ test("an added flat whose plan stands in 3D says walk in, one without 3D says th
 /* What the look in a browser showed */
 
 // BH-022
-test("All flats stands clear of the first tab, and no tab shows to the left of it when the row is scrolled", () => {
+test("All flats stands clear of the first tab, and no cover is painted around it", () => {
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
   // The browser counts a sticky place from inside the row's padding of 16px: any more would push it over the first tab.
   assert.match(css, /\.tabs \.all\{[^}]*position:sticky;left:0;/);
-  assert.match(css, /\.tabs \.all::before\{content:"";position:absolute;z-index:-1;left:-16px;[^}]*var\(--sheet\)/);
+  assert.doesNotMatch(css, /\.tabs \.all::before/); // no cover: dom.js hides a tab that is not clear of All
 });
