@@ -86,3 +86,54 @@ test("a listing pasted while the address is looked up stays when the register an
     assert.equal(back.address?.label, MATCH.label, how);
   }
 });
+
+// ---- 3a: what the assistant's model wrote is never the visitor using the page ----
+const soon = async () => {
+  for (let i = 0; i < 30; i++) await new Promise((done) => setImmediate(done));
+};
+const element = () => ({ dataset: {}, style: { setProperty() {} }, textContent: "", innerHTML: "", value: "", hidden: false, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, append() {}, setAttribute() {}, getAttribute: () => null, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], focus() {}, closest: () => null });
+
+/** The running page, as far as its listeners need one. No 3D: the canvas is hidden. */
+async function visit(t) {
+  const made = {}, listeners = {}, asked = [];
+  const byId = (id) => (made[id] ||= element());
+  const body = Object.assign(element(), { className: "night land" });
+  const document = { baseURI: new URL("../", import.meta.url).href, body, head: element(), activeElement: body, getElementById: byId, querySelector: (selector) => (/^#[\w-]+$/.test(selector) ? byId(selector.slice(1)) : element()), querySelectorAll: () => [], createElement: element, addEventListener: (type, listener) => (listeners[type] = listener) };
+  const stored = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+  const fetch = async (url) => (asked.push(String(url)), { ok: true, status: 200, json: async () => ({ features: [] }) });
+  const globals = { document, location: { hostname: "flatwing.example", origin: "https://flatwing.example", href: "https://flatwing.example/", pathname: "/", search: "", hash: "" }, sessionStorage: stored(), localStorage: stored(), fetch, addEventListener() {} };
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import("../js/ui/dom.js?review15_round3a");
+  await soon();
+  const fire = async (type, event) => {
+    listeners[type]({ preventDefault() {}, ...event });
+    await soon();
+  };
+  return { byId, fire, asked };
+}
+/** An element inside the part of the panel that holds what the model wrote, or outside it. */
+const target = (inside, more) => ({ ...more, closest: (selector) => (inside && selector === "#ai-said" ? {} : null) });
+
+test("a form and a field that the model wrote into its answer do nothing on the page", LIMIT, async (t) => {
+  const page = await visit(t);
+  const press = { dataset: { action: "open", id: "marzahn" }, closest: (selector) => (selector === "[data-action]" ? press : null) };
+  await page.fire("click", { target: press });
+  const before = page.byId("pages").innerHTML;
+  const field = (inside) => target(inside, { value: "1", dataset: { field: "rent" } });
+  page.byId("q").value = "Oranienstraße 25, 10999 Berlin";
+  const asked = page.asked.length;
+  await page.fire("submit", { target: target(true, { id: "model-form" }) });
+  await page.fire("change", { target: field(true) });
+  assert.equal(page.byId("q").value, "Oranienstraße 25, 10999 Berlin", "the box is not sent");
+  assert.equal(page.asked.length, asked, "nothing is asked");
+  assert.equal(page.byId("pages").innerHTML, before, "nothing is changed");
+  // Premise: the same two, from the page itself, do act.
+  await page.fire("change", { target: field(false) });
+  assert.notEqual(page.byId("pages").innerHTML, before);
+  await page.fire("submit", { target: target(false, { id: "ask-bar" }) });
+  assert.ok(page.asked.length > asked);
+});
