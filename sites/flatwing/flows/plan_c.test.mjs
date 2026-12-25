@@ -81,7 +81,7 @@ test("the year known: one row, and the one distance to its top and its middle", 
   assert.match(said, /It is 275 € above the middle\./);
   assert.match(said, /The asked rent is 89 to 311 € above that\./);
   assert.doesNotMatch(said, /not known/);
-  assert.match(said, /Year built: 1955 An owner: by message, not checked, the owner, by message, 25 Dec 2026/);
+  assert.match(said, /Year built: 1955 An owner: by message, not checked, 25 Dec 2026/);
   assert.equal(agent.rentState(flat), "145 € above");
 });
 

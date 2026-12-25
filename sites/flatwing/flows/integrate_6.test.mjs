@@ -20,3 +20,13 @@ test("All flats has no one address, so its row to the registration guide names n
   assert.match(words(withGuide(listView(list), list)), /After you have chosen a flat: what you need to register there\. Asks the Ankommen registration guide, a site by another team\./);
   assert.match(words(withGuide(flatView(flat), flat)), /After you have chosen: what you need to register at this address\./);
 });
+
+test("an answer by message says once that it came by message, also in the row of a ruled-out flat", LIMIT, () => {
+  const message = { source: "message", label: "by message, not checked", by: "the owner, by message", date: "2026-12-25" };
+  assert.equal(saidLine(message), "An owner: by message, not checked, 25 Dec 2026");
+  assert.equal(saidLine({ ...message, by: "Ms Weber" }), "An owner: by message, not checked, Ms Weber, 25 Dec 2026", "a name is no repetition");
+  const state = createState(), flat = state.flats.find((f) => f.id === "marzahn");
+  const read = read_reply("Die Heizung läuft nicht.", { flat: "marzahn", fact: "heating", date: "2026-12-25", company: flat.company });
+  const row = words(listView(replied(state, "marzahn", "heating", read, "2026-12-25")));
+  assert.match(row, /Ruled out\. Heating: no\. An owner: by message, not checked, 25 Dec 2026/);
+});
