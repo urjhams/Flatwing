@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src data:; connect-src 'self' https://gdi.berlin.de https://photon.komoot.io">
+<title>Address look-up: two ways side by side</title>
+<link rel="stylesheet" href="compare.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<main>
+<h1>Two ways to find a Berlin address</h1>
+<p class="warn">The right column sends what you type to a third party, komoot's server (photon.komoot.io). Use an example address.</p>
+<label for="q">Address</label>
+<input id="q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Street and house number">
+<p class="tries"><button type="button" data-try="Karl-Marks-Allee 90">Karl-Marks-Allee 90</button>
+<button type="button" data-try="Karl-Marx-Alle 90">Karl-Marx-Alle 90</button>
+<button type="button" data-try="Oranienstrase 25">Oranienstrase 25</button>
+<button type="button" data-try="Koepenicker Str. 10">Koepenicker Str. 10</button>
+<button type="button" data-try="Kopenicker Straße 10">Kopenicker Straße 10</button>
+<button type="button" data-try="oranienstr 25">oranienstr 25</button>
+<button type="button" data-try="Schloßstr. 7">Schloßstr. 7</button>
+<button type="button" data-try="Leipzger Stra">Leipzger Stra</button>
+<button type="button" data-try="Leipziger Straße 47">Leipziger Straße 47</button></p>
+<div class="columns">
+<section aria-labelledby="own-h">
+<h2 id="own-h">Own index</h2>
+<p class="what">Berlin's register, matched in your browser. House numbers come from gdi.berlin.de.</p>
+<div id="own-stats"></div>
+<div id="own-result" role="status"></div>
+<ul id="own-list"></ul>
+</section>
+<section aria-labelledby="photon-h">
+<h2 id="photon-h">Photon</h2>
+<p class="what">OpenStreetMap, answered by komoot's server.</p>
+<div id="photon-stats"></div>
+<ul id="photon-list" aria-live="polite"></ul>
+</section>
+</div>
+<p class="source">Register: City of Berlin, Datenlizenz Deutschland Zero 2.0. Photon: © OpenStreetMap contributors (ODbL).</p>
+</main>
+<script type="module" src="compare.js"></script>
+</body>
+</html>
