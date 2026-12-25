@@ -101,6 +101,17 @@ test("a listing for the house with a letter is a new flat beside the one without
   }
 });
 
+// ---- 4a: between two flats at one address the page does not guess ----
+// BH-017
+test("a listing whose address two flats without a listing have is a new flat", LIMIT, () => {
+  const again = (state, id) => found(addText(state, "Oranienstraße 25, 10999 Berlin"), id, [MATCH]);
+  const two = again(again(createState(), "added-1"), "added-2");
+  assert.equal(two.flats.filter((f) => !f.sample && f.address && !f.text).length, 2, "premise: two flats at one address");
+  const state = addText(openAdd(two), LISTING, { join: true });
+  assert.equal(state.at, "added-3");
+  assert.deepEqual(state.flats.filter((f) => f.text && !f.sample).map((f) => f.id), ["added-3"]);
+});
+
 // ---- 3a: what the assistant's model wrote is never the visitor using the page ----
 const soon = async () => {
   for (let i = 0; i < 30; i++) await new Promise((done) => setImmediate(done));
