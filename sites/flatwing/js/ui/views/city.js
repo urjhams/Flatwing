@@ -8,8 +8,8 @@ import { SAMPLE_STOPS } from "../../../data/baked/sample_stops.js";
 import { PLACES } from "../sample_places.js";
 import { nightWalls, wallNames } from "../noise.js";
 import { VOLUME_NOTE, WINDOW_CHOICES } from "../sound.js";
-import { floorOf, picksWall, rawFields } from "../store.js";
-import { ADDED, sumOf } from "../../cost.js";
+import { floorOf, picksWall, rawFields, unclearMonth } from "../store.js";
+import { ADDED, span, sumOf } from "../../cost.js";
 import { costOf } from "../world_bridge.js";
 import { askingFigure, askingLine, isDown, notAnswered, sourceOfPanel } from "../asking.js";
 import { esc, eur } from "./html.js";
@@ -74,7 +74,8 @@ const addedOf = (flat) => (!flat.sample && flat.text ? sumOf(rawFields(flat), fl
 
 /** The monthly cost, with what it is made of: a warm rent from the listing, or the cold rent and two averages. */
 function moneyOf(flat) {
-  const value = flat.facts.monthly_eur?.value;
+  const value = flat.facts.monthly_eur?.value, unclear = unclearMonth(flat);
+  if (unclear) return { value: unclear.range, source: ADDED, date: null };
   if (value === undefined) return undefined;
   if (warmOf(flat) !== undefined) return { value, source: "The warm rent of the listing", date: null };
   if (addedOf(flat)) return { value, source: ADDED, date: null };
@@ -84,10 +85,12 @@ function moneyOf(flat) {
 const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat, floorOf(flat)) }), money: moneyOf(flat) });
 
 function money(flat, value) {
-  const added = addedOf(flat), differs = added && warmOf(flat) !== undefined && added.total !== value;
+  const added = addedOf(flat), sums = added?.range ?? [added?.total], differs = added && warmOf(flat) !== undefined && !sums.includes(value);
+  const said = () => added.parts.map(([title, part]) => line(`${title}: ${eur(part)}.`)).join("");
+  if (Array.isArray(value)) return line(`<b>${span(value)} a month</b>`) + said() + line(added.unclear);
   const parts = warmOf(flat) !== undefined ? line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "")
-      + (differs ? line(`Its cold rent, service charges and heating add up to ${eur(added.total)}.`) : "")
-    : added ? added.parts.map(([title, part]) => line(`${title}: ${eur(part)}.`)).join("")
+      + (differs ? line(`${added.unclear ? `${added.unclear} ` : ""}Its cold rent, service charges and heating add up to ${added.range ? span(added.range) : eur(added.total)}.`) : "")
+    : added ? said() + (added.inside ? line(`Heating: ${eur(added.inside)}, already in the service charges.`) : "")
       : costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("");
   return line(`<b>${eur(value)} a month, all in</b>`) + parts;
 }
@@ -350,7 +353,7 @@ const TILES = [
   ["green", "Park", "parks", "tree", (v) => v[0] && `${v[0].metres} m`, (city) => city.parks?.value?.[0]?.name ?? "to a park",
     (city, flat) => shown(city.parks, (v) => v.map((p) => line(`<b>${esc(p.name)}: ${p.metres} m</b>, straight line.`)).join("")
       + (flat.sample ? "" : line("Public green spaces of 3,000 m² or more, to their nearest edge.")))],
-  ["money", "Monthly cost", "money", "coins", (v) => eur(v), () => "a month, all in",
+  ["money", "Monthly cost", "money", "coins", (v) => (Array.isArray(v) ? span(v) : eur(v)), (city) => (Array.isArray(city.money?.value) ? "a month" : "a month, all in"),
     (city, flat) => shown(city.money, (v) => money(flat, v), "it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.")],
 ];
 
@@ -378,7 +381,7 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const waits = waitsFor(flat, key);
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
-  return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}, ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+  return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun", "money"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}, ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;

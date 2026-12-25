@@ -1,7 +1,8 @@
 // One flat: (state) -> HTML, for the flat in state.at. The behaviour is in ../../../flows/start.test.mjs.
 import { wallNames } from "../noise.js";
 import { planOf } from "../plan.js";
-import { checkFlat, floorOf, hardSign, listed, OFFLINE, ranking } from "../store.js";
+import { span } from "../../cost.js";
+import { checkFlat, floorOf, hardSign, listed, OFFLINE, ranking, unclearMonth } from "../store.js";
 import { cityPanel, cityView } from "./city.js";
 import { day, esc, eur } from "./html.js";
 import { ladderView } from "./ladder.js";
@@ -57,8 +58,8 @@ const ordinal = (n) => (n === 0 ? "ground floor" : `${n}${(n % 100 > 10 && n % 1
 function facts(flat) {
   const floor = floorOf(flat);
   const says = floor > flat.city?.house?.value?.floors ? ", it says" : "";
-  const month = flat.facts.monthly_eur;
-  return [flat.size && `${esc(flat.size)} m²`, floor !== null && `${ordinal(floor)}${says}`, month && `<b>${eur(month.value)}</b> a month, all in`].filter(Boolean).join(", ");
+  const month = flat.facts.monthly_eur, unclear = month ? undefined : unclearMonth(flat);
+  return [flat.size && `${esc(flat.size)} m²`, floor !== null && `${ordinal(floor)}${says}`, month && `<b>${eur(month.value)}</b> a month, all in`, unclear && `<b>${span(unclear.range)}</b> a month`].filter(Boolean).join(", ");
 }
 
 /** Why an added flat is not in 3D (why() in world_bridge.js), in one sentence each. */

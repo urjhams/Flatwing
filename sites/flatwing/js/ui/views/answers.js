@@ -5,8 +5,8 @@ import { DEMANDS } from "../../decide.js";
 import { sunOf } from "../../sun.js";
 import { nightOf } from "../../walls.js";
 import { whyNotCompared } from "../noise.js";
-import { checkFlat, goesLast, hardSign, listed, openQuestions, ranking, rawFields, setWeight } from "../store.js";
-import { ADDED, sumOf } from "../../cost.js";
+import { checkFlat, goesLast, hardSign, listed, openQuestions, ranking, rawFields, setWeight, unclearMonth } from "../store.js";
+import { ADDED, span, sumOf } from "../../cost.js";
 import { askingFigure, CITY, isDown } from "../asking.js";
 import { waitsFor } from "./city.js";
 import { esc, eur } from "./html.js";
@@ -110,6 +110,12 @@ const either = (flat, fact) => {
   return values.length > 1 && !(fact === "night_db" && uncalculated(flat)) ? [...new Set(values)] : null;
 };
 
+/** The month where the listing leaves two sums possible, in words, or nothing. */
+const unsureMonth = (flat, fact) => {
+  const unclear = fact === "monthly_eur" && valueOf(flat, fact) === undefined && unclearMonth(flat);
+  return unclear ? `${span(unclear.range)} a month. ${unclear.unclear}${cite({ source: ADDED })}` : "";
+};
+
 /** The flats that may be praised (D-017), and one line for each other one. */
 function fair(state) {
   const by = new Map(state.flats.map((f) => [f.id, f])), good = [], rest = [];
@@ -131,7 +137,7 @@ function figures(state, flat) {
   return wanted.map((key) => {
     const known = DEMANDS[key].parts.flatMap(({ fact }) => {
       const value = valueOf(flat, fact), open = value === undefined && either(flat, fact);
-      if (value === undefined && !open) return [];
+      if (value === undefined && !open) return unsureMonth(flat, fact) || [];
       return `${esc(SAYS[fact](open ? open.join(" or ") : value))}${open ? ", the bedroom side is open" : ""}.${cite(sourceOf(flat, fact))}`;
     });
     return line(`<b>${DEMANDS[key].label}:</b> ${known.join(" ") || "no figure, so it is not compared."}`);
@@ -180,7 +186,7 @@ function most(state, wish) {
   const row = (flat) => line(`<b>${esc(flat.name)}:</b> ${esc(SAYS[fact](valueOf(flat, fact)))}.${cite(sourceOf(flat, fact))}`);
   const lacks = (flat) => {
     const open = either(flat, fact);
-    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.${cite(sourceOf(flat, fact))}` : wish === "quiet" && (flat.address || flat.city?.noise?.value) ? `${whyNoNight(flat)}.` : "there is no figure for it."}`);
+    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.${cite(sourceOf(flat, fact))}` : unsureMonth(flat, fact) || (wish === "quiet" && (flat.address || flat.city?.noise?.value) ? `${whyNoNight(flat)}.` : "there is no figure for it.")}`);
   };
   const said = !known.length ? "<b>I can't say.</b> No flat that can be ranked has a figure for this."
     : known.length === 1 ? `<b>Nothing to compare yet.</b> Only one flat that can be ranked has a figure for this.`

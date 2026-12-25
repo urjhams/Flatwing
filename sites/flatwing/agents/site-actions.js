@@ -12,8 +12,8 @@ import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
 import { saidLine } from "../js/who_said.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
-import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, rawFields, replied, setWeight } from "../js/ui/store.js";
-import { ADDED, sumOf } from "../js/cost.js";
+import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, rawFields, replied, setWeight, unclearMonth } from "../js/ui/store.js";
+import { ADDED, span, sumOf } from "../js/cost.js";
 import { deskAnswer, deskLine, DESK, DESK_SAYS, headlineOf, holdsUnseen, NOT_PUBLIC, UNSEEN } from "../js/ui/views/fit.js";
 import { LEFT_OUT } from "../js/ui/views/who.js";
 import { GUIDE, GUIDE_SAYS, guideChoice, GROUPS, ACTIVITIES } from "../js/ui/views/after.js";
@@ -181,9 +181,14 @@ async function comparison() {
       sources["monthly cost"] ??= dated(month);
       given.push({ flat: flat.name, name: "monthly cost", value: `${month.value} € a month, all in`, from: month });
     }
+    const unclear = month ? undefined : unclearMonth(flat), from = { source: ADDED };
+    if (unclear) {
+      sources["monthly cost"] ??= dated(from);
+      given.push({ flat: flat.name, name: "monthly cost", value: `${span(unclear.range)} a month. ${unclear.unclear}`, from });
+    }
     const warning = hardSign(flat) ? checkFlat(flat).headline : undefined;
     const company = await companyOf(flat, list);
-    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), ...(month && { "monthly cost": month.value }), ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
+    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), ...(month && { "monthly cost": month.value }), ...(unclear && { "monthly cost": `${span(unclear.range)}. ${unclear.unclear}` }), ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
   }));
   page.figures?.(given);
   return {
@@ -199,7 +204,7 @@ async function comparison() {
 }
 
 // A sample has its parks and costs. An added flat shows them once the page has a figure for it.
-const HAS = { parks: (f) => f.city?.parks?.value, cost: (f) => f.facts.monthly_eur };
+const HAS = { parks: (f) => f.city?.parks?.value, cost: (f) => f.facts.monthly_eur ?? unclearMonth(f) };
 
 function showOnMap({ flat, property }) {
   if (!flatOf(flat)) return no(NO_FLAT);

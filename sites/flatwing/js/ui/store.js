@@ -191,7 +191,7 @@ const step = (state, changes, added) => show(state, { ...changes, ...(changes.fl
 /** The monthly cost: the warm rent of the listing, moved by a corrected cold rent, or else worked out from the cold rent. */
 function costOf(read, now, text) {
   const added = now.warm === undefined && sumOf(now, text);
-  if (added) return added.total;
+  if (added) return added.total; // none where the listing is unclear about the heating: then two sums are possible (unclearMonth)
   if (now.warm !== undefined) return now.warm + (now.rent && read.rent ? now.rent - read.rent : 0);
   const source = SOURCE[now.heating];
   return now.rent && now.size && source ? monthly(now.rent, now.size, source) : undefined;
@@ -202,7 +202,14 @@ export const rawFields = (flat) => ({ ...readInput(flat.text).flat, ...flat.fix 
 /** The same, with the warm rent a listing gives by its three parts (cost.js): cold rent, service charges and heating are one. */
 export function fieldsOf(flat) {
   const fields = rawFields(flat), added = fields.warm === undefined && sumOf(fields, flat.text);
-  return added ? { ...fields, warm: added.total } : fields;
+  return added?.total ? { ...fields, warm: added.total } : fields;
+}
+
+/** The two sums a month can be where the listing does not say clearly whether heating is in its service charges (cost.js), or undefined. */
+export function unclearMonth(flat) {
+  if (flat.sample || !flat.text) return undefined;
+  const fields = rawFields(flat), added = fields.warm === undefined ? sumOf(fields, flat.text) : undefined;
+  return added?.range && added;
 }
 
 // A full stop after one of these ends no sentence.
@@ -673,7 +680,7 @@ export function correct(state, flatId, field, value) {
     const { monthly_eur, ...facts } = flat.facts;
     // Where the heating does not say what it costs, a known month moves with the cold rent.
     const before = { ...read, ...flat.fix };
-    const cost = costOf(read, now, flat.text) ?? (monthly_eur && now.rent && before.rent ? monthly_eur.value + now.rent - before.rent : undefined);
+    const cost = costOf(read, now, flat.text) ?? (monthly_eur && now.rent && before.rent && !unclearMonth({ ...flat, fix }) ? monthly_eur.value + now.rent - before.rent : undefined);
     return withSide({ ...flat, fix, rent: now.rent, size: now.size, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts });
   });
 }
