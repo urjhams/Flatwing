@@ -11,6 +11,7 @@ const [degewo, , gewobag, howoge, stadtUndLand, wbm] = data.companies;
 const words = markup => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const NO_EMAIL = "No e-mail address for flat seekers in what we read.";
 
+// BH-050
 test("each corrected statement reads as the source page does", () => {
   assert.equal(degewo.money_before_viewing[1].words, "It says not to sign preliminary contracts and not to transfer money. On finding a successor tenant, it asks not to pay unreasonable compensation for taking over a tenant's property or similar.");
   assert.equal(gewobag.third_party_hosts[3].host, "immoscout24.de");
@@ -25,6 +26,7 @@ test("each corrected statement reads as the source page does", () => {
   assert.equal(wbm.contact.email, null);
 });
 
+// BH-050
 test("without an e-mail address the page says so, and an address at the company's domain is judged by its host", () => {
   const cards = companiesHtml().split("<article ").slice(1);
   for (const [at, company] of [[3, howoge], [5, wbm]]) {
@@ -36,6 +38,7 @@ test("without an e-mail address the page says so, and an address at the company'
   }
 });
 
+// BH-045
 test("both spellings of the portal are named by each company that names it", () => {
   for (const company of ["gesobau", "gewobag", "howoge"]) {
     for (const host of ["immoscout24.de", "immobilienscout24.de"]) {
@@ -51,6 +54,7 @@ test("both spellings of the portal are named by each company that names it", () 
   assert.equal(checkContact({ company: "gewobag", value: "immoscout24.com" }).answer, "not_listed");
 });
 
+// BH-050
 test("the portal's statements are never given as a company's own", () => {
   const cards = companiesHtml();
   for (const claim of data.shared_portal.claims) {
@@ -64,6 +68,7 @@ test("the portal's statements are never given as a company's own", () => {
   assert.doesNotMatch(JSON.stringify(data) + portalHtml(), /BBU/);
 });
 
+// BH-050
 test("where HOWOGE and the portal differ on instalments, the page shows both with their sources and picks none", () => {
   const worth = portalHtml().split("Worth knowing")[1] ?? "";
   const [{ statements }] = data.worth_knowing;
@@ -77,6 +82,7 @@ test("where HOWOGE and the portal differ on instalments, the page shows both wit
   }
 });
 
+// BH-050
 test("the first block and the data file say a second reader compared every statement", () => {
   assert.deepEqual(data.second_read, { date: "2026-12-25", by: "an automated second reader", result: "11 statements corrected" });
   const header = read("index.html").split("</header>")[0];

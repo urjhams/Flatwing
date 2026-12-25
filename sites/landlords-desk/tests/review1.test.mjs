@@ -66,6 +66,7 @@ test("an e-mail value with a second @, a separator or anything hidden is never o
   ]) unreadable(value);
 });
 
+// BH-045
 test("an ordinary address and a mail link with only a subject and a body are still read", () => {
   for (const value of ["info@degewo.de", "info%40degewo.de", "mailto:info%40degewo.de", "mailto:info@degewo.de?subject=x&body=y", "mailto:info@degewo.de?Subject=x", "mailto:info@degewo.de?"]) {
     assert.equal(check(value).answer, "official", value);
@@ -92,6 +93,7 @@ test("a link that two readers would take to different places is never official",
   ]) unreadable(value);
 });
 
+// BH-046
 test("a link to another host is read as that host, whatever stands behind it", () => {
   for (const value of [
     "https://www.degewo.de:000443@evil.example",

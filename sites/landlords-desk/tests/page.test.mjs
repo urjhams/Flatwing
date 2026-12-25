@@ -11,11 +11,13 @@ const html = read("index.html");
 const words = markup => markup.replace(/<!--[^]*?-->|<(script|style)\b[^]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const links = markup => [...markup.matchAll(/<a\b[^>]*>/g)].map(match => match[0]);
 
+// BH-050
 test("the title and the first line say unofficial", () => {
   assert.match(html, /<title>Berlin landlords desk [(]unofficial[)]<\/title>/);
   assert.match(html, /<h1>Berlin landlords desk [(]unofficial[)]<\/h1>\s*<p class="first">Unofficial[.] Not run by the city or by any of these companies[.] Read from their own public pages on 25 December 2026[.]<\/p>/);
 });
 
+// BH-050
 test("the page says what the desk cannot do, gives agents both reads and links the manifest", () => {
   const text = words(html);
   for (const part of ["What this desk cannot do", "cannot know whether a flat exists or is free", "not legal advice",
@@ -34,10 +36,12 @@ test("the field has a label, never travels in an address, and its answer is anno
   assert.ok(!/<form\b[^>]*\saction=/.test(html));
 });
 
+// BH-050
 test("without a script the page still links each company's own flat search", () => {
   for (const company of data.companies) assert.ok(html.includes('href="' + company.flat_search.url + '"'), company.name);
 });
 
+// BH-050
 test("each company shows its flat search, contact, money claims, quote, sources, dates and what was not found", () => {
   const all = companiesHtml();
   const cards = all.split("<article ").slice(1);
@@ -58,6 +62,7 @@ test("each company shows its flat search, contact, money claims, quote, sources,
   assert.match(words(cards[5]), /Commission We found no statement on its site, read on 25 December 2026[.]/);
 });
 
+// BH-050
 test("the shared portal is shown as the portal's words, not a company's", () => {
   const text = words(portalHtml());
   assert.match(text, /The shared portal inberlinwohnen[.]de/);
@@ -65,6 +70,7 @@ test("the shared portal is shown as the portal's words, not a company's", () => 
   assert.match(text, /not a statement by any of the six/);
 });
 
+// BH-048
 test("every outside link is closed to its opener", () => {
   const all = [...links(html), ...links(companiesHtml()), ...links(portalHtml()), ...links(answerHtml(checkContact({ value: "howoge.de" })))];
   const outside = all.filter(link => link.includes('href="http'));
@@ -72,6 +78,7 @@ test("every outside link is closed to its opener", () => {
   for (const link of outside) assert.ok(link.includes('rel="noopener noreferrer"'), link);
 });
 
+// BH-048
 test("an answer is shown in plain words with its sources, and typed text cannot become markup", () => {
   const shown = answerHtml(checkContact({ value: "https://degewo.de@evil.example" }));
   assert.match(words(shown), /Not listed/);
@@ -86,6 +93,7 @@ test("an answer is shown in plain words with its sources, and typed text cannot 
   assert.match(words(answerHtml(checkContact({ value: "tenant.immomio.com" }))), /Named on a company's site/);
 });
 
+// BH-048
 test("mount fills the companies and answers the form without sending anything", () => {
   const listeners = {};
   const elements = Object.fromEntries(["companies", "portal", "check", "value", "company", "answer"].map(id =>
@@ -109,6 +117,7 @@ test("light and dark, and no motion when the visitor asks for less", () => {
   assert.match(css, /#agent-app [{][^}]*background: #ffffff/, "the runtime's dark header text stays readable in the dark scheme");
 });
 
+// BH-048
 test("_headers gives the page a strict policy with no inline script, and lets every site read the agent files", () => {
   const headers = read("_headers");
   for (const path of ["/", "/index.html"]) {

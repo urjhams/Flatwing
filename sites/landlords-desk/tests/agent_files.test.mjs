@@ -16,6 +16,7 @@ const json = path => JSON.parse(read(path));
 const manifest = json("agent-manifest.json");
 const network = () => json("landlords_desk.network.json");
 
+// BH-050
 test("the manifest has one network, its front agent, the two reads and the bridge, and calls no other site", () => {
   const [only, ...rest] = manifest.networks;
   assert.deepEqual([rest.length, only.name, only.front_man, only.hocon], [0, "landlords_desk", "landlords_desk_assistant", "./landlords_desk.network.json"]);
@@ -25,6 +26,7 @@ test("the manifest has one network, its front agent, the two reads and the bridg
   assert.deepEqual(manifest.llm_router, { base_url: "https://relay.dimi-missing-moon.workers.dev/v1", publisher_funded: true, mock: false, byok_router: "https://api.otari.ai/api/v1" });
 });
 
+// BH-050
 test("one agent whose only tools are the two reads, with short instructions that hold the rules", () => {
   const { tools, commondefs, llm_config, cruse } = network();
   assert.equal(llm_config.model_name, "@cf/google/gemma-4-26b-a4b-it");
