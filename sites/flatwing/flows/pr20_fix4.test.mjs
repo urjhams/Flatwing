@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { setTimeout as realTimeout } from "node:timers";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
+import { Answers } from "../js/ui/assistant.js";
 import { refusalOf } from "../js/message.js";
 import { collect, broken } from "../scripts/check_night.mjs";
 import { addText, answer, createState, found, learned, open, ranking } from "../js/ui/store.js";
@@ -49,6 +50,56 @@ test("an own question without that pair still passes, and so do the words that o
   ];
   for (const text of accepted) assert.equal(refusalOf(text, "Is there a balcony?"), null, text);
 });
+
+/* 3. One refusal per answer of the page */
+
+/** As much of an element as an answer needs. */
+class El {
+  constructor() { Object.assign(this, { children: [], classList: { add() {}, contains: () => false }, dataset: {}, textContent: "" }); }
+  append(...nodes) { this.children.push(...nodes); }
+  addEventListener() {}
+  remove() {}
+}
+/** A page with the samples. answers is the page's assistant, its drawing left out. */
+function thePage(t) {
+  const before = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { value: { createElement: () => new El(), querySelector: () => null }, configurable: true, writable: true });
+  t.after(() => (before ? Object.defineProperty(globalThis, "document", before) : delete globalThis.document));
+  let state = createState();
+  connect({ get: () => state, update: (next) => (state = next) });
+  t.after(() => connect(null));
+  const answers = new Answers(() => undefined, () => "list", () => {});
+  answers.paint = () => {};
+  return answers;
+}
+const ask = (question, meaning) => run("write_message", { flat: "marzahn", question, meaning });
+const PAYS = () => ask("Soll ich Ihnen meine Kreditkartendaten nennen?", "Shall I give you my card data?");
+const KITCHEN = () => ask("Ist eine Einbauküche dabei?", "Is there a fitted kitchen?");
+
+// BH-010, BH-020
+test("an outside agent whose own question was refused may send another one, before and after an answer of the page", LIMIT, async (t) => {
+  const answers = thePage(t);
+  for (const when of ["no answer yet", "after an answer"]) {
+    assert.equal((await PAYS()).ok, false, when);
+    assert.equal((await KITCHEN()).ok, true, when);
+    answers.begin("Is there a kitchen?");
+    assert.equal((await PAYS()).ok, false);
+    assert.match((await KITCHEN()).reason, /one was refused already in this answer/, "while the page answers, no other words are tried");
+    answers.finish(answers.running);
+  }
+  assert.equal((await KITCHEN()).ok, true);
+});
+
+// BH-010
+for (const [how, end] of [["is dropped", (answers) => answers.drop()], ["is cleared by Start over", (answers) => answers.clear()]]) {
+  test(`the refusal ends with an answer that ${how}`, LIMIT, async (t) => {
+    const answers = thePage(t);
+    answers.begin("Write to the owner");
+    assert.equal((await PAYS()).ok, false);
+    end(answers);
+    assert.equal((await KITCHEN()).ok, true);
+  });
+}
 
 /* 1. A wall without a figure of its own */
 

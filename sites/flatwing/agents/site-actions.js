@@ -291,7 +291,8 @@ function writeMessage({ flat, question, meaning }) {
   const own = !WRITTEN.includes(question), target = flatOf(flat);
   // The fixed questions have checked meanings: the page offers them beside the assistant's own words, or in their place.
   const fixed = () => Object.fromEntries(WRITTEN.map((fact) => [fact, messageFor(target, fact)]));
-  // After one refusal no other words are tried in the same answer (Answers.begin sets page.refused anew).
+  // After one refusal no other words are tried while the same answer of the page runs (js/ui/assistant.js keeps page.refused
+  // for that time). An outside agent with no such answer is not held to it.
   const why = own && (refusalOf(question, meaning) ?? (page.refused?.has(flat) ? "one was refused already in this answer." : null));
   if (why) {
     page.refused?.add(flat);

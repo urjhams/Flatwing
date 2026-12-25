@@ -155,6 +155,9 @@ const SCROLLS = ["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " 
 /** A node of the kit that is the answer itself: not its status line, a card that asks, or its private note. */
 const isWords = (node) => !["ns-turn-status", "ns-consent", "ns-linker", "ns-private-note"].some((name) => node.classList.contains(name));
 
+/** One refused own question stops other words while the answer of the page runs (agents/site-actions.js), not after it. */
+const unrefuse = () => { if (page) page.refused = null; };
+
 /**
  * The assistant's answers as a panel of the page (D-013), on the screen where the question was asked. The kit's own
  * thread (#ns-msgs) stays in the page unseen: it holds the questions, and what the kit writes there for an answer is
@@ -286,12 +289,14 @@ export class Answers {
   drop(one = this.running) {
     if (!one) return;
     one.dropped = true;
+    if (one === this.running) unrefuse();
     this.asked = this.asked.filter((other) => other !== one);
     this.paint();
   }
 
   /** "Start over": nothing of the conversation is left, in the page or in what the kit sends with the next question. */
   clear() {
+    unrefuse();
     for (const one of this.asked) {
       one.dropped = true;
       sayNo(one.host);
@@ -403,6 +408,7 @@ export class Answers {
   finish(one) {
     one.done = true;
     this.running = null;
+    unrefuse();
     this.unwait(one);
     for (const node of [...one.host.children]) if (node.classList?.contains?.("ns-turn-status")) node.remove(); // no line stays under an answer
     if (one.failed) one.host.append(line("p", "", noModel(one.free)));
