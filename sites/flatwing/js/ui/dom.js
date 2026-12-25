@@ -986,7 +986,7 @@ async function send() {
   sending = false;
   if (asked !== round) return;
   const said = result.noAnswer
-    ?? (result.company ? `${owner.name} does not know flat ${flat.ref}. "Really on offer?" shows why this matters.`
+    ?? (result.company ? `${owner.name} does not know flat ${flat.ref}.${fact === "genuine" ? "" : ' "Really on offer?" shows why this matters.'}`
       : result.answer ? null : `${owner.name} has no answer to this. Nothing changed.`);
   const put = result.noAnswer === NEEDS_CONNECTION ? state : putTo(state, [flat.id], fact, { kind: "site", name: owner.name, domain: owner.domain });
   update(tour.label(siteSaid(put, flat.id, fact, result)));

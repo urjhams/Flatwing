@@ -3,7 +3,7 @@
 import { SAMPLE_STOPS } from "../../data/baked/sample_stops.js";
 import { wallNames } from "./noise.js";
 import { PLACES } from "./sample_places.js";
-import { checkFlat, fieldsOf, floorOf, listed } from "./store.js";
+import { checkFlat, fieldsOf, floorOf, listed, showsRefusal } from "./store.js";
 
 // What a month is made of, for the samples: the rent, service charges by Berlin's average, the rest is heating.
 export function costOf({ rent, size, facts }) {
@@ -155,7 +155,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, mapV
     else if (flat && cityView) world.look("house"); // back from All flats
     if (flat) cityView = false;
 
-    const floor = (flat && state.panel === "offer" && checkFlat(flat)?.floor) || null;
+    const checks = Boolean(flat) && (state.panel === "offer" || showsRefusal(state, flat)); // the panel shows the listing check's warning
+    const floor = (checks && checkFlat(flat)?.floor) || null;
     const next = floor && JSON.stringify([flat.id, floor]);
     if (next !== sign) {
       const before = sign && JSON.parse(sign)[0];
@@ -170,7 +171,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, mapV
       told.set(id, plan);
     }
     // After the sign: the camera can only look at a sign that is there.
-    const name = !flat ? null : state.panel === "offer" ? floor && "ghost" : state.panel;
+    const name = !flat ? null : checks ? floor && "ghost" : state.panel;
     const places = name ? placesOf(flat) : undefined;
     const drawn = name && JSON.stringify([name, ...(DRAWN[name] ?? []).map((key) => places[key])]);
     if (drawn !== layer) {

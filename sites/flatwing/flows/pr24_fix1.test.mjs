@@ -27,7 +27,7 @@ const unstage = () => { Object.assign(globalThis, { setTimeout: real.setTimeout,
 const soon = async (times = 20) => { for (let i = 0; i < times; i++) await new Promise((done) => setImmediate(done)); };
 /** No await waits for ever: 5 s of the real clock. */
 const inTime = (promise) => { let timer; return Promise.race([promise, new Promise((_, no) => { timer = realTimeout(() => no(new Error("too late")), 5000); })]).finally(() => timer.close()); };
-const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/\s+/g, " ").trim();
 
 /* 1. The moon over the flat map */
 const NIGHT = "#050a1f", DAY = "#b4d0ec", PAGE = "#e9edf3"; // the 3D's two skies, and the page's own colour by day
@@ -171,4 +171,67 @@ test("a bar has its side's own colour in every light, and is drawn after the gla
   const shade = bars.geometry.getAttribute("color"), light = Array.from({ length: shade.count }, (_, i) => shade.getX(i));
   assert.ok(material.vertexColors && Math.max(...light) === 1 && Math.min(...light) >= 0.7 && Math.min(...light) < 0.95, "round, and never far from its colour");
   world.dispose();
+});
+
+/* 3. The company answers "Not on offer" in the tour's own scene */
+const FAKE = "karlshorst", WARNING = "Don't pay and don't send your ID";
+const NOT_OURS = { onList: true, knows: false, name: "Lindenhof Homes" };
+const CONSENT = { domain: "lindenhof.example", sentence: "Is flat WS-102 yours?" }, OWNER = { name: "Lindenhof Homes", domain: "lindenhof.example" };
+const asked = (fact = "genuine", company = NOT_OURS) => {
+  const from = openAsk({ ...createState(), at: FAKE }, { fact, consent: CONSENT, owner: OWNER });
+  return company ? siteSaid(from, FAKE, fact, { company }) : from;
+};
+const flatOf = (state, id = FAKE) => state.flats.find((f) => f.id === id);
+const answerOf = (state) => ladderView(state, flatOf(state));
+const stopOf = (html) => /<\/header>\s*(<p class="stop">[^]*?<\/p>)/.exec(html)?.[1];
+
+// BH-042
+test("the answer that a company does not know the flat stands under the warning of its listing check, in the same words", () => {
+  const state = asked(), html = answerOf(state);
+  assert.match(words(stopOf(html) ?? ""), new RegExp("^" + WARNING), "first in the panel");
+  assert.equal(stopOf(html), stopOf(fitView(openFit(state))), "one wording for both");
+  assert.equal(stopOf(answerOf(asked("pets"))), undefined, "only where the panel asks whether the flat is on offer");
+  assert.equal(stopOf(answerOf(asked("genuine", null))), undefined, "nobody has said it yet");
+  const taken = siteSaid(asked("genuine", null), FAKE, "genuine", { answer: { value: "no", source: "site", by: OWNER.name, date: "2026-12-25" } });
+  assert.equal(stopOf(answerOf(taken)), undefined, "a flat that is let is no fraud");
+});
+
+// BH-042
+test("the red floor stays in the picture while the panel shows that answer, and only then", LIMIT, async () => {
+  const signs = [], layers = [], canvas = { hidden: true };
+  const known = { flyTo: () => Promise.resolve(true), setFloorSign: (id, floor) => signs.push([id, floor?.colour ?? null]), showLayer: (name) => { layers.push(name); return true; } };
+  const mountWorld = (_, { onReady }) => { queueMicrotask(() => onReady({})); return new Proxy({}, { get: (_, name) => known[name] ?? (() => true) }); };
+  const bridge = createBridge({ canvas, meta: {}, load: async () => ({ mountWorld }) });
+  await inTime(bridge.start(createState()));
+  await soon();
+  const shown = (state) => { bridge.update(state); return [signs.at(-1), layers.at(-1)]; };
+  const red = [FAKE, checkFlat(flatOf(asked())).floor.colour];
+  assert.deepEqual(red, [FAKE, "red"], "premise");
+  assert.deepEqual(shown(asked()), [red, "ghost"]);
+  assert.deepEqual(shown(asked("pets")), [[FAKE, null], "ask"], "another question of the same flat");
+  assert.deepEqual(shown(asked()), [red, "ghost"]);
+  assert.deepEqual(shown({ ...asked(), panel: null }), [[FAKE, null], null], "the panel is closed");
+  // A floor alone is a reason to ask: whatever the company says but "not ours", nothing is red.
+  const alone = addText(createState(), "Wohnung\nKaltmiete: 900 €\nWohnfläche: 60 m²\nEtage: 5. OG");
+  const id = alone.flats.at(-1).id, high = { ...alone, at: id, flats: alone.flats.map((f) => (f.id === id ? { ...f, city: { house: { value: { floors: 3 }, source: "x", date: "2026-12-25" } } } : f)) };
+  assert.equal(checkFlat(flatOf(high, id)).floor.colour, "amber", "premise");
+  assert.equal(stopOf(ladderView(openAsk(high, { fact: "genuine", owner: OWNER }), flatOf(high, id))), undefined);
+});
+
+// BH-042
+test("on the page the company's no does not send the visitor to the panel he is in, and from another question it still does", LIMIT, async (t) => {
+  const own = partners.ask;
+  t.after(() => { partners.ask = own; });
+  const page = await visit(t);
+  partners.ask = async ({ refs }) => refs.map((ref) => ({ ref, known: false, as_of: "2026-12-25" }));
+  await page.press("open", FAKE);
+  await page.press("ask", "genuine");
+  await page.press("send");
+  assert.match(page.shown(), /Lindenhof Homes does not know flat WS-102\./);
+  assert.ok(page.shown().includes(WARNING));
+  assert.doesNotMatch(page.shown(), /shows why this matters/);
+  await page.press("undo");
+  await page.press("ask", "pets");
+  await page.press("send");
+  assert.match(page.shown(), /does not know flat WS-102\. "Really on offer\?" shows why this matters\./);
 });

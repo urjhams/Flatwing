@@ -33,6 +33,9 @@ function rentFigures(flat) {
   ].filter(Boolean).map(([figure, rest, whose]) => `<small>${figure && `<strong>${esc(figure)}</strong>`}${esc(rest)} ${whoWords(whose)}.</small>`).join("");
 }
 
+/** What the signs add up to, first in "Really on offer?" and over the answer of a company that does not know the flat. */
+export const verdict = ({ level, headline }) => `<p class="${level === "hard" ? "stop" : "say"}"><b>${esc(headline)}</b></p>`;
+
 export const signRow = (flat) => (s) => {
   const hard = s.kind === "hard";
   // The listing of a sample was not pasted by the visitor.
