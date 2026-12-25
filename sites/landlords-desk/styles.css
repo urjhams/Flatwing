@@ -23,6 +23,8 @@ a { color: var(--link); }
 label[for="value"] { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.025em; margin-bottom: 10px; }
 input, select, button { font: inherit; color: inherit; min-height: 48px; border-radius: 16px; border: 1px solid var(--line); background: var(--fill); padding: 8px 14px; }
 input { width: 100%; }
+/* A browser draws it paler by itself, on the dark card too pale to read. */
+input::placeholder { color: var(--ink2); opacity: 1; }
 option { background: var(--card); color: var(--ink); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
 button, .button { font-weight: 600; cursor: pointer; }
