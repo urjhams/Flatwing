@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berlin landlords desk (unofficial)</title>
+<meta name="description" content="Unofficial. What Berlin's six city-owned housing companies say on their own pages, and a check for an address a stranger sent you.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="page.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header>
+  <h1>Berlin landlords desk (unofficial)</h1>
+  <p class="first">Unofficial. Not run by the city or by any of these companies. Read from their own public pages on 25 December 2026.</p>
+</header>
+<main>
+<section class="check" aria-label="Check an address">
+  <form id="check">
+    <label for="value">Is this address theirs?</label>
+    <input id="value" type="text" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A domain, e-mail address or link" aria-describedby="kept">
+    <div class="row">
+      <label for="company">Company</label>
+      <select id="company">
+        <option value="any">any of the six</option>
+        <option value="degewo">degewo</option>
+        <option value="gesobau">GESOBAU</option>
+        <option value="gewobag">Gewobag</option>
+        <option value="howoge">HOWOGE</option>
+        <option value="stadt-und-land">STADT UND LAND</option>
+        <option value="wbm">WBM</option>
+      </select>
+      <button>Check</button>
+    </div>
+    <p id="kept" class="small">The check runs in this page. What you type in this field is not sent anywhere, and the address is never opened.</p>
+  </form>
+  <div id="answer" role="status"></div>
+</section>
+<section aria-labelledby="companies-heading">
+  <h2 id="companies-heading">The six companies</h2>
+  <div id="companies">
+    <ul>
+      <li><a href="https://www.degewo.de/immosuche" rel="noopener noreferrer">degewo: its flat search</a></li>
+      <li><a href="https://www.gesobau.de/mieten/wohnungssuche/" rel="noopener noreferrer">GESOBAU: its flat search</a></li>
+      <li><a href="https://www.gewobag.de/fuer-mietinteressentinnen/mietangebote/wohnung/" rel="noopener noreferrer">Gewobag: its flat search</a></li>
+      <li><a href="https://www.howoge.de/immobiliensuche/wohnungssuche.html" rel="noopener noreferrer">HOWOGE: its flat search</a></li>
+      <li><a href="https://www.stadtundland.de/wohnungssuche" rel="noopener noreferrer">STADT UND LAND: its flat search</a></li>
+      <li><a href="https://www.wbm.de/wohnungen-berlin/angebote/" rel="noopener noreferrer">WBM: its flat search</a></li>
+    </ul>
+    <noscript><p>The rest of this page needs JavaScript.</p></noscript>
+  </div>
+  <div id="portal"></div>
+</section>
+<section aria-labelledby="cannot-heading">
+  <h2 id="cannot-heading">What this desk cannot do</h2>
+  <ul>
+    <li>It cannot know whether a flat exists or is free. Look in the company's own flat search.</li>
+    <li>It is not legal advice.</li>
+    <li>A domain that is not listed is a reason to ask, not a verdict. Ask the company through its official contact page.</li>
+    <li>A listed domain does not show that a message or an offer is real. A sender address can be forged.</li>
+    <li>It was read by an automated reader on 25 December 2026 and no company has confirmed it. Pages change: open the source before you rely on a line.</li>
+  </ul>
+</section>
+<section aria-labelledby="agents-heading">
+  <h2 id="agents-heading">For agents</h2>
+  <p>Two reads, open to every site through this site's bridge. They change nothing and keep nothing.</p>
+  <pre tabindex="0"><code>get_landlord_facts({ "company": "HOWOGE" })</code></pre>
+  <pre tabindex="0"><code>check_contact({ "company": "degewo", "value": "https://degewo.de@evil.example" })</code></pre>
+  <p><a href="agent-manifest.json">The agent manifest</a></p>
+</section>
+<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+  <h2 id="assistant-heading">Ask the desk</h2>
+  <p>The assistant answers only from the two reads above.</p>
+  <p class="small">With no key, your messages and this page's data go to a free AI model on Cloudflare through the relay of this demo. With your own key, they go to that key's provider.</p>
+  <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+  <div id="agent-app">
+    <div data-ns-slot="header"></div>
+    <div class="assistant-panels">
+      <div data-ns-slot="chat"></div>
+      <div data-ns-slot="agents"></div>
+    </div>
+    <div data-ns-slot="settings"></div>
+  </div>
+</section>
+</main>
+</body>
+</html>

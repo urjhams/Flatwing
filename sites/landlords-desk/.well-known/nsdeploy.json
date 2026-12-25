@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "landlords_desk",
+      "front_man": "landlords_desk_assistant",
+      "aliases": [
+        "landlords_desk",
+        "landlords_desk_assistant"
+      ],
+      "url": "landlords_desk"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
