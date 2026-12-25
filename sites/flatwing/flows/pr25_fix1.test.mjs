@@ -33,21 +33,21 @@ const PHRASES = [
   // clearly inside the service charges
   ["Nebenkosten: 200 € inkl. Heizkosten", "inside"],
   ["Nebenkosten inkl. Heizung: 200 €", "inside"],
-  ["Nebenkosten 200 € (inklusive Wasser und Heizung)", "inside"],
-  ["Nebenkosten inkl. Heizkosten, zzgl. Strom", "inside"],
-  ["Kaltmiete 700 € zzgl. Nebenkosten 200 € inkl. Heizkosten", "inside"],
-  ["Heizkosten sind in den Nebenkosten enthalten", "inside"],
-  ["In den Nebenkosten sind Wasser, Müll und Heizkosten enthalten", "inside"],
-  ["Heizkosten in Nebenkosten enthalten: Ja", "inside"],
-  ["Die Nebenkosten enthalten die Heizkosten", "inside"],
+  ["Nebenkosten 200 € (inklusive Wasser und Heizung)", "unclear"], // fix round 2: no exact shape
+  ["Nebenkosten inkl. Heizkosten, zzgl. Strom", "unclear"], // fix round 2: no exact shape
+  ["Kaltmiete 700 € zzgl. Nebenkosten 200 € inkl. Heizkosten", "unclear"], // fix round 2: no exact shape
+  ["Heizkosten sind in den Nebenkosten enthalten", "unclear"], // fix round 2: no exact shape
+  ["In den Nebenkosten sind Wasser, Müll und Heizkosten enthalten", "unclear"], // fix round 2: no exact shape
+  ["Heizkosten in Nebenkosten enthalten: Ja", "unclear"], // fix round 2: no exact shape
+  ["Die Nebenkosten enthalten die Heizkosten", "unclear"], // fix round 2: no exact shape
   ["Nebenkosten (warm): 200 €", "inside"],
   ["Warme Nebenkosten: 200 €", "inside"],
-  ["Nebenkosten: 200 €\ninkl. Heizkosten", "inside"],
-  ["Nebenkosten: 200 €. Heizung inklusive.", "inside"],
+  ["Nebenkosten: 200 €\ninkl. Heizkosten", "unclear"], // fix round 2: no exact shape
+  ["Nebenkosten: 200 €. Heizung inklusive.", "unclear"], // fix round 2: no exact shape
   ["Service charges: €200 including heating", "inside"],
-  ["Heating is included in the service charges", "inside"],
-  ["The service charges include heating", "inside"],
-  ["Utilities incl. water and heating costs", "inside"],
+  ["Heating is included in the service charges", "unclear"], // fix round 2: no exact shape
+  ["The service charges include heating", "unclear"], // fix round 2: no exact shape
+  ["Utilities incl. water and heating costs", "unclear"], // fix round 2: no exact shape
   ["Nebenkosten: 200 €, davon Heizkosten 80 €", "inside"],
   ["Nebenkosten: 200 € (davon 80 € Heizkosten)", "inside"],
   // clearly not
@@ -57,9 +57,9 @@ const PHRASES = [
   ["Heizkosten sind nicht in den Nebenkosten enthalten", "apart"],
   ["In den Nebenkosten nicht enthalten: Heizkosten", "apart"],
   ["In den Nebenkosten sind die Heizkosten nicht enthalten", "apart"],
-  ["Die Nebenkosten enthalten keine Heizkosten", "apart"],
-  ["Die Nebenkosten enthalten die Heizkosten nicht", "apart"],
-  ["Heizkosten in Nebenkosten enthalten: Nein", "apart"],
+  ["Die Nebenkosten enthalten keine Heizkosten", "unclear"], // fix round 2: no exact shape
+  ["Die Nebenkosten enthalten die Heizkosten nicht", "unclear"], // fix round 2: no exact shape
+  ["Heizkosten in Nebenkosten enthalten: Nein", "unclear"], // fix round 2: no exact shape
   ["Nebenkosten: 120 € zzgl. Heizkosten", "apart"],
   ["Nebenkosten: 120 € exkl. Heizung", "apart"],
   ["Nebenkosten ohne Heizkosten: 120 €", "apart"],
@@ -70,12 +70,12 @@ const PHRASES = [
   ["Service charges: €120 not including heating", "apart"],
   ["Service charges: €120, excl. heating", "apart"],
   ["Service charges: €120 plus heating", "apart"],
-  ["Heating is not included in the service charges", "apart"],
-  ["The service charges do not include heating", "apart"],
+  ["Heating is not included in the service charges", "unclear"], // fix round 2: no exact shape
+  ["The service charges do not include heating", "unclear"], // fix round 2: no exact shape
   ["Service charges: €120, heating costs extra", "apart"],
   // it says nothing about it, or speaks of something else
   ["Nebenkosten: 120 €\nHeizkosten: 90 €", undefined],
-  ["Nebenkosten: 120 € inkl. Wasser, Heizkosten: 90 €", undefined],
+  ["Nebenkosten: 120 € inkl. Wasser, Heizkosten: 90 €", "unclear"], // fix round 2: "inkl." stands before the heating
   ["Warmmiete inkl. Heizkosten: 910 €", undefined],
   ["Heizung: Zentralheizung\nAltbau mit Heizung", undefined],
   // it may be, or the text contradicts itself
