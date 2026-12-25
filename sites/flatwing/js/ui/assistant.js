@@ -32,6 +32,31 @@ const sayNo = (card) => {
   for (const button of card.querySelectorAll?.(SAY_NO) ?? []) button.click();
 };
 
+const oneLine = (text) => text.replace(/\s+/g, " ").trim();
+const line = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
+
+/**
+ * A message to an owner as the page's own panels show it (views/all.js): the German text, its meaning and a copy button.
+ *
+ * :param quoted: The answer above holds the German text already, so it is not written a second time.
+ */
+function messageBlock({ name, german, meaning }, quoted) {
+  const block = line("div", "ai-message", ""), done = line("p", "src", "");
+  const copy = line("button", "big q", "Copy the message");
+  copy.type = "button";
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(german);
+      done.textContent = "Message copied";
+    } catch {
+      done.textContent = "I could not copy it. Select the message and copy it.";
+    }
+  });
+  const text = quoted ? [] : [Object.assign(line("p", "sent out", german), { lang: "de" })];
+  block.append(line("span", "lab", `Message for ${name}`), ...text, line("p", "src", meaning), copy, done);
+  return block;
+}
+
 /**
  * The assistant's answers as a panel of the page (D-013), on the screen where the question was asked. The kit's own
  * thread (#ns-msgs) stays in the page unseen: it holds the questions, and what the kit writes there for an answer is
@@ -75,12 +100,19 @@ export class Answers {
     const host = document.createElement("div");
     host.className = "ai-one";
     host.textContent = "One moment...";
-    this.running = { at, question, free: !AssistantMount.keyed, host, open: true };
+    this.running = { at, question, free: !AssistantMount.keyed, host, open: true, messages: [] };
+    if (page) page.wrote = (messages) => this.write(messages);
     this.asked.push(this.running);
     if (this.old) this.old.open = false; // the new answer first
     this.panel?.classList?.add?.("new"); // it rises once, not at each redraw
     this.paint();
     return this.running;
+  }
+
+  /** The page's actions wrote these messages to owners ({ name, german, meaning }): they stand under the answer that runs. */
+  write(messages) {
+    const mine = this.running?.messages;
+    if (mine) mine.push(...messages.filter((one) => !mine.some((other) => other.german === one.german && other.name === one.name)));
   }
 
   /** Close the open answer of a screen. A card that waits in it counts as "Do not send". */
@@ -178,6 +210,8 @@ export class Answers {
       one.failed = true;
       one.host.textContent = "No answer came back. Ask again, or put it in other words.";
     }
+    const said = oneLine(one.host.textContent);
+    one.host.append(...one.messages.map((message) => messageBlock(message, said.includes(oneLine(message.german)))));
     if (this.forgetting) this.forget();
   }
 

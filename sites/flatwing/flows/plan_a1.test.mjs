@@ -83,7 +83,8 @@ test("when only red flats are left the page says so in one sentence and sends no
     state = { ...state, flats: state.flats.filter((f) => ids.includes(f.id)) };
     const html = listView(open(state, "list"));
     const note = words(/<div class="note">(.*?)<\/div>/s.exec(html)[1]);
-    assert.equal(note, "Don't pay and don't send your ID: every flat left here has a red warning, so none of them is first.");
+    // changed by review 17, round 1: the warning is the note's bold headline
+    assert.equal(note, "Don't pay and don't send your ID Every flat left here has a red warning, so none of them is first.");
     assert.doesNotMatch(words(html), /Go and see it|first flat|No flat is left/);
     assert.ok(Object.values(rows(state)).every(([no]) => no === "-"), JSON.stringify(rows(state)));
   }
@@ -179,12 +180,21 @@ const EVERY_SIGN = ["Wohnung im 9. OG, Gas-Etagenheizung.", "Kaltmiete: 200 €"
   "Provision: 2 Monatsmieten.", "Ich bin derzeit im Ausland.", "Bitte schreiben Sie nur per WhatsApp, nicht über das Portal.", "Entscheiden Sie sich heute, sonst ist die Wohnung weg."].join("\n");
 const CODES = [...Object.keys(words_.SAYS), "rent_low", "company_unknown", "other_listing", "genuine", "viewings"];
 
+// Review 17: also who can answer a question, the ids of the wishes and the names the store keeps its facts under.
+const OWNER_KINDS = ["manager", "supplier", "owner", "you", "company", "private"];
+const FACT_KEYS = [...new Set([...Object.values(DEMANDS).flatMap((d) => d.parts.map((p) => p.fact)), ...createState().flats.flatMap((f) => Object.keys(f.facts))])];
+const FIGURES = ["sun", "commute"]; // two wishes have the plain name of their figure
+
 /** Codes with an underscore may stand nowhere; a one-word code is also an English word, so never as a whole value. */
 function internalNames(out) {
   const json = JSON.stringify(out);
-  const values = [];
-  JSON.parse(json, (key, value) => (typeof value === "string" && values.push(value), value));
-  return CODES.filter((code) => (code.includes("_") || code === "genuine" ? json.includes(code) : values.includes(code)));
+  const values = [], keys = [];
+  JSON.parse(json, (key, value) => (keys.push(key), typeof value === "string" && values.push(value), value));
+  return [
+    ...[...CODES, ...FACT_KEYS.filter((key) => key.includes("_"))].filter((code) => (code.includes("_") || code === "genuine" ? json.includes(code) : values.includes(code))),
+    ...OWNER_KINDS.filter((kind) => values.includes(kind) || (kind === "manager" && /\bmanager\b/.test(json))),
+    ...WISHES.filter((id) => values.includes(id) || (keys.includes(id) && !FIGURES.includes(id))),
+  ];
 }
 
 test("no agent result holds an internal name", LIMIT, async (t) => {
@@ -195,6 +205,9 @@ test("no agent result holds an internal name", LIMIT, async (t) => {
   state = cardSaid(state, "marzahn", { ref: "WS-103", other_listing: true }, DAY).state;
   state = partnerSaid(state, "pets", [], [{ flat: "karlshorst", name: "Lindenhof Homes", onList: true, knows: false, date: DAY }]);
   state = only(state, ...WISHES);
+  assert.ok(FACT_KEYS.includes("monthly_eur") && FACT_KEYS.includes("commute_min"), "premise: the store's names");
+  const kinds = new Set(createState().flats.flatMap((f) => f.open.map((q) => q.owner)));
+  assert.ok([...kinds].every((kind) => OWNER_KINDS.includes(kind)), `premise: every kind is searched for: ${[...kinds]}`);
   const found = ["kreuzberg", "karlshorst", "marzahn"].flatMap((id) => checkFlat(flatOf(state, id)).signs.map((s) => s.check));
   assert.ok(new Set(found).size >= 8 && found.includes("company_unknown") && found.includes("other_listing"), `premise: ${found}`);
   assert.ok(checkFlat(flatOf(state, "kreuzberg")).ask.length > 0, "premise: a question");

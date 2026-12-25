@@ -141,6 +141,7 @@ test("get_comparison lists the questions the page still asks: none about a flat 
   const state = store.siteSaid(store.createState(), "karlshorst", "side", { company: { name: "Lindenhof Homes", onList: true, knows: false, date: DAY } });
   const { questions } = await page(t, state).run("get_comparison");
   const plain = { genuine: "really on offer?", side: "bedroom side" };
-  assert.deepEqual(questions, store.openQuestions(state).map((q) => ({ ...q, asks: q.asks.map((id) => plain[id] ?? id) })));
+  // changed by review 17, round 1: agents get no internal name for who can answer
+  assert.deepEqual(questions.map(({ flat, asks }) => ({ flat, asks })), store.openQuestions(state).map(({ flat, asks }) => ({ flat, asks: asks.map((id) => plain[id] ?? id) })));
   assert.ok(questions.every((q) => q.flat !== "karlshorst"));
 });

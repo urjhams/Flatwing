@@ -124,7 +124,8 @@ test("every city figure of get_comparison has its source and date as the page sh
   assert.equal(sources.night_noise, "Berlin noise map 2022, calculated for each wall, night, 2022");
   assert.match(sources.sun, /Our own calculation.*, date not known$/);
   assert.match(sources.commute, /VBB timetable.*, 2026-12-22$/);
-  assert.match(sources.monthly_eur, /Invented sample rent.*, 2024 and 2025$/);
+  // changed by review 17, round 1: agents get plain words, never the name the store keeps a fact under
+  assert.match(sources["monthly cost"], /Invented sample rent.*, 2024 and 2025$/);
 });
 
 test("a demand that a flat fails is named, and only weighted demands bring their figures", async () => {
@@ -133,10 +134,11 @@ test("a demand that a flat fails is named, and only weighted demands bring their
   const kreuzberg = row(out, "kreuzberg");
   assert.ok(kreuzberg.fails.includes("Bike stays mine"), JSON.stringify(kreuzberg));
   assert.equal(kreuzberg.figures.commute, undefined);
-  assert.equal(kreuzberg.figures.bike_theft, "1149 per 100,000 residents");
-  assert.equal(kreuzberg.figures.kitas_500m, "19");
-  assert.equal(kreuzberg.figures.school_m, "516 m");
-  assert.match(out.sources.bike_theft, /Police Berlin 2025.*, 2025$/);
+  // changed by review 17, round 1: plain words for the figures, as above
+  assert.equal(kreuzberg.figures["bike theft"], "1149 per 100,000 residents");
+  assert.equal(kreuzberg.figures["Kitas in 500 m"], "19");
+  assert.equal(kreuzberg.figures.school, "516 m");
+  assert.match(out.sources["bike theft"], /Police Berlin 2025.*, 2025$/);
 });
 
 test("a flat its company does not know says why it is last", async () => {
