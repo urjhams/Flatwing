@@ -690,10 +690,11 @@ function render() {
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
 }
 
-// The wall the visitor chose stands in the picture while the night panel is open, also when the panel is opened again.
+// The bedroom's wall, chosen by the visitor or answered by somebody else, stands in the picture while the night panel is open,
+// also when the panel is opened again. A sample's picture stays as it is.
 let turned = "";
 function turnToWall(flat) {
-  const wall = state.panel === "night" && in3D(flat) ? flat.fix?.wall ?? null : undefined;
+  const wall = state.panel === "night" && in3D(flat) ? (!flat.sample && ["street", "yard"].find((side) => side === flat.got?.side?.value)) || null : undefined;
   const now = wall === undefined ? "" : `${flat.id}/${wall}`;
   if (now === turned) return;
   const chosen = turned.startsWith(`${flat?.id}/`) || wall; // a panel that opens without a choice shows the whole house by itself

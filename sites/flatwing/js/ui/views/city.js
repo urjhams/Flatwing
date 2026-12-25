@@ -313,7 +313,7 @@ function nightTile(value, city, flat) {
 const TILES = [
   ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !isKnown(sidesOf(city.noise.value, flat.sample), "street") ? "street side" : city.noise.value.next ? "dB next door" : "dB at night"),
     (city, flat) => (city.noise?.value == null ? missing(city.noise) : night(flat, city.noise, city.noise.value))],
-  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street") + (sameEverywhere(v, "march", ownSide(flat) ?? "street") ? " on every floor" : ""), (city, flat) => (flat.fix?.wall ? "your wall" : `${ownSide(flat) ?? "street"} side`),
+  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street") + (sameEverywhere(v, "march", ownSide(flat) ?? "street") ? " on every floor" : ""), (city, flat) => (flat.got?.side?.source === "visitor" ? "your wall" : `${ownSide(flat) ?? "street"} side`),
     (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : city.sun?.value == null ? missing(city.sun) : sunPanel(flat, city.sun))],
   ["rooms"], // the plan step, not a figure of the city (plan.js)
   ["work", "To Alex", "commute", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),
