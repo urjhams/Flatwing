@@ -61,15 +61,22 @@ function held(client, { districts, gave }) {
   };
 }
 
+/** What the page says where the guard cannot be put on the kit's engine. */
+export const MCP_CLOSED = "The assistant cannot ask GUTHMANN here, so asking rents are only asked by the page's own button in the rent check.";
+
 /**
  * Put the guard on an engine of the kit that has just started. `districts` gives the names of the districts of the
- * visitor's flats as they are now; `gave` is told what came back.
+ * visitor's flats as they are now; `gave` is told what came back. With `closed` no client of GUTHMANN is handed out.
+ * False when there is nothing to put it on: the page then declines every MCP consent (ui/assistant.js).
  */
 export function guardMcp(engine, page) {
-  if (typeof engine.resolveMcp !== "function") return;
+  if (typeof engine.resolveMcp !== "function") return false;
   const resolve = engine.resolveMcp.bind(engine);
   engine.resolveMcp = async (...args) => {
     const client = await resolve(...args);
-    return isHeld(client.url) ? held(client, page) : client;
+    if (!isHeld(client.url)) return client;
+    if (page.closed) throw new Error(MCP_CLOSED);
+    return held(client, page);
   };
+  return true;
 }

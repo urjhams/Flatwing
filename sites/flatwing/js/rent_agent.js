@@ -322,7 +322,7 @@ export function guardFigures(text, says, heard = []) {
 
 /** Hold the kit's engine to it: every answer of a turn in which the rent actions spoke is guarded before it is shown or kept. */
 export function guardTurns(engine, saysNow, heardNow = () => []) {
-  if (typeof engine.runTurn !== "function") return;
+  if (typeof engine.runTurn !== "function") return false;
   const run = engine.runTurn.bind(engine);
   engine.runTurn = async (...args) => {
     const result = await run(...args), says = saysNow();
@@ -331,4 +331,5 @@ export function guardTurns(engine, saysNow, heardNow = () => []) {
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text + last.content.slice(result.text.length);
     return { ...result, text };
   };
+  return true;
 }

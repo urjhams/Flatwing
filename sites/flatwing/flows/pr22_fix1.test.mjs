@@ -121,7 +121,7 @@ registerHooks({
 // BH-014
 test("the page puts its guard on every runtime that it starts", LIMIT, async (t) => {
   const { engine, sent } = standIn();
-  Object.assign(engine, { mockLLM: false, publisherFundedLLM: true });
+  Object.assign(engine, { mockLLM: false, publisherFundedLLM: true, runTurn: async () => ({ text: "" }) });
   const element = () => ({ innerHTML: "", textContent: "" });
   stand(t, { document: { querySelector: element, querySelectorAll: () => [] }, __boot22: async () => ({ engine }) });
   assert.equal(await AssistantMount.start(), engine);

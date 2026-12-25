@@ -10,7 +10,7 @@ import { GUIDE, guideChoice } from "./views/after.js";
 import { DESK, deskLine, NOT_PUBLIC } from "./views/fit.js";
 import { aboutSite } from "./views/ladder.js";
 import { QUESTIONS } from "./views/owner.js";
-import { guardMcp } from "../mcp_guard.js";
+import { guardMcp, MCP_CLOSED } from "../mcp_guard.js";
 import { districtOf, guardTurns, heardIn } from "../rent_agent.js";
 import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
@@ -631,8 +631,9 @@ export class AssistantMount {
         ...setup,
       });
       AssistantMount.watch(engine);
-      guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
-      guardMcp(engine, { districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
+      const figures = guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
+      const reads = guardMcp(engine, { closed: !figures, districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
+      AssistantMount.mcpClosed = !(figures && reads);
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = engine.onConsent;
@@ -772,11 +773,7 @@ export class AssistantMount {
       const content = AssistantMount.dialogContent(items[0]);
       if (content.refusal === AssistantMount.UNCHECKED) {
         // The other reasons are for the agent. This one is for the visitor too: it is on the page's status line.
-        const status = document.querySelector("#isle");
-        if (status) {
-          status.textContent = content.refusal;
-          status.classList.add("on");
-        }
+        AssistantMount.status(content.refusal);
       }
       if (content.refusal) {
         // A dialog would offer a button that cannot work. The runtime runs nothing
@@ -800,6 +797,18 @@ export class AssistantMount {
     return confirmed;
   }
 
+  /** One sentence on the page's status line. */
+  static status(sentence) {
+    const status = document.querySelector("#isle");
+    if (status) {
+      status.textContent = sentence;
+      status.classList.add("on");
+    }
+  }
+
+  /** True on a runtime whose engine lacks a function that the guard of GUTHMANN wraps. */
+  static mcpClosed = false;
+
   /**
    * Ask the visitor, with the runtime's consent card, whether to contact a partner site.
    * Focus the card while it waits, then put focus back in the chat.
@@ -812,6 +821,11 @@ export class AssistantMount {
   static async consent(info) {
     // An MCP server offers the model every tool it has (docs/agent/MODEL_BUDGET.md): the free model never gets them.
     if (info?.kind === "mcp" && !AssistantMount.keyed) return "decline";
+    // Without its guard the server would get what the model writes: the card is not even shown.
+    if (info?.kind === "mcp" && AssistantMount.mcpClosed) {
+      AssistantMount.status(MCP_CLOSED);
+      return "decline";
+    }
     // defaultConsent() adds the card at once. The card has no role, so name it and focus its title.
     const answer = AssistantMount.defaultConsent(info);
     if (info?.kind === "mcp") AssistantMount.newestCard()?.querySelector('[data-d="always"]')?.remove();
