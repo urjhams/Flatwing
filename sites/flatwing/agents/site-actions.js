@@ -207,7 +207,7 @@ async function ask(fact, id) {
       asked: reached.map(({ domain, refs, sentence }) => ({
         company: agreed.find((card) => card.domain === domain).name, flats: flats.filter((f) => refs.includes(f.ref)).map((f) => f.name), question: sentence,
       })),
-      answers: answers.map(({ flat, value, by, label, date }) => ({ ...named(flat), value, company: by, label, date })),
+      answers: answers.map(({ flat, value, source, by, label, date }) => ({ ...named(flat), value, ...(source === "site" && { company: by }), label, date })),
       not_theirs: companies.map(({ flat, name, date }) => ({ ...named(flat), company: name, date })),
       notes,
       ...written(messages.filter((one) => !companies.some((c) => c.flat === one))),
