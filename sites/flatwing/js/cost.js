@@ -1,8 +1,9 @@
 // The month from a listing's own lines: cold rent, service charges and heating, added by code. No part is guessed.
-import { thisFlat } from "./read_input.js";
+import { costsIn, thisFlat } from "./read_input.js";
 
 export const ADDED = "added from the listing you pasted (not checked)";
 export const UNCLEAR = "The listing does not say clearly whether heating is in the service charges.";
+export const UNSORTED = "The listing does not say clearly what a month costs in all.";
 
 // A heating figure is left out only for an exact shape of INCLUDE. It is added for an exact shape of EXCLUDE, or where
 // nothing ties it to the service charges. Everything else is unclear. So a phrase nobody listed cannot lower a month.
@@ -79,9 +80,12 @@ function clauseSays(t, above) {
   return apart ? "apart" : wordsOf(t).every((word) => word === "heat" || word === "heatcost" || word === "+") ? undefined : "other";
 }
 
+// "Kaltmiete: 700 €, Nebenkosten warm 250 €": the rent at the start of a line is a clause of its own.
+const RENT_FIRST = /^[^\S\n]*(?:(?:netto-?\s?)?(?:kalt|grund|warm|gesamt)miete:?\s*\d[\d.,]*\s*(?:€|euro?)|(?:cold|base|warm) rent:?\s*(?:€\s*\d[\d.,]*\d|\d[\d.,]*\s*(?:€|euros?))|\d[\d.,]*\s*(?:€|euro?)\s*(?:kalt|kaltmiete|cold))\s*,/gim;
+
 /** Whether the listing says that heating is in its service charges: "inside", "apart", "unclear", or undefined where it says nothing. */
 export function heatingIn(text = "") {
-  const lines = thisFlat(text).split(CLAUSES).map(tokensOf).filter((t) => wordsOf(t).length || t.includes("#"));
+  const lines = thisFlat(text).replace(RENT_FIRST, (rent) => `${rent}\n`).split(CLAUSES).map(tokensOf).filter((t) => wordsOf(t).length || t.includes("#"));
   const worded = lines.filter((t) => wordsOf(t).length);
   const said = new Set(worded.map((t, i) => {
     const says = clauseSays(t, wordsOf(worded[i - 1] ?? [])), next = worded[i + 1]?.find((word) => !PUNCTUATION.has(word));
@@ -92,18 +96,61 @@ export function heatingIn(text = "") {
   return said.has("inside") ? "inside" : said.has("apart") ? "apart" : undefined;
 }
 
+const NAMES = { service: "Service charges", heat: "Heating", other: "Other cost" };
+const nameOf = ({ kind, tone }) => NAMES[kind] + (tone && kind !== "heat" ? ` (${tone})` : "");
+const plus = (list) => list.reduce((sum, { value }) => sum + value, 0);
+
+/** All that the listing names for a month: every cost figure, the cold rents, and whether one sum may be made of them. */
+function namedIn({ rent, service, heat }, text) {
+  const { costs, colds, rent: read } = costsIn(text), left = [...costs], same = (a, b) => Math.round(a) === Math.round(b);
+  // Each of the reader's two figures is one of the costs. What is left over then has no place in a sum.
+  for (const [kind, value] of [["service", service], ["heat", heat]]) {
+    if (value === undefined) continue;
+    const at = left.findIndex((c) => same(c.value, value) && c.kind === kind);
+    if (at >= 0) left.splice(at, 1);
+    else if (!left.some((c) => same(c.value, value))) costs.push({ value, kind, plain: true }); // else it was read as something else: no sum
+  }
+  const rents = rent === read && colds.length ? colds : [rent]; // a rent that the visitor corrected is the only one
+  const sorted = !left.length && rents.length < 2 && same(rents[0], rent), how = heatingIn(text);
+  return { costs, rents, sorted, how, clear: sorted && costs.every((c) => c.plain && !c.vague), inside: how === "inside" && sorted && Boolean(service) };
+}
+
+/**
+ * The least a month can cost by the listing's own figures: the cold rent plus every cost figure, or plus the service
+ * charges alone where heating is in them by an exact shape. No month below it is ever shown.
+ */
+export function leastOf(fields, text = "") {
+  const { costs, rents, inside } = namedIn(fields, text);
+  if (!fields.rent) return Math.max(0, ...costs.map((c) => c.value));
+  return inside ? fields.rent + fields.service : Math.max(...rents) + plus(costs);
+}
+/** Whether a month is one the listing's own figures allow. Cents do not count. */
+export const possible = (month, fields, text) => Math.round(month) >= Math.floor(leastOf(fields, text));
+
+/** The panel's line for a warm rent that is not used, or nothing. */
+export function notUsed({ rent, refused }) {
+  if (refused === undefined) return "";
+  const than = !rent ? "the costs it names" : refused < rent ? "its cold rent" : "its cold rent and the costs it names";
+  return `The listing's warm rent (${Math.round(refused).toLocaleString("en-US")} €) is lower than ${than}: not used.`;
+}
+
 /**
  * The sum of the figures the listing reader took (and the visitor's corrections), or undefined.
- * { total, parts: [[name, euros]] }, with `inside` where a heating figure stands in the listing that the service charges
- * hold already. Where the listing is unclear there is no total: { range: [low, high], parts, unclear }.
+ * { total, parts: [[name, euros]] } only where there is one cold rent, one figure for the service charges and at most
+ * one for the heating, each in clear words; `inside` is a heating figure that the service charges hold already. Two or
+ * more costs in any other listing: { range: [low, high], parts, unclear }, and high holds every cost figure.
  */
-export function sumOf({ rent, service, heat }, text = "") {
-  if (!rent || !service) return undefined;
-  const how = heatingIn(text), low = Math.round(rent + service);
-  if (how === "inside") return { total: low, parts: [["Cold rent", rent], ["Service charges with heating", service]], ...(heat && { inside: heat }) };
-  if (!heat) return undefined;
-  const high = Math.round(rent + service + heat), parts = [["Cold rent", rent], ["Service charges", service], ["Heating", heat]];
-  return how === "unclear" ? { range: [low, high], parts, unclear: UNCLEAR } : { total: high, parts };
+export function sumOf(fields, text = "") {
+  const { rent, service, heat } = fields;
+  if (!rent) return undefined;
+  const { costs, rents, sorted, how, clear, inside } = namedIn(fields, text);
+  if (costs.some((c) => c.vague)) return undefined; // "100 to 150 €" is no figure to add
+  if (inside && clear) return { total: Math.round(rent + service), parts: [["Cold rent", rent], ["Service charges with heating", service]], ...(heat && { inside: heat }) };
+  if (costs.length < 2) return undefined;
+  const parts = [...rents.map((value) => ["Cold rent", value]), ...costs.map((c) => [sorted ? NAMES[c.kind] : nameOf(c), c.value])];
+  if (clear && service && heat && how !== "unclear") return { total: Math.round(rent + service + heat), parts: [["Cold rent", rent], ["Service charges", service], ["Heating", heat]] };
+  const low = sorted && service && heat ? service : Math.max(...costs.map((c) => c.value));
+  return { range: [Math.round(Math.min(...rents) + low), Math.round(Math.max(...rents) + plus(costs))], parts, unclear: sorted && how === "unclear" ? UNCLEAR : UNSORTED };
 }
 
 /** Two sums as people read them: "820 to 910 €". */

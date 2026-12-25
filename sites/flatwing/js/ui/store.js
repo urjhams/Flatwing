@@ -5,7 +5,7 @@ import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { LABELS } from "../ladder.js";
 import { FLATS, monthly } from "../flats.js";
-import { sumOf } from "../cost.js";
+import { possible, sumOf } from "../cost.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
@@ -188,17 +188,29 @@ function ownWall(flat) {
 /** A step that Undo can take back. */
 const step = (state, changes, added) => show(state, { ...changes, ...(changes.flats && { flats: changes.flats.map(ownWall) }), history: [...state.history, { flats: state.flats, wants: state.wants, added }] });
 
-/** The monthly cost: the warm rent of the listing, moved by a corrected cold rent, or else worked out from the cold rent. */
-function costOf(read, now, text) {
-  const added = now.warm === undefined && sumOf(now, text);
-  if (added) return added.total; // none where the listing is unclear about the heating: then two sums are possible (unclearMonth)
-  if (now.warm !== undefined) return now.warm + (now.rent && read.rent ? now.rent - read.rent : 0);
-  const source = SOURCE[now.heating];
-  return now.rent && now.size && source ? monthly(now.rent, now.size, source) : undefined;
+/**
+ * What the listing says, with the visitor's corrections on top. A warm rent moves with a corrected cold rent. One that
+ * is lower than what the listing itself names (cost.js) is no month: it goes, and `refused` keeps it for the panel.
+ */
+function corrected(read, fix, text) {
+  const now = { ...read, ...fix };
+  if (now.warm === undefined) return now;
+  const { warm, ...rest } = now, month = warm + (now.rent && read.rent ? now.rent - read.rent : 0);
+  return possible(month, rest, text) ? { ...now, warm: month } : { ...rest, ...(month !== now.rent && { refused: month }) };
 }
 
-/** What the listing says, with the visitor's corrections on top. */
-export const rawFields = (flat) => ({ ...readInput(flat.text).flat, ...flat.fix });
+/** The monthly cost: the listing's warm rent, or the sum of its parts, or else worked out from the cold rent. null: the listing leaves none. */
+function costOf(now, text) {
+  if (now.warm !== undefined) return now.warm;
+  const added = sumOf(now, text);
+  if (added) return added.total ?? null; // where the listing is unclear two sums are possible (unclearMonth)
+  const source = SOURCE[now.heating];
+  if (!now.rent || !now.size || !source) return undefined;
+  const month = monthly(now.rent, now.size, source);
+  return possible(month, now, text) ? month : null; // averages that are less than what the listing names
+}
+
+export const rawFields = (flat) => corrected(readInput(flat.text).flat, flat.fix, flat.text);
 /** The same, with the warm rent a listing gives by its three parts (cost.js): cold rent, service charges and heating are one. */
 export function fieldsOf(flat) {
   const fields = rawFields(flat), added = fields.warm === undefined && sumOf(fields, flat.text);
@@ -398,7 +410,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
   const street = at && `${at.street} ${at.number}${at.suffix || ""}`;
   // A typed address keeps the visitor's own spelling as its name; the register gets the full one.
   const spelled = kind === "text" && !listed ? /^\p{L}[^\d\n,]*\d+\s?[a-z]?(?=,|\s+1\d{4}\b|$)/iu.exec(tidied.line)?.[0] : undefined;
-  const cost = costOf(says, says, kept);
+  const cost = costOf(corrected(says, undefined, kept), kept);
   // Without an address of its own a listing is nobody's twin, and between two flats of one address the page does not guess.
   const twins = join && listed && at ? state.flats.filter((f) => addressOnly(f) && sameHome(f, at, place.plz)) : [];
   const twin = twins.length === 1 ? twins[0] : undefined;
@@ -676,11 +688,12 @@ export function correct(state, flatId, field, value) {
   return stepFlat(state, flatId, (flat) => {
     const fix = { ...flat.fix, [field]: figure };
     const read = readInput(flat.text).flat;
-    const now = { ...read, ...fix };
+    const now = corrected(read, fix, flat.text);
     const { monthly_eur, ...facts } = flat.facts;
     // Where the heating does not say what it costs, a known month moves with the cold rent.
     const before = { ...read, ...flat.fix };
-    const cost = costOf(read, now, flat.text) ?? (monthly_eur && now.rent && before.rent && !unclearMonth({ ...flat, fix }) ? monthly_eur.value + now.rent - before.rent : undefined);
+    const own = costOf(now, flat.text), moved = own === undefined && monthly_eur && now.rent && before.rent ? monthly_eur.value + now.rent - before.rent : undefined;
+    const cost = own ?? (moved !== undefined && possible(moved, now, flat.text) ? moved : undefined);
     return withSide({ ...flat, fix, rent: now.rent, size: now.size, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts });
   });
 }

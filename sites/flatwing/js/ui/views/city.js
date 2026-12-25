@@ -9,7 +9,7 @@ import { PLACES } from "../sample_places.js";
 import { nightWalls, wallNames } from "../noise.js";
 import { VOLUME_NOTE, WINDOW_CHOICES } from "../sound.js";
 import { floorOf, picksWall, rawFields, unclearMonth } from "../store.js";
-import { ADDED, span, sumOf } from "../../cost.js";
+import { ADDED, notUsed, span, sumOf, UNSORTED } from "../../cost.js";
 import { costOf } from "../world_bridge.js";
 import { askingFigure, askingLine, isDown, notAnswered, sourceOfPanel } from "../asking.js";
 import { esc, eur } from "./html.js";
@@ -72,6 +72,9 @@ function parksOf(flat) {
 const warmOf = (flat) => (!flat.sample && flat.text ? rawFields(flat).warm : undefined);
 const addedOf = (flat) => (!flat.sample && flat.text ? sumOf(rawFields(flat), flat.text) : undefined);
 
+/** The line for a warm rent that the page did not use, because the listing's own figures are higher. */
+const refusedOf = (flat) => { const said = !flat.sample && flat.text ? notUsed(rawFields(flat)) : ""; return said && line(said); };
+
 /** The monthly cost, with what it is made of: a warm rent from the listing, or the cold rent and two averages. */
 function moneyOf(flat) {
   const value = flat.facts.monthly_eur?.value, unclear = unclearMonth(flat);
@@ -89,7 +92,7 @@ function money(flat, value) {
   const said = () => added.parts.map(([title, part]) => line(`${title}: ${eur(part)}.`)).join("");
   if (Array.isArray(value)) return line(`<b>${span(value)} a month</b>`) + said() + line(added.unclear);
   const parts = warmOf(flat) !== undefined ? line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "")
-      + (differs ? line(`${added.unclear ? `${added.unclear} ` : ""}Its cold rent, service charges and heating add up to ${added.range ? span(added.range) : eur(added.total)}.`) : "")
+      + (differs ? line(`${added.unclear ? `${added.unclear} ` : ""}Its cold rent${added.unclear === UNSORTED ? " and the costs it names" : ", service charges and heating"} add up to ${added.range ? span(added.range) : eur(added.total)}.`) : "")
     : added ? said() + (added.inside ? line(`Heating: ${eur(added.inside)}, already in the service charges.`) : "")
       : costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("");
   return line(`<b>${eur(value)} a month, all in</b>`) + parts;
@@ -354,7 +357,7 @@ const TILES = [
     (city, flat) => shown(city.parks, (v) => v.map((p) => line(`<b>${esc(p.name)}: ${p.metres} m</b>, straight line.`)).join("")
       + (flat.sample ? "" : line("Public green spaces of 3,000 m² or more, to their nearest edge.")))],
   ["money", "Monthly cost", "money", "coins", (v) => (Array.isArray(v) ? span(v) : eur(v)), (city) => (Array.isArray(city.money?.value) ? "a month" : "a month, all in"),
-    (city, flat) => shown(city.money, (v) => money(flat, v), "it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.")],
+    (city, flat) => shown(city.money, (v) => money(flat, v), "it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.") + refusedOf(flat)],
 ];
 
 // A plan is stood up in 3D where the flat has its house there (why() in world_bridge.js gives null).
