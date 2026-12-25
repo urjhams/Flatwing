@@ -4,7 +4,7 @@ import { addressOf, lineOf } from "../../directory.js";
 import { LABELS, NOT_LISTED, NOT_LOADED } from "../../ladder.js";
 import { write_message } from "../../message.js";
 import { thisFlat } from "../../read_input.js";
-import { cardNumber, checkFlat, messageNumber, noData } from "../store.js";
+import { cardNumber, checkFlat, messageNumber, noData, showsRefusal } from "../store.js";
 import { day, esc } from "./html.js";
 import { icon } from "./icons.js";
 import { RENT_TITLES } from "../../rent_questions.js";
@@ -12,7 +12,7 @@ import { rentBack } from "./rent.js";
 import { ASKING_CARD, askingLine, askingSites } from "../asking.js";
 import { whoLine } from "./who.js";
 import { noDataAnswer, QUESTIONS } from "./owner.js";
-import { askRow, signRow } from "./signs.js";
+import { askRow, signRow, verdict } from "./signs.js";
 
 const src = (text) => `<p class="src">${esc(text)}</p>`;
 
@@ -122,7 +122,7 @@ export function ladderView(state, flat) {
   const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>
 <button class="big" data-action="read">Read it</button>`;
   return `${header}
-${answer}${rentBack(flat, fact)}${replied(flat, fact)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status">${esc(card.said)}</p>` : ""}${site}
+${showsRefusal(state, flat) ? verdict(checkFlat(flat)) : ""}${answer}${rentBack(flat, fact)}${replied(flat, fact)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status">${esc(card.said)}</p>` : ""}${site}
 ${first ? `<span class="lab">Ask the owner with this message</span>${message}` : ""}
 ${codeBox(flat, card)}
 ${first ? "" : fold("Ask the owner with this message", false, message)}

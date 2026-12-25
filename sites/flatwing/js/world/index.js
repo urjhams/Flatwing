@@ -51,6 +51,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   let chosen = start, at = null; // the flat the page is at, and the house in the picture (another one until the flight is half way)
   let asleep = true; // the night of the start page: the next flight is the first one, and ends it
   let view = "land", open = null, show = null, hearing = null, wall = null, hour = 12, sunRun = null, sheet = 0;
+  let away = false, picked = false; // a flat was asked for since the start page; night or day was chosen after that: the first flight leaves it as it is
   let arriving = false, dark = true, pace = 0; // the next house is made behind the page's flat map; the night was asked for; ms a frame, lately
   let size = [1, 1], dirty = true, shadows = null, painted = null, trips = 0, dead = false, frame = 0, clock = 0, last = null;
 
@@ -309,6 +310,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     const id = learn(flat), trip = ++trips;
     arriving = false;
     if (!homeOf(id)) return Promise.resolve(false);
+    away = true;
     chosen = id; // at once: a layer the page asks for right after this belongs to this flat
     return new Promise((done) => whenReady(() => { if (trip !== trips || broken || dead) done(false); else (map ? arrive(id, trip, map, onHouse) : fly(id, trip)).then(done); }));
   }
@@ -320,7 +322,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     if (trip !== trips || dead) return false;
     arriving = false; dirty = true;
     if (!place(id)) { chosen = before; view = "house"; open = show = null; camera.look(() => target(), TIMES.settle); return false; }
-    if (asleep) dark = false; // the first flat brings the day
+    if (asleep && !picked) dark = false; // the first flat brings the day
     const seen = map(), day = dark ? 0 : 1;
     camera.stop(); asleep = false;
     Object.assign(camera.state, target(id, "house"), seen && above(at.house, screen(), seen), { haze: 0, wave: GROWN, lift: 1, day });
@@ -335,12 +337,13 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     view = "house"; open = show = sunRun = wall = null; dirty = true;
     if (same && !first && !camera.flying) { camera.look(() => target(), TIMES.settle); return true; }
     if (calm && !job.over) { await job.done; if (trip !== trips || dead) return false; }
+    const dawn = first && !picked;
     let missing = false;
     asleep = false;
-    if (first) dark = false;
+    if (dawn) dark = false;
     const landed = await camera.fly({
       from, to, target: () => target(id, "house"), ms: first ? (same ? TIMES.arriveHere : TIMES.arriveThere) : TIMES.between,
-      dawn: first, night: !first && camera.state.day < 0.5, ready: () => job.over, onHouse: () => { missing = !place(id); if (missing) camera.stop(); },
+      dawn, night: !dawn && camera.state.day < 0.5, ready: () => job.over, onHouse: () => { missing = !place(id); if (missing) camera.stop(); },
     });
     if (missing && trip === trips) { chosen = from.id; asleep = first; view = "house"; open = show = null; camera.look(() => target(), TIMES.settle); return false; }
     if (calm && landed && view !== "house") camera.look(() => target());
@@ -358,7 +361,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     return true;
   }
 
-  function setNight(night) { dark = !!night; camera.setNight(!!night); if (calm) paintSky(); }
+  function setNight(night) { picked = away; dark = !!night; camera.setNight(!!night); if (calm) paintSky(); }
 
   /**
    * night, sun, rooms, work, food, kids, green, safety, money, ghost, or null for the house alone. places: data that came
@@ -533,7 +536,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     home() {
       whenReady(() => {
         if (dead || broken) return;
-        trips++; arriving = false; dark = true; camera.stop();
+        trips++; arriving = away = picked = false; dark = true; camera.stop();
         for (const h of built.values()) layers.clear(h);
         chosen = start; asleep = true; view = "land"; open = show = sunRun = wall = null; place(start);
         Object.assign(camera.state, { lift: 1, wave: GROWN, haze: calm ? 0 : 0.9 });

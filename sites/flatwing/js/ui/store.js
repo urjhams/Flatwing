@@ -895,6 +895,9 @@ export function withQuestions({ open, closed = [], ...flat }) {
 /** A flat its listed company does not know (SPEC section 3): a hard sign, and the flat goes last. */
 export const goesLast = (flat) => flat.company?.knows === false && Boolean(checkFlat(flat)?.last);
 
+/** The ask panel of "Really on offer?" shows that this flat's company does not know it: the warning and the floor of its listing check stay. */
+export const showsRefusal = ({ panel, card }, flat) => panel === "ask" && card?.flat === flat.id && card.fact === "genuine" && goesLast(flat);
+
 /** A red warning (D-017): the flat is never first, never praised and never one to go and see. */
 export const hardSign = (flat) => checkFlat(flat)?.level === "hard";
 

@@ -358,9 +358,13 @@ function say(text) {
   $("isle").classList[text ? "add" : "remove"]("on");
 }
 
+/** The flat map has the sky of the moon button. */
+const paintNight = () => $("sky")?.classList?.toggle?.("night", world.night);
+
 /** The moon. Night at a flat with two night figures opens its night panel, where the bars of both walls stand (DS-02). */
 function switchSky() {
   const night = world.toggleNight(), flat = openFlat();
+  paintNight();
   if (!night || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
   answers.shut();
   update(openPanel(state, "night"));
@@ -697,7 +701,7 @@ function render() {
   tellSheet();
   paintSky(); // behind the sheet, before the world looks where the map stands
   world.update(withSamplePlans(state)); // last: it puts the colour of the sky back into theme-color
-  $("sky")?.classList?.toggle?.("night", world.night);
+  paintNight();
   turnToWall(flat);
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
   if (host) planStep.show(host, flat);
@@ -983,7 +987,7 @@ async function send() {
   sending = false;
   if (asked !== round) return;
   const said = result.noAnswer
-    ?? (result.company ? `${owner.name} does not know flat ${flat.ref}. "Really on offer?" shows why this matters.`
+    ?? (result.company ? `${owner.name} does not know flat ${flat.ref}.${fact === "genuine" ? "" : ' "Really on offer?" shows why this matters.'}`
       : result.answer ? null : `${owner.name} has no answer to this. Nothing changed.`);
   const put = result.noAnswer === NEEDS_CONNECTION ? state : putTo(state, [flat.id], fact, { kind: "site", name: owner.name, domain: owner.domain });
   update(tour.label(siteSaid(put, flat.id, fact, result)));

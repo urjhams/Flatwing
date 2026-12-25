@@ -9,10 +9,18 @@ import { colourOf, PALE, SIDE, sideAt, wallsNamed, windAt } from "./sides.js";
 const HEAD = 0.0165; // a numbered head, by the height of the screen: 26 px on a phone of 844 px
 const NO_VALUE = 6; // metres: how high a bar without a figure stands
 
+const OVER_HOUSE = 6.5; // after the glass, the edges and the glow of the house (city.js), under the paths and the heads
+
+/** A bar looks round without a light: one side of it is a little darker, day and night. */
+function rounded(shape) {
+  const { normal } = shape.attributes, shade = (i) => 0.86 + 0.14 * Math.max(normal.getY(i), normal.getX(i) * 0.6 + normal.getZ(i) * 0.8);
+  return shape.setAttribute("color", new T.Float32BufferAttribute(Array.from({ length: normal.count }, (_, i) => Array(3).fill(shade(i))).flat(), 3));
+}
+
 /** calm (reduced motion): the bars stand at once and never beat. */
 export function createLayers({ calm = false } = {}) {
   const G = {
-    bar: new T.CylinderGeometry(0.62, 0.62, 1, 12).translate(0, 0.5, 0), ball: new T.SphereGeometry(1, 20, 14), pole: new T.CylinderGeometry(1, 1, 1, 8),
+    bar: rounded(new T.CylinderGeometry(0.62, 0.62, 1, 12).translate(0, 0.5, 0)), ball: new T.SphereGeometry(1, 20, 14), pole: new T.CylinderGeometry(1, 1, 1, 8),
     step: new T.SphereGeometry(1.9, 10, 8), box: new T.BoxGeometry(1, 1, 1), disc: new T.CylinderGeometry(1, 1, 2, 24), hour: new T.SphereGeometry(1.5, 8, 6), sun: new T.SphereGeometry(1, 24, 18),
   };
   const kept = new Map(); // one material for each look, kept until dispose(): so a button is quick the second time
@@ -21,7 +29,9 @@ export function createLayers({ calm = false } = {}) {
   const lit = (color) => once(`lit ${color}`, () => new T.MeshStandardMaterial({ color, roughness: 0.45, emissive: color, emissiveIntensity: 0.25 }));
   const block = (color) => once(`block ${color}`, () => new T.MeshStandardMaterial({ color, roughness: 0.8 }));
   const bright = (color) => once(`bright ${color}`, () => new T.MeshBasicMaterial({ color, fog: false }));
-  const bars = () => once("bars", () => new T.MeshStandardMaterial({ roughness: 0.5 }));
+  // The colour of a bar says which wall it stands on (D-023), so no light may change it: the moon made pale bars blue. And they
+  // are drawn after the house, whose amber glass and glow would turn the blue ones behind it grey.
+  const bars = () => once("bars", () => new T.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false }));
   const wall = (color) => once(`wall ${color}`, () => new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, fog: false, depthWrite: false }));
   const area = () => once("area", () => new T.MeshBasicMaterial({ color: "#ffd257", transparent: true, opacity: 0.5, fog: false, depthWrite: false }));
 
@@ -62,7 +72,7 @@ export function createLayers({ calm = false } = {}) {
       const m = many(G.bar, bars(), points.length), c = new T.Color();
       const sides = points.map(([x, y, , side]) => side ?? sideAt(house, [x, y])), winds = points.map((p) => windAt(house, p)), isOn = (i, name) => sides[i] === name || winds[i] === name;
       points.forEach(([, , db], i) => m.setColorAt(i, c.set(colourOf(db, sides[i]))));
-      m.castShadow = true; g.add(m);
+      m.castShadow = true; m.renderOrder = OVER_HOUSE; g.add(m);
       let start = null;
       layer.live = (t, heard) => (heard && !calm) || start === null || (!calm && t < start + 1.1); // the bars grow once, and beat while one side is heard
       // name: the wall that is heard or shown. beats: it is heard

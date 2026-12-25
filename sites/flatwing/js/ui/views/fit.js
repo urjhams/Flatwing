@@ -9,7 +9,7 @@ import { officialRent } from "../../rent_agent.js";
 import { noDataAnswer } from "./owner.js";
 import { ASKING_DESK, askingLine } from "../asking.js";
 import { LEFT_OUT, whoLine, whoTag } from "./who.js";
-import { askRow, button, icon, SAMPLES_NOTE, signRow } from "./signs.js";
+import { askRow, button, icon, SAMPLES_NOTE, signRow, verdict } from "./signs.js";
 
 // The fields a visitor can correct: [field, label, the words a line with this figure usually holds].
 const FIELDS = [
@@ -51,7 +51,7 @@ const STEP = { money_before_viewing: "Pay nothing before you have seen the flat.
 // What the signs add up to stands first, so it is on the first screen of a phone, then the signs; under them the one thing to do: ask.
 function verdictOf(flat, result) {
   const asked = result.level === "none" && result.ask.find((q) => STEP[q.check]);
-  if (!asked) return `<p class="${result.level === "hard" ? "stop" : "say"}"><b>${esc(result.headline)}</b></p>
+  if (!asked) return `${verdict(result)}
 <div class="fit">${rowsOf(flat, result)}</div>`;
   const rest = result.ask.filter((q) => q !== asked);
   return `<div class="fit">${askRow(asked)}</div>
