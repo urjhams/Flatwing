@@ -115,3 +115,18 @@ test("only the road question fails at the first look: no day, and the next visit
   assert.match(back.shown(), /Could not be read again: the roads for the night noise\./);
   assert.equal(back.own()[0].read, undefined);
 });
+
+// ---- 3. forgetting and the kit's link entries ----
+// BH-064
+test("Forget everything takes the kit's link entries away too", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.add(KARL);
+  const link = "nsdeploy-link-v1::https://flatwing.example/::network::partner";
+  page.on.device.set(link, "https://partner.example").set("another-key", "stays");
+  page.on.tab.set(link, "https://partner.example");
+  await page.press("home");
+  await page.press("keep-forget");
+  await page.press("keep-forget-yes");
+  await until(() => page.own().length === 0, "forgotten");
+  assert.deepEqual([[...page.on.device.keys()], [...page.on.tab.keys()]], [["another-key"], []]);
+});

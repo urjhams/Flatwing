@@ -29,8 +29,9 @@ export const TAB = "flatwing-tab", DEVICE = "flatwing-device";
 export const FORGET = "flatwing-forget";
 /** The day on which the relay said that its free amount is used up. For the tab. */
 const SPENT = "flatwing-free-used-up";
-// Everything this site writes begins like this: the page's own entries, and the kit's, among them the visitor's AI key.
-const OURS = ["flatwing-", "nsweb-"];
+// Everything this site writes begins like this: the page's own entries, and the kit's, among them the visitor's AI key
+// (nsweb-) and the links to partner networks (nsdeploy-).
+const OURS = ["flatwing-", "nsweb-", "nsdeploy-"];
 const MOST_GONE = 500, MOST_FLATS = 60, MOST_CHARACTERS = 4_500_000; // a browser gives a site about 5 million
 
 // ---- the shapes ----
