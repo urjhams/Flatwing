@@ -128,8 +128,10 @@ export function leastOf(fields, text = "") {
 export const possible = (month, fields, text) => Math.round(month) >= Math.floor(leastOf(fields, text));
 
 /** The panel's line for a warm rent that is not used, or nothing. */
-export function notUsed({ rent, refused }) {
+export function notUsed({ rent, refused, service, heat }) {
   if (refused === undefined) return "";
+  // The listing's total is its cold rent with its service charges, and a heating figure stands beside them: it may be in them or not.
+  if (rent && service && heat && Math.abs(rent + service - refused) <= 1) return `The listing's warm rent (${Math.round(refused).toLocaleString("en-US")} €) is its cold rent with its service charges. It does not say clearly whether its heating figure (${Math.round(heat).toLocaleString("en-US")} €) is in them, so both sums stand here.`;
   const than = !rent ? "the costs it names" : refused < rent ? "its cold rent" : "its cold rent and the costs it names";
   return `The listing's warm rent (${Math.round(refused).toLocaleString("en-US")} €) is lower than ${than}: not used.`;
 }

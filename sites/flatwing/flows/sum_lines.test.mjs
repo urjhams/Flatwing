@@ -99,3 +99,27 @@ test("behind the rent label the parts may stand figure first", () => {
   const top = got.value ?? Math.max(...got.range);
   assert.equal(top, 930);
 });
+
+// The review of fc3eaaa: beside "Nebenkosten: 230 € (inkl. Heizkosten 80 €)" the listing's own warm rent of 930 € was called
+// "lower than its cold rent and the costs it names". Arithmetic cannot tell whether the 80 € are in the 230 €, so the
+// range is right; the sentence was not.
+test("a warm rent that is the cold rent with the service charges is the low end of the range, and is not called too low", () => {
+  for (const lines of [
+    "Kaltmiete: 700 €\nNebenkosten: 230 € (inkl. Heizkosten 80 €)\nWarmmiete: 930 €",
+    "Kaltmiete: 700 €\nNebenkosten: 230 € (darin Heizkosten 80 €)\nWarmmiete: 930 €",
+  ]) {
+    const got = month(lines);
+    if (got.value !== undefined) { assert.equal(got.value, 930, lines); continue; } // read as an exact include shape: one sum
+    assert.deepEqual(got.range, [930, 1010], lines);
+    assert.match(got.panel, /The listing's warm rent \(930 €\) is its cold rent with its service charges\. It does not say clearly whether its heating figure \(80 €\) is in them, so both sums stand here\./, lines);
+    assert.doesNotMatch(got.panel, /lower than/, lines);
+  }
+  assert.equal(month("Kaltmiete: 700 €\nNebenkosten: 230 €, davon Heizkosten 80 €\nWarmmiete: 930 €").value, 930);
+  assert.equal(month("Kaltmiete: 700 €\nNebenkosten: 150 €\nHeizkosten: 80 €\nWarmmiete: 930 €").value, 930);
+});
+
+test("a warm rent below the cold rent with the service charges is still said to be too low", () => {
+  const got = month("Kaltmiete: 700 €\nNebenkosten: 150 €\nHeizkosten: 80 €\nWarmmiete: 760 €");
+  assert.notEqual(got.value, 760);
+  assert.match(got.panel, /is lower than its cold rent and the costs it names: not used\./);
+});
