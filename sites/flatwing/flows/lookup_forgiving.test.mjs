@@ -139,7 +139,7 @@ test("the list has at most five names, each once with its districts, and none fo
   assert.ok(castle.length <= 5);
   assert.equal(castle.filter((s) => s.name === "Schloßstraße").length, 1);
   assert.match(castle[0].where, / and \d+ more$/);
-  for (const text of ["Or", "Can I bring my cat", "is it quiet?", "https://example.com/flat", "Oranienstraße 25", "Schöne Wohnung: 2 Zimmer", "x".repeat(80)]) assert.deepEqual(streetsFor(text, STREETS), [], text);
+  for (const text of ["Or", "Can I bring my cat", "is Oranienstraße", "is it quiet?", "https://example.com/flat", "Oranienstraße 25", "Schöne Wohnung: 2 Zimmer", "x".repeat(80)]) assert.deepEqual(streetsFor(text, STREETS), [], text);
   assert.deepEqual(streetsFor("Oranienstr", null), []);
 });
 
