@@ -20,7 +20,8 @@ function caller(ip) {
   return Array.from({ length: 4 }, (_, i) => parseInt(groups[i] ?? '0', 16).toString(16)).join(':');
 }
 
-// Counts this call and says whether the address is over today's limit. Older days are deleted.
+// Counts this call and says whether the address is over today's limit. Expired cards go with every counted call, so that
+// no card stays because the site is quiet. Older days are deleted with the first call of a day.
 export async function overLimit(request, db, kind) {
   const day = new Date().toISOString().slice(0, 10);
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -28,8 +29,8 @@ export async function overLimit(request, db, kind) {
   if (meta.changes === 1) { // the first call of the day
     await db.prepare('DELETE FROM salts WHERE day < ?').bind(day).run();
     await db.prepare('DELETE FROM hits WHERE day < ?').bind(day).run();
-    await db.prepare('DELETE FROM cards WHERE expires <= ?').bind(new Date().toISOString()).run();
   }
+  await db.prepare('DELETE FROM cards WHERE expires <= ?').bind(new Date().toISOString()).run();
   const today = await db.prepare('SELECT salt FROM salts WHERE day = ?').bind(day).first('salt');
   const who = await sha256(today + caller(request.headers.get('CF-Connecting-IP') ?? ''));
   const count = await db.prepare('INSERT INTO hits (day, who, kind, n) VALUES (?, ?, ?, 1) ON CONFLICT DO UPDATE SET n = n + 1 RETURNING n')

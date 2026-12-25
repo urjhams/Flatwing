@@ -7,7 +7,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { onRequest as cards } from '../functions/api/cards/[[path]].js';
+import { onRequest as cardPage } from '../functions/c/[code].js';
 import { start } from '../public/page.js';
+import { CONSENT_VERSION, TRIAL_CONSENT_VERSION } from '../public/questions.js';
+import { d1 } from './fake_d1.mjs';
 
 const LIMIT = { timeout: 30000 };
 const read = (name) => readFileSync(new URL('../public/' + name, import.meta.url), 'utf8');
@@ -21,6 +25,60 @@ function open(hash = '') {
   start({ document: { getElementById: $ }, location: { hash, hostname: 'answers.example' } });
   return $;
 }
+
+const ORIGIN = 'https://answers.example';
+const NOW = Date.parse('2026-12-25T12:00:00Z');
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+async function call(store, handler, method, path, body) {
+  const response = await handler({
+    request: new Request(ORIGIN + path, {
+      method,
+      headers: { 'CF-Connecting-IP': '203.0.113.77', ...(body && { 'Content-Type': 'application/json' }) },
+      body: body && JSON.stringify(body),
+    }),
+    env: { DB: store.db },
+  });
+  return { status: response.status, data: await response.json() };
+}
+const make = (store, listing, consent_version) => call(store, cards, 'POST', '/api/cards', { listing, answers: { heat: 'no' }, consent: true, consent_version });
+const trial = (store) => make(store, 'WS-103', TRIAL_CONSENT_VERSION);
+const real = (store) => make(store, '160384221', CONSENT_VERSION);
+const readCard = (store) => call(store, cards, 'GET', '/api/cards?code=FW-2222&ref=160384221');
+
+// BH-070
+test('a quiet site with one read a day keeps no expired row', LIMIT, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  const store = d1();
+  await trial(store);
+  t.mock.timers.setTime(NOW + DAY - HOUR);
+  await readCard(store);
+  assert.equal(store.cards().length, 1, 'still live');
+  t.mock.timers.setTime(NOW + 2 * DAY - HOUR);
+  await readCard(store);
+  assert.deepEqual(store.cards(), []);
+});
+
+// BH-070
+test('every counted call deletes expired cards, also one that is not the first of its day', LIMIT, async (t) => {
+  const calls = {
+    'a shared read': readCard,
+    'a read on the card page': (store) => call(store, cardPage, 'POST', '/c/FW-2222', { ref: '160384221' }),
+    'a refused new card': (store) => call(store, cards, 'POST', '/api/cards', { listing: 'x' }),
+  };
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  for (const [what, counted] of Object.entries(calls)) {
+    t.mock.timers.setTime(NOW);
+    const store = d1();
+    await trial(store);
+    t.mock.timers.setTime(NOW + DAY - HOUR);
+    await readCard(store); // the first call of that day, the card is still live
+    t.mock.timers.setTime(NOW + DAY);
+    await counted(store);
+    assert.deepEqual(store.cards(), [], what);
+  }
+});
 
 const FULL = {
   '': [

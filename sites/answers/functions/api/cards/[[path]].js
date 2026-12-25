@@ -59,7 +59,6 @@ async function create(request, db) {
   const now = Date.now();
   const time = new Date(now).toISOString();
   const expires = new Date(now + (trial ? 1 : 30) * DAY).toISOString();
-  await db.prepare('DELETE FROM cards WHERE expires <= ?').bind(time).run();
   const insert = db.prepare('INSERT OR IGNORE INTO cards (code, listing, answers, consent_version, consent_time, expires, key_hash) VALUES (?, ?, ?, ?, ?, ?, ?)');
   for (let i = 0; i < 5; i++) { // a taken code is drawn again
     const code = newCode();
