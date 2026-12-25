@@ -2,9 +2,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { commute } from "../js/berlin.js";
+import { addText, createState, found, open, openAdd, undo } from "../js/ui/store.js";
 import { cityPanel, cityView } from "../js/ui/views/city.js";
 
 const LIMIT = { timeout: 5000 };
+const MATCH = { id: "a1", label: "Oranienstraße 25, 10999 Berlin", district: "Kreuzberg", area: "020101", at: [392000, 5818000] };
+const LISTING = "2-Zimmer-Wohnung\nOranienstr. 25, 10999 Berlin\nKaltmiete 900 €\nWohnfläche 60 m²";
 
 // ---- 1: what the transit service says never becomes markup ----
 const HOSTILE = ['red" onmouseover="x', "url(javascript:1)", "#fff;background:url(//x)", '"><meta http-equiv="refresh" content="0;url=//x">'];
@@ -52,5 +55,34 @@ test("every value in an attribute of the city's panels is escaped, figures and i
   for (const html of [cityPanel(flat, "night"), cityPanel(flat, "work")]) {
     for (const name of attributes(html)) assert.doesNotMatch(name, /^data-[xy]$/);
     assert.doesNotMatch(html, /data-[xy]="1"/);
+  }
+});
+
+// ---- 2: the district check never removes a flat that holds a listing ----
+/** "Oranienstraße 25, Pankow" is typed, and before the register answers the listing is pasted, in the form or on the flat. */
+function pastedEarly(how) {
+  const asked = addText(openAdd(open(createState(), "marzahn")), "Oranienstraße 25, Pankow");
+  const id = asked.waiting;
+  const away = open(asked, how === "join" ? "kreuzberg" : id);
+  const pasted = how === "join" ? addText(openAdd(away), LISTING, { join: true }) : addText(away, LISTING, { attach: id });
+  assert.equal(pasted.flats.find((f) => f.id === id)?.text, LISTING, "premise: the listing fills the flat that is looked up");
+  return { id, pasted };
+}
+
+// BH-018
+test("a listing pasted while the address is looked up stays when the register answers with another district", LIMIT, () => {
+  for (const how of ["join", "attach"]) {
+    const { id, pasted } = pastedEarly(how);
+    const state = found(pasted, id, [MATCH]);
+    const flat = state.flats.find((f) => f.id === id);
+    assert.equal(flat?.text, LISTING, how);
+    assert.equal(flat.address?.label, MATCH.label, how);
+    assert.ok(!flat.looking && !flat.district, how);
+    assert.equal(state.at, id, how);
+    assert.equal(state.notice, "I found Oranienstraße 25 in 10999 Berlin, not in Pankow. The listing text stays with it.", how);
+    assert.equal(state.take, null, how);
+    const back = undo(state).flats.find((f) => f.id === id);
+    assert.ok(back && !back.text, `${how}: Undo takes the listing away again`);
+    assert.equal(back.address?.label, MATCH.label, how);
   }
 });
