@@ -11,7 +11,7 @@ import { noPlaceholders } from "../js/ui/assistant.js";
 import { addText, createState, onDesk, openFit } from "../js/ui/store.js";
 import { directory } from "../js/directory.js";
 import { fitView } from "../js/ui/views/fit.js";
-import { cityPanel } from "../js/ui/views/city.js";
+import { cityPanel, cityView } from "../js/ui/views/city.js";
 import { readInput } from "../js/read_input.js";
 import { read_reply } from "../js/reply.js";
 import { replied } from "../js/ui/store.js";
@@ -178,4 +178,16 @@ const rowOf = (state, name) => words(listView(state).split('<button class="flat'
 test("a ruled-out row gives its reason, in the panel's words and with who said it", LIMIT, () => {
   assert.match(rowOf(answeredNo("heating", "Die Heizung läuft nicht."), "Marzahn"), /Ruled out\. Heating: no\. An owner: .*25 Dec 2026/);
   assert.match(rowOf(answeredNo("genuine", "Die Wohnung ist nicht mehr frei"), "Marzahn"), /Ruled out\. Not on offer\. An owner: .*25 Dec 2026/);
+});
+
+// ---- 5. tiles that say what their figure is ----
+const TILES = [["night", "Night noise"], ["sun", "Sun"], ["rooms", "Floor plan"], ["work", "Commute"], ["food", "Groceries"], ["kids", "Kitas"], ["safety", "Street robbery"], ["green", "Park"], ["money", "Monthly cost"]];
+
+test("every tile of the city names what its figure is, in at most three words, and the style draws the name", LIMIT, () => {
+  for (const id of ["kreuzberg", "marzahn"]) {
+    const html = cityView(createState().flats.find((f) => f.id === id), null, null, null);
+    for (const [tile, name] of TILES) assert.match(html, new RegExp(`<button class="tile[^"]*" data-action="panel" data-id="${tile}"[^>]* data-head="${name}">`), `${id} ${tile}`);
+    assert.match(html, /aria-label="Safety, street robbery: [\d.]+×, Berlin&#39;s rate"/);
+  }
+  assert.match(read("styles/page.css"), /\.tile\[data-head\]::before\{content:attr\(data-head\)/);
 });

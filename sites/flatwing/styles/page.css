@@ -298,3 +298,5 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 
 /* Words (judge's report of 2026-12-25): the reason of a ruled-out flat is read whole, on more than one line. */
 .flat.out .s{white-space:normal;overflow:visible;text-overflow:clip}
+/* a tile of the city says what its figure is: its name under the icon, in two lines where it needs them, the tile keeps its height */
+.tile[data-head]{padding:9px 7px 8px 10px}.tile[data-head] svg{flex:none;order:-2;width:18px;height:18px;margin:0}.tile[data-head]::before{content:attr(data-head);order:-1;margin:2px 0 auto;font-size:14px;font-weight:600;line-height:1.05;color:var(--ink2)}.tile[data-head] b{margin-top:2px;line-height:1.15}.tile[data-head] em{margin-top:0;line-height:1.15}.tile[data-head][aria-pressed=true]::before{color:#3d2b00}

@@ -255,16 +255,20 @@ check("5 every tile of the city says what its figure is, and nothing is cut", as
     await page.press('[data-action="open"][data-id="' + id + '"]');
     await page.until("document.querySelector('.tiles [data-id=safety]')");
     await sleep(600);
-    const tiles = await page.run(MEASURE + "return [...document.querySelectorAll('.page .tiles:not(.owner) .tile:not(.wide)')].map(t=>({id:t.dataset.id,...seen(t),over:t.scrollHeight>t.clientHeight+1||[...t.children].some(c=>c.getBoundingClientRect().bottom>t.getBoundingClientRect().bottom+1||c.getBoundingClientRect().right>t.getBoundingClientRect().right+1)}))");
+    const tiles = await page.run(MEASURE + "return [...document.querySelectorAll('.page .tiles:not(.owner) .tile:not(.wide)')].map(t=>({id:t.dataset.id,...seen(t),head:(()=>{const s=getComputedStyle(t,'::before'),pen=document.createElement('canvas').getContext('2d');pen.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;const words=(t.dataset.head??'').split(' ');return{said:s.content.slice(1,-1),fits:words.every(w=>pen.measureText(w).width<=parseFloat(s.width)+0.5)&&parseFloat(s.fontSize)>=14}})(),over:t.scrollHeight>t.clientHeight+1||[...t.querySelectorAll(':scope>*')].some(c=>c.getBoundingClientRect().bottom>t.getBoundingClientRect().bottom-2||c.getBoundingClientRect().right>t.getBoundingClientRect().right-3||c.scrollWidth>c.clientWidth+1&&getComputedStyle(c).textOverflow!=='ellipsis')}))");
     await page.run("document.querySelector('.tiles').scrollIntoView({block:'start'})");
     await sleep(300);
     await page.shot("5-tiles-" + id);
-    const of = (name) => tiles.find((t) => t.id === name)?.text.toLowerCase() ?? "";
+    const of = (name) => { const t = tiles.find((one) => one.id === name); return t ? (t.head.said + " " + t.text).toLowerCase() : ""; };
+    need(tiles.every((t) => t.head.fits), "a tile's name does not fit beside its icon", tiles.filter((t) => !t.head.fits));
     need(/street robbery/.test(of("safety")) && /berlin/.test(of("safety")), "the safety tile", of("safety"));
     need(/sun/.test(of("sun")), "the sun tile", of("sun"));
     for (const [name, word] of [["night", "noise"], ["food", "groceries"], ["green", "park"], ["money", "month"]]) need(of(name).includes(word), "the " + name + " tile", of(name));
-    const bad = tiles.filter((t) => t.over || !t.shown || (t.cut && !["food", "green"].includes(t.id)));
+    const bad = tiles.filter((t) => t.over || !t.fit || !t.shown || (t.cut && !["food", "green"].includes(t.id)));
     need(!bad.length, "cut or over the edge", bad);
+    // The longest words these two tiles carry for an added address (city.js): a range over all floors, a compass wall.
+    const over = await page.run("return ['night','sun'].map(id=>{const t=document.querySelector('.page .tiles [data-id='+id+']'),b=t.querySelector('b'),e=t.querySelector('em');t.className='tile long named';b.textContent=id==='sun'?'0 to 9.2 h':'46 or 62 dB';e.textContent='south-west wall';return{id,taller:t.scrollHeight>t.clientHeight+1,under:e.getBoundingClientRect().bottom-t.getBoundingClientRect().bottom}})");
+    need(over.every((t) => !t.taller && t.under <= -2), "a long figure under a compass wall leaves the tile", over);
     await page.close();
   }
 });
