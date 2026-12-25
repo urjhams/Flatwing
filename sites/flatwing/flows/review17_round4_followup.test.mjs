@@ -81,3 +81,18 @@ test("a question about a code is not the code: it stays with the assistant", LIM
     assert.equal(routeOf(createState(), line), "assistant", "no flat is open: " + line);
   }
 });
+
+// ---- 3. a demand the page asks about (BH-035) ----
+// BH-035
+test("while a money or ID question is open the panel leads with the line, the question and one step", LIMIT, () => {
+  for (const [line, step] of [["The owner wants 500 EUR before the viewing", "Pay nothing before you have seen the flat."],
+    ["The owner asks for a copy of my passport and 200 € before the viewing", "Don't send your ID before you have seen the flat."]]) {
+    const state = addText(open(createState(), "kreuzberg"), line, { attach: "kreuzberg" });
+    const html = fitView(state);
+    assert.doesNotMatch(html, /Nothing contradicts the city|Not compared with the city/, line);
+    const at = [`<q>${line}</q>`, "before you have seen the flat?", `<p class="stop"><b>${step.replace("'", "&#39;")}</b></p>`, "Ask the owner"].map((part) => html.indexOf(part));
+    assert.ok(at.every((where) => where >= 0), `${line}: ${at}`);
+    assert.deepEqual([...at].sort((a, b) => a - b), at, line);
+  }
+  assert.match(fitView(open(createState(), "kreuzberg")), /Nothing contradicts the city/, "without the question the headline stands");
+});
