@@ -28,3 +28,17 @@ test("after Send it only an answer from the company's own site is labelled with 
   assert.deepEqual(out.answers.map((a) => a.company), ["Lindenhof Homes", undefined, undefined, undefined, undefined]);
   assert.deepEqual(out.answers.map((a) => Object.hasOwn(a, "company")), [true, false, false, false, false]);
 });
+
+// ---- 2. the values a refusal names ----
+test("a refusal of set_demand and ask_owner gives the accepted value beside each label", LIMIT, async (t) => {
+  t.after(() => connect(null));
+  const state = createState();
+  connect({ get: () => state, update() {} });
+  const values = (reason) => [...reason.matchAll(/\(([a-z]+)\)/g)].map((m) => m[1]);
+  for (const [name, args, key] of [["set_demand", { demand: "Quiet nights", weight: 1 }, "demand"], ["ask_owner", { flat: "marzahn", fact: "really on offer" }, "fact"], ["ask_all", { fact: "nothing" }, "fact"]]) {
+    const { ok, reason } = await run(name, args);
+    assert.equal(ok, false, name);
+    assert.deepEqual(values(reason), actions.get(name === "set_demand" ? name : "ask_owner").inputSchema.properties[key].enum, name);
+  }
+  assert.match((await run("set_demand", { demand: "x", weight: 1 })).reason, /Quiet nights \(quiet\)/);
+});
