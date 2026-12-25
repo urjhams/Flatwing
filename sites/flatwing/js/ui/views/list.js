@@ -1,6 +1,8 @@
 // The list screen: (state) -> HTML. The behaviour is in ../../../flows/list.test.mjs.
 import { DEMANDS, utility } from "../../decide.js";
 import { sunOf } from "../../sun.js";
+import { saidLine } from "../../who_said.js";
+import { saidOf } from "../remember.js";
 import { isKnown, sidesOf } from "../noise.js";
 import { floorOf, goesLast, hardSign, listed, openQuestions, ranking } from "../store.js";
 import { registerForm, registerPanel } from "./after.js";
@@ -129,12 +131,19 @@ function reason(flat, wants, flats) {
   return flat.open.some((q) => q.id === "side") ? "Bedroom side unknown" : "";
 }
 
+/** Why a gate rules the flat out, in the words of its own panel and with who said so. */
+function outBecause(flat) {
+  const fact = ["genuine", "heating"].find((key) => flat.facts[key]?.value === false);
+  const from = fact && (flat.got?.[fact] ?? (flat.facts[fact].source && flat.facts[fact]));
+  return fact ? `Ruled out. ${esc(saidOf(fact, "no"))}.${from ? ` ${esc(saidLine(from))}` : ""}` : "Ruled out";
+}
+
 const row = (flat, place, out, wants, flats) => {
   const month = flat.facts.monthly_eur;
   const red = hardSign(flat);
   const warn = red ? "Don't pay yet" : "";
   // A red flat gets no praise, only its warning (D-017). "Not ours" is one.
-  const why = goesLast(flat) ? reason(flat, wants, flats) : out ? "Ruled out" : red ? "" : reason(flat, wants, flats);
+  const why = goesLast(flat) ? reason(flat, wants, flats) : out ? outBecause(flat) : red ? "" : reason(flat, wants, flats);
   // The size is short and comes first, so a line that wraps or is cut loses the least important part last.
   const sub = [!out && flat.size ? `${esc(flat.size)} m²` : "", warn, why].filter(Boolean).join(", ");
   return `<button class="flat${out ? " out" : ""}" data-action="open" data-id="${flat.id}"><span class="no">${out || red ? "-" : place}</span><span><b>${esc(flat.name)}</b><span class="s">${sub}</span></span>${month ? `<span class="p">${eur(month.value)}<small>a month</small></span>` : ""}</button>`;

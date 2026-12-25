@@ -13,6 +13,9 @@ import { directory } from "../js/directory.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { cityPanel } from "../js/ui/views/city.js";
 import { readInput } from "../js/read_input.js";
+import { read_reply } from "../js/reply.js";
+import { replied } from "../js/ui/store.js";
+import { listView } from "../js/ui/views/list.js";
 
 const LIMIT = { timeout: 8_000 };
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -161,4 +164,18 @@ test("get_comparison names whose sum the monthly cost is", LIMIT, async (t) => {
 test("the reader still takes no figure per square metre or per year of heating for a part", () => {
   assert.equal(readInput("Heating: 2019\nService charges: 2 €/m²\nKaltmiete: 700 €").flat.heat, undefined);
   assert.equal(readInput("Service charges: 2 €/m²").flat.service, undefined);
+});
+
+// ---- 4. why a flat is out ----
+const DAY = "2026-12-25";
+const answeredNo = (fact, reply) => {
+  const state = createState(), flat = state.flats.find((f) => f.id === "marzahn");
+  return replied(state, "marzahn", fact, read_reply(reply, { flat: "marzahn", fact, date: DAY, company: flat.company }), DAY);
+};
+const rowOf = (state, name) => words(listView(state).split('<button class="flat').find((row) => row.includes(`<b>${name}</b>`)).split("</button>")[0]);
+
+// BH-010
+test("a ruled-out row gives its reason, in the panel's words and with who said it", LIMIT, () => {
+  assert.match(rowOf(answeredNo("heating", "Die Heizung läuft nicht."), "Marzahn"), /Ruled out\. Heating: no\. An owner: .*25 Dec 2026/);
+  assert.match(rowOf(answeredNo("genuine", "Die Wohnung ist nicht mehr frei"), "Marzahn"), /Ruled out\. Not on offer\. An owner: .*25 Dec 2026/);
 });
