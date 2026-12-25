@@ -129,10 +129,9 @@ const ARGS = { company: "HOWOGE" };
 }
 ```
 
-Both outputs come from a local copy of the desk. To run one, fetch its folder (it is on the branch `plan/landlords-desk` until pull request 18 is merged) and put `http://localhost:8082` into `SITE`:
+Both outputs come from a local copy of the desk. To run one, start it from the repository and put `http://localhost:8082` into `SITE`:
 
     cd Flatwing
-    git archive origin/plan/landlords-desk sites/landlords-desk | tar -x
     node sites/landlords-desk/copy-runtime.mjs ../agentic-web
     node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs sites/landlords-desk --port 8082
 
@@ -146,12 +145,12 @@ Both outputs come from a local copy of the desk. To run one, fetch its folder (i
 
 **What it never gives.** Names, addresses or free text: it does not take them. It never says that an answer is true. A card is the word of whoever made it.
 
-**Limits.** A card ends after 30 days, a trial card for a sample flat after one day. One internet address can make 30 cards and read 200 a day.
+**Limits.** A card ends after 30 days, a trial card for a sample flat after one day. One internet address can make 30 cards, 30 trial cards and 200 reads a day.
 
-**Example.** This makes a card and reads it back. It runs the site's own function with the tests' stand-in for the database, so nothing is stored anywhere. The stand-in, the card page and the trial cards are on the branch `plan/answers-trial` until pull request 19 is merged. Take the folder into an empty place:
+**Example.** This makes a card and reads it back. It runs the site's own function with the tests' stand-in for the database, so nothing is stored anywhere. Take the folder into an empty place:
 
     mkdir card-example
-    git -C Flatwing archive origin/plan/answers-trial sites/answers | tar -x -C card-example
+    git -C Flatwing archive HEAD sites/answers | tar -x -C card-example
     cd card-example
 
 Save this there as `try-card.mjs` and run `node try-card.mjs`:

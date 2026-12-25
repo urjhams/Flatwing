@@ -42,7 +42,7 @@ Answer for a sample flat as its owner would, then see your answer arrive in Flat
 3. Press "Back to Flatwing and ask". The sample flat opens with your card's code. Nothing is sent before you press "Send it".
 4. Press "Send it". Your answer stands there as "trial card, not a real owner". With "Heating works: No" the flat moves to the last place. Undo takes it back.
 
-**What is live today.** These steps were checked on 25 December 2026 on a local copy of this code. On that day https://flatwing.pages.dev still served an older build, without the tour, the rent check, the trial and the landlords desk. The trial form comes with pull request 19 and the source of the landlords desk with pull request 18.
+**What is live today.** These steps were checked on 25 December 2026 on a local copy of this code. On that day https://flatwing.pages.dev still served an older build, without the tour, the rent check, the trial and the landlords desk. The trial form (`sites/answers`) and the landlords desk (`sites/landlords-desk`) are in this code. The trial form is not yet on the live answer card site, and the live Flatwing does not ask the desk yet.
 
 ## Who asks whom
 
@@ -138,6 +138,8 @@ Then open http://localhost:8080/sites/flatwing/ . There the page asks the demo c
 
     node sites/lindenhof/copy-runtime.mjs ../agentic-web
     node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs sites/lindenhof --port 8081
+
+"Try it as the owner" needs the answer card site on port 8791: [HANDOFF.md](HANDOFF.md) says how a local page finds the other sites.
 
 All tests:
 

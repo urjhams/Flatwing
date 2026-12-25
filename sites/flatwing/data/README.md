@@ -25,4 +25,4 @@
 | `local` | Its address on this machine, for tests |
 | `public` | false while the site is not public. Then it is not asked, and the build step leaves its address out |
 
-The landlords desk is marked `"public": false`. When it is deployed, correct its `page` and `domain`, change its `source`, take `"public": false` away and run the build step.
+The landlords desk is deployed, so its line has no `public`.

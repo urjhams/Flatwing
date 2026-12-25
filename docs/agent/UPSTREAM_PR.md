@@ -44,7 +44,7 @@ Only `docs/agentic_websites.md` changes.
 
 ## Where each file lies in what we deploy
 
-`scripts/deploy/site.sh <site> --stage-only` was run for the first four, and both files are at the root of the staged folder.
+`scripts/deploy/site.sh <site> --stage-only` was run for all five, and both files are at the root of the staged folder.
 
 | Site | Agent manifest | Network file | In the repository |
 |---|---|---|---|
@@ -52,4 +52,4 @@ Only `docs/agentic_websites.md` changes.
 | Answer cards | https://answers-8o0.pages.dev/agent-manifest.json | `flatwing_answers.network.json` | `sites/answers/public/` |
 | Lindenhof Homes | https://lindenhof-2zx.pages.dev/agent-manifest.json | `lindenhof_homes.network.json` | `sites/lindenhof/` |
 | Spree Heat | https://spree-heat.pages.dev/agent-manifest.json | `spree_heat.network.json` | `sites/spree-heat/` |
-| Landlords desk | https://landlords-desk.pages.dev/agent-manifest.json | `landlords_desk.network.json` | `sites/landlords-desk/` on the branch `plan/landlords-desk` (pull request 18). The deploy script does not know this site yet |
+| Landlords desk | https://landlords-desk.pages.dev/agent-manifest.json | `landlords_desk.network.json` | `sites/landlords-desk/` |
