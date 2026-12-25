@@ -97,7 +97,7 @@ const controlsNow = () => ({
  * Where a name goes, or null when it is not shown. boxes: what the names before it take. tag: its element, filled.
  * slides: a name that would cover another one may move sideways, as far as its arrow stays on its place.
  * own: the name of the house, which is placed first. house: what it takes, which no other name may cover. heads: the
- * numbered pins. A goal that would cover the house looks for a clear place (`note`).
+ * numbered pins. A goal that is off the screen is a note: no arrow, and clear of all of these (`note` in the answer).
  */
 function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag, { controls, sheet, slides, own, house = [], heads = [] }) {
   const screen = globalThis.innerWidth ?? Infinity, tall = globalThis.innerHeight ?? Infinity;
@@ -152,6 +152,8 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
     if (found) move(...found);
     return placed(0, true);
   };
+  const off = left < 0 || left > screen || top > tall || (panel && crosses([left, top, left, top], panel));
+  if (edge && (pinned || off)) return note();
   /** The name can stand dx further along: on the screen, its arrow still on its place, under no control. */
   const room = (dx) => {
     const at = [box[0] + dx, box[1], box[2] + dx, box[3]];
@@ -231,6 +233,7 @@ function drawNames(labels) {
     boxes.push(taken.at(-1)); // the room this name takes
     // The house's name, and the roof under its arrow.
     if (own) house3d.push(taken.at(-1), [label.left - 20, label.top, label.left + 20, label.top + 40]);
+    if (place.note) tag.className = `${className} away`; // no arrow: it points at nothing near
     used.add(tag);
     tag.style.opacity = "1";
     tag.style.transform = place.transform;

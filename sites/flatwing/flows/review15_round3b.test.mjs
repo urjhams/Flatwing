@@ -122,3 +122,33 @@ test("a goal in view that would cover the house moves and keeps its name", LIMIT
   assert.ok(Goal);
   assert.ok(!near(Goal.box, Marzahn.box) && !near(Goal.box, roofOf(195, 250)), `${Goal.box}`);
 });
+
+
+// BH-005
+test("a goal that is off the screen is a note: no arrow, 8 px clear of the pins, the buttons and the switch", LIMIT, async (t) => {
+  for (const [screen, places] of [[PHONE, [[283, 105], [240, 40], [195, -300], [380, 70]]], [WIDE, [[930, 45], [760, 90], [1250, -20], [200, 300]]]]) {
+    const send = await trip(t, screen);
+    for (const [left, top] of places) {
+      const stops = [{ title: "Three", left: 300, top: 110 }, { title: "Four", left: 130, top: 120 }, { title: "Five", left: 900, top: 100 }];
+      const { Goal } = send([...stops, { title: "Goal", left, top, edge: true, first: true }]);
+      const at = `goal at ${left},${top} on ${screen.width}: ${Goal?.box}`;
+      assert.ok(Goal, at);
+      assert.ok(Goal.classes.includes("away"), at);
+      assert.equal(Goal.arrow, 0, at);
+      for (const stop of stops) if (stop.left <= screen.width) assert.ok(!near(Goal.box, headOf(stop.left, stop.top), 7.9), `${at}, pin ${stop.title}`);
+      for (const r of [...screen.controls, screen.sheet]) assert.ok(!near(Goal.box, boxOf(r), 7.9), `${at}, control at ${r.left}`);
+      assert.ok(Goal.box[0] >= 10 && Goal.box[2] <= screen.width - 10 && Goal.box[1] >= 10, at);
+    }
+  }
+  assert.match(css, /\.tag\.away::after\{display:none\}/);
+  // The class is the tag's own: ".note" is a block of the panel, whose box would move the name.
+  assert.equal(css.match(/\.away\b/g).length, 1);
+});
+
+
+// BH-005
+test("a goal in view keeps its arrow", LIMIT, async (t) => {
+  const send = await trip(t, PHONE);
+  const { Goal } = send([{ title: "Goal", left: 195, top: 250, edge: true, first: true }]);
+  assert.ok(!Goal.classes.includes("away"));
+});
