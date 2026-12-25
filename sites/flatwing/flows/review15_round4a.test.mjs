@@ -84,3 +84,12 @@ test("a listing without a house number that names another street is a new flat",
 test("the panel with the model's words is kept out of the kit's form discovery", LIMIT, () => {
   assert.match(read("../index.html"), /<section id="assistant"[^>]* data-nsdeploy-ignore[ >]/);
 });
+
+// BH-020
+test("one address_facts call asks the transit service for the trip only", LIMIT, async (t) => {
+  const asked = city(t);
+  const out = await ADDRESS_FACTS.execute({ address: "Oranienstraße 25" });
+  assert.equal(out.transport.value.minutes, 13);
+  assert.equal(asked.filter((url) => url.includes("/journeys?")).length, 1);
+  assert.equal(asked.filter((url) => url.includes("/locations/nearby")).length, 0);
+});

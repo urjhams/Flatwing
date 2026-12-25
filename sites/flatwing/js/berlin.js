@@ -406,7 +406,8 @@ export async function commute(lonLat, toStop, when, get) {
   return read ? { ...trip, places: { ...trip.places, stops } } : trip;
 }
 
-function minutesTo(lonLat, toStop, when, get) {
+/** The trip alone, without the stops nearby: all that other sites are told (agents/address_facts.js). */
+export function minutesTo(lonLat, toStop, when, get) {
   // The date is the day the timetable was read, in Berlin, not the day of the trip.
   const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   return figure(TIMETABLE, read, (note) => fastest(lonLat, toStop, when, limited(get), note));

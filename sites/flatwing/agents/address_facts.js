@@ -52,7 +52,7 @@ async function addressFacts({ address } = {}) {
   const [a] = matches;
   const [noise, kitas, school, transport, safety] = await Promise.all([
     berlin.nightNoise(a.at, get), berlin.kitas(a.at, get), berlin.primarySchool(a.at, get),
-    berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), berlin.crime(a.area, get),
+    berlin.minutesTo(a.lonLat, ALEXANDERPLATZ, tuesday(), get), berlin.crime(a.area, get),
   ]);
   return {
     ok: true, address: a.label, noise: bare(noise), kitas: bare(kitas), school: bare(school), transport: { to: "Alexanderplatz, the city centre", ...bare(transport) },
