@@ -25,7 +25,7 @@ test("the tile the demo presses on Karlshorst keeps its question, and says as it
   const [, look, inside] = /<button class="([^"]*)" data-action="offer"[^>]*>([\s\S]*?)<\/button>/.exec(html);
   assert.match(look, /\bbad\b/);
   assert.equal(/<b>(.*?)<\/b>/.exec(inside)[1], "Really on offer?");
-  assert.equal(/<em>(.*?)<\/em>/.exec(inside)[1].replace("&#39;", "'"), "Doesn't fit. 2 odd things");
+  assert.equal(/<em>(.*?)<\/em>/.exec(inside)[1].replace("&#39;", "'"), "Doesn't fit. 3 odd things");
 });
 
 const reasons = (state) => Object.fromEntries([...listView(state).matchAll(/data-id="([^"]+)"><span class="no">.*?<span class="s">(.*?)<\/span>/g)]

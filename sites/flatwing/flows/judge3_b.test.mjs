@@ -87,3 +87,27 @@ test("after an address or a listing is added the flat's headline is brought into
   await soon();
   assert.equal(sheet.scrollTop, 300);
 });
+
+const SCAM = "Turmstraße 21, 10559 Berlin\nKaltmiete: 690 €\nIch bin zurzeit im Ausland.\nBitte überweisen Sie die Kaution vorab, dann schicke ich Ihnen die Schlüssel per Post.";
+const tileOf = (state) => words(/<button class="tile[^>]*data-id="genuine"[\s\S]*?<\/button>/.exec(ownerView(flatOf(state)))[0]);
+
+// BH-035
+test("the number on the red tile is the number of signs the panel lists", () => {
+  for (const [text, signs] of [[SCAM, 2], [SCAM.replace("Ich bin zurzeit im Ausland.\n", ""), 1]]) {
+    const state = openFit(addText(createState(), text));
+    assert.equal(checkFlat(flatOf(state)).signs.length, signs);
+    assert.equal(fitView(state).match(/data-action="dismiss"|<div class="hm">/g).length, signs, text);
+    assert.match(tileOf(state), new RegExp(`${signs} odd thing`), text);
+  }
+});
+
+// BH-030
+test("an owner's answer to still free stands in the panel with the tile's words and who said it", () => {
+  const start = openFit(addText(createState(), LISTING));
+  assert.doesNotMatch(fitView(start), /class="offered"/);
+  for (const [text, says] of [["Ja, noch frei", "On offer. A claim, not proof. the owner, by message, 26 Dec"], ["Nein, leider schon vergeben", "Not on offer. the owner, by message, 26 Dec"]]) {
+    const state = reply(start, "genuine", text);
+    assert.equal(words(/<p class="offered">[\s\S]*?<\/p>/.exec(fitView(state))[0]), says, text);
+    if (text.startsWith("Ja")) assert.ok(tileOf(state).includes("A claim, not proof. the owner, by message, 26 Dec"));
+  }
+});

@@ -156,13 +156,13 @@ test("a flat with hard signs has the red tile that counts them, in place of the 
   const html = page(sample("karlshorst"));
   const red = tiles(html).get("genuine");
   assert.ok(red.look.includes("bad") && red.look.includes("q"));
-  assert.deepEqual([red.figure, red.label], ["Really on offer?", "Doesn't fit. 2 odd things"]);
+  assert.deepEqual([red.figure, red.label], ["Really on offer?", "Doesn't fit. 3 odd things"]);
   assert.match(red.attrs, /aria-label="Really on offer\?[^"]*Don&#39;t pay and don&#39;t send your ID/, "a screen reader hears the warning");
   assert.doesNotMatch(words(html), /Don't pay|shows why/);
   assert.match(panel(sample("karlshorst"), "night"), /dB/);
   assert.match(declared(".tile.bad"), /border-color:var\(--bad\)/);
   const one = dismiss(sample("karlshorst"), "karlshorst", "floor");
-  assert.equal(tiles(page(one)).get("genuine").label, "Doesn't fit. 1 odd thing");
+  assert.equal(tiles(page(one)).get("genuine").label, "Doesn't fit. 2 odd things");
   for (const state of [sample(), sample("marzahn"), added(FOUND())]) assert.doesNotMatch(page(state), /tile q bad|tile a bad|odd thing|Doesn't fit/);
 });
 
@@ -171,7 +171,7 @@ test("the red tile stays on a claim, and says that it is one", () => {
   const claim = settle(sample("karlshorst"), { flat: "karlshorst", fact: "genuine", value: "yes", source: "message", by: "Ms Weber", date: "2026-12-23" });
   const red = tiles(page(claim)).get("genuine");
   assert.ok(red.look.includes("bad") && red.look.includes("q"));
-  assert.match(red.label, /^Doesn't fit\. 2 odd things\. A claim, not proof\. Ms Weber, 23 Dec$/);
+  assert.match(red.label, /^Doesn't fit\. 3 odd things\. A claim, not proof\. Ms Weber, 23 Dec$/);
 });
 
 test("the prototype's hint stands under the owner tiles, then Remove this flat and the samples note", () => {
