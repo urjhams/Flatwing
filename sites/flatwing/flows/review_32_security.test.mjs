@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { checkedReply, PAY_WARNING, unmarked } from "../js/ui/turn.js";
-import { claimsAction, flatLines, isBoilerplate, overruled, without } from "../js/ui/answer_first.js";
+import { claimsAction, flatLines, isBoilerplate, without } from "../js/ui/answer_first.js";
 import { createState, open } from "../js/ui/store.js";
 
 const at = (id) => open(createState(), id);
@@ -28,7 +28,7 @@ test("no rule of the page takes away a sentence that warns against paying or sen
     "I cannot tell if it is real, so do not transfer any deposit yet.",
     "Never pay before you have seen the flat, and I do not know the landlord.",
     "Bitte überweisen Sie kein Geld vor der Besichtigung, ich kenne die Adresse nicht.",
-  ]) for (const topics of [["night"], ["rent"], ["open"], ["commute"], ["pets"]]) assert.equal(overruled(sentence, "Is this flat quiet and is the rent okay?", topics), false, sentence);
+  ]) for (const state of [at("kreuzberg"), createState()]) assert.ok(checkedReply(sentence, "Is this flat quiet and is the rent okay?", state, { visit: { boiler: true } }).includes(sentence), sentence);
 });
 
 test("a claim of an action in the passive voice is a claim", () => {
@@ -62,7 +62,7 @@ test("a reply without a warning gets none from the page, and a kept warning is n
 
 // The security review of 674a956 (lows).
 test("a warning about bank details is kept, and a page line about another flat does not stand in for a general warning", () => {
-  assert.equal(overruled("Never give your bank details to this listing.", "Which flat would you pick?", ["open", "worry"]), false);
+  assert.match(checkedReply("Never give your bank details to this listing.", "Which flat would you pick?", createState(), { visit: {} }), /Never give your bank details to this listing\./);
   const text = checkedReply("I have asked the company, but do not pay any deposit before it answers.", "Can you ask the company about Karlshorst?", createState(), { visit: {} });
   assert.ok(text.includes(PAY_WARNING), text);
 });

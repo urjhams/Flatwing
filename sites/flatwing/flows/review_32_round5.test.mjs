@@ -17,12 +17,12 @@ function added(city, more = {}) {
   return { ...flat, looking: false, asking: false, city, ...more };
 }
 
-test("in a choice between flats a wrong sentence of the model is dropped and an unrelated one stays", LIMIT, () => {
+test("in a choice between flats a wrong sentence of the model stays under the page's line, as an unrelated one does (D-027)", LIMIT, () => {
   const state = open(createState(), "list");
   connect({ get: () => state });
   const text = checkedReply("I do not know how noisy the flats are. Ask for a viewing before you decide.", "Which flat is the quietest?", state);
   assert.match(text, /^This page: /);
-  assert.doesNotMatch(text, /how noisy the flats are/);
+  assert.match(text, /I do not know how noisy the flats are\./);
   assert.match(text, /Ask for a viewing before you decide\./);
 });
 

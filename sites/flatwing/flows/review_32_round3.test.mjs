@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { connect } from "../agents/page_link.js";
 import { noteSent, wentOut } from "../js/went_out.js";
-import { flatLines, overruled } from "../js/ui/answer_first.js";
+import { flatLines } from "../js/ui/answer_first.js";
 import * as answerFirst from "../js/ui/answer_first.js";
 import { partners } from "../js/ui/partners.js";
 import { createRentDesk } from "../js/ui/rent_desk.js";
@@ -142,15 +142,12 @@ const LISTING = "2 Zimmer\nKarl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 890 €\
 const HOUSE = { value: { floors: 5, ground: { centre: [6, 6], outline: [[0, 0], [12, 0], [12, 12], [0, 12]], floors: 5, street: [0, 1], around: [] } }, source: "ALKIS", date: "2026-12-26" };
 const added = addText(createState(), LISTING).flats.find((f) => !f.sample);
 const SUNNY = { ...added, looking: false, address: { label: "Karl-Marx-Allee 90, 10243 Friedrichshain", at: [13.43, 52.52] }, city: { house: HOUSE } };
-test("a question about winter and summer sun gets both days, and only an unasked day's sentence goes", LIMIT, () => {
+test("a question about winter and summer sun gets both days", LIMIT, () => {
   const question = "How is the sun in winter and in summer?";
   const lines = flatLines(SUNNY, question).join("\n");
   assert.match(lines, /Sun on 21 December/);
   assert.match(lines, /Sun on 21 June/);
   assert.doesNotMatch(lines, /Sun on 21 March/);
-  assert.equal(overruled("In summer it is bright.", question, ["sun"]), false);
-  assert.equal(overruled("In winter it is dark.", question, ["sun"]), false);
-  assert.equal(overruled("In March it is bright.", question, ["sun"]), true);
   assert.match(flatLines(SUNNY, "Sun in December, June and March?").join("\n"), /21 December[\s\S]*21 June[\s\S]*21 March/);
   assert.match(flatLines(SUNNY, "Is it sunny?").join("\n"), /^Sun on 21 March/);
 });
@@ -180,7 +177,6 @@ test("on a flat with a hard sign the model's words stand on what the page does n
   assert.match(text, /^This page: Karlshorst: do not pay yet: /);
   assert.match(text, /The commute takes 25 minutes\./);
   assert.match(text, /above the official range\./);
-  assert.deepEqual(answerFirst.answeredBy(open(createState(), "karlshorst").flats.find((f) => f.id === "karlshorst"), "How long is the commute, and is the rent fair?"), []);
 });
 test("a list arranged by the model and a message it has written for the visitor claim no action", LIMIT, () => {
   for (const sentence of ["We arranged the flats by night noise:", "I have written a short message you can copy.", "I wrote the questions down for you."]) assert.equal(answerFirst.claimsAction(sentence), false, sentence);
@@ -198,23 +194,16 @@ test("to rent a flat is no question about the rent, and two wishes are no single
   const text = said(all(), "Which of my flats should I rent?", "It depends on what matters to you.");
   assert.doesNotMatch(text, /low monthly cost|can pick no flat/);
 });
-test("the model's sentences on what the page does not answer stay", LIMIT, () => {
-  for (const sentence of ["Ask the owner to send you the exact address.", "The owner should give you the address of the house before a viewing."]) assert.equal(overruled(sentence, "What is still open?", ["open"]), false, sentence);
-  for (const sentence of ["Please provide the address or the text of the listing.", "Could you share the listing?", "Provide the address of the flat."]) assert.equal(overruled(sentence, "Is it quiet?", ["night"]), true, sentence);
-  assert.equal(overruled("I do not know the night noise or whether heating is included.", "Is it quiet?", ["night"]), false);
-  assert.equal(overruled("I do not know the night noise.", "Is it quiet?", ["night"]), true);
-});
-
 // ---- review round 7 ----
-test("only a heading goes with its lines: a line with content that is left alone stays", LIMIT, () => {
+test("a line that is left alone stays, a heading too (D-027)", LIMIT, () => {
   const { without } = answerFirst;
   const noise = (s) => /noise/.test(s);
   assert.equal(without("Deposit: 3 months of rent\nThe noise level is not known.", noise), "Deposit: 3 months of rent");
   assert.equal(without("The noise level is not known.\nThe rent is 890 € cold", noise), "The rent is 890 € cold");
   assert.equal(without("- The noise level is not known.\n- Balcony to the yard", noise), "- Balcony to the yard");
-  assert.equal(without("About the noise:\nThe noise level is not known.", noise), "", "the heading 'About the noise:' also names the noise");
-  assert.equal(without("What I found:\nThe noise level is not known.", noise), "");
-  assert.equal(without("**Summary**\nThe noise level is not known.\n\nThe rent is fair.", noise), "The rent is fair.");
+  assert.equal(without("About the noise:\nThe noise level is not known.", (s) => /not known/.test(s)), "About the noise:");
+  assert.equal(without("What I found:\nThe noise level is not known.", noise), "What I found:");
+  assert.equal(without("**Summary**\nThe noise level is not known.\n\nThe rent is fair.", noise), "**Summary**\n\nThe rent is fair.");
 });
 
 // ---- review round 8 ----
@@ -222,38 +211,4 @@ test("a viewing on Sunday is no question about the sun", LIMIT, () => {
   const { topicsOf } = answerFirst;
   for (const question of ["Can I view it on Sunday?", "Is there a viewing on Sundays?", "Geht die Besichtigung am Sonntag?", "Am Sonnabend?"]) assert.equal(topicsOf(question).includes("sun"), false, question);
   for (const question of ["How is the sun in winter?", "Is it sunny?", "Wie ist die Sonne im Zimmer?", "Ist es sonnig?", "Does it get sunlight?"]) assert.ok(topicsOf(question).includes("sun"), question);
-});
-
-// ---- taste review of 9125cfb ----
-test("for quiet nights a flat with the city's night figures but no bedroom side is told with what is known and what is missing", LIMIT, () => {
-  const { wishLine } = answerFirst;
-  const noise = { value: { quiet: 40, loud: 62, street: { db: 62, faces: "N", calculated: true }, yard: { db: 40, faces: "S", calculated: true } }, source: "City of Berlin, noise map", date: "2022" };
-  const base = addText(createState(), "2 Zimmer\nKarl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 890 €");
-  const mine = base.flats.find((f) => !f.sample);
-  const placed = { ...mine, looking: false, address: { label: "Karl-Marx-Allee 90, 10243 Friedrichshain", at: [13.43, 52.52] }, city: { ...mine.city, noise } };
-  // alone: no pick, but not "no figure"
-  const alone = wishLine({ ...base, flats: [placed] }, "quiet");
-  assert.match(alone, /^For quiet nights this page can pick no flat yet\. Not compared: /);
-  assert.match(alone, /40/);
-  assert.match(alone, /62/);
-  assert.match(alone, /Which side the bedroom is on: not known/);
-  assert.doesNotMatch(alone, /has a figure for it|No figure to compare/);
-  // beside flats that have a figure: they are compared, this one is named with what it lacks
-  const beside = wishLine({ ...base, flats: base.flats.map((f) => (f === mine ? placed : f)) }, "quiet");
-  if (/by this page's figures/.test(beside)) assert.match(beside, /Not compared: [^\n]*Which side the bedroom is on: not known/);
-  // a flat with no night figure at all keeps the plain sentence
-  const none = wishLine({ ...base, flats: [{ ...mine, looking: false }] }, "quiet");
-  assert.match(none, /no flat without a warning has a figure for it|No figure to compare|can pick no flat/);
-  assert.doesNotMatch(none, /Not compared: /);
-});
-
-// ---- correctness review of 3042900 ----
-test("after a verdict or worry question the model's word on the rent stays where the page has no rent line", LIMIT, () => {
-  const { answeredBy } = answerFirst;
-  const state = addText(createState(), "2 Zimmer\nKarl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 890 €");
-  const flat = state.flats.find((f) => !f.sample); // no rent check has run for it
-  for (const question of ["Would you take this flat?", "What should I worry about with this flat?"]) {
-    assert.equal(answeredBy(flat, question).includes("rent"), false, question);
-    assert.equal(overruled("I cannot tell whether the rent is fair.", question, answeredBy(flat, question)), false, question);
-  }
 });

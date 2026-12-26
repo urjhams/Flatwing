@@ -9,7 +9,7 @@ import { isDown } from "./asking.js";
 import { wallNames } from "./noise.js";
 import { checkFlat, hardSign, listed, listedSide, ranking, unclearMonth } from "./store.js";
 import { cityOf, hours, roomLine, tileWords, waitsFor } from "./views/city.js";
-import { fair, valueOf } from "./views/answers.js";
+import { either, fair, valueOf, whyNoNight } from "./views/answers.js";
 import { QUESTIONS, stillOpen } from "./views/owner.js";
 import { span } from "../cost.js";
 import { eur } from "./views/html.js";
@@ -174,19 +174,6 @@ const BY_TOPIC = { night, rent, cost, commute, sun, pets: ownerQuestion("pets"),
 const NO_FIGURE = ["pets", "viewings", "heating", "open"];
 
 /**
- * The topics of the question that the page's lines really answer for this flat. Only on these may a sentence of the model
- * give way: on a flat with a hard sign the page says nothing about night, rent, cost, commute or sun, so the model's words
- * about them stand. A question about worries or a verdict is answered with the rent and the night.
- */
-export function answeredBy(flat, question) {
-  const asked = topicsOf(question), hard = hardSign(flat);
-  const topics = (hard ? asked.filter((t) => NO_FIGURE.includes(t)) : asked).filter((topic) => (BY_TOPIC[topic]?.(flat, question) ?? []).length > 0);
-  const weighed = hard ? [] : asked.filter((t) => t === "verdict" || t === "worry");
-  // The rent counts as answered only where the page has a rent line for this flat (correctness review of 3042900).
-  return weighed.length ? [...topics, ...weighed, ...(rentWords(flat) ? ["rent"] : []), "night"] : topics;
-}
-
-/**
  * The page's lines about the one open flat, for the topics of the question. A flat with a hard sign gets no figure: its
  * warning stands first already (js/ui/turn.js).
  */
@@ -202,7 +189,7 @@ export function flatLines(flat, question, opened) {
 }
 
 // ---- a choice between flats ----
-export const WISHES = { quiet: ["night"], commute: ["commute"], sun: ["sun"], cost: ["cost", "rent"], pets: ["pets"] };
+const WISHES = { quiet: ["night"], commute: ["commute"], sun: ["sun"], cost: ["cost", "rent"], pets: ["pets"] };
 /** The one wish the question names, or nothing: with two wishes in it the page's whole ranking answers, not one of them. */
 export const wishIn = (question) => {
   const asked = topicsOf(question);
@@ -214,27 +201,32 @@ const FIGURE = {
   sun: (v) => `${v} h of sun in the bedroom on 21 March`, cost: (v) => `${eur(v)} a month, all in`,
 };
 
-/** The pick by one wish among the flats without a hard sign, with the ranking's order for that wish alone. */
-export function wishLine(state, wish) {
+/** The pick by one wish among the flats without a hard sign, with the ranking's order for that wish alone: one line, then one short line for each flat it leaves out. */
+export function wishLines(state, wish) {
+  const { good } = fair(wish === "pets" ? state : { ...state, wants: { [wish]: 1 } });
+  if (!good.length) return [];
   if (wish === "pets") {
-    const { good } = fair(state);
-    return good.length ? `For pets: ${good.map((f) => `${f.name}: ${answered(f, "pets") || listedPets(f)}`).join(" ")}` : "";
+    const said = new Map(); // what is said, with the flats it is said of: the same sentence stands once
+    for (const f of good) { const words = answered(f, "pets") || listedPets(f); said.set(words, [...(said.get(words) ?? []), f.name]); }
+    return ["For pets, by what this page has read:", ...[...said].map(([words, names]) => `${names.join(", ")}: ${words}`)];
   }
-  const [{ fact }] = DEMANDS[wish].parts;
-  const { good } = fair({ ...state, wants: { [wish]: 1 } });
-  const known = good.filter((f) => valueOf(f, fact) !== undefined && (wish !== "quiet" || !ranking({ ...state, wants: { quiet: 1 } }).find((r) => r.id === f.id).noNight));
+  const [{ fact }] = DEMANDS[wish].parts, order = ranking({ ...state, wants: { quiet: 1 } });
+  const known = good.filter((f) => valueOf(f, fact) !== undefined && (wish !== "quiet" || !order.find((r) => r.id === f.id).noNight));
   const out = good.filter((f) => !known.includes(f));
-  // A flat that is not compared for quiet nights although the city has night figures for its house: the page says what it
-  // has and what is missing, in the words of that flat's own line (taste review of 9125cfb: "no figure" was not true).
-  const half = wish === "quiet" ? out.filter((f) => cityOf(f).noise?.value || f.facts.night_db?.value !== undefined) : [];
-  const told = half.map((f) => `${f.name}: ${night(f)[0]}`).join(" ");
+  // A flat that is not compared for quiet nights: the figure of each side, or why there is none, as the page's own answer
+  // to "Which flat is the quietest?" words it (views/answers.js).
+  const half = wish === "quiet" ? out.filter((f) => f.address || cityOf(f).noise?.value) : [];
+  const sides = half.filter((f) => either(f, fact));
+  const each = half.map((f) => `${f.name}: ${sides.includes(f) ? `${either(f, fact).join(" or ")} dB at night, the bedroom side is open` : whyNoNight(f)}.`);
   const bare = out.filter((f) => !half.includes(f)).map((f) => f.name);
-  const lacks = `${told ? ` Not compared: ${told}` : ""}${bare.length ? ` No figure to compare for ${bare.join(", ")}.` : ""}`;
+  if (bare.length && (known.length || each.length)) each.push(`No figure to compare for ${bare.join(", ")}.`);
   const name = { quiet: "quiet nights", commute: "a short commute", sun: "sun in the room", cost: "low monthly cost" }[wish];
-  if (!good.length) return "";
-  if (!known.length) return told ? `For ${name} this page can pick no flat yet.${lacks}` : `For ${name} this page can pick no flat: no flat without a warning has a figure for it.`;
-  const sources = [...new Set(known.map((f) => from(f.facts[fact] ?? {})).filter(Boolean))];
-  return `For ${name} by this page's figures: ${known.map((f) => `${f.name} ${FIGURE[wish](valueOf(f, fact))}`).join(", ")}${sources.length === 1 ? sources[0] : ""}.${lacks}`;
+  const sources = [...new Set(known.map((f) => from(f.facts[fact] ?? {})).filter(Boolean))], told = sources.length === 1 ? sources[0] : "";
+  const pick = known.length ? `For ${name} by this page's figures: ${known.map((f) => `${f.name} ${FIGURE[wish](valueOf(f, fact))}`).join(", ")}${told}.`
+    : half.length ? `For ${name} this page can pick no flat yet.` : `For ${name} this page can pick no flat: no flat without a warning has a figure for it.`;
+  // The source of the sides' figures once, and not again where the first line has it.
+  const more = [...new Set(sides.map((f) => from(cityOf(f).noise)))].filter((one) => one && one !== told);
+  return [pick, ...each, ...(more.length ? [`Source: ${more.map((one) => one.slice(2, -1)).join("; ")}.`] : [])];
 }
 
 /** For a question about what is open or odd across the flats. */
@@ -249,28 +241,12 @@ export function betweenLines(state, question) {
 }
 
 // ---- what of the model's words stands ----
-const NOT_KNOWN = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:know|tell|determine|check|find|say how)\b|\b(?:is|are) not (?:provided|available|known|given)\b|\bnot yet (?:known|provided)\b/i;
-// No choice made, or a request for what the page already has: the page's lines answer these whatever their topic is.
-const NO_PICK = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:make a choice|name a pick)\b|(?:^\W*|\b(?:please|could you|can you|would you|you (?:need|have) to|i need you to|if you)\b[^.!?\n]{0,30})\b(?:provide|share|send|give|paste|tell)\b[^.!?\n]{0,40}\b(?:address(?:es)?|listing)\b/i;
-/** True for a sentence that the page's own line makes wrong: not known about a topic it answers, or another figure or day. */
-// A sentence that warns against paying, transferring or sending an ID or documents: no rule of the page takes it away.
+// D-027: all of them but a claim of an action and the repeated paragraph about signs. A sentence that the page's line makes
+// wrong stays, under the line that says the AI model wrote it.
+/** A sentence that warns against paying, transferring or sending an ID or documents. */
 export const WARNS_PAYING = /\b(?:do not|don['’]t|never|nicht|nie|kein\w*)\b[^.!?\n]{0,60}\b(?:pay\w*|transfer\w*|send\w*|wire\w*|money|deposit|id|passport|documents?|bank\w*|iban|card details|kontodaten|überweis\w*|zahl\w*|geld|kaution|ausweis)\b/i;
-export function overruled(sentence, question, topics) {
-  if (WARNS_PAYING.test(sentence)) return false;
-  if (NO_PICK.test(sentence)) return true;
-  // "Not known" goes only when the page answers all that the sentence speaks of: "I do not know the noise or whether heating
-  // is included" stays while heating is not answered.
-  const about = topicsOf(sentence);
-  if (NOT_KNOWN.test(sentence) && about.some((t) => topics.includes(t)) && about.every((t) => topics.includes(t))) return true;
-  if (topics.includes("rent") && /\bup to\s+(?:€\s?)?[\d.,]+\s*(?:€|euros?)?\s*(?:a month )?above/i.test(sentence)) return true;
-  if (topics.includes("sun")) {
-    const asked = daysOf(question);
-    return Object.entries(DAYS).some(([day, [one]]) => !asked.includes(day) && one.test(sentence));
-  }
-  return false;
-}
 
-const CLAIM = /\b(?:i|we)(?:\s+have|['’]ve)?\s+(?:already\s+|just\s+|now\s+)?(?:sent|contacted|asked|messaged|e-?mailed|booked|reached out|scheduled|forwarded|(?:written|wrote) to|arranged (?:a|the|your) (?:viewing|visit|appointment|meeting|call))\b|\b(?:message|request|question|e-?mail)\b[^.!?\n]{0,30}\b(?:has been|was|is) (?:sent|delivered|forwarded)\b|\b(?:owner|landlord|company|agent)\b[^.!?\n]{0,20}\b(?:has been|was) (?:contacted|asked|informed|notified|messaged)\b|\bich habe\b[^.!?\n]{0,60}\b(?:geschickt|gesendet|gefragt|angefragt|kontaktiert|angeschrieben|gebucht|geschrieben|vereinbart)\b/i;
+const CLAIM = /\b(?:i|we)(?:\s+have|['’]ve)?\s+(?:already\s+|just\s+|now\s+)?(?:sent|contacted|asked|messaged|e-?mailed|booked|reached out|scheduled|forwarded|(?:written|wrote) to|arranged (?:a|the|your) (?:viewing|visit|appointment|meeting|call))\b|\b(?:message|request|question|e-?mail)\b[^.!?\n]{0,30}\b(?:(?:has been|was) (?:sent|delivered|forwarded)\b|is (?:sent|delivered|forwarded)\b(?! (?:only )?(?:after|once|when|if)\b))|\b(?:owner|landlord|company|agent)\b[^.!?\n]{0,20}\b(?:has been|was) (?:contacted|asked|informed|notified|messaged)\b|\bich habe\b[^.!?\n]{0,60}\b(?:geschickt|gesendet|gefragt|angefragt|kontaktiert|angeschrieben|gebucht|geschrieben|vereinbart)\b/i;
 /** True for a sentence that says somebody was written to, asked or booked. */
 export const claimsAction = (sentence) => CLAIM.test(sentence);
 
@@ -278,23 +254,13 @@ export const claimsAction = (sentence) => CLAIM.test(sentence);
 const PARAGRAPH = /^\W*(?:no signs? (?:was|were) found|that proves nothing|i cannot say whether (?:a|the|this) flat is safe|is the flat really on offer)\b[^.!?]{0,20}[.!?]?\W*$/i;
 export const isBoilerplate = (sentence) => PARAGRAPH.test(sentence);
 
-/** The reply without the sentences that `drop` takes, line by line. A heading that lost all its lines goes with them. */
+/** The reply without the sentences that `drop` takes, line by line. */
 export function without(reply, drop) {
-  const blocks = reply.split(/\n\s*\n/).map((block) => {
-    const lines = block.split("\n");
-    const kept = [];
-    lines.forEach((line, at) => {
-      const parts = line.split(/(?<=[.!?])\s+/), left = parts.filter((s) => !drop(s));
-      if (left.length === parts.length) kept.push({ at, words: line });
-      // "2. Are cats allowed?" without its sentence is not left as a bare "2."
-      else if (left.length && !/^\s*(?:[-*+•>#]+|\d+[.)])\s*$/.test(left.join(" "))) kept.push({ at, words: left.join(" ") });
-    });
-    // A heading that lost all its lines goes with them. It is the block's first line, ends with no full stop, is no item of
-    // a list and no "label: value", and warns against nothing: "Deposit: 3 months of rent" above a line that went stays.
-    const [only] = kept;
-    const heading = lines.length > 1 && kept.length === 1 && only.at === 0 && !/[.!?]\s*$/.test(only.words) && !WARNS_PAYING.test(only.words)
-      && !/^\s*(?:[-*+•>]|\d+[.)])\s/.test(only.words) && !/[:：]\s*\S/.test(only.words);
-    return heading ? "" : kept.map(({ words }) => words).join("\n");
-  });
+  const blocks = reply.split(/\n\s*\n/).map((block) => block.split("\n").flatMap((line) => {
+    const parts = line.split(/(?<=[.!?])\s+/), left = parts.filter((s) => !drop(s));
+    if (left.length === parts.length) return [line];
+    // "2. I have asked the owner." without its sentence is not left as a bare "2."
+    return left.length && !/^\s*(?:[-*+•>#]+|\d+[.)])\s*$/.test(left.join(" ")) ? [left.join(" ")] : [];
+  }).join("\n"));
   return blocks.filter((block) => block.trim()).join("\n\n");
 }

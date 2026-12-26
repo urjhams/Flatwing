@@ -4,7 +4,7 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
-import { answeredBy, WARNS_PAYING, ASKS_SAFETY, WISHES, betweenLines, claimsAction, flatLines, isBoilerplate, overruled, topicsOf, wishIn, wishLine, without } from "./answer_first.js";
+import { WARNS_PAYING, ASKS_SAFETY, betweenLines, claimsAction, flatLines, isBoilerplate, wishIn, wishLines, without } from "./answer_first.js";
 import { wentOut } from "../went_out.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
 
@@ -174,7 +174,7 @@ function pageRanking(state, wish) {
     fair.map((name, i) => `${i + 1}. ${name}`).join("\n"),
     `Not compared, do not pay yet: ${hard.join(", ")}.`,
     fair.length ? `Pick: ${fair[0]}.` : "No flat can be picked: every flat has a hard sign or is ruled out.",
-    wish && fair.length ? wishLine(state, wish) : "",
+    ...(wish && fair.length ? wishLines(state, wish) : []),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -189,11 +189,10 @@ function record() {
 const under = (lines, reply) => (lines.length ? [lines.join("\n"), reply].filter(Boolean).join("\n\n") : reply);
 
 /**
- * The model's words without what may not stand: a claim of an action (the page's line says what was sent instead), what
- * the page's own lines make wrong, and the safety paragraph where it was not asked and the visit has had it. A flat with
- * a hard sign keeps it. turn: { visit: { boiler } }.
+ * The model's words without what may not stand (D-027): a claim of an action (the page's line says what was sent instead)
+ * and the safety paragraph where it was not asked and the visit has had it. A flat with a hard sign keeps it. turn: { visit: { boiler } }.
  */
-function cleaned(reply, question, state, turn, topics) {
+function cleaned(reply, question, state, turn) {
   const { visit = {} } = turn;
   let claimed = false;
   const open = state.flats.find((f) => f.id === state.at);
@@ -201,7 +200,7 @@ function cleaned(reply, question, state, turn, topics) {
   const once = !warned && !ASKS_SAFETY.test(question) && visit.boiler;
   const text = without(reply, (s) => {
     if (claimsAction(s)) return (claimed = true);
-    return (topics.length > 0 && overruled(s, question, topics)) || (once && isBoilerplate(s));
+    return once && isBoilerplate(s);
   });
   if (reply.split(/(?<=[.!?])\s+|\n+/).some(isBoilerplate)) visit.boiler = true;
   // Once more after the cuts, so that no cut can bring two halves of a mark together.
@@ -255,10 +254,8 @@ function checked(words, question, state, turn) {
   if (choosesBetween(question, open, flats) || namesOther) {
     const wish = wishIn(question), choosing = chooses(question, listed(state));
     if (picksHard(reply, question, listed(state))) return instead(pageRanking(state, wish));
-    const found = choosing ? [wish ? wishLine(state, wish) : "", ...betweenLines(state, question)].filter(Boolean) : [];
-    // The page's line for a wish gives the monthly cost, not the rent against the official range: sentences about that stand.
-    const answers = wish ? [wish, ...WISHES[wish].filter((topic) => topic !== "rent")] : ["open", "worry"];
-    const { text, lines } = cleaned(reply, question, state, turn, found.length ? answers : []);
+    const found = choosing ? [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)] : [];
+    const { text, lines } = cleaned(reply, question, state, turn);
     const all = [...found.map((l) => `This page: ${l}`), ...lines];
     // A reply made only of what was already shown is not left empty.
     const checked = guarded(text || (found.length || lines.length ? "" : reply), question, state);
@@ -268,7 +265,7 @@ function checked(words, question, state, turn) {
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
   if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return instead(facts());
   const found = flatLines(open, question);
-  const { text, lines, claimed } = cleaned(reply, question, state, turn, found.length ? answeredBy(open, question) : []);
+  const { text, lines, claimed } = cleaned(reply, question, state, turn);
   const warning = hardSign(open) ? [`This page: ${open.name}: do not pay yet: ${signsOf(open)}`] : [];
   return under([...warning, ...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply));
 }

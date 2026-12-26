@@ -83,7 +83,7 @@ test("question 8 of the record: the page says what it read about pets, without t
   const text = said(home(), "Can I bring my cat?", "I do not know if pets are allowed.");
   assert.match(own(text), /The listing leaves pets open: by arrangement\. That is a question to ask, not a yes\./);
   assert.match(own(text), /"Pets allowed\?"[^\n]*[Nn]othing is sent/);
-  assert.doesNotMatch(text, /I do not know|Absprache/);
+  assert.doesNotMatch(text, /Absprache/);
 });
 
 const PARAPHRASES = [
@@ -104,19 +104,11 @@ test("a street the city did not calculate is never called quiet", LIMIT, () => {
   assert.doesNotMatch(line, /\bquiet\b(?! nights)/i);
 });
 
-test("a timetable or a season the question did not ask for is dropped from the model's words, and a lone upper figure", LIMIT, () => {
-  const sun = said(home(), "Does the bedroom get sun in winter?", RECORD[7]);
-  assert.doesNotMatch(sun.split("\n\n").slice(1).join(" "), /21 March/);
-  const rent = said(home(), "Is the rent fair for this size?", RECORD[4]);
-  assert.doesNotMatch(rent, /up to \d+ €/);
-  assert.doesNotMatch(said(home(), "How long does it take to get to Alexanderplatz from here?", RECORD[5]), /I do not know/);
-});
-
 const CHOICES = [
   [11, "Which of these flats would you pick for someone who sleeps badly, and why?", /For quiet nights by this page's figures: Marzahn 37 dB at the bedroom wall[^\n]*, Kreuzberg 39 dB/],
   [12, "Which flat costs the least per month in all?", /For low monthly cost by this page's figures: Marzahn 700 €[^\n]*, Kreuzberg 1,318 €/],
   [13, "Which one is best for a short commute?", /For a short commute by this page's figures: Kreuzberg 13 min[^\n]*, Marzahn 28 min/],
-  [14, "Compare Kreuzberg and Marzahn for someone with a cat.", /For pets: Marzahn:[^\n]*Kreuzberg:/],
+  [14, "Compare Kreuzberg and Marzahn for someone with a cat.", /For pets, by what this page has read:\nThis page: Marzahn, Kreuzberg: /],
   [15, "Is Karlshorst a good deal?", /Not compared: Karlshorst \(do not pay yet: /],
 ];
 for (const [n, question, line] of CHOICES) {

@@ -96,11 +96,12 @@ test("a sample's sun in winter or summer is told as 21 March only", LIMIT, () =>
 });
 test("a wish with no bedroom figure on any flat picks none, and says what the city has for each house", LIMIT, () => {
   const state = all();
-  const none = { ...state, flats: state.flats.map((f) => ({ ...f, facts: Object.fromEntries(Object.entries(f.facts).filter(([fact]) => fact !== "night_db")) })) };
+  const none = { ...state, flats: state.flats.map((f) => ({ ...f, facts: Object.fromEntries(Object.entries(f.facts).filter(([fact]) => fact !== "night_db")), open: [{ id: "side", options: [{ sets: { night_db: f.name === "Marzahn" ? 37 : 39 } }, { sets: { night_db: f.name === "Marzahn" ? 58 : 60 } }] }] })) };
   const line = own(said(none, "Which flat is quiet at night?", "It depends."));
   // The taste review of 9125cfb: "no flat has a figure for it" was not true where the city has the night figures of the house.
-  assert.match(line, /For quiet nights this page can pick no flat yet\. Not compared: Kreuzberg: Night noise: the tile says "39 or 60"/);
-  assert.match(line, /Marzahn: Night noise: the tile says "37 or 58"/);
+  assert.match(line, /For quiet nights this page can pick no flat yet\.$/m);
+  assert.match(line, /^This page: Kreuzberg: 39 or 60 dB at night, the bedroom side is open\.$/m);
+  assert.match(line, /^This page: Marzahn: 37 or 58 dB at night, the bedroom side is open\.$/m);
   assert.doesNotMatch(line, /has a figure for it/);
 });
 test("a question about worries across the flats names only those where no sign was found", LIMIT, () => {

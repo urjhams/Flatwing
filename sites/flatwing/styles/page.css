@@ -340,7 +340,7 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 
 /* judge 3, task A: a label of the assistant's answer is a small heading on its own line */
 .ai-one .ai-label{display:block;margin-top:9px;font-size:15px}
-.ai-page p{margin:0;font-size:17px;line-height:1.38}.ai-page p+p{margin-top:7px}.ai-one>.ai-page+.src{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.ai-page p{margin:0;font-size:17px;line-height:1.38}.ai-page p+p{margin-top:7px}.ai-page p+p b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.ai-one>.ai-page+.src{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 /* judge 3, task B: a no is never the green of a yes */
 .all3 .lane.refused:not(.no) p,.tile.a.refused svg{color:var(--ink)}
 /* judge 3, task C: where the house next door stands in, the night tile is a whole sentence across the row; the month's
