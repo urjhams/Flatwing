@@ -180,25 +180,40 @@ function pageRanking(state, wish) {
 /** The topics that the page's lines answer: a question about worries or a verdict is answered with the rent and the night. */
 const answeredTopics = (question, found) => (found.length ? topicsOf(question).flatMap((t) => (t === "verdict" || t === "worry" ? [t, "rent", "night"] : [t])) : []);
 const NOTHING_SENT = (written) => `This page: Nothing was sent.${written ? " The message below is for you to copy and send." : ""}`;
+/** What the turn did, from its own record: who was asked through a card, and for whom a message is still to copy. */
+function record({ written, asked = [], toCopy = [] }) {
+  if (!asked.length) return NOTHING_SENT(written);
+  const who = [...new Set(asked)].join(", "), copy = toCopy.length ? ` for ${[...new Set(toCopy)].join(", ")}` : "";
+  return `This page: ${who} ${new Set(asked).size > 1 ? "were" : "was"} asked through your consent card.${written ? ` The message below${copy} is for you to copy and send.` : ""}`;
+}
+const COMPANY = /\bcompan(?:y|ies)\b|gesellschaft|\bfirma\b|unternehmen/i;
+/** True for a claim that no record of the turn bears out. A sent consent card asked a company and books nothing. */
+function untrue(s, { sent, written, asked }) {
+  if (!sent || /\bbook\w*|gebucht/i.test(s)) return true;
+  if (/\bowners?\b|eigentümer/i.test(s)) return Boolean(written || asked?.length);
+  const card = asked?.some((name) => s.includes(name)) || ((!asked || asked.length > 0) && COMPANY.test(s));
+  return Boolean(written) && !card;
+}
 const under = (lines, reply) => (lines.length ? [lines.join("\n"), reply].filter(Boolean).join("\n\n") : reply);
 
 /**
  * The model's words without what may not stand: a claim of an action that was not done, what the page's own lines make
  * wrong, and the safety paragraph where it was not asked and the visit has had it. A flat with a hard sign keeps it.
- * turn: { sent: a consent card of this turn was sent, written: a message is on the page, visit: { boiler } }.
+ * turn: { sent: a consent card of this turn was sent, asked: the companies it reached, written: a message is on the page,
+ * toCopy: the flats it is for, visit: { boiler } }.
  */
-function cleaned(reply, question, state, { sent, written, visit = {} }, topics) {
+function cleaned(reply, question, state, turn, topics) {
+  const { visit = {} } = turn;
   let claimed = false;
   const open = state.flats.find((f) => f.id === state.at);
   const warned = open ? hardSign(open) : listed(state).some((f) => hardSign(f) && question.toLowerCase().includes(f.name.toLowerCase()));
   const once = !warned && !ASKS_SAFETY.test(question) && visit.boiler;
   const text = without(reply, (s) => {
-    // A sent consent card asked a company. It books nothing, and a message the visitor has to copy was not sent by it.
-    if (claimsAction(s) && (!sent || /\bbook\w*|gebucht/i.test(s) || (written && /\bowner|eigentümer|\bmessage\b/i.test(s)))) return (claimed = true);
+    if (claimsAction(s) && untrue(s, turn)) return (claimed = true);
     return (topics.length > 0 && overruled(s, question, topics)) || (once && isBoilerplate(s));
   });
   if (reply.split(/(?<=[.!?])\s+|\n+/).some(isBoilerplate)) visit.boiler = true;
-  return { text, claimed, lines: claimed ? [NOTHING_SENT(written)] : [] };
+  return { text, claimed, lines: claimed ? [record(turn)] : [] };
 }
 
 /** The reply as the visitor may read it: itself, or what the page puts in its place. */
@@ -238,11 +253,11 @@ export function guardReplies(engine, replaced = () => {}) {
   engine._makeCtx = (args) => make(args.isTop && args.llm ? { ...args, llm: turnLlm(args.llm) } : args);
   const visit = {}; // what this visit has been told once
   engine.runTurn = async (question, ...rest) => {
-    if (page) Object.assign(page, { sent: false, written: false });
+    if (page) Object.assign(page, { sent: false, written: false, asked: [], toCopy: [] });
     if (page) page.inTurn = true; // the comparison the model reads in this turn sets the hard signs apart
     const result = await run(question, ...rest).finally(() => { if (page) page.inTurn = false; });
     if (!page || typeof result?.text !== "string") return result;
-    const text = checkedReply(result.text, String(question), page.get(), { sent: page.sent, written: page.written, visit });
+    const text = checkedReply(result.text, String(question), page.get(), { sent: page.sent, written: page.written, asked: page.asked, toCopy: page.toCopy, visit });
     if (text === result.text) return result;
     const last = engine.history?.at(-1);
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text;

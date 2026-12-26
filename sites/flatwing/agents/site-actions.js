@@ -318,12 +318,14 @@ async function ask(fact, id) {
   const written = (ids) => {
     const messages = flats.filter((flat) => ids.includes(flat.id) && !addressOnly(flat)).map((flat) => ({ flat: flat.id, name: flat.name, ...messageFor(flat, fact) }));
     if (messages.length) page.written = true;
+    (page.toCopy ??= []).push(...messages.map((m) => m.name));
     if (agreed) page.wrote?.(messages); // without a card the page opens its own panel, which shows them
     return { ...(messages.length && { message_ready: `A German message is ready for ${messages.map((m) => m.name).join(", ")}, to copy and send.` }), messages };
   };
   if (agreed) {
     const { answers, messages, companies, notes, reached } = await page.send(fact, id, agreed);
     if (reached.length) page.sent = true; // what a reply may say was done (js/ui/turn.js)
+    (page.asked ??= []).push(...reached.map(({ domain }) => agreed.find((card) => card.domain === domain).name));
     const asked = reached.map(({ domain, sentence }) => `${agreed.find((card) => card.domain === domain).name} was asked: "${sentence}"`);
     const named = (flat) => ({ flat, name: flatOf(flat).name });
     // Under the assistant's words stands what was answered, with its own source, as in the page's panels.
@@ -393,6 +395,7 @@ function writeMessage({ flat, question, meaning }) {
   // D-015: no message to copy without a listing. `written`: not one of the fixed questions, so the panel says whose words.
   if (!addressOnly(target)) {
     page.written = true;
+    (page.toCopy ??= []).push(target.name);
     page.wrote?.([{ flat, name: target.name, ...message, written: own, ...(own && { fixed: fixed() }) }]);
   }
   return { ok: true, ...message };

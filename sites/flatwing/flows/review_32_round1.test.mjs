@@ -63,3 +63,41 @@ test("with one flat open a reply that is only a false claim is never restored", 
     assert.doesNotMatch(text, /I have sent/, question);
   }
 });
+
+// ---- 3: what was sent and what is still to copy, from the turn's own record ----
+const BOTH = { sent: true, written: true, asked: ["Lindenhof Homes"], toCopy: ["Marzahn"] };
+const TRUE_LINE = /This page: Lindenhof Homes was asked through your consent card\. The message below for Marzahn is for you to copy and send\./;
+test("a true claim of the card stays although a message to copy was also written", LIMIT, () => {
+  for (const claim of ["I have sent the message to the company.", "I have asked Lindenhof Homes."]) {
+    const text = said(all(), "Ask about the cat.", claim, BOTH);
+    assert.ok(text.includes(claim), text);
+    assert.doesNotMatch(text, /Nothing was sent/);
+  }
+});
+test("a false claim beside a sent card is replaced by who was asked and what is still to copy", LIMIT, () => {
+  for (const claim of ["I have sent a message to the owner.", "I have sent the message."]) {
+    const text = said(all(), "Ask about the cat.", claim, BOTH);
+    assert.ok(!text.includes(claim), text);
+    assert.match(text, TRUE_LINE);
+    assert.doesNotMatch(text, /Nothing was sent/);
+  }
+});
+test("the ask action records who was asked and for whom a message is still to copy", { timeout: 8000 }, async () => {
+  const actions = new Map();
+  registerActions({ register: (action) => actions.set(action.name, action) });
+  const running = {
+    get: all,
+    send: async () => ({ answers: [], companies: [], notes: [], messages: ["marzahn"], reached: [{ domain: "lindenhof.example", refs: [], sentence: "Cats?" }] }),
+  };
+  connect(running);
+  const engine = {
+    _makeCtx: (args) => args,
+    runTurn: async () => {
+      approve("ask_all", { fact: "pets" }, [{ domain: "lindenhof.example", name: "Lindenhof Homes" }]);
+      await actions.get("ask_all").execute({ fact: "pets" });
+      return { text: "I have sent a message to the owner." };
+    },
+  };
+  guardReplies(engine);
+  assert.match((await engine.runTurn("Ask about the cat.")).text, TRUE_LINE);
+});
