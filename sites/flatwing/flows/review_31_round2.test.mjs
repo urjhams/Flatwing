@@ -1,8 +1,13 @@
 // Review round 2 of pull request 31. Each test is one finding, in the finding's own words. The model is a stand-in; no network.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { checkedReply } from "../js/ui/turn.js";
-import { createState, open } from "../js/ui/store.js";
+import { page as linked } from "../agents/page_link.js";
+import { AssistantMount } from "../js/ui/assistant.js";
+import { hear } from "../js/ui/heard.js";
+import { addText, answerTwin, createState, found, listed, open, openReply, removeFlat } from "../js/ui/store.js";
+import { ladderView } from "../js/ui/views/ladder.js";
 
 const at = (id) => open(createState(), id);
 const all = () => at("list");
@@ -78,4 +83,106 @@ test("with a flat with a hard sign open, the page's warning stands above every r
     assert.match(text, /^This page: Karlshorst: do not pay yet: [^\n]+\n\n/);
     assert.equal(text.slice(text.indexOf("\n\n") + 2), reply);
   }
+});
+
+// B1
+/** The real page on a stand-in document. */
+async function visit(t) {
+  const made = {};
+  const element = () => ({
+    children: [], dataset: {}, style: { setProperty() {} }, innerHTML: "", textContent: "", value: "", className: "", hidden: false, open: false, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    append() {}, appendChild() {}, replaceChildren() {}, firstElementChild: null, contains: () => false, closest: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, setAttribute() {}, remove() {}, focus() {}, scrollIntoView() {},
+  });
+  const get = (id) => (made[id] ??= element());
+  const kept = new Map(), store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  const globals = {
+    document: {
+      URL: "https://flatwing.example/", baseURI: "https://flatwing.example/", body: element(), head: element(), activeElement: null, getElementById: get, createElement: element, querySelectorAll: () => [],
+      querySelector: (selector) => (/^#[\w-]+$/.test(selector) ? get(selector.slice(1)) : selector.startsWith("#ns-msgs") ? null : element()),
+      addEventListener() {},
+    },
+    sessionStorage: store, localStorage: store, fetch: async () => ({ ok: true, status: 200, json: async () => ({ features: [] }) }),
+  };
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  t.after(() => (AssistantMount.keyed = false));
+  await import("../js/ui/dom.js?review31round2");
+}
+
+test("the page the agents' actions get says whose model reads: the own key or the free one, as it is now", { timeout: 20000 }, async (t) => {
+  await visit(t);
+  for (const keyed of [false, true, false]) {
+    AssistantMount.keyed = keyed;
+    assert.equal(linked.keyed, keyed);
+  }
+});
+
+// B2
+test("a second flat of one address gets a name that no flat has, also after the first was removed", () => {
+  const match = { id: "a1", label: "Karl-Marx-Allee 90, 10243 Friedrichshain", district: "Friedrichshain", area: "02500101", at: [389000, 5820000] };
+  const type = (state) => {
+    const next = addText(state, "Karl-Marx-Allee 90");
+    return next.waiting ? found(next, next.waiting, [match]) : next;
+  };
+  const own = (state) => listed(state).filter((f) => !f.sample);
+  let state = answerTwin(type(type(createState())), true);
+  assert.deepEqual(own(state).map((f) => f.name), ["Karl-Marx-Allee 90", "Karl-Marx-Allee 90 (2)"]);
+  state = answerTwin(type(removeFlat(state, own(state)[0].id)), true);
+  const names = own(state).map((f) => f.name);
+  assert.equal(new Set(names).size, 2, names.join(" | "));
+});
+
+// C3, C4
+test("while Right? waits, Yes is the one amber button and the reply's words are 17 px", () => {
+  const state = openReply(createState(), "marzahn", "pets");
+  const flat = state.flats.find((f) => f.id === "marzahn");
+  const waits = { ...state, heard: { flat: "marzahn", fact: "pets", reply: "Katzen gerne", value: "yes", words: "gerne", date: "2026-12-26" } };
+  assert.match(ladderView(state, flat), /class="big a" data-action="copy"/);
+  const html = ladderView(waits, flat);
+  assert.match(html, /class="big q" data-action="copy"/);
+  assert.equal(html.match(/class="big a"/g).length, 1);
+  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").split("/* review 31, round 2 */")[1];
+  assert.match(css, /\.pan \.heard>p,\.pan \.heard>p\.src\{font-size:17px!important\}/);
+});
+
+// D1
+const UNCLEAR = "Katzen gerne, aber bitte keine Hunde";
+const ANSWER = JSON.stringify({ question: "pets", value: "cat yes, dogs no", words: "keine Hunde" });
+const tick = () => new Promise((done) => setImmediate(done));
+function reading() {
+  let state = openReply(createState(), "marzahn", "pets"), answer;
+  const page = { get: () => state, update: (next) => (state = next), read: () => new Promise((done) => (answer = done)) };
+  return { page, answer: (text) => answer(text) };
+}
+
+test("a reader's answer for a reply that no longer waits is dropped", { timeout: 8000 }, async () => {
+  const { page, answer } = reading();
+  const done = hear(page, "marzahn", "pets", UNCLEAR);
+  const newer = { ...page.get().heard, reply: "Another reply", asking: false };
+  page.update({ ...page.get(), heard: newer });
+  answer(ANSWER);
+  await done;
+  assert.equal(page.get().heard, newer);
+  assert.equal(page.get().heard.value, null);
+});
+
+test("after 30 seconds without the reader the visitor picks, and a later answer changes nothing", { timeout: 8000 }, async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { page, answer } = reading();
+  let over = false;
+  const done = hear(page, "marzahn", "pets", UNCLEAR).then(() => (over = true));
+  await tick();
+  t.mock.timers.tick(29_999);
+  await tick();
+  assert.equal(over, false);
+  t.mock.timers.tick(1);
+  await tick();
+  assert.equal(over, true);
+  await done;
+  answer(ANSWER);
+  await tick();
+  assert.deepEqual([page.get().heard.asking, page.get().heard.value], [false, null]);
 });

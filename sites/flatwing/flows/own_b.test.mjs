@@ -47,6 +47,7 @@ test("the reply corpus: code alone, then code with the reader; nothing counts be
   }
   console.log(`replies ${CORPUS.length} | code alone right ${n.code}, wrong ${n.wrongCode.length} | code plus reader right ${n.both}, wrong ${n.wrong.length}, open ${n.open}`);
   for (const line of [...n.wrongCode, ...n.wrong]) console.log(`wrong: ${line}`);
+  assert.equal(n.wrongCode.length, 0, `code alone gave a wrong value: ${n.wrongCode.join(" | ")}`);
   assert.ok(n.both >= 0.9 * CORPUS.length, `${n.both} of ${CORPUS.length}`);
   const hausverwaltung = visit(careful(CORPUS.find((one) => one.reply === "Das müssten wir mit der Hausverwaltung klären.")));
   await hear(hausverwaltung, "marzahn", "pets", "Das müssten wir mit der Hausverwaltung klären.");
