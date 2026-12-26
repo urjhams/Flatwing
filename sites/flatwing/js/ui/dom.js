@@ -1715,7 +1715,10 @@ function clicked(event) {
   else if (action === "commute-again") askCommute(openFlat());
   else if (action === "trial") openTrial();
   else if (action === "tour") tour.play();
-  else if (action === "list") update(open(state, "list"));
+  else if (action === "list") {
+    update(open(state, "list"));
+    rest($("pages").querySelector?.(".wants")); // the button says "What matters to you": the wishes are what it shows
+  }
   else if (action === "tabs-back") stepTabs("before");
   else if (action === "tabs-next") stepTabs("after");
   else if (action === "add-flat") {

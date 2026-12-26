@@ -5,7 +5,10 @@ import { readFileSync } from "node:fs";
 import { setTimeout as realTimeout } from "node:timers";
 import { commute, minutesTo } from "../js/berlin.js";
 import { ADDRESS_FACTS } from "../agents/address_facts.js";
-import { open, siteSaid, startOver } from "../js/ui/store.js";
+import { createState, onAfter, open, siteSaid, startOver } from "../js/ui/store.js";
+import { withGuide } from "../js/ui/views/after.js";
+import { flatView } from "../js/ui/views/flat.js";
+import { listView } from "../js/ui/views/list.js";
 import { browser } from "./remembered_page.mjs";
 
 const LIMIT = { timeout: 5000 };
@@ -207,4 +210,31 @@ test("what a browser keeps about a sample is checked before the page takes it", 
     assert.deepEqual(flats.map((f) => f.id), ["kreuzberg", "karlshorst", "marzahn"], text);
     assert.equal(flats[0].got?.pets, undefined, text);
   }
+});
+
+// ---- 5: the guide's answer, and "What matters to you" ----
+
+const REPLY = { applies: true, deadline: { text: "Within two weeks." }, documents: [], sources: [] };
+
+// BH-025
+test("the guide's answer shows on the screen of the flat it was asked for, and not on All flats", LIMIT, () => {
+  const asked = onAfter(open(createState(), "kreuzberg"), { group: "eu", activity: "student", at: "kreuzberg", reply: REPLY });
+  const list = open(asked, "list");
+  assert.doesNotMatch(withGuide(listView(list), list), /Within two weeks|Moving in\?/);
+  const other = open(asked, "marzahn");
+  assert.doesNotMatch(withGuide(flatView(other), other), /Within two weeks/);
+  const back = open(asked, "kreuzberg");
+  assert.match(withGuide(flatView(back), back), /Within two weeks/);
+  const there = onAfter(list, { group: "eu", activity: "student", at: "list", reply: REPLY });
+  assert.match(withGuide(listView(there), there), /Within two weeks/);
+});
+
+test("What matters to you brings the wishes into view", { timeout: 15000 }, async (t) => {
+  const page = await visit(t, async () => ({ ok: true, status: 200, json: async () => ({ features: [] }) }));
+  const sheet = { clientHeight: 400, scrollTop: 0 };
+  const wants = { offsetTop: 300, offsetParent: sheet, closest: () => sheet };
+  page.pages.querySelector = (selector) => (selector === ".page" ? sheet : selector === ".wants" && /class="lead wants"/.test(page.pages.innerHTML) ? wants : null);
+  page.land.innerHTML += '<button data-action="list"></button>';
+  await page.press(/data-action="list"/);
+  assert.equal(sheet.scrollTop, 300 - 12);
 });
