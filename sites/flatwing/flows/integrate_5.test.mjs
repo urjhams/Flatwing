@@ -145,12 +145,16 @@ test("the deploy script stages the landlords desk with its data and the kit's ru
   t.after(() => rmSync(copy, { recursive: true, force: true }));
   for (const path of ["scripts/deploy/site.sh", "sites/landlords-desk"]) cpSync(join(repo, path), join(copy, path), { recursive: true });
   rmSync(join(copy, "sites/landlords-desk/runtime"), { recursive: true, force: true }); // left there by a local run
+  mkdirSync(join(copy, "sites/landlords-desk/.claude"), { recursive: true }); // a coding tool leaves such a folder in a site
+  writeFileSync(join(copy, "sites/landlords-desk/.claude/notes.json"), "{}");
   mkdirSync(join(copy, "kit/skills/agentify-website/runtime"), { recursive: true });
   writeFileSync(join(copy, "kit/skills/agentify-website/runtime/index.js"), "");
   const run = spawnSync("sh", [join(copy, "scripts/deploy/site.sh"), "landlords-desk", "--stage-only"], { encoding: "utf8", timeout: 15_000, env: { ...process.env, TMPDIR: copy, KIT: join(copy, "kit") } });
   assert.equal(run.status, 0, run.stderr);
   const files = readdirSync(run.stdout.trim().split("\n").at(-1));
   for (const name of ["index.html", "agent-manifest.json", "_headers", "bridge", "data", "runtime", ".well-known"]) assert.ok(files.includes(name), name);
-  for (const name of ["tests", "package.json", "copy-runtime.mjs", "README.md", ".gitignore"]) assert.ok(!files.includes(name), name);
+  for (const name of ["tests", "package.json", "copy-runtime.mjs", "README.md", ".gitignore", ".claude"]) assert.ok(!files.includes(name), name);
+  const copies = readFileSync(join(repo, "scripts/deploy/site.sh"), "utf8").match(/rsync -a.*/g);
+  assert.ok(copies.length >= 2 && copies.every((line) => line.includes("--exclude .claude")), "every staged site leaves that folder out");
   assert.match(readFileSync(join(repo, "scripts/deploy/site.sh"), "utf8"), /pages deploy "\$out" --project-name "\$site"/, "the project has the name of the site");
 });

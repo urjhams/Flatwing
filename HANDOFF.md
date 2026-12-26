@@ -18,19 +18,19 @@ How to run, test and deploy each site, where each key goes, and what costs money
 
 ### What is deployed where
 
-State of 26 December 2026, 11:50.
+State of 26 December 2026, 23:00.
 
-- **Flatwing** https://flatwing.pages.dev , **the answer cards** https://answers-8o0.pages.dev and **the demo company** https://lindenhof-2zx.pages.dev serve commit `702b5b8` (pull request 27, in `dev`) since 26 December, 11:44. Review of that commit: correctness and security pass.
+- **Flatwing** https://flatwing.pages.dev , **the answer cards** https://answers-8o0.pages.dev and **the demo company** https://lindenhof-2zx.pages.dev serve commit `702b5b8` (pull request 27) since 26 December, 11:44. **`dev` is ahead of them: it holds the fix of a hole in Flatwing (a link inside a pasted scam listing can be pressed in the assistant's reply), so Flatwing waits for a deploy. Lindenhof waits for one too, for its new waiting line.** The answer cards did not change.
 - **Spree Heat and the landlords desk** serve commit `4fef4ea` (in `dev`) since 26 December, 01:10. Nothing later changes their files.
-- **The preview** https://flatwing-spike.pages.dev/next/ serves `702b5b8`.
-- **The relay** is unchanged; the landlords desk is in its list.
+- **The preview** https://flatwing-spike.pages.dev/next/ serves `8cb1ad3` (the head of pull request 35) since 26 December, 22:51. The official check without its real model request passes there.
+- **The relay** still gives one connection 900 neurons a day. Pull request 29 raises that to 2,500: merge it, then `wrangler deploy` in `sites/relay`. The landlords desk is in its list.
 - When both change, deploy the answer cards together with Flatwing: an older Flatwing shows a trial card as a real one, and without the new answer cards "Try it as the owner" opens the normal form.
 
 A build goes to the preview first. It goes to the final address only when its commit has passed review.
 
 ### Which branch holds what
 
-- `dev` holds everything: the pull requests 15 to 27 were merged on 26 December 2026, and no pull request is open. Its `sites` folder equals commit `702b5b8`, which the final addresses serve.
+- `dev` holds the pull requests 15 to 28 and 31 to 33, merged on 26 December 2026 (31 contains 30). Open: 29 (the relay's share, `dev` merged in), and 34, 35 and this one, stacked on each other in that order. What the final addresses serve is older (above).
 - `main` moves only through `python3 scripts/studio/land.py checkpoint`, which reviews everything since the last checkpoint and then moves it (under the delegate grant) or asks Quân (`land.py promote`). `git log -1 origin/main` shows where it stands; before the checkpoint of 26 December it held checkpoint 0 only.
 - The branches `plan/landlords-desk`, `plan/answers-trial`, `plan/directory`, `plan/rent-check`, `plan/remember` and `plan/design` are merged and still exist on GitHub. Deleting them is Quân's call.
 
