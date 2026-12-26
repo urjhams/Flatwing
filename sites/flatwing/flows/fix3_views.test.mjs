@@ -49,7 +49,7 @@ test("the groceries tile, its panel and the map name the same nearest shop with 
   for (const id of Object.keys(PLACES)) {
     const flat = flatOf(at(id));
     const tile = /data-id="food"[\s\S]*?<b[^>]*>(\d+) m<\/b><em>(.*?)<\/em>/.exec(cityView(flat));
-    const first = /<div><span>(.*?)<\/span><b>(\d+) m<\/b>/.exec(cityPanel(flat, "food"));
+    const first = /<div><i class="no"[^>]*>\d<\/i><span>(.*?)<\/span><b>(\d+) m<\/b>/.exec(cityPanel(flat, "food"));
     assert.deepEqual([tile[2], tile[1]], [first[1], first[2]], id);
     const marks = showOf("food", {}, PLACES[id]).marks;
     assert.equal(marks[0].small, `${tile[1]} m`, `${id}: the map`);

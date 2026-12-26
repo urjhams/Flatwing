@@ -49,7 +49,7 @@ const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8")
 test("the focus ring of a flat tab is drawn inside the tab, so the strip cannot cut it off", () => {
   assert.match(css, /\.tabs button:focus-visible\{outline-offset:-3px\}/, "3px wide, 3px inwards");
   assert.match(css, /\.tabs button:focus-visible\[aria-current=true\]\{outline-color:currentColor;outline-offset:-5px\}/, "on a filled tab it lies inside the fill, so it is seen by day and by night");
-  assert.match(css, /\.tabs button\{scroll-margin-left:116px;scroll-margin-right:4px\}/);
+  assert.match(css, /\.tabs button\{scroll-margin-left:116px;scroll-margin-right:16px\}/);
 });
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -116,9 +116,10 @@ test("night noise taken from the house next door says so, and how far that is, t
   const night = async (value) => {
     state = learned(state, "added-1", { noise: { value, source: "City of Berlin", date: "2022" } });
     const out = await actions.get("get_comparison").execute();
+    assert.equal(out.sources.night_noise, "City of Berlin, 2022");
     return out.ranking.find((r) => r.id === "added-1").figures.night_noise;
   };
-  // The samples' night figures have another source, so this one carries its own behind the words.
-  assert.equal(await night({ quiet: 48, loud: 61 }), "48 to 61 dB (City of Berlin, 2022)");
-  assert.equal(await night({ quiet: 48, loud: 61, next: 12 }), "48 to 61 dB, from the house next door, 12 m from the address (City of Berlin, 2022)");
+  // D-014: no sample is listed beside it, so the source stands once, under the figure's name.
+  assert.equal(await night({ quiet: 48, loud: 61 }), "48 to 61 dB");
+  assert.equal(await night({ quiet: 48, loud: 61, next: 12 }), "48 to 61 dB, from the house next door, 12 m from the address");
 });

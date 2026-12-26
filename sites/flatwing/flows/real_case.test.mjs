@@ -111,14 +111,11 @@ test("a second press while the register is asked adds nothing twice, and a newer
 });
 
 // BH-017
-test("an address not found with its postcode can be tried without it in one tap", LIMIT, async (t) => {
+test("an address under another postcode opens, and the answer names the register's postcode", LIMIT, async (t) => {
   const page = await visit(t);
   await page.add("Karl-Marx-Allee 90, 10245 Berlin");
-  assert.match(page.shown(), /does not know this address with the postcode 10245\./);
-  assert.equal(page.q.value, "Karl-Marx-Allee 90, 10245 Berlin");
-  assert.equal(page.pages.innerHTML, "", "not taken before the tap");
-  await page.press(/data-action="retry".*Try Karl-Marx-Allee 90 without the postcode/);
-  assert.match(page.pages.innerHTML, /data-id="added-2" aria-current="true"/);
+  assert.match(page.shown(), /I read: Karl-Marx-Allee 90, 10245\. The register has it under 10243\./);
+  assert.match(page.pages.innerHTML, /data-id="added-1" aria-current="true"/);
   assert.equal(page.q.value, "");
 });
 

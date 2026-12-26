@@ -145,7 +145,7 @@ test("every dashed owner tile carries the amber bird, and so does their heading"
 test("an owner tile's sublabel says how its question would be asked", () => {
   assert.deepEqual(subs(sample()), ["ask owner", "ask owner", "ask owner", "ask owner", "by message"]);
   assert.deepEqual(subs(sample("marzahn")), ["Frau Weber", "Frau Weber", "Frau Weber", "Frau Weber", "by message"]);
-  assert.deepEqual(subs(added({})), Array(5).fill("by message"), "no flat number, so nothing can be asked at a site");
+  assert.deepEqual(subs(added({})), Array(5).fill("needs the listing"), "an address only: there is no owner to ask yet");
   const odd = added({}, "Turmstraße 21\n10559 Berlin\nAnbieter: <b>Max</b>, privat, Wohnung 12\nKaltmiete: 700 €");
   assert.doesNotMatch(tiles(page(odd)).get("pets").inside, /<b>Max/, "a name from a listing is data");
 });
@@ -184,5 +184,5 @@ test("the prototype's hint stands under the owner tiles, then Remove this flat a
 test("the flat tab row is as high as the prototype's: 44 px buttons under 2 px", () => {
   assert.match(declared(".tabs button"), /height:44px/);
   assert.match(declared(".tabs"), /padding:2px 16px 0/);
-  assert.match(declared(".page>.tabs"), /padding-bottom:0(;|$)/);
+  assert.equal(declared(".page>.tabs"), "", "the row is not in the scrolling page, so no rule of the page adds to it");
 });

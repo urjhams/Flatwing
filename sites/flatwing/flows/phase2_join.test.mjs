@@ -203,9 +203,11 @@ test("an agent that compares flats gets the sun of an added address with its sou
   const state = add(createState(), SUNNY);
   connect({ get: () => state, update() {} });
   t.after(() => connect(before ? { get: before } : null));
-  const { ranking: rows } = await actions.get("get_comparison").execute();
+  const { ranking: rows, sources } = await actions.get("get_comparison").execute();
   const { street, yard } = sunOf({ city: SUNNY }).value;
-  assert.match(rows.find((r) => r.id === "added-1").figures.sun, new RegExp(`^${yard} to ${street} h \\(Our own calculation from the register's outlines`));
+  // D-014: no sample is listed beside it, so the sun's source stands once, under its name.
+  assert.equal(rows.find((r) => r.id === "added-1").figures.sun, `${yard} to ${street} h`);
+  assert.match(sources.sun, /^Our own calculation from the register's outlines/);
 });
 
 /* The moon */
@@ -295,9 +297,9 @@ test("an added flat whose plan stands in 3D says walk in, one without 3D says th
 /* What the look in a browser showed */
 
 // BH-022
-test("All flats stands clear of the first tab, and no tab shows to the left of it when the row is scrolled", () => {
+test("All flats stands clear of the first tab, and no cover is painted around it", () => {
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
   // The browser counts a sticky place from inside the row's padding of 16px: any more would push it over the first tab.
   assert.match(css, /\.tabs \.all\{[^}]*position:sticky;left:0;/);
-  assert.match(css, /\.tabs \.all::before\{content:"";position:absolute;z-index:-1;left:-16px;[^}]*var\(--sheet\)/);
+  assert.doesNotMatch(css, /\.tabs \.all::before/); // no cover: dom.js hides a tab that is not clear of All
 });

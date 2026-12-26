@@ -6,16 +6,18 @@ import * as berlin from "../berlin.js";
 import { climb, NEEDS_CONNECTION } from "../ladder.js";
 import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
-import { AssistantMount } from "./assistant.js";
+import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { addText, askAgain, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forAllFlats, found, holds, isNumber, isQuestion, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { addView } from "./views/add.js";
+import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
 import { fitView } from "./views/fit.js";
-import { flatView, NO_3D } from "./views/flat.js";
+import { flatView, NO_3D, tabs } from "./views/flat.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
-import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, refusedView, START_BOX, startView } from "./views/start.js";
+import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView } from "./views/start.js";
 import { createBridge } from "./world_bridge.js";import { playWall, stopSound } from "./sound.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
@@ -82,23 +84,100 @@ const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[
 const TAG_STYLE = { roof: "roof", house: "roof big1", street: "st", yard: "yd", size: "dim" };
 const tags = new Map(); // one element for each name; the house has its own in index.html
 
-/** Where a name goes, or null when there is no room for it. boxes: what the names before it take. */
-function placeOf({ title, small = "", kind, left, top, first, edge }, boxes) {
-  const screen = globalThis.innerWidth ?? Infinity;
+/**
+ * What a name must keep clear of: the switch and the round buttons, and the sheet (at the bottom of a phone, a panel
+ * on the left of a wide screen).
+ */
+const controlsNow = () => ({
+  controls: [...(document.querySelectorAll?.("#views, #top .round") ?? [])].map((c) => c.getBoundingClientRect()).filter((r) => r.height), // a hidden switch has no box
+  sheet: $("sheet")?.getBoundingClientRect?.(),
+});
+
+/**
+ * Where a name goes, or null when it is not shown. boxes: what the names before it take. tag: its element, filled.
+ * slides: a name that would cover another one may move sideways, as far as its arrow stays on its place.
+ * own: the name of the house, which is placed first. house: what it takes, which no other name may cover. heads: the
+ * numbered pins. A goal that is off the screen is a note: no arrow, and clear of all of these (`note` in the answer).
+ */
+function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag, { controls, sheet, slides, own, house = [], heads = [] }) {
+  const screen = globalThis.innerWidth ?? Infinity, tall = globalThis.innerHeight ?? Infinity;
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  const crosses = (box, r) => box[0] < r.right && box[2] > r.left && box[1] < r.bottom && box[3] > r.top;
+  const panel = sheet?.height ? sheet : null;
+  // A place that is not in view has no name. The goal of a trip is named at the edge, wherever it is.
+  if (!edge && (left < 0 || left > screen || top < 0 || top > tall || (panel && crosses([left, top, left, top], panel)))) return null;
   const pinned = edge && top < 118; // its place is above the screen: it stays at the top edge
-  const x = pinned ? clamp(left, screen >= 860 ? 540 : 86, screen - 86) : left, y = pinned ? 118 : top;
-  const width = kind === "size" ? 60 : 24 + Math.max(title.length, small.length) * 7.6, height = small ? 42 : 28;
-  const beside = kind === "left" || kind === "right", above = kind === "roof" || kind === "house";
+  const x = pinned ? clamp(left, screen >= 860 ? 540 : 86, screen - 86) : left;
+  const width = tag.offsetWidth || (kind === "size" ? 60 : 24 + Math.max(title.length, small.length) * 7.6);
+  const height = tag.offsetHeight || (small ? 42 : 28);
+  const above = kind === "roof" || kind === "house";
   const from = kind === "right" ? 26 : kind === "left" ? -26 - width : -width / 2;
-  const shift = !beside && x > 0 && x < screen ? clamp(0, 10 - (x + from), screen - 10 - (x + from + width)) : 0;
-  const box = [x + from + shift, y - (above ? height : height / 2)];
+  const box = [x + from, (pinned ? 118 : top) - height * (above ? 1.2 : 0.5)]; // a name above its place is moved up by 120%
   box.push(box[0] + width, box[1] + height);
-  if (box[2] < 0 || box[0] > screen || box[1] < 60) return null;
-  if (!first && boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return null;
-  boxes.push(box);
+  let shift = 0, down = 0;
+  const move = (dx, dy) => {
+    shift += dx;
+    down += dy;
+    box[0] += dx;
+    box[2] += dx;
+    box[1] += dy;
+    box[3] += dy;
+  };
+  move(clamp(0, 10 - box[0], screen - 10 - box[2]), clamp(0, 10 - box[1], tall - 10 - box[3])); // fully inside the screen
+  if (panel && crosses(box, panel)) {
+    if (panel.width < screen) move(panel.right + 8 - box[0], 0);
+    else move(0, panel.top - 8 - box[3]);
+  }
+  const reach = Math.max(0, width / 2 - 14); // the arrow stays on the name
+  const slide = pinned ? width : reach; // the goal at the top edge points at nothing near
+  const anchor = pinned ? 118 : top;
   const across = kind === "right" ? "26px" : kind === "left" ? "calc(-100% - 26px)" : "-50%";
-  return { shift, transform: `translate(${x + shift}px, ${y}px) translate(${across}, ${above ? "-120%" : "-50%"})` };
+  const placed = (arrow, note) => {
+    boxes.push(box);
+    return { arrow, note, transform: `translate(${x + shift}px, ${anchor + down}px) translate(${across}, ${above ? "-120%" : "-50%"})` };
+  };
+  /** The nearest place 8 px clear of the controls, the panel, the pins and the names: aside if that is enough, else below. */
+  const note = () => {
+    const taken = [...controls, ...(panel ? [panel] : []), ...[...heads, ...boxes].map(([l, t, r, b]) => ({ left: l, top: t, right: r, bottom: b }))]
+      .map((r) => ({ left: r.left - 8, top: r.top - 8, right: r.right + 8, bottom: r.bottom + 8 }));
+    const [l, t] = box;
+    const far = ([dx, dy]) => [dy !== 0 || Math.abs(dx) > width, Math.abs(dx) + Math.abs(dy)];
+    const found = [t, ...taken.map((r) => r.bottom)]
+      .flatMap((y) => [l, ...taken.flatMap((r) => [r.right, r.left - width])].map((at) => [at - l, y - t]))
+      .filter(([dx, dy]) => {
+        const at = [l + dx, t + dy, l + dx + width, t + dy + height];
+        return at[0] >= 10 && at[2] <= screen - 10 && at[1] >= 10 && at[3] <= tall - 10 && !taken.some((r) => crosses(at, r));
+      })
+      .sort((a, b) => far(a)[0] - far(b)[0] || far(a)[1] - far(b)[1])[0];
+    if (found) move(...found);
+    return placed(0, true);
+  };
+  const off = left < 0 || left > screen || top > tall || (panel && crosses([left, top, left, top], panel));
+  if (edge && (pinned || off)) return note();
+  /** The name can stand dx further along: on the screen, its arrow still on its place, under no control. */
+  const room = (dx) => {
+    const at = [box[0] + dx, box[1], box[2] + dx, box[3]];
+    return Math.abs(shift + dx) <= slide && at[0] >= 10 && at[2] <= screen - 10
+      && !controls.some((r) => crosses(at, r)) && !(panel && crosses(at, panel));
+  };
+  const crossed = controls.filter((r) => crosses(box, r));
+  if (crossed.length) { // aside if that is enough, else below them
+    const aside = crossed.flatMap((r) => [r.left - 8 - box[2], r.right + 8 - box[0]]).find(room);
+    if (aside === undefined) move(0, Math.max(...crossed.map((r) => r.bottom)) + 8 - box[1]);
+    else move(aside, 0);
+  }
+  const covered = (at) => boxes.filter(([l, t, r, b]) => crosses(at, { left: l, top: t, right: r, bottom: b }));
+  const others = covered(box);
+  if (others.length && (slides || own || !first)) { // a name that has to be shown moves aside if it can, and stays if not
+    if (!slides && !first) return null;
+    const free = (dx) => room(dx) && !covered([box[0] + dx, box[1], box[2] + dx, box[3]]).length;
+    const aside = [Math.max(...others.map((b) => b[2])) + 2 - box[0], Math.min(...others.map((b) => b[0])) - 2 - box[2]].find(free);
+    if (aside === undefined && !first) return null;
+    move(aside ?? 0, 0);
+  }
+  // Every name gives way to the house's: a goal moves, any other is left out and its numbered pin stays.
+  if (house.some(([l, t, r, b]) => crosses(box, { left: l, top: t, right: r, bottom: b }))) return edge ? note() : null;
+  return placed(clamp(-shift, -reach, reach), false);
 }
 
 function tagFor(id) {
@@ -123,22 +202,42 @@ function drawNames(labels) {
   const named = state.at === "list" ? (l) => state.flats.some((f) => f.name === l.title)
     : () => in3D(state.flats.find((f) => f.id === state.at));
   const shown = labels.filter((l) => l.front && named(l));
-  const boxes = [], used = new Set();
-  for (const label of shown) {
-    const place = placeOf(label, boxes);
-    if (!place) continue;
-    const tag = label.id === "house" ? house : tagFor(label.id);
-    used.add(tag);
-    tag.className = `tag ${TAG_STYLE[label.kind] ?? ""}`;
-    if (tag === house) {
+  // The numbered places of a typed address all get their names, also where two stand close; a sample's picture stays as it is.
+  const numbered = ["food", "kids", "work"].includes(state.panel);
+  const slides = numbered && state.flats.some((f) => f.id === state.at && !f.sample);
+  // Below its name each listed place has a pin with the number of its row: no other name may cover it.
+  // The house is placed first: the visitor never loses the flat. Then the goal of a trip, then the rest.
+  const rank = (l) => (l.id === "house" ? 0 : l.edge ? 1 : 2);
+  const house3d = [], inOrder = [...shown].sort((a, b) => rank(a) - rank(b));
+  const heads = numbered ? shown.filter((l) => l.kind === "roof" && l.top >= 0) : [];
+  const headOf = ({ left, top }) => [left - 14, top, left + 14, top + 28];
+  const boxes = [], used = new Set(), around = { ...controlsNow(), slides };
+  for (const label of inOrder) {
+    const className = `tag ${TAG_STYLE[label.kind] ?? ""}`;
+    const own = label.id === "house";
+    // A new name gets its element only if it has room by a guess of its size.
+    const pins = heads.filter((l) => l !== label).map(headOf);
+    const taken = [...boxes, ...pins];
+    const where = { ...around, own, house: house3d, heads: [...pins, ...house3d] };
+    if (!own && !tags.has(label.id) && !placeOf(label, [...taken], {}, where)) continue;
+    const tag = own ? house : tagFor(label.id);
+    tag.className = className; // its words and its look first: the size measured is the size drawn
+    if (own) {
       if (tag.textContent !== label.title) tag.textContent = label.title;
     } else {
       const html = esc(label.title) + (label.small ? `<small>${esc(label.small)}</small>` : "");
       if (tag.innerHTML !== html) tag.innerHTML = html;
     }
+    const place = placeOf(own ? { ...label, first: true } : label, taken, tag, where);
+    if (!place) continue;
+    boxes.push(taken.at(-1)); // the room this name takes
+    // The house's name, and the roof under its arrow.
+    if (own) house3d.push(taken.at(-1), [label.left - 20, label.top, label.left + 20, label.top + 40]);
+    if (place.note) tag.className = `${className} away`; // no arrow: it points at nothing near
+    used.add(tag);
     tag.style.opacity = "1";
     tag.style.transform = place.transform;
-    tag.style.setProperty?.("--a", `${-place.shift}px`); // the arrow stays on the place
+    tag.style.setProperty?.("--a", `${place.arrow}px`); // the arrow stays on the place
   }
   for (const tag of [house, ...tags.values()]) if (!used.has(tag)) tag.style.opacity = "0";
 }
@@ -154,6 +253,7 @@ function say(text) {
 function switchSky() {
   const night = world.toggleNight(), flat = openFlat();
   if (!night || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
+  answers.shut();
   update(openPanel(state, "night"));
   reveal(".pan", { block: "nearest" });
 }
@@ -214,7 +314,28 @@ function paintFree() {
   if (slot && (slot.written !== html || !slot.innerHTML)) slot.innerHTML = slot.written = html;
   const words = $("free-words");
   if (words) words.textContent = offered === null ? "" : `Your words: “${offered}”`;
+  paintMeant();
   paintGo();
+}
+// Street names while typing and "Did you mean" (suggest.js). The box on the start screen takes an address; so does
+// every field that says data-suggest="street".
+const streets = () => loadStreets(get);
+const suggest = createSuggest({ doc: document, load: streets });
+const takesAddress = (field) => field?.dataset?.suggest === "street" || (field?.id === "q" && state.at === null);
+document.addEventListener("mousedown", (event) => suggest.hold(event));
+globalThis.visualViewport?.addEventListener?.("resize", () => suggest.place());
+// Under the box of the other screens; the start screen and the form draw their own (views/start.js, views/add.js).
+function paintMeant() {
+  const slot = $("meant");
+  if (slot) slot.innerHTML = state.at === null || state.adding ? "" : meantButtons(state.meant);
+}
+/** The index came after the refusal: the close names are offered now, if that line still stands. */
+function offerStreets({ missed }) {
+  if (!missed || streetList()) return;
+  streets().then((list) => {
+    if (state.missed !== missed) return;
+    update(didYouMean(state, list));
+  });
 }
 /** What is in the box now: the line and the label stand for it, or go. */
 function consider(text) {
@@ -229,9 +350,10 @@ function offer(question) {
   paintFree();
 }
 AssistantMount.onRefused = (sentence) => {
+  answers.drop(); // the refusal stands at the box, once
   refused = sentence;
   paintFree();
-  reveal(".tabs", { block: "start" }); // the press brought the chat into view, which stands above the flat's tabs
+  reveal(".answers + *", { block: "start" }); // the press brought the answer into view: back to what stands under it
 };
 
 // The start screen has its own question box; every other screen has it at the bottom of the sheet. The start screen
@@ -243,7 +365,7 @@ function placeBox(land) {
   if (land) {
     docked = false;
     if (dock) dock.innerHTML = "";
-    $("land").innerHTML = startView(state);
+    $("land").innerHTML = startView({ ...state, talked: answers.asked.length > 0 });
   } else if (dock && !docked) {
     docked = true;
     $("land").innerHTML = startView(state).replace(START_BOX, LEAVING_BOX);
@@ -259,8 +381,31 @@ const loadPlan = () => {
 };
 const makeStep = () => createStep({ load: loadPlan, box: () => document.createElement("div"), onFlat: (id, reading) => update(takePlan(state, id, reading)) });
 let planStep = makeStep();
-// The assistant's answers (assistant.js) are one element for the whole visit: each redraw puts it back in its place.
-const talk = $("assistant");
+// The assistant's answers (assistant.js, D-013). Their panel is one element for the whole visit: each redraw puts it back
+// where the tiles open. The start screen has no place for it.
+const answers = AssistantMount.answers = new Answers($, () => state.at, () => tellSheet());
+// Who moves from one screen to another. A press of the visitor leaves the answer behind; a step of the assistant, or of
+// another agent, takes a running answer along. visitor: a press is being handled. awaited: the flat they typed, which opens later.
+let visitor = false, awaited = null;
+let shownAt = null, shownWaiting = null; // at the last redraw
+function press(run) {
+  visitor = true;
+  try {
+    return run();
+  } finally {
+    visitor = false;
+  }
+}
+function moveAnswers() {
+  const from = shownAt, theirs = visitor || (awaited !== null && awaited === shownWaiting);
+  shownAt = state.at;
+  shownWaiting = state.waiting;
+  if (from === state.at) return;
+  // The cards of a question for all flats that still wait count as "Do not send" too.
+  if (theirs && from === "list" && state.all?.cards?.length && !state.all.sending?.length) state = { ...state, all: { ...state.all, shut: true } };
+  if (theirs) answers.leave(from);
+  else answers.follow(from, state.at);
+}
 globalThis.addEventListener?.("resize", tellSheet);
 globalThis.addEventListener?.("resize", () => clearTabs());
 
@@ -322,7 +467,7 @@ function paintSky() {
 function refocus({ action, id, field }) {
   if (state.at === null) return $("q").focus();
   const same = field ? `[data-field="${field}"]` : `[data-action="${action}"]${id ? `[data-id=${JSON.stringify(id)}]` : ""}`;
-  ($("pages").querySelector(same) ?? $("pages").querySelector('[aria-current="true"]'))?.focus();
+  (onSheet(same) ?? onSheet('[aria-current="true"]'))?.focus();
 }
 
 // The wall that is heard (sound.js). A redraw makes new buttons, so the pressed one is marked again.
@@ -347,22 +492,32 @@ const FOLD_FIELDS = ["reply", "adno", "code"];
 const foldsShown = () => [...($("pages").querySelectorAll?.("details") ?? [])];
 const titleOf = (fold) => fold.querySelector("summary").textContent;
 let drawn = ""; // what the last redraw showed
+let drawnForm = ""; // the form that adds a flat, as it was last written
+let leftAt = 0; // how far the screen was scrolled when the form took its place
+const ADD_FIELDS = ["add-street", "add-text"];
 
 function render() {
-  restored = null; // the field is drawn anew: taking the old one away must not apply what stood in it
+  moveAnswers();
+  restored = null;
+  // The form is written only when it changes: a figure of the city that arrives leaves the field, its caret and its list alone.
+  const form = state.adding ? addView(state) : "";
+  if (!form || form !== drawnForm) suggest.close(); // the field is drawn anew: taking the old one away must not apply what stood in it
   const same = drawn === (drawn = `${state.at}/${state.panel}/${state.card?.fact}`);
   const opened = same ? foldsShown().filter((f) => f.open).map(titleOf) : [];
   const filled = same ? FOLD_FIELDS.map((id) => [id, $(id)?.value]) : [];
   const land = state.at === null;
-  // All flats keeps its place over a redraw: the answers to a question stay where they were brought into view.
-  const scrolled = state.at === "list" && viewOf === `${state.at}/${state.panel}` ? $("pages").querySelector?.(".page")?.scrollTop : 0;
+  // All flats keeps its place over a redraw: the answers to a question stay where they were brought into view. The
+  // form that adds a flat starts at its top, and closing it goes back to where the screen stood.
+  const top = () => $("pages").querySelector?.(".page")?.scrollTop ?? 0;
+  if (state.adding && !drawnForm) leftAt = top();
+  const stayed = viewOf === `${state.at}/${state.panel}`;
+  const scrolled = state.adding ? (drawnForm ? top() : 0) : !stayed ? 0 : drawnForm ? leftAt : state.at === "list" ? top() : 0;
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
   const picked = ["group", "activity", "free-key", "free-model"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
   const own = { open: $("key-line")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open key line and a key that is being typed
   const unfolded = $("free-key-line")?.open; // the key fields at a refusal
-  const read = $("ns-msgs")?.scrollTop; // how far the answers were read
   document.body.className = land ? "night land" : "work";
   document.querySelector('meta[name="theme-color"]').content = land ? "#050a1f" : "#e9edf3";
   const moved = land ? true : !docked; // the box is drawn anew: what was typed goes into the new one
@@ -370,17 +525,31 @@ function render() {
   if (moved && typed) {
     $("q").value = typed;
   }
+  paintBox();
   if (land && own.open) {
     $("key-line").open = true;
     $("ai-key").value = own.key;
     if (own.model) $("ai-model").value = own.model;
   }
   const open3d = openFlat();
-  $("pages").innerHTML = land ? "" : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
+  if (form && form === drawnForm) {
+    if ($("strip")) $("strip").innerHTML = tabs(state);
+  } else {
+    const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
+    liftTabs();
+    for (const [id, value] of kept) if (value) $(id).value = value;
+    if (kept.length && ADD_FIELDS.includes(held?.id)) $(held.id)?.focus();
+  }
+  drawnForm = form;
+  // While the form is open it takes the place of the box at the bottom, which stays in the page.
+  if ($("dock")) $("dock").hidden = Boolean(form);
+  if (!form) $("sheet")?.classList?.remove("typing");
+  keepBack();
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
   for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
-  document.querySelector(land ? "#land .answers" : "#pages .answers")?.append?.(talk);
-  if (read) $("ns-msgs").scrollTop = read;
+  if (!land) document.querySelector("#pages .answers")?.append?.(answers.panel);
+  answers.paint();
   if (question && $("all")) $("all").value = question;
   paintFree(); // the start screen's box is new
   if (unfolded) $("free-key-line").open = true;
@@ -410,6 +579,7 @@ function render() {
   else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
   else if (held?.id === "all") $("all")?.focus();
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus();
+  suggest.redrawn();
   if (flat) {
     reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
   }
@@ -417,45 +587,69 @@ function render() {
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
 }
 
-const first = () => ranking(state).find((r) => !r.out)?.id;
+const first = (of) => ranking(of).find((r) => !r.out)?.id;
+/**
+ * The flat that moved to first place among flats that stay listed. Samples that leave the list or come back (D-014)
+ * change who is compared, not how a flat ranks, and a flat that has just come moved past nobody.
+ */
+function newFirst(was) {
+  const id = first(state);
+  const aside = ({ flats }) => flats.some((f) => f.aside);
+  if (state.at === null || id === first(was) || aside(state) !== aside(was)) return undefined;
+  return listed(was).find((f) => f.id === id);
+}
 // What was just opened is brought into view: the flat's tab in its row (every redraw puts the row back to its
 // start), or the pressed fact's panel.
 const OPEN_TAB = '.tabs [aria-current="true"]';
-const reveal = (selector, options) => $("pages").querySelector?.(selector)?.scrollIntoView?.(options);
-const offline = () => globalThis.navigator?.onLine === false;
-// The strip of flat tabs: no half tab shows beside All. A tab that is not clear of All and of the arrow beside it is
-// hidden, and the arrow (.more) stands while one is. Returns the hidden tabs, from the first on.
-function clearTabs(strip = $("pages").querySelector?.(".tabs")) {
-  const arrow = strip?.querySelector?.(".prev");
-  if (!arrow?.getBoundingClientRect) return []; // no picture of the page, nothing to measure
-  const edge = arrow.getBoundingClientRect().right - 1; // a part of a pixel is not half a tab
-  const hidden = [...strip.querySelectorAll('[data-action="open"]')].filter((tab) => {
-    const under = tab.getBoundingClientRect().left < edge;
-    tab.style.visibility = under ? "hidden" : "";
-    return under;
-  });
-  strip.classList.toggle("more", hidden.length > 0);
-  return hidden;
+// The strip of flat tabs stands in a row of its own above the scrolling page (#strip in index.html). The views draw it
+// first in their HTML, and each redraw moves it there.
+function liftTabs() {
+  const tabs = $("pages").querySelector?.(".tabs");
+  $("strip")?.replaceChildren?.(...(tabs ? [tabs] : []));
 }
-/** The arrow beside All: one tab back. When it goes with that, the keyboard goes to the tab it brought. */
-function tabsBack() {
-  const tab = clearTabs().at(-1);
+// What is looked for on the sheet: in the strip's row, else in the page.
+const onSheet = (selector) => $("strip")?.querySelector?.(selector) ?? $("pages").querySelector?.(selector);
+const reveal = (selector, options) => onSheet(selector)?.scrollIntoView?.(options);
+const offline = () => globalThis.navigator?.onLine === false;
+// The strip of flat tabs: no half tab shows beside All or beside the plus. A tab that is not clear of the arrow beside
+// either is taken out with visibility, which keeps its place and takes it from the keyboard too. The arrow beside All
+// (.more) and the one beside the plus (.after) stand while a tab is hidden on their side. Returns those tabs, in order.
+function clearTabs(strip = onSheet(".tabs")) {
+  const before = [], after = [];
+  const arrow = strip?.querySelector?.(".prev");
+  if (!arrow?.getBoundingClientRect) return { before, after }; // no picture of the page, nothing to measure
+  const from = arrow.getBoundingClientRect().right - 1; // a part of a pixel is not half a tab
+  const to = strip.querySelector(".next")?.getBoundingClientRect().left + 1;
+  for (const tab of strip.querySelectorAll('[data-action="open"]')) {
+    const { left, right } = tab.getBoundingClientRect();
+    const side = left < from ? before : right > to ? after : null;
+    side?.push(tab);
+    tab.style.visibility = side ? "hidden" : "";
+  }
+  strip.classList.toggle("more", before.length > 0);
+  strip.classList.toggle("after", after.length > 0);
+  return { before, after };
+}
+/** An arrow of the strip: one tab back or on. When it goes with that, the keyboard goes to the tab it brought. */
+function stepTabs(side) {
+  const tab = clearTabs()[side].at(side === "before" ? -1 : 0);
   if (!tab) return;
   tab.scrollIntoView({ inline: "nearest", block: "nearest" });
-  if (!clearTabs().length) tab.focus({ preventScroll: true });
+  if (!clearTabs()[side].length) tab.focus({ preventScroll: true });
 }
 // A scroll does not bubble, so it is caught on its way down.
 document.addEventListener("scroll", ({ target }) => {
   if (target.classList?.contains("tabs")) clearTabs(target);
+  suggest.place(); // the list of street names moves with its field
 }, true);
 
 const update = (next) => {
   if (next === state) return;
-  const before = first();
+  const was = state;
   state = catchUp(next); // a floor plan that waited for the city's noise figure
   render();
   // A new first place is said in the live region (BH-022).
-  const winner = state.at !== null && first() !== before ? state.flats.find((f) => f.id === first()) : null;
+  const winner = newFirst(was);
   const text = state.notice || (winner ? `${winner.name} is now your first choice` : "");
   // A notice alone stands on the page itself: the pill opens for a new first place, and closes when there is no text.
   if (winner || !text) say(text);
@@ -494,7 +688,7 @@ function answered(flatId, next) {
   const added = next.at === flatId;
   if (added && $("q").value === sent) $("q").value = "";
   keepTyping(next);
-  if (!added && next.at !== null) say(next.notice); // the start screen shows the sentence by its box
+  if (!added && next.at !== null && !next.adding) say(next.notice); // the start screen and the form show the sentence by their field
 }
 
 async function lookUp(flat) {
@@ -502,7 +696,9 @@ async function lookUp(flat) {
   try {
     const matches = flat.query ? await city.findAddress(flat.query) : [await city.addressAt(...flat.coords)].filter(Boolean);
     asking.delete(flat.id);
-    answered(flat.id, found(state, flat.id, matches));
+    const next = didYouMean(found(state, flat.id, matches), streetList());
+    answered(flat.id, next);
+    offerStreets(next);
   } catch {
     asking.delete(flat.id);
     const waited = state.waiting === flat.id;
@@ -510,7 +706,7 @@ async function lookUp(flat) {
     if (next === state) return; // removed while the register was answering
     if (waited) lost = flat.query ?? "";
     // A map link from an agent left nothing that could be sent again.
-    if (waited && !lost && !$("q").value.trim()) next = { ...next, retry: null };
+    if (waited && !lost && !state.adding && !$("q").value.trim()) next = { ...next, retry: null };
     answered(flat.id, next);
     say(OFFLINE);
   }
@@ -568,6 +764,7 @@ const openFlat = () => state.flats.find((f) => f.id === state.at);
 const today = () => new Date().toISOString().slice(0, 10);
 
 async function openLadder(fact, code) {
+  if (visitor) answers.shut(); // one panel at a time; what the assistant opens stands under its answer
   const flat = openFlat();
   const { consent, unchecked, owner } = await climbFor(flat, fact, false);
   if (state.at !== flat.id) return;
@@ -683,6 +880,7 @@ const forAll = async (fact, more) => askAll(state.flats, fact, {
 
 async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), first = []) {
   if (!fixed && !typed) return say("Type a yes or no question first.");
+  if (visitor) answers.shut();
   // Words that are one of the offered questions ask that one, and the page says so. Anything else goes by message as typed.
   const known = fixed ? FIXED.find(([fact]) => fact === fixed) : meant(typed);
   const fact = fixed || (known?.[0] ?? typed); // an agent may name a fact that has no button
@@ -743,23 +941,88 @@ async function copyMessage(ref, fact) {
   }
 }
 
-function add(text) {
-  const typed = $("q").value;
+/** `field`: the field of the form that was sent ("street" or "text"), or none for the one question box. */
+function add(text, field) {
+  const box = $(field ? `add-${field}` : "q");
+  const typed = box.value;
   if (state.waiting && typed === sent) return; // pressed again while the register is still asked
-  const before = state.next;
-  const added = addText(dropWaiting(state), text);
-  const opened = added.next !== before && !added.waiting;
+  const kept = dropWaiting(state);
+  const index = streetList();
+  const asked = field ? addText({ ...kept, adding: field }, text, { join: true, streets: index }) : addText(kept, text, { attach: state.at, streets: index });
+  const added = didYouMean(asked, index);
+  const opened = added.history.length > kept.history.length && !added.waiting; // a new flat, or the open one filled
+  awaited = added.waiting;
   if (added.waiting) sent = typed;
   // Text the page refuses or still looks up stays in the box, to be put right.
   if (opened) {
-    $("q").value = ""; // the box is free for the next flat
+    box.value = ""; // free for the next flat
     paintGo();
   }
   update(added);
-  if (added.waiting && state.at !== null) say("Looking it up");
+  offerStreets(added);
+  if (added.waiting && state.at !== null && !state.adding) say("Looking it up"); // the form says it in place
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
   const code = opened && cardCode(openFlat().text ?? "");
   if (code) openLadder("genuine", code);
+}
+
+function addFromForm(field) {
+  const box = $(`add-${field}`);
+  if (!box.value.trim()) return box.focus();
+  add(box.value, field);
+}
+
+function closeForm() {
+  update(closeAdd(state));
+  onSheet('[data-action="add-flat"]')?.focus?.(); // the X is gone
+}
+
+// The back gesture closes the form: opening it adds one step to the browser's history. A close by the page takes that
+// step back; after the gesture it is gone already.
+let pushed = false;
+function keepBack() {
+  const open = Boolean(state.adding);
+  if (open === pushed) return;
+  pushed = open;
+  if (open) globalThis.history?.pushState?.({ add: true }, "");
+  else globalThis.history?.back?.();
+}
+globalThis.addEventListener?.("popstate", () => {
+  if (!state.adding) return;
+  pushed = false;
+  closeForm();
+});
+// On a phone the sheet takes its full height once a field of the form is used, so that the keyboard does not cover it.
+// It keeps it until the form closes: a sheet that shrank at once would move the button from under the finger.
+document.addEventListener("focusin", ({ target }) => {
+  if (ADD_FIELDS.includes(target.id)) {
+    $("sheet")?.classList.add("typing");
+    tellSheet();
+  }
+  if (takesAddress(target)) suggest.focus(target); // after the sheet has grown: the list is measured from the field
+});
+
+// D-015: a flat with only an address has no owner to ask, so a typed question the page knows gets that flat's own answer.
+function askThisFlat(fact) {
+  $("q").value = "";
+  paintGo();
+  if (fact !== "genuine") return openLadder(fact);
+  answers.shut();
+  update(openFit(state));
+  reveal(".pan", { block: "nearest" });
+}
+
+// "Add the listing text" (views/owner.js): the box asks for the listing of this flat while it is open and has none.
+let wantsListing = null;
+function askForListing() {
+  wantsListing = state.at;
+  paintBox();
+  $("q").focus();
+}
+function paintBox() {
+  const wanted = wantsListing === state.at && addressOnly(openFlat() ?? {});
+  if (!wanted) wantsListing = null;
+  if (state.at !== null) $("q").placeholder = wanted ? "Paste the listing text of this flat" : "Can I bring my cat?";
 }
 
 /** A question typed into the box is asked of all flats, as if typed into the box of that screen (BH-026). */
@@ -774,9 +1037,8 @@ async function askFromBox(question) {
   showAnswers();
 }
 
-/** The answers to a question from the bottom box open below the fold: their panel comes to the top. */
+/** The answers to a question for all flats stand above the ranking: their panel comes to the top. */
 function showAnswers() {
-  // Not the first panel of the list: "Go and see it" can stand above the question.
   if (state.at === "list") reveal("#asked", { block: "start" });
 }
 
@@ -803,42 +1065,64 @@ async function saveKey(from) {
   if (!$("q").value) fill($("q"), lastAsked); // one more press sends it with the key
 }
 
+/** The question's panel opens at once, on this screen; a question typed on the start opens All flats (D-013). */
 async function askAssistant(question) {
+  if (answers.busy()) {
+    consider($("q").value);
+    return say("The answer to your last question is still on its way.");
+  }
   lastAsked = question;
   $("q").value = "";
   offer(null);
-  talk?.scrollIntoView?.({ block: "nearest" }); // the answers stand at the top of the sheet's page
-  if (await AssistantMount.ask(question)) return;
+  if (state.at === null) update(open(state, "list"));
+  if (state.panel) update(openPanel(state, null)); // one panel at a time
+  if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
+  const one = answers.begin(question);
+  answers.panel?.scrollIntoView?.({ block: "start" }); // its title first, however long it is
+  answers.sending = true;
+  const loaded = await AssistantMount.ask(question, () => !one.dropped);
+  answers.sending = false;
+  if (one.dropped && answers.forgetting && !answers.busy()) answers.forget();
+  if (loaded) return;
+  answers.drop(one);
   fill($("q"), question); // nothing that was typed is lost
   say(AssistantMount.FAILED);
 }
 
 // The assistant's model builds its own forms and fields: what happens in them is never the visitor using the page.
-const fromAssistant = (event) => Boolean(event.target?.closest?.("#agent-app"));
+const fromAssistant = (event) => Boolean(event.target?.closest?.("#agent-app") || event.target?.closest?.("#ai-said"));
+const AI = ["agent-app", "ai-said"]; // the kit's own place, and the part of the panel that holds what it wrote
 
 // "toggle" does not bubble, so it is caught on its way down.
 document.addEventListener("toggle", async ({ target }) => {
   if (target.id === "key-line" && target.open && !(await AssistantMount.load())) say(AssistantMount.FAILED);
 }, true);
-document.addEventListener("submit", async (event) => {
+document.addEventListener("submit", (event) => press(() => submitted(event)));
+async function submitted(event) {
   event.preventDefault();
   if (fromAssistant(event)) return;
   if (event.target?.id === "key-form") return saveKey("ai");
   if (event.target?.id === "free-key-form") return saveKey("free");
+  suggest.close();
+  if (event.target?.id === "add-bar") return addFromForm("street");
+  if (event.target?.id === "add-more") return addFromForm("text");
   const box = $("q");
   if (box.value.trim()) {
     const shown = offered;
     // A pasted listing gets its lines back. A question the page showed on one line goes as it was shown.
     const text = pasted !== null && shown !== box.value && oneLine(pasted) === box.value ? pasted : box.value;
     offer(null);
-    if (AssistantMount.keyed && isQuestion(state, text)) return askAssistant(text);
+    if (AssistantMount.keyed && isQuestion(state, text, streetList())) return askAssistant(text);
     // Words the page has not shown the line for are not sent: the line comes first.
     if (!AssistantMount.keyed && forFree(text)) {
       if (shown !== text) return offer(text);
       agreed = true;
       return askAssistant(text);
     }
-    return forAllFlats(state, text) ? askFromBox(text.trim()) : add(text);
+    if (!forAllFlats(state, text)) return add(text);
+    const open = openFlat();
+    const fact = open && addressOnly(open) && meant(text.trim())?.[0];
+    return fact ? askThisFlat(fact) : askFromBox(text.trim());
   }
   // DS-05: on All flats the empty box shows a question, and its arrow asks that one. On one flat it asks it for that
   // flat: the ladder, so nothing is sent before the visitor agrees.
@@ -850,32 +1134,63 @@ document.addEventListener("submit", async (event) => {
     // The browser said no: the visitor pastes into the box.
   }
   box.focus();
-});
+}
 document.addEventListener("paste", (event) => {
   if (event.target.id !== "q" || event.target.value) return;
   event.preventDefault();
   fill(event.target, event.clipboardData.getData("text"));
 });
 document.addEventListener("input", (event) => {
+  suggest.input(event.target);
   if (event.target.id !== "q") return;
   consider(event.target.value);
 });
 document.addEventListener("keydown", (event) => {
+  // A list of street names that is open takes its own Escape first.
+  if (suggest.key(event)) return consider($("q")?.value ?? "");
+  if (event.key === "Escape" && state.adding && !event.defaultPrevented) return closeForm();
   if (event.key !== "Enter") return;
-  if (event.target.id === "all") askEveryFlat();
+  if (event.target.id === "all") press(() => askEveryFlat()).then(showAnswers);
   else takeRestored(event);
 });
-document.addEventListener("focusout", takeRestored);
-document.addEventListener("click", (event) => {
+document.addEventListener("focusout", (event) => {
+  suggest.blur(event.target);
+  takeRestored(event);
+});
+document.addEventListener("click", (event) => press(() => clicked(event)));
+function clicked(event) {
   const button = event.target.closest("[data-action]");
-  if (!button || button.closest?.("#agent-app")?.id === "agent-app") return; // as fromAssistant(), for presses
+  if (!button || AI.some((id) => button.closest?.(`#${id}`)?.id === id)) return; // as fromAssistant(), for presses
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
   else if (action === "list") update(open(state, "list"));
-  else if (action === "tabs-back") tabsBack();
+  else if (action === "tabs-back") stepTabs("before");
+  else if (action === "tabs-next") stepTabs("after");
+  else if (action === "add-flat") {
+    answers.shut();
+    update(openAdd(state));
+  }
+  else if (action === "add-close") closeForm();
+  else if (action === "retry" && state.adding) {
+    // An address the page offers goes into the street field; "Try again" sends what was sent.
+    const which = state.retry === true ? state.adding : "street";
+    const field = $(`add-${which}`);
+    if (state.retry !== true) field.value = state.retry;
+    else if (!field.value) field.value = lost;
+    addFromForm(which);
+  }
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
+  else if (action === "pick-street") {
+    if (suggest.pick(Number(id))) consider($("q")?.value ?? "");
+  }
+  else if (action === "meant") {
+    const take = state.meant?.[Number(id)]?.text;
+    if (!take) return;
+    const field = state.adding && "street"; // in the form the name goes into the form's own field
+    add(($(field ? "add-street" : "q").value = take), field);
+  }
   else if (action === "retry") {
     if (state.retry !== true) $("q").value = state.retry;
     else if (!$("q").value.trim()) $("q").value = lost;
@@ -885,6 +1200,9 @@ document.addEventListener("click", (event) => {
   else if (action === "restart") {
     round++;
     planStep = makeStep();
+    answers.clear();
+    offer(null);
+    lastAsked = "";
     update(startOver(state));
   }
   else if (action === "street") update(turnPlan(state, state.at, id));
@@ -896,14 +1214,20 @@ document.addEventListener("click", (event) => {
   }
   else if (action === "look") lookFrom(id);
   else if (action === "sky") switchSky();
-  else if (action === "panel") {
+  else if (action === "answer-shut") {
+    answers.shut();
+    onSheet(OPEN_TAB)?.focus?.(); // the X is gone
+  } else if (action === "panel") {
+    answers.shut();
     update(openPanel(state, id));
     reveal(".pan", { block: "nearest" });
   } else if (action === "offer") {
+    answers.shut();
     update(openFit(state));
     reveal(".pan", { block: "nearest" });
   }
   else if (action === "ask") openLadder(id);
+  else if (action === "add-listing") askForListing();
   else if (action === "shut") update(openPanel(state, null));
   else if (action === "listen") listen(id, Number(button.dataset.db));
   else if (action === "send") send();
@@ -916,7 +1240,7 @@ document.addEventListener("click", (event) => {
   else if (action === "card-decline") update(onCard(state, { code: null, said: "Nothing was sent." }));
   else if (action === "copy") copyMessage(messageNumber(openFlat()), state.card.fact);
   else if (action === "adno") typeNumber();
-  else if (action === "all") askEveryFlat(id);
+  else if (action === "all") askEveryFlat(id).then(showAnswers);
   else if (action === "all-send") sendAll();
   else if (action === "all-shut") update(onAll(state, { shut: true }));
   else if (action === "all-decline") {
@@ -928,7 +1252,7 @@ document.addEventListener("click", (event) => {
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));
   else if (action === "confirm") update(confirm(state, state.at, id));
   else if (action === "dismiss") update(dismiss(state, state.at, id));
-});
+}
 document.addEventListener("change", (event) => {
   if (fromAssistant(event)) return;
   if (event.target.dataset?.field) takeField(event.target);

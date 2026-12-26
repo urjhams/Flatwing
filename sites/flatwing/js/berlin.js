@@ -23,10 +23,13 @@ const layer = (name) => `City of Berlin, layer ${name}, ${WFS}`;
 const dated = (date) => (date ? { date } : { date: null, reason: "date not known" });
 const NOTHING = "the source has no figure for this place";
 /** One city figure. When its source fails or has nothing here, the value is null and the reason says so. It never rejects. */
+// `read` may leave note.places: where the things of the figure stand, in metres from the address (east, north), for the
+// picture. It is no part of the value.
 const figure = async (source, date, read, nothing = NOTHING) => {
   try {
-    const value = await read();
-    return value == null ? { value: null, source, date, reason: nothing } : { value, source, ...dated(date) };
+    const note = {};
+    const value = await read(note);
+    return value == null ? { value: null, source, date, reason: nothing } : { value, source, ...dated(date), ...(note.places && { places: note.places }) };
   } catch (error) {
     return { value: null, source, reason: error.message === "late" ? "the source did not answer in time" : "the source could not be read" };
   }
@@ -140,7 +143,7 @@ const PLAIN_NAME = /^[\p{L}\p{N}\s.\-–]+$/u; // anything else is asked only as
 
 const describe = ({ properties: p, geometry }) => ({
   id: p.adressid, label: `${p.str_name} ${p.hnr}${p.hnr_zusatz || ""}, ${p.plz} ${p.ort_name}`,
-  district: p.ort_name, area: p.plr_nr.slice(0, 6), at: geometry.coordinates,
+  district: p.ort_name, ...(p.bez_name && { borough: p.bez_name }), area: p.plr_nr.slice(0, 6), at: geometry.coordinates,
 });
 
 /** The addresses in the city's register that match. Two or more means the page must ask which one. */
@@ -148,16 +151,23 @@ export async function findAddress(text, get) {
   const a = !(text.length <= SHORT && elsewhere(text)) && typedAddress(text);
   if (!a) return [];
   const ask = limited(get);
-  const rows = async (name) => {
-    const filter = [`str_name ILIKE ${quote(name)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, a.plz && `plz=${quote(a.plz)}`].filter(Boolean).join(" AND ");
+  const rows = async (name, plz) => {
+    const filter = [`str_name ILIKE ${quote(name)}`, `hnr=${a.number}`, a.suffix && `hnr_zusatz ILIKE ${quote(a.suffix)}`, plz && `plz=${quote(plz)}`].filter(Boolean).join(" AND ");
     // Every row, not the first few: a street name can be in many districts, each with 5, 5A, 5B and so on.
     const [metres, degrees] = await Promise.all([ask(url("adressen_berlin:adressen_berlin", filter, 500)), ask(url("adressen_berlin:adressen_berlin", filter, 500, "&srsName=EPSG:4326"))]);
     const degree = new Map(degrees.features.map((f) => [f.properties.adressid, f.geometry.coordinates]));
     return metres.features.map((f) => ({ ...f, lonLat: degree.get(f.properties.adressid) }));
   };
-  let features = await rows(a.street);
-  if (!features.length && PLAIN_NAME.test(a.street) && loosely(a.street) !== a.street) features = (await rows(loosely(a.street))).filter((f) => fold(f.properties.str_name) === fold(a.street));
-  const found = features.map((f) => ({ ...describe(f), lonLat: f.lonLat }));
+  const spelled = async (plz) => {
+    const exact = await rows(a.street, plz);
+    if (exact.length || !PLAIN_NAME.test(a.street) || loosely(a.street) === a.street) return exact;
+    return (await rows(loosely(a.street), plz)).filter((f) => fold(f.properties.str_name) === fold(a.street));
+  };
+  let features = await spelled(a.plz);
+  // Nothing under the typed postcode: the address may stand under another one. Each match then says which was typed.
+  const moved = !features.length && a.plz;
+  if (moved) features = await spelled(null);
+  const found = features.map((f) => ({ ...describe(f), lonLat: f.lonLat, ...(moved && { asked: moved }) }));
   // Without a letter, the plain number wins. When there are only lettered houses, they are the choice.
   const plain = found.filter((x) => !/\d[A-Z],/.test(x.label));
   return a.suffix || !plain.length ? found : plain;
@@ -258,15 +268,25 @@ export async function buildingPassport(at, get) {
   return { heat, built, protectedArea, parking, summer };
 }
 
+const tenth = (n) => Math.round(n * 10) / 10;
+/** Metres east and north of the address, which is where the picture's middle is. */
+const offset = ([ax, ay], [x, y]) => [tenth(x - ax), tenth(y - ay)];
+
+/** The point of the line from a to b that is closest to p. */
 const segment = ([px, py], [ax, ay], [bx, by]) => {
   const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
   const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+  return [ax + t * dx, ay + t * dy];
 };
 const rings = (g) => (g.type === "MultiPolygon" ? g.coordinates : [g.coordinates]).map((poly) => poly[0]);
-const distance = (point, geometry) => Math.min(...rings(geometry).flatMap((r) => r.slice(1).map((b, i) => segment(point, r[i], b))));
+/** [metres, point]: the outline's closest point to this one. */
+const closest = (point, geometry) => rings(geometry).flatMap((r) => r.slice(1).map((b, i) => segment(point, r[i], b)))
+  .reduce((best, q) => { const d = Math.hypot(point[0] - q[0], point[1] - q[1]); return d < best[0] ? [d, q] : best; }, [Infinity, point]);
+const distance = (point, geometry) => closest(point, geometry)[0];
 const contains = ([x, y], geometry) => rings(geometry).some((r) => r.reduce((odd, [ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd; }, false));
 const far = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
+/** The distance of a place given by its offset, as the map says it (world/shows.js): the panel and the map show one number. */
+const away = ([east, north]) => Math.round(Math.hypot(east, north));
 
 // The city calculates noise at the walls of homes. A house registered as something else (Oranienstraße 25 stands
 // as "Fabrik") can have none, so the nearest house with figures stands in, this far from the address at most.
@@ -277,25 +297,27 @@ const NEXT_DOOR = 25;
  * building at the address has no figure, so these are the walls of a house this many metres from the address.
  */
 export function nightNoise(at, get) {
-  return figure(layer("ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic"), "2022", () => wallNoise(at, limited(get)),
+  return figure(layer("ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic"), "2022", (note) => wallNoise(at, limited(get), note),
     `the city calculated no night noise on the walls of this house or of one within ${NEXT_DOOR} m`);
 }
 
-async function wallNoise(at, get) {
+async function wallNoise(at, get, note) {
   const buildings = (await get(url("alkis_gebaeude:gebaeude", near(at, 30), 40))).features;
   if (!buildings.length) return null;
   const homes = buildings.filter((b) => !NOT_A_HOME.test(b.properties.bezgfk || ""));
   if (!homes.length) return null;
   const byDistance = homes.map((b) => ({ b, d: contains(at, b.geometry) ? 0 : distance(at, b.geometry) })).sort((x, y) => x.d - y.d);
   const points = (await get(url("ua_stratlaerm_2022:aa_fp_gesamt2022", near(at, 90), 2000))).features.map((f) => f.properties);
-  const on = ({ geometry }) => points.filter((p) => p.ges_n != null && distance([p.x, p.y], geometry) <= 1.6).map((p) => p.ges_n);
-  let mine = on(byDistance[0].b), next = 0;
-  if (!mine.length) {
+  const on = ({ geometry }) => points.filter((p) => p.ges_n != null && distance([p.x, p.y], geometry) <= 1.6);
+  let walls = on(byDistance[0].b), next = 0;
+  if (!walls.length) {
     // Only a whole building stands in: the register gives a part of one no use (bezgfk).
     const other = byDistance.find(({ b, d }) => d <= NEXT_DOOR && b.properties.bezgfk && on(b).length);
     if (!other) return null;
-    [mine, next] = [on(other.b), Math.round(other.d)];
+    [walls, next] = [on(other.b), Math.round(other.d)];
   }
+  note.places = walls.map((p) => [...offset(at, [p.x, p.y]), p.ges_n]);
+  const mine = walls.map((p) => p.ges_n);
   return { quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine)), points: mine.length, ...(next && { next }) };
 }
 
@@ -307,13 +329,19 @@ const GREEN = "gruenanlagen:gruenanlagen";
 /** The nearest public green spaces, to their nearest edge in a straight line. The layer has no date of its own. */
 export function parks(at, get) {
   const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
-  return figure(`${layer(GREEN)}, date it was read`, read, async () => {
+  return figure(`${layer(GREEN)}, date it was read`, read, async (note) => {
     const { features } = await limited(get)(url(GREEN, near(at, PARK_REACH), 1000));
     const found = features.filter((f) => f.properties.katasterfl >= PARK_M2)
-      .map(({ properties: p, geometry }) => ({ name: (p.namenr ?? "").replace(/,\s*Grünanl\.?$/, "").trim() || "Green space", metres: contains(at, geometry) ? 0 : Math.round(distance(at, geometry)) }))
+      .map(({ properties: p, geometry }) => {
+        const edge = contains(at, geometry) ? at : closest(at, geometry)[1];
+        return { name: (p.namenr ?? "").replace(/,\s*Grünanl\.?$/, "").trim() || "Green space", metres: away(offset(at, edge)), edge };
+      })
       .sort((a, b) => a.metres - b.metres)
-      .filter((park, i, all) => all.findIndex((other) => other.name === park.name) === i);
-    return found.length ? found.slice(0, 3) : null;
+      .filter((park, i, all) => all.findIndex((other) => other.name === park.name) === i)
+      .slice(0, 3);
+    if (!found.length) return null;
+    note.places = found.map(({ name, edge }) => [name, ...offset(at, edge)]);
+    return found.map(({ name, metres }) => ({ name, metres }));
   }, `no green space of 3,000 m² or more within 1 km in the city's list`);
 }
 
@@ -323,50 +351,140 @@ const SHOPS = "© OpenStreetMap contributors (ODbL), supermarkets and grocery sh
 export async function shops(at, load) {
   try {
     const baked = await limited(load)();
-    const value = baked.shops.map(([name, kind, east, north]) => ({ name: name || (kind === "grocery" ? "Grocery shop" : "Supermarket"), metres: far(at, [east, north]) }))
-      .sort((a, b) => a.metres - b.metres).slice(0, 4);
-    if (!value.length) throw new Error("empty");
-    return { value, source: SHOPS, date: baked.date };
+    const found = baked.shops.map(([name, kind, east, north]) => ({ name: name || (kind === "grocery" ? "Grocery shop" : "Supermarket"), where: offset(at, [east, north]) }))
+      .map((shop) => ({ ...shop, metres: away(shop.where) }))
+      .sort((a, b) => a.metres - b.metres)
+      .slice(0, 4); // the panel lists them and the picture draws them (world/shows.js): the same four
+    if (!found.length) throw new Error("empty");
+    return { value: found.map(({ name, metres }) => ({ name, metres })), source: SHOPS, date: baked.date, places: found.map(({ name, where }) => [name, ...where]) };
   } catch {
     return { value: null, source: SHOPS, reason: "the list of shops could not be read" };
   }
 }
 
 export function kitas(at, get) {
-  return figure(layer("kita:kita"), null, async () => (await limited(get)(url("kita:kita", near(at, 500), 200))).features.length);
+  return figure(layer("kita:kita"), null, async (note) => {
+    const { features } = await limited(get)(url("kita:kita", near(at, 500), 200));
+    note.places = features.filter((f) => f.geometry?.coordinates).map(({ properties: p, geometry }) =>
+      [p?.e_name || "Kita", ...offset(at, geometry.coordinates), Number(p?.e_platz) > 0 ? Number(p.e_platz) : "unknown number of"]);
+    return features.length;
+  });
 }
 
 /** The public primary school whose catchment holds the address. The value is null when the register does not give one clear answer. */
 export function primarySchool(at, get) {
-  return figure(layer("schulen:schulen_esb and schulen:schulen, school year 2026/27"), "2026/27", () => catchment(at, limited(get)));
+  return figure(layer("schulen:schulen_esb and schulen:schulen, school year 2026/27"), "2026/27", (note) => catchment(at, limited(get), note));
 }
 
-async function catchment(at, get) {
+async function catchment(at, get, note) {
   const zone = (await get(url("schulen:schulen_esb", inside(at), 1))).features[0]?.properties.esb;
   if (!zone) return null;
   const school = (await get(url("schulen:schulen", `bsn=${quote(`${zone.slice(0, 2)}G${zone.slice(2)}`)}`, 1))).features[0];
   if (!school) return null;
-  const metres = far(at, school.geometry.coordinates);
+  const where = offset(at, school.geometry.coordinates), metres = away(where);
   // A catchment code that points to a school across town is a shared catchment, so do not name a school.
-  return metres > 2500 ? null : { name: school.properties.schulname, metres };
+  if (metres > 2500) return null;
+  note.places = [school.properties.schulname, ...where];
+  return { name: school.properties.schulname, metres };
 }
 
 export function rentArea(at, get) {
   return figure(layer("wohnlagenadr2026:wohnlagenadr2026"), "2026", async () => (await limited(get)(url("wohnlagenadr2026:wohnlagenadr2026", near(at, 12), 1))).features[0]?.properties.wol ?? null);
 }
 
-/** Minutes door to door by public transport, from the community API that reads the VBB timetable. */
-export function commute(lonLat, toStop, when, get) {
-  // The date is the day the timetable was read, in Berlin, not the day of the trip.
-  const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
-  return figure("VBB timetable, read through https://v6.bvg.transport.rest, date it was read", read, () => fastest(lonLat, toStop, when, limited(get)));
+const TRANSIT = "https://v6.bvg.transport.rest";
+export const TIMETABLE = `VBB timetable, read through ${TRANSIT}, date it was read`;
+
+/**
+ * Minutes door to door by public transport, from the community API that reads the VBB timetable. places.stops is the
+ * figure of the stops near the address (stopsNear): both come from one service and stand in one panel. Without it the
+ * stops could not be read.
+ */
+export async function commute(lonLat, toStop, when, get) {
+  const [stops, trip] = await Promise.all([stopsNear(lonLat, get), minutesTo(lonLat, toStop, when, get)]);
+  const read = stops.value || stops.reason === NO_STOP;
+  return read ? { ...trip, places: { ...trip.places, stops } } : trip;
 }
 
-async function fastest(lonLat, toStop, when, get) {
-  const q = new URLSearchParams({ "from.latitude": lonLat[1], "from.longitude": lonLat[0], "from.address": "Home", to: toStop, departure: when, results: "3", remarks: "false" });
-  const { journeys } = await get(`https://v6.bvg.transport.rest/journeys?${q}`);
-  const trips = journeys.map(({ legs }) => ({ minutes: Math.round((Date.parse(legs.at(-1).plannedArrival) - Date.parse(legs[0].plannedDeparture)) / 60000), lines: legs.filter((l) => l.line).map((l) => l.line.name) }));
-  return trips.sort((a, b) => a.minutes - b.minutes)[0] ?? null;
+function minutesTo(lonLat, toStop, when, get) {
+  // The date is the day the timetable was read, in Berlin, not the day of the trip.
+  const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  return figure(TIMETABLE, read, (note) => fastest(lonLat, toStop, when, limited(get), note));
+}
+
+// The colour of a line in the picture, where the answer gives none.
+const LINE_COLOURS = { suburban: "#008d4f", subway: "#0a4c9e", tram: "#be1414", bus: "#95276e" };
+// The service's colour goes into the page, so only a plain hex colour is taken from it.
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const colourOf = ({ color, product }) => (typeof color?.bg === "string" && HEX.test(color.bg) ? color.bg
+  : Object.hasOwn(LINE_COLOURS, product) ? LINE_COLOURS[product] : "#0a5fd0");
+export const stopName = (name) => name.replace(/\s*\((?:Berlin|Bln)\)/g, "").replace(/^(?:S\+U|S|U) /, "").replace(/ Bhf\b/, "");
+
+/**
+ * The rides of a trip with their stops: { legs: [[line, colour, [[stop, minute, east, north]]]] }, the minute counted
+ * from the departure from home. Walks are left out. A stop on the way without a place or a time is left out. Nothing
+ * without a ride, or when a ride's first or last stop is not given: the picture would end at the wrong stop.
+ */
+function ridden(lonLat, legs) {
+  const home = toMetres(lonLat[1], lonLat[0]), start = Date.parse(legs[0].plannedDeparture);
+  const rides = legs.filter((leg) => leg.line && !leg.walking).map(({ line, stopovers = [] }) => [line.name, colourOf(line),
+    stopovers.map(({ stop, plannedArrival, plannedDeparture }, i) => {
+      // Where the ride begins the stop is left, everywhere else it is reached.
+      const time = Date.parse((i ? plannedArrival ?? plannedDeparture : plannedDeparture ?? plannedArrival) ?? "");
+      const { latitude, longitude } = stop?.location ?? {};
+      return time && latitude && longitude ? [stopName(stop.name), Math.round((time - start) / 60000), ...offset(home, toMetres(latitude, longitude))] : null;
+    })]);
+  const whole = rides.every(([, , stops]) => stops.length > 1 && stops[0] && stops.at(-1));
+  return rides.length && whole ? { legs: rides.map(([name, colour, stops]) => [name, colour, stops.filter(Boolean)]) } : undefined;
+}
+
+async function fastest(lonLat, toStop, when, get, note) {
+  const q = new URLSearchParams({ "from.latitude": lonLat[1], "from.longitude": lonLat[0], "from.address": "Home", to: toStop, departure: when, results: "3", remarks: "false", stopovers: "true" });
+  const { journeys } = await get(`${TRANSIT}/journeys?${q}`);
+  const trips = journeys.map(({ legs }) => ({ legs, minutes: Math.round((Date.parse(legs.at(-1).plannedArrival) - Date.parse(legs[0].plannedDeparture)) / 60000), lines: legs.filter((l) => l.line).map((l) => l.line.name) }));
+  const best = trips.sort((a, b) => a.minutes - b.minutes)[0];
+  if (!best) return null;
+  note.places = ridden(lonLat, best.legs);
+  return { minutes: best.minutes, lines: best.lines };
+}
+
+const STOP_REACH = 600;
+const NO_STOP = `no stop within ${STOP_REACH} m in the timetable`;
+// The order of the badges of a stop. What is in none of these groups stands last.
+const PRODUCTS = ["suburban", "subway", "tram", "bus"];
+const group = (product) => (PRODUCTS.indexOf(product) + 5) % 5; // -1 becomes 4
+// A bus that stands in for a train or a tram for some days carries the line's name and an id that ends like this.
+const STANDS_IN = /-ev\d*$/;
+
+/** The question for the stops around a place. `reach` in metres. */
+export const nearbyUrl = ([longitude, latitude], reach = STOP_REACH) =>
+  `${TRANSIT}/locations/nearby?${new URLSearchParams({ latitude, longitude, distance: reach, results: "20", stops: "true", poi: "false", linesOfStops: "true" })}`;
+
+/** The lines that stop here as [name, product], each name once, S-Bahn first. */
+function linesOf(lines = []) {
+  const all = lines.filter((l) => l.name && !STANDS_IN.test(l.id ?? "")).map((l) => [l.name, l.product])
+    .sort((a, b) => group(a[1]) - group(b[1]) || a[0].localeCompare(b[0], "de", { numeric: true }));
+  return all.filter(([name], i) => all.findIndex((l) => l[0] === name) === i);
+}
+
+/** From the service's answer the five nearest stops with a line: [{ name, metres, lines, where }]. home: in the city's metres. */
+export function stopsAround(answer, home) {
+  return answer.filter((s) => s.name && s.location?.latitude && s.location.longitude)
+    .map((s) => ({ name: stopName(s.name).replace(/\s*\[(.+)\]$/, ", $1").trim(), lines: linesOf(s.lines), where: offset(home, toMetres(s.location.latitude, s.location.longitude)) }))
+    .map((s) => ({ ...s, metres: away(s.where) }))
+    .filter((s) => s.lines.length && s.metres <= STOP_REACH)
+    .sort((a, b) => a.metres - b.metres).slice(0, 5);
+}
+
+/** The stops near an address, in a straight line, each with the lines that stop there. */
+export function stopsNear(lonLat, get) {
+  const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  return figure(TIMETABLE, read, async (note) => {
+    const found = stopsAround(await limited(get)(nearbyUrl(lonLat)), toMetres(lonLat[1], lonLat[0]));
+    if (!found.length) return null;
+    note.places = found.map(({ name, where }) => [name, ...where]);
+    return found.map(({ name, metres, lines }) => ({ name, metres, lines }));
+  }, NO_STOP);
 }
 
 const CRIME_URL = "https://www.berlin.de/polizei/_assets/dienststellen/lka/fallzahlen_hz-2016-2025.xlsx";

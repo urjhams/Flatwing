@@ -114,7 +114,7 @@ test("get_comparison says why a flat stands there: demands met and failed, open 
   assert.deepEqual(karlshorst.signs, ["floor", "money_before_viewing", "rent_low"]);
   assert.deepEqual(marzahn.signs, ["rent_low"]);
   assert.deepEqual(row(out, "kreuzberg").signs, []);
-  assert.deepEqual(marzahn.figures, { night_noise: "37 to 58 dB", sun: "1.3 to 7.5 h", commute: "28 min" });
+  assert.deepEqual(marzahn.figures, { night_noise: "37 to 58 dB", sun: "1.3 to 7.5 h", commute: "28 min to Alexanderplatz, the city centre" });
   assert.match(out.order, /best first/i);
 });
 

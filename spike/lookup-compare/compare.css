@@ -1,0 +1,26 @@
+:root{--bg:#fff;--ink:#14161b;--ink2:#545a66;--line:#d7dae0;--fill:#f2f3f6;--pick:#0a5fd0;--warn:#fff1cf;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#121419;--ink:#eef0f5;--ink2:#a8b0c0;--line:#333845;--fill:#1c1f27;--pick:#8fbcff;--warn:#3d3115}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
+main{max-width:1040px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;line-height:1.2;margin:0 0 10px}h2{font-size:19px;margin:0}
+.warn{background:var(--warn);border-radius:8px;padding:10px 12px;margin:0 0 16px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;font:inherit;font-size:18px;padding:12px;border:1px solid var(--ink2);border-radius:8px;background:var(--bg);color:inherit}
+button{font:inherit;color:inherit;background:var(--fill);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;cursor:pointer}
+:focus-visible{outline:3px solid var(--pick);outline-offset:2px}
+.tries,.numbers{display:flex;flex-wrap:wrap;gap:8px}
+.columns{display:grid;gap:28px;margin-top:8px}
+@media (min-width:760px){.columns{grid-template-columns:repeat(2,minmax(0,1fr))}}
+section{border-top:2px solid var(--ink);padding-top:10px}
+.what{color:var(--ink2);margin:4px 0 10px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 10px;padding:10px 12px;background:var(--fill);border-radius:8px;font-size:14px;font-variant-numeric:tabular-nums}
+dt{color:var(--ink2)}dd{margin:0}
+.found{font-weight:700;font-size:18px}
+ul{list-style:none;margin:0;padding:0}
+li{border-bottom:1px solid var(--line)}
+li>div,li>button{display:block;width:100%;padding:9px 6px;text-align:left}
+li>button{background:none;border:0;border-radius:6px}li>button:hover{background:var(--fill)}
+li>button[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--pick);background:var(--fill)}
+li b{display:block}li span{display:block;color:var(--ink2);font-size:14px}
+.left,.source{color:var(--ink2);font-size:14px}.left{padding:9px 6px}.source{margin-top:28px}

@@ -87,7 +87,8 @@ for (const [how, ask] of [["the arrow on the empty box", (page) => page.submit("
     assert.ok(page.shown().includes("Go and see it"), "premise: the card above the result is on the screen");
     const { from, options } = page.revealed.at(-1);
     assert.deepEqual(options, { block: "start" });
-    assert.doesNotMatch(from, /Go and see it/);
+    assert.match(from, /^<div class="pan" id="asked">/);
+    assert.ok(from.includes("Go and see it"), "D-013: the answers stand above that card");
     assert.match(words(from), /Flats WS-101, WS-102: Are pets allowed\?/);
     assert.match(from, /class="all3"/);
     assert.match(from, /data-action="all-send"/);

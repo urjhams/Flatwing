@@ -1,7 +1,8 @@
 // Between the page's state and the 3D world (contract "World" in docs/agent/CONTRACTS.md). The world is loaded
 // after the page stands, and the page works without it: no WebGL or a failed load leaves everything as it is.
+import { SAMPLE_STOPS } from "../../data/baked/sample_stops.js";
 import { PLACES } from "./sample_places.js";
-import { checkFlat, fieldsOf } from "./store.js";
+import { checkFlat, fieldsOf, listed } from "./store.js";
 
 // What a month is made of, for the samples: the rent, service charges by Berlin's average, the rest is heating.
 export function costOf({ rent, size, facts }) {
@@ -13,7 +14,13 @@ export function costOf({ rent, size, facts }) {
 }
 // An added flat's month is shown in parts only where the page's panel names them: not when the listing gives the warm rent.
 const partsOf = (flat) => (!flat.sample && flat.text && fieldsOf(flat).warm !== undefined ? [] : costOf(flat));
-const placesOf = (flat) => ({ ...PLACES[flat.id], cost: partsOf(flat) });
+// An added flat's places come with the city's figures (js/berlin.js), in the shape of a sample's (world/shows.js).
+const foundBy = ({ noise, shops, kitas, school, parks, commute } = {}) =>
+  ({ noise: noise?.places, shops: shops?.places, kitas: kitas?.places, school: school?.places, parks: parks?.places, trip: commute?.places, stops: commute?.places?.stops?.places });
+// numbered: the panels number their rows, and each pin carries its row's number (world/shows.js).
+const placesOf = (flat) => ({ ...(flat.sample ? { ...PLACES[flat.id], stops: SAMPLE_STOPS.stops[flat.id]?.places } : foundBy(flat.city)), cost: partsOf(flat), numbered: true });
+// What of them each tile draws: the picture is redrawn, and the camera moves, only when this changes.
+const DRAWN = { night: ["noise"], food: ["shops"], kids: ["kitas", "school"], green: ["parks"], work: ["trip", "stops"], safety: ["area"], money: ["cost"] };
 
 /** ms from the ask for a flight until the house of an added flat must be in the picture. Else the flat map shows until the landing. */
 export const PATIENCE = 6000;
@@ -27,7 +34,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
   let world = null, state = null, ready = false;
   let night = true, reported = null, sky = null, sheet = 0; // night: what the world shows now, or withoutWorld()
   let asleep = true; // without a world: no flat was opened since the start page
-  let at = null, layer = null, sign = null; // what the world was last told: the flat, its layer, the floor sign
+  let at = null, layer = null, sign = null; // what the world was last told: the flat, its layer with what it draws, the floor sign
   const told = new Map(); // and the floor plan of each flat
   let cityView = false; // All flats shows the city
   let shapes = null, register = null, off = false, trips = 0; // js/world/houses.js and near.js; no 3D in this browser; flights asked for
@@ -90,6 +97,9 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     else if (asleep && state.at !== null && state.at !== "list") night = asleep = false;
   }
 
+  /** The house the world is at, or starts at, belongs to a sample that left the list (D-014). */
+  const setAside = () => Boolean(state.flats.find((f) => f.id === (at ?? "kreuzberg"))?.aside);
+
   const paint = () => { if (sky && !canvas.hidden) meta.content = sky; };
 
   function apply() {
@@ -119,9 +129,16 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
     }
     // After the sign: the camera can only look at a sign that is there.
     const name = !flat ? null : state.panel === "offer" ? floor && "ghost" : state.panel;
-    if (name !== layer) {
-      world.showLayer(name, name ? placesOf(flat) : undefined);
-      layer = name;
+    const places = name ? placesOf(flat) : undefined;
+    const drawn = name && JSON.stringify([name, ...(DRAWN[name] ?? []).map((key) => places[key])]);
+    if (drawn !== layer) {
+      world.showLayer(name, places);
+      layer = drawn;
+    }
+    // All flats marks no house of a sample that left: it goes to a listed one, or the city is not shown.
+    if (state.at === "list" && setAside()) {
+      const other = listed(state).find((f) => houses.has(f.id) && !why(f)); // one that was flown to before
+      if (other) { fly(other); cityView = false; } else canvas.hidden = true;
     }
     // Last: taking a layer away moves the camera to the house.
     if (state.at === "list" && !cityView) { world.look("city"); cityView = true; }
@@ -138,7 +155,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, load
         const [{ mountWorld }, ...loaded] = await Promise.all([load(), import("../world/houses.js"), import("../world/near.js")]);
         [shapes, register] = loaded;
         world = mountWorld(canvas, {
-          onLabels,
+          onLabels: onLabels && ((names) => onLabels(state.at === "list" && setAside() ? [] : names)),
           flats: state.flats.filter((f) => f.sample).map((f) => ({ id: f.id, name: f.name, places: placesOf(f) })),
           onReady: () => { ready = true; apply(); onChange(); }, // until the first picture the page keeps its own
           onSky: (now) => {

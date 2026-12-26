@@ -21,7 +21,7 @@ const within = (promise) => {
 const table = async () => ({ ...TABLE });
 
 /* Kitas and school */
-const rows = (html) => [...html.matchAll(/<div><span>([^<]*)<small>([^<]*)<\/small><\/span><b>(\d+) m<\/b><\/div>/g)].map((m) => [words(m[1]), m[2], +m[3]]);
+const rows = (html) => [...html.matchAll(/<div><i class="no"[^>]*>\d<\/i><span>([^<]*)<small>([^<]*)<\/small><\/span><b>(\d+) m<\/b><\/div>/g)].map((m) => [words(m[1]), m[2], +m[3]]);
 
 // BH-005
 test("the Kitas panel of a sample lists the school, then the three nearest Kitas, nearest first", () => {
@@ -105,7 +105,7 @@ const count = (text, part) => text.split(part).length - 1;
 // BH-005
 test("the trip panel says the minutes and each line once, with one source line", () => {
   for (const [id, minutes, lines] of [["kreuzberg", 13, ["U8"]], ["karlshorst", 23, ["S3", "S9"]], ["marzahn", 28, ["S7"]]]) {
-    const html = panel(id, "work");
+    const [html] = panel(id, "work").split("<h4>Stops nearby</h4>"); // the stops around the house stand below the trip
     const text = words(html);
     assert.equal(count(text, `${minutes} min`), 1, text);
     for (const line of lines) assert.equal(count(text, line), 1, text);
@@ -126,7 +126,8 @@ test("the trip of an added address says the minutes once, and when the timetable
 
 /* The flat tabs */
 // No behavior in BEHAVIORS.md fits: where the tabs stay is a look of reference 09_ask.
-test("the row of flat tabs stays at the top of the sheet's page while a long panel scrolls", () => {
-  const rule = /\n\.page>\.tabs\{([^}]*)\}/.exec(css)?.[1] ?? "";
-  for (const part of [/position:sticky/, /top:0/, /z-index:\d/, /background:var\(--sheet\)/]) assert.match(rule, part);
+test("the row of flat tabs stays at the top of the sheet while a long panel scrolls", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<div id="strip"><\/div><div id="pages">/, "above what scrolls, not in it");
+  assert.match(css, /\n#strip\{[^}]*flex:none/);
 });

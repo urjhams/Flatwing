@@ -38,7 +38,8 @@ export function createCity(scene) {
   const FOOT = "float low = exp(-vUp / 5.); diffuseColor.rgb *= mix(1., 1. - .16 * low, uDay); diffuseColor.rgb += vec3(.62, .34, .12) * .34 * low * (1. - smoothstep(0., .55, uDay));";
   const wall = growing(new T.MeshStandardMaterial({ roughness: 0.96 }), "vUp = transformed.y * aH; transformed.y *= gk;", FOOT);
   const wallShadow = growing(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), "vUp = 0.; transformed.y *= gk;");
-  const paneOf = (more) => growing(new T.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), "vUp = 0.; transformed.y = (transformed.y + aY) * gk; transformed.xy *= step(.02, gk);",
+  // A house that sinks keeps .03 of its height (GROW): its windows go before that, or their rows are squashed into a hatched edge.
+  const paneOf = (more) => growing(new T.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), "vUp = 0.; transformed.y = (transformed.y + aY) * gk; transformed.xy *= step(.05, gk);",
     "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .815, .82), smoothstep(.35, .95, uDay));", more);
   const pane = paneOf();
   // The same for true shapes: those around the house, and those further out.
@@ -151,19 +152,20 @@ export function createCity(scene) {
   function* further(h) {
     const shapes = [];
     for (const make of h.house.far) yield () => { shapes.push(make()); };
-    const town = yield* townOf(h, neighbours(h.house, shapes, h.house.around.length), THERE, { before: h.town });
+    const town = yield* townOf(h, neighbours(h.house, shapes, h.house.around.length, h.eye), THERE, { before: h.town });
     if (!town) return;
     yield () => { h.far = { ...town, g: new T.Group(), wave: 0 }; h.far.g.visible = false; h.far.g.add(town.walls, town.windows); h.g.add(h.far.g); };
   }
 
-  /** Builds the neighbourhood in small steps for runSteps(): one house at a time. */
-  function* steps(h) {
+  /** Builds the neighbourhood in small steps for runSteps(): one house at a time. eye: where the camera rests before the house. */
+  function* steps(h, eye = null) {
+    h.eye = eye;
     const { house, g } = h, { rest = [] } = house;
     while (rest.length) yield () => { house.around.push(rest.shift()()); }; // an added address: its neighbours are only footprints so far
     if (house.hm) yield* boxesOf(h);
     else {
       h.over = roofsOver(); h.over.add({ outline: house.outline, holes: house.holes, h: house.top });
-      const town = yield* townOf(h, neighbours(house), HERE, { corners: house.outline.length });
+      const town = yield* townOf(h, neighbours(house, null, 0, eye), HERE, { corners: house.outline.length });
       h.around = town.walls; h.windows = town.windows; h.town = town;
       g.add(h.around, h.windows);
     }

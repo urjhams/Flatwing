@@ -142,12 +142,15 @@ function beside(lines, label, value, known) {
 }
 const firstOf = (labels, find) => { for (const l of labels) { const v = find(l); if (v !== undefined) return number(v); } return undefined; };
 
+// A line about rooms is no address, but Zimmerstraße, Zimmermannstraße and Zimmererweg are streets.
+const ROOMS = /zimmer(?!(?:mann|er)?[- ]?(?:str\.|straße|strasse|weg))|zi\./i;
+
 /** The address of the flat, not of the company that lets it. A page without the flat's address gives null. */
 function flatAddress(lines) {
   const found = [];
   lines.forEach((line, i) => {
     const l = line.replace(/^[^:]{0,20}:\s*/, "").trim(), next = lines[i + 1] || "";
-    if (!/^\S.{2,60}$/.test(l) || /€|m²|qm|zimmer|zi\./i.test(l) || ABOUT_FLOOR.test(l)) return;
+    if (!/^\S.{2,60}$/.test(l) || /€|m²|qm/i.test(l) || ROOMS.test(l) || ABOUT_FLOOR.test(l)) return;
     const split = /^1[0-4]\d{3}\s/.test(next) && !/\b1[0-4]\d{3}\b/.test(l);
     const address = parseAddress(split ? `${l.replace(/,\s*$/, "")}, ${next}` : l);
     if (!address || address.number > 999) return; // a year, not a house number
@@ -223,23 +226,72 @@ export function listedStreet(text) {
 const ENDING = "(?:str\\.|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|gasse)";
 const HOUSE_NUMBER = "\\d{1,4}(?:\\s?[a-z](?![\\p{L}]))?";
 const SECOND = `(?:\\s?[-–/]\\s?${HOUSE_NUMBER})?`;
-const NUMBER_FIRST = new RegExp(`^(${HOUSE_NUMBER})${SECOND},?\\s+([^,\\d]*?${ENDING})(?=\\s*(?:,|$))`, "iu");
-const RANGE_AFTER = new RegExp(`(${ENDING}\\s*${HOUSE_NUMBER})\\s?[-–/]\\s?${HOUSE_NUMBER}(?![\\p{L}\\d])`, "iu");
+const NUMBER_FIRST = new RegExp(`^(${HOUSE_NUMBER})(${SECOND}),?\\s+([^,\\d]*?${ENDING})(?=\\s*(?:,|$))`, "iu");
+const RANGE_AFTER = new RegExp(`((?:${ENDING}|linden|zeile|steig|pfad|markt|park|hof)\\s*)(${HOUSE_NUMBER})(\\s?[-–/]\\s?${HOUSE_NUMBER})(?![\\p{L}\\d])`, "iu");
+// The same after any other name: "Alt-Moabit 5-7", "Am Friedrichshain 5-7". Whether the name can be a street's is decided
+// where every typed name is (ui/store.js). Here only numbers that can be neighbours count: no phone number and no sum.
+const RANGE_LAST = new RegExp(`^(\\p{L}[^\\n,;:€]*?\\s)(${HOUSE_NUMBER})(\\s?[-–/]\\s?(${HOUSE_NUMBER}))(?![\\p{L}\\d])`, "iu");
+const neighbours = (first, last) => !first.startsWith("0") && parseInt(last) >= parseInt(first) && parseInt(last) - parseInt(first) <= 100;
+// "Oranienstraße Nr. 25" and "Karl-Marx-Allee90".
+const NUMBER_WORD = new RegExp(`(${ENDING}),?\\s*(?:Nr\\.?|Hausnummer)\\s*(?=\\d)`, "iu");
+const GLUED = new RegExp(`(${ENDING})(?=\\d)`, "iu");
 const DISTRICT_AFTER = new RegExp(`(\\d\\s?[a-z]?)(?:\\s*,\\s*|\\s+)(?:${DISTRICTS.join("|")})(?=\\s*(?:,|$)|\\s+1\\d{4}\\b)`, "iu");
 const FLOOR_AFTER = /(?<=\d\s?[a-z]?)(?:\s*,\s*|\s+)(?:(\d{1,2})\s?\.?\s?(?:OG|Obergeschoss|Stock|Etage)|(\d{1,2})(?:st|nd|rd|th)[- ]floor|(EG|Erdgeschoss|ground[- ]floor))(?![\p{L}\d])\.?/iu;
 
+const folded = (s) => s.toLowerCase().replaceAll("ä", "ae").replaceAll("ö", "oe").replaceAll("ü", "ue");
+const NAMED = new RegExp(`(?<![a-z-])(?:${DISTRICTS.map(folded).sort((a, b) => b.length - a.length).join("|")})(?![a-z-])`, "g");
+// "2. OG Mitte" and "Mitte links" say where the flat is in the house.
+const MIDDLE = /\b(?:og|eg|stock|etage|floor|hinterhaus|vorderhaus|vh|hh)\.?\s+mitte\b|\bmitte\s+(?:links|rechts)\b/g;
+const AFTER_HOUSE = /\d{1,4}(?:\s?[a-z](?!\p{L}))?(?![\d.])(.*)$/iu;
+
+/** The one district typed after the house number, else undefined: the register's answer is compared with it. */
+function districtSaid(line) {
+  const tail = folded(AFTER_HOUSE.exec(line)?.[1] ?? "").replaceAll("berlin-", " ").replace(MIDDLE, " ");
+  const named = new Set(tail.match(NAMED));
+  return named.size === 1 ? DISTRICTS.find((name) => named.has(folded(name))) : undefined;
+}
+
+// Words after a house number that name a part of the house. The register knows houses only, so they are left out.
+const PART = /(?<![\p{L}\d])(?:Hinterhaus|Vorderhaus|Seitenflügel|Gartenhaus|Quergebäude|Hinterhof|Mitte (?:links|rechts)|links|rechts|VH|HH|SF|GH)(?![\p{L}\d])\.?/giu;
+const FLOOR_SAID = /(?<![\p{L}\d])(?:(\d{1,2})\s?\.?\s?(?:OG|Obergeschoss|Stock|Etage)|(\d{1,2})(?:st|nd|rd|th)[- ]floor|(EG|Erdgeschoss|ground[- ]floor))(?![\p{L}\d])\.?/iu;
+const DISTRICT_SAID = new RegExp(`(?<![\\p{L}-])(?:Berlin-)?(?:${DISTRICTS.join("|")})(?![\\p{L}-])`, "giu");
+const floorOf = ([, german, english, ground]) => (ground ? 0 : +(german ?? english));
+
+/**
+ * Street and number, then only words that say nothing the register knows: a house part, a floor, a district, the city
+ * and its postcode. Gives the line without the first three, else the line as it is. Any other word: nothing is guessed.
+ */
+function withoutExtras(line) {
+  for (const m of line.matchAll(/\d{1,4}(?:\s?[a-z](?!\p{L}))?(?=$|[\s,;(])/giu)) {
+    const end = m.index + m[0].length;
+    let rest = line.slice(end), floor;
+    const said = FLOOR_SAID.exec(rest);
+    if (said) { floor = floorOf(said); rest = rest.replace(FLOOR_SAID, " "); }
+    const parts = rest.match(PART) ?? [];
+    rest = rest.replace(PART, " ").replace(DISTRICT_SAID, " ");
+    if (/[^\s,;()/.-]/.test(rest.replace(/\b(?:Berlin|Deutschland|Germany|1[0-4]\d{3})\b/gi, ""))) continue;
+    const kept = rest.replace(/[()]/g, " ").replace(/\s+/g, " ").replace(/(?: ?[,;/])+(?= ?[,;/])/g, "").replace(/ (?=[,;])/g, "").replace(/[\s,;/.-]+$/, "");
+    return { line: line.slice(0, end) + kept, floor, parts };
+  }
+  return { line, parts: [] };
+}
+
 /**
  * One typed line in the order "street number": the number before the street is moved behind it, of a range the first
- * number counts, and a district or a floor after the number is left out. The floor is given back beside the line.
+ * number counts, and a district, a floor or a house part after the number is left out. What was left out is given back
+ * beside the line.
  */
 export function typedForm(line) {
-  let floor;
-  const out = line
-    .replace(FLOOR_AFTER, (_, german, english, ground) => ((floor = ground ? 0 : +(german ?? english)), ""))
-    .replace(NUMBER_FIRST, "$2 $1")
-    .replace(RANGE_AFTER, "$1")
-    .replace(DISTRICT_AFTER, "$1");
-  return { line: out, floor };
+  let floor, range;
+  const spaced = line.replace(NUMBER_WORD, "$1 ").replace(GLUED, "$1 ");
+  const ordered = spaced
+    .replace(FLOOR_AFTER, (...found) => ((floor = floorOf(found)), ""))
+    .replace(NUMBER_FIRST, (_, first, second, street) => (second && (range = { typed: first + second, first }), `${street} ${first}`))
+    .replace(RANGE_AFTER, (_, street, first, second) => ((range = { typed: first + second, first }), street + first))
+    .replace(RANGE_LAST, (all, street, first, second, last) => (range || !neighbours(first, last) ? all : ((range = { typed: first + second, first }), street + first)));
+  const district = districtSaid(spaced.replace(NUMBER_FIRST, "$3 $1")); // with the floor's words still there
+  const bare = withoutExtras(ordered.replace(DISTRICT_AFTER, "$1"));
+  return { line: bare.line, floor: floor ?? bare.floor, ...(district && { district }), ...(range && { range }), ...(bare.parts.length && { left: bare.parts.join(" ") }) };
 }
 
 /** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */

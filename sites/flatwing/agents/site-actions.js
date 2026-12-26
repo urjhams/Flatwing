@@ -7,7 +7,7 @@ import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
-import { addText, checkFlat, goesLast, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { addressOnly, addText, checkFlat, goesLast, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { ADDRESS_FACTS } from "./address_facts.js";
 import { page } from "./page_link.js";
 
@@ -18,7 +18,11 @@ const FACTS = ["genuine", "side", "pets", "heating", "floor", "viewings"];
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const NO_FLAT = "There is no such flat on the page. Read the flats with get_comparison.";
 const NO_FACT = `This page can ask about: ${FACTS.join(", ")}.`;
-const flatOf = (id) => page.get().flats.find((f) => f.id === id);
+// An agent that names a flat reaches it, also a sample that left the list: with its number, as when it is opened.
+const flatOf = (id) => {
+  const flat = page.get().flats.find((f) => f.id === id);
+  return flat?.aside ? { ...flat, ref: flat.aside.ref } : flat;
+};
 const messageFor = (flat, question) => write_message({ ref: messageNumber(flat) }, question);
 
 // The version changes whenever the page's state does.
@@ -26,7 +30,7 @@ let seen = null, version = 0;
 
 // The city figures of get_comparison: [name, fact of the page, unit]. One is given when a demand that uses it matters.
 const CITY = [
-  ["commute", "commute_min", " min"], ["street_robbery", "street_robbery", " per 100,000 residents"],
+  ["commute", "commute_min", " min to Alexanderplatz, the city centre"], ["street_robbery", "street_robbery", " per 100,000 residents"],
   ["break_ins", "break_ins", " per 100,000 residents"], ["bike_theft", "bike_theft", " per 100,000 residents"],
   ["kitas_500m", "kitas_500m", ""], ["school_m", "school_m", " m"], ["supermarket_m", "supermarket_m", " m"],
 ];
@@ -136,16 +140,20 @@ function setDemand({ demand, weight }) {
 async function ask(flats, fact, show) {
   await show?.();
   const { answers, messages } = await askAll(flats, fact);
+  // D-015: a flat with only an address has no listing and no owner, so it gets no message.
+  const bare = messages.map(flatOf).filter(addressOnly);
+  const alone = bare.length && bare.length === flats.length;
+  const why = bare.map((flat) => ` ${flat.name} has only an address: there is no listing and no owner to ask yet.`).join("");
   return {
     ok: true,
-    sent: "Nothing was sent to anybody. Where a company can be asked, the page shows a consent card and only the visitor can send it.",
+    sent: `${alone ? "Nothing was sent." : "Nothing was sent to anybody. Where a company can be asked, the page shows a consent card and only the visitor can send it."}${why}`,
     answers,
-    messages: messages.map((id) => ({ flat: id, ...messageFor(flatOf(id), fact) })),
+    messages: messages.filter((id) => !addressOnly(flatOf(id))).map((id) => ({ flat: id, ...messageFor(flatOf(id), fact) })),
   };
 }
 
 const askOwner = ({ flat, fact }) => (!flatOf(flat) ? no(NO_FLAT) : !FACTS.includes(fact) ? no(NO_FACT) : ask([flatOf(flat)], fact, page.askOne && (() => page.askOne(flat, fact))));
-const askEvery = ({ fact }) => (FACTS.includes(fact) ? ask(page.get().flats, fact, page.askEvery && (() => page.askEvery(fact))) : no(NO_FACT));
+const askEvery = ({ fact }) => (FACTS.includes(fact) ? ask(listed(page.get()), fact, page.askEvery && (() => page.askEvery(fact))) : no(NO_FACT));
 
 function checkListingOf({ flat }) {
   const target = flatOf(flat);

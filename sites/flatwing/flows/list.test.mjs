@@ -105,7 +105,7 @@ test("an added flat without figures is in the ranking and nothing is made up", (
   const asked = addText(createState(), "Turmstr. 21, 10559 Berlin");
   const state = found(asked, asked.flats.at(-1).id, [{ id: "a1", label: "Turmstraße 21, 10559 Mitte" }]);
   const list = rows(listView(state));
-  assert.equal(list.length, 4);
+  assert.equal(list.length, 1); // D-014: the samples left the list
   const added = list.find((b) => b.text.includes("Turmstr. 21"));
   assert.ok(added);
   assert.doesNotMatch(added.text, /€|undefined|NaN/);
@@ -200,6 +200,6 @@ test("in the running page: the tab leads to all flats, and a new ranking is show
   assert.match(page.isle.textContent, /Marzahn/);
 
   await page.press(/data-id="karlshorst"/);
-  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i>Karlshorst<\/button>/);
+  assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Karlshorst<\/span><\/button>/);
   assert.equal(attr(tab(), "aria-current"), "false", "the flat page has the tab too");
 });

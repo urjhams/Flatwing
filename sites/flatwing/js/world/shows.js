@@ -6,6 +6,8 @@
 //   kitas:        [[name, east, north, places], ...]      school: [name, east, north]
 //   trip:         { legs: [[line, colour, [[stop, minute, east, north], ...]], ...] }     the last stop is the goal
 //   area:         [name, "east,north;east,north;..."] or a list of [east, north]
+//   stops:        [[name, east, north], ...]               the stops the panel of the trip lists
+//   numbered      true: a pin the panel lists carries the number of its row on its head
 //   noise:        [[east, north, dB], ...]                 the samples have their own
 //   cost:         [{ title, value, share, colour }, ...]   value in € a month, the shares add up to 1
 // }
@@ -26,19 +28,57 @@ export function solar(hour) {
 export const SUN_RUN = { from: 7, to: 15.5, after: 900, ms: 5200 };
 const SUN_PATH = Array.from({ length: 25 }, (_, i) => solar(6.35 + i * 0.4875));
 
-/** Pins for a list of places, the nearest ones large and with a name. The further they are, the larger all of them. */
-function pins(list, colour, named, small) {
-  const reach = clamp(far(list[Math.min(named, list.length) - 1]) + 25, 150, 400), grow = reach / 175;
+/** How far the picture reaches when a numbered pin this far away must be in it, with room for its head. */
+const inView = (metres) => Math.min(metres * 1.15 + 25, 1000);
+
+/** Pins for a list of places, the nearest ones large and with a name. The further they are, the larger all of them. all: the picture reaches to the last named one. */
+function pins(list, colour, named, small, all = false) {
+  const last = far(list[Math.min(named, list.length) - 1]);
+  const reach = all && last > 375 ? inView(last) : clamp(last + 25, 150, 400), grow = reach / 175;
   return {
     reach, pins: list.map(([, x, y], i) => [x, y, colour, (i < named ? 1.25 : 0.7) * grow, (i < named ? 34 : 22) * grow]),
     marks: list.slice(0, named).map((p) => ({ x: p[1], y: p[2], z: (34 + 5 * 1.25) * grow, title: p[0], small: small(p) })),
   };
 }
-const nearby = (list, colour, named) => {
+const nearby = (list, colour, named, numbered) => {
   if (!list?.length) return null;
-  const sorted = nearest(list), { reach, pins: all, marks } = pins(sorted, colour, named, (p) => `${far(p)} m`);
+  const sorted = nearest(list), { reach, pins: all, marks } = pins(sorted, colour, named, (p) => `${far(p)} m`, numbered);
   return { what: { pins: all, paths: [[sorted[0][1], sorted[0][2], colour]] }, marks, more: { reach } };
 };
+
+/**
+ * The pins of the rows of a panel, in its order, get their row's number as a sixth value. Numbered heads that would cover
+ * each other stand one above the other. marks: their names, which rise with them (a row without a name gives undefined).
+ */
+function numberRows(rows, marks, reach) {
+  rows.forEach((pin, i) => {
+    const [x, y] = pin, under = rows.slice(0, i).filter((other) => Math.hypot(other[0] - x, other[1] - y) < reach * 0.14);
+    if (under.length) {
+      const tall = Math.max(...under.map((other) => other[4])) + reach * 0.2;
+      if (marks[i]) marks[i].z += tall - pin[4];
+      pin[4] = tall;
+    }
+    pin[5] = i + 1;
+  });
+}
+
+/**
+ * What the camera of the trip has to be told (shot() in camera.js) so that all these places are in the picture too. It
+ * looks at three quarters of the way to its `stop`, about as far around as the stop is away, with the goal ahead. So
+ * the nearest such point is looked for, in every direction, from which the house and each place can be seen.
+ */
+function lookAt(places, [east, north]) {
+  const long = Math.hypot(east, north) || 1, ahead = [east / long, north / long];
+  for (let size = 120; size < 3000; size += 20) for (let i = 0; i < 24; i++) {
+    const turn = (i * Math.PI) / 12, stop = [Math.cos(turn) * size, Math.sin(turn) * size];
+    const seen = [[0, 0], ...places].every(([x, y]) => {
+      const dx = x - stop[0] * 0.75, dy = y - stop[1] * 0.75, along = dx * ahead[0] + dy * ahead[1], aside = Math.abs(dx * ahead[1] - dy * ahead[0]);
+      return aside <= size * 0.85 && along <= size * 1.3 && along >= -size * 1.6;
+    });
+    if (seen) return stop;
+  }
+  return places[0];
+}
 
 const SHOW = {
   night(places, house) {
@@ -46,33 +86,57 @@ const SHOW = {
     return noise?.length ? { what: { noise }, marks: [] } : null;
   },
   sun: () => ({ what: { sun: SUN_PATH }, marks: [] }),
-  food: ({ shops }) => nearby(shops, "#ff8a3d", 4),
-  green: ({ parks }) => nearby(parks, "#4fa83d", 3),
-  kids({ kitas = [], school }) {
-    if (!kitas.length && !school) return null;
-    const got = kitas.length ? pins(nearest(kitas), "#2fb8a0", 3, (p) => `${p[3]} places, ${far(p)} m`) : { reach: 150, pins: [], marks: [] };
-    if (!school) return { what: { pins: got.pins }, marks: got.marks, more: { reach: got.reach } };
-    const [name, x, y] = school, away = far(school), reach = away < 400 ? Math.max(got.reach, away + 20) : got.reach, grow = reach / 175;
-    return {
-      what: { pins: [...got.pins, [x, y, "#3d7bff", 1.5 * grow, 40 * grow]], paths: [[x, y, "#3d7bff"]] },
-      marks: [...got.marks, { x, y, z: 44, title: name, small: `your school, ${away} m` }], more: { reach },
-    };
+  // At a typed address (no baked hm) the pins are the four shops the panel lists, each with its name. The samples keep
+  // the prototype's small pins further out.
+  food({ shops, numbered }, house) {
+    const got = nearby(!shops || house.hm ? shops : nearest(shops).slice(0, 4), "#ff8a3d", 4, numbered);
+    if (got && numbered) numberRows(got.what.pins.slice(0, 4), got.marks, got.more.reach);
+    return got;
   },
-  work({ trip }) {
-    if (!trip?.legs?.length) return null;
+  green: ({ parks }) => nearby(parks, "#4fa83d", 3),
+  kids({ kitas = [], school, numbered }) {
+    if (!kitas.length && !school) return null;
+    const got = kitas.length ? pins(nearest(kitas), "#2fb8a0", 3, (p) => `${p[3]} places, ${far(p)} m`, numbered) : { reach: 150, pins: [], marks: [] };
+    if (!school) {
+      if (numbered) numberRows(got.pins.slice(0, 3), got.marks, got.reach);
+      return { what: { pins: got.pins }, marks: got.marks, more: { reach: got.reach } };
+    }
+    const [name, x, y] = school, away = far(school), listed = numbered && kitas.length > 0;
+    const reach = away < 400 ? Math.max(got.reach, away + 20) : listed ? Math.max(got.reach, inView(away)) : got.reach, grow = reach / 175;
+    const own = [x, y, "#3d7bff", 1.5 * grow, 40 * grow], ownMark = { x, y, z: 44, title: name, small: `your school, ${away} m` };
+    // The panel lists the school first, and has no rows without a Kita.
+    if (listed) {
+      ownMark.z = own[4] + 5 * own[3]; // at the top of its pin, as the names of the Kitas
+      numberRows([own, ...got.pins.slice(0, 3)], [ownMark, ...got.marks], reach);
+    }
+    return { what: { pins: [...got.pins, own], paths: [[x, y, "#3d7bff"]] }, marks: [...got.marks, ownMark], more: { reach } };
+  },
+  work({ trip, stops: around, numbered }) {
+    const near = around?.length ? pins(nearest(around), "#8db4ff", around.length, (p) => `${far(p)} m`) : null;
+    if (near && numbered) numberRows(near.pins, near.marks, near.reach);
+    if (!trip?.legs?.length) {
+      if (!near) return null;
+      const end = near.pins[0].slice(0, 2); // no goal: the camera looks towards the nearest stop
+      return { what: { pins: near.pins }, marks: near.marks, more: { stop: lookAt(near.pins, end), end } };
+    }
     const { legs } = trip, start = legs[0][2][0], goal = legs.at(-1)[2].at(-1), at = (stop) => stop.slice(2, 4);
     // a stop where the visitor changes the line is there once
     const stops = legs.flatMap(([, colour, list], i) => list.slice(i ? 1 : 0).map((stop) => ({ stop, colour })));
+    // The stop where the trip begins has one name, with the minutes on foot, above its pin when it is a listed one.
+    const own = near?.marks.find((m) => m.title === start[0] && Math.hypot(m.x - start[2], m.y - start[3]) < 150);
+    const others = near?.marks.filter((m) => m !== own) ?? [];
+    const order = (m) => (m.first ? 0 : m.title === own?.title ? 1 : others.includes(m) ? 2 : 3); // who gets the room first
     return {
       what: {
+        ...(near && { pins: near.pins }),
         paths: [[...at(start), "#ffb52e"]], lines: legs.map(([, colour, list]) => [list.map(at), colour, 11]),
         dots: stops.map(({ stop, colour }) => [...at(stop), colour, stop === start ? 17 : stop === goal ? 46 : 13]),
       },
       marks: stops.map(({ stop }) => ({
-        x: stop[2], y: stop[3], z: 8, title: stop[0], small: stop === start ? `${stop[1]} min on foot` : stop === goal ? `${stop[1]} min` : "",
-        first: stop === start || stop === goal, edge: stop === goal,
-      })).sort((a, b) => b.first - a.first),
-      more: { stop: at(start), end: at(goal) },
+        ...(own && stop === start ? { x: own.x, y: own.y, z: own.z } : { x: stop[2], y: stop[3], z: 8 }), title: stop[0], small: stop === start ? `${stop[1]} min on foot` : stop === goal ? `${stop[1]} min` : "",
+        first: (stop === start && !own) || stop === goal, edge: stop === goal, // a numbered pin can do without its name
+      })).concat(others).sort((a, b) => order(a) - order(b)),
+      more: { stop: near ? lookAt([at(start), ...near.pins], at(goal)) : at(start), end: at(goal) },
     };
   },
   safety(places) {

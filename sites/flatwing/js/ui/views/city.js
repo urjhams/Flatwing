@@ -3,6 +3,7 @@
 // stand next to the figure in the panel the tile opens.
 import { AREAS, BERLIN, BERLIN_MORE, SOURCES } from "../../flats.js";
 import { sunOf } from "../../sun.js";
+import { SAMPLE_STOPS } from "../../../data/baked/sample_stops.js";
 import { PLACES } from "../sample_places.js";
 import { fieldsOf } from "../store.js";
 import { costOf } from "../world_bridge.js";
@@ -37,7 +38,9 @@ function sample(flat) {
   const by = (value) => Object.fromEntries(KINDS.map(([, group, key]) => [group, value(key)]));
   const year = (value, rank) => figure("street_robbery", { years: { 2025: by(value) }, rank });
   const police = flat.info.police;
+  const stops = SAMPLE_STOPS.stops[flat.id]?.value;
   return {
+    stops: stops && { value: stops, source: SAMPLE_STOPS.source, date: SAMPLE_STOPS.date },
     noise: figure("night", night && { quiet: night[0], loud: night[1] }),
     sun: figure("sun", sun && { yard: sun[0], street: sun[1] }),
     commute: figure("commute_min", fact("commute_min") && { minutes: fact("commute_min"), lines: [line] }),
@@ -97,7 +100,7 @@ function meter(mine, all) {
   const k = mine / all;
   const top = Math.max(mine, all) * 1.04;
   const at = (n) => `${((n / top) * 100).toFixed(1)}%`;
-  return `<b>${k.toFixed(1)} times</b><div class="m ${k > 1.5 ? "high" : k > 1.12 ? "mid" : "low"}"><i style="width:${at(mine)}"></i><u style="left:${at(all)}"></u></div>`;
+  return `<b>${k.toFixed(1)} times</b><div class="m ${k > 1.5 ? "high" : k > 1.12 ? "mid" : "low"}"><i style="width:${esc(at(mine))}"></i><u style="left:${esc(at(all))}"></u></div>`;
 }
 const known = (mine, all) => mine != null && all > 0;
 
@@ -136,54 +139,77 @@ const roomCount = (plan) => plan.rooms.filter((r) => !/hall|flur|diele|bath|bad|
 /** The two walls of the house as cards, each with its sound button. The bedroom is named only when an answer gave its side. */
 function walls(flat, { quiet, loud }) {
   // The button lies over its whole card, as in the prototype. Its action is wired in dom.js.
-  const card = (id, name, db) => `<div class="wall${bedroom(flat) === db ? " on" : ""}"><span>${name} wall</span><b>${db}<small> dB</small></b><em>${bedroom(flat) === db ? "bedroom" : "at night"}</em><button data-action="listen" data-id="${id}" data-db="${db}" aria-pressed="false" aria-label="Listen to the ${name.toLowerCase()} side, ${db} dB">${icon("play")}</button></div>`;
+  const card = (id, name, db) => `<div class="wall${bedroom(flat) === db ? " on" : ""}"><span>${name} wall</span><b>${esc(db)}<small> dB</small></b><em>${bedroom(flat) === db ? "bedroom" : "at night"}</em><button data-action="listen" data-id="${esc(id)}" data-db="${esc(db)}" aria-pressed="false" aria-label="Listen to the ${esc(name.toLowerCase())} side, ${esc(db)} dB">${icon("play")}</button></div>`;
   return `<div class="side">${card("yard", flat.sample ? "Yard" : "Quiet", quiet)}${card("street", flat.sample ? "Street" : "Loud", loud)}</div>`;
 }
 const nextDoor = (metres) => line(`The city calculated no night noise for the walls of the house at this address. These are the walls of the house next door, ${metres} m from the address.`);
 const hoursOf = (h) => (h == null ? "no figure, the house has no free wall on that side" : `${h} h`);
 
+/** The number of a row, in the colour of its pin: the pin's head carries the same one (world/shows.js). */
+const numberOf = (i, colour) => `<i class="no" style="--pin:${esc(colour)}">${i + 1}</i>`;
+
 /** The shops around the flat, the nearest first. */
 function shopRows(shops) {
   const rows = [...shops].sort((a, b) => a.metres - b.metres).slice(0, 4);
-  return `<div class="near">${rows.map((s) => `<div><span>${esc(s.name)}</span><b>${s.metres} m</b></div>`).join("")}</div>`;
+  return `<div class="near">${rows.map((s, i) => `<div>${numberOf(i, "#ff8a3d")}<span>${esc(s.name)}</span><b>${s.metres} m</b></div>`).join("")}</div>`;
+}
+
+const badge = (line, colour) => `<span class="ln" style="background:${esc(colour)}">${esc(line)}</span>`;
+// The colours of the city's own signs, by the kind of the line; a line of the trip keeps the trip's colour.
+const KIND_COLOURS = { suburban: "#00713f", subway: "#0a4c9e", tram: "#be1414", bus: "#95276e" };
+const legsOf = (flat, city) => (flat.sample ? PLACES[flat.id]?.trip : city.commute?.places)?.legs ?? [];
+
+/** The stops near the house, each with its distance and its lines. */
+function stopsList(flat, city) {
+  const head = "<h4>Stops nearby</h4>";
+  // An added address has its stops beside its trip (commute in berlin.js).
+  const stops = flat.sample ? city.stops : city.commute?.places?.stops;
+  if (!stops) return head + line(flat.asking && !city.commute ? "The stops near the house are still being looked up." : "The stops near the house could not be read. Try again later.");
+  const colours = new Map(legsOf(flat, city).map(([name, colour]) => [name, colour]));
+  const row = ({ name, metres, lines }, i) => `<div>${numberOf(i, "#8db4ff")}<span>${esc(name)}<small class="lns">${lines.map(([l, kind]) => badge(l, colours.get(l) ?? KIND_COLOURS[kind] ?? "#0a5fd0")).join(" ")}</small></span><b>${metres} m</b></div>`;
+  return head + shown(stops, (v) => `<div class="near">${v.map(row).join("")}</div>` + line("In a straight line."));
 }
 
 /**
  * The way to Alex as a line of stops, which says the minutes and the lines, and one line of sources under it.
- * Only a sample's stops are known (sample_places.js); else the lines and the end.
+ * Only a sample's trip is known stop by stop (sample_places.js); else the lines and the end.
  */
-function tripLine(flat, figure) {
+function tripLine(flat, city) {
+  const figure = city.commute;
   const { minutes, lines = [] } = figure.value;
   const source = (when) => `<small class="src">${when} ${esc(figure.source)}, ${esc(figure.date ?? figure.reason ?? "date not known")}</small>`;
-  const stop = (name, under, color, kind = "") => `<div${kind} style="--c:${color}"><b>${name}</b>${under}</div>`;
-  const chip = (line, color) => `<span class="ln" style="background:${color}">${esc(line)}</span>`;
+  const stop = (name, under, color, kind = "") => `<div${kind} style="--c:${esc(color)}"><b>${name}</b>${under}</div>`;
+  const goal = (after) => `<small>city centre</small>${after} min`;
+  const colours = new Map(legsOf(flat, city).map(([name, colour]) => [name, colour]));
   const trip = flat.sample ? PLACES[flat.id]?.trip : undefined;
   if (trip?.min !== minutes) {
-    const ride = lines.map((l) => stop(chip(l, "#0a5fd0"), "", "#0a5fd0")).join("");
-    return `<div class="trip">${stop("Home", "", "transparent", ' class="walk"')}${ride}${stop("Alexanderplatz", `${minutes} min`, "#0a5fd0")}</div>` + source("Tuesday, 8:30.");
+    const ride = lines.map((l) => stop(badge(l, colours.get(l) ?? "#0a5fd0"), "", colours.get(l) ?? "#0a5fd0")).join("");
+    return `<div class="trip">${stop("Home", "", "transparent", ' class="walk"')}${ride}${stop("Alexanderplatz", goal(minutes), colours.get(lines.at(-1)) ?? "#0a5fd0")}</div>` + source("Tuesday, 8:30.");
   }
   // Where the line changes, the stop is shown once: with the line that leaves it.
   const stops = trip.legs.map(([name, color, halts], i) => halts.slice(0, i < trip.legs.length - 1 ? -1 : undefined)
-    .map(([at, after], j) => stop(`${j === 0 ? `${chip(name, color)} ` : ""}${esc(at)}`, `${after} min`, color)).join("")).join("");
+    .map(([at, after], j) => stop(`${j === 0 ? `${badge(name, color)} ` : ""}${esc(at)}`, at === "Alexanderplatz" ? goal(after) : `${after} min`, color)).join("")).join("");
   return `<div class="trip">${stop(`${trip.legs[0][2][0][1]} min walk`, `${trip.walk} m`, "transparent", ' class="walk"')}${stops}</div>` + source("Stops: BVG timetable, Tuesday 12 January 2027, 8:30.");
 }
 
 /**
- * The school of a sample, then its three nearest Kitas, the nearest first (sample_places.js: the names and places; an
- * added address gets no names from the city, so it keeps the count).
+ * The school, then the three nearest Kitas, the nearest first. A sample's names and places are in sample_places.js, an
+ * added address has them beside the city's figures (berlin.js). Without names the panel keeps the count.
  */
 function kids(flat, city) {
   const places = flat.sample ? PLACES[flat.id] : undefined;
   const { kitas, school } = city;
-  if (!places?.kitas || kitas?.value == null || school?.value == null) {
-    return shown(kitas, (v) => line(`<b>${v} Kitas within 500 m</b>`)) + shown(school, (v) => line(`Primary school of the catchment: <b>${esc(v.name)}, ${v.metres} m</b>`));
-  }
-  const near = places.kitas.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${count} places` }))
+  const list = flat.sample ? places?.kitas : kitas?.places;
+  const count = () => shown(kitas, (v) => line(`<b>${v} Kitas within 500 m</b>`));
+  const schoolLine = () => shown(school, (v) => line(`Primary school of the catchment: <b>${esc(v.name)}, ${v.metres} m</b>`));
+  if (!list?.length || kitas?.value == null) return count() + schoolLine();
+  const near = list.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${esc(count)} places` }))
     .sort((a, b) => a.metres - b.metres).slice(0, 3);
-  const rows = [{ name: places.school[0], metres: school.value.metres, under: `Primary school of this address. ${esc(school.source)}${school.source.includes(school.date) ? "" : `, ${esc(school.date ?? "date not known")}`}` }, ...near]
-    .map((r) => `<div><span>${esc(r.name)}<small>${r.under}</small></span><b>${r.metres} m</b></div>`).join("");
-  const count = `${kitas.value} ${kitas.value === 1 ? "Kita" : "Kitas"} within 500 m. Places are all places, not free ones.`;
-  return `<div class="near">${rows}</div><small class="src">${count} ${esc(kitas.source)}, ${esc(kitas.date)}.</small>`;
+  const own = school?.value == null ? [] : [{ name: places?.school[0] ?? school.value.name, metres: school.value.metres, under: `Primary school of this address. ${esc(school.source)}${school.source.includes(school.date) ? "" : `, ${esc(school.date ?? "date not known")}`}` }];
+  const rows = [...own, ...near]
+    .map((r, i) => `<div>${numberOf(i, i < own.length ? "#3d7bff" : "#2fb8a0")}<span>${esc(r.name)}<small>${r.under}</small></span><b>${r.metres} m</b></div>`).join("");
+  const total = `${kitas.value} ${kitas.value === 1 ? "Kita" : "Kitas"} within 500 m. Places are all places, not free ones.`;
+  return `<div class="near">${rows}</div><small class="src">${total} ${esc(kitas.source)}, ${esc(kitas.date ?? kitas.reason ?? "date not known")}.</small>` + (own.length ? "" : schoolLine());
 }
 
 // [id, name, the key of its figure, its icon, the figure on the tile, the label under it, the panel]
@@ -195,7 +221,7 @@ const TILES = [
       + (flat.sample ? "" : line("For the middle floor, at the wall nearest the address. Trees, balconies and roof shapes are not counted."))))],
   ["rooms"], // the plan step, not a figure of the city (plan.js)
   ["work", "To Alex", "commute", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),
-    (city, flat) => (city.commute?.value == null ? missing(city.commute) : tripLine(flat, city.commute))],
+    (city, flat) => (city.commute?.value == null ? missing(city.commute) : tripLine(flat, city)) + stopsList(flat, city)],
   ["food", "Groceries", "shops", "cart", (v) => v[0] && `${v[0].metres} m`, (city) => city.shops?.value?.[0]?.name ?? "next shop",
     (city) => shown(city.shops, (v) => shopRows(v) + line("In a straight line."))],
   ["kids", "Kitas", "kitas", "child", (v) => `${v} ${v === 1 ? "Kita" : "Kitas"}`, () => "within 500 m",
@@ -213,7 +239,7 @@ const TILES = [
 function roomsTile(flat, open, plan, no3d) {
   const count = plan && roomCount(plan);
   const [figure, label] = plan ? [`${count} ${count === 1 ? "room" : "rooms"}`, flat.sample || no3d === null ? "walk in" : "in the plan"] : ["Add plan", no3d === null ? "see it in 3D" : "see the rooms"];
-  return `<button class="tile" data-action="panel" data-id="rooms" aria-pressed="${open === "rooms"}">${icon("plan")}<b>${figure}</b><em>${label}</em></button>`;
+  return `<button class="tile" data-action="panel" data-id="rooms" aria-pressed="${esc(open === "rooms")}">${icon("plan")}<b>${figure}</b><em>${label}</em></button>`;
 }
 
 // What the page already knows or never asks for: no "looking it up" for it.
@@ -227,17 +253,20 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const waits = key !== "money" && (flat.looking || (!flat.sample && flat.asking && !flat.city?.[asked] && !NOT_ASKED.includes(key)));
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
-  return `<button class="tile${waits ? " wait" : ""}" data-action="panel" data-id="${id}" aria-pressed="${open === id}" aria-label="${name}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+  return `<button class="tile${waits ? " wait" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(name)}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+
+// A panel's title where the tile's name is too short for it.
+const TITLES = { kids: "Kitas and school", work: "To Alexanderplatz, the city centre" };
 
 /** The panel of the open fact, or "". The plan's panel comes from plan.js (withPlan). */
 export function cityPanel(flat, open) {
   const panel = TILES.find(([id]) => id === open && id !== "rooms");
   if (!panel) return "";
   const [, name, , glyph, , , body] = panel;
-  return `<div class="pan"><header>${icon(glyph)}<b>${open === "kids" ? "Kitas and school" : name}</b><button class="x" data-action="open" data-id="${flat.id}" aria-label="Close">${CLOSE}</button></header>${body(cityOf(flat), flat)}</div>`;
+  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${body(cityOf(flat), flat)}</div>`;
 }
 
 /** The nine tiles. */
