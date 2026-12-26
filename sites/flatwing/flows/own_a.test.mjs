@@ -34,7 +34,8 @@ async function refused(t, status, typed) {
   visits++;
   const made = {}, listeners = {}, kept = new Map();
   const get = (id) => (made[id] ??= element());
-  const engine = { history: [], publisherFundedLLM: true, trace: new EventTarget(), actions: { catalog: () => [] }, onActionConfirm: async () => false, onConsent: async () => "decline" };
+  const run = async () => ({ text: "" }), make = (args) => args;
+  const engine = { runTurn: run, _makeCtx: make, history: [], publisherFundedLLM: true, trace: new EventTarget(), actions: { catalog: () => [] }, onActionConfirm: async () => false, onConsent: async () => "decline" };
   get("ns-send").click = () => {
     if (typed) get("q").value = typed;
     engine.trace.dispatchEvent(new CustomEvent("event", { detail: { kind: "model_call", phase: "end", httpStatus: status, error: "The relay is busy." } }));
@@ -61,8 +62,12 @@ async function refused(t, status, typed) {
   await fire("input", get("q"));
   await fire("submit", get("ask-bar")); // without a key the first press shows where it goes
   await fire("submit", get("ask-bar"));
-  return { line: get("free-ask").innerHTML, box: get("q").value };
+  return { line: get("free-ask").innerHTML, box: get("q").value, wired: engine.runTurn !== run && engine._makeCtx !== make };
 }
+
+test("the runtime the page starts gets the facts and the check around each turn", LIMIT, async (t) => {
+  assert.ok((await refused(t, 504, "")).wired);
+});
 
 test("the refusal says the question is still here only where it was put back into the box", LIMIT, async (t) => {
   for (const status of [504, 503]) {
