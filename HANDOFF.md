@@ -30,7 +30,7 @@ A build goes to the preview first. It goes to the final address only when its co
 
 ### Which branch holds what
 
-- `dev` holds the pull requests 15 to 28 and 31 to 33, merged on 26 December 2026 (31 contains 30). Open: 29 (the relay's share, head `dd78175`, `dev` merged in), and 34, 35 and this one, stacked on each other in that order. What the final addresses serve is older (above).
+- `dev` holds the pull requests 15 to 28 and 31 to 33, merged on 26 December 2026 (31 contains 30). Open: 29 (the relay's share, `dev` merged in), and 34, 35 and this one, stacked on each other in that order. What the final addresses serve is older (above).
 - `main` moves only through `python3 scripts/studio/land.py checkpoint`, which reviews everything since the last checkpoint and then moves it (under the delegate grant) or asks Quân (`land.py promote`). `git log -1 origin/main` shows where it stands; before the checkpoint of 26 December it held checkpoint 0 only.
 - The branches `plan/landlords-desk`, `plan/answers-trial`, `plan/directory`, `plan/rent-check`, `plan/remember` and `plan/design` are merged and still exist on GitHub. Deleting them is Quân's call.
 
