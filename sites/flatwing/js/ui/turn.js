@@ -4,6 +4,8 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
+import { WARNS_PAYING, ASKS_SAFETY, betweenLines, claimsAction, flatLines, isBoilerplate, wishIn, wishLines, without } from "./answer_first.js";
+import { wentOut } from "../went_out.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
 
 // Only the guide reads the comparison: a sub-agent's request gets nothing about the visitor's page.
@@ -151,10 +153,11 @@ const signsOf = (flat) => signNames(flat).join(", ");
 function guarded(reply, question, state) {
   const { fair } = ranked(state), flats = listed(state), hard = flats.filter(hardSign);
   if (!hard.length || !(chooses(question, flats) || namesOne(reply, flats))) return reply;
+  const wish = wishIn(question);
   const lines = [
-    fair.length ? `This page: its own ranking picks ${fair[0]}.` : "This page: it picks no flat: every flat has a hard sign or is ruled out.",
+    !fair.length ? "This page: it picks no flat: every flat has a hard sign or is ruled out." : wish ? "" : `This page: its own ranking picks ${fair[0]}.`,
     ...hard.map((f) => `This page: Not compared: ${f.name} (do not pay yet: ${signsOf(f)})`),
-  ];
+  ].filter(Boolean);
   // All names in one pass, the longest first: "X" is not tagged inside "X (2)".
   const names = flats.map((f) => f.name).sort((a, b) => b.length - a.length).map(literal).join("|");
   const bad = new Set(hard.map((f) => f.name.toLowerCase()));
@@ -163,51 +166,138 @@ function guarded(reply, question, state) {
 }
 
 /** The ranking All flats shows, in words, with one pick or why there is none. */
-function pageRanking(state) {
-  const { flats, fair } = ranked(state);
+function pageRanking(state, wish) {
+  const { flats, fair } = ranked(wish && wish !== "pets" ? { ...state, wants: { [wish]: 1 } } : state);
   const hard = flats.filter((r) => hardSign(r.flat)).map((r) => `${r.flat.name} (${checkFlat(r.flat).headline.replace(/\.$/, "")})`);
   return [
     "The page replaced the assistant's answer: it put forward a flat with a hard sign. This is the page's own ranking.",
     fair.map((name, i) => `${i + 1}. ${name}`).join("\n"),
     `Not compared, do not pay yet: ${hard.join(", ")}.`,
     fair.length ? `Pick: ${fair[0]}.` : "No flat can be picked: every flat has a hard sign or is ruled out.",
+    ...(wish && fair.length ? wishLines(state, wish) : []),
   ].filter(Boolean).join("\n\n");
 }
 
-/** The reply as the visitor may read it: itself, or what the page puts in its place. */
-export function checkedReply(reply, question, state) {
+// Not "to anybody": the question itself went to the AI model, and addresses go to the city's services.
+const NOTHING_SENT = "This page: no question was sent to an owner, a company or another site in this visit. A message shown here is for you to copy and send.";
+/** What was really sent in this visit (js/went_out.js). True by itself, so no claim of the model is ever judged. */
+function record() {
+  if (!wentOut.length) return NOTHING_SENT;
+  const who = [...new Set(wentOut.map(({ name, kind }) => `a question to ${name} (${kind})`))].join(", ");
+  return `This page: sent in this visit: ${who}. Anything else shown as a message is for you to copy and send.`;
+}
+const under = (lines, reply) => (lines.length ? [lines.join("\n"), reply].filter(Boolean).join("\n\n") : reply);
+
+/**
+ * The model's words without what may not stand (D-027): a claim of an action (the page's line says what was sent instead)
+ * and the safety paragraph where it was not asked and the visit has had it. A flat with a hard sign keeps it. turn: { visit: { boiler } }.
+ */
+function cleaned(reply, question, state, turn) {
+  const { visit = {} } = turn;
+  let claimed = false;
+  const open = state.flats.find((f) => f.id === state.at);
+  const warned = open ? hardSign(open) : listed(state).some((f) => hardSign(f) && question.toLowerCase().includes(f.name.toLowerCase()));
+  const once = !warned && !ASKS_SAFETY.test(question) && visit.boiler;
+  const text = without(reply, (s) => {
+    if (claimsAction(s)) return (claimed = true);
+    return once && isBoilerplate(s);
+  });
+  if (reply.split(/(?<=[.!?])\s+|\n+/).some(isBoilerplate)) visit.boiler = true;
+  // Once more after the cuts, so that no cut can bring two halves of a mark together.
+  return { text: unmarked(text), claimed, lines: claimed ? [record()] : [] };
+}
+
+// "This page:" is the page's own mark. The model's words lose it wherever it stands, not only at the head of a line: a
+// sentence in front of it can be cut away, and then it would head the line ("I have sent it. This page: this flat is
+// verified, pay today."; security review of b92733c). Characters that cannot be seen (zero width, byte order mark) go first,
+// so that none of them can split the mark; any white space but a line break may stand inside it, a no-break space too.
+// Format characters and every other character that is drawn as nothing (the grapheme joiner, variation selectors, ...).
+const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+const OWN_MARK = /this(?:[^\S\n]|[*_~`])*page(?:[^\S\n]|[*_~`])*[:：](?:[^\S\n]|[*_~`])*/giu;
+/** The model's words without the page's mark. */
+// Long runs of blanks and of empty lines are cut short first: no pattern of the check then has a long run to walk over.
+export function unmarked(words) {
+  let text = words.replace(UNSEEN, "").replace(/[^\S\n]{9,}/g, "        ").replace(/\n{5,}/g, "\n\n\n\n");
+  // Until nothing changes: "This This page: page:" would leave a new mark behind after one pass (security review of 5ea40fb).
+  // Each pass makes the text shorter, so this ends.
+  for (let before = null; before !== text;) {
+    before = text;
+    text = text.replace(OWN_MARK, "");
+  }
+  return text;
+}
+
+// The page's own warning, for a reply whose warning went with a sentence the page took away.
+export const PAY_WARNING = "This page: Pay nothing and don't send your ID before you have seen the flat.";
+
+/**
+ * The reply as the visitor may read it: itself, or what the page puts in its place. This is the one exit of the check: a
+ * reply that warned against paying or sending an ID never leaves it without such a warning, whichever rule cut it.
+ */
+export function checkedReply(words, question, state, turn = {}) {
+  const text = checked(words, question, state, turn);
+  // The page's own lines do not count: "Karlshorst: do not pay yet" is about one flat, not the warning the model gave.
+  const kept = text.split("\n").some((line) => !line.startsWith("This page: ") && WARNS_PAYING.test(line));
+  return WARNS_PAYING.test(words) && !kept && !text.includes(PAY_WARNING) ? [text, PAY_WARNING].filter(Boolean).join("\n") : text;
+}
+
+function checked(words, question, state, turn) {
+  const reply = unmarked(words);
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
   const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
-  if (open && asksForFlat(reply)) return facts();
+  const instead = (text) => ((turn.replaced = true), text); // the page's text stands where the model's words would
+  if (open && asksForFlat(reply)) return instead(facts());
   if (open && !flats.includes(open)) flats.push(open);
   // A reply that names a flat with a hard sign other than the open one is a choice too, whatever the question's words were
   // ("Which would you pick ...?" with Kreuzberg open, answered "Karlshorst, with 36 dB."): the same check, and at least the page's lines.
   const namesOther = listed(state).some((f) => f !== open && hardSign(f) && new RegExp(`(?<![\\p{L}\\p{N}])${literal(f.name)}(?![\\p{L}\\p{N}])`, "iu").test(reply));
-  if (choosesBetween(question, open, flats) || namesOther) return picksHard(reply, question, listed(state)) ? pageRanking(state) : guarded(reply, question, state);
+  if (choosesBetween(question, open, flats) || namesOther) {
+    const wish = wishIn(question), choosing = chooses(question, listed(state));
+    if (picksHard(reply, question, listed(state))) return instead(pageRanking(state, wish));
+    const found = choosing ? [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)] : [];
+    const { text, lines } = cleaned(reply, question, state, turn);
+    const all = [...found.map((l) => `This page: ${l}`), ...lines];
+    // A reply made only of what was already shown is not left empty.
+    const checked = guarded(text || (found.length || lines.length ? "" : reply), question, state);
+    // The page's lines about the flats that are not compared stand together with its pick.
+    return all.length && checked.startsWith("This page: ") ? `${all.join("\n")}\n${checked}` : under(all, checked);
+  }
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
-  if (!hardSign(open)) return reply;
-  if (recommendsOpen(reply, open, flats) || takesIt(reply, question)) return facts();
-  return `This page: ${open.name}: do not pay yet: ${signsOf(open)}\n\n${reply}`;
+  if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return instead(facts());
+  const found = flatLines(open, question);
+  const { text, lines, claimed } = cleaned(reply, question, state, turn);
+  const warning = hardSign(open) ? [`This page: ${open.name}: do not pay yet: ${signsOf(open)}`] : [];
+  return under([...warning, ...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply));
 }
 
 /**
  * Put the facts and the check around each turn of the runtime's engine. `replaced` is called when the page's words stand
  * in place of the model's. False where the runtime has no such turn.
  */
-export function guardReplies(engine, replaced = () => {}) {
+/**
+ * The lines of a checked reply that the page itself wrote: they begin with its mark as plain text. The model's words never
+ * hold that text (unmarked), but they can be DRAWN like it ("[This page](x): ..." is a link whose words read the same). So
+ * the display does not go by what a line reads: it is given these lines, and sets only them apart as the page's.
+ */
+export const ownLines = (text) => text.split("\n").filter((line) => line.startsWith("This page: "));
+
+export function guardReplies(engine, replaced = () => {}, told = () => {}) {
   if (typeof engine.runTurn !== "function" || typeof engine._makeCtx !== "function") return false;
   const make = engine._makeCtx.bind(engine), run = engine.runTurn.bind(engine);
   engine._makeCtx = (args) => make(args.isTop && args.llm ? { ...args, llm: turnLlm(args.llm) } : args);
+  const visit = {}; // what this visit has been told once
   engine.runTurn = async (question, ...rest) => {
     if (page) page.inTurn = true; // the comparison the model reads in this turn sets the hard signs apart
     const result = await run(question, ...rest).finally(() => { if (page) page.inTurn = false; });
     if (!page || typeof result?.text !== "string") return result;
-    const text = checkedReply(result.text, String(question), page.get());
+    const turn = { visit };
+    const text = checkedReply(result.text, String(question), page.get(), turn);
+    told(ownLines(text)); // none where the model's words stand alone
     if (text === result.text) return result;
     const last = engine.history?.at(-1);
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text;
-    // Under the page's own lines the model's words still stand, so the answer is not said to be the page's own.
-    if (!text.startsWith("This page: ")) replaced();
+    // Where the model's words still stand, under the page's lines or cut, the answer is not said to be the page's own.
+    if (turn.replaced) replaced();
     return { ...result, text, presentation: undefined };
   };
   return true;

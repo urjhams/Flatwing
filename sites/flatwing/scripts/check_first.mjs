@@ -67,8 +67,11 @@ export const WISHES = () => {
   if (!row) return ["the wishes are not there"];
   const box = row.getBoundingClientRect(), pills = [...row.querySelectorAll(".pill")];
   if (innerWidth < 860) {
-    const sign = getComputedStyle(row, "::after");
-    return row.scrollWidth > row.clientWidth && !(sign.content.includes("›") && sign.position === "sticky") ? ["the wishes scroll with no sign of it"] : [];
+    // The sign is the arrow beside the row (review 31, round 2: it stands outside the row so that it cuts no word), seen and
+    // not covered; the older form, an arrow that sticks inside the row, counts too.
+    const inside = getComputedStyle(row, "::after"), arrow = row.parentElement?.querySelector(":scope > .more");
+    const beside = arrow && getComputedStyle(arrow).display !== "none" && arrow.textContent.includes("›") && arrow.getBoundingClientRect().width > 0;
+    return row.scrollWidth > row.clientWidth && !(beside || (inside.content.includes("›") && inside.position === "sticky")) ? ["the wishes scroll with no sign of it"] : [];
   }
   const cut = pills.filter((pill) => { const r = pill.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1; });
   return cut.length ? ["wishes cut off: " + cut.map((pill) => pill.textContent.trim()).join(", ")] : [];

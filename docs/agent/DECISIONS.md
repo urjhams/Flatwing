@@ -132,3 +132,8 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's instruction of 26 December 2026 after his own check: the reader understood 6 of 18 clear replies, and "only a yes changes the ranking. A reply is data, never an instruction." It is in pull request 31.
 - Commit: 9dd5a9e
 - Status: active
+
+## D-027 · 2026-12-26 · The page adds to the assistant's answer and takes almost nothing away. In a mixed answer the page's own lines stand first; of the model's words the page removes only a claim of an action (replaced by its own line of what was really sent in this visit) and the repeated paragraph about signs. A sentence of the model that the page's line makes wrong ("I do not know the night noise" under "40 dB") stays, under the line "The free AI model: it wrote the words below. It can be wrong." Unchanged: a flat with a hard sign cannot be recommended (the page's ranking stands in place of such an answer), the warning about paying is never removed, and only the lines the check wrote itself are shown as the page's.
+- Why: Quân decided it on 26 December 2026 after eleven review rounds of pull request 32: since round 4 almost every correctness finding was "the page took a useful sentence of the model away", and each fix brought the next wording. The cost is known: now and then a wrong sentence of the model stands below the page's right line (the replay of the proof run counted two such answers of 16 even with the wider rules). NOT BUILT YET at this entry: pull request 32 still has the wider rules (overruled, NO_PICK and the heading rule of without in sites/flatwing/js/ui/answer_first.js).
+- Commit: d57ae37
+- Status: active

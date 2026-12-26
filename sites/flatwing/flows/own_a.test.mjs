@@ -153,7 +153,8 @@ test("a stand-in model that answers from the facts is left alone", LIMIT, async 
   const reply = "At night the yard side has 39 dB (City of Berlin noise map, 2022). The rent is up to 504 € above the official range.";
   for (const question of [LIGHT, WORRY, WINDOW]) {
     const { text, replaced } = await turn(at("kreuzberg"), question, reply);
-    assert.equal(text, reply);
+    // the page's lines stand first (task E), and the model's words stay under them whole (D-027)
+    assert.equal(under(text), reply);
     assert.equal(replaced, 0);
   }
 });

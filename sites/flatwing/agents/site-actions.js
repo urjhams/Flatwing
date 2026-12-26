@@ -389,7 +389,9 @@ function writeMessage({ flat, question, meaning }) {
   if (own && (!bareText(meaning) || bareText(meaning) === bareText(question))) return no("An own question needs two things: the question in German, and its English meaning in meaning. The two must differ.");
   const message = messageFor(target, question, own ? meaning : undefined);
   // D-015: no message to copy without a listing. `written`: not one of the fixed questions, so the panel says whose words.
-  if (!addressOnly(target)) page.wrote?.([{ flat, name: target.name, ...message, written: own, ...(own && { fixed: fixed() }) }]);
+  if (!addressOnly(target)) {
+    page.wrote?.([{ flat, name: target.name, ...message, written: own, ...(own && { fixed: fixed() }) }]);
+  }
   return { ok: true, ...message };
 }
 

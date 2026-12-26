@@ -6,13 +6,17 @@
 // Each is a line of data/directory.json, asked by the one client js/peer.js. Neither asks for consent: the page shows
 // its consent card before it calls this.
 import { directory, isDate } from "../directory.js";
+import { noteSent } from "../went_out.js";
 import { askPeer } from "../peer.js";
 
+const KINDS = { landlord: "a company's site", answers: "an answer card", guide: "the registration guide", desk: "the landlords desk" };
+
 /** The read of the first line that fits. A site that is not listed is never opened (BH-038). */
-async function read(test, name, args) {
+async function read(test, name, args, flat) {
   const line = (await directory.list()).find(test);
   if (!line) throw new Error("this site is not on the checked list");
-  return askPeer(line, name, args);
+  // Recorded when the question leaves, whether or not an answer comes; not for a site that was down or does not share the read.
+  return askPeer(line, name, args, () => noteSent(line.name, KINDS[line.kind], flat));
 }
 
 const shaped = (reply, fits) => {
@@ -21,12 +25,12 @@ const shaped = (reply, fits) => {
 };
 
 const ask = async ({ domain, refs }) => {
-  const reply = await read((line) => line.kind === "landlord" && line.domain === domain, "check_unit", { refs });
+  const reply = await read((line) => line.kind === "landlord" && line.domain === domain, "check_unit", { refs }, refs.join(", "));
   return shaped(reply, Array.isArray(reply?.units)).units.filter(Boolean);
 };
 
 const card = async ({ code, ref }) => {
-  const reply = await read((line) => line.kind === "answers", "check_unit", { code, ref });
+  const reply = await read((line) => line.kind === "answers", "check_unit", { code, ref }, ref);
   return shaped(reply, reply?.ref === ref && (reply.other_listing === true || reply.known === false
     || (reply.known === true && reply.by === "card" && isDate(reply.as_of) && typeof reply.answers === "object" && reply.answers !== null)));
 };

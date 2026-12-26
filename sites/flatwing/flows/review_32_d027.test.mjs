@@ -1,0 +1,115 @@
+// Decision D-027 (26 December 2026): the page adds its own lines to the assistant's answer and takes away only a claim of
+// an action and the repeated paragraph about signs. And the taste review of d57ae37: one short line for each flat.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { connect } from "../agents/page_link.js";
+import { claimsAction, wishLines, without } from "../js/ui/answer_first.js";
+import { addText, createState, open } from "../js/ui/store.js";
+import { checkedReply } from "../js/ui/turn.js";
+
+const LIMIT = { timeout: 8000 };
+const said = (state, question, reply, turn = { visit: {} }) => (connect({ get: () => state }), checkedReply(reply, question, state, turn));
+const flat = () => open(createState(), "kreuzberg"), all = () => open(createState(), "list");
+
+test("on a flat every sentence of the model stays under the page's lines, also one that the page's line makes wrong", LIMIT, () => {
+  for (const [question, reply] of [
+    ["Is it quiet?", "I do not know the night noise."],
+    ["Is the rent fair?", "This is up to 443 € above the official range."],
+    ["Does it get sun in winter?", "On 21 March the yard side gets 5.3 hours of sun."],
+    ["What should I ask the landlord?", 'Ask: Could you tell me the listing\'s exact address?'],
+    ["What should I ask the landlord?", "Can you give me the form to register my address?"],
+    ["What do I still not know?", "I cannot name a pick. Please share the address with the registration office."],
+    ["Is it quiet?", "Noise\nI do not know the night noise.\n\nRent\nThe rent is 890 € cold."],
+  ]) {
+    const text = said(flat(), question, reply);
+    assert.match(text, /^This page: /, question);
+    assert.ok(text.endsWith(`\n\n${reply}`), text);
+  }
+});
+
+test("between flats every sentence of the model stays under the page's lines", LIMIT, () => {
+  const reply = "I do not know how noisy the flats are. If you provide the addresses, I can check.";
+  const text = said(all(), "Which flat is the quietest?", reply);
+  assert.match(text, /^This page: For quiet nights/);
+  assert.ok(text.endsWith(`\n\n${reply}`), text);
+});
+
+test("a claim of an action still goes, alone, and its heading stays", LIMIT, () => {
+  const text = said(flat(), "Is it quiet?", "Next steps\nI have sent a message to the owner.\n\nI do not know the night noise.");
+  assert.doesNotMatch(text, /I have sent/);
+  assert.match(text, /This page: no question was sent/);
+  assert.match(text, /Next steps\n\nI do not know the night noise\.$/);
+  assert.equal(without("What I did:\nI have sent it.", claimsAction), "What I did:");
+});
+
+test("a sentence that says when a message is sent is no claim", LIMIT, () => {
+  for (const s of ["The message is sent only after you press Send it.", "The request is sent when you agree."]) assert.equal(claimsAction(s), false, s);
+  for (const s of ["The message was sent.", "The message has been sent to the owner after your question."]) assert.equal(claimsAction(s), true, s);
+});
+
+// ---- one short line for each flat ----
+const NOISE = { value: { quiet: 40, loud: 62, street: { db: 62, faces: "N", calculated: true }, yard: { db: 40, faces: "S", calculated: true } }, source: "City of Berlin, noise map, layer x", date: "2022" };
+/** Added flats, each with these night figures and no bedroom side. */
+function added(...noises) {
+  let state = createState();
+  noises.forEach((_, i) => (state = addText(state, `2 Zimmer\nKarl-Marx-Allee ${90 + i}, 10243 Berlin\nKaltmiete: 890 €`)));
+  let i = 0;
+  return { ...state, flats: state.flats.map((f) => {
+    if (f.sample) return f;
+    const n = i++;
+    return { ...f, looking: false, asking: false, name: `Allee ${90 + n}`, address: { label: `Karl-Marx-Allee ${90 + n}, 10243 Friedrichshain`, at: [13.43, 52.52] }, city: { ...f.city, noise: noises[n] },
+      open: [{ id: "side", options: [{ sets: { night_db: 40 } }, { sets: { night_db: 62 } }] }] };
+  }) };
+}
+const own = (state) => ({ ...state, flats: state.flats.filter((f) => !f.sample) });
+
+test("three flats without a bedroom side get one short line each, and the source once", LIMIT, () => {
+  const lines = wishLines(own(added(NOISE, NOISE, NOISE)), "quiet");
+  assert.deepEqual(lines, [
+    "For quiet nights this page can pick no flat yet.",
+    ...[90, 91, 92].map((n) => `Allee ${n}: 40 or 62 dB at night, the bedroom side is open.`),
+    "Source: City of Berlin, noise map, 2022.",
+  ]);
+});
+
+test("a flat whose street the city did not calculate gets the reason and no figure", LIMIT, () => {
+  const far = { ...NOISE, value: { quiet: 33, loud: 39, street: { db: 39, faces: "N", calculated: false }, yard: null } };
+  const lines = wishLines(own(added(far)), "quiet");
+  assert.equal(lines[1], "Allee 90: the city did not calculate the noise of its street.");
+  assert.doesNotMatch(lines.join(" "), / dB/);
+});
+
+test("beside flats with a figure the pick is one line and each other flat its own", LIMIT, () => {
+  const state = own(added(NOISE, NOISE, NOISE)), [first, ...rest] = state.flats;
+  const known = { ...first, open: [], facts: { ...first.facts, night_db: { value: 40, source: NOISE.source, date: NOISE.date } } };
+  const lines = wishLines({ ...state, flats: [known, ...rest] }, "quiet");
+  assert.deepEqual(lines, [
+    "For quiet nights by this page's figures: Allee 90 40 dB at the bedroom wall (City of Berlin, noise map, 2022).",
+    "Allee 91: 40 or 62 dB at night, the bedroom side is open.",
+    "Allee 92: 40 or 62 dB at night, the bedroom side is open.",
+  ]);
+  for (const line of lines.slice(1)) assert.ok(line.length <= 80, line);
+});
+
+test("flats with the same answer about pets share one line", LIMIT, () => {
+  const lines = wishLines({ ...own(added(NOISE, NOISE, NOISE)), flats: own(added(NOISE, NOISE, NOISE)).flats.map((f, i) => ({ ...f, text: i === 1 ? "Keine Haustiere." : "" })) }, "pets");
+  assert.deepEqual(lines, [
+    "For pets, by what this page has read:",
+    "Allee 90, Allee 92: There is no listing text, so nothing about pets was read.",
+    "Allee 91: The listing says no to pets. That is its word, not checked.",
+  ]);
+});
+
+test("the page's name is seen once above its lines, and still read out on each", () => {
+  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+  assert.match(css, /\.ai-page p\+p b\{[^}]*clip-path:inset\(50%\)[^}]*\}/);
+  assert.doesNotMatch(css, /\.ai-page p\+p b\{[^}]*(?:display:none|visibility:hidden)/);
+});
+
+test("each line about pets is the page's", LIMIT, () => {
+  const lines = wishLines(all(), "pets");
+  assert.match(lines[1], /^Marzahn, Kreuzberg: /);
+  const text = said(all(), "Compare Kreuzberg and Marzahn for someone with a cat.", "It depends.");
+  for (const line of lines) assert.ok(text.includes(`This page: ${line}`), text);
+});
