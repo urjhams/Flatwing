@@ -22,7 +22,8 @@ const ANY_COST = re(COST), HAS_STRONG = re(STRONG), HAS_BARE = re(BARE), STARTS_
 const WITH_COSTS = re(raw`${WITH}\s*(?:(?:der|die|den|the|aller?|allen)\s+)?(?:${COST})(?:\s*(?:und|and|/|&|\+)\s*(?:${COST}))*`, "giu");
 const BARE_RENT = re(raw`${BARE}[\s,:)(]*${WITH}`); // "warm inkl. Heizung"
 const TO_RENT = re(raw`(?<!\p{L})(?:zur|in der|neben der|on top of|in addition to|in)\s+(?:the\s+)?(?:${RENTS})`, "giu"); // "zur Kaltmiete" says what a cost comes on top of
-const WORKS = /erneuer|modernisier|einbau|eingebaut|austausch|sanier|installier|install|replaced|renewed|renovated|(?<!\p{L})(?:neu(?:e[rnsm]?)?|new)(?!\p{L})/iu; // no cost of a month
+const WORKS = /erneuert|modernisiert|eingebaut|saniert|installiert|installed|replaced|renewed|renovated/i; // no cost of a month
+const WORKS_PRICE = 1000; // "Neue Heizung für 30.000 €": beside a bare word for heating, no month costs this much
 const ownCost = (text) => HAS_STRONG.test(text.replace(WITH_COSTS, " ")); // not one that only follows "zzgl." or "inkl."
 
 const EURO = raw`(?:€|eur(?!\p{L})|euros?(?!\p{L}))`;
@@ -33,8 +34,9 @@ const FIGURES = re(FIGURE, "giu");
 export const ALONE = re(raw`^[+\s]*(?:(?:ca\.|circa|approx\.)\s*)?(${FIGURE})(?:\s*(?:(?:/|pro|per|im|a)\s*(?:monat|month)|mtl\.?|monatlich|monthly))?$`);
 const PER_AREA = /^\s*(?:(?:\/|pro|per|je|a)\s*)?(?:m²|m2|qm|sqm|sq\b|square)/i, AREA_LABEL = /(?:\/|pro|per|je)\s*(?:m²|m2|qm|sqm)/i;
 const A_YEAR = /^\s*(?:(?:\/|pro|im|per|a)\s*(?:jahr|year)|jährlich|yearly|p\.\s?a)/i;
-// "Heizkosten im Jahr: 960 €", but not "im Jahr 2024: 80 €": that is the year the figure is from.
-const YEAR_FIRST = /(?<!\p{L})(?:(?:pro|im|per|a)\s+(?:jahr|year)(?!\p{L}|\s*(?:19|20)\d\d)|jährlich\p{L}*|yearly|annual(?:ly)?)(?!\p{L})/iu;
+// "Heizkosten im Jahr: 960 €" and "Jährliche Heizkosten: 960 €": the word for the year stands right before the figure or the
+// cost. "im Jahr 2024: 80 €", "jährlich abgerechnet: 80 €" and "settled yearly: 80 €" say nothing of a year's sum.
+const YEAR_FIRST = re(raw`(?<!\p{L}|(?:settled|billed|charged|abgerechnet|abrechnung)\s)(?:(?:pro|im|per|a)\s+(?:jahr|year)|jährlich\p{L}*|yearly|annual(?:ly)?)(?:[\s:=()]*(?:(?:ca|circa|etwa|approx|approximately)\.?\s*)?$|\s+(?!\p{L}*abrechn)(?:${COST}))`);
 const RANGE = /^\s*(?:-|–|bis|to)\s*$/i, RANGE_BEFORE = /\d\s*(?:-|–|bis|to)\s*(?:€\s*)?$/i;
 
 /** "1.200,50", "1,200.50" and "150,-" as a number. */
@@ -107,16 +109,16 @@ export function figuresOn(line) {
     const charges = before.slice(1).find((words) => headOf(words) === "cost"); // "Nebenkosten, inkl. Heizkosten: 120 €"
     if (charges && label === before[0] && !headOf(label.replace(WITH_COSTS, " "))) label = `${charges} ${label}`;
     const about = headOf(label);
-    const head = about !== "weak" ? about : WORKS.test(line) ? undefined : "cost";
+    const head = about !== "weak" ? about : WORKS.test(line) || value >= WORKS_PRICE ? undefined : "cost";
     // "Nebenkosten, monatlich: 150 € warm" and "Nebenkosten kalt 150 €, warm 90 €": the cost was named before
     const inherit = head === "bare" && (first === "cost" || before.slice(1).some((words) => headOf(words) === "cost" || (starts && headOf(words) === "weak")));
     first ??= head;
-    const yearly = A_YEAR.test(rest) || YEAR_FIRST.test(before[0]), month = yearly ? value / 12 : value;
+    const yearly = A_YEAR.test(rest) || (YEAR_FIRST.test(before[0]) && !/^\s*\d/.test(rest)), month = yearly ? value / 12 : value;
     // "700 € + 150 € + 80 € = 930 €": what stands after "=" is a total of what stood before it, never one more part
     // On a line whose labels come first, a label before the "=" owns the figure behind it ("Nebenkosten = 400 €"): that is no total.
     const gap = i ? line.slice(found[i - 1].end, start) : "", equals = gap.lastIndexOf("=");
     const total = equals >= 0 && !headOf(gap.slice(equals + 1)) && !(labelFirst && headOf(gap.slice(0, equals)));
-    return { text: line.slice(from, to), value: month, head, inherit, total, none: yearly || (about === "weak" && !head), area: PER_AREA.test(rest) || AREA_LABEL.test(line.slice(from, start)),
+    return { text: line.slice(from, to), value: month, head, inherit, total, none: yearly || (about === "weak" && value >= WORKS_PRICE), area: PER_AREA.test(rest) || AREA_LABEL.test(line.slice(from, start)),
       cost: costOf(month, label, [...new Set([label, before[0], after[0]])].join(" "), vague || yearly) };
   });
 }

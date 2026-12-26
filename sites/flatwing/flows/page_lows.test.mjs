@@ -27,5 +27,15 @@ test("the price of a new heating is no cost of a month", LIMIT, () => {
     const alone = month(line);
     assert.ok(alone === undefined || Math.max(...[alone].flat()) < 2000, `${line}: ${alone}`);
   }
-  assert.equal(month("Heizung: 80 €"), 930, "a plain line about the heating stays a cost");
+});
+test("a warm rent below the listing's own figures is still refused, however its lines are worded", LIMIT, () => {
+  assert.notEqual(month("Heizung: 90 € (Einbauküche vorhanden)\nWarmmiete: 860 €"), 860);
+  assert.notEqual(month("Heizkosten (jährlich abgerechnet): 80 €\nWarmmiete: 860 €"), 860);
+});
+test("an honest line about the heating is read as before, whatever else it says", LIMIT, () => {
+  for (const line of ["Heizung: 80 €", "Heizung: 80 € (Einbauküche vorhanden)", "Heizung neu: 80 €", "Heating 80 € (neu installiert)", "New building, heating: 80 €", "Modernisierungsumlage Heizung: 80 €",
+    "Heizkosten (jährliche Abrechnung): 80 €", "Heizkosten, jährlich abgerechnet: 80 €", "Heating costs (annual settlement): 80 €", "Heating costs, settled yearly: 80 €", "Heizkosten: 80 € (jährliche Abrechnung)", "Heizkosten im Jahr 2024: 80 €"]) {
+    assert.equal(readInput(listing(line)).flat.heat, 80, line);
+    assert.notEqual(month(line), undefined, line);
+  }
 });
