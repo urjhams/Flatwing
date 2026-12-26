@@ -112,6 +112,9 @@ function heard(field, value) {
   return value.replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 300) || null;
 }
 
+/** The answer a flat holds that somebody gave. What its listing says is shown, but it answers nobody's question. */
+export const answerOf = (flat, fact) => (flat.got?.[fact]?.source === "listing" ? undefined : flat.got?.[fact]);
+
 /** One answer with its owner and date, or what is left to do. Never throws because of a partner. */
 export async function climb(flat, fact, { owners: given = [], listing = "", open = {}, published = {}, consent = false, ask, limit = 10_000, today = new Date().toISOString().slice(0, 10) } = {}) {
   const lines = given ?? []; // null: the list was not read
@@ -138,7 +141,7 @@ export async function climb(flat, fact, { owners: given = [], listing = "", open
 
   // What settle() stored counts if it settled its question. About a fact with no question it counts if a site or a
   // card said it, or if it came by message and is clear.
-  const got = flat.got?.[fact];
+  const got = answerOf(flat, fact);
   const counts = ["site", "card"].includes(got?.source) || (["message", "trial"].includes(got?.source) && isClear(got.value));
   const stored = got && (flat.closed?.[fact] || (counts && !flat.open?.some((q) => q.id === fact)));
   const read = flat.facts?.[fact];

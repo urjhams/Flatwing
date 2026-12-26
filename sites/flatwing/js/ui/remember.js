@@ -1,6 +1,6 @@
 // "Remember and continue": what comes back after a reload, the questions that are still open and how they are asked again,
 // old figures, and forgetting. The storage itself is ../keep.js, the words are views/keep.js. Nothing here calls a model.
-import { climb, isClear, NEEDS_CONNECTION } from "../ladder.js";
+import { answerOf, climb, isClear, NEEDS_CONNECTION } from "../ladder.js";
 import * as keep from "../keep.js";
 import { isRentFact, RENT_TITLES, rentValue } from "../rent_questions.js";
 import { sunOf } from "../sun.js";
@@ -27,7 +27,7 @@ export function putTo(state, flatIds, fact, to, date = today()) {
 
 /** An answer is there. A quote that nobody could read as one leaves the question open. */
 function isAnswered(flat, fact) {
-  const got = flat.got?.[fact]?.source === "listing" ? undefined : flat.got?.[fact]; // what the listing says answers nobody's question
+  const got = answerOf(flat, fact);
   if (flat.company?.knows === false) return true;
   if (got && isRentFact(fact)) return rentValue(fact, got.value) !== null;
   return Boolean(got && (got.quote === undefined || ["site", "card", "trial"].includes(got.source) || isClear(got.value)));

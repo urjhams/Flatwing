@@ -1,7 +1,7 @@
 // The ladder of one dashed button: what was looked up, the owner's site behind a consent card, and always
 // the message and a place for the reply (BH-009 to BH-015). The behaviour is in ../../../flows/ladder.test.mjs.
 import { addressOf, lineOf } from "../../directory.js";
-import { LABELS, NOT_LISTED, NOT_LOADED } from "../../ladder.js";
+import { answerOf, LABELS, NOT_LISTED, NOT_LOADED } from "../../ladder.js";
 import { write_message } from "../../message.js";
 import { quotesOf, thisFlat } from "../../read_input.js";
 import { cardNumber, checkFlat, messageNumber, noData, showsRefusal } from "../store.js";
@@ -101,7 +101,7 @@ export function ladderView(state, flat) {
   const header = `<div class="pan"><header><b>${title}</b><button class="x" data-action="shut" aria-label="Close">${icon("no")}</button></header>`;
   // D-015: without an owner and a listing there is nothing to send and nothing to copy.
   if (noData(flat, fact)) return `${header}${noDataAnswer(fact)}${rentBack(flat, fact)}</div>`;
-  const got = flat.got?.[fact]?.source === "listing" ? undefined : flat.got?.[fact]; // the listing's word is shown as its own lines
+  const got = answerOf(flat, fact); // the listing's word is shown as its own lines
   // A claim or a kept quote leaves the question open: only then is the owner's site still worth asking.
   const settled = got && (flat.closed?.[fact] || got.source === "site" || got.source === "card");
   const answer = got

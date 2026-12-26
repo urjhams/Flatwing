@@ -5,7 +5,7 @@ import { sunOf } from "../../sun.js";
 import { saidLine } from "../../who_said.js";
 import { saidOf } from "../remember.js";
 import { isKnown, sidesOf } from "../noise.js";
-import { floorOf, goesLast, hardSign, listed, openQuestions, ranking, unclearMonth } from "../store.js";
+import { floorOf, goesLast, hardSign, listed, openQuestions, ranking, stillAsked, unclearMonth } from "../store.js";
 import { registerForm, registerPanel } from "./after.js";
 import { allView, askForm } from "./all.js";
 import { tabs, undoButton } from "./flat.js";
@@ -31,7 +31,7 @@ const moveIn = (state) => (answered(state) ? `<div class="pan"><p><b>Moving in?<
 
 const checkThere = (flat) => `<ul>${[
   "See the flat and meet the owner before you pay any money.",
-  ...ASKS.filter(([id]) => flat.open.some((q) => q.id === id)).map(([, , there]) => there),
+  ...ASKS.filter(([id]) => stillAsked(flat).some((q) => q.id === id)).map(([, , there]) => there),
 ].map((c) => `<li>${c}</li>`).join("")}</ul>`;
 
 /** Under an open question: the flat in first place can be seen now. A flat with a red sign is never that flat (DS-08). */

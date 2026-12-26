@@ -57,6 +57,8 @@ export function settle(state, { flat: id, fact, value, source, by, date: dated, 
       const { [fact]: _, ...closed } = flat.closed;
       return { ...answered, facts, open: [done, ...flat.open], closed };
     }
+    // The listing's own figures go: where the answer's side has none, none is left.
+    if (held?.source === "listing") for (const name of question.options.flatMap((o) => Object.keys(o.sets))) if (!(name in sets)) delete facts[name];
     for (const [name, v] of Object.entries(sets)) facts[name] = { ...facts[name], value: v, by };
     return { ...answered, facts, open: flat.open.filter((q) => q.id !== fact), closed: { ...flat.closed, [fact]: question } };
   });

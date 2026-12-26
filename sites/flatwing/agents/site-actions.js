@@ -12,7 +12,7 @@ import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
 import { saidLine } from "../js/who_said.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
-import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, rawFields, replied, setWeight, unclearMonth } from "../js/ui/store.js";
+import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, rawFields, replied, setWeight, stillAsked, unclearMonth } from "../js/ui/store.js";
 import { ADDED, span, sumOf } from "../js/cost.js";
 import { deskAnswer, deskLine, DESK, DESK_SAYS, headlineOf, holdsUnseen, NOT_PUBLIC, UNSEEN } from "../js/ui/views/fit.js";
 import { LEFT_OUT } from "../js/ui/views/who.js";
@@ -157,7 +157,7 @@ function placeOf(flat, wants) {
   // A red flat meets nothing: its warning is what there is to say (D-017).
   // What only a trial card said is named, so that no agent takes it for an owner's word.
   const tried = Object.entries(flat.got ?? {}).filter(([, got]) => got.source === "trial").map(([fact]) => plain(fact));
-  return { ...(tried.length && { [LABELS.trial]: tried }), ruled_out: ruledOut(flat), meets: hardSign(flat) ? undefined : meets, fails, open: flat.open.map((q) => plain(q.id)), signs: checkFlat(flat)?.signs.map((s) => plain(s.check)) };
+  return { ...(tried.length && { [LABELS.trial]: tried }), ruled_out: ruledOut(flat), meets: hardSign(flat) ? undefined : meets, fails, open: stillAsked(flat).map((q) => plain(q.id)), signs: checkFlat(flat)?.signs.map((s) => plain(s.check)) };
 }
 
 // An answer as agents get it, with who gave it in the page's words (js/who_said.js). A company's "not ours" is one.

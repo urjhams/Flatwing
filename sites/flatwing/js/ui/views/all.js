@@ -3,6 +3,7 @@
 // flat. The behaviour is in ../../../flows/ask_all.test.mjs and ../../../flows/weak1_ask_all.test.mjs.
 import { write_message } from "../../message.js";
 import { lineOf } from "../../directory.js";
+import { answerOf } from "../../ladder.js";
 import { PLAIN } from "../../fit_words.js";
 import { addressOnly, goesLast, listed, messageNumber, ranking } from "../store.js";
 import { esc, WINGS } from "./html.js";
@@ -95,7 +96,7 @@ function lane(state, flat) {
   const { fact, fixed, cards, sending, flight: flown } = state.all;
   const to = cards.find((c) => c.refs.includes(flat.ref));
   // A flat whose number is on a card is still to be asked, also when it holds a claim.
-  const got = fixed && !to ? flat.got?.[fact] : undefined;
+  const got = fixed && !to ? answerOf(flat, fact) : undefined;
   const unknown = unknownTo(flat);
   // A bird leaves a flat that is asked at a site in this press, and one that gets a message and has a number.
   const messaged = flown && !got && !unknown && flat.ref && !state.all.declined?.includes(flat.ref);
@@ -133,7 +134,7 @@ function asking(cards, flats, byMessage) {
 
 function result(state) {
   const { fact, fixed, cards, notes, sending, declined = [] } = state.all;
-  const got = (flat) => (fixed ? flat.got?.[fact] : undefined);
+  const got = (flat) => (fixed ? answerOf(flat, fact) : undefined);
   // What a flat's row says ("Not ours.") is not said a second time as a note.
   const flats = listed(state);
   const inRows = flats.filter(unknownTo).map((flat) => `${flat.company.name} does not know flat ${flat.ref}.`);

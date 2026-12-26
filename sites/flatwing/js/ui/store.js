@@ -992,13 +992,16 @@ export function ranking(state) {
   return rank(flats, state.wants).sort((a, b) => group(a) - group(b));
 }
 
+/** The questions about a flat that somebody can still be asked. The listing's word about the bedroom answers none. */
+export const stillAsked = (flat) => (flat.got?.side?.source === "listing" && flat.closed?.side ? [{ ...flat.closed.side, said: true }, ...flat.open] : flat.open);
+
 /**
  * The questions that can still change the first place (decide.js). A yes by message or card to "Really on offer?"
  * stays a claim, so nothing more can be asked: it is checked at the flat. A flat with a hard sign cannot be first.
  */
 export function openQuestions(state) {
   const claimed = (f) => f.got?.genuine?.value === "yes";
-  const flats = listed(state).filter((f) => !hardSign(f)).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
+  const flats = listed(state).filter((f) => !hardSign(f)).map((f) => ({ ...f, open: stillAsked(f) })).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
   return questions(flats, state.wants);
 }
 
