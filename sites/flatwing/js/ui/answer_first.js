@@ -21,7 +21,7 @@ const TOPICS = {
   rent: words("(?<!\\b(?:to|i|we|you|should|would|could|can|shall|must|not|gonna)\\s)\\brent\\b(?!\\s+(?:it|this|that|one|them|here|there)\\b)|\\b(?:fair|expensive|overpriced|overpaying|price|miete|mietpreis|teuer)\\b"),
   cost: words("\\b(?:costs?|cheap\\w*|a month|per month|monthly|all in|kostet|kosten|monatlich|warmmiete|günstig\\w*|billig\\w*)\\b"),
   commute: words("\\b(?:commute|alexanderplatz|fahrzeit|city centre|city center|zentrum|way to (?:work|the|town)|get (?:in)?to (?:work|town|the)|wie lange brauch\\w*|zur arbeit)\\b"),
-  sun: words("\\b(?:sun\\w*|sonn\\w*|bright\\w*|hell|light(?! sleep))\\b"),
+  sun: words("\\b(?:sun(?!days?\\b)\\w*|sonn(?!tags?\\b|abends?\\b)\\w*|bright\\w*|hell|light(?! sleep))\\b"),
   pets: words("\\b(?:cats?|dogs?|pets?|katzen?|hunde?|haustiere?)\\b"),
   viewings: words("\\bviewings\\b|when (?:can|is) [^?]*\\b(?:view|viewing)\\b|besichtigungstermin"),
   heating: words("\\b(?:heating|heated|heizung|beheizt)\\b"),

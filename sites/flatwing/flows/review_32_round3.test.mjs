@@ -216,3 +216,10 @@ test("only a heading goes with its lines: a line with content that is left alone
   assert.equal(without("What I found:\nThe noise level is not known.", noise), "");
   assert.equal(without("**Summary**\nThe noise level is not known.\n\nThe rent is fair.", noise), "The rent is fair.");
 });
+
+// ---- review round 8 ----
+test("a viewing on Sunday is no question about the sun", LIMIT, () => {
+  const { topicsOf } = answerFirst;
+  for (const question of ["Can I view it on Sunday?", "Is there a viewing on Sundays?", "Geht die Besichtigung am Sonntag?", "Am Sonnabend?"]) assert.equal(topicsOf(question).includes("sun"), false, question);
+  for (const question of ["How is the sun in winter?", "Is it sunny?", "Wie ist die Sonne im Zimmer?", "Ist es sonnig?", "Does it get sunlight?"]) assert.ok(topicsOf(question).includes("sun"), question);
+});
