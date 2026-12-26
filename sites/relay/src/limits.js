@@ -9,8 +9,10 @@ export const CALLS_A_DAY = 240;
 // The free plan gives 10,000 neurons a day; the other 1,000 are a margin (spike/model/NOTES.md, "Neurons",
 // from https://developers.cloudflare.com/workers-ai/platform/pricing/).
 export const DAY_NEURONS = 9000;
-// What one address may take of the day: a tenth, so that one caller cannot use up the free assistant for all.
-export const ADDRESS_NEURONS = 900;
+// What one address may take of the day: 2,500 of the 9,000, so that one visitor can run the official check and ask about
+// 25 questions (docs/agent/MODEL_BUDGET.md, option B, the builder's decision of 26 December 2026). Three addresses can use
+// their whole share and a fourth a part; the day's total above still ends the free assistant for everybody.
+export const ADDRESS_NEURONS = 2500;
 // Gemma 4, neurons per million tokens (same source).
 export const INPUT_RATE = 9091;
 export const OUTPUT_RATE = 27273;

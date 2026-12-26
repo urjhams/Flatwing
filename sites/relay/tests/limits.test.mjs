@@ -131,13 +131,14 @@ test('IPv6 callers of one /56 share the 60 calls of one row, the next /56 has it
 });
 
 // BH-019
-test('IPv6 callers of one /56 share the 900 neurons of one row, the next /56 has its own', LIMIT, async (t) => {
+// A call of 32,000 bytes reserves 315 neurons; FIT of them fit the share of one address.
+const BIG = 315, FIT = Math.floor(ADDRESS_NEURONS / BIG);
+test('IPv6 callers of one /56 share the neurons of one row, the next /56 has its own', LIMIT, async (t) => {
   clock(t);
   const e = env(); // no usage: every reservation stays
-  assert.equal((await run(e, '2001:db8:1:200::1', sized(32_000))).status, 200);
-  assert.equal((await run(e, '2001:db8:1:201::1', sized(32_000))).status, 200);
+  for (let i = 0; i < FIT; i++) assert.equal((await run(e, `2001:db8:1:2${String(i).padStart(2, '0')}::1`, sized(32_000))).status, 200, String(i));
   await refusal(await send(e, '2001:db8:1:2ff::1', sized(32_000)), 429, SAY.address);
-  assert.deepEqual(addressRows(e).map((r) => r.neurons), [630]);
+  assert.deepEqual(addressRows(e).map((r) => r.neurons), [FIT * BIG]);
   assert.equal((await run(e, '2001:db8:1:300::1', sized(32_000))).status, 200);
 });
 
@@ -510,18 +511,18 @@ test('a database that fails only at the reservation of the whole day refuses the
 });
 
 // BH-019
-test('one address cannot reserve more than 900 neurons, with calls that fail, abort or report nothing', LIMIT, async (t) => {
+test('one address cannot reserve more than its share of neurons, with calls that fail, abort or report nothing', LIMIT, async (t) => {
   clock(t);
-  assert.equal(ADDRESS_NEURONS, 900);
+  assert.equal(ADDRESS_NEURONS, 2500); // the builder's decision of 26 December 2026 (docs/agent/MODEL_BUDGET.md, option B)
+  assert.ok(ADDRESS_NEURONS * 3 <= DAY_NEURONS, 'three addresses fit the free day');
   const e = env();
   const answer = e.AI.run;
   const failing = async () => { throw new Error('boom'); };
   const fail = async (body) => { e.AI.run = failing; assert.equal((await send(e, IP, body)).status, 502); };
   const abort = async (body) => { e.AI.run = answer; await (await send(e, IP, body)).body.cancel(); };
   const silent = async (body) => { e.AI.run = answer; assert.equal((await run(e, IP, body)).status, 200); };
-  await fail(sized(32_000));
-  await abort(sized(32_000));
-  await refusal(await send(e, IP, sized(32_000)), 429, SAY.address); // 630 are reserved, 315 more do not fit
+  for (let i = 0; i < FIT; i++) await (i % 2 ? abort : fail)(sized(32_000));
+  await refusal(await send(e, IP, sized(32_000)), 429, SAY.address); // FIT times 315 are reserved, 315 more do not fit
   await silent(sized(16_000));
   let small = 0;
   for (e.AI.run = answer; small < 60; small++) {
@@ -531,26 +532,26 @@ test('one address cannot reserve more than 900 neurons, with calls that fail, ab
   }
   assert.ok(small > 0 && small < 60, `${small} small calls passed`);
   const [mine] = addressRows(e);
-  assert.ok(mine.neurons > 850 && mine.neurons <= 900, String(mine.neurons));
+  assert.ok(mine.neurons > ADDRESS_NEURONS - 130 && mine.neurons <= ADDRESS_NEURONS, String(mine.neurons));
   assert.equal(dayRow(e).neurons, mine.neurons, 'the whole relay holds no more than this address');
   assert.equal((await run(e, IP2)).status, 200, 'another address still gets its answer');
 });
 
 test('an address reservation that just fits passes, one neuron more does not', LIMIT, async (t) => {
   clock(t);
-  for (const [used, status] of [[900 - 315, 200], [900 - 314, 429]]) {
+  for (const [used, status] of [[ADDRESS_NEURONS - BIG, 200], [ADDRESS_NEURONS - BIG + 1, 429]]) {
     const e = env(d1(), undefined, [usage({ neurons: used })]);
     await run(e);
     assert.equal((await run(e, IP, sized(32_000))).status, status, String(used));
   }
 });
 
-test('of calls of one address that arrive together only as many pass as fit its 900', LIMIT, async (t) => {
+test('of calls of one address that arrive together only as many pass as fit its share', LIMIT, async (t) => {
   clock(t);
   const e = env();
-  const answers = await Promise.all([0, 1, 2, 3, 4].map(() => send(e, IP, sized(32_000))));
-  assert.deepEqual(answers.map((r) => r.status).sort(), [200, 200, 429, 429, 429]);
-  assert.equal(addressRows(e)[0].neurons, 630);
+  const answers = await Promise.all(Array.from({ length: FIT + 3 }, () => send(e, IP, sized(32_000))));
+  assert.deepEqual(answers.map((r) => r.status).sort(), [...Array(FIT).fill(200), 429, 429, 429]);
+  assert.equal(addressRows(e)[0].neurons, FIT * BIG);
 });
 
 test('a reported use is corrected down on the address row and on the row of the whole relay', LIMIT, async (t) => {

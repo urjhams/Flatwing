@@ -52,19 +52,19 @@ Every question is counted as 2 calls, as in the table, and as one that needs the
 
 | | Calls | Neurons at 46 a call | Today's limit | Fits |
 |---|---|---|---|---|
-| One visitor, one connection | 51 | 2,430 | 60 calls, 900 neurons | **no** |
+| One visitor, one connection | 51 | 2,430 | 60 calls, 2,500 neurons | yes, with 70 neurons to spare |
 | All three | 153 | 7,122 | 240 calls, 9,000 neurons | yes |
 
-**The free amount of the day is enough for the target, but the share of one connection is not.** At 46 neurons a call, one connection can ask 8 questions a day and all visitors together 96. Three visitors behind one connection, such as one home or one office, share its 900 neurons.
+**Since 26 December 2026 the share of one connection is 2,500 neurons (option B below), so the target fits.** At 46 neurons a call, one connection can ask about 26 questions a day and all visitors together 96. Three visitors behind one connection, such as one home or one office, share its 2,500 neurons. Before that day the share was 900 neurons, 8 questions.
 
 The neurons include the whole reservation of the last call (130), because a call is refused when its reservation does not fit. If each of the 25 questions took 3 calls, one visitor would need 76 calls, more than the 60 a connection may make, and three visitors 10,488 neurons, more than the day has.
 
-## The options. The relay's limits are not changed: this is the builder's decision
+## The options. The builder chose B on 26 December 2026
 
 | Option | Questions for one connection a day | Three visitors with the check and 25 questions each | The price |
 |---|---|---|---|
 | A. Leave 900 neurons for each connection | 8 | no | none: ten connections can use their whole share |
-| B. Raise it to 2,500 | 26 | yes, with 2 calls a question | 3 connections can use their whole share, and one more a part. After that the free day is over for everybody |
+| **B. Raise it to 2,500 (chosen, `ADDRESS_NEURONS` in `sites/relay/src/limits.js`)** | 26 | yes, with 2 calls a question | 3 connections can use their whole share, and one more a part. After that the free day is over for everybody |
 | C. Only what the page saves now, at 900 | about 12, an estimate | no: one visitor needs about 1,680 | none |
 
 Option C assumes that the billed neurons fall as the first request did, from 46 to about 31 a call. One real question on the deployed page, read from the relay's count, would replace this estimate. Questions the page's own code answers come on top in every option: they cost nothing.

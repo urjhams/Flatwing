@@ -89,7 +89,7 @@ The relay is a Worker, not a Pages project: in `sites/relay` run `wrangler deplo
 
 The relay answers only pages whose address is on its list, `PAGES` in `sites/relay/src/worker.js`: `flatwing`, `flatwing-spike`, `lindenhof-2zx`, `answers-8o0`, `spree-heat` and `landlords-desk`, each on `pages.dev`, and any port of this machine. A new or renamed site must be added there and the relay deployed, or its assistant gets "This relay answers only for the pages of its own project."
 
-Before a demo, or after a day of testing from one connection, clear the counts per address and keep the day's total: `wrangler d1 execute relay --remote --command "DELETE FROM hits WHERE who != 'everybody'"`. One connection gets 60 model calls and 900 neurons a day.
+Before a demo, or after a day of testing from one connection, clear the counts per address and keep the day's total: `wrangler d1 execute relay --remote --command "DELETE FROM hits WHERE who != 'everybody'"`. One connection gets 60 model calls and 2,500 neurons a day (since 26 December 2026; the whole relay 240 calls and 9,000 neurons).
 
 Only once per project, and already done for all of them:
 
