@@ -532,7 +532,7 @@ test('one address cannot reserve more than its share of neurons, with calls that
   }
   assert.ok(small > 0 && small < 60, `${small} small calls passed`);
   const [mine] = addressRows(e);
-  assert.ok(mine.neurons > ADDRESS_NEURONS - 130 && mine.neurons <= ADDRESS_NEURONS, String(mine.neurons));
+  assert.ok(mine.neurons > ADDRESS_NEURONS - 30 && mine.neurons <= ADDRESS_NEURONS, String(mine.neurons)); // the small calls fill what is left: less than one of them stays free
   assert.equal(dayRow(e).neurons, mine.neurons, 'the whole relay holds no more than this address');
   assert.equal((await run(e, IP2)).status, 200, 'another address still gets its answer');
 });
