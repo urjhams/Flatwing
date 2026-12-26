@@ -210,7 +210,7 @@ function cleaned(reply, question, state, turn, topics) {
 
 // "This page:" at the head of a line is the page's own mark. The model's words lose it, so that text a pasted listing put
 // into them cannot pass for the page's.
-const OWN_MARK = /^((?:[^\S\n]|\p{Cf})*(?:(?:[-*+>•#]+|\d+[.)])[ \t]+)*)(?:[*_~`]*this[ \t]+page[*_~`]*[ \t]*[:：][*_~`]*[ \t]*)+/gimu;
+const OWN_MARK = /^((?:[^\S\n]|(?!\s)\p{Cf})*(?:(?:[-*+>•#]+|\d+[.)])[ \t]+)*)(?:[*_~`]*this[ \t]+page[*_~`]*[ \t]*[:：][*_~`]*[ \t]*)+/gimu;
 
 // The page's own warning, for a reply whose warning went with a sentence the page took away.
 export const PAY_WARNING = "This page: Pay nothing and don't send your ID before you have seen the flat.";

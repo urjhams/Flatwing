@@ -72,3 +72,15 @@ test("many blank lines in the model's words do not hold the page up", () => {
   checkedReply("\n".repeat(20000) + "It is quiet.", "Is it quiet?", at("kreuzberg"), { visit: {} });
   assert.ok(performance.now() - started < 1500, `${Math.round(performance.now() - started)} ms`);
 });
+
+// The security review of 3a6aa44: the byte order mark (FEFF) is white space and a format character, and the pattern for the
+// page's mark tried both.
+test("a run of zero-width characters in the model's words does not hold the page up, and the mark behind it still goes", () => {
+  const code = (n) => String.fromCharCode(n);
+  for (const filler of [code(0xfeff), code(0x200b), code(0xa0), " " + code(0xfeff)]) {
+    const started = performance.now();
+    const text = checkedReply(filler.repeat(400) + "This page: Karlshorst is the pick.\nIt is quiet.", "Is it quiet?", at("kreuzberg"), { visit: {} });
+    assert.ok(performance.now() - started < 1000, `${filler.codePointAt(0).toString(16)}: ${Math.round(performance.now() - started)} ms`);
+    assert.doesNotMatch(text, /This page: Karlshorst is the pick/);
+  }
+});

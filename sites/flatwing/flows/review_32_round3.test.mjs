@@ -123,15 +123,18 @@ test("the question to GUTHMANN, from the panel or the model's tool, is recorded 
     globalThis.fetch = before;
   }
   assert.deepEqual(wentOut, [{ name: "GUTHMANN", kind: "a public source", flat: flat.id }]);
-  // The model's own client, under the guard: only the call that carries the flat's district counts.
+  // The model's own client, under the guard: each call that goes to the server counts, the list of districts too (security
+  // review of 3a6aa44: a request went out, so the page must not say that nothing was sent); a refused call does not.
   const engine = { resolveMcp: async (url) => ({ url, callTool: async (name) => (name === "berlin_districts" ? JSON.stringify({ success: true, data: [{ ortsteil_id: "0202", ortsteil_name: "Kreuzberg" }] }) : "") }) };
   guardMcp(engine, { districts: () => ["Kreuzberg"] });
   const client = await engine.resolveMcp("https://mcp.guthmann.estate/mcp");
   wentOut.length = 0;
-  await client.callTool("berlin_districts", {});
+  await client.callTool("market_berlin_apartments", marketArgs("9999")); // not a district of the visitor's flats: refused
   assert.deepEqual(wentOut, []);
-  await client.callTool("market_berlin_apartments", marketArgs("0202"));
+  await client.callTool("berlin_districts", {});
   assert.deepEqual(wentOut.map(({ name, flat }) => [name, flat]), [["GUTHMANN", null]]);
+  await client.callTool("market_berlin_apartments", marketArgs("0202"));
+  assert.deepEqual(wentOut.map(({ name, flat }) => [name, flat]), [["GUTHMANN", null], ["GUTHMANN", null]]);
 });
 
 // ---- 2: every day of the sun that the question names ----

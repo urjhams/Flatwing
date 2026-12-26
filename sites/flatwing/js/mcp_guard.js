@@ -45,7 +45,7 @@ function held(client, { districts, gave }) {
     async callTool(name, args, span) {
       const sent = built(name, args);
       if (!sent) return REFUSED;
-      if (name === "market_berlin_apartments") noteSent("GUTHMANN", "a public source"); // the model's call, after the visitor's yes
+      noteSent("GUTHMANN", "a public source"); // the model's call, after the visitor's yes: its list of districts is a request too
       let given;
       try {
         const text = await client.callTool(name, sent, span);
