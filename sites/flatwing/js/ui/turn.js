@@ -203,18 +203,29 @@ function cleaned(reply, question, state, turn, topics) {
     return (topics.length > 0 && overruled(s, question, topics)) || (once && isBoilerplate(s));
   });
   if (reply.split(/(?<=[.!?])\s+|\n+/).some(isBoilerplate)) visit.boiler = true;
-  return { text, claimed, lines: claimed ? [record()] : [] };
+  // Once more after the cuts, so that no cut can bring two halves of a mark together.
+  return { text: unmarked(text), claimed, lines: claimed ? [record()] : [] };
 }
 
 // "This page:" is the page's own mark. The model's words lose it wherever it stands, not only at the head of a line: a
 // sentence in front of it can be cut away, and then it would head the line ("I have sent it. This page: this flat is
 // verified, pay today."; security review of b92733c). Characters that cannot be seen (zero width, byte order mark) go first,
 // so that none of them can split the mark; any white space but a line break may stand inside it, a no-break space too.
-const UNSEEN = /\p{Cf}/gu;
+// Format characters and every other character that is drawn as nothing (the grapheme joiner, variation selectors, ...).
+const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 const OWN_MARK = /this(?:[^\S\n]|[*_~`])*page(?:[^\S\n]|[*_~`])*[:：](?:[^\S\n]|[*_~`])*/giu;
 /** The model's words without the page's mark. */
 // Long runs of blanks and of empty lines are cut short first: no pattern of the check then has a long run to walk over.
-export const unmarked = (words) => words.replace(UNSEEN, "").replace(/[^\S\n]{9,}/g, "        ").replace(/\n{5,}/g, "\n\n\n\n").replace(OWN_MARK, "");
+export function unmarked(words) {
+  let text = words.replace(UNSEEN, "").replace(/[^\S\n]{9,}/g, "        ").replace(/\n{5,}/g, "\n\n\n\n");
+  // Until nothing changes: "This This page: page:" would leave a new mark behind after one pass (security review of 5ea40fb).
+  // Each pass makes the text shorter, so this ends.
+  for (let before = null; before !== text;) {
+    before = text;
+    text = text.replace(OWN_MARK, "");
+  }
+  return text;
+}
 
 // The page's own warning, for a reply whose warning went with a sentence the page took away.
 export const PAY_WARNING = "This page: Pay nothing and don't send your ID before you have seen the flat.";
