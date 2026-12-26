@@ -182,7 +182,16 @@ test("a flat with a hard sign keeps its warning first on every answer", LIMIT, (
   for (const question of ["Is it quiet?", "Is the rent okay?"]) {
     const text = said(state, question, `Do not pay yet.\n\n${BOILER}`, { visit });
     assert.match(text, /^This page: Karlshorst: do not pay yet: /);
-    assert.match(text, /No sign was found|cannot pay/);
+    // the paragraph about signs stays although the visit has shown it before (review round 3: "cannot pay" proved nothing)
+    assert.match(text, /No sign was found\. That proves nothing\./);
     assert.doesNotMatch(own(text), / dB| h\b|official range/);
   }
+});
+test("a flat with a hard sign that is named from All flats keeps the paragraph about signs too", LIMIT, () => {
+  const visit = { boiler: true };
+  for (const question of ["Is Karlshorst quiet?", "How is the sun in Karlshorst?"]) {
+    assert.match(said(all(), question, `I do not have that figure.\n\n${BOILER}`, { visit }), /No sign was found\. That proves nothing\./, question);
+  }
+  // and a flat without one loses it the second time, so the test above is about the hard sign
+  assert.doesNotMatch(said(all(), "Is Marzahn quiet?", `It has 36 dB.\n\n${BOILER}`, { visit }), /No sign was found/);
 });
