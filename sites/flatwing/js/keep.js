@@ -249,18 +249,20 @@ function gotOf(v) {
   const got = answers(v);
   return got && Object.fromEntries(Object.entries(got).filter(([fact, one]) => !isRentFact(fact) || rentValue(fact, one.value) !== null));
 }
+const QUESTION_IDS = list(like(FACT), 20), LINES = list(pasted, 100);
+const FACTS = table(FACT, fields({}, { value: either(number, flag), source: text(400), date: orNull(text(40)), by: text(200) }));
+const APART = list(fields({ fact: like(FACT), quote: either(number, text(600)), source }, said), 100);
+const REPLIES = list(fields({ words: pasted, clear: flag }, { fact: like(FACT), date: day }), 100);
+const COMPANY = fields({ name: text(200), knows: flag }, { onList: flag, date: day });
 const flatShape = fields({
-  id: like(FLAT), name: text(200), open: list(like(FACT), 20),
-  facts: table(FACT, fields({}, { value: either(number, flag), source: text(400), date: orNull(text(40)), by: text(200) })),
+  id: like(FLAT), name: text(200), open: QUESTION_IDS, facts: FACTS,
 }, {
-  closed: list(like(FACT), 20), text: pasted, rent: number, size: number, ref: like(/^[\w-]{1,30}$/), adNumber: like(/^[\w-]{1,30}$/), numberTyped: flag,
+  closed: QUESTION_IDS, text: pasted, rent: number, size: number, ref: like(/^[\w-]{1,30}$/), adNumber: like(/^[\w-]{1,30}$/), numberTyped: flag,
   query: text(200), coords: row(number, number), rough: flag, district: text(80), side: oneOf("street", "yard"), read: day,
   address: fields({ id: ident, label: text(200), at: row(number, number), lonLat: row(number, number) }, { district: text(80), borough: text(80), area: text(20) }),
   fix: table(NAME, small(1)), got: gotOf,
-  apart: list(fields({ fact: like(FACT), quote: either(number, text(600)), source }, said), 100),
-  replies: list(fields({ words: pasted, clear: flag }, { fact: like(FACT), date: day }), 100),
-  company: fields({ name: text(200), knows: flag }, { onList: flag, date: day }), otherListing: day,
-  dismissed: list(pasted, 100), confirmed: list(pasted, 100), city: cityOf, born, changed: time,
+  apart: APART, replies: REPLIES, company: COMPANY, otherListing: day,
+  dismissed: LINES, confirmed: LINES, city: cityOf, born, changed: time,
 });
 const box = row(number, number, number, number), sides = oneOf("left", "right", "top", "bottom");
 const room = fields({ id: whole, m2: number, at: row(number, number), floor: list(box, 4000), sides: list(sides, 4) }, { name: orNull(text(60)) });
@@ -275,6 +277,48 @@ const putShape = fields({
 });
 /** The items that fit. The others are left out. */
 const good = (shape, most) => (v) => (Array.isArray(v) ? v.slice(0, most).map((one) => shape(one)).filter((one) => one !== undefined) : []);
+
+// ---- what was answered about a sample ----
+// A sample is code, so it is in neither entry. What somebody answered about one stays with it while the tab is open.
+const SAMPLES = "flatwing-samples";
+const sampleShape = fields({
+  id: like(/^[a-z]{1,30}$/), open: QUESTION_IDS, facts: FACTS,
+}, {
+  closed: QUESTION_IDS, got: gotOf, apart: APART, replies: REPLIES, company: COMPANY, otherListing: day, dismissed: LINES, confirmed: LINES,
+});
+const answeredOf = ({ id, open, closed, facts, got, apart, replies, company, otherListing, dismissed, confirmed }) =>
+  JSON.stringify(sampleShape({ id, open: open.map((q) => q.id), closed: Object.keys(closed ?? {}), facts, got, apart, replies, company, otherListing, dismissed, confirmed }));
+
+/** At every change: what was answered about the samples, against the samples as the page begins with them. */
+export function saveSamples(flats, fresh) {
+  const begun = new Map(fresh.map((f) => [f.id, answeredOf(f)]));
+  const changed = flats.filter((f) => f.sample && answeredOf(f) !== begun.get(f.id)).map(answeredOf);
+  try {
+    if (changed.length) globalThis.sessionStorage.setItem(SAMPLES, `[${changed.join(",")}]`);
+    else globalThis.sessionStorage.removeItem(SAMPLES);
+  } catch {
+    // A browser that keeps nothing: the answers last as long as the page does.
+  }
+}
+
+/** The flats of a page that is loaded again, its samples with what was answered about them in this tab. */
+export function withSamples(flats, now = Date.now()) {
+  let kept = [];
+  try {
+    kept = good(sampleShape, 3)(JSON.parse(globalThis.sessionStorage.getItem(SAMPLES) ?? "[]"));
+  } catch {
+    // Not ours, or blocked.
+  }
+  return flats.map((flat) => {
+    const one = flat.sample && kept.find((k) => k.id === flat.id);
+    if (!one) return flat;
+    // Only the names of the questions are kept. The questions are the sample's own.
+    const asked = new Map([...flat.open, ...Object.values(flat.closed ?? {})].map((q) => [q.id, q]));
+    const known = (ids) => ids.filter((id) => asked.has(id));
+    const { open, closed = [], facts, ...rest } = withoutOver(one, now);
+    return { ...flat, ...rest, facts: { ...flat.facts, ...facts }, open: known(open).map((id) => asked.get(id)), ...(closed.length && { closed: Object.fromEntries(known(closed).map((id) => [id, asked.get(id)])) }) };
+  });
+}
 
 // ---- a trial card ----
 const ONE_DAY = 86_400_000;

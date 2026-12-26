@@ -69,6 +69,8 @@ const bakedShops = () => (baked ??= get(new URL("../../data/baked/shops.json", i
   throw error;
 }));
 const city = {
+  /** The way to the centre alone: also what "Try again" on its tile asks. */
+  commute: (a) => figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
   findAddress: (text) => berlin.findAddress(text, get),
   addressAt: (lat, lon) => berlin.addressAt(lat, lon, get),
   /** What the city knows about one address: one promise for each key of flat.city. */
@@ -78,7 +80,7 @@ const city = {
     noise: figure(noiseFor(a, get), "Berlin noise map 2022, calculated for each wall", "2022"),
     kitas: figure(berlin.kitas(a.at, get), "Berlin Kita register"),
     school: figure(berlin.primarySchool(a.at, get), "Berlin school catchment 2026/27", "2026/27"),
-    commute: figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
+    commute: city.commute(a),
     ...(berlin.crime ? { crime: berlin.crime(a.area, get) } : {}),
     shops: berlin.shops(a.at, bakedShops),
     parks: berlin.parks(a.at, get),
@@ -374,7 +376,7 @@ function switchSky() {
 }
 
 // Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
-let view = "house", viewOf = "";
+let view = "house", viewOf = "", wentIn = false;
 let marked = null; // the flat the world is at, which All flats marks
 // The Flat tab is there only when the flat in view has rooms. A hidden button takes no focus and is not read out.
 function paintViews() {
@@ -720,9 +722,11 @@ function render() {
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
   marked = pictured(state)?.id;
-  if (viewOf !== `${state.at}/${state.panel}`) {
+  const inRooms = state.panel === "rooms" && in3D(flat) && Boolean(planOf(state, flat.id)); // the world goes into the flat by itself
+  if (viewOf !== `${state.at}/${state.panel}` || wentIn !== inRooms) {
     viewOf = `${state.at}/${state.panel}`;
-    view = state.at === "list" ? "city" : "house"; // also while its 3D is still on its way
+    wentIn = inRooms;
+    view = state.at === "list" ? "city" : inRooms ? "flat" : "house"; // also while its 3D is still on its way
     hush(); // the panel was closed, or another screen is open
   }
   paintViews();
@@ -878,7 +882,8 @@ function showFold(fold) {
   if (page && depthOf(fold, page) + fold.offsetHeight + GAP > page.scrollTop + page.clientHeight) rest(fold);
 }
 /** A flat that has just come or got its listing is read from its headline, once: where the visitor scrolls after that is his. */
-const showHeadline = () => rest($("pages").querySelector?.(".lead"));
+// The question about remembering stands above the headline: it is read with it, never left half under the tabs.
+const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.(".lead"));
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
   const first = onSheet(".pan"), heading = cardHeading();
@@ -1076,6 +1081,14 @@ async function askFacts(flat) {
     return isAnsweredBy(key, value);
   }));
   keepTyping(learned(state, flat.id, {}, false, answered.every(Boolean) ? today() : undefined)); // without the day the next visit offers to read them again
+}
+
+/** "Try again" on the commute tile: the timetable alone is asked once more. */
+async function askCommute(flat) {
+  if (!flat?.address || flat.asking) return; // the figures are on their way
+  keepTyping(learned(state, flat.id, { commute: undefined }, true));
+  const commute = await city.commute(flat.address);
+  keepTyping(learned(state, flat.id, { commute }, false));
 }
 
 // The ladder of a dashed button. The checked list is read when it is first needed.
@@ -1712,9 +1725,14 @@ function clicked(event) {
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
+  else if (action === "commute-again") askCommute(openFlat());
   else if (action === "trial") openTrial();
   else if (action === "tour") tour.play();
-  else if (action === "list") update(open(state, "list"));
+  else if (action === "list") {
+    update(open(state, "list"));
+    // The button beside the box says "What matters to you": the wishes are what it shows. The tab "All" begins at the top.
+    if (id === "wants") rest($("pages").querySelector?.(".wants"));
+  }
   else if (action === "tabs-back") stepTabs("before");
   else if (action === "tabs-next") stepTabs("after");
   else if (action === "add-flat") {

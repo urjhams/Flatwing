@@ -7,7 +7,7 @@ import { saidLine } from "../../who_said.js";
 import { saidOf } from "../remember.js";
 import { isKnown, sidesOf } from "../noise.js";
 import { floorOf, goesLast, hardSign, listed, openQuestions, ranking, stillAsked, unclearMonth } from "../store.js";
-import { registerForm, registerPanel } from "./after.js";
+import { askedHere, registerForm, registerPanel } from "./after.js";
 import { allView, askForm } from "./all.js";
 import { tabs, undoButton } from "./flat.js";
 import { esc, eur } from "./html.js";
@@ -27,7 +27,7 @@ const look = (flat) => `<button class="big" data-action="open" data-id="${flat.i
 // answered something, so the first screen keeps to the flats. Sample data and a plan are no answer. It never
 // goes away once it was used.
 const FROM_OTHERS = ["site", "card", "message"];
-const answered = (state) => state.after || listed(state).some((f) => Object.values(f.got ?? {}).some((g) => FROM_OTHERS.includes(g.source)));
+const answered = (state) => askedHere(state) || listed(state).some((f) => Object.values(f.got ?? {}).some((g) => FROM_OTHERS.includes(g.source)));
 const moveIn = (state) => (answered(state) ? `<div class="pan"><p><b>Moving in?</b></p>${registerForm(state)}</div>${registerPanel(state)}` : "");
 
 const checkThere = (flat) => `<ul>${[

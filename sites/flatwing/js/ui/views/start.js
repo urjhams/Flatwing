@@ -16,7 +16,7 @@ const WORDS = `<p class="asked" id="free-words" aria-hidden="true"></p>`;
 export const START_BOX = `<label class="ask" for="q">Berlin street and house number</label>` + box("", "e.g. Karl-Marx-Allee 90", `<button class="go" id="go">Paste</button>`) + WORDS + FREE;
 const ENOUGH = "That is enough. Add the listing text for rent and checks. Portal links cannot be opened.";
 export const DOCK_BOX = `<div class="meant" id="meant"></div>` + FREE + WORDS + box(
-  `<button type="button" class="ib" data-action="list" aria-label="What matters to you">${icon("sliders")}</button>`,
+  `<button type="button" class="ib" data-action="list" data-id="wants" aria-label="What matters to you">${icon("sliders")}</button>`,
   "Can I bring my cat?",
   `<button class="go i" id="go" aria-label="Send">${icon("up")}</button>`,
   `<label class="vh" for="q">Link, address or listing text</label>`,
@@ -88,7 +88,7 @@ export function startView(state) {
   return `<div class="brand">${WINGS(34)}Flatwing</div>
 <h1>One of these windows is yours.</h1><p>Show me a flat. I'll fly over and tell you what the listing leaves out.</p>
 ${START_BOX}
-${status(state)}<p class="enough" id="enough">${ENOUGH}</p>
+${status(state)}${state.notice && !state.waiting ? "" : `<p class="enough" id="enough">${ENOUGH}</p>`}
 <div class="ways">${TOUR}<details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p></details></div>

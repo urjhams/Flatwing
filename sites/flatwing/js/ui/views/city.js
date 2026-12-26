@@ -104,7 +104,9 @@ const count = (n) => (n == null ? "no figure" : n.toLocaleString("en-US"));
 // The noise map's layer names are the developer's words: the panel names the map, and the date stands behind it.
 const plainly = ({ source }) => (source?.includes("ua_stratlaerm_2022") ? `the city's noise map 2022, ${source.includes("eubahn") ? "tram tracks" : "traffic"}` : null);
 const said = (figure) => (plainly(figure) ? `${plainly(figure)}, ${figure.date ?? figure.reason ?? "date not known"}` : undefined);
-const src = (figure) => whoSmall(figure, said(figure));
+// A table's address is no words to read: its publisher's name is the link to it.
+const TABLE = /(<\/span> )([^<]*?), (https:\/\/[^\s,"<>&]+\.xlsx)/;
+const src = (figure) => whoSmall(figure, said(figure)).replace(TABLE, (_, mark, name, url) => `${mark}<a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>`);
 const line = (text) => `<p>${text}</p>`;
 /** A figure that is not there is named, with its source and the reason. Never a guess. */
 const missing = (figure, why) => (figure
@@ -424,10 +426,12 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
     const second = `${found}, ${under(city, flat)}`;
     return `<button class="tile door hinted" data-action="panel" data-id="night" aria-pressed="${esc(open === id)}" aria-label="${esc(`${name}: ${hinted.what}, ${second}. ${hinted.from}`)}" ${head(id, name)}>${icon(glyph)}<b>${esc(hinted.what)}</b><em>${esc(second)}</em><small>${esc(hinted.from)}</small></button>`;
   }
-  const value = waits ? "looking it up" : found || "no figure";
-  const label = esc(under(city, flat));
+  // The timetable did not answer: that is no missing figure, and the tile itself asks again.
+  const silent = !waits && id === "work" && isDown(figure);
+  const value = waits ? "looking it up" : silent ? "Try again" : found || "no figure";
+  const label = esc(silent ? "timetable did not answer" : under(city, flat));
   const door = label.startsWith("for this house."); // a whole sentence, across the row
-  return `<button class="tile${door ? " door" : ""}${waits ? " wait" : value.length > 9 && ["night", "sun", "money"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}${door ? "" : ","} ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+  return `<button class="tile${door ? " door" : ""}${waits ? " wait" : value.length > 9 && ["night", "sun", "money"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="${silent ? "commute-again" : "panel"}" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}${door ? "" : ","} ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
