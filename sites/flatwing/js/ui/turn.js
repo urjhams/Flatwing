@@ -188,7 +188,8 @@ function cleaned(reply, question, state, { sent, written, visit = {} }, topics) 
   const warned = open ? hardSign(open) : listed(state).some((f) => hardSign(f) && question.toLowerCase().includes(f.name.toLowerCase()));
   const once = !warned && !ASKS_SAFETY.test(question) && visit.boiler;
   const text = without(reply, (s) => {
-    if (!sent && claimsAction(s)) return (claimed = true);
+    // A sent consent card asked a company. It books nothing, and a message the visitor has to copy was not sent by it.
+    if (claimsAction(s) && (!sent || /\bbook\w*|gebucht/i.test(s) || (written && /\bowner|eigentümer|\bmessage\b/i.test(s)))) return (claimed = true);
     return (topics.length > 0 && overruled(s, question, topics)) || (once && isBoilerplate(s));
   });
   if (reply.split(/(?<=[.!?])\s+|\n+/).some(isBoilerplate)) visit.boiler = true;

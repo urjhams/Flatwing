@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { connect } from "../agents/page_link.js";
+import { visit } from "./remembered_page.mjs";
 import { addText, createState, listedSide, open } from "../js/ui/store.js";
 import { blockAges } from "../js/rent_sources.js";
 import { checkedReply, guardReplies } from "../js/ui/turn.js";
@@ -67,7 +68,16 @@ for (const [n, question, lines] of OPEN_FLAT) {
   });
 }
 
-// question 8 is answered by the page's own code on the flat's screen (dom.js); here its words
+// question 8: typed on the open flat it stays there
+test("question 8 of the record, typed on the open flat, is answered on that flat's screen", { timeout: 20000 }, async (t) => {
+  const page = await visit(t);
+  await page.add("Karl-Marx-Allee 90");
+  await page.type("2 Zimmer in der Karl-Marx-Allee 90, 10243 Berlin. Kaltmiete 890 €. Haustiere nach Absprache.");
+  await page.type("Can I bring my cat?");
+  assert.notEqual(page.state().at, "list");
+  assert.match(page.get("ai-answer").children.map((one) => one.innerHTML).join(""), /This page:<\/b> The listing leaves pets open: by arrangement/);
+});
+
 test("question 8 of the record: the page says what it read about pets, without the listing's own words", LIMIT, () => {
   const text = said(home(), "Can I bring my cat?", "I do not know if pets are allowed.");
   assert.match(own(text), /The listing leaves pets open: by arrangement\. That is a question to ask, not a yes\./);
@@ -138,6 +148,13 @@ test("a claim to have asked stays where the visitor's consent card was sent", LI
   const text = said(all(), "Ask about the cat.", "I have asked Lindenhof Homes.", { sent: true });
   assert.match(text, /I have asked Lindenhof Homes\./);
   assert.doesNotMatch(text, /Nothing was sent/);
+});
+test("a card sent to one company does not make a message to another owner sent, and nothing is ever booked", LIMIT, () => {
+  for (const claim of ["I have sent a message to the owner to ask.", "I booked a viewing."]) {
+    const text = said(all(), "Compare Kreuzberg and Marzahn for someone with a cat.", claim, { sent: true, written: true });
+    assert.ok(!text.includes(claim), claim);
+    assert.match(text, /Nothing was sent\. The message below is for you to copy and send\./);
+  }
 });
 test("the turn's own record decides: an ask that was agreed and sent keeps the claim, the next turn does not", LIMIT, async () => {
   const running = { get: all };
