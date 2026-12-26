@@ -21,8 +21,27 @@ const FIELDS = [
 
 /** The line of the listing that holds this figure, best one that also names it. */
 function lineOf(lines, figure, names) {
-  const holds = lines.filter((l) => (l.match(/\d[\d.,]*/g) || []).some((n) => +n.replace(/\.(?=\d{3})/g, "").replace(",", ".") === figure));
+  const holds = lines.filter((l) => (l.match(/\d[\d.,]*/g) || []).some((n) => asNumber(n) === figure));
   return holds.find((l) => names.test(l)) ?? holds[0];
+}
+
+const PIECE = 80; // the most of a line that stands under a field
+const asNumber = (text) => +text.replace(/\.(?=\d{3})/g, "").replace(",", ".");
+
+/**
+ * The short piece of a line that a figure was read from: the figure with a few words around it. A listing on one line
+ * is one long line, so the whole line would stand under every field. A short line stays whole.
+ */
+function pieceOf(line, figure, names) {
+  if (line.length <= PIECE) return line;
+  const named = [...line.matchAll(new RegExp(names.source, "gi"))];
+  const far = ({ index }) => Math.min(line.length, ...named.map((word) => Math.abs(word.index - index)));
+  const [at] = [...line.matchAll(/\d[\d.,]*/g)].filter(([n]) => asNumber(n) === figure).sort((a, b) => far(a) - far(b));
+  // Two words before the figure, from the last full stop, comma or semicolon on, and what follows it up to the next words.
+  const before = /(?:[^\s,;|•]+[^\S\n]+){0,2}[^\s,;|•]*$/.exec(line.slice(Math.max(0, at.index - 24), at.index))[0];
+  const after = /^.{0,36}(?=\s|$)|^.{0,36}/.exec(line.slice(at.index))[0];
+  const from = at.index - before.length, to = at.index + after.length;
+  return `${from ? "... " : ""}${line.slice(from, to).trim()}${to < line.length ? " ..." : ""}`;
 }
 
 function fieldRows(flat) {
@@ -35,7 +54,7 @@ function fieldRows(flat) {
     const price = field === "rent" && read.rent === undefined && read.price !== undefined;
     const line = price ? lineOf(lines, read.price, /€/) : read[field] === undefined ? undefined : lineOf(lines, read[field], names);
     const from = price && now.warm === read.price ? "Taken as the warm rent." : now[field] !== read[field] ? "You corrected this." : "";
-    const where = line ? `In the listing: ${esc(line)}` : "No line of the listing gives this.";
+    const where = line ? `In the listing: <span class="read">${esc(pieceOf(line, price ? read.price : read[field], price ? /€/ : names))}</span>` : "No line of the listing gives this.";
     const ask = price && unsaid ? `<p class="src">It does not say if this is cold or warm.</p>${button("price", "rent", "It is the cold rent")} ${button("price", "warm", "It is the warm rent")}` : "";
     const count = field === "floor" ? " Ground floor (Erdgeschoss) is 0, 1. OG is 1." : "";
     return `<label class="size"><span>${label}<small class="hint">${from} ${where}${count}</small></span><input data-field="${field}" value="${esc(now[field] ?? "")}" inputmode="decimal"></label>${ask}`;

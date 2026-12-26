@@ -5,6 +5,8 @@ body{margin:0;padding:8px 12px 32px;background:#e8ebef;color:#111318;font:400 17
 main{max-width:380px;margin:0 auto;background:#fff;border-radius:34px;padding:12px 20px 16px}
 h1,h2{margin:0;font-size:24px;line-height:1.2;letter-spacing:-.025em}
 p{margin:12px 0}
+/* the heading of a card that was made takes the keyboard for a screen reader, and shows no box */
+h2[tabindex="-1"]{outline:none}
 .en{display:block;font-size:14px;color:#565b66}
 h1+.en{margin-top:4px}
 .number{display:block;margin:8px 0 2px}

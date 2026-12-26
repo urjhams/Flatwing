@@ -15,6 +15,16 @@ const FAILED_ENGLISH = {
 };
 const OTHER_ENGLISH = 'That did not work. Please try again.';
 
+// A phone is scrolled down to the button that made the card. What came is read from its heading: the page goes to its
+// top, where the code and the way back stand, and the keyboard goes to the heading. The QR code comes below.
+function lookAt(result) {
+  const heading = result.querySelector?.('h2');
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  result.scrollIntoView({ block: 'start' });
+}
+
 // What the trial form says in place of the normal form. English first, because visitors of Flatwing read it.
 function showTrial($, listing) {
   $('intro').innerHTML = `
@@ -190,6 +200,7 @@ export function start({ document, location, fetch, copy = toClipboard }) {
           ${lines('<b>Your private address to change or delete it sooner.</b> It is shown only now.', 'Ihre private Adresse, um sie früher zu ändern oder zu löschen. Sie wird nur jetzt angezeigt.')}
           ${address}
           ${share}`);
+        lookAt($('result'));
         return;
       }
       show(`
@@ -200,6 +211,7 @@ export function start({ document, location, fetch, copy = toClipboard }) {
         <p><b>Ihre private Adresse zum Ändern und Löschen.</b> Sie wird nur jetzt angezeigt, speichern Sie sie.</p>
         ${address}
         ${share}`);
+      lookAt($('result'));
     });
   });
 

@@ -122,7 +122,7 @@ test("an address under another postcode opens, and the answer names the register
 test("the start box asks for one thing and says what else can come", () => {
   const html = startView(createState());
   assert.match(html, /<label class="ask" for="q">Berlin street and house number<\/label>/);
-  const [input] = html.match(/<input id="q"[^>]*>/);
+  const [input] = html.match(/<textarea id="q"[^>]*>/);
   for (const part of ['placeholder="e.g. Karl-Marx-Allee 90"', 'autocorrect="off"', 'autocapitalize="off"', 'spellcheck="false"', 'data-agent-check="input"']) assert.ok(input.includes(part), part);
   assert.match(words(html), /That is enough\. Add the listing text for rent and checks\. Portal links cannot be opened\./);
 });

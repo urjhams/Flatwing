@@ -37,6 +37,9 @@ export function districtsOf(name, streets) {
   return all.length > 3 ? `${all.slice(0, 2).join(", ")} and ${all.length - 2} more` : all.join(", ");
 }
 
+// What says something about the typed words, under the box of the start screen and under the form that adds a flat.
+const SAID = '[role="status"], .meant, #free-words, #free-ask, [data-action="choose"]';
+
 /** The combobox of one page: one list, moved under whichever address field has the focus. */
 export function createSuggest({ doc, load, win = globalThis }) {
   let field = null, box, listbox, note, said, shown = [], active = -1, chosen = null;
@@ -57,18 +60,31 @@ export function createSuggest({ doc, load, win = globalThis }) {
     doc.body.append(box, said);
   }
 
+  /**
+   * How far down the form and what it says about the typed words reach: a message, "Did you mean" and its buttons
+   * stand between the field and the list, never under it. The next form's messages are not this field's.
+   */
+  function saidUnder(form, bottom) {
+    for (let part = form.nextElementSibling; part && part.tagName !== "FORM"; part = part.nextElementSibling) {
+      const at = part.matches?.(SAID) && part.getBoundingClientRect();
+      if (at?.height) bottom = Math.max(bottom, at.bottom);
+    }
+    return bottom;
+  }
+
   /** Under the field's form, so that its button stays free. Above it where the keyboard leaves no room below. */
   function place() {
     if (!field || box.hidden) return;
-    const at = (field.closest?.("form") ?? field).getBoundingClientRect?.();
+    const form = field.closest?.("form") ?? field, at = form.getBoundingClientRect?.();
     if (!at) return;
+    const bottom = saidUnder(form, at.bottom);
     const view = win.visualViewport ?? { offsetTop: 0, height: win.innerHeight };
-    const below = view.offsetTop + view.height - at.bottom - 14;
+    const below = view.offsetTop + view.height - bottom - 14;
     const above = at.top - view.offsetTop - 14;
     const up = below < Math.max(1, shown.length) * 52 + 12 && above > below;
     Object.assign(box.style, {
       left: `${at.left}px`, width: `${at.width}px`,
-      top: up ? "auto" : `${at.bottom + 8}px`, bottom: up ? `${win.innerHeight - at.top + 8}px` : "auto",
+      top: up ? "auto" : `${bottom + 8}px`, bottom: up ? `${win.innerHeight - at.top + 8}px` : "auto",
       maxHeight: `${Math.max(104, up ? above : below)}px`,
     });
   }
@@ -162,7 +178,7 @@ export function createSuggest({ doc, load, win = globalThis }) {
       if (field?.isConnected === false) {
         close();
         field = null;
-      }
+      } else place(); // a message may have come or gone under the field
     },
     place,
   };

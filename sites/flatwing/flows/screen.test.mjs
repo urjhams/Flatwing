@@ -254,7 +254,7 @@ test("the flat screen and the list have the one question box, with a button on e
     const form = [...markup.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)].find(([, , inside]) => /\sid="q"/.test(inside));
     assert.ok(form, `${screen}: the box is a form`);
     const [, formAttrs, inside] = form;
-    const input = /<input\b[^>]*\sid="q"[^>]*>/.exec(inside);
+    const input = /<textarea\b[^>]*\sid="q"[^>]*>/.exec(inside);
     assert.match(input[0], /data-agent-check="input"/);
     if (screen === "flat") assert.equal(byId("q").placeholder || attribute(input[0], "placeholder"), "Can I bring my cat?");
     const left = buttons(inside.slice(0, input.index)), right = buttons(inside.slice(input.index));
