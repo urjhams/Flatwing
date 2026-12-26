@@ -104,7 +104,18 @@ function headed(node) {
   if (parts.length === 1 || !node.replaceWith) return;
   node.replaceWith(...parts.map((words, i) => (i % 2 ? Object.assign(document.createElement("b"), { className: "ai-label", textContent: words }) : document.createTextNode(words))));
 }
+// Words of a model are never a link. A line of a pasted listing, or of another site's answer, can come back through the
+// model as "[label](address)", which the kit draws as a link: a scam's own link in Flatwing's panel. The label stays and
+// the address stands beside it as plain text, so the visitor sees where it would have led and cannot press it. A
+// picture becomes its describing words and is never loaded. (The page's own cards with their sources are added after
+// this and keep their links: heardBlock.)
+function unlinked(node) {
+  const picture = node.tagName === "IMG", words = String((picture ? node.getAttribute?.("alt") : node.textContent) ?? "");
+  const to = picture ? "" : String(node.getAttribute?.("href") ?? "");
+  return document.createTextNode(to && !words.includes(to) ? `${words} (${to})` : words);
+}
 function scrub(node) {
+  if (node.tagName === "A" || node.tagName === "IMG") return void node.replaceWith?.(unlinked(node));
   if (node.childNodes?.length) return void [...node.childNodes].forEach(scrub);
   const field = typeof node.data === "string" ? "data" : "textContent", clean = noSelfTalk(noPlaceholders(node[field] ?? ""));
   if (clean !== (node[field] ?? "")) node[field] = clean; // an untouched node keeps what the kit holds on it
