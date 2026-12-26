@@ -1,3 +1,68 @@
+# Report: 26 December, 10:40
+
+26 December 2026, about 10:40. It replaces the report of 25 December, 20:50, which follows below unchanged.
+
+## The short version
+
+- **Pull requests 15 to 25 are merged into `dev`**, as you asked. `main` is untouched.
+- **Pull request 26 is open and waits for you.** It is the second fix round for the blind judge, reviewed (correctness, security and tests pass). Its merge command asked for your permission and was not answered in two hours, so I stopped. Run: `python3 scripts/studio/land.py approved 26`
+- **The live site serves pull request 26** (commit `71dd8af`) since 08:05: https://flatwing.pages.dev and the answer cards. The other three sites serve `4fef4ea`. The official check passes on all five, without its real model request.
+- **The honest score is 16.0 of 20**, from a third agent that had never seen the build: Technology 4.0, Design 4.0, Impact 4.0, Idea 4.0. The goal of 18 is not reached. Both fix rounds of the plan are used.
+
+## The score, three judges
+
+| Judge | Build | Technology | Design | Impact | Idea | Total |
+|---|---|---|---|---|---|---|
+| 1, 25 December evening | `ac327fb` | 4.0 | 3.5 | 4.0 | 4.0 | 15.5 |
+| 2, 26 December 01:35 | `4fef4ea`, after fix round 1 | 4.0 | 3.5 | 4.0 | 4.0 | 15.5 |
+| 3, 26 December 10:30 | `71dd8af`, after fix round 2 | 4.0 | 4.0 | 4.0 | 4.0 | 16.0 |
+
+Each judge used only the link, a real browser at phone and laptop size, and at most two questions to the free assistant. The reports and pictures are in `.claude/worktrees/_preview-keep/` (`judge-1-report.md` to `judge-3-report.md`, not in git).
+
+- Judge 2 no longer saw the defects of judge 1 (answers out of sight, hidden consent card, one-way traffic, "no figure" for the monthly cost). It found new ones, mostly in how a pasted listing is read: an address below a company line was lost, the year built and the bedroom's side in the text were ignored, the correction form broke on a one-line listing, the ranking was buried.
+- Fix round 2 (pull request 26) fixed those. Judge 3 confirms: the listing's rent, size, floor, year and bedroom side were read, and Design rose to 4.0.
+- What judge 3 names as the reasons below 5.0, and what code cannot change before the deadline: no real landlord answers through the network, the only site that asks Flatwing is our own demo, and the city data is useful without any other agent.
+- What judge 3 found that code can change, most severe first:
+  1. The free assistant failed on one of two questions after 22 s (a 504 from the relay), the question was gone and there was no retry.
+  2. A natural owner's reply ("Leider sind Hunde nicht erlaubt, eine Katze ist in Ordnung") is not understood.
+  3. Flatwing says the Kreuzberg sample's bedroom faces the yard, Lindenhof's own page says the street. This is the open question about the demo story from yesterday.
+  4. A deposit asked in advance gets no money warning of its own, and the tile says "1 odd thing" for two.
+  5. "Pets: no" is shown in green. A result after adding a listing lands above the visible part. The assistant's reply shows parts of its instructions ("I must mention the warning first").
+
+## What happened since 20:50
+
+- **The monthly cost from a listing's lines** failed review three more times, each on a new wording, and was fixed by hand each time with tests. The last change: a rent "with service charges" beside a heating figure shows both sums as a range and never picks one. The review of `4fef4ea` then passed on correctness and security, and that commit went live at 01:10.
+- **The merges.** 15, 16, 17 and 20 merged one after the other. 18 then conflicted with `dev` in two documents. The branch of pull request 25 already held 18, 19 and 21 to 24 with their conflicts resolved and tested, and it merged into `dev` without a conflict, so I pointed 25 at `dev` and merged it alone. GitHub shows all of 15 to 25 as merged. Each merge took about 26 minutes because `land.py` reverts the change and runs the tests again.
+- **Fix round 2 for the judge**, three builders and one fixer round: the address of a listing, the year built and the bedroom's side from the text, the quotes on the cards, the correction form, messages above the suggestion list, the answers site after a card is made, the ranking first on All flats, the one-line "Remember my flats" question, who said an answer in what the assistant is given.
+
+## Checks
+
+- Whole suite on `71dd8af`: 3,681 tests, 3,671 pass, 0 fail, 5 skipped, 5 todo. Four of the skipped are layout tests of the answers site that need Chrome, which did not start while a merge ran; run alone afterwards they pass (174 of 174). The fifth needs the kit beside the repository.
+- Chrome checks on the merged round-2 code, local files only: `check_view` 1,816 presses, 0 not in view. `check_first`: the ranking is in the first screen in all eight cases, the remember question takes 58 px. `check_words` all pass. `check_scene` ok. `check_two_way` 52 of 52.
+- Official check with `--scripted-only`: PASS on all five final addresses at 01:10, and again on Flatwing and the answer cards at 08:05.
+- **Not run: the official check with its real model request.** It needs the key in `.env.local`, which I may not read. From the repository root: `set -a; . ./.env.local; set +a; node ../agentic-web/conformance/check_site.mjs https://flatwing.pages.dev`
+- Review, posted on GitHub: pull request 25 rounds 6 to 9 (the last: correctness and security pass on `4fef4ea`); pull request 26 rounds 1 and 2 (the last: correctness and security pass on `71dd8af`, tests passed in round 1).
+
+## Decisions I made without you
+
+- A rent "with service charges" beside a heating figure is shown as a range, never as one sum. It is less exact for a plain listing and never wrong.
+- The stack was merged by landing pull request 25 on `dev`, not by resolving the same conflicts a second time in each branch.
+- Pull request 26 went to the two final addresses after its review passed and before its merge. `dev` is therefore one pull request behind what is live.
+- The low findings of both pull requests are in `PARKED.md`.
+
+## One incident
+
+Two merge commands for pull request 25 each waited two hours for a permission prompt during the night. I waited on them and lost about four hours. The third was approved at 07:49 and merged. The command for 26 timed out the same way; I did not try again.
+
+## What Quân must do
+
+1. Merge pull request 26: `python3 scripts/studio/land.py approved 26`
+2. Say whether `main` may move to `dev` (plan E3, "Ask me before the merge"): `python3 scripts/studio/land.py checkpoint`
+3. Run the official check with its real model request (command above), or say that I may.
+4. The relay's share for one connection (A, B or C in the report below). Plan E1 waits for it. Judge 3's failed question came from the relay.
+5. The Kreuzberg sample: is its bedroom to the yard or to the street? Two judges saw the two sites disagree.
+6. Still open from before: the new screens, the lines of `data/directory.json`, whether the landlords desk stays public, the height rule, the team name in `docs/agent/UPSTREAM_PR.md` and opening that pull request, the rulings in `BEHAVIORS.md`, deleting the merged branches.
+
 # Report: the plan round of 25 December, 20:50
 
 25 December 2026, about 20:50. Written while the round runs; it replaces the report of 17:30. The earlier reports follow below, unchanged. Order of the plan: A, the free model budget, N and S, B, C, remember and continue, D, E.

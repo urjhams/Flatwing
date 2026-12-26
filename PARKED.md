@@ -193,3 +193,38 @@ Everything here was seen by a review or said by a builder. None of it stops the 
 - A real model with the new actions: whether it sets `who` rightly in `rent_note`, and an own key with GUTHMANN's two tools.
 - The live sites asking each other, GUTHMANN's real answer, and the length of the other sites' real answers against the 2,000 characters that the model gets.
 - A page restored by the Back button may miss "Forget everything" from another tab. A real full storage.
+
+## The finish round and the second judge round (pull requests 25 and 26), left open on 26 December
+
+Low findings of the last review rounds. None stops a visitor; each is a known gap.
+
+**Monthly cost from a listing's lines (pull request 25)**
+
+- A price of works on a cost line ("Neue Heizung für 30.000 €") is read as a monthly cost, so the page can show "30,700 to 30,930 € a month".
+- A yearly figure ("Heizkosten im Jahr: 960 €") is read as monthly when the word for the year stands before the figure. A correct warm rent can then be refused.
+- "Miete inkl. NK: 850 €" with a heating figure beside it always shows both sums (850 to 940 €), also where a plain listing means the higher one.
+
+**Reading a pasted listing (pull request 26)**
+
+- When a listing names two Berlin addresses, the buttons to pick one do not come back after a reload. The field to type the address still shows.
+- A company's Berlin address with no telephone or imprint under it, in a listing with no other address, is taken as the flat's.
+- "built in N" alone, for a year from 1950 on, is not taken as the year built.
+- The words that mark a negation or a question about the bedroom's side are word lists. Other wordings can slip through, and some plain sentences give no side.
+- A short request such as "cheaper places 900" gets the address field's message and does not reach the assistant.
+- After a reload the listing's word about the bedroom's side reads "date not known" where it said "not checked".
+- While the visitor still has to pick among several houses, the rent check says the address is not known.
+- A floor plan removes the listing's word about the bedroom's side. If a later plan cannot say the side, the listing's word stays gone until the city's figures are read again.
+- A single line of 160,000 characters with many addresses takes about 16 s to read. Only the visitor's own tab waits.
+- A quote from a sentence of more than 500 characters is cut without "...".
+
+**Other lows**
+
+- `POST /c/<code>` on the answers site reads the whole body into memory before it checks the 2,048 characters.
+- The consent card of the landlords desk refuses control and format characters, but not variation selectors, U+3164 or U+2800. The Lindenhof question to Flatwing has the same gap. No server acts on them today.
+- "Forget everything" pressed during the very first load of the assistant with a stored key may go unnoticed (read from the code, not reproduced).
+- The second judge's defect 6 is not fixed: pressing "Street wall" also paints walls inside the courtyards.
+
+**Never tried**
+
+- The official check with its real model request, on any site. It needs the key in `.env.local`, which only Quân reads.
+- The new screens of pull request 26 on a real phone, in Safari and in Firefox.

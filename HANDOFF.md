@@ -1,6 +1,6 @@
 # Handoff
 
-How to run, test and deploy each site, where each key goes, and what costs money. State of 25 December 2026. What is not finished is in `PARKED.md`, what was checked is in `REPORT.md`.
+How to run, test and deploy each site, where each key goes, and what costs money. State of 26 December 2026. What is not finished is in `PARKED.md`, what was checked is in `REPORT.md`.
 
 ## What is public
 
@@ -18,27 +18,22 @@ How to run, test and deploy each site, where each key goes, and what costs money
 
 ### What is deployed where
 
-- **The final addresses** serve commit `ac327fb` of the branch `plan/finish` since 25 December 2026: Flatwing https://flatwing.pages.dev , the answer cards with the trial form and the card pages, the demo company and Spree Heat. The review of that commit showed no security or correctness finding of medium or higher (pull request 25).
-- **The preview** https://flatwing-spike.pages.dev/next/ serves the same commit.
-- **The landlords desk** is live on its own address with commit `c9c800c`; its files have not changed since.
-- **The relay** is live with the landlords desk in its list; its files have not changed since.
+State of 26 December 2026, 10:30.
+
+- **Flatwing** https://flatwing.pages.dev and **the answer cards** https://answers-8o0.pages.dev serve commit `71dd8af` of the branch `fix/judge-round-2` (pull request 26) since 26 December, 08:05. Review of that commit: correctness, security and tests pass.
+- **The demo company, Spree Heat and the landlords desk** serve commit `4fef4ea` (pull request 25, in `dev`) since 26 December, 01:10. Pull request 26 does not change their files.
+- **The preview** https://flatwing-spike.pages.dev/next/ serves `71dd8af`.
+- **The relay** is unchanged; the landlords desk is in its list.
 - When both change, deploy the answer cards together with Flatwing: an older Flatwing shows a trial card as a real one, and without the new answer cards "Try it as the owner" opens the normal form.
 
 A build goes to the preview first. It goes to the final address only when its commit has passed review.
 
 ### Which branch holds what
 
-| Branch | Pull request | What it adds |
-|---|---|---|
-| `plan/noise-sun` | 20 | Night noise by wall, sun hours from the real houses, hints on what may be loud at night |
-| `plan/landlords-desk` | 18 | The landlords desk and its address on the relay's list |
-| `plan/answers-trial` | 19 | Trial cards, card pages, QR codes, the rent questions on a card. It holds only the first version of the desk |
-| `plan/directory` | 21 | The one list of sites that may be asked, the peer client, the registration guide, the way to the desk |
-| `plan/rent-check` | 22 | The rent check, the agent `rent_checker`, asking rents from GUTHMANN |
-| `plan/remember` | 23 | "Remember and continue", several tabs, "Forget everything" |
-| `plan/design` | see the open pull requests | The tour, the flat map, "who said it", the status line, the README |
-
-The commit with this text has all of them merged. Two later commits of `plan/design` (`cf612b1` and `30102ed`: who worked out a figure, and the wall names on the tiles) are not in it. `main` holds checkpoint 0 only, `dev` is the integration branch.
+- `dev` holds everything up to pull request 25: the pull requests 15 to 25 were merged on 26 December 2026.
+- `fix/judge-round-2` (pull request 26, open, base `dev`) holds the second fix round for the blind judge. It is what the two final addresses above serve. It lands with `python3 scripts/studio/land.py approved 26`.
+- `main` holds checkpoint 0 only. It moves when Quân says so: `python3 scripts/studio/land.py checkpoint`, then `promote`.
+- The branches `plan/landlords-desk`, `plan/answers-trial`, `plan/directory`, `plan/rent-check`, `plan/remember` and `plan/design` are merged and still exist on GitHub. Deleting them is Quân's call.
 
 ## Before anything
 
