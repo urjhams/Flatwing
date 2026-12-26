@@ -2,7 +2,8 @@
 // one button that agrees to them, a bird for each flat, the answers as they come and a message for every other
 // flat. The behaviour is in ../../../flows/ask_all.test.mjs and ../../../flows/weak1_ask_all.test.mjs.
 import { write_message } from "../../message.js";
-import { addressOnly, goesLast, listed, messageNumber } from "../store.js";
+import { PLAIN } from "../../fit_words.js";
+import { addressOnly, goesLast, listed, messageNumber, ranking } from "../store.js";
 import { day, esc, WINGS } from "./html.js";
 import { icon } from "./icons.js";
 import { QUESTIONS } from "./owner.js";
@@ -12,10 +13,22 @@ const whole = (...forms) => new RegExp(`^(?:${forms.join("|")})[ .?!]*$`, "i");
 const WE = "(?:i|we)", FLAT = "(?:it|the flat|this flat)", PET = "(?:pets?|cats?|dogs?)";
 const WHERE = "(?:(?:on|to|towards) )?(?:the )?(?:street|yard)(?: side)?";
 
+// Pets and the bedroom side are also said as a statement, or as "ask ... if ..." (the plan of 2026-12-25, part A).
+const ASK = "(?:(?:can|could) you )?(?:please )?ask (?:[^.?!,]+? )?(?:if|whether) ";
+const FRAG = "(?:bitte )?(?:frage?|fragen sie)(?: [^.?!,]+?)?,? ob ";
+const A_PET = `(?:(?:my|our|a|an) )?${PET}`, WELCOME = "(?:allowed|welcome|ok|okay)";
+const TIER = "(?:haustiere?|katzen?|hunde?)", MEIN = "(?:(?:meine?n?|unsere?n?|eine?n?) )?";
+const BEDROOM = "das schlafzimmer", ZUR = "(?:zur|zum) (?:straße|strasse|hof|hinterhof)";
+
 /** The questions the page offers: [fact, the button, the visitor's own words that mean it, the question that is asked]. */
 export const FIXED = [
-  ["pets", "Pets allowed?", whole(`(?:can|may) ${WE} (?:bring|have|keep) (?:(?:my|our|a|an) )?${PET}`, `(?:are )?${PET} (?:allowed|welcome|ok|okay)(?: (?:here|there|in ${FLAT}))?`, "sind (?:haustiere|katzen|hunde) erlaubt", "darf ich (?:(?:meinen?|eine[n]?) )?(?:haustiere?|katzen?|hunde?) (?:mitbringen|halten|haben)"), "Are pets allowed?"],
-  ["side", "Bedroom side?", whole(`(?:is|does) the bedroom (?:face |facing )?${WHERE}(?: or ${WHERE})?`, "which side (?:does the bedroom face|is the bedroom on)", "bedroom side"), "Does the bedroom face the street or the yard?"],
+  ["pets", "Pets allowed?", whole(`(?:can|may) ${WE} (?:bring|have|keep) ${A_PET}`, `(?:(?:is|are) )?${A_PET} (?:(?:is|are) )?${WELCOME}(?: (?:here|there|in ${FLAT}))?`,
+    `${WE} (?:have|own) (?:(?:my|our|a|an|one|two) )?${PET}`, `${ASK}(?:${A_PET} (?:is|are) ${WELCOME}|${WE} (?:can|may) (?:bring|have|keep) ${A_PET})(?: (?:here|there|in ${FLAT}))?`,
+    `(?:ist|sind) ${MEIN}${TIER} erlaubt`, `darf ich ${MEIN}${TIER} (?:mitbringen|halten|haben)`, `(?:ich habe|wir haben) ${MEIN}${TIER}`,
+    `${FRAG}(?:${MEIN}${TIER} erlaubt (?:ist|sind)|(?:ich|wir) ${MEIN}${TIER} (?:mitbringen|halten|haben) (?:darf|dürfen))`), "Are pets allowed?"],
+  ["side", "Bedroom side?", whole(`(?:is|does) the bedroom (?:face |facing )?${WHERE}(?: or ${WHERE})?`, `(?:${ASK})?the bedroom (?:faces|is(?: facing)?) ${WHERE}(?: or ${WHERE})?`,
+    "(?:(?:can|could) you )?(?:please )?(?:ask (?:[^.?!,]+? )?)?which side (?:does the bedroom face|is the bedroom on|the bedroom (?:faces|is on))", "bedroom side",
+    `(?:ist|liegt|geht) ${BEDROOM} ${ZUR}(?: oder ${ZUR})?`, `(?:auf )?welcher seite (?:ist|liegt) ${BEDROOM}`, `${FRAG}${BEDROOM} ${ZUR} (?:liegt|geht|ist)`), "Does the bedroom face the street or the yard?"],
   ["floor", "Which floor?", whole(`(?:on )?(?:which|what) floor(?: is ${FLAT}(?: on)?)?`), "Which floor is it on?"],
   ["viewings", "When to see it?", whole(`(?:when )?(?:can|could|may) ${WE} (?:see|view|visit) ${FLAT}`, "when can it be viewed", "when (?:is|are) (?:the )?viewings?", "when to see it"), "When can it be viewed?"],
   ["genuine", "Still on offer?", whole(`(?:is ${FLAT} )?(?:still|really) (?:free|available|on offer)`), "Is it really on offer?"],
@@ -82,7 +95,7 @@ function lane(state, flat) {
   const air = flown?.to[flat.id] || messaged ? flight(flown, listed(state), flat, !to) : { classes: "", style: "" };
   const open = (rest) => `<section class="lane${unknown ? " no" : ""}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
   const line = (text, refs = []) => `<div class="src said" style="grid-column:1/-1">${unbroken(text, refs)}</div>`;
-  const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) ? " Last place." : ""}</p>` : "";
+  const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) && ranking(state).at(-1).id === flat.id ? " Last place." : ""}</p>` : "";
   const answer = got ? `${line([got.label, got.by, day(got.date)].filter(Boolean).join(", "))}${got.note ? line(got.note) : ""}${gone}` : "";
   // An answered flat's row is the answer itself, with its source. While its bird flies, the way stays above it.
   // A flat that was answered before the press has no bird: no way, no door and nothing that flies.
@@ -133,7 +146,7 @@ function result(state) {
 }
 
 /** The panel opens with the question that is asked, and can be closed (reference 12_ask_all). */
-const title = (fact) => `<header>${WINGS(22)}<b>${esc(FIXED.find(([id]) => id === fact)?.[3] ?? fact)}</b><button class="x" data-action="all-shut" aria-label="Close">${icon("no")}</button></header>`;
+const title = (fact) => `<header>${WINGS(22)}<b>${esc(FIXED.find(([id]) => id === fact)?.[3] ?? (Object.hasOwn(PLAIN, fact) ? `About the ${PLAIN[fact]}` : fact))}</b><button class="x" data-action="all-shut" aria-label="Close">${icon("no")}</button></header>`;
 
 /** The box and the buttons for such a question. */
 export const askForm = () => `<div class="lead"><h2>One question for all flats</h2></div>

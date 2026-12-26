@@ -301,7 +301,10 @@ test("a question the page answers by code stays in code and costs no model call"
 
 test("an address, and words that ask nothing, are offered to no model", { timeout: 5000 }, async (t) => {
   const page = await visit(t);
+  // changed by the plan of 2026-12-25, part A: every text of two words or more is offered, one word still is not
   await page.ask("hello there");
+  assert.equal(page.atBox(), FREE_OFFER);
+  await page.ask("hello");
   assert.equal(page.atBox(), "");
   await page.ask("Turmstr. 21, 10559 Berlin");
   assert.equal(page.atBox(), "");
@@ -504,6 +507,9 @@ test("the check's second message goes too, and a few words that ask nothing stil
   const page = await visit(t);
   await page.type("Please go ahead and finish the task now.");
   assert.equal(page.atBox(), FREE_OFFER);
+  // changed by the plan of 2026-12-25, part A: two words go to the assistant too
   await page.type("Thank you.");
+  assert.equal(page.atBox(), FREE_OFFER);
+  await page.type("Thanks.");
   assert.equal(page.atBox(), "");
 });

@@ -151,7 +151,8 @@ test("an address that ends in a question mark is still an address, and other wor
   assert.match(page.html(), /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 5<\/span><\/button>/);
   await page.type("nice sunny home");
   assert.doesNotMatch(page.shown(), /One question for all flats/);
-  assert.match(page.shown(), /I can't find an address or a listing/);
+  // changed by the plan of 2026-12-25, part A: two words or more go to the assistant, after the line that says so
+  assert.match(page.get("free-ask").innerHTML, /free AI model/);
 });
 
 // BH-026

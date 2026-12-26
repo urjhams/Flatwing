@@ -1,6 +1,6 @@
 // The list screen: (state) -> HTML. The behaviour is in ../../../flows/list.test.mjs.
 import { DEMANDS, utility } from "../../decide.js";
-import { checkFlat, goesLast, listed, openQuestions, ranking } from "../store.js";
+import { goesLast, hardSign, listed, openQuestions, ranking } from "../store.js";
 import { registerForm, registerPanel } from "./after.js";
 import { allView, askForm } from "./all.js";
 import { tabs, undoButton } from "./flat.js";
@@ -23,20 +23,14 @@ const FROM_OTHERS = ["site", "card", "message"];
 const answered = (state) => state.after || listed(state).some((f) => Object.values(f.got ?? {}).some((g) => FROM_OTHERS.includes(g.source)));
 const moveIn = (state) => (answered(state) ? `<div class="pan"><p><b>Moving in?</b></p>${registerForm(state)}</div>${registerPanel(state)}` : "");
 
-const checkThere = (flat, hard) => `<ul>${[
-  ...(hard ? [`${esc(hard.headline)}. Open the flat and read why.`] : []),
+const checkThere = (flat) => `<ul>${[
   "See the flat and meet the owner before you pay any money.",
   ...ASKS.filter(([id]) => flat.open.some((q) => q.id === id)).map(([, , there]) => there),
 ].map((c) => `<li>${c}</li>`).join("")}</ul>`;
 
-const redSign = (flat) => {
-  const check = checkFlat(flat);
-  return check?.level === "hard" ? check : null;
-};
-
-/** Under an open question: the flat in first place can be seen now, unless it carries a red sign (DS-08). */
+/** Under an open question: the flat in first place can be seen now. A flat with a red sign is never that flat (DS-08). */
 function goAndSee(state, flat) {
-  if (!flat || redSign(flat)) return moveIn(state);
+  if (!flat) return moveIn(state);
   const then = answered(state) ? registerForm(state) : "";
   return `<div class="pan"><p><b>Go and see it: ${esc(flat.name)}</b></p><p class="src">It is in first place now. The question above could still change that. What to check there:</p>${checkThere(flat)}${then}</div>${then ? registerPanel(state) : ""}`;
 }
@@ -57,7 +51,7 @@ function samplesLine(state) {
 
 /** The one thing to do next: the question that can still change the first place, or go and see it. */
 function note(state, flatOf) {
-  const top = ranking(state).find((r) => !r.out && !goesLast(flatOf(r.id)));
+  const top = ranking(state).find((r) => !r.out && !hardSign(flatOf(r.id)));
   const [question] = openQuestions(state);
   const flats = listed(state);
   const alone = flats.length === 1 && !flats[0].sample;
@@ -67,9 +61,12 @@ function note(state, flatOf) {
     const [, ask] = ASKS.find(([id]) => question.asks.includes(id));
     return `<div class="note"><b>${ask(esc(flat.name))}</b><p>The answer could change which flat is in first place.</p>${look(flat)}</div>${goAndSee(state, top && flatOf(top.id))}`;
   }
+  // A flat its company does not know is no flat that is left.
+  if (!top && flats.some((f) => hardSign(f) && !goesLast(f) && !ranking(state).find((r) => r.id === f.id).out))
+    return `<div class="note"><b>Don't pay and don't send your ID</b><p>Every flat left here has a red warning, so none of them is first.</p></div>${moveIn(state)}`;
   if (!top) return `<div class="note"><b>No flat is left</b><p>${flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p></div>`;
   const flat = flatOf(top.id);
-  return `<div class="note"><b>Go and see it: ${esc(flat.name)}</b><p>${alone ? "" : "No open question can move it from first place. "}What to check there:</p>${checkThere(flat, redSign(flat))}${look(flat)}${registerForm(state)}</div>${registerPanel(state)}`;
+  return `<div class="note"><b>Go and see it: ${esc(flat.name)}</b><p>${alone ? "" : "No open question can move it from first place. "}What to check there:</p>${checkThere(flat)}${look(flat)}${registerForm(state)}</div>${registerPanel(state)}`;
 }
 
 const want = (state) => ([key, weight]) => `<button class="pill" data-action="want" data-id="${key}" aria-pressed="${weight > 0}">${DEMANDS[key].label}</button>`;
@@ -118,11 +115,13 @@ function reason(flat, wants, flats) {
 
 const row = (flat, place, out, wants, flats) => {
   const month = flat.facts.monthly_eur;
-  const warn = checkFlat(flat)?.level === "hard" ? "Don't pay yet" : "";
-  const why = goesLast(flat) || !out ? reason(flat, wants, flats) : "Ruled out";
+  const red = hardSign(flat);
+  const warn = red ? "Don't pay yet" : "";
+  // A red flat gets no praise, only its warning (D-017). "Not ours" is one.
+  const why = goesLast(flat) ? reason(flat, wants, flats) : out ? "Ruled out" : red ? "" : reason(flat, wants, flats);
   // The size is short and comes first, so a line that wraps or is cut loses the least important part last.
   const sub = [!out && flat.size ? `${esc(flat.size)} m²` : "", warn, why].filter(Boolean).join(", ");
-  return `<button class="flat${out ? " out" : ""}" data-action="open" data-id="${flat.id}"><span class="no">${out ? "-" : place}</span><span><b>${esc(flat.name)}</b><span class="s">${sub}</span></span>${month ? `<span class="p">${eur(month.value)}<small>a month</small></span>` : ""}</button>`;
+  return `<button class="flat${out ? " out" : ""}" data-action="open" data-id="${flat.id}"><span class="no">${out || red ? "-" : place}</span><span><b>${esc(flat.name)}</b><span class="s">${sub}</span></span>${month ? `<span class="p">${eur(month.value)}<small>a month</small></span>` : ""}</button>`;
 };
 
 export function listView(state) {

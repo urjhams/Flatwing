@@ -3,13 +3,15 @@
 // answer. It changes nothing at all, except that a reply with a warning is kept and marked.
 import { askAll } from "../js/ask_all.js";
 import { DEMANDS, utility } from "../js/decide.js";
+import { PLAIN } from "../js/fit_words.js";
+import { climb } from "../js/ladder.js";
 import { write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
-import { addressOnly, addText, checkFlat, goesLast, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
 import { ADDRESS_FACTS } from "./address_facts.js";
-import { page } from "./page_link.js";
+import { page, takeApproval } from "./page_link.js";
 
 // An agent's name for a property, and the page's name for its tile.
 const PANELS = { night: "night", sun: "sun", rooms: "rooms", trip: "work", groceries: "food", kitas: "kids", safety: "safety", parks: "green", cost: "money" };
@@ -17,7 +19,9 @@ const FACTS = ["genuine", "side", "pets", "heating", "floor", "viewings"];
 
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const NO_FLAT = "There is no such flat on the page. Read the flats with get_comparison.";
-const NO_FACT = `This page can ask about: ${FACTS.join(", ")}.`;
+const plain = (name) => (Object.hasOwn(PLAIN, name) ? PLAIN[name] : name);
+// A refusal is read by an agent only: it gives the accepted value beside each label.
+const NO_FACT = `This page can ask about: ${FACTS.map((fact) => `${plain(fact).replace("?", "")} (${fact})`).join(", ")}.`;
 // An agent that names a flat reaches it, also a sample that left the list: with its number, as when it is opened.
 const flatOf = (id) => {
   const flat = page.get().flats.find((f) => f.id === id);
@@ -30,12 +34,10 @@ let seen = null, version = 0;
 
 // The city figures of get_comparison: [name, fact of the page, unit]. One is given when a demand that uses it matters.
 const CITY = [
-  ["commute", "commute_min", " min to Alexanderplatz, the city centre"], ["street_robbery", "street_robbery", " per 100,000 residents"],
-  ["break_ins", "break_ins", " per 100,000 residents"], ["bike_theft", "bike_theft", " per 100,000 residents"],
-  ["kitas_500m", "kitas_500m", ""], ["school_m", "school_m", " m"], ["supermarket_m", "supermarket_m", " m"],
+  ["commute", "commute_min", " min to Alexanderplatz, the city centre"], ["street robbery", "street_robbery", " per 100,000 residents"],
+  ["break-ins", "break_ins", " per 100,000 residents"], ["bike theft", "bike_theft", " per 100,000 residents"],
+  ["Kitas in 500 m", "kitas_500m", ""], ["school", "school_m", " m"], ["shop", "supermarket_m", " m"],
 ];
-const OPEN = { genuine: "really on offer?", side: "bedroom side" };
-const label = (fact) => OPEN[fact] ?? fact;
 const dated = ({ source, date }) => `${source}, ${date ?? "date not known"}`;
 
 /** Night noise, sun and what else the visitor weighs. A sample keeps its two walls in flats.js, an added flat in city. */
@@ -60,6 +62,48 @@ function ruledOut(flat) {
   return flat.facts.heating?.value === false ? "the building is not heated" : undefined;
 }
 
+// The companies on the page's checked list, read when first needed.
+let owners;
+const checkedList = () => (owners ??= fetch(new URL("../data/owners.json", import.meta.url))
+  .then((read) => read.json())
+  .then((list) => (Array.isArray(list) ? list : []))
+  .catch(() => {
+    owners = undefined; // read again next time
+    return [];
+  }));
+
+/** The company that can be asked about this flat: the one the ladder would put on a consent card. */
+async function companyOf(flat, list) {
+  // A bare flat with the same number: an answer that is already there hides no company.
+  const { consent } = await climb({ ref: flat.ref }, "pets", { owners: list, listing: flat.text });
+  return list.find((o) => o.domain === consent?.domain)?.name;
+}
+
+/** Whom a question about this flat goes to, in plain words. */
+function askWhom(flat, company) {
+  if (flat.company?.knows === false) return "nobody to ask: its company says it is not theirs";
+  if (company) return "its company can be asked after you agree";
+  if (addressOnly(flat)) return "nobody to ask yet: only an address, the visitor adds the listing text"; // D-015
+  return "no company to ask: the visitor sends a German message, which website_write_message writes";
+}
+
+// Who else than the owner can answer an open question. The page's own name for each kind stays inside the page.
+const WHO = { you: "the visitor", supplier: "heat supplier" };
+/** An open question of the ranking as agents get it: who answers it, and which flat an answer could put first. */
+const openQuestion = ({ flat, owner, asks, changes }) => ({
+  flat, asks: asks.map(plain), ...(WHO[owner] && { who: WHO[owner] }), could_put_first: [...new Set(changes.map((c) => c.first ?? "no flat"))].join(", "),
+});
+
+/** The sources, each written once: figures that share one stand together before it. */
+function once(sources) {
+  const names = new Map();
+  for (const [name, source] of Object.entries(sources)) names.set(source, [...(names.get(source) ?? []), name]);
+  return Object.fromEntries([...names].map(([source, of]) => [of.join(", "), source]));
+}
+
+/** A sign or a question of checkListing as agents get it: no id, and the check in plain words. */
+const said = ({ id, check, from, ...rest }) => ({ check: plain(check), ...(from && { from: `the ${from}` }), ...rest });
+
 /** What decided the flat's place: the demands it meets and fails (as decide.js scores them), what is open, the signs. */
 function placeOf(flat, wants) {
   const meets = [], fails = [];
@@ -69,16 +113,18 @@ function placeOf(flat, wants) {
     if (score >= 2 / 3) meets.push(label);
     if (score <= 1 / 3) fails.push(label);
   }
-  return { ruled_out: ruledOut(flat), meets, fails, open: flat.open.map((q) => label(q.id)), signs: checkFlat(flat)?.signs.map((s) => s.check) };
+  // A red flat meets nothing: its warning is what there is to say (D-017).
+  return { ruled_out: ruledOut(flat), meets: hardSign(flat) ? undefined : meets, fails, open: flat.open.map((q) => plain(q.id)), signs: checkFlat(flat)?.signs.map((s) => plain(s.check)) };
 }
 
-function comparison() {
+async function comparison() {
+  const list = await checkedList();
   const state = page.get();
   if (state !== seen) [seen, version] = [state, version + 1];
   const needed = new Set(Object.entries(state.wants).flatMap(([key, weight]) => (weight ? DEMANDS[key].parts.map((p) => p.fact) : [])));
   // Each source stands once, by the figure's name. A flat whose source differs carries its own.
   const sources = {};
-  const rows = ranking(state).map((r) => {
+  const rows = await Promise.all(ranking(state).map(async (r) => {
     const flat = flatOf(r.id);
     const figures = {};
     figuresOf(flat, needed, (name, value, from) => {
@@ -87,16 +133,18 @@ function comparison() {
       figures[name] = sources[name] === dated(from) ? value : `${value} (${dated(from)})`;
     });
     const month = flat.facts.monthly_eur;
-    if (month?.source) sources.monthly_eur ??= dated(month);
-    return { id: flat.id, name: flat.name, out: Boolean(r.out), monthly_eur: month?.value ?? null, ...placeOf(flat, state.wants), figures };
-  });
+    if (month?.source) sources["monthly cost"] ??= dated(month);
+    const warning = hardSign(flat) ? checkFlat(flat).headline : undefined;
+    const company = await companyOf(flat, list);
+    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), "monthly cost": month?.value ?? null, ...placeOf(flat, state.wants), figures };
+  }));
   return {
     ok: true,
-    demands: state.wants,
-    order: "Best first by the demands that matter. What is open counts in the middle. Ruled out is last.",
+    demands: Object.keys(DEMANDS).filter((key) => state.wants[key]).map((key) => DEMANDS[key].label), // those that matter
+    order: "Best first by demand, then flats with a warning, ruled out, and last not known to their company. Open counts in the middle.",
     ranking: rows,
-    questions: openQuestions(state).map((q) => ({ ...q, asks: q.asks.map(label) })),
-    sources,
+    questions: openQuestions(state).map(openQuestion),
+    sources: once(sources),
     version,
   };
 }
@@ -125,35 +173,61 @@ async function addListing({ text }) {
   const flat = flatOf(id);
   if (!flat) return no(page.get().notice ?? "The flat is not on the page any more.");
   if (flat.matches) return no("That address exists more than once. The visitor chooses one on the page.", { matches: flat.matches.map((m) => m.label) });
-  return { ...comparison(), added: id };
+  return { ...(await comparison()), added: id };
 }
 
 function setDemand({ demand, weight }) {
-  if (!Object.hasOwn(DEMANDS, demand)) return no(`This page can weigh: ${Object.keys(DEMANDS).join(", ")}.`);
+  if (!Object.hasOwn(DEMANDS, demand)) return no(`This page can weigh: ${Object.entries(DEMANDS).map(([key, d]) => `${d.label} (${key})`).join(", ")}.`);
   if (weight !== 0 && weight !== 1) return no("The weight is 1 when it matters and 0 when it does not.");
   page.update(setWeight(page.get(), demand, weight));
   return comparison();
 }
 
-// The page shows the question as its buttons do, with a consent card where a company can be asked. The agent
-// gets what the page already has: askAll without a partner reaches nobody.
-async function ask(flats, fact, show) {
-  await show?.();
-  const { answers, messages } = await askAll(flats, fact);
+// One question about one flat, or about every flat that is listed. When the visitor pressed "Send it" on the
+// assistant's consent card, the page asks the company and the answers come back here. Without that press nothing is
+// sent: the page shows the question as its buttons do, and askAll without a partner reaches nobody.
+async function ask(fact, id) {
+  const all = id === undefined;
+  const flats = all ? listed(page.get()) : [flatOf(id)];
+  const agreed = takeApproval(all ? "ask_all" : "ask_owner", all ? { fact } : { flat: id, fact });
   // D-015: a flat with only an address has no listing and no owner, so it gets no message.
-  const bare = messages.map(flatOf).filter(addressOnly);
-  const alone = bare.length && bare.length === flats.length;
+  const bare = flats.filter(addressOnly);
   const why = bare.map((flat) => ` ${flat.name} has only an address: there is no listing and no owner to ask yet.`).join("");
+  const written = (ids) => {
+    const messages = flats.filter((flat) => ids.includes(flat.id) && !addressOnly(flat)).map((flat) => ({ flat: flat.id, name: flat.name, ...messageFor(flat, fact) }));
+    if (agreed) page.wrote?.(messages); // without a card the page opens its own panel, which shows them
+    return { ...(messages.length && { message_ready: `A German message is ready for ${messages.map((m) => m.name).join(", ")}, to copy and send.` }), messages };
+  };
+  if (agreed) {
+    const { answers, messages, companies, notes, reached } = await page.send(fact, id, agreed);
+    const asked = reached.map(({ domain, sentence }) => `${agreed.find((card) => card.domain === domain).name} was asked: "${sentence}"`);
+    const named = (flat) => ({ flat, name: flatOf(flat).name });
+    return {
+      ok: true,
+      sent: `${asked.join(" ") || "Nothing was sent."}${why}`,
+      asked: reached.map(({ domain, refs, sentence }) => ({
+        company: agreed.find((card) => card.domain === domain).name, flats: flats.filter((f) => refs.includes(f.ref)).map((f) => f.name), question: sentence,
+      })),
+      answers: answers.map(({ flat, value, source, by, label, date }) => ({ ...named(flat), value, ...(source === "site" && { company: by }), label, date })),
+      not_theirs: companies.map(({ flat, name, date }) => ({ ...named(flat), company: name, date })),
+      notes,
+      ...written(messages.filter((one) => !companies.some((c) => c.flat === one))),
+    };
+  }
+  await (all ? page.askEvery?.(fact) : page.askOne?.(id, fact));
+  const { answers, messages } = await askAll(flats, fact);
+  const alone = bare.length && bare.length === flats.length;
   return {
     ok: true,
     sent: `${alone ? "Nothing was sent." : "Nothing was sent to anybody. Where a company can be asked, the page shows a consent card and only the visitor can send it."}${why}`,
+    asked: [],
     answers,
-    messages: messages.filter((id) => !addressOnly(flatOf(id))).map((id) => ({ flat: id, ...messageFor(flatOf(id), fact) })),
+    ...written(messages),
   };
 }
 
-const askOwner = ({ flat, fact }) => (!flatOf(flat) ? no(NO_FLAT) : !FACTS.includes(fact) ? no(NO_FACT) : ask([flatOf(flat)], fact, page.askOne && (() => page.askOne(flat, fact))));
-const askEvery = ({ fact }) => (FACTS.includes(fact) ? ask(listed(page.get()), fact, page.askEvery && (() => page.askEvery(fact))) : no(NO_FACT));
+const askOwner = ({ flat, fact }) => (!flatOf(flat) ? no(NO_FLAT) : !FACTS.includes(fact) ? no(NO_FACT) : ask(fact, flat));
+const askEvery = ({ fact }) => (FACTS.includes(fact) ? ask(fact) : no(NO_FACT));
 
 function checkListingOf({ flat }) {
   const target = flatOf(flat);
@@ -164,26 +238,30 @@ function checkListingOf({ flat }) {
     // The listing of a sample was not pasted by the visitor.
     const source = target.sample ? s.source?.replace("The listing you pasted", "The sample listing, invented") : s.source;
     // A source and its date stand in one field, so that the guide repeats both.
-    return { ...s, source: date === undefined ? source : dated({ source: source.replace(` (${date})`, ""), date }) };
+    return said({ ...s, source: date === undefined ? source : dated({ source: source.replace(` (${date})`, ""), date }) });
   });
   const cite = signs.find((s) => s.check === "floor")?.source;
   const floor = result.floor && { listed: result.floor.listed, register: result.floor.register, source: cite, colour: result.floor.colour };
-  return { ok: true, flat, ...result, signs, floor };
+  return { ok: true, flat, ...result, signs, ask: result.ask.map(said), floor };
 }
 
 function writeMessage({ flat, question }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (typeof question !== "string" || !question.trim()) return no("Say what to ask.");
-  return { ok: true, ...messageFor(flatOf(flat), question) };
+  const message = messageFor(flatOf(flat), question);
+  // D-015: no message to copy without a listing. `written`: not one of the fixed questions, so the panel says whose words.
+  if (!addressOnly(flatOf(flat))) page.wrote?.([{ flat, name: flatOf(flat).name, ...message, written: !FACTS.includes(question) }]);
+  return { ok: true, ...message };
 }
 
-function noteReply({ flat, fact, reply }) {
+async function noteReply({ flat, fact, reply }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (typeof fact !== "string" || typeof reply !== "string") return no("Give the question that was asked and the reply.");
   const { company, got } = flatOf(flat);
   const date = new Date().toISOString().slice(0, 10);
   const read = read_reply(reply, { flat, fact, date, company });
-  const { quote, signs, ask: toAsk } = read;
+  const { quote } = read;
+  const signs = read.signs.map(said), toAsk = read.ask.map(said);
   if (!read.settle) {
     // Kept as a pasted reply is, so that what it asks for is marked on the page (BH-035).
     const marked = signs.length || toAsk.length;
@@ -192,7 +270,7 @@ function noteReply({ flat, fact, reply }) {
   }
   page.update(replied(page.get(), flat, fact, read, date));
   if (flatOf(flat).got?.[fact] === got?.[fact]) return no("This question already has an answer that counts more. The reply is kept beside it.", { quote, signs, ask: toAsk });
-  return { ...comparison(), flat, fact, value: read.settle.value, quote, signs, ask: toAsk };
+  return { ...(await comparison()), flat, fact: plain(fact), value: read.settle.value, quote, signs, ask: toAsk };
 }
 
 const text = (description) => ({ type: "string", description });

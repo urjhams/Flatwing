@@ -196,13 +196,14 @@ test("the page offers the fixed questions, and each card shows its own sentence"
 
 // BH-026, BH-042
 test("a flat the company does not know: it is named, and it drops to the last place", async (t) => {
-  const page = await visit(t, { ask: () => [unit("WS-101"), { ref: "WS-102", known: false }] });
+  // changed by the plan of 2026-12-25, part A (D-017): the red Karlshorst already stands last, so the unknown flat is Kreuzberg.
+  const page = await visit(t, { ask: () => [{ ref: "WS-101", known: false }, unit("WS-102")] });
   const before = page.order();
-  assert.deepEqual(before, ["marzahn", "karlshorst", "kreuzberg"]);
+  assert.deepEqual(before, ["marzahn", "kreuzberg", "karlshorst"]);
   await page.offered("genuine");
   await page.press(AGREE);
   assert.match(page.shown(), /Lindenhof Homes does not know this flat\./);
-  assert.deepEqual(page.order(), ["marzahn", "kreuzberg", "karlshorst"], "the ranking moved");
+  assert.deepEqual(page.order(), ["marzahn", "karlshorst", "kreuzberg"], "the ranking moved");
 });
 
 // BH-026

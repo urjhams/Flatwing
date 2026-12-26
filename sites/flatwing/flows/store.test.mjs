@@ -51,10 +51,12 @@ test("the start state is the three samples with nothing answered", () => {
 
 test("the ranking comes from decide.js and follows the demands", () => {
   const start = createState();
-  assert.deepEqual(ranking(start), rank(start.flats, start.wants));
+  // changed by the plan of 2026-12-25, part A (D-017): the red Karlshorst stands after the others, whatever its score.
+  const redLast = (rows) => [...rows].sort((a, b) => (a.id === "karlshorst") - (b.id === "karlshorst"));
+  assert.deepEqual(ranking(start), redLast(rank(start.flats, start.wants)));
   const next = setWeight(start, "bike", 3);
   assert.equal(next.wants.bike, 3);
-  assert.deepEqual(ranking(next), rank(next.flats, next.wants));
+  assert.deepEqual(ranking(next), redLast(rank(next.flats, next.wants)));
   assert.notDeepEqual(ranking(next), ranking(start));
   assert.equal(start.wants.bike || 0, 0, "the state given in is not changed");
   assert.equal(setWeight(next, "quiet", 0).wants.quiet, 0);

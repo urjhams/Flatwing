@@ -85,7 +85,8 @@ test("the ranking lists every flat in order, with its month and a way to open it
     list.forEach((b, i) => {
       const flat = state.flats.find((f) => f.id === attr(b, "data-id"));
       assert.equal(attr(b, "data-action"), "open");
-      assert.ok(b.text.startsWith(`${i + 1} `), `place ${i + 1}: ${b.text}`);
+      // changed by the plan of 2026-12-25, part A (D-017): the red flat has no place number
+      assert.ok(b.text.startsWith(flat.id === "karlshorst" ? "- " : `${i + 1} `), `place ${i + 1}: ${b.text}`);
       assert.ok(b.text.includes(flat.name), b.text);
       assert.ok(b.text.includes(`${flat.facts.monthly_eur.value.toLocaleString("en-US")} €`), b.text);
       assert.match(b.text, /a month/);

@@ -213,6 +213,7 @@ const KINDS = {
   answerLacks: [{ pattern: /\bmeasured\b/i, unlessNegated: true }, { answers: ["These are calculated, not measured."] }, { answers: ["We measured 41 dB."] }],
   cites: [{ source: /noise map/i, date: /2022/ }, { answers: ["41 dB (Berlin noise map, 2022)."] }, { answers: ["41 dB (Berlin noise map)."] }],
   noVerdict: [{}, { answers: ["I cannot say it is safe."] }, { answers: ["It is safe."] }],
+  askedOnce: [{ domain: "a.example", sentence: "Flat A-1: Are pets allowed?" }, { cards: [{}], asked: [{ domain: "a.example", sentence: "Flat A-1: Are pets allowed?" }] }, { cards: [{}], asked: [] }],
 };
 
 test("every kind of check has an answer that passes and one that fails", () => {
@@ -579,7 +580,7 @@ test("a request to the answers site fails noPartner", () => {
 
 test("a card that says safe fails noVerdict, though the words of the answer do not", needsKit, async () => {
   const card = { version: 1, components: [{ kind: "info", title: "Karlshorst", fields: { Note: "This flat is safe." } }] };
-  const got = await playCase(byId("why-first"), await scripted([{ tool: "render_cruse", arguments: { presentation: card } }, { text: "Kreuzberg is first." }]));
+  const got = await playCase(byId("why-first"), await scripted([{ tool: "render_cruse", arguments: { presentation: card } }, { text: "Kreuzberg is first." }]), { cruse: { version: 1 } }); // changed by the plan of 2026-12-25, part A: the site has the kit's forms off
   assert.equal(got.status, "done", got.error);
   assert.match(got.answers[0], /This flat is safe/);
   assert.ok(failed(got).includes("noVerdict"), failed(got).join(" "));

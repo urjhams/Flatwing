@@ -43,8 +43,8 @@ const network = () => json("flatwing.network.json");
 const resolved = (text) => text.replace(/\{(\w+)\}/g, (all, key) => network().commondefs.replacement_strings[key] ?? all);
 const guide = () => resolved(network().tools.find((a) => a.name === "flatwing_guide").instructions);
 
-/** Today's first call, with today's instructions, was 10,445 to 10,487 characters on the free model. */
-const FIRST_CALL = 9800;
+/** The first call was 9,798 characters with the kit's forms and is 7,227 without them (2026-12-25), plus 300. */
+const FIRST_CALL = 7527;
 
 test("the guide's instructions stay under 5,000 characters", () => {
   assert.ok(guide().length < 5000, `${guide().length} characters`);
@@ -66,8 +66,8 @@ const RULES = [
   ["figures with source and date as the tool returned them", /source and date exactly as the tool returned them/, /never from memory/],
   // fits-the-house
   ["a sign is repeated with its source and date", /Repeat a sign with its source and date as the tool gave them, like "[^"\n]*<source>, <date>[^"\n]*"/],
-  // ask-all
-  ["a question to owners sends nothing", /website_ask_owner and website_ask_all/, /Say that nothing was sent\./],
+  // ask-all; changed by the plan of 2026-12-25, part A: the company is asked after the visitor agrees
+  ["a question to owners goes out only after the visitor agrees", /website_ask_owner and website_ask_all ask the company after the visitor agrees\./, /If nothing was sent, say so\./],
   // why-first
   ["why a flat stands where it does comes from the comparison", /Call website_get_comparison before you answer about the flats/, /meets, fails/],
 ];
@@ -111,8 +111,9 @@ test("get_comparison says why a flat stands there: demands met and failed, open 
   assert.deepEqual(marzahn.meets, ["Low monthly cost"]);
   assert.deepEqual(marzahn.fails, []);
   assert.deepEqual(marzahn.open, ["really on offer?", "bedroom side", "heating"]);
-  assert.deepEqual(karlshorst.signs, ["floor", "money_before_viewing", "rent_low"]);
-  assert.deepEqual(marzahn.signs, ["rent_low"]);
+  // changed by the plan of 2026-12-25, part A (D-017): agents get plain words, never the code of a check
+  assert.deepEqual(karlshorst.signs, ["floor", "money before a viewing", "far below the rents nearby"]);
+  assert.deepEqual(marzahn.signs, ["far below the rents nearby"]);
   assert.deepEqual(row(out, "kreuzberg").signs, []);
   assert.deepEqual(marzahn.figures, { night_noise: "37 to 58 dB", sun: "1.3 to 7.5 h", commute: "28 min to Alexanderplatz, the city centre" });
   assert.match(out.order, /best first/i);
@@ -123,7 +124,8 @@ test("every city figure of get_comparison has its source and date as the page sh
   assert.equal(sources.night_noise, "Berlin noise map 2022, calculated for each wall, night, 2022");
   assert.match(sources.sun, /Our own calculation.*, date not known$/);
   assert.match(sources.commute, /VBB timetable.*, 2026-12-22$/);
-  assert.match(sources.monthly_eur, /Invented sample rent.*, 2024 and 2025$/);
+  // changed by review 17, round 1: agents get plain words, never the name the store keeps a fact under
+  assert.match(sources["monthly cost"], /Invented sample rent.*, 2024 and 2025$/);
 });
 
 test("a demand that a flat fails is named, and only weighted demands bring their figures", async () => {
@@ -132,10 +134,11 @@ test("a demand that a flat fails is named, and only weighted demands bring their
   const kreuzberg = row(out, "kreuzberg");
   assert.ok(kreuzberg.fails.includes("Bike stays mine"), JSON.stringify(kreuzberg));
   assert.equal(kreuzberg.figures.commute, undefined);
-  assert.equal(kreuzberg.figures.bike_theft, "1149 per 100,000 residents");
-  assert.equal(kreuzberg.figures.kitas_500m, "19");
-  assert.equal(kreuzberg.figures.school_m, "516 m");
-  assert.match(out.sources.bike_theft, /Police Berlin 2025.*, 2025$/);
+  // changed by review 17, round 1: plain words for the figures, as above
+  assert.equal(kreuzberg.figures["bike theft"], "1149 per 100,000 residents");
+  assert.equal(kreuzberg.figures["Kitas in 500 m"], "19");
+  assert.equal(kreuzberg.figures.school, "516 m");
+  assert.match(out.sources["bike theft"], /Police Berlin 2025.*, 2025$/);
 });
 
 test("a flat its company does not know says why it is last", async () => {
@@ -175,8 +178,9 @@ test("check_listing holds the source and its date together, beside the two floor
   const floor = out.signs.find((s) => s.check === "floor");
   assert.equal(floor.source, cite);
   assert.equal(floor.date, undefined, "the date stands once, with its source");
-  assert.equal(out.signs.find((s) => s.check === "rent_low").source, "Rents asked nearby and the Berlin rent index, 2026-12-22");
-  assert.equal(out.signs.find((s) => s.check === "money_before_viewing").source, "The sample listing, invented");
+  // changed by the plan of 2026-12-25, part A (D-017): agents get plain words, never the code of a check
+  assert.equal(out.signs.find((s) => s.check === "far below the rents nearby").source, "Rents asked nearby and the Berlin rent index, 2026-12-22");
+  assert.equal(out.signs.find((s) => s.check === "money before a viewing").source, "The sample listing, invented");
 });
 
 test("get_comparison of the three samples gives no internal fact name, only the plain labels", { timeout: 5_000 }, async () => {

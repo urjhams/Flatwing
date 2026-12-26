@@ -215,8 +215,12 @@ test("while a question is open, a first place with a red sign gets no Go and see
   const top = store.ranking(state).find((r) => !r.out).id;
   const red = { ...state, flats: state.flats.map((f) => (f.id !== top ? f : { ...f, text: "Wohnung im 9. OG. Bitte vor der Besichtigung die Kaution überweisen.", fix: { floor: 9 }, city: { house: { value: { floors: 3 } } } })) };
   assert.equal(store.checkFlat(red.flats.find((f) => f.id === top))?.level, "hard", "premise: a red sign");
-  assert.equal(store.ranking(red).find((r) => !r.out).id, top, "premise: still first");
-  assert.ok(!words(listView(red)).includes("Go and see it"));
+  // changed by the plan of 2026-12-25, part A (D-017): the red flat loses first place, and Go and see it names the next one.
+  assert.notEqual(store.ranking(red).find((r) => !r.out).id, top, "a red flat is not first");
+  const name = red.flats.find((f) => f.id === top).name;
+  assert.ok(!words(listView(red)).includes(`Go and see it: ${name}`));
+  const next = store.ranking(red).find((r) => !r.out).id;
+  assert.ok(words(listView(red)).includes(`Go and see it: ${red.flats.find((f) => f.id === next).name}`), "it names the next flat");
 });
 
 /** Class names the sheet styles on their own, such as .back and .out, would restyle a row that carried them. */

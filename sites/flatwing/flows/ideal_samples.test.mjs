@@ -73,7 +73,8 @@ test("the headline and the ranking are what the page's rules give for the sample
   assert.match(words(page(state, "kreuzberg")), /Sleep in the quiet\. The sun is on the street side\./);
   assert.match(words(page(state, "karlshorst")), /The listing names a floor that isn.*t there\./);
   assert.match(words(page(state, "marzahn")), /Sleep in the quiet\. The sun is on the street side\./);
-  assert.deepEqual(ranking(state).map((r) => r.id), ["marzahn", "karlshorst", "kreuzberg"]);
+  // changed by the plan of 2026-12-25, part A (D-017): the red flat stands last
+  assert.deepEqual(ranking(state).map((r) => r.id), ["marzahn", "kreuzberg", "karlshorst"]);
   assert.ok(openQuestions(state).every((q) => q.id !== "side"));
 });
 
