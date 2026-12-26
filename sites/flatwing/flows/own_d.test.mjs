@@ -203,14 +203,21 @@ test("an answer about a sample stays with it while the tab is open: samples hidd
 
   again.update(startOver(again.state));
   assert.equal(pets(again.reload()), undefined, "cleared with Start over");
+
+  const only = browser(t).open();
+  only.update(answeredPets(only.state));
+  assert.equal(only.session.size, 0, "with no flat of his own nothing is written");
 });
 
 test("what a browser keeps about a sample is checked before the page takes it", LIMIT, (t) => {
   const tabs = browser(t);
+  const own = tabs.open();
+  own.add("Karl-Marx-Allee 90");
+  const kept = [...own.session];
   for (const text of ["no json", "{}", JSON.stringify([{ id: "kreuzberg", got: { pets: { value: {}, source: "<b>" } }, open: ["nothing"], facts: {} }, { id: "other" }])]) {
-    const flats = tabs.open({ session: new Map([["flatwing-samples", text]]) }).state.flats;
-    assert.deepEqual(flats.map((f) => f.id), ["kreuzberg", "karlshorst", "marzahn"], text);
-    assert.equal(flats[0].got?.pets, undefined, text);
+    const flats = tabs.open({ session: new Map([...kept, ["flatwing-samples", text]]) }).state.flats;
+    assert.deepEqual(flats.filter((f) => f.sample).map((f) => f.id), ["kreuzberg", "karlshorst", "marzahn"], text);
+    assert.equal(flats.find((f) => f.id === "kreuzberg").got?.pets, undefined, text);
   }
 });
 
@@ -236,8 +243,8 @@ test("What matters to you brings the wishes into view", { timeout: 15000 }, asyn
   const sheet = { clientHeight: 400, scrollTop: 0 };
   const wants = { offsetTop: 300, offsetParent: sheet, closest: () => sheet };
   page.pages.querySelector = (selector) => (selector === ".page" ? sheet : selector === ".wants" && /class="lead wants"/.test(page.pages.innerHTML) ? wants : null);
-  page.land.innerHTML += '<button data-action="list"></button>';
-  await page.press(/data-action="list"/);
+  page.land.innerHTML += '<button data-action="list" data-id="wants"></button>';
+  await page.press(/data-action="list" data-id="wants"/);
   assert.equal(sheet.scrollTop, 300 - 12);
 });
 

@@ -16,7 +16,7 @@ const WORDS = `<p class="asked" id="free-words" aria-hidden="true"></p>`;
 export const START_BOX = `<label class="ask" for="q">Berlin street and house number</label>` + box("", "e.g. Karl-Marx-Allee 90", `<button class="go" id="go">Paste</button>`) + WORDS + FREE;
 const ENOUGH = "That is enough. Add the listing text for rent and checks. Portal links cannot be opened.";
 export const DOCK_BOX = `<div class="meant" id="meant"></div>` + FREE + WORDS + box(
-  `<button type="button" class="ib" data-action="list" aria-label="What matters to you">${icon("sliders")}</button>`,
+  `<button type="button" class="ib" data-action="list" data-id="wants" aria-label="What matters to you">${icon("sliders")}</button>`,
   "Can I bring my cat?",
   `<button class="go i" id="go" aria-label="Send">${icon("up")}</button>`,
   `<label class="vh" for="q">Link, address or listing text</label>`,

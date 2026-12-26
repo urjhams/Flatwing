@@ -1718,7 +1718,8 @@ function clicked(event) {
   else if (action === "tour") tour.play();
   else if (action === "list") {
     update(open(state, "list"));
-    rest($("pages").querySelector?.(".wants")); // the button says "What matters to you": the wishes are what it shows
+    // The button beside the box says "What matters to you": the wishes are what it shows. The tab "All" begins at the top.
+    if (id === "wants") rest($("pages").querySelector?.(".wants"));
   }
   else if (action === "tabs-back") stepTabs("before");
   else if (action === "tabs-next") stepTabs("after");
