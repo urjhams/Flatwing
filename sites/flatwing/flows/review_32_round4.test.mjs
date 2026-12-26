@@ -1,6 +1,8 @@
 // The third review of pull request 32: three small findings.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { flatLines } from "../js/ui/answer_first.js";
+import { addText as addListing, createState as freshState } from "../js/ui/store.js";
 import { createState } from "../js/ui/store.js";
 import { checkedReply } from "../js/ui/turn.js";
 
@@ -104,4 +106,14 @@ test("a long run of spaces, invisible characters, bullets or stars does not hold
     said(reply);
     assert.ok(performance.now() - started < 1000, `${filler.codePointAt(0).toString(16)}: ${Math.round(performance.now() - started)} ms`);
   }
+});
+
+// Found by the fixer of this round: the reason of an unclear month was never given, only its range.
+test("a month whose cost is unclear is told as a range with its reason", () => {
+  const state = addListing(freshState(), "2 Zimmer\nKarl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 700 €\nNebenkosten: 120 € ggf. inkl. Heizkosten\nHeizkosten: 90 €");
+  const flat = state.flats.find((f) => !f.sample);
+  const lines = flatLines(flat, "What does it cost a month?");
+  assert.equal(lines.length, 1, JSON.stringify(lines));
+  assert.match(lines[0], /^Monthly cost: 820 to 910 € a month\. /);
+  assert.match(lines[0], /heating/i);
 });

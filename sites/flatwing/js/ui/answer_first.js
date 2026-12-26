@@ -70,7 +70,8 @@ function rent(flat) {
 }
 
 function cost(flat) {
-  const money = cityOf(flat).money, unclear = money ? undefined : unclearMonth(flat);
+  // An unclear month comes first: the range alone, without its reason, would look like a checked figure.
+  const money = cityOf(flat).money, unclear = unclearMonth(flat);
   if (unclear) return [`Monthly cost: ${span(unclear.range)} a month. ${unclear.unclear}`];
   if (!money) return ["Monthly cost: no figure. The listing leaves it open."];
   return [`Monthly cost: ${Array.isArray(money.value) ? `${span(money.value)} a month` : `${eur(money.value)} a month, all in`}${from(money)}.`];
