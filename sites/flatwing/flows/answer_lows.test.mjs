@@ -14,12 +14,16 @@ test("only a way to work or to the centre is about the commute", LIMIT, () => {
 });
 test("a street's name is no question about the sun", LIMIT, () => {
   for (const question of ["Is Sonnenallee 100 a good flat?", "Tell me about Sonnenburger Straße 5", "Is Sonnenstraße 3 near a park?"]) assert.ok(!topicsOf(question).includes("sun"), question);
-  for (const question of ["Hat die Wohnung Sonne?", "Ist sie sonnig?", "Wie viele Sonnenstunden?", "Is it on Sonnenallee and sunny?"]) assert.ok(topicsOf(question).includes("sun"), question);
+  for (const question of ["Hat die Wohnung Sonne?", "Ist sie sonnig?", "Wie viele Sonnenstunden?", "Kommen Sonnenstrahlen ins Zimmer?", "Is it on Sonnenallee and sunny?"]) assert.ok(topicsOf(question).includes("sun"), question);
 });
 test("for the fairest rent the page gives each flat's rent check, not the lowest cost", LIMIT, () => {
   const question = "Which flat has the fairest rent?", state = samples();
   assert.equal(wishIn(question), undefined);
-  assert.equal(wishIn("Which flat has the lowest rent?"), "cost");
+  for (const cost of ["Which flat has the lowest rent?", "Which flat has a fairly low rent?"]) assert.equal(wishIn(cost), "cost", cost);
+  for (const same of ["Which rent is overpriced?", "For which flat am I overpaying rent?", "Which rent is best by the Mietspiegel?", "Which flat is best by the Mietspiegel?"]) {
+    assert.equal(wishIn(same), undefined, same);
+    assert.deepEqual(betweenLines(state, same), betweenLines(state, question), same);
+  }
   const lines = betweenLines(state, question);
   assert.deepEqual(lines, [
     "Kreuzberg: The asked rent is 241 to 504 € a month above the top of the official range.",
@@ -29,6 +33,10 @@ test("for the fairest rent the page gives each flat's rent check, not the lowest
   const text = checkedReply("Marzahn has the fairest rent.", question, state);
   assert.match(text, /This page: Marzahn: The asked rent is inside the official range\./);
   assert.doesNotMatch(text, /low monthly cost/);
+  // Where the model puts a flat with a hard sign forward, the page's ranking has the rent checks too.
+  const replaced = checkedReply("I would pick Karlshorst, its rent is the fairest.", question, state);
+  assert.match(replaced, /^The page replaced the assistant's answer/);
+  assert.match(replaced, /Marzahn: The asked rent is inside the official range\./);
 });
 test("a flat whose rent is not checked yet says so, and names no source", LIMIT, () => {
   const state = open(addText(createState(), "2 Zimmer\nTorstraße 5, 10119 Berlin\nKaltmiete: 900 €\nWohnfläche: 60 m²"), "list");
@@ -37,6 +45,7 @@ test("a flat whose rent is not checked yet says so, and names no source", LIMIT,
 test("a claim goes with the name behind Mr. or Frau Dr.", LIMIT, () => {
   assert.equal(without("I have sent a message to Mr. Schmidt. It is quiet.", claimsAction), "It is quiet.");
   assert.equal(without("I have asked Dr. Weber. It is quiet.", claimsAction), "It is quiet.");
+  assert.equal(without("Die Miete ist 900 € ungefähr. Ich habe eine Nachricht geschickt.", claimsAction), "Die Miete ist 900 € ungefähr.");
   assert.equal(without("No. I have asked them. It is quiet.", claimsAction), "No. It is quiet.");
 });
 test("a listing that refuses pets and leaves small ones open is not called open", LIMIT, () => {

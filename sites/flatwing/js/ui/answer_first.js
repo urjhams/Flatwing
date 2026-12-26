@@ -18,10 +18,10 @@ const words = (source) => new RegExp(source, "iu");
 const TOPICS = {
   night: words("\\b(?:quiet(?:er|est)?|loud(?:er|est)?|nois(?:y|ier|iest)|noise|sleep\\w*|window|fenster|laut\\w*|leise|ruhig\\w*|lärm)\\b|schlafen|am ruhigsten"),
   // "should I rent", "to rent", "rent it" are about taking a flat, not about its rent
-  rent: words("(?<!\\b(?:to|i|we|you|should|would|could|can|shall|must|not|gonna)\\s)\\brent\\b(?!\\s+(?:it|this|that|one|them|here|there)\\b)|\\b(?:fair|expensive|overpriced|overpaying|price|miete|mietpreis|teuer)\\b"),
+  rent: words("(?<!\\b(?:to|i|we|you|should|would|could|can|shall|must|not|gonna)\\s)\\brent\\b(?!\\s+(?:it|this|that|one|them|here|there)\\b)|\\b(?:fair|expensive|overpriced|overpaying|price|miete|mietpreis|mietspiegel|teuer)\\b"),
   cost: words("\\b(?:costs?|cheap\\w*|a month|per month|monthly|all in|kostet|kosten|monatlich|warmmiete|günstig\\w*|billig\\w*)\\b"),
   commute: words("\\b(?:commute|alexanderplatz|fahrzeit|city centre|city center|zentrum|(?:way|get|commute) (?:in)?to (?:work|town|the (?:office|cent(?:re|er)|city|town))|wie lange brauch\\w*|zur arbeit)\\b"),
-  sun: words("\\b(?:sun(?!days?\\b)\\w*|sonn(?!tags?\\b|abends?\\b|en(?:allee|burg|damm|str|platz|weg))\\w*|bright\\w*|hell|light(?! sleep))\\b"),
+  sun: words("\\b(?:sun(?!days?\\b)\\w*|sonn(?!tags?\\b|abends?\\b|en(?:allee|burg|damm|str(?!ahl)|platz|weg))\\w*|bright\\w*|hell|light(?! sleep))\\b"),
   pets: words("\\b(?:cats?|dogs?|pets?|katzen?|hunde?|haustiere?)\\b"),
   viewings: words("\\bviewings\\b|when (?:can|is) [^?]{0,200}\\b(?:view|viewing)\\b|besichtigungstermin"),
   heating: words("\\b(?:heating|heated|heizung|beheizt)\\b"),
@@ -191,7 +191,7 @@ export function flatLines(flat, question, opened) {
 // ---- a choice between flats ----
 const WISHES = { quiet: ["night"], commute: ["commute"], sun: ["sun"], cost: ["cost", "rent"], pets: ["pets"] };
 // "The fairest rent" asks how each rent stands to the official range, not which sum is the lowest.
-const FAIR_RENT = words("\\bfair\\w*|\\bover(?:priced|paying)\\b|mietspiegel");
+const FAIR_RENT = words("\\bfair(?:er|est|e[rns]?|ste[rns]?)?\\b|\\bover(?:priced|paying)\\b|mietspiegel");
 /** The one wish the question names, or nothing: with two wishes in it the page's whole ranking answers, not one of them. */
 export const wishIn = (question) => {
   const asked = topicsOf(question).filter((topic) => topic !== "rent" || !FAIR_RENT.test(question));
@@ -279,7 +279,7 @@ export const isBoilerplate = (sentence) => PARAGRAPH.test(bare(sentence));
 export function without(reply, drop) {
   const blocks = reply.split(/\n\s*\n/).map((block) => block.split("\n").flatMap((line) => {
     // The point after "Mr." or "Dr." ends no sentence.
-    const parts = line.split(/(?<=[.!?])(?<!\b(?:mr|mrs|ms|dr|hr|fr|prof)\.)\s+/i), left = parts.filter((s) => !drop(s));
+    const parts = line.split(/(?<=[.!?])(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof)\.)\s+/iu), left = parts.filter((s) => !drop(s));
     if (left.length === parts.length) return [line];
     // "2. I have asked the owner." without its sentence is not left as a bare "2."
     return left.length && !/^\s*(?:[-*+•>#]+|\d+[.)])\s*$/.test(left.join(" ")) ? [left.join(" ")] : [];

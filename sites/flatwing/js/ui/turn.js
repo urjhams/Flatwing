@@ -166,7 +166,7 @@ function guarded(reply, question, state) {
 }
 
 /** The ranking All flats shows, in words, with one pick or why there is none. */
-function pageRanking(state, wish) {
+function pageRanking(state, wish, question) {
   const { flats, fair } = ranked(wish && wish !== "pets" ? { ...state, wants: { [wish]: 1 } } : state);
   const hard = flats.filter((r) => hardSign(r.flat)).map((r) => `${r.flat.name} (${checkFlat(r.flat).headline.replace(/\.$/, "")})`);
   // By a wish only flats with a figure for it stand in the list: the others would stand there by nothing but their order.
@@ -176,7 +176,7 @@ function pageRanking(state, wish) {
     order.map((name, i) => `${i + 1}. ${name}`).join("\n"),
     `Not compared, do not pay yet: ${hard.join(", ")}.`,
     !fair.length ? "No flat can be picked: every flat has a hard sign or is ruled out." : order.length ? `Pick: ${order[0]}.` : "",
-    ...(wish && fair.length ? wishLines(state, wish) : []),
+    ...(fair.length ? [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)] : []),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -255,7 +255,7 @@ function checked(words, question, state, turn) {
   const namesOther = listed(state).some((f) => f !== open && hardSign(f) && new RegExp(`(?<![\\p{L}\\p{N}])${literal(f.name)}(?![\\p{L}\\p{N}])`, "iu").test(reply));
   if (choosesBetween(question, open, flats) || namesOther) {
     const wish = wishIn(question), choosing = chooses(question, listed(state));
-    if (picksHard(reply, question, listed(state))) return instead(pageRanking(state, wish));
+    if (picksHard(reply, question, listed(state))) return instead(pageRanking(state, wish, question));
     const found = choosing ? [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)] : [];
     const { text, lines } = cleaned(reply, question, state, turn);
     const all = [...found.map((l) => `This page: ${l}`), ...lines];
