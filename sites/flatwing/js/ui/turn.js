@@ -178,7 +178,8 @@ function pageRanking(state, wish) {
   ].filter(Boolean).join("\n\n");
 }
 
-const NOTHING_SENT = "This page: nothing was sent to anybody in this visit. A message shown here is for you to copy and send.";
+// Not "to anybody": the question itself went to the AI model, and addresses go to the city's services.
+const NOTHING_SENT = "This page: no question was sent to an owner, a company or another site in this visit. A message shown here is for you to copy and send.";
 /** What was really sent in this visit (js/went_out.js). True by itself, so no claim of the model is ever judged. */
 function record() {
   if (!wentOut.length) return NOTHING_SENT;
@@ -276,7 +277,14 @@ function checked(words, question, state, turn) {
  * Put the facts and the check around each turn of the runtime's engine. `replaced` is called when the page's words stand
  * in place of the model's. False where the runtime has no such turn.
  */
-export function guardReplies(engine, replaced = () => {}) {
+/**
+ * The lines of a checked reply that the page itself wrote: they begin with its mark as plain text. The model's words never
+ * hold that text (unmarked), but they can be DRAWN like it ("[This page](x): ..." is a link whose words read the same). So
+ * the display does not go by what a line reads: it is given these lines, and sets only them apart as the page's.
+ */
+export const ownLines = (text) => text.split("\n").filter((line) => line.startsWith("This page: "));
+
+export function guardReplies(engine, replaced = () => {}, told = () => {}) {
   if (typeof engine.runTurn !== "function" || typeof engine._makeCtx !== "function") return false;
   const make = engine._makeCtx.bind(engine), run = engine.runTurn.bind(engine);
   engine._makeCtx = (args) => make(args.isTop && args.llm ? { ...args, llm: turnLlm(args.llm) } : args);
@@ -287,6 +295,7 @@ export function guardReplies(engine, replaced = () => {}) {
     if (!page || typeof result?.text !== "string") return result;
     const turn = { visit };
     const text = checkedReply(result.text, String(question), page.get(), turn);
+    told(ownLines(text)); // none where the model's words stand alone
     if (text === result.text) return result;
     const last = engine.history?.at(-1);
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text;

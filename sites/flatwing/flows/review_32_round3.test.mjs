@@ -26,9 +26,9 @@ registerHooks({
 const LIMIT = { timeout: 5000 };
 const all = () => open(createState(), "list");
 const said = (state, question, reply) => (connect({ get: () => state }), checkedReply(reply, question, state, {}));
-const NONE = "This page: nothing was sent to anybody in this visit. A message shown here is for you to copy and send.";
+const NONE = "This page: no question was sent to an owner, a company or another site in this visit. A message shown here is for you to copy and send.";
 const sentLine = (who) => `This page: sent in this visit: ${who}. Anything else shown as a message is for you to copy and send.`;
-const lineOf = (text) => text.split("\n").filter((l) => /sent (?:to anybody )?in this visit/.test(l));
+const lineOf = (text) => text.split("\n").filter((l) => /sent (?:to [^.\n]*)?in this visit/.test(l));
 
 /**
  * The sites behind the page's own calls: its directory is read. A site that is reached takes the question and then gives no
@@ -58,7 +58,7 @@ test("a follow-up after a sent card never says that nothing was sent", { timeout
   for (const question of ["Ask about the cat.", "Did you send it?"]) {
     const { text } = await engine.runTurn(question);
     assert.ok(text.includes(sentLine("a question to Lindenhof Homes (a company's site)")), text);
-    assert.doesNotMatch(text, /[Nn]othing was sent|I have sent/);
+    assert.doesNotMatch(text, /[Nn]othing was sent|[Nn]o question was sent|I have sent/);
   }
 });
 test("a call to the registration guide or the landlords desk makes no claim about an owner stand", LIMIT, async (t) => {
@@ -203,4 +203,16 @@ test("the model's sentences on what the page does not answer stay", LIMIT, () =>
   for (const sentence of ["Please provide the address or the text of the listing.", "Could you share the listing?", "Provide the address of the flat."]) assert.equal(overruled(sentence, "Is it quiet?", ["night"]), true, sentence);
   assert.equal(overruled("I do not know the night noise or whether heating is included.", "Is it quiet?", ["night"]), false);
   assert.equal(overruled("I do not know the night noise.", "Is it quiet?", ["night"]), true);
+});
+
+// ---- review round 7 ----
+test("only a heading goes with its lines: a line with content that is left alone stays", LIMIT, () => {
+  const { without } = answerFirst;
+  const noise = (s) => /noise/.test(s);
+  assert.equal(without("Deposit: 3 months of rent\nThe noise level is not known.", noise), "Deposit: 3 months of rent");
+  assert.equal(without("The noise level is not known.\nThe rent is 890 € cold", noise), "The rent is 890 € cold");
+  assert.equal(without("- The noise level is not known.\n- Balcony to the yard", noise), "- Balcony to the yard");
+  assert.equal(without("About the noise:\nThe noise level is not known.", noise), "", "the heading 'About the noise:' also names the noise");
+  assert.equal(without("What I found:\nThe noise level is not known.", noise), "");
+  assert.equal(without("**Summary**\nThe noise level is not known.\n\nThe rent is fair.", noise), "The rent is fair.");
 });

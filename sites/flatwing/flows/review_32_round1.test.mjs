@@ -60,7 +60,7 @@ const said = (state, question, reply, turn) => (connect({ get: () => state }), c
 test("with one flat open a reply that is only a false claim is never restored", LIMIT, () => {
   for (const question of ["Ask the owner for me.", "Hello"]) {
     const text = said(open(createState(), "kreuzberg"), question, "I have sent a message to the owner.", { sent: false, written: false });
-    assert.match(text, /^This page: nothing was sent to anybody in this visit\./, question);
+    assert.match(text, /^This page: no question was sent to an owner, a company or another site in this visit\./, question);
     assert.doesNotMatch(text, /I have sent/, question);
   }
 });
@@ -74,7 +74,7 @@ test("every claim beside a sent card is replaced by what was really sent", LIMIT
     const text = said(all(), "Ask about the cat.", claim);
     assert.ok(!text.includes(claim), text);
     assert.match(text, TRUE_LINE);
-    assert.doesNotMatch(text, /[Nn]othing was sent/);
+    assert.doesNotMatch(text, /[Nn]othing was sent|[Nn]o question was sent/);
   }
 });
 test("the ask action's sent card is in the page's line", { timeout: 8000 }, async () => {

@@ -29,7 +29,7 @@ async function turnOf(running, act, claim) {
 // from the record of what really left the page in this visit (js/went_out.js). The record is written where the call is
 // made (js/ui/partners.js); flows/review_32_round3.test.mjs holds that, and what the line says after a sent card. Here: the
 // real actions that only write a message to copy put nothing into the record, so the page says that nothing was sent.
-const COPY = "This page: nothing was sent to anybody in this visit. A message shown here is for you to copy and send.";
+const COPY = "This page: no question was sent to an owner, a company or another site in this visit. A message shown here is for you to copy and send.";
 for (const [name, act] of [
   ["ask_owner without a card", () => run("ask_owner", { flat: "kreuzberg", fact: "pets" })],
   ["ask_all without a card", () => run("ask_all", { fact: "pets" })],

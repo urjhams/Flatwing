@@ -146,10 +146,11 @@ function answered(flat, fact) {
   const [, question, , says] = QUESTIONS.find(([id]) => id === fact);
   return `${says[got.value] ?? `"${question}" has an answer, on its button`} (${saidLine(got)}).`;
 }
-const ownerQuestion = (fact) => (flat) => {
+// opened: the topic whose panel the page opens for this question. There the button says how to ask.
+const ownerQuestion = (fact) => (flat, _question, opened) => {
   const [, question] = QUESTIONS.find(([id]) => id === fact);
   const known = answered(flat, fact) || (fact === "pets" ? listedPets(flat) : "The page has no answer to this yet.");
-  return [known, `To ask: press "${question}" under What only the owner knows. Nothing is sent before you agree.`];
+  return [known, ...(opened === fact ? [] : [`To ask: press "${question}" under What only the owner knows. Nothing is sent before you agree.`])];
 };
 
 /** The figures that did not load, each with its tile's words. */
@@ -184,10 +185,10 @@ export function answeredBy(flat, question) {
  * The page's lines about the one open flat, for the topics of the question. A flat with a hard sign gets no figure: its
  * warning stands first already (js/ui/turn.js).
  */
-export function flatLines(flat, question) {
+export function flatLines(flat, question, opened) {
   const asked = topicsOf(question);
   const topics = hardSign(flat) ? asked.filter((t) => NO_FIGURE.includes(t)) : asked;
-  const lines = topics.flatMap((topic) => BY_TOPIC[topic]?.(flat, question) ?? []);
+  const lines = topics.flatMap((topic) => BY_TOPIC[topic]?.(flat, question, opened) ?? []);
   if (!hardSign(flat) && (asked.includes("verdict") || asked.includes("worry"))) {
     lines.unshift(asked.includes("verdict") ? "It gives no verdict. What weighs most by its own rules:" : "What weighs most by its own rules:");
     lines.push(...weighs(flat));
@@ -271,14 +272,19 @@ export const isBoilerplate = (sentence) => PARAGRAPH.test(sentence);
 export function without(reply, drop) {
   const blocks = reply.split(/\n\s*\n/).map((block) => {
     const lines = block.split("\n");
-    const kept = lines.flatMap((line) => {
+    const kept = [];
+    lines.forEach((line, at) => {
       const parts = line.split(/(?<=[.!?])\s+/), left = parts.filter((s) => !drop(s));
-      if (left.length === parts.length) return [line];
+      if (left.length === parts.length) kept.push({ at, words: line });
       // "2. Are cats allowed?" without its sentence is not left as a bare "2."
-      return left.length && !/^\s*(?:[-*+•>#]+|\d+[.)])\s*$/.test(left.join(" ")) ? [left.join(" ")] : [];
+      else if (left.length && !/^\s*(?:[-*+•>#]+|\d+[.)])\s*$/.test(left.join(" "))) kept.push({ at, words: left.join(" ") });
     });
-    // One line left without a full stop is a heading that lost its lines, unless it warns against paying.
-    return lines.length > 1 && kept.length === 1 && !/[.!?]\s*$/.test(kept[0]) && !WARNS_PAYING.test(kept[0]) ? "" : kept.join("\n");
+    // A heading that lost all its lines goes with them. It is the block's first line, ends with no full stop, is no item of
+    // a list and no "label: value", and warns against nothing: "Deposit: 3 months of rent" above a line that went stays.
+    const [only] = kept;
+    const heading = lines.length > 1 && kept.length === 1 && only.at === 0 && !/[.!?]\s*$/.test(only.words) && !WARNS_PAYING.test(only.words)
+      && !/^\s*(?:[-*+•>]|\d+[.)])\s/.test(only.words) && !/[:：]\s*\S/.test(only.words);
+    return heading ? "" : kept.map(({ words }) => words).join("\n");
   });
   return blocks.filter((block) => block.trim()).join("\n\n");
 }

@@ -138,7 +138,7 @@ test("without a wish the page's ranking is named as before", LIMIT, () => {
   assert.match(own(said(all(), "Which flat should I view first?", "It depends.")), /its own ranking picks /);
 });
 
-const NONE = /This page: nothing was sent to anybody in this visit\. A message shown here is for you to copy and send\./;
+const NONE = /This page: no question was sent to an owner, a company or another site in this visit\. A message shown here is for you to copy and send\./;
 const SENT = /This page: sent in this visit: a question to Lindenhof Homes \(a company's site\)\. Anything else shown as a message is for you to copy and send\./;
 test("a claim to have sent a message is dropped where nothing was sent", LIMIT, () => {
   wentOut.length = 0;
@@ -152,7 +152,7 @@ test("a claim to have asked gives way to the page's line where a consent card wa
   wentOut.length = 0;
   noteSent("Lindenhof Homes", "a company's site");
   const text = said(all(), "Ask about the cat.", "I have asked Lindenhof Homes.");
-  assert.doesNotMatch(text, /I have asked|[Nn]othing was sent/);
+  assert.doesNotMatch(text, /I have asked|[Nn]othing was sent|[Nn]o question was sent/);
   assert.match(text, SENT);
 });
 test("a card sent to one company makes no claim of a message to an owner or a booking stand", LIMIT, () => {

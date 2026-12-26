@@ -1616,7 +1616,7 @@ async function submitted(event) {
     if (!fact) return askFromBox(text.trim());
     // A question about the one open flat is answered on its screen (task E): the panel of that question, and under it
     // what the page knows already.
-    const known = addressOnly(open) ? [] : flatLines(open, text.trim());
+    const known = addressOnly(open) ? [] : flatLines(open, text.trim(), fact);
     const asked = state.at;
     await askThisFlat(fact);
     if (known.length && state.at === asked) answers.tell(text.trim(), known.map((one) => `<p><b>This page:</b> ${esc(one)}</p>`).join(""));
