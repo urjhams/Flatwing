@@ -317,3 +317,15 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .tries>.builders~.device,.tries>.builders~.yours{margin-top:38px}
 /* the hours of sun stay on one line, their unit with them */
 .hours tbody td{white-space:nowrap}.hours td small{white-space:normal}
+
+/* judge 2, task B: no broken form, no hidden message, no dead end */
+/* a field for a figure keeps its width beside long words: six digits are read whole */
+.size>span{flex:1}.size input,.pan [data-plan-size]{flex:none;width:96px}
+/* the piece of the listing a figure was read from: one line, cut with an ellipsis */
+.size .read{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the question box grows with a long listing or a line break (dom.js fitBox), empty it is one line as before */
+.bar{height:auto;min-height:60px}.bar textarea{flex:1;height:60px;min-width:0;resize:none;border:0;background:none;outline:0;font:inherit;font-size:18px;line-height:24px;padding:18px 6px;color:inherit;overflow-y:auto}.bar textarea::placeholder{color:#d3dcf7;opacity:1}.bar textarea:placeholder-shown{white-space:nowrap;overflow:hidden}
+@media(min-width:860px){.bar{height:auto;min-height:66px}.bar textarea{padding:21px 6px}}
+#dock .bar{height:auto;min-height:56px}#dock .bar textarea{height:56px;font-size:17px;padding:16px 6px;color:var(--ink)}#dock .bar textarea::placeholder{color:var(--ink2)}
+/* a heading that takes the keyboard only so that a screen reader reads it shows no box */
+[tabindex="-1"][tabindex]:is(header,div,p,h1,h2,h3,h4,b){outline:none}

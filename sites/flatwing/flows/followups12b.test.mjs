@@ -138,7 +138,7 @@ test("leaving the start screen: it keeps its question box while it fades, and th
   await page.press("open", "marzahn");
   assert.equal(page.body.className, "work");
   const land = page.byId("land").innerHTML;
-  assert.match(land, /<label class="ask">Berlin street and house number<\/label><div inert class="bar glass"[^>]*><input [^>]*placeholder="e\.g\. Karl-Marx-Allee 90"[^>]*><button class="go">Paste<\/button><\/div>/);
+  assert.match(land, /<label class="ask">Berlin street and house number<\/label><div inert class="bar glass"[^>]*><textarea [^>]*placeholder="e\.g\. Karl-Marx-Allee 90"[^>]*><\/textarea><button class="go">Paste<\/button><\/div>/);
   // A second #q would take what is typed: the first of a name in the page is the one that is found.
   assert.doesNotMatch(land, / id="(q|go|ask-bar|free-ask|free-words)"/);
   assert.match(page.byId("dock").innerHTML, /id="q"/);

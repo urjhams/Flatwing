@@ -51,9 +51,11 @@ const words = (fact, value) => QUESTIONS.find(([id]) => id === fact)?.[3][value]
 /** A flat number stays on one line: the word that holds it does not break at its hyphen. */
 const unbroken = (text, refs) => text.split(/(\s+)/).map((word) => (refs.some((ref) => word.includes(ref)) ? `<span class="ref">${esc(word)}</span>` : esc(word))).join("");
 
-function card({ domain, name, sentence, refs }, sending) {
-  const leave = sending?.includes(domain) ? "" // one line for all that are asked stands under the cards
-    : `<button class="pill" data-action="all-decline" data-id="${esc(domain)}">Do not send</button>`;
+const declines = (domain, look) => `<button class="${look}" data-action="all-decline" data-id="${esc(domain)}">Do not send</button>`;
+
+function card({ domain, name, sentence, refs }, sending, alone) {
+  // One line for all that are asked stands under the cards. With one card, its "Do not send" stands with the button that sends.
+  const leave = alone || sending?.includes(domain) ? "" : declines(domain, "pill");
   const about = aboutSite(lineOf((line) => line.domain === domain));
   return `<p><b>Ask ${esc(name)}?</b></p><p class="sent out">${unbroken(sentence, refs)}</p>${about ? `<p class="src">${esc(about)}</p>` : ""}${leave}`;
 }
@@ -144,10 +146,11 @@ function result(state) {
   const rows = `<div class="all3">${flats.map((flat) => lane(state, flat)).join("")}</div>`;
   // Who is asked what stands above the button that agrees to it, and each company can still be left out.
   const asked = cards.filter((c) => sending?.includes(c.domain));
-  const consent = `${cards.map((c) => card(c, sending)).join("")}${asked.length ? askingLine(askingSites(asked)) : ""}${waiting}`;
+  const alone = cards.length === 1 && !sending?.length;
+  const consent = `${cards.map((c) => card(c, sending, alone)).join("")}${asked.length ? askingLine(askingSites(asked)) : ""}${waiting}`;
   // A company that was left out is not part of the press any more: its flats' messages are already below.
   const left = flats.filter((flat) => cards.some((c) => c.refs.includes(flat.ref)) || (!got(flat) && !unknownTo(flat) && !addressOnly(flat) && !declined.includes(flat.ref)));
-  const agree = cards.length && !sending?.length ? askButton(left.length) : "";
+  const agree = cards.length && !sending?.length ? askButton(left.length) + (alone ? declines(cards[0].domain, "big q") : "") : "";
   const ifYes = sending?.length ? "" : asking(cards, flats, messages.length); // he has agreed already
   return `${notes.filter((n) => !inRows.includes(n)).map((n) => `<p class="say" role="status">${esc(n)}</p>`).join("")}${consent}${rows}${ifYes}${agree}${messages.join("")}`;
 }
