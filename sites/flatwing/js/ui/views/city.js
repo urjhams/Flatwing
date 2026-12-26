@@ -86,7 +86,7 @@ function moneyOf(flat) {
   const from = flat.sample ? SOURCES.monthly_eur : { source: "The listing's cold rent, plus Berlin's average service charges 2024 and the national average heating cost 2025", date: "2024 and 2025" };
   return { value, source: from.source, date: from.date };
 }
-const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat, floorOf(flat)) }), money: moneyOf(flat) });
+export const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat, floorOf(flat)) }), money: moneyOf(flat) });
 
 function money(flat, value) {
   const added = addedOf(flat), sums = added?.range ?? [added?.total], differs = added && warmOf(flat) !== undefined && !sums.includes(value);
@@ -222,7 +222,7 @@ const unreadHints = ({ hints, hintsUnread } = {}) => (hintsUnread ? `<p class="s
 const nextDoor = (metres) => line(`The city calculated no night noise for the walls of the house at this address. These are the walls of the house next door, ${metres} m from the address.`);
 
 /** Hours of sun as one figure, or as a range where the floor is not known or the walls of a side differ (D-021). */
-const hours = (range) => (!range ? "" : range.low === range.high ? `${range.low} h` : `${range.low} to ${range.high} h`);
+export const hours = (range) => (!range ? "" : range.low === range.high ? `${range.low} h` : `${range.low} to ${range.high} h`);
 /** The sun of a side on 21 March. A sample has one figure for it, from flats.js. */
 const marchOf = (v, side) => (v.dates ? hours(v.dates.march[side]) : v[side] == null ? "" : `${v[side]} h`);
 /** The floor is not known, and a side has the same hours on all of them. */
@@ -432,6 +432,12 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const label = esc(silent ? "timetable did not answer" : under(city, flat));
   const door = label.startsWith("for this house."); // a whole sentence, across the row
   return `<button class="tile${door ? " door" : ""}${waits ? " wait" : value.length > 9 && ["night", "sun", "money"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="${silent ? "commute-again" : "panel"}" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}${door ? "" : ","} ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+}
+
+/** What a tile of an open flat says: its figure and its label, the words of tile() as they are read out. */
+export function tileWords(flat, id) {
+  const html = tile(flat, cityOf(flat), null, TILES.find(([one]) => one === id));
+  return { value: /<b>([^<]*)<\/b>/.exec(html)[1], label: /<em>([^<]*)<\/em>/.exec(html)[1] };
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;

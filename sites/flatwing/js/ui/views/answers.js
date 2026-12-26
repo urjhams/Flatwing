@@ -103,7 +103,7 @@ const line = (html) => `<p>${html}</p>`;
 
 /** D-018: the city did not calculate this flat's street, so its night figure is not compared. */
 const uncalculated = (flat) => Boolean(!flat.info?.night && flat.city?.noise?.value && nightOf(flat.city.noise.value, "street") === null);
-const valueOf = (flat, fact) => (fact === "night_db" && uncalculated(flat) ? undefined : flat.facts[fact]?.value ?? undefined);
+export const valueOf = (flat, fact) => (fact === "night_db" && uncalculated(flat) ? undefined : flat.facts[fact]?.value ?? undefined);
 /** What the open question about the bedroom could make of a fact: the figure of each side, or nothing. */
 const either = (flat, fact) => {
   const values = flat.open.find((q) => q.id === "side")?.options.map((o) => o.sets[fact]).filter((v) => v != null) ?? [];
@@ -117,7 +117,7 @@ const unsureMonth = (flat, fact) => {
 };
 
 /** The flats that may be praised (D-017), and one line for each other one. */
-function fair(state) {
+export function fair(state) {
   const by = new Map(state.flats.map((f) => [f.id, f])), good = [], rest = [];
   for (const { id, out } of ranking(state)) {
     const flat = by.get(id), name = `<b>${esc(flat.name)}</b>`;
