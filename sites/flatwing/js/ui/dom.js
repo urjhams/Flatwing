@@ -21,6 +21,7 @@ import { LOOKING_UP, noModel, tooLate } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
 import { answerTo, askedOf, usedUpView } from "./views/answers.js";
+import { flatLines } from "./answer_first.js";
 import { deskLine, DESK, fitView, NOT_PUBLIC } from "./views/fit.js";
 import { GUIDE, withGuide } from "./views/after.js";
 import { flatView, NO_3D, tabs } from "./views/flat.js";
@@ -1610,8 +1611,15 @@ async function submitted(event) {
     if (route !== "page") return add(text);
     if (!meant(text.trim())) return answerHere(text.trim());
     const open = openFlat();
-    const fact = open && addressOnly(open) && meant(text.trim())?.[0];
-    return fact ? askThisFlat(fact) : askFromBox(text.trim());
+    // A sample flat stays as it was (DS-05, BH-026): its demo asks all three at once.
+    const fact = open && !open.sample && meant(text.trim())?.[0];
+    if (!fact) return askFromBox(text.trim());
+    // A question about the one open flat is answered on its screen (task E): the panel of that question, and under it
+    // what the page knows already.
+    const known = addressOnly(open) ? [] : flatLines(open, text.trim());
+    await askThisFlat(fact);
+    if (known.length) answers.tell(text.trim(), known.map((one) => `<p><b>This page:</b> ${esc(one)}</p>`).join(""));
+    return;
   }
   // DS-05: on All flats the empty box shows a question, and its arrow asks that one. On one flat it asks it for that
   // flat: the ladder, so nothing is sent before the visitor agrees.

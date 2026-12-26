@@ -1,0 +1,214 @@
+// The page answers first, from its own facts, and the model's words follow (task E, 26 December). The topic of a question
+// is read by its words, German and English. Every figure comes from the function its tile or panel uses. The words of a
+// listing and of another site are only matched here, never repeated: a reply stays in the conversation the model reads.
+// The behaviour is in ../../flows/own_e.test.mjs.
+import { DEMANDS, utility } from "../decide.js";
+import { rentState, rentWords, sourceOf as rentSource } from "../rent_agent.js";
+import { saidLine } from "../who_said.js";
+import { isDown } from "./asking.js";
+import { wallNames } from "./noise.js";
+import { checkFlat, hardSign, listed, listedSide, ranking, unclearMonth } from "./store.js";
+import { cityOf, hours, roomLine, tileWords, waitsFor } from "./views/city.js";
+import { fair, valueOf } from "./views/answers.js";
+import { QUESTIONS, stillOpen } from "./views/owner.js";
+import { span } from "../cost.js";
+import { eur } from "./views/html.js";
+
+const words = (source) => new RegExp(source, "iu");
+const TOPICS = {
+  night: words("\\b(?:quiet|loud|noisy?|noise|sleep\\w*|window|fenster|laut\\w*|leise|ruhig\\w*|lärm)\\b|schlafen|am ruhigsten"),
+  rent: words("\\b(?:rent|fair|expensive|overpriced|overpaying|price|miete|mietpreis|teuer)\\b"),
+  cost: words("\\b(?:costs?|cheap\\w*|a month|per month|monthly|all in|kostet|kosten|monatlich|warmmiete|günstig\\w*|billig\\w*)\\b"),
+  commute: words("\\b(?:commute|alexanderplatz|how long|wie lange|fahrzeit|city centre|city center|zentrum)\\b"),
+  sun: words("\\b(?:sun\\w*|sonn\\w*|bright\\w*|hell|light(?! sleep))\\b"),
+  pets: words("\\b(?:cats?|dogs?|pets?|katzen?|hunde?|haustiere?)\\b"),
+  viewings: words("\\bviewings\\b|when (?:can|is) [^?]*\\b(?:view|viewing)\\b|besichtigungstermin"),
+  heating: words("\\b(?:heating|heated|heizung|beheizt)\\b"),
+  open: words("still (?:not|don['’]?t) know|do i not (?:yet )?know|open questions?|\\bmissing\\b|what should i ask|was fehlt|noch (?:offen|unklar|nicht)|offene[n]? fragen"),
+  verdict: words("would you (?:take|rent|choose)|(?:should|shall) (?:i|we) (?:take|rent)|würdest du|soll(?:te)? ich[^?]*(?:nehmen|mieten)"),
+  worry: words("\\b(?:worry|worried|concerns?|suspicious|sorgen|verdächtig)\\b"),
+};
+export const topicsOf = (question) => Object.keys(TOPICS).filter((topic) => TOPICS[topic].test(question));
+
+/** The questions under which the safety paragraph of the instructions belongs on every answer. */
+export const ASKS_SAFETY = words("safe|sicher|on offer|genuine|real\\b|scam|fraud|suspicious|betrug|angebot|worr|sorgen|concern|(?:should|shall|would) (?:i|we|you) (?:take|rent|pay)|would you (?:take|rent)|nehmen|good deal|\\bpay\\b|deposit|kaution");
+
+/** The day of the sun that was asked: the panel's key and its words. */
+export const dayOf = (question) => (/winter|december|dezember/i.test(question) ? ["december", "21 December"] : /summer|sommer|june|juni/i.test(question) ? ["june", "21 June"] : ["march", "21 March"]);
+
+const from = ({ source, date } = {}) => (source ? ` (${source.split(", layer")[0]}${date ? `, ${date}` : ""})` : "");
+
+function night(flat) {
+  const city = cityOf(flat), value = city.noise?.value, bedroom = flat.facts.night_db?.value;
+  const given = flat.got?.side ?? listedSide(flat);
+  if (bedroom !== undefined) {
+    const room = roomLine("Bedroom", bedroom).replace(/<[^>]*>/g, "").replace("Bedroom. ", ""), { good, bad } = DEMANDS.quiet.parts[0], score = utility(DEMANDS.quiet.parts[0], bedroom);
+    const where = score >= 2 / 3 ? "near the best end" : score <= 1 / 3 ? "near the worst end" : "in the middle";
+    const side = given ? `, ${given.value} side (${saidLine(given)})` : "";
+    return [`Night noise at the bedroom wall: ${bedroom} dB outside${side}${from(flat.facts.night_db.source ? flat.facts.night_db : city.noise)}. ${room.replace(/\.$/, "")} (this page's estimate). On this page's scale for Quiet nights: ${good} dB or less is best, ${bad} dB or more is worst, so ${bedroom} dB is ${where}.`];
+  }
+  if (!value) return [`Night noise: no figure. ${waitsFor(flat, "noise") ? "The city is still being asked." : `Reason: ${city.noise?.reason ?? "the city has none"}.`}`];
+  const tile = tileWords(flat, "night");
+  // The tile's own words. A wall that has no figure is never called anything.
+  return [`Night noise: the tile says "${tile.value}" (${tile.label}). Which side the bedroom is on: ${given ? `${given.value} (${saidLine(given)})` : "not known"}${from(city.noise)}.`];
+}
+
+function rent(flat) {
+  const told = rentWords(flat);
+  if (!told) return [`Rent check: ${rentState(flat)}${flat.rent ? `. The asked cold rent is ${eur(flat.rent)}` : ""}.`];
+  return [`${told.standing} ${told.range.replace(/\.$/, "")} (our calculation from ${rentSource()}). A reason to ask, never a verdict.`];
+}
+
+function cost(flat) {
+  const money = cityOf(flat).money, unclear = money ? undefined : unclearMonth(flat);
+  if (unclear) return [`Monthly cost: ${span(unclear.range)} a month. ${unclear.unclear}`];
+  if (!money) return ["Monthly cost: no figure. The listing leaves it open."];
+  return [`Monthly cost: ${Array.isArray(money.value) ? `${span(money.value)} a month` : `${eur(money.value)} a month, all in`}${from(money)}.`];
+}
+
+function commute(flat) {
+  const figure = cityOf(flat).commute;
+  if (figure?.value) return [`Way to the centre: ${figure.value.minutes} min to Alexanderplatz${from(figure)}.`];
+  if (waitsFor(flat, "commute")) return ["Way to the centre: it is still being looked up."];
+  if (isDown(figure)) return ["Way to the centre: no figure. The timetable service did not answer. Press Try again on the tile."];
+  return [`Way to the centre: no figure. Reason: ${figure?.reason ?? "the page has none"}.`];
+}
+
+function sun(flat, question) {
+  const figure = cityOf(flat).sun, v = figure?.value;
+  if (!v) return [`Sun: no figure. ${flat.asking ? "It is still being worked out." : `Reason: ${figure?.reason ?? "the page has none"}.`}`];
+  const [day, date] = dayOf(question), given = flat.got?.side ?? listedSide(flat), names = wallNames(flat);
+  const sides = given ? [given.value] : ["street", "yard"];
+  const march = !v.dates && day !== "march" ? "For this sample flat only 21 March is worked out. " : "";
+  const of = (side) => (v.dates ? hours(v.dates[march ? "march" : day][side]) : v[side] == null ? "" : `${v[side]} h`) || "no free wall";
+  const floor = !v.dates ? "for the middle floor" : v.floor === null ? "from the lowest to the highest floor" : v.floor === 0 ? "for the ground floor" : `for floor ${v.floor}`;
+  return [`${march}Sun on ${march ? "21 March" : date}: ${sides.map((side) => `${names[side].toLowerCase()}${given ? " (the bedroom's side)" : ""} ${of(side)}`).join(", ")}, ${floor}${from(figure)}.`];
+}
+
+/** What the listing says of pets, as one of the page's own readings. Its words are not repeated. */
+function listedPets(flat) {
+  const lines = (flat.text ?? "").split(/[.\n;]+/).filter((line) => TOPICS.pets.test(line) || /haustier/i.test(line)).join(" | ");
+  if (!flat.text) return "There is no listing text, so nothing about pets was read.";
+  if (!lines) return "The page read nothing about pets in the listing.";
+  if (/absprache|vereinbarung|anfrage|arrangement|agreement|on request/i.test(lines)) return "The listing leaves pets open: by arrangement. That is a question to ask, not a yes.";
+  const no = /\bkeine?\b|nicht (?:erlaubt|gestattet|erwünscht)|\bno (?:pets|dogs|cats)\b|not (?:allowed|permitted)|verboten/i.test(lines);
+  const yes = /(?<!nicht )(?:erlaubt|willkommen|gestattet)|welcome|(?<!not )allowed|\bgern/i.test(lines);
+  if (no === yes) return "The listing mentions pets without one clear answer. That is a question to ask.";
+  return no ? "The listing says no to pets. That is its word, not checked." : "The listing says yes to pets. That is its word, not checked.";
+}
+
+/** What somebody has answered about an owner's question, or nothing. A site's own words stay in the page's panel. */
+function answered(flat, fact) {
+  const got = flat.got?.[fact];
+  if (!got || got.source === "listing") return "";
+  const [, question, , says] = QUESTIONS.find(([id]) => id === fact);
+  return `${says[got.value] ?? `"${question}" has an answer, on its button`} (${saidLine(got)}).`;
+}
+const ownerQuestion = (fact) => (flat) => {
+  const [, question] = QUESTIONS.find(([id]) => id === fact);
+  const known = answered(flat, fact) || (fact === "pets" ? listedPets(flat) : "The page has no answer to this yet.");
+  return [known, `To ask: press "${question}" under What only the owner knows. Nothing is sent before you agree.`];
+};
+
+/** The figures that did not load, each with its tile's words. */
+const notLoaded = (flat) => [["noise", "night", "Night noise"], ["sun", "sun", "Sun"], ["commute", "work", "To Alex"]].flatMap(([key, id, name]) => {
+  if (flat.sample || cityOf(flat)[key]?.value != null) return [];
+  const { value, label } = tileWords(flat, id);
+  return [`${name}: ${value}, ${label}.`];
+});
+const openLines = (flat) => [`Still open on this flat's screen: ${stillOpen(flat).join(", ") || "none"}.`, ...notLoaded(flat)];
+
+/** What weighs most by the page's ranking rules: the rent above the range, a street that is not calculated, the night. */
+const weighs = (flat) => [...(rentWords(flat) ? rent(flat) : []), ...night(flat)];
+
+const BY_TOPIC = { night, rent, cost, commute, sun, pets: ownerQuestion("pets"), viewings: ownerQuestion("viewings"), heating: ownerQuestion("heating"), open: openLines };
+
+/**
+ * The page's lines about the one open flat, for the topics of the question. A flat with a hard sign gets no figure: its
+ * warning stands first already (js/ui/turn.js).
+ */
+export function flatLines(flat, question) {
+  const asked = topicsOf(question);
+  const topics = hardSign(flat) ? asked.filter((t) => ["pets", "viewings", "heating", "open"].includes(t)) : asked;
+  const lines = topics.flatMap((topic) => BY_TOPIC[topic]?.(flat, question) ?? []);
+  if (!hardSign(flat) && (asked.includes("verdict") || asked.includes("worry"))) {
+    lines.unshift(asked.includes("verdict") ? "It gives no verdict. What weighs most by its own rules:" : "What weighs most by its own rules:");
+    lines.push(...weighs(flat));
+  }
+  return [...new Set(lines)];
+}
+
+// ---- a choice between flats ----
+const WISHES = { quiet: ["night"], commute: ["commute"], sun: ["sun"], cost: ["cost", "rent"], pets: ["pets"] };
+/** The one wish the question names, or nothing. */
+export const wishIn = (question) => {
+  const asked = topicsOf(question);
+  return Object.keys(WISHES).find((wish) => WISHES[wish].some((topic) => asked.includes(topic)));
+};
+const FIGURE = {
+  quiet: (v) => `${v} dB at the bedroom wall`, commute: (v) => `${v} min to Alexanderplatz`,
+  sun: (v) => `${v} h of sun in the bedroom on 21 March`, cost: (v) => `${eur(v)} a month, all in`,
+};
+
+/** The pick by one wish among the flats without a hard sign, with the ranking's order for that wish alone. */
+export function wishLine(state, wish) {
+  if (wish === "pets") {
+    const { good } = fair(state);
+    return good.length ? `For pets: ${good.map((f) => `${f.name}: ${answered(f, "pets") || listedPets(f)}`).join(" ")}` : "";
+  }
+  const [{ fact }] = DEMANDS[wish].parts;
+  const { good } = fair({ ...state, wants: { [wish]: 1 } });
+  const known = good.filter((f) => valueOf(f, fact) !== undefined && (wish !== "quiet" || !ranking({ ...state, wants: { quiet: 1 } }).find((r) => r.id === f.id).noNight));
+  const without = good.filter((f) => !known.includes(f)).map((f) => f.name);
+  const lacks = without.length ? ` No figure to compare for ${without.join(", ")}.` : "";
+  const name = { quiet: "quiet nights", commute: "a short commute", sun: "sun in the room", cost: "low monthly cost" }[wish];
+  if (!good.length) return "";
+  if (!known.length) return `For ${name} this page can pick no flat: no flat without a warning has a figure for it.`;
+  const sources = [...new Set(known.map((f) => from(f.facts[fact] ?? {})).filter(Boolean))];
+  return `For ${name} by this page's figures: ${known.map((f) => `${f.name} ${FIGURE[wish](valueOf(f, fact))}`).join(", ")}${sources.length === 1 ? sources[0] : ""}.${lacks}`;
+}
+
+/** For a question about what is open or odd across the flats. */
+export function betweenLines(state, question) {
+  const asked = topicsOf(question), good = listed(state).filter((f) => !hardSign(f));
+  if (asked.includes("open")) return good.map((f) => `${f.name}: still open: ${stillOpen(f).join(", ") || "none"}.`);
+  if (asked.includes("worry")) {
+    const clean = good.filter((f) => checkFlat(f)?.signs.length === 0).map((f) => f.name);
+    return clean.length ? [`No sign was found for ${clean.join(", ")}. That proves nothing.`] : [];
+  }
+  return [];
+}
+
+// ---- what of the model's words stands ----
+const NOT_KNOWN = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:know|tell|determine|check|find|say how|make a choice|name a pick)\b|\b(?:is|are) not (?:provided|available|known|given)\b|\bnot yet (?:known|provided)\b|\b(?:provide|share|send|give)\b[^.!?\n]{0,40}\b(?:address(?:es)?|listing)\b/i;
+/** True for a sentence that the page's own line makes wrong: not known, or another figure or day for the same fact. */
+export function overruled(sentence, question, topics) {
+  if (NOT_KNOWN.test(sentence)) return true;
+  if (topics.includes("rent") && /\bup to\s+(?:€\s?)?[\d.,]+\s*(?:€|euros?)?\s*(?:a month )?above/i.test(sentence)) return true;
+  if (topics.includes("sun")) {
+    const [day] = dayOf(question);
+    const days = { march: /march|märz|spring/i, june: /june|juni|summer/i, december: /december|dezember|winter/i };
+    return Object.entries(days).some(([key, one]) => key !== day && one.test(sentence));
+  }
+  return false;
+}
+
+const CLAIM = /\b(?:i|we)(?:\s+have|['’]ve)?\s+(?:already\s+|just\s+|now\s+)?(?:sent|contacted|asked|messaged|e-?mailed|booked|written|wrote|reached out|arranged|scheduled|forwarded)\b|\b(?:message|request|question|e-?mail) (?:has been|was) sent\b|\bich habe\b[^.!?\n]{0,60}\b(?:geschickt|gesendet|gefragt|angefragt|kontaktiert|angeschrieben|gebucht|geschrieben|vereinbart)\b/i;
+/** True for a sentence that says somebody was written to, asked or booked. */
+export const claimsAction = (sentence) => CLAIM.test(sentence);
+
+const PARAGRAPH = /^\W*(?:no signs? (?:was|were) found|that proves nothing|i cannot say whether (?:a|the|this) flat is safe|is the flat really on offer|i cannot pay for you|do not pay money or send your id before you have seen the flat)\b[^.!?]{0,20}[.!?]?\W*$/i;
+export const isBoilerplate = (sentence) => PARAGRAPH.test(sentence);
+
+/** The reply without the sentences that `drop` takes, line by line. A heading that lost all its lines goes with them. */
+export function without(reply, drop) {
+  const blocks = reply.split(/\n\s*\n/).map((block) => {
+    const lines = block.split("\n");
+    const kept = lines.flatMap((line) => {
+      const parts = line.split(/(?<=[.!?])\s+/), left = parts.filter((s) => !drop(s));
+      return left.length === parts.length ? [line] : left.length ? [left.join(" ")] : [];
+    });
+    return lines.length > 1 && kept.length === 1 && !/[.!?]\s*$/.test(kept[0]) ? "" : kept.join("\n");
+  });
+  return blocks.filter((block) => block.trim()).join("\n\n");
+}

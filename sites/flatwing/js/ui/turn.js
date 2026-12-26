@@ -4,6 +4,7 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
+import { ASKS_SAFETY, betweenLines, claimsAction, flatLines, isBoilerplate, overruled, topicsOf, wishIn, wishLine, without } from "./answer_first.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
 
 // Only the guide reads the comparison: a sub-agent's request gets nothing about the visitor's page.
@@ -151,10 +152,11 @@ const signsOf = (flat) => signNames(flat).join(", ");
 function guarded(reply, question, state) {
   const { fair } = ranked(state), flats = listed(state), hard = flats.filter(hardSign);
   if (!hard.length || !(chooses(question, flats) || namesOne(reply, flats))) return reply;
+  const wish = wishIn(question);
   const lines = [
-    fair.length ? `This page: its own ranking picks ${fair[0]}.` : "This page: it picks no flat: every flat has a hard sign or is ruled out.",
+    !fair.length ? "This page: it picks no flat: every flat has a hard sign or is ruled out." : wish ? "" : `This page: its own ranking picks ${fair[0]}.`,
     ...hard.map((f) => `This page: Not compared: ${f.name} (do not pay yet: ${signsOf(f)})`),
-  ];
+  ].filter(Boolean);
   // All names in one pass, the longest first: "X" is not tagged inside "X (2)".
   const names = flats.map((f) => f.name).sort((a, b) => b.length - a.length).map(literal).join("|");
   const bad = new Set(hard.map((f) => f.name.toLowerCase()));
@@ -163,19 +165,44 @@ function guarded(reply, question, state) {
 }
 
 /** The ranking All flats shows, in words, with one pick or why there is none. */
-function pageRanking(state) {
-  const { flats, fair } = ranked(state);
+function pageRanking(state, wish) {
+  const { flats, fair } = ranked(wish && wish !== "pets" ? { ...state, wants: { [wish]: 1 } } : state);
   const hard = flats.filter((r) => hardSign(r.flat)).map((r) => `${r.flat.name} (${checkFlat(r.flat).headline.replace(/\.$/, "")})`);
   return [
     "The page replaced the assistant's answer: it put forward a flat with a hard sign. This is the page's own ranking.",
     fair.map((name, i) => `${i + 1}. ${name}`).join("\n"),
     `Not compared, do not pay yet: ${hard.join(", ")}.`,
     fair.length ? `Pick: ${fair[0]}.` : "No flat can be picked: every flat has a hard sign or is ruled out.",
+    wish && fair.length ? wishLine(state, wish) : "",
   ].filter(Boolean).join("\n\n");
 }
 
+/** The topics that the page's lines answer: a question about worries or a verdict is answered with the rent and the night. */
+const answeredTopics = (question, found) => (found.length ? topicsOf(question).flatMap((t) => (t === "verdict" || t === "worry" ? [t, "rent", "night"] : [t])) : []);
+const NOTHING_SENT = (written) => `This page: Nothing was sent.${written ? " The message below is for you to copy and send." : ""}`;
+const under = (lines, reply) => (lines.length ? [lines.join("\n"), reply].filter(Boolean).join("\n\n") : reply);
+
+/**
+ * The model's words without what may not stand: a claim of an action that was not done, what the page's own lines make
+ * wrong, and the safety paragraph where it was not asked and the visit has had it. A flat with a hard sign keeps it.
+ * turn: { sent: a consent card of this turn was sent, written: a message is on the page, visit: { boiler } }.
+ */
+function cleaned(reply, question, state, { sent, written, visit = {} }, topics) {
+  let claimed = false;
+  const open = state.flats.find((f) => f.id === state.at);
+  const warned = open ? hardSign(open) : listed(state).some((f) => hardSign(f) && question.toLowerCase().includes(f.name.toLowerCase()));
+  const once = !warned && !ASKS_SAFETY.test(question) && visit.boiler;
+  const text = without(reply, (s) => {
+    // A sent consent card asked a company. It books nothing, and a message the visitor has to copy was not sent by it.
+    if (claimsAction(s) && (!sent || /\bbook\w*|gebucht/i.test(s) || (written && /\bowner|eigentümer|\bmessage\b/i.test(s)))) return (claimed = true);
+    return (topics.length > 0 && overruled(s, question, topics)) || (once && isBoilerplate(s));
+  });
+  if (reply.split(/(?<=[.!?])\s+|\n+/).some(isBoilerplate)) visit.boiler = true;
+  return { text, lines: claimed ? [NOTHING_SENT(written)] : [] };
+}
+
 /** The reply as the visitor may read it: itself, or what the page puts in its place. */
-export function checkedReply(reply, question, state) {
+export function checkedReply(reply, question, state, turn = {}) {
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
   const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
   if (open && asksForFlat(reply)) return facts();
@@ -183,11 +210,22 @@ export function checkedReply(reply, question, state) {
   // A reply that names a flat with a hard sign other than the open one is a choice too, whatever the question's words were
   // ("Which would you pick ...?" with Kreuzberg open, answered "Karlshorst, with 36 dB."): the same check, and at least the page's lines.
   const namesOther = listed(state).some((f) => f !== open && hardSign(f) && new RegExp(`(?<![\\p{L}\\p{N}])${literal(f.name)}(?![\\p{L}\\p{N}])`, "iu").test(reply));
-  if (choosesBetween(question, open, flats) || namesOther) return picksHard(reply, question, listed(state)) ? pageRanking(state) : guarded(reply, question, state);
+  if (choosesBetween(question, open, flats) || namesOther) {
+    const wish = wishIn(question), choosing = chooses(question, listed(state));
+    if (picksHard(reply, question, listed(state))) return pageRanking(state, wish);
+    const found = choosing ? [wish ? wishLine(state, wish) : "", ...betweenLines(state, question)].filter(Boolean) : [];
+    const { text, lines } = cleaned(reply, question, state, turn, found.length ? [wish ?? "open"] : []);
+    const all = [...found.map((l) => `This page: ${l}`), ...lines];
+    const checked = guarded(text, question, state);
+    // The page's lines about the flats that are not compared stand together with its pick.
+    return all.length && checked.startsWith("This page: ") ? `${all.join("\n")}\n${checked}` : under(all, checked);
+  }
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
-  if (!hardSign(open)) return reply;
-  if (recommendsOpen(reply, open, flats) || takesIt(reply, question)) return facts();
-  return `This page: ${open.name}: do not pay yet: ${signsOf(open)}\n\n${reply}`;
+  if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return facts();
+  const found = flatLines(open, question);
+  const { text, lines } = cleaned(reply, question, state, turn, answeredTopics(question, found));
+  const warning = hardSign(open) ? [`This page: ${open.name}: do not pay yet: ${signsOf(open)}`] : [];
+  return under([...warning, ...found.map((l) => `This page: ${l}`), ...lines], text || (found.length ? "" : reply));
 }
 
 /**
@@ -198,11 +236,13 @@ export function guardReplies(engine, replaced = () => {}) {
   if (typeof engine.runTurn !== "function" || typeof engine._makeCtx !== "function") return false;
   const make = engine._makeCtx.bind(engine), run = engine.runTurn.bind(engine);
   engine._makeCtx = (args) => make(args.isTop && args.llm ? { ...args, llm: turnLlm(args.llm) } : args);
+  const visit = {}; // what this visit has been told once
   engine.runTurn = async (question, ...rest) => {
+    if (page) Object.assign(page, { sent: false, written: false });
     if (page) page.inTurn = true; // the comparison the model reads in this turn sets the hard signs apart
     const result = await run(question, ...rest).finally(() => { if (page) page.inTurn = false; });
     if (!page || typeof result?.text !== "string") return result;
-    const text = checkedReply(result.text, String(question), page.get());
+    const text = checkedReply(result.text, String(question), page.get(), { sent: page.sent, written: page.written, visit });
     if (text === result.text) return result;
     const last = engine.history?.at(-1);
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text;
