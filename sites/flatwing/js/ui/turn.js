@@ -4,7 +4,7 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
-import { WARNS_PAYING, ASKS_SAFETY, betweenLines, claimsAction, flatLines, isBoilerplate, wishIn, wishLines, without } from "./answer_first.js";
+import { WARNS_PAYING, ASKS_SAFETY, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, wishIn, wishLines, without } from "./answer_first.js";
 import { wentOut } from "../went_out.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
 
@@ -169,11 +169,13 @@ function guarded(reply, question, state) {
 function pageRanking(state, wish) {
   const { flats, fair } = ranked(wish && wish !== "pets" ? { ...state, wants: { [wish]: 1 } } : state);
   const hard = flats.filter((r) => hardSign(r.flat)).map((r) => `${r.flat.name} (${checkFlat(r.flat).headline.replace(/\.$/, "")})`);
+  // By a wish only flats with a figure for it stand in the list: the others would stand there by nothing but their order.
+  const order = wish && wish !== "pets" ? compared(state, wish).known.map((f) => f.name) : fair;
   return [
     "The page replaced the assistant's answer: it put forward a flat with a hard sign. This is the page's own ranking.",
-    fair.map((name, i) => `${i + 1}. ${name}`).join("\n"),
+    order.map((name, i) => `${i + 1}. ${name}`).join("\n"),
     `Not compared, do not pay yet: ${hard.join(", ")}.`,
-    fair.length ? `Pick: ${fair[0]}.` : "No flat can be picked: every flat has a hard sign or is ruled out.",
+    !fair.length ? "No flat can be picked: every flat has a hard sign or is ruled out." : order.length ? `Pick: ${order[0]}.` : "",
     ...(wish && fair.length ? wishLines(state, wish) : []),
   ].filter(Boolean).join("\n\n");
 }
@@ -237,8 +239,8 @@ export const PAY_WARNING = "This page: Pay nothing and don't send your ID before
 export function checkedReply(words, question, state, turn = {}) {
   const text = checked(words, question, state, turn);
   // The page's own lines do not count: "Karlshorst: do not pay yet" is about one flat, not the warning the model gave.
-  const kept = text.split("\n").some((line) => !line.startsWith("This page: ") && WARNS_PAYING.test(line));
-  return WARNS_PAYING.test(words) && !kept && !text.includes(PAY_WARNING) ? [text, PAY_WARNING].filter(Boolean).join("\n") : text;
+  const kept = text.split("\n").some((line) => !line.startsWith("This page: ") && WARNS_PAYING.test(bare(line)));
+  return WARNS_PAYING.test(bare(words)) && !kept && !text.includes(PAY_WARNING) ? [text, PAY_WARNING].filter(Boolean).join("\n") : text;
 }
 
 function checked(words, question, state, turn) {

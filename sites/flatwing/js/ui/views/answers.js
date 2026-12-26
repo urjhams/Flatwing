@@ -91,7 +91,7 @@ const SAYS = {
 };
 const LISTING = { source: "The listing you pasted. Where it names no warm rent: with Berlin's average service charges 2024 and the national average heating cost 2025", date: "2024 and 2025" };
 /** Where a figure is from. An added flat has the source of its noise and sun beside the figures of its walls. */
-function sourceOf(flat, fact) {
+export function sourceOf(flat, fact) {
   const own = flat.facts[fact];
   if (own?.source) return own;
   const lines = !flat.sample && flat.text ? rawFields(flat) : {};

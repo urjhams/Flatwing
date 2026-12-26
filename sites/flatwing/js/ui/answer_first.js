@@ -9,7 +9,7 @@ import { isDown } from "./asking.js";
 import { wallNames } from "./noise.js";
 import { checkFlat, hardSign, listed, listedSide, ranking, unclearMonth } from "./store.js";
 import { cityOf, hours, roomLine, tileWords, waitsFor } from "./views/city.js";
-import { either, fair, valueOf, whyNoNight } from "./views/answers.js";
+import { either, fair, sourceOf, valueOf, whyNoNight } from "./views/answers.js";
 import { QUESTIONS, stillOpen } from "./views/owner.js";
 import { span } from "../cost.js";
 import { eur } from "./views/html.js";
@@ -73,7 +73,7 @@ function cost(flat) {
   // An unclear month comes first: the range alone, without its reason, would look like a checked figure.
   const money = cityOf(flat).money, unclear = unclearMonth(flat);
   if (unclear) return [`Monthly cost: ${span(unclear.range)} a month. ${unclear.unclear}`];
-  if (!money) return ["Monthly cost: no figure. The listing leaves it open."];
+  if (!money) return [`Monthly cost: no figure. ${flat.text ? "The listing leaves it open" : "There is no listing text"}.`];
   return [`Monthly cost: ${Array.isArray(money.value) ? `${span(money.value)} a month` : `${eur(money.value)} a month, all in`}${from(money)}.`];
 }
 
@@ -87,7 +87,7 @@ function commute(flat) {
 
 function sun(flat, question) {
   const figure = cityOf(flat).sun, v = figure?.value;
-  if (!v) return [`Sun: no figure. ${flat.asking ? "It is still being worked out." : `Reason: ${figure?.reason ?? "the page has none"}.`}`];
+  if (!v) return [`Sun: no figure. ${flat.asking || waitsFor(flat, "sun") ? "It is still being worked out." : `Reason: ${figure?.reason ?? "the page has none"}.`}`];
   const given = flat.got?.side ?? listedSide(flat), names = wallNames(flat);
   const sides = given ? [given.value] : ["street", "yard"];
   const asked = daysOf(question), march = !v.dates && asked.some((day) => day !== "march") ? "For this sample flat only 21 March is worked out. " : "";
@@ -201,32 +201,44 @@ const FIGURE = {
   sun: (v) => `${v} h of sun in the bedroom on 21 March`, cost: (v) => `${eur(v)} a month, all in`,
 };
 
-/** The pick by one wish among the flats without a hard sign, with the ranking's order for that wish alone: one line, then one short line for each flat it leaves out. */
+/** The flats without a hard sign in the ranking's order for one wish, and those among them with a figure of their own for it. */
+export function compared(state, wish) {
+  const wished = { ...state, wants: { [wish]: 1 } }, { good } = fair(wished), [{ fact }] = DEMANDS[wish].parts;
+  const noNight = new Set(wish === "quiet" ? ranking(wished).filter((r) => r.noNight).map((r) => r.id) : []);
+  return { good, fact, known: good.filter((f) => valueOf(f, fact) !== undefined && !noNight.has(f.id)) };
+}
+
+/** A sentence that is said of several flats stands once, behind their names. */
+function together(flats, say) {
+  const said = new Map();
+  for (const f of flats) said.set(say(f), [...(said.get(say(f)) ?? []), f.name]);
+  return [...said].map(([words, names]) => `${names.join(", ")}: ${words}`);
+}
+
+/** The pick by one wish: one line, then one short line for each flat it leaves out. */
 export function wishLines(state, wish) {
-  const { good } = fair(wish === "pets" ? state : { ...state, wants: { [wish]: 1 } });
-  if (!good.length) return [];
   if (wish === "pets") {
-    const said = new Map(); // what is said, with the flats it is said of: the same sentence stands once
-    for (const f of good) { const words = answered(f, "pets") || listedPets(f); said.set(words, [...(said.get(words) ?? []), f.name]); }
-    return ["For pets, by what this page has read:", ...[...said].map(([words, names]) => `${names.join(", ")}: ${words}`)];
+    const { good } = fair(state);
+    return good.length ? ["For pets, by what this page has read:", ...together(good, (f) => answered(f, "pets") || listedPets(f))] : [];
   }
-  const [{ fact }] = DEMANDS[wish].parts, order = ranking({ ...state, wants: { quiet: 1 } });
-  const known = good.filter((f) => valueOf(f, fact) !== undefined && (wish !== "quiet" || !order.find((r) => r.id === f.id).noNight));
+  const { good, fact, known } = compared(state, wish);
+  if (!good.length) return [];
   const out = good.filter((f) => !known.includes(f));
-  // A flat that is not compared for quiet nights: the figure of each side, or why there is none, as the page's own answer
-  // to "Which flat is the quietest?" words it (views/answers.js).
-  const half = wish === "quiet" ? out.filter((f) => f.address || cityOf(f).noise?.value) : [];
-  const sides = half.filter((f) => either(f, fact));
-  const each = half.map((f) => `${f.name}: ${sides.includes(f) ? `${either(f, fact).join(" or ")} dB at night, the bedroom side is open` : whyNoNight(f)}.`);
-  const bare = out.filter((f) => !half.includes(f)).map((f) => f.name);
-  if (bare.length && (known.length || each.length)) each.push(`No figure to compare for ${bare.join(", ")}.`);
   const name = { quiet: "quiet nights", commute: "a short commute", sun: "sun in the room", cost: "low monthly cost" }[wish];
-  const sources = [...new Set(known.map((f) => from(f.facts[fact] ?? {})).filter(Boolean))], told = sources.length === 1 ? sources[0] : "";
-  const pick = known.length ? `For ${name} by this page's figures: ${known.map((f) => `${f.name} ${FIGURE[wish](valueOf(f, fact))}`).join(", ")}${told}.`
-    : half.length ? `For ${name} this page can pick no flat yet.` : `For ${name} this page can pick no flat: no flat without a warning has a figure for it.`;
+  const source = (f) => from(wish === "cost" ? cityOf(f).money : sourceOf(f, fact)), sources = [...new Set(known.map(source).filter(Boolean))];
+  // One source stands once, behind the figures. Where they differ, each flat has its line with its own.
+  const first = !known.length ? [`For ${name} this page can pick no flat yet.`]
+    : sources.length > 1 ? [`For ${name} by this page's figures:`, ...known.map((f) => `${f.name}: ${FIGURE[wish](valueOf(f, fact))}${source(f)}.`)]
+      : [`For ${name} by this page's figures: ${known.map((f) => `${f.name} ${FIGURE[wish](valueOf(f, fact))}`).join(", ")}${sources[0] ?? ""}.`];
+  // Why another flat is not compared: the words of its own line, without the line's title.
+  if (wish !== "quiet") return [...first, ...together(out, (f) => BY_TOPIC[wish](f, "")[0].replace(/^[^:]*: /, ""))];
+  // For quiet nights the figure of each side, or why there is none, as the page's own answer to "Which flat is the
+  // quietest?" words it (views/answers.js).
+  const half = out.filter((f) => f.address || cityOf(f).noise?.value), sides = half.filter((f) => either(f, fact)), bare = out.filter((f) => !half.includes(f));
+  const each = half.map((f) => `${f.name}: ${sides.includes(f) ? `${either(f, fact).join(" or ")} dB at night, the bedroom side is open` : whyNoNight(f)}.`);
   // The source of the sides' figures once, and not again where the first line has it.
-  const more = [...new Set(sides.map((f) => from(cityOf(f).noise)))].filter((one) => one && one !== told);
-  return [pick, ...each, ...(more.length ? [`Source: ${more.map((one) => one.slice(2, -1)).join("; ")}.`] : [])];
+  const more = [...new Set(sides.map((f) => from(cityOf(f).noise)))].filter((one) => one && !(sources.length === 1 && one === sources[0]));
+  return [...first, ...each, ...(bare.length ? [`No figure to compare for ${bare.map((f) => f.name).join(", ")}.`] : []), ...(more.length ? [`Source: ${more.map((one) => one.slice(2, -1)).join("; ")}.`] : [])];
 }
 
 /** For a question about what is open or odd across the flats. */
@@ -247,12 +259,14 @@ export function betweenLines(state, question) {
 export const WARNS_PAYING = /\b(?:do not|don['’]t|never|nicht|nie|kein\w*)\b[^.!?\n]{0,60}\b(?:pay\w*|transfer\w*|send\w*|wire\w*|money|deposit|id|passport|documents?|bank\w*|iban|card details|kontodaten|überweis\w*|zahl\w*|geld|kaution|ausweis)\b/i;
 
 const CLAIM = /\b(?:i|we)(?:\s+have|['’]ve)?\s+(?:already\s+|just\s+|now\s+)?(?:sent|contacted|asked|messaged|e-?mailed|booked|reached out|scheduled|forwarded|(?:written|wrote) to|arranged (?:a|the|your) (?:viewing|visit|appointment|meeting|call))\b|\b(?:message|request|question|e-?mail)\b[^.!?\n]{0,30}\b(?:(?:has been|was) (?:sent|delivered|forwarded)\b|is (?:sent|delivered|forwarded)\b(?! (?:only )?(?:after|once|when|if)\b))|\b(?:owner|landlord|company|agent)\b[^.!?\n]{0,20}\b(?:has been|was) (?:contacted|asked|informed|notified|messaged)\b|\bich habe\b[^.!?\n]{0,60}\b(?:geschickt|gesendet|gefragt|angefragt|kontaktiert|angeschrieben|gebucht|geschrieben|vereinbart)\b/i;
+/** The words as they are read, without the marks that draw them bold, as code or as a link: "I have **sent** it" is "I have sent it". */
+export const bare = (words) => words.replace(/\]\([^)\n]{0,500}\)|<[^>\n]{0,500}>|[*_~`[\]\\]/g, "");
 /** True for a sentence that says somebody was written to, asked or booked. */
-export const claimsAction = (sentence) => CLAIM.test(sentence);
+export const claimsAction = (sentence) => CLAIM.test(bare(sentence));
 
 // The warning about paying and sending an ID is no part of this list: code never takes it away (security review of fa1b431).
 const PARAGRAPH = /^\W*(?:no signs? (?:was|were) found|that proves nothing|i cannot say whether (?:a|the|this) flat is safe|is the flat really on offer)\b[^.!?]{0,20}[.!?]?\W*$/i;
-export const isBoilerplate = (sentence) => PARAGRAPH.test(sentence);
+export const isBoilerplate = (sentence) => PARAGRAPH.test(bare(sentence));
 
 /** The reply without the sentences that `drop` takes, line by line. */
 export function without(reply, drop) {

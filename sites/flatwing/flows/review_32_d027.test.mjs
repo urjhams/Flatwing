@@ -107,6 +107,69 @@ test("the page's name is seen once above its lines, and still read out on each",
   assert.doesNotMatch(css, /\.ai-page p\+p b\{[^}]*(?:display:none|visibility:hidden)/);
 });
 
+test("an answer about pets that somebody gave stands on its flat's own line", LIMIT, () => {
+  const state = all(), by = { value: "yes", source: "message", by: "the owner, by message", label: "An owner: by message", date: "2026-12-26" };
+  const lines = wishLines({ ...state, flats: state.flats.map((f) => (f.id === "marzahn" ? { ...f, got: { ...f.got, pets: by } } : f)) }, "pets");
+  assert.match(lines[1], /^Marzahn: Pets: yes \(An owner: /);
+  assert.equal(lines[2], "Kreuzberg: The page read nothing about pets in the listing.");
+});
+
+// ---- review round 12 ----
+/** Pasted listings that are looked up and have no figure of the city. */
+const pasted = (...texts) => own(texts.reduce((state, text) => addText(state, text), createState()));
+const STREETS = ["2 Zimmer\nKarl-Marx-Allee 90, 10243 Berlin\nWarmmiete: 1108 €\nWohnfläche: 60 m²", "2 Zimmer\nTorstraße 5, 10119 Berlin\nKaltmiete: 1000 €\nWohnfläche: 60 m²\nFernwärme", "2 Zimmer\nLeipziger Straße 47, 10117 Berlin\nKaltmiete: 700 €\nNebenkosten: 120 € ggf. inkl. Heizkosten\nHeizkosten: 90 €"];
+
+test("for quiet nights flats without an address and a night figure are only named", LIMIT, () => {
+  const state = pasted(STREETS[0], STREETS[1]), [first, second] = state.flats.map((f) => f.name);
+  assert.deepEqual(wishLines(state, "quiet"), ["For quiet nights this page can pick no flat yet.", `No figure to compare for ${first}, ${second}.`]);
+  const [mine, other] = state.flats, known = { ...mine, facts: { ...mine.facts, night_db: { value: 40, source: NOISE.source, date: NOISE.date } } };
+  assert.deepEqual(wishLines({ ...state, flats: [known, other] }, "quiet"), [
+    `For quiet nights by this page's figures: ${first} 40 dB at the bedroom wall (City of Berlin, noise map, 2022).`, `No figure to compare for ${second}.`,
+  ]);
+});
+test("for quiet nights a flat with an address and no night figure gets the reason", LIMIT, () => {
+  const state = own(added({ value: null, reason: "x" })), lines = wishLines({ ...state, flats: state.flats.map((f) => ({ ...f, open: [] })) }, "quiet");
+  assert.deepEqual(lines, ["For quiet nights this page can pick no flat yet.", "Allee 90: the city has no night figure for this house."]);
+});
+test("monthly costs from different sources each stand with their own, and an unclear one with its reason", LIMIT, () => {
+  const lines = wishLines(pasted(...STREETS), "cost");
+  assert.equal(lines.length, 4, lines.join("\n"));
+  assert.equal(lines[0], "For low monthly cost by this page's figures:");
+  assert.match(lines[1], /: 1,108 € a month, all in \(The warm rent of the listing\)\.$/);
+  assert.match(lines[2], /: 1,\d{3} € a month, all in \(The listing's cold rent, plus Berlin's average service charges 2024 .*\)\.$/);
+  assert.match(lines[3], /: 820 to 910 € a month\. .*heating/);
+});
+test("a figure that is still being looked up or worked out is not said to be missing", LIMIT, () => {
+  const state = pasted(STREETS[0]);
+  assert.match(wishLines(state, "commute").join("\n"), /^For a short commute this page can pick no flat yet\.\n.*: it is still being looked up\.$/);
+  assert.match(wishLines(state, "sun").join("\n"), /^For sun in the room this page can pick no flat yet\.\n.*It is still being worked out\.$/);
+  const down = { ...state, flats: state.flats.map((f) => ({ ...f, looking: false, city: { ...f.city, commute: { value: null, reason: "the timetable service did not answer", down: true } } })) };
+  assert.match(wishLines(down, "commute")[1], /no figure\. .*timetable/);
+  assert.equal(wishLines({ ...state, flats: [{ ...state.flats[0], text: "", facts: {}, rent: undefined }] }, "cost")[1].split(": ")[1], "no figure. There is no listing text.");
+});
+test("the page's ranking picks no flat by a wish that none has a figure for", LIMIT, () => {
+  const state = all(), sides = [{ sets: { night_db: 39 } }, { sets: { night_db: 60 } }];
+  const none = { ...state, flats: state.flats.map((f) => ({ ...f, facts: Object.fromEntries(Object.entries(f.facts).filter(([fact]) => fact !== "night_db")), open: [{ id: "side", options: sides }] })) };
+  const text = said(none, "Which flat is quiet at night?", "I would pick Karlshorst.");
+  assert.match(text, /^The page replaced the assistant's answer/);
+  assert.match(text, /this page can pick no flat yet\./);
+  assert.doesNotMatch(text, /Pick: |^1\. /m);
+  assert.match(said(state, "Which flat is quiet at night?", "I would pick Karlshorst."), /\n1\. Marzahn\n2\. Kreuzberg\n[\s\S]*Pick: Marzahn\./);
+});
+test("a claim of an action is one in bold, as code or as a link too", LIMIT, () => {
+  for (const claim of ["I have **sent** your message to the owner.", "I **have contacted** the owner.", "I have [sent](https://x.example/a) it.", "I have `sent` it.", "I _have_ <b>sent</b> it."]) {
+    for (const state of [flat(), all()]) {
+      const text = said(state, "Is it quiet?", `${claim} It is calm.`);
+      assert.ok(!text.includes(claim), text);
+      assert.match(text, /This page: no question was sent/);
+      assert.match(text, /It is calm\.$/);
+    }
+  }
+});
+test("a warning about paying with a word in bold still counts as one when its sentence goes", LIMIT, () => {
+  assert.match(said(flat(), "Can you ask?", "I have asked the company, but do **not** pay any deposit yet."), /Pay nothing and don't send your ID/);
+});
+
 test("each line about pets is the page's", LIMIT, () => {
   const lines = wishLines(all(), "pets");
   assert.match(lines[1], /^Marzahn, Kreuzberg: /);
