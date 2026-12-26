@@ -53,7 +53,7 @@ const BIRD = (size) => `<svg class="bd" width="${size}" height="${size}" viewBox
 function fromFacts(flat, fact) {
   const known = flat.facts[fact === "side" ? "night_db" : fact];
   if (!known?.by) return undefined;
-  const value = fact === "side" ? (known.value === flat.info.night?.[0] ? "yard" : "street") : known.value ? "yes" : "no";
+  const value = fact === "side" ? flat.side : known.value ? "yes" : "no";
   return { value, by: known.by };
 }
 

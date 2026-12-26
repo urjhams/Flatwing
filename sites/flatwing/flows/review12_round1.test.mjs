@@ -120,6 +120,8 @@ test("night noise taken from the house next door says so, and how far that is, t
     return out.ranking.find((r) => r.id === "added-1").figures.night_noise;
   };
   // D-014: no sample is listed beside it, so the source stands once, under the figure's name.
-  assert.equal(await night({ quiet: 48, loud: 61 }), "48 to 61 dB");
-  assert.equal(await night({ quiet: 48, loud: 61, next: 12 }), "48 to 61 dB, from the house next door, 12 m from the address");
+  // changed by the plan of 2026-12-25, parts N and S (D-018, D-019): the figure stands by side, and only a calculated street gives one
+  const sides = { street: { db: 60, calculated: true, faces: "E" }, yard: { db: 48, calculated: false, faces: "W" } };
+  assert.equal(await night({ quiet: 48, loud: 61, ...sides }), "60 dB street side (E), 48 dB yard side (W)");
+  assert.equal(await night({ quiet: 48, loud: 61, next: 12, ...sides }), "60 dB street side (E), 48 dB yard side (W), from the house next door, 12 m from the address");
 });

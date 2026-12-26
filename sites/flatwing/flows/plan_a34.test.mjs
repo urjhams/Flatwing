@@ -20,7 +20,8 @@ const TABLE = [
   ["Ask Lindenhof Homes if my cat is allowed", "page"],
   ["Ask Lindenhof Homes if my cat is allowed.", "page"],
   ["I have a cat", "page"],
-  ["Show me the ranking again", "assistant"],
+  // changed by the plan of 2026-12-25, free model budget: the page's own code has the ranking
+  ["Show me the ranking again", "page"],
   ["Tell me about the noise", "assistant"],
   ["I sleep badly", "assistant"],
   ["How loud is Karl-Marx-Allee 90", "assistant"],
@@ -36,7 +37,7 @@ const TABLE = [
   ["Please check Oranienstraße 25", "assistant"],
   ["hello there", "assistant"],
   ["Thank you.", "assistant"],
-  ["Which of my flats comes first, and why?", "assistant"],
+  ["Which of my flats comes first, and why?", "page"], // changed as above
   // review 17: a listing on one line that asks or commands is still the assistant's
   ["How loud is Karl-Marx-Allee 90, 900 € warm?", "assistant"],
   ["Karl-Marx-Allee 90, 900 € warm, how loud is it", "assistant"],
@@ -305,9 +306,11 @@ for (const keyed of [false, true]) {
 
 test("a pasted listing is looked up and never offered to a model, though the box shows it on one line", LIMIT, async (t) => {
   const page = await visit(t);
-  await page.paste("2 Zimmer\nDie Wohnung ist ruhig und hell\nOranienstr. 25, 10999 Berlin\nKaltmiete 900 €");
+  // Review 17 round 4: no rent, size or room, so only the lines tell it from a sentence.
+  await page.paste("Die Wohnung ist ruhig und hell\nOranienstr. 25, 10999 Berlin\nWir freuen uns auf Ihre Nachricht");
   assert.equal(page.atBox(), "");
   await page.send(page.box());
+  assert.equal(page.atBox(), "");
   assert.deepEqual(page.sent, []);
   assert.ok(register(page).length > 0);
 });

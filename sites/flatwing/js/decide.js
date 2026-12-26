@@ -36,6 +36,9 @@ function score(values, weights) {
 }
 
 const known = (flat) => Object.fromEntries(Object.entries(flat.facts).map(([k, f]) => [k, f.value]));
+// A night figure of its own, or a bedroom that is still asked for in a house whose street is calculated: only then does a side
+// set a figure (nightOf in walls.js). The yard may have no point of the city.
+const hasNight = (flat) => flat.facts.night_db?.value != null || flat.open.some((q) => q.options.some((o) => o.sets.night_db != null));
 const isGate = (question) => question.options.some((o) => GATES.some((g) => g in o.sets));
 const matters = (question, weights) => { const n = needed(weights); return question.options.some((o) => Object.keys(o.sets).some((f) => n.includes(f))); };
 const failed = (values) => GATES.some((g) => values[g] === false);
@@ -51,6 +54,7 @@ const outcomes = (list) => list.reduce((all, q) => all.flatMap((done) => q.optio
 /**
  * Lowest, highest and middle score of a flat, and whether a gate or the rent limit rules it out.
  * `missing` names the wanted facts that have no figure and that no open question can settle.
+ * `noNight`: quiet nights matter and the flat has no night figure to compare (D-018). rank() puts it below those that have one.
  * A flat whose rent nobody knows is not over the limit. The listing's own monthly_eur is the full monthly cost, with service
  * charges and heating, so it is never held against the limit.
  */
@@ -61,12 +65,15 @@ export function rate(flat, weights, limits = {}) {
   const high = Math.max(...all);
   const missing = needed(weights).filter((f) => base[f] == null && !flat.open.some((q) => q.options.some((o) => f in o.sets)));
   const rent = coldRent(flat);
-  return { id: flat.id, low, high, mid: (low + high) / 2, out: failed(base) || (limits.rent != null && rent > limits.rent), missing };
+  return { id: flat.id, low, high, mid: (low + high) / 2, out: failed(base) || (limits.rent != null && rent > limits.rent), noNight: Boolean(weights.quiet) && !hasNight(flat), missing };
 }
 
-/** Best first. Flats that a gate or the rent limit rules out come last. Ties keep the order the flats were added. */
+/** Two results of rate(), best first. A flat without a figure scores as if nothing spoke against it, so noNight goes before the score. */
+const better = (a, b) => a.out - b.out || a.noNight - b.noNight || b.mid - a.mid;
+
+/** Best first, with quiet nights on the flats without a night figure after those with one. Flats that a gate or the rent limit rules out come last. Ties keep the order the flats were added. */
 export function rank(flats, weights, limits) {
-  return flats.map((flat) => rate(flat, weights, limits)).sort((a, b) => a.out - b.out || b.mid - a.mid);
+  return flats.map((flat) => rate(flat, weights, limits)).sort(better);
 }
 
 /** The same flats with some questions answered, as {questionId: optionId}. The input is not changed. */
@@ -123,17 +130,16 @@ export function questions(flats, weights, limits) {
  */
 function together(flats, weights, limits, top) {
   const tries = (flat, asked) => outcomes(asked).map((picks) => ({ picks, ...rate(settle([flat], flat.id, Object.fromEntries(picks.map((p) => [p.q.id, p.o.id])))[0], weights, limits) }));
-  const best = (a, b) => a.out - b.out || b.mid - a.mid;
-  const ends = flats.map((flat, i) => ({ flat, i, ...tries(flat, open(flat, weights, limits)).sort(best)[0] }));
+  const ends = flats.map((flat, i) => ({ flat, i, ...tries(flat, open(flat, weights, limits)).sort(better)[0] }));
   const first = ends.find((e) => e.flat.id === top);
-  const low = Math.min(...tries(first.flat, open(first.flat, weights, limits)).map((t) => t.mid));
-  const rivals = ends.filter((e) => e !== first && !e.out && (e.mid > low || (e.mid === low && e.i < first.i))).sort(best);
+  const worst = tries(first.flat, open(first.flat, weights, limits)).sort(better).at(-1);
+  const rivals = ends.filter((e) => e !== first && !e.out && (better(e, worst) || e.i - first.i) < 0).sort(better);
   if (!rivals.length) return [];
   return [first, ...rivals].flatMap(({ flat }) => {
     const asked = open(flat, weights, limits);
     return [...new Set(asked.map((q) => q.owner))].map((owner) => {
       const mine = asked.filter((q) => q.owner === owner);
-      const sorted = tries(flat, mine).sort(best);
+      const sorted = tries(flat, mine).sort(better);
       const { picks } = flat.id === top ? sorted.at(-1) : sorted[0];
       const change = { if: picks.map((p) => p.o.says).filter(Boolean), first: flat.id === top ? rivals[0].flat.id : flat.id };
       return { flat: flat.id, owner, asks: mine.map((q) => q.id), share: 0, changes: [change], aboutTop: flat.id === top };

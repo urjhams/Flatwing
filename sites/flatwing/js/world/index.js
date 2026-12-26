@@ -12,6 +12,7 @@ import { createCity } from "./city.js";
 import { createLight } from "./light.js";
 import { createLayers } from "./layers.js";
 import { createRooms } from "./flat.js";
+import { wallNamed } from "./sides.js";
 
 const START_BUDGET = 8, LATER_BUDGET = 4; // ms of building per frame: before the first picture, and beside a moving one
 const FIRST_LIGHT = { after: 150, takes: 2200 }; // the first picture comes out of the haze
@@ -39,7 +40,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   renderer.toneMapping = T.NoToneMapping; renderer.setClearColor(0, 0);
 
   const scene = new T.Scene(), lens = new T.PerspectiveCamera(30, 1, 1, 2600);
-  const light = createLight(scene), city = createCity(scene), rooms = createRooms(), layers = createLayers();
+  const light = createLight(scene), city = createCity(scene), rooms = createRooms(), layers = createLayers({ calm });
   const camera = createCamera({ calm, state: { haze: calm ? 0 : 1 } }), report = createSkyReport(onSky);
 
   const known = new Map(flats.map((flat) => [flat.id, flat])), homeOf = (id) => known.get(id)?.house ?? HOMES[id] ?? null;
@@ -47,12 +48,14 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   const start = flats.find((flat) => homeOf(flat.id))?.id ?? "kreuzberg";
   let chosen = start, at = null; // the flat the page is at, and the house in the picture (another one until the flight is half way)
   let asleep = true; // the night of the start page: the next flight is the first one, and ends it
-  let view = "land", open = null, show = null, hearing = null, hour = 12, sunRun = null, sheet = 0;
+  let view = "land", open = null, show = null, hearing = null, wall = null, hour = 12, sunRun = null, sheet = 0;
   let size = [1, 1], dirty = true, shadows = null, painted = null, trips = 0, dead = false, frame = 0, clock = 0, last = null;
 
   // ---------- the picture ----------
   const screen = () => screenOf({ width: size[0], height: size[1], sheet });
   const target = (id = chosen, name = view) => {
+    const to = wall && id === chosen && open === "night" && name === "house" ? heardFrom(wall, homeOf(id)) : null; // the wall that is shown
+    if (to) return { ...shot(name, { ...homeOf(id), yaw: to.yaw }, screen()), ...to };
     const plan = plans.get(id), pose = shot(name, homeOf(id), screen(), { plan: plan?.plan, side: plan?.side, ...(id === chosen && show?.more) });
     return name === "work" && id === chosen ? goalClear(pose, homeOf(id), screen(), show?.marks, ringOf(show)) : pose;
   };
@@ -77,7 +80,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   }
   function draw() {
     dirty = false;
-    at.layer?.tick?.(clock / 1000, hearing);
+    at.layer?.tick?.(clock / 1000, hearing ?? wall, !!hearing);
     const key = pose(camera.state, at);
     if (key !== shadows || at.layer?.live?.(clock / 1000, hearing)) { shadows = key; renderer.shadowMap.needsUpdate = true; } // shadows only when something moved
     renderer.render(scene, lens);
@@ -87,8 +90,15 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     if (camera.flying || at.house.id !== chosen) return [];
     const plan = plans.get(chosen);
     const ring = view === "work" && ringOf(show);
-    return labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks: show?.marks, sign: at.sign })
+    // With one wall lit the camera has turned to it: a name over a wall behind the house would stand on the lit one.
+    const marks = open === "night" && (hearing ?? wall) ? show?.marks.filter(facesUs) : show?.marks;
+    return labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign })
       .map((label) => { const v = label.at.flat ? at.spot.localToWorld(new T.Vector3(...label.at.flat)) : new T.Vector3(label.at.x, label.at.z, -label.at.y); return { ...label, ...onScreen(v), ...(ring && label.small.endsWith(" on foot") && { ring: ringOn(camera.state, at.house, screen(), ring) }) }; });
+  }
+  /** A wall's mark is on the camera's side of the middle of its house. North is -z in the picture. */
+  function facesUs({ x, y }) {
+    const [e, n] = at.house.at;
+    return (x - e) * (lens.position.x - e) + (y - n) * (-lens.position.z - n) > 0;
   }
   function onScreen(v) { v.project(lens); return { left: ((v.x + 1) / 2) * size[0], top: ((1 - v.y) / 2) * size[1], front: v.z < 1 }; }
 
@@ -295,7 +305,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   async function fly(id, trip) {
     const first = asleep, from = at.house, to = homeOf(id), same = from.id === id, job = ensure(id);
     for (const h of built.values()) layers.clear(h);
-    view = "house"; open = show = sunRun = null; dirty = true;
+    view = "house"; open = show = sunRun = wall = null; dirty = true;
     if (same && !first && !camera.flying) { camera.look(() => target(), TIMES.settle); return true; }
     if (calm && !job.over) { await job.done; if (trip !== trips || dead) return false; }
     let missing = false;
@@ -332,6 +342,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
     const there = () => !!got || (name === "rooms" && plans.has(chosen)) || (name === "ghost" && isMissingFloor(signs.get(chosen)));
     whenReady(() => {
       if (dead || broken) return;
+      if (name !== "night") wall = null;
       open = name; show = got; view = there() ? LAYER_VIEW[name] : "house"; sunRun = null;
       camera.sway(false);
       if (built.has(chosen)) dress(built.get(chosen));
@@ -344,7 +355,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
   function look(name) {
     whenReady(() => {
       if (dead || broken) return;
-      open = show = sunRun = null; view = name === "flat" && !plans.has(chosen) ? "house" : name;
+      open = show = sunRun = wall = null; view = name === "flat" && !plans.has(chosen) ? "house" : name;
       camera.sway(false);
       if (built.has(chosen)) dress(built.get(chosen));
       camera.look(() => target(), TIMES.look);
@@ -473,13 +484,28 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onSky, onLa
         camera.go({ ...to, yaw: turnTo(camera.state.yaw, to.yaw) }, TIMES.layer, soft);
       });
     },
+    /**
+     * Shows one wall while the layer "night" is open: the camera turns to it, it is lit, and its bars stand out. name:
+     * "street", "yard" or a compass word ("N", "NE", ...). True when the house has such a wall. Null shows the whole house
+     * again. It lasts until another flat, button or view, and makes no sound: that is hear().
+     */
+    showWall(name) {
+      const found = name && homeOf(chosen) ? wallNamed(homeOf(chosen), name) : null;
+      if (name && !found) return false;
+      whenReady(() => {
+        if (dead || broken) return;
+        wall = found; dirty = true; shadows = null;
+        if (open === "night") camera.look(() => target(), TIMES.layer);
+      });
+      return !!found;
+    },
     /** Back to the start page: night, above the first flat. */
     home() {
       whenReady(() => {
         if (dead || broken) return;
         trips++; camera.stop();
         for (const h of built.values()) layers.clear(h);
-        chosen = start; asleep = true; view = "land"; open = show = sunRun = null; place(start);
+        chosen = start; asleep = true; view = "land"; open = show = sunRun = wall = null; place(start);
         Object.assign(camera.state, { lift: 1, wave: GROWN, haze: calm ? 0 : 0.9 });
         camera.setNight(true); camera.look(() => target(), TIMES.land); camera.sway(true);
       });

@@ -5,6 +5,7 @@ import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
 import { FLATS, monthly } from "../flats.js";
 import { sunOf } from "../sun.js";
+import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
 import { BERLIN_ONLY, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
@@ -13,6 +14,7 @@ import { districtsOf } from "./suggest.js";
 import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
+import { askedOf } from "./views/answers.js";
 import { day } from "./views/html.js";
 
 // For dom.js, which takes nothing from js/world directly.
@@ -48,29 +50,37 @@ const HEATING = gate("heating", "the building is not being heated");
 const heated = (state, flatId, fact) => (fact !== "heating" ? state : {
   ...state, flats: state.flats.map((f) => (f.id === flatId && !f.closed?.heating && !f.open.some((q) => q.id === "heating") ? { ...f, open: [...f.open, HEATING] } : f)),
 });
-// The bedroom is a question once the noise or the sun of both walls is known. A side without a sun figure sets none.
+/** The floor of the flat, 0 for the ground floor: what the visitor said, else what the listing says. Null when nobody did. */
+export const floorOf = (flat) => (flat.text ? fieldsOf(flat) : flat.fix)?.floor ?? null;
+
+// The bedroom is a question once the walls are known. A side sets only what may count: no night figure where the street in
+// front is not calculated (D-018), no sun before the floor is known (D-021). The question stays also when it sets nothing.
 const sideQuestion = (noise, sun) => {
-  const sets = (night_db, sun_h) => ({ ...(night_db != null && { night_db }), ...(sun_h != null && { sun_h }) });
+  const sets = (side) => {
+    const night_db = nightOf(noise, side), sun_h = sun?.floor == null ? null : sun[side];
+    return { ...(night_db != null && { night_db }), ...(sun_h != null && { sun_h }) };
+  };
   return {
     id: "side", owner: "owner",
-    options: [{ id: "yard", says: "the bedroom faces the quiet side", sets: sets(noise?.quiet, sun?.yard) }, { id: "street", says: "the bedroom faces the street", sets: sets(noise?.loud, sun?.street) }],
+    options: [{ id: "yard", says: "the bedroom faces the yard", sets: sets("yard") }, { id: "street", says: "the bedroom faces the street", sets: sets("street") }],
   };
 };
 
 /**
- * An added flat whose walls are known now. The noise and the sun come one after the other: the question gets both, and an
- * answer that came before them counts from here on.
+ * An added flat whose walls are known now. The noise, the sun and the floor come one after the other: the question gets
+ * them all, and an answer that came before them counts from here on. What a side no longer sets is taken back.
  */
 function withSide(flat) {
   if (flat.sample) return flat;
-  const sun = sunOf(flat), question = sideQuestion(flat.city.noise?.value, sun?.value);
-  const known = flat.closed?.side ?? flat.open.find((q) => q.id === "side");
-  if (question.options.every((o) => !Object.keys(o.sets).length) || JSON.stringify(known) === JSON.stringify(question)) return flat;
+  const noise = flat.city?.noise, sun = sunOf(flat, floorOf(flat));
+  if (!noise?.value && !sun?.value) return flat;
+  const question = sideQuestion(noise?.value, sun?.value), known = flat.closed?.side ?? flat.open.find((q) => q.id === "side");
+  if (JSON.stringify(known) === JSON.stringify(question)) return flat;
   const { quote, ...got } = flat.got?.side ?? {};
   const sets = question.options.find((o) => o.id === got.value)?.sets;
   if (!sets) return { ...flat, open: known ? flat.open.map((q) => (q === known ? question : q)) : [...flat.open, question] };
-  const facts = { ...flat.facts };
-  for (const [name, value] of Object.entries(sets)) facts[name] = { ...facts[name], ...(name === "sun_h" && { source: sun.source, date: sun.date }), value, by: got.by };
+  const { night_db, sun_h, ...facts } = flat.facts, from = { night_db: noise, sun_h: sun };
+  for (const [name, value] of Object.entries(sets)) facts[name] = { source: from[name].source, date: from[name].date, value, by: got.by };
   return { ...flat, got: { ...flat.got, side: got }, open: flat.open.filter((q) => q !== known), closed: { ...flat.closed, side: question }, facts };
 }
 
@@ -105,6 +115,9 @@ export function cardCode(listing) {
   const codes = new Set(words);
   return codes.size === 1 ? [...codes][0] : undefined;
 }
+
+/** DS-06: the card code of a typed line that is no question, for the open flat. A bare address has no card. */
+export const typedCode = (state, line) => (!line.includes("\n") && !asks(line) && state.flats.some((f) => f.id === state.at && !addressOnly(f)) ? cardCode(line) : undefined);
 
 /** ref: what a company is asked by. adNumber: what an answer card belongs to. A portal's number never goes to a company. */
 function numbersOf(listing) {
@@ -161,8 +174,15 @@ const show = (state, changes) => {
   return { ...next, choices: flat ? { flat: flat.id, matches: flat.matches } : null };
 };
 
+/** What somebody else answered counts more than the visitor's own choice of a wall (BH-012): his choice goes, and Undo brings it back. */
+function ownWall(flat) {
+  if (!flat.fix?.wall || flat.got?.side?.source === "visitor") return flat;
+  const { wall, ...fix } = flat.fix;
+  return { ...flat, fix };
+}
+
 /** A step that Undo can take back. */
-const step = (state, changes, added) => show(state, { ...changes, history: [...state.history, { flats: state.flats, wants: state.wants, added }] });
+const step = (state, changes, added) => show(state, { ...changes, ...(changes.flats && { flats: changes.flats.map(ownWall) }), history: [...state.history, { flats: state.flats, wants: state.wants, added }] });
 
 /** The monthly cost: the warm rent of the listing, moved by a corrected cold rent, or else worked out from the cold rent. */
 function costOf(read, now) {
@@ -256,7 +276,12 @@ const asks = (line) => line.includes("?") || ASKS.test(line) || COMMANDS.test(li
 // address: the page's own checks read it, so that its warning shows. A question about such a demand is not.
 const AMOUNT_SAID = /\d\s?(?:€|EUR(?![\p{L}])|Euro(?![\p{L}]))|(?:€|EUR)\s?\d/iu;
 const DEMANDED = ["money_before_viewing", "id_before_viewing"];
-const stated = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line);
+// The visitor's own voice ("We can pay ...") is no owner's words, unless the demand is addressed to the reader.
+const OWN_VOICE = oneOf("i|i['’]m|we|we['’]re|ich|wir");
+const TO_READER = /(?<!\p{L})(?:[Pp]lease|[Bb]itte|[Yy]ou|[Yy]our|Sie|Ihr\p{L}*)(?!\p{L})|(?:^|[.!]\s+)(?:[Ss]end|[Tt]ransfer|[Pp]ay|[Ww]ire)(?!\p{L})/u;
+// "We require 500 € before the viewing" is an owner speaking of themselves: the one who says "we" is the one who demands.
+const WE_DEMAND = /(?<!\p{L})(?:we|wir)\s+(?:require|need|expect|demand|charge|request|ask for|verlangen|benötigen|brauchen|erwarten|berechnen)(?!\p{L})(?!\s+to\s+(?:pay|send|transfer))/iu;
+const stated = (line) => !line.includes("\n") && AMOUNT_SAID.test(line) && !asks(line) && (!OWN_VOICE.test(line) || TO_READER.test(line) || WE_DEMAND.test(line));
 const demand = (line) => stated(line) && checkListing({ text: line }).signs.some((s) => DEMANDED.includes(s.check));
 // With a flat open such a line is what its owner wrote, also where the words leave it open and the page asks about it.
 const told = (line) => {
@@ -368,7 +393,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
       ...(says.floor !== undefined && { fix }),
       facts: { ...home.facts, ...(cost && { monthly_eur: { value: cost } }) },
     };
-    const next = step(state, { flats: state.flats.map((f) => (f === home ? filled : f)), at: home.id, panel: null, waiting: null, notice: long ? CUT : null, ...shut(state) });
+    const next = step(state, { flats: state.flats.map((f) => (f === home ? withSide(filled) : f)), at: home.id, panel: null, waiting: null, notice: long ? CUT : null, ...shut(state) });
     if (!twin) return next;
     // D-017: a red flat shows no number, so it is named.
     const now = next.flats.find((f) => f.id === home.id);
@@ -453,10 +478,11 @@ const ASKS = /^(?:can|may|is|are|does|do|will|would|could|should|how|what|when|w
  */
 export function routeOf(state, text, streets) {
   const line = text.trim();
+  if (typedCode(state, line)) return "look"; // dom.js add() opens the card consent card
   const read = addText(state, text, { attach: state.at, streets });
   // Without the index nobody can tell yet which street a misspelled address means: the page looks, and fetches it.
   if (read.notice !== NOTHING || (read.missed && (!streets || didYouMean(read, streets).meant))) return "look";
-  if (!line.includes("\n") && meant(line)) return "page";
+  if (!line.includes("\n") && (meant(line) || askedOf(state, line))) return "page";
   return /\s/.test(line) ? "assistant" : "word";
 }
 
@@ -625,7 +651,31 @@ export function correct(state, flatId, field, value) {
     // Where the heating does not say what it costs, a known month moves with the cold rent.
     const before = { ...read, ...flat.fix };
     const cost = costOf(read, now) ?? (monthly_eur && now.rent && before.rent ? monthly_eur.value + now.rent - before.rent : undefined);
-    return { ...flat, fix, rent: now.rent, size: now.size, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts };
+    return withSide({ ...flat, fix, rent: now.rent, size: now.size, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts });
+  });
+}
+
+/** The answer to "Which floor?" (D-021): 0 is the ground floor. A flat with only an address has no listing to correct. */
+export function setFloor(state, flatId, floor) {
+  const flat = state.flats.find((f) => f.id === flatId);
+  if (!flat || flat.sample || !Number.isInteger(floor) || floor < 0 || floor === floorOf(flat)) return state;
+  return flat.text ? correct(state, flatId, "floor", floor) : stepFlat(state, flatId, (f) => withSide({ ...f, fix: { ...f.fix, floor } }));
+}
+
+/** The visitor may say which wall is his: nobody else has answered it. What an owner, a site or a card said stays (BH-012). */
+export const picksWall = (flat) => !flat.sample && ["visitor", "plan", undefined].includes(flat.got?.side?.source);
+
+/** The wall the visitor says is his, "street" or "yard" (D-019): it is the bedroom side from then on. The same one again takes it back. */
+export function setWall(state, flatId, wall) {
+  const flat = state.flats.find((f) => f.id === flatId);
+  if (!flat || !picksWall(flat) || !["street", "yard"].includes(wall)) return state;
+  return stepFlat(state, flatId, (f) => {
+    const { side: held, ...got } = f.got ?? {}, { side: question, ...closed } = f.closed ?? {}, { wall: before, ...fix } = f.fix ?? {};
+    const { night_db, sun_h, ...facts } = f.facts;
+    const open = { ...f, fix, got, closed, facts, open: question ? [question, ...f.open] : f.open };
+    if (before === wall) return open;
+    // The question is made anew with the answer in place, so the facts get their source and date.
+    return withSide({ ...open, fix: { ...fix, wall }, got: { ...got, side: { value: wall, source: "visitor", by: "you", date: new Date().toISOString().slice(0, 10) } }, open: open.open.filter((q) => q.id !== "side") });
   });
 }
 
@@ -633,7 +683,8 @@ export const setWeight = (state, demand, weight) => step(state, { wants: { ...st
 
 export const removeFlat = (state, flatId) => step(state, { flats: state.flats.filter((f) => f.id !== flatId) });
 
-export const answer = (state, flatId, answers, by) => step(state, { flats: settle(state.flats, flatId, answers, by) });
+// The side is kept with it: two walls can have the same figure, so it cannot be read back from the noise.
+export const answer = (state, flatId, answers, by) => step(state, { flats: settle(state.flats, flatId, answers, by).map((f) => (f.id === flatId && answers.side ? { ...f, side: answers.side } : f)) });
 
 // The ladder of a dashed button. state.card is what the open one shows; it keeps the demands it was opened with.
 const demands = (state) => JSON.stringify(state.wants);

@@ -194,7 +194,7 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 /* "That is enough" speaks about an address: it steps aside while the box holds a question for the assistant */
 #land:has(>#free-words:not(:empty))>#enough{display:none}
 /* a message to an owner under the assistant's answer */
-.ai-message .lab{display:block}.ai-message .big{margin-top:4px}.ai-message .src:empty{display:none}
+.ai-message .lab{display:block}.ai-message .big{margin-top:4px}.ai-message .src:empty{display:none}.ai-message .means{font-weight:600;color:var(--ink)}.ai-message .fixed{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
 /* review 17 round 2 */
 /* the call as it is sent, under the plain words in the dialog's details */
 .assistant-review details p{font-size:14px;overflow-wrap:anywhere}
@@ -203,3 +203,21 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
    place for a first visit and a return, and the start scrolls down to them */
 .tries{position:relative}
 .tries .yours{position:absolute;top:100%;left:0;right:0;padding:calc(env(safe-area-inset-bottom,0px) + 22px) 0}
+/* free model budget */
+/* an answer the page gives itself: the figure in words, its source small under it. The notice that the free questions are used up stands there too, with the key field of .free */
+.ai-one>p,.ai-one .spent p{font-size:17px}.ai-one .src{display:block;margin-top:2px}.ai-one .spent{margin-top:0}.ai-one .spent summary{color:var(--link);font-weight:500}
+/* noise and sun */
+/* a long value on a tile keeps whole: two lines instead of a cut one */
+.tile.long b{font-size:17px;letter-spacing:-.025em;line-height:1.12;text-wrap:balance;white-space:normal!important}
+/* the two wall cards: the name, what it is, the figure. A wall without a figure of its own is flat and grey */
+.side .wall{justify-content:flex-start;gap:2px}.side .wall{padding-left:11px;padding-right:11px}.side .wall:not(.far)>span{padding-right:22px}.side .wall .at{font-size:14px;line-height:1.2;color:var(--ink2)}.side .wall>b{margin-top:auto;padding-top:9px}.side .wall:is(.on,:has([aria-pressed=true])) .at{color:#3d2b00}
+.side .wall.far{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}.side .wall.far.on{background:none;color:inherit;box-shadow:inset 0 0 0 2.5px var(--amber)}.side .wall.far>b{font-size:18px;letter-spacing:-.025em;line-height:1.15;font-weight:600}.side .wall.far.on :is(em,.at){color:var(--ink2)}
+.pan .room{margin-top:12px}.pan .side+p{margin-top:10px}
+/* the choices: where one listens from, which wall, which floor. Each is at least 44 px high */
+.pan .sw:is(.through,.pick){border-radius:22px}.pan .sw:is(.through,.pick) button{flex:1;width:auto;height:auto;min-height:44px;padding:5px 2px;border-radius:20px;font-size:14px;font-weight:600;line-height:1.15;text-align:center;color:var(--ink)}.pan .sw:is(.through,.pick) button::after{content:none}
+/* what is chosen is ink, as on the view switch: amber stays with the button that sends */
+:is(.pan .sw:is(.through,.pick),.floors) [aria-pressed=true]{background:var(--ink);color:#fff}.night :is(.pan .sw:is(.through,.pick),.floors) [aria-pressed=true]{color:#111a3c}
+.pan .lab:has(+.sw,+.src){margin:14px 0 6px}.pan .lab+.src{margin:0 0 8px}.floors{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}.floors button{height:44px;border-radius:15px;background:var(--fill);font-weight:600;font-variant-numeric:tabular-nums}
+.pan>header+.lab{margin-top:0}
+.hours{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:14px;font-size:17px;line-height:1.25;font-variant-numeric:tabular-nums}.hours :is(th,td){padding:9px 6px 9px 0;text-align:left;vertical-align:top;border-top:1px solid var(--line)}.hours thead :is(th,td){border-top:0;padding-top:0}.hours small{display:block;font-weight:400;font-size:14px;color:var(--ink2)}.hours thead td{width:35%}.hours tbody th{font-weight:400;color:var(--ink2)}.hours td{font-weight:600}
+.hints p{font-size:17px}.hints .src{display:block;margin-top:2px}.compared{margin:8px 4px 0;font-size:17px;line-height:1.38}.pan .room p{font-size:17px}

@@ -35,14 +35,16 @@ test("a part stands for its house from one and a half times the floors on, or wh
   assert.deepEqual([unknown.ground.outline, unknown.ground.floors], [RAISED, 13]);
 });
 
-test("the sun of such a slab is worked out for the slab: its middle floor, not that of the raised part", () => {
-  assert.equal(sunHours(slabWith(13).ground).floor, 5);
+// changed by the plan of 2026-12-25, parts N and S (D-021): the sun is for the floor that is asked, not for the middle one
+test("the sun of such a slab is worked out for the slab: its floors, not those of the raised part", () => {
+  assert.deepEqual([10, 11].map((floor) => sunHours(slabWith(13).ground, floor).floor), [10, null]);
 });
 
 test("a flat above the slab's own floors lets the whole house glow, one below has its storey", () => {
   const house = (floor) => houseFrom({ ...slabWith(13).ground, id: "s", floor });
-  assert.deepEqual([house(10).z, house(10).any], [30, undefined]);
-  assert.equal(house(12).any, 33);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  assert.deepEqual([house(10).z, house(10).any], [28, undefined]);
+  assert.equal(house(12).any, 34);
 });
 
 /* The neighbour in front */

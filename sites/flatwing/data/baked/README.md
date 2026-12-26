@@ -8,6 +8,12 @@ Files the page reads instead of asking a service.
   the repository root.
 - `shops.json`: supermarkets and grocery shops, © OpenStreetMap contributors, ODbL 1.0
   (`sites/flatwing/scripts/bake_shops.mjs`).
+- `night.json`: bars, pubs and clubs (kind and place, no names) and the streets with cobblestones, © OpenStreetMap
+  contributors, ODbL 1.0 (`sites/flatwing/scripts/bake_night.mjs`). Its date is inside. Read by `js/night_hints.js` when the
+  night noise panel opens: words only, never a figure of loudness and no part of the ranking.
 - `sample_stops.js`: the stops near the three sample houses with their lines, VBB timetable, read through
   https://v6.bvg.transport.rest (`sites/flatwing/scripts/bake_stops.mjs`). Its date is inside.
 - `crime.json`: the police's crime table (`sites/flatwing/scripts/bake_crime.mjs`).
+- `mietspiegel2026.json`: the 189 rows of the official table of the Berliner Mietspiegel 2026, each with its printed page
+  in the brochure. Its sources and dates are in its header. Bake again with `node scripts/bake_mietspiegel.mjs
+  <brochure.pdf> <one-page table.pdf>`, print it with `node scripts/bake_mietspiegel.mjs --print`.

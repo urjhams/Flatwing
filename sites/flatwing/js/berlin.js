@@ -1,5 +1,7 @@
 // Facts about a Berlin address from the city's open geodata server. No key, no AI.
 // Every call takes `get`, a function that fetches a URL and returns parsed JSON, so tests can replace it.
+import { noiseSides } from "./walls.js";
+
 const WFS = "https://gdi.berlin.de/services/wfs";
 
 const url = (layer, filter, count, extra = "") => {
@@ -291,10 +293,26 @@ const away = ([east, north]) => Math.round(Math.hypot(east, north));
 // The city calculates noise at the walls of homes. A house registered as something else (Oranienstraße 25 stands
 // as "Fabrik") can have none, so the nearest house with figures stands in, this far from the address at most.
 const NEXT_DOOR = 25;
+const BETWEEN = 75; // metres: the buildings that can stand between a wall and a road 45 m before it
+
+const NOISE = "ua_stratlaerm_2022";
+const ROADS = ["da_autobahn2022", "db_bundesstrasse2022", "dc_sonstigestr2022", "de_strassen_oberirdischeubahn2022"];
+/** One request for the roads the city calculated within 120 m. Four layers at once need brackets, and a filter for each. */
+const roadsUrl = (at) => `${WFS}/${NOISE}?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application/json&count=300`
+  + `&typeNames=${encodeURIComponent(ROADS.map((name) => `(${NOISE}:${name})`).join(""))}&cql_filter=${encodeURIComponent(ROADS.map(() => near(at, 120)).join(";"))}`;
+
+/** From the house to its street, as the sun takes it (world/near.js), so that noise and sun mean the same wall. */
+async function streetFrom(at, buildings, nearest) {
+  const { sift, streetOf } = await import("./world/near.js"), found = {};
+  for (const step of sift(buildings, at, found)) step();
+  return found.ground?.street ?? streetOf(rings(nearest)[0], at, buildings.filter((b) => b.geometry !== nearest).flatMap((b) => rings(b.geometry)));
+}
 
 /**
- * Quiet and loud side of the building at this address, in dB at night, as calculated by the city. `next`: the
- * building at the address has no figure, so these are the walls of a house this many metres from the address.
+ * The night noise on the walls of the building at this address, in dB, as calculated by the city: `quiet` and `loud`, its
+ * lowest and highest point, and `street` and `yard`, the middle of each side and whether the city calculated the road in
+ * front of it (docs/agent/CONTRACTS.md, "City figure"). `next`: the building at the address has no figure, so these are
+ * the walls of a house this many metres from the address.
  */
 export function nightNoise(at, get) {
   return figure(layer("ua_stratlaerm_2022:aa_fp_gesamt2022 with alkis_gebaeude:gebaeude, calculated from 2022 traffic"), "2022", (note) => wallNoise(at, limited(get), note),
@@ -302,23 +320,34 @@ export function nightNoise(at, get) {
 }
 
 async function wallNoise(at, get, note) {
-  const buildings = (await get(url("alkis_gebaeude:gebaeude", near(at, 30), 40))).features;
+  const buildings = (await get(url("alkis_gebaeude:gebaeude", near(at, BETWEEN), 500, "&propertyName=aog,bezgfk,geom"))).features;
   if (!buildings.length) return null;
   const homes = buildings.filter((b) => !NOT_A_HOME.test(b.properties.bezgfk || ""));
   if (!homes.length) return null;
-  const byDistance = homes.map((b) => ({ b, d: contains(at, b.geometry) ? 0 : distance(at, b.geometry) })).sort((x, y) => x.d - y.d);
-  const points = (await get(url("ua_stratlaerm_2022:aa_fp_gesamt2022", near(at, 90), 2000))).features.map((f) => f.properties);
+  const byDistance = homes.map((b) => ({ b, d: contains(at, b.geometry) ? 0 : distance(at, b.geometry) })).sort((x, y) => x.d - y.d || !x.b.properties.bezgfk - !y.b.properties.bezgfk); // a part of a building after the whole one
+  // Without the roads the figures stay, and nobody knows whether the street was calculated: null, never an empty list.
+  const [{ features }, roads] = await Promise.all([
+    get(url("ua_stratlaerm_2022:aa_fp_gesamt2022", near(at, 90), 2000)),
+    get(roadsUrl(at)).then((answer) => (Array.isArray(answer?.features) ? answer.features : null), () => null),
+  ]);
+  const points = features.map((f) => f.properties);
   const on = ({ geometry }) => points.filter((p) => p.ges_n != null && distance([p.x, p.y], geometry) <= 1.6);
-  let walls = on(byDistance[0].b), next = 0;
+  const own = byDistance[0].b;
+  let house = own, walls = on(own), next = 0;
   if (!walls.length) {
     // Only a whole building stands in: the register gives a part of one no use (bezgfk).
     const other = byDistance.find(({ b, d }) => d <= NEXT_DOOR && b.properties.bezgfk && on(b).length);
     if (!other) return null;
-    [walls, next] = [on(other.b), Math.round(other.d)];
+    [house, walls, next] = [other.b, on(other.b), Math.round(other.d)];
   }
-  note.places = walls.map((p) => [...offset(at, [p.x, p.y]), p.ges_n]);
+  const outlines = rings(house.geometry);
+  const { sides, ...both } = noiseSides({
+    points: walls, outlines, own: house === own ? outlines : rings(own.geometry), roads,
+    street: await streetFrom(at, homes, own.geometry), houses: homes.flatMap((b) => rings(b.geometry)),
+  });
+  note.places = walls.map((p, i) => [...offset(at, [p.x, p.y]), p.ges_n, sides[i]]);
   const mine = walls.map((p) => p.ges_n);
-  return { quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine)), points: mine.length, ...(next && { next }) };
+  return { quiet: Math.round(Math.min(...mine)), loud: Math.round(Math.max(...mine)), points: mine.length, ...(next && { next }), ...both };
 }
 
 // A green space smaller than this is a strip beside a street, not a park to walk to.
@@ -512,6 +541,9 @@ export async function crime(area, get) {
   ]);
   return { area: mine, berlin: city };
 }
+
+// For the rent check (rent_sources.js), which asks the same service the same way.
+export { contains, distance, figure, limited, near, quote, url, WFS };
 
 /** All facts at once. One source that fails leaves its own fact empty and never stops the others. */
 export async function factsAt(address, get) {

@@ -3,23 +3,27 @@ import { markQuestionBox } from "../../agents/marks.js";
 import { connect } from "../../agents/page_link.js";
 import { askAll } from "../ask_all.js";
 import * as berlin from "../berlin.js";
+import { nightHints } from "../night_hints.js";
 import { climb, NEEDS_CONNECTION } from "../ladder.js";
 import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { partners } from "./partners.js";
-import { hardSign } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, undo } from "./store.js";
+import { noiseFor, sidesOf } from "./noise.js";
+import { hardSign, setFloor, setWall } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
+import { answerTo, askedOf, usedUpView } from "./views/answers.js";
 import { fitView } from "./views/fit.js";
 import { flatView, NO_3D, tabs } from "./views/flat.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView } from "./views/start.js";
-import { createBridge } from "./world_bridge.js";import { playWall, stopSound } from "./sound.js";
+import { createBridge } from "./world_bridge.js";
+import { hearWall, stopSound } from "./sound.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
@@ -61,7 +65,7 @@ const city = {
   facts: (a, house = figure(floorsAt(a.at), REGISTER)) => ({
     house,
     ring: figure(house.then(async (read) => (await import("../world/near.js")).ringFigure(read)), REGISTER), // for the sun (js/sun.js)
-    noise: figure(berlin.nightNoise(a.at, get), "Berlin noise map 2022, calculated for each wall", "2022"),
+    noise: figure(noiseFor(a, get), "Berlin noise map 2022, calculated for each wall", "2022"),
     kitas: figure(berlin.kitas(a.at, get), "Berlin Kita register"),
     school: figure(berlin.primarySchool(a.at, get), "Berlin school catchment 2026/27", "2026/27"),
     commute: figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
@@ -101,7 +105,7 @@ const controlsNow = () => ({
  * numbered pins. boarding: the stop where the visitor boards, which has to be named, and ring: what its station ring
  * takes on the screen. way: a stop on the way, which is named only over its own point. A goal that is off the screen is a note: no arrow, and clear of all of these (`note` in the answer).
  */
-function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag, { controls, sheet, slides, own, boarding, ring, way, house = [], heads = [] }) {
+function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag, { controls, sheet, slides, atNight, own, boarding, ring, way, house = [], heads = [] }) {
   const screen = globalThis.innerWidth ?? Infinity, tall = globalThis.innerHeight ?? Infinity;
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const crosses = (box, r) => box[0] < r.right && box[2] > r.left && box[1] < r.bottom && box[3] > r.top;
@@ -177,13 +181,15 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
       && ![...controls, ...(panel ? [panel] : [])].some((r) => crosses(at, r));
   };
   // The house's name keeps off the numbered pins, the only boxes before it: sideways as far as its arrow still meets the
-  // roof (20 px to each side of its point), or upwards, whichever is shorter and within that room.
+  // roof (20 px to each side of its point), or upwards, whichever is shorter and within that room. At night it stands over the
+  // names of the two walls, or not at all.
   if (own && covered(box).length) {
     const dxs = [0, ...boxes.flatMap(([l, , r]) => [r + 2 - box[0], l - 2 - box[2]])].filter((dx) => Math.abs(shift + dx) <= reach + 20);
-    const dys = [0, ...boxes.map(([, t]) => t - 2 - box[3])].filter((dy) => dy <= 0 && dy >= -60);
+    const dys = [0, ...boxes.map(([, t]) => t - 2 - box[3])].filter((dy) => dy <= 0 && dy >= (atNight ? -90 : -60));
     const way = dxs.flatMap((dx) => dys.map((dy) => [dx, dy])).filter(([dx, dy]) => clear(dx, dy))
       .sort(([x1, y1], [x2, y2]) => Math.abs(x1) - y1 - (Math.abs(x2) - y2))[0];
     if (way) move(...way);
+    else if (atNight) return null; // the names of the two walls are what the panel asks about
   }
   if (boarding) { // where it is, or aside, or else under its pin, under its ring or beside it: never on one of these or on the house
     const aside = [0, ...[...boxes, ...house].flatMap(([l, , r]) => [r + 2 - box[0], l - 2 - box[2]])].find((dx) => (!dx || room(dx)) && clear(dx));
@@ -213,6 +219,56 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
   if (hitsHouse(box)) return edge ? note() : null;
   if (way && down) return null; // pushed off its point, below the controls or onto the line: its dot on the line stays
   return placed(clamp(-shift, -reach, reach), false);
+}
+
+/** A wall by its compass letters, or by one word: "South-west wall" is "SW". The panel's card has the full name. Its figure stays with it. */
+const shortWall = ({ title, small }) => [/^(?:north|east|south|west)/i.test(title) ? title.replace(/ wall$/, "").split("-").map((word) => word[0].toUpperCase()).join("") : title.replace(/ wall$/, ""), /\d+ dB$/.exec(small)?.[0]].filter(Boolean).join(" ");
+
+/**
+ * Where the name of a wall goes while the night panel asks about it: the free place nearest to its own, as { arrow, note,
+ * transform, box, far }, or null when nothing is free. A place that is no longer above the wall's point has no arrow.
+ */
+function placeWall({ left, top }, boxes, tag, { controls, sheet }) {
+  const width = tag.offsetWidth, height = tag.offsetHeight, GAP = 8; // the arrow of a name takes the 8 px below it
+  const right = (globalThis.innerWidth ?? Infinity) - 10 - width, low = (globalThis.innerHeight ?? Infinity) - 10 - height;
+  const taken = [...controls, ...(sheet?.height ? [sheet] : []), ...boxes.map(([l, t, r, b]) => ({ left: l, top: t, right: r, bottom: b }))]
+    .map((r) => ({ left: r.left - GAP, top: r.top - GAP, right: r.right + GAP, bottom: r.bottom + GAP }));
+  const x = left - width / 2, y = top - height * 1.2, reach = width / 2 - 14;
+  const xs = [x, 10, right, ...taken.flatMap((r) => [r.right, r.left - width])].filter((l) => l >= 10 && l <= right);
+  const ys = [y, 10, low, ...taken.flatMap((r) => [r.bottom, r.top - height])].filter((t) => t >= 10 && t <= low);
+  const best = xs.flatMap((l) => ys.map((t) => ({ l, t, note: Math.abs(l - x) > reach || t > y + GAP || t < y - 90 })))
+    .filter(({ l, t }) => !taken.some((r) => l < r.right && l + width > r.left && t < r.bottom && t + height > r.top))
+    .map((at) => ({ ...at, far: Math.abs(at.l - x) + Math.abs(at.t - y) + (at.note ? 60 : 0) }))
+    .sort((a, b) => a.far - b.far)[0];
+  if (!best) return null;
+  const { l, t, note, far } = best;
+  return { arrow: note ? 0 : x - l, note, far, box: [l, t, l + width, t + height], transform: `translate(${l + width / 2}px, ${t + height * 1.2}px) translate(-50%, -120%)` };
+}
+
+/** The names of the two walls, which are never left out (D-019): moved, or shortened where the full name would stand far off. */
+function drawWalls(walls, boxes, used, around) {
+  for (const label of [...walls].sort((a, b) => b.top - a.top)) { // the lower one keeps its place, the one behind it moves up
+    const tag = tagFor(label.id), full = `${esc(label.title)}<small>${esc(label.small)}</small>`;
+    const put = (html) => { if (tag.innerHTML !== html) tag.innerHTML = html; return placeWall(label, boxes, tag, around); };
+    tag.className = "tag roof";
+    let place = put(full);
+    if (!place || place.far > 120) {
+      const short = put(esc(shortWall(label)));
+      place = short && !(place?.far <= short.far) ? short : put(full);
+    }
+    if (!place) continue; // the sheet covers the whole picture
+    boxes.push(place.box);
+    used.add(tag);
+    show(tag, place);
+  }
+}
+
+/** A name at its place. Without an arrow where it points at nothing near. */
+function show(tag, { transform, arrow, note }) {
+  if (note) tag.className += " away";
+  tag.style.opacity = "1";
+  tag.style.transform = transform;
+  tag.style.setProperty?.("--a", `${arrow}px`); // the arrow stays on the place
 }
 
 function tagFor(id) {
@@ -246,11 +302,15 @@ function drawNames(labels) {
   const trip = state.panel === "work";
   const boards = (l) => trip && Boolean(l.small?.endsWith(" on foot"));
   const rank = (l) => (l.id === "house" ? 0 : boards(l) ? 1 : l.edge ? 2 : 3);
-  const house3d = [], inOrder = [...shown].sort((a, b) => rank(a) - rank(b));
+  // While the night panel is open the two walls go before all: the house's name moves up from them, or steps aside.
+  const walls = state.panel === "night" ? shown.filter((l) => l.kind === "roof") : [];
+  const house3d = [], inOrder = shown.filter((l) => !walls.includes(l)).sort((a, b) => rank(a) - rank(b));
   const heads = numbered ? shown.filter((l) => l.kind === "roof" && l.top >= 0) : [];
   const headOf = ({ left, top }) => [left - 14, top, left + 14, top + 28];
   const rings = shown.flatMap((l) => (l.ring ? [l.ring] : [])); // the ring where one boards counts as taken, like a pin head
-  const boxes = [], used = new Set(), around = { ...controlsNow(), slides };
+  const boxes = [], used = new Set(), around = { ...controlsNow(), slides, atNight: walls.length > 0 };
+  drawWalls(walls, boxes, used, around);
+  boxes.forEach((box) => { box[1] -= 8; }); // over a wall's name there is room for the arrow of the house's
   for (const label of inOrder) {
     const className = `tag ${TAG_STYLE[label.kind] ?? ""}`;
     const own = label.id === "house";
@@ -275,11 +335,8 @@ function drawNames(labels) {
     if (boards(label)) house3d.push(taken.at(-1)); // the goal gives way to it, as to the house
     // The house's name, and the roof under its arrow.
     if (own) house3d.push(taken.at(-1), [label.left - 20, label.top, label.left + 20, label.top + 40]);
-    if (place.note) tag.className = `${className} away`; // no arrow: it points at nothing near
     used.add(tag);
-    tag.style.opacity = "1";
-    tag.style.transform = place.transform;
-    tag.style.setProperty?.("--a", `${place.arrow}px`); // the arrow stays on the place
+    show(tag, place);
   }
   for (const tag of [house, ...tags.values()]) if (!used.has(tag)) tag.style.opacity = "0";
 }
@@ -331,6 +388,24 @@ let offered = null, agreed = false;
 let refused = null, lastAsked = "";
 // A pasted listing shows on one line in the box and is read with its lines.
 const typedOrPasted = (shown) => (pasted !== null && oneLine(pasted) === shown ? pasted : shown);
+// The day on which the relay said that its free amount is used up. Its day ends at 00:00 UTC, and until then no question
+// is sent to it. Kept for this tab, so that a reload does not ask again. With the visitor's own key nothing of it applies.
+const SPENT = "flatwing-free-used-up";
+let spent = null;
+try {
+  spent = sessionStorage.getItem(SPENT);
+} catch {
+  // a browser that keeps nothing: known until the page is closed
+}
+const usedUp = () => !AssistantMount.keyed && spent === today();
+function noteUsedUp() {
+  spent = today();
+  try {
+    sessionStorage.setItem(SPENT, spent);
+  } catch {
+    // as above
+  }
+}
 /** The send control says what a press does now. */
 function paintGo() {
   const go = $("go");
@@ -389,7 +464,7 @@ function offerStreets({ missed }) {
 }
 /** What is in the box now: the line and the label stand for it, or go. */
 function consider(text) {
-  if (!AssistantMount.keyed && routeOf(state, typedOrPasted(text), streetList()) === "assistant") return offer(text);
+  if (!AssistantMount.keyed && !usedUp() && routeOf(state, typedOrPasted(text), streetList()) === "assistant") return offer(text);
   offered = null; // a refusal stays until the next question for the assistant
   paintFree();
 }
@@ -399,8 +474,13 @@ function offer(question) {
   refused = null;
   paintFree();
 }
-AssistantMount.onRefused = (sentence) => {
+AssistantMount.onRefused = (sentence, status) => {
+  const { question = lastAsked, at } = answers.running ?? {};
   answers.drop(); // the refusal stands at the box, once
+  if (status === 429) { // used up for today: that stands where the answer would
+    noteUsedUp();
+    return answers.tell(question, usedUpView, { at, notice: true });
+  }
   refused = sentence;
   paintFree();
   reveal(".answers + *", { block: "start" }); // the press brought the answer into view: back to what stands under it
@@ -520,14 +600,35 @@ function refocus({ action, id, field }) {
   (onSheet(same) ?? onSheet('[aria-current="true"]'))?.focus();
 }
 
-// The wall that is heard (sound.js). A redraw makes new buttons, so the pressed one is marked again.
-let heard = null;
+// The wall that is heard (sound.js), and where the visitor listens from. A redraw makes new buttons, so the pressed ones
+// are marked again.
+let heard = null, through = "outside";
 function markHeard() {
   for (const button of $("pages").querySelectorAll?.('[data-action="listen"]') ?? []) button.setAttribute("aria-pressed", String(button.dataset.id === heard));
+  for (const button of $("pages").querySelectorAll?.('[data-action="through"]') ?? []) button.setAttribute("aria-pressed", String(button.dataset.id === through));
 }
-function listen(side, db) {
-  if (heard !== side && playWall(side, db)) world.hear((heard = side));
-  else hush();
+/** The night figure of the open flat by wall, as hearWall() takes it. */
+function wallsHeard() {
+  const flat = openFlat(), night = flat?.info?.night;
+  const value = flat?.sample ? night && { quiet: night[0], loud: night[1] } : flat?.city?.noise?.value;
+  return value && sidesOf(value, flat.sample);
+}
+function listen(side) {
+  if (heard === side) hush();
+  else {
+    const { ok, reason } = hearWall(side, wallsHeard(), through);
+    if (ok) world.hear((heard = side));
+    else {
+      hush();
+      say(reason);
+    }
+  }
+  markHeard();
+}
+/** Outside, or in the room with the window tilted or closed. What is heard goes on from there. */
+function listenFrom(window) {
+  through = window;
+  if (heard) hearWall(heard, wallsHeard(), through);
   markHeard();
 }
 function hush() {
@@ -622,6 +723,7 @@ function render() {
   if (!in3D(flat) && !(city && same)) drawNames([]);
   tellSheet();
   world.update(withSamplePlans(state)); // last: it puts the colour of the sky back into theme-color
+  turnToWall(flat);
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
   if (host) planStep.show(host, flat);
   if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(); // in the plan step, the answers or the box, which stay
@@ -635,6 +737,18 @@ function render() {
   }
   clearTabs();
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
+}
+
+// The bedroom's wall, chosen by the visitor or answered by somebody else, stands in the picture while the night panel is open,
+// also when the panel is opened again. A sample's picture stays as it is.
+let turned = "";
+function turnToWall(flat) {
+  const wall = state.panel === "night" && in3D(flat) ? (!flat.sample && ["street", "yard"].find((side) => side === flat.got?.side?.value)) || null : undefined;
+  const now = wall === undefined ? "" : `${flat.id}/${wall}`;
+  if (now === turned) return;
+  const chosen = turned.startsWith(`${flat?.id}/`) || wall; // a panel that opens without a choice shows the whole house by itself
+  turned = now;
+  if (now && chosen) world.showWall(wall);
 }
 
 const first = (of) => ranking(of).find((r) => !r.out && !hardSign(of.flats.find((f) => f.id === r.id)))?.id;
@@ -700,11 +814,14 @@ const update = (next) => {
   render();
   // A new first place is said in the live region (BH-022).
   const winner = newFirst(was);
-  const text = state.notice || (winner ? `${winner.name} is now your first choice` : "");
+  // D-018: a flat without a night figure that counts gets no praise while quiet nights matter.
+  const unknown = winner && ranking(state).find((r) => r.id === winner.id).noNight;
+  const text = state.notice || (winner ? `${winner.name} is now ${unknown ? "first. Quiet nights could not be compared." : "your first choice"}` : "");
   // A notice alone stands on the page itself: the pill opens for a new first place, and closes when there is no text.
   if (winner || !text) say(text);
   else $("isle").textContent = text;
   askTheCity();
+  askHints();
   offerForget();
 };
 
@@ -724,6 +841,25 @@ function askTheCity() {
     if (flat.looking && !flat.matches && !asking.has(flat.id)) lookUp(flat);
     else if (flat.address && !flat.city) askFacts(flat);
   }
+}
+
+// What is worth a look at night (night_hints.js), asked once for a flat, when its night panel is open and its house is read.
+// What could not be read is asked for again when the panel opens the next time.
+const hinted = new Set(), unread = new Set();
+async function askHints() {
+  const flat = openFlat();
+  for (const id of unread) {
+    if (state.panel === "night" && flat?.id === id) continue; // still open: no second try by itself
+    unread.delete(id);
+    hinted.delete(id);
+  }
+  if (state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
+  hinted.add(flat.id);
+  const { at, label } = flat.address;
+  const { hints, reason } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch((error) => ({ hints: [], reason: error.message }));
+  if (reason) unread.add(flat.id);
+  const now = state.flats.find((f) => f.id === flat.id);
+  if (now && (hints.length || reason || now.city?.hintsUnread)) keepTyping(learned(state, flat.id, { hints, hintsUnread: Boolean(reason) }, now.asking));
 }
 
 // What the box held when the flat that is waited for was sent.
@@ -995,11 +1131,24 @@ async function sendAgreed(fact, id, cards) {
     const result = await forAll(fact, { consent: busy ? [] : cards, ask }, flatsAsked(id));
     if (busy) return { ...result, reached, notes: ["A question is still on its way. Nothing was sent."] };
     if (asked !== round) return { answers: [], messages: [], companies: [], reached, notes: ["The page was started over, so the answer was dropped."] };
+    if (result.cards.length) await showStale(fact, id, result); // only a card that is old comes back
     const theirs = ({ flat }) => flatsAsked(id).some((f) => f.id === flat && cards.some((card) => card.refs.includes(f.ref)));
     keepTyping(partnerSaid(state, fact, result.answers.filter(theirs), result.companies));
     return { ...result, reached };
   } finally {
     if (!busy) sending = false;
+  }
+}
+
+/** BH-015: the card the visitor agreed to is old: the page shows its own, with the question as it reads now. */
+async function showStale(fact, id, { cards, notes }) {
+  keepTyping(open(state, id ?? "list"));
+  if (id === undefined) {
+    await askEveryFlat(fact, undefined, notes);
+    update(onAll(state, { cards }));
+  } else {
+    await openLadder(fact);
+    update(onCard(state, { said: notes[0] }));
   }
 }
 
@@ -1025,11 +1174,13 @@ function add(text, field) {
   awaited = added.waiting;
   if (added.waiting) sent = typed;
   // Text the page refuses or still looks up stays in the box, to be put right.
-  if (opened) {
+  // DS-06: a line that only says the card's code adds no flat: it opens the consent card instead.
+  const said = !field && !opened && !added.waiting && typedCode(kept, text.trim());
+  if (opened || said) {
     box.value = ""; // free for the next flat
     paintGo();
   }
-  update(added);
+  update(said ? { ...added, notice: null, missed: null } : added);
   offerStreets(added);
   if (added.waiting && state.at !== null && !state.adding) say("Looking it up"); // the form says it in place
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
@@ -1037,7 +1188,7 @@ function add(text, field) {
   const now = opened ? openFlat().text ?? "" : "";
   const code = opened && now !== kept.flats.find((f) => f.id === state.at)?.text && cardCode(now);
   if (opened && state.panel === "offer") reveal(".pan", { block: "nearest" });
-  if (code) openLadder("genuine", code);
+  if (code || said) openLadder("genuine", code || said);
 }
 
 function addFromForm(field) {
@@ -1133,24 +1284,48 @@ async function saveKey(from) {
   if ($(`${from}-model`)) $(`${from}-model`).value = "";
   say(await AssistantMount.useKey(key, model));
   if (!AssistantMount.keyed) return;
-  const was = refused;
+  const was = answers.dropNotice() || refused !== null;
   offer(null);
-  if (was === null) return;
+  if (!was) return;
   if (!$("q").value) fill($("q"), lastAsked); // one more press sends it with the key
 }
 
-/** The question's panel opens at once, on this screen; a question typed on the start opens All flats (D-013). */
+/** The answer's panel opens on this screen; a question typed on the start opens All flats (D-013). */
+function makeRoom() {
+  $("q").value = "";
+  offer(null);
+  if (state.at === null) update(open(state, "list"));
+  if (state.panel) update(openPanel(state, null)); // one panel at a time
+  if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
+}
+
+/** A question the page's own code answers (views/answers.js), without a model. */
+function answerHere(question) {
+  const asked = askedOf(state, question);
+  makeRoom();
+  const { state: next, html, open: check } = answerTo(state, asked);
+  if (check) {
+    answers.shut();
+    update(openFit(open(state, check)));
+    return reveal(".pan", { block: "nearest" });
+  }
+  update(next); // a wish is set as its button sets it, with Undo
+  answers.tell(question, html);
+  answers.panel?.scrollIntoView?.({ block: "start" });
+}
+
+/** The question's panel opens at once. */
 async function askAssistant(question) {
   if (answers.busy()) {
     consider($("q").value);
     return say("The answer to your last question is still on its way.");
   }
   lastAsked = question;
-  $("q").value = "";
-  offer(null);
-  if (state.at === null) update(open(state, "list"));
-  if (state.panel) update(openPanel(state, null)); // one panel at a time
-  if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
+  makeRoom();
+  if (usedUp()) {
+    answers.tell(question, usedUpView, { notice: true });
+    return answers.panel?.scrollIntoView?.({ block: "start" });
+  }
   const one = answers.begin(question);
   answers.panel?.scrollIntoView?.({ block: "start" }); // its title first, however long it is
   answers.sending = true;
@@ -1164,7 +1339,8 @@ async function askAssistant(question) {
 }
 
 // The assistant's model builds its own forms and fields: what happens in them is never the visitor using the page.
-const fromAssistant = (event) => Boolean(event.target?.closest?.("#agent-app") || event.target?.closest?.("#ai-said"));
+// What the page wrote there itself is its own.
+const fromAssistant = (event) => !answers.owns(event.target) && Boolean(event.target?.closest?.("#agent-app") || event.target?.closest?.("#ai-said"));
 const AI = ["agent-app", "ai-said"]; // the kit's own place, and the part of the panel that holds what it wrote
 
 // "toggle" does not bubble, so it is caught on its way down.
@@ -1189,13 +1365,14 @@ async function submitted(event) {
     const route = routeOf(state, typedOrPasted(box.value), streetList());
     if (route === "assistant") {
       // Words the page has not shown the line for are not sent without a key: the line comes first.
-      if (!AssistantMount.keyed) {
+      if (!AssistantMount.keyed && !usedUp()) {
         if (shown !== text) return offer(text);
         agreed = true;
       }
       return askAssistant(text);
     }
     if (route !== "page") return add(text);
+    if (!meant(text.trim())) return answerHere(text.trim());
     const open = openFlat();
     const fact = open && addressOnly(open) && meant(text.trim())?.[0];
     return fact ? askThisFlat(fact) : askFromBox(text.trim());
@@ -1279,6 +1456,8 @@ function clicked(event) {
     answers.clear();
     offer(null);
     lastAsked = "";
+    through = "outside"; // where the next visitor listens from
+    hush();
     update(startOver(state));
   }
   else if (action === "street") update(turnPlan(state, state.at, id));
@@ -1305,7 +1484,10 @@ function clicked(event) {
   else if (action === "ask") openLadder(id);
   else if (action === "add-listing") askForListing();
   else if (action === "shut") update(openPanel(state, null));
-  else if (action === "listen") listen(id, Number(button.dataset.db));
+  else if (action === "listen") listen(id);
+  else if (action === "through") listenFrom(id);
+  else if (action === "wall") update(setWall(state, state.at, id));
+  else if (action === "floor") update(setFloor(state, state.at, Number(id)));
   else if (action === "send") send();
   else if (action === "decline") update(onCard(state, { declined: true, said: "Nothing was sent." }));
   else if (action === "register") askGuide();

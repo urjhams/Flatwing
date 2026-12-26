@@ -36,7 +36,9 @@ function failed(f, layer, what) {
 test("night noise is dated 2022 and is never called measured", async () => {
   const f = await nightNoise(AT, stand());
   figure(f, "ua_stratlaerm_2022", "noise");
-  assert.deepEqual(f.value, { quiet: 36, loud: 61, points: 2 });
+  // changed by the plan of 2026-12-25, parts N and S (D-019): the figure also has its two sides, held in plan_ns_engine.test.mjs
+  const { street, yard, ...house } = f.value;
+  assert.deepEqual(house, { quiet: 36, loud: 61, points: 2 });
   year(f, /2022/, "noise");
   assert.doesNotMatch(JSON.stringify(f), /measured|gemessen/i);
 });
@@ -220,7 +222,8 @@ test("shops say where they stand: the four of the panel, which are the four the 
 // BH-005
 test("night noise says where each of its wall points is", async () => {
   const f = await nightNoise(AT, stand());
-  assert.deepEqual(f.places, [[4, 5, 61.2], [16, 5, 36.4]]);
+  // changed by the plan of 2026-12-25, parts N and S (D-019): each point says its side
+  assert.deepEqual(f.places, [[4, 5, 61.2, "end"], [16, 5, 36.4, "end"]]);
 });
 
 // A hand-made stand-in, not a recorded answer: a walk, two rides with their stopovers, a walk.

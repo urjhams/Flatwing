@@ -267,7 +267,8 @@ test("the floor sign: amber, red, gone, and only where the city has no such floo
   assert.equal(world.setFloorSign("a", { listed: 2, register: 5 }), false); await page.frame(); assert.equal(signIn(page.scene), undefined);
   assert.equal(world.setFloorSign("a", { listed: 5, register: 5 }), true); await page.frame();
   assert.equal(hex(signIn(page.scene).material.color), "#9a6200"); assert.deepEqual(heard.labels.map((l) => l.title), ["5th floor?", "Flat A"]);
-  sameNumbers(edges(signIn(page.scene)).y, [14.6, 17.4], "on top of the house", 1e-5);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  sameNumbers(edges(signIn(page.scene)).y, [16.8, 19.6], "on top of the house", 1e-5);
   const sign = signIn(page.scene); world.setFloorSign("a", { listed: 5, register: 5 }); await page.frame(); assert.equal(signIn(page.scene), sign, "the same sign is not made again");
   assert.equal(world.showLayer("ghost"), true); await page.play(1600); standsAt(page, "stack", A);
   world.setFloorSign("a", { listed: 5, register: 5, colour: "red" }); await page.frame(); assert.equal(hex(signIn(page.scene).material.color), "#b8371a");

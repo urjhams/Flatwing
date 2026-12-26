@@ -8,7 +8,7 @@
 //        clear              1 sinks the houses in front      flat  1 is inside the flat
 //        lift               height of the walls of the flat, 0 to 1      wave  how far the city has grown, metres
 //        day                0 night, 1 day (see sky.js)
-import { isTall, flatTurn } from "./houses.js";
+import { facing, isTall, flatTurn } from "./houses.js";
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const mix = (a, b, k) => a + (b - a) * k;
@@ -195,8 +195,12 @@ export function ringOn(pose, house, screen, [x, y, r]) {
   return [Math.min(...across), Math.min(...down), Math.max(...across), Math.max(...down)];
 }
 
-/** Where the camera goes to look at the side of the house that is heard, "street" or "yard". */
-export const heardFrom = (side, house) => (side === "yard" ? { yaw: house.yaw + Math.PI * 0.86, pitch: 0.86 } : { yaw: house.yaw, pitch: 0.6 });
+/** Where the camera goes to look at one wall of the house: "street", "yard", or straight at the one of a compass word ("NE"), from above the houses beside it. */
+export function heardFrom(name, house) {
+  const turn = WINDS.indexOf(name) * (Math.PI / 4);
+  return turn >= 0 ? { yaw: facing([Math.sin(turn), Math.cos(turn)]), pitch: 0.86 } : name === "yard" ? { yaw: house.yaw + Math.PI * 0.86, pitch: 0.86 } : { yaw: house.yaw, pitch: 0.6 };
+}
+const WINDS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]; // clockwise, as compass() in js/walls.js
 
 /** The first flight when the start page already shows the house: a turn, a little up, and down to it. */
 export function flightHere(k, a, b) {

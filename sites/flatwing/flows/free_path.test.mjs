@@ -51,7 +51,8 @@ const SITE = new URL("../", import.meta.url).href;
 const INDEX = read("index.html");
 const KEY = "otk_sample-not-a-real-key";
 const SENTENCE = "The free assistant is used up for today. The rest of the page works without it. It is back tomorrow, or you can use your own AI key.";
-const QUESTION = "Which of my flats comes first, and why?";
+// changed by the plan of 2026-12-25, free model budget: "Which of my flats comes first, and why?" is answered by the page itself now
+const QUESTION = "Would any of my flats suit a musician?";
 const ASK = "Ask the free assistant";
 const CHECK_MESSAGE = "This is an automated check of this site. Please use one of your tools to help me.";
 
@@ -339,7 +340,8 @@ test("the offer has a place at both question boxes", () => {
 });
 
 // ---- the free assistant is used up ----
-const USED_UP = { status: 429, sentence: SENTENCE };
+// changed by the plan of 2026-12-25, free model budget: 429 (used up) stands in the answer panel now (flows/budget.test.mjs); any other refusal still stands at the box
+const USED_UP = { status: 502, sentence: SENTENCE };
 const refusedVisit = async (t, refusal = USED_UP, question = QUESTION) => {
   const page = await visit(t, { refusal });
   await page.type(question);
@@ -497,10 +499,14 @@ test("the official check's path: its message typed, one press, one request to th
 test("on the check's path a relay that is used up shows its sentence and the key field", { timeout: 5000 }, async (t) => {
   const stand = relayStandIn(429, SENTENCE);
   const page = await visit(t, { relay: stand.relay });
+  const made = [], create = document.createElement;
+  document.createElement = (tag) => (made.push(create(tag)), made.at(-1));
   await checkPath(page, CHECK_MESSAGE);
   assert.equal(stand.calls.length, 1);
-  assert.ok(page.atBox().includes(SENTENCE), page.atBox());
-  assert.match(page.atBox(), /data-agent-check="key"/);
+  // changed by the plan of 2026-12-25, free model budget: the page's own sentence stands in the answer panel, not the relay's at the box
+  const said = made.filter((one) => one.className === "ai-one").at(-1).innerHTML;
+  assert.ok(said.includes("Today's free questions are used up."), said);
+  assert.match(said, /data-agent-check="key"/);
 });
 
 test("the check's second message goes too, and a few words that ask nothing still do not", { timeout: 5000 }, async (t) => {

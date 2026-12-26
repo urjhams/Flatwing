@@ -1,0 +1,181 @@
+// Counts what a visitor's question costs the free relay, before any real model is asked. The flows run on the real page
+// actions with the kit's runtime, as the conversation tests do, and with its scripted model: no network, no neurons.
+//   node sites/flatwing/scripts/measure_calls.mjs            prints each request and the table
+//   node sites/flatwing/scripts/measure_calls.mjs --write    also writes docs/agent/MODEL_BUDGET.md
+// The behaviour is in ../flows/budget.test.mjs.
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { ADDRESS_NEURONS, CALLS_A_DAY, DAY_NEURONS, worstNeurons } from "../../relay/src/limits.js";
+import relay from "../../relay/src/worker.js";
+import { recent } from "../js/ui/assistant.js";
+import { createState, routeOf } from "../js/ui/store.js";
+import { loadKit, playCase } from "../tests/conversations/harness.mjs";
+
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const ANSWER = "x".repeat(500); // an assumed answer of 500 characters
+const READ = { tool: "website_get_comparison" };
+const chars = (value) => JSON.stringify(value).length;
+
+/** What the relay would reserve for a request: its own code builds what goes to the model, its own formula counts it. */
+export async function reserved(body) {
+  let input;
+  const statement = { bind: () => statement, run: async () => ({ meta: { changes: 0 } }), first: async () => 1 };
+  const env = { DB: { prepare: () => statement }, AI: { run: async (_, given) => ((input = given), new Response("data: [DONE]\n\n").body) } };
+  const reply = await relay.fetch(new Request("https://relay.example/v1/chat/completions", {
+    method: "POST", headers: { Origin: "http://localhost" }, body: JSON.stringify(body),
+  }), env);
+  if (!input) throw new Error(`The relay refused the request: ${await reply.text()}`);
+  return worstNeurons(new TextEncoder().encode(JSON.stringify(input)).length, input.max_completion_tokens);
+}
+
+/** Lindenhof's site as it answers about pets; the visitor presses "Send it". */
+const COMPANY = { confirm: "send", partner: ({ refs }) => refs.map((ref) => ({ ref, known: true, pets: "one cat is fine, ask us before you bring a dog", as_of: "2026-12-22" })) };
+const LOUD = "How loud is it at night in the Kreuzberg flat?";
+export const FLOWS = [
+  { id: "question", title: "One question about a flat, the first of a visit", turns: [LOUD], steps: [READ, { text: ANSWER }] },
+  { id: "fifth", title: "The fifth question in a row", turns: Array(5).fill(LOUD), steps: Array(5).fill([READ, { text: ANSWER }]).flat() },
+  {
+    id: "company", title: "A question to a company in words only the model understands, with the card and \"Send it\"",
+    turns: ["Could the company of the Kreuzberg flat tell me if a second cat would be fine?"],
+    steps: [READ, { tool: "website_ask_owner", arguments: { flat: "kreuzberg", fact: "pets" } }, { text: ANSWER }], ...COMPANY,
+  },
+];
+/** Questions the page's own code answers: no request at all. */
+export const BY_CODE = ["Ask its company whether my cat is allowed", "Which flat is first?", "Show the ranking", "Why is Kreuzberg first?", "A short commute does not matter to me", "Does the Karlshorst listing fit its house?"];
+
+/** Play one flow. Returns the requests of each turn: their parts in characters, and the neurons the relay reserves. */
+export async function play(flow) {
+  const kit = await loadKit();
+  const model = new kit.ScriptedModel(flow.steps);
+  const turns = flow.turns.map(() => []);
+  const llm = {
+    async chat(request) {
+      const [system, ...rest] = request.messages;
+      // The turns before this one, then the visitor's question and what its tools returned.
+      const at = rest.findLastIndex((m) => m.role === "user"), turn = rest.slice(0, at).filter((m) => m.role === "user").length;
+      // The page hands the kit only the last messages (assistant.js); the harness hands it all of them.
+      const earlier = recent(rest.slice(0, at));
+      const messages = [system, ...earlier, ...rest.slice(at)], { tools } = request;
+      turns[turn].push({
+        system: system.content.length, tools: chars(tools), history: earlier.length ? chars(earlier) : 0, turn: chars(rest.slice(at)), total: chars({ messages, tools }),
+        neurons: await reserved({ model: MODEL, messages, tools, stream: true, tool_choice: "auto" }),
+      });
+      return model.chat(request);
+    },
+  };
+  const run = await playCase({ id: flow.id, kind: "other", start: { samples: ["kreuzberg", "karlshorst", "marzahn"], pasted: [] }, confirm: "agree", checks: [], ...flow }, llm, { kit, maxMs: 20_000 });
+  if (run.status !== "done") throw new Error(`${flow.id}: ${run.error}`);
+  return turns;
+}
+
+export async function measure() {
+  const flows = [];
+  for (const flow of FLOWS) flows.push({ ...flow, played: await play(flow) });
+  const byCode = BY_CODE.map((line) => ({ line, route: routeOf(createState(), line) }));
+  return { flows, byCode };
+}
+
+// ---- the day ----
+const CALLS = Number(/^const PER_DAY = (\d+);/m.exec(readFileSync(new URL("../../relay/src/limits.js", import.meta.url), "utf8"))[1]); // not exported there
+export const LIMITS = { connection: { calls: CALLS, neurons: ADDRESS_NEURONS }, everybody: { calls: CALLS_A_DAY, neurons: DAY_NEURONS } };
+// The one real measurement: 18 calls, 837 neurons (REPORT.md, 24 December 2026), when a first request was 9,798 characters.
+const BILLED = 46, BILLED_AT = 9798;
+const VISITORS = 3, QUESTIONS = 25, CHECK = 1; // the official check makes one real model request
+
+/** The questions that fit into a limit. A call must fit with its whole reservation, and then counts with what it used. */
+export function questionsIn({ calls, neurons }, { perQuestion, used, reserve }) {
+  const fit = neurons < reserve ? 0 : Math.floor((neurons - reserve) / used) + 1;
+  return Math.floor(Math.min(calls, fit) / perQuestion);
+}
+
+/** What a number of visitors needs, each with the official check once and 25 questions. */
+export function needs(visitors, { perQuestion, used, reserve }) {
+  const calls = visitors * (QUESTIONS * perQuestion + CHECK);
+  return { calls, neurons: (calls - 1) * used + reserve };
+}
+
+// ---- the report ----
+/** The same flows at 9d9f5f7, before the page asked less: [characters, neurons reserved] of each request. */
+const BEFORE = { question: [[7478, 93], [10719, 123]], fifth: [[9914, 115], [13155, 145]], company: [[7510, 93], [10751, 123], [11647, 131]] };
+const n = (figure) => Math.round(figure).toLocaleString("en-US");
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+
+export function report({ flows, byCode }, { date, commit }) {
+  const last = Object.fromEntries(flows.map(({ id, played }) => [id, played.at(-1)]));
+  const perQuestion = last.fifth.length, reserve = Math.max(...last.fifth.map((r) => r.neurons));
+  const measured = { perQuestion, used: BILLED, reserve };
+  const scaled = { ...measured, used: Math.ceil((BILLED * last.question[0].total) / BILLED_AT) };
+  const { connection, everybody } = LIMITS;
+  const one = needs(1, measured), three = needs(VISITORS, measured), lean = needs(1, scaled);
+  const raised = Math.ceil(one.neurons / 500) * 500;
+  const day = (limit, call) => questionsIn(limit, call);
+  const rows = flows.flatMap(({ id, title }) => [
+    ...last[id].map((r, i) => `| ${i ? "" : title} | ${i + 1} of ${last[id].length} | ${n(r.system)} | ${n(r.tools)} | ${n(r.history)} | ${n(r.turn)} | **${n(r.total)}** | ${r.neurons} | ${n(BEFORE[id][i][0])} | ${BEFORE[id][i][1]} |`),
+    `| | together | | | | | **${n(sum(last[id].map((r) => r.total)))}** | **${sum(last[id].map((r) => r.neurons))}** | ${n(sum(BEFORE[id].map(([c]) => c)))} | ${sum(BEFORE[id].map(([, r]) => r))} |`,
+  ]);
+  const asked = byCode.filter(({ route }) => route === "page").map(({ line }) => `"${line}"`).join(", ");
+  return `# What a question costs the free model
+
+Measured on ${date} at commit ${commit} with \`node sites/flatwing/scripts/measure_calls.mjs --write\`, which writes this file.
+
+**These are reserved neurons, worked out from the size of each request.** The relay reserves the worst case of a call before it makes it, and afterwards counts what the call really used. No real model was asked for this table: the page's own code ran with a scripted model, the order of its calls is assumed, and so are answers of 500 characters. In the one real measurement, on 24 December 2026, the billed neurons were about ${BILLED} a call (18 calls, 837 neurons). A first request had ${n(BILLED_AT)} characters then and has ${n(last.question[0].total)} now, so a call should cost less today. That has not been measured.
+
+## Each flow
+
+| Flow | Request | Guide, characters | Tools | Earlier messages | Question and tool results | In all | Neurons reserved | In all, before | Reserved, before |
+|---|---|---|---|---|---|---|---|---|---|
+${rows.join("\n")}
+| A question to a company from its button, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | 0 | 0 |
+| A question the page's own code answers | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
+| One rent check with a missing year | not built yet | | | | | | | | |
+
+"Before" is commit 9d9f5f7. The page's own code answers, for example: ${asked}.
+
+## The target: three visitors a day, each with the official check once and 25 questions
+
+Every question is counted as ${perQuestion} calls, as in the table, and as one that needs the model. The official check makes one real model request, and tries up to twice more only when it gets no answer. A question that makes the assistant ask a company or check a listing takes 3 calls.
+
+| | Calls | Neurons at ${BILLED} a call | Today's limit | Fits |
+|---|---|---|---|---|
+| One visitor, one connection | ${one.calls} | ${n(one.neurons)} | ${connection.calls} calls, ${n(connection.neurons)} neurons | ${one.calls <= connection.calls && one.neurons <= connection.neurons ? "yes" : "**no**"} |
+| All three | ${three.calls} | ${n(three.neurons)} | ${everybody.calls} calls, ${n(everybody.neurons)} neurons | ${three.calls <= everybody.calls && three.neurons <= everybody.neurons ? "yes" : "**no**"} |
+
+**The free amount of the day is enough for the target, but the share of one connection is not.** At ${BILLED} neurons a call, one connection can ask ${day(connection, measured)} questions a day and all visitors together ${day(everybody, measured)}. Three visitors behind one connection, such as one home or one office, share its ${n(connection.neurons)} neurons.
+
+The neurons include the whole reservation of the last call (${reserve}), because a call is refused when its reservation does not fit. If each of the 25 questions took 3 calls, one visitor would need ${QUESTIONS * 3 + CHECK} calls, more than the ${connection.calls} a connection may make, and three visitors ${n(VISITORS * (QUESTIONS * 3 + CHECK) * BILLED)} neurons, more than the day has.
+
+## The options. The relay's limits are not changed: this is the builder's decision
+
+| Option | Questions for one connection a day | Three visitors with the check and 25 questions each | The price |
+|---|---|---|---|
+| A. Leave ${n(connection.neurons)} neurons for each connection | ${day(connection, measured)} | no | none: ten connections can use their whole share |
+| B. Raise it to ${n(raised)} | ${day({ ...connection, neurons: raised }, measured)} | yes, with 2 calls a question | ${Math.floor(everybody.neurons / raised)} connections can use their whole share, and one more a part. After that the free day is over for everybody |
+| C. Only what the page saves now, at ${n(connection.neurons)} | about ${day(connection, scaled)}, an estimate | no: one visitor needs about ${n(lean.neurons)} | none |
+
+Option C assumes that the billed neurons fall as the first request did, from ${BILLED} to about ${scaled.used} a call. One real question on the deployed page, read from the relay's count, would replace this estimate. Questions the page's own code answers come on top in every option: they cost nothing.
+
+## What is stored, and what is not
+
+- **Stored, public facts only:** the outlines and heights of the houses around a looked-up address, in the visitor's browser for 30 days (\`js/world/kept.js\`). "Start over" deletes them.
+- **Stored for the tab, one date:** the day on which the relay said that its free amount is used up, so that no more questions are sent to it that day.
+- **Kept while the page is open:** the city's figures and the answers of companies, with the flats they belong to. A reload forgets them.
+- **Not stored:** no answer of a model, and nothing the visitor typed. The same question asked twice is two questions.
+- **At the relay:** counts per day only, no text.
+`;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const measured = await measure();
+  for (const { title, played } of measured.flows) {
+    console.log(`\n${title}: ${played.at(-1).length} model requests`);
+    console.table(played.at(-1));
+  }
+  console.log("\nThe page's own code, 0 model requests:");
+  console.table(measured.byCode);
+  const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" }).trim();
+  const text = report(measured, { date: new Date().toISOString().slice(0, 10), commit });
+  console.log(`\n${text}`);
+  if (process.argv.includes("--write")) writeFileSync(new URL("../../../docs/agent/MODEL_BUDGET.md", import.meta.url), text);
+  process.exit(0); // the page's own timers may still run
+}

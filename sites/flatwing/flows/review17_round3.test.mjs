@@ -209,7 +209,7 @@ test("with only red and ruled-out flats left, no notice calls a red flat first",
 
 // ---- 6. the start for a returning visitor ----
 // BH-022
-test("the start's headline rests where it does on a first visit: Your flats and Start over take their room below", LIMIT, () => {
+test("the start's headline rests where it does on a first visit: Your flats and Start over take their room below (guards the rule text only)", LIMIT, () => {
   const added = addText(createState(), "Oranienstraße 25, 10999 Berlin");
   const back = startView({ ...added, at: null, waiting: null });
   const block = /<div class="yours">([\s\S]*?)<\/div><\/div>$/.exec(back);

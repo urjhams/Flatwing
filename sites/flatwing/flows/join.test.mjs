@@ -2,6 +2,7 @@
 // actions for agents. An added flat can have a flat number of its own. Only the three samples have a 3D house.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { bySide } from "../tests/noise_sun.mjs";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
 import { planView, sleepIn, takePlan, turnPlan, withPlan } from "../js/ui/plan.js";
@@ -15,7 +16,7 @@ import { readPlan } from "./plan_fixtures.mjs";
 const DAY = "2026-12-23";
 const ID = "added-1";
 const HOUSE = { id: "a1", label: "Turmstraße 21, 10559 Mitte", at: [389000, 5820000], lonLat: [13.34, 52.52], area: "011001" };
-const NOISE = { value: { quiet: 40, loud: 62 }, source: "Berlin noise map 2022, calculated for each wall", date: "2022" };
+const NOISE = { value: bySide(40, 62), source: "Berlin noise map 2022, calculated for each wall", date: "2022" };
 const OWNERS = [{ name: "Lindenhof Homes", domain: "lindenhof.example", agent: true }];
 const LISTING = "Schöne Wohnung\nAnbieter: Lindenhof Homes, Wohnung WS-107\nTurmstraße 21\n10559 Berlin\nKaltmiete: 800 €\nZimmer: 2";
 const flatOf = (state, id = ID) => state.flats.find((f) => f.id === id);

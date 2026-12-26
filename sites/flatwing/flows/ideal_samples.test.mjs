@@ -62,9 +62,10 @@ test("an agent reads the samples in this state within its size limits, with no i
   const out = await read(state);
   assert.equal(out.ranking[0].figures.night_noise, "37 to 58 dB, bedroom 37 dB");
   assert.doesNotMatch(JSON.stringify(out), /genuine|night_db/i);
-  assert.ok(JSON.stringify(out).length <= 2200);
+  // changed by the plan of 2026-12-25, parts N and S (D-020): the answer says what the night figure is and gives an estimate for each known bedroom. It was 2200 and 3200.
+  assert.ok(JSON.stringify(out).length <= 2700);
   const wants = Object.fromEntries(["quiet", "sun", "commute", "cost", "late", "breakins", "bike", "child", "groceries"].map((k) => [k, 1]));
-  assert.ok(JSON.stringify(await read({ ...state, wants })).length <= 3200);
+  assert.ok(JSON.stringify(await read({ ...state, wants })).length <= 3700);
 });
 
 // BH-006

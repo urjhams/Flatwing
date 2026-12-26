@@ -62,7 +62,8 @@ test("an added address flies to its own house as soon as the register has given 
   await page.go((s) => told(s));
   const [[flat], ...more] = page.of("flyTo");
   assert.equal(more.length, 0);
-  assert.deepEqual([flat.id, flat.name, flat.house.id, flat.house.top, flat.house.street], ["added-1", "Turmstraße 21", "added-1", 12, [0, -1]]);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  assert.deepEqual([flat.id, flat.name, flat.house.id, flat.house.top, flat.house.street], ["added-1", "Turmstraße 21", "added-1", 14.4, [0, -1]]);
   assert.equal(flat.house.around.length + flat.house.rest.length, 1, "with its neighbour");
   assert.deepEqual([page.canvas.hidden, page.why()], [false, null]);
   await page.go((s) => ({ ...s }));
@@ -134,11 +135,12 @@ test("the flat glows on the floor of the listing, and moves when the visitor cor
   const page = await setUp();
   await page.go((s) => told(placed(added(s, LISTING))));
   const house = () => page.of("flyTo").at(-1)[0].house;
-  assert.deepEqual([house().z, house().any], [6, undefined]);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  assert.deepEqual([house().z, house().any], [5.6, undefined]);
   await page.go(openFit);
   await page.go((s) => correct(s, "added-1", "floor", "1"));
   assert.equal(page.of("flyTo").length, 2);
-  assert.equal(house().z, 3);
+  assert.equal(house().z, 2.8);
   await page.go((s) => correct(s, "added-1", "rent", "800"));
   assert.equal(page.of("flyTo").length, 2, "another field moves nothing");
 });
@@ -170,7 +172,8 @@ test("the panel says in one plain sentence why there is no 3D, and else where it
   }
   assert.equal(new Set(Object.values(NO_3D)).size, 8, "each reason has its own words");
   for (const why of ["soon", "address"]) assert.ok(!note(why).includes(NO_3D[why]), "the tiles say that the page is looking");
-  assert.match(note(null), /The houses in the 3D: Berlin city register of buildings \(ALKIS\), read 24 Dec 2026\. Each floor is drawn 3 m high\./);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is as high as 3.2 m plus 2.8 m for each floor
+  assert.match(note(null), /The houses in the 3D: Berlin city register of buildings \(ALKIS\), read 24 Dec 2026\. A house is drawn 3\.2 m high plus 2\.8 m a floor\./);
   assert.doesNotMatch(note(null, open(createState(), "kreuzberg")), /The houses in the 3D/, "a sample has another source");
 });
 
@@ -230,7 +233,8 @@ test("in the running page a typed address has House and City, its name in the pi
   await page.add();
   assert.deepEqual(page.asked.map((url) => url.match(/%2C(\d+)%2Cmeters/)[1]), ["150", "300"], "the floors and the neighbours come with one answer, the houses further out with a second");
   const [[flat]] = page.of("flyTo");
-  assert.deepEqual([flat.name, flat.house.top, flat.house.rest.length], ["Oranienstraße 25", 15, 385]);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  assert.deepEqual([flat.name, flat.house.top, flat.house.rest.length], ["Oranienstraße 25", 17.2, 385]);
   assert.equal(page.get("c").hidden, false);
   assert.match(page.shown(), /The houses in the 3D: Berlin city register of buildings \(ALKIS\), read \d{1,2} \w+ 20\d\d\./);
   assert.match(page.shown(), /Add plan see it in 3D/, "a plan read here is stood up in 3D");

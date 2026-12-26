@@ -1,6 +1,7 @@
 // What the city knows about one Berlin address. It needs no page and reads no visitor data, so the page
 // (site-actions.js) and other sites (bridge/bridge-actions.js) share it. BH-020.
 import * as berlin from "../js/berlin.js";
+import { nightOf } from "../js/walls.js";
 
 const ALEXANDERPLATZ = "900100003";
 const get = async (url) => {
@@ -35,6 +36,31 @@ function short({ value, ...figure }) {
 }
 // Where things stand is for the page's own picture. What other sites get is the figure (docs/agent/CONTRACTS.md).
 const bare = ({ places, ...figure }) => figure;
+
+/** What the night figure is (D-020). */
+export const OUTSIDE = "outside the wall, traffic only, the average from 22:00 to 6:00";
+/** The street in front has a figure that may count (D-018). */
+export const isCalculated = (noise) => nightOf(noise, "street") !== null;
+/** Why the night figure of an address does not count, in plain words. */
+export const notCalculated = (noise) => (noise.street?.calculated === false ? "street side not calculated by the city: the figure is only traffic from further away"
+  : noise.street === null ? "the city has no point on the street side: the figure is of another wall and may be only traffic from further away"
+  : "it could not be checked whether the city calculated the street side: the figure may be only traffic from further away");
+/** The back of such a house can have a calculated road of its own: its figure is no traffic from further away. */
+export const calculatedBack = ({ yard }) => (yard?.calculated === true ? `; yard side ${yard.db} dB (${yard.faces}), its road is calculated` : "");
+/** What to do then. */
+export const NEXT_STEP = "ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00";
+
+/**
+ * The night noise for other sites, with what it means. Where the city did not calculate the street, or that is not known, no
+ * figure is called quiet (D-018). There is no estimate for the room: other sites get only the outside figure (D-020).
+ */
+function noiseOf(noise) {
+  const { value, ...figure } = bare(noise);
+  if (!value) return { value, ...figure };
+  if (isCalculated(value)) return { value, means: OUTSIDE, ...figure };
+  const { quiet, ...rest } = value;
+  return { value: rest, means: `${notCalculated(value)}${calculatedBack(value)}. It is ${OUTSIDE}.`, next_step: NEXT_STEP, ...figure };
+}
 const COUNTED = "Cases per 100,000 residents in the police area. Areas with many visitors look worse, because the count is per resident.";
 
 async function addressFacts({ address } = {}) {
@@ -55,7 +81,7 @@ async function addressFacts({ address } = {}) {
     berlin.minutesTo(a.lonLat, ALEXANDERPLATZ, tuesday(), get), berlin.crime(a.area, get),
   ]);
   return {
-    ok: true, address: a.label, noise: bare(noise), kitas: bare(kitas), school: bare(school), transport: { to: "Alexanderplatz, the city centre", ...bare(transport) },
+    ok: true, address: a.label, noise: noiseOf(noise), kitas: bare(kitas), school: bare(school), transport: { to: "Alexanderplatz, the city centre", ...bare(transport) },
     safety: { counted: COUNTED, area: short(safety.area), berlin: short(safety.berlin) },
   };
 }

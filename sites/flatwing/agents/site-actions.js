@@ -5,17 +5,19 @@ import { askAll } from "../js/ask_all.js";
 import { DEMANDS, utility } from "../js/decide.js";
 import { PLAIN } from "../js/fit_words.js";
 import { climb } from "../js/ladder.js";
-import { write_message } from "../js/message.js";
+import { refusalOf, write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { SOURCES } from "../js/flats.js";
 import { sunOf } from "../js/sun.js";
-import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
-import { ADDRESS_FACTS } from "./address_facts.js";
+import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
+import { addressOnly, addText, checkFlat, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, replied, setWeight } from "../js/ui/store.js";
+import { ADDRESS_FACTS, calculatedBack, isCalculated, NEXT_STEP, notCalculated, OUTSIDE } from "./address_facts.js";
 import { page, takeApproval } from "./page_link.js";
 
 // An agent's name for a property, and the page's name for its tile.
 const PANELS = { night: "night", sun: "sun", rooms: "rooms", trip: "work", groceries: "food", kitas: "kids", safety: "safety", parks: "green", cost: "money" };
 const FACTS = ["genuine", "side", "pets", "heating", "floor", "viewings"];
+const WRITTEN = [...FACTS, "night"]; // the fixed questions of js/message.js: the night noise can only be written, no answer settles a fact
 
 const no = (reason, more) => ({ ok: false, reason, ...more });
 const NO_FLAT = "There is no such flat on the page. Read the flats with get_comparison.";
@@ -27,7 +29,7 @@ const flatOf = (id) => {
   const flat = page.get().flats.find((f) => f.id === id);
   return flat?.aside ? { ...flat, ref: flat.aside.ref } : flat;
 };
-const messageFor = (flat, question) => write_message({ ref: messageNumber(flat) }, question);
+const messageFor = (flat, question, meaning) => write_message({ ref: messageNumber(flat) }, question, meaning);
 
 // The version changes whenever the page's state does.
 let seen = null, version = 0;
@@ -40,18 +42,44 @@ const CITY = [
 ];
 const dated = ({ source, date }) => `${source}, ${date ?? "date not known"}`;
 
+/** An added flat whose night figure is only traffic from further away, or may be: it is never praised for quiet nights (D-018). */
+const unknownNight = ({ info, city }) => Boolean(!info?.night && city?.noise?.value && !isCalculated(city.noise.value));
+
+const ESTIMATE = { ...WINDOW_SOURCE, source: `An estimate, old windows let in more: ${WINDOW_SOURCE.source}` };
+const roomOf = (name, db) => { const { closed, tilted, open: wide } = inRoom(db); return `${name} ${closed} window closed, ${tilted} tilted, ${wide} open`; };
+/** The night noise as agents get it: outside, by side where the city's points have one, and an estimate for the room (D-020). */
+function nightTo(flat, noise, add) {
+  const { quiet, loud, next, street, yard } = noise.value; // next: these are the walls of a house this many metres away
+  const door = next ? `, from the house next door, ${next} m from the address` : "";
+  if (unknownNight(flat)) {
+    const back = calculatedBack(noise.value); // then the range would give the back's own figure as traffic from further away
+    const far = !back ? ` (${quiet} to ${loud} dB outside)` : street ? ` (${street.db} dB outside)` : "";
+    return add("night_noise", `${notCalculated(noise.value)}${far}${back}${door}`, noise);
+  }
+  const bedroom = flat.facts.night_db?.value, walls = [["street side", street], ["yard side", yard]].filter(([, wall]) => wall);
+  const said = walls.length ? walls.map(([name, wall]) => `${wall.db} dB ${name} (${wall.faces})`).join(", ") : `${quiet} to ${loud} dB`;
+  add("night_noise", `${said}${bedroom != null ? `, bedroom ${bedroom} dB` : ""}${door}`, noise);
+  const rooms = bedroom != null ? [["bedroom", { db: bedroom }]] : walls; // a sample without a known bedroom has no room to estimate
+  if (rooms.length) add("room_estimate", rooms.map(([name, wall]) => roomOf(name, wall.db)).join("; "), ESTIMATE);
+}
+
+/** The sun of an added flat on 21 March, which the ranking uses: for its floor, or the range over all floors with the reason (D-021). */
+function sunTo(flat, { floor, dates: { march } }) {
+  const hours = ({ low, high }) => (low === high ? `${low} h` : `${low} to ${high} h`);
+  const sides = [["street side", march.street], ["yard side", march.yard]].filter(([, range]) => range).map(([name, range]) => `${name} ${hours(range)}`);
+  if (!sides.length) return "";
+  const asked = floorOf(flat), all = "from the lowest to the highest floor: ";
+  return `${sides.join(", ")} on 21 March, ${floor === 0 ? "ground floor" : floor !== null ? `floor ${floor}` : asked === null ? `${all}the floor is not known` : `${all}the register counts no floor ${asked}`}`;
+}
+
 /** Night noise, sun and what else the visitor weighs. A sample keeps its two walls in flats.js, an added flat in city. */
 function figuresOf(flat, needed, add) {
   const { info, city, facts } = flat;
   const noise = info?.night ? { value: { quiet: info.night[0], loud: info.night[1] }, ...SOURCES.night } : city?.noise;
-  if (noise?.value) {
-    const bedroom = facts.night_db ? `, bedroom ${facts.night_db.value} dB` : "";
-    const { quiet, loud, next } = noise.value; // next: these are the walls of a house this many metres away
-    add("night_noise", `${quiet} to ${loud} dB${bedroom}${next ? `, from the house next door, ${next} m from the address` : ""}`, noise);
-  }
-  const sun = info?.sun ? { value: { yard: info.sun[0], street: info.sun[1] }, ...SOURCES.sun } : sunOf(flat);
-  const hours = [sun?.value?.yard, sun?.value?.street].filter((h) => h != null); // a side without a free wall has none
-  if (hours.length && needed.has("sun_h")) add("sun", `${hours.join(" to ")} h`, sun);
+  if (noise?.value) nightTo(flat, noise, add);
+  const sun = info?.sun ? { value: { yard: info.sun[0], street: info.sun[1] }, ...SOURCES.sun } : sunOf(flat, floorOf(flat));
+  const hours = !sun?.value ? "" : info?.sun ? `${info.sun.join(" to ")} h` : sunTo(flat, sun.value); // a side without a free wall has none
+  if (hours && needed.has("sun_h")) add("sun", hours, sun);
   for (const [name, fact, unit] of CITY) if (needed.has(fact) && facts[fact]) add(name, `${facts[fact].value}${unit}`, facts[fact]);
 }
 
@@ -108,6 +136,7 @@ const said = ({ id, check, from, ...rest }) => ({ check: plain(check), ...(from 
 function placeOf(flat, wants) {
   const meets = [], fails = [];
   for (const [key, { label, parts }] of Object.entries(DEMANDS)) {
+    if (key === "quiet" && unknownNight(flat)) continue;
     const scores = wants[key] ? parts.filter((p) => flat.facts[p.fact]).map((p) => utility(p, flat.facts[p.fact].value)) : [];
     const score = scores.reduce((a, b) => a + b, 0) / scores.length; // NaN without a figure: neither list
     if (score >= 2 / 3) meets.push(label);
@@ -136,12 +165,13 @@ async function comparison() {
     if (month?.source) sources["monthly cost"] ??= dated(month);
     const warning = hardSign(flat) ? checkFlat(flat).headline : undefined;
     const company = await companyOf(flat, list);
-    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), "monthly cost": month?.value ?? null, ...placeOf(flat, state.wants), figures };
+    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), "monthly cost": month?.value ?? null, ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
   }));
   return {
     ok: true,
     demands: Object.keys(DEMANDS).filter((key) => state.wants[key]).map((key) => DEMANDS[key].label), // those that matter
     order: "Best first by demand, then flats with a warning, ruled out, and last not known to their company. Open counts in the middle.",
+    night_noise: OUTSIDE,
     ranking: rows,
     questions: openQuestions(state).map(openQuestion),
     sources: once(sources),
@@ -245,12 +275,26 @@ function checkListingOf({ flat }) {
   return { ok: true, flat, ...result, signs, ask: result.ask.map(said), floor };
 }
 
-function writeMessage({ flat, question }) {
+// The letters and figures of a text: two that differ only in spaces, case or marks are the same text.
+const bareText = (text) => String(text ?? "").normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+
+function writeMessage({ flat, question, meaning }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (typeof question !== "string" || !question.trim()) return no("Say what to ask.");
-  const message = messageFor(flatOf(flat), question);
+  const own = !WRITTEN.includes(question), target = flatOf(flat);
+  // The fixed questions have checked meanings: the page offers them beside the assistant's own words, or in their place.
+  const fixed = () => Object.fromEntries(WRITTEN.map((fact) => [fact, messageFor(target, fact)]));
+  // After one refusal no other words are tried in the same answer (Answers.begin sets page.refused anew).
+  const why = own && (refusalOf(question, meaning) ?? (page.refused?.has(flat) ? "one was refused already in this answer." : null));
+  if (why) {
+    page.refused?.add(flat);
+    if (!addressOnly(target)) page.wrote?.([{ flat, name: target.name, refused: why, fixed: fixed() }]);
+    return no(`This question was not written: ${why} Do not try again with other words. Offer the visitor the fixed questions instead.`, { fixed_questions: WRITTEN });
+  }
+  if (own && (!bareText(meaning) || bareText(meaning) === bareText(question))) return no("An own question needs two things: the question in German, and its English meaning in meaning. The two must differ.");
+  const message = messageFor(target, question, own ? meaning : undefined);
   // D-015: no message to copy without a listing. `written`: not one of the fixed questions, so the panel says whose words.
-  if (!addressOnly(flatOf(flat))) page.wrote?.([{ flat, name: flatOf(flat).name, ...message, written: !FACTS.includes(question) }]);
+  if (!addressOnly(target)) page.wrote?.([{ flat, name: target.name, ...message, written: own, ...(own && { fixed: fixed() }) }]);
   return { ok: true, ...message };
 }
 
@@ -274,28 +318,28 @@ async function noteReply({ flat, fact, reply }) {
 }
 
 const text = (description) => ({ type: "string", description });
-const FLAT = text("From get_comparison.");
+const FLAT = { type: "string" }; // its id is in get_comparison, which says so
 const FACT = { type: "string", enum: FACTS };
 const input = (properties = {}) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 
 const ACTIONS = [
-  ["get_comparison", "read", "Read the demands, the ranking with why each flat stands there, the open questions and the sources. Changes nothing.", input(), comparison],
-  ["show_on_map", "read", "Show one property of one flat on the page.",
+  ["get_comparison", "read", "Read the ranking: each flat's id, reasons, open questions, sources.", input(), comparison],
+  ["show_on_map", "read", "Show one property of a flat.",
     input({ flat: FLAT, property: { type: "string", enum: Object.keys(PANELS) } }), showOnMap],
-  ["add_listing", "write", "Add a flat from a Berlin address or a pasted listing. Opens no listing site.",
-    input({ text: text("The address or the whole listing.") }), addListing],
-  ["set_demand", "write", "Set a demand: it matters (1) or not (0). Returns the new ranking.",
+  ["add_listing", "write", "Add a flat from a Berlin address or a pasted listing.",
+    input({ text: { type: "string" } }), addListing],
+  ["set_demand", "write", "Set a demand: it matters (1) or not (0).",
     input({ demand: { type: "string", enum: Object.keys(DEMANDS) }, weight: { type: "integer", minimum: 0, maximum: 1 } }), setDemand],
-  ["ask_owner", "irreversible", "Ask about one fact of one flat. Returns what is known, or a German message to send. A company is asked only after the visitor agrees.",
+  ["ask_owner", "irreversible", "Ask one fact of one flat. Returns what is known, or a German message.",
     input({ flat: FLAT, fact: FACT }), askOwner],
-  ["check_listing", "read", "Check a flat's listing against house and city: warning signs, what was compared, sources.",
+  ["check_listing", "read", "Check a flat's listing against house and city: signs, sources.",
     input({ flat: FLAT }), checkListingOf],
-  ["write_message", "read", "German message to a flat's owner, with its English meaning. Sends nothing.",
-    input({ flat: FLAT, question: text(`${FACTS.join(", ")}, or own words in German.`) }), writeMessage],
+  ["write_message", "read", "German message to a flat's owner. Sends nothing.",
+    { ...input({ flat: FLAT, question: text(`${WRITTEN.join(", ")}, or own words in German.`), meaning: text("Own words: in English.") }), required: ["flat", "question"] }, writeMessage],
   ["ask_all", "irreversible", "Like ask_owner, for all flats.",
     input({ fact: FACT }), askEvery],
-  ["note_reply", "irreversible", "Take in an owner's reply. The visitor confirms it first. Only a clear answer changes the ranking.",
-    input({ flat: FLAT, fact: text(`What was asked: ${FACTS.join(", ")}.`), reply: text("The reply, word for word.") }), noteReply],
+  ["note_reply", "irreversible", "Take in an owner's reply. Only a clear answer changes the ranking.",
+    input({ flat: FLAT, fact: text("As in ask_owner."), reply: text("Word for word.") }), noteReply],
 ];
 
 export function registerActions(actions) {

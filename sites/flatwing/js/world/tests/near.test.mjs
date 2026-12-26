@@ -154,9 +154,10 @@ test("the boxes of the neighbours can wait for the steps that build the city, an
 
 test("another floor for the same house: the storey moves, and an impossible one lets the whole house glow", () => {
   const house = houseFrom({ id: "x", centre: AT, outline: box(0, 0, 20, 12), floors: 4, floor: 2 });
-  assert.deepEqual([house.z, house.any], [6, undefined]);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  assert.deepEqual([house.z, house.any], [5.6, undefined]);
   assert.deepEqual([onFloor(house, 0).z, onFloor(house, 0).any], [0, undefined]);
-  for (const floor of [4, null]) assert.deepEqual([onFloor(house, floor).z, onFloor(house, floor).any], [6, 12]);
+  for (const floor of [4, null]) assert.deepEqual([onFloor(house, floor).z, onFloor(house, floor).any], [7.2, 14.4]);
   assert.equal("any" in onFloor(onFloor(house, 9), 1), false);
   assert.equal(onFloor(house, 1).around, house.around, "it is the same neighbourhood");
 });

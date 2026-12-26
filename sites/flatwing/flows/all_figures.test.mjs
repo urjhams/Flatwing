@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import * as berlin from "../js/berlin.js";
+import { cityOf, readCase } from "../tests/noise_sun.mjs";
 import { addText, createState, found, learned, openPanel } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { connect, page } from "../agents/page_link.js";
@@ -28,14 +29,18 @@ const HOUSE = { value: { floors: 5, outline: [RING], around: [], ground: { centr
 
 test("a house with no noise figure of its own gets the figures of the house next door, and says so", async () => {
   const noise = await berlin.nightNoise(MATCH.at, stand(read("noise_oranienstrasse_25")));
-  assert.deepEqual(noise.value, { quiet: 39, loud: 60, points: 10, next: 9 });
-  const state = flatWith({ noise });
-  assert.equal(tile(state, "night"), "39 or 60 dB next door");
+  // changed by the plan of 2026-12-25, parts N and S (D-019): the figure also has its two sides, held in plan_ns_engine.test.mjs
+  const { street, yard, ...house } = noise.value;
+  assert.deepEqual(house, { quiet: 39, loud: 60, points: 10, next: 9 });
+  // changed by the plan of 2026-12-25, parts N and S (D-018, D-019): the tile gives the middle of each side, and only with the road data
+  const state = flatWith({ noise: await berlin.nightNoise(MATCH.at, cityOf(readCase("no_points_next_door"))) });
+  assert.equal(tile(state, "night"), "39 or 59 dB next door");
   assert.match(panel(state, "night"), /no night noise for the walls of the house at this address.*house next door, 9 m from the address/);
 });
 
 test("a house with its own figures is read as before", async () => {
-  const { value } = await berlin.nightNoise([391255.121, 5818992.894], stand(read("noise_leipziger_47")));
+  // changed by the plan of 2026-12-25, parts N and S (D-019): the figure also has its two sides, held in plan_ns_engine.test.mjs
+  const { street, yard, ...value } = (await berlin.nightNoise([391255.121, 5818992.894], stand(read("noise_leipziger_47")))).value;
   assert.deepEqual(value, { quiet: 40, loud: 55, points: 22 });
 });
 
@@ -51,10 +56,12 @@ test("without a figure near the house the panel says why, and the headline does 
 
 test("the sun of an added address is worked out from the register's house, and waits for it", () => {
   const state = flatWith({ house: HOUSE });
-  assert.match(tile(state, "sun"), /^1[12](\.\d)? h street side$/);
+  // changed by the check of 2026-12-25 (D-021): a single figure while the floor is not known says that it is the same on every floor
+  assert.match(tile(state, "sun"), /^1[12](\.\d)? h on every floor street side$/);
   const text = panel(state, "sun");
-  assert.match(text, /Street side: 1[12](\.\d)? h Yard side: 0(\.\d)? h/);
-  assert.match(text, /Our own calculation from the register's outlines and floors, 21 March, clear sky, 2026-12-24/);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): three dates, and the walls in two columns
+  assert.match(text, /Street wall Yard wall 21 March 1[12](\.\d)? h on every floor 0(\.\d)? h on every floor/);
+  assert.match(text, /Our own calculation from the register's outlines and floors, clear sky, 21 March, 21 June and 21 December, 2026-12-24/);
   assert.equal(tile(flatWith({}, true), "sun"), "looking it up street side");
 });
 

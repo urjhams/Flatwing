@@ -43,8 +43,8 @@ const network = () => json("flatwing.network.json");
 const resolved = (text) => text.replace(/\{(\w+)\}/g, (all, key) => network().commondefs.replacement_strings[key] ?? all);
 const guide = () => resolved(network().tools.find((a) => a.name === "flatwing_guide").instructions);
 
-/** The first call was 9,798 characters with the kit's forms and is 7,227 without them (2026-12-25), plus 300. */
-const FIRST_CALL = 7527;
+/** The first call was 7,478 characters and is 6,483 since the rules said twice went (2026-12-25, free model budget), plus 300. */
+const FIRST_CALL = 6783;
 
 test("the guide's instructions stay under 5,000 characters", () => {
   assert.ok(guide().length < 5000, `${guide().length} characters`);
@@ -66,6 +66,8 @@ const RULES = [
   ["figures with source and date as the tool returned them", /source and date exactly as the tool returned them/, /never from memory/],
   // fits-the-house
   ["a sign is repeated with its source and date", /Repeat a sign with its source and date as the tool gave them, like "[^"\n]*<source>, <date>[^"\n]*"/],
+  // figure-with-source, D-018
+  ["a street that is not calculated is said and never called quiet", /If a street is not calculated, say so and offer the next step; never call it quiet\./],
   // ask-all; changed by the plan of 2026-12-25, part A: the company is asked after the visitor agrees
   ["a question to owners goes out only after the visitor agrees", /website_ask_owner and website_ask_all ask the company after the visitor agrees\./, /If nothing was sent, say so\./],
   // why-first
@@ -160,12 +162,13 @@ test("a flat that a gate rules out says which, and a bedroom that is known has i
 });
 
 test("an added flat shows the city's own source, and one without figures shows none", async () => {
-  const noise = { value: { quiet: 41, loud: 63 }, source: "City of Berlin, noise layer", date: "2022" };
+  // changed by the plan of 2026-12-25, parts N and S (D-018, D-019): a figure by side, from a street that is calculated
+  const noise = { value: { quiet: 41, loud: 63, street: { db: 62, calculated: true, faces: "N" }, yard: { db: 42, calculated: false, faces: "S" } }, source: "City of Berlin, noise layer", date: "2022" };
   const bare = { id: "added-2", name: "Nowhere", facts: {}, open: [] };
   const added = { id: "added-1", name: "Turmstraße 21", city: { noise }, facts: {}, open: [] };
   const state = createState();
   const out = await comparison({ ...state, flats: [...state.flats, added, bare] });
-  assert.equal(row(out, "added-1").figures.night_noise, "41 to 63 dB (City of Berlin, noise layer, 2022)");
+  assert.equal(row(out, "added-1").figures.night_noise, "62 dB street side (N), 42 dB yard side (S) (City of Berlin, noise layer, 2022)");
   assert.deepEqual(row(out, "added-2").figures, {});
   assert.equal(row(out, "added-2").signs, undefined, "no listing, so nothing was checked");
 });
@@ -190,7 +193,8 @@ test("get_comparison of the three samples gives no internal fact name, only the 
 });
 
 /** Limits for the three sample flats. A run holds this result up to three times within 16,000 characters. */
-const SIZE = 2200, SIZE_ALL = 3200;
+// changed by the plan of 2026-12-25, parts N and S (D-020): 3200 before; the answer now says that the night figure is outside the wall.
+const SIZE = 2200, SIZE_ALL = 3250;
 test(`get_comparison of the three samples is at most ${SIZE} characters, ${SIZE_ALL} with every demand on`, async () => {
   const plain = JSON.stringify(await comparison()).length;
   assert.ok(plain <= SIZE, `${plain} characters`);

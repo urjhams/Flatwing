@@ -13,6 +13,10 @@ const TWIN = { ...HOUSE, properties: { ...HOUSE.properties, adressid: "a2", plz:
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 const soon = () => new Promise((done) => setImmediate(done));
+/** The page loads the code that reads the houses with the first address, so the last figure can come a little later than the answer. 5 s at most. */
+async function allIn(page) {
+  for (const end = Date.now() + 5000; /looking it up/.test(page.shown()) && Date.now() < end; ) await soon();
+}
 
 const element = () => {
   const on = new Set();
@@ -135,6 +139,7 @@ test("an added address waits on the start screen until the register answers, and
 
   await page.release();
   assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Turmstr\. 21<\/span><\/button>/);
+  await allIn(page);
   assert.doesNotMatch(page.shown(), /looking it up/);
 });
 
@@ -167,6 +172,7 @@ test("an address that exists twice is asked about, and one press settles it", as
   await page.add("Turmstr. 21");
   assert.match(page.shown(), /Which one do you mean\?/);
   await page.press(/Mahlsdorf/);
+  await allIn(page);
   assert.doesNotMatch(page.shown(), /Which one do you mean\?|looking it up/);
 });
 
@@ -185,6 +191,7 @@ test("a pin in a map link is looked up too", async (t) => {
   assert.match(page.shown(), /Looking it up/);
   assert.ok(page.asked.length >= 1);
   await page.release();
+  await allIn(page);
   assert.doesNotMatch(page.pages.innerHTML, /looking it up/);
   assert.match(page.pages.innerHTML, /Turmstraße 21/, "the flat opens once the register has answered");
 });

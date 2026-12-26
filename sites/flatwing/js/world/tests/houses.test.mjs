@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FLOOR_M, HOMES, boxOf, flatTurn, houseFrom, neighbours, sampleBoxes, sampleNoise, sampleRoofs, streetSide } from "../houses.js";
+import { heights } from "../../walls.js";
+import { HOMES, boxOf, flatTurn, houseFrom, neighbours, sampleBoxes, sampleNoise, sampleRoofs, streetSide } from "../houses.js";
 import { KREUZBERG_FLAT } from "../sample_flat.js";
 import plans from "../../../../../prototype/plans.json" with { type: "json" };
 import { shot } from "../camera.js";
@@ -42,10 +43,11 @@ const turn = (points, a, [e, n]) => points.map(([x, y]) => [e + x * Math.cos(a) 
 const block = (w, d) => [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [-w / 2, -d / 2]];
 const centre = [392000, 5820000], given = { id: "any", centre, outline: turn(block(20, 12), Math.PI / 6, centre), floors: 5, floor: 2, street: [0, -3] };
 
-test("a footprint becomes a box along its walls, floors times 3 m high", () => {
+// changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+test("a footprint becomes a box along its walls, as high as its floors say", () => {
   const box = boxOf(turn(block(20, 12), Math.PI / 6, [40, -7]), 5);
-  sameNumbers(box, { x: 40, y: -7, w: 20, d: 12, a: Math.PI / 6, h: 15 }, "box");
-  assert.equal(FLOOR_M, 3);
+  sameNumbers(box, { x: 40, y: -7, w: 20, d: 12, a: Math.PI / 6, h: 17.2 }, "box");
+  assert.deepEqual(heights(5), { floor: 14, roof: 17.2 });
   const corner = boxOf([[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]], 1);
   sameNumbers(corner, { x: 5, y: 5, w: 10, d: 10 }, "an L gets the box around it");
 });
@@ -57,16 +59,17 @@ test("any other address has the same shape as a sample, in metres around itself"
     { outline: turn(block(3, 3), 0, [centre[0] + 60, centre[1]]), floors: null },
   ] });
   near(house.at[0], 0, "east"); near(house.at[1], 0, "north");
-  assert.deepEqual([house.z, house.top, house.n, house.hm, house.any, house.street, house.km], [6, 15, 5, null, undefined, [0, -1], [392, 5820]]);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  assert.deepEqual([house.z, house.top, house.n, house.hm, house.any, house.street, house.km], [5.6, 17.2, 5, null, undefined, [0, -1], [392, 5820]]);
   assert.equal(house.around.length, 1, "a building without a number of floors is left out, not guessed");
   const [box] = neighbours(house);
-  sameNumbers(box, { x: 50, y: -20, w: 10, d: 10, h: 12, dist: Math.hypot(50, 20) }, "neighbour");
+  sameNumbers(box, { x: 50, y: -20, w: 10, d: 10, h: 14.4, dist: Math.hypot(50, 20) }, "neighbour");
   near(flatTurn(house, "bottom"), 0, "seen from its street");
   assert.ok(Object.values(shot("house", house, SCREEN.phone)).every(Number.isFinite));
 });
 
 test("a flat whose floor is unknown, or higher than the house, is not put on a floor: the whole house glows", () => {
-  for (const floor of [undefined, null, 5, 9]) { const h = houseFrom({ ...given, floor }); assert.deepEqual([h.any, h.z], [15, 7.5], String(floor)); }
+  for (const floor of [undefined, null, 5, 9]) { const h = houseFrom({ ...given, floor }); assert.deepEqual([h.any, h.z], [17.2, 8.6], String(floor)); }
   assert.equal(houseFrom({ ...given, floor: 0 }).z, 0);
   assert.equal(houseFrom({ ...given, floor: 4 }).any, undefined);
 });

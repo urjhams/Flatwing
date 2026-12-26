@@ -147,7 +147,8 @@ test("the flat's own house stands on its real outline: an L keeps the flat insid
   const l = houseFrom({ id: "l", centre: [390000, 5820000], outline: corner, floors: 5 });
   assert.ok(covers(l, ...l.at), `the flat is in the house: ${l.at}`);
   const ring = houseFrom({ id: "o", centre: [0, 0], outline: block(0, 0, 40, 40), holes: [block(0, 0, 24, 24)], floors: 5 });
-  assert.ok(covers(ring, ...ring.at)); assert.equal(yardsOf(ring).length, 1); assert.deepEqual(yardsOf(ring)[0][0].at(-1), 15);
+  // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
+  assert.ok(covers(ring, ...ring.at)); assert.equal(yardsOf(ring).length, 1); assert.deepEqual(yardsOf(ring)[0][0].at(-1), 17.2);
   assert.deepEqual(yardsOf(houseFrom({ id: "p", centre: [0, 0], outline: block(0, 0, 9, 9), floors: 1 })), []);
 });
 

@@ -61,8 +61,12 @@ const line = (tag, className, text) => Object.assign(document.createElement(tag)
  *
  * :param quoted: The answer above holds the German text already, so it is not written a second time.
  */
-function messageBlock({ name, german, meaning, written }, quoted) {
+function messageBlock({ name, german, meaning, written, refused, fixed }, quoted) {
   const block = line("div", "ai-message", ""), done = line("p", "src", "");
+  if (refused) {
+    block.append(line("span", "lab", `Message for ${name}`), line("p", "", `The assistant wanted to ask something in its own words. This page did not write it: ${refused}`), line("p", "src", "Use one of the fixed questions instead."), fixedButtons(block, name, fixed));
+    return block;
+  }
   const copy = line("button", "big q", "Copy the message");
   copy.type = "button";
   copy.addEventListener("click", async () => {
@@ -76,9 +80,27 @@ function messageBlock({ name, german, meaning, written }, quoted) {
   // Words the assistant wrote can be steered by what it read: they are always shown, under a label that says whose they are.
   const text = quoted && !written ? [] : [Object.assign(line("p", "sent out", german), { lang: "de" })];
   if (written) text.unshift(line("p", "src", "Written by the assistant. Read it before you send it."));
-  const means = written ? meaning.replace("Your own question:", "(not translated)") : meaning;
-  block.append(line("span", "lab", `Message for ${name}`), ...text, line("p", "src", means), copy, done);
+  const means = written ? [line("p", "src means", "What the assistant says this means. Not a checked translation.")] : [];
+  block.append(line("span", "lab", `Message for ${name}`), ...text, ...means, line("p", "src", meaning), copy, done);
+  if (fixed) block.append(line("p", "src", "If you do not read German, use one of the fixed questions instead."), fixedButtons(block, name, fixed));
   return block;
+}
+
+/** The questions the page offers (views/all.js), whose meanings are checked. The one that is pressed takes the place of the block. */
+function fixedButtons(block, name, fixed) {
+  const row = line("div", "fixed", "");
+  for (const [fact, label] of FIXED) {
+    const button = line("button", "pill", label);
+    button.type = "button";
+    button.addEventListener("click", () => {
+      const chosen = messageBlock({ name, ...fixed[fact] });
+      block.replaceWith(chosen);
+      [...chosen.children].find((part) => part.className === "big q")?.focus({ preventScroll: true });
+      chosen.scrollIntoView?.({ block: "nearest" }); // the panel got shorter: the new message is read from its top
+    });
+    row.append(button);
+  }
+  return row;
 }
 
 /**
@@ -121,6 +143,33 @@ export class Answers {
     return this.asked.find((one) => one.open && one.at === at);
   }
 
+  /**
+   * An answer of the page's own code, complete at once. `notice` is no answer but why there is none: it stands once, and
+   * is gone when it is closed.
+   */
+  tell(question, html, { at = this.at(), notice = false } = {}) {
+    this.close(at);
+    const host = document.createElement("div");
+    host.className = "ai-one";
+    host.innerHTML = html;
+    this.asked.push({ at, question, host, open: true, done: true, own: true, notice, messages: [] });
+    if (this.old) this.old.open = false;
+    this.panel?.classList?.add?.("new");
+    this.paint();
+  }
+
+  /** What was pressed stands in an answer the page wrote itself, not in one of the assistant's. */
+  owns(target) {
+    return this.asked.some((one) => one.own && one.host.contains?.(target));
+  }
+
+  /** Take the notice away. True when there was one. */
+  dropNotice() {
+    const one = this.asked.find((other) => other.notice);
+    this.drop(one ?? null);
+    return Boolean(one);
+  }
+
   /** A new question on the screen that is shown. The answer before it folds. */
   begin(question) {
     const at = this.at();
@@ -130,7 +179,7 @@ export class Answers {
     host.textContent = "One moment...";
     this.running = { at, question, free: !AssistantMount.keyed, host, open: true, messages: [] };
     this.now = null;
-    if (page) page.wrote = (messages) => this.write(messages);
+    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), refused: new Set() });
     this.asked.push(this.running);
     if (this.old) this.old.open = false; // the new answer first
     this.panel?.classList?.add?.("new"); // it rises once, not at each redraw
@@ -138,7 +187,7 @@ export class Answers {
     return this.running;
   }
 
-  /** The page's actions wrote these messages to owners ({ name, german, meaning }): they stand under the answer that runs. */
+  /** The page's actions wrote these messages to owners ({ name, german, meaning }), or refused one ({ name, refused, fixed }): they stand under the answer that runs. */
   write(messages) {
     const mine = this.running?.messages;
     if (mine) mine.push(...messages.filter((one) => !mine.some((other) => other.german === one.german && other.name === one.name)));
@@ -150,6 +199,7 @@ export class Answers {
     if (!one) return;
     one.open = false;
     sayNo(one.host);
+    if (one.notice) this.asked = this.asked.filter((other) => other !== one);
   }
 
   /** The visitor pressed X, or opened something else in this place. */
@@ -247,7 +297,7 @@ export class Answers {
         this.running.started = true;
         continue;
       }
-      const one = this.running ?? this.asked.at(-1);
+      const one = this.running ?? this.asked.findLast((other) => !other.own);
       if (!one || one.dropped) continue;
       if (!one.host.children.length) one.host.textContent = "";
       one.host.append(node);
@@ -268,7 +318,7 @@ export class Answers {
       one.host.textContent = "No answer came back. Ask again, or put it in other words.";
     }
     const said = oneLine(one.host.textContent);
-    one.host.append(...one.messages.map((message) => messageBlock(message, said.includes(oneLine(message.german)))));
+    one.host.append(...one.messages.map((message) => messageBlock(message, Boolean(message.german) && said.includes(oneLine(message.german)))));
     if (this.forgetting) this.forget();
   }
 
@@ -280,8 +330,8 @@ export class Answers {
     if (now) {
       this.question.textContent = now.question;
       if (this.answer.firstElementChild !== now.host) this.answer.replaceChildren?.(now.host);
-      this.source.textContent = now.free ? "Answer from a free AI model. It can be wrong." : "Answer from the AI model of your own key. It can be wrong.";
-      this.source.hidden = !now.done || Boolean(now.failed);
+      this.source.textContent = now.own ? "Answered by this page itself, without AI." : now.free ? "Answer from a free AI model. It can be wrong." : "Answer from the AI model of your own key. It can be wrong.";
+      this.source.hidden = !now.done || Boolean(now.failed || now.notice);
       const older = this.asked.filter((one) => one.at === now.at && one.done && one !== now).reverse();
       this.old.hidden = !older.length;
       this.oldTitle.textContent = `Earlier questions (${older.length})`;
@@ -297,6 +347,13 @@ export class Answers {
     }
     this.changed();
   }
+}
+
+const KEEP = 6;
+/** The last messages of a conversation, from a question of the visitor on: what the kit sends again with the next one. */
+export function recent(history) {
+  const last = history.slice(-KEEP);
+  return last.slice(Math.max(0, last.findIndex((message) => message.role === "user")));
 }
 
 /** Mounts the browser runtime, confirms each irreversible action in the visitor's words and hands questions over. */
@@ -354,7 +411,7 @@ export class AssistantMount {
   /** The page puts its answer panel here (Answers): it is told of each runtime that starts. */
   static answers = null;
 
-  /** The page puts its own function here: it gets the free relay's sentence when the relay refuses a model call. */
+  /** The page puts its own function here: it gets the free relay's sentence and status when the relay refuses a model call. */
   static onRefused = null;
 
   /**
@@ -366,7 +423,7 @@ export class AssistantMount {
       const { kind, phase, httpStatus, responseText, error } = detail;
       if (!engine.publisherFundedLLM || kind !== "model_call" || phase !== "end" || !httpStatus) return;
       if (httpStatus !== 429 && responseText !== undefined) return;
-      AssistantMount.onRefused?.(error);
+      AssistantMount.onRefused?.(error, httpStatus);
       AssistantMount.dropBubble(error);
     });
   }
@@ -470,8 +527,10 @@ export class AssistantMount {
    * :return: False when the assistant could not load.
    */
   static async ask(question, wanted = () => true) {
-    if (!(await AssistantMount.load())) return false;
+    const engine = await AssistantMount.load();
+    if (!engine) return false;
     if (!wanted()) return true; // "Start over" while the runtime was loading: the question stays here
+    if (engine.history) engine.history = recent(engine.history); // the kit would send up to 24 again, with each call
     document.querySelector("#ns-input").value = question;
     document.querySelector("#ns-send").click();
     return true;

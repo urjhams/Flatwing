@@ -28,10 +28,12 @@ export const FREE_OFFER = `<p>${WHERE_TO} The relay keeps a count.</p><details><
 /** The line for the later questions of a visit. */
 export const FREE_AGAIN = `<p>${WHERE_TO}</p>`;
 
-/** The free relay's refusal, as written, and a key field right there, with the marks of the one above (BH-019). */
-export const refusedView = (sentence) => `<p>${esc(sentence)}</p><p>Everything that needs no AI still works.</p>
-<details id="free-key-line"><summary>Use your own AI key</summary><form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="free-model">Model name, optional</label><input id="free-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
+/** The field for the visitor's own key where the free assistant refused, with the marks of the one above (BH-019). */
+export const KEY_FOLD = `<details id="free-key-line"><summary>Use your own AI key</summary><form id="free-key-form" autocomplete="off"><label class="vh" for="free-key">Your AI key</label><input id="free-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="free-model">Model name, optional</label><input id="free-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>With your key, your questions and the facts of your flats go to the company the key is from.</p></details>`;
+/** The free relay's refusal, as written, and that field right there. */
+export const refusedView = (sentence) => `<p>${esc(sentence)}</p><p>Everything that needs no AI still works.</p>
+${KEY_FOLD}`;
 
 /** "Did you mean": one button for each close street name (store.js didYouMean). */
 export const meantButtons = (meant) => (meant ?? []).map((m, i) => `<button type="button" data-action="meant" data-id="${i}">${esc(m.label)}${m.where ? `<small>${esc(m.where)}</small>` : ""}</button>`).join("");
