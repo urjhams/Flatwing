@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { askAll } from "../js/ask_all.js";
 import { climb } from "../js/ladder.js";
-import { bedroomSide } from "../js/read_input.js";
+import { bedroomSide, readInput, sentencesOf } from "../js/read_input.js";
 import { addText, createState, found, learned, openQuestions, siteSaid } from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
 import { LIMIT } from "./remembered_page.mjs";
@@ -121,3 +121,19 @@ test("a company line gives its street as a choice, never the company's name", LI
     assert.deepEqual([...which].sort(), ["Karl-Marx-Allee 90, 10243", "Stefan-Heym-Platz 1, 10367"], listing);
   }
 });
+
+// ---- 4. punctuation in a pasted text costs no quadratic time ----
+const BUILD = { dots: ".", questions: "?", marks: "!", apostrophes: "A'", initials: "A.", digits: "1", commas: ",", "dots and spaces": ". " };
+const bestOf = (read, text) => Math.min(...[0, 1, 2].map(() => { const at = performance.now(); read(text); return performance.now() - at; }));
+for (const [name, piece] of Object.entries(BUILD)) {
+  test(`a long run of ${name} does not freeze the reader`, LIMIT, () => {
+    const make = (n) => piece.repeat(Math.ceil(n / piece.length)).slice(0, n);
+    for (const read of [sentencesOf, bedroomSide, readInput]) {
+      // The small run first: quadratic code fails here, within seconds, and never gets the long one.
+      const small = bestOf(read, make(20_000));
+      assert.ok(small < 1000, `${read.name}: 20,000 characters took ${small.toFixed(0)} ms`);
+      const large = bestOf(read, make(40_000)), ratio = large / Math.max(small, 5);
+      assert.ok(large < 1000 && ratio < 6, `${read.name}: 40,000 characters took ${large.toFixed(0)} ms, ratio ${ratio.toFixed(1)}`);
+    }
+  });
+}

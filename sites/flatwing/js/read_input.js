@@ -183,7 +183,7 @@ const ROOMS = /zimmer(?!(?:mann|er)?[- ]?(?:str\.|straße|strasse|weg))|zi\./i;
 const FLAT_LABEL = /(?<![\p{L}])(?:Adresse|Anschrift|Lage|Objekt(?:adresse|anschrift)?|Standort|Address|Location)[^\S\n]*:[^\S\n]*$/iu;
 // An address inside a sentence or a long line: a street's name and a house number, with what may follow them.
 const SUFFIX = "(?:[Ss]tr\\.|[Ss]traße|[Ss]trasse|[Aa]llee|[Ww]eg|[Pp]latz|[Dd]amm|[Uu]fer|[Cc]haussee|[Rr]ing|[Gg]asse|[Zz]eile|[Ss]teig|[Pp]fad)";
-const INLINE = new RegExp(`(?<![\\p{L}\\p{N}-])(` +
+const INLINE = new RegExp(`(?<![\\p{L}\\p{N}.'-])(` +
   `(?:\\p{Lu}[\\p{L}-]*(?:er|sche[rn]?)[ -](?:Straße|Strasse|Str\\.|Allee|Platz|Damm|Chaussee|Weg|Ufer|Ring))` +
   `|(?:(?:Am|An der|Alt|Zur|Zum|Unter den) \\p{Lu}[\\p{L}-]*)` +
   `|(?:(?:Straße|Allee|Platz) (?:der|des) (?:\\p{Lu}[\\p{L}-]*)(?: \\p{Lu}[\\p{L}-]*)?)` +
@@ -401,7 +401,7 @@ export function sentencesOf(text) {
   return text.split("\n").flatMap((line) => {
     const out = [];
     let from = 0;
-    for (const m of line.matchAll(/[.!?]+(?=\s+[\p{Lu}\p{N}"“„(])/gu)) {
+    for (const m of line.matchAll(/(?<![.!?])[.!?]+(?=\s+[\p{Lu}\p{N}"“„(])/gu)) {
       const end = m.index + m[0].length;
       if (SHORT_FORM.test(line.slice(Math.max(0, end - 12), end))) continue;
       out.push(line.slice(from, end));
