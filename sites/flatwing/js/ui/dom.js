@@ -375,7 +375,7 @@ function switchSky() {
 }
 
 // Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
-let view = "house", viewOf = "";
+let view = "house", viewOf = "", wentIn = false;
 let marked = null; // the flat the world is at, which All flats marks
 // The Flat tab is there only when the flat in view has rooms. A hidden button takes no focus and is not read out.
 function paintViews() {
@@ -719,8 +719,9 @@ function render() {
   const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
   marked = pictured(state)?.id;
   const inRooms = state.panel === "rooms" && Boolean(flat && planOf(state, flat.id)); // the world goes into the flat by itself
-  if (viewOf !== `${state.at}/${state.panel}/${inRooms}`) {
-    viewOf = `${state.at}/${state.panel}/${inRooms}`;
+  if (viewOf !== `${state.at}/${state.panel}` || wentIn !== inRooms) {
+    viewOf = `${state.at}/${state.panel}`;
+    wentIn = inRooms;
     view = state.at === "list" ? "city" : inRooms ? "flat" : "house"; // also while its 3D is still on its way
     hush(); // the panel was closed, or another screen is open
   }
