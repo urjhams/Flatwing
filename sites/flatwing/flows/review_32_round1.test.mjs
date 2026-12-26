@@ -101,3 +101,32 @@ test("the ask action records who was asked and for whom a message is still to co
   guardReplies(engine);
   assert.match((await engine.runTurn("Ask about the cat.")).text, TRUE_LINE);
 });
+
+// ---- 4: a question the page has no line for ----
+test("ten questions without a line of the page keep the model's whole words", { timeout: 8000 }, () => {
+  const questions = [
+    ["How long is the lease?", "The lease has no end date. I do not know how long the notice is."],
+    ["Is there a lift?", "I do not know if there is a lift."],
+    ["How high is the deposit?", "I do not know how high the deposit is."],
+    ["Is there a fitted kitchen?", "I do not know if there is a kitchen."],
+    ["What are the neighbours like?", "I cannot tell what the neighbours are like."],
+    ["How fast is the internet?", "The internet speed is not given."],
+    ["Is there parking?", "I do not know about parking."],
+    ["Is there a balcony?", "I do not know if there is a balcony."],
+    ["Is there storage in the basement?", "The storage is not known."],
+    ["How long does the contract run?", "I do not know how long the contract runs."],
+  ];
+  for (const [question, reply] of questions) {
+    assert.deepEqual(flatLines(open(createState(), "kreuzberg").flats.find((f) => f.id === "kreuzberg"), question), [], question);
+    assert.equal(said(open(createState(), "kreuzberg"), question, reply), reply, question);
+  }
+});
+test("a sentence that does not know goes only where the page's line answers its topic", LIMIT, () => {
+  const state = open(createState(), "kreuzberg");
+  const text = said(state, "Is it quiet?", "I do not know how noisy it is. I do not know if there is a lift.");
+  assert.doesNotMatch(text, /how noisy/);
+  assert.match(text, /I do not know if there is a lift\./);
+  for (const question of ["How long is the way to work?", "Wie lange brauche ich ins Zentrum?", "How do I get to Alexanderplatz?", "Wie ist die Fahrzeit?"]) {
+    assert.match(said(state, question, "It depends."), /This page: Way to the centre/, question);
+  }
+});

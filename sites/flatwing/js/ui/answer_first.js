@@ -19,7 +19,7 @@ const TOPICS = {
   night: words("\\b(?:quiet|loud|noisy?|noise|sleep\\w*|window|fenster|laut\\w*|leise|ruhig\\w*|lärm)\\b|schlafen|am ruhigsten"),
   rent: words("\\b(?:rent|fair|expensive|overpriced|overpaying|price|miete|mietpreis|teuer)\\b"),
   cost: words("\\b(?:costs?|cheap\\w*|a month|per month|monthly|all in|kostet|kosten|monatlich|warmmiete|günstig\\w*|billig\\w*)\\b"),
-  commute: words("\\b(?:commute|alexanderplatz|how long|wie lange|fahrzeit|city centre|city center|zentrum)\\b"),
+  commute: words("\\b(?:commute|alexanderplatz|fahrzeit|city centre|city center|zentrum|way to (?:work|the|town)|get (?:in)?to (?:work|town|the)|wie lange brauch\\w*|zur arbeit)\\b"),
   sun: words("\\b(?:sun\\w*|sonn\\w*|bright\\w*|hell|light(?! sleep))\\b"),
   pets: words("\\b(?:cats?|dogs?|pets?|katzen?|hunde?|haustiere?)\\b"),
   viewings: words("\\bviewings\\b|when (?:can|is) [^?]*\\b(?:view|viewing)\\b|besichtigungstermin"),
@@ -170,7 +170,7 @@ export function flatLines(flat, question) {
 }
 
 // ---- a choice between flats ----
-const WISHES = { quiet: ["night"], commute: ["commute"], sun: ["sun"], cost: ["cost", "rent"], pets: ["pets"] };
+export const WISHES = { quiet: ["night"], commute: ["commute"], sun: ["sun"], cost: ["cost", "rent"], pets: ["pets"] };
 /** The one wish the question names, or nothing. */
 export const wishIn = (question) => {
   const asked = topicsOf(question);
@@ -211,10 +211,12 @@ export function betweenLines(state, question) {
 }
 
 // ---- what of the model's words stands ----
-const NOT_KNOWN = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:know|tell|determine|check|find|say how|make a choice|name a pick)\b|\b(?:is|are) not (?:provided|available|known|given)\b|\bnot yet (?:known|provided)\b|\b(?:provide|share|send|give)\b[^.!?\n]{0,40}\b(?:address(?:es)?|listing)\b/i;
-/** True for a sentence that the page's own line makes wrong: not known, or another figure or day for the same fact. */
+const NOT_KNOWN = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:know|tell|determine|check|find|say how)\b|\b(?:is|are) not (?:provided|available|known|given)\b|\bnot yet (?:known|provided)\b/i;
+// No choice made, or a request for what the page already has: the page's lines answer these whatever their topic is.
+const NO_PICK = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:make a choice|name a pick)\b|\b(?:provide|share|send|give)\b[^.!?\n]{0,40}\b(?:address(?:es)?|listing)\b/i;
+/** True for a sentence that the page's own line makes wrong: not known about a topic it answers, or another figure or day. */
 export function overruled(sentence, question, topics) {
-  if (NOT_KNOWN.test(sentence)) return true;
+  if (NO_PICK.test(sentence) || (NOT_KNOWN.test(sentence) && topicsOf(sentence).some((t) => topics.includes(t)))) return true;
   if (topics.includes("rent") && /\bup to\s+(?:€\s?)?[\d.,]+\s*(?:€|euros?)?\s*(?:a month )?above/i.test(sentence)) return true;
   if (topics.includes("sun")) {
     const [day] = dayOf(question);

@@ -4,7 +4,7 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
-import { ASKS_SAFETY, betweenLines, claimsAction, flatLines, isBoilerplate, overruled, topicsOf, wishIn, wishLine, without } from "./answer_first.js";
+import { ASKS_SAFETY, WISHES, betweenLines, claimsAction, flatLines, isBoilerplate, overruled, topicsOf, wishIn, wishLine, without } from "./answer_first.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
 
 // Only the guide reads the comparison: a sub-agent's request gets nothing about the visitor's page.
@@ -229,7 +229,8 @@ export function checkedReply(reply, question, state, turn = {}) {
     const wish = wishIn(question), choosing = chooses(question, listed(state));
     if (picksHard(reply, question, listed(state))) return pageRanking(state, wish);
     const found = choosing ? [wish ? wishLine(state, wish) : "", ...betweenLines(state, question)].filter(Boolean) : [];
-    const { text, lines } = cleaned(reply, question, state, turn, found.length ? [wish ?? "open"] : []);
+    const answers = wish ? [wish, ...WISHES[wish]] : ["open", "worry"];
+    const { text, lines } = cleaned(reply, question, state, turn, found.length ? answers : []);
     const all = [...found.map((l) => `This page: ${l}`), ...lines];
     const checked = guarded(text, question, state);
     // The page's lines about the flats that are not compared stand together with its pick.
