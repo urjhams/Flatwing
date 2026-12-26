@@ -35,7 +35,7 @@ const ask = (action, id, says, does) => `<button class="back-line" data-action="
 function remember({ keep }) {
   if (!keep.can) return keep.told ? "" : `<p class="kept-not" role="status">${keep.old ? NO_ROOM : BLOCKED}</p>`;
   if (keep.since || keep.later) return "";
-  return `<section class="keep-ask" aria-label="Remember my flats"><p><b>Remember my flats on this device?</b></p><div class="row"><button class="pill yes" data-action="keep-yes">Remember</button><button class="pill" data-action="keep-later">Not now</button></div>${small("Kept in this browser only: your flats with their listing text, your wishes and the answers. No account, nothing on a server. You can forget everything at any time.")}</section>`;
+  return `<section class="keep-ask" aria-label="Remember my flats"><p><b>Remember my flats on this device?</b></p><div class="row"><button class="pill yes" data-action="keep-yes">Remember</button><button class="pill" data-action="keep-later">Not now</button></div><details><summary aria-label="What is kept?"></summary>${small("Kept in this browser only: your flats with their listing text, your wishes and the answers. No account, nothing on a server. You can forget everything at any time.")}</details></section>`;
 }
 
 function card({ id, kind, name, sentences, refs }, sending) {

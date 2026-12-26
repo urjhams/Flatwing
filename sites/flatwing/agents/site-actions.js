@@ -160,6 +160,27 @@ function placeOf(flat, wants) {
   return { ...(tried.length && { [LABELS.trial]: tried }), ruled_out: ruledOut(flat), meets: hardSign(flat) ? undefined : meets, fails, open: flat.open.map((q) => plain(q.id)), signs: checkFlat(flat)?.signs.map((s) => plain(s.check)) };
 }
 
+// An answer as agents get it, with who gave it in the page's words (js/who_said.js). A company's "not ours" is one.
+const WHO_SAID = "Name who said each thing with the words given here, and add no source of your own. A company's \"not ours\" is an answer: never call it unanswered.";
+const NOT_OURS = "Not ours, it does not know this flat";
+const theirs = ({ company }) => ({ source: "site", label: LABELS.site, by: company.name, date: company.date });
+function answersOf(flat, add) {
+  // A sample's placed data is nobody's answer: its figures carry that source already.
+  const given = Object.entries(flat.got ?? {}).filter(([, got]) => got.by !== "sample data").map(([fact, got]) => [fact, saidOf(fact, got.value), got]);
+  if (flat.company?.knows === false) given.push(["company", NOT_OURS, theirs(flat)]);
+  return Object.fromEntries(given.map(([fact, value, from]) => {
+    add(fact, value, from);
+    return [plain(fact), `${value}. ${saidLine(from)}`];
+  }));
+}
+
+/** What the flat's own listing states, with the listing as its source. */
+function listingOf(flat) {
+  if (flat.sample || !flat.text) return undefined; // a sample's figures name their source already
+  const states = [flat.size && `${flat.size} m²`, flat.rent && `rent ${flat.rent} €`].filter(Boolean);
+  return states.length ? `${states.join(", ")}. ${saidLine({ source: "The listing you pasted", date: "not checked" })}` : undefined;
+}
+
 async function comparison() {
   const list = await checkedList();
   const state = page.get();
@@ -176,7 +197,8 @@ async function comparison() {
       sources[name] ??= dated(from);
       figures[name] = sources[name] === dated(from) ? value : `${value} (${dated(from)})`;
     });
-    const month = flat.facts.monthly_eur && { ...flat.facts.monthly_eur, ...(addedUp(flat) && { source: ADDED }) };
+    // A month that the listing itself names carries no source of its own.
+    const month = flat.facts.monthly_eur && { ...(flat.text && !flat.facts.monthly_eur.source && { source: ofListing(flat, "The listing you pasted"), date: "not checked" }), ...flat.facts.monthly_eur, ...(addedUp(flat) && { source: ADDED }) };
     if (month?.source) {
       sources["monthly cost"] ??= dated(month);
       given.push({ flat: flat.name, name: "monthly cost", value: `${month.value} € a month, all in`, from: month });
@@ -188,7 +210,8 @@ async function comparison() {
     }
     const warning = hardSign(flat) ? checkFlat(flat).headline : undefined;
     const company = await companyOf(flat, list);
-    return { ...(warning && { warning }), id: flat.id, name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), ...(month && { "monthly cost": month.value }), ...(unclear && { "monthly cost": `${span(unclear.range)}. ${unclear.unclear}` }), ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
+    const answers = answersOf(flat, (name, value, from) => given.push({ flat: flat.name, name, value, from })), listing = listingOf(flat);
+    return { ...(warning && { warning }), id: flat.id, ...(Object.keys(answers).length && { answers }), ...(listing && { listing }), name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), ...(month && { "monthly cost": month.value }), ...(unclear && { "monthly cost": `${span(unclear.range)}. ${unclear.unclear}` }), ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
   }));
   page.figures?.(given);
   return {
@@ -196,6 +219,7 @@ async function comparison() {
     demands: Object.keys(DEMANDS).filter((key) => state.wants[key]).map((key) => DEMANDS[key].label), // those that matter
     order: "Best first by demand, then flats with a warning, ruled out, and last not known to their company. Open counts in the middle.",
     night_noise: OUTSIDE,
+    ...(rows.some((row) => row.answers) && { who_said: WHO_SAID }),
     ranking: rows,
     questions: openQuestions(state).map(openQuestion),
     sources: once(sources),
@@ -265,8 +289,9 @@ async function ask(fact, id) {
       asked: reached.map(({ domain, refs, sentence }) => ({
         company: agreed.find((card) => card.domain === domain).name, flats: flats.filter((f) => refs.includes(f.ref)).map((f) => f.name), question: sentence,
       })),
-      answers: answers.map(({ flat, value, source, by, label, date }) => ({ ...named(flat), value, ...(source === "site" && { company: by }), label, date })),
+      answers: answers.map(({ flat, value, source, by, label, date }) => ({ ...named(flat), value, ...(source === "site" && { company: by }), label, date, ...(source !== "site" && { who: saidLine({ source, label, by, date }) }) })),
       not_theirs: companies.map(({ flat, name, date }) => ({ ...named(flat), company: name, date })),
+      ...(companies.length && { who_said: WHO_SAID }),
       notes,
       ...written(messages.filter((one) => !companies.some((c) => c.flat === one))),
     };

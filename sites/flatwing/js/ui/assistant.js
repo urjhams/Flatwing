@@ -65,7 +65,9 @@ const EUROS = /\d\s*(?:€|euros?\b|EUR)|(?:€|EUR)\s*\d/i;
 const ABOUT = {
   night_noise: [/./, /\d\s*(?:dB|decibels?)\b/i], room_estimate: [/\bwindow|in the room/i, /\d\s*(?:dB|decibels?)\b/i], sun: [/\bsun/i, /\d\s*(?:h|hours?)\b/i], commute: [/./, /\d\s*min(?:ute)?s?\b/i],
   "street robbery": [/robber/i], "break-ins": [/break-?in|burglar/i], "bike theft": [/\bbikes?\b|bicycle/i], "Kitas in 500 m": [/kita|nurser|day ?care/i], school: [/school/i], shop: [/\bshops?\b|supermarket|grocer/i],
-  "monthly cost": [/\bcosts?\b|a month|monthly|all in\b/i, EUROS], floor: [/\bfloors?\b/i], heating: [/heating/i], rent_low: [/\brent\b/i, EUROS], rent_official: [/\brent\b/i, EUROS],
+  "monthly cost": [/\bcosts?\b|a month|monthly|all in\b/i, EUROS], floor: [/\bfloors?\b/i], heating: [/heating|heated/i, /./],
+  // What was answered has no number. A company's "not ours" stands under every answer that speaks of its flat.
+  pets: [/\bpets?\b|\bcats?\b|\bdogs?\b/i, /./], side: [/bedroom|\byard\b|street side/i, /./], genuine: [/on offer|available/i, /./], viewings: [/viewing/i, /./], company: [/./, /./], rent_low: [/\brent\b/i, EUROS], rent_official: [/\brent\b/i, EUROS],
 };
 /**
  * The figures that an answer of the model repeats, as the page gave them in this turn: [{ flat, name, value, from }]. The
@@ -78,7 +80,7 @@ export function figuresIn(text, given) {
   const named = last.filter(({ flat }) => text.toLowerCase().includes(flat.toLowerCase()));
   return named.length ? named : last;
 }
-const PLAIN_NAMES = { night_noise: "Night noise, outside", room_estimate: "Night noise, in the room", sun: "Sun", commute: "Way to the centre", floor: "Floor", heating: "Heating", rent_low: "Rent", rent_official: "Rent" };
+const PLAIN_NAMES = { night_noise: "Night noise, outside", room_estimate: "Night noise, in the room", sun: "Sun", commute: "Way to the centre", floor: "Floor", heating: "Heating", company: "The company's answer", pets: "Pets", side: "Bedroom side", genuine: "On offer", viewings: "Viewings", rent_low: "Rent", rent_official: "Rent" };
 // A model may copy the shape of "figure (source, date)" where it has neither. What it puts there never reaches the screen.
 const MISSING = "(?:<(?:source|date)[^<>\\n]*>|\\b(?:source|date) not provided\\b)";
 const IN_BRACKETS = new RegExp(`[ \\t]*\\([^()\\n]*${MISSING}[^()\\n]*\\)`, "gi"), LOOSE = new RegExp(`(?:[ \\t]*[,;])?[ \\t]*${MISSING}`, "gi");

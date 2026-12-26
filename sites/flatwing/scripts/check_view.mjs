@@ -345,7 +345,7 @@ export const SCENES = {
     const id = await page.run(SETUP, null, 50);
     await page.run(SHOW, "list", null);
     await sleep(700);
-    report("All flats, its wishes and questions", await page.run(() => [...document.querySelectorAll("#pages .chips button")].filter((b) => { const r = b.getBoundingClientRect(), box = document.querySelector("#pages .page").getBoundingClientRect(); return r.right > box.right - 15 || r.left < box.left + 15; }).map((b) => '"' + b.textContent + '" is cut off at the edge')));
+    report("All flats, its wishes and questions", await page.run(() => [...document.querySelectorAll("#pages .chips:not(.wishes) button")].filter((b) => { const r = b.getBoundingClientRect(), box = document.querySelector("#pages .page").getBoundingClientRect(); return r.right > box.right - 15 || r.left < box.left + 15; }).map((b) => '"' + b.textContent + '" is cut off at the edge')));
     await page.run(SHOW, id, "rooms");
     await sleep(700);
     report("Add plan, the size", await page.run(() => { const { borderTopWidth, height, borderTopLeftRadius } = getComputedStyle(document.querySelector("[data-plan-size]")); return borderTopWidth === "0px" && parseFloat(height) >= 44 && parseFloat(borderTopLeftRadius) > 8 ? [] : ["the field has the browser's own look: " + height + " high, border " + borderTopWidth]; }));

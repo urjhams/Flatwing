@@ -32,6 +32,7 @@ const TYPED_NO_STREET = "There is no street and house number: type both, the str
 const MORE_WORDS = /^([^\n]*?(?:str\.|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|gasse)\s+\d{1,4}(?:\s?[a-z](?!\p{L}))?)(?:\s*,\s*|\s+)(\p{L}[^\n]*?[^\n.!?])$/iu;
 const NOTHING = "I can't find an address or a listing in that. Paste an address or the whole listing.";
 const NO_ADDRESS = "The city's register does not know this address. Check the street and the number.";
+const NOT_FOUND = "I could not find this address in Berlin. Check the street and the number.";
 const NO_POSTCODE = "The city's register does not know this street and number under any postcode. Check both.";
 const OUTSIDE = "That place is outside Berlin. Flatwing only knows Berlin.";
 const NO_NUMBER = "The listing gives no house number, so the house cannot be shown yet: ask the owner for it, or type it if you know it.";
@@ -404,7 +405,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
     const more = !link && typed.length <= 120 && !ASKS.test(typed) ? MORE_WORDS.exec(typed) : null;
     if (more) return show(state, { notice: refusal(more[1], `I can't use "${more[2]}", so type only the street and house number.`) });
     const missed = !link && missedIn(typed, tidied.line, { floor: tidied.floor, place: district ?? /\b1[0-4]\d{3}\b/.exec(typed)?.[0] });
-    return show(state, { notice: link ? CANNOT_OPEN : NOTHING, ...(missed && { missed }) });
+    return show(state, { notice: link ? CANNOT_OPEN : noSentence(typed) ? refusal(readBack(typed), NOT_FOUND) : NOTHING, ...(missed && { missed }) });
   }
 
   // A listing that names a street but no house keeps its flat, and says what is missing.
@@ -503,6 +504,28 @@ export const dropWaiting = (state) => (state.waiting ? looked(state, { ...withou
 
 // How a question begins, in English and in German. "Am" and "An" are left out: they begin street names.
 const ASKS = /^(?:can|may|is|are|does|do|will|would|could|should|how|what|when|where|which|who|why|has|have|darf|kann|ist|sind|gibt|hat|haben|wie|was|wann|wo|welche[rsn]?|wer|warum|muss|müssen|dürfen|können|wird)\s+\S/iu;
+
+// Text that is no sentence, such as "asdfgh 999": one or two words of letters that no question and no wish uses, and one
+// number. Such a line costs no model call. The list is generous: with one of these words, or in any other shape, the
+// text goes to the assistant.
+const WORDS = new RegExp(`^(?:${[
+  "a an the i me my we our you your it is are am be do does can may must will would should how what why when where which who",
+  "not no yes ok or and of to in on at by for from with without near under over up after before than more less most max min",
+  "please tell show ask find add compare check rank remove help hi hello thanks hey if any all one two first last best",
+  "flat flats room rooms bed bedroom floor floors lift elevator balcony garden park parks yard street side view wg",
+  "quiet loud noise noisy night day sun sunny light bright dark warm cold heat heating cheap cost costs rent price euro euros eur month monthly",
+  "pet pets cat cats dog dogs child children kid kids kita school shop shops bike safe safety crime commute work train bus tram metro",
+  "deposit listing owner address berlin move register far close short long big small new old good bad quietest cheapest",
+  "ich du wir mein meine unser der die das den dem ein eine ist sind darf kann wie was wann wo welche wer warum nicht kein ja nein oder und von zu im am an auf bei für mit ohne unter über ab bis nach vor",
+  "baujahr kaution nebenkosten bitte frage zeig zeige prüfe vergleiche wohnung zimmer schlafzimmer balkon aufzug stock etage hof straße strasse ruhig laut lärm nacht sonne hell warm kalt heizung miete kaltmiete warmmiete kosten monat",
+  "katze katzen hund hunde haustier haustiere kind kinder schule laden fahrrad sicher arbeit kaution anzeige vermieter adresse billig teuer",
+].join(" ").split(" ").join("|")})$`, "i");
+function noSentence(line) {
+  const tokens = line.split(/[\s,]+/).filter(Boolean);
+  const numbers = tokens.filter((token) => /^\d{1,3}[a-z]?$/i.test(token)); // a longer one has its own refusals
+  const rest = tokens.filter((token) => !numbers.includes(token));
+  return numbers.length === 1 && rest.length >= 1 && rest.length <= 2 && rest.every((word) => /^\p{L}+$/u.test(word) && !WORDS.test(word));
+}
 
 /**
  * What a typed line does, when it is typed and when it is sent, with a key and without one:
