@@ -144,7 +144,9 @@ function answered(flat, fact) {
   const got = flat.got?.[fact];
   if (!got || got.source === "listing") return "";
   const [, question, , says] = QUESTIONS.find(([id]) => id === fact);
-  return `${says[got.value] ?? `"${question}" has an answer, on its button`} (${saidLine(got)}).`;
+  // Only a value of the question's own list: a site's free words such as "constructor" must not reach what every object has.
+  const known = typeof got.value === "string" && Object.hasOwn(says, got.value) ? says[got.value] : null;
+  return `${known ?? `"${question}" has an answer, on its button`} (${saidLine(got)}).`;
 }
 // opened: the topic whose panel the page opens for this question. There the button says how to ask.
 const ownerQuestion = (fact) => (flat, _question, opened) => {

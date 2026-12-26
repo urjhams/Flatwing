@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { checkedReply, PAY_WARNING, unmarked } from "../js/ui/turn.js";
-import { claimsAction, isBoilerplate, overruled, without } from "../js/ui/answer_first.js";
+import { claimsAction, flatLines, isBoilerplate, overruled, without } from "../js/ui/answer_first.js";
 import { createState, open } from "../js/ui/store.js";
 
 const at = (id) => open(createState(), id);
@@ -147,4 +147,16 @@ test("a nested mark, or one split by a character that is drawn as nothing, leave
   const started = performance.now();
   assert.doesNotMatch(unmarked("This ".repeat(500) + "page: ".repeat(500) + forged), /this[^\S\n]*page[^\S\n]*[:：]/iu);
   assert.ok(performance.now() - started < 5000, `${Math.round(performance.now() - started)} ms`);
+});
+
+// The security review of a7f3b13 (low): a site's free words as a value read a property that every object has.
+test("an answer whose value is a word that every object knows shows no code, only that there is an answer", () => {
+  for (const value of ["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"]) {
+    const state = at("kreuzberg");
+    const flat = { ...state.flats.find((f) => f.id === "kreuzberg") };
+    flat.got = { ...flat.got, pets: { value, source: "site", by: "Lindenhof Homes", label: "from the company's own site", date: "2026-12-26" } };
+    const text = flatLines(flat, "Can I bring my cat?").join("\n");
+    assert.doesNotMatch(text, /function|native code|\[object/, value);
+    assert.match(text, /has an answer, on its button/, value);
+  }
 });
