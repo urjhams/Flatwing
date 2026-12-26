@@ -5,6 +5,7 @@ import { registerHooks } from "node:module";
 import { connect } from "../agents/page_link.js";
 import { noteSent, wentOut } from "../js/went_out.js";
 import { flatLines, overruled } from "../js/ui/answer_first.js";
+import * as answerFirst from "../js/ui/answer_first.js";
 import { partners } from "../js/ui/partners.js";
 import { createRentDesk } from "../js/ui/rent_desk.js";
 import { addText, createState, open } from "../js/ui/store.js";
@@ -29,11 +30,15 @@ const NONE = "This page: nothing was sent to anybody in this visit. A message sh
 const sentLine = (who) => `This page: sent in this visit: ${who}. Anything else shown as a message is for you to copy and send.`;
 const lineOf = (text) => text.split("\n").filter((l) => /sent (?:to anybody )?in this visit/.test(l));
 
-/** The sites behind the page's own calls: its directory is read, every other site fails. The question has left by then. */
-function silent(t) {
+/**
+ * The sites behind the page's own calls: its directory is read. A site that is reached takes the question and then gives no
+ * answer; one that is down fails at its manifest, before anything about a flat has left.
+ */
+function silent(t, { down = false } = {}) {
   const before = globalThis.fetch;
-  globalThis.fetch = async (url) => ownFile(url) ?? Response.json(MANIFEST, { status: 500 });
-  globalThis.__kit = { open: () => ({ connect: async () => { throw new Error("down"); }, dispose: () => {}, catalog: CATALOG }) };
+  globalThis.fetch = async (url) => ownFile(url) ?? Response.json(MANIFEST, { status: down ? 500 : 200 });
+  const request = async (what) => { if (what === "catalog") return CATALOG; throw new Error("no answer"); };
+  globalThis.__kit = { open: () => ({ connect: async () => {}, dispose: () => {}, request }) };
   t.after(() => ((globalThis.fetch = before), delete globalThis.__kit));
 }
 
@@ -66,14 +71,28 @@ test("a call to the registration guide or the landlords desk makes no claim abou
   assert.match(text, /This page: sent in this visit: a question to [^\n]+ \(the registration guide\)\. Anything else/);
   assert.doesNotMatch(text, /owner \(|company's site/);
 });
-test("each call that leaves the page is recorded with its name, kind and flat", LIMIT, async (t) => {
+test("each question that leaves the page is recorded with its name, kind and flat, also when no answer comes", LIMIT, async (t) => {
   wentOut.length = 0;
   silent(t);
   await partners.ask({ domain: "lindenhof.example", refs: ["WS-101"], sentence: "Cats?" }).catch(() => {});
   await partners.card({ code: "FW-7K2M", ref: "WS-103" }).catch(() => {});
-  await partners.contact({ company: "A", value: "a.example" }).catch(() => {});
-  assert.deepEqual(wentOut.map(({ kind, flat }) => [kind, flat]), [["a company's site", "WS-101"], ["an answer card", "WS-103"], ["the landlords desk", null]]);
+  assert.deepEqual(wentOut.map(({ kind, flat }) => [kind, flat]), [["a company's site", "WS-101"], ["an answer card", "WS-103"]]);
   assert.ok(wentOut.every(({ name }) => typeof name === "string" && name), JSON.stringify(wentOut));
+});
+// Review round 3 of this pull request: the record was written before the site was even reached.
+test("a site that does not share the read got nothing, so nothing is recorded", LIMIT, async (t) => {
+  wentOut.length = 0;
+  silent(t); // this stand-in shares check_unit and get_requirements, not the desk's check_contact
+  await assert.rejects(partners.contact({ company: "A", value: "a.example" }));
+  assert.deepEqual(wentOut, []);
+});
+test("a site that is down got nothing: the page's line says that nothing was sent", LIMIT, async (t) => {
+  wentOut.length = 0;
+  silent(t, { down: true });
+  await assert.rejects(partners.ask({ domain: "lindenhof.example", refs: ["WS-101"], sentence: "Cats?" }));
+  await assert.rejects(partners.register({ step: "anmeldung", group: "eu", activity: "student" }));
+  assert.deepEqual(wentOut, []);
+  assert.ok(said(all(), "Ask about the cat.", "I have asked the company.").includes(NONE));
 });
 test("a visit with two sent cards lists both, each once", LIMIT, () => {
   wentOut.length = 0;
@@ -138,4 +157,15 @@ test("on All flats a reply that is only the paragraph already shown stands as th
   const state = all(), visit = { boiler: true }, reply = "No sign was found. That proves nothing.";
   connect({ get: () => state });
   assert.equal(checkedReply(reply, "Is there a lift?", state, { visit }), reply);
+});
+
+// ---- review round 3 ----
+test("a choice by cost keeps the model's sentence about the official range", LIMIT, () => {
+  const text = said(all(), "Which flat is overpriced?", "Kreuzberg is up to 264 € a month above the official range. Marzahn is inside it.");
+  assert.match(text, /above the official range/);
+});
+test("a list item whose sentence goes takes its number with it", LIMIT, () => {
+  const { without } = answerFirst;
+  assert.equal(without("1. The rent is 900 €.\n2. Are cats allowed?\n3. Ask for a viewing.", (s) => /cats/.test(s)), "1. The rent is 900 €.\n3. Ask for a viewing.");
+  assert.equal(without("- Are cats allowed?\n- Ask for a viewing.\n- Good luck.", (s) => /cats/.test(s)), "- Ask for a viewing.\n- Good luck.");
 });

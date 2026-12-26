@@ -15,8 +15,8 @@ const KINDS = { landlord: "a company's site", answers: "an answer card", guide: 
 async function read(test, name, args, flat) {
   const line = (await directory.list()).find(test);
   if (!line) throw new Error("this site is not on the checked list");
-  noteSent(line.name, KINDS[line.kind], flat); // at the call: what left has left, whether or not an answer comes
-  return askPeer(line, name, args);
+  // Recorded when the question leaves, whether or not an answer comes; not for a site that was down or does not share the read.
+  return askPeer(line, name, args, () => noteSent(line.name, KINDS[line.kind], flat));
 }
 
 const shaped = (reply, fits) => {

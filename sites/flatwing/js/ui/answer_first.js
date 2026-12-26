@@ -251,7 +251,9 @@ export function without(reply, drop) {
     const lines = block.split("\n");
     const kept = lines.flatMap((line) => {
       const parts = line.split(/(?<=[.!?])\s+/), left = parts.filter((s) => !drop(s));
-      return left.length === parts.length ? [line] : left.length ? [left.join(" ")] : [];
+      if (left.length === parts.length) return [line];
+      // "2. Are cats allowed?" without its sentence is not left as a bare "2."
+      return left.length && !/^\s*(?:[-*+•>#]+|\d+[.)])\s*$/.test(left.join(" ")) ? [left.join(" ")] : [];
     });
     // One line left without a full stop is a heading that lost its lines, unless it warns against paying.
     return lines.length > 1 && kept.length === 1 && !/[.!?]\s*$/.test(kept[0]) && !WARNS_PAYING.test(kept[0]) ? "" : kept.join("\n");

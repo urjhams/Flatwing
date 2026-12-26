@@ -238,7 +238,8 @@ function checked(words, question, state, turn) {
     const wish = wishIn(question), choosing = chooses(question, listed(state));
     if (picksHard(reply, question, listed(state))) return instead(pageRanking(state, wish));
     const found = choosing ? [wish ? wishLine(state, wish) : "", ...betweenLines(state, question)].filter(Boolean) : [];
-    const answers = wish ? [wish, ...WISHES[wish]] : ["open", "worry"];
+    // The page's line for a wish gives the monthly cost, not the rent against the official range: sentences about that stand.
+    const answers = wish ? [wish, ...WISHES[wish].filter((topic) => topic !== "rent")] : ["open", "worry"];
     const { text, lines } = cleaned(reply, question, state, turn, found.length ? answers : []);
     const all = [...found.map((l) => `This page: ${l}`), ...lines];
     // A reply made only of what was already shown is not left empty.
