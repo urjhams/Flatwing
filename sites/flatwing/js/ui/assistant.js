@@ -16,6 +16,7 @@ import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
 import { BUILDERS } from "./views/start.js";
+import { guardReplies } from "./turn.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -57,7 +58,7 @@ function whoNode(from, says) {
   return node;
 }
 /** Whose words an answer is: the model's, or the page's own code. */
-const wordsOf = (one) => (one.own ? [{ source: "page" }, "answered by its own code, without AI."] : [{ source: one.free ? "free" : "own" }, "it wrote these words. It can be wrong."]);
+const wordsOf = (one) => (one.own || one.byPage ? [{ source: "page" }, "answered by its own code, without AI."] : [{ source: one.free ? "free" : "own" }, "it wrote these words. It can be wrong."]);
 
 // How an answer speaks about a figure, by the figure's name in get_comparison, check_listing and address_facts: the words, and
 // the number with its unit where it has one.
@@ -744,6 +745,8 @@ export class AssistantMount {
       const figures = guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
       const reads = guardMcp(engine, { closed: !figures, districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
       AssistantMount.mcpClosed = !(figures && reads);
+      // Last, so that it is outermost: the page's facts go with each question, and the reply is checked after the rent's figures.
+      guardReplies(engine, () => { if (AssistantMount.answers?.running) AssistantMount.answers.running.byPage = true; });
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = engine.onConsent;
