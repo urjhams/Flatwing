@@ -32,8 +32,12 @@ function answer(reply) {
   return `${whoLine({ source: "guide" }, `the ${GUIDE}, a site by another team.`)}${body}<p><b>Sources</b></p><ul>${links}</ul>${reply.shortened === true ? whoLine({ source: "page" }, PART_LEFT_OUT) : ""}${typeof reply.checked === "string" ? `<p class="src">The guide says it checked these sources on ${esc(reply.checked)}.</p>` : ""}`;
 }
 
-/** What was asked belongs to the screen it was asked on: a flat's, or All flats. */
-export const askedHere = ({ after, at }) => Boolean(after) && (after.at === undefined || after.at === at);
+/**
+ * What was asked belongs to the screen it was asked on: a flat's, or All flats. A card that was not sent yet is an errand
+ * for later and also waits on All flats. An answer shows nowhere else.
+ */
+export const askedHere = ({ after, at }) => Boolean(after)
+  && (after.at === undefined || after.at === at || (at === "list" && !after.reply && !after.said && !after.sending));
 
 /** The consent card, the wait and the answer, under the note. */
 export function registerPanel(state) {

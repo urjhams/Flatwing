@@ -232,6 +232,8 @@ test("the guide's answer shows on the screen of the flat it was asked for, and n
   assert.doesNotMatch(withGuide(listView(list), list), /Within two weeks|Moving in\?/);
   const other = open(asked, "marzahn");
   assert.doesNotMatch(withGuide(flatView(other), other), /Within two weeks/);
+  const unsent = open(onAfter(open(createState(), "kreuzberg"), { group: "eu", activity: "student", at: "kreuzberg" }), "list");
+  assert.match(withGuide(listView(unsent), unsent), /register-send/, "a card that was not sent waits on All flats");
   const back = open(asked, "kreuzberg");
   assert.match(withGuide(flatView(back), back), /Within two weeks/);
   const there = onAfter(list, { group: "eu", activity: "student", at: "list", reply: REPLY });
