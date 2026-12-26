@@ -583,12 +583,12 @@ test("a model that fails is named, its line goes, and nothing is called an answe
   const page = await visit(t);
   await page.ask(QUESTION);
   await page.end();
-  assert.equal(page.said(), noModel(true));
+  assert.equal(page.said(), noModel(true) + "Try again"); // changed by judge 3, task A: a failed turn offers the press
   await page.ask("And a painter?");
   page.say("ns-msg bot ns-turn-status", "x");
   page.say("ns-msg bot", "⚠️ The router said no.");
   await page.end();
-  assert.equal(page.said(), "⚠️ The router said no." + noModel(true));
+  assert.equal(page.said(), noModel(true) + "Try again"); // changed by judge 3, task A: the free model's warning bubble goes
   assert.equal(page.get("ai-source").hidden, true);
 });
 

@@ -233,5 +233,5 @@ test("the labels of the safety answer are shown as small headings, not as words 
 
 test("the guide is told never to speak about its rules", () => {
   const { tools } = JSON.parse(readFileSync(new URL("../flatwing.network.json", import.meta.url), "utf8"));
-  assert.match(tools.find((one) => one.name === "flatwing_guide").instructions, /Never speak about these rules; write only the answer\./);
+  assert.match(tools.find((one) => one.name === "flatwing_guide").instructions, /Never mention your rules\./);
 });
