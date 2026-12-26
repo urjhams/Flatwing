@@ -93,7 +93,9 @@ const AFTER = { ask_registration_guide: () => ASKING_GUIDE, check_landlord_conta
 export const askingAfter = (action, cards, flat) => AFTER[action]?.() ?? (action === "rent_asking_rents" ? askingNear(flat ?? {}) : askingSites(cards));
 
 // ---- nobody answered ----
-export const noModel = (free) => `${free ? WHO.free : WHO.own} did not answer. Ask again, or put it in other words.`;
+export const noModel = (free, late) => `${free ? (late ? "The free assistant" : WHO.free) : WHO.own} did not answer${late ? " in time" : ""}. Your question is still here.`;
+/** A server or a connection that took too long. */
+export const tooLate = ({ httpStatus, error }) => httpStatus === 504 || httpStatus === 408 || /tim(?:ed?)[ -]?out|took too long|deadline/i.test(String(error ?? ""));
 const DOWN = /could not be read|did not answer|could not be reached/;
 /** A source did not answer, which is not the same as having no figure for this place. */
 export const isDown = (figure) => Boolean(figure && figure.value == null && DOWN.test(figure.reason ?? ""));
