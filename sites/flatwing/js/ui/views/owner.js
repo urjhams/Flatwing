@@ -4,6 +4,7 @@
 import { addressOnly, checkFlat } from "../store.js";
 import { esc } from "./html.js";
 import { icon } from "./icons.js";
+import { listedSigns } from "./signs.js";
 import { whoTag } from "./who.js";
 
 // [fact, the question, its icon, the words for an answer]
@@ -72,6 +73,20 @@ function way(flat, fact) {
   return person ?? (flat.ref ? "ask owner" : "by message");
 }
 
+/** An answer that says no to something, in full or for one animal: it is never shown in the green of a yes. */
+export const refuses = (value) => /(?<!\p{L})(?:no(?! problem)|not|nein|nicht|keine?)(?!\p{L})/iu.test(String(value));
+
+const saidBy = (got) => [got.by, day(got.date)].filter(Boolean).join(", ");
+const claimed = (got) => `A claim, not proof. ${saidBy(got)}`;
+
+/** What "Really on offer?" was answered, in the panel: the tile's words and who said it. The listing's word is no answer. */
+export function offerLine(flat) {
+  const got = flat.got?.genuine ?? fromFacts(flat, "genuine");
+  const words = got && got.source !== "listing" && QUESTIONS[0][3][got.value];
+  if (!words) return "";
+  return `<p class="offered"><b>${words}.</b> ${esc(got.value === "yes" && got.source !== "site" ? claimed(got) : saidBy(got))}</p>`;
+}
+
 function button(flat, check, [fact, question, glyph, words]) {
   const got = flat.got?.[fact] ?? fromFacts(flat, fact);
   // BH-030: a "yes, still free" from anywhere but the company's own site is a claim, so the button stays dashed.
@@ -79,18 +94,18 @@ function button(flat, check, [fact, question, glyph, words]) {
   const listed = got?.source === "listing"; // the listing's word: the owner can still confirm it
   const solid = got && !claim && !listed;
   const hard = fact === "genuine" && check?.level === "hard" ? check : undefined;
-  const count = hard?.signs.filter((s) => s.kind === "hard").length;
+  const count = hard && listedSigns(hard).length;
   const odd = hard ? `${count} odd ${count === 1 ? "thing" : "things"}` : "";
   // A tile with hard signs keeps its question (the demo presses it by name) and says the state under it.
   const main = solid ? (words[got.value] ?? got.value) : question;
   const state = hard && !solid ? "Doesn't fit" : "";
-  const who = got ? [got.by, day(got.date)].filter(Boolean).join(", ") : "";
-  const answered = claim ? `A claim, not proof. ${who}` : listed ? `The listing says ${(words[got.value] ?? got.value).toLowerCase()}` : who;
+  const who = got ? saidBy(got) : "";
+  const answered = claim ? claimed(got) : listed ? `The listing says ${(words[got.value] ?? got.value).toLowerCase()}` : who;
   const under = [state, odd, answered].filter(Boolean).join(". ") || way(flat, fact);
   const action = fact === "genuine" ? "offer" : "ask";
   // The tile is short; a screen reader hears the whole warning, which also stands first in the panel.
   const label = `${question}${got ? ` ${esc(got.value)}, ${esc(under)}` : `, ${esc(under)}`}${hard ? `. ${esc(hard.headline)}` : ""}`;
-  return `<button class="tile ${solid ? "a" : "q"}${hard ? " bad" : ""}" data-action="${action}" data-id="${fact}" aria-label="${label}">${solid ? icon(glyph) : BIRD(26)}<b>${esc(main)}</b><em>${esc(under)}</em></button>`;
+  return `<button class="tile ${solid ? "a" : "q"}${hard ? " bad" : ""}${solid && refuses(got.value) ? " refused" : ""}" data-action="${action}" data-id="${fact}" aria-label="${label}">${solid ? icon(glyph) : BIRD(26)}<b>${esc(main)}</b><em>${esc(under)}</em></button>`;
 }
 
 export function ownerView(flat) {

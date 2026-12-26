@@ -26,7 +26,7 @@ export const LABELS = {
 const MONTHS = "januar|january|februar|february|märz|march|april|mai|may|juni|june|juli|july|august|september|oktober|october|november|dezember|december";
 const TIME = "(?:T|,? )(?:(?:um|at) \\d{1,2}(?:[.:]\\d{2})?(?: ?(?:uhr|am|pm))?|\\d{1,2}(?:[.:]\\d{2}(?: ?(?:uhr|am|pm))?| ?(?:uhr|am|pm)))";
 const DATE = `(?:(?:am|on) )?(?:\\p{L}{2,10}\\.?,? )?(?:(?:am|on|den|the) )?\\d{1,4}(?:[-.:]\\d{1,2})?(?:[-.]\\d{0,4})?(?: (?:${MONTHS})(?: \\d{4})?)?(?:${TIME})?`;
-const CLEAR = new RegExp(`^(?:yes|ja|(?:no|nein)(?:, (?:leider nicht|unfortunately not|sorry))?|${DATE})$`, "iu");
+const CLEAR = new RegExp(`^(?:(?:(?:cat|dogs|small pets): (?:yes|no)(?:\\. |$))+|yes|ja|(?:no|nein)(?:, (?:leider nicht|unfortunately not|sorry))?|${DATE})$`, "iu");
 export const isClear = (value) => CLEAR.test(String(value).normalize("NFC").replace(/(?<![.!])[.!]+$/, ""));
 
 // What a site's check_unit can tell (docs/agent/CONTRACTS.md): its field and the sentence the visitor reads.

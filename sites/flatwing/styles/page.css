@@ -340,3 +340,5 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 
 /* judge 3, task A: a label of the assistant's answer is a small heading on its own line */
 .ai-one .ai-label{display:block;margin-top:9px;font-size:15px}
+/* judge 3, task B: a no is never the green of a yes */
+.all3 .lane.refused:not(.no) p,.tile.a.refused svg{color:var(--ink)}

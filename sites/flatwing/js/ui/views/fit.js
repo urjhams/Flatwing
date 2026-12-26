@@ -6,10 +6,10 @@ import { choice, tabs, undoButton } from "./flat.js";
 import { day, esc } from "./html.js";
 import { aboutSite } from "./ladder.js";
 import { NO_HOUSE, officialRent, rentOf } from "../../rent_agent.js";
-import { noDataAnswer } from "./owner.js";
+import { noDataAnswer, offerLine } from "./owner.js";
 import { ASKING_DESK, askingLine } from "../asking.js";
 import { LEFT_OUT, whoLine, whoTag } from "./who.js";
-import { askRow, button, icon, SAMPLES_NOTE, signRow, verdict } from "./signs.js";
+import { askRow, button, icon, listedSigns, SAMPLES_NOTE, signRow, verdict } from "./signs.js";
 
 // The fields a visitor can correct: [field, label, the words a line with this figure usually holds].
 const FIELDS = [
@@ -62,7 +62,7 @@ function fieldRows(flat) {
 }
 
 // The floor goes first, as in the reference: it is the sign the house itself shows.
-const rowsOf = (flat, { signs, ask }) => [...signs].sort((a, b) => (b.check === "floor") - (a.check === "floor")).map(signRow(flat)).join("") + ask.map(askRow).join("");
+const rowsOf = (flat, { signs, ask }) => [...listedSigns({ signs })].sort((a, b) => (b.check === "floor") - (a.check === "floor")).map(signRow(flat)).join("") + ask.map(askRow).join("");
 
 // BH-035: while the page asks about money or an ID, no good word stands above: the line, the question, one step.
 const STEP = { money_before_viewing: "Pay nothing before you have seen the flat.", id_before_viewing: "Don't send your ID before you have seen the flat." };
@@ -108,11 +108,11 @@ function noListing(state, flat) {
   const result = checkFlat(flat);
   const found = result && (result.signs.length || result.ask.length) ? verdictOf(state, flat, result) : "";
   if (!found && noData(flat, "genuine")) return `${noDataAnswer("genuine")}${undoButton(state)}${deskPart(state, flat)}`;
-  return `${found}${ASK}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}${deskPart(state, flat)}`;
+  return `${found}${offerLine(flat)}${ASK}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}${deskPart(state, flat)}`;
 }
 
 function check(state, flat) {
-  return `${verdictOf(state, flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? rentSaid(flat) : ""}${undoButton(state)}
+  return `${verdictOf(state, flat, checkFlat(flat))}${offerLine(flat)}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? rentSaid(flat) : ""}${undoButton(state)}
 ${deskPart(state, flat)}<h3>Read from the listing</h3><p class="src">Wrong? Correct it here.</p>${fieldRows(flat)}`;
 }
 

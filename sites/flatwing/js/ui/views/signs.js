@@ -36,6 +36,9 @@ function rentFigures(flat) {
 /** What the signs add up to, first in "Really on offer?" and over the answer of a company that does not know the flat. */
 export const verdict = ({ level, headline }) => `<p class="${level === "hard" ? "stop" : "say"}"><b>${esc(headline)}</b></p>`;
 
+/** The signs that "Really on offer?" lists: its rows and the number on its tile are both these. */
+export const listedSigns = (check) => check.signs;
+
 export const signRow = (flat) => (s) => {
   const hard = s.kind === "hard";
   // The listing of a sample was not pasted by the visitor.
