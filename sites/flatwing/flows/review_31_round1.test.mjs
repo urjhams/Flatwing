@@ -5,7 +5,8 @@ import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { answerHeard, hear } from "../js/ui/heard.js";
 import { AssistantMount } from "../js/ui/assistant.js";
-import { createState, openReply } from "../js/ui/store.js";
+import { checkedReply } from "../js/ui/turn.js";
+import { createState, open, openReply } from "../js/ui/store.js";
 import { ladderView } from "../js/ui/views/ladder.js";
 
 const LIMIT = { timeout: 8000 };
@@ -131,4 +132,77 @@ test("a long reply is shortened around the marked words", LIMIT, async () => {
   const shown = /From the reply: “(.*?)”<\/p>/s.exec(html)[1];
   assert.match(shown, /^….*nicht <mark>erlaubt<\/mark>\..*…$/s);
   assert.ok(shown.length < 340, String(shown.length));
+});
+
+// ---- 4: the ranking stands in only where the question chooses between flats ----
+const HARD = "Karlshorst";
+const flatOpen = (id) => open(createState(), id);
+
+test("with a flat with a hard sign open, a question about that flat keeps its answer", () => {
+  for (const [question, reply] of [
+    ["Which side does the bedroom face?", "Karlshorst: the bedroom faces the street."],
+    ["What should I ask first?", "For Karlshorst, ask first who the landlord is."],
+    ["Which floor is it on?", "Karlshorst is on the first floor."],
+    ["Which questions are still open?", "1. Karlshorst: is it still on offer?\n2. Karlshorst: are pets allowed?"],
+    ["What is the best way to reach the owner?", "The best way is a message. **Karlshorst** has no company to ask."],
+    ["Why should I not pay yet?", "Karlshorst: first you should see the flat before any money."],
+    ["How loud is it at night?", "Karlshorst has 36 dB at night, the first figure the city gives."],
+  ]) assert.equal(checkedReply(reply, question, flatOpen("karlshorst")), reply, question);
+});
+
+test("a choice between flats is still checked, also with one flat open", () => {
+  for (const [state, question] of [[flatOpen("karlshorst"), "Which of my flats should I take?"], [flatOpen("kreuzberg"), "Is Karlshorst or Kreuzberg better?"], [open(createState(), "list"), "Which should I take?"]]) {
+    assert.match(checkedReply("I would pick Karlshorst.", question, state), /^The page replaced the assistant's answer/, question);
+  }
+});
+
+test("an open flat with a hard sign is not recommended: its facts stand in place, no ranking", () => {
+  const got = checkedReply("Yes, I recommend Karlshorst.", "Is this a good flat?", flatOpen("karlshorst"));
+  assert.match(got, /^The page answered this, not the assistant: the open flat is Karlshorst\./);
+  assert.match(got, /do not pay yet/);
+  assert.doesNotMatch(got, /\n1\. /);
+});
+
+// ---- 5: only a reply whose point is to ask for this flat's address or listing is answered from the facts ----
+const ASKS_FOR_IT = [
+  "Please provide the address or the text of the listing.",
+  "Could you tell me the address of the flat?",
+  "I don't know which flat you mean. Please paste the listing.",
+  "Which flat are you asking about?",
+  "To answer that, I need the address of the flat.",
+  "Sure, I can help. Can you share the listing with me?",
+  "Please send me the listing text so I can check the noise.",
+  "I can't check that without the address.",
+  "I would be happy to help. Please give me the address.",
+  "I need the listing text to answer that.",
+];
+const ANSWERS_IT = [
+  "You need to provide your address and your passport at the Bürgeramt within 14 days.",
+  "Please send the owner your address and ask for a viewing.",
+  "Kreuzberg has 39 dB at night. Please share the listing of another flat to compare.",
+  "Register first: you need to give the address to the Bürgeramt.",
+  "Please do not share your address before you have seen the flat.",
+  "Can you tell me the address of the Bürgeramt you use? Bring your passport there.",
+  "The address is Karl-Marx-Allee 90, so the register has the floor.",
+  "Ask the landlord: could you send me the address of the viewing?",
+  "The rent is in the range. Which flat are you moving to is up to you.",
+  "Yes, pets are allowed. Please paste the reply if the owner says otherwise.",
+];
+test("ten replies that ask for the flat are answered from its facts, ten that answer stay", () => {
+  const state = flatOpen("kreuzberg");
+  for (const reply of ASKS_FOR_IT) assert.match(checkedReply(reply, "Is this flat quiet?", state), /^The page answered this/, reply);
+  for (const reply of ANSWERS_IT) assert.equal(checkedReply(reply, "What do I need to register there?", state), reply, reply);
+});
+
+// ---- 6: names are matched whole, the longest first ----
+test("a flat whose name is part of another flat's name is not taken for it", () => {
+  const base = createState();
+  const [a, b] = base.flats.filter((f) => f.id !== "karlshorst");
+  const hard = base.flats.find((f) => f.id === "karlshorst");
+  for (const [bad, good] of [["Oranienstraße 25", "Oranienstraße 25 (2)"], ["Oranienstraße 25", "Oranienstraße 25, 3. OG"], ["Oranienstraße 2", "Oranienstraße 25"]]) {
+    const state = { ...open(base, "list"), flats: [{ ...hard, name: bad }, { ...a, name: good }, b] };
+    const reply = `My pick is ${good}.`;
+    assert.equal(checkedReply(reply, "Which flat should I take?", state), reply, good);
+    assert.match(checkedReply(`My pick is ${bad}.`, "Which flat should I take?", state), /^The page replaced/, bad);
+  }
 });
