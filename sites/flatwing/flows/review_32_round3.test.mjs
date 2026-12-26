@@ -172,3 +172,17 @@ test("a list item whose sentence goes takes its number with it", LIMIT, () => {
   assert.equal(without("1. The rent is 900 €.\n2. Are cats allowed?\n3. Ask for a viewing.", (s) => /cats/.test(s)), "1. The rent is 900 €.\n3. Ask for a viewing.");
   assert.equal(without("- Are cats allowed?\n- Ask for a viewing.\n- Good luck.", (s) => /cats/.test(s)), "- Ask for a viewing.\n- Good luck.");
 });
+
+// ---- review round 4 ----
+test("on a flat with a hard sign the model's words stand on what the page does not answer", LIMIT, () => {
+  const reply = "Cats are by arrangement. The commute takes 25 minutes. The rent is up to 120 € a month above the official range.";
+  const text = said(open(createState(), "karlshorst"), "Are cats allowed, how long is the commute, and is the rent fair?", reply);
+  assert.match(text, /^This page: Karlshorst: do not pay yet: /);
+  assert.match(text, /The commute takes 25 minutes\./);
+  assert.match(text, /above the official range\./);
+  assert.deepEqual(answerFirst.answeredBy(open(createState(), "karlshorst").flats.find((f) => f.id === "karlshorst"), "How long is the commute, and is the rent fair?"), []);
+});
+test("a list arranged by the model and a message it has written for the visitor claim no action", LIMIT, () => {
+  for (const sentence of ["We arranged the flats by night noise:", "I have written a short message you can copy.", "I wrote the questions down for you."]) assert.equal(answerFirst.claimsAction(sentence), false, sentence);
+  for (const sentence of ["I have written to the owner.", "I wrote to the landlord yesterday.", "I arranged a viewing for Friday.", "I have sent it."]) assert.equal(answerFirst.claimsAction(sentence), true, sentence);
+});

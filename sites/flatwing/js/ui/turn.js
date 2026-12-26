@@ -4,7 +4,7 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
-import { WARNS_PAYING, ASKS_SAFETY, WISHES, betweenLines, claimsAction, flatLines, isBoilerplate, overruled, topicsOf, wishIn, wishLine, without } from "./answer_first.js";
+import { answeredBy, WARNS_PAYING, ASKS_SAFETY, WISHES, betweenLines, claimsAction, flatLines, isBoilerplate, overruled, topicsOf, wishIn, wishLine, without } from "./answer_first.js";
 import { wentOut } from "../went_out.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
 
@@ -178,8 +178,6 @@ function pageRanking(state, wish) {
   ].filter(Boolean).join("\n\n");
 }
 
-/** The topics that the page's lines answer: a question about worries or a verdict is answered with the rent and the night. */
-const answeredTopics = (question, found) => (found.length ? topicsOf(question).flatMap((t) => (t === "verdict" || t === "worry" ? [t, "rent", "night"] : [t])) : []);
 const NOTHING_SENT = "This page: nothing was sent to anybody in this visit. A message shown here is for you to copy and send.";
 /** What was really sent in this visit (js/went_out.js). True by itself, so no claim of the model is ever judged. */
 function record() {
@@ -252,7 +250,7 @@ function checked(words, question, state, turn) {
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
   if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return instead(facts());
   const found = flatLines(open, question);
-  const { text, lines, claimed } = cleaned(reply, question, state, turn, answeredTopics(question, found));
+  const { text, lines, claimed } = cleaned(reply, question, state, turn, found.length ? answeredBy(open, question) : []);
   const warning = hardSign(open) ? [`This page: ${open.name}: do not pay yet: ${signsOf(open)}`] : [];
   return under([...warning, ...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply));
 }

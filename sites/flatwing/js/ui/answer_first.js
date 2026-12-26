@@ -163,13 +163,28 @@ const weighs = (flat) => [...(rentWords(flat) ? rent(flat) : []), ...night(flat)
 
 const BY_TOPIC = { night, rent, cost, commute, sun, pets: ownerQuestion("pets"), viewings: ownerQuestion("viewings"), heating: ownerQuestion("heating"), open: openLines };
 
+// The topics a flat with a hard sign is still answered on: none of them is a figure that could win.
+const NO_FIGURE = ["pets", "viewings", "heating", "open"];
+
+/**
+ * The topics of the question that the page's lines really answer for this flat. Only on these may a sentence of the model
+ * give way: on a flat with a hard sign the page says nothing about night, rent, cost, commute or sun, so the model's words
+ * about them stand. A question about worries or a verdict is answered with the rent and the night.
+ */
+export function answeredBy(flat, question) {
+  const asked = topicsOf(question), hard = hardSign(flat);
+  const topics = (hard ? asked.filter((t) => NO_FIGURE.includes(t)) : asked).filter((topic) => (BY_TOPIC[topic]?.(flat, question) ?? []).length > 0);
+  const weighed = hard ? [] : asked.filter((t) => t === "verdict" || t === "worry");
+  return weighed.length ? [...topics, ...weighed, "rent", "night"] : topics;
+}
+
 /**
  * The page's lines about the one open flat, for the topics of the question. A flat with a hard sign gets no figure: its
  * warning stands first already (js/ui/turn.js).
  */
 export function flatLines(flat, question) {
   const asked = topicsOf(question);
-  const topics = hardSign(flat) ? asked.filter((t) => ["pets", "viewings", "heating", "open"].includes(t)) : asked;
+  const topics = hardSign(flat) ? asked.filter((t) => NO_FIGURE.includes(t)) : asked;
   const lines = topics.flatMap((topic) => BY_TOPIC[topic]?.(flat, question) ?? []);
   if (!hardSign(flat) && (asked.includes("verdict") || asked.includes("worry"))) {
     lines.unshift(asked.includes("verdict") ? "It gives no verdict. What weighs most by its own rules:" : "What weighs most by its own rules:");
@@ -237,7 +252,7 @@ export function overruled(sentence, question, topics) {
   return false;
 }
 
-const CLAIM = /\b(?:i|we)(?:\s+have|['’]ve)?\s+(?:already\s+|just\s+|now\s+)?(?:sent|contacted|asked|messaged|e-?mailed|booked|written|wrote|reached out|arranged|scheduled|forwarded)\b|\b(?:message|request|question|e-?mail)\b[^.!?\n]{0,30}\b(?:has been|was|is) (?:sent|delivered|forwarded)\b|\b(?:owner|landlord|company|agent)\b[^.!?\n]{0,20}\b(?:has been|was) (?:contacted|asked|informed|notified|messaged)\b|\bich habe\b[^.!?\n]{0,60}\b(?:geschickt|gesendet|gefragt|angefragt|kontaktiert|angeschrieben|gebucht|geschrieben|vereinbart)\b/i;
+const CLAIM = /\b(?:i|we)(?:\s+have|['’]ve)?\s+(?:already\s+|just\s+|now\s+)?(?:sent|contacted|asked|messaged|e-?mailed|booked|reached out|scheduled|forwarded|(?:written|wrote) to|arranged (?:a|the|your) (?:viewing|visit|appointment|meeting|call))\b|\b(?:message|request|question|e-?mail)\b[^.!?\n]{0,30}\b(?:has been|was|is) (?:sent|delivered|forwarded)\b|\b(?:owner|landlord|company|agent)\b[^.!?\n]{0,20}\b(?:has been|was) (?:contacted|asked|informed|notified|messaged)\b|\bich habe\b[^.!?\n]{0,60}\b(?:geschickt|gesendet|gefragt|angefragt|kontaktiert|angeschrieben|gebucht|geschrieben|vereinbart)\b/i;
 /** True for a sentence that says somebody was written to, asked or booked. */
 export const claimsAction = (sentence) => CLAIM.test(sentence);
 
