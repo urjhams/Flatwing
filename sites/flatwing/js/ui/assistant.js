@@ -85,10 +85,22 @@ const PLAIN_NAMES = { night_noise: "Night noise, outside", room_estimate: "Night
 const MISSING = "(?:<(?:source|date)[^<>\\n]*>|\\b(?:source|date) not provided\\b)";
 const IN_BRACKETS = new RegExp(`[ \\t]*\\([^()\\n]*${MISSING}[^()\\n]*\\)`, "gi"), LOOSE = new RegExp(`(?:[ \\t]*[,;])?[ \\t]*${MISSING}`, "gi");
 export const noPlaceholders = (text) => text.replace(IN_BRACKETS, "").replace(LOOSE, "");
+// A reply that talks about its own rules shows working notes: such a sentence goes, unless it holds a figure or a source.
+const SELF_TALK = /^[\s:]*(?:As instructed|As per my instructions|Per my instructions|According to my instructions|My instructions|My rules)\b|\bI (?:must|need to|have to|am (?:required|instructed|supposed) to) (?:first |also )?(?:mention|say|warn|note|state|tell|point out|add|include|follow)\b/i;
+export const noSelfTalk = (text) => text.split(/(?<=[.!?])(?=\s)/).map((one) =>
+  (SELF_TALK.test(one) && /[.!?]$/.test(one) && !/\d|€|\bsource\b/i.test(one) ? /^\s*(:?)/.exec(one)[1] : one)).join("");
+// The safety answer's labels (flatwing.hocon) are shown as small headings (page.css .ai-label).
+const LABELS = /(Signs found|Compared|Still open|Next):\s*/;
+function headed(node) {
+  const parts = node.data.split(LABELS);
+  if (parts.length === 1 || !node.replaceWith) return;
+  node.replaceWith(...parts.map((words, i) => (i % 2 ? Object.assign(document.createElement("b"), { className: "ai-label", textContent: words }) : document.createTextNode(words))));
+}
 function scrub(node) {
   if (node.childNodes?.length) return void [...node.childNodes].forEach(scrub);
-  const field = typeof node.data === "string" ? "data" : "textContent", clean = noPlaceholders(node[field] ?? "");
+  const field = typeof node.data === "string" ? "data" : "textContent", clean = noSelfTalk(noPlaceholders(node[field] ?? ""));
   if (clean !== (node[field] ?? "")) node[field] = clean; // an untouched node keeps what the kit holds on it
+  if (field === "data") headed(node);
 }
 
 /** The card of those figures, each with its own source. */

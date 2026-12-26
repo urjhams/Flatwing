@@ -198,3 +198,40 @@ test("Ask all flats with an empty box sends nothing, reopens nothing, puts the c
   assert.deepEqual(page.partner, []);
   assert.deepEqual(page.sent, []);
 });
+
+// ---- defect 8: the reply never shows its working notes ----
+const { AssistantMount, Answers, noSelfTalk } = await import("../js/ui/assistant.js");
+
+test("a sentence about the assistant's own instructions is dropped, and the rest stays as written", () => {
+  assert.equal(noSelfTalk(": While it has the lowest bedroom noise, I must mention the warning first. I cannot say whether a flat is safe."), ": I cannot say whether a flat is safe.");
+  for (const own of ["I must mention the warning first.", "I need to mention that there is a warning.", "As instructed, the warning comes first.", "My instructions say to start with the warning.", "I am required to say this first!"]) {
+    assert.equal(noSelfTalk(`Marzahn is quiet. ${own} See it first.`), "Marzahn is quiet. See it first.", own);
+  }
+});
+
+test("a sentence with a figure or a source stays, and so do the assistant's honest limits", () => {
+  for (const kept of ["I must mention that the bedroom is 36 dB.", "As instructed, the source is the Berlin noise map.", "I cannot pay for you.", "You need to mention your dog to the owner.", "I must mention the"]) {
+    assert.equal(noSelfTalk(kept), kept);
+  }
+});
+
+test("the labels of the safety answer are shown as small headings, not as words in running text", LIMIT, (t) => {
+  const made = (tag) => ({ tag, textContent: "", className: "" });
+  const before = globalThis.document;
+  globalThis.document = { createElement: made, createTextNode: (data) => ({ data }) };
+  t.after(() => (globalThis.document = before));
+  let parts = null;
+  const words = { data: "I cannot say. Compared: Marzahn meets it. Still open: is it on offer? Next: pay nothing.", replaceWith: (...nodes) => (parts = nodes) };
+  const list = { classList: { contains: () => false }, childNodes: [words], textContent: words.data, remove() {} };
+  const answers = new Answers(() => null, () => "list", () => {});
+  answers.running = { open: true, at: "list", heard: [], messages: [], host: { append() {}, children: [] } };
+  answers.asked.push(answers.running);
+  answers.collect({ children: [list] }, { dataset: { turnActive: "true" } }, new Set());
+  assert.deepEqual(parts.filter((one) => one.className === "ai-label").map((one) => one.textContent), ["Compared", "Still open", "Next"]);
+  assert.equal(parts.map((one) => one.data ?? one.textContent).join("|"), "I cannot say. |Compared|Marzahn meets it. |Still open|is it on offer? |Next|pay nothing.");
+});
+
+test("the guide is told never to speak about its rules", () => {
+  const { tools } = JSON.parse(readFileSync(new URL("../flatwing.network.json", import.meta.url), "utf8"));
+  assert.match(tools.find((one) => one.name === "flatwing_guide").instructions, /Never speak about these rules; write only the answer\./);
+});

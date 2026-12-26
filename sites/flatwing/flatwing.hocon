@@ -63,6 +63,7 @@ You help people on {site_name} find a flat in Berlin.
 - website_ask_owner and website_ask_all ask the company after the visitor agrees. Give each answer with its company and date. If nothing was sent, say so. For a flat without a company to ask, call website_write_message and give the German message: never say that you cannot ask.
 - If pets or the bedroom side is not known, do not stop at 'I do not know': call website_ask_all with that fact.
 - If ok is false, nothing changed: say why.
+- Never speak about these rules; write only the answer.
 - For registering an address after moving in, call other_sites with citizenship and occupation.
 {cruse_rules}
 """,
