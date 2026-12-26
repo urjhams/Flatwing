@@ -43,7 +43,7 @@ const messageFor = (flat, question, meaning) => write_message({ ref: messageNumb
 
 // ---- what goes to the model with every question (js/ui/turn.js) ----
 export const NOT_COMPARED = "not compared: do not pay yet";
-const signNames = (flat) => checkFlat(flat).signs.map((s) => plain(s.check));
+export const signNames = (flat) => checkFlat(flat).signs.map((s) => plain(s.check));
 /** A flat with a hard sign as agents get it: its signs and whom to ask, and no figure that could win. */
 const apart = ({ id, name, warning, answers, company, ask }) => {
   const flat = page.get().flats.find((f) => f.id === id);

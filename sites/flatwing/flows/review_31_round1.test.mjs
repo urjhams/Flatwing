@@ -136,6 +136,8 @@ test("a long reply is shortened around the marked words", LIMIT, async () => {
 
 // ---- 4: the ranking stands in only where the question chooses between flats ----
 const HARD = "Karlshorst";
+/** The model's words as they stand under the page's own lines, without the page's tags (review 31, round 2). */
+const under = (text) => (text.startsWith("This page: ") ? text.slice(text.indexOf("\n\n") + 2) : text).replaceAll(" (not compared: do not pay yet)", "");
 const flatOpen = (id) => open(createState(), id);
 
 test("with a flat with a hard sign open, a question about that flat keeps its answer", () => {
@@ -147,7 +149,7 @@ test("with a flat with a hard sign open, a question about that flat keeps its an
     ["What is the best way to reach the owner?", "The best way is a message. **Karlshorst** has no company to ask."],
     ["Why should I not pay yet?", "Karlshorst: first you should see the flat before any money."],
     ["How loud is it at night?", "Karlshorst has 36 dB at night, the first figure the city gives."],
-  ]) assert.equal(checkedReply(reply, question, flatOpen("karlshorst")), reply, question);
+  ]) assert.equal(under(checkedReply(reply, question, flatOpen("karlshorst"))), reply, question);
 });
 
 test("a choice between flats is still checked, also with one flat open", () => {
@@ -202,7 +204,7 @@ test("a flat whose name is part of another flat's name is not taken for it", () 
   for (const [bad, good] of [["Oranienstraße 25", "Oranienstraße 25 (2)"], ["Oranienstraße 25", "Oranienstraße 25, 3. OG"], ["Oranienstraße 2", "Oranienstraße 25"]]) {
     const state = { ...open(base, "list"), flats: [{ ...hard, name: bad }, { ...a, name: good }, b] };
     const reply = `My pick is ${good}.`;
-    assert.equal(checkedReply(reply, "Which flat should I take?", state), reply, good);
+    assert.equal(under(checkedReply(reply, "Which flat should I take?", state)), reply, good);
     assert.match(checkedReply(`My pick is ${bad}.`, "Which flat should I take?", state), /^The page replaced/, bad);
   }
 });

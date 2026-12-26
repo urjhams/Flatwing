@@ -367,3 +367,13 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 @media(min-width:860px){.chips[role=group].chips.wishes{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none}.chips.wishes::after{display:none}}
 /* on the phone the one row ends in an arrow that stays at its right edge */
 @media(max-width:859px){.chips[role=group].chips.wishes{-webkit-mask-image:none;mask-image:none}.chips.wishes::after{content:"›";position:sticky;right:-8px;flex:none;align-self:center;width:30px;height:30px;border-radius:15px;display:grid;place-items:center;padding-bottom:3px;box-sizing:border-box;font-size:24px;line-height:1;background:var(--ink);color:#fff;pointer-events:none}.night .chips.wishes::after{color:#111a3c}}
+
+/* review 31, round 2 */
+/* what a person reads before the yes is at least 17 px */
+.pan .heard>p,.pan .heard>p.src{font-size:17px!important}
+/* the night tile with its hints grows with its words: nothing runs under the tiles below */
+.tiles:has(.hinted){grid-template-rows:repeat(4,minmax(112px,auto)) minmax(76px,auto)}
+@media(max-width:350px){.tiles:has(.hinted){grid-template-rows:repeat(5,minmax(112px,auto)) minmax(76px,auto)}}
+/* on the phone the arrow stands beside the row of wishes, and the row's end fades: the arrow cuts no word */
+.wishrow>.more{display:none}
+@media(max-width:859px){.wishrow{display:flex;align-items:flex-end;gap:6px}.wishrow>.chips[role=group].chips.wishes{flex:1;min-width:0;margin-right:0;padding-right:0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.wishrow>.chips[role=group].chips.wishes::after{content:"";position:static;width:20px;height:1px;border-radius:0;padding:0;background:none}.wishrow>.more{display:grid;place-items:center;flex:none;width:30px;height:30px;margin:0 -8px 11px 0;border-radius:15px;box-sizing:border-box;padding-bottom:3px;font-size:24px;line-height:1;background:var(--ink);color:#fff}.night .wishrow>.more{color:#111a3c}}

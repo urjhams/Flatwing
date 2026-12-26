@@ -1859,6 +1859,7 @@ connect(tour.guard({
   desk: askDesk,
   rent: rentDesk,
   read: replies.read,
+  get keyed() { return AssistantMount.keyed; },
 }));
 state = keeping.start(state); // the flats of an earlier visit, before the first picture. Nothing is asked for them
 render();
