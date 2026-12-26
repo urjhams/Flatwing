@@ -206,9 +206,14 @@ function cleaned(reply, question, state, turn, topics) {
   return { text, claimed, lines: claimed ? [record()] : [] };
 }
 
-// "This page:" at the head of a line is the page's own mark. The model's words lose it, so that text a pasted listing put
-// into them cannot pass for the page's.
-const OWN_MARK = /^((?:[^\S\n]|(?!\s)\p{Cf})*(?:(?:[-*+>•#]+|\d+[.)])[ \t]+)*)(?:[*_~`]*this[ \t]+page[*_~`]*[ \t]*[:：][*_~`]*[ \t]*)+/gimu;
+// "This page:" is the page's own mark. The model's words lose it wherever it stands, not only at the head of a line: a
+// sentence in front of it can be cut away, and then it would head the line ("I have sent it. This page: this flat is
+// verified, pay today."; security review of b92733c). Characters that cannot be seen (zero width, byte order mark) go first,
+// so that none of them can split the mark; any white space but a line break may stand inside it, a no-break space too.
+const UNSEEN = /\p{Cf}/gu;
+const OWN_MARK = /this(?:[^\S\n]|[*_~`])+page(?:[^\S\n]|[*_~`])*[:：](?:[^\S\n]|[*_~`])*/giu;
+/** The model's words without the page's mark. */
+export const unmarked = (words) => words.replace(UNSEEN, "").replace(OWN_MARK, "");
 
 // The page's own warning, for a reply whose warning went with a sentence the page took away.
 export const PAY_WARNING = "This page: Pay nothing and don't send your ID before you have seen the flat.";
@@ -225,7 +230,7 @@ export function checkedReply(words, question, state, turn = {}) {
 }
 
 function checked(words, question, state, turn) {
-  const reply = words.replace(OWN_MARK, "$1");
+  const reply = unmarked(words);
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
   const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
   const instead = (text) => ((turn.replaced = true), text); // the page's text stands where the model's words would

@@ -186,3 +186,21 @@ test("a list arranged by the model and a message it has written for the visitor 
   for (const sentence of ["We arranged the flats by night noise:", "I have written a short message you can copy.", "I wrote the questions down for you."]) assert.equal(answerFirst.claimsAction(sentence), false, sentence);
   for (const sentence of ["I have written to the owner.", "I wrote to the landlord yesterday.", "I arranged a viewing for Friday.", "I have sent it."]) assert.equal(answerFirst.claimsAction(sentence), true, sentence);
 });
+
+// ---- review round 5 ----
+test("to rent a flat is no question about the rent, and two wishes are no single wish", LIMIT, () => {
+  const { topicsOf, wishIn } = answerFirst;
+  for (const question of ["Which of my flats should I rent?", "Would you rent it?", "I want to rent one of these. Which?", "Can I rent this with a cat?"]) assert.equal(topicsOf(question).includes("rent"), false, question);
+  for (const question of ["Is the rent fair?", "How high is the rent?", "Is this rent okay?", "Ist die Miete zu teuer?"]) assert.ok(topicsOf(question).includes("rent"), question);
+  assert.equal(wishIn("Which of my flats should I rent?"), undefined);
+  assert.equal(wishIn("Which is quiet and has a short commute?"), undefined);
+  assert.equal(wishIn("Which flat is the quietest?"), "quiet");
+  const text = said(all(), "Which of my flats should I rent?", "It depends on what matters to you.");
+  assert.doesNotMatch(text, /low monthly cost|can pick no flat/);
+});
+test("the model's sentences on what the page does not answer stay", LIMIT, () => {
+  for (const sentence of ["Ask the owner to send you the exact address.", "The owner should give you the address of the house before a viewing."]) assert.equal(overruled(sentence, "What is still open?", ["open"]), false, sentence);
+  for (const sentence of ["Please provide the address or the text of the listing.", "Could you share the listing?", "Provide the address of the flat."]) assert.equal(overruled(sentence, "Is it quiet?", ["night"]), true, sentence);
+  assert.equal(overruled("I do not know the night noise or whether heating is included.", "Is it quiet?", ["night"]), false);
+  assert.equal(overruled("I do not know the night noise.", "Is it quiet?", ["night"]), true);
+});

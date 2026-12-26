@@ -17,7 +17,8 @@ import { eur } from "./views/html.js";
 const words = (source) => new RegExp(source, "iu");
 const TOPICS = {
   night: words("\\b(?:quiet(?:er|est)?|loud(?:er|est)?|nois(?:y|ier|iest)|noise|sleep\\w*|window|fenster|laut\\w*|leise|ruhig\\w*|lärm)\\b|schlafen|am ruhigsten"),
-  rent: words("\\b(?:rent|fair|expensive|overpriced|overpaying|price|miete|mietpreis|teuer)\\b"),
+  // "should I rent", "to rent", "rent it" are about taking a flat, not about its rent
+  rent: words("(?<!\\b(?:to|i|we|you|should|would|could|can|shall|must|not|gonna)\\s)\\brent\\b(?!\\s+(?:it|this|that|one|them|here|there)\\b)|\\b(?:fair|expensive|overpriced|overpaying|price|miete|mietpreis|teuer)\\b"),
   cost: words("\\b(?:costs?|cheap\\w*|a month|per month|monthly|all in|kostet|kosten|monatlich|warmmiete|günstig\\w*|billig\\w*)\\b"),
   commute: words("\\b(?:commute|alexanderplatz|fahrzeit|city centre|city center|zentrum|way to (?:work|the|town)|get (?:in)?to (?:work|town|the)|wie lange brauch\\w*|zur arbeit)\\b"),
   sun: words("\\b(?:sun\\w*|sonn\\w*|bright\\w*|hell|light(?! sleep))\\b"),
@@ -195,10 +196,11 @@ export function flatLines(flat, question) {
 
 // ---- a choice between flats ----
 export const WISHES = { quiet: ["night"], commute: ["commute"], sun: ["sun"], cost: ["cost", "rent"], pets: ["pets"] };
-/** The one wish the question names, or nothing. */
+/** The one wish the question names, or nothing: with two wishes in it the page's whole ranking answers, not one of them. */
 export const wishIn = (question) => {
   const asked = topicsOf(question);
-  return Object.keys(WISHES).find((wish) => WISHES[wish].some((topic) => asked.includes(topic)));
+  const named = Object.keys(WISHES).filter((wish) => WISHES[wish].some((topic) => asked.includes(topic)));
+  return named.length === 1 ? named[0] : undefined;
 };
 const FIGURE = {
   quiet: (v) => `${v} dB at the bedroom wall`, commute: (v) => `${v} min to Alexanderplatz`,
@@ -237,13 +239,17 @@ export function betweenLines(state, question) {
 // ---- what of the model's words stands ----
 const NOT_KNOWN = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:know|tell|determine|check|find|say how)\b|\b(?:is|are) not (?:provided|available|known|given)\b|\bnot yet (?:known|provided)\b/i;
 // No choice made, or a request for what the page already has: the page's lines answer these whatever their topic is.
-const NO_PICK = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:make a choice|name a pick)\b|\b(?:provide|share|send|give)\b[^.!?\n]{0,40}\b(?:address(?:es)?|listing)\b/i;
+const NO_PICK = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:make a choice|name a pick)\b|(?:^\W*|\b(?:please|could you|can you|would you|you (?:need|have) to|i need you to|if you)\b[^.!?\n]{0,30})\b(?:provide|share|send|give|paste|tell)\b[^.!?\n]{0,40}\b(?:address(?:es)?|listing)\b/i;
 /** True for a sentence that the page's own line makes wrong: not known about a topic it answers, or another figure or day. */
 // A sentence that warns against paying, transferring or sending an ID or documents: no rule of the page takes it away.
 export const WARNS_PAYING = /\b(?:do not|don['’]t|never|nicht|nie|kein\w*)\b[^.!?\n]{0,60}\b(?:pay\w*|transfer\w*|send\w*|wire\w*|money|deposit|id|passport|documents?|bank\w*|iban|card details|kontodaten|überweis\w*|zahl\w*|geld|kaution|ausweis)\b/i;
 export function overruled(sentence, question, topics) {
   if (WARNS_PAYING.test(sentence)) return false;
-  if (NO_PICK.test(sentence) || (NOT_KNOWN.test(sentence) && topicsOf(sentence).some((t) => topics.includes(t)))) return true;
+  if (NO_PICK.test(sentence)) return true;
+  // "Not known" goes only when the page answers all that the sentence speaks of: "I do not know the noise or whether heating
+  // is included" stays while heating is not answered.
+  const about = topicsOf(sentence);
+  if (NOT_KNOWN.test(sentence) && about.some((t) => topics.includes(t)) && about.every((t) => topics.includes(t))) return true;
   if (topics.includes("rent") && /\bup to\s+(?:€\s?)?[\d.,]+\s*(?:€|euros?)?\s*(?:a month )?above/i.test(sentence)) return true;
   if (topics.includes("sun")) {
     const asked = daysOf(question);
