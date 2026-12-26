@@ -253,6 +253,8 @@ const QUESTION_IDS = list(like(FACT), 20), LINES = list(pasted, 100);
 const FACTS = table(FACT, fields({}, { value: either(number, flag), source: text(400), date: orNull(text(40)), by: text(200) }));
 const APART = list(fields({ fact: like(FACT), quote: either(number, text(600)), source }, said), 100);
 const REPLIES = list(fields({ words: pasted, clear: flag }, { fact: like(FACT), date: day }), 100);
+// A pasted reply that still waits for the visitor's yes ("not read yet", js/ui/heard.js). no: he said no to what was read.
+const UNREAD = list(fields({ fact: like(FACT), words: pasted }, { date: day, no: flag }), 20);
 const COMPANY = fields({ name: text(200), knows: flag }, { onList: flag, date: day });
 const flatShape = fields({
   id: like(FLAT), name: text(200), open: QUESTION_IDS, facts: FACTS,
@@ -261,7 +263,7 @@ const flatShape = fields({
   query: text(200), coords: row(number, number), rough: flag, district: text(80), side: oneOf("street", "yard"), read: day,
   address: fields({ id: ident, label: text(200), at: row(number, number), lonLat: row(number, number) }, { district: text(80), borough: text(80), area: text(20) }),
   fix: table(NAME, small(1)), got: gotOf,
-  apart: APART, replies: REPLIES, company: COMPANY, otherListing: day,
+  apart: APART, replies: REPLIES, unread: UNREAD, company: COMPANY, otherListing: day,
   dismissed: LINES, confirmed: LINES, city: cityOf, born, changed: time,
 });
 const box = row(number, number, number, number), sides = oneOf("left", "right", "top", "bottom");
@@ -284,10 +286,10 @@ const SAMPLES = "flatwing-samples";
 const sampleShape = fields({
   id: like(/^[a-z]{1,30}$/), open: QUESTION_IDS, facts: FACTS,
 }, {
-  closed: QUESTION_IDS, got: gotOf, apart: APART, replies: REPLIES, company: COMPANY, otherListing: day, dismissed: LINES, confirmed: LINES,
+  closed: QUESTION_IDS, got: gotOf, apart: APART, replies: REPLIES, unread: UNREAD, company: COMPANY, otherListing: day, dismissed: LINES, confirmed: LINES,
 });
-const answeredOf = ({ id, open, closed, facts, got, apart, replies, company, otherListing, dismissed, confirmed }) =>
-  JSON.stringify(sampleShape({ id, open: open.map((q) => q.id), closed: Object.keys(closed ?? {}), facts, got, apart, replies, company, otherListing, dismissed, confirmed }));
+const answeredOf = ({ id, open, closed, facts, got, apart, replies, unread, company, otherListing, dismissed, confirmed }) =>
+  JSON.stringify(sampleShape({ id, open: open.map((q) => q.id), closed: Object.keys(closed ?? {}), facts, got, apart, replies, unread, company, otherListing, dismissed, confirmed }));
 
 /** At every change: what was answered about the samples, against the samples as the page begins with them. */
 export function saveSamples(flats, fresh) {
