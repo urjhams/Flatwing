@@ -586,7 +586,7 @@ export class AssistantMount {
     },
     note_reply: {
       title: "Is this the owner's reply?",
-      sentence: "Confirm only if the owner wrote these words to you. A clear answer changes your ranking.",
+      sentence: "Confirm only if the owner wrote these words to you. The page then asks what it read, before anything changes.",
       confirm: "Note the reply",
       decline: "Don't note it",
     },
