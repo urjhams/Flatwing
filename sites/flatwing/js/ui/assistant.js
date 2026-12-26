@@ -85,15 +85,17 @@ const PLAIN_NAMES = { night_noise: "Night noise, outside", room_estimate: "Night
 const MISSING = "(?:<(?:source|date)[^<>\\n]*>|\\b(?:source|date) not provided\\b)";
 const IN_BRACKETS = new RegExp(`[ \\t]*\\([^()\\n]*${MISSING}[^()\\n]*\\)`, "gi"), LOOSE = new RegExp(`(?:[ \\t]*[,;])?[ \\t]*${MISSING}`, "gi");
 export const noPlaceholders = (text) => text.replace(IN_BRACKETS, "").replace(LOOSE, "");
-// A reply that talks about its own rules shows working notes. Only a sentence that is nothing but such talk goes: it ends
-// right after the phrase ("I must mention the warning first."). A sentence that goes on to say something stays whole, a
+// A reply that talks about its own rules shows working notes. Only a sentence that is nothing but such talk goes: it
+// starts with the phrase and ends right after it ("I must mention the warning first."). A sentence that says anything
+// before or after it stays whole, a
 // warning above all ("I must warn you: do not pay a deposit before you have seen the flat."), and so does one with a figure or a source.
 const THING = "(?:(?:the|this|that|these|my|a)\\s+)?(?:warnings?|rules?|signs?|caveats?|limits?|instructions?|it|this|that)";
-const DUTY = new RegExp(`\\bI (?:must|need to|have to|am (?:required|instructed|supposed) to) (?:first |also )?(?:mention|say|note|state|point out|add|include|follow)\\s+(?:${THING}|that there is a (?:warning|rule|sign))(?:\\s+(?:first|here|too|as well))?\\s*[.!?]$`, "i");
+const DUTY = new RegExp(`^[\\s:]*(?:(?:But|And|So|First|Still|However)[, ]+)?I (?:must|need to|have to|am (?:required|instructed|supposed) to) (?:first |also )?(?:mention|say|note|state|point out|add|include|follow)\\s+(?:${THING}|that there is a (?:warning|rule|sign))(?:\\s+(?:first|here|too|as well))?\\s*[.!?]$`, "i");
 const OPENED = /^[\s:]*(?:As instructed|As per my instructions|Per my instructions|According to my instructions)\b[,:]?\s*(?:the|a|this) (?:warnings?|rules?|signs?) (?:comes?|goes?|is|are|stands?) first[.!?]$/i;
 const OWN_RULES = /^[\s:]*My (?:instructions|rules) (?:say|tell me|are|require me)(?: to)? (?:start|begin|open|lead) with (?:the|a) (?:warnings?|rules?|signs?)[.!?]$/i;
 const SAYS_MORE = /\d|€|\bsource\b/i;
-export const noSelfTalk = (text) => text.split(/(?<=[.!?])(?=\s)/).map((one) =>
+// Sentence by sentence and line by line: the whole of one must be the phrase, from its first word to its last.
+export const noSelfTalk = (text) => text.split(/(?<=[.!?])(?=\s)|(?<=\n)/).map((one) =>
   (!SAYS_MORE.test(one) && (DUTY.test(one) || OPENED.test(one) || OWN_RULES.test(one)) ? /^\s*(:?)/.exec(one)[1] : one)).join("");
 // The safety answer's labels (flatwing.hocon) are shown as small headings (page.css .ai-label).
 const LABELS = /(Signs found|Compared|Still open|Next):\s*/;

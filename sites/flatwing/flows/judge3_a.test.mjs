@@ -203,7 +203,10 @@ test("Ask all flats with an empty box sends nothing, reopens nothing, puts the c
 const { AssistantMount, Answers, noSelfTalk } = await import("../js/ui/assistant.js");
 
 test("a sentence about the assistant's own instructions is dropped, and the rest stays as written", () => {
-  assert.equal(noSelfTalk(": While it has the lowest bedroom noise, I must mention the warning first. I cannot say whether a flat is safe."), ": I cannot say whether a flat is safe.");
+  // The second review: a sentence that says something before the phrase stays whole (it was dropped whole, and warnings with it).
+  assert.equal(noSelfTalk(": While it has the lowest bedroom noise, I must mention the warning first. I cannot say whether a flat is safe."), ": While it has the lowest bedroom noise, I must mention the warning first. I cannot say whether a flat is safe.");
+  assert.equal(noSelfTalk(": I must mention the warning first. I cannot say whether a flat is safe."), ": I cannot say whether a flat is safe.");
+  assert.equal(noSelfTalk("Do not pay a deposit yet\nI must mention this."), "Do not pay a deposit yet\n");
   for (const own of ["I must mention the warning first.", "I need to mention that there is a warning.", "As instructed, the warning comes first.", "My instructions say to start with the warning.", "I am required to say this first!"]) {
     assert.equal(noSelfTalk(`Marzahn is quiet. ${own} See it first.`), "Marzahn is quiet. See it first.", own);
   }
@@ -222,6 +225,10 @@ test("a warning is never dropped: only a sentence that is nothing but talk about
     "My rules say: never transfer anything before a viewing.",
     "My instructions say you should walk away from this offer.",
     "I need to mention the warning signs: a key by post and money before the viewing.",
+    "Signs found: a deposit before any viewing, I must mention this.",
+    "Do not pay any deposit before a viewing, I must state that first.",
+    "The landlord wants money by post, so I have to point out the warning.",
+    "To put this flat on your list I need to add it.",
   ]) {
     assert.equal(noSelfTalk(kept), kept, kept);
     assert.equal(noSelfTalk(`Karlshorst looks cheap. ${kept} Ask the company first.`), `Karlshorst looks cheap. ${kept} Ask the company first.`, kept);
