@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { directory } from "../js/directory.js";
 import { partners } from "../js/ui/partners.js";
 import { allView } from "../js/ui/views/all.js";
 import { cityPanel } from "../js/ui/views/city.js";
@@ -50,7 +51,9 @@ async function visit(t, { ask = ({ domain }) => UNITS[domain], owners = OWNERS }
   const sent = [];
   const document = { body: { className: "" }, getElementById: get, querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
   const navigator = { clipboard: { writeText: async () => {}, readText: async () => "" } };
-  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? owners : { features: [HOUSE] }) });
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => ({ features: [HOUSE] }) });
+  directory.lines = owners; // the list of this visit
+  t.after(() => (directory.lines = null));
   for (const [name, value] of Object.entries({ document, navigator, fetch })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -234,7 +237,7 @@ test("the panel is Kitas and school: the school first, then the Kitas nearest fi
   const html = cityPanel(state.flats.find((f) => f.id === "kreuzberg"), "kids");
   assert.match(html, /<b>Kitas and school<\/b>/);
   assert.deepEqual([...html.matchAll(/<div><i class="no"[^>]*>\d<\/i><span>([^<]*)<small>/g)].map((m) => m[1]), ["Hunsrück-Grundschule", "Schokokids", "AWO Wassertropfen", "KOTTI e.V."]);
-  assert.match(html, /Primary school of this address\. Berlin school catchment 2026\/27<\/small><\/span><b>516 m/, "the school's source stands next to its distance");
+  assert.match(html, /Primary school of this address\. <span class="who" data-who="page">This page:<\/span> computed from Berlin school catchment 2026\/27<\/small><\/span><b>516 m/, "the school's source stands next to its distance");
 });
 
 // No behavior in BEHAVIORS.md fits: the room under a button and the ground of the tabs are a look of references 09_ask and 12_ask_all.

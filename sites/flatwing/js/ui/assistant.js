@@ -2,10 +2,21 @@
 // visitor's key. The question box of the page (#q, #go) stays the one place to type: it hands a question to the
 // kit's own chat, whose answers stand in a panel (Answers). The behaviour is in ../../flows/assistant.test.mjs.
 import { approve, page } from "../../agents/page_link.js";
+import { directory, lineOf } from "../directory.js";
 import { PLAIN } from "../fit_words.js";
 import { listed } from "./store.js";
 import { FIXED } from "./views/all.js";
+import { GUIDE, guideChoice } from "./views/after.js";
+import { DESK, deskLine, holdsUnseen, NOT_PUBLIC, UNSEEN } from "./views/fit.js";
+import { aboutSite } from "./views/ladder.js";
 import { QUESTIONS } from "./views/owner.js";
+import { guardMcp, MCP_CLOSED } from "../mcp_guard.js";
+import { districtOf, guardTurns, heardIn } from "../rent_agent.js";
+import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
+import { rentCard } from "./views/rent.js";
+import { whoSaid } from "../who_said.js";
+import { BUILDERS } from "./views/start.js";
+import { askingAfter, askingSites, FIRST, noModel, statusLine, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
 // What the kit's runtime needs inside #agent-app. The page has its own key field, so the kit's panels stay hidden.
@@ -32,39 +43,73 @@ const sayNo = (card) => {
   for (const button of card.querySelectorAll?.(SAY_NO) ?? []) button.click();
 };
 
-// What the panel says while an action runs, in plain words: the page's own actions and those of the company's site.
-const PHRASES = {
-  get_comparison: "Comparing your flats", show_on_map: "Showing it on the page", add_listing: "Reading the listing", set_demand: "Ranking your flats again",
-  ask_owner: "Preparing your question", ask_all: "Preparing your question", check_listing: "Checking the listing", write_message: "Writing the message",
-  note_reply: "Noting the reply", address_facts: "Looking up the address", check_unit: "Asking about the flat", book_viewing: "Booking the viewing",
-};
-const YOUR_YES = "Waiting for your yes";
-
-/**
- * The page's words for a status line of the kit (runtime/turn-status.js), which names actions and agents by their
- * internal names. Its lines about the turn itself name neither and stay.
- *
- * :param type: The kit's event: "tool.started", "agent.started", "turn.started" and so on.
- */
-function statusLine(words, type) {
-  if (type.startsWith("turn.")) return words;
-  const found = type === "tool.started" || type === "tool.progress" ? /^(?:Running|Asking|Contacting|Checking) (.+)…$|^(.+) is still working…$/.exec(words) : null;
-  const action = (found?.[1] ?? found?.[2] ?? "").toLowerCase().replace(/^website /, "").replaceAll(" ", "_");
-  return Object.hasOwn(PHRASES, action) ? PHRASES[action] : "Working";
-}
-
 const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 const line = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
+/** The parts of a source line (js/who_said.js): whose word it is, with its mark (page.css), and what it is. */
+function whoParts(from, says) {
+  const said = whoSaid(from, says), who = line("span", "who", `${said.who}:`);
+  who.dataset.who = said.kind;
+  return [who, line("span", "", ` ${said.says}`)];
+}
+function whoNode(from, says) {
+  const node = line("p", "src", "");
+  node.append(...whoParts(from, says));
+  return node;
+}
+/** Whose words an answer is: the model's, or the page's own code. */
+const wordsOf = (one) => (one.own ? [{ source: "page" }, "answered by its own code, without AI."] : [{ source: one.free ? "free" : "own" }, "it wrote these words. It can be wrong."]);
+
+// How an answer speaks about a figure, by the figure's name in get_comparison, check_listing and address_facts: the words, and
+// the number with its unit where it has one.
+const EUROS = /\d\s*(?:€|euros?\b|EUR)|(?:€|EUR)\s*\d/i;
+const ABOUT = {
+  night_noise: [/./, /\d\s*(?:dB|decibels?)\b/i], room_estimate: [/\bwindow|in the room/i, /\d\s*(?:dB|decibels?)\b/i], sun: [/\bsun/i, /\d\s*(?:h|hours?)\b/i], commute: [/./, /\d\s*min(?:ute)?s?\b/i],
+  "street robbery": [/robber/i], "break-ins": [/break-?in|burglar/i], "bike theft": [/\bbikes?\b|bicycle/i], "Kitas in 500 m": [/kita|nurser|day ?care/i], school: [/school/i], shop: [/\bshops?\b|supermarket|grocer/i],
+  "monthly cost": [/\bcosts?\b|a month|monthly|all in\b/i, EUROS], floor: [/\bfloors?\b/i], heating: [/heating/i], rent_low: [/\brent\b/i, EUROS], rent_official: [/\brent\b/i, EUROS],
+};
+/**
+ * The figures that an answer of the model repeats, as the page gave them in this turn: [{ flat, name, value, from }]. The
+ * model's sentence only says which ones: no figure is taken from it. An answer that names no flat is about each of them.
+ */
+export function figuresIn(text, given) {
+  const sentences = text.split(/(?<=[.!?])\s+|\n/);
+  const repeats = ({ name }) => { const [about, number = /\d/] = ABOUT[name] ?? []; return about && sentences.some((one) => about.test(one) && number.test(one)); };
+  const last = [...new Map(given.map((one) => [`${one.flat} ${one.name}`, one])).values()].filter(repeats);
+  const named = last.filter(({ flat }) => text.toLowerCase().includes(flat.toLowerCase()));
+  return named.length ? named : last;
+}
+const PLAIN_NAMES = { night_noise: "Night noise, outside", room_estimate: "Night noise, in the room", sun: "Sun", commute: "Way to the centre", floor: "Floor", heating: "Heating", rent_low: "Rent", rent_official: "Rent" };
+// A model may copy the shape of "figure (source, date)" where it has neither. What it puts there never reaches the screen.
+const MISSING = "(?:<(?:source|date)[^<>\\n]*>|\\b(?:source|date) not provided\\b)";
+const IN_BRACKETS = new RegExp(`[ \\t]*\\([^()\\n]*${MISSING}[^()\\n]*\\)`, "gi"), LOOSE = new RegExp(`(?:[ \\t]*[,;])?[ \\t]*${MISSING}`, "gi");
+export const noPlaceholders = (text) => text.replace(IN_BRACKETS, "").replace(LOOSE, "");
+function scrub(node) {
+  if (node.childNodes?.length) return void [...node.childNodes].forEach(scrub);
+  const field = typeof node.data === "string" ? "data" : "textContent", clean = noPlaceholders(node[field] ?? "");
+  if (clean !== (node[field] ?? "")) node[field] = clean; // an untouched node keeps what the kit holds on it
+}
+
+/** The card of those figures, each with its own source. */
+function figuresBlock(figures) {
+  const block = line("div", "ai-figures", "");
+  block.append(line("span", "lab", "The figures, from where they come"), ...figures.map(({ flat, name, value, from }) => {
+    const row = line("p", "", `${flat}. ${PLAIN_NAMES[name] ?? name[0].toUpperCase() + name.slice(1)}: `);
+    row.append(line("b", "", value), whoNode(from));
+    return row;
+  }));
+  return block;
+}
 
 /**
  * A message to an owner as the page's own panels show it (views/all.js): the German text, its meaning and a copy button.
  *
  * :param quoted: The answer above holds the German text already, so it is not written a second time.
+ * :param model: Whose words an own question is: "free" or "own".
  */
-function messageBlock({ name, german, meaning, written, refused, fixed }, quoted) {
+function messageBlock({ name, german, meaning, written, refused, fixed }, quoted, model) {
   const block = line("div", "ai-message", ""), done = line("p", "src", "");
   if (refused) {
-    block.append(line("span", "lab", `Message for ${name}`), line("p", "", `The assistant wanted to ask something in its own words. This page did not write it: ${refused}`), line("p", "src", "Use one of the fixed questions instead."), fixedButtons(block, name, fixed));
+    block.append(line("span", "lab", `Message for ${name}`), line("p", "", `The assistant wanted to ask something in its own words. This page did not write it: ${refused}`), line("p", "src", "Use one of the fixed questions instead."), whoNode({ source: "page" }, "it did not write this question."), fixedButtons(block, name, fixed));
     return block;
   }
   const copy = line("button", "big q", "Copy the message");
@@ -81,7 +126,7 @@ function messageBlock({ name, german, meaning, written, refused, fixed }, quoted
   const text = quoted && !written ? [] : [Object.assign(line("p", "sent out", german), { lang: "de" })];
   if (written) text.unshift(line("p", "src", "Written by the assistant. Read it before you send it."));
   const means = written ? [line("p", "src means", "What the assistant says this means. Not a checked translation.")] : [];
-  block.append(line("span", "lab", `Message for ${name}`), ...text, ...means, line("p", "src", meaning), copy, done);
+  block.append(line("span", "lab", `Message for ${name}`), ...text, ...means, line("p", "src", meaning), copy, whoNode({ source: written ? model : "page" }, written ? "it wrote this question and its meaning." : "a fixed question with a checked meaning."), done);
   if (fixed) block.append(line("p", "src", "If you do not read German, use one of the fixed questions instead."), fixedButtons(block, name, fixed));
   return block;
 }
@@ -104,6 +149,29 @@ function fixedButtons(block, name, fixed) {
 }
 
 /**
+ * What another site answered, under the assistant's words: { title, lines, says, sources }. from: an answer about a flat, which
+ * says itself who gave it (js/who_said.js), in place of says. All of it is that site's text, so
+ * it is written as text. A source is a link only when it is a web address, and the host it leads to stands beside it.
+ */
+function heardBlock({ title, lines, says, from, sources }) {
+  const block = line("div", "ai-heard", "");
+  block.append(line("b", "", title), ...lines.map((words) => line("p", "", words)), from ? whoNode(from) : whoNode({ source: "site" }, `${says.replace(/^says /, "")}.`), ...sources.map(({ title: name = "Source", url, site, date }) => {
+    const row = line("p", "src", ""), web = /^https?:\/\//i.test(url) && site;
+    row.append(web ? Object.assign(line("a", "", `${name}: ${site}`), { href: url, target: "_blank", rel: "noopener noreferrer" }) : line("span", "", name));
+    if (date) row.append(line("span", "", `, ${date}`));
+    return row;
+  }));
+  return block;
+}
+
+const SCROLLS = ["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " ", "Tab"];
+/** A node of the kit that is the answer itself: not its status line, a card that asks, or its private note. */
+const isWords = (node) => !["ns-turn-status", "ns-consent", "ns-linker", "ns-private-note"].some((name) => node.classList.contains(name));
+
+/** One refused own question stops other words while the answer of the page runs (agents/site-actions.js), not after it. */
+const unrefuse = () => { if (page) page.refused = null; };
+
+/**
  * The assistant's answers as a panel of the page (D-013), on the screen where the question was asked. The kit's own
  * thread (#ns-msgs) stays in the page unseen: it holds the questions, and what the kit writes there for an answer is
  * moved into the panel as it is, so that the buttons of a consent card or a form keep working.
@@ -116,10 +184,12 @@ export class Answers {
   bar = null; // the kit's input bar: it says whether a turn runs
   forgetting = false; // the kit still holds a conversation the visitor started over
   take = null; // collect() for the runtime that runs, once there is one
+  watchers = []; // what follows the kit's thread
   status = null; // the kit's status line of the running turn
   now = null; // what the page knows better than that line: the visitor is asked, or a company is
   kitSaid = ""; // the line as the kit wrote it
   worded = ""; // the line as the page wrote it
+  hand = false; // the visitor's hand is on the page: the next scroll is his
 
   /**
    * :param get: Finds an element of the page by its id.
@@ -176,10 +246,11 @@ export class Answers {
     this.close(at);
     const host = document.createElement("div");
     host.className = "ai-one";
-    host.textContent = "One moment...";
-    this.running = { at, question, free: !AssistantMount.keyed, host, open: true, messages: [] };
+    const free = !AssistantMount.keyed, wait = line("p", "asking", FIRST(free)); // until the kit writes its own line
+    host.append?.(wait);
+    this.running = { at, question, free, host, wait, open: true, messages: [], heard: [], figures: [] };
     this.now = null;
-    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), refused: new Set() });
+    if (page) Object.assign(page, { wrote: (messages) => this.write(messages), refused: new Set(), heard: (answer) => void this.running?.heard.push(answer), told: (flat, says) => this.told(flat, says), gave: (result, args) => this.gave(result, args), figures: (rows) => void this.running?.figures.push(...rows) });
     this.asked.push(this.running);
     if (this.old) this.old.open = false; // the new answer first
     this.panel?.classList?.add?.("new"); // it rises once, not at each redraw
@@ -191,6 +262,16 @@ export class Answers {
   write(messages) {
     const mine = this.running?.messages;
     if (mine) mine.push(...messages.filter((one) => !mine.some((other) => other.german === one.german && other.name === one.name)));
+  }
+
+  /** The rent actions gave these sentences for the answer that runs: only their figures may stand in it (guardTurns). */
+  told(flat, says) {
+    if (this.running) this.running.rent = { flat, says: [...(this.running.rent?.says ?? []), ...says] };
+  }
+
+  /** What another tool gave back to the answer that runs: its figures may stand in it too. */
+  gave(result, args) {
+    if (this.running) this.running.gave = [...(this.running.gave ?? []), ...heardIn(result, args)];
   }
 
   /** Close the open answer of a screen. A card that waits in it counts as "Do not send". */
@@ -227,12 +308,14 @@ export class Answers {
   drop(one = this.running) {
     if (!one) return;
     one.dropped = true;
+    if (one === this.running) unrefuse();
     this.asked = this.asked.filter((other) => other !== one);
     this.paint();
   }
 
   /** "Start over": nothing of the conversation is left, in the page or in what the kit sends with the next question. */
   clear() {
+    unrefuse();
     for (const one of this.asked) {
       one.dropped = true;
       sayNo(one.host);
@@ -271,8 +354,18 @@ export class Answers {
       this.kitSaid = line.textContent;
       if (/\.(completed|failed)$/.test(type)) this.now = null; // the call that was asked about is over
     }
-    this.worded = this.now ?? statusLine(this.kitSaid, type);
+    this.worded = this.now ?? statusLine(this.kitSaid, type, this.running?.free ?? true);
     if (line.textContent !== this.worded) line.textContent = this.worded;
+  }
+
+  /**
+   * The runtime goes away with a turn that may still run: nothing of its thread is followed any more, so what it writes
+   * late reaches no answer, and the next question does not wait for it.
+   */
+  unwatch() {
+    for (const watcher of this.watchers.splice(0)) watcher.disconnect();
+    this.drop();
+    Object.assign(this, { running: null, bar: null, take: null, status: null, now: null, forgetting: false });
   }
 
   /** Follow the thread of a runtime that has just started. */
@@ -282,12 +375,14 @@ export class Answers {
     const known = new Set(thread.children); // the kit's greeting
     this.take = () => this.collect(thread, bar, known);
     const watcher = new MutationObserver(() => this.collect(thread, bar, known));
+    this.watchers.push(watcher);
     watcher.observe(thread, { childList: true });
     if (bar) watcher.observe(bar, { attributes: true, attributeFilter: ["data-turn-active"] });
   }
 
   /** Move what the kit wrote since the last time into its answer. */
   collect(thread, bar, known) {
+    let came = false; // the answer's first words
     for (const node of [...thread.children]) {
       if (known.has(node)) continue;
       known.add(node);
@@ -299,26 +394,70 @@ export class Answers {
       }
       const one = this.running ?? this.asked.findLast((other) => !other.own);
       if (!one || one.dropped) continue;
-      if (!one.host.children.length) one.host.textContent = "";
+      this.unwait(one);
+      if (node.classList && isWords(node)) scrub(node);
       one.host.append(node);
+      if (!one.words && isWords(node)) [one.words, came] = [node, true];
       if (node.classList.contains("ns-turn-status")) this.hold(node);
       if (node.textContent.startsWith("⚠️")) one.failed = true;
       if (!one.open || one.at !== this.at()) sayNo(node); // nobody sees this card
     }
     const one = this.running;
-    if (one && (one.started || one.failed) && bar?.dataset.turnActive !== "true") this.finish(one);
+    const ended = one && (one.started || one.failed) && bar?.dataset.turnActive !== "true";
+    if (ended) this.finish(one);
     this.paint();
+    if (came || ended) this.rest();
+  }
+
+  /** The line that stood until the kit wrote something goes. */
+  unwait(one) {
+    one.wait?.remove?.();
+    one.wait = null;
+  }
+
+  /**
+   * The open answer rests with its first line at the top of what is visible, under its question. Where a consent card stands
+   * above the answer, the answer itself goes to the top. Once the visitor scrolled, his place stays until the next answer.
+   */
+  rest() {
+    const one = this.openAt(this.at());
+    if (!one || one.his) return;
+    this.hand = false;
+    const under = one.words && one.host.firstElementChild !== one.words;
+    (under ? one.words : this.panel)?.scrollIntoView?.({ block: "start" });
+  }
+
+  /** The visitor's hand on the page: a wheel, a finger, a key that scrolls or the scroll bar. The scroll that follows is his. */
+  touched({ type, key, target }) {
+    if (type === "keydown" && (!SCROLLS.includes(key) || target?.matches?.("input, textarea, select"))) return;
+    if (type === "pointerdown" && !target?.classList?.contains?.("page")) return;
+    if (type !== "scroll") return void (this.hand = true);
+    const one = this.openAt(this.at());
+    if (this.hand && one && target?.classList?.contains?.("page")) one.his = true;
   }
 
   finish(one) {
     one.done = true;
     this.running = null;
-    if (!one.host.children.length) {
+    unrefuse();
+    this.unwait(one);
+    for (const node of [...one.host.children]) if (node.classList?.contains?.("ns-turn-status")) node.remove(); // no line stays under an answer
+    if (one.failed) one.host.append(line("p", "", noModel(one.free)));
+    else if (!one.host.children.length) {
       one.failed = true;
-      one.host.textContent = "No answer came back. Ask again, or put it in other words.";
+      one.host.textContent = noModel(one.free);
     }
+    for (const node of [...one.host.children]) if (node.classList && isWords(node)) scrub(node); // words that came after the node did
     const said = oneLine(one.host.textContent);
-    one.host.append(...one.messages.map((message) => messageBlock(message, Boolean(message.german) && said.includes(oneLine(message.german)))));
+    const figures = one.failed ? [] : figuresIn(said, one.figures ?? []), flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
+    const cards = [
+      ...(figures.length ? [figuresBlock(figures)] : []), ...(one.heard ?? []).map(heardBlock),
+      ...one.messages.map((message) => messageBlock(message, Boolean(message.german) && said.includes(oneLine(message.german)), one.free === false ? "own" : "free")),
+      ...(flat ? [Object.assign(line("div", "ai-rent", ""), { innerHTML: rentCard(flat, page.get().rents?.[flat.id]) })] : []),
+    ];
+    // Whose words they are stands right under the words: above the cards, which carry their own sources.
+    one.placed = cards.length > 0 && !one.failed;
+    one.host.append(...(one.placed ? [whoNode(...wordsOf(one))] : []), ...cards);
     if (this.forgetting) this.forget();
   }
 
@@ -330,17 +469,18 @@ export class Answers {
     if (now) {
       this.question.textContent = now.question;
       if (this.answer.firstElementChild !== now.host) this.answer.replaceChildren?.(now.host);
-      this.source.textContent = now.own ? "Answered by this page itself, without AI." : now.free ? "Answer from a free AI model. It can be wrong." : "Answer from the AI model of your own key. It can be wrong.";
-      this.source.hidden = !now.done || Boolean(now.failed || now.notice);
+      this.source.replaceChildren?.(...whoParts(...wordsOf(now)));
+      this.source.hidden = !now.done || Boolean(now.failed || now.notice || now.placed);
       const older = this.asked.filter((one) => one.at === now.at && one.done && one !== now).reverse();
       this.old.hidden = !older.length;
       this.oldTitle.textContent = `Earlier questions (${older.length})`;
       if (older.some((one, i) => this.older?.[i] !== one) || older.length !== this.older?.length) {
         this.older = older;
-        this.oldList.replaceChildren?.(...older.map(({ question, host }) => {
+        this.oldList.replaceChildren?.(...older.map((one) => {
+          const { question, host } = one;
           const item = document.createElement("div"), title = document.createElement("b");
           title.textContent = question;
-          item.append(title, host);
+          item.append(title, host, ...(one.failed || one.notice || one.placed ? [] : [whoNode(...wordsOf(one))]));
           return item;
         }));
       }
@@ -354,6 +494,37 @@ const KEEP = 6;
 export function recent(history) {
   const last = history.slice(-KEEP);
   return last.slice(Math.max(0, last.findIndex((message) => message.role === "user")));
+}
+
+const STOPPED = "Everything was forgotten, so this turn was stopped.";
+const stopped = async () => { throw new Error(STOPPED); };
+
+/**
+ * What stops a runtime for good, also while a turn of it runs. The kit has no way to stop a turn and is not edited, so
+ * the page takes from the engine what a turn needs: the key, from the engine and from every client that holds a copy;
+ * the signal of the message's deadline, which aborts a model call on its way and refuses every later one (runner.js,
+ * runModelCallInTime); the page's actions, which the turn may still call; and every yes to a card. A request to another
+ * site that is already on its way is not called back. It carries no key.
+ *
+ * Call it before the runtime's first turn: it notes what each turn is given.
+ */
+function stopper(engine) {
+  const turns = new Set(), make = engine._makeCtx?.bind(engine);
+  if (make) engine._makeCtx = (...args) => { const turn = make(...args); turns.add(turn); return turn; };
+  return () => {
+    engine.byokKey = "";
+    for (const { llm } of [engine.top ?? {}, ...turns]) if (llm) llm.apiKey = "";
+    for (const turn of turns) {
+      turn.apiKey = "";
+      turn.composition?.clock?.controller.abort();
+    }
+    turns.clear();
+    engine.runTurn = stopped;
+    if (engine.actions) engine.actions.execute = stopped;
+    engine.onActionConfirm = async () => false;
+    engine.onConsent = async () => "decline";
+    engine.consent?.clear(); // an "always" would let a partner be asked without a card
+  };
 }
 
 /** Mounts the browser runtime, confirms each irreversible action in the visitor's words and hands questions over. */
@@ -387,7 +558,43 @@ export class AssistantMount {
       confirm: "Note the reply",
       decline: "Don't note it",
     },
+    ask_registration_guide: {
+      title: `Ask the ${GUIDE}?`,
+      sentence: "Only these three choices are sent. Nothing is sent before you agree.",
+      confirm: "Send it",
+      decline: "Do not send",
+    },
+    check_landlord_contact: {
+      title: `Ask the ${DESK}?`,
+      sentence: "Sent: the company name and the address shown above. Not your flats. Nobody opens the address.",
+      confirm: "Send it",
+      decline: "Do not send",
+    },
+    get_landlord_facts: {
+      title: `Ask the ${DESK}?`,
+      sentence: "Sent: the company name. Not your flats.",
+      confirm: "Send it",
+      decline: "Do not send",
+    },
+    ...RENT_DIALOGS,
   };
+
+  /** The site of the directory that an action asks, by the action's name. The others ask a flat's company or nobody. */
+  static SITES = {
+    ask_registration_guide: () => lineOf((line) => line.kind === "guide"),
+    check_landlord_contact: deskLine,
+    get_landlord_facts: deskLine,
+  };
+
+  /** What the consent card of such an action adds: the exact values and whose site it is, or the reason why nothing is asked. */
+  static siteCard(action, args) {
+    const site = AssistantMount.SITES[action](), guide = action === "ask_registration_guide";
+    if (!site?.agent) return { refusal: guide ? "The registration guide is not on the page's checked list, so nothing was sent." : NOT_PUBLIC };
+    const words = guide ? guideChoice(args) : [args.company, ...(action === "check_landlord_contact" ? [args.value] : [])];
+    if (!words || (!guide && !words.every((one) => typeof one === "string" && one.trim()))) return { refusal: "The question is not complete, so nothing was sent." };
+    if (!guide && holdsUnseen(...words)) return { refusal: UNSEEN };
+    return { details: {}, leaves: [{ name: site.name, sentence: guide ? words : words.join(": "), about: aboutSite(site) }] };
+  }
 
   /**
    * The dialog as the consent card: whom the question goes to, the exact words that leave and what stays here.
@@ -397,7 +604,10 @@ export class AssistantMount {
   static cardContent(cards) {
     return {
       title: cards.length === 1 ? `Ask ${cards[0].name}?` : `Ask ${cards.length} companies?`,
-      leaves: cards.map(({ name, sentence }) => ({ name, sentence })),
+      leaves: cards.map(({ name, sentence, domain }) => {
+        const about = aboutSite(lineOf((line) => line.domain === domain));
+        return { name, sentence, ...(about && { about }) };
+      }),
       sentence: "Only the flat numbers and the question are sent. Your budget, your other flats and which one is first stay here.",
       confirm: "Send it",
       decline: "Do not send",
@@ -471,13 +681,24 @@ export class AssistantMount {
   static async start(setup = {}) {
     try {
       const { boot } = await import(new URL("runtime/index.js", SITE).href);
+      const { forgotten } = AssistantMount;
       document.querySelector("#agent-app").innerHTML = SLOTS;
       const { engine } = await boot("#agent-app", {
         originUrl: SITE,
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", SITE).href,
         ...setup,
       });
+      const stop = stopper(engine);
+      if (forgotten !== AssistantMount.forgotten && engine.byokKey) {
+        stop(); // it loaded with the key while everything was forgotten
+        document.querySelector("#agent-app").innerHTML = "";
+        return engine;
+      }
+      AssistantMount.stops.add(stop);
       AssistantMount.watch(engine);
+      const figures = guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
+      const reads = guardMcp(engine, { closed: !figures, districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
+      AssistantMount.mcpClosed = !(figures && reads);
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = engine.onConsent;
@@ -500,6 +721,7 @@ export class AssistantMount {
    */
   static async useKey(key, model = "") {
     if (!key) return "Paste your key first.";
+    const { forgotten } = AssistantMount;
     await AssistantMount.booting;
     // The kit knows each provider by the start of its key. A key goes to its own provider only, so without the
     // kit's list nothing is kept: the runtime would send a key with no router to its default one.
@@ -507,6 +729,7 @@ export class AssistantMount {
     if (!kit) return "The assistant could not load, so your key was not saved.";
     const provider = kit.providerForApiKey(key);
     if (!provider) return "I can't tell which provider this key is from. Nothing was saved.";
+    if (forgotten !== AssistantMount.forgotten) return AssistantMount.TOO_LATE;
     const setup = { key, model: model || provider.model, router: provider.router };
     try {
       for (const [name, item] of Object.entries(TAB)) sessionStorage.setItem(item, setup[name]);
@@ -514,8 +737,38 @@ export class AssistantMount {
       // A browser that keeps nothing: the key works until the page is closed.
     }
     AssistantMount.booting = AssistantMount.start({ byokKey: key, model: setup.model, router: setup.router });
-    AssistantMount.keyed = Boolean(await AssistantMount.booting);
+    const engine = await AssistantMount.booting;
+    if (forgotten !== AssistantMount.forgotten) {
+      AssistantMount.dropRuntime(); // it started with the key after everything was forgotten
+      return AssistantMount.TOO_LATE;
+    }
+    AssistantMount.keyed = Boolean(engine);
     return AssistantMount.keyed ? "Your key is ready. Ask in the box." : AssistantMount.FAILED;
+  }
+
+  /** "Forget everything on this device": the runtime with the key in it goes. The next question loads it anew, without one. */
+  static forgetKey() {
+    AssistantMount.forgotten++;
+    if (AssistantMount.keyed) AssistantMount.dropRuntime();
+  }
+
+  /** Counts up at each "Forget everything": a key whose saving began before it is not kept. */
+  static forgotten = 0;
+  static TOO_LATE = "Everything was forgotten, so your key was not saved.";
+
+  /** What stops each runtime that was started (stopper). */
+  static stops = new Set();
+
+  /** The runtime goes, after whatever it is doing is stopped: a running turn would go on with the key. */
+  static dropRuntime() {
+    for (const stop of AssistantMount.stops) stop();
+    AssistantMount.stops.clear();
+    AssistantMount.answers?.unwatch();
+    document.querySelector("dialog.assistant-review")?.close?.("decline");
+    AssistantMount.keyed = false;
+    AssistantMount.booting = null;
+    const app = document.querySelector("#agent-app");
+    if (app) app.innerHTML = "";
   }
 
   static FAILED = "The assistant could not load. The rest of the page works.";
@@ -588,14 +841,12 @@ export class AssistantMount {
     // runtime's dialog, which names the partner's origin, and this page's check never runs.
     const own = items.length === 1 && items[0].origin === pageOrigin;
     if (own && Object.hasOwn(AssistantMount.DIALOGS, items[0].action)) {
+      const asksSite = Object.hasOwn(AssistantMount.SITES, items[0].action);
+      if (asksSite) await directory.list(); // our own file, read before the card is built from it
       const content = AssistantMount.dialogContent(items[0]);
       if (content.refusal === AssistantMount.UNCHECKED) {
         // The other reasons are for the agent. This one is for the visitor too: it is on the page's status line.
-        const status = document.querySelector("#isle");
-        if (status) {
-          status.textContent = content.refusal;
-          status.classList.add("on");
-        }
+        AssistantMount.status(content.refusal);
       }
       if (content.refusal) {
         // A dialog would offer a button that cannot work. The runtime runs nothing
@@ -603,14 +854,15 @@ export class AssistantMount {
         throw new Error(content.refusal);
       }
       const { action, arguments: args } = items[0];
-      const cards = action !== "note_reply" && page.cards ? await page.cards(args.fact, args.flat) : [];
-      if (cards.length) Object.assign(content, AssistantMount.cardContent(cards));
-      AssistantMount.answers?.say(YOUR_YES);
+      const near = action === "rent_asking_rents"; // like a site of the directory, it has its card already
+      const cards = asksSite ? [AssistantMount.SITES[action]()] : near ? nearCard(page.get(), args.flat) : !["note_reply", "rent_note"].includes(action) && page.cards ? await page.cards(args.fact ?? args.what, args.flat) : [];
+      if (cards.length && !asksSite && !near) Object.assign(content, AssistantMount.cardContent(cards));
+      AssistantMount.answers?.say(waiting(cards.map((card) => card.name), action));
       confirmed = await new Promise(AssistantMount.openDialog.bind(null, content));
       if (confirmed && cards.length) approve(action, args, cards); // for this one call (agents/site-actions.js ask)
-      AssistantMount.answers?.say(confirmed && cards.length ? `Asking ${cards.map((card) => card.name).join(", ")}` : null);
+      AssistantMount.answers?.say(confirmed && cards.length ? askingAfter(action, cards, page.get().flats.find((flat) => flat.id === args.flat)) : null);
     } else {
-      AssistantMount.answers?.say(YOUR_YES);
+      AssistantMount.answers?.say(waiting([], items[0]?.action));
       confirmed = await AssistantMount.defaultReview(items);
       AssistantMount.answers?.say(null);
     }
@@ -618,25 +870,52 @@ export class AssistantMount {
     return confirmed;
   }
 
+  /** One sentence on the page's status line. */
+  static status(sentence) {
+    const status = document.querySelector("#isle");
+    if (status) {
+      status.textContent = sentence;
+      status.classList.add("on");
+    }
+  }
+
+  /** True on a runtime whose engine lacks a function that the guard of GUTHMANN wraps. */
+  static mcpClosed = false;
+
   /**
    * Ask the visitor, with the runtime's consent card, whether to contact a partner site.
    * Focus the card while it waits, then put focus back in the chat.
    *
    * :param info: What the card shows, such as the partner's label and host and the request.
    * :return: The card's answer, unchanged: "allow", "always" or "decline". The runtime
-   *   declines the call when this returns anything else.
+   *   declines the call when this returns anything else. For an MCP server "always" is
+   *   "allow": each call needs its own card.
    */
   static async consent(info) {
-    // defaultConsent() adds the card at once. The card has no role, and the stylesheet
-    // hides the status line while it waits, so name the card and focus its title.
+    // An MCP server offers the model every tool it has (docs/agent/MODEL_BUDGET.md): the free model never gets them.
+    if (info?.kind === "mcp" && !AssistantMount.keyed) return "decline";
+    // Without its guard the server would get what the model writes: the card is not even shown.
+    if (info?.kind === "mcp" && AssistantMount.mcpClosed) {
+      AssistantMount.status(MCP_CLOSED);
+      return "decline";
+    }
+    // defaultConsent() adds the card at once. The card has no role, so name it and focus its title.
     const answer = AssistantMount.defaultConsent(info);
+    if (info?.kind === "mcp") AssistantMount.newestCard()?.querySelector('[data-d="always"]')?.remove();
     AssistantMount.focusConsentCard();
-    AssistantMount.answers?.say(YOUR_YES);
+    const names = info?.peerLabel ? [info.peerLabel] : [];
+    AssistantMount.answers?.say(waiting(names));
     const decision = await answer;
-    AssistantMount.answers?.say(null);
+    AssistantMount.answers?.say(names.length && ["allow", "always"].includes(decision) ? askingSites([{ name: names[0] }]) : null);
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
-    return decision;
+    return info?.kind === "mcp" && decision === "always" ? "allow" : decision;
+  }
+
+  /** The consent card that the runtime added last. */
+  static newestCard() {
+    const cards = document.querySelectorAll("#ns-msgs .ns-consent");
+    return cards[cards.length - 1];
   }
 
   /**
@@ -644,8 +923,7 @@ export class AssistantMount {
    * title when focus is in the chat or on the page body, not from the page's own form.
    */
   static focusConsentCard() {
-    const cards = document.querySelectorAll("#ns-msgs .ns-consent");
-    const card = cards[cards.length - 1];
+    const card = AssistantMount.newestCard();
     const title = card ? card.querySelector(".ns-consent-title") : null;
     // The thread is unseen, so the card goes into the panel before it can take the focus.
     AssistantMount.answers?.take?.();
@@ -683,13 +961,18 @@ export class AssistantMount {
       console.error("Could not add details to the confirmation dialog", error);
       details = { refusal: AssistantMount.UNCHECKED };
     }
+    const { leaves, ...site } = Object.hasOwn(AssistantMount.SITES, item.action) ? details : {};
     return {
       ...AssistantMount.DIALOGS[item.action],
-      details: details,
+      ...(leaves && { leaves }),
+      details: leaves ? site.details : details,
       refusal: details.refusal,
       // The official check, and SPEC's consent rule: the action and its values as they are sent stand in the dialog too.
       sent: `${item.action} ${JSON.stringify(item.arguments)}`,
-      exact: `${item.action} on ${item.origin} (${item.effect})\n${JSON.stringify(item.arguments, (key, value) => (key === "fact" && Object.hasOwn(PLAIN, value) ? PLAIN[value] : value), 2)}`,
+      // The request stands once, as it is sent (below). Where it uses a short name for a question, the visitor's words say which.
+      exact: `${item.action} on ${item.origin} (${item.effect})`,
+      ...(Object.hasOwn(PLAIN, item.arguments?.fact) && PLAIN[item.arguments.fact] !== item.arguments.fact
+        && { named: `"${item.arguments.fact}" is the request's name for your question: ${PLAIN[item.arguments.fact]}` }),
     };
   }
 
@@ -704,6 +987,8 @@ export class AssistantMount {
    * :return: Details by label, {refusal: reason}, or {} when the action has none.
    */
   static reviewDetails(action, args) {
+    if (Object.hasOwn(AssistantMount.SITES, action)) return AssistantMount.siteCard(action, args);
+    if (Object.hasOwn(RENT_DIALOGS, action)) return rentDetails(action, args, page.get());
     const { flats } = page.get();
     const question = [...FIXED, ...QUESTIONS].find(([fact]) => fact === args.fact)?.[1] ?? args.fact;
     if (action === "ask_all") {
@@ -735,14 +1020,17 @@ export class AssistantMount {
     heading.autofocus = true;
     const sentence = document.createElement("p");
     sentence.textContent = content.sentence;
-    const leaving = (content.leaves ?? []).map(({ name, sentence: words }) => {
+    const leaving = (content.leaves ?? []).map(({ name, sentence: words, about }) => {
       const line = document.createElement("p");
       line.className = "sent out";
       line.textContent = words;
-      if (content.leaves.length === 1) return [line]; // the title names the company
+      const site = document.createElement("p"); // whose site it is, from our own directory
+      site.textContent = about;
+      const lines = about ? [line, site] : [line];
+      if (content.leaves.length === 1) return lines; // the title names the company
       const company = document.createElement("p");
       company.textContent = name;
-      return [company, line];
+      return [company, ...lines];
     }).flat();
     dialog.append(heading, ...leaving, sentence);
     const exact = document.createElement("details");
@@ -752,7 +1040,13 @@ export class AssistantMount {
     exactText.textContent = content.exact;
     const sent = document.createElement("p"); // under the plain words, for whoever opens the details
     sent.textContent = `Exactly as sent: ${content.sent}`;
-    exact.append(exactLabel, exactText, sent);
+    // the other direction, this page's two shared reads, with the one link for builders
+    const builders = document.createElement("p"), link = document.createElement("a");
+    builders.textContent = "Other sites can ask Flatwing too, for address_facts and rent_check. ";
+    Object.assign(link, { href: BUILDERS.url, textContent: BUILDERS.words, target: "_blank", rel: "noopener noreferrer", style: "color:inherit" }); // the dialog is white also at night
+    builders.append(link);
+    const named = content.named ? [Object.assign(document.createElement("p"), { textContent: content.named })] : [];
+    exact.append(exactLabel, exactText, ...named, builders, sent);
     const entries = Object.entries(content.details);
     if (entries.length) {
       const list = document.createElement("dl");

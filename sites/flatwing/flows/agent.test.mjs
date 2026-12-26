@@ -123,11 +123,11 @@ test("every action of SPEC section 4 is registered with its effect; only ask_own
 });
 
 // BH-020
-test("other sites get address_facts, read only, from any origin, and nothing else of the page", async () => {
+test("other sites get address_facts and rent_check, read only, from any origin, and nothing else of the page", async () => {
   const shared = await registered("bridge/bridge-actions.js");
   assert.ok(shared.has("address_facts"));
   for (const a of shared.values()) {
-    assert.ok(["address_facts", "read_floor_plan"].includes(a.name), `${a.name} must not be shared`);
+    assert.ok(["address_facts", "rent_check", "read_floor_plan"].includes(a.name), `${a.name} must not be shared`);
     assert.equal(a.effect, "read");
     assert.equal(a.availability, "bridge");
     assert.deepEqual(a.callerOrigins, ["*"]);

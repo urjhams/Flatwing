@@ -6,12 +6,16 @@ import { sunOf } from "../../sun.js";
 import { inRoom, WINDOW_SOURCE } from "../../walls.js";
 import { SAMPLE_STOPS } from "../../../data/baked/sample_stops.js";
 import { PLACES } from "../sample_places.js";
-import { isKnown, sidesOf, wallNames } from "../noise.js";
+import { nightWalls, wallNames } from "../noise.js";
 import { VOLUME_NOTE, WINDOW_CHOICES } from "../sound.js";
-import { fieldsOf, floorOf, picksWall } from "../store.js";
+import { floorOf, picksWall, rawFields, unclearMonth } from "../store.js";
+import { ADDED, notUsed, span, sumOf, UNSORTED } from "../../cost.js";
 import { costOf } from "../world_bridge.js";
+import { askingFigure, askingLine, isDown, notAnswered, sourceOfPanel } from "../asking.js";
 import { esc, eur } from "./html.js";
 import { icon } from "./icons.js";
+import { rentTile } from "./rent.js";
+import { whoSmall, whoTag, whoWords } from "./who.js";
 
 const READ = "read 2026-12-22"; // the figures of the samples (flats.js)
 // The safety panel by situation: [name, the police table's group, the sample's key in flats.js].
@@ -64,27 +68,39 @@ function parksOf(flat) {
   return { value: byDistance(parks), source: "OpenStreetMap contributors", date: "2026-12-22" }; // sample_places.js
 }
 
-const warmOf = (flat) => (!flat.sample && flat.text ? fieldsOf(flat).warm : undefined);
+// The warm rent the listing or the visitor gives, and the sum of the listing's three parts (cost.js).
+const warmOf = (flat) => (!flat.sample && flat.text ? rawFields(flat).warm : undefined);
+const addedOf = (flat) => (!flat.sample && flat.text ? sumOf(rawFields(flat), flat.text) : undefined);
+
+/** The line for a warm rent that the page did not use, because the listing's own figures are higher. */
+const refusedOf = (flat) => { const said = !flat.sample && flat.text ? notUsed(rawFields(flat)) : ""; return said && line(said); };
 
 /** The monthly cost, with what it is made of: a warm rent from the listing, or the cold rent and two averages. */
 function moneyOf(flat) {
-  const value = flat.facts.monthly_eur?.value;
+  const value = flat.facts.monthly_eur?.value, unclear = unclearMonth(flat);
+  if (unclear) return { value: unclear.range, source: ADDED, date: null };
   if (value === undefined) return undefined;
   if (warmOf(flat) !== undefined) return { value, source: "The warm rent of the listing", date: null };
+  if (addedOf(flat)) return { value, source: ADDED, date: null };
   const from = flat.sample ? SOURCES.monthly_eur : { source: "The listing's cold rent, plus Berlin's average service charges 2024 and the national average heating cost 2025", date: "2024 and 2025" };
   return { value, source: from.source, date: from.date };
 }
 const cityOf = (flat) => ({ ...(flat.sample ? { ...sample(flat), parks: parksOf(flat) } : { ...flat.city, sun: sunOf(flat, floorOf(flat)) }), money: moneyOf(flat) });
 
 function money(flat, value) {
-  const parts = warmOf(flat) === undefined ? costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("")
-    : line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "");
+  const added = addedOf(flat), sums = added?.range ?? [added?.total], differs = added && warmOf(flat) !== undefined && !sums.includes(value);
+  const said = () => added.parts.map(([title, part]) => line(`${title}: ${eur(part)}.`)).join("");
+  if (Array.isArray(value)) return line(`<b>${span(value)} a month</b>`) + said() + line(added.unclear);
+  const parts = warmOf(flat) !== undefined ? line("The warm rent the listing gives, so no average is added.") + (flat.rent ? line(`Cold rent: ${eur(flat.rent)}.`) : "")
+      + (differs ? line(`${added.unclear ? `${added.unclear} ` : ""}Its cold rent${added.unclear === UNSORTED ? " and the costs it names" : ", service charges and heating"} add up to ${added.range ? span(added.range) : eur(added.total)}.`) : "")
+    : added ? said() + (added.inside ? line(`Heating: ${eur(added.inside)}, already in the service charges.`) : "")
+      : costOf(flat).map(({ title, value: part }) => line(`${title}: ${eur(part)}${title === "Rent" ? "" : ", an average"}.`)).join("");
   return line(`<b>${eur(value)} a month, all in</b>`) + parts;
 }
 
 const latest = (figure) => figure?.value?.years && figure.value.years[Math.max(...Object.keys(figure.value.years))];
 const count = (n) => (n == null ? "no figure" : n.toLocaleString("en-US"));
-const src = (figure) => `<small class="src">${esc(figure.source)}, ${esc(figure.date ?? figure.reason ?? "date not known")}</small>`;
+const src = (figure) => whoSmall(figure);
 const line = (text) => `<p>${text}</p>`;
 /** A figure that is not there is named, with its source and the reason. Never a guess. */
 const missing = (figure, why) => (figure
@@ -143,23 +159,21 @@ const roomCount = (plan) => plan.rooms.filter((r) => !/hall|flur|diele|bath|bad|
 const ownSide = (flat) => ["street", "yard"].find((side) => side === flat.got?.side?.value);
 const yours = (flat) => (flat.got?.side?.source === "visitor" ? "your wall" : "bedroom");
 
-// What a wall without a night figure of its own is called, for the two reasons (D-018).
-const UNKNOWN = (sides) => (sides.street && sides.street.calculated !== false ? "not checked" : "not calculated");
 /** Why a wall has no night figure of its own. The first sentence would be wrong where the street is in the city's map. */
-function whyUnknown(sides, mapped) {
-  if (!sides.street) return "The city has no point on the wall towards the entrance, so this house is not judged.";
-  if (sides.street.calculated !== false) return "The road data could not be read just now, so this side is not judged.";
+function whyUnknown({ street }, mapped) {
+  if (!street) return "The city has no point on the wall towards the entrance, so this house is not judged.";
+  if (street.calculated !== false) return "The road data could not be read just now, so this side is not judged.";
   return `${mapped ? "No calculated road runs in front of this wall." : "The city did not calculate this street."} The figure is only traffic from further away.`;
 }
 
 /** The two walls of the house as cards. One with a figure of its own has a sound button over the whole card, wired in dom.js. */
-function walls(flat, sides, names) {
+function walls(flat, night, names) {
   const card = (side) => {
-    const own = ownSide(flat) === side, known = isKnown(sides, side), db = sides[side]?.db, name = names[side];
+    const own = ownSide(flat) === side, { known, db, name, said: state } = night[side];
     const hint = [names.compass && side === "street" && "towards the entrance", own && yours(flat)].filter(Boolean).join(", ");
     const said = names.compass ? `the ${name.toLowerCase()}` : `the ${side} side`;
     const figure = known ? `<b>${esc(db)}<small> dB</small></b> <em>outside the wall</em><button data-action="listen" data-id="${side}" data-db="${esc(db)}" aria-pressed="false" aria-label="Listen to ${esc(said)}, ${esc(db)} dB">${icon("play")}</button>`
-      : `<b class="none">${UNKNOWN(sides)}</b> <em>${db == null ? "no figure for this wall" : `${esc(db)} dB from further away`}</em>`;
+      : `<b class="none">${state}</b> <em>${db === null ? "no figure for this wall" : `${esc(db)} dB from further away`}</em>`;
     return `<div class="wall${own ? " on" : ""}${known ? "" : " far"}"><span>${name}</span>${hint && `<small class="at">${hint}</small>`}${figure}</div>`;
   };
   return `<div class="side">${card("yard")}${card("street")}</div>`;
@@ -173,7 +187,7 @@ function roomLine(name, db) {
   return line(`<b>${name}.</b> In the room ${a} with the window closed, ${b} tilted, ${c} open.`);
 }
 const [STUDY, STUDY_AT] = WINDOW_SOURCE.source.split(", ");
-const ESTIMATE = line("An estimate: old windows let in more.") + line(`<small class="src">What a window keeps out: <a href="${STUDY_AT}" target="_blank" rel="noopener">${STUDY}</a></small>`);
+const ESTIMATE = line(`${whoTag("page")} our own calculation from the city of Berlin's night figure. An estimate: old windows let in more.`) + line(`<small class="src">${whoTag("public")} what a window keeps out, <a href="${STUDY_AT}" target="_blank" rel="noopener">${STUDY}</a></small>`);
 const HEAR = `<p class="lab">Listen from</p><div class="sw through" role="group" aria-label="Where you listen from">${WINDOW_CHOICES.map(([id, name]) => `<button data-action="through" data-id="${id}" aria-pressed="${id === "outside"}">${name}</button>`).join("")}</div>`
   + line(`<small class="src">${VOLUME_NOTE} The sound is generated, the difference in loudness is true.</small>`);
 
@@ -185,15 +199,15 @@ function wallChoice(flat, names) {
 }
 
 /** Reasons to ask or to visit at night (night_hints.js). Never a figure of loudness, and nothing when there are none. */
-const hintRows = (hints) => (hints?.length ? `<h4>Worth a look at night</h4><div class="hints">${hints.map(({ text, why, source, date }) => `<p><b>${esc(text[0].toUpperCase() + text.slice(1))}</b>, ${esc(why)}.<small class="src">${esc(source)}, ${esc(date ?? "date not known")}</small></p>`).join("")}</div>` : "");
+const hintRows = (hints) => (hints?.length ? `<h4>Worth a look at night</h4><div class="hints">${hints.map(({ text, why, source, date }) => `<p><b>${esc(text[0].toUpperCase() + text.slice(1))}</b>, ${esc(why)}.${whoSmall({ source, date })}</p>`).join("")}</div>` : "");
 
 function night(flat, figure, value) {
-  const sides = sidesOf(value, flat.sample), names = wallNames(flat), known = ["yard", "street"].filter((side) => isKnown(sides, side));
+  const names = wallNames(flat), at = nightWalls(value, names, flat.sample), known = ["yard", "street"].filter((side) => at[side].known);
   // Where the other wall has a figure, the sentence names the wall it is about.
   const about = known.length ? `<b>${names.street}.</b> ` : "";
-  const why = isKnown(sides, "street") ? "" : line(about + whyUnknown(sides, figure.mapped)) + line("Ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00.");
-  return (value.next ? nextDoor(value.next) : "") + walls(flat, sides, names) + why + line(`Traffic only, the average from 22:00 to 6:00.${known.length ? " Calculated by the city." : ""}`) + line(src(figure)) + wallChoice(flat, names)
-    + (known.length ? `<div class="room">${known.map((side) => roomLine(names[side], sides[side].db)).join("")}${ESTIMATE}</div>${HEAR}` : "") + hintRows(flat.city?.hints) + unreadHints(flat.city);
+  const why = at.street.known ? "" : line(about + whyUnknown(value, figure.mapped)) + line("Ask the owner about the bedroom side and the night noise, or visit on a Friday after 22:00.");
+  return (value.next ? nextDoor(value.next) : "") + walls(flat, at, names) + why + line(`Traffic only, the average from 22:00 to 6:00.${known.length ? " Calculated by the city." : ""}`) + line(src(figure)) + wallChoice(flat, names)
+    + (known.length ? `<div class="room">${known.map((side) => roomLine(names[side], at[side].db)).join("")}${ESTIMATE}</div>${HEAR}` : "") + hintRows(flat.city?.hints) + unreadHints(flat.city);
 }
 
 /** What could not be read of them: the page asks again when the panel opens the next time. */
@@ -256,7 +270,8 @@ function stopsList(flat, city) {
   if (!stops) return head + line(flat.asking && !city.commute ? "The stops near the house are still being looked up." : "The stops near the house could not be read. Try again later.");
   const colours = new Map(legsOf(flat, city).map(([name, colour]) => [name, colour]));
   const row = ({ name, metres, lines }, i) => `<div>${numberOf(i, "#8db4ff")}<span>${esc(name)}<small class="lns">${lines.map(([l, kind]) => badge(l, colours.get(l) ?? KIND_COLOURS[kind] ?? "#0a5fd0")).join(" ")}</small></span><b>${metres} m</b></div>`;
-  return head + shown(stops, (v) => `<div class="near">${v.map(row).join("")}</div>` + line("In a straight line."));
+  // The stops and their lines are the timetable's, the metres to them are worked out here.
+  return head + shown({ ...stops, ours: true }, (v) => `<div class="near">${v.map(row).join("")}</div>` + line("In a straight line."));
 }
 
 /**
@@ -266,7 +281,7 @@ function stopsList(flat, city) {
 function tripLine(flat, city) {
   const figure = city.commute;
   const { minutes, lines = [] } = figure.value;
-  const source = (when) => `<small class="src">${when} ${esc(figure.source)}, ${esc(figure.date ?? figure.reason ?? "date not known")}</small>`;
+  const source = (when) => `<small class="src">${when} ${whoWords(figure)}</small>`;
   const stop = (name, under, color, kind = "") => `<div${kind} style="--c:${esc(color)}"><b>${name}</b>${under}</div>`;
   const goal = (after) => `<small>city centre</small>${after} min`;
   const colours = new Map(legsOf(flat, city).map(([name, colour]) => [name, colour]));
@@ -294,26 +309,40 @@ function kids(flat, city) {
   if (!list?.length || kitas?.value == null) return count() + schoolLine();
   const near = list.map(([name, east, north, count]) => ({ name, metres: Math.round(Math.hypot(east, north)), under: `Kita, ${esc(count)} places` }))
     .sort((a, b) => a.metres - b.metres).slice(0, 3);
-  const own = school?.value == null ? [] : [{ name: places?.school[0] ?? school.value.name, metres: school.value.metres, under: `Primary school of this address. ${esc(school.source)}${school.source.includes(school.date) ? "" : `, ${esc(school.date ?? "date not known")}`}` }];
+  const own = school?.value == null ? [] : [{ name: places?.school[0] ?? school.value.name, metres: school.value.metres, under: `Primary school of this address. ${whoWords(school)}` }];
   const rows = [...own, ...near]
     .map((r, i) => `<div>${numberOf(i, i < own.length ? "#3d7bff" : "#2fb8a0")}<span>${esc(r.name)}<small>${r.under}</small></span><b>${r.metres} m</b></div>`).join("");
   const total = `${kitas.value} ${kitas.value === 1 ? "Kita" : "Kitas"} within 500 m. Places are all places, not free ones.`;
-  return `<div class="near">${rows}</div><small class="src">${total} ${esc(kitas.source)}, ${esc(kitas.date ?? kitas.reason ?? "date not known")}.</small>` + (own.length ? "" : schoolLine());
+  return `<div class="near">${rows}</div><small class="src">${total} ${whoWords(kitas)}.</small>` + (own.length ? "" : schoolLine());
 }
+
+/** The wall in front, as the panel, the map and the 3D call it. */
+const frontWall = (value, flat) => nightWalls(value, wallNames(flat), flat.sample).street;
 
 /** The night on the tile. Without a calculated street no figure stands there alone (D-018). */
 function nightTile(value, city, flat) {
-  const sides = sidesOf(value, flat.sample);
+  const { street, yard } = nightWalls(value, wallNames(flat), flat.sample);
   if (bedroom(flat) !== undefined) return `${bedroom(flat)} dB`;
-  if (!isKnown(sides, "street")) return UNKNOWN(sides);
-  return sides.yard ? `${sides.yard.db} or ${sides.street.db}` : `${sides.street.db}`;
+  if (!street.known) return street.said;
+  return yard.known ? `${yard.db} or ${street.db}` : `${street.db}`;
 }
+
+/** Whose sun the tile shows. Where the panel names the walls by compass, so does the tile (D-019). */
+function sunSide(flat) {
+  const side = ownSide(flat) ?? "street", names = wallNames(flat);
+  return names.compass ? names[side] : `${side} side`;
+}
+
+// What the figure of a tile is, where the tile's own name is not the words for it: said on the tile, in at most three.
+const HEADS = { rooms: "Floor plan", work: "Commute", safety: "Street robbery" };
+// The words are drawn by styles/page.css beside the icon, so that a tile stays its icon, its figure and its label.
+const head = (id, name) => `data-head="${HEADS[id] ?? name}"`;
 
 // [id, name, the key of its figure, its icon, the figure on the tile, the label under it, the panel]
 const TILES = [
-  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !isKnown(sidesOf(city.noise.value, flat.sample), "street") ? "street side" : city.noise.value.next ? "dB next door" : "dB at night"),
+  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !frontWall(city.noise.value, flat).known ? frontWall(city.noise.value, flat).name : city.noise.value.next ? "dB next door" : "dB at night"),
     (city, flat) => (city.noise?.value == null ? missing(city.noise) : night(flat, city.noise, city.noise.value))],
-  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street") + (sameEverywhere(v, "march", ownSide(flat) ?? "street") ? " on every floor" : ""), (city, flat) => (flat.got?.side?.source === "visitor" ? "your wall" : `${ownSide(flat) ?? "street"} side`),
+  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street") + (sameEverywhere(v, "march", ownSide(flat) ?? "street") ? " on every floor" : ""), (city, flat) => (flat.got?.side?.source === "visitor" ? "your wall" : sunSide(flat)),
     (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : city.sun?.value == null ? missing(city.sun) : sunPanel(flat, city.sun))],
   ["rooms"], // the plan step, not a figure of the city (plan.js)
   ["work", "To Alex", "commute", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),
@@ -327,29 +356,35 @@ const TILES = [
   ["green", "Park", "parks", "tree", (v) => v[0] && `${v[0].metres} m`, (city) => city.parks?.value?.[0]?.name ?? "to a park",
     (city, flat) => shown(city.parks, (v) => v.map((p) => line(`<b>${esc(p.name)}: ${p.metres} m</b>, straight line.`)).join("")
       + (flat.sample ? "" : line("Public green spaces of 3,000 m² or more, to their nearest edge.")))],
-  ["money", "Monthly cost", "money", "coins", (v) => eur(v), () => "a month, all in",
-    (city, flat) => shown(city.money, (v) => money(flat, v), "it needs a warm rent, or the cold rent, the size and the heating, from a listing.")],
+  ["money", "Monthly cost", "money", "coins", (v) => (Array.isArray(v) ? span(v) : eur(v)), (city) => (Array.isArray(city.money?.value) ? "a month" : "a month, all in"),
+    (city, flat) => shown(city.money, (v) => money(flat, v), "it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.") + refusedOf(flat)],
 ];
 
 // A plan is stood up in 3D where the flat has its house there (why() in world_bridge.js gives null).
 function roomsTile(flat, open, plan, no3d) {
   const count = plan && roomCount(plan);
   const [figure, label] = plan ? [`${count} ${count === 1 ? "room" : "rooms"}`, flat.sample || no3d === null ? "walk in" : "in the plan"] : ["Add plan", no3d === null ? "see it in 3D" : "see the rooms"];
-  return `<button class="tile" data-action="panel" data-id="rooms" aria-pressed="${esc(open === "rooms")}">${icon("plan")}<b>${figure}</b><em>${label}</em></button>`;
+  return `<button class="tile" data-action="panel" data-id="rooms" aria-pressed="${esc(open === "rooms")}" ${head("rooms")}>${icon("plan")}<b>${figure}</b><em>${label}</em></button>`;
 }
 
 // What the page already knows or never asks for: no "looking it up" for it.
 const NOT_ASKED = ["money"];
 
+/** The figure of a tile is on its way. */
+export function waitsFor(flat, key) {
+  const asked = key === "sun" ? "ring" : key; // the sun is worked out once the houses further out are there
+  return key !== "money" && Boolean(flat.looking || (!flat.sample && flat.asking && !flat.city?.[asked] && !NOT_ASKED.includes(key)));
+}
+const figureOf = (city, key) => (key === "crime" ? city.crime?.area : city[key]);
+
 function tile(flat, city, open, [id, name, key, glyph, text, under]) {
-  const figure = key === "crime" ? city.crime?.area : city[key];
+  const figure = figureOf(city, key);
   const missingValue = key === "crime" ? robberies(city) == null : figure?.value == null;
   const found = missingValue ? "" : text(figure.value, city, flat);
-  const asked = key === "sun" ? "ring" : key; // the sun is worked out once the houses further out are there
-  const waits = key !== "money" && (flat.looking || (!flat.sample && flat.asking && !flat.city?.[asked] && !NOT_ASKED.includes(key)));
+  const waits = waitsFor(flat, key);
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
-  return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun"].includes(id) ? " long" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(name)}: ${esc(value)}, ${label}">${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+  return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun", "money"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}, ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
@@ -361,12 +396,15 @@ const TITLES = { kids: "Kitas and school", work: "To Alexanderplatz, the city ce
 export function cityPanel(flat, open) {
   const panel = TILES.find(([id]) => id === open && id !== "rooms");
   if (!panel) return "";
-  const [, name, , glyph, , , body] = panel;
-  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${body(cityOf(flat), flat)}</div>`;
+  const [, name, key, glyph, , , body] = panel, city = cityOf(flat);
+  const down = isDown(figureOf(city, key));
+  // Who did not answer stands first; who is asked now stands where the figure will be.
+  const failed = down ? line(`<b>${esc(notAnswered(sourceOfPanel(open), Object.keys(flat.city ?? {}).filter((other) => other !== key).map((other) => figureOf(flat.city, other))))}</b>`) : "";
+  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${waitsFor(flat, key) ? askingLine(askingFigure(open)) : failed + body(city, flat)}</div>`;
 }
 
-/** The nine tiles. */
+/** The nine tiles, and under them the rent, as wide as the row. */
 export function cityView(flat, open, plan, no3d) {
   const city = cityOf(flat);
-  return `<div class="tiles">${TILES.map((t) => (t[0] === "rooms" ? roomsTile(flat, open, plan, no3d) : tile(flat, city, open, t))).join("")}</div>`;
+  return `<div class="tiles">${TILES.map((t) => (t[0] === "rooms" ? roomsTile(flat, open, plan, no3d) : tile(flat, city, open, t))).join("")}${rentTile(flat, open)}</div>`;
 }

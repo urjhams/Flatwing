@@ -1,0 +1,6 @@
+[
+  { "name": "Lindenhof Homes", "kind": "landlord", "domain": "lindenhof.example", "page": "https://lindenhof-2zx.pages.dev/lindenhof_homes", "source": "demo company", "checked_by": "Flatwing (our own site)", "date": "2026-12-23", "demo": true, "local": "http://localhost:8081/lindenhof_homes" },
+  { "name": "Flatwing answer cards", "kind": "answers", "domain": "answers-8o0.pages.dev", "page": "https://answers-8o0.pages.dev/flatwing_answers", "source": "our own site for owners without a website", "checked_by": "Flatwing (our own site)", "date": "2026-12-24", "local": "http://localhost:8791/flatwing_answers" },
+  { "name": "Ankommen registration guide", "kind": "guide", "domain": "ankommen-registration.pages.dev", "page": "https://ankommen-registration.pages.dev/registration_desk", "source": "a site by another team in the same challenge", "checked_by": "the Flatwing team, by reading its public manifest", "date": "2026-12-25" },
+  { "name": "Flatwing landlords desk", "kind": "desk", "domain": "landlords-desk.pages.dev", "page": "https://landlords-desk.pages.dev/landlords_desk", "source": "our own site, unofficial", "checked_by": "Flatwing (our own site)", "date": "2026-12-25" }
+]

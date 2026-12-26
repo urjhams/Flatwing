@@ -10,15 +10,16 @@ import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
-import { answers, lindenhof } from "../js/ui/partner_config.js";
 import { checkFlat, createState } from "../js/ui/store.js";
+import { originOf } from "./peer_stand_in.mjs";
 import { takeAllPlans } from "./plans_taken.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => readFileSync(join(SITE, path), "utf8");
-const PARTNERS = [lindenhof, answers];
+const [lindenhof, answers, guide, desk] = ["landlord", "answers", "guide", "desk"].map(originOf);
+const PARTNERS = [lindenhof, answers, guide, desk];
 
 function temporary(t) {
   const root = mkdtempSync(join(tmpdir(), "flatwing-fix2-"));
@@ -76,22 +77,21 @@ function policy(path) {
   return Object.fromEntries(line.split(";").map((part) => part.trim().split(/\s+/)).map(([name, ...values]) => [name, values]));
 }
 
-test("the committed manifest, partner_config.js and the policy name the same two partner origins", () => {
-  assert.deepEqual(JSON.parse(read("agent-manifest.json")).allowed_peers, PARTNERS);
-  // The registration guide has a fixed address (js/ui/partners.js) and is framed too.
-  const guide = /https:\/\/ankommen-registration\.pages\.dev/.exec(read("js/ui/partners.js"))[0];
+test("the committed manifest, directory.json and the policy name the same partner origins", () => {
+  // changed by plan C of 2026-12-25: GUTHMANN's MCP server is allowed too. It is a public source, no partner, and never framed
+  assert.deepEqual(JSON.parse(read("agent-manifest.json")).allowed_peers, [...PARTNERS, "https://mcp.guthmann.estate"]);
   for (const path of ["/", "/index.html"]) {
     const csp = policy(path);
-    assert.deepEqual(csp["frame-src"].filter((source) => source !== "'self'" && source !== guide), PARTNERS);
+    assert.deepEqual(csp["frame-src"].filter((source) => source !== "'self'"), PARTNERS);
     for (const partner of PARTNERS) assert.ok(csp["connect-src"].includes(partner), `connect-src ${partner}`);
   }
 });
 
 /** A folder to deploy with the committed manifest, addresses and policy, or with what is given instead. */
-function folder(t, { config = read("js/ui/partner_config.js"), manifest = read("agent-manifest.json"), headers = read("_headers") } = {}) {
+function folder(t, { config = read("data/directory.json"), manifest = read("agent-manifest.json"), headers = read("_headers") } = {}) {
   const root = temporary(t);
   put(root, "index.html", "<!doctype html>");
-  put(root, "js/ui/partner_config.js", config);
+  put(root, "data/directory.json", config);
   put(root, "agent-manifest.json", manifest);
   put(root, "404.html", "");
   if (headers !== null) put(root, "_headers", headers);
@@ -116,10 +116,10 @@ test("the committed manifest and policy pass the deploy check", (t) => {
   assert.equal(run.status, 0, run.stdout + run.stderr);
 });
 
-const moved = (text) => text.replaceAll(lindenhof, "https://lindenhof.pages.dev").replaceAll(answers, "https://answers.pages.dev");
+const moved = (text) => text.replaceAll(lindenhof, "https://lindenhof.pages.dev").replaceAll("answers-8o0.pages.dev", "answers.pages.dev");
 
 test("new partner addresses pass only when the policy names them too", (t) => {
-  const changed = { config: moved(read("js/ui/partner_config.js")), manifest: moved(read("agent-manifest.json")) };
+  const changed = { config: moved(read("data/directory.json")), manifest: moved(read("agent-manifest.json")) };
   stopsOnHeaders(folder(t, changed));
   const run = check(folder(t, { ...changed, headers: moved(read("_headers")) }));
   assert.equal(run.status, 0, run.stdout + run.stderr);

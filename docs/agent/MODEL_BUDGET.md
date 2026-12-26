@@ -1,6 +1,6 @@
 # What a question costs the free model
 
-Measured on 2026-12-25 at commit 84d2d62 with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
+Measured on 2026-12-25 at commit d7e6378 with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
 
 **These are reserved neurons, worked out from the size of each request.** The relay reserves the worst case of a call before it makes it, and afterwards counts what the call really used. No real model was asked for this table: the page's own code ran with a scripted model, the order of its calls is assumed, and so are answers of 500 characters. In the one real measurement, on 24 December 2026, the billed neurons were about 46 a call (18 calls, 837 neurons). A first request had 9,798 characters then and has 6,490 now, so a call should cost less today. That has not been measured.
 
@@ -8,21 +8,43 @@ Measured on 2026-12-25 at commit 84d2d62 with `node sites/flatwing/scripts/measu
 
 | Flow | Request | Guide, characters | Tools | Earlier messages | Question and tool results | In all | Neurons reserved | In all, before | Reserved, before |
 |---|---|---|---|---|---|---|---|---|---|
-| One question about a flat, the first of a visit | 1 of 2 | 2,601 | 3,724 | 0 | 76 | **6,490** | 84 | 7,478 | 93 |
-|  | 2 of 2 | 2,601 | 3,724 | 0 | 3,317 | **9,731** | 114 | 10,719 | 123 |
+| One question about a flat, the first of a visit | 1 of 2 | 2,438 | 3,889 | 0 | 76 | **6,490** | 84 | 7,478 | 93 |
+|  | 2 of 2 | 2,438 | 3,889 | 0 | 3,317 | **9,731** | 114 | 10,719 | 123 |
 | | together | | | | | **16,221** | **198** | 18,197 | 216 |
-| The fifth question in a row | 1 of 2 | 2,601 | 3,724 | 1,828 | 76 | **8,317** | 101 | 9,914 | 115 |
-|  | 2 of 2 | 2,601 | 3,724 | 1,828 | 3,317 | **11,558** | 130 | 13,155 | 145 |
+| The fifth question in a row | 1 of 2 | 2,438 | 3,889 | 1,828 | 76 | **8,317** | 101 | 9,914 | 115 |
+|  | 2 of 2 | 2,438 | 3,889 | 1,828 | 3,317 | **11,558** | 130 | 13,155 | 145 |
 | | together | | | | | **19,875** | **231** | 23,069 | 260 |
-| A question to a company in words only the model understands, with the card and "Send it" | 1 of 3 | 2,601 | 3,724 | 0 | 108 | **6,522** | 84 | 7,510 | 93 |
-|  | 2 of 3 | 2,601 | 3,724 | 0 | 3,349 | **9,763** | 114 | 10,751 | 123 |
-|  | 3 of 3 | 2,601 | 3,724 | 0 | 4,245 | **10,659** | 122 | 11,647 | 131 |
+| A question to a company in words only the model understands, with the card and "Send it" | 1 of 3 | 2,438 | 3,889 | 0 | 108 | **6,522** | 84 | 7,510 | 93 |
+|  | 2 of 3 | 2,438 | 3,889 | 0 | 3,349 | **9,763** | 114 | 10,751 | 123 |
+|  | 3 of 3 | 2,438 | 3,889 | 0 | 4,245 | **10,659** | 122 | 11,647 | 131 |
 | | together | | | | | **26,944** | **320** | 29,908 | 347 |
+| One rent check with a missing year, in words only the model understands, with the card and "Send it" | 1 of 6 | 2,438 | 3,889 | 0 | 135 | **6,549** | 85 |  |  |
+|  | 2 of 6 | 2,438 | 3,889 | 0 | 3,376 | **9,790** | 114 |  |  |
+|  | 3 of 6 | 1,209 | 1,751 | 0 | 94 | **3,127** | 54 |  |  |
+|  | 4 of 6 | 1,209 | 1,751 | 0 | 3,854 | **6,887** | 88 |  |  |
+|  | 5 of 6 | 1,209 | 1,751 | 0 | 5,087 | **8,120** | 99 |  |  |
+|  | 6 of 6 | 2,438 | 3,889 | 0 | 4,349 | **10,763** | 123 |  |  |
+| | together | | | | | **45,236** | **563** |  |  |
+| A question to the registration guide through the assistant, with the card and "Send it" | 1 of 4 | 2,438 | 3,889 | 0 | 115 | **6,529** | 85 |  |  |
+|  | 2 of 4 | 1,335 | 1,188 | 0 | 78 | **2,669** | 49 |  |  |
+|  | 3 of 4 | 1,335 | 1,188 | 0 | 869 | **3,460** | 57 |  |  |
+|  | 4 of 4 | 2,438 | 3,889 | 0 | 1,070 | **7,484** | 93 |  |  |
+| | together | | | | | **20,142** | **284** |  |  |
 | A question to a company from its button, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | 0 | 0 |
 | A question the page's own code answers | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
-| One rent check with a missing year | not built yet | | | | | | | | |
+| One rent check with a missing year from its tile and buttons, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
 
-"Before" is commit 9d9f5f7. The page's own code answers, for example: "Ask its company whether my cat is allowed", "Which flat is first?", "Show the ranking", "Why is Kreuzberg first?", "A short commute does not matter to me", "Does the Karlshorst listing fit its house?".
+"Before" is commit 9d9f5f7. The page's own code answers, for example: "Ask its company whether my cat is allowed", "Which flat is first?", "Show the ranking", "Why is Kreuzberg first?", "A short commute does not matter to me", "Does the Karlshorst listing fit its house?", "Is the rent of Kreuzberg fair?".
+
+The rent check through the assistant takes 6 calls: 3 of the guide and 3 of the agent rent_checker, whose own requests are smaller. Everything it says is also in the panel, without a call.
+
+The question to the registration guide takes 4 calls: 2 of the guide and 2 of the agent other_sites. The site's answer is a stand-in here. The page's own button asks the same without a call.
+
+## GUTHMANN's MCP server and the free model
+
+The kit's runtime offers a model every tool of a referenced server, whatever the reference names. This server has 37 tools with about 59,000 characters. If rent_checker listed it, one call would have about 62,143 characters and reserve 589 of the 900 neurons of one connection. The relay takes 32,000 bytes and refuses it: "This chat has grown too long for the free assistant. Start a new one."
+
+So the server stands in an agent of its own, market_rents, under rent_checker. Without the visitor's own AI key the page declines the discovery of its tools (`js/ui/assistant.js`, consent), so the free model never carries them. With an own key the runtime asks the visitor before the discovery and before each call, and the page puts its own client in front of the server (`js/mcp_guard.js`): the model gets only the list of districts and the asking rents of the district of one of the visitor's flats, the arguments must be the page's own, and "Always allow" is not offered. So an own-key model no longer carries the 37 tools. The asking rents of the rent check do not need it: the page's own code asks for one district after the consent card.
 
 ## The target: three visitors a day, each with the official check once and 25 questions
 
@@ -49,8 +71,9 @@ Option C assumes that the billed neurons fall as the first request did, from 46 
 
 ## What is stored, and what is not
 
-- **Stored, public facts only:** the outlines and heights of the houses around a looked-up address, in the visitor's browser for 30 days (`js/world/kept.js`). "Start over" deletes them.
+- **Stored, public facts only:** the outlines and heights of the houses around a looked-up address, in the visitor's browser for 30 days (`js/world/kept.js`). "Start over" and "Forget everything on this device" delete them.
 - **Stored for the tab, one date:** the day on which the relay said that its free amount is used up, so that no more questions are sent to it that day.
-- **Kept while the page is open:** the city's figures and the answers of companies, with the flats they belong to. A reload forgets them.
-- **Not stored:** no answer of a model, and nothing the visitor typed. The same question asked twice is two questions.
+- **Kept while the page is open:** GUTHMANN's asking rents and its list of districts. A reload, "Start over" or "Forget everything on this device" forgets them.
+- **Stored for the visitor, on his device only:** his own flats with their listing text, the city's figures and the answers, among them those the rent check counts with, his wishes, and the questions that are still open (`js/keep.js`). For the tab, or until he forgets them once he said yes. An answer of a trial card is kept for a day at most. Coming back, asking again and reading old figures again call no model.
+- **Not stored:** no answer of a model, and nothing the visitor typed to it. The same question asked twice is two questions.
 - **At the relay:** counts per day only, no text.

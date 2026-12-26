@@ -60,17 +60,13 @@ Three tries are used: two rounds of word rules, then a fresh two-tier build with
 
 - `prototype/index.html` loads its font from Google when it opens. The product page must serve the font itself or use the system font.
 
-## Answers spike
-
-- No limit per address on making or reading cards, and the API takes cards from any origin. SPEC section 3 asks for a limit. Belongs to the real `answers` site in checkpoint 1, with a test that goes over the limit.
-
 ## Official check
 
 - The one real model request was skipped on all three public sites: no `CONFORMANCE_OTARI_API_KEY`.
 
 ## Checkpoint 1, left open after the review rounds (23 December)
 
-- **A visitor's own flat gets no rent comparison (BH-036).** `berlin.js` has no source for asking rents or the rent index by address, so the page says "The rent is not compared". Needed: a figure with source and date from the data lane.
+- Closed on 25 December: BH-036 for added addresses. The listing check compares the rent with the official range of the Berliner Mietspiegel 2026 (`js/fit_city.js`, `flows/plan_c.test.mjs`).
 - **Commission field values that still raise a question:** "Provision: Nein Kaution: 1800 €", "Provision: Nein / Kaution: 3 Kaltmieten", "Provision: - Kaution: 1800 €", "Provision: k.A.", "Provision: nicht fällig". A "no" value must end before "/" or the next label. Two rounds of rule fixes are used (D-006).
 - **A mixed offer whose clause does not name the stay** ("Short stays are also possible, pay the deposit through Airbnb." beside a long stay with a viewing) is a question now, although the deposit may be meant for the long stay. A refusal in its own clause ("Long-term viewings, sadly, not possible") may read as mixed.
 - **Lindenhof answers "not known" for `ws-101` and for a padded `WS-101 `.** The fixture both sides share demands it. Quân decides whether the company's site should trim and ignore case.
@@ -80,17 +76,13 @@ Three tries are used: two rounds of word rules, then a fresh two-tier build with
 
 ## The product page (pull request 6), left open after its four review rounds (24 December)
 
-The first three are follow-up slices right after the merge.
-
-- **A test that can wait for ever (first fix after the merge).** With `AssistantMount.reviewDetails` throwing, the test "note_reply for a flat that is not there is refused without a dialog" in `flows/fix1_security.test.mjs` never ends, so `land.py auto 6` could not finish its own drill (stopped by hand after 100 minutes; the drill has no time limit for one run). The hand drills did not see it because the test came after that function was drilled. Fix: when the details of a confirmation cannot be built, the page refuses in one plain sentence and confirms nothing; the test gets a real-timer limit.
 - **Consent count for all flats (BH-026, medium).** A flat that holds a claim on "Still on offer?" shows as answered and is left out of the count in the consent line, but its number is still sent (`js/ui/views/all.js`). Count every flat whose number is on the card and show its row as still to be asked.
-- **Policy header on other paths (security, medium).** The Content-Security-Policy covers `/` and `/index.html`. Without a `404.html`, Cloudflare Pages may serve the page on other paths without it. Add `sites/flatwing/404.html` and let `check_deploy.mjs` require it. `frame-ancestors` is missing because `flows/agent.test.mjs` forbids it for the whole `_headers` file: narrow that test to `/bridge/` first (a person rules on it).
+- **`frame-ancestors` is missing** in the page's Content-Security-Policy, because `flows/agent.test.mjs` forbids it for the whole `_headers` file: narrow that test to `/bridge/` first (a person rules on it). The 404 page is there now, and `check_deploy.mjs` requires it.
 - **Demo script and page differ.** DS-05 in `live-demo.md` says "Ask all three" and "Three birds leave"; the page has one consent per company, one row per flat and no animation. DS-08: after an address is added in DS-07 a deciding question can reopen, so the register step sits under "Moving in?" instead of "Go and see it". Quân rewrites the two demo lines or asks for the animation.
 - **Reference screens not fully matched:** the Kitas panel gives a count and the school but no rows for the nearest Kitas (06_kids); the safety panel lacks assault, drug offences, arson, property damage and the rank among 143 areas, because the panel's data does not hold them (07_safety); in "Really on offer?" long signs push the verdict below the first screen and the rent sign shows no figures (17_does_it_fit); a long panel scrolls the flat tabs away (09_ask); the trip is said in four texts (04_work); the start box has no plus button (01_open: the prototype's plus opens a menu the page does not have).
-- **Not shown in the screenshots:** the night theme on a work screen, a read floor plan (08_rooms), an open message (10_message), the registration step. The fallback picture is the same drawing for every flat, not a flat map (BH-024).
-- **Small:** a card answer weaker than a site answer is stored but shown nowhere, so "Send it" seems to do nothing (BH-029); a question over 200 characters is cut without notice; with several address matches the tiles say "looking it up" while the page waits for the visitor's choice; the groceries tile now shows the nearest shop (Kraut & Rüben, 151 m) while the ranking still reads the supermarket figure in `js/flats.js` (EDEKA, 202 m); the grab handle cannot be dragged; no daily limit is built (BH-019).
+- **Not shown in the screenshots:** the night theme on a work screen, a read floor plan (08_rooms), an open message (10_message), the registration step.
+- **Small:** a card answer weaker than a site answer is stored but shown nowhere, so "Send it" seems to do nothing (BH-029); a question over 200 characters is cut without notice; with several address matches the tiles say "looking it up" while the page waits for the visitor's choice; the groceries tile now shows the nearest shop (Kraut & Rüben, 151 m) while the ranking still reads the supermarket figure in `js/flats.js` (EDEKA, 202 m); the grab handle cannot be dragged.
 - **Tests the last round asked for (low):** the wrap of the food and park tile names; the tag BH-028 on a test of the assistant's forms in `fix3_dom.test.mjs`; "Send it" gone after "Do not send"; switching flats while the checked list loads; the commute asked for Tuesday 08:30.
-- **Deploy:** `agent-manifest.json`, `_headers` and `js/ui/partner_config.js` name the two spike partner sites until the final partner sites are deployed (`check_deploy.mjs` fails when the three disagree). The deploy uploads the whole folder: stage a folder without `tests/`, `flows/` and local files first.
 - **Gate:** the page cannot pass the landing drill in one run (about 300 functions, 25 minutes), and `sites/flatwing/tests/fit.test.mjs` alone takes 20 s because of its speed tests, which sets the length of the fast loop. Moving the speed tests into their own files would make every landing about twice as fast (a change to a tagged test file: a person rules on it).
 
 ## Weak points (pull request 8), left open after its four review rounds (24 December)
@@ -123,7 +115,6 @@ Security and tests pass on the last head; correctness asks for the first item.
 ## A real address (pull request 12), left open after review round 1 (24 December)
 
 - **A slow flight.** On a machine that needs seconds per picture, the flight to an added address showed a plain night sky for up to 90 s. The flight always arrived. Since round 1 the flat map shows after 6 s with "The 3D view of this house is on its way." until the house stands. Still open: "All flats" opened during a slow flight can show an empty sky, the samples have no such limit, and for the first 6 s the night flight is all there is. Measured only in headless Chrome with software rendering, on a busy Mac.
-- **"Start over" and the kept houses.** "Start over" now forgets the looked-up houses, but the button shows only when there is something to undo: after a reload the houses stay in the browser (up to 30 days) with no button. A lookup still under way when "Start over" is pressed can write its entry back.
 - **Towns inside Berlin's postcode range.** Schönefeld, Waltersdorf, Waßmannsdorf and Großziethen are refused from general knowledge, not from a source in the repository.
 - **Size.** About 9,400 lines in one pull request, against a limit of 800: three lenses said they could not read all of it. It is one day's work on one stack and was not split.
 
@@ -158,3 +149,47 @@ Security and tests pass on the last head; correctness asks for the first item.
 - On a phone, with the relay's refusal standing, the heading "What the city knows" rests at the notice's top edge with its lower half faded.
 - The address rules are patterns over free text. Four review rounds each found another case; more exist. A list of German towns, or asking the register first and refusing only on its answer, would end this.
 - The official check's real model request was not repeated on the deployed commit: the test runs of 24 December had used up the free questions of this connection. Run it once after 01:00.
+
+## The plan of 25 December (pull requests 18 to 23), left open after their review rounds
+
+Everything here was seen by a review or said by a builder. None of it stops the fifth integration.
+
+**Waits for Quân**
+
+- **Screens nobody has approved:** the landlords desk and its 404 page, the card page `/c/<code>`, the trial form and its done screen. The taste lens fails on this alone. The trial form is English first, while the taste board says German first.
+- **The consent lines at the switch** of an answer card do not name what is stored; it stands behind "What is stored". Naming it needs a new consent version.
+- **No demo step uses the landlords desk.** `live-demo.md` DS-00 to DS-08 never open it. Its assistant also draws on the same free amount as the demo: do not try it shortly before going on stage.
+
+**Landlords desk (18)**
+
+- A link with a letter outside ASCII in its path or query (`https://www.degewo.de/wohnungen/köpenick`) is `unreadable` (`desk.js`, `TAIL`).
+- GESOBAU's `not_found` lists "a payment before a viewing or a contract", but its own `money_before_viewing` speaks about payments: narrow the entry.
+- The bridge page has no policy of its own. No way to use that was found.
+- `worth_knowing` in `data/landlords.json` (where two sources differ) is shown by nobody but the file.
+- Some tests carry a tag of the main flow (BH-022, BH-023), and the 404 test has none.
+
+**Answer cards (19)**
+
+- A card link with a malformed number after `#` shows "no card" and not the form; only a typed number keeps the form (BH-071, `public/card.js`).
+- The layout tests skip on any error while they measure, also when a selector no longer matches. Only starting Chrome should be in that `try`.
+- An expired card is deleted at the next counted call. On a quiet site it stays stored until then, never readable.
+
+**The page (20 to 23)**
+
+- The desk's consent card refuses control and format characters in the company and the value. Other invisible characters (variation selectors, U+3164) still pass; nothing leaks today, because the desk's bridge runs in the visitor's browser.
+- Monthly cost: a listing that gives service charges but no heating figure still gets the older estimate with Berlin averages, also in place of the listing's own service figure. It is labelled an estimate, and it is not shown where it would be below the cold rent plus the costs the listing names. Wordings that are not an exact shape ("Heizkosten sind in den Nebenkosten enthalten") give a range, not one sum, where a heating figure stands beside them; with no heating figure they change nothing, and the estimate with averages stands if it is not below what the listing names.
+- The filter for the assistant's own questions to an owner is a list of words: other wordings can pass. The message is only a draft that the visitor sends.
+- A call to GUTHMANN's server that the guard refuses can still show a consent card first. "Send it" then sends nothing, but the line says for a moment that GUTHMANN is asked.
+- In a turn with the rent check, a sentence of the model is dropped when its figure came from another tool only as text ("62 dB").
+- "Bezugsfertig 1912" and "3 Zimmer, Baujahr 1912, Balkon" on one line are not read as the year built. The year then stays unknown.
+- While a question for all flats runs, the row "Being asked with flat number ..." repeats the line above it.
+- The desk's sources carry the date as "25 Dec 2026" in the panel and as "2026-12-25" under the assistant's answer.
+- At 390 px, when the register cannot be reached, the black line on the start screen sits partly under the "Samples" button.
+- The device keeps the newest 60 flats and the newest 500 notes about open questions, and the page says once when older ones are not kept.
+
+**Never tried**
+
+- A real phone, Safari, Firefox, a screen reader, movement without "reduce motion" for the new screens.
+- A real model with the new actions: whether it sets `who` rightly in `rent_note`, and an own key with GUTHMANN's two tools.
+- The live sites asking each other, GUTHMANN's real answer, and the length of the other sites' real answers against the 2,000 characters that the model gets.
+- A page restored by the Back button may miss "Forget everything" from another tab. A real full storage.

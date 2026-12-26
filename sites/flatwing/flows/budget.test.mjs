@@ -56,7 +56,7 @@ test("the first flat is named with its figure for each wish that is on, each wit
   assert.match(answer, new RegExp(`^${top.name} is first\\.`));
   for (const key of ["quiet", "sun", "commute", "cost"]) assert.ok(answer.includes(`${DEMANDS[key].label}:`), key);
   assert.ok(!answer.includes(DEMANDS.bike.label), "a wish that is off is not spoken of");
-  assert.ok(answer.includes(`${top.facts.night_db.value} dB at night, outside the bedroom's wall. Berlin noise map 2022, calculated for each wall, night, 2022`), answer);
+  assert.ok(answer.includes(`${top.facts.night_db.value} dB at night, outside the bedroom's wall. The city of Berlin: Berlin noise map 2022, calculated for each wall, night, 2022`), answer);
   assert.match(answer, /VBB timetable.*, 2026-12-22/);
   assert.equal(html.match(/<small class="src">/g).length, 4, "one source for each figure");
   assert.equal(said(state, "Why is " + top.name + " first?"), answer);
@@ -113,7 +113,7 @@ test("a flat of the visitor's own keeps its name as text and its figures keep th
   const named = change(state, id, () => ({ name: "<img src=x>" }));
   const { html } = ask(named, "Which flat is first?");
   assert.doesNotMatch(html, /<img/);
-  assert.match(words(html), /<img src=x> is the only flat to rank\. Low monthly cost: 900 € a month, all in\. The listing you pasted/);
+  assert.match(words(html), /<img src=x> is the only flat to rank\. Low monthly cost: 900 € a month, all in\. An owner: The listing you pasted, not checked/);
 });
 
 test("why a flat is first that is not first says which one is", LIMIT, () => {
@@ -218,11 +218,11 @@ async function visit(t, { status = 429, keyed = false, kept = new Map() } = {}) 
     addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
   };
   const store = (map) => ({ getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) });
-  const copied = [], owners = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+  const copied = [], owners = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
   const globals = {
     document, __boot: async (_, setup) => ({ engine: Object.assign(engine, setup.byokKey && { byokKey: setup.byokKey, publisherFundedLLM: false }) }), sessionStorage: store(kept), localStorage: store(new Map()),
     navigator: { clipboard: { writeText: async (text) => void copied.push(text), readText: async () => "" } },
-    fetch: async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? owners : { features: [] }) }),
+    fetch: async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("directory.json") ? owners : { features: [] }) }),
   };
   for (const [name, value] of Object.entries(globals)) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -243,7 +243,7 @@ async function visit(t, { status = 429, keyed = false, kept = new Map() } = {}) 
     sent, partner, copied, engine, kept, get, fire,
     html: () => get("pages").innerHTML,
     /** The open panel: its question, its answer and the line under it. */
-    panel: () => (get("assistant").hidden ? null : { question: get("ai-question").textContent, answer: get("ai-answer").children[0].innerHTML, source: get("ai-source").hidden ? "" : get("ai-source").textContent }),
+    panel: () => (get("assistant").hidden ? null : { question: get("ai-question").textContent, answer: get("ai-answer").children[0].innerHTML, source: get("ai-source").hidden ? "" : get("ai-source").children.map((part) => part.textContent).join("") }),
     older: () => (get("ai-old").hidden ? 0 : get("ai-old-list").children.length),
     async type(text) {
       get("q").value = text;
@@ -274,7 +274,7 @@ for (const keyed of [false, true]) {
       await page.submit(line);
       assert.equal(page.panel().question, line);
       assert.match(words(page.panel().answer), /Marzahn/);
-      assert.equal(page.panel().source, "Answered by this page itself, without AI.");
+      assert.equal(page.panel().source, "This page: answered by its own code, without AI.");
       assert.equal(page.get("q").value, "");
     }
     assert.match(page.html(), /data-id="commute" aria-pressed="false"/, "the wish's button shows it");
@@ -413,16 +413,17 @@ test("used up: tiles, wishes, consent cards, Ask all, messages, adding a flat an
 
 // ---- the measuring script ----
 test("the script plays each flow on the page's own code and counts its requests", needsKit, async () => {
-  const { flows, byCode } = await measure();
-  assert.deepEqual(flows.map(({ id, played }) => [id, played.at(-1).length]), [["question", 2], ["fifth", 2], ["company", 3]]);
+  const { flows, byCode, server } = await measure();
+  assert.deepEqual(flows.map(({ id, played }) => [id, played.at(-1).length]), [["question", 2], ["fifth", 2], ["company", 3], ["rent", 6], ["register", 4]]); // the rent check: plan C of 2026-12-25; the registration guide: plan B, wave 2
   const [first] = flows[0].played[0], fifth = flows[1].played.at(-1)[0];
   assert.ok(first.total < 6500, `the first request: ${first.total} characters`);
   assert.equal(first.history, 0);
   assert.ok(fifth.history > 1500 && fifth.history < 2000, `three questions with their answers: ${fifth.history}`);
   assert.ok(byCode.every(({ route }) => route === "page"), JSON.stringify(byCode));
   assert.equal(byCode.length, BY_CODE.length);
-  const text = report({ flows, byCode }, { date: "2026-12-25", commit: "abc1234" });
-  assert.match(text, /\| One rent check with a missing year \| not built yet \|/);
+  const text = report({ flows, byCode, server }, { date: "2026-12-25", commit: "abc1234" });
+  assert.match(text, /\| One rent check with a missing year from its tile and buttons[^|]*\| none \| 0 \| 0 \| 0 \| 0 \| \*\*0\*\* \| 0 \|/);
+  assert.match(server.refused, /too long/i, "the relay refuses a call that carries the 37 tools of GUTHMANN's server");
   assert.match(text, /These are reserved neurons/);
   assert.match(text, /about 46 a call/);
   assert.doesNotMatch(text, /undefined|NaN/);

@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { write_message } from "../js/message.js";
+import { directory } from "../js/directory.js";
 import { partners } from "../js/ui/partners.js";
 import { allView } from "../js/ui/views/all.js";
 import { listView } from "../js/ui/views/list.js";
@@ -52,7 +53,9 @@ async function visit(t, { ask = () => UNITS, owners = OWNERS } = {}) {
   const sent = [];
   const document = { body: { className: "" }, getElementById: get, querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
   const navigator = { clipboard: { writeText: async () => {}, readText: async () => "" } };
-  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? owners : { features: [HOUSE] }) });
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => ({ features: [HOUSE] }) });
+  directory.lines = owners; // the list of this visit
+  t.after(() => (directory.lines = null));
   for (const [name, value] of Object.entries({ document, navigator, fetch })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -134,7 +137,7 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, Go a
   release(UNITS);
   await soon();
   rows = lanes(page.html());
-  assert.match(rows.kreuzberg.text, /Kreuzberg: Pets: yes from the company's own site, Lindenhof Homes/);
+  assert.match(rows.kreuzberg.text, /Kreuzberg: Pets: yes Another site: from the company's own site, Lindenhof Homes \(demo company\)/);
   assert.match(rows.karlshorst.text, /Not ours\. Lindenhof Homes does not know this flat\. Last place\./);
   assert.match(rows.marzahn.text, /A message to copy is ready below\./);
   assert.ok(page.shown().includes(write_message({ ref: "WS-103" }, "pets").german), "the message is there");
@@ -173,7 +176,7 @@ test("DS-05 to DS-08 as scripted: the arrow, Ask all three, an answer card, Go a
   assert.equal(page.sent.filter(([kind]) => kind === "register").length, 0, "nothing before Send it");
   await page.press("Send it");
   assert.deepEqual(page.sent.at(-1), ["register", { step: "anmeldung", group: "eu", activity: "student" }]);
-  assert.match(page.shown(), /Answer from the Ankommen registration guide, a site by another team/);
+  assert.match(page.shown(), /Another site: the Ankommen registration guide, a site by another team/);
   assert.ok(page.html().includes('href="https://law.example/anmeldung"'), "with its source");
 
   // DS-07 (D-014: it comes after DS-08, and the samples step aside)

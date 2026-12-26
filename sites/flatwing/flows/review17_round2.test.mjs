@@ -10,7 +10,7 @@ import { addText, checkFlat, createState, found, hardSign, partnerSaid, ranking,
 import { listView } from "../js/ui/views/list.js";
 
 const LIMIT = { timeout: 5_000 };
-const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const actions = new Map();
 registerActions({ register: (a) => actions.set(a.name, a) });
 const run = (name, args = {}) => actions.get(name).execute(args);
@@ -18,7 +18,7 @@ const run = (name, args = {}) => actions.get(name).execute(args);
 /** A page in this state. The list of companies can be read, the city cannot. */
 function pageIn(t, state) {
   const before = globalThis.fetch;
-  globalThis.fetch = async (url) => (String(url).endsWith("data/owners.json") ? { ok: true, json: async () => OWNERS } : { ok: false, json: async () => ({}) });
+  globalThis.fetch = async (url) => (String(url).endsWith("data/directory.json") ? { ok: true, json: async () => OWNERS } : { ok: false, json: async () => ({}) });
   const holder = { state };
   connect({ get: () => holder.state, update: (next) => (holder.state = next) });
   t.after(() => {
@@ -79,9 +79,10 @@ test("the dialog of every irreversible action holds its name and each argument v
   pageIn(t, createState());
   const body = documentOf(t);
   const irreversible = [...actions.values()].filter((a) => a.effect === "irreversible");
-  assert.deepEqual(irreversible.map((a) => a.name).sort(), ["ask_all", "ask_owner", "note_reply"]);
-  const sample = { flat: "marzahn", fact: "genuine", reply: "Ja, die Wohnung ist frei." };
-  for (const { name, inputSchema } of irreversible) {
+  assert.deepEqual(irreversible.map((a) => a.name).sort(), ["ask_all", "ask_owner", "ask_registration_guide", "check_landlord_contact", "get_landlord_facts", "note_reply", "rent_ask", "rent_asking_rents", "rent_note"]); // the rent check: plan C of 2026-12-25
+  const sample = { flat: "marzahn", fact: "genuine", reply: "Ja, die Wohnung ist frei.", what: "built", value: "1985" };
+  // The three that ask another site show a card made from the directory: plan_b_wave2.test.mjs.
+  for (const { name, inputSchema } of irreversible.filter((a) => !Object.hasOwn(AssistantMount.SITES, a.name))) {
     const args = Object.fromEntries(inputSchema.required.map((key) => [key, sample[key]]));
     AssistantMount.openDialog(AssistantMount.dialogContent({ action: name, origin: "https://flatwing.example", effect: "irreversible", arguments: args }), () => {});
     const dialog = body.children.at(-1);
@@ -90,7 +91,7 @@ test("the dialog of every irreversible action holds its name and each argument v
     const line = details.children.at(-1).textContent;
     assert.equal(line, `Exactly as sent: ${name} ${JSON.stringify(args)}`);
     for (const value of Object.values(args)) assert.ok(line.includes(JSON.stringify(value)), `${name}: ${value}`);
-    assert.match(details.textContent, /really on offer\?[\s\S]*Exactly as sent:/, "the plain words stand first");
+    if (args.fact) assert.match(details.textContent, /really on offer\?[\s\S]*Exactly as sent:/, "the plain words stand first");
     const unopened = dialog.children.filter((c) => c !== details).map((c) => c.textContent).join(" ");
     assert.doesNotMatch(unopened, /ask_all|ask_owner|note_reply|genuine|marzahn/, name);
   }
@@ -162,16 +163,24 @@ function panel(t) {
     line: () => words.textContent,
   };
 }
+// changed by plan D of 2026-12-25: each phrase says whom it asks, or that this page does it, and why
 const PHRASES = {
-  get_comparison: "Comparing your flats", show_on_map: "Showing it on the page", add_listing: "Reading the listing", set_demand: "Ranking your flats again",
-  ask_owner: "Preparing your question", ask_all: "Preparing your question", check_listing: "Checking the listing", write_message: "Writing the message",
-  note_reply: "Noting the reply", address_facts: "Looking up the address", check_unit: "Asking about the flat", book_viewing: "Booking the viewing",
+  get_comparison: "Reading your flats on this page, to compare them", show_on_map: "Opening the figure on this page, so you can see it",
+  add_listing: "Asking the city of Berlin for this address", set_demand: "Ranking your flats on this page again, by what matters to you",
+  ask_owner: "Looking on this page for whom to ask about this flat", ask_all: "Looking on this page for whom to ask about your flats",
+  check_listing: "Checking the listing on this page against the data of the city of Berlin", write_message: "Writing the message to the owner on this page, for you to send",
+  note_reply: "Reading the owner's reply on this page, to see what it answers", address_facts: "Asking the city of Berlin for the figures of this address",
+  check_unit: "Asking another site about the flat", book_viewing: "Asking another site for a viewing",
+  ask_registration_guide: "Preparing your question to the registration guide on this page", check_landlord_contact: "Preparing your question to the landlords desk on this page",
+  get_landlord_facts: "Preparing your question to the landlords desk on this page",
+  rent_check: "Working out the rent check on this page", rent_ask: "Preparing your question to the owner on this page",
+  rent_asking_rents: "Preparing your question to GUTHMANN, a public source, on this page", rent_note: "Working out the rent check on this page again",
 };
 const kitName = (tool) => tool.split(/_/).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 
-test("while an action runs the panel says in plain words what happens, for all twelve actions", LIMIT, (t) => {
+test("while an action runs the panel says in plain words what happens, for all nineteen actions", LIMIT, (t) => {
   const page = panel(t);
-  assert.equal(Object.keys(PHRASES).length, 12);
+  assert.equal(Object.keys(PHRASES).length, 19); // three that ask another site, four of the rent check: plans B and C of 2026-12-25
   assert.ok([...actions.keys()].every((name) => PHRASES[name]), "every action of this page has a phrase");
   for (const [name, phrase] of Object.entries(PHRASES)) {
     page.status(`Running ${kitName(name.startsWith("check_unit") || name === "book_viewing" ? name : `website_${name}`)}…`);
@@ -179,15 +188,15 @@ test("while an action runs the panel says in plain words what happens, for all t
   }
 });
 
-test("an action without a phrase and a line that names an agent say Working, the kit's plain lines stay", LIMIT, (t) => {
+test("an action without a phrase, a line that names an agent and the kit's own lines name the model that is asked", LIMIT, (t) => {
   const page = panel(t);
-  for (const [text, type] of [["Running Website Something New…", "tool.started"], ["Flatwing Guide is working…", "agent.started"],
-    ["Website Ask Owner finished; reviewing the result…", "tool.completed"], ["Website Ask Owner could not complete; continuing with available results…", "tool.failed"]]) {
+  for (const [text, type, line] of [["Running Website Something New…", "tool.started", "Asking the free AI model what to do next"], ["Flatwing Guide is working…", "agent.started", "Asking the free AI model what you mean"],
+    ["Website Ask Owner finished; reviewing the result…", "tool.completed", "Asking the free AI model to write the answer"], ["Website Ask Owner could not complete; continuing with available results…", "tool.failed", "Asking the free AI model to write the answer"]]) {
     page.status(text, type);
-    assert.equal(page.line(), "Working", text);
+    assert.equal(page.line(), line, text);
   }
   page.status("Planning your request…", "turn.started");
-  assert.equal(page.line(), "Planning your request…");
+  assert.equal(page.line(), "Asking the free AI model what you mean");
 });
 
 /** One call of the runtime's question before an action, with the company card when `cards` is given. */
@@ -208,21 +217,21 @@ test("the panel says that it waits for the visitor's yes, and after Send it whom
   const page = panel(t);
   page.status("Flatwing Guide is working…", "agent.started");
   const during = await reviewed(t, page, "ask_owner", { flat: "kreuzberg", fact: "pets" }, { cards, answer: true });
-  assert.deepEqual(during, ["Waiting for your yes"]);
-  assert.equal(page.line(), "Asking Lindenhof Homes");
+  assert.deepEqual(during, ["Waiting for your yes to ask Lindenhof Homes"]);
+  assert.equal(page.line(), "Asking Lindenhof Homes, after your yes");
   page.status("Running Website Ask Owner…");
-  assert.equal(page.line(), "Asking Lindenhof Homes", "the kit's line for the same call does not take its place");
+  assert.equal(page.line(), "Asking Lindenhof Homes, after your yes", "the kit's line for the same call does not take its place");
   page.status("Website Ask Owner finished; reviewing the result…", "tool.completed");
-  assert.equal(page.line(), "Working");
+  assert.equal(page.line(), "Asking the free AI model to write the answer");
   page.status("Running Website Get Comparison…");
-  assert.equal(page.line(), "Comparing your flats");
+  assert.equal(page.line(), PHRASES.get_comparison);
 });
 
 test("after Do not send the panel no longer waits for a yes", LIMIT, async (t) => {
   const page = panel(t);
   page.status("Running Website Ask All…");
   await reviewed(t, page, "ask_all", { fact: "pets" }, { answer: false });
-  assert.equal(page.line(), "Preparing your question");
+  assert.equal(page.line(), PHRASES.ask_all);
 });
 
 test("while the kit's own card waits, the panel says that it waits for the visitor's yes", LIMIT, async (t) => {
@@ -233,10 +242,10 @@ test("while the kit's own card waits, the panel says that it waits for the visit
   AssistantMount.defaultConsent = () => new Promise((done) => (press = done));
   t.after(() => (AssistantMount.defaultConsent = kept));
   const asked = AssistantMount.consent({ peerLabel: "Lindenhof Homes" });
-  assert.equal(page.line(), "Waiting for your yes");
+  assert.equal(page.line(), "Waiting for your yes to ask Lindenhof Homes");
   press("decline");
   await asked;
-  assert.equal(page.line(), "Asking about the flat");
+  assert.equal(page.line(), PHRASES.check_unit);
 });
 
 // ---- 4. a message the assistant wrote itself ----

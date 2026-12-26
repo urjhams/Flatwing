@@ -1,15 +1,24 @@
 // The ladder for an unknown fact (SPEC section 3): look it up, then ask the owner's site, and the
 // message and the reply are always offered. Pure code: the partner is passed in as context.ask, and
 // nothing is sent before the visitor has seen the sentence and context.consent is true.
+import { isDate } from "./directory.js";
 import { OTHER_FLATS } from "./read_input.js";
+import { isRentFact, RENT_UNIT, rentValue } from "./rent_questions.js";
 
 /** BH-016: what every way of asking says without a network. */
 export const NEEDS_CONNECTION = "Asking needs a connection. Nothing was sent.";
+
+/** What the page says about a company that a listing names and data/directory.json does not. */
+export const NOT_LISTED = "This company is not on our checked list, so Flatwing does not ask it.";
+
+/** What the page says when data/directory.json could not be read: then nobody is known to be on the list or off it. */
+export const NOT_LOADED = "The list of checked sites could not be loaded, so nothing was asked.";
 
 export const LABELS = {
   site: "from the company's own site",
   card: "by the person who runs this listing",
   message: "by message, not checked",
+  trial: "trial card, not a real owner", // "Try it as the owner": the visitor answered it himself
   unchecked: "address from the listing, not checked",
 };
 
@@ -27,6 +36,7 @@ const UNIT = {
   floor: ["floor", "Which floor is it on?"],
   pets: ["pets", "Are pets allowed?"],
   viewings: ["viewings", "When can it be viewed?"],
+  ...RENT_UNIT,
 };
 
 // An address in a listing: with http or www, or a bare name with a common ending. Not the part of an email.
@@ -63,12 +73,17 @@ const COUNT = "[^\\S\\n]*(?:\\(\\d+\\))?[^\\S\\n]*";
 const LINE = `^[^\\p{L}\\n]*${HEAD}(?![^\\n|]*\\|[^\\n|]*\\|)(?![^\\n]*(?<!\\.)\\.[^\\S\\n]*$)`;
 const OTHERS = new RegExp(`${LINE}|${HEAD}(?:${MORE}${COUNT}:(?!\\S)|${COUNT}$)`, "gimu");
 
+const PROVIDER = "^[^\\p{L}\\n]*(?:(?:anbieter|vermieter|provider|landlord):|(?:vermietung durch|managed by|let by)(?=\\s))[^\\S\\n]*";
 /** A line of its own that names this company as the provider. It holds whatever the other lines say (BH-009). */
 function provides(text, name) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const label = "(?:(?:anbieter|vermieter|provider|landlord):|(?:vermietung durch|managed by|let by)(?=\\s))";
-  return new RegExp(`^[^\\p{L}\\n]*${label}[^\\S\\n]*${escaped}(?!\\p{L})`, "imu").test(text);
+  return new RegExp(`${PROVIDER}${escaped}(?!\\p{L})`, "imu").test(text);
 }
+
+// A provider that is a company by its name. "Vermieter: Frau Weber" is a person, and the page says nothing about her.
+const FIRM = /(?<!\p{L})(?:gmbh|mbh|ag|kg|ohg|ug|gbr|se|eg|e\.\s?g\.|ltd|inc|homes|living|apartments|properties|immobilien|wohnen|\p{L}*(?:verwaltung|gesellschaft|genossenschaft|wohnungsbau|wohnbau|makler))(?!\p{L})/iu;
+/** The company that a line of its own names as the provider, whether it is listed or not. */
+const providerNamed = (text) => [...text.matchAll(new RegExp(`${PROVIDER}([^\\n]{2,80})`, "gimu"))].map((m) => m[1].trim()).find((name) => FIRM.test(name));
 
 /** The page down to the first such heading that has something above it. */
 function thisPart(listing) {
@@ -92,12 +107,15 @@ function within(ms, reply) {
 function heard(field, value) {
   if (field === "floor" && Number.isInteger(value)) return value;
   if (field === "bedroom") return value === "street" || value === "yard" ? value : null; // the contract's two words
+  if (isRentFact(field)) return rentValue(field, value);
   if (typeof value !== "string") return null;
   return value.replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 300) || null;
 }
 
 /** One answer with its owner and date, or what is left to do. Never throws because of a partner. */
-export async function climb(flat, fact, { owners = [], listing = "", open = {}, published = {}, consent = false, ask, limit = 10_000, today = new Date().toISOString().slice(0, 10) } = {}) {
+export async function climb(flat, fact, { owners: given = [], listing = "", open = {}, published = {}, consent = false, ask, limit = 10_000, today = new Date().toISOString().slice(0, 10) } = {}) {
+  const lines = given ?? []; // null: the list was not read
+  const owners = lines.filter((o) => (o.kind ?? "landlord") === "landlord"); // the directory also lists sites that let no flat
   const text = thisPart(listing); // a company or a link under "other listings" is not about this flat
   const hosts = [...text.replace(SLIP, ". ").matchAll(HOSTS)].map((m) => (m[1] ?? m[2] ?? m[3]).toLowerCase().replace(/\.+$/, ""));
   const on = (host, o) => host === o.domain || host.endsWith(`.${o.domain}`);
@@ -105,20 +123,23 @@ export async function climb(flat, fact, { owners = [], listing = "", open = {}, 
   const owner =
     owners.find((o) => provides(text, o.name)) ??
     (PRIVATE.test(text) ? undefined : owners.find((o) => names(text, o.name) || hosts.some((h) => on(h, o))));
-  const stranger = hosts.find((h) => !owners.some((o) => on(h, o)));
+  const stranger = hosts.find((h) => !lines.some((o) => on(h, o)));
+  const unlisted = !given || owner || PRIVATE.test(text) ? undefined : providerNamed(text);
 
   const result = {
     steps: ["lookup"],
     offers: ["message", "reply"],
     answer: null,
     consent: null,
-    unchecked: stranger ? { domain: stranger, label: LABELS.unchecked } : null,
+    unchecked: stranger ? { domain: stranger, label: LABELS.unchecked } : unlisted ? { name: unlisted } : null,
   };
+  // Only this says "not on our checked list" (NOT_LISTED). No consent card can also mean an answer is in, or no flat number.
+  if (unlisted) result.unlisted = true; // only a company that the listing names, never a link alone
 
   // What settle() stored counts if it settled its question. About a fact with no question it counts if a site or a
   // card said it, or if it came by message and is clear.
   const got = flat.got?.[fact];
-  const counts = ["site", "card"].includes(got?.source) || (got?.source === "message" && isClear(got.value));
+  const counts = ["site", "card"].includes(got?.source) || (["message", "trial"].includes(got?.source) && isClear(got.value));
   const stored = got && (flat.closed?.[fact] || (counts && !flat.open?.some((q) => q.id === fact)));
   const read = flat.facts?.[fact];
   const data = open[fact];
@@ -128,6 +149,7 @@ export async function climb(flat, fact, { owners = [], listing = "", open = {}, 
   else if (read?.value != null) result.answer = labelled(read);
   else if (data?.value != null) result.answer = { value: data.value, source: "open", by: data.source, date: data.date };
   else if (shown?.value != null) result.answer = labelled({ value: shown.value, source: "site", by: owner.name, date: shown.date, note: `${owner.name} says this on its site, not about this flat number.` });
+  if (!given && !result.answer && UNIT[fact]) result.unloaded = true; // NOT_LOADED
   if (result.answer || !owner?.agent || !UNIT[fact] || !flat.ref) return result;
 
   const [field, question] = UNIT[fact];
@@ -139,13 +161,14 @@ export async function climb(flat, fact, { owners = [], listing = "", open = {}, 
   result.steps.push("site");
   try {
     const unit = (await within(limit, ask({ domain: owner.domain, refs: [flat.ref], sentence }))).find((u) => u.ref === flat.ref);
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(unit?.as_of) ? unit.as_of : today;
+    const date = isDate(unit?.as_of) ? unit.as_of.slice(0, 10) : today;
     // SPEC section 3: a listed company that does not know the flat is a hard sign (answerSigns in fit_city.js).
     if (unit?.known === false) result.company = { name: owner.name, onList: true, knows: false, date };
     const value = fact === "genuine" ? { true: "yes", false: "no" }[unit?.known] : unit?.known ? heard(field, unit[field]) : null;
     if (value != null) result.answer = labelled({ value, source: "site", by: owner.name, date, unit: true });
-  } catch {
-    result.noAnswer = `${owner.name} did not answer. Nothing changed.`; // the message is still offered
+  } catch (error) {
+    // `says` is our own sentence (peer.js), never the other site's. The message is still offered.
+    result.noAnswer = error?.says ?? `${owner.name} did not answer. Nothing changed.`;
   }
   return result;
 }

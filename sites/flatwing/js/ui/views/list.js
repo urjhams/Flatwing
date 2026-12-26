@@ -1,12 +1,16 @@
 // The list screen: (state) -> HTML. The behaviour is in ../../../flows/list.test.mjs.
+import { span } from "../../cost.js";
 import { DEMANDS, utility } from "../../decide.js";
 import { sunOf } from "../../sun.js";
+import { saidLine } from "../../who_said.js";
+import { saidOf } from "../remember.js";
 import { isKnown, sidesOf } from "../noise.js";
-import { floorOf, goesLast, hardSign, listed, openQuestions, ranking } from "../store.js";
+import { floorOf, goesLast, hardSign, listed, openQuestions, ranking, unclearMonth } from "../store.js";
 import { registerForm, registerPanel } from "./after.js";
 import { allView, askForm } from "./all.js";
 import { tabs, undoButton } from "./flat.js";
 import { esc, eur } from "./html.js";
+import { deviceView } from "./device.js";
 
 // What an open question asks, the most telling first: [id, the question about a flat, what to check there].
 const ASKS = [
@@ -128,25 +132,35 @@ function reason(flat, wants, flats) {
   return flat.open.some((q) => q.id === "side") ? "Bedroom side unknown" : "";
 }
 
+/** Why a gate rules the flat out, in the words of its own panel and with who said so. */
+function outBecause(flat) {
+  const fact = ["genuine", "heating"].find((key) => flat.facts[key]?.value === false);
+  const from = fact && (flat.got?.[fact] ?? (flat.facts[fact].source && flat.facts[fact]));
+  return fact ? `Ruled out. ${esc(saidOf(fact, "no"))}.${from ? ` ${esc(saidLine(from))}` : ""}` : "Ruled out";
+}
+
 const row = (flat, place, out, wants, flats) => {
-  const month = flat.facts.monthly_eur;
+  const month = flat.facts.monthly_eur, unclear = month ? undefined : unclearMonth(flat);
+  const price = month ? eur(month.value) : unclear && span(unclear.range);
   const red = hardSign(flat);
   const warn = red ? "Don't pay yet" : "";
   // A red flat gets no praise, only its warning (D-017). "Not ours" is one.
-  const why = goesLast(flat) ? reason(flat, wants, flats) : out ? "Ruled out" : red ? "" : reason(flat, wants, flats);
+  const why = goesLast(flat) ? reason(flat, wants, flats) : out ? outBecause(flat) : red ? "" : reason(flat, wants, flats);
   // The size is short and comes first, so a line that wraps or is cut loses the least important part last.
   const sub = [!out && flat.size ? `${esc(flat.size)} m²` : "", warn, why].filter(Boolean).join(", ");
-  return `<button class="flat${out ? " out" : ""}" data-action="open" data-id="${flat.id}"><span class="no">${out || red ? "-" : place}</span><span><b>${esc(flat.name)}</b><span class="s">${sub}</span></span>${month ? `<span class="p">${eur(month.value)}<small>a month</small></span>` : ""}</button>`;
+  return `<button class="flat${out ? " out" : ""}" data-action="open" data-id="${flat.id}"><span class="no">${out || red ? "-" : place}</span><span><b>${esc(flat.name)}</b><span class="s">${sub}</span></span>${price ? `<span class="p">${price}<small>a month</small></span>` : ""}</button>`;
 };
 
 /** Under the wishes: for which flats "Quiet nights" could not be compared (D-018). */
 function quietNote(state, flatOf) {
   if (!state.wants.quiet) return "";
   const flats = ranking(state).filter((r) => r.noNight && !r.out).map((r) => flatOf(r.id)).filter((f) => !f.sample && f.city?.noise?.value);
-  // Where the street is calculated only the bedroom's own wall, on the yard side, has no point.
+  // Where the street is calculated only the yard side has no point. The bedroom is behind it, or may be.
+  const isOpen = (f) => f.open.some((q) => q.id === "side");
   const isYard = (f) => f.city.noise.value.street?.calculated === true;
   const said = (some, why) => (some.length ? `<p class="compared">Quiet nights could not be compared for ${some.map((f) => esc(f.name)).join(", ")}: the city has no figure ${why}.</p>` : "");
-  return said(flats.filter((f) => !isYard(f)), "there that counts") + said(flats.filter(isYard), "for the bedroom's wall");
+  return said(flats.filter((f) => !isYard(f)), "there that counts") + said(flats.filter((f) => isYard(f) && !isOpen(f)), "for the bedroom's wall")
+    + said(flats.filter((f) => isYard(f) && isOpen(f)), "for the yard wall, and the bedroom side is open");
 }
 
 export function listView(state) {
@@ -158,5 +172,6 @@ export function listView(state) {
 ${samplesLine(state)}
 ${askForm()}
 ${undoButton(state)}
-<details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>`;
+<details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>
+${deviceView(state)}`;
 }

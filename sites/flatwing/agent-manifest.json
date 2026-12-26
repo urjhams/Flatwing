@@ -27,12 +27,15 @@
   },
   "allowed_peers": [
     "https://lindenhof-2zx.pages.dev",
-    "https://answers-8o0.pages.dev"
+    "https://answers-8o0.pages.dev",
+    "https://ankommen-registration.pages.dev",
+    "https://landlords-desk.pages.dev",
+    "https://mcp.guthmann.estate"
   ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only."
+    "note": "This page asks the sites in allowed_peers, each after the visitor agrees."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -84,7 +87,14 @@
       "write_message",
       "ask_all",
       "note_reply",
-      "address_facts"
+      "address_facts",
+      "ask_registration_guide",
+      "check_landlord_contact",
+      "get_landlord_facts",
+      "rent_check",
+      "rent_ask",
+      "rent_asking_rents",
+      "rent_note"
     ]
   }
 }

@@ -154,7 +154,7 @@ test('a runtime that cannot be imported leaves the status line, and the card for
   const button = { dataset: { answer: 'cats:yes' }, setAttribute() {}, closest: () => button };
   $('questions').fire('click', button);
   $('make').fire('click');
-  for (let i = 0; i < 100 && !$('result').innerHTML; i++) await nextTurn();
+  for (const end = performance.now() + 2000; !$('result').innerHTML && performance.now() < end;) await nextTurn();
   assert.deepEqual(sent, ['/api/cards']);
   assert.match($('result').innerHTML, /FW-TEST/);
 });

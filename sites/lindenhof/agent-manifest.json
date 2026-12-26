@@ -12,6 +12,7 @@
       "sample_queries": [
         "Do you manage WS-101, and is a cat fine?",
         "Do you know WS-102?",
+        "Can you ask Flatwing about a Berlin address for me?",
         "Book a viewing of WS-101 on Thursday 7 January at 17:30.",
         "Can you send me the rental contract to sign today?"
       ]
@@ -23,11 +24,13 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "https://flatwing.pages.dev"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local actions only."
+    "note": "The page and its assistant ask Flatwing's shared read address_facts, through city.js, for the city's facts of an address that the visitor types, each time after the visitor agreed on a card. Only that address is sent. The invented flats have no address. No other site is asked."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -71,6 +74,7 @@
     "bridge": "./bridge/action-bridge.html",
     "agentTools": [
       "check_unit",
+      "ask_city_facts",
       "book_viewing"
     ]
   }

@@ -33,7 +33,7 @@ const PETS = [
   "I have no data on this for this flat. There is only an address, so there is no owner to ask yet.",
   "In general, not about this flat",
   "Small animals such as hamsters need no permission. A cat or a dog usually needs the owner's consent. A standard contract cannot rule out every cat and dog.",
-  "General tenancy law in Germany: Federal Court of Justice, VIII ZR 340/06 (2007) and VIII ZR 168/12 (2013).",
+  "A public source: General tenancy law in Germany: Federal Court of Justice, VIII ZR 340/06 (2007) and VIII ZR 168/12 (2013).",
   "Only the owner can confirm it.",
   NEXT,
   "I look for a line about pets, then help you ask.",

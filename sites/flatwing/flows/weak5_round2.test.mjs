@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { directory } from "../js/directory.js";
 import { partners } from "../js/ui/partners.js";
 import { allView } from "../js/ui/views/all.js";
 
@@ -49,7 +50,9 @@ async function visit(t, { ask = ({ domain }) => UNITS[domain], owners = OWNERS, 
   const meta = { content: "" };
   const document = { body: { className: "" }, getElementById: get, querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
   const navigator = { clipboard: { writeText: async () => {}, readText: async () => "" } };
-  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? owners : { features: /gebaeude/.test(url) ? buildings : /adressen/.test(url) ? [HOUSE] : [] }) });
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => ({ features: /gebaeude/.test(url) ? buildings : /adressen/.test(url) ? [HOUSE] : [] }) });
+  directory.lines = owners; // the list of this visit
+  t.after(() => (directory.lines = null));
   for (const [name, value] of Object.entries({ document, navigator, fetch })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -108,7 +111,7 @@ test("one company has answered and the other is pending: its status, no Do not s
   const weber = held();
   const page = await sendsPets(t, { ask: ({ domain }) => (domain === "weber.example" ? weber.reply : UNITS[domain]) });
   assert.equal(page.shown().match(SITE)?.length, 2, page.shown());
-  assert.match(page.html(), /<p role="status">Asking Frau Weber\.\.\.<\/p>/);
+  assert.match(page.html(), /<p class="asking" role="status">Asking Frau Weber \(demo company\) about WS-103, after your yes<\/p>/);
   assert.match(page.shown(), /Being asked with flat number WS-103\.\.\./);
   assert.doesNotMatch(page.html(), /Asking Lindenhof Homes/);
   assert.doesNotMatch(page.html(), /data-action="all-decline"/, "its request has left");

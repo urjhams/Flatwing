@@ -5,9 +5,13 @@ import { DEMANDS } from "../../decide.js";
 import { sunOf } from "../../sun.js";
 import { nightOf } from "../../walls.js";
 import { whyNotCompared } from "../noise.js";
-import { checkFlat, goesLast, hardSign, listed, openQuestions, ranking, setWeight } from "../store.js";
+import { checkFlat, goesLast, hardSign, listed, openQuestions, ranking, rawFields, setWeight, unclearMonth } from "../store.js";
+import { ADDED, span, sumOf } from "../../cost.js";
+import { askingFigure, CITY, isDown } from "../asking.js";
+import { waitsFor } from "./city.js";
 import { esc, eur } from "./html.js";
 import { KEY_FOLD } from "./start.js";
+import { whoSmall } from "./who.js";
 
 /** The relay's free amount is used up for today: one sentence, and the visitor's own key beside it (BH-019). */
 export const USED_UP = "Today's free questions are used up. Everything with a button still works, and you can use your own AI key.";
@@ -20,6 +24,9 @@ const SHOW = "(?:please )?(?:(?:can|could) you )?(?:please )?(?:show|give)(?: me
 const RANKING = new RegExp(`^${SHOW}$`, "i"), THEN = new RegExp(`[,.!]? (?:(?:and|then) )?${SHOW}$`, "i");
 const WHY = /^why (?:(?:is|comes) (.+?) (?:first|on top|in first place)|does (.+?) come first)$/i;
 const FIT = /^does (.+?) fit (?:its|the) house$/i;
+// "Check the rent", "Is the rent of Kreuzberg fair?": the panel of the rent check answers it.
+const NAMED = "(?: (?:of|for|in) (.+?))?", RENT_WORDS = "(?:fair|ok|okay|legal|allowed|normal|high|too high|in the official range|inside the official range)";
+const RENT = new RegExp(`^(?:(?:please )?(?:check|show(?: me)?) (?:the |my )?rent(?: check)?${NAMED}|(?:please )?(?:do|run) (?:a|the) rent check${NAMED}|rent check${NAMED}|is (?:the |my )?rent${NAMED} ${RENT_WORDS}|is (.+?)(?:['’]s)? rent ${RENT_WORDS})$`, "i");
 const OFF = /^(.+?) (?:(?:does not|do not|doesn['’]t|don['’]t) (?:really )?matter|(?:is|are) not important)(?: to me)?(?: any ?more)?$/i;
 const ON = /^(.+?) (?:matters?|(?:is|are) important)(?: to me)?$/i;
 
@@ -60,6 +67,11 @@ export function askedOf(state, text) {
     const own = /^(?:the|its|this|my)$/i.test(fit), flat = flatOf(state, own ? "it" : fit);
     return flat ? { kind: "fit", flat: flat.id } : own ? { kind: "fit" } : undefined;
   }
+  const rent = RENT.exec(line);
+  if (rent) {
+    const named = rent.slice(1).find(Boolean), flat = flatOf(state, named && !/^(?:the|my) flat$/i.test(named) ? named : "it");
+    return flat ? { kind: "rent", flat: flat.id } : named ? undefined : { kind: "rent" };
+  }
   const said = line.replace(THEN, "");
   for (const [form, weight] of [[OFF, 0], [ON, 1]]) {
     const wish = wishOf(form.exec(said)?.[1] ?? "");
@@ -82,9 +94,11 @@ const LISTING = { source: "The listing you pasted. Where it names no warm rent: 
 function sourceOf(flat, fact) {
   const own = flat.facts[fact];
   if (own?.source) return own;
-  return { night_db: flat.city?.noise, sun_h: sunOf(flat), monthly_eur: LISTING }[fact] ?? {};
+  const lines = !flat.sample && flat.text ? rawFields(flat) : {};
+  const month = lines.warm !== undefined ? { source: "The listing you pasted", date: "not checked" } : sumOf(lines, flat.text) ? { source: ADDED } : LISTING;
+  return { night_db: flat.city?.noise, sun_h: sunOf(flat), monthly_eur: month }[fact] ?? {};
 }
-const cite = ({ source, date }) => (source ? `<small class="src">${esc(source)}, ${esc(date ?? "date not known")}</small>` : "");
+const cite = ({ source, date }) => (source ? whoSmall({ source, date }) : "");
 const line = (html) => `<p>${html}</p>`;
 
 /** D-018: the city did not calculate this flat's street, so its night figure is not compared. */
@@ -94,6 +108,12 @@ const valueOf = (flat, fact) => (fact === "night_db" && uncalculated(flat) ? und
 const either = (flat, fact) => {
   const values = flat.open.find((q) => q.id === "side")?.options.map((o) => o.sets[fact]).filter((v) => v != null) ?? [];
   return values.length > 1 && !(fact === "night_db" && uncalculated(flat)) ? [...new Set(values)] : null;
+};
+
+/** The month where the listing leaves two sums possible, in words, or nothing. */
+const unsureMonth = (flat, fact) => {
+  const unclear = fact === "monthly_eur" && valueOf(flat, fact) === undefined && unclearMonth(flat);
+  return unclear ? `${span(unclear.range)} a month. ${unclear.unclear}${cite({ source: ADDED })}` : "";
 };
 
 /** The flats that may be praised (D-017), and one line for each other one. */
@@ -117,7 +137,7 @@ function figures(state, flat) {
   return wanted.map((key) => {
     const known = DEMANDS[key].parts.flatMap(({ fact }) => {
       const value = valueOf(flat, fact), open = value === undefined && either(flat, fact);
-      if (value === undefined && !open) return [];
+      if (value === undefined && !open) return unsureMonth(flat, fact) || [];
       return `${esc(SAYS[fact](open ? open.join(" or ") : value))}${open ? ", the bedroom side is open" : ""}.${cite(sourceOf(flat, fact))}`;
     });
     return line(`<b>${DEMANDS[key].label}:</b> ${known.join(" ") || "no figure, so it is not compared."}`);
@@ -125,10 +145,18 @@ function figures(state, flat) {
 }
 
 /** Why the first flat has no night figure to compare, as the end of a sentence. The bedroom's own wall can lack one where the street has one. */
-function whyNoNight({ city }) {
+function whyNoNight(flat) {
+  const { city, open } = flat;
+  if (waitsFor(flat, "noise")) return `the page is still a${askingFigure("night").slice(1)}`;
+  if (isDown(city?.noise)) return `${CITY} did not answer`;
   if (!city?.noise?.value) return "the city has no night figure for this house";
-  return city.noise.value.street?.calculated === true ? "the city has no figure for the bedroom's wall" : whyNotCompared(city.noise);
+  if (city.noise.value.street?.calculated !== true) return whyNotCompared(city.noise);
+  // While the side is open nobody knows that the bedroom is behind the wall without a point.
+  return open.some((q) => q.id === "side") ? "the city has no figure for the yard wall, and the bedroom side is open" : "the city has no figure for the bedroom's wall";
 }
+
+/** D-018: the flats that rank() puts below those with a night figure. */
+const unfigured = (state) => new Set(ranking(state).filter((r) => r.noNight).map((r) => r.id));
 
 /** `said`: a flat the answer has already spoken about. */
 function first(state, said) {
@@ -143,7 +171,8 @@ function first(state, said) {
   const why = noNight ? `${name} is first.</b> Quiet nights could not be compared: ${whyNoNight(top)}. ${byOther}` : alone ? `${name} is the only flat to rank.</b>` : wished ? `${name} is first.</b> Of the flats that can be ranked, it does best on what matters to you, taken together.`
     : `${name} is first.</b> No wish is on, so the flats stand in the order they were added.`;
   const moves = !alone && openQuestions(state).length ? line("An open question can still change which flat is first.") : "";
-  const behind = state.wants.quiet && !noNight ? good.slice(1).filter(uncalculated).map((f) => line(`<b>${esc(f.name)}</b> stands behind the flats with a night figure: ${whyNotCompared(f.city.noise)}.`)).join("") : "";
+  const last = unfigured(state);
+  const behind = !state.wants.quiet || noNight ? "" : good.slice(1).filter((f) => (uncalculated(f) || last.has(f.id)) && f.city?.noise?.value).map((f) => line(`<b>${esc(f.name)}</b> stands behind the flats with a night figure: ${whyNoNight(f)}.`)).join("");
   return line(why) + figures(state, top) + moves + behind + others(rest);
 }
 
@@ -157,7 +186,7 @@ function most(state, wish) {
   const row = (flat) => line(`<b>${esc(flat.name)}:</b> ${esc(SAYS[fact](valueOf(flat, fact)))}.${cite(sourceOf(flat, fact))}`);
   const lacks = (flat) => {
     const open = either(flat, fact);
-    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.` : wish === "quiet" && uncalculated(flat) ? `${whyNotCompared(flat.city.noise)}.` : "there is no figure for it."}`);
+    return line(`<b>${esc(flat.name)}</b> is not compared: ${open ? `${esc(SAYS[fact](open.join(" or ")))}, the bedroom side is open.${cite(sourceOf(flat, fact))}` : unsureMonth(flat, fact) || (wish === "quiet" && (flat.address || flat.city?.noise?.value) ? `${whyNoNight(flat)}.` : "there is no figure for it.")}`);
   };
   const said = !known.length ? "<b>I can't say.</b> No flat that can be ranked has a figure for this."
     : known.length === 1 ? `<b>Nothing to compare yet.</b> Only one flat that can be ranked has a figure for this.`
@@ -184,6 +213,7 @@ function whyFirst(state, id) {
  */
 export function answerTo(state, asked) {
   if (asked.kind === "fit") return asked.flat ? { state, open: asked.flat } : { state, html: line('Which flat? Open it and ask again, or name it: "Does the Kreuzberg listing fit its house?"') };
+  if (asked.kind === "rent") return asked.flat ? { state, open: asked.flat, panel: "rent" } : { state, html: line('Which flat? Open it and ask again, or name it: "Is the rent of Kreuzberg fair?"') };
   if (asked.kind === "wish") {
     const { wish, weight } = asked, label = DEMANDS[wish].label;
     const already = Boolean(state.wants[wish]) === Boolean(weight);

@@ -1,6 +1,6 @@
 # Handoff
 
-How to run, test and deploy each site, where each key goes, and what costs money. State of 24 December 2026. What is not finished is in `PARKED.md`, what was checked is in `REPORT.md`.
+How to run, test and deploy each site, where each key goes, and what costs money. State of 25 December 2026. What is not finished is in `PARKED.md`, what was checked is in `REPORT.md`.
 
 ## What is public
 
@@ -9,13 +9,36 @@ How to run, test and deploy each site, where each key goes, and what costs money
 | Flatwing, the product page | https://flatwing.pages.dev | Pages project `flatwing` | `sites/flatwing` |
 | Lindenhof Homes, an invented company with its own agent | https://lindenhof-2zx.pages.dev | Pages project `lindenhof` | `sites/lindenhof` |
 | Answer cards for owners without a website | https://answers-8o0.pages.dev | Pages project `answers` and the D1 database `answers` | `sites/answers` |
+| Berlin landlords desk (unofficial): what the six city-owned companies say on their own pages | https://landlords-desk.pages.dev | Pages project `landlords-desk` | `sites/landlords-desk` |
 | Spree Heat, an invented heat supplier with its own agent | https://spree-heat.pages.dev | Pages project `spree-heat` | `sites/spree-heat` |
 | The relay: free model calls for the sites | https://relay.dimi-missing-moon.workers.dev | Worker `relay` and the D1 database `relay` | `sites/relay` |
 | Plan reader demo | https://flatwing-spike.pages.dev/plan-reader/demo/ | Pages project `flatwing-spike` | `packages/plan-reader/demo` |
 
 `lindenhof.pages.dev` belongs to somebody else: never link it. The three `-spike` projects and the D1 database `answers-spike` are from checkpoint 0 and go when Quân says so.
 
-Until their pull requests are merged, the product page is on the branch `work/weak-points` (pull requests 6, 7 and 8), Spree Heat on `lane/spree-heat` (9) and the relay on `lane/relay`, not on `dev` or `main`. Each public address was deployed from its branch on 24 December.
+### What is deployed where
+
+- **The final addresses** serve commit `ac327fb` of the branch `plan/finish` since 25 December 2026: Flatwing https://flatwing.pages.dev , the answer cards with the trial form and the card pages, the demo company and Spree Heat. The review of that commit showed no security or correctness finding of medium or higher (pull request 25).
+- **The preview** https://flatwing-spike.pages.dev/next/ serves the same commit.
+- **The landlords desk** is live on its own address with commit `c9c800c`; its files have not changed since.
+- **The relay** is live with the landlords desk in its list; its files have not changed since.
+- When both change, deploy the answer cards together with Flatwing: an older Flatwing shows a trial card as a real one, and without the new answer cards "Try it as the owner" opens the normal form.
+
+A build goes to the preview first. It goes to the final address only when its commit has passed review.
+
+### Which branch holds what
+
+| Branch | Pull request | What it adds |
+|---|---|---|
+| `plan/noise-sun` | 20 | Night noise by wall, sun hours from the real houses, hints on what may be loud at night |
+| `plan/landlords-desk` | 18 | The landlords desk and its address on the relay's list |
+| `plan/answers-trial` | 19 | Trial cards, card pages, QR codes, the rent questions on a card. It holds only the first version of the desk |
+| `plan/directory` | 21 | The one list of sites that may be asked, the peer client, the registration guide, the way to the desk |
+| `plan/rent-check` | 22 | The rent check, the agent `rent_checker`, asking rents from GUTHMANN |
+| `plan/remember` | 23 | "Remember and continue", several tabs, "Forget everything" |
+| `plan/design` | see the open pull requests | The tour, the flat map, "who said it", the status line, the README |
+
+The commit with this text has all of them merged. Two later commits of `plan/design` (`cf612b1` and `30102ed`: who worked out a figure, and the wall names on the tiles) are not in it. `main` holds checkpoint 0 only, `dev` is the integration branch.
 
 ## Before anything
 
@@ -24,23 +47,35 @@ Until their pull requests are merged, the product page is on the branch `work/we
 - `npm ci --prefix sites/flatwing` (three.js) and `npm ci --prefix packages/plan-reader` (jpeg-js). Nothing else is installed.
 - wrangler is not a dependency of the sites. The only copy is in `spike/answers-site/node_modules`. It is logged in with `wrangler login`; there is no API token. When `spike/` goes, wrangler needs a new home first.
 
-## Run a site on this machine
+## Run the sites on this machine
 
-Copy the generated files in, then serve the repository root with any static server:
+Copy the generated files in, then start one server for each site. The server is the kit's `serve_site.mjs`:
 
     node sites/flatwing/copy-three.mjs && node sites/flatwing/copy-plan-reader.mjs && node sites/flatwing/copy-runtime.mjs ../agentic-web
     node sites/lindenhof/copy-runtime.mjs ../agentic-web
-    python3 -m http.server 8080
+    node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs . --port 8080
+    node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs sites/lindenhof --port 8081
 
-Then open http://localhost:8080/sites/flatwing/ or http://localhost:8080/sites/lindenhof/ . The page asks the public partner sites, also from this machine.
+Then open http://localhost:8080/sites/flatwing/ . The path counts: the answer card site leads back to exactly this address.
 
-The answer card site needs its functions and a database, so a static server is not enough. `wrangler pages dev` in `sites/answers` with a local D1 database loaded from `schema.sql` is the way; this was not run in checkpoint 1, the tests use a stand-in database.
+**How a local page finds the other sites.** `sites/flatwing/data/directory.json` is the one list. A line can have a `local` address, and it counts only when Flatwing itself runs on this machine (`addressOf` in `js/directory.js`):
+
+| Site | Asked from a local page at |
+|---|---|
+| Lindenhof Homes | http://localhost:8081 |
+| Answer cards | http://localhost:8791 |
+| Landlords desk | its public address: the line has no `local` |
+| Ankommen registration guide | its public address: it belongs to another team |
+
+- **Answer cards.** They need their functions and a database, so a static server is not enough. `wrangler pages dev` in `sites/answers` on port 8791, with a local D1 database loaded from `schema.sql`, is the way; this was not run. The browser check of 25 December ran the site's own functions on the tests' stand-in for the database (`sites/answers/tests/fake_d1.mjs`) in a small server of its own.
+- **Landlords desk.** To see it alone: `node sites/landlords-desk/copy-runtime.mjs ../agentic-web`, then serve `sites/landlords-desk` on any port. To let a local Flatwing ask that copy, map the name `landlords-desk.pages.dev` to it in a test browser, as the check of 25 December did. A `local` line in the directory would do it too, but every line there is Quân's to approve (D-022).
+- **The policy header.** `_headers` names only the public hosts. A server that sends Flatwing's policy from this machine blocks the local sites, so leave the policy out there. The official check needs the other headers.
 
 ## Test
 
     node --test "sites/**/*.test.mjs" "packages/*/tests/*.test.mjs"
 
-The whole suite, under a minute. The flows of the page alone: `node --test "sites/flatwing/flows/*.test.mjs"`.
+The whole suite, about a minute. Four layout tests in `sites/answers` skip where Chrome cannot start, and one in `sites/lindenhof` where the kit is not beside the repository. The flows of the page alone: `node --test "sites/flatwing/flows/*.test.mjs"`.
 
 - Planted bugs in the core: `python3 scripts/studio/planted_bugs.py --mutants docs/agent/mutants.json`
 - What goes into a deploy of the page: `node sites/flatwing/scripts/check_deploy.mjs <folder>`
@@ -52,12 +87,13 @@ The whole suite, under a minute. The flows of the page alone: `node --test "site
     scripts/deploy/site.sh lindenhof
     scripts/deploy/site.sh spree-heat
     scripts/deploy/site.sh answers
+    scripts/deploy/site.sh landlords-desk
 
 The script copies the generated files in, stages the site without tests and tools, and uploads it to the Pages project of the same name. `--stage-only` after the name stops before the upload and prints the folder. After every deploy run the official check on the address.
 
 The relay is a Worker, not a Pages project: in `sites/relay` run `wrangler deploy`, then `node sites/relay/scripts/probe.mjs https://relay.dimi-missing-moon.workers.dev/v1`.
 
-The relay answers only pages whose address is on its list (`sites/relay/src/worker.js`): a new or renamed site must be added there, or its assistant gets "This relay answers only for the pages of its own project."
+The relay answers only pages whose address is on its list, `PAGES` in `sites/relay/src/worker.js`: `flatwing`, `flatwing-spike`, `lindenhof-2zx`, `answers-8o0`, `spree-heat` and `landlords-desk`, each on `pages.dev`, and any port of this machine. A new or renamed site must be added there and the relay deployed, or its assistant gets "This relay answers only for the pages of its own project."
 
 Before a demo, or after a day of testing from one connection, clear the counts per address and keep the day's total: `wrangler d1 execute relay --remote --command "DELETE FROM hits WHERE who != 'everybody'"`. One connection gets 60 model calls and 900 neurons a day.
 
@@ -66,9 +102,9 @@ Only once per project, and already done for all of them:
 - `wrangler pages project create <name> --production-branch main --force`. Without `--force` wrangler asks a question and stops.
 - For the answer cards: `wrangler d1 create answers`, its id into `sites/answers/wrangler.jsonc`, then `wrangler d1 execute answers --remote --file sites/answers/schema.sql`. The same for the relay with the name `relay`.
 
-If a partner address changes, the page names it in four places: `js/ui/partner_config.js`, `agent-manifest.json`, `_headers` (the policy header) and the constants in `flows/deploy.test.mjs` and `flows/partners_public.test.mjs`.
+If the address of another site changes, change its line in `sites/flatwing/data/directory.json` and run `node sites/flatwing/scripts/build_directory.mjs`. It writes the address into `_headers`, `agent-manifest.json` and `links.json`; the deploy check stops when the four disagree. `sites/flatwing/data/README.md` explains the fields.
 
-The Cloudflare account also holds Quân's own website and older projects. Create or change only `flatwing`, `lindenhof`, `answers`, `relay`, `spree-heat` and their `-spike` versions.
+The Cloudflare account also holds Quân's own website and older projects. Create or change only `flatwing`, `lindenhof`, `answers`, `landlords-desk`, `relay`, `spree-heat` and their `-spike` versions.
 
 ## Keys
 

@@ -14,6 +14,13 @@ export function takeApproval(action, args) {
   return given?.key === keyOf(action, args) ? given.cards : null;
 }
 
+/** An action whose result the page is told of, so that its figures may stand in the answer (js/rent_agent.js heardIn). */
+export const reporting = (execute) => async (args = {}, context) => {
+  const result = await execute(args, context);
+  page?.gave?.(result, args);
+  return result;
+};
+
 export function connect(running) {
   approval = null;
   page = running;

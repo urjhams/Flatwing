@@ -1,6 +1,7 @@
 // The signs and questions of checkListing as rows, for "Really on offer?" and for the ladder of a dashed button.
 import { fieldsOf } from "../store.js";
 import { esc } from "./html.js";
+import { whoWords } from "./who.js";
 
 const ICONS = { no: "M6 6l12 12M18 6L6 18", hm: "M4 8h16M4 16h16M9 5v6M15 13v6", ask: "M9 9a3 3 0 1 1 4 3c-1 .6-1 1-1 2M12 18h.01" };
 export const icon = (name) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"${name === "ask" ? ' stroke-linecap="round"' : ""} aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
@@ -26,11 +27,14 @@ function rentFigures(flat) {
   const [low, high] = value.index ?? [];
   // The two rents that are compared are headline figures; what they rest on stays small under them.
   return [
-    [`This flat: ${eur(rent / size)} € per m²`, ` (${rent} € cold, ${size} m²). ${from}, date not known.`],
-    [`Others nearby ask: ${eur(value.nearby)} € per m².`, ` ${source}, ${when}.`],
-    high && ["", `Rent index range: ${eur(low)} to ${eur(high)} € per m². Berlin rent index, ${when}.`],
-  ].filter(Boolean).map(([figure, rest]) => `<small>${figure && `<strong>${esc(figure)}</strong>`}${esc(rest)}</small>`).join("");
+    [`This flat: ${eur(rent / size)} € per m²`, ` (${rent} € cold, ${size} m²).`, { source: from }],
+    [`Others nearby ask: ${eur(value.nearby)} € per m².`, "", { source, date: when }],
+    high && ["", `Rent index range: ${eur(low)} to ${eur(high)} € per m².`, { source: "Berlin rent index", date: when }],
+  ].filter(Boolean).map(([figure, rest, whose]) => `<small>${figure && `<strong>${esc(figure)}</strong>`}${esc(rest)} ${whoWords(whose)}.</small>`).join("");
 }
+
+/** What the signs add up to, first in "Really on offer?" and over the answer of a company that does not know the flat. */
+export const verdict = ({ level, headline }) => `<p class="${level === "hard" ? "stop" : "say"}"><b>${esc(headline)}</b></p>`;
 
 export const signRow = (flat) => (s) => {
   const hard = s.kind === "hard";
@@ -40,7 +44,7 @@ export const signRow = (flat) => (s) => {
   const [head, rest] = sentences(s);
   // The rent sign's figures carry their own sources, so its one line of sources is not said twice.
   const figures = s.check === "rent_low" ? rentFigures(flat) : "";
-  return `<div class="${hard ? "no" : "hm"}">${icon(hard ? "no" : "hm")}<span><b>${esc(head)}</b>${rest ? `<small>${esc(rest)}</small>` : ""}${quoted(s.quote)}${figures || `<small>${esc(source)}</small>`}${hard ? button("dismiss", s.id, "That is not what it says") : ""}</span></div>`;
+  return `<div class="${hard ? "no" : "hm"}">${icon(hard ? "no" : "hm")}<span><b>${esc(head)}</b>${rest ? `<small>${esc(rest)}</small>` : ""}${quoted(s.quote)}${figures || `<small>${whoWords({ source: from }, source)}</small>`}${hard ? button("dismiss", s.id, "That is not what it says") : ""}</span></div>`;
 };
 
 // The same note as #about in index.html, which a flat screen hides so that it does not cover the moon button.

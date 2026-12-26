@@ -65,7 +65,8 @@ const RULES = [
   // figure-with-source, fits-the-house
   ["figures with source and date as the tool returned them", /source and date exactly as the tool returned them/, /never from memory/],
   // fits-the-house
-  ["a sign is repeated with its source and date", /Repeat a sign with its source and date as the tool gave them, like "[^"\n]*<source>, <date>[^"\n]*"/],
+  // changed by the judge's report of 2026-12-25: the pattern with <source> was copied onto the screen as "<source not provided>"
+  ["a sign is repeated with its source and date", /Name a sign's source and date only as website_check_listing gave them; else name none\./],
   // figure-with-source, D-018
   ["a street that is not calculated is said and never called quiet", /If a street is not calculated, say so and offer the next step; never call it quiet\./],
   // ask-all; changed by the plan of 2026-12-25, part A: the company is asked after the visitor agrees
@@ -124,7 +125,7 @@ test("get_comparison says why a flat stands there: demands met and failed, open 
 test("every city figure of get_comparison has its source and date as the page shows them", async () => {
   const { sources } = await comparison();
   assert.equal(sources.night_noise, "Berlin noise map 2022, calculated for each wall, night, 2022");
-  assert.match(sources.sun, /Our own calculation.*, date not known$/);
+  assert.match(sources.sun, /our own calculation.*, date not known$/);
   assert.match(sources.commute, /VBB timetable.*, 2026-12-22$/);
   // changed by review 17, round 1: agents get plain words, never the name the store keeps a fact under
   assert.match(sources["monthly cost"], /Invented sample rent.*, 2024 and 2025$/);

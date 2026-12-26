@@ -1,10 +1,11 @@
 // Slice PG-18: where the partners live. On a public address the two partner sites are asked at the public
-// addresses of js/ui/partner_config.js; on this machine the local addresses stay. The network and the kit's
+// addresses of data/directory.json; on this machine the local addresses stay. The network and the kit's
 // runtime are stand-ins: nothing is opened and nothing is sent.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { partners } from "../js/ui/partners.js";
+import { CATALOG, MANIFEST, ownFile } from "./peer_stand_in.mjs";
 
 const RUNTIME = `data:text/javascript,
 export const sameOriginAsset = (base, path) => new URL(path, base + "/").href;
@@ -15,7 +16,6 @@ registerHooks({
   resolve: (specifier, context, next) => (specifier.endsWith("runtime/action-transport.js") ? { url: RUNTIME, shortCircuit: true } : next(specifier, context)),
 });
 
-const MANIFEST = { actions: { bridge: "bridge/action-bridge.html" } };
 const LINDENHOF = "https://lindenhof-2zx.pages.dev";
 const ANSWERS = "https://answers-8o0.pages.dev";
 const CARD = { ref: "WS-103", known: false };
@@ -26,13 +26,15 @@ function visit(t, hostname) {
   const before = { fetch: globalThis.fetch, location: globalThis.location };
   globalThis.location = { hostname };
   globalThis.fetch = async (url) => {
+    const own = ownFile(url); // the page's own directory
+    if (own) return own;
     seen.fetched.push(String(url));
-    return { ok: true, status: 200, json: async () => structuredClone(MANIFEST) };
+    return Response.json(MANIFEST);
   };
   globalThis.__kit = {
     open(url, domain) {
       seen.opened.push(url);
-      return { connect: async () => {}, request: async () => (domain === "answers.example" ? { ...CARD } : { units: [] }), dispose() {} };
+      return { connect: async () => {}, request: async (type) => (type === "catalog" ? structuredClone(CATALOG) : domain === "answers-8o0.pages.dev" ? { ...CARD } : { units: [] }), dispose() {} };
     },
   };
   t.after(() => {

@@ -21,22 +21,22 @@ const within = (promise) => {
 const table = async () => ({ ...TABLE });
 
 /* Kitas and school */
-const rows = (html) => [...html.matchAll(/<div><i class="no"[^>]*>\d<\/i><span>([^<]*)<small>([^<]*)<\/small><\/span><b>(\d+) m<\/b><\/div>/g)].map((m) => [words(m[1]), m[2], +m[3]]);
+const rows = (html) => [...html.matchAll(/<div><i class="no"[^>]*>\d<\/i><span>([^<]*)<small>(.*?)<\/small><\/span><b>(\d+) m<\/b><\/div>/g)].map((m) => [words(m[1]), words(m[2]), +m[3]]);
 
 // BH-005
 test("the Kitas panel of a sample lists the school, then the three nearest Kitas, nearest first", () => {
   assert.deepEqual(rows(panel("kreuzberg", "kids")), [
-    ["Hunsrück-Grundschule", "Primary school of this address. Berlin school catchment 2026/27", 516],
+    ["Hunsrück-Grundschule", "Primary school of this address. This page: computed from Berlin school catchment 2026/27", 516],
     ["Schokokids", "Kita, 23 places", 132], ["AWO Wassertropfen", "Kita, 54 places", 140], ["KOTTI e.V.", "Kita, 50 places", 140],
   ]);
   assert.deepEqual(rows(panel("karlshorst", "kids")).map((r) => [r[0], r[2]]), [["Richard-Wagner-Schule", 175], ["Am Carlsgarten", 180], ["Pepe Rakete", 313], ["Karlskids", 431]]);
-  assert.deepEqual(rows(panel("marzahn", "kids")).map((r) => [r[0], r[1]]), [["Peter-Pan-Grundschule", "Primary school of this address. Berlin school catchment 2026/27"], ["Katz und Maus", "Kita, 200 places"]]);
+  assert.deepEqual(rows(panel("marzahn", "kids")).map((r) => [r[0], r[1]]), [["Peter-Pan-Grundschule", "Primary school of this address. This page: computed from Berlin school catchment 2026/27"], ["Katz und Maus", "Kita, 200 places"]]);
 });
 
 // BH-003
 test("the Kitas panel gives the count, the source and the date once", () => {
   const text = words(panel("kreuzberg", "kids"));
-  assert.match(text, /19 Kitas within 500 m\. Places are all places, not free ones\. Berlin Kita register, read 2026-12-22\./);
+  assert.match(text, /19 Kitas within 500 m\. Places are all places, not free ones\. This page: computed from Berlin Kita register, read 2026-12-22\./);
   for (const once of [/Kita register/g, /school catchment/g, /within 500 m/g]) assert.equal(text.match(once).length, 1, String(once));
   assert.match(words(panel("marzahn", "kids")), /1 Kita within 500 m\./);
 });
@@ -44,7 +44,7 @@ test("the Kitas panel gives the count, the source and the date once", () => {
 // BH-003
 test("an added address whose data gives no Kita names keeps the count", () => {
   const html = cityPanel(added({ kitas: { value: 7, source: "Kita register", date: "2026-12-01" }, school: { value: { name: "A School", metres: 433 }, source: "Catchments", date: "2026/27" } }), "kids");
-  assert.match(words(html), /7 Kitas within 500 m Kita register, 2026-12-01 Primary school of the catchment: A School, 433 m/);
+  assert.match(words(html), /7 Kitas within 500 m A public source: Kita register, 2026-12-01 Primary school of the catchment: A School, 433 m/);
   assert.equal(rows(html).length, 0);
 });
 
@@ -111,7 +111,7 @@ test("the trip panel says the minutes and each line once, with one source line",
     for (const line of lines) assert.equal(count(text, line), 1, text);
     assert.equal(count(html, 'class="src"'), 1);
     assert.equal(count(html, "<p>"), 0);
-    assert.match(text, /Stops: BVG timetable, Tuesday 12 January 2027, 8:30\. VBB timetable.*2026-12-22/);
+    assert.match(text, /Stops: BVG timetable, Tuesday 12 January 2027, 8:30\. A public source: VBB timetable.*2026-12-22/);
   }
 });
 
@@ -120,7 +120,7 @@ test("the trip of an added address says the minutes once, and when the timetable
   const html = cityPanel(added({ commute: { value: { minutes: 17, lines: ["M10", "U2"] }, source: "VBB timetable", date: "2027-01-12" } }), "work");
   assert.equal(count(words(html), "17 min"), 1);
   assert.equal(count(words(html), "M10"), 1);
-  assert.match(words(html), /Tuesday, 8:30\. VBB timetable, 2027-01-12/);
+  assert.match(words(html), /Tuesday, 8:30\. A public source: VBB timetable, 2027-01-12/);
   assert.match(words(cityPanel(added({ commute: { value: null, source: "VBB timetable", reason: "the source could not be read" } }), "work")), /No figure: the source could not be read\./);
 });
 

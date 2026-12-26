@@ -1,19 +1,26 @@
 // What a button shows in the city: noise bars, the sun, the trip, pins, the police area, the cost as a stack.
 // The data comes from shows.js. Sizes and colours are prototype/world.js (layer), except the noise bars: they have the
-// colour of the side they stand on (D-019), not of their loudness, and a street that is not calculated is pale (D-018).
+// colour of the side they stand on (D-019), not of their loudness, and a wall without a figure of its own is pale (D-018).
 import * as T from "three";
 import { isTall } from "./houses.js";
 import { roofsOf, stand } from "./fronts.js";
-import { sideAt, wallsNamed, windAt } from "./sides.js";
+import { colourOf, PALE, SIDE, sideAt, wallsNamed, windAt } from "./sides.js";
 
 const HEAD = 0.0165; // a numbered head, by the height of the screen: 26 px on a phone of 844 px
-const SIDE = { street: "#ee5a2a", yard: "#3d7bff", end: "#ffb52e" }, PALE = "#e3e7ee";
 const NO_VALUE = 6; // metres: how high a bar without a figure stands
+
+const OVER_HOUSE = 6.5; // after the glass, the edges and the glow of the house (city.js), under the paths and the heads
+
+/** A bar looks round without a light: one side of it is a little darker, day and night. */
+function rounded(shape) {
+  const { normal } = shape.attributes, shade = (i) => 0.86 + 0.14 * Math.max(normal.getY(i), normal.getX(i) * 0.6 + normal.getZ(i) * 0.8);
+  return shape.setAttribute("color", new T.Float32BufferAttribute(Array.from({ length: normal.count }, (_, i) => Array(3).fill(shade(i))).flat(), 3));
+}
 
 /** calm (reduced motion): the bars stand at once and never beat. */
 export function createLayers({ calm = false } = {}) {
   const G = {
-    bar: new T.CylinderGeometry(0.62, 0.62, 1, 12).translate(0, 0.5, 0), ball: new T.SphereGeometry(1, 20, 14), pole: new T.CylinderGeometry(1, 1, 1, 8),
+    bar: rounded(new T.CylinderGeometry(0.62, 0.62, 1, 12).translate(0, 0.5, 0)), ball: new T.SphereGeometry(1, 20, 14), pole: new T.CylinderGeometry(1, 1, 1, 8),
     step: new T.SphereGeometry(1.9, 10, 8), box: new T.BoxGeometry(1, 1, 1), disc: new T.CylinderGeometry(1, 1, 2, 24), hour: new T.SphereGeometry(1.5, 8, 6), sun: new T.SphereGeometry(1, 24, 18),
   };
   const kept = new Map(); // one material for each look, kept until dispose(): so a button is quick the second time
@@ -22,7 +29,9 @@ export function createLayers({ calm = false } = {}) {
   const lit = (color) => once(`lit ${color}`, () => new T.MeshStandardMaterial({ color, roughness: 0.45, emissive: color, emissiveIntensity: 0.25 }));
   const block = (color) => once(`block ${color}`, () => new T.MeshStandardMaterial({ color, roughness: 0.8 }));
   const bright = (color) => once(`bright ${color}`, () => new T.MeshBasicMaterial({ color, fog: false }));
-  const bars = () => once("bars", () => new T.MeshStandardMaterial({ roughness: 0.5 }));
+  // The colour of a bar says which wall it stands on (D-023), so no light may change it: the moon made pale bars blue. And they
+  // are drawn after the house, whose amber glass and glow would turn the blue ones behind it grey.
+  const bars = () => once("bars", () => new T.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false }));
   const wall = (color) => once(`wall ${color}`, () => new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, fog: false, depthWrite: false }));
   const area = () => once("area", () => new T.MeshBasicMaterial({ color: "#ffd257", transparent: true, opacity: 0.5, fog: false, depthWrite: false }));
 
@@ -61,18 +70,18 @@ export function createLayers({ calm = false } = {}) {
   const DRAW = {
     noise(points, { g, layer, house }) {
       const m = many(G.bar, bars(), points.length), c = new T.Color();
-      const sides = points.map(([x, y, , side]) => side ?? sideAt(house, [x, y])), winds = points.map((p) => windAt(house, p));
-      points.forEach(([, , db], i) => m.setColorAt(i, c.set(db === null ? PALE : SIDE[sides[i]])));
-      m.castShadow = true; g.add(m);
+      const sides = points.map(([x, y, , side]) => side ?? sideAt(house, [x, y])), winds = points.map((p) => windAt(house, p)), isOn = (i, name) => sides[i] === name || winds[i] === name;
+      points.forEach(([, , db], i) => m.setColorAt(i, c.set(colourOf(db, sides[i]))));
+      m.castShadow = true; m.renderOrder = OVER_HOUSE; g.add(m);
       let start = null;
       layer.live = (t, heard) => (heard && !calm) || start === null || (!calm && t < start + 1.1); // the bars grow once, and beat while one side is heard
       // name: the wall that is heard or shown. beats: it is heard
       layer.tick = (t, name, beats = !!name) => {
         start ??= t;
-        light(layer, house, name, points.some(([, , db], i) => db === null && sides[i] === name) ? PALE : SIDE[name] ?? SIDE.end);
+        light(layer, house, name, points.some(([, , db], i) => db !== null && isOn(i, name)) ? SIDE[name] ?? SIDE.end : PALE);
         const grown = calm ? 1 : 1 - (1 - Math.min(1, (t - start) / 0.8)) ** 3;
         points.forEach(([x, y, db], i) => {
-          const on = !name || sides[i] === name || winds[i] === name, beat = on && beats && !calm ? 1 + Math.sin(t * (3 + (i % 5)) + i) * 0.09 : 1, wide = on ? 1 : 0.55;
+          const on = !name || isOn(i, name), beat = on && beats && !calm ? 1 + Math.sin(t * (3 + (i % 5)) + i) * 0.09 : 1, wide = on ? 1 : 0.55;
           stand(m.instanceMatrix.array, i, x, y, 0, [wide, Math.max(0.01, (db === null ? NO_VALUE : (db - 26) * 0.5) * grown * beat * (on ? 1 : 0.75)), wide]);
         });
         m.instanceMatrix.needsUpdate = true;

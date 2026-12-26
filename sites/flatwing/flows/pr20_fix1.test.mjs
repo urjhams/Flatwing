@@ -53,7 +53,7 @@ function answering(t, state = createState()) {
   t.after(() => connect(null));
   answers.begin("Write to the owner");
   const { host } = answers.running;
-  return { answers, blocks() { host.textContent = ""; host.append(Object.assign(new El("p"), { own: "Here it is." })); answers.finish(answers.running); return host.children.slice(1); } };
+  return { answers, blocks() { host.textContent = ""; host.append(Object.assign(new El("p"), { own: "Here it is." })); answers.finish(answers.running); return host.children.slice(2); } };
 }
 
 /* 1. The assistant's own words */
@@ -186,11 +186,11 @@ function noYard() {
 }
 
 // BH-010, D-018
-test("a flat with a calculated street and no point at the back is compared, and stands above a louder flat", LIMIT, () => {
+test("while the bedroom may be at the back without a point, the flat stands below a louder flat that has a figure", LIMIT, () => {
   const { state, id, louder } = noYard();
-  assert.deepEqual(ranking(state).map((r) => [r.id, r.noNight]), [[id, false], [louder, false]]);
+  assert.deepEqual(ranking(state).map((r) => [r.id, r.noNight]), [[louder, false], [id, true]]);
   assert.match(words(flatView({ ...state, at: id })), /50 dB at night/, "premise: the tile shows the figure");
-  assert.doesNotMatch(listView({ ...state, at: "list" }), /could not be compared/);
+  assert.match(words(listView({ ...state, at: "list" })), /could not be compared for Oranienstraße 25: the city has no figure for the yard wall, and the bedroom side is open\./);
 });
 
 // BH-010, D-018
@@ -306,11 +306,10 @@ test("where the names of the two walls overlap, both are shown, whichever comes 
 const modules = (folder) => readdirSync(new URL("../" + folder + "/", import.meta.url), { withFileTypes: true }).flatMap((one) =>
   (one.isDirectory() ? (one.name === "vendor" ? [] : modules(folder + "/" + one.name)) : one.name.endsWith(".js") ? [[folder + "/" + one.name, readFileSync(new URL("../" + folder + "/" + one.name, import.meta.url), "utf8")]] : []));
 
-// BH-053. Open until the rent check's page is wired in: its host is in the header already, and nothing on the page asks it.
-// Whoever wires it takes "todo" away.
-test("the page policy names GUTHMANN only when the page can ask it: through a consent card, or on the rent check panel", { todo: "the rent check panel and its consent card come next" }, () => {
+// BH-059. A module counts only when it takes askingRents from the module that asks the host: an own function of that name does not.
+test("the page policy names GUTHMANN only when the page can ask it: through a consent card, or on the rent check panel", () => {
   const allowed = readFileSync(new URL("../_headers", import.meta.url), "utf8").includes("https://mcp.guthmann.estate");
-  const asks = [...modules("js"), ...modules("agents")].filter(([path, text]) => path !== "js/rent_sources.js" && /\baskingRents\s*\(/.test(text));
-  const panel = modules("js/ui").filter(([, text]) => /from "(?:\.\.\/)+rent\.js"/.test(text));
-  assert.ok(!allowed || asks.length || panel.length, "the header opens a host that no code of the page can reach");
+  const asks = [...modules("js"), ...modules("agents")].filter(([, text]) => /import \{[^}]*\baskingRents\b[^}]*\} from "[./]+rent_sources\.js"/.test(text) && /\bawait askingRents\(/.test(text));
+  assert.ok(allowed, "the page may ask it");
+  assert.deepEqual(asks.map(([path]) => path), ["js/ui/rent_desk.js"], "one place asks it, after the consent card (plan_c.test.mjs)");
 });

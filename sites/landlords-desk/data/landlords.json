@@ -1,0 +1,545 @@
+{
+  "date": "2026-12-25",
+  "who_checked": "read by an automated reader on 2026-12-25, not confirmed by the company",
+  "second_read": {
+    "date": "2026-12-25",
+    "by": "an automated second reader",
+    "result": "11 statements corrected"
+  },
+  "companies": [
+    {
+      "id": "degewo",
+      "name": "degewo",
+      "domains": [
+        {
+          "host": "www.degewo.de",
+          "what": "main website",
+          "source": "https://www.degewo.de/impressum",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "meine.degewo.de",
+          "what": "tenant portal",
+          "source": "https://www.degewo.de/impressum",
+          "date": "2026-12-25"
+        }
+      ],
+      "third_party_hosts": [],
+      "flat_search": {
+        "url": "https://www.degewo.de/immosuche",
+        "source": "https://www.degewo.de/immosuche",
+        "date": "2026-12-25"
+      },
+      "contact": {
+        "page": "https://www.degewo.de/wohnung-finden",
+        "email": null,
+        "source": "https://www.degewo.de/wohnung-finden",
+        "date": "2026-12-25"
+      },
+      "commission": [
+        {
+          "words": "It says it never asks for a commission.",
+          "quote": "degewo verlangt niemals eine Provision",
+          "meaning": "degewo never asks for a commission",
+          "source": "https://www.degewo.de/wohnung-finden/vermietungsablauf",
+          "date": "2026-12-25"
+        }
+      ],
+      "money_before_viewing": [
+        {
+          "words": "It says it does not ask for advance payments or for payments to foreign accounts.",
+          "source": "https://www.degewo.de/mieterservice/ratgeber/sicherheit-zusammenleben/betrug-erkennen-umsichtig-handeln",
+          "date": "2026-12-25"
+        },
+        {
+          "words": "It says not to sign preliminary contracts and not to transfer money. On finding a successor tenant, it asks not to pay unreasonable compensation for taking over a tenant's property or similar.",
+          "source": "https://www.degewo.de/wohnung-finden/vermietungsablauf",
+          "date": "2026-12-25"
+        }
+      ],
+      "warnings": [
+        {
+          "words": "It says others sometimes pose as its agents, and that it does not offer flats through messengers such as WhatsApp or Instagram.",
+          "source": "https://www.degewo.de/immosuche",
+          "date": "2026-12-25"
+        },
+        {
+          "words": "It says it contacts applicants only in person, by phone or by e-mail, never by messenger, and that you should check that an offer appeared on an official degewo channel.",
+          "source": "https://www.degewo.de/wohnung-finden/vermietungsablauf",
+          "date": "2026-12-25"
+        },
+        {
+          "words": "It says contracts are never offered as downloads, and documents are uploaded only after a viewing and on request.",
+          "source": "https://www.degewo.de/mieterservice/ratgeber/sicherheit-zusammenleben/betrug-erkennen-umsichtig-handeln",
+          "date": "2026-12-25"
+        }
+      ],
+      "applying": [
+        {
+          "words": "Through the contact form in the single listing. Invitations to viewings are drawn by lot and sent through its digital customer dialogue.",
+          "source": "https://www.degewo.de/wohnung-finden/vermietungsablauf",
+          "date": "2026-12-25"
+        }
+      ],
+      "not_found": [
+        "the amount of the deposit",
+        "which e-mail domains it writes from"
+      ]
+    },
+    {
+      "id": "gesobau",
+      "name": "GESOBAU",
+      "domains": [
+        {
+          "host": "www.gesobau.de",
+          "what": "main website",
+          "source": "https://www.gesobau.de/impressum/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "berlin.gesobau.de",
+          "what": "tenant web app",
+          "source": "https://www.gesobau.de/mieterservice/gesobau-app/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "www.hallonachbar.berlin",
+          "what": "tenant magazine",
+          "source": "https://www.gesobau.de/impressum/",
+          "date": "2026-12-25"
+        }
+      ],
+      "third_party_hosts": [
+        {
+          "host": "tenant.immomio.com",
+          "what_for": "applications for flats, run by the partner Immomio",
+          "source": "https://www.gesobau.de/mieten/wohnungssuche/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "inberlinwohnen.de",
+          "what_for": "named as a place where the company's flat offers appear",
+          "source": "https://www.gesobau.de/mieten/vermietungshinweise/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "immobilienscout24.de",
+          "what_for": "a property portal named as a place where the company's offers appear. Other people can post there too, so this does not show that a listing is from the company",
+          "source": "https://www.gesobau.de/mieten/vermietungshinweise/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "immowelt.de",
+          "what_for": "a property portal named as a place where the company's offers appear. Other people can post there too, so this does not show that a listing is from the company",
+          "source": "https://www.gesobau.de/mieten/vermietungshinweise/",
+          "date": "2026-12-25"
+        }
+      ],
+      "flat_search": {
+        "url": "https://www.gesobau.de/mieten/wohnungssuche/",
+        "source": "https://www.gesobau.de/mieten/wohnungssuche/",
+        "date": "2026-12-25"
+      },
+      "contact": {
+        "page": "https://www.gesobau.de/mieten/wohnungssuche/",
+        "email": "vermietung@gesobau.de",
+        "source": "https://www.gesobau.de/mieten/wohnungssuche/",
+        "date": "2026-12-25"
+      },
+      "commission": [
+        {
+          "words": "It says there is no commission, and that others who pose as its agents and ask for one are not authorised.",
+          "source": "https://www.gesobau.de/mieten/vermietungshinweise/",
+          "date": "2026-12-25"
+        }
+      ],
+      "money_before_viewing": [
+        {
+          "words": "It says it accepts no money or gifts from applicants, and that applicants should make no payments to others.",
+          "quote": "keine Zahlungen an Dritte",
+          "meaning": "no payments to third parties",
+          "source": "https://www.gesobau.de/mieten/vermietungshinweise/",
+          "date": "2026-12-25"
+        }
+      ],
+      "warnings": [
+        {
+          "words": "It says it does not let flats through social networks or classified ads.",
+          "source": "https://www.gesobau.de/mieten/vermietungshinweise/",
+          "date": "2026-12-25"
+        }
+      ],
+      "applying": [
+        {
+          "words": "Register with Immomio, apply on the single offer, then a viewing. Documents only on request.",
+          "source": "https://www.gesobau.de/mieten/vermietungshinweise/",
+          "date": "2026-12-25"
+        }
+      ],
+      "not_found": [
+        "a deposit, or a payment before a viewing or a contract",
+        "which e-mail domains it writes from"
+      ]
+    },
+    {
+      "id": "gewobag",
+      "name": "Gewobag",
+      "domains": [
+        {
+          "host": "www.gewobag.de",
+          "what": "main website",
+          "source": "https://www.gewobag.de/impressum/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "www.sowohntberlin.de",
+          "what": "company magazine",
+          "source": "https://www.gewobag.de/impressum/",
+          "date": "2026-12-25"
+        }
+      ],
+      "third_party_hosts": [
+        {
+          "host": "stellenangebote-gewobag.career.softgarden.de",
+          "what_for": "its job listings",
+          "source": "https://www.gewobag.de/impressum/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "stiftung-berliner-leben.de",
+          "what_for": "a foundation whose legal notice it links",
+          "source": "https://www.gewobag.de/impressum/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "inberlinwohnen.de",
+          "what_for": "named as a place where the company's flat offers appear",
+          "source": "https://www.gewobag.de/fuer-mietinteressentinnen/wohnungssuche/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "immoscout24.de",
+          "what_for": "a property portal named as a place where the company's offers appear. Other people can post there too, so this does not show that a listing is from the company",
+          "source": "https://www.gewobag.de/fuer-mietinteressentinnen/wohnungssuche/",
+          "date": "2026-12-25"
+        }
+      ],
+      "flat_search": {
+        "url": "https://www.gewobag.de/fuer-mietinteressentinnen/mietangebote/wohnung/",
+        "source": "https://www.gewobag.de/fuer-mietinteressentinnen/wohnungssuche/",
+        "date": "2026-12-25"
+      },
+      "contact": {
+        "page": "https://www.gewobag.de/ueber-uns/kontakte/fuer-mietinteressenten/",
+        "email": "vermietung@gewobag.de",
+        "source": "https://www.gewobag.de/ueber-uns/kontakte/fuer-mietinteressenten/",
+        "date": "2026-12-25"
+      },
+      "commission": [
+        {
+          "words": "It says it uses no outside letting agents, that criminals have posed as such, and that you should pay them nothing.",
+          "quote": "Wir engagieren keine externen WohnungsvermittlerInnen",
+          "meaning": "We do not engage any outside letting agents",
+          "source": "https://www.gewobag.de/fuer-mietinteressentinnen/wohnungssuche/",
+          "date": "2026-12-25"
+        },
+        {
+          "words": "It says tenants pay no commission unless they hired their own agent, and that its authorised agents do not ask for one.",
+          "source": "https://www.gewobag.de/fuer-mietinteressentinnen/mietangebote/wohnung/",
+          "date": "2026-12-25"
+        }
+      ],
+      "money_before_viewing": [
+        {
+          "words": "It says no document upload is foreseen before a viewing, it has no foreign bank accounts, and it provides no rental contracts through download links.",
+          "source": "https://www.gewobag.de/phishing-hinweis/",
+          "date": "2026-12-25"
+        }
+      ],
+      "warnings": [
+        {
+          "words": "It says it can happen from time to time that criminals send fake e-mails or put letters in its design into letterboxes. Check where a button, link or your reply would go, make no payments and give out no personal data.",
+          "source": "https://www.gewobag.de/phishing-hinweis/",
+          "date": "2026-12-25"
+        }
+      ],
+      "applying": [
+        {
+          "words": "Only through its online portal. Post and other ways are not considered, there are no waiting lists, and invitations to viewings are drawn at random and sent by e-mail.",
+          "source": "https://www.gewobag.de/fuer-mietinteressentinnen/wohnungssuche/",
+          "date": "2026-12-25"
+        }
+      ],
+      "not_found": [
+        "the amount of the deposit",
+        "which e-mail domains it writes from"
+      ]
+    },
+    {
+      "id": "howoge",
+      "name": "HOWOGE",
+      "domains": [
+        {
+          "host": "www.howoge.de",
+          "what": "main website",
+          "source": "https://www.howoge.de/impressum.html",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "esq.howoge.de",
+          "what": "web link of the applicant app",
+          "source": "https://www.howoge.de/fragen-und-antworten.html",
+          "date": "2026-12-25"
+        }
+      ],
+      "third_party_hosts": [
+        {
+          "host": "inberlinwohnen.de",
+          "what_for": "named as a place where the company's flat offers appear",
+          "source": "https://www.howoge.de/en/anschreiben/warnung-vor-betruegerischen-wohnungsangeboten-im-namen-der-howoge-wohnungsbaugesellschaft-mbh.html",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "immobilienscout24.de",
+          "what_for": "a property portal named as a place where the company's offers appear. Other people can post there too, so this does not show that a listing is from the company",
+          "source": "https://www.howoge.de/en/anschreiben/warnung-vor-betruegerischen-wohnungsangeboten-im-namen-der-howoge-wohnungsbaugesellschaft-mbh.html",
+          "date": "2026-12-25"
+        }
+      ],
+      "flat_search": {
+        "url": "https://www.howoge.de/immobiliensuche/wohnungssuche.html",
+        "source": "https://www.howoge.de/immobiliensuche/wohnungssuche.html",
+        "date": "2026-12-25"
+      },
+      "contact": {
+        "page": "https://www.howoge.de/fragen-und-antworten.html",
+        "email": null,
+        "source": "https://www.howoge.de/fragen-und-antworten.html",
+        "date": "2026-12-25"
+      },
+      "commission": [
+        {
+          "words": "It says you never pay it a commission.",
+          "quote": "Bei uns zahlen Sie niemals Provision",
+          "meaning": "With us you never pay a commission",
+          "source": "https://www.howoge.de/immobiliensuche/informationen-fuer-mietinteressierte/vermietungsprozess.html",
+          "date": "2026-12-25"
+        }
+      ],
+      "money_before_viewing": [
+        {
+          "words": "It says it charges no processing fee or commission for a viewing or a placement, and that applying is free.",
+          "source": "https://www.howoge.de/en/anschreiben/warnung-vor-betruegerischen-wohnungsangeboten-im-namen-der-howoge-wohnungsbaugesellschaft-mbh.html",
+          "date": "2026-12-25"
+        },
+        {
+          "words": "About the deposit it says: at most three months of rent without running costs, paid to a separate trust account, in instalments only in exceptional cases.",
+          "source": "https://www.howoge.de/fragen-und-antworten.html",
+          "date": "2026-12-25"
+        }
+      ],
+      "warnings": [
+        {
+          "words": "It says a fake site called howoge-immo asks for an advance 'processing fee' through PayPal. If you have paid, contact the police at once. Suspicious cases can also be reported to compliance@howoge.de.",
+          "source": "https://www.howoge.de/en/anschreiben/warnung-vor-betruegerischen-wohnungsangeboten-im-namen-der-howoge-wohnungsbaugesellschaft-mbh.html",
+          "date": "2026-12-25"
+        },
+        {
+          "words": "It says it has information that people in a housing estate are trying to offer and rent flats in its name, that you should never pay go-betweens, and that only HOWOGE staff let its flats.",
+          "source": "https://www.howoge.de/en/anschreiben/rental-process-warning.html",
+          "date": "2026-12-25"
+        },
+        {
+          "words": "It says it never contacts applicants through WhatsApp or other messengers, that bought viewing slots are not admitted, and that offering money or gifts bars an applicant for a year.",
+          "source": "https://www.howoge.de/immobiliensuche/informationen-fuer-mietinteressierte/vermietungsprozess.html",
+          "date": "2026-12-25"
+        }
+      ],
+      "applying": [
+        {
+          "words": "With the enquiry button on the listing. Selection is random and automatic, there is no waiting list, and household net income has to be at least three times the total rent.",
+          "source": "https://www.howoge.de/fragen-und-antworten.html",
+          "date": "2026-12-25"
+        }
+      ],
+      "not_found": [
+        "which e-mail domains it writes from"
+      ]
+    },
+    {
+      "id": "stadt-und-land",
+      "name": "STADT UND LAND",
+      "domains": [
+        {
+          "host": "www.stadtundland.de",
+          "what": "main website",
+          "source": "https://www.stadtundland.de/impressum",
+          "date": "2026-12-25"
+        }
+      ],
+      "third_party_hosts": [
+        {
+          "host": "portal6s.easysquare.com",
+          "what_for": "tenant portal, under the path /sul-kunden/",
+          "source": "https://www.stadtundland.de/wohnen/kundenportal",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "wwb-space-3.de",
+          "what_for": "a link in its website footer labelled PlanNet; what it is for is not stated there",
+          "source": "https://www.stadtundland.de/impressum",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "inberlinwohnen.de",
+          "what_for": "named as a place where the company's flat offers appear",
+          "source": "https://www.stadtundland.de/mieten/hinweise-zur-anmietung",
+          "date": "2026-12-25"
+        }
+      ],
+      "flat_search": {
+        "url": "https://www.stadtundland.de/wohnungssuche",
+        "source": "https://www.stadtundland.de/wohnungssuche",
+        "date": "2026-12-25"
+      },
+      "contact": {
+        "page": "https://www.stadtundland.de/kontakt-und-zks",
+        "email": null,
+        "source": "https://www.stadtundland.de/kontakt-und-zks",
+        "date": "2026-12-25"
+      },
+      "commission": [
+        {
+          "words": "It says others sometimes pose as its agents and ask for commission, and that the company asks for no commission and no signature on preliminary contracts.",
+          "quote": "Leisten Sie daher bitte keine Zahlungen an solche Personen",
+          "meaning": "So please make no payments to such persons",
+          "source": "https://www.stadtundland.de/mieten/hinweise-zur-anmietung",
+          "date": "2026-12-25"
+        }
+      ],
+      "money_before_viewing": [],
+      "warnings": [
+        {
+          "words": "It says others sometimes pose as its agents.",
+          "source": "https://www.stadtundland.de/mieten/hinweise-zur-anmietung",
+          "date": "2026-12-25"
+        }
+      ],
+      "applying": [
+        {
+          "words": "Online on the single flat. Viewings go by random selection, and documents are uploaded after the viewing through a link sent by e-mail.",
+          "source": "https://www.stadtundland.de/mieten/hinweise-zur-anmietung",
+          "date": "2026-12-25"
+        }
+      ],
+      "not_found": [
+        "a payment before a viewing",
+        "a deposit or other fees",
+        "which e-mail domains it writes from"
+      ]
+    },
+    {
+      "id": "wbm",
+      "name": "WBM",
+      "domains": [
+        {
+          "host": "www.wbm.de",
+          "what": "main website",
+          "source": "https://www.wbm.de/impressum/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "www.wbm-mittendrin.de",
+          "what": "tenant magazine",
+          "source": "https://www.wbm.de/impressum/",
+          "date": "2026-12-25"
+        }
+      ],
+      "third_party_hosts": [
+        {
+          "host": "meinewbm-crm.aareon.com",
+          "what_for": "tenant portal",
+          "source": "https://www.wbm.de/mieterservice/",
+          "date": "2026-12-25"
+        },
+        {
+          "host": "inberlinwohnen.de",
+          "what_for": "named as a place where the company's flat offers appear",
+          "source": "https://www.wbm.de/faq/",
+          "date": "2026-12-25"
+        }
+      ],
+      "flat_search": {
+        "url": "https://www.wbm.de/wohnungen-berlin/angebote/",
+        "source": "https://www.wbm.de/wohnungen-berlin/angebote/",
+        "date": "2026-12-25"
+      },
+      "contact": {
+        "page": "https://www.wbm.de/wohnungen-berlin/angebote/",
+        "email": null,
+        "source": "https://www.wbm.de/wohnungen-berlin/angebote/",
+        "date": "2026-12-25"
+      },
+      "commission": [],
+      "money_before_viewing": [],
+      "warnings": [
+        {
+          "words": "It says viewings by third persons, even with a power of attorney, are currently not allowed because of repeated fraud cases.",
+          "source": "https://www.wbm.de/faq/",
+          "date": "2026-12-25"
+        }
+      ],
+      "applying": [
+        {
+          "words": "Only through the online form in the listing. It says the SCHUFA credit check is free to the applicant when its form is used.",
+          "quote": "auf anderem Wege ist nicht möglich",
+          "meaning": "is not possible any other way",
+          "source": "https://www.wbm.de/faq/",
+          "date": "2026-12-25"
+        }
+      ],
+      "not_found": [
+        "commission",
+        "a deposit",
+        "a payment before a viewing or a contract",
+        "a warning about fake listings",
+        "which e-mail domains it writes from"
+      ]
+    }
+  ],
+  "shared_portal": {
+    "name": "inberlinwohnen.de",
+    "note": "inberlinwohnen.de is a flat finder of Berlin's city-owned housing companies. What it says here is not a statement by any of the six companies on its own site.",
+    "claims": [
+      {
+        "words": "The portal says renters of these companies pay no broker commission.",
+        "source": "https://www.inberlinwohnen.de/keine-provision",
+        "date": "2026-12-25"
+      },
+      {
+        "words": "The portal says the deposit is usually three months of rent without running costs, payable in three instalments.",
+        "source": "https://www.inberlinwohnen.de/stichwort-kaution",
+        "date": "2026-12-25"
+      }
+    ]
+  },
+  "worth_knowing": [
+    {
+      "topic": "Paying the deposit in instalments",
+      "statements": [
+        {
+          "by": "HOWOGE",
+          "words": "HOWOGE says paying its deposit in instalments is possible in exceptional cases.",
+          "source": "https://www.howoge.de/fragen-und-antworten.html",
+          "date": "2026-12-25"
+        },
+        {
+          "by": "inberlinwohnen.de",
+          "words": "The shared portal says you have the right to pay the deposit in three monthly instalments.",
+          "source": "https://www.inberlinwohnen.de/stichwort-kaution",
+          "date": "2026-12-25"
+        }
+      ]
+    }
+  ]
+}

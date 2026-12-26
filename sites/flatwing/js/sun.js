@@ -68,7 +68,7 @@ export function sunHours({ centre, outline, floors, street, around }, floor = nu
   };
 }
 
-const SUN = "Our own calculation from the register's outlines and floors, clear sky, 21 March, 21 June and 21 December";
+const SUN = "Our own calculation from the city of Berlin's building model, clear sky, 21 March, 21 June and 21 December";
 const workedOut = new WeakMap(); // for each answer of the register the last ring, and the figure of each floor worked out from it
 
 /**

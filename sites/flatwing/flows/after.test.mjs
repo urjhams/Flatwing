@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { partners } from "../js/ui/partners.js";
+import { CATALOG, MANIFEST, ownFile } from "./peer_stand_in.mjs";
 import { answer, createState, removeFlat } from "../js/ui/store.js";
 import { listView } from "../js/ui/views/list.js";
 import { takeAllPlans } from "./plans_taken.mjs";
@@ -30,7 +31,7 @@ registerHooks({
   resolve: (specifier, context, next) => (specifier.endsWith("runtime/action-transport.js") ? { url: RUNTIME, shortCircuit: true } : next(specifier, context)),
 });
 
-const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const GUIDE = "Ankommen registration guide";
 const SILENT = /Ankommen registration guide did not answer\. Nothing changed\./;
 const ASK = /^what do i need to register there\?$/i;
@@ -92,7 +93,7 @@ async function visit(t, reply = ANSWER) {
   const calls = [];
   const document = { body: { className: "" }, getElementById: get, querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
   const navigator = { clipboard: { writeText: async () => {}, readText: async () => "" } };
-  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? OWNERS : { features: [] }) });
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("directory.json") ? OWNERS : { features: [] }) });
   for (const [name, value] of Object.entries({ document, navigator, fetch })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -238,8 +239,10 @@ test("partners.register asks get_requirements of the guide with the three choice
   const seen = { fetched: [], opened: [], requests: [], disposed: 0 };
   const before = globalThis.fetch;
   globalThis.fetch = async (url, more = {}) => {
+    const own = ownFile(url); // the page's own directory
+    if (own) return own;
     seen.fetched.push({ url: String(url), more });
-    return { ok: true, status: 200, json: async () => ({ actions: { bridge: "bridge/action-bridge.html" } }) };
+    return Response.json(MANIFEST);
   };
   let reply = ANSWER;
   globalThis.__kit = {
@@ -248,6 +251,7 @@ test("partners.register asks get_requirements of the guide with the three choice
       return {
         connect: async () => {},
         request: async (type, payload) => {
+          if (type === "catalog") return structuredClone(CATALOG);
           seen.requests.push({ type, payload: structuredClone(payload) });
           return structuredClone(reply);
         },

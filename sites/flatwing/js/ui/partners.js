@@ -1,56 +1,18 @@
-// The partner sites, asked from the page: one object of functions, so that tests pass stand-ins.
+// The other sites, asked from the page: one object of functions, so that tests pass stand-ins.
 //   ask({ domain, refs, sentence }) -> the units of the site's check_unit answer (js/ladder.js)
 //   card({ code, ref }) -> the answers site's check_unit answer for one answer card
 //   register({ step, group, activity }) -> the registration guide's get_requirements answer (views/after.js)
-// The kit's bridge never asks for consent itself: the page shows its consent card before it calls this.
+//   contact({ company, value }) and facts({ company }) -> the landlords desk's check_contact and get_landlord_facts
+// Each is a line of data/directory.json, asked by the one client js/peer.js. Neither asks for consent: the page shows
+// its consent card before it calls this.
+import { directory, isDate } from "../directory.js";
+import { askPeer } from "../peer.js";
 
-import { answers, lindenhof } from "./partner_config.js";
-
-const LIMIT_MS = 10_000;
-// Where each site of the checked list publishes its network. Never an address that a listing names.
-// The public addresses of our two sites come from partner_config.js.
-const LOCAL = { "lindenhof.example": "http://localhost:8081/lindenhof_homes", "answers.example": "http://localhost:8791/flatwing_answers" };
-const PUBLIC = { "lindenhof.example": `${lindenhof}/lindenhof_homes`, "answers.example": `${answers}/flatwing_answers` };
-// A site by another team, so its address never changes with ours.
-const FIXED_ADDRESS = { "ankommen-registration.pages.dev": "https://ankommen-registration.pages.dev/registration_desk" };
-/** The local addresses count only where the page itself runs on this machine (no location: the tests). */
-const networkOf = (domain) => {
-  const host = globalThis.location?.hostname;
-  const local = !host || ["localhost", "127.0.0.1", "[::1]"].includes(host) || host.endsWith(".localhost");
-  return FIXED_ADDRESS[domain] ?? (local ? LOCAL : PUBLIC)[domain];
-};
-
-/** One shared read in a hidden frame, within LIMIT_MS for all steps. Only args leave. */
-async function read(domain, args, name = "check_unit") {
-  const network = networkOf(domain);
-  if (!network) throw new Error(`no address for ${domain}`);
-  const abort = new AbortController();
-  let client, timer;
-  const late = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      abort.abort();
-      reject(new Error("no answer in time"));
-    }, LIMIT_MS);
-  });
-  const work = async () => {
-    // The kit's runtime is copied in before serving and never committed.
-    const { ActionBridgeClient, sameOriginAsset } = await import("../../runtime/action-transport.js");
-    const base = network.slice(0, network.lastIndexOf("/"));
-    const response = await fetch(`${base}/agent-manifest.json`, { credentials: "omit", signal: abort.signal });
-    if (!response.ok) throw new Error(`the manifest answered ${response.status}`);
-    const manifest = await response.json();
-    abort.signal.throwIfAborted();
-    client = new ActionBridgeClient(sameOriginAsset(base, manifest.actions.bridge), domain);
-    await client.connect();
-    const reply = await client.request("execute", { name, args, requestId: crypto.randomUUID(), slyData: {} });
-    return reply;
-  };
-  try {
-    return await Promise.race([work(), late]);
-  } finally {
-    clearTimeout(timer);
-    client?.dispose();
-  }
+/** The read of the first line that fits. A site that is not listed is never opened (BH-038). */
+async function read(test, name, args) {
+  const line = (await directory.list()).find(test);
+  if (!line) throw new Error("this site is not on the checked list");
+  return askPeer(line, name, args);
 }
 
 const shaped = (reply, fits) => {
@@ -59,22 +21,65 @@ const shaped = (reply, fits) => {
 };
 
 const ask = async ({ domain, refs }) => {
-  const reply = await read(domain, { refs });
-  return shaped(reply, Array.isArray(reply?.units)).units;
+  const reply = await read((line) => line.kind === "landlord" && line.domain === domain, "check_unit", { refs });
+  return shaped(reply, Array.isArray(reply?.units)).units.filter(Boolean);
 };
 
 const card = async ({ code, ref }) => {
-  const reply = await read("answers.example", { code, ref });
+  const reply = await read((line) => line.kind === "answers", "check_unit", { code, ref });
   return shaped(reply, reply?.ref === ref && (reply.other_listing === true || reply.known === false
-    || (reply.known === true && reply.by === "card" && typeof reply.as_of === "string" && typeof reply.answers === "object" && reply.answers !== null)));
+    || (reply.known === true && reply.by === "card" && isDate(reply.as_of) && typeof reply.answers === "object" && reply.answers !== null)));
 };
 
 const texts = (list, key) => Array.isArray(list) && list.every((entry) => typeof entry?.[key] === "string");
 
 const register = async ({ step, group, activity }) => {
-  const reply = await read("ankommen-registration.pages.dev", { step, group, activity }, "get_requirements");
-  return shaped(reply, reply?.ok === true && texts(reply.sources, "title") && reply.sources.length > 0
+  const reply = await read((line) => line.kind === "guide", "get_requirements", { step, group, activity });
+  shaped(reply, reply?.ok === true && texts(reply.sources, "title") && reply.sources.length > 0
     && (reply.applies === false || (typeof reply.deadline?.text === "string" && texts(reply.documents, "en"))));
+  return guideTexts(reply);
 };
 
-export const partners = { ask, card, register };
+/** The other words of the guide's answer are texts too, or they are dropped: an object in a text's place can throw. */
+const guideTexts = ({ why_not, documents, sources, ...reply }) => ({
+  ...reply,
+  ...(typeof why_not === "string" && { why_not }),
+  ...(texts(documents, "en") && { documents: documents.map(({ en, de }) => ({ en, ...(typeof de === "string" && { de }) })) }),
+  sources: sources.map(({ title, url }) => ({ title, url: web(url) ? url : "" })),
+});
+
+// The landlords desk (docs/agent/CONTRACTS.md): only its five answer words count, and only a web address stays a link.
+const DESK_WORDS = ["official", "named_by_company", "another_company", "not_listed", "unreadable"];
+const desk = (line) => line.kind === "desk";
+const isText = (value) => typeof value === "string" && value.trim() !== "";
+const web = (url) => typeof url === "string" && /^https?:\/\//i.test(url) && URL.canParse(url);
+const day = (date) => (isDate(date) ? date.slice(0, 10) : null);
+const items = (list) => (Array.isArray(list) ? list.filter((one) => one !== null && typeof one === "object") : []);
+const unknownTo = (reply) => (reply?.known === false ? { known: false, companies: (Array.isArray(reply.companies) ? reply.companies : []).filter(isText) } : null);
+/** peer.js left part of the answer out: the panel and the assistant say so. */
+const cutOff = ({ shortened } = {}) => (shortened === true ? { shortened } : {});
+
+const contact = async ({ company, value }) => {
+  const reply = await read(desk, "check_contact", { company, value });
+  return unknownTo(reply) ?? {
+    ...cutOff(reply),
+    ...shaped({ answer: reply?.answer, sentence: reply?.sentence }, DESK_WORDS.includes(reply?.answer) && isText(reply.sentence)),
+    host: isText(reply.host) ? reply.host : null,
+    sources: items(reply.sources).filter(({ url }) => web(url)).map(({ url, date }) => ({ url, date: day(date) })),
+    contact_pages: items(reply.contact_pages).filter(({ url }) => web(url)).map(({ url }) => url),
+  };
+};
+
+const ABOUT = { commission: "commission", money_before_viewing: "money before a viewing", warnings: "warnings", applying: "how to apply" };
+const facts = async ({ company }) => {
+  const reply = await read(desk, "get_landlord_facts", { company });
+  return unknownTo(reply) ?? {
+    ...cutOff(reply),
+    ...shaped({ name: reply?.name }, reply?.known === true && isText(reply.name)),
+    statements: Object.entries(ABOUT).flatMap(([key, about]) => items(reply[key]).filter(({ words, source }) => isText(words) && web(source)).map(({ words, source, date }) => ({ about, words, source, date: day(date) }))),
+    flat_search: web(reply.flat_search?.url) ? { url: reply.flat_search.url, date: day(reply.flat_search.date) } : null,
+    contact_page: web(reply.contact?.page) ? reply.contact.page : null,
+  };
+};
+
+export const partners = { ask, card, register, contact, facts };

@@ -4,7 +4,7 @@ import * as berlin from "../js/berlin.js";
 import { nightOf } from "../js/walls.js";
 
 const ALEXANDERPLATZ = "900100003";
-const get = async (url) => {
+export const get = async (url) => {
   const reply = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   if (!reply.ok) throw new Error(`the city answered ${reply.status}`);
   return reply.json();
@@ -63,7 +63,8 @@ function noiseOf(noise) {
 }
 const COUNTED = "Cases per 100,000 residents in the police area. Areas with many visitors look worse, because the count is per resident.";
 
-async function addressFacts({ address } = {}) {
+/** The one house of an address that somebody else's site names: { house }, or the refusal. Also for rent_facts.js. */
+export async function houseOf(address) {
   if (typeof address !== "string" || !address.trim()) return { ok: false, reason: "Give a Berlin street with a house number." };
   let matches;
   try {
@@ -75,7 +76,12 @@ async function addressFacts({ address } = {}) {
   // The page opens such a house and says the right postcode. Here a named postcode is part of the question.
   if (matches.some((m) => m.asked)) return { ok: false, reason: "The register has this street and number under another postcode.", matches: matches.map((m) => m.label) };
   if (matches.length > 1) return { ok: false, reason: "That address exists more than once. Add the postcode.", matches: matches.map((m) => m.label) };
-  const [a] = matches;
+  return { house: matches[0] };
+}
+
+async function addressFacts({ address } = {}) {
+  const { house: a, ...refusal } = await houseOf(address);
+  if (!a) return refusal;
   const [noise, kitas, school, transport, safety] = await Promise.all([
     berlin.nightNoise(a.at, get), berlin.kitas(a.at, get), berlin.primarySchool(a.at, get),
     berlin.minutesTo(a.lonLat, ALEXANDERPLATZ, tuesday(), get), berlin.crime(a.area, get),
@@ -88,13 +94,13 @@ async function addressFacts({ address } = {}) {
 
 export const ADDRESS_FACTS = {
   name: "address_facts",
-  description: "Read what Berlin knows about one address: night noise per wall, Kitas nearby, primary school, the way to Alexanderplatz, the city centre, and police figures, each with source and date. Changes nothing.",
+  description: "What Berlin knows about one address: night noise, Kitas, school, the way to Alexanderplatz, the city centre, and police figures, with sources and dates.",
   effect: "read",
   inputSchema: {
     type: "object",
     additionalProperties: false,
     required: ["address"],
-    properties: { address: { type: "string", description: "A Berlin street with house number and, if known, the postcode." } },
+    properties: { address: { type: "string", description: "Street, house number, postcode if known." } },
   },
   execute: addressFacts,
 };

@@ -1,8 +1,10 @@
+import { isDate } from "./directory.js";
 import { isClear, LABELS } from "./ladder.js";
 
 const CLAIM = "That is a claim, not proof.";
-// How far an answer is trusted by where it came from. The words of a listing are trusted least.
-const TRUST = { site: 3, card: 2, message: 1, listing: 0 };
+// How far an answer is trusted by where it came from. The words of a listing are trusted least,
+// and a trial card never takes the place of what somebody else said.
+const TRUST = { site: 3, card: 2, message: 1, visitor: 0.7, trial: 0.5, listing: 0 };
 
 /** A number answers a question whose options all set the same one figure (the rent question: monthly_eur). */
 function figure(question, value) {
@@ -12,7 +14,9 @@ function figure(question, value) {
 }
 
 /** `unit` marks what a company's check_unit answered about this flat number (ladder.js). */
-export function settle(state, { flat: id, fact, value, source, by, date, note, unit }) {
+export function settle(state, { flat: id, fact, value, source, by, date: dated, note, unit }) {
+  // A date reaches the page and the assistant, so a text that is no date is none.
+  const date = typeof dated === "string" && !isDate(dated) ? undefined : dated;
   // A note comes with what a company says for all its flats (ladder.js). That never says this one is on offer.
   if (fact === "genuine" && note) return state;
   // A reply with no text says nothing, so nothing is kept.

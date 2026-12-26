@@ -8,22 +8,31 @@ import { climb, NEEDS_CONNECTION } from "../ladder.js";
 import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
 import { Answers, AssistantMount } from "./assistant.js";
+import { directory } from "../directory.js";
+import { noteSpent, spentDay } from "../keep.js";
+import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
+import { LOOKING_UP } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
 import { answerTo, askedOf, usedUpView } from "./views/answers.js";
-import { fitView } from "./views/fit.js";
+import { deskLine, DESK, fitView, NOT_PUBLIC } from "./views/fit.js";
+import { GUIDE, withGuide } from "./views/after.js";
 import { flatView, NO_3D, tabs } from "./views/flat.js";
+import { keepView } from "./views/keep.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { icon } from "./views/icons.js";
-import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView } from "./views/start.js";
-import { createBridge } from "./world_bridge.js";
+import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
+import { createBridge, pictured } from "./world_bridge.js";
 import { hearWall, stopSound } from "./sound.js";
+import { rentFacts } from "../rent_agent.js";
+import { createRentDesk, rentLines } from "./rent_desk.js";
+import { createTour } from "./tour.js";
 import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
@@ -73,14 +82,16 @@ const city = {
     shops: berlin.shops(a.at, bakedShops),
     parks: berlin.parks(a.at, get),
     heat: berlin.buildingPassport(a.at, get).then((passport) => passport.heat),
+    ...rentFacts(a, get),
   }),
 };
 const $ = (id) => document.getElementById(id);
 let state = createState();
 let pasted = null; // a pasted listing with its line breaks, which the one-line box would lose
 // The 3D (world_bridge.js calls mountWorld). On a phone it is told how much of the screen the sheet covers.
-const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames, onChange: () => {
-  if (state.flats.some((f) => f.id === state.at && !f.sample)) keepTyping({ ...state }); // its sentence and its picture
+let mapNote = "", mapIn = null; // what the flat map says about the 3D, and the element it was drawn in
+const world = createBridge({ canvas: $("c"), meta: document.querySelector('meta[name="theme-color"]'), onLabels: drawNames, mapView: () => flatMap?.mapViewOf($("sky")) ?? null, onNote: (text) => flatMap?.noteOn(mapIn, (mapNote = text)), onChange: () => {
+  if (state.at === "list" || state.flats.some((f) => f.id === state.at && !f.sample)) keepTyping({ ...state }); // its sentence and its picture
 } });
 
 // The names in the picture: the house, the pins on the map, the floor the city does not know, the rooms. The world
@@ -348,13 +359,17 @@ function say(text) {
   $("isle").classList[text ? "add" : "remove"]("on");
 }
 
+/** The flat map has the sky of the moon button. */
+const paintNight = () => $("sky")?.classList?.toggle?.("night", world.night);
+
 /** The moon. Night at a flat with two night figures opens its night panel, where the bars of both walls stand (DS-02). */
 function switchSky() {
   const night = world.toggleNight(), flat = openFlat();
+  paintNight();
   if (!night || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
   answers.shut();
   update(openPanel(state, "night"));
-  reveal(".pan", { block: "nearest" });
+  showOpened();
 }
 
 // Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
@@ -390,21 +405,11 @@ let refused = null, lastAsked = "";
 const typedOrPasted = (shown) => (pasted !== null && oneLine(pasted) === shown ? pasted : shown);
 // The day on which the relay said that its free amount is used up. Its day ends at 00:00 UTC, and until then no question
 // is sent to it. Kept for this tab, so that a reload does not ask again. With the visitor's own key nothing of it applies.
-const SPENT = "flatwing-free-used-up";
-let spent = null;
-try {
-  spent = sessionStorage.getItem(SPENT);
-} catch {
-  // a browser that keeps nothing: known until the page is closed
-}
+let spent = spentDay();
 const usedUp = () => !AssistantMount.keyed && spent === today();
 function noteUsedUp() {
   spent = today();
-  try {
-    sessionStorage.setItem(SPENT, spent);
-  } catch {
-    // as above
-  }
+  noteSpent(spent);
 }
 /** The send control says what a press does now. */
 function paintGo() {
@@ -503,7 +508,7 @@ function placeBox(land) {
   }
 }
 const tellSheet = () => world.sheet(state.at !== null && globalThis.innerWidth < 860 ? $("sheet")?.offsetHeight ?? 0 : 0);
-document.addEventListener("pointerdown", () => world.tap());
+document.addEventListener("pointerdown", (event) => { world.tap(); answers.touched(event ?? {}); });
 // The floor plan step (plan.js): its style and code are fetched when it is first opened.
 const loadPlan = () => {
   document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: PLAN_CSS }));
@@ -513,7 +518,8 @@ const makeStep = () => createStep({ load: loadPlan, box: () => document.createEl
 let planStep = makeStep();
 // The assistant's answers (assistant.js, D-013). Their panel is one element for the whole visit: each redraw puts it back
 // where the tiles open. The start screen has no place for it.
-const answers = AssistantMount.answers = new Answers($, () => state.at, () => tellSheet());
+const answers = AssistantMount.answers = new Answers($, () => state.at, () => { tellSheet(); moreBelow(); });
+for (const type of ["wheel", "touchmove"]) document.addEventListener(type, (event) => answers.touched(event), { capture: true, passive: true });
 // Who moves from one screen to another. A press of the visitor leaves the answer behind; a step of the assistant, or of
 // another agent, takes a running answer along. visitor: a press is being handled. awaited: the flat they typed, which opens later.
 let visitor = false, awaited = null;
@@ -541,63 +547,36 @@ globalThis.addEventListener?.("resize", () => clearTabs());
 
 // Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
 // has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
-const points = (ring) => ring.map(([east, north]) => `${+east.toFixed(1)},${+(0 - north).toFixed(1)}`).join(" ");
-const shape = (kind, fill, ring) => `<polygon class="${kind}" fill="${fill}" points="${points(ring)}"/>`;
-// The caption and its source stand under the drawing as page text: inside it they shrank with it and lay over houses.
-const mapSvg = (name, reach, shapes, [title, ...source]) => `<figure><svg viewBox="${-reach} ${-reach} ${2 * reach} ${2 * reach}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of ${esc(name)}, north is up, the house is marked">
-${shapes}</svg><figcaption><b>${esc(title)}</b>${source.map((line) => `<span>${esc(line)}</span>`).join("")}</figcaption></figure>`;
-
-// The shapes of the sample houses come from the world's files, which need no WebGL. They are not waited for.
-let houses = null;
-const loadHouses = () => import("../world/houses.js");
-loadHouses().then((loaded) => {
-  houses = loaded;
+// js/world/flat_map.js draws it from what the page holds. The file is not waited for: it needs no WebGL, and comes before the 3D.
+let flatMap = null;
+const mapFile = import("../world/flat_map.js");
+mapFile.then((loaded) => {
+  flatMap = loaded;
   paintSky();
 }).catch(() => {}); // the drawing stays
-
-function mapOf(flat) {
-  const home = flat.sample && houses?.HOMES[flat.id];
-  if (home) {
-    const { neighbours, sampleRoofs } = houses;
-    const [x, y] = home.at; // the flat's house is the middle of the map
-    const near = neighbours(home).filter((b) => b.dist < 90).map((b) => `<rect class="near" fill="#8b97b3" x="${-b.w / 2}" y="${-b.d / 2}" width="${b.w}" height="${b.d}" transform="translate(${(b.x - x).toFixed(1)} ${(y - b.y).toFixed(1)}) rotate(${Math.round((-b.a * 180) / Math.PI)})"/>`);
-    const own = sampleRoofs(home.hm).map((roof) => shape("own", "#ffb52e", roof.map(([e, n]) => [e - x, n - y])));
-    // The map reaches as far as the farthest corner of a house it draws, so that none is cut.
-    const reach = Math.ceil(Math.max(80, ...neighbours(home).filter((b) => b.dist < 90).map((b) => Math.max(Math.abs(b.x - x), Math.abs(b.y - y)) + Math.hypot(b.w, b.d) / 2)));
-    return mapSvg(flat.name, reach, near.join("") + own.join(""), [`${flat.name}, north is up`, "Berlin 3D building model (LoD2), read 22 Dec 2026"]);
-  }
-  const { value, date } = flat.city?.house ?? {}, rings = value?.outline;
-  if (!rings?.length || !flat.address) return null;
-  const [x, y] = flat.address.at;
-  const here = (ring) => ring.map(([e, n]) => [e - x, n - y]);
-  const local = rings.map(here);
-  const others = value.around.map((b) => here(b.outline)).filter((ring) => ring.some((corner) => Math.hypot(...corner) < 90)); // as on a sample's map
-  const reach = Math.max(others.length ? 80 : 40, ...local.flat(2).map((metres) => Math.abs(metres) * 1.8));
-  return mapSvg(flat.name, reach, others.map((ring) => shape("near", "#8b97b3", ring)).join("") + local.map((ring) => shape("own", "#ffb52e", ring)).join(""), [
-    flat.address.label.split(",")[0],
-    ...(world.why(flat) === "soon" ? [NO_3D.soon] : []), // the flight takes long: this map stands in until the house does
-    others.length ? "With the houses around it, north is up." : "Only this house is in the data: no neighbours, no streets.",
-    `Berlin city register of buildings (ALKIS), read ${day(date)}`,
-  ]);
-}
 
 const drawing = (name) => `<svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Drawing of a house: ${esc(name)}">
 <path d="M0 252h390" stroke="#aab4c8" stroke-width="10"/><path fill="#c3cbdc" d="M40 170h70v77H40zM282 150h66v97h-66z"/>
 <path fill="#8b97b3" d="M135 110h120v137H135z"/><path fill="#6d7995" d="M127 112l68-42 68 42z"/>
 <path fill="#eef1f7" d="M152 130h22v26h-22zM216 130h22v26h-22zM152 174h22v26h-22zM184 214h22v33h-22zM216 174h22v26h-22z"/><path fill="#ffb52e" d="M184 130h22v26h-22z"/></svg>`;
-const picture = (flat) => mapOf(flat) ?? drawing(flat.name);
-/** The picture behind the sheet: of the open flat, or nothing. */
+let painted = "";
+/** The picture behind the sheet: of the open flat, on All flats of the first in the list. The start has the map of the house its night city begins at, until that is there. */
 function paintSky() {
-  const sky = $("sky");
-  const flat = state.flats.find((f) => f.id === state.at);
-  if (sky) sky.innerHTML = flat ? picture(flat) : "";
+  const sky = $("sky"), flat = state.at === null ? state.flats.find((f) => f.id === "kreuzberg") : pictured(state);
+  if (!sky) return;
+  const picture = !flat ? "" : flatMap?.mapOf(flat, { flats: state.flats, night: state.panel === "night" }) ?? (state.at === null ? "" : drawing(flat.name));
+  if (picture !== painted || !sky.innerHTML) sky.innerHTML = painted = picture; // the same map stays: the 3D begins where it looks
+  flatMap?.noteOn((mapIn = sky), mapNote);
 }
 
+const STILL = { preventScroll: true };
+const controlOf = (action, id) => `[data-action="${action}"]${id ? `[data-id=${JSON.stringify(id)}]` : ""}`;
 // A redraw takes the pressed button with it: the keyboard goes to its successor, not to the top of the page.
 function refocus({ action, id, field }) {
-  if (state.at === null) return $("q").focus();
-  const same = field ? `[data-field="${field}"]` : `[data-action="${action}"]${id ? `[data-id=${JSON.stringify(id)}]` : ""}`;
-  (onSheet(same) ?? onSheet('[aria-current="true"]'))?.focus();
+  const same = field ? `[data-field="${field}"]` : controlOf(action, id);
+  // Without a scroll: where the page stands is decided by what was pressed (showOpened), or it stays.
+  if (state.at === null) return ($("land").querySelector?.(same) ?? $("q")).focus(STILL);
+  (onSheet(same) ?? onSheet('[aria-current="true"]'))?.focus(STILL);
 }
 
 // The wall that is heard (sound.js), and where the visitor listens from. A redraw makes new buttons, so the pressed ones
@@ -639,7 +618,7 @@ function hush() {
 
 // The folds of a panel (views/ladder.js) and the fields in them. A redraw makes them anew, closed and empty: while the
 // same question of the same flat is shown, they stay as the visitor left them.
-const FOLD_FIELDS = ["reply", "adno", "code"];
+const FOLD_FIELDS = ["reply", "adno", "code", "rent-year"];
 const foldsShown = () => [...($("pages").querySelectorAll?.("details") ?? [])];
 const titleOf = (fold) => fold.querySelector("summary").textContent;
 let drawn = ""; // what the last redraw showed
@@ -647,7 +626,9 @@ let drawnForm = ""; // the form that adds a flat, as it was last written
 let leftAt = 0; // how far the screen was scrolled when the form took its place
 const ADD_FIELDS = ["add-street", "add-text"];
 
+let askedBefore = false; // a line "Asking ..." stood in the page at the last redraw
 function render() {
+  const shownBefore = shownAt;
   moveAnswers();
   restored = null;
   // The form is written only when it changes: a figure of the city that arrives leaves the field, its caret and its list alone.
@@ -662,7 +643,9 @@ function render() {
   const top = () => $("pages").querySelector?.(".page")?.scrollTop ?? 0;
   if (state.adding && !drawnForm) leftAt = top();
   const stayed = viewOf === `${state.at}/${state.panel}`;
-  const scrolled = state.adding ? (drawnForm ? top() : 0) : !stayed ? 0 : drawnForm ? leftAt : state.at === "list" ? top() : 0;
+  // The same holds for a flat's open panel and for an answer that is read while the assistant opens a tile under it.
+  const reads = shownBefore === state.at && Boolean(answers.openAt(state.at));
+  const scrolled = state.adding ? (drawnForm ? top() : 0) : !stayed && !reads ? 0 : drawnForm ? leftAt : top();
   const held = document.activeElement;
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
@@ -687,7 +670,7 @@ function render() {
     if ($("strip")) $("strip").innerHTML = tabs(state);
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
-    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${state.at === "list" ? listView(state) : state.panel === "offer" ? fitView(state) : withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state)}</div>`;
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state)}${state.at === "list" ? withGuide(listView(state), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
     liftTabs();
     for (const [id, value] of kept) if (value) $(id).value = value;
     if (kept.length && ADD_FIELDS.includes(held?.id)) $(held.id)?.focus();
@@ -706,14 +689,12 @@ function render() {
   if (unfolded) $("free-key-line").open = true;
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
   const flat = state.flats.find((f) => f.id === state.at);
-  paintSky(); // behind the sheet
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
-  const city = state.at === "list" && state.flats.some(in3D); // All flats shows it with a flat marked
-  if (state.at === null) marked = null; // the world is back at its first house
-  marked = in3D(flat) ? flat.id : marked ?? state.flats.find((f) => f.sample)?.id;
+  const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
+  marked = pictured(state)?.id;
   if (viewOf !== `${state.at}/${state.panel}`) {
     viewOf = `${state.at}/${state.panel}`;
-    view = city ? "city" : "house";
+    view = state.at === "list" ? "city" : "house"; // also while its 3D is still on its way
     hush(); // the panel was closed, or another screen is open
   }
   paintViews();
@@ -722,21 +703,38 @@ function render() {
   // A redraw of All flats keeps the names: the picture stands still and sends none again.
   if (!in3D(flat) && !(city && same)) drawNames([]);
   tellSheet();
+  paintSky(); // behind the sheet, before the world looks where the map stands
   world.update(withSamplePlans(state)); // last: it puts the colour of the sky back into theme-color
+  paintNight();
   turnToWall(flat);
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
   if (host) planStep.show(host, flat);
-  if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(); // in the plan step, the answers or the box, which stay
-  else if (held?.id === "ai-key") $("ai-key")?.focus();
+  if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(STILL); // in the plan step, the answers or the box, which stay
+  else if (held?.id === "ai-key") $("ai-key")?.focus(STILL);
+  else if (held?.dataset?.card !== undefined) focusCard(cardHeading()); // a redraw while the card is read
   else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
-  else if (held?.id === "all") $("all")?.focus();
-  else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus();
+  else if (held?.id === "all") $("all")?.focus(STILL);
+  else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus(STILL);
   suggest.redrawn();
+  if (land && shownBefore !== null) $("land").scrollTop = 0; // back on the start screen: it begins with the name, wherever it was left
   if (flat) {
     reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
   }
   clearTabs();
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
+  // Whom the page asks now is seen where he pressed, also where the card that went was longer than this one line.
+  const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
+  if (asksNow && !askedBefore && stayed) reveal(".asking", { block: "nearest" });
+  askedBefore = asksNow;
+  noticeCard(shownBefore !== state.at);
+  moreBelow();
+}
+
+/** A long answer that goes on below the visible part fades out at the edge (page.css). */
+function moreBelow() {
+  const page = $("pages").querySelector?.(".page"), open = page?.querySelector?.("#assistant:not([hidden]), .pan.rent");
+  const end = open?.getBoundingClientRect?.().bottom, edge = page?.getBoundingClientRect?.().bottom;
+  page?.classList?.toggle?.("more", end > edge + 8);
 }
 
 // The bedroom's wall, chosen by the visitor or answered by somebody else, stands in the picture while the night panel is open,
@@ -774,6 +772,96 @@ function liftTabs() {
 // What is looked for on the sheet: in the strip's row, else in the page.
 const onSheet = (selector) => $("strip")?.querySelector?.(selector) ?? $("pages").querySelector?.(selector);
 const reveal = (selector, options) => onSheet(selector)?.scrollIntoView?.(options);
+const OWN_PANEL = ".pan:not(#assistant)"; // the assistant's stands before it, also while it is hidden
+const GAP = 12; // px of air above what was opened
+/** How far a part stands below the top of its scrolling page. Counted from the layout: a panel that still rises is measured where it will rest. */
+function depthOf(part, page) {
+  let depth = 0;
+  for (let one = part; one && one !== page; one = one.offsetParent) depth += one.offsetTop;
+  return depth;
+}
+let brought = 0; // counts what was brought to the top
+/** Bring the first line of a part to the top of what is visible, at once. */
+function rest(part, gap = GAP) {
+  brought++;
+  const page = part?.closest?.(".page");
+  if (page?.clientHeight) page.scrollTop = depthOf(part, page) - gap;
+  else part?.scrollIntoView?.({ block: "nearest" });
+}
+/**
+ * A press that stays on its screen leaves its button where it is on the glass, however much came or went above it. Called
+ * before the press, it gives what to call after it. When Undo takes itself away on All flats, the ranking is what changed.
+ */
+function holding(button, { action, id }) {
+  const from = drawn, times = brought, was = button.closest?.(".page") && button.getBoundingClientRect?.().top;
+  return () => {
+    const page = onSheet(".page");
+    if (!Number.isFinite(was) || !page || from !== drawn || times !== brought) return;
+    const now = onSheet(controlOf(action, id))?.getBoundingClientRect?.().top;
+    if (Number.isFinite(now)) page.scrollTop += now - was;
+    else if (action === "undo" && state.at === "list") rest(onSheet(".flats"));
+  };
+}
+/** The heading of the consent card on the screen: its bold question, or the title of the question for all flats. */
+function cardHeading() {
+  const send = $("pages").querySelector?.('[data-action$="send"]');
+  if (!send?.dataset) return null;
+  if (send.dataset.action === "all-send") return send.closest(".pan")?.querySelector("header") ?? null;
+  let one = send.previousElementSibling;
+  while (one && !(one.firstElementChild?.tagName === "B" && one.textContent.trim().endsWith("?"))) one = one.previousElementSibling;
+  return one ?? null;
+}
+/**
+ * A consent card is read before its buttons are pressed: its panel stands at the first line when the card fits in under it, else
+ * the card's own heading does. The keyboard goes to that heading, unless somebody types or the tour plays.
+ */
+function showCard(heading, focuses = true) {
+  const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"]')].at(-1);
+  if (no && depthOf(no, page) + no.offsetHeight + GAP - depthOf(panel, page) > page.clientHeight) rest(heading, 6); // closer: the line above it stays hidden
+  else rest(panel);
+  if (!focuses || tour.playing || document.activeElement?.value) return;
+  focusCard(heading);
+}
+function focusCard(heading) {
+  if (!heading) return;
+  Object.assign(heading, { tabIndex: -1 }).dataset.card = ""; // a heading takes the keyboard only with a tabindex
+  heading.focus(STILL);
+}
+let cardShown = "", cardAt = null; // the card of the last redraw, and how far the page was scrolled for it
+/**
+ * A card that has just come is brought into view, whoever opened it. Not under an answer that is read, and not the guide's when
+ * another screen is opened on which it still waits: it is an errand for later.
+ */
+function noticeCard(moved) {
+  const heading = cardHeading(), is = heading ? `${state.at} ${heading.textContent}` : "";
+  const waits = moved && Boolean(is && heading.parentElement.querySelector?.('[data-action="register-send"]'));
+  const page = heading?.closest?.(".page");
+  // It can grow a moment later, when the line on whose site it is has been read: then it is placed again, unless he scrolled.
+  const grew = is === cardShown && cardAt !== null && page?.scrollTop === cardAt;
+  if (is && (is !== cardShown || grew) && !waits && !answers.openAt(state.at)) {
+    showCard(heading, !grew); // the keyboard is in it by then
+    cardAt = page?.scrollTop ?? null;
+  } else if (!grew) cardAt = null;
+  cardShown = is;
+}
+/** A line that was unfolded: what it holds is seen too, or the line goes to the top. */
+function showFold(fold) {
+  const page = fold.closest(".page");
+  if (page && depthOf(fold, page) + fold.offsetHeight + GAP > page.scrollTop + page.clientHeight) rest(fold);
+}
+/** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
+function showOpened() {
+  const first = onSheet(".pan"), heading = cardHeading();
+  if (first && first === answers.panel && !first.hidden) reveal(".pan", { block: "nearest" });
+  else if (heading) showCard(heading);
+  else rest(first === answers.panel ? onSheet(OWN_PANEL) : first);
+}
+/** After "Read it": the panel at its first line where what the reply changed fits in under it, else the quoted reply or the sentence about it (BH-011). */
+function showReply() {
+  const panel = onSheet(OWN_PANEL), told = onSheet(`${OWN_PANEL} [data-reply]`), page = panel?.closest(".page");
+  const below = told && page && depthOf(told, page) + told.offsetHeight + GAP - depthOf(panel, page) > page.clientHeight;
+  rest(below ? told : panel);
+}
 const offline = () => globalThis.navigator?.onLine === false;
 // The strip of flat tabs: no half tab shows beside All or beside the plus. A tab that is not clear of the arrow beside
 // either is taken out with visibility, which keeps its place and takes it from the keyboard too. The arrow beside All
@@ -802,7 +890,10 @@ function stepTabs(side) {
   if (!clearTabs()[side].length) tab.focus({ preventScroll: true });
 }
 // A scroll does not bubble, so it is caught on its way down.
-document.addEventListener("scroll", ({ target }) => {
+document.addEventListener("scroll", (event) => {
+  const { target } = event;
+  answers.touched({ type: "scroll", target });
+  if (target.classList?.contains("page")) moreBelow();
   if (target.classList?.contains("tabs")) clearTabs(target);
   suggest.place(); // the list of street names moves with its field
 }, true);
@@ -810,7 +901,8 @@ document.addEventListener("scroll", ({ target }) => {
 const update = (next) => {
   if (next === state) return;
   const was = state;
-  state = catchUp(next); // a floor plan that waited for the city's noise figure
+  // catchUp: a floor plan that waited for the city's noise figure. follow: what an answer did to the rent check. Then it is kept.
+  state = keeping.save(rentDesk.follow(was, catchUp(next)));
   render();
   // A new first place is said in the live region (BH-022).
   const winner = newFirst(was);
@@ -822,8 +914,13 @@ const update = (next) => {
   else $("isle").textContent = text;
   askTheCity();
   askHints();
+  if (state.panel === "offer" && openFlat() && deskOffers(openFlat()).length) needList(); // is the desk public?
+  if (!directory.lines && state.flats.some((f) => Object.values(f.got ?? {}).some((got) => got.source === "site"))) needList(); // whether that site is a demo company
   offerForget();
 };
+// The rent check of the page (rent_desk.js).
+const rentDesk = createRentDesk({ get: () => state, update: (next) => keepTyping(next), say });
+again.rentCheck = rentLines; // it runs again when a returning visitor's press brings something new (remember.js)
 
 // The houses of an earlier visit, or of a step that Undo took back, can still be in the browser: then the start says so.
 async function offerForget() {
@@ -853,7 +950,7 @@ async function askHints() {
     unread.delete(id);
     hinted.delete(id);
   }
-  if (state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
+  if (tour.playing || state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
   hinted.add(flat.id);
   const { at, label } = flat.address;
   const { hints, reason } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch((error) => ({ hints: [], reason: error.message }));
@@ -928,37 +1025,48 @@ function takeField(input) {
 async function askFacts(flat) {
   keepTyping(learned(state, flat.id, {}, true));
   const asked = Object.entries(city.facts(flat.address));
-  await Promise.all(asked.map(async ([key, answer]) => {
+  const answered = await Promise.all(asked.map(async ([key, answer]) => {
     const value = await answer;
     keepTyping(learned(state, flat.id, { [key]: value }, true));
+    return isAnsweredBy(key, value);
   }));
-  keepTyping(learned(state, flat.id, {}, false));
+  keepTyping(learned(state, flat.id, {}, false, answered.every(Boolean) ? today() : undefined)); // without the day the next visit offers to read them again
 }
 
 // The ladder of a dashed button. The checked list is read when it is first needed.
-let list;
-const checkedList = () => (list ??= get(new URL("../../data/owners.json", import.meta.url)).then((read) => (Array.isArray(read) ? read : [])).catch(() => {
-  list = undefined; // read again next time
-  return [];
-}));
+const checkedList = () => directory.list();
 const climbFor = async (flat, fact, consent) => {
   const owners = await checkedList();
-  const result = await climb(flat, fact, { owners, listing: flat.text, consent, ask: (request) => partners.ask(request) });
+  const result = await climb(flat, fact, { owners: directory.lines && owners, listing: flat.text, consent, ask: (request) => partners.ask(request) });
   return { ...result, owner: owners.find((o) => o.domain === result.consent?.domain) };
 };
+/** What is shown needs a line of the directory: the page is drawn again once the file is there. */
+const needList = () => directory.lines || checkedList().then(() => directory.lines && keepTyping({ ...state }));
 const openFlat = () => state.flats.find((f) => f.id === state.at);
 const today = () => new Date().toISOString().slice(0, 10);
 
 async function openLadder(fact, code) {
   if (visitor) answers.shut(); // one panel at a time; what the assistant opens stands under its answer
   const flat = openFlat();
-  const { consent, unchecked, owner } = await climbFor(flat, fact, false);
+  const { consent, unchecked, unlisted, unloaded, owner } = await climbFor(flat, fact, false);
   if (state.at !== flat.id) return;
   const said = offline() ? NEEDS_CONNECTION : null;
   const { notice } = state;
-  const next = openAsk(state, { fact, consent, unchecked, owner, code, said });
+  const next = openAsk(state, { fact, consent, unchecked, unlisted, unloaded, owner, code, said });
   update(code ? { ...next, notice } : next); // a card opened by a paste keeps what the page said about the paste
-  reveal(".pan", { block: "nearest" });
+  showOpened();
+}
+
+/**
+ * What a press asked for stands at its first line once it is there: a longer card that went leaves the page scrolled past it.
+ * Called at the press, it gives what to call with the answer. Who moved the page in between keeps his place.
+ */
+function resting(selector) {
+  answers.hand = false;
+  return () => {
+    const top = (one) => onSheet(one)?.getBoundingClientRect?.().top;
+    if (!answers.hand && top(selector) < top(".page")) reveal(selector, { block: "start" });
+  };
 }
 
 let sending = false; // one request at a time
@@ -969,17 +1077,19 @@ async function send() {
   const { fact, owner } = state.card;
   const flat = openFlat();
   sending = true;
-  const asked = round;
+  const asked = round, rest = resting(OWN_PANEL);
   update(onCard(state, { sending: true, said: null }));
   const result = await climbFor(flat, fact, true);
   sending = false;
   if (asked !== round) return;
   const said = result.noAnswer
-    ?? (result.company ? `${owner.name} does not know flat ${flat.ref}. "Really on offer?" shows why this matters.`
+    ?? (result.company ? `${owner.name} does not know flat ${flat.ref}.${fact === "genuine" ? "" : ' "Really on offer?" shows why this matters.'}`
       : result.answer ? null : `${owner.name} has no answer to this. Nothing changed.`);
-  update(siteSaid(state, flat.id, fact, result));
-  if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { sending: false, said }));
-  else if (said) say(said);
+  const put = result.noAnswer === NEEDS_CONNECTION ? state : putTo(state, [flat.id], fact, { kind: "site", name: owner.name, domain: owner.domain });
+  update(tour.label(siteSaid(put, flat.id, fact, result)));
+  if (state.card.flat !== flat.id || state.card.fact !== fact) return said ? say(said) : undefined;
+  update(onCard(state, { sending: false, said }));
+  rest();
 }
 
 // An answer card by the code from the chat (BH-029). Only the code and the listing number leave.
@@ -993,27 +1103,30 @@ async function sendCode() {
   const { fact, code } = state.card;
   const flat = openFlat();
   if (offline()) return update(onCard(state, { said: NEEDS_CONNECTION }));
-  const asked = round;
+  const asked = round, rest = resting(OWN_PANEL);
   sending = true;
   update(onCard(state, { sending: "card", said: null }));
   // The page keeps the time limit too (BH-013), as climb() does for a site.
-  let timer, said;
+  let timer, said, trial;
   try {
     const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("no answer in time")), 10_000)));
     const reply = await Promise.race([partners.card({ code, ref: cardNumber(flat) }), late]);
     if (asked === round) {
-      const next = cardSaid(state, flat.id, reply, today());
+      const next = cardSaid(putTo(state, [flat.id], fact, { kind: "card", code }), flat.id, reply, today());
       said = next.said;
+      trial = next.fact; // a trial card: its panel shows what it answered
       update(next.state);
     }
   } catch {
     said = "The answers site did not answer. Nothing changed.";
+    if (asked === round) update(putTo(state, [flat.id], fact, { kind: "card", code }));
   }
   clearTimeout(timer);
   sending = false;
   if (asked !== round) return;
-  if (state.card.flat === flat.id && state.card.fact === fact) update(onCard(state, { code: null, sending: false, said }));
-  else if (said) say(said);
+  if (state.card.flat !== flat.id || state.card.fact !== fact) return said ? say(said) : undefined;
+  update(onCard(state, { code: null, sending: false, said, ...(trial && { fact: trial, told: true }) }));
+  rest();
 }
 
 function typeNumber() {
@@ -1031,31 +1144,81 @@ function readReply() {
   $("reply").value = "";
   update(replied(state, flat.id, fact, read, today()));
   const marked = read.why && (read.signs.length || read.ask.length); // a warning sign or a question was added
-  update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why }));
+  update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why, heard: read.settle ? "quote" : "sentence" }));
+  showReply();
 }
 
 // What a move needs, from the registration guide (BH-021). Only the three choices leave.
-const askGuide = () => update(onAfter(state, { group: $("group").value || "non_eu", activity: $("activity").value || "employee" }));
+const askGuide = () => {
+  update(onAfter(state, { group: $("group").value || "non_eu", activity: $("activity").value || "employee", at: state.at }));
+  needList(); // the card says whose site it is
+};
 
 async function sendGuide() {
   if (sending) return say("A question is still on its way.");
   if (!state.after) return;
-  const { group, activity } = state.after;
-  if (offline()) return update(onAfter(state, { group, activity, said: NEEDS_CONNECTION }));
-  sending = true;
-  update(onAfter(state, { group, activity, sending: true }));
+  const { group, activity, at } = state.after;
+  if (offline()) return update(onAfter(state, { group, activity, at, said: NEEDS_CONNECTION }));
+  update(onAfter(state, { group, activity, at, sending: true }));
   const mine = state.after;
+  const result = await registration({ group, activity });
+  if (state.after === mine) update(onAfter(state, { group, activity, at, ...result }));
+}
+
+/** One read of another site that the visitor agreed to: its reply, or `said`, why there is none. One request at a time. */
+async function reach(name, ask) {
+  if (sending) return { said: "A question is still on its way. Nothing was sent." };
+  if (offline()) return { said: NEEDS_CONNECTION };
+  const asked = round;
+  sending = true;
   // The page keeps the time limit too (BH-013), as for the answer card.
-  let timer, result;
+  let timer;
   try {
     const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("no answer in time")), 10_000)));
-    result = { reply: await Promise.race([partners.register({ step: "anmeldung", group, activity }), late]) };
-  } catch {
-    result = { said: "Ankommen registration guide did not answer. Nothing changed." };
+    const reply = await Promise.race([ask(), late]);
+    return asked === round ? { reply } : { said: "The page was started over, so the answer was dropped." };
+  } catch (error) {
+    return { said: error?.says ?? `${name} did not answer. Nothing changed.` }; // `says` is our own sentence (peer.js)
+  } finally {
+    clearTimeout(timer);
+    sending = false;
   }
-  clearTimeout(timer);
-  sending = false;
-  if (state.after === mine) update(onAfter(state, { group, activity, ...result }));
+}
+/** The guide, for the button and for the assistant (agents/site-actions.js). */
+const registration = ({ group, activity }) => reach(GUIDE, () => partners.register({ step: "anmeldung", group, activity }));
+/** The landlords desk, for the panel and for the assistant. `read`: "contact" or "facts" (partners.js). */
+const askDesk = async (read, args) => {
+  await checkedList();
+  return deskLine()?.agent ? reach(`The ${DESK}`, () => partners[read](args)) : { said: NOT_PUBLIC };
+};
+
+/** "Try it as the owner": the form of the answers site, in another tab once the visitor has done anything here, which only this one holds. */
+async function openTrial() {
+  const own = state.history.length > 0; // a flat of his own, or an answer, a wish or a floor on a sample
+  const tab = own ? globalThis.open?.("", "_blank") : null; // opened within the press, or the browser blocks it
+  await checkedList();
+  const form = trialForm();
+  if (!form || (own && !tab)) {
+    tab?.close();
+    return say(form ? "The browser blocked the new tab. Allow it and press again." : "The answers site could not be found. Try again.");
+  }
+  if (tab) tab.opener = null;
+  (tab ?? globalThis).location.assign(form);
+}
+
+/** "Check this address with the landlords desk" (views/fit.js): the consent card, then one read. */
+function openDesk(i) {
+  const flat = openFlat(), offer = deskOffers(flat)[i];
+  if (offer) update(onDesk(state, { flat: flat.id, ...offer }));
+}
+async function sendDesk() {
+  if (sending) return say("A question is still on its way.");
+  if (!state.desk || state.desk.sending) return;
+  const { flat, company, value } = state.desk;
+  update(onDesk(state, { flat, company, value, sending: true }));
+  const mine = state.desk;
+  const result = await askDesk("contact", { company, value });
+  if (state.desk === mine) keepTyping(onDesk(state, { flat, company, value, ...result }));
 }
 
 // One question for all flats (ask_all.js): a card for each partner, and one call for each card agreed to.
@@ -1101,10 +1264,12 @@ async function sendAll() {
   update(onAll(state, { notes, sending: cards.map((c) => c.domain), flight: { at: Date.now(), to, back: {} } }));
   reveal(".all3", { block: "nearest" });
   await Promise.all(cards.map(async (card) => {
-    const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => partners.ask(request) });
+    let reached = false; // offline no site is asked, so no question waits for one
+    const { answers, companies, notes } = await forAll(fact, { consent: [card], ask: (request) => ((reached = true), partners.ask(request)) });
     if (asked !== round) return;
     const theirs = (said) => card.refs.includes(state.flats.find((f) => f.id === said.flat)?.ref);
-    update(partnerSaid(state, fact, answers.filter(theirs), companies, id));
+    const put = !reached ? state : putTo(state, state.flats.filter((f) => card.refs.includes(f.ref)).map((f) => f.id), fact, { kind: "site", name: card.name, domain: card.domain });
+    update(partnerSaid(put, fact, answers.filter(theirs), companies, id));
     if (state.all?.id !== id) return;
     const { sending: waiting, cards: left, notes: said, flight } = state.all;
     update(onAll(state, {
@@ -1133,7 +1298,8 @@ async function sendAgreed(fact, id, cards) {
     if (asked !== round) return { answers: [], messages: [], companies: [], reached, notes: ["The page was started over, so the answer was dropped."] };
     if (result.cards.length) await showStale(fact, id, result); // only a card that is old comes back
     const theirs = ({ flat }) => flatsAsked(id).some((f) => f.id === flat && cards.some((card) => card.refs.includes(f.ref)));
-    keepTyping(partnerSaid(state, fact, result.answers.filter(theirs), result.companies));
+    const put = reached.reduce((now, { domain, refs }) => putTo(now, flatsAsked(id).filter((f) => refs.includes(f.ref)).map((f) => f.id), fact, { kind: "site", name: cards.find((c) => c.domain === domain).name, domain }), state);
+    keepTyping(partnerSaid(put, fact, result.answers.filter(theirs), result.companies));
     return { ...result, reached };
   } finally {
     if (!busy) sending = false;
@@ -1152,9 +1318,10 @@ async function showStale(fact, id, { cards, notes }) {
   }
 }
 
-async function copyMessage(ref, fact) {
+async function copyMessage(flat, fact) {
   try {
-    await navigator.clipboard.writeText(write_message({ ref }, fact).german);
+    await navigator.clipboard.writeText(write_message({ ref: messageNumber(flat) }, fact).german);
+    update(putTo(state, [flat.id], fact, { kind: "message" })); // copied to be sent: from here on it waits for a reply
     say("Message copied");
   } catch {
     say("I could not copy it. Select the message and copy it.");
@@ -1182,12 +1349,12 @@ function add(text, field) {
   }
   update(said ? { ...added, notice: null, missed: null } : added);
   offerStreets(added);
-  if (added.waiting && state.at !== null && !state.adding) say("Looking it up"); // the form says it in place
+  if (added.waiting && state.at !== null && !state.adding) say(LOOKING_UP); // the form says it in place
   // BH-032: a card code inside the listing goes the way of a typed one, so nothing leaves before "Send it".
   // A reply noted at the open flat changed no listing: its code was dealt with when the listing came.
   const now = opened ? openFlat().text ?? "" : "";
   const code = opened && now !== kept.flats.find((f) => f.id === state.at)?.text && cardCode(now);
-  if (opened && state.panel === "offer") reveal(".pan", { block: "nearest" });
+  if (opened && state.panel === "offer") showOpened();
   if (code || said) openLadder("genuine", code || said);
 }
 
@@ -1234,7 +1401,7 @@ function askThisFlat(fact) {
   if (fact !== "genuine") return openLadder(fact);
   answers.shut();
   update(openFit(state));
-  reveal(".pan", { block: "nearest" });
+  showOpened();
 }
 
 // "Add the listing text" (views/owner.js): the box asks for the listing of this flat while it is open and has none.
@@ -1264,7 +1431,10 @@ async function askFromBox(question) {
 
 /** The answers to a question for all flats stand above the ranking: their panel comes to the top. */
 function showAnswers() {
-  if (state.at === "list") reveal("#asked", { block: "start" });
+  if (state.at !== "list") return;
+  const heading = cardHeading();
+  if (heading) showCard(heading);
+  else reveal("#asked", { block: "start" });
 }
 
 /** The box holds the pasted text on one line; give back the lines if nothing was changed. */
@@ -1303,15 +1473,15 @@ function makeRoom() {
 function answerHere(question) {
   const asked = askedOf(state, question);
   makeRoom();
-  const { state: next, html, open: check } = answerTo(state, asked);
+  const { state: next, html, open: check, panel = "offer" } = answerTo(state, asked);
   if (check) {
     answers.shut();
-    update(openFit(open(state, check)));
-    return reveal(".pan", { block: "nearest" });
+    update(openPanel(open(state, check), panel));
+    return showOpened(); // its first line at the top, however long it is
   }
   update(next); // a wish is set as its button sets it, with Undo
   answers.tell(question, html);
-  answers.panel?.scrollIntoView?.({ block: "start" });
+  answers.rest();
 }
 
 /** The question's panel opens at once. */
@@ -1324,10 +1494,10 @@ async function askAssistant(question) {
   makeRoom();
   if (usedUp()) {
     answers.tell(question, usedUpView, { notice: true });
-    return answers.panel?.scrollIntoView?.({ block: "start" });
+    return answers.rest();
   }
   const one = answers.begin(question);
-  answers.panel?.scrollIntoView?.({ block: "start" }); // its title first, however long it is
+  answers.rest(); // its title first, however long it is
   answers.sending = true;
   const loaded = await AssistantMount.ask(question, () => !one.dropped);
   answers.sending = false;
@@ -1399,10 +1569,12 @@ document.addEventListener("input", (event) => {
   consider(event.target.value);
 });
 document.addEventListener("keydown", (event) => {
+  answers.touched({ type: "keydown", key: event.key, target: event.target });
   // A list of street names that is open takes its own Escape first.
   if (suggest.key(event)) return consider($("q")?.value ?? "");
   if (event.key === "Escape" && state.adding && !event.defaultPrevented) return closeForm();
   if (event.key !== "Enter") return;
+  if (event.target.id === "rent-year") return rentDesk.press("rent-year", event.target);
   if (event.target.id === "all") press(() => askEveryFlat()).then(showAnswers);
   else takeRestored(event);
 });
@@ -1410,13 +1582,79 @@ document.addEventListener("focusout", (event) => {
   suggest.blur(event.target);
   takeRestored(event);
 });
-document.addEventListener("click", (event) => press(() => clicked(event)));
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-action]"), hold = button && holding(button, button.dataset);
+  press(() => clicked(event));
+  hold?.();
+  const fold = event.target.closest("summary")?.parentElement;
+  if (fold?.open === false) setTimeout(() => showFold(fold)); // the browser unfolds it after this
+});
+/** Nothing of the visit goes on: no answer that is on its way, no plan step and no conversation. */
+function leaveAll() {
+  round++;
+  planStep = makeStep();
+  answers.clear();
+  offer(null);
+  lastAsked = "";
+  through = "outside"; // where the next visitor listens from
+  hush();
+}
+// What the page remembers on this device, and what is still open when the visitor comes back (remember.js).
+const keeping = createKeeping({
+  get: () => state, update: (next) => keepTyping(next), say, offline, lines: () => checkedList(), round: () => round,
+  busy: (on) => (on === undefined ? sending : (sending = on)), resting,
+  ask: (request) => partners.ask(request), card: (request) => partners.card(request), facts: (address) => city.facts(address),
+  show(selector) { // on the screen that is open: the start leaves a copy of itself while it fades out
+    const button = $(state.at === null ? "land" : "pages").querySelector?.(selector);
+    button?.focus?.({ preventScroll: true });
+    button?.closest?.(".device")?.scrollIntoView?.({ block: "nearest" });
+  },
+  async reply(id, fact) {
+    update(open(state, id));
+    await openLadder(fact);
+    const fold = $("reply")?.closest?.("details");
+    if (fold) fold.open = true;
+    $("reply")?.focus?.();
+  },
+  // Both forgettings begin here, so the key and a running turn go at once, not after the browser's cache answered.
+  houses: async () => AssistantMount.forgetKey() || !globalThis.caches || (await forget()) || !(await holds()),
+  wipe(notice) {
+    leaveAll();
+    rentDesk.forget();
+    for (const id of ["ai-key", "free-key"]) if ($(id)) $(id).value = ""; // one that was typed and not saved
+    spent = pasted = null;
+    sent = lost = ""; // the addresses that "Try again" would send
+    update({ ...createState(), next: state.next, keep: { can: state.keep.can, since: null, later: false }, notice });
+    $("land").scrollTop = 0; // also where it was pressed at the foot of the start screen
+  },
+});
+// "Show me in 30 seconds" (tour.js): the page plays itself on a state of its own, and the visitor's comes back as it was.
+const tour = createTour({
+  doc: document, get: () => state, say, reveal, outside: { city, partners }, box: () => $("q"),
+  busy: () => sending || answers.busy(), arriving: () => world.arriving(openFlat()),
+  load: () => Promise.all([get(new URL("../../data/baked/tour.json", import.meta.url)), checkedList()]),
+  tap: (action, id) => press(() => clicked({ target: { closest: () => ({ dataset: { action, id } }) } })),
+  type: (text) => press(() => { $("q").value = text; add(text); }),
+  swap(next) {
+    const before = { state, offered, refused, typed: $("q").value };
+    round++; // an answer that is still on its way belongs to the other state
+    ({ state, offered = null, refused = null } = next);
+    render(); // not update(): nothing of the tour is kept on the device
+    $("q").value = next.typed;
+    paintFree();
+    return before;
+  },
+});
+globalThis.addEventListener?.("storage", (event) => (tour.stop(), keeping.elsewhere(event)));
+globalThis.addEventListener?.("pageshow", () => (tour.stop(), keeping.shown())); // a page that comes back after a forgetting it missed
 function clicked(event) {
   const button = event.target.closest("[data-action]");
   if (!button || AI.some((id) => button.closest?.(`#${id}`)?.id === id)) return; // as fromAssistant(), for presses
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
+  else if (action === "trial") openTrial();
+  else if (action === "tour") tour.play();
   else if (action === "list") update(open(state, "list"));
   else if (action === "tabs-back") stepTabs("before");
   else if (action === "tabs-next") stepTabs("after");
@@ -1451,15 +1689,10 @@ function clicked(event) {
   }
   else if (action === "home") update(open(state, null)); // the start screen; the flats stay
   else if (action === "restart") {
-    round++;
-    planStep = makeStep();
-    answers.clear();
-    offer(null);
-    lastAsked = "";
-    through = "outside"; // where the next visitor listens from
-    hush();
+    leaveAll();
     update(startOver(state));
   }
+  else if (keeping.press(action, id)) return;
   else if (action === "street") update(turnPlan(state, state.at, id));
   else if (action === "sleep") update(sleepIn(state, state.at, Number(id)));
   else if (action === "remove") update(open(removeFlat(state, id), "list"));
@@ -1475,11 +1708,11 @@ function clicked(event) {
   } else if (action === "panel") {
     answers.shut();
     update(openPanel(state, id));
-    reveal(".pan", { block: "nearest" });
+    showOpened();
   } else if (action === "offer") {
     answers.shut();
     update(openFit(state));
-    reveal(".pan", { block: "nearest" });
+    showOpened();
   }
   else if (action === "ask") openLadder(id);
   else if (action === "add-listing") askForListing();
@@ -1493,10 +1726,13 @@ function clicked(event) {
   else if (action === "register") askGuide();
   else if (action === "register-send") sendGuide();
   else if (action === "register-decline") update(onAfter(state, { ...state.after, said: "Nothing was sent." }));
+  else if (action === "desk") openDesk(Number(id));
+  else if (action === "desk-send") sendDesk();
+  else if (action === "desk-decline") update(onDesk(state, { ...state.desk, said: "Nothing was sent." }));
   else if (action === "code") typeCode();
   else if (action === "card-send") sendCode();
   else if (action === "card-decline") update(onCard(state, { code: null, said: "Nothing was sent." }));
-  else if (action === "copy") copyMessage(messageNumber(openFlat()), state.card.fact);
+  else if (action === "copy") copyMessage(openFlat(), state.card.fact);
   else if (action === "adno") typeNumber();
   else if (action === "all") askEveryFlat(id).then(showAnswers);
   else if (action === "all-send") sendAll();
@@ -1505,11 +1741,12 @@ function clicked(event) {
     const declined = [...state.all.declined, ...(state.all.cards.find((c) => c.domain === id)?.refs ?? [])];
     update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), declined, notes: ["Nothing was sent."] }));
   }
-  else if (action === "all-copy") copyMessage(messageNumber(state.flats.find((f) => f.id === id)), state.all.fact);
+  else if (action === "all-copy") copyMessage(state.flats.find((f) => f.id === id), state.all.fact);
   else if (action === "read") readReply();
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));
   else if (action === "confirm") update(confirm(state, state.at, id));
   else if (action === "dismiss") update(dismiss(state, state.at, id));
+  else if (action?.startsWith("rent-")) rentDesk.press(action, $("rent-year"));
 }
 document.addEventListener("change", (event) => {
   if (fromAssistant(event)) return;
@@ -1519,15 +1756,35 @@ document.addEventListener("change", (event) => {
 // The actions of agents (agents/site-actions.js). A question goes the way of the buttons: it shows the consent
 // card, and only the visitor's press sends it. With the assistant that card is its dialog: cards() says whom a
 // question would go to, and send() asks them after the press.
-connect({
+connect(tour.guard({
   get: () => state,
   update: keepTyping,
   askOne: (id, fact) => (keepTyping(open(state, id)), openLadder(fact)),
   askEvery: (fact) => (keepTyping(open(state, "list")), askEveryFlat(fact)),
   cards: async (fact, id) => (await forAll(fact, {}, flatsAsked(id))).cards,
   send: sendAgreed,
-});
+  register: registration,
+  desk: askDesk,
+  rent: rentDesk,
+}));
+state = keeping.start(state); // the flats of an earlier visit, before the first picture. Nothing is asked for them
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
 offerForget();
+/** Back from there with #card=<code>: the sample flat opens with the consent card for that code. Nothing is sent. */
+function cardInAddress() {
+  const { location, history } = globalThis;
+  const code = /^#card=(.*)$/s.exec(location?.hash ?? "")?.[1];
+  if (code === undefined || !CARD_CODE.test(code)) return;
+  tour.stop();
+  const flat = state.flats.find((f) => f.sample && (f.aside?.ref ?? cardNumber(f)) === TRIAL_REF);
+  if (flat) {
+    answers.shut();
+    update(open(state, flat.id));
+    openLadder("heating", code);
+  }
+  history?.replaceState?.(history.state, "", `${location.pathname}${location.search}`); // a reload opens no old card
+}
+cardInAddress();
+globalThis.addEventListener?.("hashchange", cardInAddress);
 AssistantMount.resume(); // last too: the first picture never waits for the runtime

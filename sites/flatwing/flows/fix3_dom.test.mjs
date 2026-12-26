@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { createBridge } from "../js/ui/world_bridge.js";
 
-const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a5", str_name: "Turmstraße", hnr: 5, plz: "10559", ort_name: "Moabit", plr_nr: "01100101" } };
 const LISTING = "Schöne Wohnung\nTurmstraße 5\n10559 Berlin\nKaltmiete: 700 €\nWohnfläche: 50 m²\nObjekt-Nr.: 12345678";
 const soon = async () => {
@@ -79,7 +79,7 @@ async function visit(t, { hold = false } = {}) {
   let release;
   const gate = new Promise((done) => (release = done));
   const fetch = async (url) => {
-    if (String(url).endsWith("owners.json")) return { ok: true, status: 200, json: async () => OWNERS };
+    if (String(url).endsWith("directory.json")) return { ok: true, status: 200, json: async () => OWNERS };
     const layer = /typeNames=([^&]+)/.exec(url)?.[1] ?? "";
     if (hold && !layer.startsWith("adressen")) await gate;
     return { ok: true, status: 200, json: async () => ({ features: layer.startsWith("adressen") ? [HOUSE] : [], journeys: [] }) };

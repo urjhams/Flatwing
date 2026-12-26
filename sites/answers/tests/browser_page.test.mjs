@@ -30,7 +30,7 @@ test('in a browser the page sends the card with the browser\'s fetch and shows t
   const button = { dataset: { answer: 'cats:yes' }, setAttribute() {}, closest: () => button };
   $('questions').fire('click', button);
   $('make').fire('click');
-  for (let i = 0; i < 100 && !$('result').innerHTML; i++) await nextTurn();
+  for (const end = performance.now() + 2000; !$('result').innerHTML && performance.now() < end;) await nextTurn();
 
   assert.equal(sent.length, 1);
   assert.equal(sent[0].path, '/api/cards');

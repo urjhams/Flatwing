@@ -9,14 +9,14 @@ import { bake, lines, main, readBrochure, readOnePage } from "../../../scripts/b
 const table = JSON.parse(readFileSync(new URL("../data/baked/mietspiegel2026.json", import.meta.url), "utf8"));
 const at = (row) => table.rows.find((r) => r.row === row);
 
-// BH-051
+// BH-057
 test("189 rows, numbered without a gap, 67, 62 and 60 per location class", () => {
   assert.deepEqual(table.rows.map((r) => r.row), Array.from({ length: 189 }, (_, i) => i + 1));
   const count = (name) => table.rows.filter((r) => r.wohnlage === name).length;
   assert.deepEqual([count("einfach"), count("mittel"), count("gut")], [67, 62, 60]);
 });
 
-// BH-051
+// BH-057
 test("the header names the edition, its dates, both files and what the values hold for", () => {
   assert.equal(table.edition, "Berliner Mietspiegel 2026");
   assert.deepEqual([table.data_date, table.in_force], ["2025-09-01", "2026-05-28"]);
@@ -29,7 +29,7 @@ test("the header names the edition, its dates, both files and what the values ho
   assert.match(table.unit, /EUR per m² a month, net cold/);
 });
 
-// BH-051
+// BH-057
 test("inside one year class the size bands start open, end open and leave no gap and no overlap", () => {
   const classes = Map.groupBy(table.rows, (r) => [r.wohnlage, r.built_from, r.built_to, r.part].join());
   assert.equal(classes.size, 36, "12 year classes in each of 3 location classes");
@@ -41,7 +41,7 @@ test("inside one year class the size bands start open, end open and leave no gap
   }
 });
 
-// BH-051
+// BH-057
 test("the year classes of each location class follow each other up to 2024, in the west and in the east", () => {
   for (const wohnlage of ["einfach", "mittel", "gut"]) for (const part of ["West", "Ost"]) {
     const years = [...new Set(table.rows.filter((r) => r.wohnlage === wohnlage && [null, part].includes(r.part)).map((r) => `${r.built_from}-${r.built_to}`))];
@@ -50,14 +50,14 @@ test("the year classes of each location class follow each other up to 2024, in t
   }
 });
 
-// BH-051
+// BH-057
 test("low, middle and high rise in every row, and each row names its printed page", () => {
   for (const r of table.rows) assert.ok(r.low > 0 && r.low <= r.mid && r.mid <= r.high, `row ${r.row}`);
   const pages = Object.fromEntries([15, 16, 17, 18, 19].map((p) => { const on = table.rows.filter((r) => r.page === p).map((r) => r.row); return [p, [on[0], on.at(-1), on.length]]; }));
   assert.deepEqual(pages, { 15: [1, 42, 42], 16: [43, 77, 35], 17: [78, 122, 45], 18: [123, 157, 35], 19: [158, 189, 32] });
 });
 
-// BH-051
+// BH-057
 test("cells read by eye on the printed pages", () => {
   const cell = (n) => { const { row, ...r } = at(n); return Object.values(r); };
   assert.deepEqual(cell(1), ["einfach", null, 1918, null, null, 35, 6.53, 9.58, 13.43, 15]);
@@ -83,18 +83,18 @@ const ROWS = [
   { row: 43, wohnlage: "einfach", built_from: 1973, built_to: 1990, part: "Ost", area_from: null, area_to: null, low: 6.82, mid: 7.78, high: 9.01, page: 16 },
 ];
 
-// BH-051
+// BH-057
 test("the brochure's pages are read with class, years, part, band and page", () => {
   assert.deepEqual(readBrochure(PAGES), ROWS);
 });
 
-// BH-051
+// BH-057
 test("the one-page table, three tables side by side, is read into the same cells", () => {
   const side = "  1   bis 1918   bis unter   35 m²   6,53 €   9,58 €   13,43 €    43   1973 bis 1990 Ost*   alle Wohnflächen   6,82 €   7,78 €   9,01 €   Text\n  2    35 m²   bis unter   40 m²   7,06 €   10,04 €   14,21 €";
   assert.deepEqual(readOnePage(side).map((r) => [r.row, r.built_to, r.part, r.area_from, r.low]), [[1, 1918, null, null, 6.53], [2, 1918, null, 35, 7.06], [43, 1990, "Ost", null, 6.82]]);
 });
 
-// BH-051
+// BH-057
 test("a bake with a missing row, or with two files that differ, is stopped", () => {
   assert.throws(() => bake(ROWS, ROWS, "2026-12-25"), /189 rows/);
   assert.equal(bake(table.rows, table.rows, "2026-12-25").rows.length, 189);
@@ -102,13 +102,13 @@ test("a bake with a missing row, or with two files that differ, is stopped", () 
   assert.throws(() => bake(table.rows, other, "2026-12-25"), /row 81/);
 });
 
-// BH-051
+// BH-057
 test("the table prints as plain lines for a second reader", () => {
   assert.deepEqual(lines({ rows: ROWS }), ["1;einfach;until 1918;;under 35;6.53;9.58;13.43;15", "2;einfach;until 1918;;35 to under 40;7.06;10.04;14.21;15", "43;einfach;1973-1990;Ost;all;6.82;7.78;9.01;16"]);
   assert.equal(lines({ rows: [at(81)] })[0], "81;mittel;1919-1949;;from 60;5.90;7.30;9.55;17");
 });
 
-// BH-051
+// BH-057
 test("the script prints the file that is there, and bakes the same file again from the two texts", (t) => {
   assert.equal(main(["--print"]).split("\n").length, 190);
   // The brochure's text again from the baked rows, so that no copy of the brochure has to live here.

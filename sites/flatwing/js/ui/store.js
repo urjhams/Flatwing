@@ -3,7 +3,9 @@
 import { questions, rank, settle } from "../decide.js";
 import { settle as settleFact } from "../settle.js";
 import { checkListing } from "../fit.js";
+import { LABELS } from "../ladder.js";
 import { FLATS, monthly } from "../flats.js";
+import { grossOnly, possible, sumOf } from "../cost.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
@@ -16,9 +18,11 @@ import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
 import { askedOf } from "./views/answers.js";
 import { day } from "./views/html.js";
+import { officialRent } from "../rent_agent.js";
+import { isRentFact, RENT_TITLES, rentValue } from "../rent_questions.js";
 
 // For dom.js, which takes nothing from js/world directly.
-export { holds };
+export { forget, holds };
 const LIMIT = 5000;
 const CANNOT_OPEN = "I can't open this site. Copy the page and paste it here.";
 const PORTAL = "I can't open this link. Type the address, or paste the listing text.";
@@ -184,15 +188,45 @@ function ownWall(flat) {
 /** A step that Undo can take back. */
 const step = (state, changes, added) => show(state, { ...changes, ...(changes.flats && { flats: changes.flats.map(ownWall) }), history: [...state.history, { flats: state.flats, wants: state.wants, added }] });
 
-/** The monthly cost: the warm rent of the listing, moved by a corrected cold rent, or else worked out from the cold rent. */
-function costOf(read, now) {
-  if (now.warm !== undefined) return now.warm + (now.rent && read.rent ? now.rent - read.rent : 0);
-  const source = SOURCE[now.heating];
-  return now.rent && now.size && source ? monthly(now.rent, now.size, source) : undefined;
+/**
+ * What the listing says, with the visitor's corrections on top. A warm rent moves with a corrected cold rent. One that
+ * is lower than what the listing itself names (cost.js) is no month: it goes, and `refused` keeps it for the panel.
+ */
+function corrected(read, fix, text) {
+  const now = { ...read, ...fix };
+  if (now.warm === undefined) return now;
+  const { warm, ...rest } = now, month = warm + (now.rent && read.rent ? now.rent - read.rent : 0);
+  // "Miete inkl. NK: 850 €" beside "Heizkosten: 90 €": a rent with service charges, kept as `gross`.
+  const gross = fix?.warm === undefined && now.heat !== undefined && grossOnly(text, read.warm);
+  // Its label says what is in the figure, and heating is not named there. Whether the heating figure is in it the page cannot know: no warm rent, both sums (sumOf).
+  if (gross && possible(month + now.heat, rest, text)) return { ...rest, gross: month };
+  return possible(month, rest, text) ? { ...now, warm: month } : { ...rest, ...(month !== now.rent && { refused: month }) };
 }
 
-/** What the listing says, with the visitor's corrections on top. */
-export const fieldsOf = (flat) => ({ ...readInput(flat.text).flat, ...flat.fix });
+/** The monthly cost: the listing's warm rent, or the sum of its parts, or else worked out from the cold rent. null: the listing leaves none. */
+function costOf(now, text) {
+  if (now.warm !== undefined) return now.warm;
+  const added = sumOf(now, text);
+  if (added) return added.total ?? null; // where the listing is unclear two sums are possible (unclearMonth)
+  const source = SOURCE[now.heating];
+  if (!now.rent || !now.size || !source) return undefined;
+  const month = monthly(now.rent, now.size, source);
+  return possible(month, now, text) ? month : null; // averages that are less than what the listing names
+}
+
+export const rawFields = (flat) => corrected(readInput(flat.text).flat, flat.fix, flat.text);
+/** The same, with the warm rent a listing gives by its three parts (cost.js): cold rent, service charges and heating are one. */
+export function fieldsOf(flat) {
+  const fields = rawFields(flat), added = fields.warm === undefined && sumOf(fields, flat.text);
+  return added?.total ? { ...fields, warm: added.total } : fields;
+}
+
+/** The two sums a month can be where the listing does not say clearly whether heating is in its service charges (cost.js), or undefined. */
+export function unclearMonth(flat) {
+  if (flat.sample || !flat.text) return undefined;
+  const fields = rawFields(flat), added = fields.warm === undefined ? sumOf(fields, flat.text) : undefined;
+  return added?.range && added;
+}
 
 // A full stop after one of these ends no sentence.
 const ABBREVIATION = /(?<![\p{L}\d])(?:\d{1,2}|[a-z]|ca|inkl|incl|zzgl|bzw|ggf|evtl|mtl|max|min|str|tel|nr|approx|usw|dr)\.$/iu;
@@ -380,7 +414,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
   const street = at && `${at.street} ${at.number}${at.suffix || ""}`;
   // A typed address keeps the visitor's own spelling as its name; the register gets the full one.
   const spelled = kind === "text" && !listed ? /^\p{L}[^\d\n,]*\d+\s?[a-z]?(?=,|\s+1\d{4}\b|$)/iu.exec(tidied.line)?.[0] : undefined;
-  const cost = costOf(says, says);
+  const cost = costOf(corrected(says, undefined, kept), kept);
   // Without an address of its own a listing is nobody's twin, and between two flats of one address the page does not guess.
   const twins = join && listed && at ? state.flats.filter((f) => addressOnly(f) && sameHome(f, at, place.plz)) : [];
   const twin = twins.length === 1 ? twins[0] : undefined;
@@ -575,12 +609,24 @@ function factsOf({ commute, shops, kitas, school, crime }) {
   return Object.fromEntries(facts.filter(([, value]) => value != null).map(([key, value, from]) => [key, { value, source: from.source, date: from.date }]));
 }
 
-/** What the city said about an added flat (contract "City figure"), as it comes in. `asking`: more is on its way. */
-export const learned = (state, flatId, city, asking) =>
+/** What the city said about an added flat (contract "City figure"), as it comes in. `asking`: more is on its way. `read`: the day on which all of it was read. */
+export const learned = (state, flatId, city, asking, read) =>
   looked(state, everywhere(state, flatId, (flat) => {
     const all = { ...flat.city, ...city };
-    return [withSide({ ...flat, city: all, asking, facts: { ...flat.facts, ...factsOf(all) } })];
+    return [withSide({ ...flat, city: all, asking, ...(read && { read }), facts: { ...flat.facts, ...factsOf(all) } })];
   }));
+
+/**
+ * What another tab of this page changed (remember.js). flats: the new and the newer ones by their id. gone: the ids of those
+ * it removed. wants: the wishes it changed. It is no step of this tab: every step that Undo can go back to gets it too, so
+ * that Undo here never takes back what was done there.
+ */
+export function fromElsewhere(state, { flats, gone, wants }) {
+  const fresh = [...flats.values()].filter((f) => !state.flats.some((mine) => mine.id === f.id));
+  const apply = (all) => [...all.filter((f) => !gone.has(f.id)).map((f) => flats.get(f.id) ?? f), ...fresh.filter((f) => !all.some((had) => had.id === f.id))];
+  const history = state.history.filter((s) => !gone.has(s.added)).map((s) => ({ ...s, flats: apply(s.flats), wants: { ...s.wants, ...wants } }));
+  return looked(state, { flats: apply(state.flats), wants: { ...state.wants, ...wants }, history, ...(gone.has(state.at) && { at: "list", panel: null }) });
+}
 
 export function choose(state, matchId) {
   // The choice that stands in the form is about the flat that is waited for, and opens it.
@@ -615,7 +661,7 @@ const rentOf = ({ value, date } = {}) => value && { ...value, nearby_date: date,
 export function checkFlat(flat) {
   if (!flat.text && !flat.replies?.length && !flat.otherListing) return null;
   const check = checkListing({
-    text: flat.text ?? "", flat: flat.text ? fieldsOf(flat) : { ...flat.fix }, house: houseOf(flat.city), rent: rentOf(flat.city?.rent),
+    text: flat.text ?? "", flat: flat.text ? fieldsOf(flat) : { ...flat.fix }, house: houseOf(flat.city), rent: rentOf(flat.city?.rent) ?? officialRent(flat),
     dismissed: flat.dismissed, confirmed: flat.confirmed,
     company: flat.company, replies: flat.replies?.map((r) => r.words), card: flat.otherListing && { otherListing: true },
   });
@@ -646,11 +692,12 @@ export function correct(state, flatId, field, value) {
   return stepFlat(state, flatId, (flat) => {
     const fix = { ...flat.fix, [field]: figure };
     const read = readInput(flat.text).flat;
-    const now = { ...read, ...fix };
+    const now = corrected(read, fix, flat.text);
     const { monthly_eur, ...facts } = flat.facts;
     // Where the heating does not say what it costs, a known month moves with the cold rent.
     const before = { ...read, ...flat.fix };
-    const cost = costOf(read, now) ?? (monthly_eur && now.rent && before.rent ? monthly_eur.value + now.rent - before.rent : undefined);
+    const own = costOf(now, flat.text), moved = own === undefined && monthly_eur && now.rent && before.rent ? monthly_eur.value + now.rent - before.rent : undefined;
+    const cost = own ?? (moved !== undefined && possible(moved, now, flat.text) ? moved : undefined);
     return withSide({ ...flat, fix, rent: now.rent, size: now.size, facts: cost ? { ...facts, monthly_eur: { value: cost } } : facts });
   });
 }
@@ -705,6 +752,9 @@ export function siteSaid(state, flatId, fact, { answer, company }) {
 
 // An answer card (CONTRACTS check_unit): its key, the fact of the page and the codes it may give.
 const CARD = { side: ["side", ["yard", "street"]], cats: ["pets", ["yes", "no"]], offer: ["genuine", ["yes", "no"]], heat: ["heating", ["yes", "no"]] };
+/** Whether a card's code is one that the contract allows. */
+const allowed = (key, codes, value) => (isRentFact(key) ? rentValue(key, value) !== null : codes.includes(value));
+for (const fact of ["built", "furnished", "exception"]) CARD[fact] = [fact, []];
 
 // An answer of a card in words, for the sentence where the card loses.
 const SAID = {
@@ -722,20 +772,49 @@ const REFUSING = new RegExp(`\\b(?:no|not|nein|kein\\w*|nicht|never|only|nur|${B
 const PET = new RegExp(`\\b${PETS}\\b`, "i");
 const ALLOWING = /\b(?:allowed|permitted|welcome|fine|ok|okay|erlaubt|gestattet|willkommen|may (?:bring|keep))\b/i;
 const allows = (words) => !REFUSING.test(words) && (/^\s*(?:yes|ja)[\s.!]*$/i.test(words) || (PET.test(words) && ALLOWING.test(words)));
-const agrees = (key, words, value) => key === "cats" && !SAID[key][words]
+const agrees = (key, words, value) => key === "cats" && !SAID[key]?.[words]
   && (value === "yes" ? allows(words) : REFUSAL.test(words));
+
+// The same after "Marzahn:", for the one line about a trial card, the most telling answer first.
+const TOLD = { heat: SAID.heat, offer: SAID.offer, side: { yard: "the bedroom faces the yard", street: "the bedroom faces the street" }, cats: SAID.cats };
+/** One answer of a trial card in words, also one about the rent. */
+function trialTold(key, value) {
+  if (!isRentFact(key)) return TOLD[key][value];
+  if (key === "built") return `the house was built in ${value}`;
+  const words = RENT_TITLES[key][1][value], small = words[0].toLowerCase() + words.slice(1);
+  if (key === "furnished") return small;
+  return value === "none" ? "no exception to the rent cap" : `an exception to the rent cap (${small})`;
+}
+
+/** Where the flat stands now, if an answer moved it. */
+export function placeNow(before, after, flatId) {
+  const place = (state) => ranking(state).findIndex((r) => r.id === flatId);
+  const now = place(after), order = ranking(after);
+  if (now === place(before)) return "Its place did not change.";
+  if (now === order.length - 1) return "It is now last.";
+  return order[now].out ? "It is now ruled out." : now ? `It is now number ${now + 1}.` : "It is now first.";
+}
+
+/** What a trial card did, in one line, and the question whose answer the page shows then. */
+function trialSaid(before, after, flatId, answers) {
+  const { name, got } = after.flats.find((f) => f.id === flatId);
+  const taken = [...Object.keys(TOLD), "built", "furnished", "exception"].filter((key) => answers[key] && got?.[CARD[key][0]]?.source === "trial" && got[CARD[key][0]].value === answers[key]);
+  if (!taken.length) return { said: "The trial card changed nothing: an answer that counts more is already here." };
+  return { said: `${name}: ${taken.map((key) => trialTold(key, answers[key])).join(", ")}, says a trial card. ${placeNow(before, after, flatId)}`, fact: CARD[taken[0]][0] };
+}
 
 /** BH-012: the company's own site outranks a card. The card's answer is kept, and said beside the one that stands. */
 function outranked(flat, key, fact, value) {
   const held = flat.got?.[fact];
   if (held?.source !== "site" || held.value === value || agrees(key, held.value, value)) return null;
   const site = held.by ? `${held.by}'s site` : "The company's site";
-  return `The card says: ${SAID[key][value]}. ${site} said ${SAID[key][held.value] ?? `“${held.value}”`} on ${day(held.date)}, and that stands.`;
+  return `The card says: ${SAID[key]?.[value] ?? value}. ${site} said ${SAID[key]?.[held.value] ?? `“${held.value}”`} on ${day(held.date)}, and that stands.`;
 }
 
 /**
  * What the answers site said about a typed code, as one step that Undo can take back. A typed code is a message.
- * `said` is the sentence for the visitor where there is nothing to take.
+ * `said` is the sentence for the visitor where there is nothing to take. A trial card ("Try it as the owner") keeps its
+ * own label everywhere, and `said` tells what it did; `fact` is then the question it answered.
  */
 export function cardSaid(state, flatId, reply, date) {
   if (!state.flats.some((f) => f.id === flatId)) return { state, said: null };
@@ -745,12 +824,16 @@ export function cardSaid(state, flatId, reply, date) {
   // The code belongs to this listing: the sign of an earlier, wrong code goes.
   const wrong = state.flats.some((f) => f.id === flatId && f.otherListing);
   const cleared = wrong ? { ...state, flats: change(state.flats, flatId, () => ({ otherListing: undefined })) } : state;
-  const answers = Object.entries(CARD).filter(([key, [, codes]]) => codes.includes(reply.answers[key]));
+  const answers = Object.entries(CARD).filter(([key, [, codes]]) => allowed(key, codes, reply.answers[key]));
   if (!answers.length) return { state: wrong ? step(state, { flats: cleared.flats }) : state, said: "The card has no answer to these questions." };
-  const { flats } = answers.reduce((now, [key, [fact]]) => settleFact(heated(now, flatId, fact), { flat: flatId, fact, value: reply.answers[key], source: "message", by: "answer card", date: reply.as_of }), cleared);
+  const from = reply.trial === true ? { source: "trial", by: LABELS.trial } : { source: "message", by: "answer card" };
+  const { flats } = answers.reduce((now, [key, [fact]]) => settleFact(heated(now, flatId, fact), { flat: flatId, fact, value: reply.answers[key], ...from, date: reply.as_of }), cleared);
   const flat = flats.find((f) => f.id === flatId);
   const lost = answers.map(([key, [fact]]) => outranked(flat, key, fact, reply.answers[key])).filter(Boolean);
-  return { state: step(state, { flats }), said: lost.join(" ") || null };
+  const next = step(state, { flats });
+  if (from.source !== "trial") return { state: next, said: lost.join(" ") || null };
+  const { said, fact } = trialSaid(state, next, flatId, Object.fromEntries(answers.map(([key]) => [key, reply.answers[key]])));
+  return { state: next, said: [said, ...lost].join(" "), ...(fact && { fact }) };
 }
 
 /** The listing number the visitor typed, for a listing that names none. */
@@ -758,6 +841,32 @@ export const listingNumber = (state, flatId, adNumber) => stepFlat(state, flatId
 
 // The registration guide after the choice (views/after.js).
 export const onAfter = (state, after) => show(state, { notice: state.notice, after });
+
+// "Check this address with the landlords desk" (views/fit.js): the six city-owned companies, as the desk names them. "in
+// Stadt und Land" is no company, so that name counts only in capitals or with the word that follows it.
+const CITY_OWNED = [
+  ["degewo", /(?<![\p{L}\d])degewo(?![\p{L}\d])/iu], ["GESOBAU", /(?<![\p{L}\d])gesobau(?![\p{L}\d])/iu], ["Gewobag", /(?<![\p{L}\d])gewobag(?![\p{L}\d])/iu],
+  ["HOWOGE", /(?<![\p{L}\d])howoge(?![\p{L}\d])/iu], ["STADT UND LAND", /STADT UND LAND|Stadt und Land Wohnbauten|stadtundland/u], ["WBM", /(?<![\p{L}\d])WBM(?![\p{L}\d])|(?<![\p{L}\d])wbm\.de/u],
+];
+// A link, an e-mail address or a bare domain. It is text here and at the desk: nothing opens it.
+const CONTACTS = /https?:\/\/[^\s<>"]+|(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@(?:[\p{L}\p{N}-]{1,63}\.){1,8}\p{L}{2,24}|(?<![\p{L}\p{N}.@-])(?:[\p{L}\p{N}-]{1,63}\.){1,8}(?:de|com|net|org|info|eu|io|berlin|example|online|shop|site|xyz|biz|app|immo|homes|me|co)(?![\p{L}\p{N}-])(?:\/[^\s<>"]*)?/giu;
+const DESK_MOST = 300; // what the desk reads (CONTRACTS, "Landlords desk")
+
+/** The addresses of a listing or of a pasted reply that names one of the six: [{ company, value }], at most three. */
+export function deskOffers(flat) {
+  const texts = [flat.text ? thisFlat(flat.text) : "", ...(flat.replies ?? []).map((r) => r.words)];
+  const all = texts.flatMap((text) => {
+    // The name the text gives counts before one that only an address holds: that one can be false.
+    const of = (words) => CITY_OWNED.find(([, named]) => named.test(words))?.[0];
+    const company = of(text.replace(CONTACTS, " ")) ?? of(text);
+    return company ? [...text.matchAll(CONTACTS)].map(([found]) => ({ company, value: found.replace(/[.,;:!?)\]'’”]+$/u, "") })).filter(({ value }) => value.length <= DESK_MOST) : [];
+  });
+  return [...new Map(all.map((one) => [`${one.company} ${one.value}`, one])).values()].slice(0, 3);
+}
+/** state.desk: { flat, company, value, sending, said, reply }, what the panel shows about the desk. */
+export const onDesk = (state, desk) => show(desk.reply ? deskSaid(state, desk.flat, desk.value, desk.reply) : state, { notice: state.notice, desk });
+/** What the desk answered about an address of a flat, kept beside the panel: the flat's headline rests on it (views/fit.js). */
+export const deskSaid = (state, flat, value, { answer }) => ({ ...state, doubts: { ...state.doubts, [flat]: { ...state.doubts?.[flat], [value]: answer } } });
 
 // One question for all flats. state.all: { id, fact, fixed, cards, notes, sending, flight } (views/all.js).
 // sending: the domains still asked. flight: { at, to, back }, what the birds are drawn from.
@@ -787,15 +896,41 @@ export function undo(state) {
   // The panel of a press that is taken back goes too: its rows would say that no site answered.
   // A newer press has its own panel and cards, which stay.
   const panel = last.press === undefined || state.all?.id !== last.press ? {} : { all: null };
-  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1), ...panel });
+  // Only "Start over" takes the plans and the waiting questions away, so only its Undo puts them back.
+  const cleared = last.cleared && { plans: { ...last.plans, ...state.plans }, put: [...(last.put ?? []), ...(state.put ?? [])] };
+  return show(state, { flats: last.flats, wants: last.wants, history: state.history.slice(0, -1), ...cleared, ...panel, ...(state.card?.told && { card: { ...state.card, told: false, said: null } }) });
 }
 
-// The counter goes on, so a late answer from the register cannot land on a newer flat.
+// "Start over" clears this comparison in one step that Undo takes back completely. It is not "Forget everything": the yes
+// to remembering stands. The counter goes on, so a late answer from the register cannot land on a newer flat.
 // It also empties what the browser kept of the houses around looked-up addresses. Nothing waits for that.
-export const startOver = (state) => (forget(), { ...createState(), next: state.next });
+export function startOver(state) {
+  forget();
+  const fresh = { ...createState(), next: state.next, ...(state.keep && { keep: state.keep }) };
+  const { flats, wants, plans, put, history } = state;
+  const own = flats.some((f) => !f.sample);
+  // A second press with nothing new keeps the step of the first one.
+  if (history.at(-1)?.cleared && !own) return { ...fresh, history };
+  const something = own || history.length || put?.length || Object.keys(plans ?? {}).length || Object.entries(fresh.wants).some(([key, weight]) => wants[key] !== weight);
+  return { ...fresh, history: something ? [...history, { flats, wants, plans, put, cleared: true }] : [] };
+}
+
+/**
+ * A flat that comes back from the browser's storage (js/keep.js), which holds only the names of its questions, open and
+ * closed. The questions themselves are made here, so that nothing in the storage can say what an answer sets.
+ */
+export function withQuestions({ open, closed = [], ...flat }) {
+  const noise = flat.city?.noise?.value, sun = sunOf(flat, floorOf(flat))?.value;
+  const all = { genuine: GENUINE, heating: HEATING, ...((noise || sun) && { side: sideQuestion(noise, sun) }) };
+  const known = (ids) => ids.filter((id) => Object.hasOwn(all, id));
+  return { info: {}, ...flat, open: known(open).map((id) => all[id]), ...(closed.length && { closed: Object.fromEntries(known(closed).map((id) => [id, all[id]])) }) };
+}
 
 /** A flat its listed company does not know (SPEC section 3): a hard sign, and the flat goes last. */
 export const goesLast = (flat) => flat.company?.knows === false && Boolean(checkFlat(flat)?.last);
+
+/** The ask panel of "Really on offer?" shows that this flat's company does not know it: the warning and the floor of its listing check stay. */
+export const showsRefusal = ({ panel, card }, flat) => panel === "ask" && card?.flat === flat.id && card.fact === "genuine" && goesLast(flat);
 
 /** A red warning (D-017): the flat is never first, never praised and never one to go and see. */
 export const hardSign = (flat) => checkFlat(flat)?.level === "hard";
@@ -817,3 +952,6 @@ export function openQuestions(state) {
   const flats = listed(state).filter((f) => !hardSign(f)).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
   return questions(flats, state.wants);
 }
+
+/** What GUTHMANN's asking rents of a flat show: { card, sending, said, rents }. It is no step, so Undo leaves it (ui/rent_desk.js). */
+export const onRents = (state, id, change) => ({ ...state, rents: { ...state.rents, [id]: { ...state.rents?.[id], ...change } } });

@@ -13,6 +13,7 @@
 //   names         { street, yard, compass }                what the panel calls the two walls (js/ui/noise.js). compass: the names say where they look
 //   cost:         [{ title, value, share, colour }, ...]   value in € a month, the shares add up to 1
 // }
+import { nightWalls } from "../ui/noise.js";
 import { sampleNoise } from "./houses.js";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -83,19 +84,17 @@ function lookAt(places, [east, north]) {
 }
 
 const SHOW = {
-  // Only a street that is known to be calculated has values (D-018): otherwise its bars have none (null), and its figure is
-  // only traffic from further away. So is the yard's then: its bars stay, and its name says no figure, unless a calculated road
-  // runs at the back.
+  // A bar has a value only where the page's panel shows a figure of the wall's own (nightWalls in ../ui/noise.js, D-018): the
+  // others are null, because their figure is only traffic from further away. A sample's points have no side, and all count.
   night({ noise: given, walls, names: called = { street: "Street side", yard: "Yard side" } }, house) {
-    const noise = given ?? (house.hm ? sampleNoise(house.hm) : null), known = walls?.street?.calculated === true;
+    const noise = given ?? (house.hm ? sampleNoise(house.hm) : null), page = nightWalls(walls, called);
     if (!noise?.length) return null;
-    const rows = noise.map((row) => (row[3] === "street" && !known ? [row[0], row[1], null, row[3]] : row));
-    const unknown = walls?.street && walls.street.calculated !== false ? "not checked" : "not calculated";
+    const rows = noise.map((row) => ((row[3] || walls) && !page[row[3] ?? "end"].known ? [row[0], row[1], null, row[3]] : row));
     const names = ["street", "yard"].flatMap((side) => {
-      const mine = rows.filter((row) => row[3] === side), { db, faces } = walls?.[side] ?? {};
+      const mine = rows.filter((row) => row[3] === side), faces = walls?.[side]?.faces;
       if (!mine.length || !faces) return [];
       const middle = (k) => mine.reduce((sum, row) => sum + row[k], 0) / mine.length, high = Math.max(...mine.map((row) => (row[2] === null ? 6 : (row[2] - 26) / 2)));
-      return [{ x: middle(0), y: middle(1), z: high + 2, title: called[side], small: [!called.compass && faces, known || walls[side].calculated === true ? `${db} dB` : unknown].filter(Boolean).join(", ") }];
+      return [{ x: middle(0), y: middle(1), z: high + 2, title: page[side].name, small: [!called.compass && faces, page[side].said].filter(Boolean).join(", ") }];
     });
     return { what: { noise: rows }, marks: names };
   },

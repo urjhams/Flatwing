@@ -33,7 +33,7 @@ async function openPage(t) {
     addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
   };
   const fetch = async (url) => {
-    if (!/\/data\/(owners\.json|baked\/streets\.json)$/.test(String(url))) sent.push(String(url)); // the page's own files stay
+    if (!/\/data\/(directory\.json|baked\/streets\.json)$/.test(String(url))) sent.push(String(url)); // the page's own files stay
     return { ok: false, json: async () => ({}) };
   };
   for (const [name, value] of [["document", document], ["fetch", fetch]]) {

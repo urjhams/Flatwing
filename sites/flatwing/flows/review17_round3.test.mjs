@@ -215,7 +215,8 @@ test("the start's headline rests where it does on a first visit: Your flats and 
   const block = /<div class="yours">([\s\S]*?)<\/div><\/div>$/.exec(back);
   assert.ok(block, "the block is the last thing of the start, on its own");
   for (const words of ['data-action="list">Your flats', 'data-action="restart">Start over', "Start over forgets"]) assert.ok(block[1].includes(words), words);
-  const first = startView(createState());
+  // "Forget everything on this device" stands out of the flow in the same place, also on a first visit.
+  const first = startView(createState()).replace(/<div class="device">[\s\S]*?<\/div>/, "");
   assert.doesNotMatch(first, /class="yours"/);
   assert.equal(back.replace(block[0], "</div>"), first.replace(/$/, ""), "all above the block is the first visit's");
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");

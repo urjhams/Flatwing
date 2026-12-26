@@ -133,7 +133,7 @@ test('the form is hidden once the card is made', async () => {
   const page = open();
   page.tap(0);
   page.make();
-  for (let i = 0; i < 100 && !page.$('form').hidden; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+  for (const end = performance.now() + 2000; !page.$('form').hidden && performance.now() < end;) await new Promise((resolve) => setTimeout(resolve, 5));
   assert.equal(page.$('form').hidden, true);
 });
 
@@ -146,6 +146,6 @@ test('change mode hides the number and the how-to lines, and keeps the English l
 
 test('the consent terms are in German before they are in English', () => {
   const label = read('index.html').match(/<label class="consent">[\s\S]*?<\/label>/)[0];
-  const german = label.indexOf('Leser meines Inserats dürfen diese Antworten 30 Tage lang sehen');
+  const german = label.indexOf('Code und Nummer zeigen es 30 Tage.');
   assert.ok(german >= 0 && german < label.indexOf('lang="en"'));
 });

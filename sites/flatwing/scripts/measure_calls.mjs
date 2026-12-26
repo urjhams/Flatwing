@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { ADDRESS_NEURONS, CALLS_A_DAY, DAY_NEURONS, worstNeurons } from "../../relay/src/limits.js";
 import relay from "../../relay/src/worker.js";
 import { recent } from "../js/ui/assistant.js";
+import { partners } from "../js/ui/partners.js";
 import { createState, routeOf } from "../js/ui/store.js";
 import { loadKit, playCase } from "../tests/conversations/harness.mjs";
 
@@ -40,9 +41,41 @@ export const FLOWS = [
     turns: ["Could the company of the Kreuzberg flat tell me if a second cat would be fine?"],
     steps: [READ, { tool: "website_ask_owner", arguments: { flat: "kreuzberg", fact: "pets" } }, { text: ANSWER }], ...COMPANY,
   },
+  {
+    // The guide hands over to rent_checker, which checks, asks the company for the year and explains the new result.
+    id: "rent", title: "One rent check with a missing year, in words only the model understands, with the card and \"Send it\"",
+    turns: ["My neighbour pays much less than the Kreuzberg flat asks. Can you find out what is missing to compare it?"],
+    steps: [
+      READ, { tool: "rent_checker", arguments: { request: "kreuzberg: the visitor asks what is missing to compare the rent." } },
+      { tool: "website_rent_check", arguments: { flat: "kreuzberg" } }, { tool: "website_rent_ask", arguments: { flat: "kreuzberg", what: "built" } }, { text: ANSWER }, { text: ANSWER },
+    ],
+    confirm: "send", partner: ({ refs }) => refs.map((ref) => ({ ref, known: true, built: 1895, as_of: "2026-12-22" })),
+  },
+  {
+    // It is not about a flat, so the guide hands it to other_sites without reading the ranking first.
+    id: "register", title: "A question to the registration guide through the assistant, with the card and \"Send it\"",
+    turns: ["I am from India and work here. What do I need to register my address after moving in?"],
+    steps: [
+      { tool: "other_sites", arguments: { request: "Registering an address, non-EU citizen, employee" } },
+      { tool: "website_ask_registration_guide", arguments: { group: "non_eu", activity: "employee" } }, { text: ANSWER }, { text: ANSWER },
+    ],
+    confirm: "send",
+    // A stand-in for the guide's answer: its own words are not known here.
+    register: { ok: true, applies: true, deadline: { text: "Sample deadline." }, documents: Array(4).fill({ en: "Sample document" }), sources: [{ title: "Sample law page", url: "https://law.example/anmeldung" }] },
+  },
 ];
+// What one call would send if rent_checker itself listed GUTHMANN's MCP server: the runtime offers all of its tools, 37
+// with about 59,000 characters (tools/list, read once on 25 December 2026).
+export const SERVER = { tools: 37, characters: 59_000 };
+export async function withServer(request) {
+  const each = Math.ceil(SERVER.characters / SERVER.tools), empty = { type: "function", function: { name: "t", description: "" } };
+  const tools = Array.from({ length: SERVER.tools }, () => ({ ...empty, function: { name: "t", description: "x".repeat(each - chars(empty) - 1) } }));
+  const total = request.total + chars(tools);
+  const refused = await reserved({ model: MODEL, messages: [{ role: "user", content: "x".repeat(request.total) }], tools }).then(() => null, (error) => error.message);
+  return { total, neurons: worstNeurons(total, 700), refused };
+}
 /** Questions the page's own code answers: no request at all. */
-export const BY_CODE = ["Ask its company whether my cat is allowed", "Which flat is first?", "Show the ranking", "Why is Kreuzberg first?", "A short commute does not matter to me", "Does the Karlshorst listing fit its house?"];
+export const BY_CODE = ["Ask its company whether my cat is allowed", "Which flat is first?", "Show the ranking", "Why is Kreuzberg first?", "A short commute does not matter to me", "Does the Karlshorst listing fit its house?", "Is the rent of Kreuzberg fair?"];
 
 /** Play one flow. Returns the requests of each turn: their parts in characters, and the neurons the relay reserves. */
 export async function play(flow) {
@@ -64,7 +97,9 @@ export async function play(flow) {
       return model.chat(request);
     },
   };
-  const run = await playCase({ id: flow.id, kind: "other", start: { samples: ["kreuzberg", "karlshorst", "marzahn"], pasted: [] }, confirm: "agree", checks: [], ...flow }, llm, { kit, maxMs: 20_000 });
+  const real = partners.register;
+  if (flow.register) partners.register = async () => structuredClone(flow.register);
+  const run = await playCase({ id: flow.id, kind: "other", start: { samples: ["kreuzberg", "karlshorst", "marzahn"], pasted: [] }, confirm: "agree", checks: [], ...flow }, llm, { kit, maxMs: 20_000 }).finally(() => (partners.register = real));
   if (run.status !== "done") throw new Error(`${flow.id}: ${run.error}`);
   return turns;
 }
@@ -73,7 +108,7 @@ export async function measure() {
   const flows = [];
   for (const flow of FLOWS) flows.push({ ...flow, played: await play(flow) });
   const byCode = BY_CODE.map((line) => ({ line, route: routeOf(createState(), line) }));
-  return { flows, byCode };
+  return { flows, byCode, server: await withServer(flows.find(({ id }) => id === "rent").played[0][2]) };
 }
 
 // ---- the day ----
@@ -101,7 +136,7 @@ const BEFORE = { question: [[7478, 93], [10719, 123]], fifth: [[9914, 115], [131
 const n = (figure) => Math.round(figure).toLocaleString("en-US");
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
-export function report({ flows, byCode }, { date, commit }) {
+export function report({ flows, byCode, server }, { date, commit }) {
   const last = Object.fromEntries(flows.map(({ id, played }) => [id, played.at(-1)]));
   const perQuestion = last.fifth.length, reserve = Math.max(...last.fifth.map((r) => r.neurons));
   const measured = { perQuestion, used: BILLED, reserve };
@@ -111,8 +146,8 @@ export function report({ flows, byCode }, { date, commit }) {
   const raised = Math.ceil(one.neurons / 500) * 500;
   const day = (limit, call) => questionsIn(limit, call);
   const rows = flows.flatMap(({ id, title }) => [
-    ...last[id].map((r, i) => `| ${i ? "" : title} | ${i + 1} of ${last[id].length} | ${n(r.system)} | ${n(r.tools)} | ${n(r.history)} | ${n(r.turn)} | **${n(r.total)}** | ${r.neurons} | ${n(BEFORE[id][i][0])} | ${BEFORE[id][i][1]} |`),
-    `| | together | | | | | **${n(sum(last[id].map((r) => r.total)))}** | **${sum(last[id].map((r) => r.neurons))}** | ${n(sum(BEFORE[id].map(([c]) => c)))} | ${sum(BEFORE[id].map(([, r]) => r))} |`,
+    ...last[id].map((r, i) => `| ${i ? "" : title} | ${i + 1} of ${last[id].length} | ${n(r.system)} | ${n(r.tools)} | ${n(r.history)} | ${n(r.turn)} | **${n(r.total)}** | ${r.neurons} | ${BEFORE[id] ? n(BEFORE[id][i][0]) : ""} | ${BEFORE[id]?.[i][1] ?? ""} |`),
+    `| | together | | | | | **${n(sum(last[id].map((r) => r.total)))}** | **${sum(last[id].map((r) => r.neurons))}** | ${BEFORE[id] ? n(sum(BEFORE[id].map(([c]) => c))) : ""} | ${BEFORE[id] ? sum(BEFORE[id].map(([, r]) => r)) : ""} |`,
   ]);
   const asked = byCode.filter(({ route }) => route === "page").map(({ line }) => `"${line}"`).join(", ");
   return `# What a question costs the free model
@@ -128,9 +163,19 @@ Measured on ${date} at commit ${commit} with \`node sites/flatwing/scripts/measu
 ${rows.join("\n")}
 | A question to a company from its button, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | 0 | 0 |
 | A question the page's own code answers | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
-| One rent check with a missing year | not built yet | | | | | | | | |
+| One rent check with a missing year from its tile and buttons, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
 
 "Before" is commit 9d9f5f7. The page's own code answers, for example: ${asked}.
+
+The rent check through the assistant takes ${last.rent.length} calls: ${last.rent.filter((r) => r.tools > 3000).length} of the guide and ${last.rent.filter((r) => r.tools <= 3000).length} of the agent rent_checker, whose own requests are smaller. Everything it says is also in the panel, without a call.
+
+The question to the registration guide takes ${last.register.length} calls: ${last.register.filter((r) => r.tools > 3000).length} of the guide and ${last.register.filter((r) => r.tools <= 3000).length} of the agent other_sites. The site's answer is a stand-in here. The page's own button asks the same without a call.
+
+## GUTHMANN's MCP server and the free model
+
+The kit's runtime offers a model every tool of a referenced server, whatever the reference names. This server has ${SERVER.tools} tools with about ${n(SERVER.characters)} characters. If rent_checker listed it, one call would have about ${n(server.total)} characters and reserve ${n(server.neurons)} of the ${n(connection.neurons)} neurons of one connection. The relay takes 32,000 bytes and refuses it: "${server.refused.replace(/^The relay refused the request: /, "")}"
+
+So the server stands in an agent of its own, market_rents, under rent_checker. Without the visitor's own AI key the page declines the discovery of its tools (\`js/ui/assistant.js\`, consent), so the free model never carries them. With an own key the runtime asks the visitor before the discovery and before each call. The asking rents of the rent check do not need it: the page's own code asks for one district after the consent card.
 
 ## The target: three visitors a day, each with the official check once and 25 questions
 
@@ -157,10 +202,11 @@ Option C assumes that the billed neurons fall as the first request did, from ${B
 
 ## What is stored, and what is not
 
-- **Stored, public facts only:** the outlines and heights of the houses around a looked-up address, in the visitor's browser for 30 days (\`js/world/kept.js\`). "Start over" deletes them.
+- **Stored, public facts only:** the outlines and heights of the houses around a looked-up address, in the visitor's browser for 30 days (\`js/world/kept.js\`). "Start over" and "Forget everything on this device" delete them.
 - **Stored for the tab, one date:** the day on which the relay said that its free amount is used up, so that no more questions are sent to it that day.
-- **Kept while the page is open:** the city's figures and the answers of companies, with the flats they belong to. A reload forgets them.
-- **Not stored:** no answer of a model, and nothing the visitor typed. The same question asked twice is two questions.
+- **Kept while the page is open:** GUTHMANN's asking rents and its list of districts. A reload, "Start over" or "Forget everything on this device" forgets them.
+- **Stored for the visitor, on his device only:** his own flats with their listing text, the city's figures and the answers, among them those the rent check counts with, his wishes, and the questions that are still open (\`js/keep.js\`). For the tab, or until he forgets them once he said yes. An answer of a trial card is kept for a day at most. Coming back, asking again and reading old figures again call no model.
+- **Not stored:** no answer of a model, and nothing the visitor typed to it. The same question asked twice is two questions.
 - **At the relay:** counts per day only, no text.
 `;
 }

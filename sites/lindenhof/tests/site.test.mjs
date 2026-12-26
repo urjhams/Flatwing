@@ -87,9 +87,9 @@ test("the page says that the company is invented, with no em dash", () => {
 });
 
 // BH-009
-test("the manifest names the network, both actions and the bridge", () => {
+test("the manifest names the network, its three actions and the bridge", () => {
   const { actions } = manifest();
-  assert.deepEqual([...actions.agentTools].sort(), ["book_viewing", "check_unit"]);
+  assert.deepEqual([...actions.agentTools].sort(), ["ask_city_facts", "book_viewing", "check_unit"]);
   assert.equal(actions.bridge, "./bridge/action-bridge.html");
   read(actions.module);
   read("bridge/action-bridge.html");

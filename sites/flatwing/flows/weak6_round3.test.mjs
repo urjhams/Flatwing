@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { write_message } from "../js/message.js";
+import { directory } from "../js/directory.js";
 import { partners } from "../js/ui/partners.js";
 import { allView } from "../js/ui/views/all.js";
 import { signRow } from "../js/ui/views/signs.js";
@@ -54,7 +55,9 @@ async function visit(t, { ask = ({ domain }) => UNITS[domain], owners = OWNERS, 
   const meta = { content: "" };
   const document = { body: { className: "" }, getElementById: get, querySelector: () => meta, addEventListener: (type, listener) => (listeners[type] = listener) };
   const navigator = { clipboard: { writeText: async () => {}, readText: async () => "" } };
-  const fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? owners : { features: /gebaeude/.test(url) ? buildings : /adressen/.test(url) ? [HOUSE] : [] }) });
+  const fetch = async (url) => ({ ok: true, status: 200, json: async () => ({ features: /gebaeude/.test(url) ? buildings : /adressen/.test(url) ? [HOUSE] : [] }) });
+  directory.lines = owners; // the list of this visit
+  t.after(() => (directory.lines = null));
   for (const [name, value] of Object.entries({ document, navigator, fetch })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -156,7 +159,7 @@ test("the two rents the sign compares are headline figures in ink, their sources
   const html = signRow(flat)({ id: "r", check: "rent_low", kind: "hm", says: "The rent is far below.", source: "x", date: null });
   const big = [...html.matchAll(/<strong>([^<]*)<\/strong>/g)].map((m) => m[1]);
   assert.deepEqual(big, ["This flat: 9.58 € per m²", "Others nearby ask: 16.39 € per m²."]);
-  assert.match(words(html), /\(690 € cold, 72 m²\)\. The sample listing, invented, date not known\..*miet-check\.de, average for the postcode, 2026-12-22\./);
+  assert.match(words(html), /\(690 € cold, 72 m²\)\. A demo: The sample listing, invented, date not known\..*miet-check\.de, average for the postcode, 2026-12-22\./);
   const rule = /\.fit strong\{([^}]*)\}/.exec(css)?.[1] ?? "";
   assert.ok(+/font-size:([\d.]+)px/.exec(rule)?.[1] >= 17, rule);
   assert.match(rule, /color:var\(--ink\)/);

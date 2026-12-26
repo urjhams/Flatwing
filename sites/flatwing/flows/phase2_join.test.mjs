@@ -115,7 +115,7 @@ test("in the running page the sun is being worked out until the ring is there, t
   await page.add();
   assert.equal(tile(page.html(), "sun"), "looking it up street side");
   await page.press("panel", "sun");
-  assert.match(panel(page.html()), /The sun is being worked out: the houses up to 300 m away are still being read\./);
+  assert.match(panel(page.html()), /Asking the city of Berlin for the houses that can take the sun/);
   free();
   await until(() => !page.flat().asking, "the ring arrived");
   await soon();
@@ -215,7 +215,7 @@ test("an agent that compares flats gets the sun of an added address with its sou
   // D-014: no sample is listed beside it, so the sun's source stands once, under its name.
   // changed by the check of 2026-12-25 (D-021): the range by side, and that the floor is not known, instead of the middle floor
   assert.equal(rows.find((r) => r.id === "added-1").figures.sun, `street side ${street} h, yard side ${yard} h on 21 March, from the lowest to the highest floor: the floor is not known`);
-  assert.match(sources.sun, /^Our own calculation from the register's outlines/);
+  assert.match(sources.sun, /^This page: our own calculation from the city of Berlin's building model/);
 });
 
 /* The moon */

@@ -114,8 +114,8 @@ test("what an owner, a company's site or an answer card says about the bedroom r
     assert.equal(flat.got.side.value, "yard", name);
     assert.equal(flat.fix.wall, undefined, name);
     assert.equal(flat.fix.floor, 3, name + ": the floor he said stays");
-    assert.match(sun, /yard side$/, name);
-    assert.notEqual(sun.replace("yard side", ""), before.replace("your wall", ""), name + ": the other side's hours");
+    assert.match(sun, /North wall$/, name);
+    assert.notEqual(sun.replace("North wall", ""), before.replace("your wall", ""), name + ": the other side's hours");
     assert.match(words(panel(told, "sun")), /North wall bedroom/, name);
     assert.doesNotMatch(panel(told, "night") + panel(told, "sun"), /your wall/, name);
     assert.equal(tile(told, "night"), "40 dB bedroom", name);
@@ -125,7 +125,7 @@ test("what an owner, a company's site or an answer card says about the bedroom r
     assert.equal(tile(back, "sun"), before, name);
   }
   const same = siteSaid(mine, id, "side", { answer: { ...YARD, value: "street" } });
-  assert.match(tile(same, "sun"), /street side$/, "it is the owner's word then, also for the same wall");
+  assert.match(tile(same, "sun"), /South wall$/, "it is the owner's word then, also for the same wall");
   const unclear = replied(mine, id, "side", read_reply("Das kann ich nicht sagen.", { flat: id, fact: "side", date: DAY }), DAY);
   assert.equal(flatOf(unclear).fix.wall, "street", "a reply that settles nothing changes nothing");
 });

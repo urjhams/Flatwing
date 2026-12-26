@@ -17,7 +17,7 @@ const INDEX = readFileSync(new URL("index.html", SITE), "utf8");
 const CSS = readFileSync(new URL("styles/page.css", SITE), "utf8");
 const FIRST = "Which bedroom is the quietest?";
 const SECOND = "Can I bring my monkey?";
-const FREE = "Answer from a free AI model. It can be wrong.";
+const FREE = "The free AI model: it wrote these words. It can be wrong."; // changed by plan D of 2026-12-25: one vocabulary for who said it (js/who_said.js)
 
 let visits = 0;
 registerHooks({
@@ -247,11 +247,11 @@ test("a question on a flat opens a panel there: the question is the title, the a
   assert.equal(page.title(), null, "premise: nothing is asked yet");
   await page.ask(FIRST);
   assert.equal(page.title(), FIRST);
-  assert.equal(page.answer(), "One moment...");
+  assert.equal(page.answer(), "Asking the free AI model what you mean"); // changed by plan D of 2026-12-25: the line names whom and why
   assert.equal(page.get("ai-source").hidden, true, "no source before there is an answer");
   const status = page.kit.status("Reading the flats...");
   await soon();
-  assert.equal(page.answer(), "Reading the flats...");
+  assert.equal(page.answer(), "Reading the flats..."); // one line at a time: the page's own is gone
   status.remove();
   await page.kit.answer("Karlshorst, 36 dB at night.");
   assert.equal(page.answer(), "Karlshorst, 36 dB at night.");
@@ -272,7 +272,7 @@ test("an older answer of the same screen folds under Earlier questions, newest f
   }
   assert.equal(page.title(), "Is there a lift?");
   assert.equal(page.get("ai-old-title").textContent, "Earlier questions (2)");
-  assert.deepEqual(page.older(), [SECOND + "I don't know.", FIRST + "Karlshorst."]);
+  assert.deepEqual(page.older(), [SECOND + "I don't know." + FREE, FIRST + "Karlshorst." + FREE]);
   await page.press("open", "kreuzberg");
   assert.equal(page.title(), null);
   await page.ask(FIRST);
@@ -487,7 +487,7 @@ test("a turn that ends with nothing or with an error says so, and is not called 
   await page.press("open", "marzahn");
   await page.ask(FIRST);
   await page.kit.end();
-  assert.match(page.answer(), /^No answer came back\./);
+  assert.match(page.answer(), /^The free AI model did not answer\./);
   assert.equal(page.get("ai-source").hidden, true);
   await page.ask(SECOND);
   await page.kit.answer("⚠️ The model could not be reached.");
@@ -499,7 +499,7 @@ test("with the visitor's own key the line under the answer says so", LIMIT, asyn
   await page.press("open", "marzahn");
   await page.ask(FIRST);
   await page.kit.answer("Karlshorst.");
-  assert.equal(page.get("ai-source").textContent, "Answer from the AI model of your own key. It can be wrong.");
+  assert.equal(page.get("ai-source").textContent, "Your AI model: it wrote these words. It can be wrong.");
 });
 
 test("a button that the assistant wrote into its answer does nothing on the page", LIMIT, async (t) => {

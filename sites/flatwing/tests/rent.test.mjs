@@ -14,13 +14,13 @@ const BLOCK = [{ from: null, to: 1900 }, { from: 1901, to: 1910 }, { from: 1941,
 const OLD = { cold_rent: 1080, area: 72, wohnlage: "einfach", built: 1900, part: "West" };
 const MIXED = { cold_rent: 700, area: 60, wohnlage: "mittel", built: BLOCK, part: "Ost" };
 
-// BH-051
+// BH-057
 test("the two official examples of the brochure, page 14, land in rows 10 and 161", () => {
   assert.deepEqual(rows({ wohnlage: "einfach", built: 1910, part: null, area: 80 }), [10]);
   assert.deepEqual(rows({ wohnlage: "gut", built: 1987, part: "West", area: 65 }), [161]);
 });
 
-// BH-051
+// BH-057
 test("at a band's edge 79.99 m² is still the smaller band and 80 m² the larger one", () => {
   // Row 72: 6.09 x 79.99 = 487.14. Row 73: 6.66 x 80 = 532.80.
   const flat = { cold_rent: 600, wohnlage: "mittel", built: 1905, part: "West" };
@@ -29,7 +29,7 @@ test("at a band's edge 79.99 m² is still the smaller band and 80 m² the larger
   assert.deepEqual([on.rows, on.range.low.eur_month], [[73], 533]);
 });
 
-// BH-051
+// BH-057
 test("the year classes are the table's own, and a decade can touch several of them", () => {
   const own = [...new Map(table.rows.map((r) => [[r.built_from, r.built_to, r.part].join(), { from: r.built_from, to: r.built_to, part: r.part }])).values()];
   assert.deepEqual(YEAR_CLASSES, own);
@@ -40,7 +40,7 @@ test("the year classes are the table's own, and a decade can touch several of th
   assert.equal(classesFor(null, null).length, 12);
 });
 
-// BH-051
+// BH-057
 test("everything known and inside the range", () => {
   // Row 85 (page 17): 5.90, 7.08, 9.25. x 60 m² = 354.00, 424.80, 555.00. 500 - 425 = 75.
   // 10 percent: 6.49, 7.788, 10.175 per m²; x 60 = 389.40, 467.28, 610.50. 500 - 467 = 33, 500 - 389 = 111.
@@ -53,7 +53,7 @@ test("everything known and inside the range", () => {
   assert.deepEqual([r.ten_percent.over, r.ten_percent.over_middle], [{ from: 0, to: 111 }, { from: 33, to: 33 }]);
 });
 
-// BH-051
+// BH-057
 test("everything known and above the range", () => {
   // Row 9 (page 15): 6.24, 8.46, 11.65. x 72 m² = 449.28, 609.12, 838.80. 1080 - 839 = 241, 1080 - 609 = 471.
   // 10 percent: 494.21, 670.03, 922.68. 1080 - 923 = 157, 1080 - 670 = 410, 1080 - 494 = 586.
@@ -63,14 +63,14 @@ test("everything known and above the range", () => {
   assert.deepEqual([months(r.ten_percent), r.ten_percent.over, r.ten_percent.over_middle], [[494, 670, 670, 923], { from: 157, to: 586 }, { from: 410, to: 410 }]);
 });
 
-// BH-051
+// BH-057
 test("a rent below the range is named so", () => {
   // Row 45: 5.20 x 72 = 374.40. 374 - 350 = 24.
   const { distance } = check({ cold_rent: 350, area: 72, wohnlage: "einfach", built: 1985, part: "Ost" });
   assert.deepEqual([distance.position, distance.under_low, distance.says], ["below", { from: 24, to: 24 }, "24 € a month below the bottom of the official range."]);
 });
 
-// BH-051
+// BH-057
 test("every figure carries its rows, page, source and date", () => {
   const { range, ten_percent } = check(OLD);
   for (const f of [range.low, range.middle.from, range.middle.to, range.high, ten_percent.low, ten_percent.middle.from, ten_percent.high]) {
@@ -81,7 +81,7 @@ test("every figure carries its rows, page, source and date", () => {
   assert.match(ten_percent.rule.regulation.link, /^https:\/\/www\.berlin\.de\//);
 });
 
-// BH-052
+// BH-058
 test("the year unknown in a block that mixes classes: the widest range over all rows, and why", () => {
   // Rows for 60 m², mittel, Ost: 70 (6.46, 8.49, 12.59), 81 (5.90, 7.30, 9.55), 85 (5.90, 7.08, 9.25), 89 (5.77, 6.65, 8.74),
   // 105 (5.30, 5.89, 6.63). Lowest 5.30 x 60 = 318, highest 12.59 x 60 = 755.40, middles 353.40 to 509.40.
@@ -96,14 +96,14 @@ test("the year unknown in a block that mixes classes: the widest range over all 
   assert.deepEqual(r.missing.map((m) => m.what), ["built"]);
 });
 
-// BH-052
+// BH-058
 test("above every row that could apply is said with both ends", () => {
   // 1000 - 755 = 245, 1000 - 398 = 602.
   const { distance } = check({ ...MIXED, cold_rent: 1000 });
   assert.deepEqual([distance.position, distance.over_high, distance.says], ["above", { from: 245, to: 602 }, "Between 245 € and 602 € a month above the top of the official range, depending on what is still unknown."]);
 });
 
-// BH-052
+// BH-058
 test("the part unknown for 1973 to 1990: the rows of the west and of the east", () => {
   // Rows 161 (7.52, 11.06, 13.21) and 167 (5.51, 6.18, 7.23), 65 m²: 358.15 to 858.65. 800 - 470 (469.95) = 330.
   const r = check({ cold_rent: 800, area: 65, wohnlage: "gut", built: 1987, part: null });
@@ -114,14 +114,14 @@ test("the part unknown for 1973 to 1990: the rows of the west and of the east", 
   assert.deepEqual(rowsFor({ wohnlage: "gut", built: 1910, part: null, area: 65 }, table).unknown, [], "for other years the part changes nothing");
 });
 
-// BH-052
+// BH-058
 test("the location class unknown: the rows of all three", () => {
   const r = rowsFor({ wohnlage: null, built: 1910, part: "West", area: 80 }, table);
   assert.deepEqual([r.rows.map((x) => x.row), r.unknown.map((u) => u.what)], [[10, 73, 137], ["wohnlage"]]);
   assert.match(r.unknown[0].reason, /all three/);
 });
 
-// BH-052
+// BH-058
 test("what is missing comes in the order in which it narrows the result, each with who can know it", () => {
   assert.deepEqual(missing({}).map((m) => [m.what, m.who]), [
     ["built", ["the listing", "the owner"]], ["part", ["the city"]], ["wohnlage", ["the city"]], ["area", ["the listing", "the owner"]], ["cold_rent", ["the listing", "the owner"]],
@@ -133,7 +133,7 @@ test("what is missing comes in the order in which it narrows the result, each wi
   assert.deepEqual(missing({ ...OLD, built: [{ from: 1920, to: 1929 }] }).map((m) => m.what), ["built"], "a block says nothing certain about one house");
 });
 
-// BH-052
+// BH-058
 test("a flat finished from 2025 on, and the other flats the table is not for, get no range", () => {
   const r = check({ ...OLD, built: 2025 });
   assert.deepEqual([r.ok, r.out_of_scope.map((o) => [o.id, o.page]), r.range], [false, [["new_2025", 7]], undefined]);
@@ -149,7 +149,7 @@ test("a flat finished from 2025 on, and the other flats the table is not for, ge
   assert.equal(check({ ...OLD, price_fixed: true }).ok, false);
 });
 
-// BH-051
+// BH-057
 test("no central heating or no bath: 0.33 € per m² less until 1949, named as no part of the qualified table", () => {
   // 0.33 x 72 = 23.76.
   const r = check({ ...OLD, central_heating: false });
@@ -163,7 +163,7 @@ test("no central heating or no bath: 0.33 € per m² less until 1949, named as 
   assert.deepEqual(outOfScope({ built: 1960, bath: false }).reasons.map((o) => [o.id, o.page]), [["not_fully_equipped", 14]]);
 });
 
-// BH-052
+// BH-058
 test("0 and nonsense are refused in plain words, and nothing is worked out", () => {
   const refused = (change) => { const r = check({ ...OLD, ...change }); assert.deepEqual([r.ok, r.range], [false, undefined]); return r.reason; };
   for (const cold_rent of [0, -5, NaN, Infinity, "1080", 1e9]) assert.equal(refused({ cold_rent }), "The cold rent must be a number of euros a month above 0.");
@@ -176,7 +176,7 @@ test("0 and nonsense are refused in plain words, and nothing is worked out", () 
   assert.deepEqual(rowsFor({ ...OLD, built: 2025 }, table), { rows: [], unknown: [], reason: "The table ends with flats that were ready to move into in 2024." });
 });
 
-// BH-052
+// BH-058
 test("without the size there is no sum, without the cold rent a range and no distance", () => {
   const none = check({ ...OLD, area: null });
   assert.deepEqual([none.ok, none.reason, none.missing.map((m) => m.what)], [false, "Without the size of the flat there is no range in euros a month.", ["area"]]);
@@ -184,14 +184,14 @@ test("without the size there is no sum, without the cold rent a range and no dis
   assert.deepEqual([range.ok, months(range.range), range.distance, range.ten_percent.over, range.missing.map((m) => m.what)], [true, [449, 609, 609, 839], null, null, ["cold_rent"]]);
 });
 
-// BH-051
+// BH-057
 test("the same input gives the same output, and the input is not changed", () => {
   const input = structuredClone(MIXED);
   assert.deepEqual(check(input), check(input));
   assert.deepEqual(input, MIXED);
 });
 
-// BH-051
+// BH-057
 test("the exceptions each have a sentence, a paragraph and an official link", () => {
   const all = exceptions();
   assert.deepEqual(all.map((e) => [e.id, e.effect]), [
@@ -209,7 +209,7 @@ test("the exceptions each have a sentence, a paragraph and an official link", ()
   assert.match(all.at(-1).says, /not binding/);
 });
 
-// BH-051
+// BH-057
 test("an exception that the answers point to stands next to the 10 percent figure", () => {
   const points = (change) => check({ ...OLD, ...change }).ten_percent.exceptions;
   assert.deepEqual(points({}), []);
@@ -218,14 +218,14 @@ test("an exception that the answers point to stands next to the 10 percent figur
   assert.deepEqual(points({ furnished: true, exceptions: ["previous_rent"] }), ["previous_rent", "furnished"]);
 });
 
-// BH-051
+// BH-057
 test("a flat of 1991 to 2001 in the east is told about the late GDR flats", () => {
   assert.match(check({ ...OLD, built: 1992, part: "Ost" }).notes.join(" "), /3 October 1990.*page 7/);
   assert.doesNotMatch(check({ ...OLD, built: 1992, part: "West" }).notes.join(" "), /3 October 1990/);
   assert.match(check(OLD).notes.join(" "), /every value inside the range.*page 9/i);
 });
 
-// BH-052
+// BH-058
 test("one more answer: the check runs again and says what narrowed", () => {
   // Known: 1912, row 70, 6.46 x 60 = 387.60 to 755.40. Before: 318 to 755, 0 to 302 above the top. After: 0.
   const before = check(MIXED), after = check({ ...MIXED, built: 1912 });
@@ -239,7 +239,7 @@ test("one more answer: the check runs again and says what narrowed", () => {
   assert.deepEqual([c.narrowed, c.settled, c.still_missing], [true, true, []]);
 });
 
-// BH-052
+// BH-058
 test("nothing new, a corrected answer and a first answer are each told apart", () => {
   const same = whatChanged(check(OLD), check(OLD));
   assert.deepEqual([same.answers, same.narrowed], [[], false]);

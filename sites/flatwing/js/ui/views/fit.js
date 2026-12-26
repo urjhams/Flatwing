@@ -1,10 +1,15 @@
 // "Really on offer?": (state) -> HTML, the listing check of the flat in state.at. The behaviour is in ../../../flows/fit.test.mjs.
 import { readInput, thisFlat } from "../../read_input.js";
-import { checkFlat, fieldsOf, noData } from "../store.js";
+import { lineOf as siteOf } from "../../directory.js";
+import { checkFlat, deskOffers, fieldsOf, noData } from "../store.js";
 import { choice, tabs, undoButton } from "./flat.js";
-import { esc } from "./html.js";
+import { day, esc } from "./html.js";
+import { aboutSite } from "./ladder.js";
+import { officialRent } from "../../rent_agent.js";
 import { noDataAnswer } from "./owner.js";
-import { askRow, button, icon, SAMPLES_NOTE, signRow } from "./signs.js";
+import { ASKING_DESK, askingLine } from "../asking.js";
+import { LEFT_OUT, whoLine, whoTag } from "./who.js";
+import { askRow, button, icon, SAMPLES_NOTE, signRow, verdict } from "./signs.js";
 
 // The fields a visitor can correct: [field, label, the words a line with this figure usually holds].
 const FIELDS = [
@@ -43,32 +48,45 @@ const rowsOf = (flat, { signs, ask }) => [...signs].sort((a, b) => (b.check === 
 // BH-035: while the page asks about money or an ID, no good word stands above: the line, the question, one step.
 const STEP = { money_before_viewing: "Pay nothing before you have seen the flat.", id_before_viewing: "Don't send your ID before you have seen the flat." };
 
+// The desk's answers that are a reason to ask. No sign and no verdict: they only take the place of a line that would
+// pull against them ("that is a good sign"). A hard sign keeps its own headline.
+const DOUBTS = [
+  ["another_company", "One thing to ask about: the desk says the contact address belongs to another company."],
+  ["not_listed", "One thing to ask about: the contact address is not on the company's pages that the desk read."],
+];
+export function headlineOf(state, flat, result) {
+  const said = Object.values(state.doubts?.[flat.id] ?? {});
+  return (result.level !== "hard" && DOUBTS.find(([answer]) => said.includes(answer))?.[1]) || result.headline;
+}
+
 // What the signs add up to stands first, so it is on the first screen of a phone, then the signs; under them the one thing to do: ask.
-function verdictOf(flat, result) {
+function verdictOf(state, flat, checked) {
+  const result = { ...checked, headline: headlineOf(state, flat, checked) };
   const asked = result.level === "none" && result.ask.find((q) => STEP[q.check]);
-  if (!asked) return `<p class="${result.level === "hard" ? "stop" : "say"}"><b>${esc(result.headline)}</b></p>
+  if (!asked) return `${verdict(result)}
 <div class="fit">${rowsOf(flat, result)}</div>`;
   const rest = result.ask.filter((q) => q !== asked);
-  return `<div class="fit">${askRow(asked)}</div>
+  return `${result.headline === checked.headline ? "" : `${verdict(result)}\n`}<div class="fit">${askRow(asked)}</div>
 <p class="say"><b>${esc(STEP[asked.check])}</b></p>${rest.length ? `<div class="fit">${rest.map(askRow).join("")}</div>` : ""}`;
 }
 
 const ASK = `<button class="big a" data-action="ask" data-id="genuine">Ask the owner</button>`;
 
-// No source gives the rents nearby for an address yet (BH-036), so the page does not leave that unsaid.
+// BH-036: an added address is compared with the official range. Where that is not known, the page says so.
+const COMPARED = `<p class="src">${whoTag("table")} The rent is compared with the official range of the Berliner Mietspiegel 2026.</p><button class="lnk" data-action="panel" data-id="rent">See the rent check</button>`;
 const NO_RENTS = `<p class="src">The rent is not compared: Flatwing has no figure for rents asked nearby or for the rent index at this address.</p>`;
 
 /** A flat added by its address only: there is no listing, but a reply can still carry a sign. */
 function noListing(state, flat) {
   const result = checkFlat(flat);
-  const found = result && (result.signs.length || result.ask.length) ? verdictOf(flat, result) : "";
-  if (!found && noData(flat, "genuine")) return `${noDataAnswer("genuine")}${undoButton(state)}`;
-  return `${found}${ASK}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}`;
+  const found = result && (result.signs.length || result.ask.length) ? verdictOf(state, flat, result) : "";
+  if (!found && noData(flat, "genuine")) return `${noDataAnswer("genuine")}${undoButton(state)}${deskPart(state, flat)}`;
+  return `${found}${ASK}<p>There is no listing text for this flat. Paste the whole listing on the start screen and I will compare it with the city.</p><button class="big q" data-action="home">Paste a listing</button>${undoButton(state)}${deskPart(state, flat)}`;
 }
 
 function check(state, flat) {
-  return `${verdictOf(flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? NO_RENTS : ""}${undoButton(state)}
-<h3>Read from the listing</h3><p class="src">Wrong? Correct it here.</p>${fieldRows(flat)}`;
+  return `${verdictOf(state, flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? (officialRent(flat) ? COMPARED : NO_RENTS) : ""}${undoButton(state)}
+${deskPart(state, flat)}<h3>Read from the listing</h3><p class="src">Wrong? Correct it here.</p>${fieldRows(flat)}`;
 }
 
 const ELSEWHERE = `<details><summary class="big q">Search the pictures and the text elsewhere</summary>
@@ -77,6 +95,52 @@ const ELSEWHERE = `<details><summary class="big q">Search the pictures and the t
 <details><summary class="big q">Where to report a listing</summary>
 <p>Tell the portal where you found it: use the report link on the listing.</p>
 <p>If you have already paid or sent your ID, go to the police. In Berlin you can also do that online, at the Internetwache.</p></details>`;
+
+// ---- the landlords desk ----
+export const DESK = "landlords desk (unofficial)";
+export const DESK_SAYS = "says the Berlin landlords desk (unofficial)";
+export const NOT_PUBLIC = "The landlords desk is not public yet.";
+export const deskLine = () => siteOf((line) => line.kind === "desk");
+export const UNSEEN = "The company name or the address holds invisible characters, so nothing was sent. Type it again without them.";
+/** Characters that a card cannot show (Unicode Cc and Cf), such as a zero width space or a change of direction: they would leave unseen. */
+export const holdsUnseen = (...words) => words.some((one) => /[\p{Cc}\p{Cf}]/u.test(one));
+const DESK_TITLES = {
+  official: "One of the company's own addresses", named_by_company: "Named on the company's own site", another_company: "It belongs to another company",
+  not_listed: "Not on the pages the desk read", unreadable: "The desk could not read this address",
+};
+/** What the desk answered about an address (partners.contact), for this panel and for the assistant: { title, lines, sources }. */
+export function deskAnswer(reply) {
+  if (reply.known === false) return { title: "The desk does not know this company", lines: reply.companies.length ? [`It knows ${reply.companies.join(", ")}.`] : [], sources: [] };
+  return {
+    title: DESK_TITLES[reply.answer],
+    lines: [`“${reply.sentence}”`, ...(reply.answer === "not_listed" ? ["That is a reason to ask, never a verdict."] : []), "The desk cannot know whether a flat exists.", ...(reply.shortened ? [LEFT_OUT] : [])],
+    sources: [...reply.sources, ...reply.contact_pages.map((url) => ({ url, title: "Its contact page" }))],
+  };
+}
+
+/** One source: where it leads stands in the open, and it never says who called it (partners.js keeps web addresses only). */
+const sourceLine = ({ url, date, title = "Source" }) => `<p class="src"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}: ${esc(new URL(url).host)}</a>${date ? `, ${day(date)}` : ""}</p>`;
+
+/** The addresses of a listing or a reply that names a city-owned company, and what the desk says. Nothing while it is not public. */
+function deskPart(state, flat) {
+  const line = deskLine(), offers = line?.agent ? deskOffers(flat) : [];
+  if (!offers.length) return "";
+  const now = state.desk?.flat === flat.id ? state.desk : null;
+  return `<div class="desk"><h3>Whose address is this?</h3>${offers.map(({ company, value }, i) => {
+    const open = now?.company === company && now.value === value ? now : null;
+    const head = `<p class="sent out">${esc(value)}</p>`;
+    if (!open) return `${head}<button class="big q" data-action="desk" data-id="${i}">Check this address with the landlords desk</button>`;
+    if (open.sending) return `${head}${askingLine(ASKING_DESK)}`;
+    if (open.reply) {
+      const { title, lines, sources } = deskAnswer(open.reply);
+      return `${head}<div role="status"><p><b>${esc(title)}</b></p>${lines.map((text) => `<p>${esc(text)}</p>`).join("")}${whoLine({ source: "desk" }, "the Berlin landlords desk (unofficial)")}</div>${sources.map(sourceLine).join("")}`;
+    }
+    if (open.said) return `${head}<p class="say" role="status">${esc(open.said)}</p><button class="big q" data-action="desk" data-id="${i}">Check this address with the landlords desk</button>`;
+    return `<p><b>Ask the ${DESK}?</b></p><p class="sent out">${esc(company)}: ${esc(value)}</p><p class="src">${esc(aboutSite(line))}</p>
+<p class="src">Sent: the company name and this address. Not your flats. Nothing is sent before you agree, and nobody opens the address.</p>
+<button class="big a" data-action="desk-send">Send it</button><button class="big q" data-action="desk-decline">Do not send</button>`;
+  }).join("")}</div>`;
+}
 
 export function fitView(state) {
   const flat = state.flats.find((f) => f.id === state.at);

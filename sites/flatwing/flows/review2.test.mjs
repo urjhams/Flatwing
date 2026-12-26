@@ -21,7 +21,7 @@ registerHooks({
   resolve: (specifier, context, next) => (specifier.endsWith("runtime/action-transport.js")
     ? { url: "data:text/javascript,export const sameOriginAsset = () => ''; export class ActionBridgeClient {}", shortCircuit: true } : next(specifier, context)),
 });
-const OWNERS = JSON.parse(readFileSync(new URL("../data/owners.json", import.meta.url), "utf8"));
+const OWNERS = JSON.parse(readFileSync(new URL("../data/directory.json", import.meta.url), "utf8"));
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const soon = async () => { for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done)); };
 const PAY = "Bitte überweisen Sie vor der Besichtigung eine Kaution von 500 €.";
@@ -236,7 +236,7 @@ async function visit(t, { heat } = {}) {
   const fetch = async (url) => {
     const layer = /typeNames=([^&]+)/.exec(url)?.[1] ?? "";
     const features = layer.startsWith("adressen") ? [CITY_HOUSE] : layer.startsWith("waermeplanung") && heat ? [{ properties: { hauptenergiequell: heat } }] : [];
-    return { ok: true, status: 200, json: async () => (String(url).endsWith("owners.json") ? OWNERS : { features, journeys: [] }) };
+    return { ok: true, status: 200, json: async () => (String(url).endsWith("directory.json") ? OWNERS : { features, journeys: [] }) };
   };
   for (const [name, value] of Object.entries({ document, fetch })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);

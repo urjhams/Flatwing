@@ -26,6 +26,8 @@ export const TIMES = {
   look: 1300, layer: 1500, city: 1500, close: 1000, settle: 900, land: 1800, plan: 1700, sheet: 550,
   sky: 1500,
 };
+/** From the page's flat map down to the house. */
+export const DOWN = 2600;
 /** In the first flight the night ends after this share of the time, and takes this share. */
 export const DAWN = { after: 0.44, takes: 0.5 };
 /** How much faster everything moves after a tap. */
@@ -33,6 +35,7 @@ export const RUSH = 3.2;
 /** At this share of a flight between two houses the haze is complete and the next house takes the place. */
 export const SWAP = 0.42;
 export const GROWN = 900;
+const HELD = 5000; // ms: see fly()
 
 /** Which view shows which layer best. */
 export const LAYER_VIEW = {
@@ -202,6 +205,14 @@ export function heardFrom(name, house) {
 }
 const WINDS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]; // clockwise, as compass() in js/walls.js
 
+/**
+ * The camera that sees what the page's flat map shows: from high above, north up, at the same size. The map has the place
+ * at = [east, north] on the pixel x, y of the screen, and `scale` pixels a metre.
+ */
+export function above(house, screen, { at: [east, north], scale, x, y }) {
+  return { yaw: 0, pitch: 1.5, dist: screen.height / (LENS * scale), lx: east - house.at[0], lz: house.at[1] - north, offx: screen.width / 2 - x, offy: screen.height / 2 - y, clear: 0 };
+}
+
 /** The first flight when the start page already shows the house: a turn, a little up, and down to it. */
 export function flightHere(k, a, b) {
   const s = soft(k), up = Math.sin(Math.PI * k), now = {};
@@ -296,10 +307,12 @@ export function createCamera({ calm = false, state = {} } = {}) {
     /**
      * from, to: houses. target: end position, or a function that gives it (the panel may move meanwhile).
      * dawn: the night ends during this flight. onHouse(to) is called once, when the next house must be shown.
+     * wait: ms the camera stands still first, from the first frame on: the page fades its flat map out meanwhile.
+     * held: true while that fade still runs, which a busy machine starts late. After HELD ms the camera goes anyway.
      * ready: says if that house is built. Until then the flight waits inside the haze, where nothing can be seen.
      * Resolves to true on arrival, to false when another flight takes over or stop() is called.
      */
-    fly({ from, to, target, ms = TIMES.between, night = false, dawn = false, ready = () => true, onHouse = () => {} }) {
+    fly({ from, to, target, ms = TIMES.between, wait = 0, held = () => false, night = false, dawn = false, ready = () => true, onHouse = () => {} }) {
       endFlight(false);
       const end = typeof target === "function" ? target : () => target, same = from.id === to.id;
       zoom = 1; spin = 0; sway = null;
@@ -312,7 +325,7 @@ export function createCamera({ calm = false, state = {} } = {}) {
       for (const key of [...moves.keys()]) if (key !== "day") moves.delete(key);
       if (dawn) setNight(false, ms * DAWN.takes, ms * DAWN.after);
       s.wave = GROWN;
-      return new Promise((done) => { flight = { a: { ...s }, end, to, ms, night, toward: towards(from, to), same, shown: same, ready, onHouse, start: clock, rush: 1, done }; });
+      return new Promise((done) => { flight = { a: { ...s }, end, to, ms, night, toward: towards(from, to), same, shown: same, ready, onHouse, wait, held, stood: null, start: wait ? Infinity : clock, rush: 1, done }; });
     },
 
     /** A tap during a flight. */
@@ -344,7 +357,11 @@ export function createCamera({ calm = false, state = {} } = {}) {
     tick(time) {
       const passed = last === null ? 0 : Math.max(0, time - last);
       last = time;
-      clock += passed * (flight?.rush ?? 1);
+      clock += passed * (flight && clock >= flight.start ? flight.rush : 1);
+      if (flight?.start === Infinity) {
+        const stands = clock - (flight.stood ??= clock);
+        if (stands >= flight.wait && (stands >= HELD || !flight.held())) flight.start = clock;
+      }
       if (flight && !flight.shown && clock >= flight.start + SWAP * flight.ms && !flight.ready()) clock = flight.start + SWAP * flight.ms - 0.001;
       for (const [key, m] of moves) {
         if (clock < m.start) continue;

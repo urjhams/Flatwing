@@ -90,7 +90,7 @@ test("the city's tiles are 112 px high with 9 px gaps, one value line at 20 px a
 test("every opened panel of a sample gives the source and date at its figures", () => {
   const rows = {
     night: [/39 dB/, /Berlin noise map 2022/, /2022/],
-    sun: [/6\.8 h/, /Our own calculation/, /2026-12-22/],
+    sun: [/6\.8 h/, /our own calculation/, /2026-12-22/],
     work: [/13 min/, /VBB timetable/, /2026-12-22/],
     food: [/151 m/, /OpenStreetMap/, /2026-12-22/],
     kids: [/19 Kitas/, /Berlin Kita register/, /2026-12-22/],
@@ -118,7 +118,7 @@ test("every opened panel of an added address gives the source and date, or why t
     green: [/No figure yet\. Nothing here is guessed\./],
   };
   for (const [id, expected] of Object.entries(rows)) for (const what of expected) assert.match(panel(state, id), what, id);
-  assert.match(panel(added(FOUND()), "money"), /No figure: it needs a warm rent, or the cold rent, the size and the heating, from a listing\./);
+  assert.match(panel(added(FOUND()), "money"), /No figure: it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing\./);
   assert.match(panel(state, "rooms"), /plan/i);
 });
 
@@ -126,7 +126,7 @@ test("every opened panel of an added address gives the source and date, or why t
 test("a school whose source names no year gets its date, and Berlin's own source is named when it differs", () => {
   const city = FOUND();
   city.crime.berlin = figure(city.crime.berlin.value, "Sample city table", "2024");
-  assert.match(panel(added(city), "safety"), /Berlin's figures: Sample city table, 2024/);
+  assert.match(panel(added(city), "safety"), /Berlin's figures: A demo: Sample city table, 2024/);
   assert.doesNotMatch(panel(added(FOUND()), "safety"), /Berlin's figures:/);
 });
 

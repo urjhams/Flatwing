@@ -2,6 +2,7 @@
  "edition": "Berliner Mietspiegel 2026",
  "data_date": "2025-09-01",
  "in_force": "2026-05-28",
+ "in_force_source": "https://www.berlin.de/sen/stadt/presse/pressemeldungen/pressemitteilung.1674998.php",
  "read": "2026-12-25",
  "sources": [
   "https://mietspiegel.berlin.de/wp-content/uploads/2026/05/mietspiegel2026.pdf",
@@ -9,6 +10,28 @@
  ],
  "unit": "EUR per m² a month, net cold",
  "note": "The values hold only for fully equipped flats: central heating, bath and WC inside the flat, provided by the landlord (brochure, page 14).",
+ "footnotes": [
+  {
+   "mark": "*",
+   "built_from": 1973,
+   "part": "Ost",
+   "page": 16,
+   "says": "The rows for 1973 to 1990 in the former east include flats begun before 3 October 1990 with GDR money and finished later (Wendewohnungen). West-Staaken counts as east. East and west follow the districts as they were on 31 December 2000."
+  },
+  {
+   "mark": "**",
+   "built_from": 1991,
+   "part": null,
+   "page": 16,
+   "says": "The rows for 1991 to 2001 are without flats begun before 3 October 1990 with GDR money (Wendewohnungen)."
+  }
+ ],
+ "deduction": {
+  "eur_m2": 0.33,
+  "page": 19,
+  "qualified": false,
+  "says": "Flats built until 1949 without central heating or without a bath, with the WC inside: 0.33 EUR per m² a month less. This rests on few rents and is not part of the qualified table."
+ },
  "fields": "area_from is included, area_to is not. null is an open end. part is set where the years 1973 to 1990 have rows of their own for the west and the east. page is the printed page of the brochure, the first of the two sources.",
  "rows": [
 {"row":1,"wohnlage":"einfach","built_from":null,"built_to":1918,"part":null,"area_from":null,"area_to":35,"low":6.53,"mid":9.58,"high":13.43,"page":15},

@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { partners } from "../js/ui/partners.js";
+import { CATALOG, MANIFEST, ownFile } from "./peer_stand_in.mjs";
 
 const RUNTIME = `data:text/javascript,
 export const sameOriginAsset = (base, path) => new URL(path, base + "/").href;
@@ -16,7 +17,6 @@ registerHooks({
 });
 
 const UNITS = [{ ref: "WS-101", known: true, bedroom: "yard", as_of: "2026-12-22" }];
-const MANIFEST = { actions: { bridge: "bridge/action-bridge.html" } };
 const SENTENCE = "Flat WS-101: Does the bedroom face the street or the yard?";
 const ASK = { domain: "lindenhof.example", refs: ["WS-101"], sentence: SENTENCE };
 const soon = async () => {
@@ -28,8 +28,10 @@ function site(t, { reply = { units: UNITS }, status = 200, execute } = {}) {
   const seen = { fetched: [], opened: [], connected: 0, requests: [], disposed: 0 };
   const before = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
+    const own = ownFile(url); // the page's own directory
+    if (own) return own;
     seen.fetched.push({ url: String(url), options });
-    return { ok: status === 200, status, json: async () => structuredClone(MANIFEST) };
+    return Response.json(MANIFEST, { status });
   };
   globalThis.__kit = {
     open(url, domain) {
@@ -38,6 +40,7 @@ function site(t, { reply = { units: UNITS }, status = 200, execute } = {}) {
         connect: async () => void seen.connected++,
         request: async (type, payload) => {
           assert.ok(seen.connected, "connected before the request");
+          if (type === "catalog") return structuredClone(CATALOG);
           seen.requests.push({ type, payload: structuredClone(payload) });
           return execute ? execute() : structuredClone(reply);
         },

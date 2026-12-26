@@ -39,7 +39,7 @@ test("an open fact's panel stands in the headline's place, above the tiles, as i
 // BH-003
 test("every city figure's whole source and date stand in its opened panel, at least 14 px high", () => {
   const lines = ["night", "sun", "work", "food", "kids", "safety", "green", "money"].map((id) => words(/<small class="src">(.*?)<\/small>/.exec(panel(id))[1]));
-  const wanted = [/noise map 2022.*, 2022$/, /Our own calculation.*2026-12-22/, /VBB timetable.*2026-12-22/, /OpenStreetMap.*2026-12-22/,
+  const wanted = [/noise map 2022.*, 2022$/, /our own calculation.*2026-12-22/, /VBB timetable.*2026-12-22/, /OpenStreetMap.*2026-12-22/,
     /Kita register.*2026-12-22/, /Police Berlin 2025.*, 2025$/, /OpenStreetMap contributors, 2026-12-22/, /service charges 2024.*heating cost 2025.*, 2024 and 2025$/];
   wanted.forEach((line, i) => assert.match(lines[i], line));
   assert.match(declared(".src"), /font-size:14px/);

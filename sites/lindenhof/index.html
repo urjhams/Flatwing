@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles.css">
 <script type="module" src="page.js"></script>
+<script type="module" src="city-part.js"></script>
 <script type="module" src="site.js"></script>
 </head>
 <body>
@@ -15,10 +16,11 @@
     <nav aria-label="On this page">
       <a href="#flats">Our flats</a>
       <a href="#viewing">Book a viewing</a>
+      <a href="#address">Check an address</a>
       <a href="#assistant">Ask us</a>
     </nav>
     <h1>Lindenhof Homes</h1>
-    <p class="notice"><strong>Lindenhof Homes and its flats are invented for a demo.</strong></p>
+    <p class="notice"><strong>Demo company, not a real landlord.</strong> Lindenhof Homes and its flats are invented for a demo.</p>
   </div>
   <!-- A drawn house front, cropped on purpose: it shows no real building and no number of floors. -->
   <svg class="house-front" aria-hidden="true" focusable="false">
@@ -43,6 +45,7 @@
         <li><span class="fact">Building:</span> <span>LH-1</span></li>
         <li><span class="fact">Floor:</span> <span>2</span></li>
         <li><span class="fact">Bedroom:</span> <span>to the street</span></li>
+        <li><span class="fact">Year built:</span> <span>1895, demo data</span></li>
         <li><span class="fact">Pets:</span> <span>one cat is fine, ask us before you bring a dog</span></li>
         <li><span class="fact">Viewings:</span> <span>Thursday 7 January 17:30, Saturday 9 January 11:00</span></li>
       </ul>
@@ -58,9 +61,19 @@
     <p id="booking-result" role="status"></p>
   </section>
 </div>
+<section id="address" class="city" data-city aria-labelledby="city-heading">
+  <h2 id="city-heading">Check a Berlin address with Flatwing</h2>
+  <p>What does the city's open data say about it? Night noise, the primary school, Kitas, the way to the centre and street robbery. This part has nothing to do with our invented flats.</p>
+  <form class="city-form">
+    <label>Address <input type="text" placeholder="Street and number in Berlin" maxlength="120" autocomplete="off"></label>
+    <button>Check this address</button>
+  </form>
+  <p class="city-status" role="status"></p>
+  <div class="city-place"></div>
+</section>
 <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
   <h2 id="assistant-heading">Ask Lindenhof Homes</h2>
-  <p>The assistant says whether we manage a flat, and books a demo viewing after you confirm.</p>
+  <p>The assistant says whether we manage a flat. After you confirm, it books a demo viewing, or asks Flatwing about a Berlin address that you type.</p>
   <p class="assistant-note">With no key, your messages and this page's data go to a free AI model on Cloudflare through the relay of this demo. With your own key, they go to that key's provider. You confirm anything that cannot be undone before it happens.</p>
   <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
   <div id="agent-app">

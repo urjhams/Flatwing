@@ -36,7 +36,7 @@ for (const [name, fetch, message] of [
     test(`${what} a card with ${name}: the page says so and the button works again`, async () => {
       const $ = open(fetch, hash);
       $(id).fire('click');
-      for (let i = 0; i < 100 && !$('result').innerHTML; i++) await nextTurn();
+      for (const end = performance.now() + 2000; !$('result').innerHTML && performance.now() < end;) await nextTurn();
       await nextTurn();
       assert.match($('result').innerHTML, message);
       assert.equal($('result').hidden, false);
@@ -65,7 +65,7 @@ test('the delete button is off while a request runs, so a second tap sends nothi
   $('delete').fire('click');
   assert.equal(calls, 1);
   finish(Response.json({ deleted: true }));
-  for (let i = 0; i < 100 && !$('result').innerHTML; i++) await nextTurn();
+  for (const end = performance.now() + 2000; !$('result').innerHTML && performance.now() < end;) await nextTurn();
   await nextTurn();
   assert.match($('result').innerHTML, /gelöscht/);
   assert.equal($('delete').disabled, false);

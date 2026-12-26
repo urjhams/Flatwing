@@ -62,7 +62,7 @@ test("each empty tile of an added address gives one clear reason in its panel, o
     sun: "No figure yet. Nothing here is guessed.",
     food: "No figure yet. Nothing here is guessed.",
     green: "No figure yet. Nothing here is guessed.",
-    money: "No figure: it needs a warm rent, or the cold rent, the size and the heating, from a listing.",
+    money: "No figure: it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.",
   })) {
     const html = flatView(openPanel(state, id));
     const panel = html.slice(html.indexOf('<div class="pan">'), html.indexOf("<h3>What the city knows"));

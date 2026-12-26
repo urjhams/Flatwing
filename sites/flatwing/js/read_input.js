@@ -1,6 +1,7 @@
 // Reads whatever the visitor pastes: a map link, a listing link, an address, a copied listing.
 // Plain code, no AI and no network. It never opens the link: it reads only what the text itself says.
 import { DISTRICTS, elsewhere, namesBerlin, parseAddress } from "./berlin.js";
+import { ALONE, collect, forCosts, forRents, warmAfterCosts } from "./cost_lines.js";
 
 const PORTALS = [["immobilienscout24.de", "ImmoScout24"], ["immowelt.de", "Immowelt"], ["kleinanzeigen.de", "Kleinanzeigen"], ["wg-gesucht.de", "WG-Gesucht"], ["inberlinwohnen.de", "inberlinwohnen"], ["degewo.de", "degewo"], ["gewobag.de", "Gewobag"], ["howoge.de", "HOWOGE"], ["gesobau.de", "GESOBAU"], ["wbm.de", "WBM"], ["stadtundland.de", "STADT UND LAND"]];
 
@@ -111,12 +112,18 @@ const EN_EURO = "(?:€|EUR\\b|euros?\\b)";
 const EN_END = `(?!\\s*${EN_EURO}?\\s*(?:(?:/|per\\b|a\\b)\\s*(?:m²|m2|m\\b|qm\\b|sqm\\b|sq\\b|square\\b)|m²|sqm\\b))`;
 const EN_MONTHLY = "(?:(?:/|per|a)\\s*month|monthly)";
 const labelled = (label) => new RegExp(`\\b(?:${label})\\s*(?:${EN_MONTHLY}\\s*)?[:=]?\\s*(?:(?:is|of|approx\\.|ca\\.)\\s*)?(?:(?:€|EUR)\\s*)?${EN_AMOUNT}${EN_END}`, "i");
-const COLD_LABEL = "cold rent|base rent|rent \\(cold\\)", WARM_LABEL = "warm rent|rent \\(warm\\)";
+const COLD_LABEL = "cold rent|base rent|rent \\(cold\\)", WARM_LABEL = "warm rent|total rent|rent \\(warm\\)|(?<!(?:cold|base) )rent,? (?:including|incl\\.?) [^\\d\\n:€]{1,40}";
 const EN_COLD = [labelled(COLD_LABEL), new RegExp(`${EN_AMOUNT}\\s*${EN_EURO}\\s*cold\\b`, "i"), new RegExp(`€\\s*${EN_AMOUNT}\\s*cold\\b`, "i")];
 const EN_WARM = [labelled(WARM_LABEL), new RegExp(`${EN_AMOUNT}\\s*${EN_EURO}\\s*warm\\b`, "i")];
 // A pasted page often puts the label and its figure on lines of their own
 const EN_VALUE = `(?:(?:€|EUR)\\s*)?${EN_AMOUNT}(?:\\s*${EN_EURO})?(?:\\s*${EN_MONTHLY})?`;
 const EN_COSTS = new RegExp(`^(?:${COLD_LABEL}|${WARM_LABEL}|total rent|(?:additional|extra|service|heating|utility|operating|running) (?:costs?|charges?)|utilities|deposit)(?!\\w)`, "i");
+// The two other parts of a month in an English listing: a figure with its euro, never a year, a range or a price per area.
+const EN_PART = (label) => [`(?:€|EUR)\\s*${EN_AMOUNT}`, `${EN_AMOUNT}\\s*${EN_EURO}`].map((figure) =>
+  new RegExp(`^[^\\p{L}\\d]*(?:${label})\\s*(?:${EN_MONTHLY}\\s*)?[:=]?\\s*(?:(?:approx\\.|ca\\.)\\s*)?${figure}${EN_END}(?!\\s*(?:-|–|to\\b)\\s*(?:€|EUR)?\\s*\\d)`, "iu"));
+const EN_HEATING = "heating(?: costs?| charges?)?";
+const EN_SERVICE = EN_PART(`(?:(?:service|additional|extra|operating|running) (?:costs?|charges?)|utilities|utility costs)(?:\\s*\\(?(?:not )?(?:excluding|excl\\.?|without|plus|including|incl\\.?|with) (?:the )?${EN_HEATING}\\)?)?`);
+const EN_HEAT = EN_PART(`${EN_HEATING}(?:\\s*\\([^()\\d\\n]{0,60}\\))?`);
 const englishNumber = (s) => /,\d{3}/.test(s) ? +s.replaceAll(",", "") : number(s);
 const englishAmount = (lines, patterns, label) => {
   for (const pattern of patterns) for (const line of lines) { const m = pattern.exec(line); if (m) return englishNumber(m[1]); }
@@ -124,21 +131,45 @@ const englishAmount = (lines, patterns, label) => {
   return found === undefined ? undefined : englishNumber(found);
 };
 
-/** The value beside a label: on its line, on the line below or on the line above, whichever way the page is built. */
-function beside(lines, label, value, known) {
+// The heating named inside a label of the service charges, "Nebenkosten ohne Heizkosten: 120 €": that figure is the charges'.
+const CHARGES = "(?:Nebenkosten|Betriebskosten|\\bNK\\b)";
+const WITH_OR_WITHOUT = "(?:ohne|exkl\\.?|exklusive|zzgl\\.?|zuzüglich|plus|without|excluding|excl\\.?|inkl\\.?|inklusive|incl\\.?|including|einschl\\.?|einschließlich)";
+const HEAT_LABEL = `(?<!${CHARGES}[^\\d\\n]{0,20}${WITH_OR_WITHOUT}\\s*(?:der |die )?)(?:Heizkosten|\\bHK\\b)`; // "HK" is the short form, as "NK" is
+// "Heizkosten), Kaltmiete: 700 €" and "Heizkosten nicht in den Nebenkosten: ..." lead to the figure of the other word.
+const HEAT_OWN = `${HEAT_LABEL}(?![^\\d\\n]{0,25}(?:miete|kosten|\\bNK\\b|Kaution))`;
+const HEAT_APART = `${HEAT_LABEL} \\(?(?:sind )?nicht in (?:den )?(?:Neben|Betriebs)kosten enthalten\\)?`;
+// "Miete inkl. NK" is a warm rent. LABELS: the lines of a table that name a figure of a month.
+const RENT_WITH = "Miete (?:inkl\\.?|inklusive|einschl\\.?|einschließlich) (?:der |aller )?(?:NK|Nebenkosten|Betriebskosten|Heizkosten|Heizung)";
+const LABELS = { test: (line) => COSTS.test(line) || EN_COSTS.test(line) || /^(?:NK|BK|Umlagen?|Heiz|Warmwasser|Brutto|utilities|heating|hot water)/i.test(line) };
+// "Kaltmiete 700 € zzgl. 150 € Nebenkosten zzgl. 80 € Heizkosten": behind the rent the parts stand figure first, so the line is a list too.
+const FIGURE_THEN_CHARGES = /(?<![\d.,])\d[\d.,]*\s*(?:€|EUR\b|Euro\b)\s*(?:\bNK\b|Nebenkosten|Betriebskosten)/i; // a figure starts where no digit stands before it, or a long run of digits is tried from each of them
+const FIGURE_FIRST = new RegExp(`^(\\d[\\d.,]*\\s*(?:€|EUR|Euro)\\s*${CHARGES})\\s*\\(?(${WITH_OR_WITHOUT}[^\\d\\n]*Heiz.*)$`, "i");
+
+/** The value beside a label: on its line, on the line below or on the line above, whichever way the page is built. past false: see below. */
+function beside(lines, label, value, known, past = true) {
   const starts = new RegExp(`^(?:${label})`, "i"), same = new RegExp(`(?:${label})[^\\d\\n]{0,25}${value}`, "i"), before = new RegExp(`${value}[^\\S\\n]*(?:${label})`, "i"), alone = new RegExp(`^[+\\s]*(?:ca\\.\\s*)?${value}$`, "i");
-  for (const line of lines) { const m = same.exec(line) || before.exec(line); if (m) return m[1]; }
+  for (const line of lines) {
+    let m = same.exec(line);
+    // past false: where a figure stands right before the label ("230 € NK = 930 € warm"), the label has its figure already and what follows "=" is the line's total
+    if (m && !past && m[0].includes("=") && /(?<![\d.,])\d[\d.,]*\s*(?:€|EUR|Euro)\s*$/i.test(line.slice(0, m.index))) m = null;
+    m ||= before.exec(line);
+    if (m) return m[1];
+  }
   for (let i = 0; i < lines.length; i++) {
-    if (!starts.test(lines[i])) continue;
-    const above = i > 0 && alone.exec(lines[i - 1]), below = i + 1 < lines.length && alone.exec(lines[i + 1]);
-    if (!above) { if (below) return below[1]; continue; }
-    // A value stands above: walk up the table. If it starts with a label, the values stand below their labels.
-    let top = i;
-    while (top > 0 && (alone.test(lines[top]) ? known.test(lines[top - 1]) : alone.test(lines[top - 1]))) top--;
-    const own = known.test(lines[top]) ? below : above;
-    if (own) return own[1];
+    const found = starts.test(lines[i]) ? valueNear(lines, i, alone, known) : undefined;
+    if (found !== undefined) return found;
   }
   return undefined;
+}
+/** The value of the label that is line i, from the line below or the line above. */
+function valueNear(lines, i, alone, known) {
+  const above = i > 0 && alone.exec(lines[i - 1]), below = i + 1 < lines.length && alone.exec(lines[i + 1]);
+  if (!above) return below ? below[1] : undefined;
+  // A value stands above: walk up the table. If it starts with a label, the values stand below their labels.
+  let top = i;
+  while (top > 0 && (alone.test(lines[top]) ? known.test(lines[top - 1]) : alone.test(lines[top - 1]))) top--;
+  const own = known.test(lines[top]) ? below : above;
+  return own ? own[1] : undefined;
 }
 const firstOf = (labels, find) => { for (const l of labels) { const v = find(l); if (v !== undefined) return number(v); } return undefined; };
 
@@ -317,6 +348,16 @@ export function readLink(text) {
   return { kind: portal ? "portal" : "other", sentence: "I can't open this site. Copy the page and paste it here." };
 }
 
+// A number and its unit often stand on two lines. Free prose is left for the AI step.
+const linesOf = (rest) => rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").split(/\n|;|•|\|/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+
+/** Every figure on the cost lines of a listing, and the cold rents it names (collect in cost_lines.js). */
+export function costsIn(text) {
+  const lines = linesOf(thisFlat(text.replace(/https?:\/\/\S+/g, " ").trim()).trim());
+  const { flat } = readInput(text);
+  return { ...collect(lines, flat, (i) => valueNear(lines, i, ALONE, LABELS)), rent: flat.rent };
+}
+
 /** What one pasted text tells about the place and the flat. Fields it does not find are left out. */
 export function readInput(text) {
   const t = text.trim();
@@ -347,8 +388,7 @@ export function readInput(text) {
   if (rest) {
     const coords = /(-?\d{1,2}\.\d{4,})\s*,\s*(-?\d{1,2}\.\d{4,})/.exec(rest);
     if (coords) out.place.coords = [+coords[1], +coords[2]];
-    // A number and its unit often stand on two lines. Free prose is left for the AI step.
-    const lines = rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").split(/\n|;|•|\|/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+    const lines = linesOf(rest);
     const own = withoutOffice(lines), text = own.length < lines.length ? own.join("\n") : rest; // where the place is read
     const at = flatAddress(own);
     const away = awayFrom(own, at, lines.length <= 3 && t.length <= 120 && out.kind === "text");
@@ -360,12 +400,20 @@ export function readInput(text) {
     const d = (near >= 0 && district(own.slice(Math.max(0, near - 1), near + 2).join("\n"))) || (at?.address.plz ? null : district(text));
     if (d && away === null) out.place.district = d;
     if (away) out.place.elsewhere = away;
-    const cost = (...labels) => firstOf(labels, (l) => beside(lines, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS));
+    // "700 € kalt, 120 € NK" is a list: each figure stands with the word behind it, not with the next one.
+    // Only where such a line names all three parts of a month: other lines are read as they were.
+    const items = lines.map(forCosts).flatMap((l) => ((/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) || FIGURE_THEN_CHARGES.test(l)) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz|\bHK\b/i.test(l) ? l.split(/(?:,|\s*\+|\s+und|\s+zzgl\.?|\s+zuzüglich|\s+plus)\s+(?=\d)/) : [l]))
+      // "120 € Nebenkosten zzgl. Heizkosten 90 €": the first figure is the charges', what follows is the heating's
+      .flatMap((l) => FIGURE_FIRST.exec(l)?.slice(1) ?? [l]);
+    const rents = lines.flatMap(forRents); // on a line about a cost, "warm" and "kalt" describe that cost
+    const cost = (among, ...labels) => firstOf(labels, (l) => beside(among, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS));
+    // The label of a part never reaches past "=": what follows is a total ("230 € NK = 930 € warm"). The label of a total does ("Warmmiete = Kaltmiete + NK = 890 €").
+    const part = (among, ...labels) => firstOf(labels, (l) => beside(among, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS, false));
     const flat = {
-      rent: cost("Netto-?\\s?kaltmiete", "Kaltmiete", "Grundmiete", "kalt\\b"),
-      service: cost("Nebenkosten", "Betriebskosten(?! \\(warm\\))", "(?<!inkl\\.? )\\bNK\\b"),
-      heat: cost("Heizkosten", "Betriebskosten \\(warm\\)"),
-      warm: cost("Warmmiete", "Gesamtmiete", "Miete inkl\\.? NK", "warm\\b"),
+      rent: cost(rents, "Netto-?\\s?kaltmiete", "Kaltmiete", "Grundmiete", "kalt\\b"),
+      service: part(items, "(?<!\\bin (?:den )?)Nebenkosten", "(?<!\\bin (?:den )?)Betriebskosten(?! \\(warm\\))", "(?<!inkl\\.? )\\bNK\\b"),
+      heat: part(items, HEAT_OWN, HEAT_APART, "Betriebskosten \\(warm\\)"),
+      warm: cost(rents, "Warmmiete", "Gesamtmiete", "Bruttomiete", RENT_WITH, "warm\\b"),
       size: firstOf(["Wohnfläche", "Größe", "Fläche"], (l) => beside(lines, l, "(\\d{2,3}(?:[.,]\\d{1,2})?)\\s*(?:m²|m2|qm)(?:.*)", FIELDS)) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:m²|m2|qm)/i.exec(rest)?.[1]) ?? firstOf([""], () => /(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:sqm\b|sq\.? ?m\b|square met(?:re|er)s?\b)/i.exec(rest)?.[1]),
       rooms: firstOf(["Zimmer|Zi\\b|rooms?"], () => lines.map((l) => /(?<![\d.,])(\d(?:[.,][05]0?)?)\s?-?\s?(?:Zimmer|Zi\b|rooms?)/i.exec(l) || /^(?:Anzahl (?:der )?)?Zimmer:\s*(\d(?:[.,][05]0?)?)$/i.exec(l)).find(Boolean)?.[1] ?? beside(lines, "(?:Anzahl (?:der )?)?Zimmer$", "(\\d(?:[.,][05]0?)?)", FIELDS) ?? lines.map((l) => /^Zimmer\s*(\d(?:[.,]5)?)$/i.exec(l)?.[1]).find(Boolean)),
       ...levels(rest),
@@ -374,12 +422,20 @@ export function readInput(text) {
       heating: /Gas-?etagenheizung/i.test(rest) ? "own gas boiler" : /Fernwärme/i.test(rest) ? "district heating" : /Zentralheizung/i.test(rest) ? "central heating" : undefined,
       says: /\bruhig/i.test(rest) ? "quiet" : undefined,
     };
-    const cold = englishAmount(lines, EN_COLD, COLD_LABEL);
+    const cold = englishAmount(rents, EN_COLD, COLD_LABEL);
     if (cold !== undefined) flat.rent = cold;
     // Beside an English cold rent, "650 € warm" is the warm rent, and the cold figure is never also the warm one.
-    const warm = englishAmount(lines, cold === undefined ? EN_WARM.slice(0, 1) : EN_WARM, WARM_LABEL);
+    const warm = englishAmount(rents, cold === undefined ? EN_WARM.slice(0, 1) : EN_WARM, WARM_LABEL);
     if (warm !== undefined) flat.warm = warm;
     else if (cold !== undefined && flat.warm === cold) flat.warm = undefined;
+    const service = firstOf(EN_SERVICE, (p) => items.map((l) => p.exec(l)?.[1]).find(Boolean)), heat = firstOf(EN_HEAT, (p) => items.map((l) => p.exec(l)?.[1]).find(Boolean));
+    if (service !== undefined) flat.service ??= service;
+    if (heat !== undefined) flat.heat ??= heat;
+    flat.warm ??= warmAfterCosts(lines, flat.rent);
+    // "Umlagen: 120 €", "Heizung: 80 €": a figure of its kind that stands alone. A range is none.
+    const { costs } = collect(lines, flat, (i) => valueNear(lines, i, ALONE, LABELS)), only = (kind) => { const of = costs.filter((c) => c.kind === kind); return of.length === 1 && !of[0].vague && of[0].value >= 10 ? of[0].value : undefined; };
+    flat.service ??= only("service");
+    flat.heat ??= only("heat");
     // A price that stands alone near the top: the page does not say if it is with or without the extra costs, so the visitor is asked.
     if (flat.rent === undefined) { const alone = new RegExp(`^${AMOUNT}\\s*${EURO}(?:\\s*VB)?$`, "i"), named = (x = "") => COSTS.test(x) || EN_COSTS.test(x), l = lines.find((x, i) => alone.test(x) && !named(lines[i - 1]) && !named(lines[i + 1])); if (l) flat.price = number(alone.exec(l)[1]); }
     out.flat = Object.fromEntries(Object.entries(flat).filter(([, v]) => v !== undefined));

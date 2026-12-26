@@ -43,9 +43,9 @@ test("the headline is larger than the quoted line and the rest", LIMIT, () => {
 // BH-036
 test("the rent sign shows the figures it compares, each with its source and date", LIMIT, () => {
   const rent = words(rows(fit("karlshorst")).find((r) => /per m²/.test(r)));
-  assert.match(rent, /This flat: 9\.58 € per m² \(690 € cold, 72 m²\)\. The sample listing, invented, date not known\./);
-  assert.match(rent, /Others nearby ask: 16\.39 € per m²\. miet-check\.de, average for the postcode, 2026-12-22\./);
-  assert.match(rent, /Rent index range: 6\.37 to 11\.93 € per m²\. Berlin rent index, 2026-12-22\./);
+  assert.match(rent, /This flat: 9\.58 € per m² \(690 € cold, 72 m²\)\. A demo: The sample listing, invented, date not known\./);
+  assert.match(rent, /Others nearby ask: 16\.39 € per m²\. A public source: miet-check\.de, average for the postcode, 2026-12-22\./);
+  assert.match(rent, /Rent index range: 6\.37 to 11\.93 € per m²\. Official table: Berlin rent index, 2026-12-22\./);
 });
 
 // BH-036
@@ -54,11 +54,11 @@ test("a figure the data does not hold is left out, and a corrected one says so",
   const city = { rent: { value: { nearby: 16 }, source: "Sample rents nearby", date: null } };
   state = { ...state, flats: state.flats.map((f) => (f.id === state.at ? { ...f, city } : f)) };
   const shown = () => words(rows(fitView(store.openFit(state))).join(" "));
-  assert.match(shown(), /This flat: 6\.94 € per m² \(500 € cold, 72 m²\)\. The listing you pasted, date not known\./);
-  assert.match(shown(), /Others nearby ask: 16\.00 € per m²\. Sample rents nearby, date not known\./);
+  assert.match(shown(), /This flat: 6\.94 € per m² \(500 € cold, 72 m²\)\. An owner: The listing you pasted, date not known\./);
+  assert.match(shown(), /Others nearby ask: 16\.00 € per m²\. A demo: Sample rents nearby, date not known\./);
   assert.doesNotMatch(shown(), /Rent index range/);
   state = store.correct(state, state.at, "size", "80");
-  assert.match(shown(), /This flat: 6\.25 € per m² \(500 € cold, 80 m²\)\. Your correction, date not known\./);
+  assert.match(shown(), /This flat: 6\.25 € per m² \(500 € cold, 80 m²\)\. You: Your correction, date not known\./);
 });
 
 const site = (value, fact) => store.siteSaid(store.createState(), "kreuzberg", fact, { answer: { value, source: "site", by: "Lindenhof Homes", date: "2026-12-24" } });
@@ -166,8 +166,10 @@ test("without the 3D an added address has a map of its own outline, and says wha
 });
 
 // BH-024
-test("with no outline for the house the drawing stays", LIMIT, async (t) => {
+test("with no outline for the house the map keeps the address point", LIMIT, async (t) => {
   const page = await visit(t, []);
   await page.add("Turmstr. 21, 10559 Berlin");
-  assert.match(page.made.sky.innerHTML, /aria-label="Drawing of a house: Turmstr\. 21"/);
+  // changed by plan part D1: the map with the address point stands where the drawing of any house stood
+  assert.match(page.made.sky.innerHTML, /aria-label="Map of Turmstr\. 21, north is up, the address is marked"[^]*class="point"/);
+  assert.doesNotMatch(page.made.sky.innerHTML, /class="own"/);
 });

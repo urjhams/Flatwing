@@ -195,7 +195,7 @@ async function visit(t, { keyed = false } = {}) {
     fetch: async (url, options) => {
       const asked = `${decodeURIComponent(String(url)).replaceAll("+", " ")} ${JSON.stringify(options ?? {})}`;
       fetched.push(asked);
-      const own = /\/data\/(owners\.json|baked\/streets\.json)/.exec(asked)?.[1];
+      const own = /\/data\/(directory\.json|baked\/streets\.json)/.exec(asked)?.[1];
       const json = own ? JSON.parse(readFileSync(new URL(`../data/${own}`, import.meta.url), "utf8")) : { features: asked.includes("Oranienstraße") ? [HOUSE] : [] };
       return { ok: true, status: 200, json: async () => json };
     },

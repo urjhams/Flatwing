@@ -1,6 +1,11 @@
 {
   "version": 1,
   "networks": {
-    "flatwing": {}
+    "flatwing": {
+      "lindenhof_homes": "https://lindenhof-2zx.pages.dev/lindenhof_homes",
+      "flatwing_answers": "https://answers-8o0.pages.dev/flatwing_answers",
+      "registration_desk": "https://ankommen-registration.pages.dev/registration_desk",
+      "landlords_desk": "https://landlords-desk.pages.dev/landlords_desk"
+    }
   }
 }

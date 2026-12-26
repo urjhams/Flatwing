@@ -1,7 +1,10 @@
 // The start screen: (state) -> HTML. The behaviour is in ../../../flows/start.test.mjs.
 import { esc, eur, WINGS } from "./html.js";
 import { icon } from "./icons.js";
+import { deviceView } from "./device.js";
 import { DAYS } from "../../world/kept.js";
+import { addressOf, lineOf } from "../../directory.js";
+import { askingLine, LOOKING_UP } from "../asking.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
 const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false">${go}</form>`;
@@ -40,27 +43,50 @@ export const meantButtons = (meant) => (meant ?? []).map((m, i) => `<button type
 
 /** What happens with what was typed, right under the box: it is looked up, or why it gave no flat. */
 function status({ waiting, notice, retry, take, meant }) {
-  if (waiting) return `<p role="status">Looking it up</p>`;
+  if (waiting) return askingLine(LOOKING_UP);
   if (!notice) return "";
   const label = take ? `Take ${esc(take)}` : retry === true ? "Try again" : `Try ${esc(retry)} without the postcode`;
   const again = retry ? ` <button class="lnk" data-action="retry">${label}</button>` : "";
   return `<p role="status">${esc(notice)}${again}</p>${meant ? `<div class="meant">${meantButtons(meant)}</div>` : ""}`;
 }
 
+/** The sample flat of "Try it as the owner": the one whose card moves the order. */
+export const TRIAL_REF = "WS-103";
+/** The trial form of the answers site, or null while the directory is not read or does not hold that site. */
+export function trialForm() {
+  const site = lineOf((line) => line.kind === "answers");
+  return site?.agent ? `${new URL(addressOf(site)).origin}/#trial=${TRIAL_REF}` : null;
+}
+/** The way there. The directory is read at the press (dom.js), so that opening the page asks nobody. */
+const TRIAL = `<button class="trial" data-action="trial"><b>Try it as the owner</b><small>Answer for a sample flat as its owner would, then ask Flatwing and see your answer arrive. <span>One minute.</span></small></button>`;
+
+/** The page plays itself (../tour.js). It shares a row with the AI key's line, so that nothing above it moves. */
+const TOUR = `<button class="show" data-action="tour">${icon("play")}Show me in 30 seconds</button>`;
+
+// The parts another builder can take: one quiet link, at the start screen's foot and in the technical details (assistant.js).
+export const BUILDERS = { url: "https://github.com/urjhams/Flatwing/blob/main/docs/TOOLS.md", words: "For builders: four tools you can reuse" };
+const BUILDERS_LINK = `<a class="builders" href="${BUILDERS.url}" target="_blank" rel="noopener noreferrer">${BUILDERS.words}</a>`;
+
 export function startView(state) {
   const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)} cold</small><em>Sample</em></button>`).join("");
   // The flats the visitor added or changed are still there after coming back here.
   const back = state.flats.some((f) => !f.sample && f.id !== state.waiting) ? `<button class="lnk" data-action="list">Your flats</button>` : "";
   // kept: the browser still holds looked-up houses, for example after a reload. talked: there are questions to forget.
-  const again = state.history.length || state.kept || state.talked || Object.keys(state.plans ?? {}).length ? `<button class="lnk" data-action="restart">Start over</button>` : "";
+  const plans = Object.keys(state.plans ?? {}).length;
+  // Right after "Start over" its Undo stands where the button was, until there is something new to clear.
+  const cleared = state.history.at(-1)?.cleared && !back && !state.talked && !plans;
+  const again = cleared ? `<button class="lnk" data-action="undo">Undo</button>`
+    : state.history.length || state.kept || state.talked || plans ? `<button class="lnk" data-action="restart">Start over</button>` : "";
+  const clears = cleared ? `<p class="clears">Cleared: your flats, wishes and answers in this comparison. Undo brings them back until you reload or close the page.</p>`
+    : `${back || state.history.length || plans ? `<p class="clears">It clears your flats, wishes and answers in this comparison; Undo brings them back until you reload or close the page.</p>` : ""}<p class="enough">Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after ${DAYS} days.</p>`;
   // A block of its own, under all that a first visit shows: the headline rests at the same place for both (page.css).
-  const yours = back || again ? `<div class="yours">${back} ${again}${again && `<p class="enough">Start over forgets the houses looked up in this browser; without it they are deleted on your first visit after ${DAYS} days.</p>`}</div>` : "";
+  const yours = back || again ? `<div class="yours">${back} ${again}${again && clears}${deviceView(state)}</div>` : deviceView(state);
   return `<div class="brand">${WINGS(34)}Flatwing</div>
 <h1>One of these windows is yours.</h1><p>Show me a flat. I'll fly over and tell you what the listing leaves out.</p>
 ${START_BOX}
 ${status(state)}<p class="enough" id="enough">${ENOUGH}</p>
-<details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
+<div class="ways">${TOUR}<details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
-<p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p></details>
-<div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${yours}</div>`;
+<p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p></details></div>
+<div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${TRIAL}${BUILDERS_LINK}${yours}</div>`;
 }
