@@ -15,7 +15,7 @@ import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
+import { addressOnly, addText, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { LOOKING_UP, noModel, tooLate } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -970,9 +970,10 @@ function askTheCity() {
   }
 }
 
-// What is worth a look at night (night_hints.js), asked once for a flat, when its night panel is open and its house is read.
+// What is worth a look at night (night_hints.js), asked once for a flat, when its house is read and its night panel is
+// open or its night tile has no figure to show.
 // What could not be read is asked for again when the panel opens the next time.
-const hinted = new Set(), unread = new Set();
+const hinted = new Set(), unread = new Set(), forTile = new Set(); // forTile: asked once without the panel, so a failure is not asked in a loop
 async function askHints() {
   const flat = openFlat();
   for (const id of unread) {
@@ -980,8 +981,11 @@ async function askHints() {
     unread.delete(id);
     hinted.delete(id);
   }
-  if (tour.playing || state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
+  // A flat of an earlier visit (back) asks nothing before a press.
+  const noFigure = !flat?.back && flat?.city?.noise?.value && flat.city.noise.value.street?.calculated !== true && flat.facts.night_db === undefined;
+  if (tour.playing || (state.panel !== "night" && (!noFigure || forTile.has(flat.id))) || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
   hinted.add(flat.id);
+  forTile.add(flat.id);
   const { at, label } = flat.address;
   const { hints, reason } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch((error) => ({ hints: [], reason: error.message }));
   if (reason) unread.add(flat.id);
@@ -1728,6 +1732,10 @@ function clicked(event) {
   }
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
+  else if (action === "twin") {
+    $("q").value = ""; // the address that is answered for
+    update(answerTwin(state, id === "yes"));
+  }
   else if (action === "pick-street") {
     if (suggest.pick(Number(id))) consider($("q")?.value ?? "");
   }

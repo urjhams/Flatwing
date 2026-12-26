@@ -323,11 +323,24 @@ function kids(flat, city) {
 /** The wall in front, as the panel, the map and the 3D call it. */
 const frontWall = (value, flat) => nightWalls(value, wallNames(flat), flat.sample).street;
 
+/** The wall that the night and the sun tile speak of: the bedroom's side where one is known, else the wall at the entrance. */
+const wallSide = (flat) => ownSide(flat) ?? "street";
+const tileWall = (value, flat) => nightWalls(value, wallNames(flat), flat.sample)[wallSide(flat)];
+
+/** Where that wall has no figure of its own: what is known near the house (night_hints.js), with where it is from. Never a dB. */
+function knownNear(city, flat) {
+  if (bedroom(flat) !== undefined || !city.noise?.value || tileWall(city.noise.value, flat).known || !city.hints?.length) return null;
+  const from = city.hints.map(({ source, date }) => `${source.split(", layer")[0]}, ${date}.`);
+  return { what: city.hints.map((h) => h.text).join(", "), from: [...new Set(from)].join(" ") };
+}
+
 /** The night on the tile. Without a calculated street no figure stands there alone (D-018). */
 function nightTile(value, city, flat) {
   const { street, yard } = nightWalls(value, wallNames(flat), flat.sample);
   if (bedroom(flat) !== undefined) return `${bedroom(flat)} dB`;
-  if (!street.known) return street.said;
+  const wall = tileWall(value, flat);
+  if (!wall.known) return wall.said;
+  if (!street.known) return street.said; // a figure does not stand alone without the street's road (D-018)
   if (value.next) return "No figure"; // the rest of the sentence stands under it: nextSaid()
   return yard.known ? `${yard.db} or ${street.db}` : `${street.db}`;
 }
@@ -340,7 +353,7 @@ function nextSaid(value, flat) {
 
 /** Whose sun the tile shows. Where the panel names the walls by compass, so does the tile (D-019). */
 function sunSide(flat) {
-  const side = ownSide(flat) ?? "street", names = wallNames(flat);
+  const side = wallSide(flat), names = wallNames(flat);
   return names.compass ? names[side] : `${side} side`;
 }
 
@@ -351,9 +364,9 @@ const head = (id, name) => `data-head="${HEADS[id] ?? name}"`;
 
 // [id, name, the key of its figure, its icon, the figure on the tile, the label under it, the panel]
 const TILES = [
-  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !frontWall(city.noise.value, flat).known ? frontWall(city.noise.value, flat).name : city.noise.value.next ? nextSaid(city.noise.value, flat) : "dB at night"),
+  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !(tileWall(city.noise.value, flat).known && frontWall(city.noise.value, flat).known) ? tileWall(city.noise.value, flat).name : city.noise.value.next ? nextSaid(city.noise.value, flat) : "dB at night"),
     (city, flat) => (city.noise?.value == null ? missing(city.noise) : night(flat, city.noise, city.noise.value))],
-  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street") + (sameEverywhere(v, "march", ownSide(flat) ?? "street") ? " on every floor" : ""), (city, flat) => (flat.got?.side?.source === "visitor" ? "your wall" : sunSide(flat)),
+  ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, wallSide(flat)) + (sameEverywhere(v, "march", wallSide(flat)) ? " on every floor" : ""), (city, flat) => (flat.got?.side?.source === "visitor" ? "your wall" : sunSide(flat)),
     (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : city.sun?.value == null ? missing(city.sun) : sunPanel(flat, city.sun))],
   ["rooms"], // the plan step, not a figure of the city (plan.js)
   ["work", "To Alex", "commute", "train", (v) => `${v.minutes} min`, (city) => (city.commute?.value?.lines?.length ? `${city.commute.value.lines.join(", ")} to Alex` : "to Alex"),
@@ -406,6 +419,11 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const missingValue = key === "crime" ? robberies(city) == null : figure?.value == null;
   const found = missingValue ? "" : text(figure.value, city, flat);
   const waits = waitsFor(flat, key);
+  const hinted = id === "night" && !waits ? knownNear(city, flat) : null;
+  if (hinted) {
+    const second = `${found}, ${under(city, flat)}`;
+    return `<button class="tile door hinted" data-action="panel" data-id="night" aria-pressed="${esc(open === id)}" aria-label="${esc(`${name}: ${hinted.what}, ${second}. ${hinted.from}`)}" ${head(id, name)}>${icon(glyph)}<b>${esc(hinted.what)}</b><em>${esc(second)}</em><small>${esc(hinted.from)}</small></button>`;
+  }
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
   const door = label.startsWith("for this house."); // a whole sentence, across the row
