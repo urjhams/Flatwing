@@ -548,7 +548,10 @@ let planStep = makeStep();
 // where the tiles open. The start screen has no place for it.
 const answers = AssistantMount.answers = new Answers($, () => state.at, () => { tellSheet(); moreBelow(); });
 // A turn that failed (assistant.js lose): its question stands in the box again, unless the visitor typed something else there.
-answers.kept = ({ question, at }) => { if (at === state.at && !$("q").value.trim()) fill($("q"), question); };
+answers.kept = ({ question, at }) => {
+  if (at === state.at && !$("q").value.trim()) fill($("q"), question);
+  return at === state.at && $("q").value === oneLine(question);
+};
 answers.again = (question) => askAssistant(question);
 for (const type of ["wheel", "touchmove"]) document.addEventListener(type, (event) => answers.touched(event), { capture: true, passive: true });
 // Who moves from one screen to another. A press of the visitor leaves the answer behind; a step of the assistant, or of
