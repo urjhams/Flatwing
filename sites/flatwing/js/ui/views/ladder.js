@@ -122,16 +122,18 @@ function heardView(state, flat, fact) {
   const note = `${heard.replaced ? "<p>This reply replaces the one you pasted before for this question.</p>" : ""}${heard.restored ? "<p>Not read yet: this reply still waits for your word.</p>" : ""}`;
   // A long reply stands in a box that scrolls (tabindex: also with the keyboard).
   const long = heard.reply.length > 300 ? ' whole" tabindex="0' : "";
+  // The box cuts a long reply off: the line above it says that it scrolls (taste review of ddd1f6c).
+  const scrolls = long ? "<p>The reply is long. Scroll inside the box to read all of it.</p>" : "";
   if (heard.value !== null) {
     const asked = fact === "viewings" || !(fact in CHOICES || ["built", "exception"].includes(fact)) ? `I read these words as the answer. Right?` : `I read: ${readAs(fact, heard.value)}. Right?`;
-    return `<div class="heard" data-reply>${note}<p role="status"><b>${esc(asked)}</b></p><p class="src${long}">From the reply: “${quoted(heard.reply, heard.words)}”</p>${pick("yes", "Yes", "a")}${pick("no", "No")}</div>`;
+    return `<div class="heard" data-reply>${note}<p role="status"><b>${esc(asked)}</b></p>${scrolls}<p class="src${long}">From the reply: “${quoted(heard.reply, heard.words)}”</p>${pick("yes", "Yes", "a")}${pick("no", "No")}</div>`;
   }
   const values = fact === "exception" ? Object.entries(RENT_TITLES.exception[1]) : CHOICES[fact];
   const choice = fact === "built" ? `<input id="heard-year" inputmode="numeric" aria-label="Year the house was built"><button class="big q" data-action="heard-year">Use this year</button>`
     : values ? values.map(([id, words]) => pick(id, words)).join("") : pick("words", "Keep these words as the answer");
   const whose = heard.own ? "the AI model with your own key" : "the free AI model";
   if (heard.offer) {
-    return `<div class="heard" data-reply>${note}<p role="status">Flatwing could not read this reply itself.</p><p class="src${long}">The reply: “${esc(heard.reply)}”</p>
+    return `<div class="heard" data-reply>${note}<p role="status">Flatwing could not read this reply itself.</p>${scrolls}<p class="src${long}">The reply: “${esc(heard.reply)}”</p>
 <button class="big q" data-action="heard-model">Send these words to ${whose}</button>
 <p>Or tap what the reply says. No model is used, and nothing counts before your tap.</p>${choice}</div>`;
   }
