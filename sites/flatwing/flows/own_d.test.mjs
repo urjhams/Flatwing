@@ -83,7 +83,7 @@ test("address_facts waits four seconds at most for a timetable that never answer
   assert.equal(out.transport.reason, SILENT);
 });
 
-// ---- the page, for the tile ----
+// ---- the page ----
 
 const element = () => {
   const on = new Set();
@@ -91,11 +91,13 @@ const element = () => {
 };
 let visits = 0;
 /** The real js/ui/dom.js on a stand-in document. `fetch` is what the city and the timetable answer. */
-async function visit(t, fetch) {
+async function visit(t, fetch, { storage } = {}) {
   const elements = { land: element(), pages: element(), isle: element(), q: element(), go: element() };
   const listeners = {};
   const document = { body: { className: "night land" }, getElementById: (id) => elements[id], querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) };
-  for (const [name, value] of Object.entries({ document, fetch })) {
+  const kept = new Map();
+  const store = { get length() { return kept.size; }, key: (i) => [...kept.keys()][i] ?? null, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+  for (const [name, value] of Object.entries({ document, fetch, ...(storage && { localStorage: store, sessionStorage: { ...store, getItem: () => null, setItem() {} } }) })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
     t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
@@ -143,4 +145,17 @@ test("the commute tile says that the timetable did not answer, and Try again ask
   await until(() => /12 min/.test(commuteTile(page)), "the figure arrives");
   assert.ok(asked > before);
   assert.match(page.shown(), /U5/);
+});
+
+// ---- 2: the question about remembering, on a phone ----
+
+test("a flat that opens is read from the question about remembering, so no tab covers it", { timeout: 15000 }, async (t) => {
+  const page = await visit(t, async () => ({ ok: true, status: 200, json: async () => ({ features: [HOUSE] }) }), { storage: true });
+  const sheet = { clientHeight: 400, scrollTop: 0 };
+  const part = (offsetTop) => ({ offsetTop, offsetParent: sheet, closest: () => sheet });
+  const parts = { ".page": sheet, ".keep-ask": part(40), ".lead": part(130) };
+  page.pages.querySelector = (selector) => (selector === ".page" || page.pages.innerHTML.includes(`class="${selector.slice(1)}"`) ? parts[selector] ?? null : null);
+  await page.add("Karl-Marx-Allee 90");
+  await until(() => /class="keep-ask"/.test(page.pages.innerHTML) && sheet.scrollTop > 0, "the flat is read from its top");
+  assert.equal(sheet.scrollTop, 40 - 12);
 });

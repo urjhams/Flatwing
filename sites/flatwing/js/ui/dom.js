@@ -876,7 +876,8 @@ function showFold(fold) {
   if (page && depthOf(fold, page) + fold.offsetHeight + GAP > page.scrollTop + page.clientHeight) rest(fold);
 }
 /** A flat that has just come or got its listing is read from its headline, once: where the visitor scrolls after that is his. */
-const showHeadline = () => rest($("pages").querySelector?.(".lead"));
+// The question about remembering stands above the headline: it is read with it, never left half under the tabs.
+const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.(".lead"));
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
   const first = onSheet(".pan"), heading = cardHeading();

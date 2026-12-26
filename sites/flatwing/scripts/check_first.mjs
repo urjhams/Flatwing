@@ -38,6 +38,29 @@ export const JUDGE = () => {
 };
 export const HEIGHT = () => { const card = document.querySelector("#pages .keep-ask"); if (!card) return null; return Math.round(card.getBoundingClientRect().height + parseFloat(getComputedStyle(card).marginTop)); };
 
+/** A flat added as a visitor adds it: typed into the box and sent. The page then scrolls by itself. */
+const ADD = (address) => {
+  // The register's answer for this one house, so that nothing leaves the machine.
+  const real = window.fetch, house = { geometry: { type: "Point", coordinates: [392000, 5819000] }, properties: { adressid: "a1", str_name: "Oranienstraße", hnr: 25, plz: "10999", ort_name: "Kreuzberg", plr_nr: "02100101" } };
+  window.fetch = (url, options) => (String(url).includes("gdi.berlin.de") ? Promise.resolve(Response.json({ features: [house] })) : real(url, options));
+  const box = document.getElementById("q");
+  box.value = address;
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  box.closest("form").requestSubmit();
+};
+/** The question about remembering, whole under the tabs, with both buttons to press. */
+export const ASKED = () => {
+  const card = document.querySelector("#pages .keep-ask");
+  if (!card) return ["the question about remembering is not there"];
+  const { inside } = window.view, wrong = [];
+  if (!inside(card.getBoundingClientRect())) wrong.push("the question about remembering is not whole in view");
+  for (const button of card.querySelectorAll("button")) {
+    const r = button.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!inside(r) || hit?.closest("button") !== button) wrong.push("its button " + button.textContent + " cannot be pressed");
+  }
+  return wrong;
+};
+
 export async function main(args) {
   const shots = args.includes("--shots") ? args[args.indexOf("--shots") + 1] : undefined;
   const root = args.find((arg, i) => !arg.startsWith("--") && args[i - 1] !== "--shots") ?? fileURLToPath(new URL("..", import.meta.url));
@@ -58,6 +81,19 @@ export async function main(args) {
         if (own.length && !(height > 0 && height <= 70)) wrong.push("the question about remembering takes " + height + " px");
         if (shots) writeFileSync(join(shots, size + "-" + name + ".png"), Buffer.from((await page.send("Page.captureScreenshot")).data, "base64"));
         console.log(size + ", " + name + ": " + (wrong.length ? wrong.join("; ") : "seen") + (height ? " (question " + height + " px)" : ""));
+        faults += wrong.length + page.errors.length;
+        for (const error of page.errors) console.log("ERROR  " + error);
+      } finally { await page.close(); }
+    }
+    for (const size of Object.keys(SIZES)) {
+      const page = await openPage(chrome, root, { size });
+      try {
+        await page.load();
+        await page.run(ADD, "Oranienstraße 25, 10999 Berlin");
+        await sleep(4000);
+        const wrong = await page.run(ASKED);
+        if (shots) writeFileSync(join(shots, size + "-added.png"), Buffer.from((await page.send("Page.captureScreenshot")).data, "base64"));
+        console.log(size + ", added: " + (wrong.length ? wrong.join("; ") : "seen"));
         faults += wrong.length + page.errors.length;
         for (const error of page.errors) console.log("ERROR  " + error);
       } finally { await page.close(); }
