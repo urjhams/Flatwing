@@ -241,6 +241,7 @@ Low findings of the last review rounds. None stops a visitor; each is a known ga
 - **The 90 percent goal for owner replies** is measured with a stand-in reader only (79 of 79), never with the real model.
 - A listing with a year's heating figure shows no month in all: the page does not divide by twelve without a word. A line that offers to say "960 € a year is 80 € a month" would be better.
 - "Heizkosten jährlich: 80 € (monatlich)", a line that contradicts itself, is divided by twelve.
+- **A test takes a folder name for a model call.** `sites/flatwing/flows/controls.test.mjs:129` looks for "relay" in every address the page asked, and the `file://` path of `data/directory.json` counts. So it fails in any checkout whose path holds that word, as in the worktree `relay-share`; the same commit passes elsewhere.
 - A truthful passive sentence of the model ("The company was asked, according to the card.") counts as a claim of an action and goes. The page's own line then says what was sent.
 - A claim of an action inside an unusual tag ("I have `<sup>sent</sup>` it") is not seen as one; words in angle brackets that begin with a tag's name are dropped when a sentence is matched.
 - "The reply is long. Scroll inside the box to read all of it." explains the interface in words. A fade at the cut edge would show it.
