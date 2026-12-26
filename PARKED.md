@@ -230,7 +230,6 @@ Low findings of the last review rounds. None stops a visitor; each is a known ga
 ## The third judge round (pull request 27), left open on 26 December
 
 - A sentence of the assistant that says something and then ends in a note about its rules ("..., I must mention the warning first.") is shown as written. Only a sentence that is nothing but such a note is dropped.
-- `.product-studio/ideation/live-demo.md` line 27 still says "WS-101 street". Lindenhof's sample now says "yard", as Flatwing's plan of that flat shows. The file is Quân's to edit.
 - The number on the "Really on offer?" tile now counts every sign its panel lists, also the soft ones.
 - Not fixed from the third judge's list: all six wishes are on at the start, "What matters to you" shows nothing new on a phone when the list is scrolled down, cards can be cut by the sticky header, a real address without a house in the city's 3D model shows rings and a dot.
 - Not looked at by eye: the "Try again" button, the new small headings in a reply, the wide next-door noise tile, the "Technical details" fold on the answers site.
@@ -239,8 +238,9 @@ Low findings of the last review rounds. None stops a visitor; each is a known ga
 
 - **The proof run is not repeated.** 6 of 16 answers were useful on the build before pull request 32; the goal is 18 of 20. It needs the live model, and the free amount of one connection is 900 neurons a day until pull request 29 is merged and the relay is deployed.
 - **The 90 percent goal for owner replies** is measured with a stand-in reader only (79 of 79), never with the real model.
-- A listing with a year's heating figure shows no month in all: the page does not divide by twelve without a word. A line that offers to say "960 € a year is 80 € a month" would be better.
+- A listing with a year's heating figure and no warm rent shows no month in all: the page does not divide by twelve without a word. A line that offers to say "960 € a year is 80 € a month" would be better.
 - "Heizkosten jährlich: 80 € (monatlich)", a line that contradicts itself, is divided by twelve.
+- **A year's sum or a price of works in a sentence is still read as a cost of a month.** Pull request 35 fixes the plain lines ("Heizkosten im Jahr: 960 €", "Neue Heizung für 30.000 €"). Still read as monthly: "Die jährlichen Heizkosten betragen 960 €", "Heizkosten im Jahr betragen 960 €" and "Heizkosten für die neue Heizung: 30.000 €".
 - **A test takes a folder name for a model call.** `sites/flatwing/flows/controls.test.mjs:129` looks for "relay" in every address the page asked, and the `file://` path of `data/directory.json` counts. So it fails in any checkout whose path holds that word, as in the worktree `relay-share`; the same commit passes elsewhere.
 - A truthful passive sentence of the model ("The company was asked, according to the card.") counts as a claim of an action and goes. The page's own line then says what was sent.
 - A claim of an action inside an unusual tag ("I have `<sup>sent</sup>` it") is not seen as one; words in angle brackets that begin with a tag's name are dropped when a sentence is matched.
