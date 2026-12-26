@@ -213,7 +213,8 @@ function cleaned(reply, question, state, turn, topics) {
 const UNSEEN = /\p{Cf}/gu;
 const OWN_MARK = /this(?:[^\S\n]|[*_~`])*page(?:[^\S\n]|[*_~`])*[:：](?:[^\S\n]|[*_~`])*/giu;
 /** The model's words without the page's mark. */
-export const unmarked = (words) => words.replace(UNSEEN, "").replace(OWN_MARK, "");
+// Long runs of blanks and of empty lines are cut short first: no pattern of the check then has a long run to walk over.
+export const unmarked = (words) => words.replace(UNSEEN, "").replace(/[^\S\n]{9,}/g, "        ").replace(/\n{5,}/g, "\n\n\n\n").replace(OWN_MARK, "");
 
 // The page's own warning, for a reply whose warning went with a sentence the page took away.
 export const PAY_WARNING = "This page: Pay nothing and don't send your ID before you have seen the flat.";

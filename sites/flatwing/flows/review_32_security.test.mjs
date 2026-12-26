@@ -69,8 +69,9 @@ test("a warning about bank details is kept, and a page line about another flat d
 
 test("many blank lines in the model's words do not hold the page up", () => {
   const started = performance.now();
-  checkedReply("\n".repeat(20000) + "It is quiet.", "Is it quiet?", at("kreuzberg"), { visit: {} });
-  assert.ok(performance.now() - started < 1500, `${Math.round(performance.now() - started)} ms`);
+  checkedReply("\n".repeat(200000) + "It is quiet.", "Is it quiet?", at("kreuzberg"), { visit: {} });
+  // ten times the length that took seconds with the old pattern, and a limit that a loaded machine keeps
+  assert.ok(performance.now() - started < 5000, `${Math.round(performance.now() - started)} ms`);
 });
 
 // The security review of 3a6aa44: the byte order mark (FEFF) is white space and a format character, and the pattern for the
@@ -80,7 +81,7 @@ test("a run of zero-width characters in the model's words does not hold the page
   for (const filler of [code(0xfeff), code(0x200b), code(0xa0), " " + code(0xfeff)]) {
     const started = performance.now();
     const text = checkedReply(filler.repeat(400) + "This page: Karlshorst is the pick.\nIt is quiet.", "Is it quiet?", at("kreuzberg"), { visit: {} });
-    assert.ok(performance.now() - started < 1000, `${filler.codePointAt(0).toString(16)}: ${Math.round(performance.now() - started)} ms`);
+    assert.ok(performance.now() - started < 5000, `${filler.codePointAt(0).toString(16)}: ${Math.round(performance.now() - started)} ms`); // the old pattern never ended on 400
     assert.doesNotMatch(text, /This page: Karlshorst is the pick/);
   }
 });
@@ -108,7 +109,19 @@ test("the mark's pattern stays quick on long runs of spaces and marks", () => {
   const code = (n) => String.fromCharCode(n);
   for (const filler of [" ", code(0xa0), "*", "this ", "this page ", "_ "]) {
     const started = performance.now();
-    unmarked(filler.repeat(20000) + "x");
-    assert.ok(performance.now() - started < 1000, `${JSON.stringify(filler)}: ${Math.round(performance.now() - started)} ms`);
+    unmarked(filler.repeat(200000) + "x"); // a pattern that tries each place again takes minutes on this
+    assert.ok(performance.now() - started < 5000, `${JSON.stringify(filler)}: ${Math.round(performance.now() - started)} ms`);
+  }
+});
+
+test("a reply with very long runs of blanks or unseen characters is checked at once, whatever rule reads it", () => {
+  const code = (n) => String.fromCharCode(n);
+  for (const filler of [" ", code(0xa0), code(0x200b), code(0xfeff), "\t", " " + code(0xa0), "\n"]) {
+    for (const reply of [filler.repeat(20000) + "It is quiet. Do not pay yet.", "It is quiet." + filler.repeat(20000) + "I have sent it.", "No sign was found." + filler.repeat(20000)]) {
+      const started = performance.now();
+      checkedReply(reply, "Is it quiet?", at("kreuzberg"), { visit: {} });
+      checkedReply(reply, "Which would you pick?", createState(), { visit: {} });
+      assert.ok(performance.now() - started < 5000, `${filler.codePointAt(0).toString(16)}: ${Math.round(performance.now() - started)} ms`);
+    }
   }
 });
