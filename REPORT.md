@@ -10,7 +10,7 @@ It adds to the report of 10:40 below. Quân asked for the merge of 26, a third f
 - **No judge has scored this build.** The honest score stays 16.0 of 20, from the build before it.
 - **Two slips of mine:** I committed into the reviewed worktree while a review ran, so one verdict was not recorded; and I put commit and push in one command, which the git guard refuses, so one review comment named the wrong commit (corrected in the next comment).
 
-What Quân must do now: let the merge of pull request 27 through (`python3 scripts/studio/land.py approved 27`), run the official check with its real model request, say whether `main` may move, and edit line 27 of `live-demo.md`. The other points of 10:40 stand.
+Pull request 27 was merged at 12:19: `dev` holds the pull requests 15 to 27 and no pull request is open. What Quân must do now: run the official check with its real model request, say whether `main` may move, and edit line 27 of `live-demo.md`. The other points of 10:40 stand.
 
 # Report: 26 December, 10:40
 

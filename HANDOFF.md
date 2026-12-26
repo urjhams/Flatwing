@@ -20,7 +20,7 @@ How to run, test and deploy each site, where each key goes, and what costs money
 
 State of 26 December 2026, 11:50.
 
-- **Flatwing** https://flatwing.pages.dev , **the answer cards** https://answers-8o0.pages.dev and **the demo company** https://lindenhof-2zx.pages.dev serve commit `702b5b8` of the branch `fix/judge-round-3` (pull request 27) since 26 December, 11:44. Review of that commit: correctness and security pass.
+- **Flatwing** https://flatwing.pages.dev , **the answer cards** https://answers-8o0.pages.dev and **the demo company** https://lindenhof-2zx.pages.dev serve commit `702b5b8` (pull request 27, in `dev`) since 26 December, 11:44. Review of that commit: correctness and security pass.
 - **Spree Heat and the landlords desk** serve commit `4fef4ea` (in `dev`) since 26 December, 01:10. Nothing later changes their files.
 - **The preview** https://flatwing-spike.pages.dev/next/ serves `702b5b8`.
 - **The relay** is unchanged; the landlords desk is in its list.
@@ -30,8 +30,7 @@ A build goes to the preview first. It goes to the final address only when its co
 
 ### Which branch holds what
 
-- `dev` holds everything up to pull request 26: the pull requests 15 to 26 were merged on 26 December 2026.
-- `fix/judge-round-3` (pull request 27, base `dev`) holds the third fix round for the blind judge. It is what the three final addresses above serve. It lands with `python3 scripts/studio/land.py approved 27`.
+- `dev` holds everything: the pull requests 15 to 27 were merged on 26 December 2026, and no pull request is open. Its `sites` folder equals commit `702b5b8`, which the final addresses serve.
 - `main` holds checkpoint 0 only. It moves when Quân says so: `python3 scripts/studio/land.py checkpoint`, then `promote`.
 - The branches `plan/landlords-desk`, `plan/answers-trial`, `plan/directory`, `plan/rent-check`, `plan/remember` and `plan/design` are merged and still exist on GitHub. Deleting them is Quân's call.
 
