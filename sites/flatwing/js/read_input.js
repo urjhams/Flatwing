@@ -190,6 +190,8 @@ const INLINE = new RegExp(`(?<![\\p{L}\\p{N}-])(` +
   `|\\p{Lu}[\\p{L}'.-]*${SUFFIX})` +
   `[^\\S\\n]*(\\d{1,3}(?:[^\\S\\n]?[a-zA-Z](?![\\p{L}]))?)(?![\\p{L}\\d]|[.,]\\d)` +
   `((?:[^\\S\\n]*[,(]?[^\\S\\n]*(?:in )?(?:D-)?1[0-4]\\d{3}(?![\\d.,]))?(?:[^\\S\\n]*,?[^\\S\\n]*(?:in )?Berlin(?![\\p{L}]))?)`, "gu");
+// A company by its name. No street is called that.
+const FIRM_NAME = /(?<!\p{L})(?:GmbH|mbH|AG|KG|OHG|UG|GbR|SE|eG|e\.G\.|Ltd|Inc|Immobilien|Hausverwaltung|\p{L}*(?:gesellschaft|genossenschaft))(?![\p{L}-])/u;
 // What stands under or beside a company's own address: its imprint and its telephone.
 const IMPRINT = /^(?:Tel(?:efon)?\b|Fax\b|Impressum\b|Postfach\b|HRB\b|Geschäftsführ)/i;
 const FIGURES = /€|\bEUR\b|m²|\bqm\b|\bZimmer\b/i;
@@ -218,7 +220,8 @@ function addressesIn(lines) {
       const split = /^1[0-4]\d{3}\s/.test(next) && !/\b1[0-4]\d{3}\b/.test(l);
       const whole = split ? `${l.replace(/,\s*$/, "")}, ${next}` : l;
       const address = parseAddress(whole);
-      if (address) return add(address, { before: line.slice(0, line.length - l.length), split, stated: Boolean(address.plz) || namesBerlin(whole) });
+      // "Sample GmbH, Stefan-Heym-Platz 1" is no street: the street inside such a line is found below.
+      if (address && !FIRM_NAME.test(address.street)) return add(address, { before: line.slice(0, line.length - l.length), split, stated: Boolean(address.plz) || namesBerlin(whole) });
     }
     for (const m of line.matchAll(INLINE)) {
       const before = line.slice(0, m.index), placed = Boolean(m[3].trim());

@@ -107,3 +107,17 @@ test("both sides named for the bedroom in one sentence give no side", LIMIT, () 
     "Schlafzimmer zum Hof, das zweite zur Straße", "Ein Schlafzimmer zum Hof, eines zur Straße", "Bedroom to the street, the second one to the yard",
   ]) assert.equal(bedroomSide(said), undefined, said);
 });
+
+// ---- 3. a company's name is never a street ----
+// BH-017
+test("a company line gives its street as a choice, never the company's name", LIMIT, () => {
+  const FLAT = "Karl-Marx-Allee 90, 10243 Berlin";
+  for (const company of [
+    "HOWOGE Wohnungsbaugesellschaft mbH, Stefan-Heym-Platz 1, 10367 Berlin",
+    "Sample GmbH, Stefan-Heym-Platz 1, 10367 Berlin",
+    "Sample eG Stefan-Heym-Platz 1, 10367 Berlin",
+  ]) for (const listing of [`${company}\n${FLAT}\n${COSTS}`, `${FLAT}\n${company}\n${COSTS}`]) {
+    const { which } = addText(createState(), listing).flats.at(-1);
+    assert.deepEqual([...which].sort(), ["Karl-Marx-Allee 90, 10243", "Stefan-Heym-Platz 1, 10367"], listing);
+  }
+});
