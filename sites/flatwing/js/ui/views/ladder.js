@@ -164,8 +164,10 @@ export function ladderView(state, flat) {
   const { german, meaning } = write_message({ ref: messageNumber(flat) }, fact);
   // The message is the main step when no site or card is waiting to be asked and no answer is in yet.
   const first = !site && !code && !card.sending && !settled;
+  // While "Right?" waits, its "Yes" is the one amber button.
+  const right = state.heard?.flat === flat.id && state.heard.fact === fact && state.heard.value !== null;
   const message = `<p class="sent out">${esc(german)}</p>${src(meaning)}
-<button class="big ${first ? "a" : "q"}" data-action="copy">Copy the message</button>`;
+<button class="big ${first && !right ? "a" : "q"}" data-action="copy">Copy the message</button>`;
   const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>
 <button class="big" data-action="read">Read it</button>`;
   return `${header}

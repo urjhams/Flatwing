@@ -176,7 +176,7 @@ export function listView(state) {
   const flatOf = (id) => state.flats.find((f) => f.id === id);
   const { line, after } = note(state, flatOf);
   return `${tabs(state)}${allView(state)}${line}${state.twin && !state.adding ? twinAsk() : ""}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}
-<div class="lead wants"><h2>What matters to you?</h2></div><div class="chips wishes" role="group" aria-label="What matters to you">${Object.entries(state.wants).map(want(state)).join("")}</div>${listed(state).length > 1 ? `<h3 class="rank">Your ranking</h3>` : ""}
+<div class="lead wants"><h2>What matters to you?</h2></div><div class="wishrow"><div class="chips wishes" role="group" aria-label="What matters to you">${Object.entries(state.wants).map(want(state)).join("")}</div><span class="more" aria-hidden="true">›</span></div>${listed(state).length > 1 ? `<h3 class="rank">Your ranking</h3>` : ""}
 <div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants, listed(state))).join("")}</div>${after}${quietNote(state, flatOf)}
 <button class="addrow" data-action="add-flat"><i aria-hidden="true"></i><span><b>Add a flat</b><small>address or listing text</small></span></button>
 ${samplesLine(state)}
