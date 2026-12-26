@@ -2,11 +2,12 @@
 // The behaviour is in ../../../flows/add_flat.test.mjs.
 import { esc } from "./html.js";
 import { icon } from "./icons.js";
-import { meantButtons } from "./start.js";
+import { meantButtons, twinAsk } from "./start.js";
 import { askingLine, LOOKING_UP } from "../asking.js";
 
 /** What happens with what was sent, right under its field: the wait, the choice between houses or close names, or why no flat. */
-function status({ flats, waiting, notice, retry, take, meant }) {
+function status({ flats, waiting, notice, retry, take, meant, twin }) {
+  if (twin) return twinAsk();
   if (waiting) {
     const matches = flats.find((f) => f.id === waiting)?.matches;
     if (!matches) return askingLine(LOOKING_UP);

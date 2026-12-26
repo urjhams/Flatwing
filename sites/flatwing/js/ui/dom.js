@@ -14,7 +14,7 @@ import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
+import { addressOnly, addText, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { LOOKING_UP, noModel, tooLate } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -1721,6 +1721,10 @@ function clicked(event) {
   }
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
+  else if (action === "twin") {
+    $("q").value = ""; // the address that is answered for
+    update(answerTwin(state, id === "yes"));
+  }
   else if (action === "pick-street") {
     if (suggest.pick(Number(id))) consider($("q")?.value ?? "");
   }

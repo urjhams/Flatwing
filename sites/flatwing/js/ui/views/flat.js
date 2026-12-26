@@ -9,6 +9,7 @@ import { ladderView } from "./ladder.js";
 import { ownerView } from "./owner.js";
 import { rentPanel } from "./rent.js";
 import { SAMPLES_NOTE } from "./signs.js";
+import { twinAsk } from "./start.js";
 
 const GRID = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>`;
 
@@ -20,7 +21,8 @@ export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><butto
 /** Undo is there once the visitor has done something (BH-018). */
 export const undoButton = (state) => (state.history.length ? `<button class="lnk" data-action="undo">Undo</button>` : "");
 
-export const choice = (state) => (state.choices?.flat === state.at
+export const choice = (state) => (state.twin && !state.adding ? twinAsk()
+  : state.choices?.flat === state.at
   ? `<p class="say">Which one do you mean?</p>${state.choices.matches.map((m) => `<button class="big q" data-action="choose" data-id="${esc(m.id)}">${esc(m.label)}</button>`).join("")}`
   : "");
 

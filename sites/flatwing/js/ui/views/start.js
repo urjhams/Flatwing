@@ -41,9 +41,13 @@ ${KEY_FOLD}`;
 /** "Did you mean": one button for each close street name (store.js didYouMean). */
 export const meantButtons = (meant) => (meant ?? []).map((m, i) => `<button type="button" data-action="meant" data-id="${i}">${esc(m.label)}${m.where ? `<small>${esc(m.where)}</small>` : ""}</button>`).join("");
 
+/** The same address again: the two answers (store.js answerTwin). */
+export const twinAsk = () => `<p class="say" role="status">This house is already in your list. Is it another flat there?</p><button type="button" class="big q" data-action="twin" data-id="yes">Yes, add another flat</button><button type="button" class="big q" data-action="twin" data-id="no">No, open the one I have</button>`;
+
 /** What happens with what was typed, right under the box: it is looked up, or why it gave no flat. */
-function status({ waiting, notice, retry, take, meant }) {
+function status({ waiting, notice, retry, take, meant, twin }) {
   if (waiting) return askingLine(LOOKING_UP);
+  if (twin) return twinAsk();
   if (!notice) return "";
   const label = take ? `Take ${esc(take)}` : retry === true ? "Try again" : `Try ${esc(retry)} without the postcode`;
   const again = retry ? ` <button class="lnk" data-action="retry">${label}</button>` : "";

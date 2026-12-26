@@ -153,7 +153,7 @@ function numbersOf(listing) {
 export const cardNumber = (flat) => flat.adNumber ?? flat.ref;
 export const messageNumber = (flat) => flat.ref ?? flat.adNumber;
 
-export const createState = () => ({ flats: FLATS.map(withListing), wants: { quiet: 1, sun: 1, commute: 1, cost: 1, bike: 0, late: 0 }, at: null, waiting: null, notice: null, retry: null, take: null, choices: null, history: [], next: 1, meant: null, missed: null });
+export const createState = () => ({ flats: FLATS.map(withListing), wants: { quiet: 1, sun: 1, commute: 1, cost: 1, bike: 0, late: 0 }, at: null, waiting: null, notice: null, retry: null, take: null, choices: null, twin: null, history: [], next: 1, meant: null, missed: null });
 
 // D-014: the samples are listed only while the visitor has no flat of his own. A sample that is set aside also gives
 // up its flat number, so that nothing that asks for every flat of the page can ask about it (ask_all.js).
@@ -172,7 +172,7 @@ export const listed = (state) => state.flats.filter((f) => !f.aside);
 
 /** The new state, with the choice the visitor still has to make, if there is one. */
 const show = (state, changes) => {
-  const next = { ...state, notice: null, retry: null, take: null, meant: null, missed: null, ...changes };
+  const next = { ...state, notice: null, retry: null, take: null, meant: null, missed: null, twin: null, ...changes };
   if (next.waiting && !next.flats.some((f) => f.id === next.waiting)) next.waiting = null;
   // "list" is the screen of all flats. If the open flat is gone, the page goes back to the start screen.
   if (next.at !== "list" && !next.flats.some((f) => f.id === next.at)) next.at = null;
@@ -578,9 +578,29 @@ const everywhere = (state, id, change) => {
 };
 
 // A lookup is not a step of the visitor, so it keeps the sentence that is on the page.
-const looked = (state, changes) => show(state, { notice: state.notice, retry: state.retry, take: state.take, meant: state.meant, missed: state.missed, ...changes });
+const looked = (state, changes) => show(state, { notice: state.notice, retry: state.retry, take: state.take, meant: state.meant, missed: state.missed, twin: state.twin, ...changes });
 // A flat from a map link has no name of its own yet: it gets the house that was found.
-const settled = (state, id, address, view) => looked(state, { ...everywhere(state, id, ({ looking, matches, district, note, ...flat }) => [{ ...flat, name: flat.coords ? address.label.split(",")[0] : flat.name, address }]), ...view });
+const housed = ({ looking, matches, district, note, ...flat }, address) => ({ ...flat, name: flat.coords ? address.label.split(",")[0] : flat.name, address });
+// A bare address of a house that is in the list already adds nothing: the page asks first (state.twin, answerTwin).
+function settled(state, id, address, view) {
+  const flat = state.flats.find((f) => f.id === id);
+  const number = (f) => parseAddress(f.query ?? "")?.number; // two typed numbers that differ are two houses
+  const here = flat.text ? [] : listed(state).filter((f) => f.id !== id && !f.sample && f.address?.label === address.label && !(flat.query && f.query && number(f) !== number(flat)));
+  if (!here.length) return looked(state, { ...everywhere(state, id, (f) => [housed(f, address)]), ...view });
+  const { at, panel, adding, ...stay } = view; // nothing opens, and the form stays where the question stands
+  return looked(state, { ...without(state, id), ...stay, waiting: state.waiting === id ? null : state.waiting, twin: { flat: housed(flat, address), of: here[0].id } });
+}
+
+/** "Is it another flat there?" No opens the flat that is there. Yes adds one, named by its floor where that differs, else by a number. */
+export function answerTwin(state, another) {
+  if (!state.twin) return state;
+  const { flat, of } = state.twin;
+  if (!another) return open(state, of);
+  const here = listed(state).filter((f) => !f.sample && f.address?.label === flat.address.label);
+  const floor = flat.fix?.floor;
+  const apart = floor !== undefined && here.every((f) => floorOf(f) !== floor) ? `, ${floorWords(floor)}` : ` (${here.length + 1})`;
+  return step(state, { flats: [...state.flats, { ...flat, name: `${flat.name}${apart}` }], at: flat.id, panel: null, waiting: null, ...shut(state) }, flat.id);
+}
 
 /**
  * The register has one house, in another district than the one typed: it is not opened. The start screen names it,

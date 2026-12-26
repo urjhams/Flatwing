@@ -11,7 +11,7 @@ import { page as link } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { sunHours, sunOf } from "../js/sun.js";
 import { catchUp, takePlan, turnPlan } from "../js/ui/plan.js";
-import { addText, createState, found, learned, openPanel, ranking, setFloor, setWeight, siteSaid, undo } from "../js/ui/store.js";
+import { answerTwin, addText, createState, found, learned, openPanel, ranking, setFloor, setWeight, siteSaid, undo } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { createBridge } from "../js/ui/world_bridge.js";
 import { buildingsAt, ringFigure } from "../js/world/near.js";
@@ -143,7 +143,7 @@ const houseWith = (around) => ({ value: { floors: 5, outline: [OWN], around, gro
 const SUNNY = { house: houseWith([]), ring: { value: [], ...source } };
 const DARK = { house: houseWith([{ outline: box(0, -20, 200, 10), floors: 20 }]), ring: { value: [], ...source } };
 const NOISE = { value: bySide(40, 55), ...source };
-const add = (state, city, asking = false) => { const next = addText(state, "Turmstraße 21, 10559 Berlin"), { id } = next.flats.at(-1); return learned(found(next, id, [MATCH]), id, city, asking); };
+const add = (state, city, asking = false) => { const next = addText(state, "Turmstraße 21, 10559 Berlin"), { id } = next.flats.at(-1); const held = found(next, id, [MATCH]); return learned(held.twin ? answerTwin(held, true) : held, id, city, asking); }; // 26 December: a second flat in the house is a yes
 const floored = (state, id = "added-1") => setFloor(state, id, 2);
 const ONLY_SUN = { quiet: 0, sun: 1, commute: 0, cost: 0, bike: 0, late: 0 };
 const flatOf = (state, id = "added-1") => state.flats.find((f) => f.id === id);
