@@ -127,11 +127,11 @@ test("the question shows the whole reply with the words marked, so a dropped not
   assert.match(await asking("Haustiere sind bei uns nicht <b>erlaubt</b>, fragen Sie nicht.", "erlaubt"), /From the reply: “Haustiere sind bei uns nicht &(?:#60|lt);b&(?:#62|gt);<mark>erlaubt<\/mark>/);
 });
 
-test("a long reply is shortened around the marked words", LIMIT, async () => {
+test("a long reply is shown whole, the words marked", LIMIT, async () => {
   const html = await asking(`${"Anfang ".repeat(80)}Haustiere sind nicht erlaubt. ${"Ende ".repeat(80)}`, "erlaubt");
   const shown = /From the reply: “(.*?)”<\/p>/s.exec(html)[1];
-  assert.match(shown, /^….*nicht <mark>erlaubt<\/mark>\..*…$/s);
-  assert.ok(shown.length < 340, String(shown.length));
+  assert.match(shown, /^Anfang .*nicht <mark>erlaubt<\/mark>\..*Ende ?$/s);
+  assert.ok(shown.length > 900, String(shown.length));
 });
 
 // ---- 4: the ranking stands in only where the question chooses between flats ----

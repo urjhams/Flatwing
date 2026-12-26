@@ -70,12 +70,12 @@ export function factsOf(flat) {
 }
 
 /** Which flat is open, or all of them by name, as text for the model. "" without a flat. */
-export function pageData(state) {
+export function pageData(state, choosing = true) {
   const flats = listed(state), open = state.flats.find((f) => f.id === state.at);
   if (open) return [`Open flat: ${open.name}. "This flat" means it: never ask for its address or listing.`, ...factsOf(open)].join("\n");
   if (!flats.length) return "";
   const fair = flats.filter((f) => !hardSign(f)).map((f) => f.name), hard = flats.filter(hardSign);
-  return [`All flats is open: ${fair.join(", ") || "none to compare"}. Name one pick, or why not.`, ...(hard.length ? [`${NOT_COMPARED}: ${hard.map((f) => `${f.name} (${signNames(f).join(", ")})`).join("; ")}`] : [])].join("\n");
+  return [`All flats is open: ${fair.join(", ") || "none to compare"}.${choosing ? " Name one pick, or why not." : ""}`, ...(hard.length ? [`${NOT_COMPARED}: ${hard.map((f) => `${f.name} (${signNames(f).join(", ")})`).join("; ")}`] : [])].join("\n");
 }
 
 // The version changes whenever the page's state does.

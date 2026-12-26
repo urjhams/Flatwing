@@ -3,6 +3,7 @@
 import { addressOf, lineOf } from "../../directory.js";
 import { answerOf, LABELS, NOT_LISTED, NOT_LOADED } from "../../ladder.js";
 import { write_message } from "../../message.js";
+import { waiting } from "../heard.js";
 import { quotesOf, thisFlat } from "../../read_input.js";
 import { cardNumber, checkFlat, messageNumber, noData, showsRefusal } from "../store.js";
 import { day, esc } from "./html.js";
@@ -111,32 +112,30 @@ function readAs(fact, value) {
   return `${fact === "genuine" ? "still free" : fact} ${value}`;
 }
 
-/** The reply as the owner wrote it, the words of the value marked: a "not" beside them is seen. A long one is cut around them. */
-function quoted(reply, words) {
-  const at = Math.max(reply.indexOf(words), 0);
-  const [from, to] = reply.length > 300 ? [Math.max(at - 150, 0), Math.min(at + words.length + 150, reply.length)] : [0, reply.length];
-  const marked = reply.slice(from, to).split(words).map(esc).join(`<mark>${esc(words)}</mark>`);
-  return `${from ? "…" : ""}${marked}${to < reply.length ? "…" : ""}`;
-}
+/** The reply as the owner wrote it, all of it, the words of the value marked: a "not" anywhere in it can be seen. */
+const quoted = (reply, words) => reply.split(words).map(esc).join(`<mark>${esc(words)}</mark>`);
 
 /** What waits for the visitor's word about a pasted reply (ui/heard.js). */
 function heardView(state, flat, fact) {
-  const heard = state.heard;
-  if (heard?.flat !== flat.id || heard.fact !== fact) return "";
+  const heard = waiting(state, flat.id, fact);
+  if (!heard) return "";
+  const note = `${heard.replaced ? "<p>This reply replaces the one you pasted before for this question.</p>" : ""}${heard.restored ? "<p>Not read yet: this reply still waits for your word.</p>" : ""}`;
+  // A long reply stands in a box that scrolls (tabindex: also with the keyboard).
+  const long = heard.reply.length > 300 ? ' whole" tabindex="0' : "";
   if (heard.value !== null) {
     const asked = fact === "viewings" || !(fact in CHOICES || ["built", "exception"].includes(fact)) ? `I read these words as the answer. Right?` : `I read: ${readAs(fact, heard.value)}. Right?`;
-    return `<div class="heard" data-reply><p role="status"><b>${esc(asked)}</b></p><p class="src">From the reply: “${quoted(heard.reply, heard.words)}”</p>${pick("yes", "Yes", "a")}${pick("no", "No")}</div>`;
+    return `<div class="heard" data-reply>${note}<p role="status"><b>${esc(asked)}</b></p><p class="src${long}">From the reply: “${quoted(heard.reply, heard.words)}”</p>${pick("yes", "Yes", "a")}${pick("no", "No")}</div>`;
   }
   const values = fact === "exception" ? Object.entries(RENT_TITLES.exception[1]) : CHOICES[fact];
   const choice = fact === "built" ? `<input id="heard-year" inputmode="numeric" aria-label="Year the house was built"><button class="big q" data-action="heard-year">Use this year</button>`
     : values ? values.map(([id, words]) => pick(id, words)).join("") : pick("words", "Keep these words as the answer");
   const whose = heard.own ? "the AI model with your own key" : "the free AI model";
   if (heard.offer) {
-    return `<div class="heard" data-reply><p role="status">Flatwing could not read this reply itself.</p><p class="src">The reply: “${esc(heard.reply)}”</p>
+    return `<div class="heard" data-reply>${note}<p role="status">Flatwing could not read this reply itself.</p><p class="src${long}">The reply: “${esc(heard.reply)}”</p>
 <button class="big q" data-action="heard-model">Send these words to ${whose}</button>
 <p>Or tap what the reply says. No model is used, and nothing counts before your tap.</p>${choice}</div>`;
   }
-  return `<div class="heard">${heard.asking ? `<p role="status">Asking ${whose} to read these words.</p>` : ""}<p>Tap what the reply says, or leave it open. Nothing counts before that.</p>${choice}</div>`;
+  return `<div class="heard">${note}${heard.asking ? `<p role="status">Asking ${whose} to read these words.</p>` : ""}<p>Tap what the reply says, or leave it open. Nothing counts before that.</p>${choice}</div>`;
 }
 
 export function ladderView(state, flat) {
@@ -165,7 +164,7 @@ export function ladderView(state, flat) {
   // The message is the main step when no site or card is waiting to be asked and no answer is in yet.
   const first = !site && !code && !card.sending && !settled;
   // While "Right?" waits, its "Yes" is the one amber button.
-  const right = state.heard?.flat === flat.id && state.heard.fact === fact && state.heard.value !== null;
+  const right = (waiting(state, flat.id, fact)?.value ?? null) !== null;
   const message = `<p class="sent out">${esc(german)}</p>${src(meaning)}
 <button class="big ${first && !right ? "a" : "q"}" data-action="copy">Copy the message</button>`;
   const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>
