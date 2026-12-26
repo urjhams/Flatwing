@@ -3,7 +3,7 @@
 
 // A Map, so that words such as "constructor" name no flat.
 export const UNITS = new Map([
-  ["WS-101", { building: "LH-1", bedroom: "street", floor: 2, pets: "one cat is fine, ask us before you bring a dog", viewings: "Thursday 7 January 17:30, Saturday 9 January 11:00", built: 1895 }], // built: demo data, in the years of the block
+  ["WS-101", { building: "LH-1", bedroom: "yard", floor: 2, pets: "one cat is fine, ask us before you bring a dog", viewings: "Thursday 7 January 17:30, Saturday 9 January 11:00", built: 1895 }], // built: demo data, in the years of the block
 ]);
 
 /** One answer per flat number, in the order asked. An unknown or malformed number is simply not known. */
