@@ -4,7 +4,10 @@ import { test } from "node:test";
 import { askAll } from "../js/ask_all.js";
 import { climb } from "../js/ladder.js";
 import { bedroomSide, readInput, sentencesOf } from "../js/read_input.js";
-import { addText, createState, found, learned, openQuestions, siteSaid } from "../js/ui/store.js";
+import { registerActions } from "../agents/site-actions.js";
+import { approve, connect } from "../agents/page_link.js";
+import { LABELS } from "../js/ladder.js";
+import { addText, createState, found, learned, openQuestions, setWall, siteSaid } from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
 import { LIMIT } from "./remembered_page.mjs";
 
@@ -137,3 +140,29 @@ for (const [name, piece] of Object.entries(BUILD)) {
     }
   });
 }
+
+// ---- 5. the visitor's own wall beats the listing's word ----
+// BH-012
+test("the visitor can say his wall is another than the listing's, and the second press takes it back", LIMIT, () => {
+  const state = partnerFlat("Schlafzimmer zum Hof"), flat = own(state);
+  const mine = setWall(state, flat.id, "street");
+  assert.deepEqual([own(mine).got.side.value, own(mine).got.side.source, own(mine).facts.night_db.value], ["street", "visitor", 62]);
+  const back = own(setWall(mine, flat.id, "street"));
+  assert.deepEqual([back.got.side.value, back.got.side.source, back.facts.night_db.value], ["yard", "listing", 44]);
+});
+
+// ---- 6. who said each answer of the ask action ----
+const actions = new Map();
+registerActions({ register: (a) => actions.set(a.name, a) });
+test("ask_all says who gave an owner's card answer and a company's not ours", LIMIT, async (t) => {
+  const state = createState();
+  const card = { flat: "kreuzberg", value: "yes", source: "card", by: "answer card", label: LABELS.card, date: "2026-12-26" };
+  const notOurs = { flat: "karlshorst", name: "Lindenhof Homes", knows: false, date: "2026-12-26" };
+  connect({ get: () => state, update() {}, send: async () => ({ answers: [card], messages: [], companies: [notOurs], notes: [], reached: [] }) });
+  t.after(() => connect(null));
+  approve("ask_all", { fact: "pets" }, []);
+  const out = await actions.get("ask_all").execute({ fact: "pets" }, {});
+  assert.match(out.answers[0].who, /^An owner: .*answer card, 26 Dec 2026/);
+  assert.deepEqual(out.not_theirs.map((one) => [one.flat, one.company]), [["karlshorst", "Lindenhof Homes"]]);
+  assert.match(out.who_said, /not ours.*is an answer/i);
+});

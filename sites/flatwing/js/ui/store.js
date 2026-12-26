@@ -769,7 +769,7 @@ export function setWall(state, flatId, wall) {
     const { side: held, ...got } = f.got ?? {}, { side: question, ...closed } = f.closed ?? {}, { wall: before, ...fix } = f.fix ?? {};
     const { night_db, sun_h, ...facts } = f.facts;
     const open = { ...f, fix, got, closed, facts, open: question ? [question, ...f.open] : f.open };
-    if (before === wall) return open;
+    if (before === wall) return withSide(open); // the listing's word, where it has one, stands again
     // The question is made anew with the answer in place, so the facts get their source and date.
     return withSide({ ...open, fix: { ...fix, wall }, got: { ...got, side: { value: wall, source: "visitor", by: "you", date: new Date().toISOString().slice(0, 10) } }, open: open.open.filter((q) => q.id !== "side") });
   });
