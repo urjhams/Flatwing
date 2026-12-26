@@ -1,6 +1,6 @@
 # What a question costs the free model
 
-Measured on 2026-12-26 at commit 8ea769b with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
+Measured on 2026-12-26 at commit c410de0 with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
 
 **These are reserved neurons, worked out from the size of each request.** The relay reserves the worst case of a call before it makes it, and afterwards counts what the call really used. No real model was asked for this table: the page's own code ran with a scripted model, the order of its calls is assumed, and so are answers of 500 characters. In the one real measurement, on 24 December 2026, the billed neurons were about 46 a call (18 calls, 837 neurons). A first request had 9,798 characters then and has 6,488 now, so a call should cost less today. That has not been measured.
 
@@ -44,7 +44,7 @@ The question to the registration guide takes 4 calls: 2 of the guide and 2 of th
 
 The kit's runtime offers a model every tool of a referenced server, whatever the reference names. This server has 37 tools with about 59,000 characters. If rent_checker listed it, one call would have about 62,301 characters and reserve 591 of the 2,500 neurons of one connection. The relay takes 32,000 bytes and refuses it: "This chat has grown too long for the free assistant. Start a new one."
 
-So the server stands in an agent of its own, market_rents, under rent_checker. Without the visitor's own AI key the page declines the discovery of its tools (`js/ui/assistant.js`, consent), so the free model never carries them. With an own key the runtime asks the visitor before the discovery and before each call. The asking rents of the rent check do not need it: the page's own code asks for one district after the consent card.
+So the server stands in an agent of its own, market_rents, under rent_checker. Without the visitor's own AI key the page declines the discovery of its tools (`js/ui/assistant.js`, consent), so the free model never carries them. With an own key the runtime asks the visitor before the discovery and before each call, and the page puts its own client in front of the server (`js/mcp_guard.js`): the model gets only the list of districts and the asking rents of the district of one of the visitor's flats, the arguments must be the page's own, and "Always allow" is not offered. So an own-key model no longer carries the 37 tools. The asking rents of the rent check do not need it: the page's own code asks for one district after the consent card.
 
 ## The target: three visitors a day, each with the official check once and 25 questions
 
