@@ -286,6 +286,7 @@ export function createKeeping(page) {
     const { can, entry, tab } = keep.load();
     if (entry) last = []; // something is kept: with nothing left to keep it is taken away
     const own = { can, since: entry?.remember ?? null, later: entry?.later ?? false };
+    state = { ...state, flats: keep.withSamples(state.flats) };
     if (!entry) return { ...state, keep: own, ...(old && { notice: GONE }) };
     const first = tab ?? entry; // flats of this tab from before the yes in another one join the device's
     let next = { ...restored(state, first), keep: own, ...(old && { notice: GONE }) };
@@ -305,6 +306,7 @@ export function createKeeping(page) {
     // Emptied a moment later: the change that is being drawn would otherwise be put back over the emptied page.
     if (!wiping && missed()) { wiping = true; queueMicrotask(forgotten); }
     if (wiping) return state;
+    keep.saveSamples(flats, createState().flats);
     const own = flats.some((f) => !f.sample && f.id !== state.waiting);
     if (!how.can) {
       // Said once: on the screen where the first flat of his own opened, until he leaves it.

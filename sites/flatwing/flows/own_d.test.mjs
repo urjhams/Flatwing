@@ -5,8 +5,11 @@ import { readFileSync } from "node:fs";
 import { setTimeout as realTimeout } from "node:timers";
 import { commute, minutesTo } from "../js/berlin.js";
 import { ADDRESS_FACTS } from "../agents/address_facts.js";
+import { open, siteSaid, startOver } from "../js/ui/store.js";
+import { browser } from "./remembered_page.mjs";
 
 const LIMIT = { timeout: 5000 };
+const today = () => new Date().toISOString().slice(0, 10);
 const realImmediate = setImmediate;
 const soon = () => new Promise((done) => realImmediate(done));
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
@@ -171,4 +174,37 @@ test("on the laptop the wishes wrap so that all six are seen, on the phone the o
   assert.match(wide, /\.chips\[role=group\]\.chips\.wishes\{[^}]*flex-wrap:wrap[^}]*mask-image:none/);
   assert.match(narrow, /\.chips\.wishes::after\{[^}]*content:"›"[^}]*position:sticky/);
   assert.doesNotMatch(narrow, /flex-wrap:wrap/);
+});
+
+// ---- 4: an answer about a sample ----
+
+const answeredPets = (state) => siteSaid(state, "kreuzberg", "pets", { answer: { value: "yes", source: "site", by: "Lindenhof Homes", date: today() } });
+const pets = (tab) => tab.state.flats.find((f) => f.id === "kreuzberg").got?.pets?.value;
+
+test("an answer about a sample stays with it while the tab is open: samples hidden, shown, and the page loaded again", LIMIT, (t) => {
+  const tabs = browser(t);
+  const tab = tabs.open();
+  tab.update(answeredPets(tab.state));
+  tab.add("Karl-Marx-Allee 90");
+  tab.update(open(open(tab.state, "list"), "samples"));
+  tab.update(open(tab.state, "samples"));
+  assert.equal(pets(tab), "yes", "hidden and shown");
+
+  const again = tab.reload();
+  again.update(open(open(again.state, "list"), "samples"));
+  assert.equal(pets(again), "yes", "loaded again");
+  assert.equal(again.state.flats.find((f) => f.id === "kreuzberg").facts.pets_ok?.value, tab.state.flats.find((f) => f.id === "kreuzberg").facts.pets_ok?.value);
+  assert.equal(pets(tabs.open()), undefined, "another tab starts with the samples as they are");
+
+  again.update(startOver(again.state));
+  assert.equal(pets(again.reload()), undefined, "cleared with Start over");
+});
+
+test("what a browser keeps about a sample is checked before the page takes it", LIMIT, (t) => {
+  const tabs = browser(t);
+  for (const text of ["no json", "{}", JSON.stringify([{ id: "kreuzberg", got: { pets: { value: {}, source: "<b>" } }, open: ["nothing"], facts: {} }, { id: "other" }])]) {
+    const flats = tabs.open({ session: new Map([["flatwing-samples", text]]) }).state.flats;
+    assert.deepEqual(flats.map((f) => f.id), ["kreuzberg", "karlshorst", "marzahn"], text);
+    assert.equal(flats[0].got?.pets, undefined, text);
+  }
 });
