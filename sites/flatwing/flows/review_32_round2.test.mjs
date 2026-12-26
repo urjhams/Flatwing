@@ -1,11 +1,11 @@
 // Pull request 32, review round 2: tests for what no test held. No product code changed. No browser and no network.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { approve, connect } from "../agents/page_link.js";
+import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
-import { directory } from "../js/directory.js";
 import { addText, createState, open } from "../js/ui/store.js";
 import { checkedReply, guardReplies } from "../js/ui/turn.js";
+import { wentOut } from "../js/went_out.js";
 
 const LIMIT = { timeout: 8000 };
 const actions = new Map();
@@ -24,48 +24,22 @@ async function turnOf(running, act, claim) {
   guardReplies(engine);
   return (await engine.runTurn("Please do it.")).text;
 }
-const CARD = [{ domain: "lindenhof.example", name: "Lindenhof Homes" }];
-const sends = { send: async () => ({ answers: [], companies: [], notes: [], messages: [], reached: [{ domain: "lindenhof.example", refs: [], sentence: "Cats?" }] }) };
-const askAllSent = async () => (approve("ask_all", { fact: "pets" }, CARD), run("ask_all", { fact: "pets" }));
-
-test("after a consent card was sent, the model's true claim stays", LIMIT, async () => {
-  const claim = "I have asked Lindenhof Homes.";
-  assert.equal(await turnOf(sends, askAllSent, claim), claim);
-});
-test("after a consent card was sent, a false claim is replaced by who was asked", LIMIT, async () => {
-  const text = await turnOf(sends, askAllSent, "I have sent a message to the owner.");
-  assert.equal(text, "This page: Lindenhof Homes was asked through your consent card.");
-});
-
-const COPY = "This page: Nothing was sent. The message below is for you to copy and send.";
+// Fixer round 3 of this pull request changed the design: a claim of an action always gives way to one line of the page, made
+// from the record of what really left the page in this visit (js/went_out.js). The record is written where the call is
+// made (js/ui/partners.js); flows/review_32_round3.test.mjs holds that, and what the line says after a sent card. Here: the
+// real actions that only write a message to copy put nothing into the record, so the page says that nothing was sent.
+const COPY = "This page: nothing was sent to anybody in this visit. A message shown here is for you to copy and send.";
 for (const [name, act] of [
   ["ask_owner without a card", () => run("ask_owner", { flat: "kreuzberg", fact: "pets" })],
   ["ask_all without a card", () => run("ask_all", { fact: "pets" })],
   ["write_message", () => run("write_message", { flat: "kreuzberg", question: "pets" })],
 ]) {
-  test(`with only a message to copy (${name}), the claim gives way to "Nothing was sent" and the message`, LIMIT, async () => {
+  test(`with only a message to copy (${name}), the claim gives way to the line that nothing was sent`, LIMIT, async () => {
+    wentOut.length = 0;
     assert.equal(await turnOf({}, act, "I have sent the message."), COPY);
+    assert.deepEqual(wentOut, []);
   });
 }
-test("a message written beside a sent card does not make the message sent", LIMIT, async () => {
-  const both = async () => (await askAllSent(), run("write_message", { flat: "marzahn", question: "pets" }));
-  const text = await turnOf(sends, both, "I have sent the message.");
-  assert.equal(text, "This page: Lindenhof Homes was asked through your consent card. The message below for Marzahn is for you to copy and send.");
-});
-test("after the registration guide's card was sent, the claim that it was asked stays", LIMIT, async () => {
-  const claim = "I have asked the registration guide.", args = { group: "eu", activity: "student" };
-  const act = async () => (approve("ask_registration_guide", args, []), run("ask_registration_guide", args));
-  assert.equal(await turnOf({ register: async () => ({ said: "The guide did not answer." }) }, act, claim), claim);
-});
-test("after the landlords desk's card was sent, the claim that it was asked stays", LIMIT, async (t) => {
-  const before = directory.lines;
-  directory.lines = [{ kind: "desk", name: "Flatwing landlords desk", domain: "landlords-desk.pages.dev", agent: true }];
-  t.after(() => (directory.lines = before));
-  const claim = "I have asked the landlords desk.", args = { company: "degewo" };
-  const act = async () => (approve("get_landlord_facts", args, []), run("get_landlord_facts", args));
-  assert.equal(await turnOf({ desk: async () => ({ said: "The desk did not answer." }) }, act, claim), claim);
-});
-
 // ---- 2: every reading of pets, through the page's line ----
 /** Kreuzberg open, with this listing text or this answer. */
 function kreuzberg({ text, got } = {}) {
