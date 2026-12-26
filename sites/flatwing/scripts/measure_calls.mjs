@@ -8,7 +8,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ADDRESS_NEURONS, CALLS_A_DAY, DAY_NEURONS, worstNeurons } from "../../relay/src/limits.js";
 import relay from "../../relay/src/worker.js";
+import { page } from "../agents/page_link.js";
 import { recent } from "../js/ui/assistant.js";
+import { turnLlm } from "../js/ui/turn.js";
 import { partners } from "../js/ui/partners.js";
 import { createState, routeOf } from "../js/ui/store.js";
 import { loadKit, playCase } from "../tests/conversations/harness.mjs";
@@ -64,6 +66,9 @@ export const FLOWS = [
     register: { ok: true, applies: true, deadline: { text: "Sample deadline." }, documents: Array(4).fill({ en: "Sample document" }), sources: [{ title: "Sample law page", url: "https://law.example/anmeldung" }] },
   },
 ];
+// A question about the flat that is open: the page's facts go with it, so the scripted model answers at once. That a real
+// model does so is not measured. BEFORE.open is what it cost when the model read the ranking first.
+export const OPEN_FLOW = { id: "open", title: "One question about the open flat, answered from the page's facts", open: "kreuzberg", turns: ["Is this flat quiet enough for a light sleeper, and is the rent okay?"], steps: [{ text: ANSWER }] };
 // What one call would send if rent_checker itself listed GUTHMANN's MCP server: the runtime offers all of its tools, 37
 // with about 59,000 characters (tools/list, read once on 25 December 2026).
 export const SERVER = { tools: 37, characters: 59_000 };
@@ -82,7 +87,8 @@ export async function play(flow) {
   const kit = await loadKit();
   const model = new kit.ScriptedModel(flow.steps);
   const turns = flow.turns.map(() => []);
-  const llm = {
+  // The page's facts go with each question, as on the page (js/ui/turn.js).
+  const counted = {
     async chat(request) {
       const [system, ...rest] = request.messages;
       // The turns before this one, then the visitor's question and what its tools returned.
@@ -97,6 +103,14 @@ export async function play(flow) {
       return model.chat(request);
     },
   };
+  const facts = turnLlm(counted);
+  const llm = {
+    chat(request) {
+      page.inTurn = true; // as during a turn of the page
+      if (flow.open) page.update({ ...page.get(), at: flow.open });
+      return facts.chat(request);
+    },
+  };
   const real = partners.register;
   if (flow.register) partners.register = async () => structuredClone(flow.register);
   const run = await playCase({ id: flow.id, kind: "other", start: { samples: ["kreuzberg", "karlshorst", "marzahn"], pasted: [] }, confirm: "agree", checks: [], ...flow }, llm, { kit, maxMs: 20_000 }).finally(() => (partners.register = real));
@@ -108,7 +122,8 @@ export async function measure() {
   const flows = [];
   for (const flow of FLOWS) flows.push({ ...flow, played: await play(flow) });
   const byCode = BY_CODE.map((line) => ({ line, route: routeOf(createState(), line) }));
-  return { flows, byCode, server: await withServer(flows.find(({ id }) => id === "rent").played[0][2]) };
+  const open = await play(OPEN_FLOW);
+  return { flows, open, byCode, server: await withServer(flows.find(({ id }) => id === "rent").played[0][2]) };
 }
 
 // ---- the day ----
@@ -132,11 +147,24 @@ export function needs(visitors, { perQuestion, used, reserve }) {
 
 // ---- the report ----
 /** The same flows at 9d9f5f7, before the page asked less: [characters, neurons reserved] of each request. */
-const BEFORE = { question: [[7478, 93], [10719, 123]], fifth: [[9914, 115], [13155, 145]], company: [[7510, 93], [10751, 123], [11647, 131]] };
+const BEFORE = { question: [[7478, 93], [10719, 123]], fifth: [[9914, 115], [13155, 145]], company: [[7510, 93], [10751, 123], [11647, 131]], open: [[6488, 84], [9695, 113]] };
 const n = (figure) => Math.round(figure).toLocaleString("en-US");
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
-export function report({ flows, byCode, server }, { date, commit }) {
+/** What one question about the open flat costs, now and before. */
+const openSection = (open, now) => `## A question about the open flat
+
+| | Model requests | Characters, all requests | Neurons reserved |
+|---|---|---|---|
+| Now: the page's facts go with the question | ${open.at(-1).length} | ${n(sum(open.at(-1).map((r) => r.total)))} | ${sum(open.at(-1).map((r) => r.neurons))} |
+| At 9dd5a9e: the model read the comparison first | ${BEFORE.open.length} | ${n(sum(BEFORE.open.map(([c]) => c)))} | ${sum(BEFORE.open.map(([, r]) => r))} |
+
+The number of requests is that of a scripted model: now it answers from the facts, before it had to call get_comparison. What a real model does was not measured, as that needs the relay. The question and the facts are ${n(now.turn)} characters. A reply that still asks which flat is answered by the page's own code, with no further request.
+
+`;
+
+export function report({ flows, open, byCode, server }, { date, commit }) {
+  const [now] = open?.at(-1) ?? [];
   const last = Object.fromEntries(flows.map(({ id, played }) => [id, played.at(-1)]));
   const perQuestion = last.fifth.length, reserve = Math.max(...last.fifth.map((r) => r.neurons));
   const measured = { perQuestion, used: BILLED, reserve };
@@ -165,7 +193,7 @@ ${rows.join("\n")}
 | A question the page's own code answers | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
 | One rent check with a missing year from its tile and buttons, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
 
-"Before" is commit 9d9f5f7. The page's own code answers, for example: ${asked}.
+${now ? openSection(open, now) : ""}"Before" is commit 9d9f5f7. The page's own code answers, for example: ${asked}.
 
 The rent check through the assistant takes ${last.rent.length} calls: ${last.rent.filter((r) => r.tools > 3000).length} of the guide and ${last.rent.filter((r) => r.tools <= 3000).length} of the agent rent_checker, whose own requests are smaller. Everything it says is also in the panel, without a call.
 
