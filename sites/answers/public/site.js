@@ -42,6 +42,7 @@ export class AssistantMount {
       status.textContent = needsKey
         ? "Der Assistent braucht den Schlüssel Ihres KI-Anbieters. Tragen Sie ihn unten unter „AI model settings“ ein. The assistant needs your AI provider key. Add it in AI model settings below."
         : "Der Assistent ist mit dieser Seite verbunden. The assistant is connected to this page.";
+      if (needsKey) document.querySelector("#technical")?.setAttribute("open", "");
       if (!needsKey) {
         AssistantMount.greet();
       }
