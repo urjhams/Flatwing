@@ -3,13 +3,12 @@
 // listing and of another site are only matched here, never repeated: a reply stays in the conversation the model reads.
 // The behaviour is in ../../flows/own_e.test.mjs.
 import { DEMANDS, utility } from "../decide.js";
-import { inRoom } from "../walls.js";
 import { rentState, rentWords, sourceOf as rentSource } from "../rent_agent.js";
 import { saidLine } from "../who_said.js";
 import { isDown } from "./asking.js";
 import { wallNames } from "./noise.js";
 import { checkFlat, hardSign, listed, listedSide, ranking, unclearMonth } from "./store.js";
-import { cityOf, hours, tileWords, waitsFor } from "./views/city.js";
+import { cityOf, hours, roomLine, tileWords, waitsFor } from "./views/city.js";
 import { fair, valueOf } from "./views/answers.js";
 import { QUESTIONS, stillOpen } from "./views/owner.js";
 import { span } from "../cost.js";
@@ -43,10 +42,10 @@ function night(flat) {
   const city = cityOf(flat), value = city.noise?.value, bedroom = flat.facts.night_db?.value;
   const given = flat.got?.side ?? listedSide(flat);
   if (bedroom !== undefined) {
-    const { closed, tilted, open } = inRoom(bedroom), { good, bad } = DEMANDS.quiet.parts[0], score = utility(DEMANDS.quiet.parts[0], bedroom);
+    const room = roomLine("Bedroom", bedroom).replace(/<[^>]*>/g, "").replace("Bedroom. ", ""), { good, bad } = DEMANDS.quiet.parts[0], score = utility(DEMANDS.quiet.parts[0], bedroom);
     const where = score >= 2 / 3 ? "near the best end" : score <= 1 / 3 ? "near the worst end" : "in the middle";
     const side = given ? `, ${given.value} side (${saidLine(given)})` : "";
-    return [`Night noise at the bedroom wall: ${bedroom} dB outside${side}${from(flat.facts.night_db.source ? flat.facts.night_db : city.noise)}. In the room about ${closed} with the window closed, ${tilted} tilted, ${open} open (this page's estimate). On this page's scale for Quiet nights: ${good} dB or less is best, ${bad} dB or more is worst, so ${bedroom} dB is ${where}.`];
+    return [`Night noise at the bedroom wall: ${bedroom} dB outside${side}${from(flat.facts.night_db.source ? flat.facts.night_db : city.noise)}. ${room.replace(/\.$/, "")} (this page's estimate). On this page's scale for Quiet nights: ${good} dB or less is best, ${bad} dB or more is worst, so ${bedroom} dB is ${where}.`];
   }
   if (!value) return [`Night noise: no figure. ${waitsFor(flat, "noise") ? "The city is still being asked." : `Reason: ${city.noise?.reason ?? "the city has none"}.`}`];
   const tile = tileWords(flat, "night");
@@ -57,7 +56,7 @@ function night(flat) {
 function rent(flat) {
   const told = rentWords(flat);
   if (!told) return [`Rent check: ${rentState(flat)}${flat.rent ? `. The asked cold rent is ${eur(flat.rent)}` : ""}.`];
-  return [`${told.standing} ${told.range} (our calculation from ${rentSource()}). A reason to ask, never a verdict.`];
+  return [`${told.standing} ${told.range.replace(/\.$/, "")} (our calculation from ${rentSource()}). A reason to ask, never a verdict.`];
 }
 
 function cost(flat) {

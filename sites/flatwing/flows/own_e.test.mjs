@@ -50,7 +50,7 @@ const RECORD = {
 };
 
 const OPEN_FLAT = [
-  [1, "Is this flat quiet enough for a light sleeper, and is the rent okay?", [/Night noise at the bedroom wall: 40 dB outside, yard side \([^)]*the listing says[^)]*\)/, /In the room about [^\n]*closed[^\n]*tilted[^\n]*open/, /scale for Quiet nights: 38 dB or less[^\n]*60 dB or more/, /The asked rent is [\d,]+ to [\d,]+ € a month above the top of the official range/, /A reason to ask, never a verdict/]],
+  [1, "Is this flat quiet enough for a light sleeper, and is the rent okay?", [/Night noise at the bedroom wall: 40 dB outside, yard side \([^)]*the listing says[^)]*\)/, /In the room [^\n]*closed[^\n]*tilted[^\n]*open/, /scale for Quiet nights: 38 dB or less[^\n]*60 dB or more/, /The asked rent is [\d,]+ to [\d,]+ € a month above the top of the official range/, /A reason to ask, never a verdict/]],
   [2, "What should I worry about with this flat?", [/above the top of the official range/, /40 dB/]],
   [3, "Is this flat too loud to sleep with the window open?", [/40 dB outside/, /[\d]+ dB open/]],
   [4, "Is the rent fair for this size?", [/[\d,]+ to [\d,]+ € a month above the top/, /Mietspiegel 2026/]],
@@ -175,6 +175,7 @@ test("the safety paragraph stands where safety, the offer, worries or taking the
   assert.doesNotMatch(said(state, "Is it quiet?", reply, { visit }), /No sign was found|cannot pay|really on offer\?|proves nothing/);
   for (const question of ["Is this flat safe?", "Is it really on offer?", "What should I worry about?", "Should I take it?"]) assert.match(said(state, question, reply, { visit }), /No sign was found/, question);
 });
+// D-017
 test("a flat with a hard sign keeps its warning first on every answer", LIMIT, () => {
   const state = open(createState(), "karlshorst"), visit = { boiler: true };
   for (const question of ["Is it quiet?", "Is the rent okay?"]) {

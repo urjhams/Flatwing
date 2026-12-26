@@ -77,7 +77,7 @@ function way(flat, fact) {
 export const stillOpen = (flat) => QUESTIONS.filter(([fact]) => {
   const got = flat.got?.[fact] ?? fromFacts(flat, fact);
   return !got || got.source === "listing" || (fact === "genuine" && got.value === "yes" && got.source !== "site");
-}).map(([, question]) => question);
+}).map(([fact, question, , says]) => (flat.got?.[fact]?.source === "listing" ? `${question} (the listing says ${(says[flat.got[fact].value] ?? flat.got[fact].value).toLowerCase()}, not checked)` : question));
 
 /** An answer that says no to something, in full or for one animal: it is never shown in the green of a yes. */
 export const refuses = (value) => /(?<!\p{L})(?:no(?! problem)|not|nein|nicht|keine?)(?!\p{L})/iu.test(String(value));

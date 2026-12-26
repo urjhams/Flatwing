@@ -186,7 +186,7 @@ function walls(flat, night, names) {
 }
 
 /** The night in the room, for a wall with a figure (D-020). */
-function roomLine(name, db) {
+export function roomLine(name, db) {
   const { closed, tilted, open } = inRoom(db), about = (said) => (said.startsWith("under") ? said : `about ${said}`);
   // "about" stands once, at the first figure that is one.
   const [a, b, c] = closed.startsWith("under") ? [closed, about(tilted), tilted.startsWith("under") ? about(open) : open] : [about(closed), tilted, open];
