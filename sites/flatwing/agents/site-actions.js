@@ -394,6 +394,8 @@ function writeMessage({ flat, question, meaning }) {
 async function noteReply({ flat, fact, reply }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (typeof fact !== "string" || typeof reply !== "string") return no("Give the question that was asked and the reply.");
+  // Only the page's own questions: a fact name goes into the German message and onto the page (never a model's sentence).
+  if (!FACTS.includes(fact)) return no(NO_FACT);
   const { company, got } = flatOf(flat);
   const date = new Date().toISOString().slice(0, 10);
   const read = read_reply(reply, { flat, fact, date, company });
@@ -528,12 +530,12 @@ const ACTIONS = [
     input({ flat: FLAT, fact: FACT }), askOwner],
   ["check_listing", "read", "Check a flat's listing.",
     input({ flat: FLAT }), checkListingOf],
-  ["write_message", "read", "German message to an owner. Sends nothing.",
-    { ...input({ flat: FLAT, question: text("An ask_owner fact, night, or German words."), meaning: text("Own words: in English.") }), required: ["flat", "question"] }, writeMessage],
+  ["write_message", "read", "German owner message. Sends nothing.",
+    { ...input({ flat: FLAT, question: text("ask_owner fact, night or German."), meaning: text("Own words, English.") }), required: ["flat", "question"] }, writeMessage],
   ["ask_all", "irreversible", "ask_owner for all flats.",
     input({ fact: FACT }), askEvery],
-  ["note_reply", "irreversible", "Take in an owner's reply.",
-    input({ flat: FLAT, fact: text("As in ask_owner."), reply: text("Word for word.") }), noteReply],
+  ["note_reply", "irreversible", "Take in an owner reply.",
+    input({ flat: FLAT, fact: FACT, reply: text("Verbatim.") }), noteReply],
   // For the sub-agent other_sites (flatwing.hocon): the first request of a question does not carry these.
   ["ask_registration_guide", "irreversible", "Ask the registration guide what registering an address takes.",
     input({ group: { type: "string", enum: Object.keys(GROUPS) }, activity: { type: "string", enum: Object.keys(ACTIVITIES) } }), askGuide],
@@ -554,6 +556,6 @@ export function registerActions(actions) {
     if (out.ok) page?.figures?.(addressFigures(out));
     return out;
   };
-  actions.register({ ...ADDRESS_FACTS, execute: reporting(execute), description: "Noise, Kitas, school, commute, police at an address.", inputSchema: input({ address: text("Street, house number, postcode.") }) });
+  actions.register({ ...ADDRESS_FACTS, execute: reporting(execute), description: "Noise, Kitas, school, commute, police at address.", inputSchema: input({ address: text("Street, house number, postcode.") }) });
   registerRentActions(actions);
 }
