@@ -216,18 +216,24 @@ function cleaned(reply, question, state, turn, topics) {
   return { text, claimed, lines: claimed ? [record(turn)] : [] };
 }
 
+// "This page:" at the head of a line is the page's own mark. The model's words lose it, so that text a pasted listing put
+// into them cannot pass for the page's.
+const OWN_MARK = /^([\s\p{Cf}]*(?:(?:[-*+>•#]+|\d+[.)])[ \t]+)*)(?:[*_~`]*this[ \t]+page[*_~`]*[ \t]*[:：][*_~`]*[ \t]*)+/gimu;
+
 /** The reply as the visitor may read it: itself, or what the page puts in its place. */
-export function checkedReply(reply, question, state, turn = {}) {
+export function checkedReply(words, question, state, turn = {}) {
+  const reply = words.replace(OWN_MARK, "$1");
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
   const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
-  if (open && asksForFlat(reply)) return facts();
+  const instead = (text) => ((turn.replaced = true), text); // the page's text stands where the model's words would
+  if (open && asksForFlat(reply)) return instead(facts());
   if (open && !flats.includes(open)) flats.push(open);
   // A reply that names a flat with a hard sign other than the open one is a choice too, whatever the question's words were
   // ("Which would you pick ...?" with Kreuzberg open, answered "Karlshorst, with 36 dB."): the same check, and at least the page's lines.
   const namesOther = listed(state).some((f) => f !== open && hardSign(f) && new RegExp(`(?<![\\p{L}\\p{N}])${literal(f.name)}(?![\\p{L}\\p{N}])`, "iu").test(reply));
   if (choosesBetween(question, open, flats) || namesOther) {
     const wish = wishIn(question), choosing = chooses(question, listed(state));
-    if (picksHard(reply, question, listed(state))) return pageRanking(state, wish);
+    if (picksHard(reply, question, listed(state))) return instead(pageRanking(state, wish));
     const found = choosing ? [wish ? wishLine(state, wish) : "", ...betweenLines(state, question)].filter(Boolean) : [];
     const answers = wish ? [wish, ...WISHES[wish]] : ["open", "worry"];
     const { text, lines } = cleaned(reply, question, state, turn, found.length ? answers : []);
@@ -237,7 +243,7 @@ export function checkedReply(reply, question, state, turn = {}) {
     return all.length && checked.startsWith("This page: ") ? `${all.join("\n")}\n${checked}` : under(all, checked);
   }
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
-  if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return facts();
+  if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return instead(facts());
   const found = flatLines(open, question);
   const { text, lines, claimed } = cleaned(reply, question, state, turn, answeredTopics(question, found));
   const warning = hardSign(open) ? [`This page: ${open.name}: do not pay yet: ${signsOf(open)}`] : [];
@@ -258,12 +264,13 @@ export function guardReplies(engine, replaced = () => {}) {
     if (page) page.inTurn = true; // the comparison the model reads in this turn sets the hard signs apart
     const result = await run(question, ...rest).finally(() => { if (page) page.inTurn = false; });
     if (!page || typeof result?.text !== "string") return result;
-    const text = checkedReply(result.text, String(question), page.get(), { sent: page.sent, written: page.written, asked: page.asked, toCopy: page.toCopy, visit });
+    const turn = { sent: page.sent, written: page.written, asked: page.asked, toCopy: page.toCopy, visit };
+    const text = checkedReply(result.text, String(question), page.get(), turn);
     if (text === result.text) return result;
     const last = engine.history?.at(-1);
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text;
-    // Under the page's own lines the model's words still stand, so the answer is not said to be the page's own.
-    if (!text.startsWith("This page: ")) replaced();
+    // Where the model's words still stand, under the page's lines or cut, the answer is not said to be the page's own.
+    if (turn.replaced) replaced();
     return { ...result, text, presentation: undefined };
   };
   return true;

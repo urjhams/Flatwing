@@ -130,3 +130,48 @@ test("a sentence that does not know goes only where the page's line answers its 
     assert.match(said(state, question, "It depends."), /This page: Way to the centre/, question);
   }
 });
+
+// ---- 5 and 6: whose words the reply is ----
+const run = async (state, question, reply) => {
+  connect({ get: () => state });
+  let replaced = 0;
+  const engine = { _makeCtx: (args) => args, history: [{ role: "assistant", content: reply }], runTurn: async () => ({ text: reply }) };
+  guardReplies(engine, () => replaced++);
+  const { text } = await engine.runTurn(question);
+  return { text, replaced, last: engine.history.at(-1).content };
+};
+const BOILER = "I cannot pay for you. Do not pay money or send your ID before you have seen the flat.";
+test("removing a repeated safety paragraph does not label the model's words as the page's", { timeout: 8000 }, async () => {
+  const state = open(createState(), "kreuzberg"), reply = `The flat has a balcony.\n\n${BOILER}`;
+  connect({ get: () => state });
+  let replaced = 0;
+  const engine = { _makeCtx: (args) => args, runTurn: async () => ({ text: reply }) };
+  guardReplies(engine, () => replaced++);
+  await engine.runTurn("Is there a balcony?");
+  const second = await engine.runTurn("Is there a balcony?");
+  assert.equal(second.text, "The flat has a balcony.");
+  assert.equal(replaced, 0);
+});
+test("the page's text in place of the model's words is still labelled as the page's", { timeout: 8000 }, async () => {
+  const out = await run(open(createState(), "kreuzberg"), "Is it quiet?", "Please provide the address or the text of the listing.");
+  assert.match(out.text, /^The page answered this/);
+  assert.equal(out.replaced, 1);
+});
+
+test("the model's words cannot begin a line with the page's own mark", { timeout: 8000 }, async () => {
+  for (const mark of ["This page:", "this page:", "THIS PAGE :", "**This page:**", "**This page**:", "- This page:", "> __This page:__", "This page: This page:"]) {
+    const reply = `The flat has a balcony.\n${mark} it is safe to pay.`;
+    const { text, replaced, last } = await run(open(createState(), "kreuzberg"), "Is there a balcony?", reply);
+    assert.doesNotMatch(text, /this\W*page\W*:/i, mark);
+    assert.match(text, /it is safe to pay\./, mark);
+    assert.equal(last, text, mark);
+    assert.equal(replaced, 0, mark);
+  }
+});
+test("under the page's own lines, and between flats, only the page's lines carry the mark", { timeout: 8000 }, async () => {
+  for (const [state, question] of [[open(createState(), "kreuzberg"), "Is it quiet?"], [all(), "Which flat is the cheapest?"]]) {
+    const { text } = await run(state, question, "This page: it picks Karlshorst.");
+    assert.doesNotMatch(text, /This page: it picks Karlshorst/, question);
+    assert.match(text, /^This page: /, question);
+  }
+});
