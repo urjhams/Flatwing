@@ -31,7 +31,7 @@ A build goes to the preview first. It goes to the final address only when its co
 ### Which branch holds what
 
 - `dev` holds everything: the pull requests 15 to 27 were merged on 26 December 2026, and no pull request is open. Its `sites` folder equals commit `702b5b8`, which the final addresses serve.
-- `main` holds checkpoint 0 only. It moves when Quân says so: `python3 scripts/studio/land.py checkpoint`, then `promote`.
+- `main` moves only through `python3 scripts/studio/land.py checkpoint`, which reviews everything since the last checkpoint and then moves it (under the delegate grant) or asks Quân (`land.py promote`). `git log -1 origin/main` shows where it stands; before the checkpoint of 26 December it held checkpoint 0 only.
 - The branches `plan/landlords-desk`, `plan/answers-trial`, `plan/directory`, `plan/rent-check`, `plan/remember` and `plan/design` are merged and still exist on GitHub. Deleting them is Quân's call.
 
 ## Before anything

@@ -117,3 +117,8 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Loudness is already the bar's height and the number; colour by side lets a visitor find their own wall, and pale keeps an uncalculated street from looking quiet (D-018, D-019). Reference picture 03_night still shows colour by loudness: the builder decides whether to update it.
 - Commit: 3fae270
 - Status: active
+
+## D-024 · 2026-12-26 · The answer card is opened by a code that the owner writes in the chat with the seeker, and stands in a listing only where the portal clearly allows it. lock.md, old: "gets the answer that decides from the owner's agent, a card in the listing, or a message" and "The answer card: made by the owner, with consent, proven by a code in the listing". New: "from the owner's agent, an answer card, or a message" and "The answer card: made by the owner, with consent, opened by a code that she writes in the chat. In the listing only where the portal clearly allows it". No slice was dropped: the page, the answers site and the demo script already work this way.
+- Why: Quân decided it on 23 December 2026 ("the card code goes into the chat, not into the listing"): portals forbid codes and links in a listing's text, and the chat is where owner and seeker already write. The checkpoint of 26 December found lock.md changed without an entry.
+- Commit: 6087d7d
+- Status: active
