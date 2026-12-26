@@ -104,13 +104,13 @@ test("the line that says where to ask is left out only for the panel that the pa
   const all = toAsk(flatLines(flat, both));
   assert.equal(all.length, 2);
   assert.deepEqual(toAsk(flatLines(flat, both, "pets")), all.filter((name) => name !== "Pets allowed?"));
-  assert.equal(flatLines(flat, both, "pets").length, flatLines(flat, both).length - 1);
+  assert.equal(flatLines(flat, both, "pets").length, flatLines(flat, both).length - 2); // the "nothing read" line goes too
 });
 
 // BH-026
 test("a question about the cat on an open flat opens its panel, and no sentence says to press it", { timeout: 20_000 }, async (t) => {
   const page = await visit(t);
-  await page.addListed(KARL, LISTING);
+  await page.addListed(KARL, `${LISTING}\nKeine Haustiere.`);
   await page.type("Can I bring my cat?");
   const [said] = page.get("ai-answer").children;
   assert.match(said.innerHTML, /<b>This page:<\/b> .*pets/);

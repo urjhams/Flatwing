@@ -148,11 +148,13 @@ function answered(flat, fact) {
   const known = typeof got.value === "string" && Object.hasOwn(says, got.value) ? says[got.value] : null;
   return `${known ?? `"${question}" has an answer, on its button`} (${saidLine(got)}).`;
 }
-// opened: the topic whose panel the page opens for this question. There the button says how to ask.
+// opened: the topic whose panel the page opens for this question. There the button says how to ask, and the panel says
+// that nothing is known: the page's line for it then stands only for a value, an answer or the listing's own words.
 const ownerQuestion = (fact) => (flat, _question, opened) => {
   const [, question] = QUESTIONS.find(([id]) => id === fact);
   const known = answered(flat, fact) || (fact === "pets" ? listedPets(flat) : "The page has no answer to this yet.");
-  return [known, ...(opened === fact ? [] : [`To ask: press "${question}" under What only the owner knows. Nothing is sent before you agree.`])];
+  if (opened !== fact) return [known, `To ask: press "${question}" under What only the owner knows. Nothing is sent before you agree.`];
+  return answered(flat, fact) || (fact === "pets" && !/nothing about pets/.test(known)) ? [known] : [];
 };
 
 /** The figures that did not load, each with its tile's words. */
