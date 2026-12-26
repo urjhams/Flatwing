@@ -786,6 +786,9 @@ export const answer = (state, flatId, answers, by) => step(state, { flats: settl
 const demands = (state) => JSON.stringify(state.wants);
 export const openAsk = (state, card) => show(state, { panel: "ask", ...shut(state), card: { ...card, flat: state.at, wants: demands(state) } });
 export const onCard = (state, changes) => show(state, { notice: state.notice, card: { ...state.card, ...changes } });
+/** The panel of one question at one flat, where a reply that an agent brought is asked about. */
+export const openReply = (state, flat, fact) => (state.panel === "ask" && state.card?.flat === flat && state.card.fact === fact && state.at === flat ? state
+  : show(state, { at: flat, panel: "ask", card: { flat, fact, wants: demands(state) } }));
 export const cardIsStale = (state) => state.card.wants !== demands(state);
 /** BH-015: the demands changed while the card was open, so the question is shown again before anything is sent. */
 export const askAgain = (state) => show(state, { card: { ...state.card, wants: demands(state) }, notice: "Your demands changed, so nothing was sent. Here is the question again." });
@@ -936,7 +939,9 @@ export function replied(state, flatId, fact, read, date) {
   if (!read.settle && !read.signs.length && !read.ask.length) return state;
   const { flats } = read.settle ? settleFact(heated(state, flatId, fact), read.settle) : state;
   const reply = { fact, words: read.quote, clear: Boolean(read.settle), date };
-  return step(state, { flats: change(flats, flatId, (f) => ({ replies: [...(f.replies ?? []), reply] })) });
+  // The same words, kept unread for their warning and read now, stand once.
+  const others = (f) => (f.replies ?? []).filter((r) => r.clear || r.fact !== fact || r.words !== reply.words);
+  return step(state, { flats: change(flats, flatId, (f) => ({ replies: [...others(f), reply] })) });
 }
 
 export function undo(state) {

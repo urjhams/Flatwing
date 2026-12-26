@@ -8,12 +8,13 @@ import { directory } from "../js/directory.js";
 import { climb, LABELS } from "../js/ladder.js";
 import { refusalOf, write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
+import { hear } from "../js/ui/heard.js";
 import { SOURCES } from "../js/flats.js";
 import { rentState, sourceOf as tableSource } from "../js/rent_agent.js";
 import { sunOf } from "../js/sun.js";
 import { saidLine } from "../js/who_said.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
-import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, listedSide, messageNumber, open, openPanel, openQuestions, ranking, rawFields, replied, setWeight, stillAsked, unclearMonth } from "../js/ui/store.js";
+import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, listedSide, messageNumber, open, openPanel, openReply, openQuestions, ranking, rawFields, replied, setWeight, stillAsked, unclearMonth } from "../js/ui/store.js";
 import { ADDED, span, sumOf } from "../js/cost.js";
 import { deskAnswer, deskLine, DESK, DESK_SAYS, headlineOf, holdsUnseen, NOT_PUBLIC, UNSEEN } from "../js/ui/views/fit.js";
 import { LEFT_OUT } from "../js/ui/views/who.js";
@@ -398,15 +399,19 @@ async function noteReply({ flat, fact, reply }) {
   const read = read_reply(reply, { flat, fact, date, company });
   const { quote } = read;
   const signs = read.signs.map(said), toAsk = read.ask.map(said);
-  if (!read.settle) {
-    // Kept as a pasted reply is, so that what it asks for is marked on the page (BH-035).
-    const marked = signs.length || toAsk.length;
-    if (marked) page.update(replied(page.get(), flat, fact, read, date));
-    return no(marked ? "This reply does not clearly answer the question. It is kept, and its line is marked on the page." : read.why, { quote, signs, ask: toAsk });
+  // An answer that counts more stays: there is nothing to ask the visitor, and the reply is kept beside it.
+  if (read.settle) {
+    const next = replied(page.get(), flat, fact, read, date);
+    if (next.flats.find((f) => f.id === flat).got?.[fact] === got?.[fact]) {
+      page.update(next);
+      return no("This question already has an answer that counts more. The reply is kept beside it.", { quote, signs, ask: toAsk });
+    }
   }
-  page.update(replied(page.get(), flat, fact, read, date));
-  if (flatOf(flat).got?.[fact] === got?.[fact]) return no("This question already has an answer that counts more. The reply is kept beside it.", { quote, signs, ask: toAsk });
-  return { ...(await comparison()), flat, fact: plain(fact), value: read.settle.value, quote, signs, ask: toAsk };
+  page.update(openReply(page.get(), flat, fact));
+  await hear(page, flat, fact, reply);
+  if (page.get().heard?.value != null) return { ok: true, waiting_for_visitor: true, says: "The page now asks the visitor whether it read the reply right. Nothing counts before the yes.", flat, fact: plain(fact), quote, signs, ask: toAsk };
+  const marked = signs.length || toAsk.length;
+  return no(marked ? "This reply does not clearly answer the question. It is kept, and its line is marked on the page." : `${read.why ?? "The reply is not clear."} The visitor can pick the answer on the page.`, { quote, signs, ask: toAsk });
 }
 
 // ---- two other sites, each after the visitor's "Send it" on the assistant's consent card ----

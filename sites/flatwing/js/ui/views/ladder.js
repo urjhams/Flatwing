@@ -92,6 +92,39 @@ function replied(flat, fact, heard) {
   return quotes + (rows ? `<div class="fit">${rows}</div>` : "");
 }
 
+const floors = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), n ? `Floor ${n}` : "Ground floor"]);
+const YES_NO = [["yes", "Yes"], ["no", "No"]];
+const CHOICES = {
+  genuine: [["yes", "Still free"], ["no", "Taken"]], side: [["yard", "Bedroom on the yard"], ["street", "Bedroom on the street"]],
+  pets: [["yes", "Pets are fine"], ["no", "No pets"], ["Cat: yes. Dogs: no.", "Cat yes, dogs no"], ["Cat: no. Dogs: yes.", "Cat no, dogs yes"]],
+  heating: YES_NO, furnished: YES_NO, floor: floors,
+};
+const pick = (id, words, kind = "q") => `<button class="big ${kind}" data-action="heard" data-id="${esc(id)}">${esc(words)}</button>`;
+
+/** A read value in a few words, as the question to the visitor names it. */
+function readAs(fact, value) {
+  if (fact === "pets") return /:/.test(value) ? value.replace(/:/g, "").replace(/\.$/, "").replace(/\./g, ",").toLowerCase() : `pets ${value}`;
+  if (fact === "side") return `bedroom on the ${value}`;
+  if (fact === "floor") return value ? `floor ${value}` : "ground floor";
+  if (fact === "built") return `built in ${value}`;
+  if (fact === "exception") return RENT_TITLES.exception[1][value].toLowerCase();
+  return `${fact === "genuine" ? "still free" : fact} ${value}`;
+}
+
+/** What waits for the visitor's word about a pasted reply (ui/heard.js). */
+function heardView(state, flat, fact) {
+  const heard = state.heard;
+  if (heard?.flat !== flat.id || heard.fact !== fact) return "";
+  if (heard.value !== null) {
+    const asked = fact === "viewings" || !(fact in CHOICES || ["built", "exception"].includes(fact)) ? `I read these words as the answer. Right?` : `I read: ${readAs(fact, heard.value)}. Right?`;
+    return `<div class="heard" data-reply><p role="status"><b>${esc(asked)}</b></p><p class="src">From the reply: “${esc(heard.words)}”</p>${pick("yes", "Yes", "a")}${pick("no", "No")}</div>`;
+  }
+  const values = fact === "exception" ? Object.entries(RENT_TITLES.exception[1]) : CHOICES[fact];
+  const choice = fact === "built" ? `<input id="heard-year" inputmode="numeric" aria-label="Year the house was built"><button class="big q" data-action="heard-year">Use this year</button>`
+    : values ? values.map(([id, words]) => pick(id, words)).join("") : pick("words", "Keep these words as the answer");
+  return `<div class="heard">${heard.asking ? `<p role="status">Asking the free AI model to read these words.</p>` : ""}<p>Tap what the reply says, or leave it open. Nothing counts before that.</p>${choice}</div>`;
+}
+
 export function ladderView(state, flat) {
   const card = state.card;
   if (state.panel !== "ask" || card?.flat !== flat.id) return "";
@@ -122,7 +155,7 @@ export function ladderView(state, flat) {
   const reply = `<textarea id="reply" rows="3" aria-label="Paste the reply here"></textarea>
 <button class="big" data-action="read">Read it</button>`;
   return `${header}
-${showsRefusal(state, flat) ? verdict(checkFlat(flat)) : ""}${answer}${rentBack(flat, fact)}${replied(flat, fact, card.heard)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status"${card.heard === "sentence" ? " data-reply" : ""}>${esc(card.said)}</p>` : ""}${site}
+${showsRefusal(state, flat) ? verdict(checkFlat(flat)) : ""}${answer}${rentBack(flat, fact)}${replied(flat, fact, card.heard)}${unchecked}${card.unloaded ? `<p role="status">${NOT_LOADED}</p>` : ""}${card.said ? `<p class="say" role="status"${card.heard === "sentence" ? " data-reply" : ""}>${esc(card.said)}</p>` : ""}${heardView(state, flat, fact)}${site}
 ${first ? `<span class="lab">Ask the owner with this message</span>${message}` : ""}
 ${codeBox(flat, card)}
 ${first ? "" : fold("Ask the owner with this message", false, message)}

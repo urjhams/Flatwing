@@ -1,3 +1,5 @@
+import { page as link } from "../agents/page_link.js";
+import { answerHeard } from "../js/ui/heard.js";
 // The plan of 2026-12-25, part A2: the assistant really asks other sites. Its dialog is the consent card. "Send it"
 // lets one question leave, and the answer goes back to the assistant with its company and date. The real js/ui/dom.js
 // runs on a stand-in document; the company is a stand-in, so nothing is sent and no model is called.
@@ -292,6 +294,7 @@ test("a sample that was set aside is not asked with all flats", LIMIT, async (t)
 test("an answer that another flat already has is returned, and stays as it was on the page", LIMIT, async (t) => {
   const page = await visit(t);
   await actions.get("note_reply").execute({ flat: "marzahn", fact: "pets", reply: "Ja" });
+  link.update(answerHeard(link.get(), "yes")); // the visitor's yes on the page
   const before = flat("marzahn");
   const { result, press } = await page.start("ask_all", { fact: "pets" });
   press("Send it");

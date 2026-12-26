@@ -221,6 +221,7 @@ test("the reply 2 turns the button solid, quotes the reply and moves the ranking
   assert.equal(before[0], "marzahn", "for quiet nights alone Marzahn leads");
   await page.ladder("side");
   await page.reply("2");
+  await page.press(/^yes$/i);
   const tile = page.tile("side");
   assert.ok(!tile.dashed, `solid: ${tile.text}`);
   assert.match(tile.text, /street/i);
@@ -254,6 +255,7 @@ test("a reply that goes against the company's own answer is shown as what the ow
   await page.press(AGREE);
   if (!/<textarea\b[^>]*id="reply"/.test(page.html())) await page.ladder("side");
   await page.reply("2");
+  await page.press(/^yes$/i);
   assert.match(page.tile("side").text, /yard/i, "the settled answer stays");
   assert.match(page.shown(), /the owner wrote/i);
   assert.match(page.shown(), /["“„]2["”“]/);
@@ -266,6 +268,7 @@ test("yes to Really on offer? by message is a claim, not proof", async (t) => {
   await page.flat("marzahn");
   await page.ladder("genuine");
   await page.reply("1");
+  await page.press(/^yes$/i);
   assert.ok(page.shown().includes(CLAIM), page.shown());
   assert.doesNotMatch(page.shown(), /\bchecked and\b|\bverified\b/i);
   await page.flat("marzahn");

@@ -216,6 +216,7 @@ test("the year, the furniture, the exception, the location class and the block's
     await page.press("ask", fact);
     page.get("reply").value = reply;
     await page.press("read");
+    await page.press("heard", "yes");
   }
   const [flat] = page.own();
   assert.deepEqual([flat.got.built.value, flat.got.built.source, flat.got.furnished.value, flat.got.exception.value], [1955, "visitor", "yes", "modernised"]);

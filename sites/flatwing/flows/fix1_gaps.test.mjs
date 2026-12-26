@@ -119,6 +119,7 @@ test("a pasted reply stays in this page: nothing is sent or stored, and a new pa
   const fetched = first.fetched.length;
   first.get("reply").value = "2";
   await first.click("read");
+  await first.click("heard", "yes");
   assert.match(first.shown(), /The owner wrote|Street side/);
   assert.equal(first.fetched.length, fetched, "no request");
   assert.equal(first.sent.length, 0);
