@@ -28,13 +28,20 @@ test("the price of a new heating is no cost of a month", LIMIT, () => {
     assert.ok(alone === undefined || Math.max(...[alone].flat()) < 2000, `${line}: ${alone}`);
   }
 });
+const BILLED = ["Heizkosten (Abrechnung erfolgt jährlich)", "Heizkosten, Anpassung jährlich", "Heating costs (reconciled annually)", "Heating costs, adjusted annually", "Heizkosten-Vorauszahlung, Abrechnung jährlich"];
 test("a warm rent below the listing's own figures is still refused, however its lines are worded", LIMIT, () => {
   assert.notEqual(month("Heizung: 90 € (Einbauküche vorhanden)\nWarmmiete: 860 €"), 860);
-  assert.notEqual(month("Heizkosten (jährlich abgerechnet): 80 €\nWarmmiete: 860 €"), 860);
+  for (const words of [...BILLED, "Heizkosten (jährlich abgerechnet)", "Jährliche Heizkosten-Abrechnung", "Jährliche Heizkostenabrechnung", "Annual heating costs statement"]) {
+    assert.notEqual(month(`${words}: 80 €\nWarmmiete: 860 €`), 860, words);
+  }
+  for (const line of ["Heizung: 1.200 € pro Jahr", "Jährliche Heizung: 1.200 €", "Heizung im Jahr 2024 € 80"]) assert.notEqual(month(`${line}\nWarmmiete: 860 €`), 860, line);
+  for (const words of ["Heizkosten, Abrechnung einmal im Jahr", "Abrechnung der Heizkosten erfolgt jährlich", "Heating costs (billed once a year)", "Heizkosten, statement issued annually"]) assert.notEqual(month(`${words}: 80 €\nWarmmiete: 860 €`), 860, words);
+  const charges = addText(createState(), "2 Zimmer\nTorstraße 5, 10119 Berlin\nKaltmiete: 700 €\nNebenkosten (Abrechnung erfolgt jährlich): 200 €\nWarmmiete: 860 €").flats.find((f) => !f.sample);
+  assert.notEqual(cityOf(charges).money?.value, 860);
 });
 test("an honest line about the heating is read as before, whatever else it says", LIMIT, () => {
   for (const line of ["Heizung: 80 €", "Heizung: 80 € (Einbauküche vorhanden)", "Heizung neu: 80 €", "Heating 80 € (neu installiert)", "New building, heating: 80 €", "Modernisierungsumlage Heizung: 80 €",
-    "Heizkosten (jährliche Abrechnung): 80 €", "Heizkosten, jährlich abgerechnet: 80 €", "Heating costs (annual settlement): 80 €", "Heating costs, settled yearly: 80 €", "Heizkosten: 80 € (jährliche Abrechnung)", "Heizkosten im Jahr 2024: 80 €"]) {
+    "Heizkosten (jährliche Abrechnung): 80 €", "Heizkosten, jährlich abgerechnet: 80 €", "Heating costs (annual settlement): 80 €", "Heating costs, settled yearly: 80 €", ...BILLED.map((words) => `${words}: 80 €`), "Heizkosten: 80 € (jährliche Abrechnung)", "Heizkosten im Jahr 2024: 80 €"]) {
     assert.equal(readInput(listing(line)).flat.heat, 80, line);
     assert.notEqual(month(line), undefined, line);
   }
