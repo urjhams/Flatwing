@@ -966,9 +966,10 @@ function askTheCity() {
   }
 }
 
-// What is worth a look at night (night_hints.js), asked once for a flat, when its night panel is open and its house is read.
+// What is worth a look at night (night_hints.js), asked once for a flat, when its house is read and its night panel is
+// open or its night tile has no figure to show.
 // What could not be read is asked for again when the panel opens the next time.
-const hinted = new Set(), unread = new Set();
+const hinted = new Set(), unread = new Set(), forTile = new Set(); // forTile: asked once without the panel, so a failure is not asked in a loop
 async function askHints() {
   const flat = openFlat();
   for (const id of unread) {
@@ -976,8 +977,10 @@ async function askHints() {
     unread.delete(id);
     hinted.delete(id);
   }
-  if (tour.playing || state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
+  const noFigure = flat?.city?.noise?.value && flat.city.noise.value.street?.calculated !== true && flat.facts.night_db === undefined;
+  if (tour.playing || (state.panel !== "night" && (!noFigure || forTile.has(flat.id))) || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
   hinted.add(flat.id);
+  forTile.add(flat.id);
   const { at, label } = flat.address;
   const { hints, reason } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch((error) => ({ hints: [], reason: error.message }));
   if (reason) unread.add(flat.id);

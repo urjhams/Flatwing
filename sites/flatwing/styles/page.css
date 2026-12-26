@@ -348,3 +348,9 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .tiles:has(.door){grid-template-rows:repeat(4,112px) 76px}
 @media(min-width:351px){.tiles:has(.door)>.tile[data-id=money]{grid-column:span 2}}
 @media(max-width:350px){.tiles:has(.door){grid-template-rows:repeat(5,112px) 76px}}
+
+/* 26 December, task C */
+/* The night tile where the city calculated no figure: what is known near the house, and where it is from. */
+.tile.door.hinted[data-action=panel] b{font-size:17px;letter-spacing:-.025em;line-height:1.2;text-wrap:balance}
+.tile.hinted small{font-size:12px;line-height:1.3;color:var(--ink2);margin-top:2px}
+.tile.hinted[aria-pressed=true] small{color:#3d2b00}
