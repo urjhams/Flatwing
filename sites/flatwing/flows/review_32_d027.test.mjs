@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { connect } from "../agents/page_link.js";
-import { claimsAction, wishLines, without } from "../js/ui/answer_first.js";
+import { claimsAction, isBoilerplate, wishLines, without } from "../js/ui/answer_first.js";
 import { addText, createState, open } from "../js/ui/store.js";
 import { checkedReply } from "../js/ui/turn.js";
 
@@ -168,6 +168,29 @@ test("a claim of an action is one in bold, as code or as a link too", LIMIT, () 
 });
 test("a warning about paying with a word in bold still counts as one when its sentence goes", LIMIT, () => {
   assert.match(said(flat(), "Can you ask?", "I have asked the company, but do **not** pay any deposit yet."), /Pay nothing and don't send your ID/);
+});
+
+// ---- the lows of its second look ----
+test("words in angle brackets that are no tag stay words", LIMIT, () => {
+  const warned = "That proves nothing <never send money before a viewing>.";
+  assert.equal(isBoilerplate(warned), false);
+  assert.ok(said(flat(), "Is there a lift?", `There is a lift. ${warned}`, { visit: { boiler: true } }).includes(warned));
+  assert.equal(claimsAction("I have <sent> it."), true);
+  assert.equal(claimsAction('I have <a href="https://x.example/a">sent</a> it.'), true);
+});
+test("the repeated paragraph about signs goes with a word in bold too", LIMIT, () => {
+  const text = said(flat(), "Is there a lift?", "There is a lift. No sign was found. That **proves** nothing.", { visit: { boiler: true } });
+  assert.equal(text, "There is a lift.");
+});
+test("a kept warning with a word in bold is not followed by the page's own", LIMIT, () => {
+  const text = said(flat(), "Is there a lift?", "There is a lift. Do **not** pay any deposit yet.");
+  assert.equal(text, "There is a lift. Do **not** pay any deposit yet.");
+});
+test("the hours of a flat that is not compared for sun say that they are sun, and of which day", LIMIT, () => {
+  const HOUSE = { value: { floors: 5, ground: { centre: [6, 6], outline: [[0, 0], [12, 0], [12, 12], [0, 12]], floors: 5, street: [0, 1], around: [] } }, source: "ALKIS", date: "2026-12-26" };
+  const state = own(added(NOISE)), lines = wishLines({ ...state, flats: state.flats.map((f) => ({ ...f, city: { ...f.city, house: HOUSE, ring: { value: [] } } })) }, "sun");
+  assert.equal(lines[0], "For sun in the room this page can pick no flat yet.");
+  assert.match(lines[1], /^Allee 90: Sun on 21 March: .* h/);
 });
 
 test("each line about pets is the page's", LIMIT, () => {
