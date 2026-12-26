@@ -68,6 +68,8 @@ const bakedShops = () => (baked ??= get(new URL("../../data/baked/shops.json", i
   throw error;
 }));
 const city = {
+  /** The way to the centre alone: also what "Try again" on its tile asks. */
+  commute: (a) => figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
   findAddress: (text) => berlin.findAddress(text, get),
   addressAt: (lat, lon) => berlin.addressAt(lat, lon, get),
   /** What the city knows about one address: one promise for each key of flat.city. */
@@ -77,7 +79,7 @@ const city = {
     noise: figure(noiseFor(a, get), "Berlin noise map 2022, calculated for each wall", "2022"),
     kitas: figure(berlin.kitas(a.at, get), "Berlin Kita register"),
     school: figure(berlin.primarySchool(a.at, get), "Berlin school catchment 2026/27", "2026/27"),
-    commute: figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
+    commute: city.commute(a),
     ...(berlin.crime ? { crime: berlin.crime(a.area, get) } : {}),
     shops: berlin.shops(a.at, bakedShops),
     parks: berlin.parks(a.at, get),
@@ -1070,6 +1072,14 @@ async function askFacts(flat) {
   keepTyping(learned(state, flat.id, {}, false, answered.every(Boolean) ? today() : undefined)); // without the day the next visit offers to read them again
 }
 
+/** "Try again" on the commute tile: the timetable alone is asked once more. */
+async function askCommute(flat) {
+  if (!flat?.address || flat.asking) return; // the figures are on their way
+  keepTyping(learned(state, flat.id, { commute: undefined }, true));
+  const commute = await city.commute(flat.address);
+  keepTyping(learned(state, flat.id, { commute }, false));
+}
+
 // The ladder of a dashed button. The checked list is read when it is first needed.
 const checkedList = () => directory.list();
 const climbFor = async (flat, fact, consent) => {
@@ -1701,6 +1711,7 @@ function clicked(event) {
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
+  else if (action === "commute-again") askCommute(openFlat());
   else if (action === "trial") openTrial();
   else if (action === "tour") tour.play();
   else if (action === "list") update(open(state, "list"));

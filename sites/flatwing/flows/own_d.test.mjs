@@ -1,0 +1,146 @@
+// What the fourth blind judge found on 26 December (task D). Stand-ins only: no browser and no network.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { setTimeout as realTimeout } from "node:timers";
+import { commute, minutesTo } from "../js/berlin.js";
+import { ADDRESS_FACTS } from "../agents/address_facts.js";
+
+const LIMIT = { timeout: 5000 };
+const realImmediate = setImmediate;
+const soon = () => new Promise((done) => realImmediate(done));
+const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+const SILENT = "the timetable service did not answer";
+const HOUSE = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a1", str_name: "Karl-Marx-Allee", hnr: 90, plz: "10243", ort_name: "Friedrichshain", plr_nr: "02100101" } };
+const TIMETABLE_HOST = "transport.rest";
+
+/** Waits at most 3 s of the real clock, also where setTimeout is mocked. */
+async function until(condition, what) {
+  let late = false;
+  const timer = realTimeout(() => { late = true; }, 3000);
+  try {
+    while (!condition()) {
+      assert.ok(!late, "waited too long: " + what);
+      await soon();
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+const within = (promise, what) => {
+  let done, value;
+  promise.then((v) => { done = true; value = v; });
+  return until(() => done, what).then(() => value);
+};
+
+// ---- 1: the timetable service is down ----
+
+// BH-020
+test("a timetable that never answers is given up after four seconds, for the way and for the stops", LIMIT, async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const never = () => new Promise(() => {});
+  const trip = minutesTo([13.4, 52.5], "900100003", "2026-12-29T08:30:00", never);
+  const both = commute([13.4, 52.5], "900100003", "2026-12-29T08:30:00", never);
+  await soon();
+  t.mock.timers.tick(4000);
+  assert.equal((await within(trip, "the way")).reason, SILENT);
+  const figure = await within(both, "the way with the stops");
+  assert.equal(figure.value, null);
+  assert.equal(figure.reason, SILENT);
+});
+
+/** address_facts with a stand-in for the city, in which the timetable fails as `timetable` says. */
+async function facts(t, timetable) {
+  const before = globalThis.fetch;
+  let asked = false;
+  globalThis.fetch = async (url) => {
+    if (!String(url).includes(TIMETABLE_HOST)) return { ok: true, status: 200, json: async () => ({ features: [HOUSE] }) };
+    asked = true;
+    return timetable();
+  };
+  t.after(() => { globalThis.fetch = before; });
+  const answer = ADDRESS_FACTS.execute({ address: "Karl-Marx-Allee 90" });
+  await until(() => asked, "the timetable is asked");
+  return { answer };
+}
+
+// BH-020
+test("address_facts answers without the way to the centre when the timetable says 503, and names why", LIMIT, async (t) => {
+  const { answer } = await facts(t, () => ({ ok: false, status: 503 }));
+  const out = await within(answer, "the answer");
+  assert.equal(out.ok, true);
+  assert.equal(out.transport.value, null);
+  assert.equal(out.transport.reason, SILENT);
+  assert.ok(out.noise && out.kitas && out.school && out.safety, "the other facts are there");
+});
+
+// BH-020
+test("address_facts waits four seconds at most for a timetable that never answers", LIMIT, async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { answer } = await facts(t, () => new Promise(() => {}));
+  t.mock.timers.tick(4000);
+  const out = await within(answer, "the answer");
+  assert.equal(out.ok, true);
+  assert.equal(out.transport.reason, SILENT);
+});
+
+// ---- the page, for the tile ----
+
+const element = () => {
+  const on = new Set();
+  return { innerHTML: "", textContent: "", value: "", classList: { add: (c) => on.add(c), remove: (c) => on.delete(c) }, focus() {} };
+};
+let visits = 0;
+/** The real js/ui/dom.js on a stand-in document. `fetch` is what the city and the timetable answer. */
+async function visit(t, fetch) {
+  const elements = { land: element(), pages: element(), isle: element(), q: element(), go: element() };
+  const listeners = {};
+  const document = { body: { className: "night land" }, getElementById: (id) => elements[id], querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) };
+  for (const [name, value] of Object.entries({ document, fetch })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import(`../js/ui/dom.js?own_d=${++visits}`);
+  const html = () => elements.land.innerHTML + elements.pages.innerHTML;
+  return {
+    ...elements, html,
+    shown: () => words(html()),
+    async add(text) {
+      elements.q.value = text;
+      await listeners.submit({ preventDefault() {} });
+      await soon();
+    },
+    async press(match) {
+      const all = [...html().matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
+      const found = all.find(([, attrs, inside]) => match.test(`${attrs} ${words(inside)}`));
+      assert.ok(found, `a button ${match} is on the page`);
+      const dataset = Object.fromEntries([...found[1].matchAll(/data-(action|id)="([^"]*)"/g)].map(([, key, value]) => [key, value]));
+      listeners.click({ target: { closest: () => ({ dataset }) } });
+      await soon();
+    },
+  };
+}
+const commuteTile = (page) => /<button class="tile[^"]*"[^>]*data-head="Commute"[^>]*>[\s\S]*?<\/button>/.exec(page.pages.innerHTML)?.[0] ?? "";
+
+test("the commute tile says that the timetable did not answer, and Try again asks it once more", { timeout: 15000 }, async (t) => {
+  let down = true, asked = 0;
+  const page = await visit(t, async (url) => {
+    if (!String(url).includes(TIMETABLE_HOST)) return { ok: true, status: 200, json: async () => ({ features: [HOUSE] }) };
+    asked++;
+    if (down) return { ok: false, status: 503 };
+    const at = (m) => `2026-12-29T08:${30 + m}:00+01:00`;
+    const body = String(url).includes("/journeys") ? { journeys: [{ legs: [{ plannedDeparture: at(0), plannedArrival: at(12), line: { name: "U5" } }] }] } : [];
+    return { ok: true, status: 200, json: async () => body };
+  });
+  await page.add("Karl-Marx-Allee 90");
+  await until(() => /Try again/.test(commuteTile(page)), "the tile offers to try again");
+  assert.match(words(commuteTile(page)), /Try again timetable did not answer/);
+  assert.doesNotMatch(commuteTile(page), /no figure/);
+
+  down = false;
+  const before = asked;
+  await page.press(/data-action="commute-again"/);
+  await until(() => /12 min/.test(commuteTile(page)), "the figure arrives");
+  assert.ok(asked > before);
+  assert.match(page.shown(), /U5/);
+});

@@ -406,10 +406,12 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const missingValue = key === "crime" ? robberies(city) == null : figure?.value == null;
   const found = missingValue ? "" : text(figure.value, city, flat);
   const waits = waitsFor(flat, key);
-  const value = waits ? "looking it up" : found || "no figure";
-  const label = esc(under(city, flat));
+  // The timetable did not answer: that is no missing figure, and the tile itself asks again.
+  const silent = !waits && id === "work" && isDown(figure);
+  const value = waits ? "looking it up" : silent ? "Try again" : found || "no figure";
+  const label = esc(silent ? "timetable did not answer" : under(city, flat));
   const door = label.startsWith("for this house."); // a whole sentence, across the row
-  return `<button class="tile${door ? " door" : ""}${waits ? " wait" : value.length > 9 && ["night", "sun", "money"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}${door ? "" : ","} ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+  return `<button class="tile${door ? " door" : ""}${waits ? " wait" : value.length > 9 && ["night", "sun", "money"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="${silent ? "commute-again" : "panel"}" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}${door ? "" : ","} ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
