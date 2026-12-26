@@ -223,3 +223,26 @@ test("a viewing on Sunday is no question about the sun", LIMIT, () => {
   for (const question of ["Can I view it on Sunday?", "Is there a viewing on Sundays?", "Geht die Besichtigung am Sonntag?", "Am Sonnabend?"]) assert.equal(topicsOf(question).includes("sun"), false, question);
   for (const question of ["How is the sun in winter?", "Is it sunny?", "Wie ist die Sonne im Zimmer?", "Ist es sonnig?", "Does it get sunlight?"]) assert.ok(topicsOf(question).includes("sun"), question);
 });
+
+// ---- taste review of 9125cfb ----
+test("for quiet nights a flat with the city's night figures but no bedroom side is told with what is known and what is missing", LIMIT, () => {
+  const { wishLine } = answerFirst;
+  const noise = { value: { quiet: 40, loud: 62, street: { db: 62, faces: "N", calculated: true }, yard: { db: 40, faces: "S", calculated: true } }, source: "City of Berlin, noise map", date: "2022" };
+  const base = addText(createState(), "2 Zimmer\nKarl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 890 €");
+  const mine = base.flats.find((f) => !f.sample);
+  const placed = { ...mine, looking: false, address: { label: "Karl-Marx-Allee 90, 10243 Friedrichshain", at: [13.43, 52.52] }, city: { ...mine.city, noise } };
+  // alone: no pick, but not "no figure"
+  const alone = wishLine({ ...base, flats: [placed] }, "quiet");
+  assert.match(alone, /^For quiet nights this page can pick no flat yet\. Not compared: /);
+  assert.match(alone, /40/);
+  assert.match(alone, /62/);
+  assert.match(alone, /Which side the bedroom is on: not known/);
+  assert.doesNotMatch(alone, /has a figure for it|No figure to compare/);
+  // beside flats that have a figure: they are compared, this one is named with what it lacks
+  const beside = wishLine({ ...base, flats: base.flats.map((f) => (f === mine ? placed : f)) }, "quiet");
+  if (/by this page's figures/.test(beside)) assert.match(beside, /Not compared: [^\n]*Which side the bedroom is on: not known/);
+  // a flat with no night figure at all keeps the plain sentence
+  const none = wishLine({ ...base, flats: [{ ...mine, looking: false }] }, "quiet");
+  assert.match(none, /no flat without a warning has a figure for it|No figure to compare|can pick no flat/);
+  assert.doesNotMatch(none, /Not compared: /);
+});

@@ -222,11 +222,16 @@ export function wishLine(state, wish) {
   const [{ fact }] = DEMANDS[wish].parts;
   const { good } = fair({ ...state, wants: { [wish]: 1 } });
   const known = good.filter((f) => valueOf(f, fact) !== undefined && (wish !== "quiet" || !ranking({ ...state, wants: { quiet: 1 } }).find((r) => r.id === f.id).noNight));
-  const without = good.filter((f) => !known.includes(f)).map((f) => f.name);
-  const lacks = without.length ? ` No figure to compare for ${without.join(", ")}.` : "";
+  const out = good.filter((f) => !known.includes(f));
+  // A flat that is not compared for quiet nights although the city has night figures for its house: the page says what it
+  // has and what is missing, in the words of that flat's own line (taste review of 9125cfb: "no figure" was not true).
+  const half = wish === "quiet" ? out.filter((f) => cityOf(f).noise?.value || f.facts.night_db?.value !== undefined) : [];
+  const told = half.map((f) => `${f.name}: ${night(f)[0]}`).join(" ");
+  const bare = out.filter((f) => !half.includes(f)).map((f) => f.name);
+  const lacks = `${told ? ` Not compared: ${told}` : ""}${bare.length ? ` No figure to compare for ${bare.join(", ")}.` : ""}`;
   const name = { quiet: "quiet nights", commute: "a short commute", sun: "sun in the room", cost: "low monthly cost" }[wish];
   if (!good.length) return "";
-  if (!known.length) return `For ${name} this page can pick no flat: no flat without a warning has a figure for it.`;
+  if (!known.length) return told ? `For ${name} this page can pick no flat yet.${lacks}` : `For ${name} this page can pick no flat: no flat without a warning has a figure for it.`;
   const sources = [...new Set(known.map((f) => from(f.facts[fact] ?? {})).filter(Boolean))];
   return `For ${name} by this page's figures: ${known.map((f) => `${f.name} ${FIGURE[wish](valueOf(f, fact))}`).join(", ")}${sources.length === 1 ? sources[0] : ""}.${lacks}`;
 }

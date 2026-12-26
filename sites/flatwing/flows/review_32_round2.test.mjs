@@ -94,11 +94,14 @@ test("a sample's sun in winter or summer is told as 21 March only", LIMIT, () =>
   }
   assert.doesNotMatch(said(kreuzberg(), "Is there sun in March?", "It depends."), /only 21 March/);
 });
-test("a wish with no figure on any flat picks none and says so", LIMIT, () => {
+test("a wish with no bedroom figure on any flat picks none, and says what the city has for each house", LIMIT, () => {
   const state = all();
   const none = { ...state, flats: state.flats.map((f) => ({ ...f, facts: Object.fromEntries(Object.entries(f.facts).filter(([fact]) => fact !== "night_db")) })) };
   const line = own(said(none, "Which flat is quiet at night?", "It depends."));
-  assert.match(line, /For quiet nights this page can pick no flat: no flat without a warning has a figure for it\./);
+  // The taste review of 9125cfb: "no flat has a figure for it" was not true where the city has the night figures of the house.
+  assert.match(line, /For quiet nights this page can pick no flat yet\. Not compared: Kreuzberg: Night noise: the tile says "39 or 60"/);
+  assert.match(line, /Marzahn: Night noise: the tile says "37 or 58"/);
+  assert.doesNotMatch(line, /has a figure for it/);
 });
 test("a question about worries across the flats names only those where no sign was found", LIMIT, () => {
   const line = own(said(all(), "What should I worry about with my flats?", "It depends."));
