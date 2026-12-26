@@ -718,9 +718,10 @@ function render() {
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
   marked = pictured(state)?.id;
-  if (viewOf !== `${state.at}/${state.panel}`) {
-    viewOf = `${state.at}/${state.panel}`;
-    view = state.at === "list" ? "city" : "house"; // also while its 3D is still on its way
+  const inRooms = state.panel === "rooms" && Boolean(flat && planOf(state, flat.id)); // the world goes into the flat by itself
+  if (viewOf !== `${state.at}/${state.panel}/${inRooms}`) {
+    viewOf = `${state.at}/${state.panel}/${inRooms}`;
+    view = state.at === "list" ? "city" : inRooms ? "flat" : "house"; // also while its 3D is still on its way
     hush(); // the panel was closed, or another screen is open
   }
   paintViews();
