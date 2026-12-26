@@ -182,7 +182,8 @@ export function answeredBy(flat, question) {
   const asked = topicsOf(question), hard = hardSign(flat);
   const topics = (hard ? asked.filter((t) => NO_FIGURE.includes(t)) : asked).filter((topic) => (BY_TOPIC[topic]?.(flat, question) ?? []).length > 0);
   const weighed = hard ? [] : asked.filter((t) => t === "verdict" || t === "worry");
-  return weighed.length ? [...topics, ...weighed, "rent", "night"] : topics;
+  // The rent counts as answered only where the page has a rent line for this flat (correctness review of 3042900).
+  return weighed.length ? [...topics, ...weighed, ...(rentWords(flat) ? ["rent"] : []), "night"] : topics;
 }
 
 /**

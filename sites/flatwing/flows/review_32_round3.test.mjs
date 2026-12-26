@@ -246,3 +246,14 @@ test("for quiet nights a flat with the city's night figures but no bedroom side 
   assert.match(none, /no flat without a warning has a figure for it|No figure to compare|can pick no flat/);
   assert.doesNotMatch(none, /Not compared: /);
 });
+
+// ---- correctness review of 3042900 ----
+test("after a verdict or worry question the model's word on the rent stays where the page has no rent line", LIMIT, () => {
+  const { answeredBy } = answerFirst;
+  const state = addText(createState(), "2 Zimmer\nKarl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 890 €");
+  const flat = state.flats.find((f) => !f.sample); // no rent check has run for it
+  for (const question of ["Would you take this flat?", "What should I worry about with this flat?"]) {
+    assert.equal(answeredBy(flat, question).includes("rent"), false, question);
+    assert.equal(overruled("I cannot tell whether the rent is fair.", question, answeredBy(flat, question)), false, question);
+  }
+});
