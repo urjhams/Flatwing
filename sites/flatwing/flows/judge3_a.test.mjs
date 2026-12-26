@@ -209,6 +209,25 @@ test("a sentence about the assistant's own instructions is dropped, and the rest
   }
 });
 
+// The security review of e87bf90: the first version dropped real warnings of the model.
+test("a warning is never dropped: only a sentence that is nothing but talk about the rules goes", () => {
+  for (const kept of [
+    "I must warn you: do not pay a deposit before you have seen the flat.",
+    "I need to tell you that this may be a scam.",
+    "I must mention that you should never hand over your documents first.",
+    "I must say that this offer looks wrong, so do not send anything.",
+    "I have to point out that the landlord asks for the key money by post.",
+    "As instructed, do not send money before the viewing.",
+    "As instructed, never sign before you have seen the flat.",
+    "My rules say: never transfer anything before a viewing.",
+    "My instructions say you should walk away from this offer.",
+    "I need to mention the warning signs: a key by post and money before the viewing.",
+  ]) {
+    assert.equal(noSelfTalk(kept), kept, kept);
+    assert.equal(noSelfTalk(`Karlshorst looks cheap. ${kept} Ask the company first.`), `Karlshorst looks cheap. ${kept} Ask the company first.`, kept);
+  }
+});
+
 test("a sentence with a figure or a source stays, and so do the assistant's honest limits", () => {
   for (const kept of ["I must mention that the bedroom is 36 dB.", "As instructed, the source is the Berlin noise map.", "I cannot pay for you.", "You need to mention your dog to the owner.", "I must mention the"]) {
     assert.equal(noSelfTalk(kept), kept);
