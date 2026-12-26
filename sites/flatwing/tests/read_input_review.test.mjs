@@ -306,11 +306,11 @@ const AS_BEFORE = [
   ["Nicht kalt, sondern warm: 700 €", 700, 700, undefined], // known wrong, parked
   ["Miete (kalt/warm): 700 €", 700, 700, undefined], // known wrong, parked
   ["Miete (warm/kalt): 700 €", 700, 700, undefined], // known wrong, parked
-  ["550 € kalt, 700 € warm", 700, 700, undefined], // known wrong, parked
-  ["700 € warm, 550 € kalt", 550, 550, undefined], // known wrong, parked
-  ["700 € warm / 550 € kalt", 550, 550, undefined], // known wrong, parked
-  ["550 € kalt (700 € warm)", 700, 700, undefined], // known wrong, parked
-  ["700 € warm (550 € kalt)", 550, 550, undefined], // known wrong, parked
+  ["550 € kalt, 700 € warm", 550, 700, undefined],
+  ["700 € warm, 550 € kalt", 550, 700, undefined],
+  ["700 € warm / 550 € kalt", 550, 700, undefined],
+  ["550 € kalt (700 € warm)", 550, 700, undefined],
+  ["700 € warm (550 € kalt)", 550, 700, undefined],
   ["550 € Kaltmiete 700 € Warmmiete", 700, 700, undefined], // known wrong, parked
   ["Kaltmiete: 550 €, 700 € warm", 550, 700, undefined],
   ["700 € warm, Kaltmiete: 550 €", 550, 550, undefined], // known wrong, parked
