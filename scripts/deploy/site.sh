@@ -16,14 +16,14 @@ case $site in
   flatwing)
     cd "$root/sites/flatwing"
     node copy-three.mjs && node copy-plan-reader.mjs && node copy-runtime.mjs "$kit"
-    rsync -a --exclude node_modules --exclude tests --exclude flows --exclude scripts \
+    rsync -a --exclude .claude --exclude node_modules --exclude tests --exclude flows --exclude scripts \
       --exclude 'package*.json' --exclude 'copy-*.mjs' --exclude .gitignore \
       --exclude js/world/tests --exclude data/tests ./ "$out/"
     node scripts/check_deploy.mjs "$out" ;;
   lindenhof|spree-heat|landlords-desk)
     cd "$root/sites/$site"
     node copy-runtime.mjs "$kit"
-    rsync -a --exclude node_modules --exclude tests --exclude 'package*.json' \
+    rsync -a --exclude .claude --exclude node_modules --exclude tests --exclude 'package*.json' \
       --exclude 'copy-*.mjs' --exclude .gitignore --exclude README.md ./ "$out/" ;;
   answers)
     # wrangler.jsonc names the folder (public), the functions and the database, so deploy from the site folder.
