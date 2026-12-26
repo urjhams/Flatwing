@@ -282,6 +282,8 @@ function wordSigns(texts, listed, confirmed) {
       for (const c of s.clauses) for (const check of softChecks(c, s)) add(check, "soft");
       const check = hard.length ? null : unclear(sentenceFacts(facts, all.slice(Math.max(0, i - 3), i), all[i + 1]));
       if (check) question(check);
+      // A key by post asked together with a deposit in advance: the money keeps a line of its own.
+      if (hard.includes("key_by_post") && facts.some((f) => !f.isNegated && !f.isWarningAboutOthers && unclear(f) === "money_before_viewing")) question("money_before_viewing");
     });
   }
   return { signs: [...signs.values()], ask: [...ask.values()].filter((a) => !signs.has(a.id)) };

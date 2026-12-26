@@ -96,7 +96,7 @@ test("the number on the red tile is the number of signs the panel lists", () => 
   for (const [text, signs] of [[SCAM, 2], [SCAM.replace("Ich bin zurzeit im Ausland.\n", ""), 1]]) {
     const state = openFit(addText(createState(), text));
     assert.equal(checkFlat(flatOf(state)).signs.length, signs);
-    assert.equal(fitView(state).match(/data-action="dismiss"|<div class="hm">/g).length, signs, text);
+    assert.equal(fitView(state).match(/<div class="(?:no|hm)">/g).length, signs, text);
     assert.match(tileOf(state), new RegExp(`${signs} odd thing`), text);
   }
 });
@@ -109,5 +109,12 @@ test("an owner's answer to still free stands in the panel with the tile's words 
     const state = reply(start, "genuine", text);
     assert.equal(words(/<p class="offered">[\s\S]*?<\/p>/.exec(fitView(state))[0]), says, text);
     if (text.startsWith("Ja")) assert.ok(tileOf(state).includes("A claim, not proof. the owner, by message, 26 Dec"));
+  }
+});
+
+// BH-035: the judge's listing asked for the deposit in advance, quoted only under the key.
+test("a deposit asked with a key by post has a line of its own", () => {
+  for (const [text, asked] of [[SCAM, 1], [LISTING + "\nPay the deposit first and I will send you the key by post.", 1], [LISTING + "\nIch schicke Ihnen die Schlüssel per Post.", 0]]) {
+    assert.equal(checkFlat(flatOf(openFit(addText(createState(), text)))).ask.filter((a) => a.check === "money_before_viewing").length, asked, text);
   }
 });
