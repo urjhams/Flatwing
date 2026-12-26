@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { askAll } from "../js/ask_all.js";
 import { climb } from "../js/ladder.js";
+import { bedroomSide } from "../js/read_input.js";
 import { addText, createState, found, learned, openQuestions, siteSaid } from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
 import { LIMIT } from "./remembered_page.mjs";
@@ -70,4 +71,39 @@ test("the bedroom side from the listing is still counted as an open question", L
   const state = learned(found(added, id, [OTHER]), id, { noise: noiseOf(52, 52) }, false);
   const asked = openQuestions(state).filter((q) => q.asks.includes("side")).map((q) => q.flat);
   assert.deepEqual(asked, [own(state).id]);
+});
+
+// ---- 2. a side is read only from a plain statement ----
+// BH-012, BH-017
+test("a negated part or a question names no bedroom side", LIMIT, () => {
+  const yard = [
+    "Kein Schlafzimmer zum Hof.", "Schlafzimmer (nicht zum Hof)", "Schlafzimmer leider nicht zum Hof", "Das Schlafzimmer liegt nicht zum Hof",
+    "Schlafzimmer zum Hof? Leider nicht.", "Schlafzimmer zum Hof, leider nicht", "Ein Schlafzimmer zum Hof gibt es nicht", "Liegt das Schlafzimmer zum Hof?",
+    "Ob das Schlafzimmer zum Hof liegt, bitte erfragen", "Schlafzimmer zum Hof, bitte erfragen",
+    "Is the bedroom facing the yard?", "The bedroom does not face the yard", "The bedroom doesn't face the courtyard", "The bedroom faces the yard? No.",
+    "There is no bedroom to the yard", "The bedroom is not on the courtyard", "Ask whether the bedroom faces the yard", "Bedroom to the yard, unfortunately not",
+  ];
+  const street = [
+    "Kein Schlafzimmer zur Straße.", "Schlafzimmer (nicht zur Straße)", "Schlafzimmer leider nicht zur Straße", "Das Schlafzimmer liegt nicht zur Straße",
+    "Schlafzimmer zur Straße? Nein.", "Schlafzimmer zur Straße, nein", "Ein Schlafzimmer zur Straße gibt es nicht", "Liegt das Schlafzimmer zur Straße?",
+    "Ob das Schlafzimmer zur Straße liegt, bitte erfragen", "Geht das Schlafzimmer zur Straße? Bitte erfragen.",
+    "Is the bedroom facing the street?", "The bedroom does not face the street", "The bedroom isn't on the street", "There is no bedroom to the street",
+    "The bedroom is not to the street", "I do not know if the bedroom faces the street", "Bedroom to the street, not so", "Never a bedroom to the street",
+  ];
+  for (const said of [...yard, ...street]) assert.equal(bedroomSide(said), undefined, said);
+});
+
+test("a plain statement is still read, also beside a negation or a question about something else", LIMIT, () => {
+  for (const [said, side] of [
+    ["Schlafzimmer zum Hof", "yard"], ["Schlafzimmer zum Hof, keine Haustiere", "yard"], ["Fragen? Schlafzimmer zum Hof. Nicht rauchen.", "yard"],
+    ["Schlafzimmer zum Hof, nicht zur Straße", "yard"], ["Schlafzimmer zum Hof, Wohnzimmer zur Straße", "yard"], ["The bedroom faces the courtyard. No pets.", "yard"],
+    ["Schlafzimmer zur Straße, kein Balkon", "street"], ["Bedroom to the street, living room to the yard", "street"],
+  ]) assert.equal(bedroomSide(said), side, said);
+});
+
+test("both sides named for the bedroom in one sentence give no side", LIMIT, () => {
+  for (const said of [
+    "Schlafzimmer zum Hof oder zur Straße", "Schlafzimmer zur Straße und zum Hof", "The bedroom faces the yard and the street",
+    "Schlafzimmer zum Hof, das zweite zur Straße", "Ein Schlafzimmer zum Hof, eines zur Straße", "Bedroom to the street, the second one to the yard",
+  ]) assert.equal(bedroomSide(said), undefined, said);
 });

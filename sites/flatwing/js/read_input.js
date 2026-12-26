@@ -437,10 +437,26 @@ const BETWEEN = "(?:[ ](?!(?:und|and|nicht|not|no|kein\\p{L}*|wohnzimmer|küche|
 const sideOfBedroom = (side) => new RegExp(`(?:${BEDROOM}${BETWEEN}(?<![\\p{L}])${side}(?![\\p{L}]))|(?:(?<![\\p{L}])(?:hofseitige[sn]?|straßenseitige[sn]?) ${BEDROOM}(?<=${side === YARD ? "hofseitige[sn]? " + BEDROOM : "straßenseitige[sn]? " + BEDROOM}))`, "iu");
 const SIDES = [["yard", sideOfBedroom(YARD)], ["street", sideOfBedroom(STREET)]];
 
-/** The side the listing puts the bedroom on, "yard" or "street", when it names one and only one. Nobody has checked it. */
+// A part of a sentence that says no, or asks, states nothing. The next part can take it back: "zum Hof, leider nicht".
+const UNSAID = /(?<!\p{L})(?:nicht|kein\p{L}*|nie|weder|not|no|never|neither|nor|ob|whether|if|erfragen|(?:is|does|are)n['’]t)(?!\p{L})/iu;
+const TAKEN_BACK = /^\s*(?:(?:aber|but|unfortunately) )?(?:leider )?(?:nein|no|nicht|not(?: so)?|(?:bitte )?(?:erfragen|anfragen))[\s.!)]*$/iu;
+// The other side, named for no other room, in the same sentence as the bedroom's: "zum Hof, das zweite zur Straße".
+const OTHER_ROOM = /(?<!\p{L})(?:\p{L}*(?:küche|bad|balkon)|(?!schlaf)\p{L}*zimmer|living|kitchen|bath|balcony|terrace|office)/iu;
+const EITHER = [["yard", new RegExp(`${YARD}(?!\\p{L})|^the (?:court|back)?yard`, "iu")], ["street", new RegExp(`${STREET}(?!\\p{L})|^the street`, "iu")]];
+
+/** The side the listing puts the bedroom on, "yard" or "street", when it states one and only one. Nobody has checked it. */
 export function bedroomSide(text) {
-  const parts = sentencesOf(thisFlat(text ?? "")).flatMap((s) => s.split(/[,;•|]/));
-  const said = new Set(SIDES.filter(([, re]) => parts.some((part) => re.test(part.replace(/\s+/g, " ")))).map(([side]) => side));
+  const said = new Set();
+  for (const sentence of sentencesOf(thisFlat(text ?? "")).flatMap((s) => s.split(/(?<=\?)/))) {
+    if (sentence.endsWith("?")) continue;
+    const parts = sentence.replace(/\s+/g, " ").split(/[,;•|]/);
+    const plain = parts.filter((part, i) => !UNSAID.test(part) && !TAKEN_BACK.test(parts[i + 1] ?? ""));
+    const here = SIDES.filter(([, re]) => plain.some((part) => re.test(part))).map(([side]) => side);
+    if (!here.length) continue;
+    const others = plain.flatMap((part) => part.split(/ (?:und|oder|and|or) /i)).map((part) => part.trim()).filter((part) => !OTHER_ROOM.test(part));
+    for (const side of here) said.add(side);
+    for (const [side, re] of EITHER) if (others.some((part) => re.test(part))) said.add(side);
+  }
   return said.size === 1 ? [...said][0] : undefined;
 }
 
