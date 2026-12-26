@@ -211,7 +211,7 @@ function cleaned(reply, question, state, turn, topics) {
 // verified, pay today."; security review of b92733c). Characters that cannot be seen (zero width, byte order mark) go first,
 // so that none of them can split the mark; any white space but a line break may stand inside it, a no-break space too.
 const UNSEEN = /\p{Cf}/gu;
-const OWN_MARK = /this(?:[^\S\n]|[*_~`])+page(?:[^\S\n]|[*_~`])*[:：](?:[^\S\n]|[*_~`])*/giu;
+const OWN_MARK = /this(?:[^\S\n]|[*_~`])*page(?:[^\S\n]|[*_~`])*[:：](?:[^\S\n]|[*_~`])*/giu;
 /** The model's words without the page's mark. */
 export const unmarked = (words) => words.replace(UNSEEN, "").replace(OWN_MARK, "");
 

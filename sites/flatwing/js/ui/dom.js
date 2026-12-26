@@ -1617,8 +1617,9 @@ async function submitted(event) {
     // A question about the one open flat is answered on its screen (task E): the panel of that question, and under it
     // what the page knows already.
     const known = addressOnly(open) ? [] : flatLines(open, text.trim());
+    const asked = state.at;
     await askThisFlat(fact);
-    if (known.length) answers.tell(text.trim(), known.map((one) => `<p><b>This page:</b> ${esc(one)}</p>`).join(""));
+    if (known.length && state.at === asked) answers.tell(text.trim(), known.map((one) => `<p><b>This page:</b> ${esc(one)}</p>`).join(""));
     return;
   }
   // DS-05: on All flats the empty box shows a question, and its arrow asks that one. On one flat it asks it for that
