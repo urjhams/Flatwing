@@ -317,15 +317,11 @@ async function ask(fact, id) {
   const why = bare.map((flat) => ` ${flat.name} has only an address: there is no listing and no owner to ask yet.`).join("");
   const written = (ids) => {
     const messages = flats.filter((flat) => ids.includes(flat.id) && !addressOnly(flat)).map((flat) => ({ flat: flat.id, name: flat.name, ...messageFor(flat, fact) }));
-    if (messages.length) page.written = true;
-    (page.toCopy ??= []).push(...messages.map((m) => m.name));
     if (agreed) page.wrote?.(messages); // without a card the page opens its own panel, which shows them
     return { ...(messages.length && { message_ready: `A German message is ready for ${messages.map((m) => m.name).join(", ")}, to copy and send.` }), messages };
   };
   if (agreed) {
     const { answers, messages, companies, notes, reached } = await page.send(fact, id, agreed);
-    if (reached.length) page.sent = true; // what a reply may say was done (js/ui/turn.js)
-    (page.asked ??= []).push(...reached.map(({ domain }) => agreed.find((card) => card.domain === domain).name));
     const asked = reached.map(({ domain, sentence }) => `${agreed.find((card) => card.domain === domain).name} was asked: "${sentence}"`);
     const named = (flat) => ({ flat, name: flatOf(flat).name });
     // Under the assistant's words stands what was answered, with its own source, as in the page's panels.
@@ -394,8 +390,6 @@ function writeMessage({ flat, question, meaning }) {
   const message = messageFor(target, question, own ? meaning : undefined);
   // D-015: no message to copy without a listing. `written`: not one of the fixed questions, so the panel says whose words.
   if (!addressOnly(target)) {
-    page.written = true;
-    (page.toCopy ??= []).push(target.name);
     page.wrote?.([{ flat, name: target.name, ...message, written: own, ...(own && { fixed: fixed() }) }]);
   }
   return { ok: true, ...message };
@@ -459,7 +453,6 @@ function fromSite({ shortened, ...reply }) {
 async function askGuide({ group, activity }) {
   if (!guideChoice({ group, activity })) return no("Give the citizenship and what the visitor does, as the tool lists them.");
   if (!takeApproval("ask_registration_guide", { group, activity })) return no(NOT_AGREED);
-  page.sent = true;
   const { reply, said } = await page.register({ group, activity });
   if (!reply) return no(said);
   const documents = reply.applies === false ? [] : reply.documents.map(({ en, de }) => (de ? `${en} (${de})` : en));
@@ -477,7 +470,6 @@ async function deskReply(action, read, args) {
   await checkedList();
   if (!deskLine()?.agent) return { said: NOT_PUBLIC };
   if (!takeApproval(action, args)) return { said: NOT_AGREED };
-  page.sent = true;
   return page.desk(read, args);
 }
 const isShort = (value, most) => typeof value === "string" && value.trim() !== "" && value.length <= most;

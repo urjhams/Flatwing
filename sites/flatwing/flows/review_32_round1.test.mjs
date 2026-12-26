@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { connect } from "../agents/page_link.js";
 import { flatLines } from "../js/ui/answer_first.js";
 import { approve } from "../agents/page_link.js";
+import { noteSent, wentOut } from "../js/went_out.js";
 import { registerActions } from "../agents/site-actions.js";
 import { createState, open } from "../js/ui/store.js";
 import { checkedReply, guardReplies } from "../js/ui/turn.js";
@@ -59,35 +60,31 @@ const said = (state, question, reply, turn) => (connect({ get: () => state }), c
 test("with one flat open a reply that is only a false claim is never restored", LIMIT, () => {
   for (const question of ["Ask the owner for me.", "Hello"]) {
     const text = said(open(createState(), "kreuzberg"), question, "I have sent a message to the owner.", { sent: false, written: false });
-    assert.match(text, /^This page: Nothing was sent\./, question);
+    assert.match(text, /^This page: nothing was sent to anybody in this visit\./, question);
     assert.doesNotMatch(text, /I have sent/, question);
   }
 });
 
-// ---- 3: what was sent and what is still to copy, from the turn's own record ----
-const BOTH = { sent: true, written: true, asked: ["Lindenhof Homes"], toCopy: ["Marzahn"] };
-const TRUE_LINE = /This page: Lindenhof Homes was asked through your consent card\. The message below for Marzahn is for you to copy and send\./;
-test("a true claim of the card stays although a message to copy was also written", LIMIT, () => {
-  for (const claim of ["I have sent the message to the company.", "I have asked Lindenhof Homes."]) {
-    const text = said(all(), "Ask about the cat.", claim, BOTH);
-    assert.ok(text.includes(claim), text);
-    assert.doesNotMatch(text, /Nothing was sent/);
-  }
-});
-test("a false claim beside a sent card is replaced by who was asked and what is still to copy", LIMIT, () => {
-  for (const claim of ["I have sent a message to the owner.", "I have sent the message."]) {
-    const text = said(all(), "Ask about the cat.", claim, BOTH);
+// ---- 3: what was sent, from the visit's own record (round 3) ----
+const TRUE_LINE = /This page: sent in this visit: a question to Lindenhof Homes \(a company's site\)\. Anything else shown as a message is for you to copy and send\./;
+test("every claim beside a sent card is replaced by what was really sent", LIMIT, () => {
+  wentOut.length = 0;
+  noteSent("Lindenhof Homes", "a company's site");
+  for (const claim of ["I have sent the message to the company.", "I have asked Lindenhof Homes.", "I have sent a message to the owner.", "I have sent the message."]) {
+    const text = said(all(), "Ask about the cat.", claim);
     assert.ok(!text.includes(claim), text);
     assert.match(text, TRUE_LINE);
-    assert.doesNotMatch(text, /Nothing was sent/);
+    assert.doesNotMatch(text, /[Nn]othing was sent/);
   }
 });
-test("the ask action records who was asked and for whom a message is still to copy", { timeout: 8000 }, async () => {
+test("the ask action's sent card is in the page's line", { timeout: 8000 }, async () => {
+  wentOut.length = 0;
   const actions = new Map();
   registerActions({ register: (action) => actions.set(action.name, action) });
   const running = {
     get: all,
-    send: async () => ({ answers: [], companies: [], notes: [], messages: ["marzahn"], reached: [{ domain: "lindenhof.example", refs: [], sentence: "Cats?" }] }),
+    // What the page's own send does on the way out (ui/partners.js).
+    send: async () => (noteSent("Lindenhof Homes", "a company's site"), { answers: [], companies: [], notes: [], messages: ["marzahn"], reached: [{ domain: "lindenhof.example", refs: [], sentence: "Cats?" }] }),
   };
   connect(running);
   const engine = {

@@ -33,8 +33,17 @@ export const topicsOf = (question) => Object.keys(TOPICS).filter((topic) => TOPI
 /** The questions under which the safety paragraph of the instructions belongs on every answer. */
 export const ASKS_SAFETY = words("safe|sicher|on offer|genuine|real\\b|scam|fraud|suspicious|betrug|angebot|worr|sorgen|concern|(?:should|shall|would) (?:i|we|you) (?:take|rent|pay)|would you (?:take|rent)|nehmen|good deal|\\bpay\\b|deposit|kaution");
 
-/** The day of the sun that was asked: the panel's key and its words. */
-export const dayOf = (question) => (/winter|december|dezember/i.test(question) ? ["december", "21 December"] : /summer|sommer|june|juni/i.test(question) ? ["june", "21 June"] : ["march", "21 March"]);
+// Each day the page works the sun out for: the words that ask for it, and its date.
+const DAYS = {
+  december: [/winter|december|dezember/i, "21 December"],
+  june: [/summer|sommer|june|juni/i, "21 June"],
+  march: [/march|märz|spring|frühling/i, "21 March"],
+};
+/** The days of the sun that were asked, the panel's keys. A question that names none gets March. */
+const daysOf = (question) => {
+  const asked = Object.keys(DAYS).filter((day) => DAYS[day][0].test(question));
+  return asked.length ? asked : ["march"];
+};
 
 const from = ({ source, date } = {}) => (source ? ` (${source.split(", layer")[0]}${date ? `, ${date}` : ""})` : "");
 
@@ -77,12 +86,12 @@ function commute(flat) {
 function sun(flat, question) {
   const figure = cityOf(flat).sun, v = figure?.value;
   if (!v) return [`Sun: no figure. ${flat.asking ? "It is still being worked out." : `Reason: ${figure?.reason ?? "the page has none"}.`}`];
-  const [day, date] = dayOf(question), given = flat.got?.side ?? listedSide(flat), names = wallNames(flat);
+  const given = flat.got?.side ?? listedSide(flat), names = wallNames(flat);
   const sides = given ? [given.value] : ["street", "yard"];
-  const march = !v.dates && day !== "march" ? "For this sample flat only 21 March is worked out. " : "";
-  const of = (side) => (v.dates ? hours(v.dates[march ? "march" : day][side]) : v[side] == null ? "" : `${v[side]} h`) || "no free wall";
+  const asked = daysOf(question), march = !v.dates && asked.some((day) => day !== "march") ? "For this sample flat only 21 March is worked out. " : "";
+  const of = (side, day) => (v.dates ? hours(v.dates[day][side]) : v[side] == null ? "" : `${v[side]} h`) || "no free wall";
   const floor = !v.dates ? "for the middle floor" : v.floor === null ? "from the lowest to the highest floor" : v.floor === 0 ? "for the ground floor" : `for floor ${v.floor}`;
-  return [`${march}Sun on ${march ? "21 March" : date}: ${sides.map((side) => `${names[side].toLowerCase()}${given ? " (the bedroom's side)" : ""} ${of(side)}`).join(", ")}, ${floor}${from(figure)}.`];
+  return (v.dates ? asked : ["march"]).map((day) => `${march}Sun on ${DAYS[day][1]}: ${sides.map((side) => `${names[side].toLowerCase()}${given ? " (the bedroom's side)" : ""} ${of(side, day)}`).join(", ")}, ${floor}${from(figure)}.`);
 }
 
 // What the listing says of pets. A yes or a no only where a sentence about pets is, as a whole, a plain one: anything
@@ -222,9 +231,8 @@ export function overruled(sentence, question, topics) {
   if (NO_PICK.test(sentence) || (NOT_KNOWN.test(sentence) && topicsOf(sentence).some((t) => topics.includes(t)))) return true;
   if (topics.includes("rent") && /\bup to\s+(?:€\s?)?[\d.,]+\s*(?:€|euros?)?\s*(?:a month )?above/i.test(sentence)) return true;
   if (topics.includes("sun")) {
-    const [day] = dayOf(question);
-    const days = { march: /march|märz|spring/i, june: /june|juni|summer/i, december: /december|dezember|winter/i };
-    return Object.entries(days).some(([key, one]) => key !== day && one.test(sentence));
+    const asked = daysOf(question);
+    return Object.entries(DAYS).some(([day, [one]]) => !asked.includes(day) && one.test(sentence));
   }
   return false;
 }

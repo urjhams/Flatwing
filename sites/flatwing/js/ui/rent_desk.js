@@ -2,6 +2,7 @@
 // asks GUTHMANN after the consent card. dom.js gives it the page (get, update, say) and hands it every press "rent-...".
 // The behaviour is in ../../flows/plan_c.test.mjs.
 import { NEEDS_CONNECTION } from "../ladder.js";
+import { noteSent } from "../went_out.js";
 import { districtOf, isDown, rentChange, rentReread } from "../rent_agent.js";
 import { isBuiltYear, isRentFact, RENT_TITLES } from "../rent_questions.js";
 import { askingRents } from "../rent_sources.js";
@@ -74,6 +75,7 @@ export function createRentDesk(page, { post = (...args) => fetch(...args), visit
       if (globalThis.navigator?.onLine === false) return note(id, { card: false, said: NEEDS_CONNECTION }), { reason: NEEDS_CONNECTION };
       note(id, { card: false, said: null, sending: true });
       const mine = page.get().rents[id];
+      noteSent("GUTHMANN", "a public source", flat.id);
       const rents = await askingRents(districtOf(flat), { post, visit });
       if (page.get().rents?.[id] === mine) note(id, { sending: false, rents }); // not after "Start over"
       return rents;

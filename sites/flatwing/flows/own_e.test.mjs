@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { connect } from "../agents/page_link.js";
 import { visit } from "./remembered_page.mjs";
+import { noteSent, wentOut } from "../js/went_out.js";
 import { addText, createState, listedSide, open } from "../js/ui/store.js";
 import { blockAges } from "../js/rent_sources.js";
 import { checkedReply, guardReplies } from "../js/ui/turn.js";
@@ -137,34 +138,31 @@ test("without a wish the page's ranking is named as before", LIMIT, () => {
   assert.match(own(said(all(), "Which flat should I view first?", "It depends.")), /its own ranking picks /);
 });
 
+const NONE = /This page: nothing was sent to anybody in this visit\. A message shown here is for you to copy and send\./;
+const SENT = /This page: sent in this visit: a question to Lindenhof Homes \(a company's site\)\. Anything else shown as a message is for you to copy and send\./;
 test("a claim to have sent a message is dropped where nothing was sent", LIMIT, () => {
+  wentOut.length = 0;
   for (const claim of ["I have sent a message to the owner to ask.", "I've contacted the landlord.", "I booked a viewing for you.", "Ich habe den Vermieter angeschrieben."]) {
-    const text = said(all(), "Compare Kreuzberg and Marzahn for someone with a cat.", `Kreuzberg allows one cat. ${claim}`, { sent: false, written: true });
+    const text = said(all(), "Compare Kreuzberg and Marzahn for someone with a cat.", `Kreuzberg allows one cat. ${claim}`);
     assert.ok(!text.includes(claim), claim);
-    assert.match(text, /Nothing was sent\. The message below is for you to copy and send\./);
+    assert.match(text, NONE);
   }
 });
-test("a claim to have asked stays where the visitor's consent card was sent", LIMIT, () => {
-  const text = said(all(), "Ask about the cat.", "I have asked Lindenhof Homes.", { sent: true });
-  assert.match(text, /I have asked Lindenhof Homes\./);
-  assert.doesNotMatch(text, /Nothing was sent/);
+test("a claim to have asked gives way to the page's line where a consent card was sent", LIMIT, () => {
+  wentOut.length = 0;
+  noteSent("Lindenhof Homes", "a company's site");
+  const text = said(all(), "Ask about the cat.", "I have asked Lindenhof Homes.");
+  assert.doesNotMatch(text, /I have asked|[Nn]othing was sent/);
+  assert.match(text, SENT);
 });
-test("a card sent to one company does not make a message to another owner sent, and nothing is ever booked", LIMIT, () => {
+test("a card sent to one company makes no claim of a message to an owner or a booking stand", LIMIT, () => {
+  wentOut.length = 0;
+  noteSent("Lindenhof Homes", "a company's site");
   for (const claim of ["I have sent a message to the owner to ask.", "I booked a viewing."]) {
-    const text = said(all(), "Compare Kreuzberg and Marzahn for someone with a cat.", claim, { sent: true, written: true });
+    const text = said(all(), "Compare Kreuzberg and Marzahn for someone with a cat.", claim);
     assert.ok(!text.includes(claim), claim);
-    assert.match(text, /Nothing was sent\. The message below is for you to copy and send\./);
+    assert.match(text, SENT);
   }
-});
-test("the turn's own record decides: an ask that was agreed and sent keeps the claim, the next turn does not", LIMIT, async () => {
-  const running = { get: all };
-  connect(running);
-  let sends = true;
-  const engine = { _makeCtx: (args) => args, runTurn: async () => (sends && (running.sent = true), { text: "I have asked the company." }) };
-  guardReplies(engine);
-  assert.match((await engine.runTurn("Ask about the cat.")).text, /I have asked the company\./);
-  sends = false;
-  assert.doesNotMatch((await engine.runTurn("Ask about the cat.")).text, /I have asked/);
 });
 
 const BOILER = "No sign was found. That proves nothing. I cannot say whether a flat is safe. Is the flat really on offer?\n\nI cannot pay for you. Do not pay money or send your ID before you have seen the flat.";

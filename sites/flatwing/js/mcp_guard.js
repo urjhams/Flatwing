@@ -5,6 +5,7 @@
 // Of an answer the model gets only what the page reads too, named numbers, dates and ids: never the server's own words.
 // The runtime's own consent card stands before each call (ui/assistant.js consent).
 import { DISTRICTS } from "./berlin.js";
+import { noteSent } from "./went_out.js";
 import { GUTHMANN, marketArgs, plain, readDistricts, readMarket, reasonOf } from "./rent_sources.js";
 
 const HOST = new URL(GUTHMANN).hostname;
@@ -44,6 +45,7 @@ function held(client, { districts, gave }) {
     async callTool(name, args, span) {
       const sent = built(name, args);
       if (!sent) return REFUSED;
+      if (name === "market_berlin_apartments") noteSent("GUTHMANN", "a public source"); // the model's call, after the visitor's yes
       let given;
       try {
         const text = await client.callTool(name, sent, span);
