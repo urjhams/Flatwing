@@ -36,10 +36,18 @@ const checkThere = (flat) => `<ul>${[
 
 /** Under an open question: the flat in first place can be seen now. A flat with a red sign is never that flat (DS-08). */
 function goAndSee(state, flat) {
-  if (!flat) return moveIn(state);
-  const then = answered(state) ? registerForm(state) : "";
-  return `<div class="pan"><p><b>Go and see it: ${esc(flat.name)}</b></p><p class="src">It is in first place now. The question above could still change that. What to check there:</p>${checkThere(flat)}${then}</div>${then ? registerPanel(state) : ""}`;
+  if (!flat) return { up: "", after: moveIn(state) };
+  const says = `<p class="src">It is in first place now. The question above could still change that. What to check there:</p>${checkThere(flat)}`;
+  const title = `Go and see it: ${esc(flat.name)}`;
+  if (!answered(state)) return { up: "", after: `<div class="pan"><p><b>${title}</b></p>${says}</div>` };
+  // With a real answer the registration step is there (BH-025): one folded line above the ranking.
+  return { up: `<details class="guide"><summary><b>${title}</b></summary>${says}${registerForm(state)}</details>`, after: registerPanel(state) };
 }
+
+/** The line above the ranking, and the large cards that come after it. */
+const parts = (line, after = "") => ({ line, after });
+const withSee = (line, { up, after }) => parts(line + up, after);
+const short = (title, more) => `<div class="note"><b>${title}</b>${more}</div>`;
 
 /** One flat of his own has nothing to be ranked against (D-014). */
 const firstFlat = (state, flat) => `<div class="note"><b>${esc(flat.name)} is your first flat.</b><p>${flat.text ? "Add a second flat and I will rank them." : "Add the listing text to see rent and checks, or add a second flat and I will rank them."}</p></div>${moveIn(state)}`;
@@ -55,24 +63,24 @@ function samplesLine(state) {
   return `<p class="src setline">${said}</p><button class="lnk" data-action="open" data-id="samples">${gone ? "Show" : "Hide"} the ${them}</button>`;
 }
 
-/** The one thing to do next: the question that can still change the first place, or go and see it. */
+/** The one thing to do next, in one line: the question that can still change the first place, or go and see it. */
 function note(state, flatOf) {
   const top = ranking(state).find((r) => !r.out && !hardSign(flatOf(r.id)));
   const [question] = openQuestions(state);
   const flats = listed(state);
   const alone = flats.length === 1 && !flats[0].sample;
-  if (question && alone) return firstFlat(state, flats[0]);
+  if (question && alone) return parts(firstFlat(state, flats[0]), moveIn(state));
   if (question) {
     const flat = flatOf(question.flat);
     const [, ask] = ASKS.find(([id]) => question.asks.includes(id));
-    return `<div class="note"><b>${ask(esc(flat.name))}</b><p>The answer could change which flat is in first place.</p>${look(flat)}</div>${goAndSee(state, top && flatOf(top.id))}`;
+    return withSee(short(ask(esc(flat.name)), `<p>The answer could change which flat is in first place.</p>${look(flat)}`), goAndSee(state, top && flatOf(top.id)));
   }
   // A flat its company does not know is no flat that is left.
   if (!top && flats.some((f) => hardSign(f) && !goesLast(f) && !ranking(state).find((r) => r.id === f.id).out))
-    return `<div class="note"><b>Don't pay and don't send your ID</b><p>Every flat left here has a red warning, so none of them is first.</p></div>${moveIn(state)}`;
-  if (!top) return `<div class="note"><b>No flat is left</b><p>${flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p></div>`;
+    return parts(short("Don't pay and don't send your ID", "<p>Every flat left here has a red warning, so none of them is first.</p>"), moveIn(state));
+  if (!top) return parts(short("No flat is left", `<p>${flats.length ? "Every flat here is ruled out, or the company it names does not know it." : "Add a flat to compare."}</p>`));
   const flat = flatOf(top.id);
-  return `<div class="note"><b>Go and see it: ${esc(flat.name)}</b><p>${alone ? "" : "No open question can move it from first place. "}What to check there:</p>${checkThere(flat)}${look(flat)}${registerForm(state)}</div>${registerPanel(state)}`;
+  return parts(short(`Go and see it: ${esc(flat.name)}`, `<p>${alone ? "" : "No open question can move it from first place."}</p><details><summary>What to check there:</summary>${checkThere(flat)}</details>${look(flat)}`), `<div class="pan">${registerForm(state)}</div>${registerPanel(state)}`);
 }
 
 const want = (state) => ([key, weight]) => `<button class="pill" data-action="want" data-id="${key}" aria-pressed="${weight > 0}">${DEMANDS[key].label}</button>`;
@@ -165,9 +173,10 @@ function quietNote(state, flatOf) {
 
 export function listView(state) {
   const flatOf = (id) => state.flats.find((f) => f.id === id);
-  return `${tabs(state)}${allView(state)}${note(state, flatOf)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}
-<div class="lead"><h2>What matters to you?</h2></div><div class="chips" role="group" aria-label="What matters to you">${Object.entries(state.wants).map(want(state)).join("")}</div>${quietNote(state, flatOf)}
-<div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants, listed(state))).join("")}</div>
+  const { line, after } = note(state, flatOf);
+  return `${tabs(state)}${allView(state)}${line}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}
+<div class="lead wants"><h2>What matters to you?</h2></div><div class="chips wishes" role="group" aria-label="What matters to you">${Object.entries(state.wants).map(want(state)).join("")}</div>${listed(state).length > 1 ? `<h3 class="rank">Your ranking</h3>` : ""}
+<div class="flats">${ranking(state).map((r, i) => row(flatOf(r.id), i + 1, r.out, state.wants, listed(state))).join("")}</div>${after}${quietNote(state, flatOf)}
 <button class="addrow" data-action="add-flat"><i aria-hidden="true"></i><span><b>Add a flat</b><small>address or listing text</small></span></button>
 ${samplesLine(state)}
 ${askForm()}
