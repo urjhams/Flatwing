@@ -11,6 +11,44 @@ import { addView } from "../js/ui/views/add.js";
 import { listView } from "../js/ui/views/list.js";
 
 const LIMIT = { timeout: 5000 };
+const SOURCE = { source: "Sample register", date: "2026-12-24" };
+const NOISE = (calculated) => ({ value: { quiet: 38, loud: 55, street: { db: 55, calculated, faces: "N" }, yard: { db: 38, calculated: false, faces: "S" } }, ...SOURCE });
+const HOUSE_READ = { value: { floors: 5 }, ...SOURCE };
+const SUN = { yard: 4, street: 1 };
+/** A flat by its listing, placed at the house, with the city's noise. */
+const listing = (says, noise, more = {}) => {
+  const state = addText(createState(), `Karl-Marx-Allee 90\nKaltmiete: 900 €\n60 m²\n${says}`);
+  const { id } = state.flats.at(-1);
+  return store.learned(found(state, id, [MATCH]), id, { noise, house: HOUSE_READ, ...more });
+};
+const tileOf = (state, id) => new RegExp(`<button class="tile[^"]*" data-action="panel" data-id="${id}"[^>]*>[^]*?</button>`).exec(flatView(state))[0];
+const said = (html) => html.replace(/^<button[^>]*>/, "").replace(/<svg[^]*?<\/svg>/, "").replace(/<[^>]*>/g, "|").split("|").filter(Boolean);
+const YARD = "Das Schlafzimmer geht zum Hof raus.";
+
+test("the night tile names the bedroom's wall as the sun tile does, not the entrance wall", LIMIT, () => {
+  const state = listing(YARD, NOISE(false), { ring: { value: [], ...SOURCE } });
+  assert.deepEqual(said(tileOf(state, "night")), ["not calculated", "South wall"]);
+  assert.match(flatView(state), /The listing says the bedroom faces the yard/);
+  assert.deepEqual(said(tileOf(listing("", NOISE(false)), "night")), ["not calculated", "North wall"], "no side known: the wall at the entrance, as before");
+});
+
+const HINTS = [
+  { text: "2 bars or pubs within 100 m", why: "a reason to ask or to visit at night", source: "© OpenStreetMap contributors (ODbL)", date: "2026-12-20" },
+  { text: "cobblestones on this street", why: "a reason to ask or to visit at night", source: "© OpenStreetMap contributors (ODbL)", date: "2026-12-20" },
+  { text: "tram tracks in front", why: "a reason to ask or to visit at night", source: "City of Berlin, layer x, https://example.org", date: "2022" },
+];
+
+test("where the wall has no calculated figure the night tile says what is known there first, and not calculated second", LIMIT, () => {
+  const state = listing("", NOISE(false), { hints: HINTS });
+  const html = tileOf(state, "night");
+  assert.deepEqual(said(html), ["2 bars or pubs within 100 m, cobblestones on this street, tram tracks in front", "not calculated, North wall", "© OpenStreetMap contributors (ODbL), 2026-12-20. City of Berlin, 2022."]);
+  assert.doesNotMatch(html, /\bdB\b|quiet(?! nights)/);
+  assert.match(html, /aria-label="Night noise: 2 bars[^"]*not calculated[^"]*ODbL/);
+  assert.equal(state.flats.at(-1).facts.night_db, undefined, "a hint is no figure for Quiet nights (D-018)");
+  assert.deepEqual(said(tileOf(listing("", NOISE(false), { hints: [] }), "night")), ["not calculated", "North wall"], "no hint: as before");
+  assert.doesNotMatch(tileOf(listing("", NOISE(true), { hints: HINTS }), "night"), /bars/, "a calculated wall keeps its figure");
+});
+
 const LABEL = "Karl-Marx-Allee 90, 10243 Friedrichshain";
 const MATCH = { id: "a1", label: LABEL, district: "Friedrichshain", area: "02500101", at: [389000, 5820000] };
 const own = (state) => listed(state).filter((f) => !f.sample);
@@ -75,6 +113,7 @@ const element = (id) => {
   return { id, on, dataset: {}, style: { setProperty() {} }, textContent: "", innerHTML: "", value: "", hidden: false, focused: 0, classList: { add: (c) => on.add(c), remove: (c) => on.delete(c), toggle() {}, contains: (c) => on.has(c) }, append() {}, setAttribute() {}, getAttribute: () => null, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], focus() { this.focused++; }, closest: () => null };
 };
 let visits = 0;
+const fetched = [];
 async function visit(t, { features = [HOUSE], status = 200, hold = false } = {}) {
   const made = {}, listeners = {}, windows = {}, moves = [];
   const byId = (id) => (made[id] ||= element(id));
@@ -84,6 +123,7 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false } = {})
   let release;
   const held = new Promise((done) => (release = done));
   const fetch = async (url) => {
+    fetched.push(String(url));
     const register = /adress/i.test(String(url));
     if (hold && register) await held;
     return { ok: status === 200, status, json: async () => ({ features: register ? features : [] }) };
@@ -123,6 +163,50 @@ async function visit(t, { features = [HOUSE], status = 200, hold = false } = {})
   };
   return page;
 }
+
+/** The city with a house and points on its walls, and no road in front: the street is not calculated. */
+const CITY = (url) => (url.includes("alkis") ? { features: [{ geometry: { type: "Polygon", coordinates: [[[389000, 5820000], [389010, 5820000], [389010, 5820010], [389000, 5820010], [389000, 5820000]]] }, properties: { bezgfk: "Wohnhaus" } }] }
+  : url.includes("aa_fp_gesamt2022") ? { features: [[41, 5, 10], [41, 10, 5], [57, 5, 0], [57, 0, 5]].map(([ges_n, x, y]) => ({ properties: { x: 389000 + x, y: 5820000 + y, ges_n } })) } : null);
+
+test("the night hints are asked for a tile without a figure, before the night panel is opened", LIMIT, async (t) => {
+  const page = await visit(t);
+  const plain = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const city = CITY(String(url));
+    return city ? { ok: true, status: 200, json: async () => city } : plain(url);
+  };
+  await page.press("open", "marzahn");
+  await page.press("add-flat");
+  fetched.length = 0;
+  await page.give("street", "Karl-Marx-Allee 90");
+  const asked = () => fetched.some((url) => url.includes("night.json"));
+  for (const end = Date.now() + 3000; !asked() && Date.now() < end;) await new Promise((done) => setTimeout(done, 20));
+  await new Promise((done) => setTimeout(done, 100));
+  assert.equal(fetched.filter((url) => url.includes("night.json")).length, 1, "asked once, also when nothing could be read");
+  assert.ok(asked(), `${/<button[^>]*data-id="night"[^>]*>/.exec(page.html())?.[0]}\n${fetched.filter((url) => url.includes("laerm")).join("\n")}`);
+});
+
+const PLACE = { value: { wohnlage: "mittel", part: "Ost" }, ...SOURCE };
+const headline = (state) => /<div class="lead"><h2>([^<]*)<\/h2>[^]*?<\/div>/.exec(flatView(state));
+const dear = (says) => addText(createState(), `Karl-Marx-Allee 90\nKaltmiete: 2000 €\n60 m²\nBaujahr: 1960\n${says}`);
+const placed = (state) => store.learned(found(state, state.flats.at(-1).id, [MATCH]), state.flats.at(-1).id, { noise: NOISE(true), place: PLACE });
+
+test("a rent above the official range is said by the headline before the bedroom side, with the table it is from", LIMIT, () => {
+  const state = placed(dear(YARD));
+  const over = /asked rent is (\d[\d,]*)(?:&nbsp;| )€ a month above/.exec(flatView(store.openPanel(state, "rent")))[1];
+  const [lead, head] = headline(state);
+  assert.equal(head, `The rent is ${over} € a month above the official range. The listing says the bedroom faces the yard.`);
+  assert.match(lead, /Berliner Mietspiegel 2026/);
+  assert.match(lead, /A reason to ask, never a verdict/);
+  const inside = placed(addText(createState(), `Karl-Marx-Allee 90\nKaltmiete: 400 €\n60 m²\nBaujahr: 1960`));
+  assert.doesNotMatch(headline(inside)[0], /official range|verdict/);
+});
+
+test("a hard sign still comes before the rent and before the bedroom", LIMIT, () => {
+  const [lead, head] = headline(placed(dear(`${YARD}\nBitte überweisen Sie vor der Besichtigung eine Kaution von 500 €.`)));
+  assert.doesNotMatch(head, /official range|bedroom/);
+  assert.doesNotMatch(lead, /Mietspiegel/);
+});
 
 test("on the page the two buttons answer: no opens the flat that is there, yes adds the second one", LIMIT, async (t) => {
   const page = await visit(t);

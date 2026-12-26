@@ -2,6 +2,7 @@
 import { wallNames } from "../noise.js";
 import { planOf } from "../plan.js";
 import { span } from "../../cost.js";
+import { rentWords, sourceOf as rentSource, span as rentSpan } from "../../rent_agent.js";
 import { checkFlat, floorOf, hardSign, listed, listedSide, OFFLINE, ranking, unclearMonth } from "../store.js";
 import { cityPanel, cityView } from "./city.js";
 import { day, esc, eur } from "./html.js";
@@ -27,6 +28,12 @@ export const choice = (state) => (state.twin && !state.adding ? twinAsk()
   : "");
 
 const isOut = (flat) => flat.facts.genuine?.value === false || flat.got?.genuine?.value === "no";
+
+/** How far the asked rent is above the official range (the rent check, rent.js), where it is above for certain. A red flat says its warning instead. */
+function dearBy(flat, check) {
+  const distance = rentWords(flat)?.check.distance;
+  return distance?.position === "above" && !isOut(flat) && !check?.signs.some((s) => s.kind === "hard") ? rentSpan(distance.over_high) : "";
+}
 
 /** What the facts mean for the person. It claims nothing that is still open. */
 function headline(state, flat, check) {
@@ -103,9 +110,13 @@ export function flatView(state) {
   const flat = state.flats.find((f) => f.id === state.at);
   const sub = facts(flat);
   const hard = checkFlat(flat);
+  const over = dearBy(flat, hard), says = headline(state, flat, hard);
+  // "The cheapest" says nothing beside a rent that is too high.
+  const head = over ? `The rent is ${over} a month above the official range. ${says.replace("The cheapest. But where", "Where")}` : says;
+  const table = over ? `<p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
-${cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || `<div class="lead"><h2>${esc(headline(state, flat, hard))}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}</div>`}${guess}${noPicture(flat, state.no3d)}${choice(state)}
+${cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || `<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${table}</div>`}${guess}${noPicture(flat, state.no3d)}${choice(state)}
 <h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : cityView(flat, state.panel, planOf(state, flat.id), state.no3d)}
 ${pictureSource(flat, state.no3d)}
 ${ownerView(flat)}
