@@ -225,7 +225,7 @@ const NOT_KNOWN = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:know|tell|dete
 const NO_PICK = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:make a choice|name a pick)\b|\b(?:provide|share|send|give)\b[^.!?\n]{0,40}\b(?:address(?:es)?|listing)\b/i;
 /** True for a sentence that the page's own line makes wrong: not known about a topic it answers, or another figure or day. */
 // A sentence that warns against paying, transferring or sending an ID or documents: no rule of the page takes it away.
-export const WARNS_PAYING = /\b(?:do not|don['’]t|never|nicht|nie|kein\w*)\b[^.!?\n]{0,60}\b(?:pay\w*|transfer\w*|send\w*|wire\w*|money|deposit|id|passport|documents?|überweis\w*|zahl\w*|geld|kaution|ausweis)\b/i;
+export const WARNS_PAYING = /\b(?:do not|don['’]t|never|nicht|nie|kein\w*)\b[^.!?\n]{0,60}\b(?:pay\w*|transfer\w*|send\w*|wire\w*|money|deposit|id|passport|documents?|bank\w*|iban|card details|kontodaten|überweis\w*|zahl\w*|geld|kaution|ausweis)\b/i;
 export function overruled(sentence, question, topics) {
   if (WARNS_PAYING.test(sentence)) return false;
   if (NO_PICK.test(sentence) || (NOT_KNOWN.test(sentence) && topicsOf(sentence).some((t) => topics.includes(t)))) return true;

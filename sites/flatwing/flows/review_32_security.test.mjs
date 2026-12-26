@@ -59,3 +59,16 @@ test("a reply without a warning gets none from the page, and a kept warning is n
   assert.doesNotMatch(checkedReply("It gets some sun in winter.", "How is the sun in winter?", state, { visit: {} }), /Pay nothing/);
   assert.doesNotMatch(checkedReply(`It gets some sun. ${PAY}`, "How is the sun in winter?", state, { visit: {} }), /Pay nothing/);
 });
+
+// The security review of 674a956 (lows).
+test("a warning about bank details is kept, and a page line about another flat does not stand in for a general warning", () => {
+  assert.equal(overruled("Never give your bank details to this listing.", "Which flat would you pick?", ["open", "worry"]), false);
+  const text = checkedReply("I have asked the company, but do not pay any deposit before it answers.", "Can you ask the company about Karlshorst?", createState(), { visit: {} });
+  assert.ok(text.includes(PAY_WARNING), text);
+});
+
+test("many blank lines in the model's words do not hold the page up", () => {
+  const started = performance.now();
+  checkedReply("\n".repeat(20000) + "It is quiet.", "Is it quiet?", at("kreuzberg"), { visit: {} });
+  assert.ok(performance.now() - started < 1500, `${Math.round(performance.now() - started)} ms`);
+});

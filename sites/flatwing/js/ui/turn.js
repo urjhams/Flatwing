@@ -210,7 +210,7 @@ function cleaned(reply, question, state, turn, topics) {
 
 // "This page:" at the head of a line is the page's own mark. The model's words lose it, so that text a pasted listing put
 // into them cannot pass for the page's.
-const OWN_MARK = /^([\s\p{Cf}]*(?:(?:[-*+>•#]+|\d+[.)])[ \t]+)*)(?:[*_~`]*this[ \t]+page[*_~`]*[ \t]*[:：][*_~`]*[ \t]*)+/gimu;
+const OWN_MARK = /^((?:[^\S\n]|\p{Cf})*(?:(?:[-*+>•#]+|\d+[.)])[ \t]+)*)(?:[*_~`]*this[ \t]+page[*_~`]*[ \t]*[:：][*_~`]*[ \t]*)+/gimu;
 
 // The page's own warning, for a reply whose warning went with a sentence the page took away.
 export const PAY_WARNING = "This page: Pay nothing and don't send your ID before you have seen the flat.";
@@ -221,7 +221,9 @@ export const PAY_WARNING = "This page: Pay nothing and don't send your ID before
  */
 export function checkedReply(words, question, state, turn = {}) {
   const text = checked(words, question, state, turn);
-  return WARNS_PAYING.test(words) && !WARNS_PAYING.test(text) ? [text, PAY_WARNING].filter(Boolean).join("\n") : text;
+  // The page's own lines do not count: "Karlshorst: do not pay yet" is about one flat, not the warning the model gave.
+  const kept = text.split("\n").some((line) => !line.startsWith("This page: ") && WARNS_PAYING.test(line));
+  return WARNS_PAYING.test(words) && !kept && !text.includes(PAY_WARNING) ? [text, PAY_WARNING].filter(Boolean).join("\n") : text;
 }
 
 function checked(words, question, state, turn) {
