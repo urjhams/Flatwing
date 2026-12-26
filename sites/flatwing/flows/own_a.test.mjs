@@ -11,6 +11,8 @@ import { guardReplies } from "../js/ui/turn.js";
 import { createState, open } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 8000 };
+/** The model's words as they stand under the page's own lines, without the page's tags (review 31, round 2). */
+const under = (text) => (text.startsWith("This page: ") ? text.slice(text.indexOf("\n\n") + 2) : text).replaceAll(" (not compared: do not pay yet)", "");
 
 // ---- the retriable refusal (the third judge's note) ----
 let visits = 0;
@@ -173,7 +175,7 @@ test("a model that asks for the address while a flat is open is answered by the 
 
 test("with All flats open the model may ask which flat", LIMIT, async () => {
   const reply = "Which flat do you mean? Please tell me the name of the flat.";
-  assert.equal((await turn(all(), WORRY, reply)).text, reply);
+  assert.equal(under((await turn(all(), WORRY, reply)).text), reply);
 });
 
 const PICK = "Which of these flats would you pick for someone who sleeps badly, and why?";
@@ -203,7 +205,7 @@ test("a right answer is left alone, also where it warns of the flat with the har
     "Do not pay for Karlshorst: it has a warning. I would pick Marzahn, its night figure is the lowest of the others.",
     "I would pick Marzahn.\n\nNot compared: do not pay yet:\n- Karlshorst: floor, money first.",
     "**Marzahn** is my pick. I would not pick Karlshorst.",
-  ]) assert.equal((await turn(all(), PICK, reply)).text, reply);
+  ]) assert.equal(under((await turn(all(), PICK, reply)).text), reply);
 });
 
 // D-017
