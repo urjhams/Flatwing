@@ -141,6 +141,8 @@ test("the list has at most five names, each once with its districts, and none fo
   assert.match(castle[0].where, / and \d+ more$/);
   for (const text of ["Or", "Can I bring my cat", "is Oranienstraße", "is it quiet?", "https://example.com/flat", "Oranienstraße 25", "Schöne Wohnung: 2 Zimmer", "x".repeat(80)]) assert.deepEqual(streetsFor(text, STREETS), [], text);
   assert.deepEqual(streetsFor("Oranienstr", null), []);
+  // Questions that resemble a street's name: only the filter for questions keeps them out.
+  for (const text of ["Is Isar", "Wer"]) assert.deepEqual(streetsFor(text, STREETS), [], text);
 });
 
 /** A document, a field and its form, only as far as the list needs them. */
