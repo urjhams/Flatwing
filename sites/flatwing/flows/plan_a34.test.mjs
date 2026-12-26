@@ -14,6 +14,10 @@ import { FREE_OFFER } from "../js/ui/views/start.js";
 const baked = JSON.parse(readFileSync(new URL("../data/baked/streets.json", import.meta.url), "utf8"));
 const STREETS = readList(baked);
 const LIMIT = { timeout: 8000 };
+// The two tests that load the whole page twice take about 2.5 s alone and ran past 8 s when the whole suite ran beside other
+// work (seen on 26 December 2026, on this branch and on its base); the tests after them then failed too. The limit only
+// guards against a test that never ends: what they assert is unchanged.
+const SLOW = { timeout: 40000 };
 
 // Each line with its route. The first block is the scout's table "measured without a key".
 const TABLE = [
@@ -252,7 +256,7 @@ test("typing with a key shows no line", LIMIT, async (t) => {
 for (const keyed of [false, true]) {
   const how = keyed ? "with a key" : "without a key";
 
-  test(`no sentence reaches the city's register, ${how}`, LIMIT, async (t) => {
+  test(`no sentence reaches the city's register, ${how}`, SLOW, async (t) => {
     for (const [line] of ONE_LINE.filter(([, route]) => route === "assistant")) {
       const page = await visit(t, { keyed });
       await page.send(line);
