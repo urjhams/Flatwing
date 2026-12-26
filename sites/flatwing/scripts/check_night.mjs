@@ -370,7 +370,9 @@ export function broken(seen) {
     if (value && (Object.hasOwn(seen.facts.noise.value, "quiet") || !/further away/.test(seen.facts.noise.means))) fail("address_facts", "does not say what the figure is");
   } else { // (b)
     const { street, yard } = value, sides = [["street", street], ["yard", yard]].filter(([, side]) => side);
-    if (flat.tile !== (yard ? yard.db + " or " : "") + street.db + (value.next ? " dB next door" : " dB at night")) fail("tile", "not the middle values: " + flat.tile);
+    const said = value.next ? "No figure for this house. Next door: " + (yard ? yard.db + " dB at the back, " : "") + street.db + " dB at the street"
+      : (yard ? yard.db + " or " : "") + street.db + " dB at night";
+    if (flat.tile !== said) fail("tile", "not the middle values: " + flat.tile);
     for (const [side, { db }] of sides) {
       if (!flat.panel.includes(db + " dB outside the wall")) fail("panel", "no '" + db + " dB outside the wall' for the " + side);
       const said = [...flat.panel.matchAll(/In the room (.+?) with the window closed, (.+?) tilted, (.+?) open\./g)].map((m) => m.slice(1).map((text) => text.replace("about ", "")).join());

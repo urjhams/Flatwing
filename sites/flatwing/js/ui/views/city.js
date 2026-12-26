@@ -101,7 +101,10 @@ function money(flat, value) {
 
 const latest = (figure) => figure?.value?.years && figure.value.years[Math.max(...Object.keys(figure.value.years))];
 const count = (n) => (n == null ? "no figure" : n.toLocaleString("en-US"));
-const src = (figure) => whoSmall(figure);
+// The noise map's layer names are the developer's words: the panel names the map, and the date stands behind it.
+const plainly = ({ source }) => (source?.includes("ua_stratlaerm_2022") ? `the city's noise map 2022, ${source.includes("eubahn") ? "tram tracks" : "traffic"}` : null);
+const said = (figure) => (plainly(figure) ? `${plainly(figure)}, ${figure.date ?? figure.reason ?? "date not known"}` : undefined);
+const src = (figure) => whoSmall(figure, said(figure));
 const line = (text) => `<p>${text}</p>`;
 /** A figure that is not there is named, with its source and the reason. Never a guess. */
 const missing = (figure, why) => (figure
@@ -200,7 +203,7 @@ function wallChoice(flat, names) {
 }
 
 /** Reasons to ask or to visit at night (night_hints.js). Never a figure of loudness, and nothing when there are none. */
-const hintRows = (hints) => (hints?.length ? `<h4>Worth a look at night</h4><div class="hints">${hints.map(({ text, why, source, date }) => `<p><b>${esc(text[0].toUpperCase() + text.slice(1))}</b>, ${esc(why)}.${whoSmall({ source, date })}</p>`).join("")}</div>` : "");
+const hintRows = (hints) => (hints?.length ? `<h4>Worth a look at night</h4><div class="hints">${hints.map(({ text, why, source, date }) => `<p><b>${esc(text[0].toUpperCase() + text.slice(1))}</b>, ${esc(why)}.${src({ source, date })}</p>`).join("")}</div>` : "");
 
 function night(flat, figure, value) {
   const names = wallNames(flat), at = nightWalls(value, names, flat.sample), known = ["yard", "street"].filter((side) => at[side].known);
@@ -325,7 +328,14 @@ function nightTile(value, city, flat) {
   const { street, yard } = nightWalls(value, wallNames(flat), flat.sample);
   if (bedroom(flat) !== undefined) return `${bedroom(flat)} dB`;
   if (!street.known) return street.said;
+  if (value.next) return "No figure"; // the rest of the sentence stands under it: nextSaid()
   return yard.known ? `${yard.db} or ${street.db}` : `${street.db}`;
+}
+
+/** The words under "No figure" where the house next door stands in: its figures, each with its side. */
+function nextSaid(value, flat) {
+  const { street, yard } = nightWalls(value, wallNames(flat), flat.sample);
+  return `for this house. Next door: ${yard.known ? `${yard.db} dB at the back, ` : ""}${street.db} dB at the street`;
 }
 
 /** Whose sun the tile shows. Where the panel names the walls by compass, so does the tile (D-019). */
@@ -341,7 +351,7 @@ const head = (id, name) => `data-head="${HEADS[id] ?? name}"`;
 
 // [id, name, the key of its figure, its icon, the figure on the tile, the label under it, the panel]
 const TILES = [
-  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !frontWall(city.noise.value, flat).known ? frontWall(city.noise.value, flat).name : city.noise.value.next ? "dB next door" : "dB at night"),
+  ["night", "Night noise", "noise", "moon", nightTile, (city, flat) => (bedroom(flat) !== undefined ? yours(flat) : !city.noise?.value ? "at night" : !frontWall(city.noise.value, flat).known ? frontWall(city.noise.value, flat).name : city.noise.value.next ? nextSaid(city.noise.value, flat) : "dB at night"),
     (city, flat) => (city.noise?.value == null ? missing(city.noise) : night(flat, city.noise, city.noise.value))],
   ["sun", "Sun", "sun", "sun", (v, city, flat) => marchOf(v, ownSide(flat) ?? "street") + (sameEverywhere(v, "march", ownSide(flat) ?? "street") ? " on every floor" : ""), (city, flat) => (flat.got?.side?.source === "visitor" ? "your wall" : sunSide(flat)),
     (city, flat) => (!city.sun && flat.asking ? line("The sun is being worked out: the houses up to 300 m away are still being read.") : city.sun?.value == null ? missing(city.sun) : sunPanel(flat, city.sun))],
@@ -398,7 +408,8 @@ function tile(flat, city, open, [id, name, key, glyph, text, under]) {
   const waits = waitsFor(flat, key);
   const value = waits ? "looking it up" : found || "no figure";
   const label = esc(under(city, flat));
-  return `<button class="tile${waits ? " wait" : value.length > 9 && ["night", "sun", "money"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}, ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
+  const door = label.startsWith("for this house."); // a whole sentence, across the row
+  return `<button class="tile${door ? " door" : ""}${waits ? " wait" : value.length > 9 && ["night", "sun", "money"].includes(id) ? " long" : ""}${/ wall$/.test(label) && label !== "your wall" ? " named" : ""}" data-action="panel" data-id="${esc(id)}" aria-pressed="${esc(open === id)}" aria-label="${esc(HEADS[id] ? `${name}, ${HEADS[id].toLowerCase()}` : name)}: ${esc(value)}${door ? "" : ","} ${label}" ${head(id, name)}>${icon(glyph)}<b>${esc(value)}</b><em>${label}</em></button>`;
 }
 
 const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
