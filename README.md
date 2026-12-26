@@ -123,7 +123,7 @@ Your flats stay on this device. Moving them from phone to computer is the next s
 - **Floor plans:** a scan or a screenshot works best. We do not claim that photos taken with a phone work.
 - **Night noise:** the city did not calculate most side streets. In our check of 30 random addresses, 28 had no calculated road in front ([the check](docs/agent/NIGHT_CHECK.md)). The page then says "not calculated", never "quiet".
 - **Rent and warning signs** are a reason to ask, never legal advice or a verdict. Flatwing cannot know whether a flat is really on offer.
-- **The free AI model has a small amount a day.** By our own estimate it is about 8 questions for one connection ([how we worked it out](docs/agent/MODEL_BUDGET.md)). When it is used up the page says so, and everything with a button still works.
+- **The free AI model has a small amount a day.** By our own estimate it is about 26 questions a day for one connection ([how we worked it out](docs/agent/MODEL_BUDGET.md)). When it is used up the page says so, and everything with a button still works.
 
 ## Run it on your machine
 
