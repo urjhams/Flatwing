@@ -215,7 +215,10 @@ const NOT_KNOWN = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:know|tell|dete
 // No choice made, or a request for what the page already has: the page's lines answer these whatever their topic is.
 const NO_PICK = /\bi (?:do not|don['’]t|cannot|can['’]t) (?:make a choice|name a pick)\b|\b(?:provide|share|send|give)\b[^.!?\n]{0,40}\b(?:address(?:es)?|listing)\b/i;
 /** True for a sentence that the page's own line makes wrong: not known about a topic it answers, or another figure or day. */
+// A sentence that warns against paying, transferring or sending an ID or documents: no rule of the page takes it away.
+export const WARNS_PAYING = /\b(?:do not|don['’]t|never|nicht|nie|kein\w*)\b[^.!?\n]{0,60}\b(?:pay\w*|transfer\w*|send\w*|wire\w*|money|deposit|id|passport|documents?|überweis\w*|zahl\w*|geld|kaution|ausweis)\b/i;
 export function overruled(sentence, question, topics) {
+  if (WARNS_PAYING.test(sentence)) return false;
   if (NO_PICK.test(sentence) || (NOT_KNOWN.test(sentence) && topicsOf(sentence).some((t) => topics.includes(t)))) return true;
   if (topics.includes("rent") && /\bup to\s+(?:€\s?)?[\d.,]+\s*(?:€|euros?)?\s*(?:a month )?above/i.test(sentence)) return true;
   if (topics.includes("sun")) {
@@ -226,11 +229,12 @@ export function overruled(sentence, question, topics) {
   return false;
 }
 
-const CLAIM = /\b(?:i|we)(?:\s+have|['’]ve)?\s+(?:already\s+|just\s+|now\s+)?(?:sent|contacted|asked|messaged|e-?mailed|booked|written|wrote|reached out|arranged|scheduled|forwarded)\b|\b(?:message|request|question|e-?mail) (?:has been|was) sent\b|\bich habe\b[^.!?\n]{0,60}\b(?:geschickt|gesendet|gefragt|angefragt|kontaktiert|angeschrieben|gebucht|geschrieben|vereinbart)\b/i;
+const CLAIM = /\b(?:i|we)(?:\s+have|['’]ve)?\s+(?:already\s+|just\s+|now\s+)?(?:sent|contacted|asked|messaged|e-?mailed|booked|written|wrote|reached out|arranged|scheduled|forwarded)\b|\b(?:message|request|question|e-?mail)\b[^.!?\n]{0,30}\b(?:has been|was|is) (?:sent|delivered|forwarded)\b|\b(?:owner|landlord|company|agent)\b[^.!?\n]{0,20}\b(?:has been|was) (?:contacted|asked|informed|notified|messaged)\b|\bich habe\b[^.!?\n]{0,60}\b(?:geschickt|gesendet|gefragt|angefragt|kontaktiert|angeschrieben|gebucht|geschrieben|vereinbart)\b/i;
 /** True for a sentence that says somebody was written to, asked or booked. */
 export const claimsAction = (sentence) => CLAIM.test(sentence);
 
-const PARAGRAPH = /^\W*(?:no signs? (?:was|were) found|that proves nothing|i cannot say whether (?:a|the|this) flat is safe|is the flat really on offer|i cannot pay for you|do not pay money or send your id before you have seen the flat)\b[^.!?]{0,20}[.!?]?\W*$/i;
+// The warning about paying and sending an ID is no part of this list: code never takes it away (security review of fa1b431).
+const PARAGRAPH = /^\W*(?:no signs? (?:was|were) found|that proves nothing|i cannot say whether (?:a|the|this) flat is safe|is the flat really on offer)\b[^.!?]{0,20}[.!?]?\W*$/i;
 export const isBoilerplate = (sentence) => PARAGRAPH.test(sentence);
 
 /** The reply without the sentences that `drop` takes, line by line. A heading that lost all its lines goes with them. */

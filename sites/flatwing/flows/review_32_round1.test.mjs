@@ -149,7 +149,10 @@ test("removing a repeated safety paragraph does not label the model's words as t
   guardReplies(engine, () => replaced++);
   await engine.runTurn("Is there a balcony?");
   const second = await engine.runTurn("Is there a balcony?");
-  assert.equal(second.text, "The flat has a balcony.");
+  // The paragraph about signs goes the second time; the warning about paying stays (security review of fa1b431).
+  assert.doesNotMatch(second.text, /No sign was found|proves nothing|really on offer/);
+  assert.match(second.text, /^The flat has a balcony\./);
+  assert.match(second.text, /Do not pay money or send your ID before you have seen the flat\./);
   assert.equal(replaced, 0);
 });
 test("the page's text in place of the model's words is still labelled as the page's", { timeout: 8000 }, async () => {

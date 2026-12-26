@@ -172,7 +172,10 @@ test("the safety paragraph stands where safety, the offer, worries or taking the
   const state = home(), visit = {};
   const reply = `The yard side has 40 dB.\n\n${BOILER}`;
   assert.match(said(state, "Is it quiet?", reply, { visit }), /No sign was found/, "the first time");
-  assert.doesNotMatch(said(state, "Is it quiet?", reply, { visit }), /No sign was found|cannot pay|really on offer\?|proves nothing/);
+  // The second time the paragraph about signs goes; the warning about paying is never taken away (security review of fa1b431).
+  const again = said(state, "Is it quiet?", reply, { visit });
+  assert.doesNotMatch(again, /No sign was found|really on offer\?|proves nothing/);
+  assert.match(again, /Do not pay money or send your ID before you have seen the flat\./);
   for (const question of ["Is this flat safe?", "Is it really on offer?", "What should I worry about?", "Should I take it?"]) assert.match(said(state, question, reply, { visit }), /No sign was found/, question);
 });
 // D-017

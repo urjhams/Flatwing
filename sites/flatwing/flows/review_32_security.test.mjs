@@ -1,0 +1,40 @@
+// The security review of fa1b431 (pull request 32). The warning about paying and sending an ID is never taken away by code,
+// whatever was shown before in the visit; and a claim of an action in the passive voice is a claim too.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { checkedReply } from "../js/ui/turn.js";
+import { claimsAction, isBoilerplate, overruled } from "../js/ui/answer_first.js";
+import { createState, open } from "../js/ui/store.js";
+
+const at = (id) => open(createState(), id);
+const PAY = "Do not pay money or send your ID before you have seen the flat.";
+
+test("the warning about paying is no boilerplate, and a later money question keeps it", () => {
+  assert.equal(isBoilerplate(PAY), false);
+  assert.equal(isBoilerplate("I cannot pay for you."), false);
+  const visit = {}, state = at("kreuzberg");
+  // an earlier answer of the visit showed the whole paragraph
+  checkedReply(`Kreuzberg has 39 dB. No sign was found. That proves nothing. ${PAY}`, "Is this flat quiet?", state, { visit });
+  for (const [question, reply] of [
+    ["Should I transfer the first month now?", `You can do that. ${PAY}`],
+    ["How is the sun in winter?", `It gets some sun. ${PAY}`],
+    ["Is the rent fair?", `The rent is inside the range. ${PAY}`],
+  ]) assert.ok(checkedReply(reply, question, state, { visit }).includes(PAY), question);
+});
+
+test("no rule of the page takes away a sentence that warns against paying or sending an ID", () => {
+  for (const sentence of [
+    "Do not send money or your ID to the address in the listing before a viewing.",
+    "I cannot tell if it is real, so do not transfer any deposit yet.",
+    "Never pay before you have seen the flat, and I do not know the landlord.",
+    "Bitte überweisen Sie kein Geld vor der Besichtigung, ich kenne die Adresse nicht.",
+  ]) for (const topics of [["night"], ["rent"], ["open"], ["commute"], ["pets"]]) assert.equal(overruled(sentence, "Is this flat quiet and is the rent okay?", topics), false, sentence);
+});
+
+test("a claim of an action in the passive voice is a claim", () => {
+  for (const sentence of [
+    "Your message to the owner has been sent.", "The request was sent to the landlord.", "The owner has been contacted.",
+    "The landlord was informed about your question.", "The message to the company is sent.",
+  ]) assert.equal(claimsAction(sentence), true, sentence);
+  for (const sentence of ["The message below is for you to send.", "The owner has not answered yet.", "You can contact the landlord with this message."]) assert.equal(claimsAction(sentence), false, sentence);
+});
