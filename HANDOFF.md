@@ -18,11 +18,11 @@ How to run, test and deploy each site, where each key goes, and what costs money
 
 ### What is deployed where
 
-State of 26 December 2026, 10:30.
+State of 26 December 2026, 11:50.
 
-- **Flatwing** https://flatwing.pages.dev and **the answer cards** https://answers-8o0.pages.dev serve commit `71dd8af` of the branch `fix/judge-round-2` (pull request 26) since 26 December, 08:05. Review of that commit: correctness, security and tests pass.
-- **The demo company, Spree Heat and the landlords desk** serve commit `4fef4ea` (pull request 25, in `dev`) since 26 December, 01:10. Pull request 26 does not change their files.
-- **The preview** https://flatwing-spike.pages.dev/next/ serves `71dd8af`.
+- **Flatwing** https://flatwing.pages.dev , **the answer cards** https://answers-8o0.pages.dev and **the demo company** https://lindenhof-2zx.pages.dev serve commit `702b5b8` of the branch `fix/judge-round-3` (pull request 27) since 26 December, 11:44. Review of that commit: correctness and security pass.
+- **Spree Heat and the landlords desk** serve commit `4fef4ea` (in `dev`) since 26 December, 01:10. Nothing later changes their files.
+- **The preview** https://flatwing-spike.pages.dev/next/ serves `702b5b8`.
 - **The relay** is unchanged; the landlords desk is in its list.
 - When both change, deploy the answer cards together with Flatwing: an older Flatwing shows a trial card as a real one, and without the new answer cards "Try it as the owner" opens the normal form.
 
@@ -30,8 +30,8 @@ A build goes to the preview first. It goes to the final address only when its co
 
 ### Which branch holds what
 
-- `dev` holds everything up to pull request 25: the pull requests 15 to 25 were merged on 26 December 2026.
-- `fix/judge-round-2` (pull request 26, open, base `dev`) holds the second fix round for the blind judge. It is what the two final addresses above serve. It lands with `python3 scripts/studio/land.py approved 26`.
+- `dev` holds everything up to pull request 26: the pull requests 15 to 26 were merged on 26 December 2026.
+- `fix/judge-round-3` (pull request 27, base `dev`) holds the third fix round for the blind judge. It is what the three final addresses above serve. It lands with `python3 scripts/studio/land.py approved 27`.
 - `main` holds checkpoint 0 only. It moves when Quân says so: `python3 scripts/studio/land.py checkpoint`, then `promote`.
 - The branches `plan/landlords-desk`, `plan/answers-trial`, `plan/directory`, `plan/rent-check`, `plan/remember` and `plan/design` are merged and still exist on GitHub. Deleting them is Quân's call.
 

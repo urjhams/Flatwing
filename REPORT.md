@@ -1,3 +1,17 @@
+# Report: 26 December, 11:50
+
+It adds to the report of 10:40 below. Quân asked for the merge of 26, a third fix round within one hour, and said he runs the official check with its real model request himself.
+
+- **Pull request 26 is merged.** `dev` holds the pull requests 15 to 26.
+- **Fix round 3 is live since 11:44**, one hour after its start: https://flatwing.pages.dev , the answer cards and Lindenhof serve `702b5b8` (pull request 27). Review of that commit: correctness and security pass. Whole suite: 3,706 tests, 0 fail. Official check without its real model request: PASS on the three.
+- **What it changes:** a failed turn of the assistant keeps the question and offers "Try again"; a reply shows no working notes; an owner's plain reply about pets is read per animal; a no is not green; the headline comes into view after a listing is added; the tile's number is the number of signs in its panel; the manifest's sample address has a house; the next-door noise tile and the noise panel use plain words; the answers site folds its AI settings away.
+- **The Kreuzberg sample:** both flats are invented, so neither site is official. I set Lindenhof's sample WS-101 to "yard", as Flatwing's plan of it shows (one commit, `6aa3ac2`). The other way, Flatwing showing "street", would change the headline, the sample ranking and the tour.
+- **What review caught:** the new filter for the assistant's working notes dropped real warnings ("I must warn you: do not pay a deposit ..."). Two review rounds failed on it. It now drops a sentence only when the whole sentence is such a note.
+- **No judge has scored this build.** The honest score stays 16.0 of 20, from the build before it.
+- **Two slips of mine:** I committed into the reviewed worktree while a review ran, so one verdict was not recorded; and I put commit and push in one command, which the git guard refuses, so one review comment named the wrong commit (corrected in the next comment).
+
+What Quân must do now: let the merge of pull request 27 through (`python3 scripts/studio/land.py approved 27`), run the official check with its real model request, say whether `main` may move, and edit line 27 of `live-demo.md`. The other points of 10:40 stand.
+
 # Report: 26 December, 10:40
 
 26 December 2026, about 10:40. It replaces the report of 25 December, 20:50, which follows below unchanged.
