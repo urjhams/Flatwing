@@ -598,7 +598,9 @@ export function answerTwin(state, another) {
   if (!another) return open(state, of);
   const here = listed(state).filter((f) => !f.sample && f.address?.label === flat.address.label);
   const floor = flat.fix?.floor;
-  const apart = floor !== undefined && here.every((f) => floorOf(f) !== floor) ? `, ${floorWords(floor)}` : ` (${here.length + 1})`;
+  let n = here.length + 1;
+  let apart = floor !== undefined && here.every((f) => floorOf(f) !== floor) ? `, ${floorWords(floor)}` : ` (${n})`;
+  while (state.flats.some((f) => f.name === `${flat.name}${apart}`)) apart = ` (${++n})`;
   return step(state, { flats: [...state.flats, { ...flat, name: `${flat.name}${apart}` }], at: flat.id, panel: null, waiting: null, ...shut(state) }, flat.id);
 }
 
