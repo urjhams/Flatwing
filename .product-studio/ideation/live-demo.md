@@ -24,7 +24,7 @@ Under 2 minutes, on the real site, no slides, in Quân's own voice.
 | Item | Value | Where it lives |
 |---|---|---|
 | Three sample listings | WS-101, WS-102, WS-103 | sites/flatwing/js/flats.js |
-| Lindenhof's flats | WS-101 street, WS-102 and WS-103 missing | sites/lindenhof |
+| Lindenhof's flats | WS-101 yard, WS-102 and WS-103 missing | sites/lindenhof |
 | Ms Weber's flat | WS-103, no card at the start. The code comes from the chat and is typed in | sites/answers |
 | Building status | LH-1 running | sites/spree-heat |
 | Floor plan for Marzahn | Grundriss Plattenbau P2, credit shown | sites/flatwing |
