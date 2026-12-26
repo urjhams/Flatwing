@@ -9,6 +9,7 @@ import { createState, addText, openFit, siteSaid, replied, checkFlat } from "../
 import { fitView } from "../js/ui/views/fit.js";
 import { ownerView } from "../js/ui/views/owner.js";
 import { allView } from "../js/ui/views/all.js";
+import { KARL, soon, until, visit } from "./remembered_page.mjs";
 
 const pets = (text) => read_reply(text, { flat: "x", fact: "pets", date: "2026-12-26" }).settle?.value;
 
@@ -66,4 +67,23 @@ test("a no in a row or on a tile is never shown in the green of a yes", () => {
   }
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
   assert.match(css.slice(css.indexOf("judge 3, task B")), /\.all3 \.lane\.refused:not\(\.no\) p,\.tile\.a\.refused svg\{color:var\(--ink\)\}/);
+});
+
+// The judge: after a listing was added, the panel stayed scrolled at the bottom.
+test("after an address or a listing is added the flat's headline is brought into view, once", { timeout: 20_000 }, async (t) => {
+  const page = await visit(t);
+  const sheet = { clientHeight: 500, scrollTop: 900 };
+  const lead = { offsetTop: 0, offsetParent: sheet, closest: () => sheet };
+  page.get("pages").querySelector = (selector) => (selector === ".lead" ? lead : null);
+  const inView = () => sheet.scrollTop <= 0;
+  await page.add(KARL);
+  await until(inView, "the address");
+  for (const listing of ["Wohnung\n" + KARL + ", 10243 Berlin\nKaltmiete: 900 €\nWohnfläche: 60 m²"]) {
+    sheet.scrollTop = 900;
+    await page.type(listing);
+    assert.ok(inView(), "the listing: " + sheet.scrollTop);
+  }
+  sheet.scrollTop = 300; // the visitor scrolls on
+  await soon();
+  assert.equal(sheet.scrollTop, 300);
 });

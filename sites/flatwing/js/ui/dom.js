@@ -859,6 +859,8 @@ function showFold(fold) {
   const page = fold.closest(".page");
   if (page && depthOf(fold, page) + fold.offsetHeight + GAP > page.scrollTop + page.clientHeight) rest(fold);
 }
+/** A flat that has just come or got its listing is read from its headline, once: where the visitor scrolls after that is his. */
+const showHeadline = () => rest($("pages").querySelector?.(".lead"));
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
   const first = onSheet(".pan"), heading = cardHeading();
@@ -981,6 +983,7 @@ function answered(flatId, next, told = true) {
   const added = next.at === flatId;
   if (added && $("q").value === sent) $("q").value = "";
   keepTyping(next);
+  if (added) showHeadline(); // what was waited for is here: its name and figures are read from the top
   if (told && !added && next.at !== null && !next.adding) say(next.notice); // the start screen and the form show the sentence by their field
 }
 
@@ -1374,7 +1377,7 @@ function add(text, field) {
   // A reply noted at the open flat changed no listing: its code was dealt with when the listing came.
   const now = opened ? openFlat().text ?? "" : "";
   const code = opened && now !== kept.flats.find((f) => f.id === state.at)?.text && cardCode(now);
-  if (opened && state.panel === "offer") showOpened();
+  if (opened) (state.panel === "offer" ? showOpened : showHeadline)();
   if (code || said) openLadder("genuine", code || said);
 }
 
