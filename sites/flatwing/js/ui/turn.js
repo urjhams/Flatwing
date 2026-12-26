@@ -198,7 +198,7 @@ function cleaned(reply, question, state, { sent, written, visit = {} }, topics) 
     return (topics.length > 0 && overruled(s, question, topics)) || (once && isBoilerplate(s));
   });
   if (reply.split(/(?<=[.!?])\s+|\n+/).some(isBoilerplate)) visit.boiler = true;
-  return { text, lines: claimed ? [NOTHING_SENT(written)] : [] };
+  return { text, claimed, lines: claimed ? [NOTHING_SENT(written)] : [] };
 }
 
 /** The reply as the visitor may read it: itself, or what the page puts in its place. */
@@ -223,9 +223,9 @@ export function checkedReply(reply, question, state, turn = {}) {
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
   if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return facts();
   const found = flatLines(open, question);
-  const { text, lines } = cleaned(reply, question, state, turn, answeredTopics(question, found));
+  const { text, lines, claimed } = cleaned(reply, question, state, turn, answeredTopics(question, found));
   const warning = hardSign(open) ? [`This page: ${open.name}: do not pay yet: ${signsOf(open)}`] : [];
-  return under([...warning, ...found.map((l) => `This page: ${l}`), ...lines], text || (found.length ? "" : reply));
+  return under([...warning, ...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply));
 }
 
 /**

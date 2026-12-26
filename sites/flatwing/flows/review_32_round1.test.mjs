@@ -3,6 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { connect } from "../agents/page_link.js";
 import { flatLines } from "../js/ui/answer_first.js";
+import { approve } from "../agents/page_link.js";
+import { registerActions } from "../agents/site-actions.js";
+import { createState, open } from "../js/ui/store.js";
+import { checkedReply, guardReplies } from "../js/ui/turn.js";
 
 const LIMIT = { timeout: 5000 };
 
@@ -46,4 +50,16 @@ test("not one unclear or negative wording gives a yes", LIMIT, () => {
 test("heating, viewings and still free are never read as yes or no out of the listing", LIMIT, () => {
   const flat = { id: "x", text: "Heizung läuft. Besichtigungen möglich. Die Wohnung ist noch frei.", facts: {}, open: [], got: {} };
   for (const question of ["Is the heating on?", "When can I view it?"]) assert.equal(flatLines(flat, question)[0], "The page has no answer to this yet.", question);
+});
+
+const all = () => open(createState(), "list");
+const said = (state, question, reply, turn) => (connect({ get: () => state }), checkedReply(reply, question, state, turn));
+
+// ---- 2: a reply that is only a false claim ----
+test("with one flat open a reply that is only a false claim is never restored", LIMIT, () => {
+  for (const question of ["Ask the owner for me.", "Hello"]) {
+    const text = said(open(createState(), "kreuzberg"), question, "I have sent a message to the owner.", { sent: false, written: false });
+    assert.match(text, /^This page: Nothing was sent\./, question);
+    assert.doesNotMatch(text, /I have sent/, question);
+  }
 });
