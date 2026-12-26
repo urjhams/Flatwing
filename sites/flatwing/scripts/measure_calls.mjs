@@ -152,7 +152,7 @@ const n = (figure) => Math.round(figure).toLocaleString("en-US");
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 /** What one question about the open flat costs, now and before. */
-const openSection = (open, now) => `## A question about the open flat
+export const openSection = (open, now = open.at(-1)[0]) => `## A question about the open flat
 
 | | Model requests | Characters, all requests | Neurons reserved |
 |---|---|---|---|

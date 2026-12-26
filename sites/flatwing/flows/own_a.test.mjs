@@ -3,12 +3,79 @@
 // is a stand-in shaped like the kit's engine (_makeCtx, then one model call, then the turn's result). No network.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
+import { openSection } from "../scripts/measure_calls.mjs";
 import { guardReplies } from "../js/ui/turn.js";
 import { createState, open } from "../js/ui/store.js";
 
-const LIMIT = { timeout: 5000 };
+const LIMIT = { timeout: 8000 };
+
+// ---- the retriable refusal (the third judge's note) ----
+let visits = 0;
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier.endsWith("runtime/index.js")) return { url: "data:text/javascript,export const boot = (...args) => globalThis.__boot(...args);", shortCircuit: true };
+    const found = next(specifier, context);
+    return specifier.endsWith("/assistant.js") ? { ...found, url: `${found.url}?own_a=${visits}` } : found; // a runtime for each visit
+  },
+});
+
+/** As much of an element as the page uses. */
+const element = () => ({
+  children: [], dataset: {}, style: { setProperty() {} }, innerHTML: "", textContent: "", value: "", className: "", classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  append(...nodes) { this.children.push(...nodes); }, appendChild(node) { this.append(node); }, replaceChildren(...nodes) { this.children = nodes; }, get firstElementChild() { return this.children[0] ?? null; },
+  contains: () => false, closest: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, setAttribute() {}, remove() {}, focus() {}, scrollIntoView() {},
+});
+
+/** Ask a question; the relay refuses with 504 or 503 after the visitor typed `typed` into the box. */
+async function refused(t, status, typed) {
+  visits++;
+  const made = {}, listeners = {}, kept = new Map();
+  const get = (id) => (made[id] ??= element());
+  const engine = { history: [], publisherFundedLLM: true, trace: new EventTarget(), actions: { catalog: () => [] }, onActionConfirm: async () => false, onConsent: async () => "decline" };
+  get("ns-send").click = () => {
+    if (typed) get("q").value = typed;
+    engine.trace.dispatchEvent(new CustomEvent("event", { detail: { kind: "model_call", phase: "end", httpStatus: status, error: "The relay is busy." } }));
+  };
+  const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  const globals = {
+    document: {
+      URL: "https://flatwing.example/", baseURI: "https://flatwing.example/", body: element(), head: element(), getElementById: get, createElement: element, querySelectorAll: () => [],
+      querySelector: (selector) => (/^#[\w-]+$/.test(selector) ? get(selector.slice(1)) : selector.startsWith("#ns-msgs") ? null : element()),
+      addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
+    },
+    __boot: async () => ({ engine }), sessionStorage: store, localStorage: store, fetch: async () => ({ ok: true, status: 200, json: async () => ({ features: [] }) }),
+  };
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  await import(`../js/ui/dom.js?own_a=${visits}`);
+  const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((done) => setImmediate(done)); };
+  const fire = async (type, target) => { for (const listener of listeners[type] ?? []) listener({ type, target, preventDefault() {} }); await settle(); };
+  await settle();
+  get("q").value = "Would any of my flats suit a musician?";
+  await fire("input", get("q"));
+  await fire("submit", get("ask-bar")); // without a key the first press shows where it goes
+  await fire("submit", get("ask-bar"));
+  return { line: get("free-ask").innerHTML, box: get("q").value };
+}
+
+test("the refusal says the question is still here only where it was put back into the box", LIMIT, async (t) => {
+  for (const status of [504, 503]) {
+    const back = await refused(t, status, "");
+    assert.match(back.line, /Your question is still here\./);
+    assert.equal(back.box, "Would any of my flats suit a musician?");
+    const other = await refused(t, status, "other words");
+    assert.match(other.line, /did not answer|relay is busy/);
+    assert.doesNotMatch(other.line, /still here/);
+    assert.equal(other.box, "other words");
+  }
+});
+
 const FRONT = [{ type: "function", function: { name: "website_get_comparison" } }];
 const HARD = "Karlshorst";
 
@@ -164,4 +231,11 @@ test("get_comparison lists a flat with a hard sign apart, with its signs and no 
   assert.ok(apart.signs.includes("floor"));
   for (const key of ["figures", "monthly cost", "meets", "fails"]) assert.ok(!(key in apart), key);
   assert.doesNotMatch(JSON.stringify(apart), /\d+ ?(dB|h\b)/);
+});
+
+test("the budget's section on the open flat states the requests now and before", LIMIT, () => {
+  const text = openSection([[{ total: 7000, neurons: 88, turn: 600 }]]);
+  assert.match(text, /Now: [^|]*\| 1 \| 7,000 \| 88 \|/);
+  assert.match(text, /At 9dd5a9e[^|]*\| 2 \| 16,183 \| 197 \|/);
+  assert.match(text, /was not measured/);
 });

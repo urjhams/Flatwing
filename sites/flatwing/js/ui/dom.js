@@ -490,11 +490,13 @@ function offer(question) {
   paintFree();
 }
 /** The question of a turn that failed stands in the box again, with no new line about the model; typed words stay. */
+/** The question goes back into an empty box. True where the box holds it now. */
 function putBack(question) {
-  if (!question || $("q").value.trim()) return;
+  if (!question || $("q").value.trim()) return Boolean(question) && $("q").value === oneLine(question);
   pasted = question;
   $("q").value = oneLine(question);
   paintGo();
+  return true;
 }
 AssistantMount.onRefused = (sentence, status) => {
   const { question = lastAsked, at } = answers.running ?? {};
@@ -506,8 +508,9 @@ AssistantMount.onRefused = (sentence, status) => {
   }
   canRetry = status >= 500 || status === 408; // the server failed, so the same question can go once more
   const late = tooLate({ httpStatus: status });
-  refused = !canRetry ? sentence : late ? noModel(true, true) : `${sentence} Your question is still here.`;
-  putBack(question);
+  const line = !canRetry ? sentence : late ? noModel(true, true) : `${sentence} Your question is still here.`;
+  // Said only where it is so: what the visitor has typed since is left alone.
+  refused = putBack(question) ? line : line.replace(" Your question is still here.", "");
   paintFree();
   reveal(".answers + *", { block: "start" }); // the press brought the answer into view: back to what stands under it
 };
