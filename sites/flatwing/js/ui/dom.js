@@ -415,9 +415,9 @@ function noteUsedUp() {
 function fitBox() {
   const box = $("q");
   if (box?.tagName !== "TEXTAREA") return;
-  box.style.height = "";
-  if (box.value) box.style.height = `${Math.min(Math.max(box.scrollHeight, 60), 156)}px`;
-  else box.style.height = "60px";
+  box.style.height = ""; // the look's own height (page.css): an empty box has that
+  const rim = box.offsetHeight - box.clientHeight || 0; // its see-through edges above and below, which scrollHeight leaves out
+  if (box.value && box.scrollHeight > box.clientHeight) box.style.height = `${Math.min(box.scrollHeight + rim, 156)}px`;
 }
 
 /** The send control says what a press does now. */
@@ -1765,6 +1765,7 @@ function clicked(event) {
   else if (action === "all-decline") {
     const declined = [...state.all.declined, ...(state.all.cards.find((c) => c.domain === id)?.refs ?? [])];
     update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), declined, notes: ["Nothing was sent."] }));
+    if (!state.all.cards.length) showAnswers(); // that was the one button under the list: "Nothing was sent." stands at the top
   }
   else if (action === "all-copy") copyMessage(state.flats.find((f) => f.id === id), state.all.fact);
   else if (action === "read") readReply();

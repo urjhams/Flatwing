@@ -21,7 +21,7 @@ const ONE_LINE = "2-Zimmer-Wohnung, Oranienstraße 25, 10999 Berlin. Wohnfläche
 const ENGLISH = "Bright flat to let in a quiet house near the park, with a balcony and a new kitchen, Leipziger Straße 47, 10117 Berlin, living space 64 m², 4th floor, cold rent 1.150 €, 3 rooms, no agency fee, move in at once.";
 const SEMICOLONS = "Frankfurter Allee 172; 10365 Berlin; Zimmer: 2; Etage: 5. OG; Wohnfläche: 61,5 m²; Nettokaltmiete: 720 €; Nebenkosten: 150 €; Heizkosten: 90 €; Kaution: drei Monatsmieten; Baujahr: 1962";
 const SHOWN = (html) => [...html.matchAll(/<label class="size"><span>([^<]*)<small class="hint">([\s\S]*?)<\/small><\/span>/g)]
-  .map(([, label, small]) => [label, /<span class="read">In the listing: ([^<]*)<\/span>/.exec(small)?.[1], words(small)]);
+  .map(([, label, small]) => [label, /In the listing: <span class="read">([^<]*)<\/span>/.exec(small)?.[1], words(small)]);
 
 test("under each field of a one-line listing stands only the short piece the figure was read from", LIMIT, () => {
   for (const [listing, figures] of [
@@ -108,6 +108,7 @@ test("a message that comes while the list is open moves the list under it at the
 test("the question box is a field that can take several lines, on the start and under a flat", LIMIT, () => {
   for (const html of [START_BOX, DOCK_BOX]) assert.match(html, /<textarea id="q" name="q" rows="1" [^>]*enterkeyhint="go"[^>]*><\/textarea>/);
   assert.match(BLOCK, /\.bar\{height:auto;min-height:\d+px\}/);
+  assert.match(BLOCK, /\.bar textarea\{[^}]*border:solid transparent;border-width:\d+px 0/, "what scrolls in a long text stays clear of the rim");
 });
 
 test("Enter sends the box, Shift and Enter makes a new line, and a word being composed is left alone", LIMIT, async (t) => {
@@ -130,7 +131,8 @@ test("the box grows with a long text or a line break, to five lines at most, and
   q.id = "q";
   q.tagName = "TEXTAREA";
   Object.defineProperty(q, "scrollHeight", { get: () => (q.style.height ? NaN : 36 + 24 * Math.max(1, q.value.split("\n").length, Math.ceil(q.value.length / 30))), configurable: true });
-  for (const [text, height] of [["Karl-Marx-Allee 90", "60px"], [ONE_LINE, "156px"], ["Kaltmiete: 700 €\nZimmer: 2", "84px"], ["a\nb\nc", "108px"], ["", "60px"]]) {
+  Object.defineProperty(q, "clientHeight", { get: () => 60, configurable: true });
+  for (const [text, height] of [["Karl-Marx-Allee 90", ""], [ONE_LINE, "156px"], ["Kaltmiete: 700 €\nZimmer: 2", "84px"], ["a\nb\nc", "108px"], ["", ""]]) {
     q.value = text;
     await page.fire("input", q);
     assert.equal(q.style.height, height, text.slice(0, 40));
@@ -203,6 +205,18 @@ test("with one card, Do not send stands right beside the button that sends", LIM
 test("with two companies each card keeps its own Do not send, and a sent card has none", LIMIT, () => {
   assert.equal(allView(asked([LINDENHOF, WEBER])).match(/<button class="pill" data-action="all-decline"/g).length, 2);
   assert.doesNotMatch(allView(asked([LINDENHOF], [LINDENHOF.domain])), /all-decline|all-send/);
+});
+
+test("after the one Do not send under the list, the panel is shown from its top, where it says that nothing was sent", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.press("list");
+  await page.press("all", "pets");
+  assert.match(page.html(), /data-action="all-send"/);
+  const shown = [];
+  page.get("pages").querySelector = (selector) => (selector === "#asked" ? { scrollIntoView: (how) => shown.push(how) } : null);
+  await page.press("all-decline", "lindenhof.example");
+  assert.match(page.shown(), /Nothing was sent\./);
+  assert.deepEqual(shown.at(-1), { block: "start" });
 });
 
 // ---- a heading that only takes the keyboard for a screen reader shows no box ----

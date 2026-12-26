@@ -54,7 +54,7 @@ function fieldRows(flat) {
     const price = field === "rent" && read.rent === undefined && read.price !== undefined;
     const line = price ? lineOf(lines, read.price, /€/) : read[field] === undefined ? undefined : lineOf(lines, read[field], names);
     const from = price && now.warm === read.price ? "Taken as the warm rent." : now[field] !== read[field] ? "You corrected this." : "";
-    const where = line ? `<span class="read">In the listing: ${esc(pieceOf(line, price ? read.price : read[field], price ? /€/ : names))}</span>` : "No line of the listing gives this.";
+    const where = line ? `In the listing: <span class="read">${esc(pieceOf(line, price ? read.price : read[field], price ? /€/ : names))}</span>` : "No line of the listing gives this.";
     const ask = price && unsaid ? `<p class="src">It does not say if this is cold or warm.</p>${button("price", "rent", "It is the cold rent")} ${button("price", "warm", "It is the warm rent")}` : "";
     const count = field === "floor" ? " Ground floor (Erdgeschoss) is 0, 1. OG is 1." : "";
     return `<label class="size"><span>${label}<small class="hint">${from} ${where}${count}</small></span><input data-field="${field}" value="${esc(now[field] ?? "")}" inputmode="decimal"></label>${ask}`;
