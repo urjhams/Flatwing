@@ -7,7 +7,7 @@ import { addressOf, lineOf } from "../../directory.js";
 import { askingLine, LOOKING_UP } from "../asking.js";
 
 // The one question box (#q, #go). It stands on the start screen, and at the bottom of the sheet everywhere else.
-const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<input id="q" name="q" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false">${go}</form>`;
+const box = (left, placeholder, go, label = "") => `<form id="ask-bar" class="bar glass" autocomplete="off">${left}${label}<textarea id="q" name="q" rows="1" data-agent-check="input" placeholder="${placeholder}" enterkeyhint="go" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>${go}</form>`;
 // What stands at the box before the visitor's first question goes to the free assistant (dom.js fills it).
 const FREE = `<div class="free" id="free-ask" aria-live="polite"></div>`;
 // The box shows one line and the free send control is wide: the whole sentence stands here before it is sent.

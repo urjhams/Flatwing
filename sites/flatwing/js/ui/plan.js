@@ -88,7 +88,8 @@ function sideOf(plan) {
 /** The flat with the question "side" as the plan answers it now. An answer of an earlier plan is taken back first. */
 function answered(flat, plan) {
   let next = flat;
-  if (flat.got?.side?.source === "plan") {
+  // The listing's word gives way to a plan that can say the side.
+  if (flat.got?.side?.source === "plan" || (flat.got?.side?.source === "listing" && sideOf(plan))) {
     const { side: question, ...closed } = flat.closed;
     const { side, ...got } = flat.got;
     const facts = { ...flat.facts };
@@ -170,7 +171,7 @@ const sizeField = (flat) => (flat.sample || (flat.text && flat.size) ? "" : `<p>
 function unchanged(flat, plan, own) {
   if (!plan.street) return "";
   if (!own && !flat.got?.side) return "This sample plan has not answered where the bedroom is. Press the street side to use it.";
-  if (flat.got?.side && flat.got.side.source !== "plan") return "You already have an answer about the bedroom side. It stays, whatever the plan shows.";
+  if (flat.got?.side && !["plan", "listing"].includes(flat.got.side.source)) return "You already have an answer about the bedroom side. It stays, whatever the plan shows.";
   if (!sideOf(plan)) return "The plan does not show a bedroom window on that side or opposite, so the noise stays open.";
   return flat.got?.side ? "" : "The city's noise figure for this house is not there, so the ranking does not change.";
 }

@@ -12,6 +12,7 @@ import { floorOf, picksWall, rawFields, unclearMonth } from "../store.js";
 import { ADDED, notUsed, span, sumOf, UNSORTED } from "../../cost.js";
 import { costOf } from "../world_bridge.js";
 import { askingFigure, askingLine, isDown, notAnswered, sourceOfPanel } from "../asking.js";
+import { addressOnly } from "../store.js";
 import { esc, eur } from "./html.js";
 import { icon } from "./icons.js";
 import { rentTile } from "./rent.js";
@@ -360,6 +361,19 @@ const TILES = [
     (city, flat) => shown(city.money, (v) => money(flat, v), "it needs a warm rent, or the cold rent with its service charges and heating costs, or the cold rent, the size and the kind of heating, from a listing.") + refusedOf(flat)],
 ];
 
+const next = (action, words, id) => `<button class="big a" data-action="${action}"${id ? ` data-id="${id}"` : ""}>${words}</button>`;
+
+/**
+ * The next step of a card that has no figure (judge 2, task B), or "". A flat added by its address needs its listing
+ * for the month; a listing without the month's figures has them corrected. A listing without an address has no house,
+ * so no card of the city can have a figure until it is added with one.
+ */
+function step(flat, city, key) {
+  if (flat.sample || figureOf(city, key)?.value != null) return "";
+  if (key === "money") return addressOnly(flat) ? next("add-listing", "Add the listing text") : next("offer", "Correct the listing's figures", "genuine");
+  return flat.address || flat.query || flat.coords || flat.matches ? "" : line("This flat has no address, so the city cannot be asked.") + next("add-flat", "Add it again with its address");
+}
+
 // A plan is stood up in 3D where the flat has its house there (why() in world_bridge.js gives null).
 function roomsTile(flat, open, plan, no3d) {
   const count = plan && roomCount(plan);
@@ -400,7 +414,7 @@ export function cityPanel(flat, open) {
   const down = isDown(figureOf(city, key));
   // Who did not answer stands first; who is asked now stands where the figure will be.
   const failed = down ? line(`<b>${esc(notAnswered(sourceOfPanel(open), Object.keys(flat.city ?? {}).filter((other) => other !== key).map((other) => figureOf(flat.city, other))))}</b>`) : "";
-  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${waitsFor(flat, key) ? askingLine(askingFigure(open)) : failed + body(city, flat)}</div>`;
+  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${waitsFor(flat, key) ? askingLine(askingFigure(open)) : failed + body(city, flat) + step(flat, city, key)}</div>`;
 }
 
 /** The nine tiles, and under them the rent, as wide as the row. */

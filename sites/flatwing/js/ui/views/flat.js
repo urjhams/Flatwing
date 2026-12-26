@@ -2,7 +2,7 @@
 import { wallNames } from "../noise.js";
 import { planOf } from "../plan.js";
 import { span } from "../../cost.js";
-import { checkFlat, floorOf, hardSign, listed, OFFLINE, ranking, unclearMonth } from "../store.js";
+import { checkFlat, floorOf, hardSign, listed, listedSide, OFFLINE, ranking, unclearMonth } from "../store.js";
 import { cityPanel, cityView } from "./city.js";
 import { day, esc, eur } from "./html.js";
 import { ladderView } from "./ladder.js";
@@ -34,7 +34,13 @@ function headline(state, flat, check) {
   const red = check?.signs.filter((s) => s.kind === "hard") ?? [];
   if (red.length) return red.some((s) => s.check === "floor") ? "The listing names a floor that isn't there." : red[0].says;
   const night = flat.facts.night_db?.value;
-  const side = flat.got?.side?.value;
+  // What the listing says about the bedroom stands as its word, until somebody else answers.
+  const given = flat.got?.side ?? listedSide(flat);
+  const side = given?.value;
+  if (given?.source === "listing") {
+    const loud = night >= 50 ? " It is loud there." : "";
+    return `The listing says the bedroom faces the ${side === "yard" ? "yard" : "street"}.${loud}`;
+  }
   const names = wallNames(flat), wall = names.compass && names[side]?.toLowerCase();
   if (wall && !(night < 50)) return `The bedroom is on the ${wall}${night >= 50 ? ", and it is loud there" : ""}.`;
   if (night >= 50) return side === "yard" ? "The bedroom is on the yard, and it is still loud there." : "The bedroom gets the street. Listen first.";
@@ -62,6 +68,15 @@ function facts(flat) {
   return [flat.size && `${esc(flat.size)} m²`, floor !== null && `${ordinal(floor)}${says}`, month && `<b>${eur(month.value)}</b> a month, all in`, unclear && `<b>${span(unclear.range)}</b> a month`].filter(Boolean).join(", ");
 }
 
+export const NO_ADDRESS_FOUND = "I could not find the address in this listing. Type it here.";
+/** A listing without a house: said at the top of the flat, with the field that takes the address. */
+function placeAsk(flat) {
+  if (flat.sample || !flat.text || flat.address || flat.looking || flat.matches) return "";
+  const which = flat.which ?? [];
+  const asks = which.length ? `This listing names ${which.length} Berlin addresses. Which one is the flat?` : NO_ADDRESS_FOUND;
+  return `<div class="place"><p class="say" role="status"><b>${esc(asks)}</b></p>${which.map((one) => `<button class="big q" data-action="place" data-id="${esc(one)}">${esc(one)}</button>`).join("")}<input id="place" autocomplete="off" placeholder="${which.length ? "Another street and number" : "Street and house number"}" aria-label="${which.length ? "Another street and number" : "Street and house number"}"><button class="big a" data-action="place">Show this house</button></div>`;
+}
+
 /** Why an added flat is not in 3D (why() in world_bridge.js), in one sentence each. */
 export const NO_3D = {
   soon: "The 3D view of this house is on its way.",
@@ -87,7 +102,7 @@ export function flatView(state) {
   const sub = facts(flat);
   const hard = checkFlat(flat);
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
-  return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}
+  return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
 ${cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || `<div class="lead"><h2>${esc(headline(state, flat, hard))}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}</div>`}${guess}${noPicture(flat, state.no3d)}${choice(state)}
 <h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : cityView(flat, state.panel, planOf(state, flat.id), state.no3d)}
 ${pictureSource(flat, state.no3d)}

@@ -14,7 +14,7 @@ import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { LOOKING_UP } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -411,8 +411,18 @@ function noteUsedUp() {
   spent = today();
   noteSpent(spent);
 }
+/** A long text or a line break makes the box grow, to five lines; a short one has it at its one line again. */
+function fitBox() {
+  const box = $("q");
+  if (box?.tagName !== "TEXTAREA") return;
+  box.style.height = ""; // the look's own height (page.css): an empty box has that
+  const rim = box.offsetHeight - box.clientHeight || 0; // its see-through edges above and below, which scrollHeight leaves out
+  if (box.value && box.scrollHeight > box.clientHeight) box.style.height = `${Math.min(box.scrollHeight + rim, 156)}px`;
+}
+
 /** The send control says what a press does now. */
 function paintGo() {
+  fitBox();
   const go = $("go");
   if (!go) return;
   const free = offered !== null;
@@ -965,13 +975,13 @@ let sent = "";
 // the box, so "Try again" takes it from here.
 let lost = "";
 /** The register answered: the box is cleared only when a flat was added from what still stands in it. */
-function answered(flatId, next) {
+function answered(flatId, next, told = true) {
   if (state.waiting !== flatId) return keepTyping(next);
   $("isle").classList.remove("on");
   const added = next.at === flatId;
   if (added && $("q").value === sent) $("q").value = "";
   keepTyping(next);
-  if (!added && next.at !== null && !next.adding) say(next.notice); // the start screen and the form show the sentence by their field
+  if (told && !added && next.at !== null && !next.adding) say(next.notice); // the start screen and the form show the sentence by their field
 }
 
 async function lookUp(flat) {
@@ -990,9 +1000,19 @@ async function lookUp(flat) {
     if (waited) lost = flat.query ?? "";
     // A map link from an agent left nothing that could be sent again.
     if (waited && !lost && !state.adding && !$("q").value.trim()) next = { ...next, retry: null };
-    answered(flat.id, next);
-    say(OFFLINE);
+    offlineSaid(flat, next, waited);
   }
+}
+
+/**
+ * The city did not answer: said once. A flat that is marked says it under itself, and the start screen and the form by
+ * their field. A new address that gave no flat, typed under another one, is no sentence of that flat: the black pill
+ * says it, with the address in front, and it is not written on the page.
+ */
+function offlineSaid(flat, next, waited) {
+  const aside = waited && next.at !== null && !next.adding;
+  answered(flat.id, aside ? { ...next, notice: null } : next, false);
+  if (aside) say(flat.query ? `${flat.query}: ${OFFLINE}` : OFFLINE);
 }
 
 /** A redraw from the city must not take back what is being typed into a field. */
@@ -1574,7 +1594,13 @@ document.addEventListener("keydown", (event) => {
   if (suggest.key(event)) return consider($("q")?.value ?? "");
   if (event.key === "Escape" && state.adding && !event.defaultPrevented) return closeForm();
   if (event.key !== "Enter") return;
+  // The box takes several lines, and Enter still sends it, as from a field of one line: Shift and Enter writes a new line.
+  if (event.target.id === "q" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    return event.target.form?.requestSubmit();
+  }
   if (event.target.id === "rent-year") return rentDesk.press("rent-year", event.target);
+  if (event.target.id === "place") return update(placeAt(state, state.at, event.target.value));
   if (event.target.id === "all") press(() => askEveryFlat()).then(showAnswers);
   else takeRestored(event);
 });
@@ -1716,6 +1742,7 @@ function clicked(event) {
   }
   else if (action === "ask") openLadder(id);
   else if (action === "add-listing") askForListing();
+  else if (action === "place") update(placeAt(state, state.at, id ?? $("place").value));
   else if (action === "shut") update(openPanel(state, null));
   else if (action === "listen") listen(id);
   else if (action === "through") listenFrom(id);
@@ -1740,6 +1767,7 @@ function clicked(event) {
   else if (action === "all-decline") {
     const declined = [...state.all.declined, ...(state.all.cards.find((c) => c.domain === id)?.refs ?? [])];
     update(onAll(state, { cards: state.all.cards.filter((c) => c.domain !== id), declined, notes: ["Nothing was sent."] }));
+    if (!state.all.cards.length) showAnswers(); // that was the one button under the list: "Nothing was sent." stands at the top
   }
   else if (action === "all-copy") copyMessage(state.flats.find((f) => f.id === id), state.all.fact);
   else if (action === "read") readReply();

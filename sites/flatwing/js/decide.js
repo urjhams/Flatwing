@@ -1,6 +1,7 @@
 // The decision engine. No AI and no network: the same input always gives the same answer.
 //
-// A flat has facts ({value}) and open questions. An open question has an owner and a few possible
+// A flat has facts ({value}) and open questions. A question marked `said` has the listing's word for now: the flat
+// is scored by that word, and the question is still asked. An open question has an owner and a few possible
 // answers, and each answer settles one or more facts at once: which side the bedroom faces decides
 // the noise and the sun together. A gate is a yes/no fact that rules a flat out.
 
@@ -38,7 +39,7 @@ function score(values, weights) {
 const known = (flat) => Object.fromEntries(Object.entries(flat.facts).map(([k, f]) => [k, f.value]));
 // A night figure of its own, or a bedroom that is still asked for where every answer sets a figure (nightOf in walls.js). A
 // wall without a point of the city has none, so while the bedroom may be behind it the flat has none either (D-018).
-const hasNight = (flat) => flat.facts.night_db?.value != null || flat.open.some((q) => q.options.every((o) => o.sets.night_db != null));
+const hasNight = (flat) => flat.facts.night_db?.value != null || flat.open.some((q) => !q.said && q.options.every((o) => o.sets.night_db != null));
 const isGate = (question) => question.options.some((o) => GATES.some((g) => g in o.sets));
 const matters = (question, weights) => { const n = needed(weights); return question.options.some((o) => Object.keys(o.sets).some((f) => n.includes(f))); };
 const failed = (values) => GATES.some((g) => values[g] === false);
@@ -60,7 +61,7 @@ const outcomes = (list) => list.reduce((all, q) => all.flatMap((done) => q.optio
  */
 export function rate(flat, weights, limits = {}) {
   const base = known(flat);
-  const all = outcomes(flat.open.filter((q) => !isGate(q) && matters(q, weights))).map((picks) => score(Object.assign({}, base, ...picks.map((p) => p.o.sets)), weights));
+  const all = outcomes(flat.open.filter((q) => !q.said && !isGate(q) && matters(q, weights))).map((picks) => score(Object.assign({}, base, ...picks.map((p) => p.o.sets)), weights));
   const low = Math.min(...all);
   const high = Math.max(...all);
   const missing = needed(weights).filter((f) => base[f] == null && !flat.open.some((q) => q.options.some((o) => f in o.sets)));
@@ -86,6 +87,8 @@ export function settle(flats, flatId, answers, by) {
       const question = open.find((q) => q.id === id);
       const option = question?.options.find((o) => o.id === optionId);
       if (!option) throw new Error(`${flatId} has no open question ${id} with the answer ${optionId}`);
+      // `said`: the listing has put its own figures in already, and they go with its word.
+      if (question.said) for (const fact of question.options.flatMap((o) => Object.keys(o.sets))) delete facts[fact];
       for (const [fact, value] of Object.entries(option.sets)) facts[fact] = { ...facts[fact], value, by };
       open = open.filter((q) => q !== question);
     }

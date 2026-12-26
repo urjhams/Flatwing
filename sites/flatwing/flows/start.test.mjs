@@ -40,7 +40,7 @@ test("the start screen has the box and the three samples at once, before any cit
   assert.match(words(html), /One of these windows is yours\./);
 
   const [form] = html.match(/<form\b[\s\S]*?<\/form>/) || [""];
-  const [input] = form.match(/<input\b[^>]*>/) || [""];
+  const [input] = form.match(/<textarea\b[^>]*>/) || [""];
   assert.match(input, /placeholder="e\.g\. Karl-Marx-Allee 90"/);
   const id = input.match(/\bid="([^"]+)"/)?.[1];
   assert.ok(/aria-label="[^"]+"/.test(input) || (id && html.includes(`for="${id}"`)), "the box has a name");

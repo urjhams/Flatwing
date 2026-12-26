@@ -38,13 +38,26 @@ function yearIn(clause) {
   if (WORK.test(words) || words.match(/(?<!\d)\d{4}(?!\d)/g)?.length !== 1) return undefined;
   return PHRASES.map((phrase) => phrase.exec(words)?.[1]).find(Boolean);
 }
+// The year as a list of facts gives it, a part of a line between commas: "Baujahr 1905", "built in 1905", "Altbau von 1905".
+const SHORT = new RegExp(`^(?:Altbau\\s+)?(?:Baujahr|Year built|built in|Altbau (?:von|aus)(?: dem Jahr)?)\\s*:?\\s*(\\d{4})${AFTER}`, "iu");
+/** The years that the parts of one clause give. A part after equipment is that equipment's year, unless it is too old for it. */
+function yearsInParts(clause) {
+  const parts = clause.split(",").map((part) => part.trim().replace(/[.!]+$/, ""));
+  return parts.map((part, i) => {
+    const year = SHORT.exec(part)?.[1], before = parts[i - 1] ?? "";
+    if (!year || WORK.test(part.replace(SHORT, ""))) return undefined;
+    if (+year >= 1950 && /^built/i.test(part)) return undefined; // "Built in 2019" alone says of nothing what was built
+    return +year >= 1950 && WORK.test(before) && !/€|EUR|kosten/i.test(before) ? undefined : year;
+  });
+}
+
 /** The year built that the listing gives the house, when it names one and only one. Nobody has checked it. */
 export function listedYear(text) {
-  const lines = thisFlat(text ?? "").normalize("NFC").split("\n").map((line) => line.replaceAll("*", "").replace(/^[\s•·–-]+/u, "").trim()).filter(Boolean);
+  const lines = thisFlat(text ?? "").normalize("NFC").split("\n").map((line) => line.replaceAll("*", "").replace(/(?<![\p{L}])Bj\.?(?=\s*:?\s*\d{4})/giu, "Baujahr").replace(/^[\s•·–-]+/u, "").trim()).filter(Boolean);
   const found = lines.flatMap((line, i) => {
     const under = HEADING.test(lines[i - 1] ?? "") && WORK.test(lines[i - 1]);
     const [, only] = ONLY.exec(LABEL.test(line) ? `${line} ${lines[i + 1] ?? ""}` : line) ?? [];
-    return only ? (under ? [] : [only]) : line.split(/[;•·|]|(?<=[.!?])\s+/u).map(yearIn);
+    return only ? (under ? [] : [only]) : line.split(/[;•·|]|(?<=[.!?])\s+/u).flatMap((clause) => [yearIn(clause), ...(under ? [] : yearsInParts(clause))]);
   });
   const years = new Set(found.map(Number).filter((n) => isBuiltYear(n)));
   return years.size === 1 ? [...years][0] : undefined;
@@ -88,6 +101,8 @@ export function rentOf(flat) {
   const missing = [["area", "size"], ["cold_rent", "cold rent"]].filter(([key]) => !input[key]).map(([, name]) => name);
   if (missing.length) return { kind: "missing", missing };
   if (flat.looking || (flat.asking && !flat.sample && !(place && ages))) return { kind: "wait" };
+  // Without a house there is no official range for "this address": the rent tile, its panel and "Really on offer?" all ask here.
+  if (!flat.sample && !flat.address && !place) return { kind: "address" };
   const check = rentCheck(input, MIETSPIEGEL);
   return { kind: check.ok ? "ok" : "out", check };
 }
@@ -163,10 +178,12 @@ export function rentWords(flat) {
 }
 
 const NOT_FOR = "The table is not for this flat, so there is no result.";
+export const NO_HOUSE = "The address of this flat is not known, so the rent is not compared.";
 /** What is said when there is no result. */
 export function noResult(flat, { kind, missing, check }) {
   if (kind === "missing") return `The ${missing.join(" and the ")} of this flat ${missing.length > 1 ? "are" : "is"} not known, so there is nothing to compare yet.`;
   if (kind === "wait") return "The city's figures for this address are still being looked up.";
+  if (kind === "address") return NO_HOUSE;
   return `${NOT_FOR} ${check.reason}`;
 }
 
@@ -188,7 +205,7 @@ export const trialLine = (flat) => (Object.entries(flat.got ?? {}).some(([fact, 
 export function rentState(flat) {
   const { kind, missing, check } = rentOf(flat);
   if (kind === "missing") return `needs the ${missing.join(" and the ")}`;
-  if (kind !== "ok") return kind === "wait" ? "looking it up" : "not for this flat";
+  if (kind !== "ok") return { wait: "looking it up", address: "needs the address" }[kind] ?? "not for this flat";
   if (listedBuilt(flat)?.late) return "needs the year built";
   const { position, over_high: over, under_low: under } = check.distance;
   if (position === "inside") return "inside the range";

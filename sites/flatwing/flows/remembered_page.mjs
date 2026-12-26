@@ -157,8 +157,8 @@ export async function visit(t, on = device(), { ask = async () => [], card = asy
   await import("../js/ui/dom.js?remembered=" + ++visits);
   t.after(() => connect(null));
   await soon();
-  const fire = async (type, target) => {
-    for (const listener of listeners[type] ?? []) listener({ type, target, preventDefault() {} });
+  const fire = async (type, target, more = {}) => {
+    for (const listener of listeners[type] ?? []) listener({ type, target, preventDefault() {}, ...more });
     await soon();
   };
   const page = {

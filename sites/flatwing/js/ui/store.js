@@ -9,11 +9,11 @@ import { grossOnly, possible, sumOf } from "../cost.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
-import { BERLIN_ONLY, parseAddress, STREET_WORD } from "../berlin.js";
+import { BERLIN_ONLY, elsewhere, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { normalise, split, suggest } from "../streets.js";
 import { districtsOf } from "./suggest.js";
-import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
+import { bedroomSide, houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
 import { askedOf } from "./views/answers.js";
@@ -32,6 +32,7 @@ const TYPED_NO_STREET = "There is no street and house number: type both, the str
 const MORE_WORDS = /^([^\n]*?(?:str\.|straße|strasse|allee|weg|platz|damm|ufer|chaussee|ring|gasse)\s+\d{1,4}(?:\s?[a-z](?!\p{L}))?)(?:\s*,\s*|\s+)(\p{L}[^\n]*?[^\n.!?])$/iu;
 const NOTHING = "I can't find an address or a listing in that. Paste an address or the whole listing.";
 const NO_ADDRESS = "The city's register does not know this address. Check the street and the number.";
+const NOT_FOUND = "I could not find this address in Berlin. Check the street and the number.";
 const NO_POSTCODE = "The city's register does not know this street and number under any postcode. Check both.";
 const OUTSIDE = "That place is outside Berlin. Flatwing only knows Berlin.";
 const NO_NUMBER = "The listing gives no house number, so the house cannot be shown yet: ask the owner for it, or type it if you know it.";
@@ -70,6 +71,12 @@ const sideQuestion = (noise, sun) => {
   };
 };
 
+/** The answer about the bedroom that the listing itself gives, or null. It is what the listing says, never checked. */
+export function listedSide(flat) {
+  const value = flat.text ? bedroomSide(flat.text) : undefined;
+  return value ? { value, source: "listing", by: "the listing says", date: "not checked" } : null;
+}
+
 /**
  * An added flat whose walls are known now. The noise, the sun and the floor come one after the other: the question gets
  * them all, and an answer that came before them counts from here on. What a side no longer sets is taken back.
@@ -78,8 +85,11 @@ function withSide(flat) {
   if (flat.sample) return flat;
   const noise = flat.city?.noise, sun = sunOf(flat, floorOf(flat));
   if (!noise?.value && !sun?.value) return flat;
+  // Where the listing names the bedroom's side, its noise and sun count from here on, as a claim anybody's answer replaces.
+  const listed = !flat.got?.side && !flat.fix?.wall && listedSide(flat);
+  if (listed) flat = { ...flat, got: { ...flat.got, side: listed } };
   const question = sideQuestion(noise?.value, sun?.value), known = flat.closed?.side ?? flat.open.find((q) => q.id === "side");
-  if (JSON.stringify(known) === JSON.stringify(question)) return flat;
+  if (!listed && JSON.stringify(known) === JSON.stringify(question)) return flat;
   const { quote, ...got } = flat.got?.side ?? {};
   const sets = question.options.find((o) => o.id === got.value)?.sets;
   if (!sets) return { ...flat, open: known ? flat.open.map((q) => (q === known ? question : q)) : [...flat.open, question] };
@@ -351,6 +361,20 @@ function twoHouses(typed, streets) {
   return { line: name + first + typed.slice(all.length), range: { typed: first + more, first } };
 }
 
+export const NOT_AN_ADDRESS = "I could not read a street and a house number in that. Type both, the street first.";
+
+/** A flat with a listing and no house: the address the visitor typed or chose is looked up for it. */
+export function placeAt(state, flatId, typed) {
+  const flat = state.flats.find((f) => f.id === flatId);
+  if (!flat || flat.sample || flat.address || flat.looking) return state;
+  const line = typedForm(String(typed).trim()).line;
+  if (elsewhere(line)) return show(state, { notice: refusal(line, BERLIN_ONLY) });
+  const at = parseAddress(line);
+  if (!at || !/\p{L}/u.test(at.street)) return show(state, { notice: NOT_AN_ADDRESS });
+  const street = `${at.street} ${at.number}${at.suffix || ""}`;
+  return step(state, { flats: change(state.flats, flatId, () => ({ looking: true, offline: undefined, which: undefined, name: street, query: [street, at.plz].filter(Boolean).join(", ") })) });
+}
+
 // The form that adds a flat (D-016, views/add.js). state.adding: the field that was last sent, "street" or "text".
 const shut = (state) => (state.adding ? { adding: null } : {});
 export const openAdd = (state) => show(state, { adding: "street" });
@@ -377,10 +401,12 @@ export function addText(state, text, { attach, join, streets } = {}) {
 
   const loose = kind === "text" && !bareLink && !place.address && !place.coords;
   const figures = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
+  // Two Berlin addresses and nothing decides: the text is a listing, and the page asks which one is the flat.
+  const which = place.choices;
   const about = !join && state.flats.find((f) => f.id === attach);
   if (about && loose && !figures && told(typed)) return noted(state, about, typed);
   const demanded = loose && demand(typed);
-  const listed = demanded || figures;
+  const listed = demanded || figures || Boolean(which);
   // A sentence, also one with an address in it, is never looked up, so none reaches the city's register. A listing on
   // one line needs more than one amount and a room count to be taken from a sentence; the form's text field says what it is.
   const amounts = ["rent", "price", "warm", "size", "service", "heat"].filter((key) => says[key] !== undefined).length;
@@ -404,7 +430,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
     const more = !link && typed.length <= 120 && !ASKS.test(typed) ? MORE_WORDS.exec(typed) : null;
     if (more) return show(state, { notice: refusal(more[1], `I can't use "${more[2]}", so type only the street and house number.`) });
     const missed = !link && missedIn(typed, tidied.line, { floor: tidied.floor, place: district ?? /\b1[0-4]\d{3}\b/.exec(typed)?.[0] });
-    return show(state, { notice: link ? CANNOT_OPEN : NOTHING, ...(missed && { missed }) });
+    return show(state, { notice: link ? CANNOT_OPEN : noSentence(typed) ? refusal(readBack(typed), NOT_FOUND) : NOTHING, ...(missed && { missed }) });
   }
 
   // A listing that names a street but no house keeps its flat, and says what is missing.
@@ -442,6 +468,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
     // What the page still has to ask the city's register: findAddress(query), or addressAt(...coords).
     ...(at ? { looking: true, query: [street, at.plz].filter(Boolean).join(", ") } : listed ? {} : { looking: true, coords: place.coords, rough: place.rough }),
     info: {},
+    ...(which && { which }),
     // A typed district, for found(): a listing's own words are not held against the register.
     ...(at && !listed && district && { district }),
     // What was left out of the typed line, said with the house that is found.
@@ -503,6 +530,28 @@ export const dropWaiting = (state) => (state.waiting ? looked(state, { ...withou
 
 // How a question begins, in English and in German. "Am" and "An" are left out: they begin street names.
 const ASKS = /^(?:can|may|is|are|does|do|will|would|could|should|how|what|when|where|which|who|why|has|have|darf|kann|ist|sind|gibt|hat|haben|wie|was|wann|wo|welche[rsn]?|wer|warum|muss|müssen|dürfen|können|wird)\s+\S/iu;
+
+// Text that is no sentence, such as "asdfgh 999": one or two words of letters that no question and no wish uses, and one
+// number. Such a line costs no model call. The list is generous: with one of these words, or in any other shape, the
+// text goes to the assistant.
+const WORDS = new RegExp(`^(?:${[
+  "a an the i me my we our you your it is are am be do does can may must will would should how what why when where which who",
+  "not no yes ok or and of to in on at by for from with without near under over up after before than more less most max min",
+  "please tell show ask find add compare check rank remove help hi hello thanks hey if any all one two first last best",
+  "flat flats room rooms bed bedroom floor floors lift elevator balcony garden park parks yard street side view wg",
+  "quiet loud noise noisy night day sun sunny light bright dark warm cold heat heating cheap cost costs rent price euro euros eur month monthly",
+  "pet pets cat cats dog dogs child children kid kids kita school shop shops bike safe safety crime commute work train bus tram metro",
+  "deposit listing owner address berlin move register far close short long big small new old good bad quietest cheapest",
+  "ich du wir mein meine unser der die das den dem ein eine ist sind darf kann wie was wann wo welche wer warum nicht kein ja nein oder und von zu im am an auf bei für mit ohne unter über ab bis nach vor",
+  "baujahr kaution nebenkosten bitte frage zeig zeige prüfe vergleiche wohnung zimmer schlafzimmer balkon aufzug stock etage hof straße strasse ruhig laut lärm nacht sonne hell warm kalt heizung miete kaltmiete warmmiete kosten monat",
+  "katze katzen hund hunde haustier haustiere kind kinder schule laden fahrrad sicher arbeit kaution anzeige vermieter adresse billig teuer",
+].join(" ").split(" ").join("|")})$`, "i");
+function noSentence(line) {
+  const tokens = line.split(/[\s,]+/).filter(Boolean);
+  const numbers = tokens.filter((token) => /^\d{1,3}[a-z]?$/i.test(token)); // a longer one has its own refusals
+  const rest = tokens.filter((token) => !numbers.includes(token));
+  return numbers.length === 1 && rest.length >= 1 && rest.length <= 2 && rest.every((word) => /^\p{L}+$/u.test(word) && !WORDS.test(word));
+}
 
 /**
  * What a typed line does, when it is typed and when it is sent, with a key and without one:
@@ -710,7 +759,7 @@ export function setFloor(state, flatId, floor) {
 }
 
 /** The visitor may say which wall is his: nobody else has answered it. What an owner, a site or a card said stays (BH-012). */
-export const picksWall = (flat) => !flat.sample && ["visitor", "plan", undefined].includes(flat.got?.side?.source);
+export const picksWall = (flat) => !flat.sample && ["visitor", "plan", "listing", undefined].includes(flat.got?.side?.source);
 
 /** The wall the visitor says is his, "street" or "yard" (D-019): it is the bedroom side from then on. The same one again takes it back. */
 export function setWall(state, flatId, wall) {
@@ -720,7 +769,7 @@ export function setWall(state, flatId, wall) {
     const { side: held, ...got } = f.got ?? {}, { side: question, ...closed } = f.closed ?? {}, { wall: before, ...fix } = f.fix ?? {};
     const { night_db, sun_h, ...facts } = f.facts;
     const open = { ...f, fix, got, closed, facts, open: question ? [question, ...f.open] : f.open };
-    if (before === wall) return open;
+    if (before === wall) return withSide(open); // the listing's word, where it has one, stands again
     // The question is made anew with the answer in place, so the facts get their source and date.
     return withSide({ ...open, fix: { ...fix, wall }, got: { ...got, side: { value: wall, source: "visitor", by: "you", date: new Date().toISOString().slice(0, 10) } }, open: open.open.filter((q) => q.id !== "side") });
   });
@@ -943,13 +992,16 @@ export function ranking(state) {
   return rank(flats, state.wants).sort((a, b) => group(a) - group(b));
 }
 
+/** The questions about a flat that somebody can still be asked. The listing's word about the bedroom answers none. */
+export const stillAsked = (flat) => (flat.got?.side?.source === "listing" && flat.closed?.side ? [{ ...flat.closed.side, said: true }, ...flat.open] : flat.open);
+
 /**
  * The questions that can still change the first place (decide.js). A yes by message or card to "Really on offer?"
  * stays a claim, so nothing more can be asked: it is checked at the flat. A flat with a hard sign cannot be first.
  */
 export function openQuestions(state) {
   const claimed = (f) => f.got?.genuine?.value === "yes";
-  const flats = listed(state).filter((f) => !hardSign(f)).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
+  const flats = listed(state).filter((f) => !hardSign(f)).map((f) => ({ ...f, open: stillAsked(f) })).map((f) => (claimed(f) ? { ...f, open: f.open.filter((q) => q.id !== "genuine") } : f));
   return questions(flats, state.wants);
 }
 
