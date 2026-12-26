@@ -193,17 +193,17 @@ ${rows.join("\n")}
 | A question the page's own code answers | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
 | One rent check with a missing year from its tile and buttons, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
 
-${now ? openSection(open, now) : ""}"Before" is commit 9d9f5f7. The page's own code answers, for example: ${asked}.
+"Before" is commit 9d9f5f7. The page's own code answers, for example: ${asked}.
 
 The rent check through the assistant takes ${last.rent.length} calls: ${last.rent.filter((r) => r.tools > 3000).length} of the guide and ${last.rent.filter((r) => r.tools <= 3000).length} of the agent rent_checker, whose own requests are smaller. Everything it says is also in the panel, without a call.
 
 The question to the registration guide takes ${last.register.length} calls: ${last.register.filter((r) => r.tools > 3000).length} of the guide and ${last.register.filter((r) => r.tools <= 3000).length} of the agent other_sites. The site's answer is a stand-in here. The page's own button asks the same without a call.
 
-## GUTHMANN's MCP server and the free model
+${now ? openSection(open, now) : ""}## GUTHMANN's MCP server and the free model
 
 The kit's runtime offers a model every tool of a referenced server, whatever the reference names. This server has ${SERVER.tools} tools with about ${n(SERVER.characters)} characters. If rent_checker listed it, one call would have about ${n(server.total)} characters and reserve ${n(server.neurons)} of the ${n(connection.neurons)} neurons of one connection. The relay takes 32,000 bytes and refuses it: "${server.refused.replace(/^The relay refused the request: /, "")}"
 
-So the server stands in an agent of its own, market_rents, under rent_checker. Without the visitor's own AI key the page declines the discovery of its tools (\`js/ui/assistant.js\`, consent), so the free model never carries them. With an own key the runtime asks the visitor before the discovery and before each call. The asking rents of the rent check do not need it: the page's own code asks for one district after the consent card.
+So the server stands in an agent of its own, market_rents, under rent_checker. Without the visitor's own AI key the page declines the discovery of its tools (\`js/ui/assistant.js\`, consent), so the free model never carries them. With an own key the runtime asks the visitor before the discovery and before each call, and the page puts its own client in front of the server (\`js/mcp_guard.js\`): the model gets only the list of districts and the asking rents of the district of one of the visitor's flats, the arguments must be the page's own, and "Always allow" is not offered. So an own-key model no longer carries the ${SERVER.tools} tools. The asking rents of the rent check do not need it: the page's own code asks for one district after the consent card.
 
 ## The target: three visitors a day, each with the official check once and 25 questions
 
