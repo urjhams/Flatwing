@@ -93,10 +93,10 @@ function replied(flat, fact, heard) {
 }
 
 const floors = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), n ? `Floor ${n}` : "Ground floor"]);
-const YES_NO = [["yes", "Yes"], ["no", "No"]];
+const YES_NO = [["is-yes", "Yes"], ["is-no", "No"]]; // not "yes" and "no": those answer "I read: ... Right?"
 const CHOICES = {
-  genuine: [["yes", "Still free"], ["no", "Taken"]], side: [["yard", "Bedroom on the yard"], ["street", "Bedroom on the street"]],
-  pets: [["yes", "Pets are fine"], ["no", "No pets"], ["Cat: yes. Dogs: no.", "Cat yes, dogs no"], ["Cat: no. Dogs: yes.", "Cat no, dogs yes"]],
+  genuine: [["is-yes", "Still free"], ["is-no", "Taken"]], side: [["yard", "Bedroom on the yard"], ["street", "Bedroom on the street"]],
+  pets: [["is-yes", "Pets are fine"], ["is-no", "No pets"], ["Cat: yes. Dogs: no.", "Cat yes, dogs no"], ["Cat: no. Dogs: yes.", "Cat no, dogs yes"]],
   heating: YES_NO, furnished: YES_NO, floor: floors,
 };
 const pick = (id, words, kind = "q") => `<button class="big ${kind}" data-action="heard" data-id="${esc(id)}">${esc(words)}</button>`;
@@ -111,18 +111,32 @@ function readAs(fact, value) {
   return `${fact === "genuine" ? "still free" : fact} ${value}`;
 }
 
+/** The reply as the owner wrote it, the words of the value marked: a "not" beside them is seen. A long one is cut around them. */
+function quoted(reply, words) {
+  const at = Math.max(reply.indexOf(words), 0);
+  const [from, to] = reply.length > 300 ? [Math.max(at - 150, 0), Math.min(at + words.length + 150, reply.length)] : [0, reply.length];
+  const marked = reply.slice(from, to).split(words).map(esc).join(`<mark>${esc(words)}</mark>`);
+  return `${from ? "…" : ""}${marked}${to < reply.length ? "…" : ""}`;
+}
+
 /** What waits for the visitor's word about a pasted reply (ui/heard.js). */
 function heardView(state, flat, fact) {
   const heard = state.heard;
   if (heard?.flat !== flat.id || heard.fact !== fact) return "";
   if (heard.value !== null) {
     const asked = fact === "viewings" || !(fact in CHOICES || ["built", "exception"].includes(fact)) ? `I read these words as the answer. Right?` : `I read: ${readAs(fact, heard.value)}. Right?`;
-    return `<div class="heard" data-reply><p role="status"><b>${esc(asked)}</b></p><p class="src">From the reply: “${esc(heard.words)}”</p>${pick("yes", "Yes", "a")}${pick("no", "No")}</div>`;
+    return `<div class="heard" data-reply><p role="status"><b>${esc(asked)}</b></p><p class="src">From the reply: “${quoted(heard.reply, heard.words)}”</p>${pick("yes", "Yes", "a")}${pick("no", "No")}</div>`;
   }
   const values = fact === "exception" ? Object.entries(RENT_TITLES.exception[1]) : CHOICES[fact];
   const choice = fact === "built" ? `<input id="heard-year" inputmode="numeric" aria-label="Year the house was built"><button class="big q" data-action="heard-year">Use this year</button>`
     : values ? values.map(([id, words]) => pick(id, words)).join("") : pick("words", "Keep these words as the answer");
-  return `<div class="heard">${heard.asking ? `<p role="status">Asking the free AI model to read these words.</p>` : ""}<p>Tap what the reply says, or leave it open. Nothing counts before that.</p>${choice}</div>`;
+  const whose = heard.own ? "the AI model with your own key" : "the free AI model";
+  if (heard.offer) {
+    return `<div class="heard" data-reply><p role="status">Flatwing could not read this reply itself.</p><p class="src">The reply: “${esc(heard.reply)}”</p>
+<button class="big q" data-action="heard-model">Send these words to ${whose}</button>
+<p>Or tap what the reply says. No model is used, and nothing counts before your tap.</p>${choice}</div>`;
+  }
+  return `<div class="heard">${heard.asking ? `<p role="status">Asking ${whose} to read these words.</p>` : ""}<p>Tap what the reply says, or leave it open. Nothing counts before that.</p>${choice}</div>`;
 }
 
 export function ladderView(state, flat) {
