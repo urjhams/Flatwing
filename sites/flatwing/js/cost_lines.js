@@ -37,7 +37,10 @@ const A_YEAR = /^\s*(?:(?:\/|pro|im|per|a)\s*(?:jahr|year)|jährlich|yearly|p\.\
 // "Heizkosten im Jahr: 960 €" and "Jährliche Heizkosten: 960 €": the words before the figure are the cost and the word for
 // the year, and nothing else. Any other word leaves the line as it was: "Abrechnung erfolgt jährlich: 80 €" is no year's sum.
 const YEAR = raw`(?:(?:pro|im|per|a)\s+(?:jahr|year)|jährlich(?:e[nrs]?)?|yearly|annual(?:ly)?)`;
-const YEAR_FIRST = re(raw`^[^\p{L}\d]*(?:(?:${COST})[\s(]*${YEAR}|${YEAR}\s+(?:${COST}))(?<!abrechnung(?:en)?)[\s:=()]*(?:(?:ca|circa|etwa|approx)\.?\s*)?$`);
+// The cost by its plain name: "Nebenkostenabrechnung" and "Heizkostenanpassung" are no sums of a year.
+const PLAIN_COST = `(?:${COST})(?<=kosten|costs?|charges?|utilities|(?<!\\p{L})(?:nk|bk|hk)|umlagen?|heizung|heating|water|wasser)`;
+const YEAR_FIRST = re(raw`^[^\p{L}\d]*(?:${PLAIN_COST}[\s(]*${YEAR}|${YEAR}\s+${PLAIN_COST})[\s:=()]*(?:(?:ca|circa|etwa|approx)\.?\s*)?$`);
+const A_MONTH = /^\s*(?:(?:\/|pro|im|per|a)\s*(?:monat|month)|monatlich|mtl|monthly)/i;
 const RANGE = /^\s*(?:-|–|bis|to)\s*$/i, RANGE_BEFORE = /\d\s*(?:-|–|bis|to)\s*(?:€\s*)?$/i;
 
 /** "1.200,50", "1,200.50" and "150,-" as a number. */
@@ -111,7 +114,7 @@ export function figuresOn(line) {
     if (charges && label === before[0] && !headOf(label.replace(WITH_COSTS, " "))) label = `${charges} ${label}`;
     const about = headOf(label);
     // A figure with a number right behind it ("im Jahr 2024 € 80") is a year, and neither rule is for it.
-    const last = !/^\s*\d/.test(rest), yearly = A_YEAR.test(rest) || (last && YEAR_FIRST.test(before[0])), works = about === "weak" && last && !yearly && value >= WORKS_PRICE;
+    const last = !/^\s*\d/.test(rest), yearly = A_YEAR.test(rest) || (last && !A_MONTH.test(rest) && YEAR_FIRST.test(before[0])), works = about === "weak" && last && !yearly && value >= WORKS_PRICE;
     const head = about !== "weak" ? about : WORKS.test(line) || works ? undefined : "cost";
     // "Nebenkosten, monatlich: 150 € warm" and "Nebenkosten kalt 150 €, warm 90 €": the cost was named before
     const inherit = head === "bare" && (first === "cost" || before.slice(1).some((words) => headOf(words) === "cost" || (starts && headOf(words) === "weak")));

@@ -35,6 +35,11 @@ test("a warm rent below the listing's own figures is still refused, however its 
     assert.notEqual(month(`${words}: 80 €\nWarmmiete: 860 €`), 860, words);
   }
   for (const line of ["Heizung: 1.200 € pro Jahr", "Jährliche Heizung: 1.200 €", "Heizung im Jahr 2024 € 80"]) assert.notEqual(month(`${line}\nWarmmiete: 860 €`), 860, line);
+  for (const words of ["Heizkostenabrechnung jährlich", "Heizkostenanpassung jährlich", "Jährliche Heizkostenvorauszahlung", "Jährliche Heizkostenanpassung"]) assert.notEqual(month(`${words}: 80 €\nWarmmiete: 860 €`), 860, words);
+  for (const line of ["Nebenkostenabrechnung jährlich: 200 €", "Betriebskostenabrechnung (jährlich): 200 €", "Nebenkostenanpassung jährlich: 200 €", "Nebenkosten (jährlich): 200 € pro Monat"]) {
+    const flat = addText(createState(), `2 Zimmer\nTorstraße 5, 10119 Berlin\nKaltmiete: 700 €\n${line}\nWarmmiete: 760 €`).flats.find((f) => !f.sample);
+    assert.notEqual(cityOf(flat).money?.value, 760, line);
+  }
   for (const words of ["Heizkosten, Abrechnung einmal im Jahr", "Abrechnung der Heizkosten erfolgt jährlich", "Heating costs (billed once a year)", "Heizkosten, statement issued annually"]) assert.notEqual(month(`${words}: 80 €\nWarmmiete: 860 €`), 860, words);
   const charges = addText(createState(), "2 Zimmer\nTorstraße 5, 10119 Berlin\nKaltmiete: 700 €\nNebenkosten (Abrechnung erfolgt jährlich): 200 €\nWarmmiete: 860 €").flats.find((f) => !f.sample);
   assert.notEqual(cityOf(charges).money?.value, 860);
