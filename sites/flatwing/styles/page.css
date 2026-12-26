@@ -337,3 +337,14 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .wants{padding-top:8px}.wants h2{font-size:17px}.chips.wishes{margin-top:6px}.chips[role=group].chips.wishes{flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.chips.wishes .pill{font-size:15px;padding:0 13px}.chips.wishes::after{content:"";flex:none;width:12px}h3.rank{margin:6px 4px 0}h3.rank+.flats{margin-top:0}
 @media(max-width:859px){body.work #sheet:has(.flats){height:70dvh}.page:has(.flats)>.note>p{display:none}}
 .keep-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;margin-top:6px;padding:2px 8px 2px 14px}.keep-ask>p{grid-area:1/1;align-self:end}.keep-ask>p b{display:block;font-size:13.5px;line-height:1.2}.keep-ask .row{grid-area:1/2/span 2/span 1;margin:0;display:flex;gap:6px}.keep-ask .pill{font-size:14px;padding:0 12px}.keep-ask details{grid-area:2/1;align-self:start}.keep-ask summary{list-style:none;cursor:pointer;font-size:12.5px;line-height:16px;color:var(--ink2);text-decoration:underline}.keep-ask summary::before{content:"What is kept?"}.keep-ask summary::-webkit-details-marker{display:none}.keep-ask details[open]{grid-area:3/1/auto/-1;padding-bottom:6px}
+
+/* judge 3, task A: a label of the assistant's answer is a small heading on its own line */
+.ai-one .ai-label{display:block;margin-top:9px;font-size:15px}
+/* judge 3, task B: a no is never the green of a yes */
+.all3 .lane.refused:not(.no) p,.tile.a.refused svg{color:var(--ink)}
+/* judge 3, task C: where the house next door stands in, the night tile is a whole sentence across the row; the month's
+   tile takes the cell that this would leave empty, and the rows stay whole */
+.tiles .tile.door{grid-column:1/-1;min-height:0}.tile.door[data-action=panel] :is(b,em){white-space:normal;overflow:visible}
+.tiles:has(.door){grid-template-rows:repeat(4,112px) 76px}
+@media(min-width:351px){.tiles:has(.door)>.tile[data-id=money]{grid-column:span 2}}
+@media(max-width:350px){.tiles:has(.door){grid-template-rows:repeat(5,112px) 76px}}

@@ -34,7 +34,7 @@ test("a house with no noise figure of its own gets the figures of the house next
   assert.deepEqual(house, { quiet: 39, loud: 60, points: 10, next: 9 });
   // changed by the plan of 2026-12-25, parts N and S (D-018, D-019): the tile gives the middle of each side, and only with the road data
   const state = flatWith({ noise: await berlin.nightNoise(MATCH.at, cityOf(readCase("no_points_next_door"))) });
-  assert.equal(tile(state, "night"), "39 or 59 dB next door");
+  assert.equal(tile(state, "night"), "No figure for this house. Next door: 39 dB at the back, 59 dB at the street");
   assert.match(panel(state, "night"), /no night noise for the walls of the house at this address.*house next door, 9 m from the address/);
 });
 

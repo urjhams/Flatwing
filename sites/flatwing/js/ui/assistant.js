@@ -16,7 +16,7 @@ import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
 import { BUILDERS } from "./views/start.js";
-import { askingAfter, askingSites, FIRST, noModel, statusLine, waiting } from "./asking.js";
+import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
 // What the kit's runtime needs inside #agent-app. The page has its own key field, so the kit's panels stay hidden.
@@ -85,10 +85,30 @@ const PLAIN_NAMES = { night_noise: "Night noise, outside", room_estimate: "Night
 const MISSING = "(?:<(?:source|date)[^<>\\n]*>|\\b(?:source|date) not provided\\b)";
 const IN_BRACKETS = new RegExp(`[ \\t]*\\([^()\\n]*${MISSING}[^()\\n]*\\)`, "gi"), LOOSE = new RegExp(`(?:[ \\t]*[,;])?[ \\t]*${MISSING}`, "gi");
 export const noPlaceholders = (text) => text.replace(IN_BRACKETS, "").replace(LOOSE, "");
+// A reply that talks about its own rules shows working notes. Only a sentence that is nothing but such talk goes: it
+// starts with the phrase and ends right after it ("I must mention the warning first."). A sentence that says anything
+// before or after it stays whole, a
+// warning above all ("I must warn you: do not pay a deposit before you have seen the flat."), and so does one with a figure or a source.
+const THING = "(?:(?:the|this|that|these|my|a)\\s+)?(?:warnings?|rules?|signs?|caveats?|limits?|instructions?|it|this|that)";
+const DUTY = new RegExp(`^[\\s:]*(?:(?:But|And|So|First|Still|However)[, ]+)?I (?:must|need to|have to|am (?:required|instructed|supposed) to) (?:first |also )?(?:mention|say|note|state|point out|add|include|follow)\\s+(?:${THING}|that there is a (?:warning|rule|sign))(?:\\s+(?:first|here|too|as well))?\\s*[.!?]$`, "i");
+const OPENED = /^[\s:]*(?:As instructed|As per my instructions|Per my instructions|According to my instructions)\b[,:]?\s*(?:the|a|this) (?:warnings?|rules?|signs?) (?:comes?|goes?|is|are|stands?) first[.!?]$/i;
+const OWN_RULES = /^[\s:]*My (?:instructions|rules) (?:say|tell me|are|require me)(?: to)? (?:start|begin|open|lead) with (?:the|a) (?:warnings?|rules?|signs?)[.!?]$/i;
+const SAYS_MORE = /\d|€|\bsource\b/i;
+// Sentence by sentence and line by line: the whole of one must be the phrase, from its first word to its last.
+export const noSelfTalk = (text) => text.split(/(?<=[.!?])(?=\s)|(?<=\n)/).map((one) =>
+  (!SAYS_MORE.test(one) && (DUTY.test(one) || OPENED.test(one) || OWN_RULES.test(one)) ? /^\s*(:?)/.exec(one)[1] : one)).join("");
+// The safety answer's labels (flatwing.hocon) are shown as small headings (page.css .ai-label).
+const LABELS = /(Signs found|Compared|Still open|Next):\s*/;
+function headed(node) {
+  const parts = node.data.split(LABELS);
+  if (parts.length === 1 || !node.replaceWith) return;
+  node.replaceWith(...parts.map((words, i) => (i % 2 ? Object.assign(document.createElement("b"), { className: "ai-label", textContent: words }) : document.createTextNode(words))));
+}
 function scrub(node) {
   if (node.childNodes?.length) return void [...node.childNodes].forEach(scrub);
-  const field = typeof node.data === "string" ? "data" : "textContent", clean = noPlaceholders(node[field] ?? "");
+  const field = typeof node.data === "string" ? "data" : "textContent", clean = noSelfTalk(noPlaceholders(node[field] ?? ""));
   if (clean !== (node[field] ?? "")) node[field] = clean; // an untouched node keeps what the kit holds on it
+  if (field === "data") headed(node);
 }
 
 /** The card of those figures, each with its own source. */
@@ -444,11 +464,7 @@ export class Answers {
     unrefuse();
     this.unwait(one);
     for (const node of [...one.host.children]) if (node.classList?.contains?.("ns-turn-status")) node.remove(); // no line stays under an answer
-    if (one.failed) one.host.append(line("p", "", noModel(one.free)));
-    else if (!one.host.children.length) {
-      one.failed = true;
-      one.host.textContent = noModel(one.free);
-    }
+    if (one.failed || !one.host.children.length) this.lose(one);
     for (const node of [...one.host.children]) if (node.classList && isWords(node)) scrub(node); // words that came after the node did
     const said = oneLine(one.host.textContent);
     const figures = one.failed ? [] : figuresIn(said, one.figures ?? []), flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
@@ -461,6 +477,20 @@ export class Answers {
     one.placed = cards.length > 0 && !one.failed;
     one.host.append(...(one.placed ? [whoNode(...wordsOf(one))] : []), ...cards);
     if (this.forgetting) this.forget();
+  }
+
+  /**
+   * The turn failed: one plain line and "Try again" (again), and the page puts the question back into its box (kept).
+   * The free model's warning bubble goes; with the visitor's own key it stays, as it says what to do with the key.
+   */
+  lose(one) {
+    one.failed = true;
+    if (one.free) for (const node of [...one.host.children]) if (node.textContent.startsWith("⚠️")) node.remove();
+    const again = line("button", "big q", "Try again");
+    again.type = "button";
+    again.addEventListener?.("click", () => this.again?.(one.question));
+    one.host.append(line("p", "", noModel(one.free, one.late)), again);
+    if (!one.dropped && one.open) this.kept?.(one);
   }
 
   /** Draw the panel of the screen that is shown. What did not change stays, so that nothing in it loses the focus. */
@@ -633,6 +663,8 @@ export class AssistantMount {
   static watch(engine) {
     engine.trace?.addEventListener("event", ({ detail }) => {
       const { kind, phase, httpStatus, responseText, error } = detail;
+      const running = AssistantMount.answers?.running;
+      if (running && kind === "model_call" && phase === "end" && tooLate(detail)) running.late = true;
       if (!engine.publisherFundedLLM || kind !== "model_call" || phase !== "end" || !httpStatus) return;
       if (httpStatus !== 429 && responseText !== undefined) return;
       AssistantMount.onRefused?.(error, httpStatus);

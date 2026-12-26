@@ -16,7 +16,7 @@ import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
 import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
-import { LOOKING_UP } from "./asking.js";
+import { LOOKING_UP, noModel, tooLate } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
 import { FIXED, meant } from "./views/all.js";
 import { answerTo, askedOf, usedUpView } from "./views/answers.js";
@@ -400,7 +400,7 @@ function lookFrom(name) {
 // offered: the words the page shows this for. agreed: a question went before, so the line is shorter.
 let offered = null, agreed = false;
 // The relay's refusal and the question it was about, until the visitor's next question or a saved key.
-let refused = null, lastAsked = "";
+let refused = null, lastAsked = "", canRetry = false;
 // A pasted listing shows on one line in the box and is read with its lines.
 const typedOrPasted = (shown) => (pasted !== null && oneLine(pasted) === shown ? pasted : shown);
 // The day on which the relay said that its free amount is used up. Its day ends at 00:00 UTC, and until then no question
@@ -447,7 +447,7 @@ function holdHeadline(held) {
 }
 function paintFree() {
   const slot = $("free-ask");
-  const html = refused !== null ? refusedView(refused) : offered === null ? "" : agreed ? FREE_AGAIN : FREE_OFFER;
+  const html = refused !== null ? refusedView(refused, canRetry) : offered === null ? "" : agreed ? FREE_AGAIN : FREE_OFFER;
   holdHeadline(html !== "");
   // Written only when it changes: the slot is a live region, and each letter typed comes here. What was written is
   // kept: the browser's own reading of the slot differs from it, and writing again would fold what the visitor opened.
@@ -489,14 +489,25 @@ function offer(question) {
   refused = null;
   paintFree();
 }
+/** The question of a turn that failed stands in the box again, with no new line about the model; typed words stay. */
+function putBack(question) {
+  if (!question || $("q").value.trim()) return;
+  pasted = question;
+  $("q").value = oneLine(question);
+  paintGo();
+}
 AssistantMount.onRefused = (sentence, status) => {
   const { question = lastAsked, at } = answers.running ?? {};
   answers.drop(); // the refusal stands at the box, once
   if (status === 429) { // used up for today: that stands where the answer would
     noteUsedUp();
-    return answers.tell(question, usedUpView, { at, notice: true });
+    answers.tell(question, usedUpView, { at, notice: true });
+    return putBack(question);
   }
-  refused = sentence;
+  canRetry = status >= 500 || status === 408; // the server failed, so the same question can go once more
+  const late = tooLate({ httpStatus: status });
+  refused = !canRetry ? sentence : late ? noModel(true, true) : `${sentence} Your question is still here.`;
+  putBack(question);
   paintFree();
   reveal(".answers + *", { block: "start" }); // the press brought the answer into view: back to what stands under it
 };
@@ -529,6 +540,9 @@ let planStep = makeStep();
 // The assistant's answers (assistant.js, D-013). Their panel is one element for the whole visit: each redraw puts it back
 // where the tiles open. The start screen has no place for it.
 const answers = AssistantMount.answers = new Answers($, () => state.at, () => { tellSheet(); moreBelow(); });
+// A turn that failed (assistant.js lose): its question stands in the box again, unless the visitor typed something else there.
+answers.kept = ({ question, at }) => { if (at === state.at && !$("q").value.trim()) fill($("q"), question); };
+answers.again = (question) => askAssistant(question);
 for (const type of ["wheel", "touchmove"]) document.addEventListener(type, (event) => answers.touched(event), { capture: true, passive: true });
 // Who moves from one screen to another. A press of the visitor leaves the answer behind; a step of the assistant, or of
 // another agent, takes a running answer along. visitor: a press is being handled. awaited: the flat they typed, which opens later.
@@ -859,6 +873,8 @@ function showFold(fold) {
   const page = fold.closest(".page");
   if (page && depthOf(fold, page) + fold.offsetHeight + GAP > page.scrollTop + page.clientHeight) rest(fold);
 }
+/** A flat that has just come or got its listing is read from its headline, once: where the visitor scrolls after that is his. */
+const showHeadline = () => rest($("pages").querySelector?.(".lead"));
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
   const first = onSheet(".pan"), heading = cardHeading();
@@ -981,6 +997,7 @@ function answered(flatId, next, told = true) {
   const added = next.at === flatId;
   if (added && $("q").value === sent) $("q").value = "";
   keepTyping(next);
+  if (added) showHeadline(); // what was waited for is here: its name and figures are read from the top
   if (told && !added && next.at !== null && !next.adding) say(next.notice); // the start screen and the form show the sentence by their field
 }
 
@@ -1248,7 +1265,11 @@ const forAll = async (fact, more, flats = state.flats) => askAll(flats, fact, {
 });
 
 async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), first = []) {
-  if (!fixed && !typed) return say("Type a yes or no question first.");
+  if (!fixed && !typed) { // nothing is sent and nothing comes back up: the cursor goes into the box
+    $("all")?.focus?.();
+    say("Type a yes or no question first, such as: is there a lift?");
+    return false;
+  }
   if (visitor) answers.shut();
   // Words that are one of the offered questions ask that one, and the page says so. Anything else goes by message as typed.
   const known = fixed ? FIXED.find(([fact]) => fact === fixed) : meant(typed);
@@ -1374,7 +1395,7 @@ function add(text, field) {
   // A reply noted at the open flat changed no listing: its code was dealt with when the listing came.
   const now = opened ? openFlat().text ?? "" : "";
   const code = opened && now !== kept.flats.find((f) => f.id === state.at)?.text && cardCode(now);
-  if (opened && state.panel === "offer") showOpened();
+  if (opened) (state.panel === "offer" ? showOpened : showHeadline)();
   if (code || said) openLadder("genuine", code || said);
 }
 
@@ -1449,9 +1470,9 @@ async function askFromBox(question) {
   showAnswers();
 }
 
-/** The answers to a question for all flats stand above the ranking: their panel comes to the top. */
-function showAnswers() {
-  if (state.at !== "list") return;
+/** The answers to a question for all flats stand above the ranking: their panel comes to the top. Not after an empty box. */
+function showAnswers(asked) {
+  if (asked === false || state.at !== "list") return;
   const heading = cardHeading();
   if (heading) showCard(heading);
   else reveal("#asked", { block: "start" });
@@ -1514,6 +1535,7 @@ async function askAssistant(question) {
   makeRoom();
   if (usedUp()) {
     answers.tell(question, usedUpView, { notice: true });
+    putBack(question);
     return answers.rest();
   }
   const one = answers.begin(question);
@@ -1763,6 +1785,7 @@ function clicked(event) {
   else if (action === "adno") typeNumber();
   else if (action === "all") askEveryFlat(id).then(showAnswers);
   else if (action === "all-send") sendAll();
+  else if (action === "ask-again") askAssistant(lastAsked);
   else if (action === "all-shut") update(onAll(state, { shut: true }));
   else if (action === "all-decline") {
     const declined = [...state.all.declined, ...(state.all.cards.find((c) => c.domain === id)?.refs ?? [])];
