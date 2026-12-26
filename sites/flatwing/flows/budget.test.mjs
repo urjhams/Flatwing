@@ -442,7 +442,7 @@ test("the neurons are the relay's own reservation for the request, and a request
 });
 
 test("how many questions fit: by calls or by neurons, with the last call's whole reservation", () => {
-  assert.deepEqual(LIMITS, { connection: { calls: 60, neurons: 900 }, everybody: { calls: 240, neurons: 9000 } });
+  assert.deepEqual(LIMITS, { connection: { calls: 60, neurons: 2500 }, everybody: { calls: 240, neurons: 9000 } }); // 2,500 since 26 December 2026 (option B)
   const call = { perQuestion: 2, used: 46, reserve: 130 };
   assert.equal(questionsIn({ calls: 60, neurons: 900 }, call), 8); // 17 calls: 16 x 46 + 130 = 866
   assert.equal(questionsIn({ calls: 10, neurons: 900 }, call), 5);

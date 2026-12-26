@@ -113,6 +113,8 @@ export async function measure() {
 
 // ---- the day ----
 const CALLS = Number(/^const PER_DAY = (\d+);/m.exec(readFileSync(new URL("../../relay/src/limits.js", import.meta.url), "utf8"))[1]); // not exported there
+// The share of one connection until 26 December 2026, for the table of options.
+const SHARE_BEFORE = 900;
 export const LIMITS = { connection: { calls: CALLS, neurons: ADDRESS_NEURONS }, everybody: { calls: CALLS_A_DAY, neurons: DAY_NEURONS } };
 // The one real measurement: 18 calls, 837 neurons (REPORT.md, 24 December 2026), when a first request was 9,798 characters.
 const BILLED = 46, BILLED_AT = 9798;
@@ -143,7 +145,7 @@ export function report({ flows, byCode, server }, { date, commit }) {
   const scaled = { ...measured, used: Math.ceil((BILLED * last.question[0].total) / BILLED_AT) };
   const { connection, everybody } = LIMITS;
   const one = needs(1, measured), three = needs(VISITORS, measured), lean = needs(1, scaled);
-  const raised = Math.ceil(one.neurons / 500) * 500;
+  const fits = one.calls <= connection.calls && one.neurons <= connection.neurons, before = { ...connection, neurons: SHARE_BEFORE };
   const day = (limit, call) => questionsIn(limit, call);
   const rows = flows.flatMap(({ id, title }) => [
     ...last[id].map((r, i) => `| ${i ? "" : title} | ${i + 1} of ${last[id].length} | ${n(r.system)} | ${n(r.tools)} | ${n(r.history)} | ${n(r.turn)} | **${n(r.total)}** | ${r.neurons} | ${BEFORE[id] ? n(BEFORE[id][i][0]) : ""} | ${BEFORE[id]?.[i][1] ?? ""} |`),
@@ -175,7 +177,7 @@ The question to the registration guide takes ${last.register.length} calls: ${la
 
 The kit's runtime offers a model every tool of a referenced server, whatever the reference names. This server has ${SERVER.tools} tools with about ${n(SERVER.characters)} characters. If rent_checker listed it, one call would have about ${n(server.total)} characters and reserve ${n(server.neurons)} of the ${n(connection.neurons)} neurons of one connection. The relay takes 32,000 bytes and refuses it: "${server.refused.replace(/^The relay refused the request: /, "")}"
 
-So the server stands in an agent of its own, market_rents, under rent_checker. Without the visitor's own AI key the page declines the discovery of its tools (\`js/ui/assistant.js\`, consent), so the free model never carries them. With an own key the runtime asks the visitor before the discovery and before each call. The asking rents of the rent check do not need it: the page's own code asks for one district after the consent card.
+So the server stands in an agent of its own, market_rents, under rent_checker. Without the visitor's own AI key the page declines the discovery of its tools (\`js/ui/assistant.js\`, consent), so the free model never carries them. With an own key the runtime asks the visitor before the discovery and before each call, and the page puts its own client in front of the server (\`js/mcp_guard.js\`): the model gets only the list of districts and the asking rents of the district of one of the visitor's flats, the arguments must be the page's own, and "Always allow" is not offered. So an own-key model no longer carries the ${SERVER.tools} tools. The asking rents of the rent check do not need it: the page's own code asks for one district after the consent card.
 
 ## The target: three visitors a day, each with the official check once and 25 questions
 
@@ -186,17 +188,17 @@ Every question is counted as ${perQuestion} calls, as in the table, and as one t
 | One visitor, one connection | ${one.calls} | ${n(one.neurons)} | ${connection.calls} calls, ${n(connection.neurons)} neurons | ${one.calls <= connection.calls && one.neurons <= connection.neurons ? "yes" : "**no**"} |
 | All three | ${three.calls} | ${n(three.neurons)} | ${everybody.calls} calls, ${n(everybody.neurons)} neurons | ${three.calls <= everybody.calls && three.neurons <= everybody.neurons ? "yes" : "**no**"} |
 
-**The free amount of the day is enough for the target, but the share of one connection is not.** At ${BILLED} neurons a call, one connection can ask ${day(connection, measured)} questions a day and all visitors together ${day(everybody, measured)}. Three visitors behind one connection, such as one home or one office, share its ${n(connection.neurons)} neurons.
+${fits ? `**Since 26 December 2026 one connection has ${n(connection.neurons)} neurons a day (option B below), so the target fits.** Until then it had ${n(SHARE_BEFORE)}, about ${day(before, measured)} questions.` : "**The free amount of the day is enough for the target, but the share of one connection is not.**"} At ${BILLED} neurons a call, one connection can ask ${day(connection, measured)} questions a day and all visitors together ${day(everybody, measured)}. Three visitors behind one connection, such as one home or one office, share its ${n(connection.neurons)} neurons.
 
 The neurons include the whole reservation of the last call (${reserve}), because a call is refused when its reservation does not fit. If each of the 25 questions took 3 calls, one visitor would need ${QUESTIONS * 3 + CHECK} calls, more than the ${connection.calls} a connection may make, and three visitors ${n(VISITORS * (QUESTIONS * 3 + CHECK) * BILLED)} neurons, more than the day has.
 
-## The options. The relay's limits are not changed: this is the builder's decision
+## The options. The builder chose B on 26 December 2026
 
 | Option | Questions for one connection a day | Three visitors with the check and 25 questions each | The price |
 |---|---|---|---|
-| A. Leave ${n(connection.neurons)} neurons for each connection | ${day(connection, measured)} | no | none: ten connections can use their whole share |
-| B. Raise it to ${n(raised)} | ${day({ ...connection, neurons: raised }, measured)} | yes, with 2 calls a question | ${Math.floor(everybody.neurons / raised)} connections can use their whole share, and one more a part. After that the free day is over for everybody |
-| C. Only what the page saves now, at ${n(connection.neurons)} | about ${day(connection, scaled)}, an estimate | no: one visitor needs about ${n(lean.neurons)} | none |
+| A. Leave ${n(SHARE_BEFORE)} neurons for each connection | ${day(before, measured)} | no | none: ten connections can use their whole share |
+| **B. Raise it to ${n(connection.neurons)} (chosen: \`ADDRESS_NEURONS\` in \`sites/relay/src/limits.js\`)** | ${day(connection, measured)} | ${fits ? "yes" : "no"}, with 2 calls a question | ${Math.floor(everybody.neurons / connection.neurons)} connections can use their whole share, and one more a part. After that the free day is over for everybody |
+| C. Only what the page saves now, at ${n(SHARE_BEFORE)} | about ${day(before, scaled)}, an estimate | no: one visitor needs about ${n(lean.neurons)} | none |
 
 Option C assumes that the billed neurons fall as the first request did, from ${BILLED} to about ${scaled.used} a call. One real question on the deployed page, read from the relay's count, would replace this estimate. Questions the page's own code answers come on top in every option: they cost nothing.
 
