@@ -20,7 +20,7 @@ test("for the fairest rent the page gives each flat's rent check, not the lowest
   const question = "Which flat has the fairest rent?", state = samples();
   assert.equal(wishIn(question), undefined);
   for (const cost of ["Which flat has the lowest rent?", "Which flat has a fairly low rent?"]) assert.equal(wishIn(cost), "cost", cost);
-  for (const same of ["Which rent is overpriced?", "For which flat am I overpaying rent?", "Which rent is best by the Mietspiegel?", "Which flat is best by the Mietspiegel?"]) {
+  for (const same of ["Which rent is overpriced?", "For which flat am I overpaying rent?", "Which rent is best by the Mietspiegel?", "Which flat is best by the Mietspiegel?", "Welche Wohnung hat eine Miete zu fairem Preis?"]) {
     assert.equal(wishIn(same), undefined, same);
     assert.deepEqual(betweenLines(state, same), betweenLines(state, question), same);
   }

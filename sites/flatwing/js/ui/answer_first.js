@@ -191,7 +191,7 @@ export function flatLines(flat, question, opened) {
 // ---- a choice between flats ----
 const WISHES = { quiet: ["night"], commute: ["commute"], sun: ["sun"], cost: ["cost", "rent"], pets: ["pets"] };
 // "The fairest rent" asks how each rent stands to the official range, not which sum is the lowest.
-const FAIR_RENT = words("\\bfair(?:er|est|e[rns]?|ste[rns]?)?\\b|\\bover(?:priced|paying)\\b|mietspiegel");
+const FAIR_RENT = words("\\bfair(?:er|est|e[mnrs]?|ste[mnrs]?)?\\b|\\bover(?:priced|paying)\\b|mietspiegel");
 /** The one wish the question names, or nothing: with two wishes in it the page's whole ranking answers, not one of them. */
 export const wishIn = (question) => {
   const asked = topicsOf(question).filter((topic) => topic !== "rent" || !FAIR_RENT.test(question));
