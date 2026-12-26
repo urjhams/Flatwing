@@ -29,7 +29,12 @@ test("with a flat open, a reply about that flat alone is left as it is", () => {
     ["Is this flat quiet?", "Kreuzberg has 39 dB at the bedroom wall."],
     ["What should I ask first?", "Ask when viewings are possible."],
     ["How is the rent?", "The rent is inside the official range."],
-  ]) assert.equal(checkedReply(reply, question, at("kreuzberg")), reply, reply);
+  ]) {
+    // Since the page answers first (own_e.test.mjs), its own line may stand above: the model's words stay whole, and nothing is replaced.
+    const text = checkedReply(reply, question, at("kreuzberg"));
+    assert.ok(text === reply || (text.startsWith("This page: ") && text.endsWith(reply)), `${reply} | ${text}`);
+    assert.doesNotMatch(text, /The page replaced|not compared/, reply);
+  }
 });
 
 // Review of 332a22a (correctness, medium): advice ABOUT the flat with the hard sign was taken for a pick of it.

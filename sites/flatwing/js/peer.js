@@ -134,9 +134,9 @@ function fits(offer, args) {
 
 /**
  * One shared read of the site of a directory line, in a hidden frame. Only `args` leave, and only once the site's own
- * catalog says that the read is one and needs nothing else.
+ * catalog says that the read is one and needs nothing else. `leaving` is called at that moment, just before they go.
  */
-export async function askPeer(line, read, args) {
+export async function askPeer(line, read, args, leaving = () => {}) {
   if (!line?.agent) throw new Error("this site cannot be asked");
   const address = addressOf(line);
   const base = address.slice(0, address.lastIndexOf("/")), name = address.slice(base.length + 1);
@@ -163,6 +163,7 @@ export async function askPeer(line, read, args) {
     const catalog = await client.request("catalog");
     if (!Array.isArray(catalog) || !fits(catalog.find((one) => one?.name === read), args)) throw notShared(line);
     abort.signal.throwIfAborted();
+    leaving(); // from here on the question is on its way: a site that was down or does not share this read got nothing
     return used(await client.request("execute", { name: read, args, requestId: crypto.randomUUID(), slyData: {} }), USED[read]);
   };
   try {

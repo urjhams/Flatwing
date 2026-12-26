@@ -73,8 +73,9 @@ test("where no flat can be picked the page's line says why; with no hard sign no
   const state = all(), only = { ...state, flats: state.flats.filter((f) => f.id === "karlshorst") };
   assert.match(checkedReply("A dream of a place.", PICK, only), /^This page: it picks no flat: every flat has a hard sign or is ruled out\./);
   const fair = { ...state, flats: state.flats.filter((f) => f.id !== "karlshorst") };
-  for (const reply of ODD) assert.equal(checkedReply(reply, PICK, fair), reply);
-  assert.equal(checkedReply("Marzahn, hands down.", "Is this flat quiet?", at("marzahn")), "Marzahn, hands down.");
+  // task E: the page's pick by the wish that was asked stands above, and the model's words are as they came
+  for (const reply of ODD) assert.equal(checkedReply(reply, PICK, fair).replace(/^This page: For quiet nights[^\n]*\n\n/, ""), reply);
+  assert.equal(checkedReply("Marzahn, hands down.", "Is this flat quiet?", at("marzahn")).replace(/^This page: Night noise[^\n]*\n\n/, ""), "Marzahn, hands down.");
 });
 
 test("with a flat with a hard sign open, the page's warning stands above every reply about it", () => {

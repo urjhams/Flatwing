@@ -213,3 +213,15 @@ test("a reply the model passes on is kept with the flat only once it waits for a
   await hear(readByModel, "marzahn", "pets", UNCLEAR);
   assert.deepEqual(flatOf(readByModel.get(), "marzahn").unread.map((r) => r.words), [UNCLEAR]);
 });
+
+// The taste review of ddd1f6c
+test("a long reply in its box says that it scrolls, a short one does not; the marked words are amber, the answers level", LIMIT, async () => {
+  const { readFileSync } = await import("node:fs");
+  const long = `${"Viele Grüße aus dem Haus. ".repeat(15)}Katzen gerne.`;
+  const heard = (reply) => ({ ...createState(), heard: { flat: "marzahn", fact: "pets", reply, value: "yes", words: "Katzen gerne", date: "2026-12-26" } });
+  assert.match(view(heard(long), "marzahn", "pets"), /Scroll inside the box to read all of it\.<\/p><p class="src whole"/);
+  assert.doesNotMatch(view(heard("Katzen gerne."), "marzahn", "pets"), /Scroll inside the box/);
+  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+  assert.match(css, /\.heard mark\{background:rgba\(255,181,46,[^)]+\);color:inherit/);
+  assert.match(css, /\.pan \.heard>\.big\{margin:0\}/);
+});
