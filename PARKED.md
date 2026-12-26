@@ -236,7 +236,7 @@ Low findings of the last review rounds. None stops a visitor; each is a known ga
 
 ## The page answers first (pull requests 31 to 35), left open on 26 December
 
-- **The proof run is not repeated.** 6 of 16 answers were useful on the build before pull request 32; the goal is 18 of 20. It needs the live model, and the free amount of one connection is 900 neurons a day until pull request 29 is merged and the relay is deployed.
+- **The proof run is not repeated.** 6 of 16 answers were useful on the build before pull request 32; the goal is 18 of 20. It needs the live model, and the free amount of one connection is 900 neurons a day until the relay is deployed (pull request 29 is merged).
 - **The 90 percent goal for owner replies** is measured with a stand-in reader only (79 of 79), never with the real model.
 - A listing with a year's heating figure and no warm rent shows no month in all: the page does not divide by twelve without a word. A line that offers to say "960 € a year is 80 € a month" would be better.
 - "Heizkosten jährlich: 80 € (monatlich)", a line that contradicts itself, is divided by twelve.
