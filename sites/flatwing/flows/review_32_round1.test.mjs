@@ -1,0 +1,49 @@
+// Pull request 32, review round 1: the findings, each as a failing test first. No browser and no network.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { connect } from "../agents/page_link.js";
+import { flatLines } from "../js/ui/answer_first.js";
+
+const LIMIT = { timeout: 5000 };
+
+// ---- 1: what the listing says of pets ----
+const pets = (listing) => flatLines({ id: "x", text: listing, facts: {}, open: [], got: {} }, "Can I bring my cat?")[0];
+const YES = /says yes to pets/, NO = /says no to pets/;
+const ALLOWED = [
+  "Haustiere erlaubt", "Haustiere willkommen", "pets welcome", "pets allowed", "Haustiere sind erlaubt", "Haustiere sind willkommen",
+  "Haustiere willkommen!", "Haustierhaltung ist erlaubt.", "Haustiere: erlaubt", "Haustiere erlaubt: Ja",
+  "Pets are allowed.", "Pets are welcome!", "Pets allowed: yes", "- Haustiere erlaubt", "Haustiere erlaubt\nBalkon", "Haustiere sind herzlich willkommen.",
+  "Pets: welcome", "Ja, Haustiere sind erlaubt.", "Haustiere erlaubt:\nJa", "Haustiere gestattet",
+];
+const REFUSED = [
+  "Haustiere erlaubt: Nein", "Pets allowed: no", "Haustiere sind nicht gern gesehen", "keine Haustiere", "Keine Haustiere erlaubt.",
+  "Haustiere nicht erlaubt", "Haustiere sind nicht erlaubt.", "Haustiere nicht erwünscht", "Haustiere sind leider nicht erwünscht.", "Haustiere: Nein",
+  "no pets", "No pets allowed.", "No pets, sorry.", "Pets are not allowed.", "Pets not permitted", "Leider keine Haustiere.",
+  "Haustiere verboten", "Haustiere erlaubt:\nNein", "Haustiere\nNein", "Sorry, no pets.",
+];
+const UNCLEAR = [
+  "Haustiere erlaubt?", "Haustiere erlaubt? Leider nein.", "Pets allowed - no", "Pets allowed, no", "Pets allowed (no)",
+  "Nicht alle Haustiere erlaubt", "Haustiere erlaubt ist nicht", "Haustiere sind nur bedingt erlaubt", "Kleintiere erlaubt", "Katzen erlaubt, keine Hunde",
+  "Keine Hunde", "Haustiere erlaubt. Aber nur Fische.", "Haustiere erlaubt. Keine Hunde.", "We do not have pets welcome here", "Pets welcome to stay outside only",
+  "Is it true that pets are allowed", "Haustiere erlaubt: nur nach Rücksprache", "Haustiere erlaubt ✗", "Unsere Katze ist willkommen im Treppenhaus",
+  "Haustiere erlaubt: Nein, Balkon: Ja", "There are no pets in the house at the moment", "Pets allowed: ask us",
+];
+const BY_ASKING = ["Haustiere nach Absprache", "Haustiere nach Vereinbarung.", "Haustiere auf Anfrage", "Pets by arrangement", "Pets on request", "Haustiere\nNach Vereinbarung"];
+
+test("twenty listings that allow pets are read as yes, German and English", LIMIT, () => {
+  assert.ok(ALLOWED.length >= 20 && REFUSED.length >= 20);
+  for (const listing of ALLOWED) assert.match(pets(listing), YES, listing);
+});
+test("twenty listings that refuse pets are read as no, German and English", LIMIT, () => {
+  for (const listing of REFUSED) assert.match(pets(listing), NO, listing);
+});
+test("not one unclear or negative wording gives a yes", LIMIT, () => {
+  for (const listing of [...REFUSED, ...UNCLEAR, ...BY_ASKING]) assert.doesNotMatch(pets(listing), YES, listing);
+  for (const listing of UNCLEAR) assert.match(pets(listing), /does not say clearly|by arrangement|read nothing about pets/, listing);
+  for (const listing of BY_ASKING) assert.match(pets(listing), /by arrangement/, listing);
+  assert.match(pets("2 Zimmer, Balkon"), /read nothing about pets/);
+});
+test("heating, viewings and still free are never read as yes or no out of the listing", LIMIT, () => {
+  const flat = { id: "x", text: "Heizung läuft. Besichtigungen möglich. Die Wohnung ist noch frei.", facts: {}, open: [], got: {} };
+  for (const question of ["Is the heating on?", "When can I view it?"]) assert.equal(flatLines(flat, question)[0], "The page has no answer to this yet.", question);
+});

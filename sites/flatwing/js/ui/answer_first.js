@@ -85,16 +85,47 @@ function sun(flat, question) {
   return [`${march}Sun on ${march ? "21 March" : date}: ${sides.map((side) => `${names[side].toLowerCase()}${given ? " (the bedroom's side)" : ""} ${of(side)}`).join(", ")}, ${floor}${from(figure)}.`];
 }
 
-/** What the listing says of pets, as one of the page's own readings. Its words are not repeated. */
+// What the listing says of pets. A yes or a no only where a sentence about pets is, as a whole, a plain one: anything
+// else around the words leaves it unclear, so that a refusal is never read as an allowance. An animal that is named
+// alone ("Katzen erlaubt") says nothing of pets as such.
+const ABOUT_PETS = /haustier|tierhaltung|kleintier|katze|\bhunde?\b|\btiere?\b|\bpets?\b|\bcats?\b|\bdogs?\b|\banimals?\b|vierbeiner/i;
+const PETS = "(?:haustiere?|haustierhaltung|pets?)", IS = "(?: (?:sind|ist|are|is))?", GLAD = "(?:erlaubt|willkommen|gestattet|allowed|permitted|welcome)";
+const WANTED = "(?:erlaubt|willkommen|gestattet|erwünscht|möglich|gesehen|allowed|permitted|welcome)", NOT = "(?:nicht|not)(?: gerne?)?";
+const whole = (...patterns) => new RegExp(`^(?:${patterns.join("|")})$`);
+const SAYS_YES = whole(`(?:(?:ja|yes), )?${PETS}${IS}(?: herzlich| gerne?)? ${GLAD}`, `${PETS}(?: ${GLAD})?: ?(?:ja|yes|${GLAD})`);
+const SAYS_NO = whole(
+  `(?:(?:sind|ist) )?(?:keine|no) ${PETS}(?: ${GLAD}| erwünscht| möglich| please| are allowed)?`,
+  `${PETS}${IS}(?: ${NOT} ${WANTED}| verboten)`,
+  `${PETS}(?: ${GLAD})?: ?(?:nein|no|keine|${NOT} ${WANTED})`,
+);
+const BY_ASKING = /absprache|vereinbarung|anfrage|arrangement|agreement|on request/;
+const TAKEN_BACK = /^(?:aber|jedoch|allerdings|außer|nur|nein|nicht|but|except|however|only|no$|not)\b/;
+// A label with its value on the next line ("Haustiere:", "Nein") is one line.
+const VALUE_LINE = /^(?:ja|yes|nein|no|keine|nicht\b.*|not\b.*|nach (?:absprache|vereinbarung)|auf anfrage)\W*$/;
+
 function listedPets(flat) {
-  const lines = (flat.text ?? "").split(/[.\n;]+/).filter((line) => TOPICS.pets.test(line) || /haustier/i.test(line)).join(" | ");
   if (!flat.text) return "There is no listing text, so nothing about pets was read.";
-  if (!lines) return "The page read nothing about pets in the listing.";
-  if (/absprache|vereinbarung|anfrage|arrangement|agreement|on request/i.test(lines)) return "The listing leaves pets open: by arrangement. That is a question to ask, not a yes.";
-  const no = /\bkeine?\b|nicht (?:erlaubt|gestattet|erwünscht)|\bno (?:pets|dogs|cats)\b|not (?:allowed|permitted)|verboten/i.test(lines);
-  const yes = /(?<!nicht )(?:erlaubt|willkommen|gestattet)|welcome|(?<!not )allowed|\bgern/i.test(lines);
-  if (no === yes) return "The listing mentions pets without one clear answer. That is a question to ask.";
-  return no ? "The listing says no to pets. That is its word, not checked." : "The listing says yes to pets. That is its word, not checked.";
+  const lines = [];
+  for (const raw of flat.text.normalize("NFC").toLowerCase().split("\n")) {
+    const line = raw.replace(/^[\s*•·>✓✔-]+/, "").replace(/\s+/g, " ").trim();
+    if (!line) continue;
+    const last = lines.at(-1);
+    if (last && ABOUT_PETS.test(last) && (last.endsWith(":") || VALUE_LINE.test(line))) lines[lines.length - 1] = `${last.replace(/[:?]$/, "")}: ${line}`;
+    else lines.push(line);
+  }
+  const sentences = lines.flatMap((line) => line.split(/[.;!|]+/)).map((s) => s.trim()).filter(Boolean);
+  const read = sentences.flatMap((sentence, i) => {
+    if (!ABOUT_PETS.test(sentence)) return [];
+    if (BY_ASKING.test(sentence)) return ["open"];
+    const plain = sentence.replace(/^(?:(?:leider|sorry|unfortunately|bitte)\b,? ?)+/, "").replace(/ leider\b|, sorry$/g, "");
+    if (SAYS_NO.test(plain)) return ["no"];
+    return SAYS_YES.test(plain) && !TAKEN_BACK.test(sentences[i + 1] ?? "") ? ["yes"] : ["unclear"];
+  });
+  if (!read.length) return "The page read nothing about pets in the listing.";
+  const [first] = read, one = read.every((r) => r === first) ? first : "unclear";
+  if (read.includes("open") && !read.includes("yes")) return "The listing leaves pets open: by arrangement. That is a question to ask, not a yes.";
+  if (one === "yes" || one === "no") return `The listing says ${one} to pets. That is its word, not checked.`;
+  return "The listing does not say clearly whether pets are allowed. That is a question to ask.";
 }
 
 /** What somebody has answered about an owner's question, or nothing. A site's own words stay in the page's panel. */
