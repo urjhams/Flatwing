@@ -3,9 +3,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as realTimeout } from "node:timers";
-import { commute, minutesTo } from "../js/berlin.js";
+import { commute, crime, minutesTo } from "../js/berlin.js";
 import { ADDRESS_FACTS } from "../agents/address_facts.js";
 import { createState, onAfter, open, siteSaid, startOver } from "../js/ui/store.js";
+import { cityPanel } from "../js/ui/views/city.js";
+import { startView } from "../js/ui/views/start.js";
 import { withGuide } from "../js/ui/views/after.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
@@ -251,4 +253,26 @@ test("opening the floor plan presses Flat in the view switch, and another panel 
   assert.deepEqual(pressed(), ["flat"]);
   await page.press(/data-action="panel" data-id="night"/);
   assert.deepEqual(pressed(), ["house"]);
+});
+
+// ---- 7: small words ----
+
+test("That is enough goes when an error stands under the box, and stays while the address is looked up", LIMIT, () => {
+  const error = startView({ ...createState(), notice: "This is not an address." });
+  assert.doesNotMatch(error, /That is enough/);
+  assert.match(error, /This is not an address\./);
+  assert.match(startView(createState()), /That is enough/);
+  assert.match(startView({ ...createState(), waiting: "added-1" }), /That is enough/);
+});
+
+test("the safety panel names the police table and links it, without printing its address", LIMIT, async () => {
+  const table = JSON.parse(readFileSync(new URL("../data/baked/crime.json", import.meta.url), "utf8"));
+  const found = await crime(Object.keys(table.areas)[0], async () => table);
+  const url = "https://www.berlin.de/polizei/_assets/dienststellen/lka/fallzahlen_hz-2016-2025.xlsx";
+  const state = open(createState(), "kreuzberg");
+  const flat = { ...state.flats.find((f) => f.id === "kreuzberg"), sample: false, city: { crime: found } };
+  const html = cityPanel(flat, "safety");
+  assert.match(html, new RegExp(`<a href="${url.replaceAll(".", "\\.")}" target="_blank" rel="noopener noreferrer">Police Berlin, Kriminalitätsatlas</a>`));
+  assert.doesNotMatch(words(html), /https:|xlsx/);
+  assert.match(words(html), /Police Berlin, Kriminalitätsatlas ?, 2025/);
 });
