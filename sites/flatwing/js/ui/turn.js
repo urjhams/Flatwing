@@ -14,9 +14,10 @@ const isGuide = (request) => request.tools?.some((tool) => tool.function?.name =
  * that old facts are not sent again. Nothing of the reply is streamed: it shows after the check.
  */
 function withFacts(request) {
-  const data = page && isGuide(request) ? pageData(page.get()) : "";
-  if (!data) return request;
+  if (!page || !isGuide(request)) return request;
   const at = request.messages.findLastIndex((message) => message.role === "user");
+  const state = page.get(), data = pageData(state, chooses(String(request.messages[at]?.content), listed(state)));
+  if (!data) return request;
   const messages = request.messages.map((message, i) => (i === at ? { ...message, content: `${message.content}\n\n[Page data]\n${data}` } : message));
   return { ...request, messages, onContentDelta: undefined };
 }
@@ -68,9 +69,25 @@ function choosesBetween(question, open, flats) {
   return flats.some((f, i) => f.id !== open.id && asked.includes(mark(i)));
 }
 
+/** True where the question itself chooses between flats: it asks to choose, or names two or more of them. */
+function chooses(question, flats) {
+  const asked = marked(question, flats);
+  return CHOOSING.test(question) || BETWEEN.test(question) || flats.filter((_, i) => asked.includes(mark(i))).length > 1;
+}
+
+/** True where the reply names one of the flats. */
+const namesOne = (reply, flats) => {
+  const said = marked(reply, flats);
+  return flats.some((_, i) => said.includes(mark(i)));
+};
+
+// "Only after the company confirms", "not before", "if the company": caution, no recommendation.
+const CAUTION = /\b(?:only (?:after|once|when|if)|not (?:before|until)|(?:once|after|until)\b[^.!?\n]{0,60}\bconfirm\w*|if the (?:company|owner|landlord))\b/i;
+const uncautious = (reply) => reply.split(/(?<=[.!?])\s+|\n+/).filter((s) => !CAUTION.test(s)).join(" ");
+
 /** True where the reply recommends the open flat in so many words. */
 function recommendsOpen(reply, open, flats) {
-  const own = mark(flats.findIndex((f) => f.id === open.id)), said = marked(reply, flats).replace(DENIED, "");
+  const own = mark(flats.findIndex((f) => f.id === open.id)), said = marked(uncautious(reply), flats).replace(DENIED, "");
   return new RegExp(`(?:\\bI(?: would|['’]d)? (?:recommend|pick|choose|suggest)|(?<!not |n't |never )\\bgo with)\\s+(?:taking\\s+)?\\**${own}|${own}\\**\\s+is\\s+(?:my|the) (?:pick|choice|best choice)\\b`, "i").test(said);
 }
 
@@ -78,7 +95,7 @@ function recommendsOpen(reply, open, flats) {
 const IT = "(?:it\\b(?! is| depends)|this (?:flat|apartment|one)\\b)";
 const TAKES = new RegExp(`(?:(?:^|[.!?]\\s+|\\byes[,.!]?\\s+)(?:please )?(?:take|view|rent|apply for|go (?:for|with))|\\b(?:i(?: would| should| can| could|['’]d)?|you (?:would|should|can|could)) (?:recommend|pick|choose|suggest|take|view|rent|go (?:for|with))(?: taking| viewing)?)\\s+${IT}`, "i");
 const ASKS_TAKE = /\b(?:should|shall|can|may|do|would) (?:i|we)\b[^?]*\b(?:take|view|visit|pay|rent|apply|sign)\b|\bworth (?:taking|viewing|visiting|renting)\b/i;
-const takesIt = (reply, question) => TAKES.test(reply.replace(DENIED, "")) || (ASKS_TAKE.test(question) && /^\W*(?:yes|ja)\b/i.test(reply) && !WARNS.test(reply) && !DENIED_ONCE.test(reply));
+const takesIt = (reply, question) => TAKES.test(uncautious(reply).replace(DENIED, "")) || (ASKS_TAKE.test(question) && /^\W*(?:yes|ja)\b/i.test(reply) && !CAUTION.test(reply) && !WARNS.test(reply) && !DENIED_ONCE.test(reply));
 
 /** True where the reply puts a flat with a hard sign first or names it as the pick. */
 function picksHard(answer, question, flats) {
@@ -126,9 +143,9 @@ const TAG = "(not compared: do not pay yet)";
 const signsOf = (flat) => signNames(flat).join(", ");
 
 /** The model's words about a choice between flats, under the page's pick and the flats it does not compare. */
-function guarded(reply, state) {
+function guarded(reply, question, state) {
   const { fair } = ranked(state), flats = listed(state), hard = flats.filter(hardSign);
-  if (!hard.length) return reply;
+  if (!hard.length || !(chooses(question, flats) || namesOne(reply, flats))) return reply;
   const lines = [
     fair.length ? `This page: its own ranking picks ${fair[0]}.` : "This page: it picks no flat: every flat has a hard sign or is ruled out.",
     ...hard.map((f) => `This page: Not compared: ${f.name} (do not pay yet: ${signsOf(f)})`),
@@ -158,7 +175,7 @@ export function checkedReply(reply, question, state) {
   const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
   if (open && asksForFlat(reply)) return facts();
   if (open && !flats.includes(open)) flats.push(open);
-  if (choosesBetween(question, open, flats)) return picksHard(reply, question, listed(state)) ? pageRanking(state) : guarded(reply, state);
+  if (choosesBetween(question, open, flats)) return picksHard(reply, question, listed(state)) ? pageRanking(state) : guarded(reply, question, state);
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
   if (!hardSign(open)) return reply;
   if (recommendsOpen(reply, open, flats) || takesIt(reply, question)) return facts();
