@@ -230,8 +230,8 @@ export function wishLines(state, wish) {
   const first = !known.length ? [`For ${name} this page can pick no flat yet.`]
     : sources.length > 1 ? [`For ${name} by this page's figures:`, ...known.map((f) => `${f.name}: ${FIGURE[wish](valueOf(f, fact))}${source(f)}.`)]
       : [`For ${name} by this page's figures: ${known.map((f) => `${f.name} ${FIGURE[wish](valueOf(f, fact))}`).join(", ")}${sources[0] ?? ""}.`];
-  // Why another flat is not compared: the words of its own line, without the line's title.
-  if (wish !== "quiet") return [...first, ...together(out, (f) => BY_TOPIC[wish](f, "")[0].replace(/^[^:]*: /, ""))];
+  // Why another flat is not compared: the words of its own line, without the line's title. "Sun on 21 March" says what the hours are: it stays.
+  if (wish !== "quiet") return [...first, ...together(out, (f) => BY_TOPIC[wish](f, "")[0].replace(/^(?!Sun on )[^:]*: /, ""))];
   // For quiet nights the figure of each side, or why there is none, as the page's own answer to "Which flat is the
   // quietest?" words it (views/answers.js).
   const half = out.filter((f) => f.address || cityOf(f).noise?.value), sides = half.filter((f) => either(f, fact)), bare = out.filter((f) => !half.includes(f));
@@ -260,7 +260,8 @@ export const WARNS_PAYING = /\b(?:do not|don['’]t|never|nicht|nie|kein\w*)\b[^
 
 const CLAIM = /\b(?:i|we)(?:\s+have|['’]ve)?\s+(?:already\s+|just\s+|now\s+)?(?:sent|contacted|asked|messaged|e-?mailed|booked|reached out|scheduled|forwarded|(?:written|wrote) to|arranged (?:a|the|your) (?:viewing|visit|appointment|meeting|call))\b|\b(?:message|request|question|e-?mail)\b[^.!?\n]{0,30}\b(?:(?:has been|was) (?:sent|delivered|forwarded)\b|is (?:sent|delivered|forwarded)\b(?! (?:only )?(?:after|once|when|if)\b))|\b(?:owner|landlord|company|agent)\b[^.!?\n]{0,20}\b(?:has been|was) (?:contacted|asked|informed|notified|messaged)\b|\bich habe\b[^.!?\n]{0,60}\b(?:geschickt|gesendet|gefragt|angefragt|kontaktiert|angeschrieben|gebucht|geschrieben|vereinbart)\b/i;
 /** The words as they are read, without the marks that draw them bold, as code or as a link: "I have **sent** it" is "I have sent it". */
-export const bare = (words) => words.replace(/\]\([^)\n]{0,500}\)|<[^>\n]{0,500}>|[*_~`[\]\\]/g, "");
+// Only the tags that draw words go whole. Of any other angle brackets the words between them stay.
+export const bare = (words) => words.replace(/\]\([^)\n]{0,500}\)|<\/?(?:a|b|br|code|del|em|i|mark|s|span|strong|u)(?:\s[^>\n]{0,500})?\/?>|[*_~`[\]\\<>]/gi, "");
 /** True for a sentence that says somebody was written to, asked or booked. */
 export const claimsAction = (sentence) => CLAIM.test(bare(sentence));
 
