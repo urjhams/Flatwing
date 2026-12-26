@@ -76,7 +76,8 @@ const askButton = (fact, look) => `<button class="big ${look}" data-action="ask"
 
 /** The year built: whom to ask, and the visitor's own word. */
 function yearRow(flat, main) {
-  return `${askButton("built", main ? "a" : "q")}<label class="size" for="rent-year"><span>I know the year<small class="hint">It counts as your own word.</small></span><input id="rent-year" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="big q" data-action="rent-year">Use this year</button>`;
+  // Where the listing names the year, nobody is asked for it. The field stays, to put a wrong one right.
+  return `${listedBuilt(flat) ? "" : askButton("built", main ? "a" : "q")}<label class="size" for="rent-year"><span>I know the year<small class="hint">It counts as your own word.</small></span><input id="rent-year" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="big q" data-action="rent-year">Use this year</button>`;
 }
 
 /** GUTHMANN's asking rents: the button, the consent card, the wait, and the answer or that there is none. */
@@ -128,6 +129,7 @@ function none(flat, state) {
     const field = (name, label) => (state.missing.includes(name) ? `<label class="size"><span>${label}</span><input data-field="${name === "size" ? "size" : "rent"}" inputmode="decimal"></label>` : "");
     return say + field("size", "Size in m²") + field("cold rent", "Cold rent in €");
   }
+  if (state.kind === "address") return say;
   if (state.kind !== "out") return askingLine(askingFigure("rent"));
   const listed = listedLine(flat);
   return `${say}${rentNews(flat)}${trial(flat)}${listed && listed + yearRow(flat, true)}${state.check.out_of_scope.map(({ page }) => line(`${whoTag("table")} ${esc(sourceOf())}, brochure, page ${page}. ${link(MIETSPIEGEL.sources[0], "Brochure (PDF)")}`, "src")).slice(0, 1).join("")}${used(flat)}`;

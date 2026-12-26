@@ -242,8 +242,8 @@ const AS_BEFORE = [
   ["Warmmiete: 850 €\nKaltmiete: 700 €", 700, 850, undefined],
   ["Kaltmiete: 700 €, Warmmiete: 850 €", 700, 850, undefined],
   ["Warmmiete: 850 €, Kaltmiete: 700 €", 700, 850, undefined],
-  ["700 € kalt / 850 € warm", 850, 850, undefined], // known wrong, parked
-  ["850 € warm / 700 € kalt", 700, 700, undefined], // known wrong, parked
+  ["700 € kalt / 850 € warm", 700, 850, undefined],
+  ["850 € warm / 700 € kalt", 700, 850, undefined],
   ["Kaltmiete 700 € | Warmmiete 850 €", 700, 850, undefined],
   ["Kaltmiete (zzgl. NK): 700 €", 700, undefined, undefined],
   ["Warmmiete (inkl. NK): 850 €", undefined, 850, undefined],

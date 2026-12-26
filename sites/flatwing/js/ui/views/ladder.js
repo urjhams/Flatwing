@@ -3,7 +3,7 @@
 import { addressOf, lineOf } from "../../directory.js";
 import { LABELS, NOT_LISTED, NOT_LOADED } from "../../ladder.js";
 import { write_message } from "../../message.js";
-import { thisFlat } from "../../read_input.js";
+import { quotesOf, thisFlat } from "../../read_input.js";
 import { cardNumber, checkFlat, messageNumber, noData, showsRefusal } from "../store.js";
 import { day, esc } from "./html.js";
 import { icon } from "./icons.js";
@@ -66,7 +66,7 @@ const ABOUT = {
   pets: /haustier|tierhaltung|\bkatzen?\b|\bhunde?\b|\bpets?\b|\bcats?\b|\bdogs?\b/i,
   viewings: /besichtig|viewing/i,
   heating: /heizung|fernwärme|\bheating\b/i,
-  built: /baujahr|erbaut|gebaut|\bbuilt\b/i,
+  built: /baujahr|\bbj\.|erbaut|gebaut|\bbuilt\b|altbau (?:von|aus)/i,
   furnished: /möbliert|\bfurnished\b/i,
 };
 
@@ -75,9 +75,9 @@ function lookedUp(flat, fact) {
   // Whether the flat is on offer is the thing in question: its own listing cannot tell.
   if (fact === "genuine") return "<p>A listing cannot show this about itself. The city's data does not answer it.</p>";
   if (!flat.text) return "<p>There is no listing text for this flat, and the city's data does not answer this.</p>";
-  const lines = thisFlat(flat.text).split("\n").map((l) => l.trim()).filter((l) => ABOUT[fact]?.test(l)).slice(0, 3);
+  const lines = ABOUT[fact] ? quotesOf(thisFlat(flat.text), ABOUT[fact]) : [];
   return lines.length
-    ? `<p>The listing says:</p>${lines.map((l) => `<p>“${esc(l.slice(0, 200))}”</p>`).join("")}${whoLine({ source: flat.sample ? "The sample listing, invented" : "The listing you pasted", date: "not checked" })}${src("Flatwing does not count this as an answer. The city's data does not answer it.")}`
+    ? `<p>The listing says:</p>${lines.map((l) => `<p>“${esc(l)}”</p>`).join("")}${whoLine({ source: flat.sample ? "The sample listing, invented" : "The listing you pasted", date: "not checked" })}${src("Flatwing does not count this as an answer. The city's data does not answer it.")}`
     : "<p>Flatwing found no line about this in the listing text. The city's data does not answer it.</p>";
 }
 
@@ -101,7 +101,7 @@ export function ladderView(state, flat) {
   const header = `<div class="pan"><header><b>${title}</b><button class="x" data-action="shut" aria-label="Close">${icon("no")}</button></header>`;
   // D-015: without an owner and a listing there is nothing to send and nothing to copy.
   if (noData(flat, fact)) return `${header}${noDataAnswer(fact)}${rentBack(flat, fact)}</div>`;
-  const got = flat.got?.[fact];
+  const got = flat.got?.[fact]?.source === "listing" ? undefined : flat.got?.[fact]; // the listing's word is shown as its own lines
   // A claim or a kept quote leaves the question open: only then is the owner's site still worth asking.
   const settled = got && (flat.closed?.[fact] || got.source === "site" || got.source === "card");
   const answer = got

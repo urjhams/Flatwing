@@ -5,7 +5,7 @@ import { checkFlat, deskOffers, fieldsOf, noData } from "../store.js";
 import { choice, tabs, undoButton } from "./flat.js";
 import { day, esc } from "./html.js";
 import { aboutSite } from "./ladder.js";
-import { officialRent } from "../../rent_agent.js";
+import { NO_HOUSE, officialRent, rentOf } from "../../rent_agent.js";
 import { noDataAnswer } from "./owner.js";
 import { ASKING_DESK, askingLine } from "../asking.js";
 import { LEFT_OUT, whoLine, whoTag } from "./who.js";
@@ -75,6 +75,14 @@ const ASK = `<button class="big a" data-action="ask" data-id="genuine">Ask the o
 // BH-036: an added address is compared with the official range. Where that is not known, the page says so.
 const COMPARED = `<p class="src">${whoTag("table")} The rent is compared with the official range of the Berliner Mietspiegel 2026.</p><button class="lnk" data-action="panel" data-id="rent">See the rent check</button>`;
 const NO_RENTS = `<p class="src">The rent is not compared: Flatwing has no figure for rents asked nearby or for the rent index at this address.</p>`;
+const WIDE = `<p class="src">${whoTag("table")} The rent is not compared with a figure for this address: its location class is not known. The rent check shows only a wide range.</p><button class="lnk" data-action="panel" data-id="rent">See the rent check</button>`;
+/** What "Really on offer?" says about the rent of an added flat: the same answer as the rent check's (rent_agent.js rentOf). */
+function rentSaid(flat) {
+  if (officialRent(flat)) return COMPARED;
+  const { kind } = rentOf(flat);
+  if (kind === "address") return `<p class="src">${NO_HOUSE}</p>`;
+  return kind === "ok" && !flat.city?.place?.value ? WIDE : NO_RENTS;
+}
 
 /** A flat added by its address only: there is no listing, but a reply can still carry a sign. */
 function noListing(state, flat) {
@@ -85,7 +93,7 @@ function noListing(state, flat) {
 }
 
 function check(state, flat) {
-  return `${verdictOf(state, flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? (officialRent(flat) ? COMPARED : NO_RENTS) : ""}${undoButton(state)}
+  return `${verdictOf(state, flat, checkFlat(flat))}${ASK}${!flat.sample && fieldsOf(flat).rent && !flat.city?.rent ? rentSaid(flat) : ""}${undoButton(state)}
 ${deskPart(state, flat)}<h3>Read from the listing</h3><p class="src">Wrong? Correct it here.</p>${fieldRows(flat)}`;
 }
 

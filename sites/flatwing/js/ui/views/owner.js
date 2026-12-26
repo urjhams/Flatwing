@@ -76,7 +76,8 @@ function button(flat, check, [fact, question, glyph, words]) {
   const got = flat.got?.[fact] ?? fromFacts(flat, fact);
   // BH-030: a "yes, still free" from anywhere but the company's own site is a claim, so the button stays dashed.
   const claim = fact === "genuine" && got?.value === "yes" && got.source !== "site";
-  const solid = got && !claim;
+  const listed = got?.source === "listing"; // the listing's word: the owner can still confirm it
+  const solid = got && !claim && !listed;
   const hard = fact === "genuine" && check?.level === "hard" ? check : undefined;
   const count = hard?.signs.filter((s) => s.kind === "hard").length;
   const odd = hard ? `${count} odd ${count === 1 ? "thing" : "things"}` : "";
@@ -84,7 +85,7 @@ function button(flat, check, [fact, question, glyph, words]) {
   const main = solid ? (words[got.value] ?? got.value) : question;
   const state = hard && !solid ? "Doesn't fit" : "";
   const who = got ? [got.by, day(got.date)].filter(Boolean).join(", ") : "";
-  const answered = claim ? `A claim, not proof. ${who}` : who;
+  const answered = claim ? `A claim, not proof. ${who}` : listed ? `The listing says ${(words[got.value] ?? got.value).toLowerCase()}` : who;
   const under = [state, odd, answered].filter(Boolean).join(". ") || way(flat, fact);
   const action = fact === "genuine" ? "offer" : "ask";
   // The tile is short; a screen reader hears the whole warning, which also stands first in the panel.
