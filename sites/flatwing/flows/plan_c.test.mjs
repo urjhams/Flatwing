@@ -429,6 +429,7 @@ test("the same loop through the German message and a pasted reply, on an added a
   assert.match(page.copied[0], /nur die Jahreszahl/);
   page.get("reply").value = "Baujahr 1955";
   await page.press("read");
+  await page.press("heard", "yes");
   const LINE = "The year built is now known: 1955. The range is now 354 to 555 € a month; the asked rent is 145 € above its top.";
   assert.ok(page.said().includes(LINE), page.said());
   await page.press("panel", "rent");
@@ -455,6 +456,7 @@ test("the visitor's own word counts as his own, a wrong year is not taken, and t
   await page.press("ask", "built");
   page.get("reply").value = "1960";
   await page.press("read");
+  await page.press("heard", "yes");
   assert.deepEqual(page.link.page.rent.note("added-1", "built", "1970"), { ok: false, reason: "The owner has answered this already, so that answer stays." });
   assert.equal(flatOf(page.state()).got.built.value, 1960);
   assert.equal(page.link.page.rent.note("added-1", "built", "Baujahr 1961", "owner").ok, true, "a newer reply of the owner corrects the first");

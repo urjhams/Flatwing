@@ -318,7 +318,7 @@ async function visit(t, name, { hints = true, sounds = [] } = {}) {
 // N4
 test("the running page asks for the night hints once, when the panel opens, and says them without a dB", LIMIT, async (t) => {
   const page = await visit(t, "weserstrasse_50"), files = () => page.asked.filter((url) => url.endsWith("night.json")).length;
-  assert.equal(files(), 0);
+  await until(() => files() === 1, "26 December, task C: a tile without a figure asks for them by itself");
   const before = ranking(link.get()).map((r) => [r.id, r.mid]);
   await page.press("panel", "night");
   await until(() => page.flat().city.hints, "the hints arrived");

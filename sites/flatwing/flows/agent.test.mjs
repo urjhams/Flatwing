@@ -223,8 +223,9 @@ test("write_message gives German text with its meaning, and no link", async (t) 
 test("note_reply quotes a clear reply; an unclear one changes nothing", async (t) => {
   const { run } = await setUp(t);
   const start = (await run("get_comparison")).version;
+  const before = (await run("get_comparison")).ranking;
   await run("note_reply", { flat: "marzahn", fact: "side", reply: "Rufen Sie mich an" });
-  assert.deepEqual((await run("get_comparison")).version, start);
+  assert.deepEqual((await run("get_comparison")).ranking, before);
   const out = await run("note_reply", { flat: "marzahn", fact: "side", reply: "zum Hof" });
   assert.notEqual(out.ok, false, out.reason);
   assert.match(JSON.stringify(out), /zum Hof/);

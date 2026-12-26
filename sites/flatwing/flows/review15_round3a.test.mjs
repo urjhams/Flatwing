@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { commute } from "../js/berlin.js";
-import { addText, createState, found, open, openAdd, undo } from "../js/ui/store.js";
+import { answerTwin, addText, createState, found, open, openAdd, undo } from "../js/ui/store.js";
 import { cityPanel, cityView } from "../js/ui/views/city.js";
 
 const LIMIT = { timeout: 5000 };
@@ -104,7 +104,7 @@ test("a listing for the house with a letter is a new flat beside the one without
 // ---- 4a: between two flats at one address the page does not guess ----
 // BH-017
 test("a listing whose address two flats without a listing have is a new flat", LIMIT, () => {
-  const again = (state, id) => found(addText(state, "Oranienstraße 25, 10999 Berlin"), id, [MATCH]);
+  const again = (state, id) => { const next = found(addText(state, "Oranienstraße 25, 10999 Berlin"), id, [MATCH]); return next.twin ? answerTwin(next, true) : next; }; // 26 December: a second flat in the house is a yes
   const two = again(again(createState(), "added-1"), "added-2");
   assert.equal(two.flats.filter((f) => !f.sample && f.address && !f.text).length, 2, "premise: two flats at one address");
   const state = addText(openAdd(two), LISTING, { join: true });

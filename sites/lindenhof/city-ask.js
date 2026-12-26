@@ -1,7 +1,7 @@
 // "Check a Berlin address with Flatwing": the card's words, the question to Flatwing and what is kept of its answer.
 // The address is always the visitor's own. The flats of this demo are invented and have none (SPEC.md, section 7).
 // The page (city-part.js) and the assistant's action (site-actions.js) share it. It touches no page.
-import { addressFacts, PARTNER } from "./city.js";
+import { addressFacts, PARTNER, TIME_LIMIT } from "./city.js";
 
 /** The one consent card, in the words and the shape of Flatwing's own cards. */
 export const CARD = {
@@ -73,6 +73,8 @@ export function cityLines(facts) {
 
 // The limits of Flatwing's own client (sites/flatwing/js/peer.js) for a manifest.
 const MANIFEST_MS = 10_000, MANIFEST_BYTES = 64 * 1024;
+/** The longest wait for an answer, in seconds: first the manifest, then the question. */
+export const LONGEST_S = (MANIFEST_MS + TIME_LIMIT) / 1000;
 
 /**
  * Whether Flatwing is there and its manifest shares the read. A site that is down is known at once here, not only when

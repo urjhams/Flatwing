@@ -205,7 +205,7 @@ function unanswered(t) {
   return () => new Promise((_, reject) => waiting.push(reject));
 }
 /** After 10 s of the mocked clock, and not before, the page says this. */
-async function after10s(t, page, start, line, warm = 0) {
+async function after10s(t, page, start, line, warm = 0, limit = 10_000) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   // warm: the sources that do answer unpack what they got in turns, with short waits between them. Those waits run on the
   // mocked clock too, and how many there are depends on how fast this machine is just now. So the clock first goes on in
@@ -225,7 +225,7 @@ async function after10s(t, page, start, line, warm = 0) {
   } finally {
     globalThis.setTimeout = mocked;
   }
-  t.mock.timers.tick(9_999 - step);
+  t.mock.timers.tick(limit - 1 - step);
   await soon();
   assert.doesNotMatch(page.shown(), line, "not before");
   t.mock.timers.tick(1);
@@ -234,12 +234,12 @@ async function after10s(t, page, start, line, warm = 0) {
 }
 
 // BH-063
-test("a source that never answers gives the no-answer line after 10 s", LIMIT, async (t) => {
+test("a timetable that never answers gives the no-answer line after its 4 s", LIMIT, async (t) => {
   const { id, back } = await oldFlat(t);
   const { fetch } = globalThis;
   const never = unanswered(t);
   globalThis.fetch = (url) => (String(url).includes("bvg.transport") ? never() : fetch(url));
-  await after10s(t, back, () => back.press("keep-again", id), /Could not be read again: To Alex\./, 500);
+  await after10s(t, back, () => back.press("keep-again", id), /Could not be read again: To Alex\./, 500, 4_000);
 });
 
 /** A kept flat with one open question on an answer card, its consent card open. */

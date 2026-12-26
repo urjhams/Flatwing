@@ -1,7 +1,7 @@
 // The part "Check a Berlin address with Flatwing": the visitor types an address, then the consent card, then Flatwing's
 // answer. It belongs to no flat: the flats here are invented, and the address is a real one.
 // Everything of the answer goes in as text, never as markup.
-import { askable, askCityFacts, CARD, LABEL } from "./city-ask.js";
+import { askable, askCityFacts, CARD, LABEL, LONGEST_S } from "./city-ask.js";
 
 function make(tag, className, text) {
   const element = document.createElement(tag);
@@ -49,7 +49,7 @@ export function mountCity(part) {
   };
   async function sendIt(address) {
     const mine = turn;
-    status.textContent = "Asking Flatwing about this address, after your yes…";
+    status.textContent = `Asking Flatwing, after your yes, for night noise, the primary school, Kitas, the way to the centre and street robbery at this address. This takes at most ${LONGEST_S} seconds…`;
     place.replaceChildren();
     const answer = await askCityFacts({ address });
     if (mine !== turn) return;

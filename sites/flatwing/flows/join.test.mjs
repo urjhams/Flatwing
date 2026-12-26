@@ -1,3 +1,4 @@
+import { answerHeard } from "../js/ui/heard.js";
 // Where the two halves of the page meet: the flow (store, ladder, answers) and the 3D, the floor plan and the
 // actions for agents. An added flat can have a flat number of its own. Only the three samples have a 3D house.
 import test from "node:test";
@@ -113,11 +114,14 @@ test("a company's own answer about a flat number is not replaced by a later mess
 // BH-011
 test("note_reply does what the button does: heating on an added flat counts, and the words are kept", async (t) => {
   const { run, state } = page(t, added());
-  const out = await run("note_reply", { flat: ID, fact: "heating", reply: "2" });
-  assert.equal(out.ok, true, out.reason);
+  const asked = await run("note_reply", { flat: ID, fact: "heating", reply: "2" });
+  assert.equal(asked.ok, true, asked.reason);
+  connect(null);
+  const yes = page(t, answerHeard(state(), "yes"));
+  const out = await yes.run("get_comparison");
   assert.equal(out.ranking.find((r) => r.id === ID).out, true);
-  assert.equal(flatOf(state()).replies[0].words, "2");
-  assert.equal(state().history.length, 2, "one step, so Undo takes it back");
+  assert.equal(flatOf(yes.state()).replies[0].words, "2");
+  assert.equal(yes.state().history.length, 2, "one step, so Undo takes it back");
 });
 
 // BH-012

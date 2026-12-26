@@ -5,7 +5,7 @@
 export const PARTNER = "https://flatwing.pages.dev";
 
 // Flatwing looks the address up and then makes several city calls.
-const TIME_LIMIT = 30_000;
+export const TIME_LIMIT = 30_000;
 
 const failed = reason => ({ ok: false, reason });
 

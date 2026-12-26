@@ -14,10 +14,12 @@ const inside = (p) => `INTERSECTS(geom,POINT(${p[0]} ${p[1]}))`;
 const quote = (s) => `'${s.replaceAll("'", "''")}'`;
 
 const LIMIT = 15_000;
+// The timetable is an outside service that is often slow or down, and no other fact waits for it.
+const TRANSIT_LIMIT = 4000;
 /** `get` with a time limit: a source that never answers fails like one that is down. */
-const limited = (get) => (address) => {
+const limited = (get, ms = LIMIT) => (address) => {
   let timer;
-  const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("late")), LIMIT)));
+  const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error("late")), ms)));
   return Promise.race([get(address), late]).finally(() => clearTimeout(timer));
 };
 
@@ -439,7 +441,9 @@ export async function commute(lonLat, toStop, when, get) {
 export function minutesTo(lonLat, toStop, when, get) {
   // The date is the day the timetable was read, in Berlin, not the day of the trip.
   const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
-  return figure(TIMETABLE, read, (note) => fastest(lonLat, toStop, when, limited(get), note));
+  // A fault of the service is said as the service's, which other sites and the tile pass on.
+  return figure(TIMETABLE, read, (note) => fastest(lonLat, toStop, when, limited(get, TRANSIT_LIMIT), note))
+    .then((found) => (found.value === null && found.reason.startsWith("the source ") && found.reason !== NOTHING ? { ...found, reason: "the timetable service did not answer" } : found));
 }
 
 // The colour of a line in the picture, where the answer gives none.
@@ -510,7 +514,7 @@ export function stopsAround(answer, home) {
 export function stopsNear(lonLat, get) {
   const read = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   return figure(TIMETABLE, read, async (note) => {
-    const found = stopsAround(await limited(get)(nearbyUrl(lonLat)), toMetres(lonLat[1], lonLat[0]));
+    const found = stopsAround(await limited(get, TRANSIT_LIMIT)(nearbyUrl(lonLat)), toMetres(lonLat[1], lonLat[0]));
     if (!found.length) return null;
     note.places = found.map(({ name, where }) => [name, ...where]);
     return found.map(({ name, metres, lines }) => ({ name, metres, lines }));

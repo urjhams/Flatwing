@@ -16,6 +16,7 @@ import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
 import { BUILDERS } from "./views/start.js";
+import { guardReplies } from "./turn.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -57,7 +58,7 @@ function whoNode(from, says) {
   return node;
 }
 /** Whose words an answer is: the model's, or the page's own code. */
-const wordsOf = (one) => (one.own ? [{ source: "page" }, "answered by its own code, without AI."] : [{ source: one.free ? "free" : "own" }, "it wrote these words. It can be wrong."]);
+const wordsOf = (one) => (one.own || one.byPage ? [{ source: "page" }, "answered by its own code, without AI."] : [{ source: one.free ? "free" : "own" }, "it wrote these words. It can be wrong."]);
 
 // How an answer speaks about a figure, by the figure's name in get_comparison, check_listing and address_facts: the words, and
 // the number with its unit where it has one.
@@ -104,11 +105,51 @@ function headed(node) {
   if (parts.length === 1 || !node.replaceWith) return;
   node.replaceWith(...parts.map((words, i) => (i % 2 ? Object.assign(document.createElement("b"), { className: "ai-label", textContent: words }) : document.createTextNode(words))));
 }
+// Words of a model are never a link. A line of a pasted listing, or of another site's answer, can come back through the
+// model as "[label](address)", which the kit draws as a link: a scam's own link in Flatwing's panel. The label stays and
+// the address stands beside it as plain text, so the visitor sees where it would have led and cannot press it. A
+// picture becomes its describing words and is never loaded. (The page's own cards with their sources are added after
+// this and keep their links: heardBlock.)
+function unlinked(node) {
+  const picture = node.tagName === "IMG", words = String((picture ? node.getAttribute?.("alt") : node.textContent) ?? "");
+  const to = picture ? "" : String(node.getAttribute?.("href") ?? "");
+  return document.createTextNode(to && !words.includes(to) ? `${words} (${to})` : words);
+}
 function scrub(node) {
+  if (node.tagName === "A" || node.tagName === "IMG") return void node.replaceWith?.(unlinked(node));
   if (node.childNodes?.length) return void [...node.childNodes].forEach(scrub);
   const field = typeof node.data === "string" ? "data" : "textContent", clean = noSelfTalk(noPlaceholders(node[field] ?? ""));
   if (clean !== (node[field] ?? "")) node[field] = clean; // an untouched node keeps what the kit holds on it
   if (field === "data") headed(node);
+}
+
+// The page's own lines of an answer are the ones js/ui/turn.js names for this turn (one.pageLines), never a line that only reads
+// like one: the model's words can be drawn as "This page: ..." through a link or another piece of markdown, and they must
+// stay with the model's words, under the line that says who wrote them.
+const MARK = "This page:";
+const plain = (words) => words.replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim();
+const wordsIn = (nodes) => nodes.map((node) => node.textContent).join("");
+/** Take the page's lines out of the kit's bubble: each as a line under the page's name. */
+function pageLines(bubble, own) {
+  const found = [], mine = new Set(own.map(plain));
+  for (const block of [...(bubble.childNodes ?? [])]) {
+    if (block.tagName !== "P") continue;
+    const rows = [{ nodes: [] }]; // a break starts a row
+    for (const node of [...block.childNodes]) {
+      if (node.tagName === "BR") rows.push({ br: node, nodes: [] });
+      else rows.at(-1).nodes.push(node);
+    }
+    const kept = rows.filter(({ nodes }) => !mine.has(plain(wordsIn(nodes))));
+    if (kept.length === rows.length) continue;
+    found.push(...rows.filter((row) => !kept.includes(row)).map(({ nodes }) => {
+      const said = line("p", "", "");
+      said.append(line("b", "", MARK), line("span", "", wordsIn(nodes).slice(MARK.length)));
+      return said;
+    }));
+    if (kept.length) block.replaceChildren(...kept.flatMap(({ br, nodes }, i) => (i ? [br, ...nodes] : nodes)));
+    else block.remove();
+  }
+  return found;
 }
 
 /** The card of those figures, each with its own source. */
@@ -468,14 +509,25 @@ export class Answers {
     for (const node of [...one.host.children]) if (node.classList && isWords(node)) scrub(node); // words that came after the node did
     const said = oneLine(one.host.textContent);
     const figures = one.failed ? [] : figuresIn(said, one.figures ?? []), flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
+    // A mixed answer: the page's lines stand first as the page's, and the line about the model goes with its words only.
+    const bubble = !one.failed && !one.byPage && one.words?.classList.contains("ns-msg") ? one.words : null;
+    const own = bubble && one.pageLines?.length ? pageLines(bubble, one.pageLines) : [];
+    if (own.length) {
+      const block = line("div", "ai-page", "");
+      block.append(...own);
+      bubble.before(block);
+      if (bubble.textContent.trim()) bubble.before(whoNode(wordsOf(one)[0], "it wrote the words below. It can be wrong."));
+      else bubble.remove();
+      one.words = block;
+    }
     const cards = [
       ...(figures.length ? [figuresBlock(figures)] : []), ...(one.heard ?? []).map(heardBlock),
       ...one.messages.map((message) => messageBlock(message, Boolean(message.german) && said.includes(oneLine(message.german)), one.free === false ? "own" : "free")),
       ...(flat ? [Object.assign(line("div", "ai-rent", ""), { innerHTML: rentCard(flat, page.get().rents?.[flat.id]) })] : []),
     ];
     // Whose words they are stands right under the words: above the cards, which carry their own sources.
-    one.placed = cards.length > 0 && !one.failed;
-    one.host.append(...(one.placed ? [whoNode(...wordsOf(one))] : []), ...cards);
+    one.placed = (own.length > 0 || cards.length > 0) && !one.failed;
+    one.host.append(...(one.placed && !own.length ? [whoNode(...wordsOf(one))] : []), ...cards);
     if (this.forgetting) this.forget();
   }
 
@@ -586,7 +638,7 @@ export class AssistantMount {
     },
     note_reply: {
       title: "Is this the owner's reply?",
-      sentence: "Confirm only if the owner wrote these words to you. A clear answer changes your ranking.",
+      sentence: "Confirm only if the owner wrote these words to you. The page then asks what it read, before anything changes.",
       confirm: "Note the reply",
       decline: "Don't note it",
     },
@@ -733,6 +785,9 @@ export class AssistantMount {
       const figures = guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
       const reads = guardMcp(engine, { closed: !figures, districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
       AssistantMount.mcpClosed = !(figures && reads);
+      // Last, so that it is outermost: the page's facts go with each question, and the reply is checked after the rent's figures.
+      guardReplies(engine, () => { if (AssistantMount.answers?.running) AssistantMount.answers.running.byPage = true; },
+        (lines) => { if (AssistantMount.answers?.running) AssistantMount.answers.running.pageLines = lines; });
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = engine.onConsent;
@@ -806,6 +861,26 @@ export class AssistantMount {
   }
 
   static FAILED = "The assistant could not load. The rest of the page works.";
+
+  /**
+   * One run of the agent listing_reader on a text, outside the chat (ui/heard.js). Null without a model. The kit has
+   * no call for one agent, so this builds the run as Engine.runTurn does.
+   */
+  static async reader(request, { load = () => AssistantMount.load(), kit = () => import(new URL("runtime/runner.js", SITE).href), keyNeeded = (engine) => AssistantMount.needsKey(engine) } = {}) {
+    const engine = await load();
+    if (!engine || keyNeeded(engine)) return null;
+    if (!engine.top) await engine.loadTop();
+    const { runAgent, DeadlineClock } = await kit();
+    const { network, base, bundleUrl, integrity, manifest, llm } = engine.top;
+    const composition = { remoteCalls: 0, peerCalls: new Map(), maxRemoteCalls: 0, maxCallsPerPeer: 0, agentCalls: 0, maxAgentCalls: 2, deadline: Date.now() + 30_000 };
+    composition.clock = new DeadlineClock(composition);
+    try {
+      const ctx = engine._makeCtx({ network, base, bundleUrl, integrity, manifest, llm, slyData: {}, chain: [], isTop: false, history: [], composition });
+      return (await runAgent(ctx, "listing_reader", request, undefined, [])).text;
+    } finally {
+      composition.clock.end();
+    }
+  }
 
   /**
    * Hand a question to the kit's chat. Answers shows what comes back.

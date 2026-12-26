@@ -24,6 +24,10 @@ async function read(t, reply, told) {
   page.get("reply").value = reply;
   sheet.scrollTop = 900;
   await press("read");
+  if (pages.innerHTML.includes('data-id="yes"')) {
+    sheet.scrollTop = 900;
+    await press("heard", "yes"); // nothing counts before the yes
+  }
   return { sheet, html: pages.innerHTML, field: page.get("reply").value };
 }
 

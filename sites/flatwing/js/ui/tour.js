@@ -183,10 +183,11 @@ export function createTour(page) {
     /** The page as other agents get it: they read the visitor's own state, and whatever they do ends the tour first. */
     guard(link) {
       const guarded = {};
-      for (const [name, own] of Object.entries(link)) {
+      for (const name of Object.keys(link)) {
+        const own = Object.getOwnPropertyDescriptor(link, name).value;
         if (name === "get") guarded.get = () => kept?.state ?? own();
         else if (typeof own === "function") guarded[name] = (...all) => { stop(); return own(...all); };
-        else Object.defineProperty(guarded, name, { enumerable: true, get() { stop(); return own; } });
+        else Object.defineProperty(guarded, name, { enumerable: true, get() { stop(); return link[name]; } });
       }
       return guarded;
     },
