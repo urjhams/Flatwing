@@ -27,7 +27,7 @@ export function putTo(state, flatIds, fact, to, date = today()) {
 
 /** An answer is there. A quote that nobody could read as one leaves the question open. */
 function isAnswered(flat, fact) {
-  const got = flat.got?.[fact];
+  const got = flat.got?.[fact]?.source === "listing" ? undefined : flat.got?.[fact]; // what the listing says answers nobody's question
   if (flat.company?.knows === false) return true;
   if (got && isRentFact(fact)) return rentValue(fact, got.value) !== null;
   return Boolean(got && (got.quote === undefined || ["site", "card", "trial"].includes(got.source) || isClear(got.value)));

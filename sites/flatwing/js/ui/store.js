@@ -9,11 +9,11 @@ import { grossOnly, possible, sumOf } from "../cost.js";
 import { sunOf } from "../sun.js";
 import { nightOf } from "../walls.js";
 import { read_reply } from "../reply.js";
-import { BERLIN_ONLY, parseAddress, STREET_WORD } from "../berlin.js";
+import { BERLIN_ONLY, elsewhere, parseAddress, STREET_WORD } from "../berlin.js";
 import { forget, holds } from "../world/kept.js";
 import { normalise, split, suggest } from "../streets.js";
 import { districtsOf } from "./suggest.js";
-import { houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
+import { bedroomSide, houseless, listedStreet, readInput, readLink, thisFlat, typedForm, UNIT_NUMBER } from "../read_input.js";
 import { withListing } from "./samples.js";
 import { meant } from "./views/all.js";
 import { askedOf } from "./views/answers.js";
@@ -70,6 +70,12 @@ const sideQuestion = (noise, sun) => {
   };
 };
 
+/** The answer about the bedroom that the listing itself gives, or null. It is what the listing says, never checked. */
+export function listedSide(flat) {
+  const value = flat.text ? bedroomSide(flat.text) : undefined;
+  return value ? { value, source: "listing", by: "the listing says", date: "not checked" } : null;
+}
+
 /**
  * An added flat whose walls are known now. The noise, the sun and the floor come one after the other: the question gets
  * them all, and an answer that came before them counts from here on. What a side no longer sets is taken back.
@@ -78,8 +84,11 @@ function withSide(flat) {
   if (flat.sample) return flat;
   const noise = flat.city?.noise, sun = sunOf(flat, floorOf(flat));
   if (!noise?.value && !sun?.value) return flat;
+  // Where the listing names the bedroom's side, its noise and sun count from here on, as a claim anybody's answer replaces.
+  const listed = !flat.got?.side && !flat.fix?.wall && listedSide(flat);
+  if (listed) flat = { ...flat, got: { ...flat.got, side: listed } };
   const question = sideQuestion(noise?.value, sun?.value), known = flat.closed?.side ?? flat.open.find((q) => q.id === "side");
-  if (JSON.stringify(known) === JSON.stringify(question)) return flat;
+  if (!listed && JSON.stringify(known) === JSON.stringify(question)) return flat;
   const { quote, ...got } = flat.got?.side ?? {};
   const sets = question.options.find((o) => o.id === got.value)?.sets;
   if (!sets) return { ...flat, open: known ? flat.open.map((q) => (q === known ? question : q)) : [...flat.open, question] };
@@ -351,6 +360,20 @@ function twoHouses(typed, streets) {
   return { line: name + first + typed.slice(all.length), range: { typed: first + more, first } };
 }
 
+export const NOT_AN_ADDRESS = "I could not read a street and a house number in that. Type both, the street first.";
+
+/** A flat with a listing and no house: the address the visitor typed or chose is looked up for it. */
+export function placeAt(state, flatId, typed) {
+  const flat = state.flats.find((f) => f.id === flatId);
+  if (!flat || flat.sample || flat.address || flat.looking) return state;
+  const line = typedForm(String(typed).trim()).line;
+  if (elsewhere(line)) return show(state, { notice: refusal(line, BERLIN_ONLY) });
+  const at = parseAddress(line);
+  if (!at || !/\p{L}/u.test(at.street)) return show(state, { notice: NOT_AN_ADDRESS });
+  const street = `${at.street} ${at.number}${at.suffix || ""}`;
+  return step(state, { flats: change(state.flats, flatId, () => ({ looking: true, offline: undefined, which: undefined, name: street, query: [street, at.plz].filter(Boolean).join(", ") })) });
+}
+
 // The form that adds a flat (D-016, views/add.js). state.adding: the field that was last sent, "street" or "text".
 const shut = (state) => (state.adding ? { adding: null } : {});
 export const openAdd = (state) => show(state, { adding: "street" });
@@ -377,10 +400,12 @@ export function addText(state, text, { attach, join, streets } = {}) {
 
   const loose = kind === "text" && !bareLink && !place.address && !place.coords;
   const figures = ["rent", "price", "warm", "size", "rooms"].some((key) => says[key] !== undefined);
+  // Two Berlin addresses and nothing decides: the text is a listing, and the page asks which one is the flat.
+  const which = place.choices;
   const about = !join && state.flats.find((f) => f.id === attach);
   if (about && loose && !figures && told(typed)) return noted(state, about, typed);
   const demanded = loose && demand(typed);
-  const listed = demanded || figures;
+  const listed = demanded || figures || Boolean(which);
   // A sentence, also one with an address in it, is never looked up, so none reaches the city's register. A listing on
   // one line needs more than one amount and a room count to be taken from a sentence; the form's text field says what it is.
   const amounts = ["rent", "price", "warm", "size", "service", "heat"].filter((key) => says[key] !== undefined).length;
@@ -442,6 +467,7 @@ export function addText(state, text, { attach, join, streets } = {}) {
     // What the page still has to ask the city's register: findAddress(query), or addressAt(...coords).
     ...(at ? { looking: true, query: [street, at.plz].filter(Boolean).join(", ") } : listed ? {} : { looking: true, coords: place.coords, rough: place.rough }),
     info: {},
+    ...(which && { which }),
     // A typed district, for found(): a listing's own words are not held against the register.
     ...(at && !listed && district && { district }),
     // What was left out of the typed line, said with the house that is found.
@@ -710,7 +736,7 @@ export function setFloor(state, flatId, floor) {
 }
 
 /** The visitor may say which wall is his: nobody else has answered it. What an owner, a site or a card said stays (BH-012). */
-export const picksWall = (flat) => !flat.sample && ["visitor", "plan", undefined].includes(flat.got?.side?.source);
+export const picksWall = (flat) => !flat.sample && ["visitor", "plan", "listing", undefined].includes(flat.got?.side?.source);
 
 /** The wall the visitor says is his, "street" or "yard" (D-019): it is the bedroom side from then on. The same one again takes it back. */
 export function setWall(state, flatId, wall) {

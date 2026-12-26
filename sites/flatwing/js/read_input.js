@@ -173,24 +173,76 @@ function valueNear(lines, i, alone, known) {
 }
 const firstOf = (labels, find) => { for (const l of labels) { const v = find(l); if (v !== undefined) return number(v); } return undefined; };
 
+const PAIR = /(\d[\d.,]*\s*(?:€|EUR|Euro)\s*(?:kalt|warm)(?![\p{L}])(?!\s*[:=]?\s*\d))/iu;
+const BOTH_FIRST = ["kalt", "warm"].map((word) => new RegExp(`\\d\\s*(?:€|EUR|Euro)\\s*${word}(?![\\p{L}])(?!\\s*[:=]?\\s*\\d)`, "iu"));
+
 // A line about rooms is no address, but Zimmerstraße, Zimmermannstraße and Zimmererweg are streets.
 const ROOMS = /zimmer(?!(?:mann|er)?[- ]?(?:str\.|straße|strasse|weg))|zi\./i;
 
-/** The address of the flat, not of the company that lets it. A page without the flat's address gives null. */
-function flatAddress(lines) {
+// A label that says the address beside it is the flat's own.
+const FLAT_LABEL = /(?<![\p{L}])(?:Adresse|Anschrift|Lage|Objekt(?:adresse|anschrift)?|Standort|Address|Location)[^\S\n]*:[^\S\n]*$/iu;
+// An address inside a sentence or a long line: a street's name and a house number, with what may follow them.
+const SUFFIX = "(?:[Ss]tr\\.|[Ss]traße|[Ss]trasse|[Aa]llee|[Ww]eg|[Pp]latz|[Dd]amm|[Uu]fer|[Cc]haussee|[Rr]ing|[Gg]asse|[Zz]eile|[Ss]teig|[Pp]fad)";
+const INLINE = new RegExp(`(?<![\\p{L}\\p{N}-])(` +
+  `(?:\\p{Lu}[\\p{L}-]*(?:er|sche[rn]?)[ -](?:Straße|Strasse|Str\\.|Allee|Platz|Damm|Chaussee|Weg|Ufer|Ring))` +
+  `|(?:(?:Am|An der|Alt|Zur|Zum|Unter den) \\p{Lu}[\\p{L}-]*)` +
+  `|(?:(?:Straße|Allee|Platz) (?:der|des) (?:\\p{Lu}[\\p{L}-]*)(?: \\p{Lu}[\\p{L}-]*)?)` +
+  `|\\p{Lu}[\\p{L}'.-]*${SUFFIX})` +
+  `[^\\S\\n]*(\\d{1,3}(?:[^\\S\\n]?[a-zA-Z](?![\\p{L}]))?)(?![\\p{L}\\d]|[.,]\\d)` +
+  `((?:[^\\S\\n]*[,(]?[^\\S\\n]*(?:in )?(?:D-)?1[0-4]\\d{3}(?![\\d.,]))?(?:[^\\S\\n]*,?[^\\S\\n]*(?:in )?Berlin(?![\\p{L}]))?)`, "gu");
+// What stands under or beside a company's own address: its imprint and its telephone.
+const IMPRINT = /^(?:Tel(?:efon)?\b|Fax\b|Impressum\b|Postfach\b|HRB\b|Geschäftsführ)/i;
+const FIGURES = /€|\bEUR\b|m²|\bqm\b|\bZimmer\b/i;
+
+const keyOf = ({ street, number, suffix }) => `${street.toLowerCase().replaceAll("ß", "ss").replace(/str\.$/, "strasse").replace(/[^\p{L}]/gu, "")} ${number}${(suffix || "").toLowerCase()}`;
+
+/** Every address the lines hold, each with what speaks for it: a line that is an address, or one inside a longer line. */
+function addressesIn(lines) {
   const found = [];
   lines.forEach((line, i) => {
     const l = line.replace(/^[^:]{0,20}:\s*/, "").trim(), next = lines[i + 1] || "";
-    if (!/^\S.{2,60}$/.test(l) || /€|m²|qm/i.test(l) || ROOMS.test(l) || ABOUT_FLOOR.test(l)) return;
-    const split = /^1[0-4]\d{3}\s/.test(next) && !/\b1[0-4]\d{3}\b/.test(l);
-    const address = parseAddress(split ? `${l.replace(/,\s*$/, "")}, ${next}` : l);
-    if (!address || address.number > 999) return; // a year, not a house number
-    if (/\b(?:cold|warm|base) rent\b|\brent \((?:cold|warm)\)/i.test(l)) return; // "Cold rent 500" is a price
-    const around = lines.slice(Math.max(0, i - 2), i + (split ? 4 : 3)).join("\n");
-    found.push({ address, company: address.plz !== null && COMPANY.test(around), i });
+    const above = lines.slice(Math.max(0, i - 2), i);
+    // "Adresse:" on the line, or alone on the line above
+    const labelled = (before) => FLAT_LABEL.test(before) || (!before.trim() && FLAT_LABEL.test(lines[i - 1] ?? ""));
+    const add = (address, { before, split, stated }) => {
+      if (!address || address.number > 999) return; // a year, not a house number
+      const around = lines.slice(Math.max(0, i - 2), i + (split ? 4 : 3)).join("\n");
+      const own = labelled(before), figures = FIGURES.test(line);
+      const company = !own && !figures && COMPANY.test(around);
+      // The company's own address: an office's line, or a company's name with the imprint or a telephone under it.
+      const footer = !own && (OFFICE.test(line) || (company && (lines.slice(i + 1, i + (split ? 4 : 3)).some((x) => IMPRINT.test(x)) || above.some((x) => /^Impressum\b/i.test(x)))));
+      found.push({ address, i, labelled: own, company, footer, figures, placed: stated });
+    };
+    if (/^\S.{2,60}$/.test(l) && !/€|m²|qm/i.test(l) && !ROOMS.test(l) && !ABOUT_FLOOR.test(l)
+      && !/\b(?:cold|warm|base) rent\b|\brent \((?:cold|warm)\)/i.test(l)) { // "Cold rent 500" is a price
+      const split = /^1[0-4]\d{3}\s/.test(next) && !/\b1[0-4]\d{3}\b/.test(l);
+      const whole = split ? `${l.replace(/,\s*$/, "")}, ${next}` : l;
+      const address = parseAddress(whole);
+      if (address) return add(address, { before: line.slice(0, line.length - l.length), split, stated: Boolean(address.plz) || namesBerlin(whole) });
+    }
+    for (const m of line.matchAll(INLINE)) {
+      const before = line.slice(0, m.index), placed = Boolean(m[3].trim());
+      // Without a postcode or "Berlin" only a label makes a street in a sentence the flat's address.
+      if (placed || FLAT_LABEL.test(before)) add(parseAddress(`${m[1]} ${m[2]}${m[3]}`.replace(/\(| in (?=1|Berlin)/g, " ")), { before, stated: placed });
+    }
   });
-  const own = found.filter((f) => !f.company);
-  return own.find((f) => f.address.plz) || (found.some((f) => f.company) ? null : own[0]) || null;
+  return found;
+}
+
+/**
+ * The address of the flat, not of the company that lets it: { address, i }, or { choices } where two Berlin addresses
+ * stand in the text and nothing decides, or null where the text has none of the flat's.
+ */
+function flatAddress(lines) {
+  const found = addressesIn(lines).filter((f) => !f.footer);
+  const pool = [found.filter((f) => f.labelled), found.filter((f) => !f.company), found].find((list) => list.length);
+  if (!pool) return null;
+  const stated = pool.filter((f) => f.placed && !(f.address.plz && elsewhere(`${f.address.plz} Stadt`)));
+  const distinct = new Map(stated.map((f) => [keyOf(f.address), f]));
+  if (distinct.size < 2) return stated.find((f) => f.address.plz) || stated[0] || pool.find((f) => f.address.plz) || pool[0];
+  const beside = new Set(stated.filter((f) => f.figures).map((f) => keyOf(f.address)));
+  if (beside.size === 1) return stated.find((f) => f.figures);
+  return { choices: [...distinct.values()].map(({ address: a }) => `${a.street} ${a.number}${a.suffix || ""}${a.plz ? `, ${a.plz}` : ""}`) };
 }
 
 /**
@@ -200,7 +252,7 @@ function flatAddress(lines) {
 function withoutOffice(lines) {
   const rest = lines.filter((l, i) => !OFFICE.test(l) && !(/^\d{5}\s/.test(l) && OFFICE.test(lines[i - 1] ?? "")));
   const other = flatAddress(rest);
-  return other && (other.address.plz || namesBerlin(rest.join("\n"))) ? rest : lines;
+  return other && (other.choices || other.address.plz || namesBerlin(rest.join("\n"))) ? rest : lines;
 }
 
 /**
@@ -337,6 +389,61 @@ export function typedForm(line) {
   return { line: bare.line, floor: floor ?? bare.floor, ...(district && { district }), ...(range && { range }), ...(bare.parts.length && { left: bare.parts.join(" ") }), ...(bare.units.length && { unit: bare.units.join(" ") }) };
 }
 
+// A full stop after one of these ends no sentence: "3. OG", "ca.", "z.B.".
+const SHORT_FORM = /(?<![\p{L}\d])(?:\d{1,2}|[a-z]|ca|inkl|incl|zzgl|bzw|ggf|evtl|mtl|max|min|str|tel|nr|approx|usw|dr|co|bj)\.$/iu;
+const QUOTE_MOST = 240;
+
+/** The sentences of a text, each an exact piece of one of its lines. */
+export function sentencesOf(text) {
+  return text.split("\n").flatMap((line) => {
+    const out = [];
+    let from = 0;
+    for (const m of line.matchAll(/[.!?]+(?=\s+[\p{Lu}\p{N}"“„(])/gu)) {
+      const end = m.index + m[0].length;
+      if (SHORT_FORM.test(line.slice(Math.max(0, end - 12), end))) continue;
+      out.push(line.slice(from, end));
+      from = end;
+    }
+    return [...out, line.slice(from)].map((s) => s.trim()).filter(Boolean);
+  });
+}
+
+/**
+ * The sentence that holds the word `word` finds, whole. A very long one is cut at word borders around that word, with
+ * "..." where something is left out. A label alone on its line ("Haustiere:") takes the line under it.
+ */
+export function quoteOf(sentence, word, under = "") {
+  const whole = /:$/.test(sentence) && under ? `${sentence} ${under}` : sentence;
+  if (whole.length <= QUOTE_MOST) return whole;
+  const found = word.exec(whole), at = found?.index ?? 0, end = at + (found?.[0].length ?? 0);
+  let from = Math.max(0, Math.min(at - QUOTE_MOST / 3, whole.length - QUOTE_MOST)), to = Math.min(whole.length, from + QUOTE_MOST);
+  if (from) from = Math.min(at, whole.indexOf(" ", from) + 1 || at);
+  if (to < whole.length) to = Math.max(end, whole.lastIndexOf(" ", to));
+  return `${from ? "... " : ""}${whole.slice(from, to).replace(/[\s,;]+$/, "")}${to < whole.length ? " ..." : ""}`;
+}
+
+/** The sentences of a text that speak of `word`, at most three, each as quoteOf gives it. */
+export function quotesOf(text, word) {
+  const all = sentencesOf(text);
+  return all.flatMap((s, i) => (word.test(s) ? [quoteOf(s, word, all[i + 1])] : [])).slice(0, 3);
+}
+
+// Where the listing says the bedroom is. Only words that put the two side by side, in one part of a sentence.
+const BEDROOM = "(?:schlaf(?:zimmer|raum)|bedroom)";
+const YARD = "(?:(?:zum|in den|im|to the|onto the|on the|towards the|facing the|faces the) (?:(?:ruhigen|grünen|quiet|green|inner|back) )?(?:innenhof|hinterhof|gartenhof|hof|courtyard|yard|backyard)|hofseite|hofseitig\\p{L}*)";
+const STREET = "(?:(?:zur|to the|onto the|on the|towards the|facing the|faces the) (?:(?:ruhigen|quiet|main) )?(?:straße|strasse|street)|straßenseite|strassenseite|straßenseitig\\p{L}*|strassenseitig\\p{L}*)";
+// Up to four plain words between: "liegt ruhig", "faces". A word that starts another room or says no breaks the link.
+const BETWEEN = "(?:[ ](?!(?:und|and|nicht|not|no|kein\\p{L}*|wohnzimmer|küche|bad|balkon|living|kitchen|balcony)(?![\\p{L}]))[\\p{L}()-]+){0,4}?[ ]?[(]?";
+const sideOfBedroom = (side) => new RegExp(`(?:${BEDROOM}${BETWEEN}(?<![\\p{L}])${side}(?![\\p{L}]))|(?:(?<![\\p{L}])(?:hofseitige[sn]?|straßenseitige[sn]?) ${BEDROOM}(?<=${side === YARD ? "hofseitige[sn]? " + BEDROOM : "straßenseitige[sn]? " + BEDROOM}))`, "iu");
+const SIDES = [["yard", sideOfBedroom(YARD)], ["street", sideOfBedroom(STREET)]];
+
+/** The side the listing puts the bedroom on, "yard" or "street", when it names one and only one. Nobody has checked it. */
+export function bedroomSide(text) {
+  const parts = sentencesOf(thisFlat(text ?? "")).flatMap((s) => s.split(/[,;•|]/));
+  const said = new Set(SIDES.filter(([, re]) => parts.some((part) => re.test(part.replace(/\s+/g, " ")))).map(([side]) => side));
+  return said.size === 1 ? [...said][0] : undefined;
+}
+
 /** A text that is only a link: what kind of site it is, and what to tell the visitor. The link is never opened. */
 export function readLink(text) {
   // Without http a link is a host name with an ending, so "3.OG" is not one.
@@ -390,8 +497,9 @@ export function readInput(text) {
     if (coords) out.place.coords = [+coords[1], +coords[2]];
     const lines = linesOf(rest);
     const own = withoutOffice(lines), text = own.length < lines.length ? own.join("\n") : rest; // where the place is read
-    const at = flatAddress(own);
-    const away = awayFrom(own, at, lines.length <= 3 && t.length <= 120 && out.kind === "text");
+    const said = flatAddress(own), at = said?.address ? said : null;
+    const away = said?.choices ? null : awayFrom(own, at, lines.length <= 3 && t.length <= 120 && out.kind === "text");
+    if (said?.choices) out.place.choices = said.choices;
     if (at && away === null) out.place.address = at.address;
     const postcode = own.findIndex((l) => /\b1[0-4]\d{3}\s+\p{L}/u.test(l) && !COMPANY.test(l));
     const plz = at?.address.plz || /\b(1[0-4]\d{3})\s+\p{L}/u.exec(own[postcode] || "")?.[1] || /(?<![\d.,/-])(1[0-4]\d{3})(?![\d.,/-])(?!\s*(?:€|EUR|m²))/.exec(text)?.[1];
@@ -405,7 +513,8 @@ export function readInput(text) {
     const items = lines.map(forCosts).flatMap((l) => ((/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) || FIGURE_THEN_CHARGES.test(l)) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz|\bHK\b/i.test(l) ? l.split(/(?:,|\s*\+|\s+und|\s+zzgl\.?|\s+zuzüglich|\s+plus)\s+(?=\d)/) : [l]))
       // "120 € Nebenkosten zzgl. Heizkosten 90 €": the first figure is the charges', what follows is the heating's
       .flatMap((l) => FIGURE_FIRST.exec(l)?.slice(1) ?? [l]);
-    const rents = lines.flatMap(forRents); // on a line about a cost, "warm" and "kalt" describe that cost
+    // "890 € kalt, 1.050 € warm": each figure belongs to the word behind it, so each pair is read by itself
+    const rents = lines.flatMap((l) => (BOTH_FIRST.every((re) => re.test(l)) ? l.split(PAIR).filter(Boolean) : [l])).flatMap(forRents); // on a line about a cost, "warm" and "kalt" describe that cost
     const cost = (among, ...labels) => firstOf(labels, (l) => beside(among, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS));
     // The label of a part never reaches past "=": what follows is a total ("230 € NK = 930 € warm"). The label of a total does ("Warmmiete = Kaltmiete + NK = 890 €").
     const part = (among, ...labels) => firstOf(labels, (l) => beside(among, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS, false));

@@ -14,7 +14,7 @@ import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
+import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { LOOKING_UP } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -1575,6 +1575,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && state.adding && !event.defaultPrevented) return closeForm();
   if (event.key !== "Enter") return;
   if (event.target.id === "rent-year") return rentDesk.press("rent-year", event.target);
+  if (event.target.id === "place") return update(placeAt(state, state.at, event.target.value));
   if (event.target.id === "all") press(() => askEveryFlat()).then(showAnswers);
   else takeRestored(event);
 });
@@ -1716,6 +1717,7 @@ function clicked(event) {
   }
   else if (action === "ask") openLadder(id);
   else if (action === "add-listing") askForListing();
+  else if (action === "place") update(placeAt(state, state.at, id ?? $("place").value));
   else if (action === "shut") update(openPanel(state, null));
   else if (action === "listen") listen(id);
   else if (action === "through") listenFrom(id);

@@ -1,5 +1,6 @@
 // The parts of fit.js that read no sentences: the figures of the city (floor, rent, heating) and the answers of the card and
 // the company. A figure is a reference, not proof: its sign asks, and carries its source and date.
+import { quoteOf, sentencesOf } from "./read_input.js";
 import { FUEL, HEAT_NAME } from "./fit_words.js";
 
 const FAR_BELOW = 0.7; // of the rent per m2 that others nearby ask
@@ -13,8 +14,10 @@ function citySign(check, kind, quote, says, source, date) {
   return { ...sign(check, kind, check, quote, "listing", says, source), date: date ?? null };
 }
 
-/** The whole line or lines of the listing around the first match, or undefined. */
+/** The sentence of the listing that holds the first match, or the lines around a match that no one sentence holds. */
 function lineWith(text, pattern) {
+  const sentence = sentencesOf(text).find((s) => pattern.test(s));
+  if (sentence) return quoteOf(sentence, pattern);
   const m = pattern.exec(text);
   if (!m) return undefined;
   const end = text.indexOf("\n", m.index + m[0].length);
@@ -35,8 +38,9 @@ export function floorSign(text, listed, { floors: register, floors_date }, red) 
 /** The line of the listing that holds this figure, written the German or the English way. */
 function rentLine(text, euros) {
   const holds = (line) => (line.match(/\d[\d.,]*/g) || []).some((n) => +n.replace(/\.(?=\d{3})/g, "").replace(",", ".") === euros);
-  const lines = text.split("\n").map((l) => l.trim()).filter(holds);
-  return lines.find((l) => /kalt|cold|rent|miete/i.test(l)) ?? lines[0];
+  const lines = sentencesOf(text).filter(holds), named = /kalt|cold|rent|miete/i;
+  const line = lines.find((l) => named.test(l)) ?? lines[0];
+  return line && quoteOf(line, named);
 }
 
 /**
