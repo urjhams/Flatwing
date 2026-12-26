@@ -7,6 +7,7 @@ import { nightHints } from "../night_hints.js";
 import { climb, NEEDS_CONNECTION } from "../ladder.js";
 import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
+import { answerHeard, hear } from "./heard.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { directory } from "../directory.js";
 import { noteSpent, spentDay } from "../keep.js";
@@ -1177,13 +1178,16 @@ function readReply() {
   const flat = openFlat();
   const text = $("reply").value;
   if (!text.trim()) return say("Paste the reply first.");
-  const read = read_reply(text, { flat: flat.id, fact, date: today(), company: flat.company });
   $("reply").value = "";
-  update(replied(state, flat.id, fact, read, today()));
+  const done = hear(replies, flat.id, fact, text);
+  const read = read_reply(text, { flat: flat.id, fact, date: today(), company: flat.company });
   const marked = read.why && (read.signs.length || read.ask.length); // a warning sign or a question was added
-  update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why, heard: read.settle ? "quote" : "sentence" }));
+  update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why, heard: "sentence" }));
   showReply();
+  return done;
 }
+/** The page as hear() sees it: the second reader is the assistant's listing_reader (ui/assistant.js). */
+const replies = { get: () => state, update: (next) => update(next), read: (request) => AssistantMount.reader(request) };
 
 // What a move needs, from the registration guide (BH-021). Only the three choices leave.
 const askGuide = () => {
@@ -1794,6 +1798,10 @@ function clicked(event) {
   }
   else if (action === "all-copy") copyMessage(state.flats.find((f) => f.id === id), state.all.fact);
   else if (action === "read") readReply();
+  else if (action === "heard" || action === "heard-year") {
+    update(answerHeard(state, action === "heard" ? id : $("heard-year").value));
+    showReply();
+  }
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));
   else if (action === "confirm") update(confirm(state, state.at, id));
   else if (action === "dismiss") update(dismiss(state, state.at, id));
@@ -1817,6 +1825,7 @@ connect(tour.guard({
   register: registration,
   desk: askDesk,
   rent: rentDesk,
+  read: replies.read,
 }));
 state = keeping.start(state); // the flats of an earlier visit, before the first picture. Nothing is asked for them
 render();

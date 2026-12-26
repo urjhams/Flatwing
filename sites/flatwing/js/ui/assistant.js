@@ -808,6 +808,26 @@ export class AssistantMount {
   static FAILED = "The assistant could not load. The rest of the page works.";
 
   /**
+   * One run of the agent listing_reader on a text, outside the chat (ui/heard.js). Null without a model. The kit has
+   * no call for one agent, so this builds the run as Engine.runTurn does.
+   */
+  static async reader(request, { load = () => AssistantMount.load(), kit = () => import(new URL("runtime/runner.js", SITE).href), keyNeeded = (engine) => AssistantMount.needsKey(engine) } = {}) {
+    const engine = await load();
+    if (!engine || keyNeeded(engine)) return null;
+    if (!engine.top) await engine.loadTop();
+    const { runAgent, DeadlineClock } = await kit();
+    const { network, base, bundleUrl, integrity, manifest, llm } = engine.top;
+    const composition = { remoteCalls: 0, peerCalls: new Map(), maxRemoteCalls: 0, maxCallsPerPeer: 0, agentCalls: 0, maxAgentCalls: 2, deadline: Date.now() + 30_000 };
+    composition.clock = new DeadlineClock(composition);
+    try {
+      const ctx = engine._makeCtx({ network, base, bundleUrl, integrity, manifest, llm, slyData: {}, chain: [], isTop: false, history: [], composition });
+      return (await runAgent(ctx, "listing_reader", request, undefined, [])).text;
+    } finally {
+      composition.clock.end();
+    }
+  }
+
+  /**
    * Hand a question to the kit's chat. Answers shows what comes back.
    *
    * :param wanted: Tells, once the runtime is there, whether the question is still to be sent.

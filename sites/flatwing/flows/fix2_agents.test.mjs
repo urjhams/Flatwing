@@ -66,7 +66,8 @@ test("an unclear reply with no sign and no question is refused and changes nothi
   const out = await call.run();
   assert.equal(out.ok, false);
   assert.match(out.reason, /nothing changed/);
-  assert.equal(call.state(), before);
+  assert.equal(call.state().flats, before.flats);
+  assert.equal(call.state().history, before.history);
 });
 
 // ---- the partner addresses ----

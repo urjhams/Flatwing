@@ -348,3 +348,9 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .tiles:has(.door){grid-template-rows:repeat(4,112px) 76px}
 @media(min-width:351px){.tiles:has(.door)>.tile[data-id=money]{grid-column:span 2}}
 @media(max-width:350px){.tiles:has(.door){grid-template-rows:repeat(5,112px) 76px}}
+
+/* 26 December, task B: what the page read in a pasted reply, waiting for the visitor's yes */
+.heard { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.heard > p { flex-basis: 100%; margin: 0; }
+.heard > button { flex: 1 1 130px; width: auto; margin: 0; }
+.heard > input { flex: 1 1 130px; min-width: 0; font: inherit; padding: 8px 12px; }
