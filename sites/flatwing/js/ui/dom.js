@@ -977,7 +977,8 @@ async function askHints() {
     unread.delete(id);
     hinted.delete(id);
   }
-  const noFigure = flat?.city?.noise?.value && flat.city.noise.value.street?.calculated !== true && flat.facts.night_db === undefined;
+  // A flat of an earlier visit (back) asks nothing before a press.
+  const noFigure = !flat?.back && flat?.city?.noise?.value && flat.city.noise.value.street?.calculated !== true && flat.facts.night_db === undefined;
   if (tour.playing || (state.panel !== "night" && (!noFigure || forTile.has(flat.id))) || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
   hinted.add(flat.id);
   forTile.add(flat.id);
