@@ -196,9 +196,11 @@ function corrected(read, fix, text) {
   const now = { ...read, ...fix };
   if (now.warm === undefined) return now;
   const { warm, ...rest } = now, month = warm + (now.rent && read.rent ? now.rent - read.rent : 0);
-  // "Miete inkl. NK: 850 €" beside "Heizkosten: 90 €": the label says the heating is not in it, so the month is both (`gross` keeps the first).
-  const gross = fix?.warm === undefined && now.heat !== undefined && grossOnly(text, read.warm), total = gross ? month + now.heat : month;
-  return possible(total, rest, text) ? { ...now, warm: total, ...(gross && { gross: month }) } : { ...rest, ...(month !== now.rent && { refused: month }) };
+  // "Miete inkl. NK: 850 €" beside "Heizkosten: 90 €": a rent with service charges, kept as `gross`.
+  const gross = fix?.warm === undefined && now.heat !== undefined && grossOnly(text, read.warm);
+  // Its label says what is in the figure, and heating is not named there. Whether the heating figure is in it the page cannot know: no warm rent, both sums (sumOf).
+  if (gross && possible(month + now.heat, rest, text)) return { ...rest, gross: month };
+  return possible(month, rest, text) ? { ...now, warm: month } : { ...rest, ...(month !== now.rent && { refused: month }) };
 }
 
 /** The monthly cost: the listing's warm rent, or the sum of its parts, or else worked out from the cold rent. null: the listing leaves none. */

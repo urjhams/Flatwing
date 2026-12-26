@@ -4,6 +4,7 @@ import { costsIn, thisFlat } from "./read_input.js";
 export const ADDED = "added from the listing you pasted (not checked)";
 export const UNCLEAR = "The listing does not say clearly whether heating is in the service charges.";
 export const UNSORTED = "The listing does not say clearly what a month costs in all.";
+export const GROSS_UNCLEAR = "The listing does not say clearly whether the heating is in its rent with service charges.";
 
 // A heating figure is left out only for an exact shape of INCLUDE. It is added for an exact shape of EXCLUDE, or where
 // nothing ties it to the service charges. Everything else is unclear. So a phrase nobody listed cannot lower a month.
@@ -144,6 +145,8 @@ export function notUsed({ rent, refused, service, heat }) {
  */
 export function sumOf(fields, text = "") {
   const { rent, service, heat } = fields;
+  // A rent that its label calls "with service charges", and a heating figure beside it: with and without that figure.
+  if (fields.gross !== undefined && heat) return { range: [Math.round(fields.gross), Math.round(fields.gross + heat)], parts: [["Rent with service charges", fields.gross], ["Heating", heat]], unclear: GROSS_UNCLEAR };
   if (!rent) return undefined;
   const { costs, rents, sorted, how, clear, inside } = namedIn(fields, text);
   if (costs.some((c) => c.vague)) return undefined; // "100 to 150 €" is no figure to add
@@ -161,7 +164,7 @@ const EUROS = /(?:€\s*)?(\d{1,3}(?:[.\s]\d{3})+|\d+)(?:,(\d{1,2}))?\s*(?:€|E
 const eurosOn = (line) => [...line.matchAll(EUROS)].map((m) => Number(`${(m[1] ?? m[3]).replace(/[.,\s]/g, "")}.${m[2] ?? m[4] ?? "0"}`));
 /**
  * Whether the figure the reader took as the warm rent stands on a line that says only "rent with service charges"
- * (no word of heating or of warm). Then a heating figure beside it is not in it, and the month is both together.
+ * (no word of heating or of warm). With a heating figure beside it the page shows both sums (sumOf), never one.
  */
 export function grossOnly(text = "", value) {
   if (value === undefined) return false;
