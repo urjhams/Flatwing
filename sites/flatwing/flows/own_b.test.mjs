@@ -29,7 +29,7 @@ const says = (value, words, question = "pets") => async () => JSON.stringify({ q
 const REPLY = "Katzen gerne, aber bitte keine Hunde";
 
 // BH-012
-test("the reply corpus: code alone, then code with the reader; nothing counts before the yes", LIMIT, async () => {
+test("the reply corpus through the pipeline, with a STAND-IN reader that returns the expected answer (the real reader is not measured here): code alone gives no wrong value, and nothing counts before the yes", LIMIT, async () => {
   const n = { code: 0, both: 0, wrongCode: [], wrong: [], open: 0 };
   for (const one of CORPUS) {
     const fact = factOf(one.question), expected = one.expect === "open" ? null : valueOf(fact, one.expect);

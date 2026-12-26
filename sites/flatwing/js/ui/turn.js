@@ -175,7 +175,10 @@ export function checkedReply(reply, question, state) {
   const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
   if (open && asksForFlat(reply)) return facts();
   if (open && !flats.includes(open)) flats.push(open);
-  if (choosesBetween(question, open, flats)) return picksHard(reply, question, listed(state)) ? pageRanking(state) : guarded(reply, question, state);
+  // A reply that names a flat with a hard sign other than the open one is a choice too, whatever the question's words were
+  // ("Which would you pick ...?" with Kreuzberg open, answered "Karlshorst, with 36 dB."): the same check, and at least the page's lines.
+  const namesOther = listed(state).some((f) => f !== open && hardSign(f) && new RegExp(`(?<![\\p{L}\\p{N}])${literal(f.name)}(?![\\p{L}\\p{N}])`, "iu").test(reply));
+  if (choosesBetween(question, open, flats) || namesOther) return picksHard(reply, question, listed(state)) ? pageRanking(state) : guarded(reply, question, state);
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
   if (!hardSign(open)) return reply;
   if (recommendsOpen(reply, open, flats) || takesIt(reply, question)) return facts();
