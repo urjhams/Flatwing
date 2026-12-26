@@ -348,3 +348,9 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .tiles:has(.door){grid-template-rows:repeat(4,112px) 76px}
 @media(min-width:351px){.tiles:has(.door)>.tile[data-id=money]{grid-column:span 2}}
 @media(max-width:350px){.tiles:has(.door){grid-template-rows:repeat(5,112px) 76px}}
+
+/* 26 December, task D */
+/* all six wishes are seen on the laptop */
+@media(min-width:860px){.chips[role=group].chips.wishes{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none}.chips.wishes::after{display:none}}
+/* on the phone the one row ends in an arrow that stays at its right edge */
+@media(max-width:859px){.chips[role=group].chips.wishes{-webkit-mask-image:none;mask-image:none}.chips.wishes::after{content:"›";position:sticky;right:-8px;flex:none;align-self:center;width:30px;height:30px;border-radius:15px;display:grid;place-items:center;padding-bottom:3px;box-sizing:border-box;font-size:24px;line-height:1;background:var(--ink);color:#fff;pointer-events:none}.night .chips.wishes::after{color:#111a3c}}

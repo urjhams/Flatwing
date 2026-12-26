@@ -1,6 +1,7 @@
 // What the fourth blind judge found on 26 December (task D). Stand-ins only: no browser and no network.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { setTimeout as realTimeout } from "node:timers";
 import { commute, minutesTo } from "../js/berlin.js";
 import { ADDRESS_FACTS } from "../agents/address_facts.js";
@@ -158,4 +159,16 @@ test("a flat that opens is read from the question about remembering, so no tab c
   await page.add("Karl-Marx-Allee 90");
   await until(() => /class="keep-ask"/.test(page.pages.innerHTML) && sheet.scrollTop > 0, "the flat is read from its top");
   assert.equal(sheet.scrollTop, 40 - 12);
+});
+
+// ---- 3: the wishes row ----
+
+// The measure in Chrome is scripts/check_first.mjs: here the rules that make it are held.
+const taskBlock = () => readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").split("26 December, task D")[1] ?? "";
+
+test("on the laptop the wishes wrap so that all six are seen, on the phone the one row shows that it scrolls", LIMIT, () => {
+  const [wide, narrow] = [/@media\(min-width:860px\)\{(.*)\}/.exec(taskBlock())?.[1] ?? "", /@media\(max-width:859px\)\{(.*)\}/.exec(taskBlock())?.[1] ?? ""];
+  assert.match(wide, /\.chips\[role=group\]\.chips\.wishes\{[^}]*flex-wrap:wrap[^}]*mask-image:none/);
+  assert.match(narrow, /\.chips\.wishes::after\{[^}]*content:"›"[^}]*position:sticky/);
+  assert.doesNotMatch(narrow, /flex-wrap:wrap/);
 });

@@ -61,6 +61,19 @@ export const ASKED = () => {
   return wrong;
 };
 
+/** The wishes (judge 4, defect 7): on the laptop all of them, on the phone one row with a sign that it scrolls. */
+export const WISHES = () => {
+  const row = document.querySelector("#pages .chips.wishes");
+  if (!row) return ["the wishes are not there"];
+  const box = row.getBoundingClientRect(), pills = [...row.querySelectorAll(".pill")];
+  if (innerWidth < 860) {
+    const sign = getComputedStyle(row, "::after");
+    return row.scrollWidth > row.clientWidth && !(sign.content.includes("›") && sign.position === "sticky") ? ["the wishes scroll with no sign of it"] : [];
+  }
+  const cut = pills.filter((pill) => { const r = pill.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1; });
+  return cut.length ? ["wishes cut off: " + cut.map((pill) => pill.textContent.trim()).join(", ")] : [];
+};
+
 export async function main(args) {
   const shots = args.includes("--shots") ? args[args.indexOf("--shots") + 1] : undefined;
   const root = args.find((arg, i) => !arg.startsWith("--") && args[i - 1] !== "--shots") ?? fileURLToPath(new URL("..", import.meta.url));
@@ -76,7 +89,7 @@ export async function main(args) {
         await page.load();
         await page.run(SHOW, own, at, Boolean(answered));
         await sleep(1500);
-        const wrong = at === "list" ? await page.run(JUDGE) : [];
+        const wrong = at === "list" ? [...await page.run(JUDGE), ...await page.run(WISHES)] : [];
         const height = await page.run(HEIGHT);
         if (own.length && !(height > 0 && height <= 70)) wrong.push("the question about remembering takes " + height + " px");
         if (shots) writeFileSync(join(shots, size + "-" + name + ".png"), Buffer.from((await page.send("Page.captureScreenshot")).data, "base64"));
