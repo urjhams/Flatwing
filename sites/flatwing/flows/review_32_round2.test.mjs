@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { addText, createState, open } from "../js/ui/store.js";
+import { topicsOf } from "../js/ui/answer_first.js";
 import { checkedReply, guardReplies } from "../js/ui/turn.js";
 import { wentOut } from "../js/went_out.js";
 
@@ -129,4 +130,12 @@ test("in two guarded turns the paragraph about signs shows once and the warning 
   assert.equal(first, reply);
   assert.doesNotMatch(second, /No sign was found|proves nothing|whether a flat is safe|really on offer/);
   for (const text of [first, second]) assert.match(text, /Do not pay money or send your ID before you have seen the flat\./);
+});
+
+// Found while these tests were written: "quietest" was not read as a question about the night.
+test("quieter, quietest, louder and noisiest ask about the night as quiet and loud do", () => {
+  for (const question of ["Which flat is the quietest?", "Is Marzahn quieter than Kreuzberg?", "Which one is the loudest?", "Which is the noisiest?", "Is it noisy?", "Is it quiet?"]) {
+    assert.ok(topicsOf(question).includes("night"), question);
+  }
+  assert.equal(topicsOf("How is the sun?").includes("night"), false);
 });

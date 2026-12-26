@@ -16,7 +16,7 @@ import { eur } from "./views/html.js";
 
 const words = (source) => new RegExp(source, "iu");
 const TOPICS = {
-  night: words("\\b(?:quiet|loud|noisy?|noise|sleep\\w*|window|fenster|laut\\w*|leise|ruhig\\w*|lärm)\\b|schlafen|am ruhigsten"),
+  night: words("\\b(?:quiet(?:er|est)?|loud(?:er|est)?|nois(?:y|ier|iest)|noise|sleep\\w*|window|fenster|laut\\w*|leise|ruhig\\w*|lärm)\\b|schlafen|am ruhigsten"),
   rent: words("\\b(?:rent|fair|expensive|overpriced|overpaying|price|miete|mietpreis|teuer)\\b"),
   cost: words("\\b(?:costs?|cheap\\w*|a month|per month|monthly|all in|kostet|kosten|monatlich|warmmiete|günstig\\w*|billig\\w*)\\b"),
   commute: words("\\b(?:commute|alexanderplatz|fahrzeit|city centre|city center|zentrum|way to (?:work|the|town)|get (?:in)?to (?:work|town|the)|wie lange brauch\\w*|zur arbeit)\\b"),
