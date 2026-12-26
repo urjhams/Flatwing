@@ -1,35 +1,35 @@
 # What a question costs the free model
 
-Measured on 2026-12-25 at commit d7e6378 with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
+Measured on 2026-12-26 at commit 97b2171 with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
 
-**These are reserved neurons, worked out from the size of each request.** The relay reserves the worst case of a call before it makes it, and afterwards counts what the call really used. No real model was asked for this table: the page's own code ran with a scripted model, the order of its calls is assumed, and so are answers of 500 characters. In the one real measurement, on 24 December 2026, the billed neurons were about 46 a call (18 calls, 837 neurons). A first request had 9,798 characters then and has 6,490 now, so a call should cost less today. That has not been measured.
+**These are reserved neurons, worked out from the size of each request.** The relay reserves the worst case of a call before it makes it, and afterwards counts what the call really used. No real model was asked for this table: the page's own code ran with a scripted model, the order of its calls is assumed, and so are answers of 500 characters. In the one real measurement, on 24 December 2026, the billed neurons were about 46 a call (18 calls, 837 neurons). A first request had 9,798 characters then and has 6,498 now, so a call should cost less today. That has not been measured.
 
 ## Each flow
 
 | Flow | Request | Guide, characters | Tools | Earlier messages | Question and tool results | In all | Neurons reserved | In all, before | Reserved, before |
 |---|---|---|---|---|---|---|---|---|---|
-| One question about a flat, the first of a visit | 1 of 2 | 2,438 | 3,889 | 0 | 76 | **6,490** | 84 | 7,478 | 93 |
-|  | 2 of 2 | 2,438 | 3,889 | 0 | 3,317 | **9,731** | 114 | 10,719 | 123 |
-| | together | | | | | **16,221** | **198** | 18,197 | 216 |
-| The fifth question in a row | 1 of 2 | 2,438 | 3,889 | 1,828 | 76 | **8,317** | 101 | 9,914 | 115 |
-|  | 2 of 2 | 2,438 | 3,889 | 1,828 | 3,317 | **11,558** | 130 | 13,155 | 145 |
-| | together | | | | | **19,875** | **231** | 23,069 | 260 |
-| A question to a company in words only the model understands, with the card and "Send it" | 1 of 3 | 2,438 | 3,889 | 0 | 108 | **6,522** | 84 | 7,510 | 93 |
-|  | 2 of 3 | 2,438 | 3,889 | 0 | 3,349 | **9,763** | 114 | 10,751 | 123 |
-|  | 3 of 3 | 2,438 | 3,889 | 0 | 4,245 | **10,659** | 122 | 11,647 | 131 |
-| | together | | | | | **26,944** | **320** | 29,908 | 347 |
-| One rent check with a missing year, in words only the model understands, with the card and "Send it" | 1 of 6 | 2,438 | 3,889 | 0 | 135 | **6,549** | 85 |  |  |
-|  | 2 of 6 | 2,438 | 3,889 | 0 | 3,376 | **9,790** | 114 |  |  |
-|  | 3 of 6 | 1,209 | 1,751 | 0 | 94 | **3,127** | 54 |  |  |
-|  | 4 of 6 | 1,209 | 1,751 | 0 | 3,854 | **6,887** | 88 |  |  |
-|  | 5 of 6 | 1,209 | 1,751 | 0 | 5,087 | **8,120** | 99 |  |  |
-|  | 6 of 6 | 2,438 | 3,889 | 0 | 4,349 | **10,763** | 123 |  |  |
-| | together | | | | | **45,236** | **563** |  |  |
-| A question to the registration guide through the assistant, with the card and "Send it" | 1 of 4 | 2,438 | 3,889 | 0 | 115 | **6,529** | 85 |  |  |
+| One question about a flat, the first of a visit | 1 of 2 | 2,437 | 3,715 | 0 | 260 | **6,498** | 84 | 7,478 | 93 |
+|  | 2 of 2 | 2,437 | 3,715 | 0 | 3,173 | **9,411** | 111 | 10,719 | 123 |
+| | together | | | | | **15,909** | **195** | 18,197 | 216 |
+| The fifth question in a row | 1 of 2 | 2,437 | 3,715 | 1,828 | 260 | **8,325** | 101 | 9,914 | 115 |
+|  | 2 of 2 | 2,437 | 3,715 | 1,828 | 3,173 | **11,238** | 127 | 13,155 | 145 |
+| | together | | | | | **19,563** | **228** | 23,069 | 260 |
+| A question to a company in words only the model understands, with the card and "Send it" | 1 of 3 | 2,437 | 3,715 | 0 | 292 | **6,530** | 85 | 7,510 | 93 |
+|  | 2 of 3 | 2,437 | 3,715 | 0 | 3,205 | **9,443** | 111 | 10,751 | 123 |
+|  | 3 of 3 | 2,437 | 3,715 | 0 | 4,101 | **10,339** | 119 | 11,647 | 131 |
+| | together | | | | | **26,312** | **315** | 29,908 | 347 |
+| One rent check with a missing year, in words only the model understands, with the card and "Send it" | 1 of 6 | 2,437 | 3,715 | 0 | 319 | **6,557** | 85 |  |  |
+|  | 2 of 6 | 2,437 | 3,715 | 0 | 3,232 | **9,470** | 111 |  |  |
+|  | 3 of 6 | 1,209 | 1,909 | 0 | 94 | **3,285** | 55 |  |  |
+|  | 4 of 6 | 1,209 | 1,909 | 0 | 3,899 | **7,090** | 90 |  |  |
+|  | 5 of 6 | 1,209 | 1,909 | 0 | 5,177 | **8,368** | 102 |  |  |
+|  | 6 of 6 | 2,437 | 3,715 | 0 | 4,205 | **10,443** | 120 |  |  |
+| | together | | | | | **45,213** | **563** |  |  |
+| A question to the registration guide through the assistant, with the card and "Send it" | 1 of 4 | 2,437 | 3,715 | 0 | 299 | **6,537** | 85 |  |  |
 |  | 2 of 4 | 1,335 | 1,188 | 0 | 78 | **2,669** | 49 |  |  |
-|  | 3 of 4 | 1,335 | 1,188 | 0 | 869 | **3,460** | 57 |  |  |
-|  | 4 of 4 | 2,438 | 3,889 | 0 | 1,070 | **7,484** | 93 |  |  |
-| | together | | | | | **20,142** | **284** |  |  |
+|  | 3 of 4 | 1,335 | 1,188 | 0 | 926 | **3,517** | 57 |  |  |
+|  | 4 of 4 | 2,437 | 3,715 | 0 | 1,254 | **7,492** | 93 |  |  |
+| | together | | | | | **20,215** | **284** |  |  |
 | A question to a company from its button, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | 0 | 0 |
 | A question the page's own code answers | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
 | One rent check with a missing year from its tile and buttons, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
@@ -40,9 +40,18 @@ The rent check through the assistant takes 6 calls: 3 of the guide and 3 of the 
 
 The question to the registration guide takes 4 calls: 2 of the guide and 2 of the agent other_sites. The site's answer is a stand-in here. The page's own button asks the same without a call.
 
+## A question about the open flat
+
+| | Model requests | Characters, all requests | Neurons reserved |
+|---|---|---|---|
+| Now: the page's facts go with the question | 1 | 6,887 | 88 |
+| At 9dd5a9e: the model read the comparison first | 2 | 16,183 | 197 |
+
+The number of requests is that of a scripted model: now it answers from the facts, before it had to call get_comparison. What a real model does was not measured, as that needs the relay. The question and the facts are 649 characters. A reply that still asks which flat is answered by the page's own code, with no further request.
+
 ## GUTHMANN's MCP server and the free model
 
-The kit's runtime offers a model every tool of a referenced server, whatever the reference names. This server has 37 tools with about 59,000 characters. If rent_checker listed it, one call would have about 62,143 characters and reserve 589 of the 900 neurons of one connection. The relay takes 32,000 bytes and refuses it: "This chat has grown too long for the free assistant. Start a new one."
+The kit's runtime offers a model every tool of a referenced server, whatever the reference names. This server has 37 tools with about 59,000 characters. If rent_checker listed it, one call would have about 62,301 characters and reserve 591 of the 900 neurons of one connection. The relay takes 32,000 bytes and refuses it: "This chat has grown too long for the free assistant. Start a new one."
 
 So the server stands in an agent of its own, market_rents, under rent_checker. Without the visitor's own AI key the page declines the discovery of its tools (`js/ui/assistant.js`, consent), so the free model never carries them. With an own key the runtime asks the visitor before the discovery and before each call, and the page puts its own client in front of the server (`js/mcp_guard.js`): the model gets only the list of districts and the asking rents of the district of one of the visitor's flats, the arguments must be the page's own, and "Always allow" is not offered. So an own-key model no longer carries the 37 tools. The asking rents of the rent check do not need it: the page's own code asks for one district after the consent card.
 
@@ -52,12 +61,12 @@ Every question is counted as 2 calls, as in the table, and as one that needs the
 
 | | Calls | Neurons at 46 a call | Today's limit | Fits |
 |---|---|---|---|---|
-| One visitor, one connection | 51 | 2,430 | 60 calls, 900 neurons | **no** |
-| All three | 153 | 7,122 | 240 calls, 9,000 neurons | yes |
+| One visitor, one connection | 51 | 2,427 | 60 calls, 900 neurons | **no** |
+| All three | 153 | 7,119 | 240 calls, 9,000 neurons | yes |
 
 **The free amount of the day is enough for the target, but the share of one connection is not.** At 46 neurons a call, one connection can ask 8 questions a day and all visitors together 96. Three visitors behind one connection, such as one home or one office, share its 900 neurons.
 
-The neurons include the whole reservation of the last call (130), because a call is refused when its reservation does not fit. If each of the 25 questions took 3 calls, one visitor would need 76 calls, more than the 60 a connection may make, and three visitors 10,488 neurons, more than the day has.
+The neurons include the whole reservation of the last call (127), because a call is refused when its reservation does not fit. If each of the 25 questions took 3 calls, one visitor would need 76 calls, more than the 60 a connection may make, and three visitors 10,488 neurons, more than the day has.
 
 ## The options. The relay's limits are not changed: this is the builder's decision
 
@@ -65,7 +74,7 @@ The neurons include the whole reservation of the last call (130), because a call
 |---|---|---|---|
 | A. Leave 900 neurons for each connection | 8 | no | none: ten connections can use their whole share |
 | B. Raise it to 2,500 | 26 | yes, with 2 calls a question | 3 connections can use their whole share, and one more a part. After that the free day is over for everybody |
-| C. Only what the page saves now, at 900 | about 12, an estimate | no: one visitor needs about 1,680 | none |
+| C. Only what the page saves now, at 900 | about 12, an estimate | no: one visitor needs about 1,677 | none |
 
 Option C assumes that the billed neurons fall as the first request did, from 46 to about 31 a call. One real question on the deployed page, read from the relay's count, would replace this estimate. Questions the page's own code answers come on top in every option: they cost nothing.
 

@@ -8,11 +8,13 @@ import { directory } from "../js/directory.js";
 import { climb, LABELS } from "../js/ladder.js";
 import { refusalOf, write_message } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
+import { hear } from "../js/ui/heard.js";
 import { SOURCES } from "../js/flats.js";
+import { rentState, sourceOf as tableSource } from "../js/rent_agent.js";
 import { sunOf } from "../js/sun.js";
 import { saidLine } from "../js/who_said.js";
 import { inRoom, WINDOW_SOURCE } from "../js/walls.js";
-import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, messageNumber, open, openPanel, openQuestions, ranking, rawFields, replied, setWeight, stillAsked, unclearMonth } from "../js/ui/store.js";
+import { addressOnly, addText, checkFlat, deskOffers, deskSaid, goesLast, hardSign, listed, floorOf, listedSide, messageNumber, open, openPanel, openReply, openQuestions, ranking, rawFields, replied, setWeight, stillAsked, unclearMonth } from "../js/ui/store.js";
 import { ADDED, span, sumOf } from "../js/cost.js";
 import { deskAnswer, deskLine, DESK, DESK_SAYS, headlineOf, holdsUnseen, NOT_PUBLIC, UNSEEN } from "../js/ui/views/fit.js";
 import { LEFT_OUT } from "../js/ui/views/who.js";
@@ -38,6 +40,43 @@ const flatOf = (id) => {
   return flat?.aside ? { ...flat, ref: flat.aside.ref } : flat;
 };
 const messageFor = (flat, question, meaning) => write_message({ ref: messageNumber(flat) }, question, meaning);
+
+// ---- what goes to the model with every question (js/ui/turn.js) ----
+export const NOT_COMPARED = "not compared: do not pay yet";
+export const signNames = (flat) => checkFlat(flat).signs.map((s) => plain(s.check));
+/** A flat with a hard sign as agents get it: its signs and whom to ask, and no figure that could win. */
+const apart = ({ id, name, warning, answers, company, ask }) => {
+  const flat = page.get().flats.find((f) => f.id === id);
+  return { id, name, warning, signs: signNames(flat), ...(answers && { answers }), ...(company && { company }), ask };
+};
+
+/** The open flat's short facts, one line each, with who said each. A flat with a hard sign gets no figure. */
+export function factsOf(flat) {
+  const hard = hardSign(flat), check = checkFlat(flat);
+  const signs = check?.signs.map((s) => `${s.says} (${signSource(flat, s)})`).join(" ");
+  const lines = [
+    `Address: ${flat.sample ? "none, an invented sample flat" : `${flat.name} (as the visitor gave it)`}`,
+    `Signs: ${signs || (check ? "none found, which proves nothing" : "no listing text to check")}`,
+  ];
+  const given = flat.got?.side ?? listedSide(flat);
+  const side = `Bedroom side: ${given ? `${given.value} (${saidLine(given)})` : "not known"}`;
+  const open = `Open questions: ${stillAsked(flat).map((q) => plain(q.id)).join(" ") || "none"}`;
+  if (hard) return [...lines, `${NOT_COMPARED}.`, side, open];
+  let night = "not calculated";
+  figuresOf(flat, new Set(), (name, value, from) => { if (name === "night_noise") night = `${value} (${dated(from)})`; });
+  const rent = flat.rent === undefined ? "no cold rent is known"
+    : `${flat.rent} € cold (${flat.sample ? "the sample listing, invented" : "the listing, not checked"}). Against the official range: ${rentState(flat)} (our calculation from ${tableSource()})`;
+  return [...lines, `Night noise: ${night}`, `Rent: ${rent}`, side, open];
+}
+
+/** Which flat is open, or all of them by name, as text for the model. "" without a flat. */
+export function pageData(state, choosing = true) {
+  const flats = listed(state), open = state.flats.find((f) => f.id === state.at);
+  if (open) return [`Open flat: ${open.name}. "This flat" means it: never ask for its address or listing.`, ...factsOf(open)].join("\n");
+  if (!flats.length) return "";
+  const fair = flats.filter((f) => !hardSign(f)).map((f) => f.name), hard = flats.filter(hardSign);
+  return [`All flats is open: ${fair.join(", ") || "none to compare"}.${choosing ? " Name one pick, or why not." : ""}`, ...(hard.length ? [`${NOT_COMPARED}: ${hard.map((f) => `${f.name} (${signNames(f).join(", ")})`).join("; ")}`] : [])].join("\n");
+}
 
 // The version changes whenever the page's state does.
 let seen = null, version = 0;
@@ -213,14 +252,17 @@ async function comparison() {
     const answers = answersOf(flat, (name, value, from) => given.push({ flat: flat.name, name, value, from })), listing = listingOf(flat);
     return { ...(warning && { warning }), id: flat.id, ...(Object.keys(answers).length && { answers }), ...(listing && { listing }), name: flat.name, ...(company && { company }), ask: askWhom(flat, company), ...(r.out && { out: true }), ...(month && { "monthly cost": month.value }), ...(unclear && { "monthly cost": `${span(unclear.range)}. ${unclear.unclear}` }), ...placeOf(flat, state.wants), figures, ...(unknownNight(flat) && { next_step: NEXT_STEP }) };
   }));
-  page.figures?.(given);
+  // Asked by the model in a turn of this page's assistant (js/ui/turn.js): a flat with a hard sign stands apart.
+  const hard = page.inTurn ? state.flats.filter(hardSign) : [];
+  page.figures?.(given.filter((one) => !hard.some((flat) => flat.name === one.flat)));
   return {
     ok: true,
     demands: Object.keys(DEMANDS).filter((key) => state.wants[key]).map((key) => DEMANDS[key].label), // those that matter
     order: "Best first by demand, then flats with a warning, ruled out, and last not known to their company. Open counts in the middle.",
     night_noise: OUTSIDE,
     ...(rows.some((row) => row.answers) && { who_said: WHO_SAID }),
-    ranking: rows,
+    ranking: rows.filter((row) => !hard.some((flat) => flat.id === row.id)),
+    ...(hard.length && { [NOT_COMPARED]: rows.filter((row) => hard.some((flat) => flat.id === row.id)).map(apart) }),
     questions: openQuestions(state).map(openQuestion),
     sources: once(sources),
     version,
@@ -249,6 +291,8 @@ async function addListing({ text }) {
   // The page asks the city's register by itself. Wait for it, a little longer than its own time limit.
   for (const end = Date.now() + 16_000; flatOf(id)?.looking && !flatOf(id).matches && Date.now() < end;) await new Promise((done) => setTimeout(done, 20));
   const flat = flatOf(id);
+  // The same house again: the page holds the flat back and asks the visitor (state.twin).
+  if (!flat && page.get().twin?.flat.id === id) return no("This house is already in the list. The page now asks whether it is another flat there. Tell the visitor to answer on the page.", { waiting_for_visitor: true });
   if (!flat) return no(page.get().notice ?? "The flat is not on the page any more.");
   if (flat.matches) return no("That address exists more than once. The visitor chooses one on the page.", { matches: flat.matches.map((m) => m.label) });
   return { ...(await comparison()), added: id };
@@ -352,20 +396,26 @@ function writeMessage({ flat, question, meaning }) {
 async function noteReply({ flat, fact, reply }) {
   if (!flatOf(flat)) return no(NO_FLAT);
   if (typeof fact !== "string" || typeof reply !== "string") return no("Give the question that was asked and the reply.");
+  // Only the page's own questions: a fact name goes into the German message and onto the page (never a model's sentence).
+  if (!FACTS.includes(fact)) return no(NO_FACT);
   const { company, got } = flatOf(flat);
   const date = new Date().toISOString().slice(0, 10);
   const read = read_reply(reply, { flat, fact, date, company });
   const { quote } = read;
   const signs = read.signs.map(said), toAsk = read.ask.map(said);
-  if (!read.settle) {
-    // Kept as a pasted reply is, so that what it asks for is marked on the page (BH-035).
-    const marked = signs.length || toAsk.length;
-    if (marked) page.update(replied(page.get(), flat, fact, read, date));
-    return no(marked ? "This reply does not clearly answer the question. It is kept, and its line is marked on the page." : read.why, { quote, signs, ask: toAsk });
+  // An answer that counts more stays: there is nothing to ask the visitor, and the reply is kept beside it.
+  if (read.settle) {
+    const next = replied(page.get(), flat, fact, read, date);
+    if (next.flats.find((f) => f.id === flat).got?.[fact] === got?.[fact]) {
+      page.update(next);
+      return no("This question already has an answer that counts more. The reply is kept beside it.", { quote, signs, ask: toAsk });
+    }
   }
-  page.update(replied(page.get(), flat, fact, read, date));
-  if (flatOf(flat).got?.[fact] === got?.[fact]) return no("This question already has an answer that counts more. The reply is kept beside it.", { quote, signs, ask: toAsk });
-  return { ...(await comparison()), flat, fact: plain(fact), value: read.settle.value, quote, signs, ask: toAsk };
+  page.update(openReply(page.get(), flat, fact));
+  await hear(page, flat, fact, reply);
+  if (page.get().heard?.value != null) return { ok: true, waiting_for_visitor: true, says: "The page now asks the visitor whether it read the reply right. Nothing counts before the yes.", flat, fact: plain(fact), quote, signs, ask: toAsk };
+  const marked = signs.length || toAsk.length;
+  return no(marked ? "This reply does not clearly answer the question. It is kept, and its line is marked on the page." : `${read.why ?? "The reply is not clear."} The visitor can pick the answer on the page.`, { quote, signs, ask: toAsk });
 }
 
 // ---- two other sites, each after the visitor's "Send it" on the assistant's consent card ----
@@ -471,23 +521,23 @@ const FACT = { type: "string", enum: FACTS };
 const input = (properties = {}) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 
 const ACTIONS = [
-  ["get_comparison", "read", "The ranking, with reasons and sources.", input(), comparison],
-  ["show_on_map", "read", "Show one property of a flat.",
+  ["get_comparison", "read", "The ranking, with sources.", input(), comparison],
+  ["show_on_map", "read", "Show a flat's property.",
     input({ flat: FLAT, property: { type: "string", enum: Object.keys(PANELS) } }), showOnMap],
-  ["add_listing", "write", "Add a flat: a Berlin address or a listing's text.",
+  ["add_listing", "write", "Add a flat: address or listing.",
     input({ text: { type: "string" } }), addListing],
-  ["set_demand", "write", "Set a demand: 1 matters, 0 does not.",
+  ["set_demand", "write", "1: demand matters, 0: not.",
     input({ demand: { type: "string", enum: Object.keys(DEMANDS) }, weight: { type: "integer", minimum: 0, maximum: 1 } }), setDemand],
-  ["ask_owner", "irreversible", "Ask one fact of one flat: the answer, or a German message.",
+  ["ask_owner", "irreversible", "Ask one fact of one flat.",
     input({ flat: FLAT, fact: FACT }), askOwner],
-  ["check_listing", "read", "Check a flat's listing against house and city.",
+  ["check_listing", "read", "Check a flat's listing.",
     input({ flat: FLAT }), checkListingOf],
-  ["write_message", "read", "German message to a flat's owner. Sends nothing.",
-    { ...input({ flat: FLAT, question: text("A fact as in ask_owner, night, or own words in German."), meaning: text("Own words: in English.") }), required: ["flat", "question"] }, writeMessage],
-  ["ask_all", "irreversible", "Like ask_owner, for all flats.",
+  ["write_message", "read", "German owner message. Sends nothing.",
+    { ...input({ flat: FLAT, question: text("ask_owner fact, night or German."), meaning: text("Own words, English.") }), required: ["flat", "question"] }, writeMessage],
+  ["ask_all", "irreversible", "ask_owner for all flats.",
     input({ fact: FACT }), askEvery],
-  ["note_reply", "irreversible", "Take in an owner's reply. Only a clear answer counts.",
-    input({ flat: FLAT, fact: text("As in ask_owner."), reply: text("Word for word.") }), noteReply],
+  ["note_reply", "irreversible", "Take in an owner reply.",
+    input({ flat: FLAT, fact: FACT, reply: text("Verbatim.") }), noteReply],
   // For the sub-agent other_sites (flatwing.hocon): the first request of a question does not carry these.
   ["ask_registration_guide", "irreversible", "Ask the registration guide what registering an address takes.",
     input({ group: { type: "string", enum: Object.keys(GROUPS) }, activity: { type: "string", enum: Object.keys(ACTIVITIES) } }), askGuide],
@@ -508,6 +558,6 @@ export function registerActions(actions) {
     if (out.ok) page?.figures?.(addressFigures(out));
     return out;
   };
-  actions.register({ ...ADDRESS_FACTS, execute: reporting(execute), description: "Figures for one address: noise, Kitas, school, way to the centre, police.", inputSchema: input({ address: text("Street, house number, postcode.") }) });
+  actions.register({ ...ADDRESS_FACTS, execute: reporting(execute), description: "Noise, Kitas, school, commute, police at address.", inputSchema: input({ address: text("Street, house number, postcode.") }) });
   registerRentActions(actions);
 }

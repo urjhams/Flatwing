@@ -173,6 +173,7 @@ async function asked(t, text, fact) {
 test("a listed company with a known answer is not called unlisted", LIMIT, async (t) => {
   const page = await asked(t, listing("Lindenhof Homes", "Wohnung WS-101"), "pets");
   await page.reply("Ja");
+  await page.press("heard", "yes");
   await page.press("shut");
   await page.press("ask", "pets");
   assert.ok(page.flat("added-1").got.pets, "the answer is known");

@@ -467,6 +467,7 @@ test("one question is said in the singular, and with none there is no line", LIM
   assert.match(back.html(), /<textarea id="reply"/);
   back.get("reply").value = "Ja";
   await back.press("read");
+  await back.press("heard", "yes");
   assert.equal(back.own()[0].got.pets.value, "yes");
   await back.press("list");
   assert.doesNotMatch((await back.reload()).shown(), /still open/, "the reply answered it");

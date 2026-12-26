@@ -16,6 +16,7 @@ import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
 import { BUILDERS } from "./views/start.js";
+import { guardReplies } from "./turn.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -57,7 +58,7 @@ function whoNode(from, says) {
   return node;
 }
 /** Whose words an answer is: the model's, or the page's own code. */
-const wordsOf = (one) => (one.own ? [{ source: "page" }, "answered by its own code, without AI."] : [{ source: one.free ? "free" : "own" }, "it wrote these words. It can be wrong."]);
+const wordsOf = (one) => (one.own || one.byPage ? [{ source: "page" }, "answered by its own code, without AI."] : [{ source: one.free ? "free" : "own" }, "it wrote these words. It can be wrong."]);
 
 // How an answer speaks about a figure, by the figure's name in get_comparison, check_listing and address_facts: the words, and
 // the number with its unit where it has one.
@@ -104,7 +105,18 @@ function headed(node) {
   if (parts.length === 1 || !node.replaceWith) return;
   node.replaceWith(...parts.map((words, i) => (i % 2 ? Object.assign(document.createElement("b"), { className: "ai-label", textContent: words }) : document.createTextNode(words))));
 }
+// Words of a model are never a link. A line of a pasted listing, or of another site's answer, can come back through the
+// model as "[label](address)", which the kit draws as a link: a scam's own link in Flatwing's panel. The label stays and
+// the address stands beside it as plain text, so the visitor sees where it would have led and cannot press it. A
+// picture becomes its describing words and is never loaded. (The page's own cards with their sources are added after
+// this and keep their links: heardBlock.)
+function unlinked(node) {
+  const picture = node.tagName === "IMG", words = String((picture ? node.getAttribute?.("alt") : node.textContent) ?? "");
+  const to = picture ? "" : String(node.getAttribute?.("href") ?? "");
+  return document.createTextNode(to && !words.includes(to) ? `${words} (${to})` : words);
+}
 function scrub(node) {
+  if (node.tagName === "A" || node.tagName === "IMG") return void node.replaceWith?.(unlinked(node));
   if (node.childNodes?.length) return void [...node.childNodes].forEach(scrub);
   const field = typeof node.data === "string" ? "data" : "textContent", clean = noSelfTalk(noPlaceholders(node[field] ?? ""));
   if (clean !== (node[field] ?? "")) node[field] = clean; // an untouched node keeps what the kit holds on it
@@ -586,7 +598,7 @@ export class AssistantMount {
     },
     note_reply: {
       title: "Is this the owner's reply?",
-      sentence: "Confirm only if the owner wrote these words to you. A clear answer changes your ranking.",
+      sentence: "Confirm only if the owner wrote these words to you. The page then asks what it read, before anything changes.",
       confirm: "Note the reply",
       decline: "Don't note it",
     },
@@ -733,6 +745,8 @@ export class AssistantMount {
       const figures = guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
       const reads = guardMcp(engine, { closed: !figures, districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
       AssistantMount.mcpClosed = !(figures && reads);
+      // Last, so that it is outermost: the page's facts go with each question, and the reply is checked after the rent's figures.
+      guardReplies(engine, () => { if (AssistantMount.answers?.running) AssistantMount.answers.running.byPage = true; });
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = engine.onConsent;
@@ -806,6 +820,26 @@ export class AssistantMount {
   }
 
   static FAILED = "The assistant could not load. The rest of the page works.";
+
+  /**
+   * One run of the agent listing_reader on a text, outside the chat (ui/heard.js). Null without a model. The kit has
+   * no call for one agent, so this builds the run as Engine.runTurn does.
+   */
+  static async reader(request, { load = () => AssistantMount.load(), kit = () => import(new URL("runtime/runner.js", SITE).href), keyNeeded = (engine) => AssistantMount.needsKey(engine) } = {}) {
+    const engine = await load();
+    if (!engine || keyNeeded(engine)) return null;
+    if (!engine.top) await engine.loadTop();
+    const { runAgent, DeadlineClock } = await kit();
+    const { network, base, bundleUrl, integrity, manifest, llm } = engine.top;
+    const composition = { remoteCalls: 0, peerCalls: new Map(), maxRemoteCalls: 0, maxCallsPerPeer: 0, agentCalls: 0, maxAgentCalls: 2, deadline: Date.now() + 30_000 };
+    composition.clock = new DeadlineClock(composition);
+    try {
+      const ctx = engine._makeCtx({ network, base, bundleUrl, integrity, manifest, llm, slyData: {}, chain: [], isTop: false, history: [], composition });
+      return (await runAgent(ctx, "listing_reader", request, undefined, [])).text;
+    } finally {
+      composition.clock.end();
+    }
+  }
 
   /**
    * Hand a question to the kit's chat. Answers shows what comes back.

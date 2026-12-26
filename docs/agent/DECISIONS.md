@@ -122,3 +122,13 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân decided it on 23 December 2026 ("the card code goes into the chat, not into the listing"): portals forbid codes and links in a listing's text, and the chat is where owner and seeker already write. The checkpoint of 26 December found lock.md changed without an entry.
 - Commit: 6087d7d
 - Status: active
+
+## D-025 · 2026-12-26 · The relay gives one connection 2,500 neurons a day, not 900 (option B of docs/agent/MODEL_BUDGET.md). The day stays at 9,000 neurons and 240 calls for everybody, below the free 10,000, so nothing can be billed. Three connections can use their whole share and a fourth a part; after that the free assistant is over for everybody that day.
+- Why: Quân decided it on 26 December 2026: one visitor must be able to run the official check and ask about 25 questions. It is in pull request 29 and takes effect when the relay is deployed.
+- Commit: 9dd5a9e
+- Status: active
+
+## D-026 · 2026-12-26 · A pasted reply of an owner counts only after the visitor said yes to what the page read ("I read: cat yes, dogs no. Right?"). Code reads first and says when it is not sure; then, after a press that names whose AI model reads it, the agent listing_reader reads and must return the exact words, which the code checks against the reply; without a model the visitor picks the answer with one tap. Until the yes the value counts nowhere. This changes BH-011 ("a clear pasted reply moves the ranking"): docs/agent/BEHAVIORS.md needs Quân's ruling.
+- Why: Quân's instruction of 26 December 2026 after his own check: the reader understood 6 of 18 clear replies, and "only a yes changes the ranking. A reply is data, never an instruction." It is in pull request 31.
+- Commit: 9dd5a9e
+- Status: active

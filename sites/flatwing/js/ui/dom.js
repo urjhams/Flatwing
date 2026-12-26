@@ -7,6 +7,7 @@ import { nightHints } from "../night_hints.js";
 import { climb, NEEDS_CONNECTION } from "../ladder.js";
 import { write_message } from "../message.js";
 import { read_reply } from "../reply.js";
+import { answerHeard, askReader, hear } from "./heard.js";
 import { Answers, AssistantMount } from "./assistant.js";
 import { directory } from "../directory.js";
 import { noteSpent, spentDay } from "../keep.js";
@@ -14,7 +15,7 @@ import { again, createKeeping, isAnsweredBy, putTo } from "./remember.js";
 import { partners } from "./partners.js";
 import { noiseFor, sidesOf } from "./noise.js";
 import { hardSign, setFloor, setWall } from "./store.js";
-import { addressOnly, addText, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
+import { addressOnly, addText, answerTwin, askAgain, closeAdd, didYouMean, dropWaiting, CARD_CODE, cardCode, cardIsStale, cardNumber, cardSaid, choose, confirm, correct, createState, dismiss, failed, fieldsOf, forget, found, holds, isNumber, learned, listed, listingNumber, messageNumber, OFFLINE, onAfter, onAll, onCard, open, openAdd, onDesk, deskOffers, openAsk, openFit, openPanel, partnerSaid, placeAt, ranking, removeFlat, replied, routeOf, siteSaid, setWeight, startOver, typedCode, undo } from "./store.js";
 import { addView } from "./views/add.js";
 import { LOOKING_UP, noModel, tooLate } from "./asking.js";
 import { createSuggest, loadStreets, streetList } from "./suggest.js";
@@ -68,6 +69,8 @@ const bakedShops = () => (baked ??= get(new URL("../../data/baked/shops.json", i
   throw error;
 }));
 const city = {
+  /** The way to the centre alone: also what "Try again" on its tile asks. */
+  commute: (a) => figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
   findAddress: (text) => berlin.findAddress(text, get),
   addressAt: (lat, lon) => berlin.addressAt(lat, lon, get),
   /** What the city knows about one address: one promise for each key of flat.city. */
@@ -77,7 +80,7 @@ const city = {
     noise: figure(noiseFor(a, get), "Berlin noise map 2022, calculated for each wall", "2022"),
     kitas: figure(berlin.kitas(a.at, get), "Berlin Kita register"),
     school: figure(berlin.primarySchool(a.at, get), "Berlin school catchment 2026/27", "2026/27"),
-    commute: figure(berlin.commute(a.lonLat, ALEXANDERPLATZ, tuesday(), get), "VBB timetable, date it was read", new Date().toISOString().slice(0, 10)),
+    commute: city.commute(a),
     ...(berlin.crime ? { crime: berlin.crime(a.area, get) } : {}),
     shops: berlin.shops(a.at, bakedShops),
     parks: berlin.parks(a.at, get),
@@ -373,7 +376,7 @@ function switchSky() {
 }
 
 // Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
-let view = "house", viewOf = "";
+let view = "house", viewOf = "", wentIn = false;
 let marked = null; // the flat the world is at, which All flats marks
 // The Flat tab is there only when the flat in view has rooms. A hidden button takes no focus and is not read out.
 function paintViews() {
@@ -490,11 +493,13 @@ function offer(question) {
   paintFree();
 }
 /** The question of a turn that failed stands in the box again, with no new line about the model; typed words stay. */
+/** The question goes back into an empty box. True where the box holds it now. */
 function putBack(question) {
-  if (!question || $("q").value.trim()) return;
+  if (!question || $("q").value.trim()) return Boolean(question) && $("q").value === oneLine(question);
   pasted = question;
   $("q").value = oneLine(question);
   paintGo();
+  return true;
 }
 AssistantMount.onRefused = (sentence, status) => {
   const { question = lastAsked, at } = answers.running ?? {};
@@ -506,8 +511,9 @@ AssistantMount.onRefused = (sentence, status) => {
   }
   canRetry = status >= 500 || status === 408; // the server failed, so the same question can go once more
   const late = tooLate({ httpStatus: status });
-  refused = !canRetry ? sentence : late ? noModel(true, true) : `${sentence} Your question is still here.`;
-  putBack(question);
+  const line = !canRetry ? sentence : late ? noModel(true, true) : `${sentence} Your question is still here.`;
+  // Said only where it is so: what the visitor has typed since is left alone.
+  refused = putBack(question) ? line : line.replace(" Your question is still here.", "");
   paintFree();
   reveal(".answers + *", { block: "start" }); // the press brought the answer into view: back to what stands under it
 };
@@ -716,9 +722,11 @@ function render() {
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
   marked = pictured(state)?.id;
-  if (viewOf !== `${state.at}/${state.panel}`) {
+  const inRooms = state.panel === "rooms" && in3D(flat) && Boolean(planOf(state, flat.id)); // the world goes into the flat by itself
+  if (viewOf !== `${state.at}/${state.panel}` || wentIn !== inRooms) {
     viewOf = `${state.at}/${state.panel}`;
-    view = state.at === "list" ? "city" : "house"; // also while its 3D is still on its way
+    wentIn = inRooms;
+    view = state.at === "list" ? "city" : inRooms ? "flat" : "house"; // also while its 3D is still on its way
     hush(); // the panel was closed, or another screen is open
   }
   paintViews();
@@ -874,7 +882,8 @@ function showFold(fold) {
   if (page && depthOf(fold, page) + fold.offsetHeight + GAP > page.scrollTop + page.clientHeight) rest(fold);
 }
 /** A flat that has just come or got its listing is read from its headline, once: where the visitor scrolls after that is his. */
-const showHeadline = () => rest($("pages").querySelector?.(".lead"));
+// The question about remembering stands above the headline: it is read with it, never left half under the tabs.
+const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.(".lead"));
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
   const first = onSheet(".pan"), heading = cardHeading();
@@ -966,9 +975,10 @@ function askTheCity() {
   }
 }
 
-// What is worth a look at night (night_hints.js), asked once for a flat, when its night panel is open and its house is read.
+// What is worth a look at night (night_hints.js), asked once for a flat, when its house is read and its night panel is
+// open or its night tile has no figure to show.
 // What could not be read is asked for again when the panel opens the next time.
-const hinted = new Set(), unread = new Set();
+const hinted = new Set(), unread = new Set(), forTile = new Set(); // forTile: asked once without the panel, so a failure is not asked in a loop
 async function askHints() {
   const flat = openFlat();
   for (const id of unread) {
@@ -976,8 +986,11 @@ async function askHints() {
     unread.delete(id);
     hinted.delete(id);
   }
-  if (tour.playing || state.panel !== "night" || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
+  // A flat of an earlier visit (back) asks nothing before a press.
+  const noFigure = !flat?.back && flat?.city?.noise?.value && flat.city.noise.value.street?.calculated !== true && flat.facts.night_db === undefined;
+  if (tour.playing || (state.panel !== "night" && (!noFigure || forTile.has(flat.id))) || !flat?.address || !flat.city?.house || hinted.has(flat.id)) return;
   hinted.add(flat.id);
+  forTile.add(flat.id);
   const { at, label } = flat.address;
   const { hints, reason } = await nightHints({ at, label, ground: flat.city.house.value?.ground ?? null }, { get }).catch((error) => ({ hints: [], reason: error.message }));
   if (reason) unread.add(flat.id);
@@ -1068,6 +1081,14 @@ async function askFacts(flat) {
     return isAnsweredBy(key, value);
   }));
   keepTyping(learned(state, flat.id, {}, false, answered.every(Boolean) ? today() : undefined)); // without the day the next visit offers to read them again
+}
+
+/** "Try again" on the commute tile: the timetable alone is asked once more. */
+async function askCommute(flat) {
+  if (!flat?.address || flat.asking) return; // the figures are on their way
+  keepTyping(learned(state, flat.id, { commute: undefined }, true));
+  const commute = await city.commute(flat.address);
+  keepTyping(learned(state, flat.id, { commute }, false));
 }
 
 // The ladder of a dashed button. The checked list is read when it is first needed.
@@ -1177,13 +1198,16 @@ function readReply() {
   const flat = openFlat();
   const text = $("reply").value;
   if (!text.trim()) return say("Paste the reply first.");
-  const read = read_reply(text, { flat: flat.id, fact, date: today(), company: flat.company });
   $("reply").value = "";
-  update(replied(state, flat.id, fact, read, today()));
+  const done = hear(replies, flat.id, fact, text, { ask: false }); // nothing goes to a model before the visitor's press
+  const read = read_reply(text, { flat: flat.id, fact, date: today(), company: flat.company });
   const marked = read.why && (read.signs.length || read.ask.length); // a warning sign or a question was added
-  update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why, heard: read.settle ? "quote" : "sentence" }));
+  update(onCard(state, { said: marked ? "This reply does not clearly answer the question. The line is marked." : read.why, heard: "sentence" }));
   showReply();
+  return done;
 }
+/** The page as hear() sees it: the second reader is the assistant's listing_reader (ui/assistant.js). */
+const replies = { get: () => state, update: (next) => update(next), read: (request) => AssistantMount.reader(request), get keyed() { return AssistantMount.keyed; } };
 
 // What a move needs, from the registration guide (BH-021). Only the three choices leave.
 const askGuide = () => {
@@ -1701,9 +1725,14 @@ function clicked(event) {
   const { action, id } = button.dataset;
   $("isle").classList.remove("on");
   if (action === "open") update(open(state, id));
+  else if (action === "commute-again") askCommute(openFlat());
   else if (action === "trial") openTrial();
   else if (action === "tour") tour.play();
-  else if (action === "list") update(open(state, "list"));
+  else if (action === "list") {
+    update(open(state, "list"));
+    // The button beside the box says "What matters to you": the wishes are what it shows. The tab "All" begins at the top.
+    if (id === "wants") rest($("pages").querySelector?.(".wants"));
+  }
   else if (action === "tabs-back") stepTabs("before");
   else if (action === "tabs-next") stepTabs("after");
   else if (action === "add-flat") {
@@ -1721,6 +1750,10 @@ function clicked(event) {
   }
   else if (action === "want") update(setWeight(state, id, state.wants[id] ? 0 : 1));
   else if (action === "choose") update(choose(state, id));
+  else if (action === "twin") {
+    $("q").value = ""; // the address that is answered for
+    update(answerTwin(state, id === "yes"));
+  }
   else if (action === "pick-street") {
     if (suggest.pick(Number(id))) consider($("q")?.value ?? "");
   }
@@ -1794,6 +1827,14 @@ function clicked(event) {
   }
   else if (action === "all-copy") copyMessage(state.flats.find((f) => f.id === id), state.all.fact);
   else if (action === "read") readReply();
+  else if (action === "heard-model") {
+    askReader(replies);
+    showReply();
+  }
+  else if (action === "heard" || action === "heard-year") {
+    update(answerHeard(state, action === "heard" ? id : $("heard-year").value));
+    showReply();
+  }
   else if (action === "price") update(correct(state, state.at, id, fieldsOf(state.flats.find((f) => f.id === state.at)).price));
   else if (action === "confirm") update(confirm(state, state.at, id));
   else if (action === "dismiss") update(dismiss(state, state.at, id));
@@ -1817,6 +1858,8 @@ connect(tour.guard({
   register: registration,
   desk: askDesk,
   rent: rentDesk,
+  read: replies.read,
+  get keyed() { return AssistantMount.keyed; },
 }));
 state = keeping.start(state); // the flats of an earlier visit, before the first picture. Nothing is asked for them
 render();

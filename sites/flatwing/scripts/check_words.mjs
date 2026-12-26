@@ -240,6 +240,9 @@ check("4 a ruled-out row says why, and who says so", async (at, reduced) => {
   await askAssistant(page);
   await page.press("dialog.assistant-review button.big.a");
   await page.until(answered).catch(async (error) => { throw new Error(error.message + " | " + await page.run("return [...document.querySelectorAll('dialog')].map(d=>d.open+' '+d.innerText).join(' ## ')+' || '+document.querySelector('#ai-answer')?.innerText")+" | calls "+page.asked.length+" "+page.asked.at(-1)?.slice(-600)); });
+  // Since 26 December 2026 a reply counts only after the visitor's yes to what the page read (D-026).
+  await page.until("document.querySelector('[data-action=\"heard\"][data-id=\"yes\"]')").catch(async (error) => { throw new Error(error.message + " | " + (await page.run("return document.querySelector('.page')?.innerText")).slice(0, 600)); });
+  await page.press('[data-action="heard"][data-id="yes"]');
   await page.press('[data-action="list"]');
   await page.until("document.querySelector('.flat.out .s')");
   const row = await page.run(MEASURE + "return seen(document.querySelector('.flat.out .s'))");

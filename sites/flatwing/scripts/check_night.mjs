@@ -139,10 +139,10 @@ async function withGlobals(given, work) {
   }
 }
 
-/** The two walls as the night panel shows them: { yard, street }, each { name, db, state }, db null without a figure of its own. Null without a panel of walls. */
+/** The two walls as the night panel shows them: { yard, street }, each { name, db, state, own: the bedroom is on it }, db null without a figure of its own. Null without a panel of walls. */
 export function cardsOf(panel) {
-  const [yard, street] = [...panel.matchAll(/<div class="wall[^"]*"><span>(.*?)<\/span>(.*?)<\/div>/g)].map(([, name, card]) => ({
-    name, db: Number(/<b>(\d+)<small> dB/.exec(card)?.[1] ?? NaN) || null, state: /<b class="none">(.*?)<\/b>/.exec(card)?.[1] ?? null }));
+  const [yard, street] = [...panel.matchAll(/<div class="wall([^"]*)"><span>(.*?)<\/span>(.*?)<\/div>/g)].map(([, look, name, card]) => ({
+    name, own: look.startsWith(" on"), db: Number(/<b>(\d+)<small> dB/.exec(card)?.[1] ?? NaN) || null, state: /<b class="none">(.*?)<\/b>/.exec(card)?.[1] ?? null }));
   return street ? { yard, street } : null;
 }
 /** The flat map with the night panel open: the colour of each dot, and the lines under the name. */
@@ -183,8 +183,8 @@ export function wrongNames(cards, tiles) {
   return tiles.flatMap(([where, text]) => [
     ...(text.match(/\b[A-Z][a-z]+(?:-[a-z]+)? wall\b/g) ?? []).filter((name) => !names.includes(name)).map((name) => [where, "another name for the wall than in the panel: " + name]),
     ...(compass && /\b(?:street|yard)\b/i.test(text) ? [[where, "says street or yard where the panel names the walls by compass"]] : []),
-    // Without the street's figure the night tile is about the wall in front, and says which one that is.
-    ...(/^not (?:calculated|checked)\b/.test(text) && !text.includes(cards.street.name) ? [[where, "does not name the wall in front as the panel does"]] : []),
+    // Without the street's figure the night tile is about the bedroom's wall, else the wall in front, and says which one that is.
+    ...(/^not (?:calculated|checked)\b/.test(text) && !text.includes((cards.yard.own ? cards.yard : cards.street).name) ? [[where, "does not name the wall in front as the panel does"]] : []),
   ]);
 }
 
@@ -389,8 +389,8 @@ export function broken(seen) {
   }
   for (const label of seen.labels) if (!flat.panel.includes(label.split(":")[0])) fail("3D", "another name for the wall than in the panel: " + label);
   found.push(...wrongWalls(seen.walls));
-  const tiles = [["tile", flat.tile], ["sun tile", flat.sunTile], ...Object.entries(seen.chosen).map(([side, s]) => ["tile, wall " + side, s.tile])];
-  found.push(...wrongNames(flat.cards, tiles.map(([where, text]) => [where, plain(text)])));
+  found.push(...wrongNames(flat.cards, [["tile", plain(flat.tile)], ["sun tile", plain(flat.sunTile)]]));
+  for (const [side, s] of Object.entries(seen.chosen)) found.push(...wrongNames(s.cards, [["tile, wall " + side, plain(s.tile)]])); // its own cards mark the bedroom's wall
   const again = middles(seen);
   if (again) for (const side of ["street", "yard"]) if ((value[side]?.db ?? null) !== again[side]) fail("figures", side + " is " + value[side]?.db + ", worked out again " + again[side]);
 

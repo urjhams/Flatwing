@@ -32,9 +32,17 @@ function answer(reply) {
   return `${whoLine({ source: "guide" }, `the ${GUIDE}, a site by another team.`)}${body}<p><b>Sources</b></p><ul>${links}</ul>${reply.shortened === true ? whoLine({ source: "page" }, PART_LEFT_OUT) : ""}${typeof reply.checked === "string" ? `<p class="src">The guide says it checked these sources on ${esc(reply.checked)}.</p>` : ""}`;
 }
 
+/**
+ * What was asked belongs to the screen it was asked on: a flat's, or All flats. A card that was not sent yet is an errand
+ * for later and also waits on All flats. An answer shows nowhere else.
+ */
+export const askedHere = ({ after, at }) => Boolean(after)
+  && (after.at === undefined || after.at === at || (at === "list" && !after.reply && !after.said && !after.sending));
+
 /** The consent card, the wait and the answer, under the note. */
-export function registerPanel({ after }) {
-  if (!after) return "";
+export function registerPanel(state) {
+  if (!askedHere(state)) return "";
+  const { after } = state;
   const { group, activity, sending, said, reply } = after;
   const sent = `<p class="sent out">${guideChoice(after)}</p>`;
   const about = aboutSite(lineOf((line) => line.kind === "guide"));
@@ -56,6 +64,6 @@ export function withGuide(html, state) {
   const place = html.includes('data-action="register"') ? undefined : PLACES.find((one) => html.includes(one));
   if (!place) return html;
   const words = state.at === "list" ? "After you have chosen a flat: what you need to register there." : "After you have chosen: what you need to register at this address.";
-  const row = `<details class="guide"><summary><span>${words}</span> <small>Asks the ${GUIDE}, a site by another team.</small></summary>${registerForm(state)}</details>${state.after?.at === state.at ? registerPanel(state) : ""}`;
+  const row = `<details class="guide"><summary><span>${words}</span> <small>Asks the ${GUIDE}, a site by another team.</small></summary>${registerForm(state)}</details>${registerPanel(state)}`;
   return html.replace(place, () => row + place);
 }

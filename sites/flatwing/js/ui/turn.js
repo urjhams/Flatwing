@@ -1,0 +1,214 @@
+// What a turn of the assistant carries and what it may say. With every question the model gets which flat is open and
+// its facts (agents/site-actions.js). Its reply is checked by code before the visitor reads it: a flat with a hard sign
+// is never the pick, and a model that asks which flat although one is open is answered from the facts. Text of a reply
+// is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
+import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
+import { page } from "../../agents/page_link.js";
+import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
+
+// Only the guide reads the comparison: a sub-agent's request gets nothing about the visitor's page.
+const isGuide = (request) => request.tools?.some((tool) => tool.function?.name === "website_get_comparison");
+
+/**
+ * The request with the page's facts under the visitor's question. A copy: the kit's history keeps the question alone, so
+ * that old facts are not sent again. Nothing of the reply is streamed: it shows after the check.
+ */
+function withFacts(request) {
+  if (!page || !isGuide(request)) return request;
+  const at = request.messages.findLastIndex((message) => message.role === "user");
+  const state = page.get(), data = pageData(state, chooses(String(request.messages[at]?.content), listed(state)));
+  if (!data) return request;
+  const messages = request.messages.map((message, i) => (i === at ? { ...message, content: `${message.content}\n\n[Page data]\n${data}` } : message));
+  return { ...request, messages, onContentDelta: undefined };
+}
+
+export function turnLlm(llm) {
+  const wrapped = Object.create(llm);
+  wrapped.chat = (request) => llm.chat(withFacts(request));
+  return wrapped;
+}
+
+// ---- the check of the reply ----
+// A reply that only asks the visitor for this flat: every sentence asks for its address or listing, or says nothing.
+const LEAD = "^(?:(?:sure|of course|certainly|okay|sorry)[,.!]?\\s+)?(?:(?:to|in order to|before i|so that i)\\b[^,]{0,80},\\s*)?";
+const WHAT = "(?:(?:the|its|(?:this|the|your) flat['’]s)\\s+(?:full |exact )?(?:address|listing text|text of the listing|listing)\\b|your listing\\b|which (?:flat|apartment)\\b)";
+const ASKS = [
+  `${LEAD}(?:please\\s+|kindly\\s+|(?:can|could|would|will) you\\s+(?:please\\s+)?)?(?:(?:also|first)\\s+)?(?:provide|send|share|give|paste|tell)(?:\\s+(?:me|us))?(?:\\s+with)?\\s+${WHAT}`,
+  `${LEAD}i(?:['’]d| would)? (?:need|require)\\s+(?:to know\\s+)?${WHAT}`,
+  `${LEAD}which (?:flat|apartment) (?:are you|do you|you are|is (?:this|it))\\b`,
+  `${LEAD}i (?:do not|don['’]t) know which (?:flat|apartment)\\b`,
+  `${LEAD}i (?:cannot|can['’]t) [^.]{0,40}\\bwithout\\s+${WHAT}`,
+].map((source) => new RegExp(source, "i"));
+// An address or a listing for somebody else, or of something else, is advice and no question about this flat.
+const ELSEWHERE = /\b(?:to|at|with) (?:the |your )?(?:owner|landlord|company|office|b[üu]rgeramt|registration|agent)\b|\b(?:address|listing) of (?!(?:the|this|that|your) (?:flat|apartment|listing))/i;
+const SAYS_NOTHING = /^(?:(?:sure|of course|certainly|okay|sorry|hello|hi|thanks|thank you)[.!]?$|to help(?: you)?[^\d]{0,40}:$|i (?:need|require) (?:some |a (?:bit|little) )?(?:more )?(?:information|info|details)\b[^\d]*$|(?:(?:sure|of course)[,!]? )?i(?:['’]d| would| will| can|['’]ll) (?:be (?:happy|glad) to )?(?:help|check|look)\b[^\d]*$|(?:please )?(?:send|paste|share) it\b[^\d]*$)/i;
+
+function asksForFlat(reply) {
+  const said = reply.replace(/\*\*/g, "").split(/(?<=[.?!:])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+  const asks = (s) => !ELSEWHERE.test(s) && ASKS.some((one) => one.test(s));
+  return reply.length < 400 && said.some(asks) && said.every((s) => asks(s) || SAYS_NOTHING.test(s));
+}
+
+const WARNS = /do not pay|don['’]t pay|not compared|warning|hard sign|red flag|avoid|ruled out|stay away|left out|excluded|no place/i;
+const DENIED = /\b(?:not|never|cannot|can['’]t|won['’]t|wouldn['’]t|no)\s+(?:\w+\s+){0,2}?(?:pick|choose|recommend|compare|rank|take|first|best)\b/gi;
+const DENIED_ONCE = new RegExp(DENIED.source, "i");
+const CHOOSING = /\b(?:which|pick|choose|recommend|best|rank|compare|first)\b/i;
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// A question that chooses between flats, not one about the open flat.
+const BETWEEN = /\bwhich (?:one\b|(?:flat|apartment)s?\b|of (?:these|them|those|my|the)\b)|\b(?:compare|rank)\b|\b(?:my|these|those|all|both|the other) (?:flats|apartments)\b|\bwelche wohnung|\bvergleich/i;
+const mark = (i) => `⟦${i}⟧`;
+
+/** The text with each flat's name, matched whole and the longest first, as its mark: "X" is not found in "X (2)". */
+const marked = (text, flats) => flats.map((f, i) => [f.name, i]).sort((a, b) => b[0].length - a[0].length).reduce(
+  (out, [name, i]) => out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${literal(name)}(?![\\p{L}\\p{N}])`, "giu"), mark(i)), text);
+
+/** True where the visitor asks to choose: All flats is open, or the question compares flats or names another one. */
+function choosesBetween(question, open, flats) {
+  if (!open || BETWEEN.test(question)) return true;
+  const asked = marked(question, flats);
+  return flats.some((f, i) => f.id !== open.id && asked.includes(mark(i)));
+}
+
+/** True where the question itself chooses between flats: it asks to choose, or names two or more of them. */
+function chooses(question, flats) {
+  const asked = marked(question, flats);
+  return CHOOSING.test(question) || BETWEEN.test(question) || flats.filter((_, i) => asked.includes(mark(i))).length > 1;
+}
+
+/** True where the reply names one of the flats. */
+const namesOne = (reply, flats) => {
+  const said = marked(reply, flats);
+  return flats.some((_, i) => said.includes(mark(i)));
+};
+
+// "Only after the company confirms", "not before", "if the company": caution, no recommendation.
+const CAUTION = /\b(?:only (?:after|once|when|if)|not (?:before|until)|(?:once|after|until)\b[^.!?\n]{0,60}\bconfirm\w*|if the (?:company|owner|landlord))\b/i;
+const uncautious = (reply) => reply.split(/(?<=[.!?])\s+|\n+/).filter((s) => !CAUTION.test(s)).join(" ");
+
+/** True where the reply recommends the open flat in so many words. */
+function recommendsOpen(reply, open, flats) {
+  const own = mark(flats.findIndex((f) => f.id === open.id)), said = marked(uncautious(reply), flats).replace(DENIED, "");
+  return new RegExp(`(?:\\bI(?: would|['’]d)? (?:recommend|pick|choose|suggest)|(?<!not |n't |never )\\bgo with)\\s+(?:taking\\s+)?\\**${own}|${own}\\**\\s+is\\s+(?:my|the) (?:pick|choice|best choice)\\b`, "i").test(said);
+}
+
+// With one flat open, "it", "this flat", "this one" and a leading "Yes" to a question about taking it mean that flat.
+const IT = "(?:it\\b(?! is| depends)|this (?:flat|apartment|one)\\b)";
+const TAKES = new RegExp(`(?:(?:^|[.!?]\\s+|\\byes[,.!]?\\s+)(?:please )?(?:take|view|rent|apply for|go (?:for|with))|\\b(?:i(?: would| should| can| could|['’]d)?|you (?:would|should|can|could)) (?:recommend|pick|choose|suggest|take|view|rent|go (?:for|with))(?: taking| viewing)?)\\s+${IT}`, "i");
+const ASKS_TAKE = /\b(?:should|shall|can|may|do|would) (?:i|we)\b[^?]*\b(?:take|view|visit|pay|rent|apply|sign)\b|\bworth (?:taking|viewing|visiting|renting)\b/i;
+const takesIt = (reply, question) => TAKES.test(uncautious(reply).replace(DENIED, "")) || (ASKS_TAKE.test(question) && /^\W*(?:yes|ja)\b/i.test(reply) && !CAUTION.test(reply) && !WARNS.test(reply) && !DENIED_ONCE.test(reply));
+
+/** True where the reply puts a flat with a hard sign first or names it as the pick. */
+function picksHard(answer, question, flats) {
+  const hard = flats.flatMap((f, i) => (hardSign(f) ? [mark(i)] : []));
+  if (!hard.length) return false;
+  const reply = marked(answer, flats), marks = flats.map((f, i) => mark(i));
+  const named = marks.filter((m) => reply.includes(m)).sort((a, b) => reply.indexOf(a) - reply.indexOf(b));
+  const ranks = named.length > 1 || CHOOSING.test(question);
+  const units = reply.split(/\n|(?<=[.!?])\s+/);
+  const picks = (own) => {
+    const gap = `(?:(?!\\bthan\\b|\\bover\\b${marks.filter((m) => m !== own).map((m) => `|${m}`).join("")})[^.!?\\n])`;
+    return [
+      // A verb of choosing counts only with the flat as its object ("I would pick X", "I suggest the flat in X"), not where it
+      // leads to something else about the flat ("I suggest asking the owner of X", "I suggest you do not pay X anything").
+      new RegExp(`(?:\\b(?:pick|choose|recommend|go with|take|prefer|suggest)\\b(?:\\s+(?:the|a|flat|apartment|one|place|in|at|that|you|taking|choosing|picking|viewing|is|would be|:))*\\s+\\**|\\b(?:choice|winner|pick|best|quietest|recommendation)\\b[^.!?\\n]{0,40}?(?::|\\bis\\b)${gap}{0,40}?)${own}`, "i"),
+      new RegExp(`${own}${gap}{0,40}?(?:\\b(?:is|comes|ranks|would be|looks)\\b${gap}{0,20}?|\\**\\s*:\\s*(?:the |my )?)\\b(?:best|first|top|quietest|my pick|the pick|winner|choice)\\b`, "i"),
+    ];
+  };
+  // The flat's own mention, denied or warned against: "would not pick", "avoid", "not", with no other flat between.
+  const off = (own) => new RegExp(`(?:\\b(?:not|never|avoid|against|skip)\\b|n['’]t\\b)[^.!?\\n⟦]{0,30}${own}`, "i");
+  const said = (unit, own) => unit.replace(DENIED, "").replace(new RegExp(`\\bnot\\s+\\**${own}`, "gi"), "");
+  const chooses = (own) => units.some((unit) => unit.includes(own) && !off(own).test(unit) && picks(own).some((one) => one.test(said(unit, own))));
+  return hard.some((own) => {
+    // Where the reply turns this flat down, or chooses another one, naming it first is no pick.
+    const turnedDown = units.some((unit) => unit.includes(own) && (WARNS.test(unit) || off(own).test(unit))) || marks.some((m) => !hard.includes(m) && chooses(m));
+    let warned = false; // under a heading that warns, the lines of its list are warnings too
+    return units.some((unit) => {
+      if (/:\s*$/.test(unit)) warned = WARNS.test(unit);
+      else if (!/^\s*(?:[-*]|\d+[.)])\s/.test(unit)) warned = false;
+      if (!unit.includes(own)) return false;
+      if (picks(own).some((one) => one.test(said(unit, own)))) return true;
+      if (!ranks || warned || WARNS.test(unit) || off(own).test(unit)) return false;
+      // Named first is a pick in a list of several flats, or where the answer starts with the name ("Karlshorst, with 36 dB.");
+      // one flat named inside a sentence of advice ("I suggest asking the owner of Karlshorst ...") is not.
+      const leads = named.length > 1 || unit.replace(/^[\s*#>\-\d.)]+/, "").startsWith(own);
+      return (!turnedDown && named[0] === own && leads) || /^\W*1[.)]\s/.test(unit) || new RegExp(`\\*\\*[^*\\n]*${own}[^*\\n]*\\*\\*`, "i").test(unit);
+    });
+  });
+}
+
+/** The flats of the page's ranking (D-017), and the names among them that may be picked. */
+function ranked(state) {
+  const by = new Map(listed(state).map((f) => [f.id, f]));
+  const flats = ranking(state).map((r) => ({ ...r, flat: by.get(r.id) }));
+  return { flats, fair: flats.filter((r) => !r.out && !hardSign(r.flat) && !goesLast(r.flat)).map((r) => r.flat.name) };
+}
+
+// The safeguard that depends on no wording: the page's own lines above the model's words, and its tag after each name.
+const TAG = "(not compared: do not pay yet)";
+const signsOf = (flat) => signNames(flat).join(", ");
+
+/** The model's words about a choice between flats, under the page's pick and the flats it does not compare. */
+function guarded(reply, question, state) {
+  const { fair } = ranked(state), flats = listed(state), hard = flats.filter(hardSign);
+  if (!hard.length || !(chooses(question, flats) || namesOne(reply, flats))) return reply;
+  const lines = [
+    fair.length ? `This page: its own ranking picks ${fair[0]}.` : "This page: it picks no flat: every flat has a hard sign or is ruled out.",
+    ...hard.map((f) => `This page: Not compared: ${f.name} (do not pay yet: ${signsOf(f)})`),
+  ];
+  // All names in one pass, the longest first: "X" is not tagged inside "X (2)".
+  const names = flats.map((f) => f.name).sort((a, b) => b.length - a.length).map(literal).join("|");
+  const bad = new Set(hard.map((f) => f.name.toLowerCase()));
+  const tagged = reply.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${names})(?![\\p{L}\\p{N}])`, "giu"), (name) => (bad.has(name.toLowerCase()) ? `${name} ${TAG}` : name));
+  return `${lines.join("\n")}\n\n${tagged}`;
+}
+
+/** The ranking All flats shows, in words, with one pick or why there is none. */
+function pageRanking(state) {
+  const { flats, fair } = ranked(state);
+  const hard = flats.filter((r) => hardSign(r.flat)).map((r) => `${r.flat.name} (${checkFlat(r.flat).headline.replace(/\.$/, "")})`);
+  return [
+    "The page replaced the assistant's answer: it put forward a flat with a hard sign. This is the page's own ranking.",
+    fair.map((name, i) => `${i + 1}. ${name}`).join("\n"),
+    `Not compared, do not pay yet: ${hard.join(", ")}.`,
+    fair.length ? `Pick: ${fair[0]}.` : "No flat can be picked: every flat has a hard sign or is ruled out.",
+  ].filter(Boolean).join("\n\n");
+}
+
+/** The reply as the visitor may read it: itself, or what the page puts in its place. */
+export function checkedReply(reply, question, state) {
+  const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
+  const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
+  if (open && asksForFlat(reply)) return facts();
+  if (open && !flats.includes(open)) flats.push(open);
+  // A reply that names a flat with a hard sign other than the open one is a choice too, whatever the question's words were
+  // ("Which would you pick ...?" with Kreuzberg open, answered "Karlshorst, with 36 dB."): the same check, and at least the page's lines.
+  const namesOther = listed(state).some((f) => f !== open && hardSign(f) && new RegExp(`(?<![\\p{L}\\p{N}])${literal(f.name)}(?![\\p{L}\\p{N}])`, "iu").test(reply));
+  if (choosesBetween(question, open, flats) || namesOther) return picksHard(reply, question, listed(state)) ? pageRanking(state) : guarded(reply, question, state);
+  // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
+  if (!hardSign(open)) return reply;
+  if (recommendsOpen(reply, open, flats) || takesIt(reply, question)) return facts();
+  return `This page: ${open.name}: do not pay yet: ${signsOf(open)}\n\n${reply}`;
+}
+
+/**
+ * Put the facts and the check around each turn of the runtime's engine. `replaced` is called when the page's words stand
+ * in place of the model's. False where the runtime has no such turn.
+ */
+export function guardReplies(engine, replaced = () => {}) {
+  if (typeof engine.runTurn !== "function" || typeof engine._makeCtx !== "function") return false;
+  const make = engine._makeCtx.bind(engine), run = engine.runTurn.bind(engine);
+  engine._makeCtx = (args) => make(args.isTop && args.llm ? { ...args, llm: turnLlm(args.llm) } : args);
+  engine.runTurn = async (question, ...rest) => {
+    if (page) page.inTurn = true; // the comparison the model reads in this turn sets the hard signs apart
+    const result = await run(question, ...rest).finally(() => { if (page) page.inTurn = false; });
+    if (!page || typeof result?.text !== "string") return result;
+    const text = checkedReply(result.text, String(question), page.get());
+    if (text === result.text) return result;
+    const last = engine.history?.at(-1);
+    if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text;
+    // Under the page's own lines the model's words still stand, so the answer is not said to be the page's own.
+    if (!text.startsWith("This page: ")) replaced();
+    return { ...result, text, presentation: undefined };
+  };
+  return true;
+}

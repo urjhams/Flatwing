@@ -265,6 +265,7 @@ test("the trial opens in a new tab once the visitor has changed anything on the 
       await page.press("open", "marzahn");
       await page.press("ask", "pets");
       await page.reply("Ja.");
+      await page.press("heard", "yes");
     },
   ]) {
     const page = await visit(t);
