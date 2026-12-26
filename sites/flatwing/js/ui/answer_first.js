@@ -253,7 +253,8 @@ export function without(reply, drop) {
       const parts = line.split(/(?<=[.!?])\s+/), left = parts.filter((s) => !drop(s));
       return left.length === parts.length ? [line] : left.length ? [left.join(" ")] : [];
     });
-    return lines.length > 1 && kept.length === 1 && !/[.!?]\s*$/.test(kept[0]) ? "" : kept.join("\n");
+    // One line left without a full stop is a heading that lost its lines, unless it warns against paying.
+    return lines.length > 1 && kept.length === 1 && !/[.!?]\s*$/.test(kept[0]) && !WARNS_PAYING.test(kept[0]) ? "" : kept.join("\n");
   });
   return blocks.filter((block) => block.trim()).join("\n\n");
 }

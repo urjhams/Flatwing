@@ -2,8 +2,8 @@
 // whatever was shown before in the visit; and a claim of an action in the passive voice is a claim too.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkedReply } from "../js/ui/turn.js";
-import { claimsAction, isBoilerplate, overruled } from "../js/ui/answer_first.js";
+import { checkedReply, PAY_WARNING } from "../js/ui/turn.js";
+import { claimsAction, isBoilerplate, overruled, without } from "../js/ui/answer_first.js";
 import { createState, open } from "../js/ui/store.js";
 
 const at = (id) => open(createState(), id);
@@ -37,4 +37,25 @@ test("a claim of an action in the passive voice is a claim", () => {
     "The landlord was informed about your question.", "The message to the company is sent.",
   ]) assert.equal(claimsAction(sentence), true, sentence);
   for (const sentence of ["The message below is for you to send.", "The owner has not answered yet.", "You can contact the landlord with this message."]) assert.equal(claimsAction(sentence), false, sentence);
+});
+
+// The security review of b9e201b: two more ways in which a warning went with something else that was taken away.
+test("a warning in a list stays when the line before it goes, although it has no full stop", () => {
+  const reply = "- I do not know the night noise.\n- Do not pay a deposit before a viewing";
+  assert.match(without(reply, (s) => /night noise/.test(s)), /Do not pay a deposit before a viewing/);
+  assert.match(checkedReply(reply, "Is it quiet?", at("kreuzberg"), { visit: {} }), /Do not pay a deposit before a viewing|Pay nothing and don't send your ID/);
+});
+
+test("a warning inside a sentence the page takes away comes back as the page's own warning", () => {
+  for (const state of [at("kreuzberg"), createState()]) {
+    const text = checkedReply("I have asked the company, but do not pay any deposit before it answers.", "Can you ask the company?", state, { visit: {} });
+    assert.ok(text.includes(PAY_WARNING), text);
+    assert.doesNotMatch(text, /I have asked the company/);
+  }
+});
+
+test("a reply without a warning gets none from the page, and a kept warning is not doubled", () => {
+  const state = at("kreuzberg");
+  assert.doesNotMatch(checkedReply("It gets some sun in winter.", "How is the sun in winter?", state, { visit: {} }), /Pay nothing/);
+  assert.doesNotMatch(checkedReply(`It gets some sun. ${PAY}`, "How is the sun in winter?", state, { visit: {} }), /Pay nothing/);
 });

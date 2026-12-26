@@ -4,7 +4,7 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
-import { ASKS_SAFETY, WISHES, betweenLines, claimsAction, flatLines, isBoilerplate, overruled, topicsOf, wishIn, wishLine, without } from "./answer_first.js";
+import { WARNS_PAYING, ASKS_SAFETY, WISHES, betweenLines, claimsAction, flatLines, isBoilerplate, overruled, topicsOf, wishIn, wishLine, without } from "./answer_first.js";
 import { wentOut } from "../went_out.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
 
@@ -212,8 +212,19 @@ function cleaned(reply, question, state, turn, topics) {
 // into them cannot pass for the page's.
 const OWN_MARK = /^([\s\p{Cf}]*(?:(?:[-*+>•#]+|\d+[.)])[ \t]+)*)(?:[*_~`]*this[ \t]+page[*_~`]*[ \t]*[:：][*_~`]*[ \t]*)+/gimu;
 
-/** The reply as the visitor may read it: itself, or what the page puts in its place. */
+// The page's own warning, for a reply whose warning went with a sentence the page took away.
+export const PAY_WARNING = "This page: Pay nothing and don't send your ID before you have seen the flat.";
+
+/**
+ * The reply as the visitor may read it: itself, or what the page puts in its place. This is the one exit of the check: a
+ * reply that warned against paying or sending an ID never leaves it without such a warning, whichever rule cut it.
+ */
 export function checkedReply(words, question, state, turn = {}) {
+  const text = checked(words, question, state, turn);
+  return WARNS_PAYING.test(words) && !WARNS_PAYING.test(text) ? [text, PAY_WARNING].filter(Boolean).join("\n") : text;
+}
+
+function checked(words, question, state, turn) {
   const reply = words.replace(OWN_MARK, "$1");
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
   const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
