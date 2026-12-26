@@ -31,3 +31,28 @@ test("with a flat open, a reply about that flat alone is left as it is", () => {
     ["How is the rent?", "The rent is inside the official range."],
   ]) assert.equal(checkedReply(reply, question, at("kreuzberg")), reply, reply);
 });
+
+// Review of 332a22a (correctness, medium): advice ABOUT the flat with the hard sign was taken for a pick of it.
+test("advice about the flat with a hard sign is no pick of it: the reply keeps its words", () => {
+  const all = open(createState(), "list");
+  const QUESTION = "Which of these flats would you pick, and why?";
+  for (const reply of [
+    "I suggest asking the owner of Karlshorst whether the flat is really on offer.",
+    "I suggest you do not pay Karlshorst anything yet.",
+    "I recommend checking who the landlord of Karlshorst is before anything else.",
+    "Take a closer look at the warning for Karlshorst first.",
+    "I would choose to ask Lindenhof about Karlshorst before paying.",
+  ]) {
+    const text = checkedReply(reply, QUESTION, all);
+    assert.doesNotMatch(text, /^The page replaced the assistant's answer/, reply);
+    assert.ok(text.includes(reply.replaceAll("Karlshorst", `Karlshorst ${TAG}`)), `${reply} | ${text}`);
+  }
+});
+
+test("the flat as the object of the choosing is still a pick and is replaced", () => {
+  const all = open(createState(), "list");
+  for (const reply of [
+    "I would pick Karlshorst.", "I suggest Karlshorst.", "I recommend the flat in Karlshorst.", "Take Karlshorst.",
+    "I suggest you take Karlshorst.", "My pick is Karlshorst.", "Go with Karlshorst.",
+  ]) assert.match(checkedReply(reply, "Which of these flats would you pick, and why?", all), /^The page replaced the assistant's answer/, reply);
+});

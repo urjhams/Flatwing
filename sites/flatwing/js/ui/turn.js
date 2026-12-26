@@ -108,7 +108,9 @@ function picksHard(answer, question, flats) {
   const picks = (own) => {
     const gap = `(?:(?!\\bthan\\b|\\bover\\b${marks.filter((m) => m !== own).map((m) => `|${m}`).join("")})[^.!?\\n])`;
     return [
-      new RegExp(`(?:\\b(?:pick|choose|recommend|go with|take|prefer|suggest)\\b|\\b(?:choice|winner|pick|best|quietest|recommendation)\\b[^.!?\\n]{0,40}?(?::|\\bis\\b))${gap}{0,40}?${own}`, "i"),
+      // A verb of choosing counts only with the flat as its object ("I would pick X", "I suggest the flat in X"), not where it
+      // leads to something else about the flat ("I suggest asking the owner of X", "I suggest you do not pay X anything").
+      new RegExp(`(?:\\b(?:pick|choose|recommend|go with|take|prefer|suggest)\\b(?:\\s+(?:the|a|flat|apartment|one|place|in|at|that|you|taking|choosing|picking|viewing|is|would be|:))*\\s+\\**|\\b(?:choice|winner|pick|best|quietest|recommendation)\\b[^.!?\\n]{0,40}?(?::|\\bis\\b)${gap}{0,40}?)${own}`, "i"),
       new RegExp(`${own}${gap}{0,40}?(?:\\b(?:is|comes|ranks|would be|looks)\\b${gap}{0,20}?|\\**\\s*:\\s*(?:the |my )?)\\b(?:best|first|top|quietest|my pick|the pick|winner|choice)\\b`, "i"),
     ];
   };
@@ -126,7 +128,10 @@ function picksHard(answer, question, flats) {
       if (!unit.includes(own)) return false;
       if (picks(own).some((one) => one.test(said(unit, own)))) return true;
       if (!ranks || warned || WARNS.test(unit) || off(own).test(unit)) return false;
-      return (!turnedDown && named[0] === own) || /^\W*1[.)]\s/.test(unit) || new RegExp(`\\*\\*[^*\\n]*${own}[^*\\n]*\\*\\*`, "i").test(unit);
+      // Named first is a pick in a list of several flats, or where the answer starts with the name ("Karlshorst, with 36 dB.");
+      // one flat named inside a sentence of advice ("I suggest asking the owner of Karlshorst ...") is not.
+      const leads = named.length > 1 || unit.replace(/^[\s*#>\-\d.)]+/, "").startsWith(own);
+      return (!turnedDown && named[0] === own && leads) || /^\W*1[.)]\s/.test(unit) || new RegExp(`\\*\\*[^*\\n]*${own}[^*\\n]*\\*\\*`, "i").test(unit);
     });
   });
 }
