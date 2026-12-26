@@ -462,6 +462,7 @@ export class Answers {
       one.host.append(node);
       if (!one.words && isWords(node)) [one.words, came] = [node, true];
       if (node.classList.contains("ns-turn-status")) this.hold(node);
+      // Only the kit's own line: a checked reply has lost the sign's unseen second character (js/ui/turn.js, UNSEEN).
       if (node.textContent.startsWith("⚠️")) one.failed = true;
       if (!one.open || one.at !== this.at()) sayNo(node); // nobody sees this card
     }
@@ -532,7 +533,7 @@ export class Answers {
   }
 
   /**
-   * The turn failed: one plain line and "Try again" (again), and the page puts the question back into its box (kept).
+   * The turn failed: one plain line and "Try again" (again), and the page puts the question back into its box (kept: true where it stands there).
    * The free model's warning bubble goes; with the visitor's own key it stays, as it says what to do with the key.
    */
   lose(one) {
@@ -541,8 +542,8 @@ export class Answers {
     const again = line("button", "big q", "Try again");
     again.type = "button";
     again.addEventListener?.("click", () => this.again?.(one.question));
-    one.host.append(line("p", "", noModel(one.free, one.late)), again);
-    if (!one.dropped && one.open) this.kept?.(one);
+    const back = !one.dropped && one.open && this.kept?.(one);
+    one.host.append(line("p", "", back ? noModel(one.free, one.late) : noModel(one.free, one.late).replace(" Your question is still here.", "")), again);
   }
 
   /** Draw the panel of the screen that is shown. What did not change stays, so that nothing in it loses the focus. */

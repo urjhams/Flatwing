@@ -50,7 +50,7 @@ class El {
 }
 
 /** Open the page. The stand-in relay refuses with `status`, or stays silent with 0. `kept` is the tab's storage. */
-async function visit(t, { status = 0, fails = null, keyed = false, kept = new Map() } = {}) {
+async function visit(t, { status = 0, fails = null, says = null, keyed = false, kept = new Map() } = {}) {
   visits++;
   if (keyed) kept.set("nsweb-byok-tab-key", "a-key").set("nsweb-byok-router", "");
   const made = {}, sent = [], partner = [], listeners = {};
@@ -59,8 +59,10 @@ async function visit(t, { status = 0, fails = null, keyed = false, kept = new Ma
   const engine = {
     history: [], byokKey: keyed ? "a-key" : "", publisherFundedLLM: !keyed, trace: new EventTarget(), actions: { catalog: () => [] }, onActionConfirm: async () => false, onConsent: async () => "decline",
   };
-  get("ns-send").click = () => {
+  if (says) Object.assign(engine, { _makeCtx: () => ({}), runTurn: async () => ({ text: says }) }); // a model that answers, for the page's check
+  get("ns-send").click = async () => {
     sent.push(get("ns-input").value);
+    if (says) reply({ words: (await engine.runTurn(sent.at(-1))).text });
     if (fails) reply(fails);
     if (status) engine.trace.dispatchEvent(new CustomEvent("event", { detail: { kind: "model_call", phase: "end", httpStatus: status, error: SENTENCE } }));
   };
@@ -102,7 +104,7 @@ async function visit(t, { status = 0, fails = null, keyed = false, kept = new Ma
     await soon();
   };
   const page = {
-    sent, partner, copied, engine, kept, get, fire,
+    sent, partner, copied, engine, kept, get, fire, reply,
     html: () => get("pages").innerHTML,
     /** The open panel: its question, its answer and the line under it. */
     panel: () => (get("assistant").hidden ? null : { question: get("ai-question").textContent, answer: get("ai-answer").children[0].innerHTML, source: get("ai-source").hidden ? "" : get("ai-source").children.map((part) => part.textContent).join("") }),
@@ -154,6 +156,28 @@ for (const [name, fails, said] of FAILURES) {
     assert.deepEqual(page.sent, [QUESTION, QUESTION]);
   });
 }
+
+test("a turn that fails after the visitor typed something else says nothing of the question in the box, and keeps their words", LIMIT, async (t) => {
+  const page = await visit(t);
+  await page.ask(QUESTION);
+  page.get("q").value = "Torstraße 5";
+  page.reply({ error: "Failed to fetch", words: "⚠️ Could not reach the model." });
+  await soon();
+  assert.equal(page.get("q").value, "Torstraße 5");
+  assert.match(words(answer(page)), /The free AI model did not answer\./);
+  assert.doesNotMatch(words(answer(page)), /still here/);
+  buttons(answer(page))[0].handlers.click();
+  await soon();
+  assert.deepEqual(page.sent, [QUESTION, QUESTION], "Try again still sends it");
+});
+test("a real reply that begins with the warning sign is no failure", LIMIT, async (t) => {
+  const page = await visit(t, { says: "⚠️ Do not pay anything before you have seen the flat." });
+  await page.ask("What does Kaution mean?"); // no choice between flats: no line of the page stands before the reply
+  await soon();
+  assert.match(words(answer(page)), /Do not pay anything before you have seen the flat\./);
+  assert.doesNotMatch(words(answer(page)), /did not answer/);
+  assert.deepEqual(buttons(answer(page)), []);
+});
 
 for (const status of [504, 503]) {
   test(`the relay's own refusal with ${status}: the same line, the question kept, and Try again`, LIMIT, async (t) => {
