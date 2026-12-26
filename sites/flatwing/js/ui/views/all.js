@@ -9,7 +9,7 @@ import { addressOnly, goesLast, listed, messageNumber, ranking } from "../store.
 import { esc, WINGS } from "./html.js";
 import { icon } from "./icons.js";
 import { aboutSite } from "./ladder.js";
-import { QUESTIONS } from "./owner.js";
+import { QUESTIONS, refuses } from "./owner.js";
 import { askingLine, askingSites } from "../asking.js";
 import { whoWords } from "./who.js";
 
@@ -101,13 +101,14 @@ function lane(state, flat) {
   // A bird leaves a flat that is asked at a site in this press, and one that gets a message and has a number.
   const messaged = flown && !got && !unknown && flat.ref && !state.all.declined?.includes(flat.ref);
   const air = flown?.to[flat.id] || messaged ? flight(flown, listed(state), flat, !to) : { classes: "", style: "" };
-  const open = (rest) => `<section class="lane${unknown ? " no" : ""}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
+  const tone = `${unknown ? " no" : ""}${got && refuses(got.value) ? " refused" : ""}`;
+  const open = (rest) => `<section class="lane${tone}${air.classes}" data-flat="${flat.id}"${air.style}>${rest}</section>`;
   const line = (text, refs = []) => `<div class="src said" style="grid-column:1/-1">${unbroken(text, refs)}</div>`;
   const gone = unknown ? `<p class="said"><b>Not ours.</b> ${esc(flat.company.name)} does not know this flat.${goesLast(flat) && ranking(state).at(-1).id === flat.id ? " Last place." : ""}</p>` : "";
   const answer = got ? `<div class="src said" style="grid-column:1/-1">${whoWords(got)}</div>${got.note ? line(got.note) : ""}${gone}` : "";
   // An answered flat's row is the answer itself, with its source. While its bird flies, the way stays above it.
   // A flat that was answered before the press has no bird: no way, no door and nothing that flies.
-  if (got && !flown?.to[flat.id]) return `<section class="lane${unknown ? " no" : ""}" data-flat="${flat.id}"><p><b>${esc(flat.name)}: ${esc(words(fact, got.value))}</b></p>${answer}</section>`;
+  if (got && !flown?.to[flat.id]) return `<section class="lane${tone}" data-flat="${flat.id}"><p><b>${esc(flat.name)}: ${esc(words(fact, got.value))}</b></p>${answer}</section>`;
   const door = to ?? flown?.to[flat.id];
   const [who, how] = door ? [door.name, "has an agent"] : addressOnly(flat) ? ["No owner yet", "needs the listing"] : ["By message", "you send it"];
   const head = `<b>${esc(flat.name)}</b><span class="way"><i>${WINGS(30)}</i></span><em>${esc(who)}<small>${how}</small></em>`;

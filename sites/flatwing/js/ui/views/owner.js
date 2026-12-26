@@ -72,6 +72,9 @@ function way(flat, fact) {
   return person ?? (flat.ref ? "ask owner" : "by message");
 }
 
+/** An answer that says no to something, in full or for one animal: it is never shown in the green of a yes. */
+export const refuses = (value) => /(?<!\p{L})(?:no(?! problem)|not|nein|nicht|keine?)(?!\p{L})/iu.test(String(value));
+
 function button(flat, check, [fact, question, glyph, words]) {
   const got = flat.got?.[fact] ?? fromFacts(flat, fact);
   // BH-030: a "yes, still free" from anywhere but the company's own site is a claim, so the button stays dashed.
@@ -90,7 +93,7 @@ function button(flat, check, [fact, question, glyph, words]) {
   const action = fact === "genuine" ? "offer" : "ask";
   // The tile is short; a screen reader hears the whole warning, which also stands first in the panel.
   const label = `${question}${got ? ` ${esc(got.value)}, ${esc(under)}` : `, ${esc(under)}`}${hard ? `. ${esc(hard.headline)}` : ""}`;
-  return `<button class="tile ${solid ? "a" : "q"}${hard ? " bad" : ""}" data-action="${action}" data-id="${fact}" aria-label="${label}">${solid ? icon(glyph) : BIRD(26)}<b>${esc(main)}</b><em>${esc(under)}</em></button>`;
+  return `<button class="tile ${solid ? "a" : "q"}${hard ? " bad" : ""}${solid && refuses(got.value) ? " refused" : ""}" data-action="${action}" data-id="${fact}" aria-label="${label}">${solid ? icon(glyph) : BIRD(26)}<b>${esc(main)}</b><em>${esc(under)}</em></button>`;
 }
 
 export function ownerView(flat) {

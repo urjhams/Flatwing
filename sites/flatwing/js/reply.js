@@ -50,13 +50,55 @@ function isDate(words) {
   return new Date(Date.UTC(full, month, Number(found.day))).getUTCMonth() === month;
 }
 
+// Pets are often answered per animal: "Hunde nein, eine Katze ist in Ordnung". Every part of the reply has to be a plain
+// statement about an animal (or a greeting), else nothing is read.
+const KINDS = [["Cat", "katzen?|cats?"], ["Dogs", "hunde?|dogs?"], ["Small pets", "kleintiere?|kleine (?:haus)?tiere|small (?:pets?|animals?)"], ["Pets", "haustiere?|tiere|pets?"]];
+const ONE = `(?:(?:a|an|one|eine?) )?(?:${KINDS.map(([, words]) => words).join("|")})`;
+const SUBJECT = `(?<who>${ONE}(?:(?: und | and | oder | or )${ONE})*)`;
+const ALLOWED = "(?:ja|yes|(?:(?:ist|sind|is|are) )?(?:erlaubt|gestattet|willkommen|ok|okay|in ordnung|kein problem|möglich|allowed|permitted|welcome|fine|no problem))";
+const REFUSED = "(?:nein|no|(?:(?:ist|sind) )?(?:nicht(?: erlaubt| gestattet| möglich)?|verboten)|(?:(?:is|are) )?not(?: allowed| permitted)?)";
+const SAYS = [
+  [true, whole(`${SUBJECT} ${ALLOWED}`)],
+  [false, whole(`${SUBJECT} ${REFUSED}`)],
+  [false, whole(`(?:keine|no|not) ${SUBJECT}(?: (?:erlaubt|gestattet|allowed|permitted))?`)],
+];
+const POLITE = /(?<![\p{L}])(?:leider|unfortunately|sorry|aber|but|jedoch|auch|natürlich|gerne?|of course)(?![\p{L}])/gu;
+const GREETING = /^(?:hallo|hi|hello|guten tag|(?:viele|liebe) grüsse|kind regards|best regards|danke|thanks)?$/;
+
+/** "yes", "no", "Cat: yes. Dogs: no." or undefined. */
+function petsReply(words) {
+  const said = new Map();
+  let opening;
+  for (let part of words.split(/[,;.!]+|(?<= )(?=(?:aber|but|jedoch) )/)) {
+    part = part.trim();
+    // "Leider sind Hunde nicht erlaubt": after such a word German puts the verb first. Without one that is a question.
+    const inverted = /^(?:leider|natürlich) (?:ist|sind) /.test(part);
+    part = part.replace(POLITE, "").replace(/\s+/g, " ").trim();
+    if (inverted) part = part.replace(/^(?:ist|sind) /, "");
+    if (GREETING.test(part)) continue;
+    if (/^(?:ja|yes|nein|no)$/.test(part) && !said.size && opening === undefined) { opening = /^(?:ja|yes)$/.test(part); continue; }
+    const [yes, pattern] = SAYS.find(([, p]) => p.test(part)) ?? [];
+    if (!pattern) return undefined;
+    const { who } = pattern.exec(part).groups ?? {};
+    const named = who ?? part;
+    for (const [name, kind] of KINDS) {
+      if (!new RegExp(`(?<!\\p{L}|small |kleine )(?:${kind})(?!\\p{L})`, "u").test(named)) continue;
+      if (said.has(name) && said.get(name) !== yes) return undefined;
+      said.set(name, yes);
+    }
+  }
+  if (!said.size || (opening !== undefined && ![...said.values()].includes(opening))) return undefined;
+  if (said.has("Pets")) return said.size > 1 ? undefined : said.get("Pets") ? "yes" : "no";
+  return KINDS.filter(([name]) => said.has(name)).map(([name]) => `${name}: ${said.get(name) ? "yes" : "no"}.`).join(" ");
+}
+
 /** The value the reply gives for the question asked, or undefined when it is not clear. */
 function answer(quote, fact) {
   const words = quote.normalize("NFC").toLowerCase().replace(/ß/g, "ss").replace(/\s+/g, " ").replace(/(?<![.!])[.!]+$/, "").trimEnd(); // one try per run of marks, so a long one stays fast
   if (fact === "floor") return /^\d{1,2}$/.test(words) ? Number(words) : undefined; // "the number only, 0 = ground floor"
   if (fact === "viewings") return isDate(words) ? quote : undefined;
   if (isRentFact(fact)) return rentReply(words, fact);
-  if (Object.hasOwn(ANSWERS, fact)) return Object.keys(ANSWERS[fact]).find((value) => ANSWERS[fact][value].test(words));
+  if (Object.hasOwn(ANSWERS, fact)) return Object.keys(ANSWERS[fact]).find((value) => ANSWERS[fact][value].test(words)) ?? (fact === "pets" ? petsReply(words) : undefined);
   return isYesNo(fact) && OWN.test(words) ? quote : undefined;
 }
 
