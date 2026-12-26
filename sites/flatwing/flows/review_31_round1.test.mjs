@@ -6,7 +6,7 @@ import { registerActions } from "../agents/site-actions.js";
 import { answerHeard, hear } from "../js/ui/heard.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { checkedReply } from "../js/ui/turn.js";
-import { createState, open, openReply } from "../js/ui/store.js";
+import { createState, found, open, openReply } from "../js/ui/store.js";
 import { ladderView } from "../js/ui/views/ladder.js";
 
 const LIMIT = { timeout: 8000 };
@@ -205,4 +205,28 @@ test("a flat whose name is part of another flat's name is not taken for it", () 
     assert.equal(checkedReply(reply, "Which flat should I take?", state), reply, good);
     assert.match(checkedReply(`My pick is ${bad}.`, "Which flat should I take?", state), /^The page replaced/, bad);
   }
+});
+
+// ---- 7: the page's question about a twin is told to the model ----
+test("add_listing of an address that is listed says that the page asks whether it is another flat there", LIMIT, async (t) => {
+  const house = { geometry: { type: "Point", coordinates: [389000, 5820000] }, properties: { adressid: "a1", str_name: "Oranienstraße", hnr: 25, plz: "10999", ort_name: "Kreuzberg", plr_nr: "01100101" } };
+  const before = globalThis.fetch;
+  globalThis.fetch = async (url) => ({ ok: true, status: 200, json: async () => ({ features: String(url).includes("adressen_berlin") ? [house] : [] }) });
+  t.after(() => (globalThis.fetch = before));
+  const { page, run } = site(t);
+  // The page asks the register for a flat that waits, as js/ui/dom.js does.
+  let seen;
+  page.update = ((update) => (next) => {
+    update(next);
+    const waiting = next.flats.find((f) => f.looking && f.id !== seen);
+    if (!waiting) return;
+    seen = waiting.id;
+    setImmediate(() => update(found(page.get(), waiting.id, [{ label: "Oranienstraße 25, 10999 Berlin", district: "Kreuzberg", borough: "Friedrichshain-Kreuzberg" }])));
+  })(page.update);
+  assert.ok((await run("add_listing", { text: "Oranienstraße 25, 10999 Berlin" })).added);
+  const out = await run("add_listing", { text: "Oranienstraße 25, 10999 Berlin" });
+  assert.ok(page.get().twin, "the page asks");
+  assert.equal(out.ok, false);
+  assert.match(out.reason, /already in the list.*asks whether it is another flat there.*answer on the page/);
+  assert.doesNotMatch(out.reason, /not on the page any more/);
 });

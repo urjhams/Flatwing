@@ -291,6 +291,8 @@ async function addListing({ text }) {
   // The page asks the city's register by itself. Wait for it, a little longer than its own time limit.
   for (const end = Date.now() + 16_000; flatOf(id)?.looking && !flatOf(id).matches && Date.now() < end;) await new Promise((done) => setTimeout(done, 20));
   const flat = flatOf(id);
+  // The same house again: the page holds the flat back and asks the visitor (state.twin).
+  if (!flat && page.get().twin?.flat.id === id) return no("This house is already in the list. The page now asks whether it is another flat there. Tell the visitor to answer on the page.", { waiting_for_visitor: true });
   if (!flat) return no(page.get().notice ?? "The flat is not on the page any more.");
   if (flat.matches) return no("That address exists more than once. The visitor chooses one on the page.", { matches: flat.matches.map((m) => m.label) });
   return { ...(await comparison()), added: id };
