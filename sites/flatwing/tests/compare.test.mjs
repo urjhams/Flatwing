@@ -1069,3 +1069,193 @@ test("a flat without a night figure does not share the rank of one whose figure 
   const r = compare([mk("c", { monthly_eur: 800 }), x], QUIET_COST);
   assert.deepEqual(places(r), [["x", 1], ["c", 2]]);
 });
+
+// --- Review round 3: fair rules that no test proved ---
+
+test("a flat that a staying flat beats is offered, also where another flat that beats it is beaten itself", () => {
+  const flats = [[14, 5.2, 901], [12, 4.8, 900], [12, 5.2, 901], [13, 5, 900], [14, 5, 900], [11, 4.8, 900]].map(([commute_min, sun_h, monthly_eur], i) => mk(`f${i}`, { commute_min, sun_h, monthly_eur }));
+  const r = compare(flats, { wants: { commute: 1, sun: 1, cost: 1 } });
+  assert.equal(row(r, "f0")?.check.by, "f2");
+});
+
+test("ranges that differ only at the best end are a difference: its own row and no shared rank", () => {
+  const r = compare([mk("a", {}, { open: [nights(40, 62)] }), mk("b", { night_db: 62 })], { wants: { quiet: 1 } });
+  assert.deepEqual(rowFacts(r), ["night_db"]);
+  assert.deepEqual([rankOf(r, "a"), rankOf(r, "b")], [1, 2]);
+});
+
+test("a flat over the limit does not share the rank of a staying flat with the same figures", () => {
+  const r = compare([mk("a", { monthly_eur: 900 }, { rent: 800 }), mk("b", { monthly_eur: 900 }, { rent: 950 })], { wants: { cost: 1 }, limit: 900 });
+  assert.deepEqual([rankOf(r, "a"), rankOf(r, "b")], [1, 2]);
+});
+
+test("what speaks for a flat over the limit must hold against every flat that stays, not only one", () => {
+  const flats = [mk("a", { monthly_eur: 800, commute_min: 30 }), mk("b", { monthly_eur: 900, commute_min: 20 }), mk("c", { monthly_eur: 1000, commute_min: 10 }), mk("x", { monthly_eur: 850, commute_min: 40 }, { rent: 2000 })];
+  assert.deepEqual(row(compare(flats, { wants: COST_WAY, limit: 1000 }), "x")?.for, []);
+});
+
+// --- Review round 3, mutation sweep: what else no test proved ---
+
+const shownSide = (flats, wants) => compare(flats, { wants }).side;
+const sunAndCost = { wants: { sun: 1, cost: 1 } };
+const offerOpen = (id, eur, commute) => mk(id, { monthly_eur: eur, commute_min: commute }, { open: [genuineQ] });
+
+test("a side answer of 0 h of sun is a figure", () => {
+  assert.deepEqual(compare([mk("a", {}, { open: [sideQ({ sun_h: 0 }, { sun_h: 3 })] })], { wants: { sun: 1 } }).unknown, []);
+});
+
+test("an answer that would not set a figure leaves the flat's own one, unless that one was only the listing's word", () => {
+  const open = sideQ({ sun_h: 5 }, { night_db: 45 });
+  const own = mk("x", { sun_h: 1 }, { open: [open] });
+  assert.deepEqual(shownSide([own, mk("a", { sun_h: 5 })], { sun: 1 }).rows[0].of.x, { best: 5, worst: 1 });
+  const rest = ["a", "b", "c"].map((id) => mk(id, { sun_h: 5 }));
+  // Behind the street the flat keeps its own 1 h and is beaten, so the question can remove it.
+  assert.deepEqual(compare([...rest, own], { wants: { sun: 1 } }).question, { flat: "x", owner: "manager", asks: ["side"] });
+  // The listing's 1 h goes with its word: behind the street nothing is known, so no answer removes the flat.
+  assert.equal(compare([...rest, mk("x", { sun_h: 1 }, { open: [{ ...open, said: true }] })], { wants: { sun: 1 } }).question, null);
+});
+
+test("a figure that a source gave as null is not known", () => {
+  const r = many(mk("x", { monthly_eur: { value: null }, commute_min: 40 }));
+  assert.deepEqual(r.unknown.map((u) => [u.id, u.facts]), [["x", ["monthly_eur"]]]);
+  assert.deepEqual(gone(r), []);
+});
+
+test("flats that are the same on one wish only do not share a rank", () => {
+  const r = compare([mk("a", { monthly_eur: 900, commute_min: 20 }), mk("b", { monthly_eur: 900 })], { wants: COST_WAY });
+  assert.notEqual(rankOf(r, "a"), rankOf(r, "b"));
+});
+
+test("a no that only carries the answer card's name, without being a message, is not let", () => {
+  const got = { genuine: { value: "no", source: "visitor", by: "answer card", date: "2026-12-27" } };
+  assert.ok(!gone(many(mk("x", { monthly_eur: 700, commute_min: 5 }, { got }))).includes("x"));
+});
+
+test("an open rent question does not move a flat's rank from its own monthly cost", () => {
+  // Neither beats the other without a figure for the way, so the score alone orders them.
+  const r = compare([mk("a", { monthly_eur: 900 }), mk("b", { monthly_eur: 700 }, { open: [rentQ] })], { wants: COST_WAY });
+  assert.deepEqual(places(r), [["b", 1], ["a", 2]]);
+});
+
+test("flats that are ruled out are ordered by their score, not by whether a staying flat beats them", () => {
+  const flats = [mk("a", { monthly_eur: 900 }), mk("y", {}, { rent: 1000 }), mk("z", { monthly_eur: 1100, genuine: false })];
+  assert.deepEqual(compare(flats, { wants: { cost: 1 }, limit: 800 }).ranks.map((x) => x.id), ["a", "z", "y"]);
+});
+
+test("flats with the same score and other figures are ordered by the figures, not by their names", () => {
+  for (const [range, one] of [["a", "b"], ["b", "a"]]) {
+    const r = compare([mk(one, { monthly_eur: 900 }), mk(range, { monthly_eur: { range: [800, 1000] } })], { wants: { cost: 1 } });
+    assert.deepEqual(places(r), [[range, 1], [one, 2]]);
+  }
+});
+
+test("a flat about the same as two that differ takes the rank of the first", () => {
+  const claim = mk("c", { sun_h: 5.4 }, { open: [{ ...sideQ({ sun_h: 5.2 }, { sun_h: 5 }), said: true }] });
+  const r = compare([claim, mk("b", { sun_h: 5.4 }), mk("h", { sun_h: 5.2 })], { wants: { sun: 1 } });
+  assert.deepEqual(places(r), [["c", 1], ["h", 1], ["b", 3]]);
+});
+
+test("the reason names the best ranked of the flats that beat it", () => {
+  assert.equal(row(many(mk("x", { monthly_eur: 1100, commute_min: 40 })), "x").check.by, "c");
+});
+
+test("a beaten flat takes nothing away from what speaks for a flat over the limit", () => {
+  const rest = three().map((f) => ({ ...f, facts: { ...f.facts, bike_theft: { value: 800 } } }));
+  const flats = [...rest, mk("y", { monthly_eur: 1100, commute_min: 40, bike_theft: 100 }), mk("x", { monthly_eur: 900, commute_min: 50, bike_theft: 200 }, { rent: 2000 })];
+  const r = compare(flats, { wants: COST_WAY, limit: 1000 });
+  assert.deepEqual(gone(r), ["x", "y"]);
+  assert.deepEqual(row(r, "x").for, ["bike_theft"]);
+});
+
+test("a staying flat without a figure does not silence what speaks for a flat over the limit", () => {
+  const flats = [mk("a", { monthly_eur: 800 }), mk("b", { monthly_eur: 900, commute_min: 20 }), mk("c", { monthly_eur: 1000, commute_min: 10 }), mk("x", { monthly_eur: 1100, commute_min: 5 }, { rent: 2000 })];
+  assert.deepEqual(row(compare(flats, { wants: COST_WAY, limit: 1000 }), "x").for, ["commute_min"]);
+});
+
+test("a limit of null is no limit, in the list of those that can go and among those left out", () => {
+  const flats = ["a", "b", "c", "z"].map((id) => mk(id, { monthly_eur: 900 }, { rent: 900 }));
+  const r = compare(flats, { wants: { cost: 1 }, limit: null });
+  assert.deepEqual(r.canGo, []);
+  assert.deepEqual(r.shortlist.left.map((l) => [l.id, l.reason]), [["z", "rank"]]);
+});
+
+test("a no from a company that does not know the flat rules nothing out, so it frees no other flat and is not asked", () => {
+  // c beats a and a beats b, so b is not listed while c stays.
+  const flats = [mk("c", { sun_h: 4.8, monthly_eur: 900 }, { open: [genuineQ], company: { knows: false } }), mk("a", { sun_h: 5, monthly_eur: 901 }), mk("b", { sun_h: 5.2, monthly_eur: 1100 }), mk("d")];
+  assert.equal(compare(flats, sunAndCost).question, null);
+});
+
+test("the rent is not asked when it is known, with 3 flats, or for a flat that can go anyway", () => {
+  const x = (commute, more = {}) => mk("x", { commute_min: commute }, { open: [rentQ], ...more });
+  const opts = { wants: { commute: 1 }, limit: 900 };
+  const near = ["a", "b", "c"].map((id) => mk(id, { commute_min: 10 }));
+  assert.equal(compare([...near, x(10, { rent: 800 })], opts).question, null, "known");
+  assert.equal(compare([...near.slice(1), x(10)], opts).question, null, "3 flats");
+  const listed = compare([...near, x(14)], opts);
+  assert.deepEqual(gone(listed), ["x"]);
+  assert.equal(listed.question, null, "listed already");
+});
+
+test("heating is not asked even where its no would break the chain that keeps another flat off the list", () => {
+  // c beats a and a beats b, so b is not listed while c stays.
+  const flats = [mk("c", { sun_h: 4.8, monthly_eur: 900 }, { open: [heatingQ] }), mk("a", { sun_h: 5, monthly_eur: 901 }), mk("b", { sun_h: 5.2, monthly_eur: 1100 }), mk("d")];
+  const r = compare(flats, sunAndCost);
+  assert.deepEqual(gone(r), ["a"]);
+  assert.equal(r.question, null);
+});
+
+test("of two owner's questions the one on the better ranked flat is asked first, whatever the ids", () => {
+  const r = compare([...three(), offerOpen("y", 600, 60), offerOpen("z", 700, 40)], { wants: COST_WAY });
+  assert.ok(rankOf(r, "z") < rankOf(r, "y"));
+  assert.equal(r.question.flat, "z");
+});
+
+test("See X first: of two equal differences the line names the flat with the first id", () => {
+  const side = shownSide([mk("a", { night_db: 40 }), mk("d", { night_db: 62 }), mk("f", { night_db: 62, commute_min: 10 })], { quiet: 1, commute: 1 });
+  assert.deepEqual(side.first.for, { fact: "night_db", than: "d" });
+});
+
+test("See X first: a difference is measured from the worst case of the flat ahead to the best case of the other", () => {
+  // From 1,000 to 1,100 EUR is less than from 5 to 6 Kitas, though from 900 it would be more.
+  const ahead = shownSide([mk("f", { monthly_eur: { range: [900, 1000] }, kitas_500m: 6 }), mk("a", { monthly_eur: 1100, kitas_500m: 5 })], { cost: 1, child: 1 });
+  assert.equal(ahead.first.for.fact, "kitas_500m");
+  // From 900 to 901 EUR is less than from 4.8 to 5.4 h of sun, though to 1,001 it would be more.
+  const behind = shownSide([mk("h", { sun_h: 5.4, monthly_eur: 900 }), mk("a", { sun_h: 4.8, monthly_eur: { range: [901, 1001] } })], { sun: 1, cost: 1 });
+  assert.equal(behind.first.for.fact, "sun_h");
+});
+
+test("See X first: the largest difference keeps its place where another fact can speak against", () => {
+  const side = shownSide([mk("a", { night_db: 62 }), mk("g", { night_db: 40, commute_min: 13, monthly_eur: 700 }), mk("c", { night_db: 38, commute_min: 10, monthly_eur: 901 })], { quiet: 1, commute: 1, cost: 1 });
+  assert.deepEqual(side.first, { id: "g", for: { fact: "night_db", than: "a" }, against: { fact: "commute_min", than: "c" } });
+});
+
+test("See X first: the line against it is the largest difference against it", () => {
+  const side = shownSide([mk("f", { night_db: 62, sun_h: 5.4, commute_min: 11 }), mk("d", { night_db: 40, sun_h: 5, commute_min: 30 })], { quiet: 1, sun: 1, commute: 1 });
+  assert.equal(side.first.id, "d");
+  assert.deepEqual(side.first.against, { fact: "commute_min", than: "f" });
+});
+
+test("a left-out flat is told of the gate that ruled it out, from its facts or its answers, and of none that did not", () => {
+  const said = (source) => ({ got: { genuine: { value: "no", source, by: "x", date: "2026-12-27" } } });
+  const why = (values, more) => {
+    const flats = [...["a", "b", "c"].map((id) => mk(id, { monthly_eur: 900 })), mk("z", { monthly_eur: 900, ...values }, more)];
+    return compare(flats, { wants: { cost: 1 }, limit: 1000, compareNow: true }).shortlist.left[0].reason;
+  };
+  assert.equal(why({ heating: false }), "heating");
+  assert.equal(why({ genuine: false }), "offer");
+  assert.equal(why({}, { rent: 1400, ...said("message") }), "offer", "also when it is over the limit");
+  assert.equal(why({}, said("visitor")), "rank", "a no that does not rule it out");
+});
+
+test("a left-out flat that shares its rank with one of those shown is not told it is ranked behind", () => {
+  // The first flat beats the whole chain, which then shares rank 2.
+  const r = compare([mk("top", { commute_min: 5, sun_h: 9 }), ...chain()], { wants: { commute: 1, sun: 1 }, compareNow: true });
+  assert.ok(r.ranks.slice(1).every((x) => x.rank === 2));
+  const says = r.shortlist.left.map((l) => l.says);
+  assert.ok(says.includes("not among the three shown"));
+  assert.ok(!says.includes("ranked behind the three shown"));
+});
+
+test("no flats: there is no side by side", () => {
+  assert.equal(compare([]).side, null);
+});
