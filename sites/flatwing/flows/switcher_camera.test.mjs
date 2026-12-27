@@ -197,6 +197,32 @@ test("as today: with 8 added flats the machine comes to rest and the graphics ca
   assert.deepEqual([stage.world.shows("kreuzberg"), stage.page.canvas.hidden, stage.fade.made.length], [true, false, 0]);
 });
 
+/** How much of what the camera looks at still shows through the haze: 1 all, 0 one plain colour. */
+function showing({ scene, lens }) {
+  const looksAt = lens.near / 0.02; // eyeOf() in camera.js: the near plane is at this share of the distance
+  const k = Math.min(1, Math.max(0, (looksAt - scene.fog.near) / (scene.fog.far - scene.fog.near)));
+  return 1 - k * k * (3 - 2 * k); // the linear fog of three.js
+}
+
+// BH-002
+test("no frame of a flight to a house that stands is one plain colour, by day and by night", LIMIT, async (t) => {
+  const stage = await onStage(t, { first: open(stored(2), "kreuzberg") });
+  await stage.play(10_000);
+  for (const [id, night] of [["added-1"], ["added-2"], ["added-1"], ["marzahn"], ["karlshorst"], ["kreuzberg"], ["added-2", true], ["marzahn"], ["added-1"]]) {
+    if (night) { stage.bridge.toggleNight(); await stage.play(3000); }
+    stage.go((s) => open(s, id));
+    let least = 1, at = 0;
+    for (let passed = 16; passed <= 4000; passed += 16) {
+      await stage.frame(16);
+      const now = showing(stage.page.last);
+      if (now < least) [least, at] = [now, passed];
+    }
+    assert.equal(stage.world.shows(id), true, `premise: ${id} is there`);
+    assert.ok(least >= 0.15, `to ${id}: ${Math.round(least * 100)} % shows through at ${at} ms`);
+  }
+  assert.equal(stage.fade.made.length, 0, "premise: flights, no cross-fades");
+});
+
 /* The bridge against a stand-in world: what is seen when the house cannot be ready */
 
 /** built: whether a flight to this flat shows no long haze. reduced: "reduce motion" is on. */

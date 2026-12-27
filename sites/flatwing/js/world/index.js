@@ -20,6 +20,7 @@ const RISE = { after: 1000, takes: 1500 }; // the walls of a flat that was just 
 const SPREAD = { from: 110, to: 420, takes: 1600 }; // the houses further out grow in a ring that runs outward, metres and ms
 const KEPT = 3; // added houses that stay on the graphics card, about 2 MB each (analysis-rendering, 24 December 2026)
 const PACE = 100; // ms a frame: slower than this, a flight would stand in the haze for seconds
+const VEIL = { day: 0.5, night: 0.45 }; // the thickest haze of a flight to a house that stands, never one plain colour; thinner at night, where there is little to see
 const BEHIND = 9000; // the same behind the page's flat map, where asking the card too early would stop the page
 const FADE = 400; // ms the picture stands where the flat map looks, while the page fades it in (#c in page.css, 350 ms)
 const PATIENCE = 3000; // ms to wait for the graphics card before the first picture is drawn anyway
@@ -55,6 +56,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   let view = "land", open = null, show = null, hearing = null, wall = null, hour = 12, sunRun = null, sheet = 0;
   let away = false, picked = false; // a flat was asked for since the start page; night or day was chosen after that: the first flight leaves it as it is
   let arriving = false, dark = true, pace = 0; // the next house is made behind the page's flat map; the night was asked for; ms a frame, lately
+  let veil = 1; // the thickest haze the picture of this flight shows: 1 while its house is still built
   let size = [1, 1], dirty = true, shadows = null, painted = null, trips = 0, dead = false, frame = 0, clock = 0, last = null;
 
   // ---------- the picture ----------
@@ -87,7 +89,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   function draw() {
     dirty = false;
     at.layer?.tick?.(clock / 1000, hearing ?? wall, !!hearing);
-    const key = pose(camera.state, at);
+    const s = camera.state, key = pose(camera.flying && s.haze > veil ? { ...s, haze: veil } : s, at);
     if (key !== shadows || at.layer?.live?.(clock / 1000, hearing)) { shadows = key; renderer.shadowMap.needsUpdate = true; } // shadows only when something moved
     renderer.render(scene, lens);
     if (onLabels) onLabels(labels());
@@ -373,6 +375,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     let missing = false;
     asleep = false;
     if (dawn) dark = false;
+    veil = !same && job.over ? VEIL[camera.state.day < 0.5 ? "night" : "day"] : 1; // decided here, so that the haze does not step in the middle of the flight
     const landed = await camera.fly({
       from, to, target: () => target(id, "house"), ms: first ? (same ? TIMES.arriveHere : TIMES.arriveThere) : TIMES.between,
       dawn, night: !dawn && camera.state.day < 0.5, ready: () => job.over, onHouse: () => { missing = !place(id); if (missing) camera.stop(); },
