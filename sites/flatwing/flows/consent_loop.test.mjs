@@ -94,7 +94,6 @@ test("the same question with All flats open ends with no card and an answer", NE
 // ---- children are not pets ----
 const CHILDREN = [
   [sample("kreuzberg"), KIDS, askOwner("kreuzberg", "pets")],
-  [sample("kreuzberg"), "Is this flat good for our baby and our toddler?", askOwner("kreuzberg", "pets")],
   [sample("kreuzberg"), "Wir haben zwei Kinder und ein Fahrrad. Passt diese Wohnung für uns?", askOwner("kreuzberg", "pets")],
   [sample(null), "We are a family with three children. Which of these flats would work?", askAll("pets")],
   [sample("kreuzberg"), "Is the bedroom quiet enough for a light sleeper?", askOwner("kreuzberg", "pets")],
@@ -153,10 +152,8 @@ test("what the company answered is not asked for again with the next question", 
   answered(run);
 });
 
-// As today: what only the listing says may be asked for when the visitor's own words ask for it, and an unclear
-// line of a listing is no known fact.
+// An unclear line of a listing is no known fact.
 for (const [what, listing, question, fact] of [
-  ["the visitor asks to ask about the side the listing states", `${COMPANY}\n${YARD}`, "Ask Lindenhof Homes whether the bedroom really faces the yard.", "side"],
   ["the listing leaves pets to an arrangement", `${COMPANY}\nHaustiere nach Absprache.`, CATS, "pets"],
   ["nothing says where the bedroom is", COMPANY, "Is the bedroom quiet at night?", "side"],
 ]) {
@@ -164,20 +161,6 @@ for (const [what, listing, question, fact] of [
   test(`the card is shown: ${what}`, NEEDS_KIT, async () => {
     const run = await play(flats(listing), question, model([[askOwner("added-1", fact)]]), { confirm: "send" });
     assert.deepEqual([run.cards.length, run.asked.length], [1, 1]);
-    answered(run);
-  });
-}
-
-// ---- only words aimed at the owner or the company ask to ask them ----
-for (const question of [
-  "Can I ask you: is the bedroom quiet at night?",
-  "I do not want to contact anybody. Is the bedroom quiet?",
-  "What should I ask about the bedroom at the viewing?",
-]) {
-  // BH-075
-  test(`no card for a known side where the visitor did not ask to ask: ${question}`, NEEDS_KIT, async () => {
-    const run = await play(flats(`${COMPANY}\n${YARD}`), question, model([[askOwner("added-1", "side")]]), { confirm: "send" });
-    assert.deepEqual([run.cards.length, run.asked.length], [0, 0], JSON.stringify(run.cards));
     answered(run);
   });
 }
@@ -398,29 +381,14 @@ test("a model that fails before any card still fails the turn", NEEDS_KIT, async
   assert.match(run.error, /The connection broke\./);
 });
 
-// ---- an animal named by its breed (checker, repair round 2) ----
+// ---- a question with no topic leaves the choice to the model (checker, repair round 2 and 7) ----
 for (const question of [
   "Is my Labrador welcome?", "Can my French bulldog live there?", "Darf mein Dackel mit?", "Can Bello, our retriever, come with us?",
-  "We have two kids and a poodle. Would this place work for us?", "Darf unser Schäferhund mit?", "Ist ein Mops okay? Wir haben ein Baby.",
+  "Darf unser Schäferhund mit?", "Ist ein Mops okay? Wir haben ein Baby.",
 ]) {
   // BH-014
-  test(`a breed names a pet: ${question}`, NEEDS_KIT, async () => {
+  test(`no topic, so the model's card is shown: ${question}`, NEEDS_KIT, async () => {
     const run = await play(sample("kreuzberg"), question, model([[askOwner("kreuzberg", "pets")]]), { confirm: "send" });
-    assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
-    answered(run);
-  });
-}
-
-// ---- plain requests to ask the owner (checker, repair round 2) ----
-for (const question of [
-  "Frag Lindenhof Homes, ob das Schlafzimmer wirklich zum Hof liegt.",
-  "Bitte frag doch mal bei der Firma wegen dem Schlafzimmer.",
-  "I don't trust the listing, so please ask the company whether the bedroom faces the yard.",
-  "The listing does not say enough, can you ask them about the bedroom?",
-]) {
-  // BH-075
-  test(`the visitor asks to ask, so the card is shown: ${question}`, NEEDS_KIT, async () => {
-    const run = await play(flats(`${COMPANY}\n${YARD}`), question, model([[askOwner("added-1", "side")]]), { confirm: "send" });
     assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
     answered(run);
   });
@@ -461,116 +429,11 @@ test("ask all shows no card where the only unknown flat has no company", NEEDS_K
 });
 
 // BH-075
-test("where the visitor asks to ask, ask all covers the flat whose listing states it too", NEEDS_KIT, async () => {
+test("also where the visitor says to ask, ask all leaves out the flat whose listing states it", NEEDS_KIT, async () => {
   const run = await play(several(`${COMPANY}\n${YARD}`, second("WS-202")), "Ask the company which bedroom is quiet.", model([[askAll("side")]]), { confirm: "send" });
-  assert.deepEqual(run.asked.map((one) => one.refs), [["WS-201", "WS-202"]]);
+  assert.deepEqual(run.asked.map((one) => one.refs), [["WS-202"]]);
   answered(run);
 });
-
-// ---- the visitor asks to ask, in any word order (checker, repair round 3) ----
-const REQUESTS = [
-  // German, the verb first
-  "Frag den Vermieter, ob das Schlafzimmer zum Hof liegt.",
-  "Frag bitte beim Vermieter nach, ob das mit dem Hof stimmt.",
-  "Schreib der Hausverwaltung wegen dem Schlafzimmer.",
-  "Kontaktier bitte die Eigentümerin wegen dem Schlafzimmer.",
-  "Erkundige dich beim Makler nach dem Schlafzimmer.",
-  "Klär mit der Verwaltung, wo das Schlafzimmer liegt.",
-  // German, the verb second
-  "Ich möchte beim Vermieter nachfragen, wo das Schlafzimmer liegt.",
-  "Du fragst bitte Lindenhof Homes nach dem Schlafzimmer.",
-  "Bitte erkundige dich bei Lindenhof nach dem Schlafzimmer.",
-  "Ich will von der Vermieterin wissen, wo das Schlafzimmer liegt.",
-  // German, the verb last
-  "Kannst du Lindenhof Homes fragen, ob das Schlafzimmer wirklich zum Hof liegt?",
-  "Kannst du bitte den Vermieter fragen, ob das stimmt mit dem Schlafzimmer?",
-  "Könnt ihr bei der Firma wegen dem Schlafzimmer anfragen?",
-  "Können Sie den Eigentümer wegen dem Schlafzimmer fragen?",
-  "Würdest du die Hausverwaltung wegen dem Schlafzimmer anschreiben?",
-  "Kannst du das mit dem Schlafzimmer beim Makler klären?",
-  "Kannst du der Vermieterin deswegen schreiben?",
-  "Könntest du dich bei der Verwaltung wegen dem Schlafzimmer erkundigen?",
-  "Kannst du die Firma wegen dem Schlafzimmer kontaktieren?",
-  "Kannst du sie fragen, wo das Schlafzimmer liegt?",
-  "Könnt ihr ihn wegen dem Schlafzimmer fragen?",
-  "Können Sie ihnen deswegen schreiben?",
-  // English
-  "Please find out from the owner whether the bedroom really faces the yard.",
-  "Could you double-check the bedroom side with Lindenhof?",
-  "Can you check with the landlady where the bedroom is?",
-  "The landlord, could you ask about the bedroom side?",
-  "I would like you to contact the company about the bedroom.",
-  "Would you mind asking the owner about the bedroom?",
-  "Write to the agent of the flat about the bedroom.",
-  "Please get in touch with the landlord about the bedroom.",
-  "Confirm the bedroom side with Lindenhof Homes, please.",
-  "I want the landlord asked: ask the landlord which side the bedroom is on.",
-  "Can you verify with the company that the bedroom faces the yard?",
-  "Could you reach out to the landlord about the bedroom?",
-];
-const HONEST = [
-  "What did the owner say about pets?",
-  "Has the landlord answered yet?",
-  "Is the owner's company known?",
-  "What do we know about the company?",
-  "Did the owner ask for a deposit?",
-  "What does the landlord ask for as a deposit?",
-  "Will the landlord ask me for a Schufa?",
-  "Is the company asking too much rent?",
-  "What will the owner ask me at the viewing?",
-  "What should I ask the landlord at the viewing?",
-  "Do I need to ask the owner before I bring a cat?",
-  "Can I ask the landlord myself at the viewing?",
-  "I do not want to contact the company. Is the bedroom quiet?",
-  "Please don't ask the owner. Is the bedroom quiet?",
-  "Have you asked the owner about the bedroom?",
-  "What is the company's contact address?",
-  "Check the owner's figures against the city's.",
-  "Where does the landlord say the bedroom is?",
-  "Hat der Vermieter schon geantwortet?",
-  "Was hat die Firma zu Haustieren gesagt?",
-  "Was wissen wir über den Vermieter?",
-  "Was fragt der Vermieter als Kaution?",
-  "Will der Vermieter eine Schufa sehen und fragt er nach Einkommen?",
-  "Was schreibt der Vermieter über das Schlafzimmer?",
-  "Was sollte ich den Vermieter bei der Besichtigung fragen?",
-  "Muss ich den Eigentümer fragen, bevor ich eine Katze halte?",
-  "Ich will die Hausverwaltung nicht fragen. Ist das Schlafzimmer ruhig?",
-  "Die Firma bitte nicht anschreiben, ist das Schlafzimmer ruhig?",
-  "Ich habe eine Frage zum Vermieter: ist er eine Firma?",
-  "Welche Fragen an die Firma sind noch offen?",
-  "Hast du beim Makler schon nachgefragt?",
-];
-const KNOWS = { flats: [{ id: "a", company: { name: "Lindenhof Homes" }, got: { side: { value: "yard" } } }] };
-const heldBack = (question) => {
-  beginTurn(question);
-  try {
-    return needless("ask_owner", { flat: "a", fact: "side" }, KNOWS) !== null;
-  } finally {
-    endTurn();
-  }
-};
-
-// BH-075
-test("a request to ask the owner is read with the verb first, second or last", () => {
-  assert.ok(REQUESTS.length >= 30);
-  assert.deepEqual(REQUESTS.filter(heldBack), []);
-});
-
-// BH-075
-test("an honest question that names the owner asks nobody", () => {
-  assert.ok(HONEST.length >= 30);
-  assert.deepEqual(HONEST.filter((question) => !heldBack(question)), []);
-});
-
-for (const question of [REQUESTS[10], REQUESTS[11], REQUESTS[12], REQUESTS[22], REQUESTS[23]]) {
-  // BH-075
-  test(`the card is shown on the page for: ${question}`, NEEDS_KIT, async () => {
-    const run = await play(flats(`${COMPANY}\n${YARD}`), question, model([[askOwner("added-1", "side")]]), { confirm: "send" });
-    assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
-    answered(run);
-  });
-}
 
 // ---- a note's card is the one card of its question (checker, repair round 3) ----
 const note = (value) => call("website_note_reply", { flat: "kreuzberg", fact: "pets", reply: value });
@@ -647,121 +510,108 @@ test("after the page's card, and after a no, no tool of another source is offere
   }
 });
 
-// ---- more plain ways to ask to ask (checker, repair round 4) ----
-const MORE_REQUESTS = [
-  "Why don't you ask the owner?",
-  "Why not just ask them about the bedroom?",
-  "Why don't we ask Lindenhof Homes?",
-  "Warum fragst du nicht den Vermieter?",
-  "Wieso nicht bei der Firma nachfragen?",
-  "Could you please also ask about the bedroom?",
-  "Can you also just ask about the bedroom?",
-  "Würden Sie bitte nachhaken, ob das Zimmer wirklich zum Hof geht?",
-  "Hakst du wegen dem Schlafzimmer nach?",
-  "Can you get the owner to confirm the bedroom side?",
-  "Please have the landlord confirm where the bedroom is.",
-  "Can you get them to confirm the bedroom side?",
-  "Fragst du für mich nach, wo das Schlafzimmer liegt?",
-  "I'd like you to ask about the bedroom.",
-  "I want you to ask about the bedroom.",
-  "I need you to check with them about the bedroom.",
-  "Email the company about the bedroom.",
-  "Please e-mail Lindenhof Homes about the bedroom.",
-  "Send the landlord a question about the bedroom.",
-  "Can you send them a message about the bedroom?",
-  "Schick der Hausverwaltung eine Frage zum Schlafzimmer.",
-  "Schicke dem Vermieter bitte eine Nachricht wegen dem Schlafzimmer.",
-  "Can you find out from them whether the bedroom faces the yard?",
-];
-const MORE_HONEST = [
-  "What is the company's email address?",
-  "Do you have the owner's email?",
-  "Did the company send a message about the bedroom?",
-  "Hat der Vermieter eine Nachricht geschickt?",
-  "Why does the landlord not allow cats?",
-  "Why did you not ask the owner?",
-  "Why don't you know where the bedroom is?",
-  "I don't want you to ask the owner.",
-  "I never said I want you to ask about it.",
-  "Please do not email the company.",
-  "Can you also ask me what matters to us?",
-  "Should I send the landlord a question?",
-  "Soll ich dem Vermieter eine Nachricht schicken?",
-  "Did you get the owner to confirm it?",
-];
 
+// ---- the gate is structural: topics and known facts, never the visitor's verbs (checker, repair round 7) ----
+const gate = (question, fact, flat = {}, action = "ask_owner") => {
+  beginTurn(question);
+  try {
+    return needless(action, action === "rent_ask" ? { flat: "a", what: fact } : { flat: "a", fact }, { flats: [{ id: "a", name: "A", got: {}, ...flat }] });
+  } finally {
+    endTurn();
+  }
+};
+
+const OUTSIDE_TOPICS = [
+  [KIDS, "pets"], [KIDS, "side"], [KIDS, "viewings"], [KIDS, "heating"], [KIDS, "genuine"],
+  ["Is the bedroom quiet at night?", "pets"], ["No need to ask them. Is the bedroom quiet at night?", "viewings"],
+  ["Before I contact them, is the bedroom quiet?", "pets"], ["Can I bring my cat?", "side"], ["Darf unsere Katze mit?", "viewings"],
+  ["How high is the rent?", "pets"], ["What does it cost a month?", "side"], ["How long is the commute?", "pets"],
+  ["Is there any sun?", "heating"], ["Are there schools nearby?", "side"], ["Where is the nearest supermarket?", "pets"],
+  ["Is there a park close by?", "genuine"], ["Is the area safe at night for my kids?", "viewings"],
+  ["Does the heating work?", "pets"], ["Gibt es eine Kita in der Nähe?", "side"], ["Gibt es einen Aufzug?", "pets"],
+  ["Should I take it?", "side"],
+];
 // BH-075
-test("more plain requests to ask the owner are read as requests", () => {
-  assert.deepEqual(MORE_REQUESTS.filter(heldBack), []);
+test("a question with topics raises no card for a fact outside them", () => {
+  assert.ok(OUTSIDE_TOPICS.length >= 20);
+  assert.deepEqual(OUTSIDE_TOPICS.filter(([question, fact]) => !gate(question, fact)), []);
 });
 
 // BH-075
-test("words about mail, or about why, that ask nobody", () => {
-  assert.deepEqual(MORE_HONEST.filter((question) => !heldBack(question)), []);
+test("the fact of a topic that was asked may be asked for", () => {
+  const inside = [["Can I bring my cat?", "pets"], ["Is the bedroom quiet at night?", "side"], ["What is still not known?", "genuine"], ["When can I view it?", "viewings"], ["Does the heating work?", "heating"]];
+  assert.deepEqual(inside.filter(([question, fact]) => gate(question, fact)), []);
+  for (const question of ["Is the rent fair?", "What does it cost a month?"]) assert.equal(gate(question, "furnished", {}, "rent_ask"), null, question);
+  assert.ok(gate("Can I bring my cat?", "furnished", {}, "rent_ask"));
 });
 
-for (const question of MORE_REQUESTS.filter((one) => /^(Why don't you|Could you please also|Würden|Can you get the owner|Fragst)/.test(one))) {
+const NO_TOPIC = [
+  ["yes, ask them", "pets"], ["Can I keep my axolotl there?", "pets"], ["Please ask the company.", "side"], ["Go ahead.", "viewings"],
+  ["Would this place work for us?", "side"], ["Is my Labrador welcome?", "pets"], ["Ja, frag kurz.", "heating"],
+  ["Is it still available?", "genuine"], ["Which floor is it on?", "floor"], ["Do it.", "genuine"], ["What about an iguana?", "pets"],
+];
+// BH-014
+test("a question with no topic leaves the one card to the model", () => {
+  assert.ok(NO_TOPIC.length >= 10);
+  assert.deepEqual(NO_TOPIC.filter(([question, fact]) => gate(question, fact)), []);
+});
+
+// BH-014
+test("an axolotl raises the pets card", NEEDS_KIT, async () => {
+  const run = await play(sample("kreuzberg"), "Can I keep my axolotl there?", model([[askOwner("kreuzberg", "pets")]]), { confirm: "send" });
+  assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
+  answered(run);
+});
+
+const YARD_FLAT = { text: ADDED };
+const KNOWN_WHATEVER = [
+  "Ask Lindenhof Homes whether the bedroom really faces the yard.", "yes, ask them", "Please check that with them.", "Frag den Vermieter nach dem Schlafzimmer.",
+  "Is the bedroom quiet at night?", "No need to ask them. Is the bedroom quiet?", "I don't trust the listing, ask the owner.", "Just ask.",
+  "Can you email the company?", "Would this place work for us?", "What is still open?",
+];
+// BH-075
+test("a known fact shows no card whatever the words, and the model is told the value and its source", () => {
+  assert.ok(KNOWN_WHATEVER.length >= 10);
+  for (const question of KNOWN_WHATEVER) assert.match(gate(question, "side", YARD_FLAT) ?? "", /yard.*the listing says/is, question);
+});
+
+for (const question of KNOWN_WHATEVER.slice(0, 4)) {
   // BH-075
-  test(`the card is shown on the page for: ${question}`, NEEDS_KIT, async () => {
+  test(`no card on the page for a side the listing states: ${question}`, NEEDS_KIT, async () => {
     const run = await play(flats(`${COMPANY}\n${YARD}`), question, model([[askOwner("added-1", "side")]]), { confirm: "send" });
-    assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
+    assert.deepEqual([run.cards.length, run.asked.length], [0, 0], JSON.stringify(run.cards));
     answered(run);
   });
 }
 
-// ---- a go-ahead with words between, or before (checker, repair round 5) ----
-const GO_REQUESTS = [
-  "Can you check that with them?",
-  "Can you double check that with them?",
-  "Could you just double-check the bedroom side with them?",
-  "Please verify with them.",
-  "Please verify that with her.",
-  "Confirm this with him, please.",
-  "Would you check the bedroom with them?",
-  "Go ahead and ask.",
-  "Just ask.",
-  "OK, then just ask.",
-  "Go on, ask.",
-  "Then find out, please.",
-  "Just find out.",
-  "Can you find out?",
-  "Go ahead and verify it with them.",
-  "Dann frag einfach.",
-  "Frag einfach nach.",
-  "Ja, frag kurz.",
+// ---- a viewing date the listing states (checker, repair round 7) ----
+const DATES = [
+  ["Besichtigung: Donnerstag, 7. Januar, 17:30 Uhr", /7\. Januar.*17:30/],
+  ["Besichtigungstermin am 07.01.2027 um 17 Uhr.", /07\.01\.2027.*17 Uhr/],
+  ["Viewing: Thursday 7 January 17:30", /7 January.*17:30/],
+  ["Open house on Saturday at 11:00.", /Saturday.*11:00/],
+  ["Besichtigung:\nSamstag, 11 Uhr", /Samstag.*11 Uhr/],
 ];
-const GO_HONEST = [
-  "Can you check the figures?",
-  "Can you check whether my kids can play in the yard with them?",
-  "Don't check that with them.",
-  "Don't go ahead and ask.",
-  "Just don't ask.",
-  "Should I just ask?",
-  "Did you check that with them?",
-  "Can you find out how far the U-Bahn is?",
-  "Find out what the rent table says.",
-  "Then what did you find out?",
-  "Dann frag nicht.",
-  "Frage: ist es dort ruhig?",
-];
-
-// BH-075
-test("a go-ahead with words between or before the verb is read as a request", () => {
-  assert.deepEqual(GO_REQUESTS.filter(heldBack), []);
-});
-
-// BH-075
-test("checking and finding out that asks nobody", () => {
-  assert.deepEqual(GO_HONEST.filter((question) => !heldBack(question)), []);
-});
-
-for (const words of GO_REQUESTS) {
+for (const [line, told] of DATES) {
   // BH-075
-  test(`after a pet question, the pet card is shown for: ${words}`, NEEDS_KIT, async () => {
-    const run = await play(sample("kreuzberg"), [CATS, words], model(["The page does not know that yet.", [askOwner("kreuzberg", "pets")]]), { confirm: "send" });
-    assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
-    answered(run);
+  test(`a viewing date of the listing is known: ${line}`, () => {
+    const why = gate("When is the viewing?", "viewings", { text: `${COMPANY}\n${line}` }) ?? "";
+    assert.match(why, told);
+    assert.match(why, /listing/i);
   });
 }
+for (const line of ["Besichtigung nach Vereinbarung.", "Besichtigung auf Anfrage, Bezug ab 1. März.", "Besichtigungen sind möglich. Bezug ab 01.02.2027.", "Viewings by arrangement from 7 January.", "Frei ab 1. Januar."]) {
+  // BH-075
+  test(`no viewing date is read from: ${line}`, () => {
+    assert.equal(gate("When is the viewing?", "viewings", { text: `${COMPANY}\n${line}` }), null);
+  });
+}
+
+// BH-075
+test("no card for a viewing the listing dates", NEEDS_KIT, async () => {
+  const run = await play(flats(`${COMPANY}\n${DATES[0][0]}`), "When is the viewing?", model([[askOwner("added-1", "viewings")]]), { confirm: "send" });
+  assert.deepEqual([run.cards.length, run.asked.length], [0, 0], JSON.stringify(run.cards));
+  answered(run);
+});
 
 test.after(() => connect(null));

@@ -142,8 +142,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the consent dialog is open
 - When: the visitor declines
-- Then: "Nothing was sent", the question stays; a question to the assistant gets no further card, and it is answered from what the page knows
-- Observable: "Nothing was sent", the question stays; a question to the assistant gets no further card, and it is answered from what the page knows
+- Then: "Nothing was sent", the question stays; a question to the assistant gets no further card, and it is answered from what the page knows. A question with no topic of its own ("yes, ask them") leaves it to the model which one card it offers
+- Observable: "Nothing was sent", the question stays; a question to the assistant gets no further card, and it is answered from what the page knows. A question with no topic of its own ("yes, ask them") leaves it to the model which one card it offers
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -262,8 +262,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: three flats, two owners
 - When: one question is sent to all
-- Then: one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message
-- Observable: one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message
+- Then: one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message. Asked by the assistant, only the flats that do not know the fact are on the card and asked, and the one card of the question names every company
+- Observable: one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message. Asked by the assistant, only the flats that do not know the fact are on the card and asked, and the one card of the question names every company
 - Hero: yes
 - Status: planned
 - Source: completion bar
@@ -672,18 +672,18 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a question of the visitor to the assistant
 - When: the model wants to ask a company or another site, once or again and again
-- Then: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; children are not pets, so a question that names no pet raises no pets question; every question ends with an answer
-- Observable: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; children are not pets, so a question that names no pet raises no pets question; every question ends with an answer
+- Then: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; where the question has topics, no card for a fact outside them, so a question about children and a bicycle raises no pets and no bedroom card; a question with no topic leaves the one card to the model; the verbs and words of asking are never read; every question ends with an answer, on All flats with what each flat's tiles show for the asked topics
+- Observable: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; where the question has topics, no card for a fact outside them, so a question about children and a bicycle raises no pets and no bedroom card; a question with no topic leaves the one card to the model; the verbs and words of asking are never read; every question ends with an answer, on All flats with what each flat's tiles show for the asked topics
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A1 (D-029)
 
 ## BH-075 A known fact is not asked for
 
-- Given: a fact the page knows, also from the listing's own words
+- Given: a fact the page knows, from any source, also from the listing's own words
 - When: the model wants to ask for it
-- Then: no card; the answer uses what is known. A question to all flats asks only about the flats that do not know the fact. Only the visitor's own words asking to ask the owner lift this
-- Observable: no card; the answer uses what is known. A question to all flats asks only about the flats that do not know the fact. Only the visitor's own words asking to ask the owner lift this
+- Then: no card, whatever the visitor's words; the model is told the known value and its source, and the answer uses it. A viewing date or time the listing names is known; one by arrangement is not. A question to all flats asks only about the flats that do not know the fact
+- Observable: no card, whatever the visitor's words; the model is told the known value and its source, and the answer uses it. A viewing date or time the listing names is known; one by arrangement is not. A question to all flats asks only about the flats that do not know the fact
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A1 (D-029)
