@@ -176,22 +176,31 @@ function unchanged(flat, plan, own) {
   return flat.got?.side ? "" : "The city's noise figure for this house is not there, so the ranking does not change.";
 }
 
+/** The upload step is on show: the flat has no rooms yet, or the visitor asked for another picture. */
+const stepOn = (state, flatId) => !planOf(state, flatId) || state.picking === flatId;
+
 /** What the page says under the plan step: the rooms, where the visitor sleeps and where the street is. */
 export function planView(state, flatId) {
   const flat = state.flats.find((f) => f.id === flatId);
-  const hint = `${sizeField(flat)}<p class="src">For a photo: a scan or a screenshot of the plan works best.</p>`;
   const plan = planOf(state, flatId);
+  const hint = `${sizeField(flat)}<p class="src">For a photo: a scan or a screenshot of the plan works best.</p>`;
   if (!plan) return hint;
   const number = numbers(plan);
   const list = [...plan.rooms].sort((a, b) => number.get(a.id) - number.get(b.id));
   const name = (room) => esc(room.name ?? `Room ${number.get(room.id)}`);
-  const rooms = list.map((r) => `<p>${name(r)}: <b>${r.m2.toFixed(1)} m²</b></p>`).join("");
+  const rooms = `<p class="sizes">${list.map((r) => `<span>${name(r)}: <b>${r.m2.toFixed(1)} m²</b></span>`).join(" ")}</p>`;
+  // Which rooms have a window on the street, and which only on the other side. Nothing before the street is said.
+  const facing = (label, has) => {
+    const names = plan.street ? list.filter((r) => has(r.sides ?? [])).map(name) : [];
+    return names.length ? `<b>${label}:</b> ${names.join(", ")}.` : "";
+  };
+  const sides = [facing("Yard", (s) => !s.includes(plan.street) && s.includes(OPPOSITE[plan.street])), facing("Street", (s) => s.includes(plan.street))].filter(Boolean).join(" ");
   const sleep = namedBedroom(plan) ? "" : choices("Where do you sleep?", list.map((r) => button("sleep", r.id, plan.sleep === r.id, name(r))));
   const street = choices("Which side of the plan is the street?", Object.keys(OPPOSITE).map((side) => button("street", side, plan.street === side, side[0].toUpperCase() + side.slice(1))));
   const note = unchanged(flat, plan, state.plans?.[flatId]);
   // The picture's author, wherever the rooms read from it are shown.
   const credit = plan.rooms === MARZAHN_FLAT.rooms ? P2_CREDIT : "";
-  return `<div class="edge">${rooms}${sleep}${street}${note && `<p>${note}</p>`}</div>${credit}${hint}`;
+  return `<div class="edge">${rooms}${sides && `<p>${sides}</p>`}${sleep}${street}${note && `<p>${note}</p>`}</div>${credit}${hint}`;
 }
 
 const LEAD = /<div class="lead">[\s\S]*?<\/div>/; // the headline of views/flat.js, it holds no other div
@@ -200,6 +209,8 @@ const LEAD = /<div class="lead">[\s\S]*?<\/div>/; // the headline of views/flat.
 export function withPlan(html, state) {
   const flat = state.flats.find((f) => f.id === state.at);
   const open = state.panel === "rooms";
-  const panel = open ? `<div class="pan"><header><b>Floor plan</b><button class="lnk" data-action="open" data-id="${flat.id}">Close</button></header><div id="planstep"></div>${planView(state, flat.id)}</div>` : "";
+  const on = open && stepOn(state, flat.id);
+  const another = on ? "" : `<button class="big" data-action="picture">Use another picture</button>`;
+  const panel = open ? `<div class="pan"><header><b>Floor plan</b><button class="lnk" data-action="open" data-id="${flat.id}">Close</button></header><div id="planstep" tabindex="-1"${on ? "" : " hidden"}></div>${planView(state, flat.id)}${another}</div>` : "";
   return open ? html.replace(LEAD, () => panel) : html;
 }
