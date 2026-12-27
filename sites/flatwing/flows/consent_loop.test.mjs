@@ -688,5 +688,24 @@ test("a turn the visitor stops after a yes gets no answer of the page", NEEDS_KI
   assert.notEqual(run.status, "done");
 });
 
+// ---- a baby or a son is a child, and no pet (checker, final repair) ----
+const FAMILY = [
+  "Is this flat good for our baby?", "Two babies live with us. Would this work?", "Is it fine for a toddler?", "Our son needs space. Would this work?",
+  "We have two sons.", "Our daughter needs space.", "Our daughters share a room. Does it fit?", "Is it good for twins?", "Does a stroller fit?",
+  "Is it good for a newborn?", "Passt die Wohnung für unseren Sohn?", "Haben unsere Söhne hier Platz?", "Passt das für unsere Tochter?",
+  "Passt die Wohnung für unsere Zwillinge?", "Passt der Kinderwagen rein?", "Geht das mit Baby?", "Geht das mit einem Kleinkind?",
+];
+for (const question of FAMILY) {
+  // BH-074
+  test(`a child named in another word raises no pets card: ${question}`, () => {
+    assert.ok(gate(question, "pets"), question);
+  });
+}
+// BH-014
+test("a baby beside a pet keeps the pets card, and a word that only holds son is no child", () => {
+  for (const question of ["Our baby and our cat: are pets allowed?", "We have a baby and a labrador. Is that fine?", "Can our retriever and our twins live there?", "Darf unser Schäferhund mit? Wir haben eine Tochter.", "Our son has a rabbit. Is that okay?", "Unsere Tochter hat einen Hund. Ist das okay?", "Is this person's parrot welcome?", "Is it still available this season?"]) {
+    assert.equal(gate(question, "pets"), null, question);
+  }
+});
 
 test.after(() => connect(null));

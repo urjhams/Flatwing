@@ -120,6 +120,13 @@ export function onlyUnknown(action, { fact } = {}, state) {
   return unknown.length === flats.length ? null : unknown.map((flat) => flat.id);
 }
 
+// Words for a child that the topics do not have. For this gate they ask what "kids" asks: a child is no pet.
+const CHILD = /(?<!\p{L})(?:bab(?:y|ys|ies)|toddlers?|newborns?|infants?|sons?|daughters?|twins|strollers?|prams?|kleinkind(?:er|ern)?|säugling(?:e|en)?|sohn(?:es)?|söhnen?|tochter|töchtern?|zwilling(?:e|en)?|kinderw[aä]gen)(?!\p{L})/iu;
+// An animal named by its kind or breed is no topic of the page: beside such a word the child's words are not read, so
+// that "a Mops and a baby" still leaves the pets card to the model.
+const ANIMAL = /(?<!\p{L})(?:\p{L}*(?:hunde?|katzen?|kater)|welpen?|pupp(?:y|ies)|kittens?|mops|pugs?|dackel|dachshunds?|\p{L}*retrievers?|labradors?|\p{L}*bull?dogg?e?s?|shepherds?|\p{L}*(?:pudel|terrier|spaniel|pinscher)s?|poodles?|beagles?|chihuahuas?|huskys?|huskies|corgis?|collies?|dalmati(?:an|ner)s?|rottweilers?|dobermann?s?|boxers?|hamsters?|kaninchen|hasen?|rabbits?|bunn(?:y|ies)|meerschwein\p{L}*|guinea pigs?|parrots?|papagei\p{L}*|wellensittiche?|budgies?|birds?|vogel|vögel|fish|fische?|aquarium|snakes?|schlangen?|turtles?|schildkröten?|ferrets?|frettchen|rats?|ratten?|iguanas?|axolotls?|animals?)(?!\p{L})/iu;
+const topicsAsked = (question) => [...topicsOf(question), ...(CHILD.test(question) && !ANIMAL.test(question) ? ["kitas"] : [])];
+
 // The topics (js/ui/answer_first.js) a question may have and still be about this fact.
 const ABOUT = { pets: ["pets"], side: ["night"], genuine: ["open"], viewings: ["viewings"], heating: ["heating"] };
 
@@ -133,6 +140,6 @@ export function needless(action, { flat: id, fact, what } = {}, state) {
     return `The page knows this already, so nobody is asked. ${known.map(([flat, says]) => `${flat.name}: ${says}`).join(" ")} Answer with this.`;
   }
   // A question with no topic leaves the choice to the model. One with topics is about them and nothing else.
-  const topics = topicsOf(turn.question), about = action === "rent_ask" ? ["rent", "cost"] : (ABOUT[asked] ?? []);
+  const topics = topicsAsked(turn.question), about = action === "rent_ask" ? ["rent", "cost"] : (ABOUT[asked] ?? []);
   return topics.length && !about.some((topic) => topics.includes(topic)) ? "The visitor's question is not about this. Answer what was asked." : null;
 }
