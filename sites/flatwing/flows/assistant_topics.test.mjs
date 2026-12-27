@@ -447,3 +447,96 @@ test("a question only about paying safely gets no police figure, whatever else s
     assert.equal(ASKS_SAFETY.test(question), true, `${question}: the scam question`);
   }
 });
+
+// ---- repair round 4: every word for a child, German compounds, a park before an article, area and money ----
+const police = (question, state = sample("kreuzberg")) => {
+  const text = answer(question, state);
+  assert.ok(has(text, onTile(flatOf(state), "safety")) && /police/i.test(text), `${question} -> ${text || "(no line)"}`);
+};
+// BH-076
+test("every word for a child gets the Kitas of the tile, in English and German", LIMIT, () => {
+  sayEach([
+    "We have a baby. Is this a good area?", "Is the area good for our toddler?", "Is it good for our twins?", "We have a newborn, is it good here?",
+    "Is it good for our infant?", "Is the area okay for my son?", "Is the area okay for my daughters?",
+    "Ist die Gegend gut für unseren Sohn?", "Ist die Gegend gut für unsere Töchter?", "Wir haben Zwillinge, passt die Gegend?", "Ist es gut für unser Kleinkind?",
+  ], KITAS);
+});
+// BH-076
+test("a question whether it is safe for a baby, a son or a daughter gets the Safety figure, not the scam paragraph", LIMIT, () => {
+  for (const question of [
+    "Is it safe for my daughter?", "Is it safe for a baby?", "Is it safe for our son?", "Is it safe for twins?", "Is it safe for a toddler?",
+    "Ist es sicher für meine Tochter?", "Ist es sicher für unseren Sohn?", "Ist es sicher für ein Baby?", "Can my daughter walk to school safely?",
+  ]) {
+    police(question);
+    assert.equal(ASKS_SAFETY.test(question), false, `${question}: not the scam question`);
+  }
+});
+
+// BH-076
+test("German compounds for Kitas are read", LIMIT, () => {
+  sayEach([
+    "Gibt es Kitaplätze?", "Gibt es einen Kitaplatz?", "Gibt es eine Kindertagesstätte?", "Gibt es Kindertagesstätten?", "Gibt es Kinderbetreuung?",
+    "Gibt es einen Krippenplatz?", "Wie ist die Kitaversorgung?",
+  ], KITAS);
+});
+// BH-076
+test("'unsicher' said of the area gets the Safety figure", LIMIT, () => {
+  for (const question of ["Ist die Gegend unsicher?", "Wie unsicher ist es dort nachts?", "Ist Neukölln unsicherer?", "Wie ist die Unsicherheit im Kiez?"]) {
+    police(question);
+    assert.equal(ASKS_SAFETY.test(question), false, `${question}: not the scam question`);
+  }
+});
+// BH-076
+test("'unsicher' about an offer, or about one's own mind, is no area question", LIMIT, () => {
+  for (const question of [
+    "Ist das Angebot unsicher?", "Ist es unsicher, hier die Kaution zu überweisen?", "Ich bin mir unsicher, ob wir hier mieten.", "Bin unsicher, was die Wohnung hier angeht.",
+  ]) assert.doesNotMatch(answer(question, sample("kreuzberg")), /police/i, question);
+});
+
+// BH-076
+test("a park followed by an article or a pronoun is still a park", LIMIT, () => {
+  sayEach([
+    "Is there a park the kids can use?", "Is there a park a short walk away?", "Is there a park a few minutes away?", "Is there a park my dog would like?",
+    "Are there parks the children can walk to?", "How far is the nearest park the dog can use?",
+  ], PARK);
+});
+// BH-076
+test("park as a verb is no park", LIMIT, () => {
+  for (const question of [
+    "Where would I park my bike?", "Where can my guests park their car?", "Does the house let us park the car?", "Can one park a motorbike here?",
+    "Where do residents park it?", "Where do people park our cargo bike?", "Is there a car park?",
+  ]) assert.doesNotMatch(answer(question), /Probepark/, question);
+});
+
+// BH-076
+test("the area's safety beside money named with an article gets the Safety figure and stays the scam one", LIMIT, () => {
+  for (const question of [
+    "Is the area safe and the deposit refundable?", "Is the area safe and any deposit?", "Is the area safe and a deposit needed?",
+    "Ist die Gegend sicher und die Kaution hoch?", "Ist die Gegend sicher und das Geld vorab fällig?", "Ist es dort sicher und der Vertrag befristet?",
+  ]) {
+    police(question);
+    assert.equal(ASKS_SAFETY.test(question), true, `${question}: the money part`);
+  }
+});
+// BH-076
+test("sending a child somewhere is no money question", LIMIT, () => {
+  for (const question of [
+    "Is it safe to send my kids to school here?", "Is it safe to send our daughter to the Kita there?", "Is sending the children out alone here safe?",
+    "Ist es sicher, die Kinder hier allein zur Schule zu schicken?", "Kann ich meine Tochter hier sicher zur Schule schicken?",
+    "Schicke ich meinen Sohn hier sicher allein los?",
+  ]) {
+    police(question);
+    assert.equal(ASKS_SAFETY.test(question), false, `${question}: not the scam question`);
+  }
+});
+// BH-076
+test("sending money or papers stays the scam question, with children named or not", LIMIT, () => {
+  for (const question of [
+    "Is it safe to send my kids' passports there?", "Is it safe to send the money for the kids' room here?", "Is it safe to send my son the deposit there?",
+    "Ist es sicher, für die Kinder hier Geld zu schicken?", "Ist es sicher, hier die Geburtsurkunde der Kinder und meinen Ausweis zu schicken?",
+    "Ist es hier sicher, die Kaution zu überweisen?",
+  ]) {
+    assert.doesNotMatch(answer(question, sample("kreuzberg")), /police/i, question);
+    assert.equal(ASKS_SAFETY.test(question), true, `${question}: the scam question`);
+  }
+});

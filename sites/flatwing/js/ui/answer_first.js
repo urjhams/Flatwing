@@ -20,9 +20,12 @@ const words = (source) => new RegExp(source, "iu");
 // street, a place to live or walk, children, or of which flat is safer, with nothing about money, papers, a signature or
 // the people behind the offer in the question. "Is this flat safe?" alone stays the second.
 const CRIME = words("\\bcrim(?:es?|inal\\w*)\\b|\\brobber\\w*|\\bburglar\\w*|\\bbreak-?ins?\\b|kriminal|einbr[uü]ch");
-const SAFE = /\b(?:un)?safe(?:r|st|ty)?\b|\bdangerous\b|\bsicher(?:heit|e[rn]?|ste[n]?)?\b|gefährlich/giu;
+const SAFE = /\b(?:un)?safe(?:r|st|ty|ly)?\b|\bdangerous\b|\b(?:un)?sicher(?:heit|e?re?[rnms]?|ste[rnms]?)?\b|gefährlich/giu;
+// Every word for a child, for the Kitas and for the area. "Kind" alone is read with the Kitas: it is also "what kind of".
+const CHILD = "(?<!\\p{L})(?:kids?|child(?:ren)?|bab(?:y|ys|ies)|toddlers?|newborns?|infants?|sons?|daughters?|twins|strollers?|prams?|kinder|kindern|kleinkind\\w*|säugling(?:e|en)?|sohn(?:es)?|söhnen?|tochter|töchtern?|zwilling(?:e|en)?|kinderw[aä]gen)(?!\\p{L})";
 const AREA = words([
-  "\\b(?:area|neighbou?rhood|street|district|place|walk\\w*|night|outside|around|here|liv(?:e|es|ing)|alone|wom[ae]n|kids?|child(?:ren)?|family",
+  CHILD,
+  "\\b(?:area|neighbou?rhood|street|district|place|walk\\w*|night|outside|around|here|liv(?:e|es|ing)|alone|wom[ae]n|family",
   "gegend|viertel|kiez|nachbarschaft|hier|dort|nachts|wohnen|allein\\w*|kinder\\w*|familie|frau(?:en)?",
   "berlin|mitte|friedrichshain|kreuzberg|pankow|prenzlauer berg|wedding|moabit|charlottenburg|wilmersdorf|spandau|steglitz",
   "zehlendorf|tempelhof|sch[oö]neberg|neuk[oö]lln|treptow|k[oö]penick|marzahn|hellersdorf|lichtenberg|karlshorst|reinickendorf",
@@ -40,13 +43,23 @@ const MONEY = words([
   "gehalt\\w*|kopie\\w*|unterlagen|dokument\\w*|bargeld|vermieter\\w*|vertrau\\w*|meine daten)\\b",
   "überweis|gebühr|schlüssel",
 ].join("|"));
+// To send a child somewhere is no money and no papers: only that verb is left out of the reading for money. "My kids'
+// passports" and "die Fotos der Kinder" are what is sent.
+const SENDS_CHILD = new RegExp(`\\b(?:send\\w*|schick\\w*)\\s+(?:(?:ich|wir)\\s+)?(?:(?:my|our|your|their|his|her|the|a|meine[n]?|unsere[n]?|die|das|den)\\s+)?${CHILD}(?!['’])|(?<!\\b(?:der|des|meiner|unserer|ihrer)\\s)${CHILD}(?=(?:\\s+(?:hier|dort|da|sicher|allein\\w*|zur|zum|in|die|den|schule|kita|raus|nach|draußen|nachts|abends|morgens|selbst|zu))*\\s+schick)(?:\\s+(?!schick)\\p{L}+)*\\s+schick\\w*`, "giu");
+const money = (question) => MONEY.test(question.replace(SENDS_CHILD, " "));
+// "Ich bin mir unsicher" is about the visitor's own mind, not about a place.
+const UNSURE = /\b(?:bin|bist|sind|seid)\b(?:\s+(?:ich|du|wir|mir|dir|uns|noch|etwas|nicht|ganz|total|sehr|so))*\s+(?:un)?sicher\b/giu;
 // A question may ask two things. A new one begins after a full stop, or after "and" or a comma where a question or a
-// subject follows: "safe and quiet here" stays one, "safe and what is the deposit" is two.
+// subject follows: "safe and quiet here" stays one, "safe and what is the deposit" is two. An article begins one only
+// after "and": after a comma it may be the object of the same question ("sicher, die Kaution zu überweisen").
 const OPENS = "(?:what|how|where|when|which|who|is|are|can|could|do|does|should|shall|will|would|may|must|have|i|we|wie|was|wo|wann|welche\\w*|ist|sind|muss|kann|soll\\w*|darf|ich|wir|gibt)\\b";
-const PARTS = new RegExp(`[.?!;]+|(?:,\\s*|,?\\s+(?:and|but|or|also|und|aber|oder)\\s+)(?=${OPENS})`, "iu");
+const PARTS = new RegExp(`[.?!;]+|(?:,\\s*|,?\\s+(?:and|but|or|also|und|aber|oder)\\s+)(?=${OPENS})|,?\\s+(?:and|but|or|und|aber|oder)\\s+(?=(?:the|any|a|an|die|der|das|den|ein\\w*)\\b)`, "iu");
 // With money in the question, only a part without it can ask about the area.
-const safeArea = (part) => part.search(SAFE) >= 0 && AREA.test(part) && !MONEY.test(part);
-const asksArea = (question) => CRIME.test(question) || (MONEY.test(question) ? question.split(PARTS).some(safeArea) : safeArea(question));
+const safeArea = (part) => part.search(SAFE) >= 0 && AREA.test(part) && !money(part);
+function asksArea(question) {
+  const asks = question.replace(UNSURE, " ");
+  return CRIME.test(asks) || (money(asks) ? asks.split(PARTS).some(safeArea) : safeArea(asks));
+}
 
 // A room for bikes, or where to leave one: no figure of the city says it, and it is no wish about bike theft.
 const BIKE_ROOM = words("(?:bike|bicycle) (?:room|storage|cellar|shed|parking|rack|store)|\\b(?:stor(?:e|age)|keep|park|lock|leave|put|room|place|space|somewhere)\\b[^.?!]{0,25}?\\b(?:bikes?|bicycles?)\\b|fahrrad(?:keller|raum|abstell|stellpl|st[aä]nd)|radkeller|(?:abstell|unterstell|park|lager)\\w*[^.?!]{0,30}?(?:fahrr[aä]d|\\brad\\b)|(?:fahrr[aä]d\\w*|\\brad)\\b[^.?!]{0,30}?(?:abstell|unterstell|parken|lagern)|wohin mit (?:dem|meinem) (?:fahr)?rad");
@@ -65,11 +78,12 @@ const TOPICS = {
   verdict: words("would you (?:take|rent|choose)|(?:should|shall) (?:i|we) (?:take|rent)|würdest du|soll(?:te)? ich[^?]{0,200}(?:nehmen|mieten)"),
   worry: words("\\b(?:worry|worried|concerns?|suspicious|sorgen|verdächtig)\\b"),
   // What the tiles show. "Kind" is a child only where it is not "what kind of".
-  kitas: words("\\b(?:kitas?|day\\s?care|nursery|creche|kids?|child(?:ren|care)?|family|families|familien?|kindern?)\\b|kinderg[aä]rt|(?<!\\b(?:what|which|some|any|a|that|this)\\s)\\bkind(?:es)?\\b(?!\\s+of)"),
+  kitas: words(CHILD + "|\\b(?:kita\\w*|kindertagesst[aä]tte\\w*|kinderbetreuung\\w*|krippen\\w*|krippe|tagesm(?:u|ü)tter|day\\s?care|nursery|creche|childcare|family|families|familien?)\\b|kinderg[aä]rt|(?<!\\b(?:what|which|some|any|a|that|this)\\s)\\bkind(?:es)?\\b(?!\\s+of)"),
   school: words("\\b(?:schools?|schulen?|schulweg)\\b|grundschule"),
   shops: words("\\b(?:grocer\\w*|supermarkets?|shops?|shopping|food stores?|laden)\\b|\\bsuperm(?:arkt|ärkt)|\\beinkauf|\\blebensmittel|\\bläden"),
-  // a park, not the verb ("park my bike", "can I park") and not a car park
-  park: words("(?<!\\b(?:to|i|we|you|car|can|could|should|would|will|do)\\s)\\bparks?\\b(?!\\s+(?:my|our|your|their|his|her|a|the|it)\\b)|\\bgreen (?:space|area)s?\\b|grünfläche|grünanlage"),
+  // a park, not the verb ("park my bike", "can I park") and not a car park. After "a" or "the" it is the noun; elsewhere
+  // it is the verb only where something that is parked follows it.
+  park: words("(?<=\\b(?:a|an|any|the|nearest|closest)\\s)parks?\\b|(?<!\\b(?:to|i|we|you|car|can|could|should|would|will|do)\\s)\\bparks?\\b(?!\\s+(?:(?:it|them)\\b|(?:my|our|your|their|his|her|a|an|the)\\s+(?:[\\w-]+\\s+){0,2}?(?:cars?|bikes?|bicycles?|e-?bikes?|scooters?|mopeds?|motorbikes?|motorcycles?|vans?|campers?|vehicles?|trailers?|strollers?|prams?|buggy)\\b))|\\bgreen (?:space|area)s?\\b|grünfläche|grünanlage"),
   safety: { test: asksArea },
   bike: words("\\b(?:bikes?|bicycles?|cycling|cyclists?|rad|räder|radkeller)\\b|fahrr[aä]d"),
   lift: words("\\blifts?\\b|\\belevators?\\b|aufzug|fahrstuhl"),
@@ -82,7 +96,7 @@ const TILE_TOPICS = ["kitas", "school", "shops", "park", "safety", "bike", "lift
 
 const ASKS_PARAGRAPH = words("safe|sicher|on offer|genuine|real\\b|scam|fraud|suspicious|betrug|angebot|worr|sorgen|concern|(?:should|shall|would) (?:i|we|you) (?:take|rent|pay)|would you (?:take|rent)|nehmen|good deal|\\bpay\\b|deposit|kaution");
 /** The questions under which the safety paragraph of the instructions belongs on every answer. The area's safety is another question. */
-export const ASKS_SAFETY = { test: (question) => ASKS_PARAGRAPH.test(asksArea(question) && !MONEY.test(question) ? question.replace(SAFE, "") : question) };
+export const ASKS_SAFETY = { test: (question) => ASKS_PARAGRAPH.test(asksArea(question) && !money(question) ? question.replace(SAFE, "") : question) };
 
 // Each day the page works the sun out for: the words that ask for it, and its date.
 const DAYS = {
