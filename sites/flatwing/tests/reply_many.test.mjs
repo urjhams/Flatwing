@@ -1253,3 +1253,177 @@ for (const text of ["Send deposit by Western Union first FW-AB12", "Bitte Kautio
     assert.notEqual(what_is(text, { facts: ALL }), "code", text);
   });
 }
+
+// ---------------------------------------------------------------- review round 2: one case per rule of the code
+/** Exactly these answers, these words not read and these signature lines. */
+function exactly(text, read, unread, signature = [], facts) {
+  const result = many(text, facts);
+  const note = JSON.stringify(text);
+  placed(text, result, note);
+  assert.equal(result.read.length, Object.keys(read).length, "one answer for one question, " + note);
+  assert.deepEqual(Object.fromEntries(result.read.map((r) => [r.fact, r.value])), read, note);
+  assert.deepEqual(result.unread.map((u) => u.words), unread, note);
+  assert.deepEqual(signatureOf(text, result), signature, note);
+  assert.equal(result.sure, result.read.length > 0 && !unread.length, note);
+}
+const EXCEPTIONS = [...ALL, "exception"];
+const pad = (head, tail, length) => head + " ".repeat(length - head.length - tail.length) + tail;
+const FLOOR_AND_PETS = "The flat is taken. The heating works, 3rd floor, someone else rented it.";
+
+// BH-011, BH-012
+for (const [rule, ...expected] of [
+  // one bare name under a sign-off: a second bare line may say anything
+  ["a second bare line is not read", "Noch frei.\nViele Grüße\nAnna\nZu Teuer", { genuine: "yes" }, ["Viele Grüße", "Anna", "Zu Teuer"]],
+  ["a second bare line beside the name", "Besichtigung am 12.01. um 14 Uhr\nLG Anna\nEntfällt", { viewings: "am 12.01. um 14 Uhr" }, ["LG Anna", "Entfällt"]],
+  ["a town stands under its street", "Noch frei.\nLG\nAnna\nHauptstraße 5\nPotsdam\nEntfällt", { genuine: "yes" }, ["LG", "Anna", "Hauptstraße 5", "Potsdam", "Entfällt"]],
+  ["only one town under a street", "Noch frei.\nLG\nAnna\nHauptstraße 5\nPotsdam", { genuine: "yes" }, [], ["Anna", "Hauptstraße 5", "Potsdam"]],
+  ["a dash before a company makes it a name", "Noch frei.\nLG Anna\n- Nord Immobilien", { genuine: "yes" }, ["LG Anna", "- Nord Immobilien"]],
+  ["a second sign-off keeps the first", "Noch frei.\nLG Anna\n\nmfg", { genuine: "yes" }, [], ["Anna"]],
+  ["a greeting under a sign-off is no greeting", "LG Anna,\nHallo Frau Kaya", {}, ["LG Anna", "Hallo Frau Kaya"]],
+  ["every line of a sign-off is listed", "mfg.\nDanke. if", {}, ["mfg", "Danke", "if"]],
+  ["a sign-off line is listed once", "Noch frei. LG! Der Keller ist nass", { genuine: "yes" }, ["LG", "Der Keller ist nass"]],
+  // what may stand in a signature
+  ["a company needs a company word", "Noch frei.\nViele Grüße and", { genuine: "yes" }, ["Viele Grüße and"]],
+  ["a company is written as a title", "Noch frei.\nLG Anna - A & Co.", { genuine: "yes" }, ["LG Anna - A & Co"]],
+  ["a company has no number", "Noch frei.\nBest\nA & Co Hauptstraße 5", { genuine: "yes" }, ["Best", "A & Co Hauptstraße 5"]],
+  ["a company has at most three names", "Noch frei.\nViele Grüße, Nord Immobilien Aus Berlin", { genuine: "yes" }, ["Viele Grüße", "Nord Immobilien Aus Berlin"]],
+  ["a company with its comma", "Noch frei.\nBest\nImmobilien Müller,\nDanke", { genuine: "yes" }, [], ["Immobilien Müller", "Danke"]],
+  ["a word of doubt is no name", "Noch frei.\nLG - Nur", { genuine: "yes" }, ["LG - Nur"]],
+  ["an answer is no name", "Noch frei.\nKind regards EG", { genuine: "yes" }, ["Kind regards EG"]],
+  ["a demand is no name", "Noch frei.\nViele Grüße\nCopy Of ID", { genuine: "yes" }, ["Viele Grüße", "Copy Of ID"]],
+  ["a line longer than a statement is no name", "Noch frei.\nViele Grüße\nA" + "a".repeat(200), { genuine: "yes" }, ["Viele Grüße", "A" + "a".repeat(200)]],
+  ["a sign-off line longer than a statement", pad("Best Wishes", "x", 201), {}, [pad("Best Wishes", "x", 201)]],
+  ["a sign-off line of the longest length", pad("LG", "Anna", 200), {}, [], ["Anna"]],
+  ["a known word stands behind another", "Noch frei.\nViele Grüße\nBest Nope", {}, ["Noch frei", "Viele Grüße", "Best Nope"]],
+  ["a deposit inside a longer word", "Noch frei.\nViele Grüße\nMietkaution Erhalten", {}, ["Noch frei", "Viele Grüße", "Mietkaution Erhalten"]],
+  ["a date that will not happen", "Noch frei.\nRegards\nCan't Make It", {}, ["Noch frei", "Regards", "Can't Make It"]],
+  ["someone paid", "Noch frei.\nRegards\nSomeone Paid", {}, ["Noch frei", "Regards", "Someone Paid"]],
+  ["the flat is promised", "Noch frei.\nCheers\nZugesagt", {}, ["Noch frei", "Cheers", "Zugesagt"]],
+  ["someone else has it", "Noch frei.\nRegards\nSomeone Else", {}, ["Noch frei", "Regards", "Someone Else"]],
+  ["an animal is no name", "Noch frei.\nmfg: Haustiere", { genuine: "yes" }, ["mfg: Haustiere"]],
+  ["a web address is no name after a greeting", "Hallo www.frei-wohnen.de,\nnoch frei.", { genuine: "yes" }, ["Hallo www.frei-wohnen.de"]],
+  ["a long line is no greeting", "Danke" + " ".repeat(200) + "schade,\nnoch frei.", { genuine: "yes" }, ["Danke" + " ".repeat(200) + "schade"]],
+  ["a greeting comes first", "Ja! Hallo", {}, ["Ja", "Hallo"]],
+  ["a greeting after a yes and its answer", "Ja, noch frei. Hallo Anna", { genuine: "yes" }, ["Hallo Anna"]],
+  ["names with und are no company", "Noch frei.\nLG\nAnna und Max", { genuine: "yes" }, ["LG", "Anna und Max"]],
+  ["a phone number is no street", "Noch frei.\nLG\nAnna\nTel. 030 1234567\nEntfällt", { genuine: "yes" }, ["LG", "Anna", "Tel. 030 1234567", "Entfällt"]],
+  ["a greeting with no name signs nothing", "Hallo,\nnoch frei.", { genuine: "yes" }, []],
+  // where a part ends
+  ["a comma in a number", "Die Kaution ist 1,5 Monatsmieten", {}, ["Die Kaution ist 1,5 Monatsmieten"]],
+  ["a full stop before a number", "Ja. 2. OG", { floor: 2 }, ["Ja"]],
+  ["a date after a full stop", "Die Wohnung ist noch frei bis Samstag. Am 9. Januar mehr", {}, ["Die Wohnung ist noch frei bis Samstag", "Am 9. Januar mehr"]],
+  ["a floor after a comma", "Zum Hof, 3. Stock", { side: "yard", floor: 3 }, []],
+  ["a weekday before a comma with no day", "Zum Hof am Sonntag, noch frei", { genuine: "yes" }, ["Zum Hof am Sonntag"]],
+  ["a number before a comma with no time", "Baujahr 1995, möbliert", { built: 1995, furnished: "yes" }, []],
+  ["a time after a comma", "Die Wohnung ist noch frei, um 17 Uhr bin ich da", { genuine: "yes" }, ["um 17 Uhr bin ich da"]],
+  // one part
+  ["a floor in words", "It is on the second floor.", { floor: 2 }, []],
+  ["a date needs the word viewing", "12.01. um 14 Uhr", {}, ["12.01. um 14 Uhr"]],
+  ["a viewing without a date is read as other words", "Noch frei. Viewing: taken", {}, ["Noch frei", "Viewing: taken"]],
+  ["the longest statement", pad("noch", "frei", 200), { genuine: "yes" }, []],
+  ["longer than a statement", pad("noch", "frei", 201), {}, [pad("noch", "frei", 201)]],
+  ["the longest und sentence", pad("Noch frei und", "zum Hof", 200), { genuine: "yes", side: "yard" }, []],
+  ["a longer und sentence", pad("Noch frei und", "zum Hof", 201), {}, [pad("Noch frei und", "zum Hof", 201)]],
+  // a bare yes or no before a comma
+  ["a yes before what is no yes or no", "No\nmöbliert", { furnished: "yes" }, ["No"]],
+  ["a yes and two statements", "Ja, noch frei und möbliert", { genuine: "yes", furnished: "yes" }, ["Ja"]],
+  ["a yes the pets answer does not agree with", "Yes, we don't allow pets. EG", { floor: 0 }, ["Yes", "we don't allow pets"]],
+  ["a yes before a no", "EG. Ja, unmöbliert", { floor: 0 }, ["Ja", "unmöbliert"]],
+  ["a yes before another question", "ja, Baujahr 1995", { built: 1995 }, ["ja"]],
+  ["a sign-off before a no and its answer", "Sent from my iPhone,\nanna@x.de. No, no pets", { pets: "no" }, ["Sent from my iPhone", "anna@x.de"]],
+  ["a yes that agrees is one part", "ja, Noch frei", {}, ["ja, Noch frei"], [], []],
+  ["a no before what is not asked", "no, EG", {}, ["no", "EG"], [], ["viewings"]],
+  // what is left over
+  ["since, alone before its comma", "Schlafzimmer zum Hof. Unfortunately, the lift is old.", {}, ["Schlafzimmer zum Hof", "Unfortunately, the lift is old"]],
+  ["sorry, alone before its comma", "Schlafzimmer zum Hof. Sorry, the lift is old.", { side: "yard" }, ["Sorry, the lift is old"]],
+  ["someone already paid", "Noch frei. Someone already paid.", {}, ["Noch frei", "Someone already paid"]],
+  ["jemand hat schon bezahlt", "Noch frei. Jemand hat schon bezahlt.", {}, ["Noch frei", "Jemand hat schon bezahlt"]],
+  ["something that arrived is no deposit", "Die Wohnung ist noch frei. Ihre Nachricht ist angekommen.", { genuine: "yes" }, ["Ihre Nachricht ist angekommen"]],
+  ["a deposit for a flat that is gone", "Die Wohnung ist vergeben. Die Kaution ist eingegangen.", { genuine: "no" }, ["Die Kaution ist eingegangen"]],
+  ["a demand for a deposit", "Die Wohnung ist noch frei. Kaution per Western Union überwiesen und Sie bekommen die Schlüssel", { genuine: "yes" }, ["Kaution per Western Union überwiesen und Sie bekommen die Schlüssel"]],
+  ["the same said again", "The flat is taken. Someone else rented it.", { genuine: "no" }, ["Someone else rented it"]],
+  ["the same said again behind other answers", FLOOR_AND_PETS, { genuine: "no", heating: "yes", floor: 3 }, ["someone else rented it"]],
+  ["someone else is not the same about a cat", "Katzen gerne. Jemand anderes hat Katzen.", {}, ["Katzen gerne", "Jemand anderes hat Katzen"]],
+  ["a question takes nothing", "Do you have a dog? No pets.", { pets: "no" }, ["Do you have a dog"]],
+  ["a question with a doubt takes", "Cats are fine. Only one cat?", {}, ["Cats are fine", "Only one cat"]],
+  ["another sentence keeps the date", "Besichtigung am 12.01. um 14 Uhr. Die Küche ist neu.", { viewings: "am 12.01. um 14 Uhr" }, ["Die Küche ist neu"]],
+  ["two sentences back stays", "Die Wohnung ist noch frei. Die Küche ist neu. Scherz.", { genuine: "yes" }, ["Die Küche ist neu", "Scherz"]],
+  ["a sign-off beside the answer is no sentence between", "Die Wohnung ist noch frei, LG\nDie Küche ist neu.\nScherz", { genuine: "yes" }, ["LG", "Die Küche ist neu", "Scherz"]],
+  ["sign-off lines are counted from the last answer", "Noch frei.\nViele Grüße\nAnna\nZum Hof\nDie Küche ist neu\nScherz", { genuine: "yes", side: "yard" }, ["Viele Grüße", "Anna", "Die Küche ist neu", "Scherz"]],
+  ["any animal beside no pets", "No pets.\npets", {}, ["No pets", "pets"]],
+  ["a cat beside pets allowed", "Haustiere sind erlaubt. Die Katze vom Nachbarn.", {}, ["Haustiere sind erlaubt", "Die Katze vom Nachbarn"]],
+  ["a cat beside cats allowed", "cats, Cats are fine", {}, ["cats", "Cats are fine"]],
+  ["a cat beside another answer", "3. Stock. Die Katze schläft.", { floor: 3 }, ["Die Katze schläft"]],
+  ["the same answer twice", "EG. Altbau. EG", { floor: 0 }, ["Altbau"]],
+  // where the words left over stand
+  ["sorry goes with the part behind it", "and\nBest, sorry, Weg", {}, ["and", "Best, sorry", "Weg"]],
+  ["sorry goes with no other sentence", "aber? I", {}, ["aber", "I"]],
+  ["two words of sorry are one part", "unfortunately, leider", {}, ["unfortunately, leider"]],
+  ["sorry before its part", "aber, paid", {}, ["aber, paid"]],
+  ["a question asked twice", "taken", { genuine: "no" }, [], [], ["genuine", "genuine"]],
+]) {
+  test("rule, " + rule + ": " + JSON.stringify(expected[0]), () => exactly(...expected));
+}
+
+// BH-012: the answers come back in the order of the text
+test("answers stand in the order of the text", () => assert.deepEqual(many("EG\n\nNo pets").read.map((r) => r.fact), ["floor", "pets"]));
+
+// BH-011: one question takes a bare answer only up to the length of a statement
+test("a bare answer is no longer than a statement", () => {
+  assert.equal(many(pad("ja", ".", 200), ["genuine"]).sure, true);
+  assert.equal(many(pad("ja", ".", 201), ["genuine"]).sure, false);
+});
+
+// BH-012: nothing pasted at all is read as nothing, not as the word for it
+test("no text at all", () => {
+  for (const text of [undefined, null]) {
+    assert.deepEqual(many(text).unread, []);
+    assert.equal(what_is(text), "unclear");
+  }
+});
+
+// BH-012: what a pasted text is
+for (const [label, text, facts, listing] of [
+  ["unclear", "No, it is not\nrunning", ["heating"]],
+  ["reply", "ja", ["pets"]],
+  ["unclear", "taken", ["furnished"]],
+  ["reply", "taken", []],
+  ["unclear", "Hallo, wann?"],
+  ["unclear", "Danke?"],
+  ["unclear", "LG?"],
+  ["unclear", "Can you pay first"],
+  ["reply", "Noch frei.\nViele Grüße\nWarm Immobilien"],
+  ["code", "FW-AB12,"],
+  ["unclear", "FW-AB12\nEG"],
+  ["unclear", "FW-AB12 und die Wohnung ist leider schon an andere vergeben, schade"],
+  ["question", "FW-7K2M?"],
+  ["listing", "FW-7K2M, FW-7K2M", ALL, "Anzeige: FW-7K2M, FW-7K2M Ende"],
+  ["code", pad("FW-7K2M", "x", 60)],
+  ["unclear", pad("FW-7K2M", "x", 61)],
+  ["question", "Do I have to pay 500 € before the viewing! FW-AB12"],
+  ["question", "zur Miete? Das war? 50 m²?"],
+  ["listing", "Helle Wohnung Kaltmiete 500 €.\nHelle Wohnung, zur Miete?"],
+  ["listing", "50 m² 2 Zimmer"],
+  ["unclear", "Danke\naber... 50 m² - 2 Zimmer"],
+  ["unclear", "50 m²"],
+  // copied out of the listing: every part of it, at least twelve letters, and there is a listing
+  ["unclear", "... ... ... ..."],
+  ["unclear", "…", ALL, "Anzeige: … Ende"],
+  ["listing", "Viele Grüße", ALL, "Anzeige: Viele Grüße Ende"],
+  ["unclear", "Nette Leute", ALL, "Anzeige: Nette Leute Ende"],
+  ["unclear", "John! Straße bitte", ALL, "unmöbliert. John! Ende"],
+]) {
+  test("what is it, " + label + ": " + JSON.stringify(text), () => assert.equal(what_is(text, { facts: facts ?? ALL, listing }), label));
+}
+
+// BH-012: a demand after a long run of words is past what is read for the visitor's own question
+test("only the start of a long text says whether it asks", () => {
+  assert.equal(what_is(pad("Die Wohnung ist noch frei", "Send the deposit by Western Union first; I?", 260), { facts: ALL }), "unclear");
+});
+
+// BH-011: a long part with no mark in it is not searched for a withdrawal
+test("one very long unread part is read at once", () => {
+  const text = "Noch frei. " + "someone ".repeat(20_000);
+  const ms = bestTime(() => many(text), 3000);
+  assert.ok(ms < 3000, Math.round(ms) + " ms");
+});
