@@ -183,3 +183,13 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Supersedes: D-033
 - Commit: b2e17c5
 - Status: active
+
+## D-037 · 2026-12-27 · Order of an answer of the assistant (changes the order of D-027, the rest of D-027 stands): a warning about paying or sending an ID stays above everything; then the first sentence is the direct answer (yes, no, or "it depends on X"); then at most three reasons with figures, which are the page's own lines where the page knows the fact; then one next step. The model is given the page's lines for the question and does not repeat them, and code drops a sentence of the model that only repeats one. Code also takes tool names, layer names, service addresses and "the tile says" out of what is shown. As before: a flat with a hard sign cannot be recommended, and only lines the page wrote itself are shown as the page's.
+- Why: Quân's order of 27 December 2026, item A3: "The first sentence is the direct answer" and "The model must not repeat the lines the page already added". D-027 had put the page's own lines first; the order wins. Lead's reading, to be corrected by Quân if wrong.
+- Commit: 0bcd578
+- Status: active
+
+## D-038 · 2026-12-27 · Limits of the Safety tile (D-032): the figure is the area's Kieztaten per 100,000 residents divided by Berlin's, latest year in data/baked/crime.json (2025: Berlin 3,174). "Below average" under 0.75, "About average" from 0.75 to 1.25, "Above average" over 1.25. The small text shows the figure with one decimal ("0.5x Berlin's rate"), and with two decimals from 0.90 to 1.10 so that an area close to Berlin's rate shows how close ("1.05x"). Checked: Karlshorst 0.47 (1,494), Marzahn-Mitte 1.05 (3,333), Nördliche Luisenstadt in Kreuzberg 2.41 (7,639). With these limits 59 of 143 areas read below, 65 about and 19 above average. The comparison is with Berlin's overall rate, not with the median area.
+- Why: Quân's order of 27 December 2026, item B2: "Choose the limits, write them down and test them", and he expects about 0.5, 1.05 and 2.4 for the three samples. A band of a quarter around Berlin's rate keeps "about average" for areas a visitor could not tell apart, and one decimal alone would show Marzahn as 1.1x.
+- Commit: 0bcd578
+- Status: active
