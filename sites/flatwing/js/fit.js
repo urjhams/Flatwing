@@ -74,6 +74,7 @@ function saysNoCommission(words) {
 function fold(s) {
   const spelled = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
   return s.normalize("NFC").replace(/\p{Cf}/gu, "").toLowerCase()
+    .replace(/(\d)[.,][-–]{1,2}(?= ?(?:€|eur))/g, "$1") // "50,- €" is 50 €
     .replace(/[äöüß]/g, (c) => spelled[c]).replace(/[’´]/g, "'").replace(/n't\b/g, " not").replace(/\s+/g, " ").trim();
 }
 

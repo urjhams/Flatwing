@@ -326,7 +326,7 @@ const AS_BEFORE = [
   ["Kaltmiete 690 € warm etwa 890 €", 690, 890, undefined],
   ["Kaltmiete 690 € (warm inkl. Heizung 890 €)", 690, 890, undefined],
   ["Kaltmiete 690 € (warm auf Anfrage)", 690, undefined, undefined],
-  ["Kaltmiete 690 € (warm: 890,- €)", 690, undefined, undefined],
+  ["Kaltmiete 690 € (warm: 890,- €)", 690, 890, undefined], // decided on 27 December 2026 (checkpoint 1): an amount written "890,-" is read
   ["Warmmiete 890 € (kalt etwa 690 €)", 690, 890, undefined],
   ["Warmmiete 890 € kalt sind es 690 €", 690, 890, undefined],
   ["Kaltmiete: 690 €\nWarmmiete (Kaltmiete + NK): 890 €", 690, 890, undefined],
