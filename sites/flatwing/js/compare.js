@@ -57,8 +57,17 @@ const alike = (a, b, counts) => counts.every((f) => {
 // Never the order of the list: flats with the same figures are told apart by their id only.
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-/** The owner's agent says it is let: a "no" from the company's own site. */
-const isLet = (flat) => flat.got?.genuine?.value === "no" && flat.got.genuine.source === "site";
+// How an owner's answer card arrives (ui/store.js cardSaid): a typed code is a message by "answer card".
+const CARD = { source: "message", by: "answer card" };
+
+/**
+ * The owner's agent says it is let: a "no" from the owner's answer card or from the company's own site. A company
+ * that does not know the flat has not let it: that is a hard sign. A pasted reply and a trial card are no agent.
+ */
+function isLet({ got, company }) {
+  const said = got?.genuine;
+  return said?.value === "no" && company?.knows !== false && (said.source === "site" || (said.source === CARD.source && said.by === CARD.by));
+}
 
 function entry(flat, weights, limit) {
   // decide.js scores the flat. A listed range counts there with its middle, and the rent question's sums not at all.
@@ -113,10 +122,10 @@ function toGo(sorted, counts, limit) {
   });
 }
 
-/** The flat as it would be after this answer. "No, it is not on offer" is taken as said by the company's site. */
+/** The flat as it would be after this answer. "No, it is not on offer" is taken as said by the owner's answer card. */
 function answered(flat, question, option) {
   const open = flat.open.filter((q) => q !== question);
-  if (option.sets.genuine === false) return { ...flat, open, got: { ...flat.got, genuine: { value: "no", source: "site" } } };
+  if (option.sets.genuine === false) return { ...flat, open, got: { ...flat.got, genuine: { value: "no", ...CARD } } };
   const facts = { ...flat.facts };
   if (question.said) for (const o of question.options) for (const name of Object.keys(o.sets)) delete facts[name];
   for (const [name, value] of Object.entries(option.sets)) facts[name] = { value };
@@ -136,8 +145,9 @@ function lastQuestion(sorted, canGo, weights, counts, limit) {
       return toGo(order(after, counts), counts, limit).some((g) => !listed.has(g.id));
     });
   };
-  // As in questions(): what the visitor can look up alone first, then "is it on offer", then by rank.
-  const early = (q) => (q.owner === "you" ? 2 : q.id === "genuine" ? 1 : 0);
+  // What the visitor can look up alone comes first, then by rank. "Is it on offer" comes last: its "no" lists a flat
+  // only from an answer card or a company's site, any other question's answer also by message.
+  const early = (q) => (q.owner === "you" ? 2 : q.id === "genuine" ? 0 : 1);
   const all = sorted.flatMap((e) => e.flat.open.map((q) => ({ e, q }))).sort((a, b) => early(b.q) - early(a.q) || a.e.rank - b.e.rank || byId(a.e, b.e));
   const found = all.find(({ e, q }) => removes(e, q));
   return found ? { flat: found.e.id, owner: found.q.owner, asks: [found.q.id] } : null;

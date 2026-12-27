@@ -21,7 +21,7 @@ import { readFileSync } from "node:fs";
 import { DEMANDS, rank, questions } from "../js/decide.js";
 import { settle } from "../js/settle.js";
 import { FLATS } from "../js/flats.js";
-import { stillAsked } from "../js/ui/store.js";
+import { cardSaid, stillAsked } from "../js/ui/store.js";
 
 const missingModule = () => { throw new Error("js/compare.js does not exist yet"); };
 const { compare = missingModule, LIMITS } = await import("../js/compare.js").catch((e) => {
@@ -613,3 +613,41 @@ test("See X first and the rows leave out a flat that is let or over the limit", 
     assert.doesNotMatch(JSON.stringify(r.side), /gone/);
   }
 });
+
+// --- Repair round 2: who can say "let" and which question is asked first ---
+
+const free = () => [...three(), mk("x", { monthly_eur: 700, commute_min: 5 }, { open: [genuineQ] })];
+// An answer card as the page takes it (ui/store.js cardSaid): a typed code is a message by "answer card".
+const card = (flats, id, more = {}) => cardSaid({ flats, history: [] }, id, { known: true, by: "card", answers: { offer: "no" }, as_of: "2026-12-27", ...more }, "2026-12-27").state.flats;
+
+// BH-030
+test("a site that does not know the flat does not say it is let", () => {
+  const flats = answered("site", "Lindenhof Homes").map((f) => (f.id === "x" ? { ...f, company: { name: "Lindenhof Homes", onList: true, knows: false, date: "2026-12-27" } } : f));
+  assert.ok(compare(flats, { wants: COST_WAY }).canGo.every((g) => g.reason !== "let"));
+});
+
+// BH-029
+test("the owner's answer card says not on offer: that is let, checked by the card and its date", () => {
+  const r = compare(card(free(), "x"), { wants: COST_WAY });
+  assert.deepEqual(row(r, "x")?.reason, "let");
+  assert.deepEqual(row(r, "x").check, { site: "answer card", date: "2026-12-27" });
+});
+
+// BH-029
+test("a trial card is no owner and says nothing is let", () => {
+  assert.ok(compare(answered("trial", "trial card, not a real owner"), { wants: COST_WAY }).canGo.every((g) => g.reason !== "let"));
+});
+
+test("a question that removes a flat by any answer comes before 'is it on offer', and what is asked can list a flat", () => {
+  const flats = [...loud().slice(0, 3), { ...loud()[3], open: [genuineQ] }, mk("x", { monthly_eur: 1000 }, { open: [nights(40, 62)] })];
+  const { question } = compare(flats, QUIET);
+  assert.deepEqual([question.flat, question.asks], ["x", ["side"]]);
+  const told = settle({ flats }, { flat: "x", fact: "side", value: "street", source: "message", by: "the manager", date: "2026-12-27" }).flats;
+  assert.deepEqual(gone(compare(told, QUIET)), ["x"]);
+  // Where only "is it on offer" is left, the answer card is the source that lists the flat.
+  const last = free();
+  const asked = compare(last, { wants: COST_WAY }).question;
+  assert.deepEqual(asked.asks, ["genuine"]);
+  assert.ok(gone(compare(card(last, asked.flat), { wants: COST_WAY })).includes(asked.flat));
+});
+
