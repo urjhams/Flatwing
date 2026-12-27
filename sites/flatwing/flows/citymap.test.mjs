@@ -537,3 +537,43 @@ test("the centre's mark never covers a pin or a pin's label: it gives way first"
     assert.ok(fromHouse(pinLayout(flats, opts(size))[0]) <= 1);
   }
 });
+
+// ---- repair round 2: the note under the map stays in the strip kept for it ----
+
+const aboutOf = (html) => {
+  const [, head, inside] = /<div class="about"([^>]*)>([^]*?)<\/div>/.exec(html);
+  return { box: { x: style(head, "left"), y: style(head, "top"), w: style(head, "width"), h: style(head, "height") },
+    paragraphs: [...inside.matchAll(/<p>([^]*?)<\/p>/g)].map((m) => text(m[1])) };
+};
+// Less than Chrome needs: 7 px a letter of 14 px, and no room lost at a line's end.
+const atLeast = ({ box, paragraphs }) => paragraphs.reduce((sum, p) => sum + 18 * Math.ceil((p.length * 7) / (box.w - 16)), 0);
+const SHORT = ["Buckow", "Wedding", "Pankow", "Britz", "Tegel", "Lankwitz", "Rudow", "Moabit", "Steglitz"];
+const LONG = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Charlottenburger Chaussee ${110 + n}`);
+const unplaced = (names, count) => names.slice(0, count).map((name, i) => flat(`x${i}`, name, 4 + i, null));
+const LOW = [[320, 568, { x: 0, y: 0, w: 320, h: 260 }], [390, 844, { x: 0, y: 0, w: 390, h: 260 }], [390, 844, { x: 0, y: 0, w: 390, h: 420 }]];
+
+test("however many flats are on no map, their note stays under the pins and labels", async () => {
+  const { cityMap, pinLayout } = await map();
+  for (const size of [...SIZES, ...LOW]) for (const names of [SHORT, LONG]) for (let count = 1; count <= 9; count++) {
+    const flats = [...THREE, ...unplaced(names, count)], where = `${size[0]}x${size[1]}, ${size[2].h} free, ${count} ${names[0]}`;
+    const about = aboutOf(cityMap(flats, opts(size))), free = size[2];
+    assert.ok(atLeast(about) <= about.box.h, `${where}: ${atLeast(about)} px of text in ${about.box.h}`);
+    assert.ok(within(about.box, free), where);
+    for (const l of pinLayout(flats, opts(size))) for (const mine of [l.pin, l.label]) {
+      assert.ok(mine.y + mine.h <= about.box.y + 0.5, `${where}: ${l.ids} ends above the note, ${boxes(l)}`);
+    }
+    const said = about.paragraphs.join(" ");
+    const all = names.slice(0, count).every((name) => said.includes(name));
+    assert.ok(all || said.includes(count === 1 ? "1 flat is not on the map" : `${count} flats are not on the map`), `${where}: ${said}`);
+    assert.match(said, /© OpenStreetMap contributors/);
+  }
+});
+
+test("the names are written while they fit, and a count only when they do not", async () => {
+  const { cityMap } = await map();
+  const note = (size, names, count) => aboutOf(cityMap([...THREE, ...unplaced(names, count)], opts(size))).paragraphs[0];
+  assert.equal(note(DESK, LONG, 6), `Not on the map: ${LONG.slice(0, 6).join("; ")}`);
+  assert.equal(note(PHONE, SHORT, 2), "Not on the map: Buckow; Wedding");
+  assert.equal(note(LOW[0], LONG, 6), "6 flats are not on the map");
+  assert.equal(note(LOW[1], LONG, 8), "8 flats are not on the map");
+});

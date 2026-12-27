@@ -34,13 +34,19 @@ function houses(flats) {
   return all;
 }
 
-/** The part of the free area for the pins: its bottom strip is for the credit and the flats that are on no map. */
+/**
+ * The part of the free area for the pins: its bottom strip is for the credit and the flats that are on no map. The
+ * strip is as tall as its text; the flats are named while that takes a third of the free height at most, else counted.
+ */
 function parts(flats, { width, height, free = { x: 0, y: 0, w: width, h: height } }) {
   const off = flats.filter((f) => !f.place);
-  const lines = (text) => Math.ceil((text.length * CHAR) / (free.w - 16));
-  const strip = Math.min(free.h / 3, 8 + LINE * (lines("© OpenStreetMap contributors. Shops: 24 December 2026. Bars: 25 December 2026.")
-    + (off.length ? lines(`Not on the map: ${off.map((f) => f.name).join("; ")}`) : 0)));
-  return { off, strip, free, area: { x: free.x, y: free.y, w: free.w, h: free.h - strip } };
+  // The strip's text has 8 px at each side, a label's has CHIP + SPARE: the same wrapping, at this width.
+  const tall = (text) => sizeOf(text, free.w - 16 + CHIP + SPARE).h - 4;
+  const heightOf = (note) => 8 + tall("© OpenStreetMap contributors. Shops: 24 December 2026. Bars: 25 December 2026.") + (note ? tall(note) : 0);
+  let note = off.length ? `Not on the map: ${off.map((f) => f.name).join("; ")}` : "";
+  if (heightOf(note) > free.h / 3 && off.length) note = off.length === 1 ? "1 flat is not on the map" : `${off.length} flats are not on the map`;
+  const strip = heightOf(note);
+  return { note, strip, free, area: { x: free.x, y: free.y, w: free.w, h: free.h - strip } };
 }
 
 /** North up, east right, one scale: every house and the centre inside the area, with room for a pin and label. */
@@ -212,14 +218,14 @@ function dots(ground, at, width, height) {
 /** The map as markup. `free` is the part no sheet covers; the ground is drawn behind the sheet too. */
 export function cityMap(flats, options) {
   const { width, height, selected, ground } = options;
-  const { area, all, at, layout, off, strip, free } = place(flats, options);
+  const { area, all, at, layout, note, strip, free } = place(flats, options);
   const centre = centreMark(at, layout, area);
   const mark = centre ? `<div class="centre" aria-hidden="true"><i style="${box(centre.dot)}"></i><span style="${box(centre.name)}">Alexanderplatz</span></div>` : "";
   const drawn = dots(ground, at, width, height);
   const leads = layout.filter(({ x, y, pin }) => Math.hypot(pin.x + PIN / 2 - x, pin.y + PIN / 2 - y) > PIN / 2)
     .map(({ x, y, pin }) => `<path class="lead" d="M${px(x)} ${px(y)}L${px(pin.x + PIN / 2)} ${px(pin.y + PIN / 2)}"/><circle class="house" cx="${px(x)}" cy="${px(y)}" r="3.5"/>`).join("");
   const credit = ground ? `<p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Shops: ${date(ground.shops.date)}. Bars: ${date(ground.night.date)}.</p>` : "";
-  const missing = off.length ? `<p>Not on the map: ${off.map((f) => esc(f.name)).join("; ")}</p>` : "";
+  const missing = note ? `<p>${esc(note)}</p>` : "";
   return `<div class="citymap" style="width:${width}px;height:${height}px">`
     + `<svg class="ground" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true"><path class="built" d="${drawn}"/><path class="points" d="${drawn}"/>${leads}</svg>`
     + mark
