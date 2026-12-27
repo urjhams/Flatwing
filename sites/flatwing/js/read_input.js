@@ -474,41 +474,24 @@ export function readLink(text) {
   return { kind: portal ? "portal" : "other", sentence: "I can't open this site. Copy the page and paste it here." };
 }
 
-// "700,- €" and "€700,-" are 700. A price per area keeps its dash, so it is read as it was.
+// "700,- €" and "€700,-" are 700. A price per area keeps its dash, so it is read as it was. Where the euro stands first,
+// the look back to it starts only at a ",-": tried from every digit of a long run of them, it took seconds.
 const PER_AREA = "(?:netto\\s*)?(?:(?:\\/|pro|per|je|a)\\s*)?(?:m²|m2|qm|sqm|Quadratmeter)";
-const DASH = new RegExp(`(?:(?<=\\d)[.,][-–]{1,2}(?=\\s*(?:€|EUR\\b|Euro\\b)(?!\\s*${PER_AREA}))|(?<=(?:€|EUR)\\s*\\d[\\d.]*)[.,][-–]{1,2}(?![\\p{L}\\d]|\\s*${PER_AREA}))`, "giu");
+const DASH = new RegExp(`(?:(?<=\\d)[.,][-–]{1,2}(?=\\s*(?:€|EUR\\b|Euro\\b)(?!\\s*${PER_AREA}))|[.,][-–]{1,2}(?<=(?:€|EUR)\\s*\\d[\\d.]*[.,][-–]{1,2})(?![\\p{L}\\d]|\\s*${PER_AREA}))`, "giu");
 // "Kaltmiete: € 700", for the reader of rents only. Not a range and not a price per area.
 const EURO_FIRST = new RegExp(`((?:Kaltmiete|Grundmiete|Warmmiete|Gesamtmiete|Bruttomiete)\\s*[:=]?\\s*)(?:€|EUR)\\s*(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{2,5}(?:,\\d{1,2})?)(?![.,]?\\d|[.,][-–])(?!\\s*(?:€|EUR\\b|Euro\\b|-|–|bis\\b|${PER_AREA}))`, "gi");
-// "3 Kaltmieten" counts a deposit. It is no label of the rent. One "Kaltmiete" after a number is counted only where
-// "Kaution" stands before it and no figure follows it: "Zimmer 3 Kaltmiete 700 €" names the rent.
-const TIMES = "(?<![\\d.,])(?:[2-6](?:,5)?|zwei|drei|two|three)\\s*(?:\\([^()\\d]{0,6}\\d?\\)\\s*)?(?:x\\s*)?";
+// A line that is headed by a deposit word names no rent: "Kaution: 3 Nettokaltmieten (2.100 €)". "3 Kaltmieten" only
+// counts the deposit. Where a word for a rent is left beside that count, the line goes on with the rent and is read as
+// it is. So is one "Kaltmiete" with a figure behind it.
+const DEPOSIT_FIRST = /^[^\p{L}\d]*(?:(?:Miet)?Kaution|(?:security\s+)?deposit)(?!\p{L})/iu;
+const TIMES = "(?<![\\d.,])(?:(?:[2-6](?:,5)?|zwei|drei|two|three)\\s*(?:\\([^()\\d]{0,6}\\d?\\)\\s*)?(?:x\\s*)?|(?:zwei|drei)fachen?\\s+)";
 const RENT_WORD = "(?:Netto-?\\s?)?(?:Monats-?)?(?:Netto-?)?(?:kalt|grund)?-?miete";
-const COUNTED = new RegExp(`${TIMES}${RENT_WORD}n(?!\\p{L})|(?<=Kaution[^,;]{0,30}?)(?:${TIMES}|(?:zwei|drei)fachen?\\s+)${RENT_WORD}(?!\\p{L}|\\s*[:=]?\\s*(?:(?:€|EUR)\\s*)?\\d)`, "giu");
-// "700 € kalt, Kaution 2100 €": "kalt" has its figure in front, so it does not reach on to the deposit's.
-const BEFORE_DEPOSIT = /(?<=\d\s*(?:€|EUR|Euro)\s*(?:kalt|warm)(?:\s*(?:[,+]|und\b|zzgl\.?|plus\b))?\s*)(?=(?:Miet)?Kaution\b)/i;
-// The same for the charges: "200 € NK, Ablöse 2000 €" is no month of 2000 €. Behind the charges, what is paid once is
-// taken out of the line. Nothing is cut off, so the other items on the line are read with the charges as before.
-// "Abschlag" is also a monthly instalment: it is paid once only where a thing that is bought belongs to it, and no utility.
-const CHARGED = /(?<=\d\s*(?:€|EUR|Euro)\s*(?:\bNK\b|Nebenkosten|Betriebskosten|Heizkosten|\bHK\b)(?:[- ]?(?:Abschlag|Vorauszahlung|Pauschale))?(?:\s*(?:monatlich|mtl\.))?)/iu;
-const ONCE = "(?:Ablöse|Abloese|Abstand|Kaution)";
-const SUM = "(?:(?:€|EUR)\\s*\\d[\\d.,]*\\d|(?<![\\d.,])\\d[\\d.,]*\\s*(?:€|EUR\\b|Euro\\b))";
-const BOUGHT = "(?:küche|möbel|einrichtung|inventar)"; // no letters before it: a long word is tried once, not from each letter
-const UTILITY = "(?:Gas(?!herd)|Strom|Fernwärme|Müll|Heiz)";
-// What stands before the figure, and behind it. Both go out with it.
-const PAID_ONCE = [
-  // "+ 2000 € Ablöse", with no figure of its own behind the word
-  ["(?<=[,+(]\\s*)", `\\s*${ONCE}(?!(?:(?!\\.\\s|\\s(?:[-–/]|und)\\s|[,;+)]).)*\\d)`],
-  // "Ablöse Küche: 2000 €". The words between do not reach into the next item.
-  [`(?<!(?:keine?|ohne)\\s+)${ONCE}(?:\\s*[:=–-]\\s*(?=€|EUR|\\d)|(?:ca\\.|(?!\\.\\s|\\s(?:[-–/]|und)\\s|[,;+!?€]).){0,30}?)`, ""],
-  [`${BOUGHT}(?:\\s+(?:für|gegen))?\\s*:?\\s*`, `\\s*Abschlag(?![\\s:-]*${UTILITY})`],
-  [`Abschlag\\s+(?:(?:für|die|der)\\s+)*[\\p{L}-]*${BOUGHT}\\s*:?\\s*`, ""],
-].map(([before, after]) => new RegExp(`${before}${SUM}${after}`, "giu"));
-PAID_ONCE.push(new RegExp(`(?<!\\p{L})(?:keine?|ohne)\\s+${ONCE}\\p{L}*`, "giu")); // "keine Ablöse" is a gap too
-// The reader of every cost reads the line as without the one-off payment. The readers of one part (service, heat) read
-// each side of it by itself, so that no label reaches past the gap to a figure of another item.
-function withoutOneOff(line) {
-  const at = line.search(CHARGED);
-  return at < 0 ? line : line.slice(0, at) + PAID_ONCE.reduce((tail, re) => tail.replace(re, "~"), line.slice(at));
+const COUNTED = new RegExp(`${TIMES}${RENT_WORD}(?:n(?!\\p{L})|(?!\\p{L}|\\s*[:=]?\\s*(?:(?:€|EUR)\\s*)?\\d))`, "iu");
+const NAMES_RENT = /kalt|warm|miete|rent|cold/i;
+// Its deposit word stays in its place, so a table of labels and values keeps its rows.
+function withoutDeposit(line) {
+  const head = DEPOSIT_FIRST.exec(line);
+  return head && !NAMES_RENT.test(line.replace(COUNTED, " ")) ? head[0] : line;
 }
 
 // A number and its unit often stand on two lines. Free prose is left for the AI step.
@@ -518,7 +501,7 @@ const linesOf = (rest) => rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:�
 export function costsIn(text) {
   const lines = linesOf(thisFlat(text.replace(/https?:\/\/\S+/g, " ").trim()).trim());
   const { flat } = readInput(text);
-  return { ...collect(lines.map(withoutOneOff), flat, (i) => valueNear(lines, i, ALONE, LABELS)), rent: flat.rent };
+  return { ...collect(lines, flat, (i) => valueNear(lines, i, ALONE, LABELS)), rent: flat.rent };
 }
 
 /** What one pasted text tells about the place and the flat. Fields it does not find are left out. */
@@ -566,12 +549,12 @@ export function readInput(text) {
     if (away) out.place.elsewhere = away;
     // "700 € kalt, 120 € NK" is a list: each figure stands with the word behind it, not with the next one.
     // Only where such a line names all three parts of a month: other lines are read as they were.
-    const items = lines.flatMap((l) => withoutOneOff(l).split("~")).map(forCosts).flatMap((l) => ((/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) || FIGURE_THEN_CHARGES.test(l)) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz|\bHK\b/i.test(l) ? l.split(/(?:,|\s*\+|\s+und|\s+zzgl\.?|\s+zuzüglich|\s+plus)\s+(?=\d)/) : [l]))
+    const items = lines.map(forCosts).flatMap((l) => ((/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) || FIGURE_THEN_CHARGES.test(l)) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz|\bHK\b/i.test(l) ? l.split(/(?:,|\s*\+|\s+und|\s+zzgl\.?|\s+zuzüglich|\s+plus)\s+(?=\d)/) : [l]))
       // "120 € Nebenkosten zzgl. Heizkosten 90 €": the first figure is the charges', what follows is the heating's
       .flatMap((l) => FIGURE_FIRST.exec(l)?.slice(1) ?? [l]);
     // "890 € kalt, 1.050 € warm": each figure belongs to the word behind it, so each pair is read by itself
-    const rents = lines.map((l) => l.replace(COUNTED, "~").replace(EURO_FIRST, "$1$2 €"))
-      .flatMap((l) => (BOTH_FIRST.every((re) => re.test(l)) ? l.split(PAIR).filter(Boolean) : [l])).flatMap((l) => l.split(BEFORE_DEPOSIT)).flatMap(forRents); // on a line about a cost, "warm" and "kalt" describe that cost
+    const rents = lines.map((l) => withoutDeposit(l).replace(EURO_FIRST, "$1$2 €"))
+      .flatMap((l) => (BOTH_FIRST.every((re) => re.test(l)) ? l.split(PAIR).filter(Boolean) : [l])).flatMap(forRents); // on a line about a cost, "warm" and "kalt" describe that cost
     const cost = (among, ...labels) => firstOf(labels, (l) => beside(among, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS));
     // The label of a part never reaches past "=": what follows is a total ("230 € NK = 930 € warm"). The label of a total does ("Warmmiete = Kaltmiete + NK = 890 €").
     const part = (among, ...labels) => firstOf(labels, (l) => beside(among, l, `${AMOUNT}\\s*${EURO}(?!\\s*/)`, COSTS, false));
@@ -599,7 +582,7 @@ export function readInput(text) {
     if (heat !== undefined) flat.heat ??= heat;
     flat.warm ??= warmAfterCosts(lines, flat.rent);
     // "Umlagen: 120 €", "Heizung: 80 €": a figure of its kind that stands alone. A range is none.
-    const { costs } = collect(lines.map(withoutOneOff), flat, (i) => valueNear(lines, i, ALONE, LABELS)), only = (kind) => { const of = costs.filter((c) => c.kind === kind); return of.length === 1 && !of[0].vague && of[0].value >= 10 ? of[0].value : undefined; };
+    const { costs } = collect(lines, flat, (i) => valueNear(lines, i, ALONE, LABELS)), only = (kind) => { const of = costs.filter((c) => c.kind === kind); return of.length === 1 && !of[0].vague && of[0].value >= 10 ? of[0].value : undefined; };
     flat.service ??= only("service");
     flat.heat ??= only("heat");
     // A price that stands alone near the top: the page does not say if it is with or without the extra costs, so the visitor is asked.
