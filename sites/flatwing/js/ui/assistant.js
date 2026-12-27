@@ -49,7 +49,7 @@ const sayNo = (card) => {
 
 const STAYS = "Your budget, your other flats and which one is first stay here.";
 // On a partner's card: what keptBack checks (turn_consent.js) and no promise beyond it.
-const HELD_BACK = "Your other flats, an @ and numbers of three digits or more stay here.";
+const HELD_BACK = "Other flats, @ and numbers of three digits or more (not this flat's) stay here.";
 
 const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 const line = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -1188,7 +1188,7 @@ export class AssistantMount {
     const words = card?.querySelector(".ns-consent-req");
     if (!words) return;
     words.textContent = `“${request}”`;
-    words.after(line("div", "ns-consent-stays", `Only this question is sent. ${HELD_BACK}`));
+    words.after(line("div", "ns-consent-stays", `Only this is sent. ${HELD_BACK}`));
   }
 
   /** The consent card that the runtime added last. */

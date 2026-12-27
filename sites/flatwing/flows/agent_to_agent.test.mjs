@@ -685,3 +685,21 @@ test("what stays here is said in one short line that still names all the page ch
   assert.ok(said.length <= 100, `${said.length}: ${said}`);
   for (const one of [/@/, /other flats/i, /three digits or more/, /stays? here/]) assert.match(said, one);
 });
+
+// The line said all numbers of three digits or more stay here, while the open flat's own are sent.
+// BH-014
+test("the card names the exception it makes: the open flat's own numbers can leave", KIT, async (t) => {
+  const state = addText(createState(), OTHER);
+  const added = state.flats.find((f) => f.name.startsWith("Karl-Marx"));
+  const own = [
+    "Is there a bike room at Karl-Marx-Allee 90, 10243 Berlin?",
+    "Does postcode 10243 have a Kita?",
+    "Ist in der Karl-Marx-Allee 90 ein Fahrradkeller?",
+  ];
+  for (const request of own) assert.equal(keptBack(request, { ...state, at: added.id }), "", request);
+  assert.equal(keptBack("Is there a lift for WS-101?", { ...createState(), at: "kreuzberg" }), "", "the open flat's reference");
+  const page = await flat(t, ask(LINDENHOF, BIKE, "Yes."));
+  await page.ask(BIKE);
+  const said = page.cards[0].node.querySelector(".ns-consent-stays").textContent;
+  assert.match(said, /numbers of three digits or more \(not this flat's\) stay here/);
+});
