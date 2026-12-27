@@ -8,9 +8,35 @@ import { nightShare } from "./sky.js";
 const smooth = (k) => { const x = Math.max(0, Math.min(1, k)); return x * x * (3 - 2 * x); };
 const OPPOSITE = { left: "right", right: "left", top: "bottom", bottom: "top" };
 const CUT = 1.5; // the walls are cut at this height, metres
-const SIGN = { amber: ["#ffb52e", "#9a6200"], red: ["#e2562b", "#b8371a"] }; // surface and edges
+// Surface and edges. Red needs a hard sign; a floor sign alone is grey (amber is for the main action and the first place).
+const SIGN = { grey: ["#d9dde5", "#4a5266"], red: ["#e2562b", "#b8371a"] };
 const SIGN_OPACITY = 0.34, LISTED_OPACITY = 0.66; // a missing floor, and the one the listing names
 const GAP = 0.6; // metres of air under the next floor, so that they can be counted
+const CAP = 0.15; // how much of a floor's opacity its top and bottom keep: more would close the gaps
+const RIM = 0.25, LISTED_RIM = 0.6; // metres: the outline along the lower edge, and the heavier one around the listed floor
+const RIM_SEEN = 0.95; // the opacity of an outline
+
+/**
+ * WebGL draws every line one pixel wide, so an outline is a low strip of wall that belongs to the floor itself: the walls
+ * of the extruded shape once more, `rim` metres high. Colour and strength are factors on the floor's own material.
+ */
+function outlined(shape, depth, rims, rim, tint, strength) {
+  const at = shape.getAttribute("position").array, points = [...at], colours = [];
+  for (let i = 0; i < at.length / 3; i++) colours.push(1, 1, 1, 1);
+  for (const { start, count, materialIndex } of shape.groups) {
+    if (materialIndex === 0) for (let i = start; i < start + count; i++) colours[4 * i + 3] = CAP; // top and bottom
+    else for (const from of rims) for (let i = start; i < start + count; i++) { // the walls
+      points.push(at[3 * i], at[3 * i + 1], from(depth, rim, at[3 * i + 2] > depth / 2));
+      colours.push(...tint, strength);
+    }
+  }
+  const out = new T.BufferGeometry();
+  out.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+  out.setAttribute("color", new T.Float32BufferAttribute(colours, 4));
+  shape.dispose();
+  return out;
+}
+const LOWER = (depth, rim, up) => (up ? rim : 0), UPPER = (depth, rim, up) => (up ? depth : depth - rim);
 export function createRooms() {
   const paint = (color, roughness, more) => new T.MeshStandardMaterial({ color, roughness, ...more });
   const M = {
@@ -65,12 +91,16 @@ export function createRooms() {
         h.sign = null;
       }
       if (!isMissingFloor(facts)) return;
-      const [low, high] = signHeight(h.house), step = high - low, count = facts.listed - facts.register + 1, [fill, line] = SIGN[facts.colour] ?? SIGN.amber, g = new T.Group();
-      const surface = (opacity) => new T.MeshBasicMaterial({ color: fill, transparent: true, opacity, depthWrite: false, fog: false });
+      const [low, high] = signHeight(h.house), step = high - low, count = facts.listed - facts.register + 1, [fill, line] = SIGN[facts.colour] ?? SIGN.grey, g = new T.Group();
+      const surface = (opacity) => new T.MeshBasicMaterial({ color: fill, vertexColors: true, transparent: true, opacity, depthWrite: false, fog: false });
+      const full = new T.Color(fill), dark = new T.Color(line), tint = [dark.r / full.r, dark.g / full.g, dark.b / full.b];
       const below = surface(SIGN_OPACITY), listed = surface(LISTED_OPACITY), edges = new T.LineBasicMaterial({ color: line, transparent: true, fog: false });
       for (const roof of roofsOf(h.house)) {
-        const block = (depth) => { const shape = new T.ExtrudeGeometry(shapeOfRoof(roof, yardsOf(h.house)), { depth, bevelEnabled: false }); return [shape, new T.EdgesGeometry(shape, 30)]; };
-        const top = block(step), under = count > 1 && block(step - GAP);
+        const block = (depth, rims, rim, opacity) => {
+          const shape = new T.ExtrudeGeometry(shapeOfRoof(roof, yardsOf(h.house)), { depth, bevelEnabled: false }), edge = new T.EdgesGeometry(shape, 30);
+          return [outlined(shape, depth, rims, rim, tint, RIM_SEEN / opacity), edge];
+        };
+        const top = block(step, [LOWER, UPPER], LISTED_RIM, LISTED_OPACITY), under = count > 1 && block(step - GAP, [LOWER], RIM, SIGN_OPACITY);
         for (let n = 0; n < count; n++) {
           const last = n === count - 1, [shape, rim] = last ? top : under;
           for (const o of [new T.Mesh(shape, last ? listed : below), new T.LineSegments(rim, edges)]) {

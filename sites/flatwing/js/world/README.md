@@ -26,7 +26,7 @@ In the contract (`docs/agent/CONTRACTS.md`, "World"):
 | `setNight(night)` | From day to night or back in 1.5 s |
 | `showLayer(name, places)` | `night, sun, rooms, work, food, kids, green, safety, money, ghost`, or null for the house. False when there is no data for it: the picture is the house then. `places` is optional, for data that came later |
 | `setFlat(flat, plan)` | `plan` is what the plan reader returns, with `street` and `things` if known. Same rooms and another street: the flat turns in place. If "rooms" is open, the picture goes in and the walls rise. During a flight it goes in after the landing, and the walls stand already. Null takes it out |
-| `setFloorSign(flat, { listed, register, colour })` | `listed` counts from 0, the ground floor. The sign is there only if the house has no such floor. Amber, or red for `colour: "red"`. Null takes it away. `showLayer("ghost")` moves the camera to it |
+| `setFloorSign(flat, { listed, register, colour })` | `listed` counts from 0, the ground floor. The sign is there only if the house has no such floor. One block for each missing floor, outlined at its lower edge; pale grey, or red for `colour: "red"`; the listed one is outlined more heavily. Null takes it away. `showLayer("ghost")` moves the camera to it |
 | `dispose()` | Ends everything and gives the memory back |
 
 Not in the contract yet: `widen(flat, houses)` for the houses further out around an added address, which come later. They grow in a ring that runs outward, and the camera does not move.
@@ -79,7 +79,7 @@ Nothing was tuned again. The tests compare our numbers with what the prototype's
 | Kreuzberg flat and its furniture | `prototype/plans.json`, `prototype/app.js`: FURN |
 | Marzahn flat (the plan `p2.jpg`) and its furniture, in `js/marzahn_flat.js`; the page gives it to `setFlat` with its `things` | `prototype/plans.json`: p2, `prototype/app.js`: FURN.p2 |
 
-New numbers: the amber of the floor sign (`#ffb52e` with edges `#9a6200`, both from the prototype's page), 8 ms of building per frame before the first picture and 4 ms after it, 3 s of patience with the graphics card, and 9 s behind the flat map. Asking the card about a shader that is not ready stops the page, so `checkShaderErrors` is off: turn it on to look for a fault in a shader.
+New numbers: the grey of a floor sign without a hard sign (`#d9dde5` with edges `#4a5266`, not from the prototype, whose amber is kept for the main action), 8 ms of building per frame before the first picture and 4 ms after it, 3 s of patience with the graphics card, and 9 s behind the flat map. Asking the card about a shader that is not ready stops the page, so `checkShaderErrors` is off: turn it on to look for a fault in a shader.
 
 ## The three faults from the iPhone
 

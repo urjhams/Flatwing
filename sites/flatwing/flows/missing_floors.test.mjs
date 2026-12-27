@@ -15,14 +15,14 @@ import { checkFlat, createState, dismiss, open, openFit } from "../js/ui/store.j
 
 const LIMIT = { timeout: 120_000 };
 const FLOOR = 2.8;
-const RED = ["#e2562b", "#b8371a"], AMBER = ["#ffb52e", "#9a6200"];
+const RED = ["#e2562b", "#b8371a"], NEUTRAL = ["#d9dde5", "#4a5266"]; // a soft sign: pale grey, lead's ruling of 27 December
 const near = (got, want, gap, what) => assert.ok(Math.abs(got - want) <= gap, `${what}: ${got} is not ${want}`);
 
 /** The drawn floors among these things, from the bottom: every mesh in a sign colour, those at one height as one floor. */
 function floorsIn(things) {
   const floors = new Map();
   for (const thing of things) thing.traverse((o) => {
-    if (!o.isMesh || !o.material.color || ![...RED, ...AMBER].includes(hex(o.material.color))) return;
+    if (!o.isMesh || !o.material.color || ![...RED, ...NEUTRAL].includes(hex(o.material.color))) return;
     const [low, top] = edges(o).y, key = `${low.toFixed(1)} ${top.toFixed(1)}`;
     if (!floors.has(key)) floors.set(key, { low, top, parts: 0, colours: new Set(), looks: new Set(), opacity: [] });
     const floor = floors.get(key);
@@ -79,13 +79,13 @@ test("as many floors as are missing, whatever the listing names and however high
 });
 
 // BH-034
-test("alone, a soft sign, the same floors are amber and not red", () => {
+test("alone, a soft sign, the same floors are pale grey, neither amber nor red", () => {
   const rooms = createRooms(), h = bare(HOMES.karlshorst);
   for (const colour of ["amber", undefined]) {
     rooms.sign(h, { listed: 5, register: 3, colour });
     const floors = floorsIn(h.g.children);
     stacked(floors, 3, KARL_ROOF, String(colour));
-    for (const f of floors) assert.ok([...f.colours].every((c) => AMBER.includes(c)), `no red without hard evidence: ${[...f.colours]}`);
+    for (const f of floors) assert.ok([...f.colours].every((c) => NEUTRAL.includes(c)), `no red without hard evidence: ${[...f.colours]}`);
     toldApart(floors, String(colour));
   }
 });
@@ -314,10 +314,13 @@ async function page() {
   await soon();
   return {
     sign: () => signs.at(-1) ?? null,
+    look: (name) => bridge.look(name),
     said: () => attrs["aria-label"],
     async go(change) { state = change(state); bridge.update(state); await soon(); return state; },
   };
 }
+/** The Karlshorst sample with its rooms read. */
+const withRooms = (state) => ({ ...state, plans: { ...state.plans, karlshorst: { rooms: [] } } });
 /** The Karlshorst sample with another line where the listing says "Etage: 5. OG". */
 const withFloorLine = (line) => (state) => ({ ...state, flats: state.flats.map((f) => (f.id === "karlshorst" ? { ...f, text: f.text.replace("Etage: 5. OG", line) } : f)) });
 const checked = async (change = (s) => s) => {
@@ -357,3 +360,63 @@ test("no floor named, the ground floor, a Dachgeschoss without a number, or a fl
   const unknown = await checked((s) => ({ ...s, flats: s.flats.map((f) => (f.id === "karlshorst" ? { ...f, city: { ...f.city, house: undefined } } : f)) }));
   assert.deepEqual([unknown.sign(), unknown.said()], [null, PLAIN], "the city has no number of floors");
 });
+
+/* The lead's rulings after round 2 */
+
+// BH-034
+test("a floor sign alone is grey in every part of it, faces, outlines and lines: amber is for the main action, red needs hard evidence", () => {
+  for (const colour of ["amber", undefined, "soft"]) {
+    const rooms = createRooms(), h = bare(HOMES.karlshorst), c = new T.Color();
+    rooms.sign(h, { listed: 7, register: 3, colour });
+    h.g.traverse((o) => {
+      if (!o.material) return;
+      const tints = o.material.vertexColors ? o.geometry.getAttribute("color") : null;
+      for (let i = 0; i < (tints?.count ?? 1); i++) {
+        c.copy(o.material.color);
+        if (tints) c.multiply(new T.Color(tints.getX(i), tints.getY(i), tints.getZ(i)));
+        const shown = c.getHex(), [r, g, b] = [shown >> 16, (shown >> 8) & 255, shown & 255];
+        assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 40, `${colour}: #${shown.toString(16)} is no grey`);
+      }
+    });
+  }
+});
+
+/** The triangles of one block: flat ones (top and bottom) and upright ones, each with how strongly it is seen. */
+function facesOf(mesh) {
+  const at = mesh.geometry.getAttribute("position"), tint = mesh.material.vertexColors ? mesh.geometry.getAttribute("color") : null;
+  const index = mesh.geometry.index?.array ?? Array.from({ length: at.count }, (_, i) => i), faces = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const three = [index[i], index[i + 1], index[i + 2]], up = three.map((k) => at.getZ(k)); // the shape is extruded along z
+    faces.push({ low: Math.min(...up), high: Math.max(...up), seen: mesh.material.opacity * (tint?.itemSize === 4 ? tint.getW(three[0]) : 1) });
+  }
+  return faces;
+}
+/** The heights of the strong upright strips of a block, as [from, to] above its own floor. */
+const outlines = (mesh) => [...new Set(facesOf(mesh).filter((f) => f.high > f.low && f.seen >= 0.85).map((f) => `${f.low.toFixed(2)} ${f.high.toFixed(2)}`))].map((s) => s.split(" ").map(Number)).sort((a, b) => a[0] - b[0]);
+const meshesOf = (h) => { const all = []; h.g.traverse((o) => { if (o.isMesh) all.push(o); }); return all.sort((a, b) => a.position.y - b.position.y); };
+
+// BH-042
+test("the floors can be counted on a phone: each has a strong lower edge and a faint top, and the listed one is outlined much heavier", () => {
+  const wide = houseFrom({ id: "w", centre: [0, 0], outline: [[-40, -9], [40, -9], [40, 9], [-40, 9]], floors: 3 });
+  for (const [house, listed] of [[HOMES.karlshorst, 5], [wide, 5], [wide, 15], [HOMES.karlshorst, 15]]) {
+    for (const colour of ["red", "amber"]) {
+      const rooms = createRooms(), h = bare(house), what = `level ${listed}, ${colour}`;
+      rooms.sign(h, { listed, register: 3, colour });
+      const meshes = meshesOf(h), top = meshes.at(-1).position.y;
+      for (const mesh of meshes) {
+        for (const f of facesOf(mesh)) if (f.high === f.low) assert.ok(f.seen <= 0.12, `${what}: a top or bottom face hides the gap, ${f.seen}`);
+        const strips = outlines(mesh);
+        assert.ok(strips.length >= 1 && strips[0][0] === 0, `${what}: an outline along the lower edge`);
+        const height = strips[0][1] - strips[0][0];
+        assert.ok(height >= 0.2 && height <= 0.9, `${what}: a line, not a slab: ${height} m`);
+        if (mesh.position.y === top) {
+          assert.equal(strips.length, 2, `${what}: the listed floor is outlined below and above`);
+          assert.ok(height >= 0.5, `${what}: clearly heavier: ${height} m`);
+        } else assert.ok(strips.length === 1 && height <= 0.3, `${what}: the others have one thin line: ${JSON.stringify(strips)}`);
+      }
+      rooms.update({ ...INSIDE, flat: 0.5 }, h);
+      for (const mesh of meshes) assert.ok(facesOf(mesh).every((f) => f.seen <= 0.5), `${what}: the outlines fade with the floors`);
+    }
+  }
+});
+

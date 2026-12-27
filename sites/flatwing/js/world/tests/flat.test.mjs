@@ -68,7 +68,7 @@ test("a new plan takes the place of the old one, and none leaves the house empty
 });
 
 // BH-034, BH-042, reference 17_does_it_fit
-test("the floor the city does not know floats above the real house: amber, red when it is more than a question, gone without a reason", () => {
+test("the floor the city does not know floats above the real house: grey, red when it is more than a question, gone without a reason", () => {
   const rooms = createRooms(), h = houseOf("karlshorst"), roofs = CITY.houses.karlshorst.roofs, facts = { listed: 5, register: 3 };
   for (const colour of [undefined, "amber", "red"]) {
     rooms.sign(h, { ...facts, colour });
@@ -83,7 +83,7 @@ test("the floor the city does not know floats above the real house: amber, red w
       here.forEach(([low], k) => near(low, 17.6 + 2.8 * k, "floor", 0.05));
     }
     for (const o of faces) assert.deepEqual([o.material.depthWrite, o.material.fog], [false, false]);
-    const reds = colour === "red" ? ["#e2562b", "#b8371a"] : ["#ffb52e", "#9a6200"];
+    const reds = colour === "red" ? ["#e2562b", "#b8371a"] : ["#d9dde5", "#4a5266"];
     for (const o of parts) assert.ok(reds.includes(hex(o.material.color)), `${colour}: ${hex(o.material.color)}`);
     assert.equal(h.sign.listed, 5);
   }

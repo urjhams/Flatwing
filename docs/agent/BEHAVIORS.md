@@ -342,8 +342,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a listing says 5th floor, the house has 3, nothing else is wrong
 - When: "Really on offer?" is opened
-- Then: every missing floor up to the listed one stands above the house in amber (3 floors and a "5. OG": levels 3, 4 and 5), the listed one told apart, with "City: 3 floors" and "Listing: 5th floor" in the scene and for a screen reader; both numbers, "Floors are sometimes added. Ask when." No red
-- Observable: every missing floor up to the listed one stands above the house in amber (3 floors and a "5. OG": levels 3, 4 and 5), the listed one told apart, with "City: 3 floors" and "Listing: 5th floor" in the scene and for a screen reader; both numbers, "Floors are sometimes added. Ask when." No red
+- Then: every missing floor up to the listed one stands above the house in pale grey with a thin outline, never amber or red (3 floors and a "5. OG": levels 3, 4 and 5), the listed one told apart by a heavier outline, with "City: 3 floors" and "Listing: 5th floor" in the scene and for a screen reader; both numbers, "Floors are sometimes added. Ask when." No red
+- Observable: every missing floor up to the listed one stands above the house in pale grey with a thin outline, never amber or red (3 floors and a "5. OG": levels 3, 4 and 5), the listed one told apart by a heavier outline, with "City: 3 floors" and "Listing: 5th floor" in the scene and for a screen reader; both numbers, "Floors are sometimes added. Ask when." No red
 - Hero: yes
 - Status: planned
 - Source: completion bar
