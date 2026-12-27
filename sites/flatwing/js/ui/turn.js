@@ -286,7 +286,10 @@ const named = (_, mark = "", space, address) => (mark === "(" ? "(" : mark ? "" 
 const ADDRESS = new RegExp(`([,;(]?)(\\s*)(?:\\bthe\\s+)?(?<![\\w.@/-])(<?(?:https?:\\/\\/)?${HOST}${PATH}>?)`, "gi");
 const MAP_SERVICE = /([,;(]?)(\s*)(?:\bthe\s+)?\b(?<![./=])(W[FM]S)(?![_=]|\.\w)(?:\s+(?:service|layer|server|endpoint))?\b/gi;
 // The page's own tiles by name. Another tile (a kitchen's, a bathroom floor's) is a tile of the flat and stays as written.
-const NAMED = "(?:night(?: noise)?|noise|sun|rooms|to alex|commute|groceries|shops?|kitas?(?: and school)?|safety|parks?|rent)";
+// The names are those of the tiles and panels (views/city.js), and the short ones a model makes of them.
+const NAMED = "[\"'“]?(?:night(?: noise)?|noise|sun|rooms|floor plan|add plan|(?:way )?to (?:alexanderplatz|alex)|way(?: to (?:the )?cent(?:re|er))?|commute|groceries|shops?|kitas?(?: and school)?|safety|street robbery|parks?|(?:monthly )?cost|rent)[\"'”]?";
+const SAYS = "(?:says|said|shows|showed|reads|reports|reported|indicates|indicated|states|stated)";
+const ON_TILE = `(?:according to|as (?:shown|stated|seen|listed) (?:on|in|by)) (?:the|its) (?:${NAMED} )?tile\\b`;
 const INSIDE = [
   [new RegExp(`,?\\s*\\blayers?\\s+${LAYER}(?:\\s*(?:,|and|with)\\s*${LAYER})*`, "gi"), ""],
   [/,?\s*\b(?:ua_|alkis_|kita:|schulen:|gruenanlagen:)[a-z0-9_:]+/g, ""],
@@ -294,9 +297,13 @@ const INSIDE = [
   [new RegExp(`\\[([^\\]\\n]*)\\]\\((?:https?:\\/\\/)?${HOST}[^)\\s]*\\)`, "gi"), "$1"],
   [ADDRESS, named],
   [MAP_SERVICE, named],
-  [new RegExp(`\\b(?:the|its) tile (?:for|about|of|on) (?:the )?(${NAMED}) (?:says|said|shows|reads)(?: that)?`, "gi"), `${GONE}on $1 the page shows`],
-  [new RegExp(`\\bas (?:the|its) (?:${NAMED} )?tile (?:says|said|shows|reads),?\\s*`, "gi"), GONE],
-  [new RegExp(`\\b(?:the|its) (?:${NAMED} )?tile (?:says|said|shows|reads)(?: that)?`, "gi"), `${GONE}the page shows`],
+  [new RegExp(`\\b(?:the|its) tile (?:for|about|of|on) (?:the )?(${NAMED}) ${SAYS}(?: that)?`, "gi"), `${GONE}on $1 the page shows`],
+  [new RegExp(`\\bas (?:the|its) (?:${NAMED} )?tile ${SAYS},?\\s*`, "gi"), GONE],
+  // "according to the night tile" goes, with its comma; "on the night tile," only where it opens a sentence
+  [new RegExp(`,?[^\\S\\n]*\\b${ON_TILE}(?=\\s*(?:[.;:!?)]|$))`, "gi"), ""],
+  [new RegExp(`\\b${ON_TILE},?\\s*`, "gi"), GONE],
+  [new RegExp(`(?<=^|[.!?]\\s+|\\n)on (?:the|its) (?:${NAMED} )?tile,\\s*`, "gi"), GONE],
+  [new RegExp(`\\b(?:the|its) (?:${NAMED} )?tile ${SAYS}(?: that)?`, "gi"), `${GONE}the page shows`],
   [/\bdie (?:(?:Nacht|Lärm|Sonnen?|Kitas?|Sicherheits?|Parks?|Miet|Einkaufs|Pendel)-)?Kachel (?:sagt|zeigt)/giu, `${GONE}die Seite zeigt`],
   [new RegExp(`\\bI (?:have |also )?(?:called|used|asked|ran|checked|queried|consulted) ${TOOLS}(?:\\s+too|\\s+as well)?\\s*(?:[:,.]|\\band\\b)\\s*`, "gi"), GONE],
   [new RegExp(`\\b(?:according to|as per|per|from|using|via) ${TOOLS},?\\s*`, "gi"), GONE],

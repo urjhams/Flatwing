@@ -786,3 +786,25 @@ test("after a warning the next step is still not taken for the direct answer", L
   assert.match(rows(text)[1], /^This page: /, text);
   assert.equal(rows(text).at(-1), "Next: walk there.", text);
 });
+
+// BH-078
+test("no name of a tile of the page stays in an answer, however the model cites it", LIMIT, () => {
+  const names = [...flatView(home(), flatOf(home())).matchAll(/data-head="([^"]*)"/g)].map((found) => found[1]);
+  const cited = [...names, "Night noise", "night", "Monthly cost", "Cost", "Way", "Way to centre", "Way to the centre", "To Alex", "Park", "Rent", "Sun"];
+  const forms = [
+    (n) => `The ${n} tile says it is 40 dB.`, (n) => `The ${n} tile shows 13 min.`, (n) => `The ${n} tile reports 40 dB.`,
+    (n) => `The ${n} tile indicates 40 dB.`, (n) => `According to the ${n} tile, it is 40 dB.`,
+    (n) => `As shown on the ${n} tile, it is 40 dB.`, (n) => `On the ${n} tile, it is 40 dB.`,
+    (n) => `It is 40 dB, according to the ${n} tile.`,
+  ];
+  for (const name of cited) {
+    for (const form of forms) {
+      const reply = form(name), text = said(home(), "Tell me more.", reply);
+      assert.doesNotMatch(text, /\btile\b/i, `${reply} -> ${text}`);
+      assert.doesNotMatch(text, /(^|\. )\p{Ll}|[,;] *[.]/u, `${reply} -> ${text}`);
+    }
+  }
+  for (const kept of ["The kitchen tile reports damage.", "According to the bathroom floor tile, it is old.", "Tap the night tile to hear it."]) {
+    assert.ok(said(home(), "Tell me more.", kept).includes(kept), kept);
+  }
+});
