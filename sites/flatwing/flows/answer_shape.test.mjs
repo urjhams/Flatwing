@@ -614,3 +614,73 @@ test("between flats at most three reasons stand, each about one thing", LIMIT, a
     for (const name of ["Marzahn", "Kreuzberg"]) assert.ok(text.includes(name), text);
   }
 });
+
+// ---- repair round 2: the checker's scenarios ----
+const direct = (text) => bare(rows(text).find((line) => !/do not pay yet/.test(line)) ?? "");
+
+// BH-078
+test("without a model answer a flat with a hard sign has a direct sentence under its warning", LIMIT, async () => {
+  for (const question of ["Is there a park nearby?", "Is there a gym?", "Is it quiet at night?", "What is the rent?"]) {
+    const text = await standIn(question, sample("karlshorst"));
+    assert.match(rows(text)[0], /do not pay yet/, text);
+    assert.match(direct(text), /does not answer this for a flat with a warning/, `${question}: ${text}`);
+  }
+  for (const question of ["Should I take it?", "Should I pay the deposit?"]) {
+    const text = await standIn(question, sample("karlshorst"));
+    assert.match(direct(text), /^No, do not take it or pay/, `${question}: ${text}`);
+  }
+});
+
+// BH-078
+test("without a model answer the ranking's pick answers only a question that asks to choose", LIMIT, async () => {
+  for (const question of ["Are there bars near these flats?", "Is there a gym near these flats?"]) {
+    const text = await standIn(question, all());
+    assert.doesNotMatch(text, /ranking picks/, `${question}: ${text}`);
+  }
+  assert.match(direct(await standIn("Are there bars near these flats?", all())), /^(?:Yes\b|No\b|No source here says)/);
+  assert.match(direct(await standIn("Is there a gym near these flats?", all())), /^No source here says/);
+  for (const question of ["Which would you pick of these flats?", "Which of these flats is better?"]) {
+    assert.match(direct(await standIn(question, all())), /ranking picks/, question);
+  }
+});
+
+// BH-078
+test("without a model answer a distance or closeness limit in the question is not passed over with a yes", LIMIT, async () => {
+  const state = home();
+  for (const question of ["Is there a supermarket within 100 m?", "Is there a park within 50 metres?", "Is there a Kita next door?",
+    "Is there a park within 2 minutes?", "Is there a shop directly by the house?", "Is there a Kita within 100 m?", "Gibt es einen Park in 100 m?"]) {
+    const text = await standIn(question, state);
+    assert.doesNotMatch(direct(text), /^Yes/, `${question}: ${text}`);
+  }
+  assert.match(direct(await standIn("Is there a supermarket within 100 m?", state)), /^No\b.*137 m/);
+  assert.match(direct(await standIn("Is there a supermarket within 200 m?", state)), /^Yes\b/);
+  assert.match(direct(await standIn("Is there a park within 1 km?", state)), /^Yes\b/);
+  assert.match(direct(await standIn("Is there a Kita within 500 m?", state)), /^Yes\b/);
+});
+
+// BH-078
+test("without a model answer a yes or no question about the flats begins with yes, no or that no source says it", LIMIT, async () => {
+  for (const question of ["Do any of these flats allow cats?", "Are there Kitas near these flats?", "Is there a lift in any of them?", "Is there a balcony in any of them?"]) {
+    const text = await standIn(question, all());
+    assert.match(direct(text), /^(?:Yes\b|No\b|No source here says)/, `${question}: ${text}`);
+  }
+  assert.match(direct(await standIn("Are there Kitas near these flats?", all())), /^Yes\b/);
+  assert.match(direct(await standIn("Is there a lift in any of them?", all())), /^No source here says.*lift/);
+});
+
+// BH-078
+test("without a model answer the rent question has its yes or no, read by the question's direction", LIMIT, async () => {
+  const above = () => sample("kreuzberg");
+  assert.match(direct(await standIn("Is the rent fair?", above())), /^No, it is above the official range\./);
+  assert.match(direct(await standIn("Is the rent too high?", above())), /^Yes, it is above the official range\./);
+  const unknown = await standIn("Is the rent fair?", home({}, { listing: "2 Zimmer\nKarl-Marx-Allee 90, 10243 Berlin" }));
+  assert.match(direct(unknown), /^It does not know whether the rent/, unknown);
+});
+
+// BH-078
+test("without a model answer the flats are not said to have no source for what the page does hold", LIMIT, async () => {
+  for (const question of ["Are any of these fairly priced?", "Is any of these flats a scam?"]) {
+    const text = await standIn(question, all());
+    assert.doesNotMatch(direct(text), /^No source here says/, `${question}: ${text}`);
+  }
+});

@@ -4,7 +4,7 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
-import { WARNS_PAYING, ASKS_SAFETY, askedLines, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, shortAnswer, threeReasons, wishIn, wishLines, without } from "./answer_first.js";
+import { WARNS_PAYING, ASKS_SAFETY, askedLines, bare, betweenLines, claimsAction, compared, eachSays, flatLines, isBoilerplate, shortAnswer, threeReasons, wishIn, wishLines, without } from "./answer_first.js";
 import { wentOut } from "../went_out.js";
 import { beginTurn, carded, endTurn, refused, withoutAsking } from "./turn_consent.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
@@ -60,6 +60,8 @@ const WARNS = /do not pay|don['’]t pay|not compared|warning|hard sign|red flag
 const DENIED = /\b(?:not|never|cannot|can['’]t|won['’]t|wouldn['’]t|no)\s+(?:\w+\s+){0,2}?(?:pick|choose|recommend|compare|rank|take|first|best)\b/gi;
 const DENIED_ONCE = new RegExp(DENIED.source, "i");
 const CHOOSING = /\b(?:which|pick|choose|recommend|best|rank|compare|first)\b/i;
+// A question that asks the page to choose, not one that only speaks of several flats.
+const ASKS_PICK = /\b(?:pick|choose|recommend|rank|compare|better|best|prefer)\b|\b(?:should|shall|would) (?:i|we|you) (?:take|rent|view|visit|go (?:for|with))\b|\b(?:nehmen|mieten|besser\w*|beste\w*|würdest|empfiehl\w*|vergleich\w*)(?!\p{L})/iu;
 const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // A question that chooses between flats, not one about the open flat.
 const BETWEEN = /\bwhich (?:one\b|(?:flat|apartment)s?\b|of (?:these|them|those|my|the)\b)|\b(?:compare|rank)\b|\b(?:my|these|those|all|both|the other) (?:flats|apartments)\b|\bwelche wohnung|\bvergleich/i;
@@ -352,7 +354,12 @@ export function ownAnswer(state, question, declined) {
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
   const about = () => {
     const lines = flatLines(open, question).map(plainly);
-    if (hardSign(open)) return [warning(open), ...lines.slice(0, 3), "Next: see the flat before you pay anything."];
+    if (hardSign(open)) {
+      // Under the warning a direct sentence: a flat with a warning gets no figure to answer with.
+      const direct = ASKS_TAKE.test(question) || ASKS_SAFETY.test(question) ? ["No, do not take it or pay before you have seen it."]
+        : lines.length ? [] : ["It does not answer this for a flat with a warning."];
+      return [warning(open), ...direct, ...lines.slice(0, 3), "Next: see the flat before you pay anything."];
+    }
     return lines.length ? shortAnswer(open, question, lines) : ["It does not know the answer to this question.", ...facts(open), "Next: ask the owner, or check at the viewing."];
   };
   const all = () => {
@@ -360,18 +367,19 @@ export function ownAnswer(state, question, declined) {
     const wish = wishIn(question), warnings = flats.filter(hardSign).map(warning);
     const next = "Next: open a flat to see its figures and their sources.";
     const compared = threeReasons([...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)]).map(plainly);
-    // "Which flat?" with no single wish in it: the ranking's pick, not "it depends on which flat".
-    if (!wish && chooses(question, flats)) {
+    // "Which should I take?" with no single wish in it: the ranking's pick, not "it depends on which flat".
+    const says = eachSays(state, question);
+    if (!wish && ASKS_PICK.test(question) && chooses(question, flats)) {
       const pick = flats.find((f) => f.name === ranked(state).fair[0]);
       if (!pick) return [...warnings, "It picks no flat: every flat has a hard sign or is ruled out.", "Next: see a flat before you pay anything."];
       const reasons = compared.length ? compared : facts(pick).map((line) => `${pick.name}. ${line}`);
       return [...warnings, `This page's own ranking picks ${pick.name}.`, ...reasons, `Next: open ${pick.name} and see it before you pay anything.`];
     }
-    if (compared.length) return [...warnings, ...(wish ? [] : ["It depends on which flat you mean."]), ...compared, next];
+    if (compared.length) return [...warnings, ...(says ? [says] : wish ? [] : ["It depends on which flat you mean."]), ...compared, next];
     const each = flats.filter((f) => !hardSign(f)).flatMap((f) => { const lines = flatLines(f, question); return lines.length ? [plainly(`${f.name}: ${lines.join(" ")}`)] : []; });
-    if (each.length) return [...warnings, "It depends on which flat you mean.", ...threeReasons(each), next];
+    if (each.length) return [...warnings, says || "It depends on which flat you mean.", ...threeReasons(each), next];
     const known = flats.filter((f) => !hardSign(f)).flatMap((f) => (facts(f).length ? [`${f.name}. ${facts(f).join(". ")}`] : []));
-    return [...warnings, "It does not know the answer to this question about your flats.", ...threeReasons(known), "Next: open a flat and ask about it there."];
+    return [...warnings, says || "It does not know the answer to this question about your flats.", ...threeReasons(known), "Next: open a flat and ask about it there."];
   };
   return [...(declined ? ["Nothing was sent."] : []), ...(open ? about() : all())].map((line) => `This page: ${line}`).join("\n");
 }
