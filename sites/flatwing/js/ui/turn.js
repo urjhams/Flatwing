@@ -224,13 +224,18 @@ function record() {
 // Where the first sentence ends: after a full stop (not of "Dr.", "z. B." or "3. OG") or at an empty line.
 const BREAK = /(?<=[.!?][*_"”')]{0,3})(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof|nr|ca|str|approx|circa|bzw|inkl|incl|exkl|vs|ggf|evtl|sog|zzgl|\p{L})\.)(?<!(?<!\p{L})max\.(?=\s+\d))(?<!(?<!\d)\d{1,2}\.)\s+|\n[^\S\n]*\n\s*/giu;
 
-/** The model's direct answer, with a warning about paying that follows it, and the rest of its words. */
+// A sentence that is a warning and nothing else: "No, do not pay yet." is the direct answer itself.
+const onlyWarns = (sentence) => WARNS_PAYING.test(bare(sentence)) && !LEADING_YES_NO.test(sentence);
+
+/** The model's direct answer, with the warnings about paying around it, and the rest of its words. */
 function firstSaid(reply) {
   for (const found of reply.matchAll(BREAK)) {
     let head = reply.slice(0, found.index).trim(), rest = reply.slice(found.index + found[0].length).trim();
     if (!head || head.endsWith(":")) continue; // a list and its heading stay together
     // A small letter after a point on the same line goes on with the sentence ("5 min. walk").
     if (!found[0].includes("\n") && /^\p{Ll}/u.test(rest)) continue;
+    // Only warnings so far: the direct answer is still to come, unless the next step comes first.
+    if (rest && !NEXT_STEP.test(rest) && head.split(BREAK).every(onlyWarns)) continue;
     for (let next; rest && WARNS_PAYING.test(bare((next = rest.split(BREAK)[0])));) {
       head = `${head}${found[0].includes("\n") ? "\n\n" : " "}${next}`;
       rest = rest.slice(next.length).trim();

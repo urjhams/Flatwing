@@ -756,3 +756,33 @@ test("a warning about paying stays on top where the sentence after it was droppe
   assert.equal(rows(text)[0], "Do not pay anything before a viewing.", text);
   assert.match(rows(text)[1], /^This page: /, text);
 });
+
+// D-037: a warning first, then the direct answer, then the page's reasons. The model's warning is no direct answer.
+// BH-078
+test("after the model's own warning about paying, its direct answer still comes before the page's reasons", LIMIT, () => {
+  const WARNING = "Do not pay before a viewing.";
+  const cases = [
+    [() => home(), "Is there a supermarket?", "Yes, one is close.", /137 m/],
+    [() => home(), "Is it loud at night?", "It depends on the bedroom side.", /62/],
+    [all, "Which flat is the quietest?", "Marzahn is the quietest.", /\d+ dB/],
+  ];
+  for (const [state, question, direct, figure] of cases) {
+    for (const warnings of [[WARNING], [WARNING, "Never send your ID first."]]) {
+      for (const join of [" ", "\n\n"]) {
+        const text = said(state(), question, [...warnings, direct, "Next: walk there."].join(join));
+        const found = rows(text), at = (words) => found.findIndex((line) => line.includes(words));
+        const reason = found.findIndex((line) => line.startsWith("This page: ") && !line.includes("Not compared") && figure.test(line));
+        for (const warned of warnings) assert.ok(at(warned) >= 0 && at(warned) <= at(direct), text);
+        assert.ok(at(direct) >= 0 && at(direct) < reason, `the direct answer is above the reasons: ${text}`);
+        assert.ok(reason < at("Next: walk there."), text);
+      }
+    }
+  }
+});
+// BH-078
+test("after a warning the next step is still not taken for the direct answer", LIMIT, () => {
+  const text = said(home(), "Is there a supermarket?", "Do not pay before a viewing. Next: walk there.");
+  assert.equal(rows(text)[0], "Do not pay before a viewing.", text);
+  assert.match(rows(text)[1], /^This page: /, text);
+  assert.equal(rows(text).at(-1), "Next: walk there.", text);
+});
