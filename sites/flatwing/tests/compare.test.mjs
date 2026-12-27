@@ -1016,3 +1016,48 @@ test("the crime limits are medians of the change against the earlier year, and t
     assert.match(LIMITS[fact].reason, /smaller of the two rates/i, fact);
   }
 });
+
+// --- Repair round 6: a flat without a night figure never stands above one that has it (D-018), beaten or not ---
+
+const QUIET_COST = { wants: { quiet: 1, cost: 1 } };
+const places = (r) => r.ranks.map((x) => [x.id, x.rank]);
+
+// D-018
+test("a beaten flat with a night figure stays above a cheaper flat without one, also in the side by side of three", () => {
+  const flats = [mk("c", { monthly_eur: 500 }), mk("b", { night_db: 45, monthly_eur: 900 }), mk("a", { night_db: 40, monthly_eur: 800 })];
+  assert.deepEqual(places(compare(flats, QUIET_COST)), [["a", 1], ["b", 2], ["c", 3]]);
+  const r = compare([...flats, mk("d", { night_db: 46, monthly_eur: 950 })], { ...QUIET_COST, compareNow: true });
+  assert.deepEqual(places(r), [["a", 1], ["b", 2], ["d", 3], ["c", 4]]);
+  assert.deepEqual(r.shortlist.left.map((x) => x.id), ["c"]);
+});
+
+// D-018
+test("on generated lists every flat with a night figure ranks above every flat without one", () => {
+  let seed = 7;
+  const pick = (list) => list[(seed = (seed * 48271) % 2147483647) % list.length];
+  for (let n = 0; n < 300; n++) {
+    const flats = Array.from({ length: 2 + pick([0, 1, 2, 3, 4, 5]) }, (_, i) =>
+      mk(`f${i}`, { monthly_eur: pick([500, 800, 900, 950]), commute_min: pick([10, 30]), ...pick([{}, { night_db: 40 }, { night_db: 46 }, { night_db: 55 }]) }));
+    const r = compare(flats, { wants: { quiet: 1, cost: 1, commute: 1 }, compareNow: true });
+    const has = r.ranks.map((x) => "night_db" in flats.find((f) => f.id === x.id).facts);
+    const first = has.indexOf(false);
+    if (first < 0) continue;
+    assert.ok(!has.slice(first).includes(true), `list ${n}: order`);
+    if (first) assert.ok(r.ranks[first].rank > r.ranks[first - 1].rank, `list ${n}: shared rank`);
+  }
+});
+
+// D-018
+test("night figures that only an unconfirmed claim would give do not lift a flat over one with a night figure", () => {
+  const x = mk("x", { monthly_eur: 500 }, { open: [{ ...nights(35, 36), said: true }] });
+  const r = compare([x, mk("a", { night_db: 40, monthly_eur: 800 }), mk("b", { night_db: 45, monthly_eur: 900 })], QUIET_COST);
+  assert.deepEqual(places(r), [["a", 1], ["b", 2], ["x", 3]]);
+  assert.deepEqual(r.unknown.find((u) => u.id === "x")?.facts, ["night_db"]);
+});
+
+// D-018
+test("a flat without a night figure does not share the rank of one whose figure is only half known", () => {
+  const x = mk("x", { night_db: 39, monthly_eur: 800 }, { open: [{ ...sideQ({ night_db: 39 }, { sun_h: 6 }), said: true }] });
+  const r = compare([mk("c", { monthly_eur: 800 }), x], QUIET_COST);
+  assert.deepEqual(places(r), [["x", 1], ["c", 2]]);
+});

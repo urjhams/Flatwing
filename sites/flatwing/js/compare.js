@@ -74,7 +74,10 @@ function entry(flat, weights, limit) {
   // decide.js scores the flat. A listed range counts there with its middle, and the rent question's sums not at all.
   const facts = Object.fromEntries(Object.entries(flat.facts).map(([k, f]) => [k, f.range ? { value: (f.range[0] + f.range[1]) / 2 } : f]));
   const { out, noNight, mid } = rate({ ...flat, facts, open: flat.open.filter((q) => q.id !== "rent") }, weights, { rent: limit });
-  return { id: flat.id, flat, out: out || isLet(flat), noNight, mid, of: Object.fromEntries(PARTS.map((p) => [p.fact, spread(flat, p.fact)])) };
+  const of = Object.fromEntries(PARTS.map((p) => [p.fact, spread(flat, p.fact)]));
+  // D-018: without a night figure there is none to compare, so such a flat beats no flat that has one.
+  if (noNight) of.night_db = null;
+  return { id: flat.id, flat, out: out || isLet(flat), noNight, mid, of };
 }
 
 /**
@@ -93,10 +96,10 @@ function order(entries, counts) {
   const levels = new Map();
   const depth = (a) => levels.get(a) ?? levels.set(a, a.out ? 0 : Math.max(0, ...above.get(a).map((b) => depth(b) + 1))).get(a);
   for (const e of entries) Object.assign(e, { depth: depth(e), key: JSON.stringify(counts.map((f) => e.of[f])) });
-  const sorted = [...entries].sort((a, b) => a.out - b.out || a.depth - b.depth || a.noNight - b.noNight || b.mid - a.mid || a.key.localeCompare(b.key) || byId(a, b));
+  const sorted = [...entries].sort((a, b) => a.out - b.out || a.noNight - b.noNight || a.depth - b.depth || b.mid - a.mid || a.key.localeCompare(b.key) || byId(a, b));
   // A flat takes the rank of the first flat before it that it is about the same as, whatever stands between them.
   sorted.forEach((e, i) => {
-    e.group = sorted.slice(0, i).find((o) => o.out === e.out && o.depth === e.depth && alike(e, o, counts))?.group ?? i;
+    e.group = sorted.slice(0, i).find((o) => o.out === e.out && o.noNight === e.noNight && o.depth === e.depth && alike(e, o, counts))?.group ?? i;
   });
   sorted.sort((a, b) => a.group - b.group); // stable: within a shared rank the order above stays
   sorted.forEach((e, i) => (e.rank = e.group === sorted[i - 1]?.group ? sorted[i - 1].rank : i + 1));
