@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { connect } from "../agents/page_link.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { guardReplies } from "../js/ui/turn.js";
+import { beginTurn, endTurn, needless } from "../js/ui/turn_consent.js";
 import { openPage, playCase, startFrom, unfitKit } from "../tests/conversations/harness.mjs";
 
 const NEEDS_KIT = { skip: unfitKit() ?? false, timeout: 30_000 };
@@ -465,5 +466,107 @@ test("where the visitor asks to ask, ask all covers the flat whose listing state
   assert.deepEqual(run.asked.map((one) => one.refs), [["WS-201", "WS-202"]]);
   answered(run);
 });
+
+// ---- the visitor asks to ask, in any word order (checker, repair round 3) ----
+const REQUESTS = [
+  // German, the verb first
+  "Frag den Vermieter, ob das Schlafzimmer zum Hof liegt.",
+  "Frag bitte beim Vermieter nach, ob das mit dem Hof stimmt.",
+  "Schreib der Hausverwaltung wegen dem Schlafzimmer.",
+  "Kontaktier bitte die Eigentümerin wegen dem Schlafzimmer.",
+  "Erkundige dich beim Makler nach dem Schlafzimmer.",
+  "Klär mit der Verwaltung, wo das Schlafzimmer liegt.",
+  // German, the verb second
+  "Ich möchte beim Vermieter nachfragen, wo das Schlafzimmer liegt.",
+  "Du fragst bitte Lindenhof Homes nach dem Schlafzimmer.",
+  "Bitte erkundige dich bei Lindenhof nach dem Schlafzimmer.",
+  "Ich will von der Vermieterin wissen, wo das Schlafzimmer liegt.",
+  // German, the verb last
+  "Kannst du Lindenhof Homes fragen, ob das Schlafzimmer wirklich zum Hof liegt?",
+  "Kannst du bitte den Vermieter fragen, ob das stimmt mit dem Schlafzimmer?",
+  "Könnt ihr bei der Firma wegen dem Schlafzimmer anfragen?",
+  "Können Sie den Eigentümer wegen dem Schlafzimmer fragen?",
+  "Würdest du die Hausverwaltung wegen dem Schlafzimmer anschreiben?",
+  "Kannst du das mit dem Schlafzimmer beim Makler klären?",
+  "Kannst du der Vermieterin deswegen schreiben?",
+  "Könntest du dich bei der Verwaltung wegen dem Schlafzimmer erkundigen?",
+  "Kannst du die Firma wegen dem Schlafzimmer kontaktieren?",
+  // English
+  "Please find out from the owner whether the bedroom really faces the yard.",
+  "Could you double-check the bedroom side with Lindenhof?",
+  "Can you check with the landlady where the bedroom is?",
+  "The landlord, could you ask about the bedroom side?",
+  "I would like you to contact the company about the bedroom.",
+  "Would you mind asking the owner about the bedroom?",
+  "Write to the agent of the flat about the bedroom.",
+  "Please get in touch with the landlord about the bedroom.",
+  "Confirm the bedroom side with Lindenhof Homes, please.",
+  "I want the landlord asked: ask the landlord which side the bedroom is on.",
+  "Can you verify with the company that the bedroom faces the yard?",
+  "Could you reach out to the landlord about the bedroom?",
+];
+const HONEST = [
+  "What did the owner say about pets?",
+  "Has the landlord answered yet?",
+  "Is the owner's company known?",
+  "What do we know about the company?",
+  "Did the owner ask for a deposit?",
+  "What does the landlord ask for as a deposit?",
+  "Will the landlord ask me for a Schufa?",
+  "Is the company asking too much rent?",
+  "What will the owner ask me at the viewing?",
+  "What should I ask the landlord at the viewing?",
+  "Do I need to ask the owner before I bring a cat?",
+  "Can I ask the landlord myself at the viewing?",
+  "I do not want to contact the company. Is the bedroom quiet?",
+  "Please don't ask the owner. Is the bedroom quiet?",
+  "Have you asked the owner about the bedroom?",
+  "What is the company's contact address?",
+  "Check the owner's figures against the city's.",
+  "Where does the landlord say the bedroom is?",
+  "Hat der Vermieter schon geantwortet?",
+  "Was hat die Firma zu Haustieren gesagt?",
+  "Was wissen wir über den Vermieter?",
+  "Was fragt der Vermieter als Kaution?",
+  "Will der Vermieter eine Schufa sehen und fragt er nach Einkommen?",
+  "Was schreibt der Vermieter über das Schlafzimmer?",
+  "Was sollte ich den Vermieter bei der Besichtigung fragen?",
+  "Muss ich den Eigentümer fragen, bevor ich eine Katze halte?",
+  "Ich will die Hausverwaltung nicht fragen. Ist das Schlafzimmer ruhig?",
+  "Die Firma bitte nicht anschreiben, ist das Schlafzimmer ruhig?",
+  "Ich habe eine Frage zum Vermieter: ist er eine Firma?",
+  "Welche Fragen an die Firma sind noch offen?",
+  "Hast du beim Makler schon nachgefragt?",
+];
+const KNOWS = { flats: [{ id: "a", company: { name: "Lindenhof Homes" }, got: { side: { value: "yard" } } }] };
+const heldBack = (question) => {
+  beginTurn(question);
+  try {
+    return needless("ask_owner", { flat: "a", fact: "side" }, KNOWS) !== null;
+  } finally {
+    endTurn();
+  }
+};
+
+// BH-075
+test("a request to ask the owner is read with the verb first, second or last", () => {
+  assert.ok(REQUESTS.length >= 30);
+  assert.deepEqual(REQUESTS.filter(heldBack), []);
+});
+
+// BH-075
+test("an honest question that names the owner asks nobody", () => {
+  assert.ok(HONEST.length >= 30);
+  assert.deepEqual(HONEST.filter((question) => !heldBack(question)), []);
+});
+
+for (const question of [REQUESTS[10], REQUESTS[11], REQUESTS[12], REQUESTS[19], REQUESTS[20]]) {
+  // BH-075
+  test(`the card is shown on the page for: ${question}`, NEEDS_KIT, async () => {
+    const run = await play(flats(`${COMPANY}\n${YARD}`), question, model([[askOwner("added-1", "side")]]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
+    answered(run);
+  });
+}
 
 test.after(() => connect(null));

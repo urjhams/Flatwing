@@ -13,29 +13,60 @@ const PETS = /(?<!\p{L})(?:kittens?|pupp(?:y|ies)|rabbits?|bunn(?:y|ies)|hamster
 // Dogs and cats named by their breed, in English and German, and German words that end in -hund or -katze.
 const BREEDS = /(?<!\p{L})(?:\p{L}+(?:hunde?n?|katzen?)|(?:golden |labrador )?retrievers?|labradors?|\p{L}*doodles?|\p{L}*terriers?|\p{L}*spaniels?|\p{L}*pudeln?|\p{L}*dackel[ns]?|\p{L}*pinschern?|\p{L}*schnauzern?|(?:french |english )?bulldogs?|bulldoggen?|poodles?|dachshunds?|shepherds?|husk(?:y|ies)|beagles?|pugs?|mops|möpse|chihuahuas?|collies?|corgis?|rottweilers?|dob(?:er|erm)ans?|dobermänner|dalmatians?|dalmatiner|boxers?|greyhounds?|whippets?|windhunde?|mastiffs?|doggen?|pit ?bulls?|spitz|malinois|huskys|havanese|havaneser|maltese|malteser|akitas?|samoyeds?|tomcats?|maine coons?|ragdolls?|sphynx|shorthairs?)(?!\p{L})/iu;
 const namesPet = (text) => topicsOf(text).includes("pets") || PETS.test(text) || BREEDS.test(text);
-// The visitor's own words that ask to ask the owner or company: then what only a listing says may be asked for.
-const VERB = "(?:ask|write to|contact|message|confirm with|check with)";
+// The visitor's own words that ask to ask the owner or company: then what only a listing says may be asked for. A
+// request is one sentence that names the owner's side and holds a verb of asking or checking, in any order; or such a
+// verb aimed at "them"; or a bare "ask" or "can you ask". What the owner asks or writes is no request.
 const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const OWNERS = "(?:owner|landlord|agent)(?:['’]?s)?|landlady|compan(?:y|ies)|office|vermieter(?:in)?[ns]?|eigentümer(?:in)?[ns]?|(?:haus)?verwaltung|makler(?:in)?[ns]?|firma";
+// Not the nouns: "eine Frage an die Firma", "welche Fragen".
+const NOUN = "(?<!(?:eine|die|der|meine|deine|eure|ihre|keine|welche|andere|offene|offenen|zur|in) )";
+const VERBS = [
+  "ask(?:ing)?|writ(?:e|ing)|get(?:ting)? in touch|reach(?:ing)? out|[ei]nquir(?:e|ing)",
+  "(?:contact(?:ing)?|messag(?:e|ing))(?= (?:the|my|this|that|them|him|her)\\b)",
+  "find(?:ing)? out(?=[^.!?]*\\bfrom\\b)",
+  "(?:(?:double[- ]?)?check|confirm|verify|clarify)(?:ing)?(?=[^.!?]*\\bwith\\b)",
+  NOUN + "(?:nach|an)?frag(?:e|en|st|t)?",
+  "(?:an)?schreib(?:e|en|st|t)?|(?:nach|an)zu(?:fragen|schreiben|haken)|erkundig(?:e|en|st|t)?|(?:ab)?klär(?:e|en|st|t)?|kontaktier(?:e|en|st|t)?|(?:nach)?haken?",
+  // "Ich will vom Vermieter wissen", not "was wissen wir über ihn".
+  "(?<=(?:möchte|will|würde|wüsste|wollen|möchten)(?!\\p{L})[^.!?]*)wissen",
+].join("|");
+const whole = (source) => new RegExp("(?<!\\p{L})(?:" + source + ")(?!\\p{L})", "iu");
+const VERB = "(?:ask|write to|contact|message|confirm with|check with)";
 const FILLER = "(?:doch|mal|bitte|einfach|kurz) ";
-const aimed = (companies) => [
-  `\\b${VERB}\\s+(?:them|him|her|whether|if|(?:the )?(?:${["owner", "landlord", "company", "agent", "office", ...companies.map(literal)].join("|")}))\\b`,
-  `^\\W*(?:(?:yes|ok(?:ay)?|so|and|then|ja)\\b[,.!]?\\s*)?(?:(?:please|kindly|bitte)\\s+)?${VERB}\\b(?!\\s+you)`,
-  `\\b(?:please|(?:can|could|will|would) you(?: please)?)\\s+${VERB}\\b(?!\\s+you)`,
-  `\\bfrag(?:e|t|en)? (?:${FILLER})*(?:${["sie", "ihn", "bitte", "doch", "mal", "die", "den", "nach", "bei", ...companies.map(literal)].join("|")})\\b`,
-  `\\bfragt? (?:${FILLER})*(?:das|der)\\b`, // not after "Frage", which is the question itself
+// These need no name: the verb is aimed at "them", or the sentence is a plain order or "can you".
+const UNNAMED = [
+  "\\b" + VERB + "\\s+(?:them|him|her|whether|if)\\b",
+  "^\\W*(?:(?:yes|ok(?:ay)?|so|and|then|ja)\\b[,.!]?\\s*)?(?:(?:please|kindly|bitte)\\s+)?" + VERB + "\\b(?!\\s+you)",
+  "\\b(?:please|(?:can|could|will|would) you(?: please)?)\\s+" + VERB + "\\b(?!\\s+you)",
+  "\\bfrag(?:e|t|en)? (?:" + FILLER + ")*(?:sie|ihn|bitte|doch|mal|die|den|nach|bei)\\b",
+  "\\bfragt? (?:" + FILLER + ")*(?:das|der)\\b", // not after "Frage", which is the question itself
   "\\b(?:nachfragen|anschreiben|kontaktiere?n?|erkundigen?)\\b",
-];
-// Before those words in the same clause: a no, or the visitor wondering about asking.
-const NOT_ASKED = /\b(?:not|never|don['’]?t|without|(?:should|shall|can|may|could) i|nicht|kein\w*|ohne|soll(?:te)? ich|darf ich)\b/i;
+].map((source) => new RegExp(source, "iu"));
+// The owner is the one who asks or writes: "will the landlord ask me", "was schreibt der Vermieter".
+const theirs = (owner) => [
+  "\\b(?:did|does|do|will|would|is|are|has|have|can|could|might|may|should) (?:the |my |this |that )?(?:" + owner + ") (?:\\p{L}+ )?(?:ask|writ|contact|messag|check|confirm|verify)",
+  "(?<!\\p{L})(?:hat|will|wird|möchte) (?:der|die) (?:" + owner + ")(?!\\p{L})",
+  "(?<!\\p{L})(?:fragt|schreibt|klärt) der (?:vermieter|eigentümer|makler)",
+  "(?<!\\p{L})(?:der (?:vermieter|eigentümer|makler)|die (?:vermieterin|eigentümerin|firma|(?:haus)?verwaltung)) (?:\\p{L}+ )?(?:fragt|schreibt)(?!\\p{L})",
+  "(?<!\\p{L})(?:was|warum|wie\\p{L}*) (?:fragt|schreibt|klärt) (?:der|die)(?!\\p{L})",
+].map((source) => new RegExp(source, "iu"));
+// Before those words in the same clause: a no, or the visitor wondering about asking, or whether it was done.
+const NOT_ASKED = /\b(?:not|never|don['’]?t|without|(?:should|shall|can|may|could|must) i|do i (?:need|have) to|should we|(?:did|have|has) (?:you|we|i|they)|nicht|kein\w*|ohne|soll(?:te)? ich|sollten wir|darf ich|kann ich|muss ich|hast du|habt ihr|haben sie)\b/i;
 // Where a new clause begins: "I don't trust it, so please ask them" asks them.
 const CLAUSE = /;|,\s*(?=(?:so|but|and|can|could|will|would|please|kindly|ask|aber|also|bitte|deshalb|daher|kannst|können|frag\p{L}*)(?!\p{L}))/iu;
 function asksToAsk(question, state) {
   // A company's name, as the page knows it or as the listing's "Anbieter:" line gives it, and its first word.
   const names = state.flats.flatMap((flat) => flat.company?.name ?? /^Anbieter:\s*([^,\n]+)/imu.exec(flat.text ?? "")?.[1].trim() ?? []);
-  const patterns = aimed([...names, ...names.map((name) => name.split(" ")[0]).filter((word) => word.length > 3)]).map((source) => new RegExp(source, "i"));
-  return question.split(/(?<=[.!?:])\s+/).some((sentence) => patterns.some((one) => {
-    const found = one.exec(sentence);
-    return found && !NOT_ASKED.test(sentence.slice(0, found.index).split(CLAUSE).at(-1));
+  const owners = [OWNERS, ...[...names, ...names.map((name) => name.split(" ")[0]).filter((first) => first.length > 3)].map(literal)].join("|");
+  const owner = whole(owners), verb = whole(VERBS), own = theirs(owners);
+  return question.split(/(?<=[.!?:])\s+/).some((sentence) => sentence.split(CLAUSE).some((clause) => {
+    const named = owner.test(sentence) ? verb.exec(clause) : null;
+    const found = named ?? UNNAMED.map((one) => one.exec(clause)).find(Boolean);
+    if (!found || own.some((one) => one.test(clause))) return false;
+    // A no counts up to the verb, or up to the owner's name where that comes after it in the clause.
+    const last = owner.exec(clause);
+    const upTo = named && last && last.index > found.index ? last.index : found.index;
+    return !NOT_ASKED.test(clause.slice(0, upTo));
   }));
 }
 const OPEN = /\b(?:still open|open (?:questions?|points?)|everything (?:that is )?open|noch offen|offene[nr]? fragen?)\b/i;
