@@ -10,23 +10,32 @@ const ASKING = /^website_(?:ask_|rent_ask|rent_note|note_reply|check_landlord_co
 
 // Animals that topicsOf does not know by name.
 const PETS = /(?<!\p{L})(?:kittens?|pupp(?:y|ies)|rabbits?|bunn(?:y|ies)|hamsters?|guinea pigs?|chinchillas?|ferrets?|mouse|mice|rats?|parrots?|budgies?|birds?|fish|aquarium|tortoises?|turtles?|snakes?|lizards?|geckos?|reptiles?|animals?|kater|kätzchen|hündin(?:nen)?|welpen?|kaninchen|hasen?|meerschweinchen|frettchen|wellensittiche?|papagei(?:en)?|vogel|vögel|fische?|schildkröten?|schlangen?|reptil(?:ien)?|tiere?)(?!\p{L})/iu;
-const namesPet = (text) => topicsOf(text).includes("pets") || PETS.test(text);
+// Dogs and cats named by their breed, in English and German, and German words that end in -hund or -katze.
+const BREEDS = /(?<!\p{L})(?:\p{L}+(?:hunde?n?|katzen?)|(?:golden |labrador )?retrievers?|labradors?|\p{L}*doodles?|\p{L}*terriers?|\p{L}*spaniels?|\p{L}*pudeln?|\p{L}*dackel[ns]?|\p{L}*pinschern?|\p{L}*schnauzern?|(?:french |english )?bulldogs?|bulldoggen?|poodles?|dachshunds?|shepherds?|husk(?:y|ies)|beagles?|pugs?|mops|möpse|chihuahuas?|collies?|corgis?|rottweilers?|dob(?:er|erm)ans?|dobermänner|dalmatians?|dalmatiner|boxers?|greyhounds?|whippets?|windhunde?|mastiffs?|doggen?|pit ?bulls?|spitz|malinois|huskys|havanese|havaneser|maltese|malteser|akitas?|samoyeds?|tomcats?|maine coons?|ragdolls?|sphynx|shorthairs?)(?!\p{L})/iu;
+const namesPet = (text) => topicsOf(text).includes("pets") || PETS.test(text) || BREEDS.test(text);
 // The visitor's own words that ask to ask the owner or company: then what only a listing says may be asked for.
 const VERB = "(?:ask|write to|contact|message|confirm with|check with)";
 const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const FILLER = "(?:doch|mal|bitte|einfach|kurz) ";
 const aimed = (companies) => [
   `\\b${VERB}\\s+(?:them|him|her|whether|if|(?:the )?(?:${["owner", "landlord", "company", "agent", "office", ...companies.map(literal)].join("|")}))\\b`,
   `^\\W*(?:(?:yes|ok(?:ay)?|so|and|then|ja)\\b[,.!]?\\s*)?(?:(?:please|kindly|bitte)\\s+)?${VERB}\\b(?!\\s+you)`,
   `\\b(?:please|(?:can|could|will|would) you(?: please)?)\\s+${VERB}\\b(?!\\s+you)`,
-  "\\bfrag(?:e|t|en)? (?:sie|ihn|bitte|mal|die|den|nach|bei)\\b|\\b(?:nachfragen|anschreiben|kontaktiere?n?|erkundigen?)\\b",
+  `\\bfrag(?:e|t|en)? (?:${FILLER})*(?:${["sie", "ihn", "bitte", "doch", "mal", "die", "den", "nach", "bei", ...companies.map(literal)].join("|")})\\b`,
+  `\\bfragt? (?:${FILLER})*(?:das|der)\\b`, // not after "Frage", which is the question itself
+  "\\b(?:nachfragen|anschreiben|kontaktiere?n?|erkundigen?)\\b",
 ];
-// Before those words in the same sentence: a no, or the visitor wondering about asking.
+// Before those words in the same clause: a no, or the visitor wondering about asking.
 const NOT_ASKED = /\b(?:not|never|don['’]?t|without|(?:should|shall|can|may|could) i|nicht|kein\w*|ohne|soll(?:te)? ich|darf ich)\b/i;
+// Where a new clause begins: "I don't trust it, so please ask them" asks them.
+const CLAUSE = /;|,\s*(?=(?:so|but|and|can|could|will|would|please|kindly|ask|aber|also|bitte|deshalb|daher|kannst|können|frag\p{L}*)(?!\p{L}))/iu;
 function asksToAsk(question, state) {
-  const patterns = aimed(state.flats.flatMap((flat) => flat.company?.name ?? [])).map((source) => new RegExp(source, "i"));
+  // A company's name, as the page knows it or as the listing's "Anbieter:" line gives it, and its first word.
+  const names = state.flats.flatMap((flat) => flat.company?.name ?? /^Anbieter:\s*([^,\n]+)/imu.exec(flat.text ?? "")?.[1].trim() ?? []);
+  const patterns = aimed([...names, ...names.map((name) => name.split(" ")[0]).filter((word) => word.length > 3)]).map((source) => new RegExp(source, "i"));
   return question.split(/(?<=[.!?:])\s+/).some((sentence) => patterns.some((one) => {
     const found = one.exec(sentence);
-    return found && !NOT_ASKED.test(sentence.slice(0, found.index));
+    return found && !NOT_ASKED.test(sentence.slice(0, found.index).split(CLAUSE).at(-1));
   }));
 }
 const OPEN = /\b(?:still open|open (?:questions?|points?)|everything (?:that is )?open|noch offen|offene[nr]? fragen?)\b/i;

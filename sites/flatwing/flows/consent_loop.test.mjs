@@ -393,4 +393,32 @@ test("a model that fails before any card still fails the turn", NEEDS_KIT, async
   assert.match(run.error, /The connection broke\./);
 });
 
+// ---- an animal named by its breed (checker, repair round 2) ----
+for (const question of [
+  "Is my Labrador welcome?", "Can my French bulldog live there?", "Darf mein Dackel mit?", "Can Bello, our retriever, come with us?",
+  "We have two kids and a poodle. Would this place work for us?", "Darf unser Schäferhund mit?", "Ist ein Mops okay? Wir haben ein Baby.",
+]) {
+  // BH-014
+  test(`a breed names a pet: ${question}`, NEEDS_KIT, async () => {
+    const run = await play(sample("kreuzberg"), question, model([[askOwner("kreuzberg", "pets")]]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
+    answered(run);
+  });
+}
+
+// ---- plain requests to ask the owner (checker, repair round 2) ----
+for (const question of [
+  "Frag Lindenhof Homes, ob das Schlafzimmer wirklich zum Hof liegt.",
+  "Bitte frag doch mal bei der Firma wegen dem Schlafzimmer.",
+  "I don't trust the listing, so please ask the company whether the bedroom faces the yard.",
+  "The listing does not say enough, can you ask them about the bedroom?",
+]) {
+  // BH-075
+  test(`the visitor asks to ask, so the card is shown: ${question}`, NEEDS_KIT, async () => {
+    const run = await play(flats(`${COMPANY}\n${YARD}`), question, model([[askOwner("added-1", "side")]]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
+    answered(run);
+  });
+}
+
 test.after(() => connect(null));
