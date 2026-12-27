@@ -133,16 +133,29 @@ function claimsOf(part) {
 // A part that was not read can still take back what stands before it, or what it names.
 const TAKES_BACK = /^(?:actually|in fact|doch|aber|but|jedoch|allerdings|nur|only|or|oder|if|wenn|falls|sofern|unless|except|ausser|nicht|not)(?![\p{L}])/u;
 const DOUBT = /(?<![\p{L}])(?:nur|only|if|wenn|falls|sofern|unless|except|ausser|vielleicht|maybe|perhaps|might|eventuell|angeblich|meistens|absprache|arrangement|nicht|not|no|keine?)(?![\p{L}])/u;
+// An unread part that names the same thing as an answer takes that answer away
 const TOPIC = {
-  genuine: /frei|vergeben|reserviert|zusage|available|taken|reserved/, side: /schlafzimmer|hof|strasse|bedroom|yard|street/, pets: /katze|hund|tier|cat|dog|pet/,
-  heating: /heiz|heating/, floor: /stock|etage|geschoss|floor/, viewings: /besichtig|viewing/, furnished: /möbl|furnish/,
+  genuine: /(?<!\p{L})(?:frei|let(?! (?:me|us))|gone)(?!\p{L})|vergeben|vermietet|reserviert|zusage|available|taken|reserved|rented/u,
+  side: /schlafzimmer|hof|strasse|bedroom|yard|street/, heating: /heiz|heating|kaputt|defekt|broken/,
+  floor: /stock|etage|geschoss|floor/, viewings: /besichtig|viewing/, furnished: /möbl|furnish/,
   built: /baujahr|gebaut|built/, exception: /ausnahme|exception/,
 };
+// Pets per animal: talking about cats takes nothing from "Dogs: no.", but it does from "no pets"
+const ANIMALS = [["Cat:", /(?<!\p{L})(?:katzen?|cats?)(?!\p{L})/u], ["Dogs:", /(?<!\p{L})(?:hunde?|dogs?)(?!\p{L})/u], ["Small pets:", /kleintier|small (?:pet|animal)/]];
+const ANY_ANIMAL = /(?<!\p{L})(?:haustiere?|tiere?|pets?)(?!\p{L})/u;
+const namesPets = (said, value) => ANY_ANIMAL.test(said) || ANIMALS.some(([name, named]) => named.test(said) && (value === "yes" || value === "no" || value.includes(name)));
+// With a word of doubt, any animal takes the pets answer away
+const SOME_ANIMAL = [ANY_ANIMAL, ...ANIMALS.map(([, named]) => named)];
+// Words that take back or limit the statement before them, wherever they stand
+const SINCE = /(?<!\p{L})(?:allerdings|though|however|inzwischen|mittlerweile|unfortunately)(?!\p{L})/u;
+const REFERS = /(?<!\p{L})(?:(?:sie|es|das|it|that|this) (?:ist|war|wurde|is|was|has|isn't|hasn't)(?!\p{L})|it's|that's)/u;
+const RETRACTS = /(?<!\p{L})(?:kidding|joke|scherz|spass|never ?mind)(?!\p{L})/u;
 
 /** Every part of the text: the ones read for one of the facts, and the ones left over. */
 function readParts(text, facts) {
   let signed = false, greeted = false;
   const items = [], parts = partsOf(text);
+  const since = new Set(); // sentences whose "unfortunately" stands alone before a comma
   for (let i = 0; i < parts.length; i++) {
     let part = parts[i];
     // "Ja, noch frei": the yes belongs to the statement behind its comma, if both say the same
@@ -172,7 +185,7 @@ function readParts(text, facts) {
     const said = plain(part.words.slice(0, LONGEST));
     if (SIGN_OFF.test(said) && (!said.replace(SIGN_OFF, "") || NAME.test(part.words))) signed = greeted = true;
     else if (SENT_FROM.test(said) || (signed && ((NAME.test(part.words) && !DOUBT.test(said)) || PHONE.test(part.words)))) continue;
-    else if (!said.replace(POLITE, "").trim()) continue; // "No pets, sorry"
+    else if (!said.replace(POLITE, "").trim()) { if (SINCE.test(said)) since.add(part.sentence); } // "No pets, sorry"
     else if (GREETING.test(said)) greeted = true;
     else items.push(part);
   }
@@ -182,9 +195,13 @@ function readParts(text, facts) {
     if (item.claim) return;
     const said = plain(item.words.slice(0, LONGEST));
     // the statement before it, in its own sentence or the one before
-    const before = TAKES_BACK.test(said) && items.slice(0, i).findLast((other) => other.claim);
+    const takes = TAKES_BACK.test(said) || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said);
+    const before = takes && items.slice(0, i).findLast((other) => other.claim);
     if (before && item.sentence - before.sentence <= 1) lost.add(before.claim.fact);
-    if (DOUBT.test(said)) for (const [fact, topic] of Object.entries(TOPIC)) if (topic.test(said)) lost.add(fact);
+    if (item.asks && !DOUBT.test(said)) return;
+    for (const [fact, topic] of Object.entries(TOPIC)) if (topic.test(said)) lost.add(fact);
+    if (DOUBT.test(said) && SOME_ANIMAL.some((named) => named.test(said))) lost.add("pets");
+    for (const other of items) if (other.claim?.fact === "pets" && namesPets(said, other.claim.value)) lost.add("pets");
   });
   // One question, one value: two that differ answer nothing
   const read = [];
@@ -230,6 +247,10 @@ const LISTING = [
   /kaltmiete|warmmiete|cold rent|warm rent|\d ?(?:€|eur\b|euro\b) ?(?:kalt|warm)/i,
   /zur miete|for rent|to let|nachmieter|kleinanzeige|^(?:etage|floor|objekt|baujahr|kaution|nebenkosten)\s*:/im,
 ];
+// A short listing names few marks. With one of these words and no greeting it is never taken for a reply.
+const LISTING_WORD = /(?:wohnung|flat) in(?!\p{L})|apartment|zur miete|for rent|to let|m²|(?<!\p{L})(?:m2|qm|sqm|zimmer|rooms|warm|kalt)(?!\p{L})/iu;
+// "Helle Wohnung", "Nice flat": a part that describes a flat, not a sentence about it
+const DESCRIBES = /^(?:(?!(?:die|der|das|the|meine|my|unsere|our|eine?|a) )\p{L}+ ){1,3}(?:\p{L}*wohnung|apartment|flat|altbau)$/u;
 const ASKING = /^(?:how|what|when|where|which|who|why|is|are|can|could|does|do|will|would|should|tell|show|wie|was|wann|wo|welche[rs]?|wer|warum|ist|sind|kann|darf|läuft|liegt|gibt|muss|zeig|zeige|sag)(?![\p{L}])/u;
 const OWN_VOICE = /(?<![\p{L}])(?:i|my|ich|mein[e]?)(?![\p{L}])/u;
 
@@ -248,10 +269,11 @@ export function what_is(text, { facts = [], listing } = {}) {
   if (oneLine && quote.length <= 60 && !quote.includes("?") && quote.match(CODE)?.length === 1) return "code";
   if (copied(quote, listing)) return "listing";
   const asks = quote.endsWith("?");
-  const { read, greeted } = readParts(quote, READABLE);
+  const { read, unread, greeted } = readParts(quote, READABLE);
   const marks = LISTING.filter((mark) => mark.test(quote)).length;
   if (!(oneLine && asks) && (marks >= 3 || (marks === 2 && !greeted))) return "listing";
-  if (read.length) return "reply";
+  const described = unread.some((u) => u.words.length <= LONGEST && (LISTING_WORD.test(u.words) || DESCRIBES.test(plain(u.words))));
+  if (read.length) return described || (!greeted && LISTING_WORD.test(quote)) ? "unclear" : "reply";
   const said = plain(quote.slice(0, LONGEST));
   const { signs, ask } = checkListing({ text: "", replies: [quote] });
   const demands = signs.length + ask.length > 0;

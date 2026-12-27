@@ -419,3 +419,43 @@ test("as today: read_reply still reads a clear reply to one question and nothing
     ["Die Wohnung ist noch frei?", "genuine"], ["Ja", "side"], ["1 = ja, 2 = nein", "genuine"], ["2 Zimmer, 54 m², Haustiere erlaubt", "pets"],
   ]) assert.equal(read(text, fact), null, text);
 });
+
+// ---------------------------------------------------------------- checker, round 1
+// BH-012: a short honest listing is never offered as the owner's answers
+for (const text of [
+  "2 Zimmer in Wedding, Schlafzimmer zum Hof, Katzen gerne.",
+  "Helle Wohnung, 54 m², Schlafzimmer zum Hof, keine Haustiere",
+  "Nice flat in Mitte, 2 rooms, bedroom faces the yard, no pets.",
+  "Wohnung in Kreuzberg\n3. OG\nMöbliert\nKeine Haustiere",
+  "1-Zimmer-Apartment\nmöbliert\nBaujahr 1995\nKeine Haustiere",
+  "Zur Miete: ruhige Wohnung, Schlafzimmer zum Hof, keine Hunde",
+  "Helle Wohnung, Schlafzimmer zum Hof, keine Haustiere",
+  "Nice flat, bedroom faces the yard, no pets.",
+  "Hallo, Schöne Wohnung, Schlafzimmer zum Hof, Viele Grüße",
+]) {
+  test("a short listing is never a reply: " + JSON.stringify(text), () => {
+    assert.ok(["listing", "unclear"].includes(what_is(text, { facts: ALL })), what_is(text, { facts: ALL }));
+  });
+}
+
+// BH-012: an answer that a later sentence takes back is not offered
+for (const [text, expected] of [
+  ["The flat is still available. Unfortunately it has just been let.", {}],
+  ["The flat is still available. It has been let.", {}],
+  ["The flat is still available. Unfortunately, someone else got it.", {}],
+  ["Die Wohnung ist noch frei. Inzwischen ist sie vergeben.", {}],
+  ["Die Wohnung ist noch frei. Sie ist allerdings reserviert.", {}],
+  ["Die Wohnung ist noch frei. Das war gestern.", {}],
+  ["No pets. A cat is fine though.", {}],
+  ["Keine Haustiere. Eine Katze wäre okay.", {}],
+  ["Die Heizung läuft. Leider seit gestern kaputt.", {}],
+  ["Pets are welcome. Just kidding.", {}],
+  ["Schlafzimmer zum Hof. Die Wohnung ist noch frei. Inzwischen leider weg.", { side: "yard" }],
+]) {
+  test("taken back: " + JSON.stringify(text), () => {
+    const result = many(text);
+    answers(result, expected, text);
+    assert.ok(result.unread.length, text);
+    placed(text, result, text);
+  });
+}
