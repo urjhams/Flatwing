@@ -392,7 +392,7 @@ test("reading only returns what it read: nothing to settle, nothing sent, nothin
   globalThis.fetch = (...args) => (sent.push(args), Promise.reject(new Error("no")));
   try {
     const result = read_many("Katzen gerne, keine Hunde, Schlafzimmer zum Hof", { flat: "marzahn", facts, date: "2026-12-27" });
-    assert.deepEqual(Object.keys(result).sort(), ["ask", "read", "signs", "sure", "unread"]);
+    assert.deepEqual(Object.keys(result).sort(), ["ask", "read", "signature", "signs", "sure", "unread"]);
     for (const reading of result.read) assert.deepEqual(Object.keys(reading).sort(), ["fact", "spans", "value"]);
     assert.equal(typeof what_is("Katzen gerne", { facts }), "string");
     assert.deepEqual(sent, []);
@@ -404,7 +404,7 @@ test("reading only returns what it read: nothing to settle, nothing sent, nothin
 // BH-012
 test("an empty paste reads nothing and is not clear", () => {
   for (const text of ["", "   \n "]) {
-    assert.deepEqual(many(text), { read: [], unread: [], sure: false, signs: [], ask: [] });
+    assert.deepEqual(many(text), { read: [], unread: [], signature: [], sure: false, signs: [], ask: [] });
     assert.equal(what_is(text, { facts: ALL }), "unclear");
   }
 });
@@ -1148,6 +1148,71 @@ for (const bye of [
   const text = "Die Wohnung ist noch frei.\n" + bye;
   test("still signed: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text, true));
 }
+
+// ---------------------------------------------------------------- no line vanishes: names are returned, not dropped
+/** The words of the signature spans, each checked to stand where it says. */
+const signatureOf = (text, result) =>
+  result.signature.map((s) => {
+    assert.equal(text.slice(s.start, s.end), s.words, text);
+    return s.words;
+  });
+
+// BH-011: lines under a sign-off and the name after a greeting come back as their own spans
+for (const [text, lines] of [
+  ["Die Wohnung ist noch frei.\nViele Grüße\nAnna Weber\nHauptstraße 5\n10115 Berlin\nTel. 030 1234567", ["Anna Weber", "Hauptstraße 5", "10115 Berlin", "Tel. 030 1234567"]],
+  ["Hallo Frau Kaya,\ndie Wohnung ist noch frei.\nLG Anna", ["Frau Kaya", "Anna"]],
+  ["The flat is still available.\nKind regards,\nJohn Miller", ["John Miller"]],
+  ["Die Wohnung ist noch frei.\nViele Grüße aus Berlin\nAnna", ["aus Berlin", "Anna"]],
+  ["Die Wohnung ist noch frei.\nMit freundlichen Grüßen Anna", ["Anna"]],
+  ["Die Wohnung ist noch frei.\nGesendet von meinem iPhone", []],
+]) {
+  test("signature lines are returned: " + JSON.stringify(text), () => {
+    const result = many(text);
+    answers(result, { genuine: "yes" }, text, true);
+    assert.deepEqual(signatureOf(text, result), lines, text);
+  });
+}
+
+// BH-011, BH-012: an unknown bare name line is listed, never dropped
+for (const word of ["Sold", "Bereits Verkauft", "Bereits Verkauft.", "Ausverkauft", "Verkauft", "Unavailable", "Storniert", "Let Agreed", "Zu Spät", "Too Late", "Schon Vorbei", "Reserved", "Closed", "Morgen", "Friday", "Western Union", "Passport Copy", "Kaution Zuerst", "Anna Weber Braucht Geld", "Eins Zwei Drei Vier", "Sold Out Ltd", "10115 Verkauft"]) {
+  for (const [bye, kind] of [["Noch frei.\nViele Grüße\n", "under"], ["Noch frei.\nLG ", "beside"], ["Still available.\nBest regards\nAnna\n", "after a name"]]) {
+    const text = bye + word;
+    test("not a name, " + kind + ": " + JSON.stringify(text), () => {
+      const result = many(text);
+      placed(text, result, text);
+      assert.equal(result.sure, false, text);
+      const last = word.replace(/\.$/, "").split(" ").at(-1);
+      assert.ok(result.unread.some((u) => u.words.includes(last)), "listed as not read: " + text);
+      assert.ok(!signatureOf(text, result).some((w) => w.includes(last)), text);
+      assert.notEqual(what_is(text, { facts: ALL }), "reply", text);
+    });
+  }
+}
+for (const name of ["Zu Spät", "Sold", "Verkauft", "Storniert", "Let Agreed", "Unavailable"]) {
+  const text = "Hallo " + name + ",\nnoch frei.";
+  test("not a name after a greeting: " + JSON.stringify(text), () => {
+    const result = many(text);
+    placed(text, result, text);
+    assert.equal(result.sure, false, text);
+    assert.ok(result.unread.some((u) => u.words.includes(name.split(" ").at(-1))), text);
+  });
+}
+// BH-012: whatever stands under a sign-off is somewhere: in signature or in unread
+for (const text of ["Noch frei.\nViele Grüße\nAbc Def", "Noch frei.\nLG Qwertz", "Noch frei.\nSent from my Sold Flat"]) {
+  test("no line vanishes: " + JSON.stringify(text), () => {
+    const result = many(text);
+    const last = text.split(" ").at(-1).split("\n").at(-1);
+    assert.ok([...signatureOf(text, result), ...result.unread.map((u) => u.words)].some((w) => w.includes(last)), text);
+  });
+}
+
+// BH-011: a long paste is read in linear time
+test("many unread parts are read at once", () => {
+  for (const text of ["a, ".repeat(54_000), "x.\n".repeat(54_000), "sorry, ".repeat(23_000), "Zum Hof. " + "x. ".repeat(54_000), "No pets. " + "scherz, ".repeat(20_000), "LG\n" + "10115 Berlin\n".repeat(12_000) + "x"]) {
+    const ms = bestTime(() => many(text), 3000);
+    assert.ok(ms < 3000, JSON.stringify(text.slice(0, 20)) + " " + Math.round(ms) + " ms");
+  }
+});
 
 // BH-012: a sentence with "und" is read only when every piece is read
 for (const text of ["Katzen gerne und der Keller ist nass", "Die Wohnung ist noch frei und die Miete steigt", "No pets and the lift is broken", "Der Keller ist nass und Schlafzimmer zum Hof"]) {

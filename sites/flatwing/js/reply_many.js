@@ -2,6 +2,8 @@
 // Plain code, pure: it only returns what it read. Nothing is counted before the visitor's yes.
 // The reply is cut into parts. A part is read only as a whole, so a "nicht" or "keine" in it is never dropped.
 // Every part that was not read is returned, and then the reading is not sure.
+// No line vanishes: the lines under a sign-off and the name after a greeting come back in "signature". The page
+// shows them as not counted. A line that is more than a name, an address or a phone number is not read instead.
 import { checkListing } from "./fit.js";
 import { answer, petsReply, read_reply } from "./reply.js";
 
@@ -66,12 +68,13 @@ const GREETING = whole(
   "(?:thank you|thanks)(?: (?:very much|a lot))?(?: for (?:your (?:message|enquiry|inquiry)|asking|writing))?",
 );
 const SIGN_OFF = /^(?:(?:mit )?(?:viele[n]?|liebe[n]?|beste[n]?|freundliche[n]?|herzliche[n]?) (?:grüsse[n]?|gruss)|gruss|grüsse|(?:(?:kind|best|warm) )?regards|best|lg|vg|mfg|cheers|(?:yours )?sincerely)(?![\p{L}])/u;
-const SENT_FROM = whole("(?:gesendet von|sent from) (?:meinem|my) \\p{L}+(?: \\p{L}+)?", "von meinem \\p{L}+ gesendet");
+const DEVICE = "(?:(?:samsung|android) )?(?:iphone|ipad|handy|smartphone|phone|galaxy|tablet|mobile|android|huawei|xiaomi|pixel)";
+const SENT_FROM = whole(`(?:gesendet von|sent from) (?:meinem|my) ${DEVICE}`, `von meinem ${DEVICE} gesendet`);
 // "Hallo Frau Kaya": what follows the greeting word is a name, so written with a capital
 const HELLO = /^(?:hallo|hi|hey|hello|moin|guten (?:tag|morgen|abend)|dear|liebe[rs]?|sehr geehrte[rs]?)(?: there)?(?![\p{L}])/iu;
 const NAMES = /^(?: (?:(?:Herr|Frau|Mr|Mrs|Ms)\.? )?\p{Lu}[\p{L}.'-]*){0,2}$/u;
 // Under a sign-off: a name or a phone number
-const NAME = /^[-–]? ?(?:(?:Herr|Frau|Mr|Mrs|Ms|Dr)\.? )?(?:\p{Lu}[\p{L}'-]*\.?)(?: \p{Lu}[\p{L}'-]*\.?){0,3}$/u;
+const NAME = /^[-–]? ?(?:(?:Herr|Frau|Mr|Mrs|Ms|Dr)\.? )?(?:\p{Lu}[\p{L}'-]*\.?)(?: \p{Lu}[\p{L}'-]*\.?){0,2}$/u;
 const PHONE = /^(?:(?:tel|telefon|mobil|phone|handy)\.?:? ?)?\+?[\d ()/-]{6,30}$/i;
 
 // Under a sign-off too: the address, the postcode, the company, the mail or web address of the sender
@@ -86,7 +89,6 @@ const ADDRESS = [
   /^(?:\p{Lu}[\p{L}-]* )*[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/u, // "London SW1A 1AA"
   /^(?:(?:e-?mail|web|fax|mail):? ?)?(?:\S+@\S+\.\p{L}{2,}|(?:https?:\/\/|www\.)\S+)$/iu,
 ];
-const isSignature = (words) => NAME.test(words) || PHONE.test(words) || ADDRESS.some((a) => a.test(words)) || (COMPANY.test(words) && TITLE.test(words));
 
 // ------------------------------------------------------------------ what one part says
 const FLAT_DE = "(?:(?:die wohnung|sie|die) ist )?(?:(?:aktuell|derzeit) )?", FLAT_EN = "(?:(?:(?:the flat|it) is|it['’]s) )?";
@@ -216,9 +218,13 @@ const DENIES = /^(?:nein|no|nope|weg|gone)$|(?<!\p{L})(?:(?:ist|is) (?:sie|es|it
 // "I can't make it", "das klappt leider doch nicht": the date is off
 const CANNOT = /(?<!\p{L})(?:(?:can't|cannot|can not|won't|will not) make (?:it|that)|(?:that|this|it) (?:won't|will not|doesn't|does not) work|(?:klappt|passt|schaffe ich|geht) (?:(?:das|es|leider|doch|so|dann) )*nicht|kann (?:ich )?(?:(?:leider|doch|dann) )*nicht(?: kommen| da sein)?$)/u;
 
-const isGreeting = (words, said) => {
+/** The name a greeting calls, "" when it names nobody, or null when the words are no greeting. */
+const greetingName = (words, said) => {
+  if (!GREETING.test(said)) return null;
   const hello = HELLO.exec(words);
-  return GREETING.test(said) && (!hello || NAMES.test(words.slice(hello[0].length))) && !/(?<!\p{L})(?:weg|gone|vergeben|vermietet|taken)(?!\p{L})/u.test(said);
+  if (!hello) return "";
+  const after = words.slice(hello[0].length), name = after.trim();
+  return NAMES.test(after) && (!name || isSigned(name)) ? name : null;
 };
 const tellsDeposit = (said) => DEPOSIT.test(said) && RECEIVED.test(said);
 // "LG Nein": what stands behind a sign-off is also read on its own, for the words that count only as a whole
@@ -230,9 +236,23 @@ const takesBack = (said) =>
       tellsDeposit(words) ||
       [CANCELS, CANNOT, RETRACTS, REFERS, SINCE, PAID, UNSAYS, DENIES, ELSEWHERE, ...Object.values(TOPIC), ...SOME_ANIMAL].some((known) => known.test(words)),
   );
-// A line of a signature is a name, a phone number or an address, and never a word that could say something
-const isSigned = (words, said) =>
-  words.length <= LONGEST && (PHONE.test(words) || isSignature(words)) && !DOUBT.test(said) && !claim(words) && !takesBack(said);
+// Words of an answer, a withdrawal, money, a paper or a date. A line that holds one is more than a name.
+// "frei" and "free" are left out: they stand in names ("Frei Hausverwaltung"), and "noch frei" has "noch".
+const KNOWN = new RegExp(
+  `(?<!\\p{L})(?:ja|yes|nein|no|noch|still|verfügbar|available|unavailable|vergeben|vermietet|verkauft|ausverkauft|reserviert|reserved|storniert|taken|rented|let|agreed|sold|closed|over|vorbei|schluss|weg|gone|spät|late|leider|sorry|` +
+    "erlaubt|allowed|verboten|möbliert|furnished|heizung|heating|stock|etage|og|floor|erdgeschoss|baujahr|besichtigung|viewing|" +
+    "kaution|deposit|miete|rent|geld|money|pay|zahlen|zahlung|payment|überweisen|überweisung|transfer|provision|commission|ausweis\\p{L}*|passport|schufa|western union|iban|bank|euro|eur|zuerst|first|vorab|" +
+    "heute|morgen|gestern|today|tomorrow|yesterday|woche|week|uhr|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|monday|tuesday|wednesday|thursday|friday|saturday|sunday|" +
+    `${MONTH})(?!\\p{L})`,
+  "u",
+);
+// A line of a signature is a plain name of at most three capitalised words, a phone number or an address
+const isCompany = (words) => COMPANY.test(words) && TITLE.test(words) && !/\d/.test(words) && words.match(/(?<![\p{L}.'-])\p{Lu}[\p{L}.'-]*/gu).length <= 3;
+const isSigned = (words) => {
+  if (words.length > LONGEST || !(PHONE.test(words) || ADDRESS.some((a) => a.test(words)) || NAME.test(words) || isCompany(words))) return false;
+  const said = plain(words);
+  return !KNOWN.test(said) && !DOUBT.test(said) && !claim(words) && !takesBack(said) && !demands(words);
+};
 const isName = (words) => NAME.test(words) && !ADDRESS.some((a) => a.test(words)) && !(COMPANY.test(words) && TITLE.test(words));
 
 /** Every part of the text: the ones read for one of the facts, and the ones left over. */
@@ -242,10 +262,12 @@ function readParts(text, facts) {
   const since = new Set(); // sentences whose "unfortunately" stands alone before a comma
   const polite = []; // "No pets, sorry": such words belong to the part next to them
   let begun = false; // anything but a greeting stood before
-  let sign = null; // the sign-off and what follows it: { parts, names, street }
+  let sign = null; // the sign-off and what follows it: { parts, lines, names, street }
+  const signature = []; // the names a greeting calls, and at the end the lines under the sign-off
+  const tail = (part, words) => ({ start: part.end - words.length, end: part.end });
   // A sign-off stands outside only at the very end: with anything else behind it, it was not read
   const unsign = () => {
-    if (sign) items.push(...sign.parts.map((line) => ({ ...line, signed: true })));
+    for (const line of sign?.parts ?? []) items.push({ ...line, signed: true });
     sign = null;
   };
   for (let i = 0; i < parts.length; i++) {
@@ -276,51 +298,78 @@ function readParts(text, facts) {
     const said = plain(part.words.slice(0, LONGEST));
     const signOff = SIGN_OFF.exec(said);
     const rest = signOff && said.slice(signOff[0].length);
-    if (part.words.length <= LONGEST && (SENT_FROM.test(said) || (signOff && (!rest || /^ aus \p{L}+$/u.test(rest) || (NAME.test(part.words) && !DOUBT.test(said) && !takesBack(said)))))) {
-      sign ??= { parts: [], names: 0, street: false };
+    // what stands behind the sign-off on its own line: "LG Anna", "Viele Grüße aus Berlin"
+    let after = "";
+    if (rest && part.words.length <= LONGEST) {
+      let at = 0;
+      while (plain(part.words.slice(0, at)).length < signOff[0].length) at++;
+      after = part.words.slice(at).replace(/^[\s:–—-]+/, "");
+      if (/^wishes$/i.test(after)) after = "";
+    }
+    const town = /^aus (?=\p{L}+$)/u.exec(after);
+    if (part.words.length <= LONGEST && (SENT_FROM.test(said) || (signOff && (!after || isSigned(after.slice(town?.[0].length ?? 0)))))) {
+      sign ??= { parts: [], lines: [], names: 0, street: false };
       // "LG Anna" is the one name already. "aus Berlin" and "Best Wishes" name nobody
-      if (rest && !/^ (?:aus \p{L}+|wishes)$/u.test(rest)) sign.names = 1;
+      if (after && !town) sign.names = 1;
+      if (after) sign.lines.push(tail(part, after));
       sign.parts.push(part);
       begun = greeted = true;
-    } else if (sign && isSigned(part.words, said) && (!isName(part.words) || sign.names < 1 || sign.street)) {
+    } else if (sign && isSigned(part.words) && (!isName(part.words) || sign.names < 1 || sign.street)) {
       // one name, and a town under its street: a second bare line may say anything
       if (isName(part.words)) {
         sign.names++;
         sign.street = false;
       } else sign.street = ADDRESS.some((a) => a.test(part.words));
       sign.parts.push(part);
+      sign.lines.push(part);
     } else if (!said.replace(POLITE, "").trim()) {
       if (SINCE.test(said)) since.add(part.sentence);
       polite.push(part);
-    } else if (!begun && part.words.length <= LONGEST && isGreeting(part.words, said)) greeted = true;
-    else {
+    } else {
+      const name = !begun && part.words.length <= LONGEST ? greetingName(part.words, said) : null;
+      if (name !== null) {
+        greeted = true;
+        if (name) signature.push(tail(part, name));
+        continue;
+      }
       unsign();
       begun = true;
       items.push(part);
     }
   }
-  // What the parts left over take back
+  for (const line of sign?.lines ?? []) signature.push(line);
+  // What the parts left over take back. A long paste has many parts, so each is looked at once: what stood
+  // before is kept in running values and never searched for again.
   const lost = new Set();
-  items.forEach((item, i) => {
-    if (item.claim) return;
+  const stillFree = items.some((item) => item.claim?.fact === "genuine" && item.claim.value === "yes");
+  const petValues = new Set(items.filter((item) => item.claim?.fact === "pets").map((item) => item.claim.value));
+  let before = null; // the last answer so far
+  let previous = null; // the last answer of an earlier sentence than that one
+  let between = 0; // the lines of a sign-off since that answer, in later sentences
+  items.forEach((item) => {
+    if (item.claim) {
+      if (before && before.sentence < item.sentence) previous = before;
+      before = item;
+      between = 0;
+      return;
+    }
     const said = unsigned(plain(item.words.slice(0, LONGEST)));
-    const earlier = items.slice(0, i).filter((other) => other.claim && other.sentence < item.sentence);
+    const earlier = before?.sentence < item.sentence ? before : previous;
     const deposit = tellsDeposit(said) && !demands(item.words);
-    if ((ELSEWHERE.test(said) || PAID.test(said) || deposit) && items.some((other) => other.claim?.fact === "genuine" && other.claim.value === "yes")) lost.add("genuine");
+    if (stillFree && (ELSEWHERE.test(said) || PAID.test(said) || deposit)) lost.add("genuine");
     // "Jemand anderes hat sie bekommen" after "vergeben" says the same again
-    const again = ELSEWHERE.test(said) && earlier.at(-1)?.claim.value === "no";
+    const again = ELSEWHERE.test(said) && earlier?.claim.value === "no";
     const cancels = CANCELS.test(said) || CANNOT.test(said);
     if (cancels) lost.add("viewings");
     // the statement before it, in its own sentence or the one before
-    const before = items.slice(0, i).findLast((other) => other.claim);
     const takes = cancels || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || UNSAYS.test(said) || DENIES.test(said) || (LIMITS.test(said) && before?.sentence === item.sentence);
     // the lines of a sign-off between the two are no sentences of their own: "Viele Grüße" before "Scherz"
-    const between = items.slice(0, i).filter((other) => other.signed && other.sentence > before?.sentence);
-    if (takes && before && item.sentence - before.sentence - between.length <= 1) lost.add(before.claim.fact);
+    if (takes && before && item.sentence - before.sentence - between <= 1) lost.add(before.claim.fact);
+    if (item.signed && item.sentence > before?.sentence) between++;
     if (again || (item.asks && !DOUBT.test(said))) return;
     for (const [fact, topic] of Object.entries(TOPIC)) if (topic.test(said)) lost.add(fact);
     if (DOUBT.test(said) && SOME_ANIMAL.some((named) => named.test(said))) lost.add("pets");
-    for (const other of items) if (other.claim?.fact === "pets" && namesPets(said, other.claim.value)) lost.add("pets");
+    for (const value of petValues) if (namesPets(said, value)) lost.add("pets");
   });
   // One question, one value: two that differ answer nothing
   const read = [];
@@ -334,10 +383,17 @@ function readParts(text, facts) {
   read.sort((a, b) => a.mine[0].start - b.mine[0].start);
   const used = new Set(read.flatMap((r) => r.mine));
   // A "sorry" goes with the part of its sentence; alone it is one more part that was not read
+  const last = new Map(); // sentence -> its last part that starts before the word
+  const inOrder = items.slice();
+  let next = 0;
   for (const word of polite) {
-    const host = items.findLast((item) => item.sentence === word.sentence && item.start < word.start) ?? items.find((item) => item.sentence === word.sentence);
-    if (!host) items.push({ ...word });
-    else if (host.start < word.start) host.end = Math.max(host.end, word.end);
+    for (; next < inOrder.length && inOrder[next].start < word.start; next++) last.set(inOrder[next].sentence, inOrder[next]);
+    const host = last.get(word.sentence) ?? (inOrder[next]?.sentence === word.sentence ? inOrder[next] : undefined);
+    if (!host) {
+      const alone = { ...word };
+      items.push(alone);
+      last.set(word.sentence, alone);
+    } else if (host.start < word.start) host.end = Math.max(host.end, word.end);
     else host.start = word.start;
   }
   items.sort((a, b) => a.start - b.start);
@@ -346,6 +402,7 @@ function readParts(text, facts) {
   return {
     read: read.map(({ fact, value, mine }) => ({ fact, value, spans: mine.map(span) })),
     unread,
+    signature: signature.map(span),
     sure: read.length > 0 && !unread.length,
     greeted,
   };
@@ -353,7 +410,7 @@ function readParts(text, facts) {
 
 /**
  * What a reply answers among the open questions of a flat, with the words of each answer for marking them, what was
- * left unread, and the money and ID warnings. With one open question a whole bare answer is read as read_reply does.
+ * left unread, the signature lines that are not counted, and the money and ID warnings. With one open question a whole bare answer is read as read_reply does.
  */
 export function read_many(text, { flat, facts, date, company }) {
   const all = String(text ?? ""), quote = all.trim();
@@ -361,10 +418,10 @@ export function read_many(text, { flat, facts, date, company }) {
   const one = facts.length === 1 && quote.length <= LONGEST ? read_reply(quote, { flat, fact: facts[0], date, company }).settle : null;
   if (one) {
     const start = all.indexOf(quote);
-    return { read: [{ fact: one.fact, value: one.value, spans: [{ start, end: start + quote.length, words: quote }] }], unread: [], sure: true, signs, ask };
+    return { read: [{ fact: one.fact, value: one.value, spans: [{ start, end: start + quote.length, words: quote }] }], unread: [], signature: [], sure: true, signs, ask };
   }
-  const { read, unread, sure } = readParts(all, [...new Set(facts)]);
-  return { read, unread, sure, signs, ask };
+  const { read, unread, signature, sure } = readParts(all, [...new Set(facts)]);
+  return { read, unread, signature, sure, signs, ask };
 }
 
 // ------------------------------------------------------------------ what a pasted text is
