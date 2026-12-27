@@ -719,3 +719,87 @@ for (const text of [
 ]) {
   test("an ordinary ending: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text));
 }
+
+// ---------------------------------------------------------------- checker, last repair round
+// BH-012: very common wordings of the basic answers are read
+for (const [said, expected] of [
+  ["It's still available.", { genuine: "yes" }],
+  ["It’s still available.", { genuine: "yes" }],
+  ["Yes, it's still available.", { genuine: "yes" }],
+  ["Sorry, it's already gone.", { genuine: "no" }],
+  ["Sorry, it's been taken.", { genuine: "no" }],
+  ["It’s no longer available.", { genuine: "no" }],
+  ["Die Wohnung ist aktuell noch frei.", { genuine: "yes" }],
+  ["Die Wohnung ist derzeit noch frei.", { genuine: "yes" }],
+  ["Ja, die ist noch frei.", { genuine: "yes" }],
+  ["Die ist leider schon vergeben.", { genuine: "no" }],
+  ["It's on the 3rd floor.", { floor: 3 }],
+  ["Pets aren't allowed.", { pets: "no" }],
+  ["Pets aren’t allowed.", { pets: "no" }],
+  ["We don't allow pets.", { pets: "no" }],
+  ["Sorry, we do not allow any pets.", { pets: "no" }],
+  ["We don't allow dogs.", { pets: NO_DOGS }],
+]) {
+  test("a common wording: " + JSON.stringify(said), () => {
+    const text = "Hello,\n" + said + "\nKind regards\nAnna";
+    answers(many(text), expected, text);
+    assert.equal(what_is(text, { facts: ALL }), "reply", text);
+    placed(text, many(text), text);
+  });
+}
+// BH-012: a sentence that only invites contact or a visit, or wishes well, states nothing about the flat
+for (const [said, expected] of [
+  ["Die Wohnung ist noch frei. Wenn Sie möchten, können Sie sie morgen besichtigen.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Wenn Sie möchten können Sie sie morgen besichtigen.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Sie können sie gerne besichtigen.", { genuine: "yes" }],
+  ["The flat is still available. You can view it tomorrow.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Falls das für Sie passt, sagen Sie mir Bescheid.", { genuine: "yes" }],
+  ["Katzen gerne. Zögern Sie nicht, mich anzurufen.", { pets: CATS }],
+  ["Cats are fine. Don't hesitate to contact me.", { pets: CATS }],
+  ["Die Wohnung ist noch frei. Ich wünsche Ihnen einen schönen Sonntag.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Einen schönen Abend noch!", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Guten Rutsch ins neue Jahr!", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Ich hoffe, ich konnte Ihnen helfen.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Ich bin ab 18 Uhr erreichbar.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Meine Nummer ist 0170 1234567.", { genuine: "yes" }],
+  ["The flat is still available. Have a great Sunday!", { genuine: "yes" }],
+  ["The flat is still available. Thanks for your interest.", { genuine: "yes" }],
+  ["The flat is still available. My number is 0170 1234567.", { genuine: "yes" }],
+  ["The flat is still available. I am available after 6 pm.", { genuine: "yes" }],
+  ["Cats are fine. No problem at all.", { pets: CATS }],
+  ["Katzen gerne. Gar kein Problem.", { pets: CATS }],
+]) {
+  test("an invitation or wish: " + JSON.stringify(said), () => {
+    for (const text of [said, "Hallo,\n" + said + "\nViele Grüße\nAnna"]) {
+      answers(many(text), expected, text);
+      placed(text, many(text), text);
+    }
+  });
+}
+// BH-012: a condition about the flat, or a statement behind a friendly start, still takes the answer back
+for (const text of [
+  "Die Wohnung ist noch frei. Falls der Vormieter auszieht, können Sie sie besichtigen.",
+  "Die Wohnung ist noch frei. Sie können sie nicht mehr besichtigen.",
+  "Die Wohnung ist noch frei. Meine Nummer ist raus.",
+  "Die Wohnung ist noch frei. Ich bin ab morgen nicht erreichbar, sie ist weg.",
+  "The flat is still available. Thanks for your interest, but it went to others.",
+]) {
+  test("not only an invitation: " + JSON.stringify(text), () => answers(many(text), {}, text));
+}
+// BH-012: money already paid by someone else, or "until yesterday", takes "still free" back
+for (const text of [
+  "Die Wohnung ist noch frei. Die Kaution hat schon jemand bezahlt.",
+  "Die Wohnung ist noch frei. Jemand hat die Kaution bereits überwiesen.",
+  "Die Wohnung ist noch frei. Die Kaution wurde schon bezahlt.",
+  "The flat is still available. The deposit has already been paid by others.",
+  "The flat is still available. Someone has paid the deposit.",
+  "The flat is still available, the deposit is already paid.",
+  "Die Wohnung ist noch frei, war sie jedenfalls bis gestern.",
+  "Die Wohnung ist noch frei. Zumindest bis gestern.",
+  "The flat is still available, at least it was until yesterday.",
+]) {
+  test("paid or past: " + JSON.stringify(text), () => {
+    answers(many(text), {}, text);
+    placed(text, many(text), text);
+  });
+}
