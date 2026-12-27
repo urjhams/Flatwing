@@ -584,3 +584,32 @@ test("on a phone the page keeps Listing at the listed floor of Karlshorst too", 
   const send = await thePage(t);
   for (const shot of taken) listingStands(send, shot);
 });
+
+/* The checker's scenario, round 3: short phones, where the sheet leaves little room above the house */
+
+/** Short phones and a phone on its side: size, and the sheet, which is 54dvh there (styles/page.css). */
+const SHORT = [[375, 553, 299], [375, 568, 307], [375, 575, 311], [375, 580, 313], [375, 629, 340], [320, 568, 307], [640, 400, 216]];
+/** Every short phone, in House and City view: Listing is above City, both are drawn, and nothing covers another name. */
+function shortPhones(send, taken) {
+  const wrong = [];
+  for (const shot of taken) {
+    const { city, sign, house } = send(shot), round = (box) => box?.map(Math.round).join(",") ?? "not drawn";
+    const fine = sign && city && sign[1] < city[1] && !overlap(sign, city) && !(house && (overlap(sign, house) || overlap(city, house)))
+      && [sign, city].every(([l, , r, b]) => l >= 10 && r <= shot.width - 10 && b <= shot.height - shot.sheet) && !onRed(sign, shot.walls) && !onRed(city, shot.walls);
+    if (!fine) wrong.push(`${shot.what}, ${shot.height} high: Listing ${round(sign)}, City ${round(city)}, house ${round(house)}`);
+  }
+  assert.deepEqual(wrong, []);
+}
+
+// BH-034
+test("on a short phone Listing stays above City in Karlshorst", LIMIT, async (t) => {
+  const taken = await shots(KARL, HOMES.karlshorst, 3, [3, 5, 9, 14], SHORT);
+  shortPhones(await thePage(t), taken);
+});
+
+// BH-034
+test("on a short phone Listing stays above City at the Karl-Marx-Allee house", LIMIT, async (t) => {
+  const house = await karlMarx();
+  const taken = await shots({ id: "k", name: "Karl-Marx-Allee 90", house }, house, 7, [7, 9, 14], SHORT);
+  shortPhones(await thePage(t), taken);
+});

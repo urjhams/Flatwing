@@ -142,6 +142,15 @@ function holdStack(pose, house, screen, stack) {
   return { ...held, offx: held.offx - Math.max(0, start - Math.min(...seen(held).map(([x]) => x))) };
 }
 
+/**
+ * The picture moved down and, on a phone, to the right, when it has to be: this place, as [east, north, up], is then `y`
+ * pixels or more from the top, and a name left of it has its room (175 px for "Listing: 14th floor", arrow and margin).
+ */
+export function moved(pose, house, screen, place, y) {
+  const [x0, y0] = screenAt(pose, house, screen, place), right = screen.wide ? 0 : Math.max(0, 175 - x0);
+  return { ...pose, offx: pose.offx - right, offy: pose.offy - Math.max(0, y - y0) };
+}
+
 /** Where a place, as [east, north, up], is on the screen from this camera position: [x, y] in pixels. */
 export function screenAt(pose, house, screen, [east, north, up]) {
   const { position, target } = eyeOf(pose, house), from = (p) => p.map((n, i) => n - position[i]), dot = (a, b) => a.reduce((sum, n, i) => sum + n * b[i], 0);

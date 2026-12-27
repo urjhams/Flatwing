@@ -1,12 +1,12 @@
 // The 3D city of Flatwing. mountWorld() is the only thing the page needs: see README.md and docs/agent/CONTRACTS.md, "World".
 // This file ties the pieces together: what is built when, what is drawn when, and which flat the picture belongs to.
 import * as T from "three";
-import { DOWN, GROWN, LAYER_VIEW, TIMES, above, createCamera, ease, eyeOf, goalClear, heardFrom, ringOf, ringOn, screenOf, shot, soft, turnTo } from "./camera.js";
+import { DOWN, GROWN, LAYER_VIEW, TIMES, above, createCamera, ease, eyeOf, goalClear, heardFrom, moved, ringOf, ringOn, screenOf, shot, soft, turnTo } from "./camera.js";
 import { HOMES, flatTurn, streetSide, widen as wider } from "./houses.js";
 import { createSkyReport, skyAt, skyCss } from "./sky.js";
 import { SUN_RUN, showOf, solar } from "./shows.js";
 import { isMissingFloor } from "./fronts.js";
-import { labelsOf } from "./labels.js";
+import { cityAt, labelsOf } from "./labels.js";
 import { REST, nextJob, runSteps } from "./steps.js";
 import { createCity } from "./city.js";
 import { createLight } from "./light.js";
@@ -63,7 +63,12 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const to = wall && id === chosen && open === "night" && name === "house" ? heardFrom(wall, homeOf(id)) : null; // the wall that is shown
     if (to) return { ...shot(name, { ...homeOf(id), yaw: to.yaw }, screen()), ...to };
     const plan = plans.get(id), pose = shot(name, homeOf(id), screen(), { plan: plan?.plan, side: plan?.side, stack: built.get(id)?.sign?.top, ...(id === chosen && show?.more) });
-    return name === "work" && id === chosen ? goalClear(pose, homeOf(id), screen(), show?.marks, ringOf(show)) : pose;
+    if (name === "work" && id === chosen) return goalClear(pose, homeOf(id), screen(), show?.marks, ringOf(show));
+    // Missing floors: on a phone the picture moves until both floor names fit, the listing's above the city's.
+    const sign = built.get(id)?.sign, below = screen().wide ? 0 : sheet;
+    if (!sign || !["city", "stack"].includes(name)) return pose;
+    const [city] = labelsOf({ state: pose, view: name, house: homeOf(id), sign, high: size[1] });
+    return moved(pose, homeOf(id), screen(), [city.at.x, city.at.y, city.at.z], cityAt(size[1], below));
   };
 
   function paintSky() { // the sky is the page behind the see-through canvas
@@ -98,7 +103,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const ring = view === "work" && ringOf(show);
     // With one wall lit the camera has turned to it: a name over a wall behind the house would stand on the lit one.
     const marks = open === "night" && (hearing ?? wall) ? show?.marks.filter(facesUs) : show?.marks;
-    return labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign, high: size[1] })
+    return labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign, high: size[1], sheet: screen().wide ? 0 : sheet })
       .map((label) => { const v = label.at.flat ? at.spot.localToWorld(new T.Vector3(...label.at.flat)) : new T.Vector3(label.at.x, label.at.z, -label.at.y); return { ...label, ...onScreen(v), ...(ring && label.small.endsWith(" on foot") && { ring: ringOn(camera.state, at.house, screen(), ring) }) }; });
   }
   /** A wall's mark is on the camera's side of the middle of its house. North is -z in the picture. */

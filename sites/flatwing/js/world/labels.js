@@ -8,7 +8,7 @@ import { roofsOf } from "./fronts.js";
 
 const OPPOSITE = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
-export function labelsOf({ state, view, house, name, plan, side, marks = [], sign = null, high = 0 }) {
+export function labelsOf({ state, view, house, name, plan, side, marks = [], sign = null, high = 0, sheet = 0 }) {
   if (view === "land") return [];
   if (state.flat > 0.92 && plan && state.lift > 0.85) return ofFlat(plan, side);
   if (state.flat >= 0.05) return [];
@@ -24,9 +24,17 @@ export function labelsOf({ state, view, house, name, plan, side, marks = [], sig
     list.push(put("city", city, corner, roof), put("sign", listing, corner, above));
     over = Math.max(sign.top + 3, above + apart / 2);
   }
-  if (name && !["flat", "area"].includes(view) && !marks.some((m) => m.side)) list.push({ id: "house", title: name, small: "", kind: "house", at: { x: house.at[0], y: house.at[1], z: over ?? house.top + 3 }, first: !list.length, ...(sign && !marks.length && { edge: true }) });
+  // Over missing floors on a very low screen the two floor names need the whole height: the panel says which flat it is.
+  if (name && !["flat", "area"].includes(view) && !marks.some((m) => m.side) && !(over && isLow(high, sheet))) list.push({ id: "house", title: name, small: "", kind: "house", at: { x: house.at[0], y: house.at[1], z: over ?? house.top + 3 }, first: !list.length, ...(sign && !marks.length && { edge: true }) });
   return list;
 }
+
+/**
+ * How far from the top, in pixels, the place of "City: N floors" has to be, so that the listing's name has room above it
+ * under the top edge, where js/ui/dom.js holds a name whose place is higher (118): with the house's name there too, or alone.
+ */
+export const cityAt = (high, sheet) => (isLow(high, sheet) ? 160 : 178);
+const isLow = (high, sheet) => high > 0 && high - sheet < 195; // the three names end 195 pixels from the top
 
 /**
  * Of the corners at the left edge of the house in the picture the nearest one, as [east, north]: the front of the roof.
