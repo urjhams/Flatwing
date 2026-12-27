@@ -510,3 +510,25 @@ test("a budget said in ordinary words stays here, and a question about a rent do
     assert.equal(keptBack(request, { flats: [] }), "", request);
   }
 });
+
+const MONEY_SAID = [
+  "I can't pay more than 900 €. Is there a bike room?",
+  "My income is 2,400 EUR. Is that enough for this flat?",
+  "900 € is the most I can do",
+  "We make 3000 a month, is that ok?",
+  "Max 900 euro for me.",
+  "I'm looking for at most 900 euros",
+  "Mein Einkommen ist 2400 €.",
+  "I could stretch to 950 €.",
+  "Our salary is small. Is there a lift?",
+  "Ich verdiene 2400 netto, reicht das?",
+];
+const RANK_SAID = ["Kreuzberg is number one on my list, is there a lift?", "I like Marzahn best", "Marzahn is in second place for me. Is there a lift?"];
+// BH-031
+test("money of the visitor and their order of flats, said in other ordinary words, stay here", () => {
+  for (const request of MONEY_SAID) assert.match(keptBack(request, { flats: [] }), /budget/, request);
+  for (const request of RANK_SAID) assert.match(keptBack(request, { flats: [] }), /ranking/, request);
+  for (const request of ["Which income documents do I need to bring?", "What is the best way for me to register?", "Is the rent of 890 € the most recent figure?", "Is there a flat number one in the building?"]) {
+    assert.equal(keptBack(request, { flats: [] }), "", request);
+  }
+});
