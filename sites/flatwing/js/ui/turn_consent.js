@@ -39,10 +39,18 @@ const VERB = "(?:ask|write to|e-?mail|contact|message|confirm with|check with)";
 // What leads into a plain order: "please also", "can you just", "I'd like you to".
 const LEAD = "(?:please|(?:can|could|will|would) you|i (?:want|need) you to|i(?:['’]d| would) like you to)(?:\\s+(?:please|also|just|kindly|then|now|quickly|go ahead and))*";
 const FILLER = "(?:doch|mal|bitte|einfach|kurz) ";
+// Where a plain order starts: the sentence, after any short words. "OK, then just", "Go ahead and".
+const START = "^\\W*(?:(?:yes|ok(?:ay)?|so|and|then|just|now|please|kindly|go ahead(?: and)?|go on|ja|bitte|dann)\\b[\\s,.!]*)*";
+const ORDER = "(?:" + START + "|\\b" + LEAD + "\\s+)";
 // These need no name: the verb is aimed at "them", or the sentence is a plain order or "can you".
 const UNNAMED = [
   "\\b" + VERB + "\\s+(?:them|him|her|whether|if)\\b",
-  "^\\W*(?:(?:yes|ok(?:ay)?|so|and|then|ja)\\b[,.!]?\\s*)?(?:(?:please|kindly|bitte)\\s+)?" + VERB + "\\b(?!\\s+you)",
+  START + VERB + "\\b(?!\\s+you)",
+  // "Can you double check that with them?": the thing to check stands before "with them".
+  ORDER + "(?:double[- ]?)?(?:check|confirm|verify|clarify)(?:\\s+(?!(?:if|whether)\\b)\\p{L}+){0,4}?\\s+with (?:them|him|her)\\b",
+  // "Then find out, please": nothing but the order, so no "find out how far it is".
+  ORDER + "find out(?:\\s+(?:that|this|it|for me|please|now|then|too))*\\s*(?=[,.!?]|$)",
+  START + "frag(?:t)?(?:\\s+(?:einfach|doch|mal|bitte|kurz|nach|dann))*\\s*(?=[,.!?]|$)",
   "\\b" + LEAD + "\\s+" + VERB + "\\b(?!\\s+(?:you|me\\b))",
   "\\bfind(?:ing)? out from (?:them|him|her)\\b",
   "\\b(?:get|have) (?:them|him|her) (?:to )?(?:confirm|check|verify|clarify)\\b",

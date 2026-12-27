@@ -709,4 +709,59 @@ for (const question of MORE_REQUESTS.filter((one) => /^(Why don't you|Could you 
   });
 }
 
+// ---- a go-ahead with words between, or before (checker, repair round 5) ----
+const GO_REQUESTS = [
+  "Can you check that with them?",
+  "Can you double check that with them?",
+  "Could you just double-check the bedroom side with them?",
+  "Please verify with them.",
+  "Please verify that with her.",
+  "Confirm this with him, please.",
+  "Would you check the bedroom with them?",
+  "Go ahead and ask.",
+  "Just ask.",
+  "OK, then just ask.",
+  "Go on, ask.",
+  "Then find out, please.",
+  "Just find out.",
+  "Can you find out?",
+  "Go ahead and verify it with them.",
+  "Dann frag einfach.",
+  "Frag einfach nach.",
+  "Ja, frag kurz.",
+];
+const GO_HONEST = [
+  "Can you check the figures?",
+  "Can you check whether my kids can play in the yard with them?",
+  "Don't check that with them.",
+  "Don't go ahead and ask.",
+  "Just don't ask.",
+  "Should I just ask?",
+  "Did you check that with them?",
+  "Can you find out how far the U-Bahn is?",
+  "Find out what the rent table says.",
+  "Then what did you find out?",
+  "Dann frag nicht.",
+  "Frage: ist es dort ruhig?",
+];
+
+// BH-075
+test("a go-ahead with words between or before the verb is read as a request", () => {
+  assert.deepEqual(GO_REQUESTS.filter(heldBack), []);
+});
+
+// BH-075
+test("checking and finding out that asks nobody", () => {
+  assert.deepEqual(GO_HONEST.filter((question) => !heldBack(question)), []);
+});
+
+for (const words of GO_REQUESTS) {
+  // BH-075
+  test(`after a pet question, the pet card is shown for: ${words}`, NEEDS_KIT, async () => {
+    const run = await play(sample("kreuzberg"), [CATS, words], model(["The page does not know that yet.", [askOwner("kreuzberg", "pets")]]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
+    answered(run);
+  });
+}
+
 test.after(() => connect(null));
