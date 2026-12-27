@@ -11,8 +11,8 @@ const ASKING = /^website_(?:ask_|rent_ask|rent_note|note_reply|check_landlord_co
 
 let turn = null; // { question, card, refused, heard, held }
 
-export function beginTurn(question) {
-  turn = { question, card: null, steps: new Set(), refused: false, heard: false, held: "" };
+export function beginTurn(question, at) {
+  turn = { question, at, card: null, steps: new Set(), refused: false, heard: false, held: "" };
 }
 export const endTurn = () => void (turn = null);
 export const refused = () => Boolean(turn?.refused);
@@ -80,6 +80,9 @@ const knownAs = (flat) => [flat.name, ...streetsOf(flat)].flatMap((one) => [one,
   .map(spelled).filter((one) => one.length > 4);
 
 const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
+/** The page as it was asked about: a read of the model may open another flat in its turn, which is not "this flat". */
+export const asAsked = (state) => state && { ...state, at: turn?.at ?? state.at };
 
 /** Why this request of the model stays here, or "". The lead's rule; code checks it, not the model. */
 export function keptBack(request = "", state) {

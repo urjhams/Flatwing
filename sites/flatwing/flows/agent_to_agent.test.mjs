@@ -581,6 +581,19 @@ test("the open flat's own reference, address and postcode pass, and those of any
   assert.match(keptBack("Like Kreuzberg?", { ...state, at: "list" }), /another flat/);
 });
 
+// BH-031
+test("a flat opened by the model in this turn does not become the open flat for the card", KIT, async (t) => {
+  const page = await flat(t, ask(LINDENHOF, "Is there a bike room at Karl-Marx-Allee 90, 10243 Berlin?", "I do not know."));
+  await page.update(addText(page.state(), OTHER));
+  await page.press("open", "kreuzberg");
+  const added = page.state().flats.find((f) => !f.sample);
+  page.script.asks.unshift(call("website_show_on_map", { flat: added.id, property: "night" }));
+  await page.ask(BIKE);
+  assert.equal(page.state().at, added.id, "premise: the model's read opened the other flat");
+  assert.equal(page.cards.length, 0, page.said());
+  assert.match(page.said(), /Nothing was sent to Lindenhof Homes/);
+});
+
 // BH-031, BH-074
 test("after a held request no partner is tried again in that turn, and model and visitor get the page's reason", KIT, async (t) => {
   const money = "The visitor can pay 900 euros at most. Is there a bike room?";

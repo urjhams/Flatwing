@@ -629,7 +629,7 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
   const visit = {}; // what this visit has been told once
   engine.runTurn = async (question, ...rest) => {
     if (page) page.inTurn = true; // the comparison the model reads in this turn sets the hard signs apart
-    beginTurn(String(question));
+    beginTurn(String(question), page?.get().at);
     let relayRefused = false, result, declined = false, quoted = false;
     const heard = ({ detail }) => (relayRefused ||= detail?.kind === "model_call" && RELAY_REFUSES.includes(detail.httpStatus));
     engine.trace?.addEventListener?.("event", heard);

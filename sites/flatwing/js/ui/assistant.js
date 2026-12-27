@@ -19,7 +19,7 @@ import { BUILDERS } from "./views/start.js";
 import { guardPartners, guardReplies, ownAnswer } from "./turn.js";
 import { exchangeBlock } from "./views/exchange.js";
 import { esc } from "./views/html.js";
-import { claimCard, heldBack, holdBack, keptBack, needless, onlyUnknown, refuse, releaseCard } from "./turn_consent.js";
+import { asAsked, claimCard, heldBack, holdBack, keptBack, needless, onlyUnknown, refuse, releaseCard } from "./turn_consent.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -1142,7 +1142,7 @@ export class AssistantMount {
         noCard("this page could not guard the answer of another site");
       }
       if (heldBack()) noCard(heldBack());
-      const held = keptBack(partner.requestText, page?.get());
+      const held = keptBack(partner.requestText, asAsked(page?.get()));
       if (held) {
         holdBack(`the question ${held}`);
         unsent(`the question ${held}.`);
