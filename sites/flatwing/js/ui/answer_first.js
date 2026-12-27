@@ -465,150 +465,19 @@ export function askedLines(state, question, skip = []) {
   return flats.length * tiles.length <= 3 ? flats.map((f) => say(f, tiles)) : tiles.map((topic) => flats.map((f) => say(f, [topic])).join(" "));
 }
 
-// ---- the page's own short answer, where the model gave none (D-037) ----
-const YES_NO = /^\W*(?:(?:and|und)\s+)?(?:is|are|can|could|does|do|will|would|has|have|gibt|ist|sind|kann|wird|hat|haben)\b/i;
-const ASKS_LOUD = /loud|nois|\blaut|lärm/i;
-const PRESENT = ["kitas", "school", "shops", "park", "bars"];
-// A yes or a no only for a plain "is there": asked the other way round (far, hard, none, a free place), it would mislead.
-const PLAIN_THERE = /^\W*(?:(?:and|und)\s+)?(?:is there|are there|gibt es|gibt['’]s)\b/i;
-const OTHER_WAY = /\b(?:no|not|none|far|too|hard|difficult|trouble|kein\w*|nicht|weit|schwer)\b|n['’]t\b/i;
-const A_PLACE = /\b(?:free|vacanc\w*|waiting|trouble|hard|difficult|schwer|frei\w*|plätze)\b|\b(?:kita|day ?care|nursery|school)[ -]?(?:place|spot)s?\b|kita-?platz|schulplatz/i;
-const BY_DAY = /\b(?:during the day|in the day(?:time)?|daytime|by day|all day|in the (?:morning|afternoon)s?)\b|tagsüber|\b(?:am|bei) tag\b/i;
-const AT_NIGHT = /night|nacht|sleep|schlaf/i;
+// ---- the next step of the page's own answer (D-037) ----
+// The page works out no yes, no or "it depends" from the words of a question: that is the model's first sentence only. It
+// reads the topics of a question and nothing more.
 const NEXT = {
   night: "Next: ask which side the bedroom faces, and listen at the viewing.", kitas: "Next: ask the Kitas whether they have a place.",
   school: "Next: ask the school whether this address belongs to it.", bars: "Next: walk past in the evening.", shops: "Next: walk to the shop at the viewing.",
-  park: "Next: walk to the park at the viewing.", safety: "Next: walk the street in the evening.", room: "Next: ask the owner, or look at the viewing.",
+  park: "Next: walk to the park at the viewing.", safety: "Next: walk the street in the evening.",
 };
-const LOOK = "Next: see the flat and ask the owner what is still open.";
-
-/** Yes, no or it depends for the night, or that the page cannot say. */
-function nightSays(flat, question) {
-  const bedroom = flat.facts.night_db?.value, sides = either(flat, "night_db");
-  if (bedroom === undefined) return sides ? `It depends on which side the bedroom faces: ${sides.join(" or ")} dB outside at night.` : "It cannot say how loud it is at night at this flat.";
-  const score = utility(DEMANDS.quiet.parts[0], bedroom);
-  if (score > 1 / 3 && score < 2 / 3) return "It depends on how lightly you sleep.";
-  const quiet = score >= 2 / 3, loud = ASKS_LOUD.test(question);
-  return `${quiet !== loud ? "Yes" : "No"}, by this page's scale the night at the bedroom wall is ${quiet ? "quiet" : "loud"}.`;
-}
-
-/** Which way the bedroom faces, for a question about the street. */
-function facing(flat) {
-  const given = flat.got?.side ?? listedSide(flat);
-  if (!given) return "It depends on which side the bedroom faces, and the page does not know it yet.";
-  return `${given.value === "street" ? "Yes" : "No"}, the bedroom faces the ${given.value} (${saidLine(given)}).`;
-}
-
-// A limit of distance or closeness in the question: in metres, NaN where the page has nothing to compare it with (minutes,
-// "next door", "directly"), or nothing.
-const LIMIT = /(\d+(?:[.,]\d+)?)\s*(km|m|met(?:er|re)s?|min(?:ute[ns]?|utes|s)?)\b|\bnext door\b|\bdirectly\b|\bright (?:next|by|outside)\b|\bnebenan\b|\bdirekt\b/i;
-function limitOf(question) {
-  const found = LIMIT.exec(question);
-  if (!found) return undefined;
-  const [, number, unit = ""] = found;
-  return !number || /^min/i.test(unit) ? NaN : Number(number.replace(",", ".")) * (/^km$/i.test(unit) ? 1000 : 1);
-}
-
-/** nearSays() with a limit: the figure is compared with it, or there is no yes. */
-function withinSays(value, topic, limit) {
-  if (topic === "kitas") {
-    if (value == null) return "";
-    if (limit >= 500 && value) return "Yes, there are Kitas nearby.";
-    if (limit <= 500 && !value) return "No, the city's register shows no Kita within 500 m.";
-    return "It does not know whether there is a Kita that close: it has only the count within 500 m.";
-  }
-  if (topic === "bars") return "It does not know whether there is a bar or pub that close.";
-  const first = topic === "school" ? value : value?.[0], what = topic === "park" ? "park" : topic === "school" ? "primary school of this address" : "shop";
-  if (!first) return "";
-  const far = `the ${topic === "school" ? "" : "nearest "}${what} is ${first.metres} m away in a straight line.`;
-  return Number.isNaN(limit) ? `It depends on how close you need it: ${far}` : `${first.metres <= limit ? "Yes" : "No"}, ${far}`;
-}
-
-/** Yes or no for one thing a tile shows near the house, or nothing where there is no figure. */
-function nearSays(flat, topic, limit) {
-  const value = cityOf(flat)[topic === "park" ? "parks" : topic]?.value;
-  if (limit !== undefined) return withinSays(value, topic, limit);
-  if (topic === "kitas") return value == null ? "" : value ? "Yes, there are Kitas nearby." : "No, the city's register shows no Kita within 500 m.";
-  if (topic === "school") return value ? "Yes, this address has a primary school." : "";
-  if (topic === "bars") return (cityOf(flat).hints ?? []).some((h) => /\b(?:bar|pub|club)s?\b/i.test(h.text)) ? "Yes, there are bars or pubs nearby." : "";
-  const [first] = value ?? [], what = topic === "park" ? "park" : "shop";
-  return !first ? "" : first.metres <= 1000 ? `Yes, there is a ${what} nearby.` : `It depends on how far you want to go to a ${what}.`;
-}
-
-// Which way the rent question asks: whether it is too high, or whether it is fair.
-const ASKS_HIGH = /too (?:high|much)|expensive|overpriced|overpaying|\babove\b|teuer|zu hoch/i;
-const ASKS_FAIR = /\bfair(?:ly)?\b|reasonable|\bok(?:ay)?\b|\binside\b|\bwithin\b|in (?:the )?range|angemessen/i;
-/** Yes or no for the rent against the official range, read by the question's direction. */
-function rentDirect(flat, question) {
-  const high = ASKS_HIGH.test(question);
-  if (high === ASKS_FAIR.test(question)) return "";
-  const where = rentWords(flat)?.check.distance.position;
-  if (!where) return `It does not know whether the rent is ${high ? "too high" : "fair"}.`;
-  if (!["inside", "above", "below"].includes(where)) return "It depends on what is still unknown about the flat.";
-  return `${high === (where === "above") ? "Yes" : "No"}, it is ${where} the official range.`;
-}
-
-const EACH = "It depends on which flat you mean.";
-const named = (flats) => flats.map((f) => f.name).join(" and ");
-const THING = { kitas: "Kitas", school: "a school", shops: "a shop", park: "a park", bars: "bars or pubs" };
-
-/** The first sentence for a yes or no question about all flats, from the figures the tiles show, or nothing. */
-export function eachSays(state, question) {
-  const good = listed(state).filter((f) => !hardSign(f));
-  if (!good.length || !YES_NO.test(question) || /\bwhich\b|\bwelche/i.test(question)) return "";
-  const asked = topicsOf(question), [topic] = asked, other = OTHER_WAY.test(question);
-  // The rent and the warnings are on the page under other words than a topic's.
-  if (!asked.length) return ASKS_SAFETY.test(question) || ASKS_FAIR.test(question) || ASKS_HIGH.test(question) ? EACH : "No source here says that about your flats.";
-  if (asked.length > 1 || other) return EACH;
-  if (topic === "pets") {
-    const value = (f) => (f.got?.pets && f.got.pets.source !== "listing" ? f.got.pets.value : /says (yes|no) to pets/.exec(listedPets(f))?.[1]);
-    const yes = good.filter((f) => value(f) === "yes");
-    if (yes.length) return `Yes, by what this page has read: ${named(yes)}.`;
-    return good.every((f) => value(f) === "no") ? "No, by what this page has read none of them allows pets." : "No source here says that one of them allows pets.";
-  }
-  if (Object.hasOwn(ROOMS, topic) && (topic !== "bike" || BIKE_ROOM.test(question))) {
-    const [what, mention] = ROOMS[topic], found = good.filter((f) => mention.test(f.text ?? ""));
-    return found.length ? `No source here says for certain: the listing of ${named(found)} mentions ${what}, unchecked.` : `No source here says whether one of them has ${what}.`;
-  }
-  if (topic === "rent") {
-    const says = good.map((f) => rentDirect(f, question)), yes = good.filter((_, i) => says[i].startsWith("Yes"));
-    if (yes.length) return `Yes, for ${named(yes)}.`;
-    return says.every((s) => s.startsWith("No")) ? "No, not for any of them." : EACH;
-  }
-  if (!PRESENT.includes(topic)) return EACH;
-  if (A_PLACE.test(question)) return "It does not know whether there is a free place near one of them.";
-  if (!/\b(?:any|is there|are there|gibt|has|have)\b/i.test(question)) return EACH;
-  const says = good.map((f) => nearSays(f, topic, limitOf(question))), yes = good.filter((_, i) => says[i].startsWith("Yes"));
-  if (yes.length) return `Yes, near ${named(yes)}.`;
-  if (says.every((s) => s.startsWith("No"))) return "No, not near any of them.";
-  return says.every((s) => !s) ? `No source here says whether there are ${THING[topic]} near them.` : EACH;
-}
-
-/** The direct answer, at most three reasons and one next step. lines: flatLines() of this flat and question. */
-export function shortAnswer(flat, question, lines) {
-  // Bars asked together with the night are part of the night's question.
-  const asked = topicsOf(question).filter((t, _, all) => t !== "bars" || !all.includes("night")), [topic] = asked, three = (list) => list.slice(0, 3);
-  const unknown = lines.find((line) => line.startsWith("No source here says"));
-  if (unknown) return [`${unknown.split(":")[0]}.`, ...three(lines.filter((line) => line !== unknown)), NEXT.room];
-  let first = "";
-  if (asked.includes("night") && BY_DAY.test(question) && !AT_NIGHT.test(question)) first = "It does not know how loud it is in the day: it has only night figures.";
-  else if (FACES_STREET.test(question)) first = facing(flat);
-  else if (asked.length > 1 && asked.some((one) => [...PRESENT, "safety", "night"].includes(one))) first = "It depends on what matters most to you.";
-  else if (YES_NO.test(question)) {
-    if (topic === "night") first = nightSays(flat, question);
-    else if (PRESENT.includes(topic)) {
-      const limit = limitOf(question);
-      const plain = (PLAIN_THERE.test(question) || limit !== undefined) && !OTHER_WAY.test(question) && !A_PLACE.test(question);
-      if (plain) first = nearSays(flat, topic, limit);
-      else if ((topic === "kitas" || topic === "school") && A_PLACE.test(question)) first = `It does not know whether ${topic === "kitas" ? "a Kita here" : "the school"} has a free place.`;
-      else first = "It depends on how far you want to walk.";
-    }
-    else if (topic === "safety") first = "It depends on what you mean by safe.";
-    else if (topic === "rent") first = rentDirect(flat, question);
-  }
-  const next = NEXT[topic] ?? LOOK;
-  return first ? [first, ...three(lines), next] : [lines[0], ...three(lines.slice(1)), next];
-}
+export const nextStep = (question) => {
+  const asked = topicsOf(question);
+  if (asked.some((topic) => Object.hasOwn(ROOMS, topic))) return "Next: ask the owner, or look at the viewing.";
+  return NEXT[asked.find((topic) => Object.hasOwn(NEXT, topic))] ?? "Next: see the flat and ask the owner what is still open.";
+};
 
 // ---- what of the model's words stands ----
 // D-027: all of them but a claim of an action and the repeated paragraph about signs. A sentence that the page's line makes

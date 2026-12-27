@@ -298,7 +298,11 @@ test("a broad question keeps the night and the bedroom side after the lines of i
       assert.match(found[2], /yard/i, question);
       assert.doesNotMatch(found[2], /the tile says/i, question);
       const shown = await standIn(question, state);
-      assert.equal(shown.split("\n").filter((line) => line.startsWith("This page: ")).length, 3, shown);
+      // D-037: above the three lines that no model answered, below them one next step.
+      const rowsShown = shown.split("\n");
+      assert.match(rowsShown[0], /^This page: The AI model gave no answer/, shown);
+      assert.match(rowsShown.at(-1), /^This page: Next: /, shown);
+      assert.equal(rowsShown.slice(1, -1).filter((line) => line.startsWith("This page: ")).length, 3, shown);
       assert.match(shown, /night noise/i, question);
     }
   }
