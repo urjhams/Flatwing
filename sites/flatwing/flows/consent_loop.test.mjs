@@ -164,6 +164,41 @@ for (const [what, listing, question, fact] of [
   });
 }
 
+// ---- only words aimed at the owner or the company ask to ask them ----
+for (const question of [
+  "Can I ask you: is the bedroom quiet at night?",
+  "I do not want to contact anybody. Is the bedroom quiet?",
+  "What should I ask about the bedroom at the viewing?",
+]) {
+  // BH-075
+  test(`no card for a known side where the visitor did not ask to ask: ${question}`, NEEDS_KIT, async () => {
+    const run = await play(flats(`${COMPANY}\n${YARD}`), question, model([[askOwner("added-1", "side")]]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [0, 0], JSON.stringify(run.cards));
+    answered(run);
+  });
+}
+
+// ---- pets have many names ----
+for (const question of ["Darf mein Kater mit?", "Dürfen Meerschweinchen mit?", "Can I keep a ferret here?", "Is a tortoise all right here?", "Can I have an aquarium with fish?", "Would my snake be a problem?"]) {
+  // BH-014
+  test(`a question about an animal shows the card: ${question}`, NEEDS_KIT, async () => {
+    const run = await play(sample("kreuzberg"), question, model([[askOwner("kreuzberg", "pets")]]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [1, 1]);
+    answered(run);
+  });
+}
+
+// ---- a short go-ahead follows the question before it ----
+for (const yes of ["Go ahead.", "Send it."]) {
+  // BH-014
+  test(`"${yes}" after a question about a cat shows the card`, NEEDS_KIT, async () => {
+    const llm = model(["Not known. Shall I ask?", [askOwner("kreuzberg", "pets")]]);
+    const run = await play(sample("kreuzberg"), [CATS, yes], llm, { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [1, 1]);
+    answered(run);
+  });
+}
+
 // ---- at most one card per question ----
 const TWICE = "Can I bring my cat, and when can I view the flat?";
 const SECOND = {

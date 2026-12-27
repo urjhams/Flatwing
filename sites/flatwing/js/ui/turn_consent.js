@@ -8,12 +8,31 @@ import { rentMissing, rentOf } from "../rent_agent.js";
 // The tools whose card asks or records something. After a card the model is not offered them again in that turn.
 const ASKING = /^website_(?:ask_|rent_ask|rent_note|note_reply|check_landlord_contact|get_landlord_facts)/;
 
-const PETS = /\b(?:kitten|pupp(?:y|ies)|rabbits?|hamsters?|guinea pigs?|parrots?|birds?|welpen?|kaninchen|vogel|vögel)\b/i;
+// Animals that topicsOf does not know by name.
+const PETS = /(?<!\p{L})(?:kittens?|pupp(?:y|ies)|rabbits?|bunn(?:y|ies)|hamsters?|guinea pigs?|chinchillas?|ferrets?|mouse|mice|rats?|parrots?|budgies?|birds?|fish|aquarium|tortoises?|turtles?|snakes?|lizards?|geckos?|reptiles?|animals?|kater|kätzchen|hündin(?:nen)?|welpen?|kaninchen|hasen?|meerschweinchen|frettchen|wellensittiche?|papagei(?:en)?|vogel|vögel|fische?|schildkröten?|schlangen?|reptil(?:ien)?|tiere?)(?!\p{L})/iu;
 const namesPet = (text) => topicsOf(text).includes("pets") || PETS.test(text);
-// The visitor's own words that ask to ask: then what only a listing says may be asked for.
-const SAYS_ASK = /\b(?:ask|write to|contact|confirm with|check with|nachfragen|anschreiben|kontaktiere?n?|erkundigen?)\b|\bfrag(?:e|t|en)? (?:sie|ihn|bitte|mal|die|den|nach|bei)\b/i;
+// The visitor's own words that ask to ask the owner or company: then what only a listing says may be asked for.
+const VERB = "(?:ask|write to|contact|message|confirm with|check with)";
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const aimed = (companies) => [
+  `\\b${VERB}\\s+(?:them|him|her|whether|if|(?:the )?(?:${["owner", "landlord", "company", "agent", "office", ...companies.map(literal)].join("|")}))\\b`,
+  `^\\W*(?:(?:yes|ok(?:ay)?|so|and|then|ja)\\b[,.!]?\\s*)?(?:(?:please|kindly|bitte)\\s+)?${VERB}\\b(?!\\s+you)`,
+  `\\b(?:please|(?:can|could|will|would) you(?: please)?)\\s+${VERB}\\b(?!\\s+you)`,
+  "\\bfrag(?:e|t|en)? (?:sie|ihn|bitte|mal|die|den|nach|bei)\\b|\\b(?:nachfragen|anschreiben|kontaktiere?n?|erkundigen?)\\b",
+];
+// Before those words in the same sentence: a no, or the visitor wondering about asking.
+const NOT_ASKED = /\b(?:not|never|don['’]?t|without|(?:should|shall|can|may|could) i|nicht|kein\w*|ohne|soll(?:te)? ich|darf ich)\b/i;
+function asksToAsk(question, state) {
+  const patterns = aimed(state.flats.flatMap((flat) => flat.company?.name ?? [])).map((source) => new RegExp(source, "i"));
+  return question.split(/(?<=[.!?:])\s+/).some((sentence) => patterns.some((one) => {
+    const found = one.exec(sentence);
+    return found && !NOT_ASKED.test(sentence.slice(0, found.index));
+  }));
+}
 const OPEN = /\b(?:still open|open (?:questions?|points?)|everything (?:that is )?open|noch offen|offene[nr]? fragen?)\b/i;
 const BARE_YES = /^\W*(?:yes|yeah|ok(?:ay)?|sure|please do|do it|ja|gerne?|mach das)\b/i;
+// A short go-ahead and nothing else.
+const GO_AHEAD = /^\W*(?:(?:please|bitte)\b[\s,.!]*)?(?:go ahead|go on|send (?:it|that)|do so|please|los|schick(?: es| sie)?(?: ab)?)(?:[\s,]+(?:please|bitte))?\W*$/i;
 
 let turn = null; // { question, before, card, refused }
 
@@ -58,11 +77,12 @@ function known(flat, fact) {
 export function needless(action, { flat: id, fact, what } = {}, state) {
   if (!turn || !["ask_owner", "ask_all", "rent_ask"].includes(action)) return null;
   const asked = fact ?? what, { question, before } = turn;
-  const followsUp = (SAYS_ASK.test(question) || BARE_YES.test(question)) && (namesPet(before) || OPEN.test(before));
+  const asks = asksToAsk(question, state);
+  const followsUp = (asks || BARE_YES.test(question) || GO_AHEAD.test(question)) && (namesPet(before) || OPEN.test(before));
   if (asked === "pets" && !namesPet(question) && !OPEN.test(question) && !followsUp) {
     return "The visitor did not ask about pets, and children are not pets. Answer what was asked.";
   }
-  if (SAYS_ASK.test(question)) return null;
+  if (asks) return null;
   const flats = action === "ask_all" ? listed(state) : state.flats.filter((flat) => flat.id === id);
   return flats.length && flats.every((flat) => known(flat, asked)) ? "The page knows this already. Do not ask for it: answer from what is known." : null;
 }
