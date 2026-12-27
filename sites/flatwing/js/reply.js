@@ -66,7 +66,7 @@ const POLITE = /(?<![\p{L}])(?:leider|unfortunately|sorry|aber|but|jedoch|auch|n
 const GREETING = /^(?:hallo|hi|hello|guten tag|(?:viele|liebe) grüsse|kind regards|best regards|danke|thanks)?$/;
 
 /** "yes", "no", "Cat: yes. Dogs: no." or undefined. */
-function petsReply(words) {
+export function petsReply(words) {
   const said = new Map();
   let opening;
   for (let part of words.split(/[,;.!]+|(?<= )(?=(?:aber|but|jedoch) )/)) {
@@ -93,7 +93,7 @@ function petsReply(words) {
 }
 
 /** The value the reply gives for the question asked, or undefined when it is not clear. */
-function answer(quote, fact) {
+export function answer(quote, fact) {
   const words = quote.normalize("NFC").toLowerCase().replace(/ß/g, "ss").replace(/\s+/g, " ").replace(/(?<![.!])[.!]+$/, "").trimEnd(); // one try per run of marks, so a long one stays fast
   if (fact === "floor") return /^\d{1,2}$/.test(words) ? Number(words) : undefined; // "the number only, 0 = ground floor"
   if (fact === "viewings") return isDate(words) ? quote : undefined;
