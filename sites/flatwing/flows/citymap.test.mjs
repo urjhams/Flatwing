@@ -665,3 +665,52 @@ test("no rank, long names and flats on no map: the pins still stay apart in the 
     clear(pinLayout(flats, opts(SIZES[2])), SIZES[2][2], `seed ${seed}`);
   }
 });
+
+// ---- repair round 5: what the checker found ----
+
+/** The rules of the stylesheet, in their order: [selectors, declarations]. */
+const pieces = () => [...read("styles/citymap.css").replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, s, body]) => [s.split(/,(?![^()]*\))/).map((x) => x.trim()), body]);
+const ruleAt = (selector) => pieces().findLastIndex(([s]) => s.includes(selector));
+const declared = (selector) => pieces().filter(([s]) => s.includes(selector)).map(([, body]) => body).join(";");
+test("a point of the ground stands where a flat at the same place stands: north up, east right", async () => {
+  const { cityMap, pinLayout } = await map();
+  const [e, n] = KREUZBERG.place;
+  const ground = { shops: { date: "2026-12-24", shops: [["here", e, n], ["north", e, n + 1500]] }, night: { date: "2026-12-25", bars: [["bar", e + 1500, n]] } };
+  for (const size of SIZES) {
+    const flats = THREE, o = opts(size, { ground });
+    const flatAt = (at) => pinLayout([...THREE, flat("t", "Test", 4, at)], o).find((l) => l.ids.includes("t"));
+    const drawn = [.../class="points" d="([^"]*)"/.exec(cityMap(flats, o))[1].matchAll(/M(-?[\d.]+) (-?[\d.]+)h0/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    assert.equal(drawn.length, 3, `${size[0]}x${size[1]}`);
+    const [here, north, east] = drawn, house = pinLayout(flats, o).find((l) => l.ids.includes("kreuzberg"));
+    assert.ok(Math.abs(here[0] - house.x) <= 0.51 && Math.abs(here[1] - house.y) <= 0.51, `${here} is the house at ${house.x} ${house.y}`);
+    // The same projection, for a place inside the flats' own span (so it does not change the scale).
+    const inner = flatAt([e + 1500, n]);
+    assert.ok(Math.abs(east[0] - inner.x) <= 0.51 && Math.abs(east[1] - inner.y) <= 0.51, `east: ${east} and ${inner.x} ${inner.y}`);
+    assert.ok(north[1] < here[1] && Math.abs(north[0] - here[0]) <= 1, "north is up");
+    assert.ok(east[0] > here[0] && Math.abs(east[1] - here[1]) <= 1, "east is right");
+  }
+});
+
+const moved = (l) => fromHouse(l) > 22;
+
+test("a pin moved off its house has a lead line to it and a dot on the house", async () => {
+  const { cityMap, pinLayout } = await map();
+  const street = [1, 2, 3, 4, 5].map((i) => flat(`s${i}`, `Weserstraße ${i}`, i, [393900 + 12 * i, 5817300]));
+  const round = (v) => Math.round(v * 10) / 10;
+  for (const size of SIZES) {
+    const layout = pinLayout(street, opts(size)), html = cityMap(street, opts(size));
+    assert.ok(layout.filter(moved).length >= 4, "one house: the pins have to move");
+    for (const l of layout.filter(moved)) {
+      assert.ok(html.includes(`<path class="lead" d="M${round(l.x)} ${round(l.y)}L${round(l.pin.x + 22)} ${round(l.pin.y + 22)}"/>`), `${l.ids}: its line`);
+      assert.ok(html.includes(`<circle class="house" cx="${round(l.x)}" cy="${round(l.y)}" r="3.5"/>`), `${l.ids}: its house`);
+    }
+  }
+});
+
+// BH-022
+test("a focused pin shows a ring, and pins and labels stand where their style says", async () => {
+  const ring = pieces().filter(([s]) => s.some((x) => x.includes(".pin:focus-visible"))).map(([, body]) => body).join(";");
+  assert.match(ring, /(^|;)outline:[1-9]\d*px solid/);
+  for (const selector of [".citymap .pin", ".citymap .lbl"]) assert.match(declared(selector), /(^|;)position:absolute/, selector);
+});
+
