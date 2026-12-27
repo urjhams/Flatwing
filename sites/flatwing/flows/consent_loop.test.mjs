@@ -708,4 +708,42 @@ test("a baby beside a pet keeps the pets card, and a word that only holds son is
   }
 });
 
+// ---- a question that names the fact itself may be asked, beside a child, a park or a cost (checker, last repair) ----
+const NAMED = [
+  ["Ask them if we can come and see it with the kids.", "viewings"],
+  ["Frag den Vermieter, wann wir mit den Kindern besichtigen können.", "viewings"],
+  ["Can we come and have a look with the kids on Saturday?", "viewings"],
+  ["Ask them for a viewing near the weekend, the park is lovely.", "viewings"],
+  ["Can we visit the flat with our baby?", "viewings"],
+  ["Können wir mit den Kindern vorbeikommen und die Wohnung anschauen?", "viewings"],
+  ["Please ask them if it is still free for our family.", "genuine"],
+  ["Is it already taken? We have two children.", "genuine"],
+  ["Ist die Wohnung für unsere Familie noch zu haben?", "genuine"],
+  ["Ask them what the gas costs.", "heating"],
+  ["Was kostet die Heizung, und ist eine Kita nah?", "heating"],
+  ["Ask them if my Maine Coon is OK, we have a baby.", "pets"],
+  ["Is our ragdoll welcome? We have two kids.", "pets"],
+  ["Darf unser Dackel mit zu den Kindern?", "pets"],
+  ["Which way does the bedroom face? Our kids sleep there.", "side"],
+  ["Liegt das Zimmer der Kinder zum Hof?", "side"],
+];
+for (const [question, fact] of NAMED) {
+  // BH-014
+  test(`a question that names the fact may ask for it: ${question}`, () => {
+    assert.equal(gate(question, fact), null);
+  });
+}
+// BH-014
+test("a question that names the furniture may ask the rent check's question", () => {
+  assert.equal(gate("Ask them if it is furnished, for our kids.", "furnished", {}, "rent_ask"), null);
+});
+for (const [question, fact] of [NAMED[0], NAMED[6], NAMED[11]]) {
+  // BH-014
+  test(`the card is shown on the page: ${question}`, NEEDS_KIT, async () => {
+    const run = await play(flats(COMPANY), question, model([[askOwner("added-1", fact)]]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
+    answered(run);
+  });
+}
+
 test.after(() => connect(null));
