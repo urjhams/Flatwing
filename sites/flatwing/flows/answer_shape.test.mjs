@@ -678,6 +678,14 @@ test("without a model answer the rent question has its yes or no, read by the qu
 });
 
 // BH-078
+test("a tile's words begin their sentence with a capital, and another tile than the page's stays as written", LIMIT, () => {
+  assert.equal(said(yard(), "How do I register after moving in?", "The night tile says 39 dB. Ask at the viewing."), "The page shows 39 dB. Ask at the viewing.");
+  for (const reply of ['Yes. The kitchen tile says "Home".', "Yes, the bathroom floor tile shows cracks in the photo."]) {
+    assert.equal(said(yard(), "How do I register after moving in?", reply), reply);
+  }
+});
+
+// BH-078
 test("without a model answer the flats are not said to have no source for what the page does hold", LIMIT, async () => {
   for (const question of ["Are any of these fairly priced?", "Is any of these flats a scam?"]) {
     const text = await standIn(question, all());

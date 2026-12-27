@@ -259,6 +259,8 @@ const plainName = (address) => (/transport\.rest/i.test(address) ? "the timetabl
 const named = (_, mark = "", space, address) => (mark === "(" ? "(" : mark ? "" : `${space}${GONE}${plainName(address)}`);
 const ADDRESS = new RegExp(`([,;(]?)(\\s*)(?:\\bthe\\s+)?(?<![\\w.@/-])(<?(?:https?:\\/\\/)?${HOST}${PATH}>?)`, "gi");
 const MAP_SERVICE = /([,;(]?)(\s*)(?:\bthe\s+)?\b(W[FM]S)(?:\s+(?:service|layer|server|endpoint))?\b/gi;
+// The page's own tiles by name. Another tile (a kitchen's, a bathroom floor's) is a tile of the flat and stays as written.
+const NAMED = "(?:night(?: noise)?|noise|sun|rooms|to alex|commute|groceries|shops?|kitas?(?: and school)?|safety|parks?|rent)";
 const INSIDE = [
   [new RegExp(`,?\\s*\\blayers?\\s+${LAYER}(?:\\s*(?:,|and|with)\\s*${LAYER})*`, "gi"), ""],
   [/,?\s*\b(?:ua_|alkis_|kita:|schulen:|gruenanlagen:)[a-z0-9_:]+/g, ""],
@@ -266,10 +268,10 @@ const INSIDE = [
   [new RegExp(`\\[([^\\]\\n]*)\\]\\((?:https?:\\/\\/)?${HOST}[^)\\s]*\\)`, "gi"), "$1"],
   [ADDRESS, named],
   [MAP_SERVICE, named],
-  [/\b(?:the|its) tile (?:for|about|of|on) (?:the )?((?:[\w-]+ ){0,2}?[\w-]+) (?:says|said|shows|reads)(?: that)?/gi, `${GONE}on $1 the page shows`],
-  [/\bas (?:the|its) (?:[\w-]+ ){0,2}?tile (?:says|said|shows|reads),?\s*/gi, GONE],
-  [/\b(?:the|its) (?:[\w-]+ ){0,2}?tile (?:says|said|shows|reads)(?: that)?/gi, "the page shows"],
-  [/\bdie (?:\p{L}+-)?Kachel (?:sagt|zeigt)/giu, "die Seite zeigt"],
+  [new RegExp(`\\b(?:the|its) tile (?:for|about|of|on) (?:the )?(${NAMED}) (?:says|said|shows|reads)(?: that)?`, "gi"), `${GONE}on $1 the page shows`],
+  [new RegExp(`\\bas (?:the|its) (?:${NAMED} )?tile (?:says|said|shows|reads),?\\s*`, "gi"), GONE],
+  [new RegExp(`\\b(?:the|its) (?:${NAMED} )?tile (?:says|said|shows|reads)(?: that)?`, "gi"), `${GONE}the page shows`],
+  [/\bdie (?:(?:Nacht|Lärm|Sonnen?|Kitas?|Sicherheits?|Parks?|Miet|Einkaufs|Pendel)-)?Kachel (?:sagt|zeigt)/giu, `${GONE}die Seite zeigt`],
   [new RegExp(`\\bI (?:have |also )?(?:called|used|asked|ran|checked|queried|consulted) ${TOOLS}(?:\\s+too|\\s+as well)?\\s*(?:[:,.]|\\band\\b)\\s*`, "gi"), GONE],
   [new RegExp(`\\b(?:according to|as per|per|from|using|via) ${TOOLS},?\\s*`, "gi"), GONE],
   [new RegExp(`(?:the\\s+)?${TOOL}`, "gi"), "the page"],
