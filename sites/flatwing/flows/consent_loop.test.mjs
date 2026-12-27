@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { connect } from "../agents/page_link.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { guardReplies } from "../js/ui/turn.js";
-import { beginTurn, endTurn, needless } from "../js/ui/turn_consent.js";
+import { beginTurn, endTurn, needless, withoutAsking } from "../js/ui/turn_consent.js";
 import { openPage, playCase, startFrom, unfitKit } from "../tests/conversations/harness.mjs";
 
 const NEEDS_KIT = { skip: unfitKit() ?? false, timeout: 30_000 };
@@ -592,5 +592,59 @@ for (const [how, steps] of Object.entries(NOTES)) {
     });
   }
 }
+
+// ---- another source: one card to find its tools, one to call it, and no third (checker, repair round 4) ----
+const mcpCard = (phase, peerOrigin = "market.example") => ({ kind: "mcp", phase, peerLabel: "Destination service", peerOrigin, requestText: phase });
+const MARKET = "What are the market figures for Mitte?";
+for (const [how, phases, expected] of [
+  ["discovery and six calls", ["discover", "call", "call", "call", "call", "call", "call"], ["allow", "allow"]],
+  ["discovery twice", ["discover", "discover", "call", "discover"], ["allow", "decline", "allow"]],
+  ["calls with no discovery", ["call", "call", "call"], ["allow", "decline"]],
+  ["cards that name no step", [undefined, undefined, undefined], ["allow", "decline"]],
+]) {
+  // BH-074
+  test(`one other source shows each of its two cards once: ${how}`, { timeout: 10_000 }, async (t) => {
+    const { shown, turn } = await doors(t, { peer: "allow", keyed: true });
+    const got = await turn(MARKET, async () => {
+      const out = [];
+      for (const phase of phases) out.push(await AssistantMount.consent(mcpCard(phase)));
+      return out;
+    });
+    assert.deepEqual(got.slice(0, expected.length), expected);
+    assert.ok(got.slice(expected.length).every((one) => one === "decline"), got.join(", "));
+    assert.equal(shown.length, expected.filter((one) => one === "allow").length, shown.join(", "));
+  });
+}
+
+// BH-074
+test("two calls of one source asked for at the same moment: one card", { timeout: 10_000 }, async (t) => {
+  const { shown, turn } = await doors(t, { peer: "allow", keyed: true });
+  await turn(MARKET, () => Promise.all([AssistantMount.consent(mcpCard("call")), AssistantMount.consent(mcpCard("call"))]));
+  assert.equal(shown.length, 1, shown.join(", "));
+});
+
+const OFFERED = ["mcp_market_berlin_apartments", "mcp_berlin_districts", "website_get_comparison"];
+const offered = () => withoutAsking({ tools: OFFERED.map((name) => ({ function: { name } })) }).tools.map((tool) => tool.function.name);
+
+// BH-074
+test("another source's tools are offered until its call card was shown, then no more", { timeout: 10_000 }, async (t) => {
+  const { turn } = await doors(t, { peer: "allow", keyed: true });
+  const got = await turn(MARKET, async () => {
+    await AssistantMount.consent(mcpCard("discover"));
+    const found = offered();
+    await AssistantMount.consent(mcpCard("call"));
+    return [found, offered()];
+  });
+  assert.deepEqual(got, [OFFERED, ["website_get_comparison"]]);
+});
+
+// BH-074
+test("after the page's card, and after a no, no tool of another source is offered", { timeout: 10_000 }, async (t) => {
+  for (const press of [true, false]) {
+    const { turn } = await doors(t, { press, keyed: true });
+    const got = await turn(CATS, async () => (await review("pets"), offered()));
+    assert.deepEqual(got, ["website_get_comparison"], `press ${press}`);
+  }
+});
 
 test.after(() => connect(null));

@@ -79,30 +79,34 @@ const GO_AHEAD = /^\W*(?:(?:please|bitte)\b[\s,.!]*)?(?:go ahead|go on|send (?:i
 let turn = null; // { question, before, card, refused }
 
 export function beginTurn(question, history = []) {
-  turn = { question, before: String(history.findLast((one) => one.role === "user")?.content ?? ""), card: null, refused: false };
+  turn = { question, before: String(history.findLast((one) => one.role === "user")?.content ?? ""), card: null, steps: new Set(), refused: false };
 }
 export const endTurn = () => void (turn = null);
 export const refused = () => Boolean(turn?.refused);
 export const refuse = () => void (turn && (turn.refused = true));
 
 /**
- * Take the one card of this question; false where it is gone. `site` names a source that needs two cards (to find its
- * tools and to call one): both count as one. The card of a note of the visitor's own words is a card like the others.
+ * Take the one card of this question; false where it is gone. `site` names a source that needs two cards, one to find
+ * its tools and one to call one (`phase`): both count as one, and each is shown once. The card of a note of the
+ * visitor's own words is a card like the others.
  */
-export function claimCard({ site } = {}) {
+export function claimCard({ site, phase } = {}) {
   if (!turn) return true;
-  if (turn.refused) return false;
-  if (turn.card) return Boolean(site) && turn.card === site;
+  const step = phase === "discover" ? "discover" : "call";
+  if (turn.refused || (turn.card && (turn.card !== site || turn.steps.has(step)))) return false;
   turn.card = site ?? true;
+  if (site) turn.steps.add(step);
   return true;
 }
 /** No card was shown after all. */
 export const releaseCard = () => void (turn && (turn.card = null));
 
-/** The request without the tools that would show another card. */
+/** The request without the tools that would show another card. Another source's tools go once its call card is shown. */
 export function withoutAsking(request) {
   if (!turn?.card && !turn?.refused) return request;
-  return { ...request, tools: request.tools?.filter((tool) => !ASKING.test(tool.function?.name)) };
+  const spent = turn.refused || turn.card === true || turn.steps.has("call");
+  const asks = (name) => ASKING.test(name) || (spent && name?.startsWith("mcp_"));
+  return { ...request, tools: request.tools?.filter((tool) => !asks(tool.function?.name)) };
 }
 
 function known(flat, fact) {

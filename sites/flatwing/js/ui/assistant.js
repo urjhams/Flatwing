@@ -1042,7 +1042,7 @@ export class AssistantMount {
       AssistantMount.status(MCP_CLOSED);
       return "decline";
     }
-    if (!claimCard({ site: info?.kind === "mcp" ? `mcp ${info.peerOrigin}` : undefined })) return "decline";
+    if (!claimCard(info?.kind === "mcp" ? { site: `mcp ${info.peerOrigin}`, phase: info.phase } : {})) return "decline";
     // defaultConsent() adds the card at once. The card has no role, so name it and focus its title.
     const answer = AssistantMount.defaultConsent(info);
     if (info?.kind === "mcp") AssistantMount.newestCard()?.querySelector('[data-d="always"]')?.remove();
