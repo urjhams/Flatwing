@@ -11,8 +11,14 @@ import { checkedReply } from "../js/ui/turn.js";
 const LIMIT = { timeout: 8000 };
 const said = (state, question, reply, turn = { visit: {} }) => (connect({ get: () => state }), checkedReply(reply, question, state, turn));
 const flat = () => open(createState(), "kreuzberg"), all = () => open(createState(), "list");
+// The model's words of an answer: without the page's lines, wherever these stand (D-037).
+const under = (text) => text.split("\n").filter((line) => !line.startsWith("This page: ")).join(" ").replace(/\s+/g, " ").trim();
+// Order of 27 December (D-037): where the page replaces the model's pick of a flat with a hard sign, the answer has the
+// shape of any answer: the warning, "No, ..." and the page's reasons, every line under the page's mark.
+const REPLACED = /^This page: (?:Not compared: |Karlshorst: do not pay yet: )[^\n]*\n(?:This page: Not compared: [^\n]*\n)*This page: No, /;
+const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 
-test("on a flat every sentence of the model stays under the page's lines, also one that the page's line makes wrong", LIMIT, () => {
+test("on a flat every sentence of the model stays beside the page's lines, also one that the page's line makes wrong", LIMIT, () => {
   for (const [question, reply] of [
     ["Is it quiet?", "I do not know the night noise."],
     ["Is the rent fair?", "This is up to 443 € above the official range."],
@@ -23,23 +29,26 @@ test("on a flat every sentence of the model stays under the page's lines, also o
     ["Is it quiet?", "Noise\nI do not know the night noise.\n\nRent\nThe rent is 890 € cold."],
   ]) {
     const text = said(flat(), question, reply);
-    assert.match(text, /^This page: /, question);
-    assert.ok(text.endsWith(`\n\n${reply}`), text);
+    assert.match(text, /^This page: /m, question);
+    assert.doesNotMatch(text, /^This page: /, question); // D-037: the model's first sentence leads
+    assert.equal(under(text), oneLine(reply), text);
   }
 });
 
-test("between flats every sentence of the model stays under the page's lines", LIMIT, () => {
+test("between flats every sentence of the model stays beside the page's lines", LIMIT, () => {
   const reply = "I do not know how noisy the flats are. If you provide the addresses, I can check.";
   const text = said(all(), "Which flat is the quietest?", reply);
-  assert.match(text, /^This page: For quiet nights/);
-  assert.ok(text.endsWith(`\n\n${reply}`), text);
+  assert.match(text, /^This page: For quiet nights/m);
+  assert.equal(under(text), oneLine(reply), text);
+  // the flat that is not compared is a warning and may lead; the figures of the page follow the model's first sentence
+  assert.ok(text.indexOf("I do not know how noisy the flats are.") < text.indexOf("For quiet nights"), text);
 });
 
 test("a claim of an action still goes, alone, and its heading stays", LIMIT, () => {
   const text = said(flat(), "Is it quiet?", "Next steps\nI have sent a message to the owner.\n\nI do not know the night noise.");
   assert.doesNotMatch(text, /I have sent/);
   assert.match(text, /This page: no question was sent/);
-  assert.match(text, /Next steps\n\nI do not know the night noise\.$/);
+  assert.equal(under(text), "Next steps I do not know the night noise.");
   assert.equal(without("What I did:\nI have sent it.", claimsAction), "What I did:");
 });
 
@@ -151,10 +160,10 @@ test("the page's ranking picks no flat by a wish that none has a figure for", LI
   const state = all(), sides = [{ sets: { night_db: 39 } }, { sets: { night_db: 60 } }];
   const none = { ...state, flats: state.flats.map((f) => ({ ...f, facts: Object.fromEntries(Object.entries(f.facts).filter(([fact]) => fact !== "night_db")), open: [{ id: "side", options: sides }] })) };
   const text = said(none, "Which flat is quiet at night?", "I would pick Karlshorst.");
-  assert.match(text, /^The page replaced the assistant's answer/);
-  assert.match(text, /this page can pick no flat yet\./);
-  assert.doesNotMatch(text, /Pick: |^1\. /m);
-  assert.match(said(state, "Which flat is quiet at night?", "I would pick Karlshorst."), /\n1\. Marzahn\n2\. Kreuzberg\n[\s\S]*Pick: Marzahn\./);
+  assert.match(text, REPLACED);
+  assert.match(text, /\nThis page: No, it cannot name a pick for this yet\.\n/);
+  assert.doesNotMatch(text, /ranking picks|I would pick|^1\. /m);
+  assert.match(said(state, "Which flat is quiet at night?", "I would pick Karlshorst."), /\nThis page: No, not Karlshorst: this page's own ranking picks Marzahn\.\n[^\n]*Marzahn 37 dB[^\n]*Kreuzberg 39 dB/);
 });
 test("a claim of an action is one in bold, as code or as a link too", LIMIT, () => {
   for (const claim of ["I have **sent** your message to the owner.", "I **have contacted** the owner.", "I have [sent](https://x.example/a) it.", "I have `sent` it.", "I _have_ <b>sent</b> it."]) {
@@ -162,7 +171,7 @@ test("a claim of an action is one in bold, as code or as a link too", LIMIT, () 
       const text = said(state, "Is it quiet?", `${claim} It is calm.`);
       assert.ok(!text.includes(claim), text);
       assert.match(text, /This page: no question was sent/);
-      assert.match(text, /It is calm\.$/);
+      assert.match(text, /^It is calm\./m);
     }
   }
 });
@@ -174,17 +183,17 @@ test("a warning about paying with a word in bold still counts as one when its se
 test("words in angle brackets that are no tag stay words", LIMIT, () => {
   const warned = "That proves nothing <never send money before a viewing>.";
   assert.equal(isBoilerplate(warned), false);
-  assert.ok(said(flat(), "Is there a lift?", `There is a lift. ${warned}`, { visit: { boiler: true } }).includes(warned));
+  assert.ok(said(flat(), "Is there a balcony?", `There is a balcony. ${warned}`, { visit: { boiler: true } }).includes(warned));
   assert.equal(claimsAction("I have <sent> it."), true);
   assert.equal(claimsAction('I have <a href="https://x.example/a">sent</a> it.'), true);
 });
 test("the repeated paragraph about signs goes with a word in bold too", LIMIT, () => {
-  const text = said(flat(), "Is there a lift?", "There is a lift. No sign was found. That **proves** nothing.", { visit: { boiler: true } });
-  assert.equal(text, "There is a lift.");
+  const text = said(flat(), "Is there a balcony?", "There is a balcony. No sign was found. That **proves** nothing.", { visit: { boiler: true } });
+  assert.equal(text, "There is a balcony.");
 });
 test("a kept warning with a word in bold is not followed by the page's own", LIMIT, () => {
-  const text = said(flat(), "Is there a lift?", "There is a lift. Do **not** pay any deposit yet.");
-  assert.equal(text, "There is a lift. Do **not** pay any deposit yet.");
+  const text = said(flat(), "Is there a balcony?", "There is a balcony. Do **not** pay any deposit yet.");
+  assert.equal(text, "There is a balcony. Do **not** pay any deposit yet.");
 });
 test("the hours of a flat that is not compared for sun say that they are sun, and of which day", LIMIT, () => {
   const HOUSE = { value: { floors: 5, ground: { centre: [6, 6], outline: [[0, 0], [12, 0], [12, 12], [0, 12]], floors: 5, street: [0, 1], around: [] } }, source: "ALKIS", date: "2026-12-26" };

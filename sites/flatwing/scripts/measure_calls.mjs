@@ -126,6 +126,63 @@ export async function measure() {
   return { flows, open, byCode, server: await withServer(flows.find(({ id }) => id === "rent").played[0][2]) };
 }
 
+// ---- one exchange with a partner's network ----
+// The two networks: lindenhof_homes and registration_desk.
+// The partner's own two calls, [characters, neurons reserved] of each: the kit's runtime built them from the network files
+// that the partners published, copy of 27 December 2026, and reserved() counted them. The second call of the guide holds
+// its reply to get_requirements, assumed at 4,000 to 7,000 characters.
+const PARTNERS = [
+  { name: "Lindenhof Homes", calls: [[[7643, 95]], [[8188, 100]]] },
+  { name: "Ankommen registration guide", calls: [[[6784, 87]], [[11141, 127], [14141, 154]]] },
+];
+
+/** Our own four calls of one exchange, on the real page with stand-ins for both sites: [{ total, neurons }]. */
+export async function exchange() {
+  // Loaded here: it stands in for the document and the runtime of this process.
+  const { call, LINDENHOF, visit } = await import("../flows/a2a_stand_in.mjs");
+  const question = "Is there a bike room in the building?", undo = [];
+  try {
+    const shown = await visit({ after: (restore) => undo.push(restore) }, { asks: [call("other_sites", { request: question }), ANSWER], sites: [call(LINDENHOF.tool, { request: question }), ANSWER], words: ANSWER });
+    await shown.press("open", "kreuzberg");
+    await shown.ask(question);
+    await shown.answerCard("allow");
+    const ours = shown.modelCalls.filter((one) => one.who === "guide" || one.who === "sites");
+    if (ours.length !== 4) throw new Error(`the exchange took ${ours.length} calls of ours, not 4`);
+    return await Promise.all(ours.map(async ({ who, body }) => ({ who, total: chars({ messages: body.messages, tools: body.tools }), neurons: await reserved(body) })));
+  } finally {
+    for (const restore of undo) restore();
+  }
+}
+
+const exchangeSection = (ours) => {
+  const [front, sites, again, last] = ours, mine = sum(ours.map((r) => r.neurons)), own = sum(ours.map((r) => r.total));
+  const rows = PARTNERS.map(({ name, calls }) => {
+    const span = (part) => [...new Set([0, -1].map((at) => sum(calls.map((one) => one.at(at)[part]))))];
+    const both = (part, more) => span(part).map((figure) => n(figure + more)).join(" to ");
+    return `| ${name} | ${both(0, own)} | ${both(1, mine)} |`;
+  });
+  return `## One exchange with a partner's network (Lindenhof Homes, Ankommen registration guide)
+
+A free question that the fixed reads cannot answer takes 6 model calls: the guide, the agent other_sites, two of the partner's agent in the visitor's browser, other_sites again and the guide again. Our four are measured here with a scripted model; theirs are from the partners' published network files (copy of 27 December 2026).
+
+| Our call | Characters | Neurons reserved |
+|---|---|---|
+| The guide hands over | ${n(front.total)} | ${front.neurons} |
+| other_sites calls the partner | ${n(sites.total)} | ${sites.neurons} |
+| other_sites reads the quote | ${n(again.total)} | ${again.neurons} |
+| The guide answers | ${n(last.total)} | ${last.neurons} |
+
+| With | Characters, all 6 calls | Neurons reserved, all 6 calls |
+|---|---|---|
+${rows.join("\n")}
+
+One connection has ${n(LIMITS.connection.neurons)} neurons and ${LIMITS.connection.calls} calls a day, so the free amount carries an exchange.
+
+Billed neurons of a real exchange: not yet measured. It needs the live test with the real free model, read from the relay's count before and after.
+
+`;
+};
+
 // ---- the day ----
 const CALLS = Number(/^const PER_DAY = (\d+);/m.exec(readFileSync(new URL("../../relay/src/limits.js", import.meta.url), "utf8"))[1]); // not exported there
 // The share of one connection until 26 December 2026, for the table of options.
@@ -165,7 +222,7 @@ The number of requests is that of a scripted model: now it answers from the fact
 
 `;
 
-export function report({ flows, open, byCode, server }, { date, commit }) {
+export function report({ flows, open, byCode, server, partner }, { date, commit }) {
   const [now] = open?.at(-1) ?? [];
   const last = Object.fromEntries(flows.map(({ id, played }) => [id, played.at(-1)]));
   const perQuestion = last.fifth.length, reserve = Math.max(...last.fifth.map((r) => r.neurons));
@@ -201,7 +258,7 @@ The rent check through the assistant takes ${last.rent.length} calls: ${last.ren
 
 The question to the registration guide takes ${last.register.length} calls: ${last.register.filter((r) => r.tools > 3000).length} of the guide and ${last.register.filter((r) => r.tools <= 3000).length} of the agent other_sites. The site's answer is a stand-in here. The page's own button asks the same without a call.
 
-${now ? openSection(open, now) : ""}## GUTHMANN's MCP server and the free model
+${now ? openSection(open, now) : ""}${partner ? exchangeSection(partner) : ""}## GUTHMANN's MCP server and the free model
 
 The kit's runtime offers a model every tool of a referenced server, whatever the reference names. This server has ${SERVER.tools} tools with about ${n(SERVER.characters)} characters. If rent_checker listed it, one call would have about ${n(server.total)} characters and reserve ${n(server.neurons)} of the ${n(connection.neurons)} neurons of one connection. The relay takes 32,000 bytes and refuses it: "${server.refused.replace(/^The relay refused the request: /, "")}"
 
@@ -250,6 +307,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log("\nThe page's own code, 0 model requests:");
   console.table(measured.byCode);
   const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" }).trim();
+  measured.partner = await exchange();
+  console.log("\nOne exchange with a partner, our own calls:");
+  console.table(measured.partner);
   const text = report(measured, { date: new Date().toISOString().slice(0, 10), commit });
   console.log(`\n${text}`);
   if (process.argv.includes("--write")) writeFileSync(new URL("../../../docs/agent/MODEL_BUDGET.md", import.meta.url), text);

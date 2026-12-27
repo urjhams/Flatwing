@@ -1,5 +1,5 @@
 // The twenty questions put to the free assistant on 26 December 2026 (task E): the page answers first, from its own facts,
-// and the model's words follow. The replies are the model's own words from that day; the flats and figures are stand-ins.
+// beside the model's words (D-037 sets the order). The replies are the model's own words from that day; the flats and figures are stand-ins.
 // No browser and no network.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -62,9 +62,9 @@ const OPEN_FLAT = [
   [10, "Would you take this flat? One sentence.", [/It gives no verdict/, /above the top of the official range/]],
 ];
 for (const [n, question, lines] of OPEN_FLAT) {
-  test(`question ${n} of the record is answered by a line of the page above the model's words`, LIMIT, () => {
+  test(`question ${n} of the record is answered with a line of the page, under the model's first sentence`, LIMIT, () => {
     const text = said(home(), question, RECORD[n]);
-    assert.ok(text.startsWith("This page: "), text.slice(0, 200));
+    assert.ok(!text.startsWith("This page: "), text.slice(0, 200)); // D-037: the direct answer stands first
     for (const line of lines) assert.match(own(text), line);
   });
 }
@@ -100,7 +100,8 @@ test("a street the city did not calculate is never called quiet", LIMIT, () => {
   const state = home({ noise: { value: { quiet: 41, loud: 44, street: { db: 44, faces: "N", calculated: false }, yard: null }, source: "City of Berlin, noise map", date: "2022" } });
   const bare = { ...state, flats: state.flats.map((f) => (f.sample ? f : { ...f, got: {}, text: f.text.replace("Schlafzimmer zum Hof", ""), facts: { monthly_eur: f.facts.monthly_eur } })) };
   const line = own(said(bare, "Is it quiet?", "It is quiet."));
-  assert.match(line, /Night noise: the tile says "not calculated"/);
+  assert.match(line, /Night noise:[^\n]*not calculated/);
+  assert.doesNotMatch(line, /the tile/i);
   assert.doesNotMatch(line, /\bquiet\b(?! nights)/i);
 });
 
