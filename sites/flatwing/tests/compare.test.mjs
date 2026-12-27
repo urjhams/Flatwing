@@ -99,6 +99,13 @@ test("a flat that another beats never ranks above it, even when small difference
   assert.ok(rankOf(r, "a") <= rankOf(r, "b"));
 });
 
+test("a beaten flat does not share a rank with the flat that beats it, also when both are about the same as a third", () => {
+  // b beats a. c is about the same as each of them and beaten by none.
+  const flats = [mk("b", { commute_min: 10, sun_h: 5.0 }), mk("c", { commute_min: 11, sun_h: 5.2 }), mk("a", { commute_min: 12, sun_h: 5.2 })];
+  const r = compare(flats, { wants: { commute: 1, sun: 1 } });
+  assert.deepEqual([rankOf(r, "b"), rankOf(r, "c"), rankOf(r, "a")], [1, 1, 3]);
+});
+
 test("a flat over the limit or let by its owner's agent ranks after those that stay", () => {
   const flats = [mk("cheap", { monthly_eur: 700 }, { rent: 950 }), mk("dear", { monthly_eur: 1400 }, { rent: 800 })];
   const r = compare(flats, { wants: { cost: 1 }, limit: 900 });
@@ -128,12 +135,13 @@ test("sun: 0.2 h apart is about the same, 0.3 h are a difference", () => {
   assert.deepEqual(rowFacts(two(4.7)), ["sun_h"]);
 });
 
-for (const [fact, wish, same, differs] of [["break_ins", "breakins", 77, 70], ["bike_theft", "bike", 85, 82], ["street_robbery", "late", 76, 68]]) {
+for (const [fact, wish, same, differs, at] of [["break_ins", "breakins", 77, 70, 130], ["bike_theft", "bike", 85, 82, 118], ["street_robbery", "late", 76, 68, 132]]) {
   test(`${fact}: under its share apart is about the same, at it a difference`, () => {
     const two = (a, b) => compare([mk("a", { [fact]: a }), mk("b", { [fact]: b })], { wants: { [wish]: 1 } });
     assert.deepEqual(rowFacts(two(100, same)), []);
     assert.deepEqual(rowFacts(two(same, 100)), []);
     assert.deepEqual(rowFacts(two(100, differs)), [fact]);
+    assert.deepEqual(rowFacts(two(100, at)), [fact], "exactly the share above the smaller rate");
     assert.deepEqual(rowFacts(two(1000, differs * 10)), [fact], "a share, not a number of cases");
   });
 }
