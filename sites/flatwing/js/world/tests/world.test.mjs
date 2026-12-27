@@ -266,7 +266,8 @@ test("the floor sign: grey, red, gone, and only where the city has no such floor
   const { page, world, heard } = await atHouse();
   assert.equal(world.setFloorSign("a", { listed: 2, register: 5 }), false); await page.frame(); assert.equal(signIn(page.scene), undefined);
   assert.equal(world.setFloorSign("a", { listed: 5, register: 5 }), true); await page.frame();
-  assert.equal(hex(signIn(page.scene).material.color), "#4a5266"); // a soft sign is grey assert.deepEqual(heard.labels.map((l) => l.title).sort(), ["City: 5 floors", "Flat A", "Listing: 5th floor"]); // F3, order of 27 December 2026
+  assert.equal(hex(signIn(page.scene).material.color), "#4a5266"); // a soft sign is grey
+  assert.deepEqual(heard.labels.map((l) => l.title).sort(), ["City: 5 floors", "Flat A", "Listing: 5th floor"]); // F3, order of 27 December 2026
   // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
   sameNumbers(edges(signIn(page.scene)).y, [16.8, 19.6], "on top of the house", 1e-5);
   const sign = signIn(page.scene); world.setFloorSign("a", { listed: 5, register: 5 }); await page.frame(); assert.equal(signIn(page.scene), sign, "the same sign is not made again");
@@ -274,6 +275,15 @@ test("the floor sign: grey, red, gone, and only where the city has no such floor
   world.setFloorSign("a", { listed: 5, register: 5, colour: "red" }); await page.frame(); assert.equal(hex(signIn(page.scene).material.color), "#b8371a");
   assert.equal(world.setFloorSign("a", null), false); await page.frame(); assert.equal(signIn(page.scene), undefined); assert.deepEqual(heard.labels.map((l) => l.title), ["Flat A"]);
   world.setFloorSign("b", { listed: 7, register: 5 }); world.flyTo("b"); await page.play(3200); assert.ok(heard.labels.some((l) => l.title === "Listing: 7th floor"), "a sign waits in its house");
+});
+
+// BH-034
+test("the floor sign names both figures, whatever floor the listing names", async () => {
+  const { page, world, heard } = await atHouse();
+  for (const [listed, ordinal] of [[5, "5th"], [6, "6th"], [11, "11th"], [21, "21st"]]) {
+    world.setFloorSign("a", { listed, register: 5 }); await page.frame();
+    assert.deepEqual(heard.labels.map((l) => l.title).sort(), ["City: 5 floors", "Flat A", `Listing: ${ordinal} floor`], `level ${listed}`);
+  }
 });
 
 test("the panel on a phone: the house moves into the free part, and the start page stays", async () => {
