@@ -739,3 +739,46 @@ test("generated lists: every list ends somewhere, and every flat is shown or lef
   }
   assert.ok(ends > 0, "the lists reach the rule");
 });
+
+// --- Repair round 4: "Compare now" is always there (order part 5 c) ---
+
+const four = (commute = 5) => [...three(), mk("x", { monthly_eur: 1100, commute_min: commute }, { open: [genuineQ] })];
+const shownIn = (r) => r.ranks.map((x) => x.id).filter((id) => !r.shortlist.left.some((l) => l.id === id));
+
+test("compare now gives the three best while a question is left", () => {
+  const r = compare(four(), { wants: COST_WAY, compareNow: true });
+  assert.ok(r.question);
+  assert.deepEqual(shownIn(r), r.ranks.slice(0, 3).map((x) => x.id));
+  assert.equal(r.shortlist.left.length, 1);
+});
+
+test("compare now gives the three best while flats can go, as after Keep on every row", () => {
+  const r = compare(four(40), { wants: COST_WAY, compareNow: true });
+  assert.deepEqual(gone(r), ["x"]);
+  assert.deepEqual(Object.keys(r.shortlist.rows[0].of).sort(), ["a", "b", "c"]);
+  assert.deepEqual(r.shortlist.left.map((l) => [l.id, l.reason]), [["x", "rank"]]);
+});
+
+test("compare now names a flat over the rent limit for the limit, not for the heating", () => {
+  const flats = [...three(), mk("d", { monthly_eur: 1500, commute_min: 5 }, { rent: 1500 })];
+  const r = compare(flats, { wants: COST_WAY, limit: 1200, compareNow: true });
+  const left = r.shortlist.left.find((l) => l.id === "d");
+  assert.deepEqual([left.reason, left.check], ["limit", { limit: 1200, rent: 1500 }]);
+  assert.match(left.says, /over your rent limit/);
+});
+
+test("compare now adds nothing with 3 flats or fewer, and every generated longer list gets a side by side", () => {
+  assert.equal(compare(three(), { wants: COST_WAY, compareNow: true }).shortlist, null);
+  for (const seed of SEEDS) {
+    const { flats, opts } = generate(seed);
+    const r = compare(flats, { ...opts, compareNow: true });
+    assert.equal(Boolean(r.shortlist), r.ranks.length > 3, `seed ${seed}`);
+    if (!r.shortlist) continue;
+    assert.ok(shownIn(r).length <= 3, `seed ${seed}`);
+    for (const l of r.shortlist.left) {
+      const flat = flats.find((f) => f.id === l.id);
+      if (l.reason === "heating") assert.ok(flat.facts.heating?.value === false || flat.got?.heating?.value === "no", `seed ${seed} ${l.id}`);
+      if (l.reason === "limit") assert.ok(l.check.rent > opts.limit, `seed ${seed} ${l.id}`);
+    }
+  }
+});

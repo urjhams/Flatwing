@@ -185,31 +185,34 @@ function sideBySide(all, counts) {
 }
 
 /** Why a flat is not among the three: an answer that rules it out (a gate), or its rank. */
-function leftOut(e, shown) {
+function leftOut(e, shown, limit) {
   const no = (fact) => e.flat.facts[fact]?.value === false || e.flat.got?.[fact]?.value === "no";
-  const gate = e.out && (no("genuine") ? ["offer", "genuine", "an answer says it is not on offer"] : ["heating", "heating", "an answer says the building is not being heated"]);
+  const gate = e.out && ((no("genuine") && ["offer", "genuine", "an answer says it is not on offer"]) || (no("heating") && ["heating", "heating", "an answer says the building is not being heated"]));
   if (gate) {
     const [reason, fact, says] = gate;
     const { by, date } = e.flat.got?.[fact] ?? {};
     return { id: e.id, reason, says, check: { by, date } };
   }
+  const rent = coldRent(e.flat);
+  if (limit != null && rent > limit) return { id: e.id, reason: "limit", says: "over your rent limit", check: { limit, rent } };
   const tied = shown.some((s) => s.rank === e.rank);
   return { id: e.id, reason: "rank", says: tied ? "about the same as one of the three shown" : "ranked behind the three shown" };
 }
 
-/** More than 3 flats, none can go and no question is left: the three best still on offer, side by side. */
-function bestThree(sorted, counts) {
+/** More than 3 flats: the three best still on offer, side by side. */
+function bestThree(sorted, counts, limit) {
   const shown = sorted.filter((e) => !e.out).slice(0, 3);
-  return { ...sideBySide(shown, counts), left: sorted.filter((e) => !shown.includes(e)).map((e) => leftOut(e, shown)) };
+  return { ...sideBySide(shown, counts), left: sorted.filter((e) => !shown.includes(e)).map((e) => leftOut(e, shown, limit)) };
 }
 
 /**
  * wants: the visitor's wishes as in decide.js, only once the visitor has chosen them. limit: the highest cold rent.
  * hard: the ids of the flats with a hard sign. They are never ranked or compared.
- * side is for up to 3 flats. shortlist is for more than 3 where nothing can go and no question is left: side by side
- * of the three best still on offer, as side, with left: [{ id, reason: "offer" | "heating" | "rank", says, check? }].
+ * side is for up to 3 flats. shortlist is for more than 3 where nothing can go and no question is left, or where the
+ * visitor pressed "Compare now" (compareNow), whatever is left to do or was kept: side by side of the three best still
+ * on offer, as side, with left: [{ id, reason: "offer" | "heating" | "limit" | "rank", says, check? }].
  */
-export function compare(flats, { wants, limit, hard = [] } = {}) {
+export function compare(flats, { wants, limit, hard = [], compareNow = false } = {}) {
   const weights = wants ?? DEFAULTS;
   const counts = Object.entries(weights).filter(([, w]) => w).flatMap(([k]) => DEMANDS[k].parts.map((p) => p.fact));
   const warned = new Set(hard);
@@ -228,6 +231,6 @@ export function compare(flats, { wants, limit, hard = [] } = {}) {
     side: sorted.length && sorted.length <= 3 ? sideBySide(sorted, counts) : null,
     canGo,
     question,
-    shortlist: sorted.length > 3 && !canGo.length && !question ? bestThree(sorted, counts) : null,
+    shortlist: sorted.length > 3 && (compareNow || (!canGo.length && !question)) ? bestThree(sorted, counts, limit) : null,
   };
 }
