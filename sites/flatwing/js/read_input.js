@@ -477,9 +477,9 @@ export function readLink(text) {
 // "700,- €" and "€700,-" are 700. A price per area keeps its dash, so it is read as it was. Where the euro stands first,
 // the look back to it starts only at a ",-": tried from every digit of a long run of them, it took seconds.
 const PER_AREA = "(?:netto\\s*)?(?:(?:\\/|pro|per|je|a)\\s*)?(?:m²|m2|qm|sqm|Quadratmeter)";
-const DASH = new RegExp(`(?:(?<=\\d)[.,][-–]{1,2}(?=\\s*(?:€|EUR\\b|Euro\\b)(?!\\s*${PER_AREA}))|[.,][-–]{1,2}(?<=(?:€|EUR)\\s*\\d[\\d.]*[.,][-–]{1,2})(?![\\p{L}\\d]|\\s*${PER_AREA}))`, "giu");
+const DASH = new RegExp(`(?:(?<=\\d)[.,][-–]{1,2}(?=\\s*(?:€|EUR\\b|Euro\\b)(?!\\s*${PER_AREA})(?![^\\d\\n]{0,20}(?:m²|m2|qm|sqm|Quadratmeter)))|[.,][-–]{1,2}(?<=(?:€|EUR)\\s*\\d[\\d.]*[.,][-–]{1,2})(?![\\p{L}\\d]|\\s*${PER_AREA}))`, "giu");
 // "Kaltmiete: € 700", for the reader of rents only. Not a range and not a price per area.
-const EURO_FIRST = new RegExp(`((?:Kaltmiete|Grundmiete|Warmmiete|Gesamtmiete|Bruttomiete)\\s*[:=]?\\s*)(?:€|EUR)\\s*(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{2,5}(?:,\\d{1,2})?)(?![.,]?\\d|[.,][-–])(?!\\s*(?:€|EUR\\b|Euro\\b|-|–|bis\\b|${PER_AREA}))`, "gi");
+const EURO_FIRST = new RegExp(`((?:Kaltmiete|Grundmiete|Warmmiete|Gesamtmiete|Bruttomiete)\\s*[:=]?\\s*)(?:€|EUR)\\s*(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{2,5}(?:,\\d{1,2})?)(?![.,]?\\d|[.,][-–])(?![^\\d\\n]{0,20}(?:m²|m2|qm|sqm|Quadratmeter))(?!\\s*(?:€|EUR\\b|Euro\\b|-|–|bis\\b|${PER_AREA}))`, "gi");
 // A line that is headed by a deposit word names no rent: "Kaution: 3 Nettokaltmieten (2.100 €)". "3 Kaltmieten" only
 // counts the deposit. Where a word for a rent is left beside that count, the line goes on with the rent and is read as
 // it is. So is one "Kaltmiete" with a figure behind it.
@@ -491,7 +491,9 @@ const NAMES_RENT = /kalt|warm|miete|rent|cold/i;
 // Its deposit word stays in its place, so a table of labels and values keeps its rows.
 function withoutDeposit(line) {
   const head = DEPOSIT_FIRST.exec(line);
-  return head && !NAMES_RENT.test(line.replace(COUNTED, " ")) ? head[0] : line;
+  // With a second sum on the line it is a one-line listing, and that reads as it always did.
+  const sums = line.match(/\d\s*(?:€|EUR\b|Euro\b)|(?:€|EUR)\s*\d/gi) ?? [];
+  return head && sums.length <= 1 && !NAMES_RENT.test(line.replace(COUNTED, " ")) ? head[0] : line;
 }
 
 // A number and its unit often stand on two lines. Free prose is left for the AI step.

@@ -347,3 +347,18 @@ parked("a one-off payment written with ,- is not the cold rent", () => {
 test("a long run of digits and full stops after a euro sign is read at once", LIMIT, () => {
   for (const text of ["€ " + "1.".repeat(100_000), "€ " + "1.".repeat(100_000) + ",-", "Kaltmiete: € 1" + ".000".repeat(50_000) + ",-"]) figures(text);
 });
+
+// ---- lows of the lane's last check ----
+test("a price per square metre is no rent, also with words between the figure and the unit", LIMIT, () => {
+  for (const line of ["Kaltmiete: € 12,50 (pro m²)", "Kaltmiete: € 12,50 mtl./m²", "Kaltmiete: € 12,50 monatlich pro m²", "Kaltmiete: € 12,50 pro Monat und m²", "Kaltmiete 12,- € kalt pro m²"]) {
+    assert.equal(figures(line).rent, undefined, line);
+  }
+  assert.equal(figures("Kaltmiete: € 700").rent, 700);
+  assert.equal(figures("Kaltmiete: 700,- €").rent, 700);
+});
+test("a one-line listing that begins with the deposit and has a second sum reads as before", LIMIT, () => {
+  for (const line of ["Kaution: 3 Kaltmieten, 700 € zzgl. 150 € NK", "Deposit 3 Kaltmieten / 700 € netto / 150 € NK", "Kaution 3 Kaltmieten - 700 € + 150 € NK"]) {
+    const { rent, service } = figures(line);
+    assert.deepEqual([rent, service], [700, 150], line);
+  }
+});
