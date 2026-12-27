@@ -803,3 +803,60 @@ for (const text of [
     placed(text, many(text), text);
   });
 }
+
+// ---------------------------------------------------------------- checker, after the pass
+// BH-012: a condition about something else takes the answer back, whatever invite stands next to it
+for (const text of [
+  "The flat is still available. Contact me if the other couple pulls out.",
+  "The flat is still available. Ask me again if their financing falls through.",
+  "The flat is still available. I will get back to you if the other applicant drops out.",
+  "The flat is still available. I will send you a message if the first applicant cancels.",
+  "The flat is still available. Contact me, if the other couple pulls out.",
+  "The flat is still available, contact me if the other couple pulls out.",
+  "The flat is still available. Call me when the other couple has decided.",
+  "The flat is still available. Write to me once their application fails.",
+  "The flat is still available. Should the other couple withdraw, I will contact you.",
+  "The flat is still available. I will send you the viewing date if the other applicant drops out.",
+  "The flat is still available. If you are interested, call me in case they withdraw.",
+  "Die Wohnung ist noch frei. Melden Sie sich, sobald der andere Bewerber abgesagt hat.",
+  "Die Wohnung ist noch frei. Ich melde mich wegen der Besichtigung, wenn die anderen abspringen.",
+  "Die Wohnung ist noch frei. Fragen Sie nochmal falls die Finanzierung platzt.",
+  "Die Wohnung ist noch frei. Sollte der erste Bewerber abspringen, rufe ich Sie an.",
+  "Katzen gerne. Schreiben Sie mir, wenn der Eigentümer zustimmt.",
+]) {
+  test("a condition about something else: " + JSON.stringify(text), () => {
+    answers(many(text), {}, text);
+    placed(text, many(text), text);
+  });
+}
+// BH-012: a deposit that is named takes "still free" back, unless it is an amount or a demand
+for (const text of [
+  "The flat is still available. A deposit has been received.",
+  "The flat is still available. We have received a deposit.",
+  "Die Wohnung ist noch frei. Die Kaution ist schon eingegangen.",
+  "Die Wohnung ist noch frei. Die Kaution ist angekommen.",
+  "It's still available. The deposit came in this morning.",
+  "Die Wohnung ist noch frei. Wir haben die Kaution erhalten.",
+  "The flat is still available, a deposit has been received.",
+  "Die Wohnung ist noch frei. Die Mietkaution ist da.",
+  "The flat is still available. We received a deposit of 1500 €.",
+  "The flat is still available. The deposit is in.",
+]) {
+  test("a deposit that arrived: " + JSON.stringify(text), () => {
+    answers(many(text), {}, text);
+    placed(text, many(text), text);
+  });
+}
+for (const text of [
+  "Die Wohnung ist noch frei. Die Kaution beträgt 3 Kaltmieten.",
+  "Die Wohnung ist noch frei. Die Kaution ist 2.700 €.",
+  "The flat is still available. The deposit is £1,500.",
+  "The flat is still available. Deposit: two months' rent.",
+  "Die Wohnung ist noch frei. Bitte überweisen Sie die Kaution vorab.",
+  "The flat is still available. If you have questions about the deposit, just ask.",
+  "Die Wohnung ist noch frei. Falls Sie Fragen zur Wohnung haben, rufen Sie an.",
+  "The flat is still available. Should you have any questions, contact me.",
+  "The flat is still available. The rent is 900 € and the deposit 2700 €.",
+]) {
+  test("a deposit as amount or demand: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text));
+}

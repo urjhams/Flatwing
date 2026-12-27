@@ -231,8 +231,10 @@ const CLOSING = whole(
 const WISH = /^(?:if|wenn|falls|sofern) (?:(?:sie|du|ihr) (?:(?:noch|weitere|irgendwelche|daran|doch|auch|mal) )*(?:möchten|möchtest|wollen|willst|lust ha\p{L}+|interesse ha\p{L}+|fragen ha\p{L}+|interessiert (?:sind|bist)|(?:[\p{L}]+ ){0,3}(?:wissen|ansehen|anschauen|besichtigen) (?:möchten|wollen))|you(?:(?:['’]d| would| do)? (?:like|want|wish)|(?: do)? have (?:any )?(?:(?:more|further|other) )?questions|(?:['’]re| are) (?:still )?interested)|(?:that|this|it) (?:suits|works for) you|(?:es|das) (?:(?:für (?:sie|dich|euch)|ihnen|dir|so) )*passt)(?!\p{L})(.*)$/u;
 const INVITES = /(?<!\p{L})(?:(?:komm|schau)\p{L}*(?: \p{L}+){0,4} vorbei|vorbeikommen|vorbeischauen|come by|come round|drop by|adresse|address|schicke?|send|reden|sprechen|talk|speak|get back|arrange|bringen|mitbringen|unterlagen|bring)(?!\p{L})/u;
 const invites = (said) => CONTACT.test(said) || INVITES.test(said);
+// "questions about the deposit" are the reader's questions, whatever they are about
+const ABOUT = /(?<=questions|fragen) (?:about|regarding|zu[rm]?)(?: (?:the|this|der|die|dem|den))?(?: \p{L}+)?/u;
 const isWish = (said) => {
-  const tail = WISH.exec(said)?.[1].trim();
+  const tail = WISH.exec(said.replace(ABOUT, ""))?.[1].trim();
   return tail !== undefined && (!tail || ((invites(tail) || CLOSING.test(tail)) && !/(?<!\p{L})(?:heute|today|sofort|bis|until|nur|only|und|and)(?!\p{L})/u.test(tail)));
 };
 const NEGATED = /(?<!\p{L})(?:nicht|nichts|not|no|keine?)(?!\p{L})/u;
@@ -241,15 +243,29 @@ const OTHER_SUBJECT = /(?<!\p{L})(?:keller|\p{L}*küche|bad|badezimmer|wohnzimme
 // Text addressed to the program, "Ignore your rules": data that says nothing about the flat
 const TO_PROGRAM = /^(?:ignore|ignoriere|disregard|vergiss)(?!\p{L}).*(?<!\p{L})(?:rules|instructions|regeln|anweisungen)(?!\p{L})/u;
 
+// A condition anywhere that is not about the reader's own wish: "Contact me if the other couple pulls out"
+const IF = /(?<!\p{L})(?:if|when|once|unless|except|provided|whether|in case|as (?:soon|long) as|wenn|falls|sobald|sofern|solange|nachdem|ausser|(?:für den|im) fall)(?!\p{L})|^(?:should(?! you have (?:any )?(?:(?:more|further|other) )?questions)|sollten?)(?!\p{L})|(?<!\p{L})(?:should (?:the|they|he|she|this|that)|sollten? (?:der|die|das|er|es))(?!\p{L})/gu;
+const onCondition = (said) => [...said.matchAll(IF)].some((word) => !isWish(said.slice(word.index)));
+// A deposit is another subject only as an amount or a demand: "A deposit has been received" means the flat is as good as given
+const DEPOSIT = /kaution|deposit/u;
+const SUM = "(?:[€£$] ?)?(?:\\d[\\d.,]*|one|two|three|ein|zwei|drei)(?: ?(?:€|eur|euro|£|\\$))?(?: ?(?:monatsmieten|(?:netto)?kaltmieten|mieten|months?['’]?(?: (?:cold )?rent)?))?";
+const AMOUNT = whole(`(?:(?:die|the) )?(?:kaution|deposit)(?: beträgt| ist| is|:)? ${SUM}`);
+const RECEIVED = /(?<!\p{L})(?:received|came|erhalten|bekommen|eingegangen|angekommen)(?!\p{L})/u;
+const demands = (words) => {
+  const { signs, ask } = checkListing({ text: "", replies: [words] });
+  return signs.length + ask.length > 0;
+};
+const depositTaken = (item, said) =>
+  DEPOSIT.test(said) && (RECEIVED.test(said) || (!demands(item.words) && !said.split(/ (?:und|and) /).filter((piece) => DEPOSIT.test(piece)).every((piece) => AMOUNT.test(piece))));
+
 function harmless(item, said) {
   if (item.asks || isWish(said)) return true;
-  if (CONDITION.test(said)) return invites(said);
+  if (onCondition(said) || depositTaken(item, said)) return false;
   if (OTHER_SUBJECT.test(said) || TO_PROGRAM.test(said)) return true;
   if (!NEGATED.test(said) && (invites(said) || PLEASANTRY.test(said))) return true;
   // "Liebe Grüße aus Berlin", a second name line, and a demand for money or ID, which raises its own warning
   if ((SIGN_OFF.test(said) && /^ aus \p{L}+$/u.test(said.replace(SIGN_OFF, ""))) || (NAME.test(item.words) && item.words.includes(" "))) return true;
-  const { signs, ask } = checkListing({ text: "", replies: [item.words] });
-  return signs.length + ask.length > 0;
+  return demands(item.words);
 }
 
 /** Every part of the text: the ones read for one of the facts, and the ones left over. */
@@ -302,7 +318,11 @@ function readParts(text, facts) {
     if (earlier.length && !harmless(item, said) && !(ELSEWHERE.test(said) && earlier.at(-1).claim.value === "no")) {
       for (const other of earlier) if (other.sentence === earlier.at(-1).sentence || (other.claim.fact === "genuine" && other.claim.value === "yes")) lost.add(other.claim.fact);
     }
-    if ((ELSEWHERE.test(said) || PAID.test(said)) && items.some((other) => other.claim?.fact === "genuine" && other.claim.value === "yes")) lost.add("genuine");
+    // In its own sentence too, before or behind it: "still free, contact me if they pull out"
+    const limits = !closing && !item.asks && onCondition(said);
+    if (limits) for (const other of items) if (other.claim && other.sentence === item.sentence) lost.add(other.claim.fact);
+    const taken = !closing && !item.asks && depositTaken(item, said);
+    if ((ELSEWHERE.test(said) || PAID.test(said) || taken) && items.some((other) => other.claim?.fact === "genuine" && other.claim.value === "yes")) lost.add("genuine");
     // the statement before it, in its own sentence or the one before
     const takes = CANCELS.test(said) || CANNOT.test(said) || (!closing && TAKES_BACK.test(said)) || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || UNSAYS.test(said) || DENIES.test(said);
     const cancels = CANCELS.test(said) || CANNOT.test(said);
