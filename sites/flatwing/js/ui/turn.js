@@ -273,11 +273,18 @@ const asIs = (text) => (kitShows(text) === text.trim() ? text : text.replace(/``
  * reply that warned against paying or sending an ID never leaves it without such a warning, whichever rule cut it.
  */
 export function checkedReply(words, question, state, turn = {}) {
-  const text = asIs(checked(words, question, state, turn));
+  return stillWarns(words, asIs(checked(words, question, state, turn)));
+}
+
+/** The text, with the page's warning under it where the words warned about paying and the text no longer does. */
+function stillWarns(words, text) {
   // The page's own lines do not count: "Karlshorst: do not pay yet" is about one flat, not the warning the model gave.
   const kept = text.split("\n").some((line) => !line.startsWith("This page: ") && WARNS_PAYING.test(bare(line)));
   return WARNS_PAYING.test(bare(words)) && !kept && !text.includes(PAY_WARNING) ? [text, PAY_WARNING].filter(Boolean).join("\n") : text;
 }
+
+// Every text a widget holds, each on its own line.
+const wordsOf = (value) => (typeof value === "string" ? value : Object.values(value ?? {}).map(wordsOf).join("\n"));
 
 function checked(words, question, state, turn) {
   const reply = asShown(words);
@@ -331,6 +338,7 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     const turn = { visit };
     let text = checkedReply(result.text, String(question), page.get(), turn);
     if (!text.trim()) (text = NOTHING_TO_SHOW), (turn.replaced = true);
+    text = stillWarns(wordsOf(result.presentation), text); // the widget is dropped, its warning about paying is not
     told(ownLines(text)); // none where the model's words stand alone
     // The kit's widgets are off on this site: a presentation the kit cut out of the reply was not checked, so none is shown.
     if (text === result.text && !result.presentation) return result;

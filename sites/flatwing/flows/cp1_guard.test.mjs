@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { createState, found, hardSign, open } from "../js/ui/store.js";
-import { checkedReply, guardReplies } from "../js/ui/turn.js";
+import { PAY_WARNING, checkedReply, guardReplies } from "../js/ui/turn.js";
 import { parseAgentResponse } from "../runtime/cruse.js";
 
 const LIMIT = { timeout: 8000 };
@@ -242,4 +242,38 @@ test("as today: a text the page does not take is refused and changes nothing", L
   assert.match(out.reason, /I can't open this link/);
   assert.equal(p.state().flats, flats);
   assert.equal(p.state().history, history);
+});
+
+// ---- 1, again: a warning about paying is never removed, also not with the widget that held it ----
+const WARNING = "Do not pay before viewing.";
+const warnings = (shown) => shown.split(PAY_WARNING).length - 1;
+const HELD = [
+  ["a report card alone", card({ ...report, markdown: WARNING })],
+  ["a report card under words that do not warn", under(card({ ...report, markdown: WARNING }))],
+  ["a presentation as bare JSON, in bold", JSON.stringify({ version: 1, components: [{ ...report, markdown: "**Do not** pay before viewing." }] })],
+  ["a confirm button", under(card({ kind: "confirm", confirmText: WARNING }))],
+];
+
+for (const [what, raw] of HELD) {
+  test("the warning about paying of a dropped widget stays as the page's line: " + what, LIMIT, async () => {
+    for (const [state, question] of [[kreuzberg(), "Tell me something"], [all(), "Which flat should I take?"]]) {
+      const { out, shown, kept } = await turn(state, question, raw);
+      assert.ok(!out.presentation);
+      assert.equal(warnings(shown), 1, question + ": " + shown);
+      assert.equal(warnings(kept), 1, question + ": the history");
+    }
+  });
+}
+
+test("a dropped widget's warning is not added beside one the words already give", LIMIT, async () => {
+  const { shown } = await turn(kreuzberg(), "Tell me something", "Never send money before a viewing.\n\n" + card({ ...report, markdown: WARNING }));
+  assert.match(shown, /Never send money before a viewing\./);
+  assert.equal(warnings(shown), 0, shown);
+});
+
+test("a dropped widget with no warning about paying adds none", LIMIT, async () => {
+  for (const raw of [card({ ...report, markdown: "The night noise is calculated." }), under(card({ kind: "confirm", confirmText: "Pay the deposit today" }))]) {
+    const { shown } = await turn(kreuzberg(), "Tell me something", raw);
+    assert.equal(warnings(shown), 0, shown);
+  }
 });
