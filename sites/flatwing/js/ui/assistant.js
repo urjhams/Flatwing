@@ -16,9 +16,10 @@ import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
 import { BUILDERS } from "./views/start.js";
-import { guardReplies, ownAnswer } from "./turn.js";
+import { guardPartners, guardReplies, ownAnswer } from "./turn.js";
+import { exchangeBlock } from "./views/exchange.js";
 import { esc } from "./views/html.js";
-import { claimCard, needless, onlyUnknown, refuse, releaseCard } from "./turn_consent.js";
+import { claimCard, keptBack, needless, onlyUnknown, refuse, releaseCard } from "./turn_consent.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -45,6 +46,8 @@ const SAY_NO = '.ns-consent-actions [data-d="decline"], .ns-consent-actions [dat
 const sayNo = (card) => {
   for (const button of card.querySelectorAll?.(SAY_NO) ?? []) button.click();
 };
+
+const STAYS = "Your budget, your other flats and which one is first stay here.";
 
 const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 const line = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -569,6 +572,7 @@ export class Answers {
     const apart = bubble && one.pageLines?.length ? setApart(bubble, one.pageLines, wordsOf(one)[0]) : null;
     if (apart) one.words = apart;
     const cards = [
+      ...(one.exchange ? [exchangeBlock(one.exchange)] : []),
       ...(figures.length ? [figuresBlock(figures)] : []), ...(one.heard ?? []).map(heardBlock),
       ...one.messages.map((message) => messageBlock(message, Boolean(message.german) && said.includes(oneLine(message.german)), one.free === false ? "own" : "free")),
       ...(flat ? [Object.assign(line("div", "ai-rent", ""), { innerHTML: rentCard(flat, page.get().rents?.[flat.id]) })] : []),
@@ -746,7 +750,7 @@ export class AssistantMount {
         const about = aboutSite(lineOf((line) => line.domain === domain));
         return { name, sentence, ...(about && { about }) };
       }),
-      sentence: "Only the flat numbers and the question are sent. Your budget, your other flats and which one is first stay here.",
+      sentence: `Only the flat numbers and the question are sent. ${STAYS}`,
       confirm: "Send it",
       decline: "Do not send",
       details: {},
@@ -839,6 +843,7 @@ export class AssistantMount {
       const figures = guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
       const reads = guardMcp(engine, { closed: !figures, districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
       AssistantMount.mcpClosed = !(figures && reads);
+      AssistantMount.partnersClosed = !guardPartners(engine, (exchange) => { if (AssistantMount.answers?.running) AssistantMount.answers.running.exchange = exchange; });
       // Last, so that it is outermost: the page's facts go with each question, and the reply is checked after the rent's figures.
       guardReplies(engine, () => { if (AssistantMount.answers?.running) AssistantMount.answers.running.byPage = true; },
         (lines) => { if (AssistantMount.answers?.running) AssistantMount.answers.running.pageLines = lines; });
@@ -1077,6 +1082,9 @@ export class AssistantMount {
   /** True on a runtime whose engine lacks a function that the guard of GUTHMANN wraps. */
   static mcpClosed = false;
 
+  /** True on a runtime whose engine lacks a function that the guard of a partner's network wraps. */
+  static partnersClosed = false;
+
   /**
    * Ask the visitor, with the runtime's consent card, whether to contact a partner site.
    * Focus the card while it waits, then put focus back in the chat.
@@ -1084,9 +1092,20 @@ export class AssistantMount {
    * :param info: What the card shows, such as the partner's label and host and the request.
    * :return: The card's answer, unchanged: "allow", "always" or "decline". The runtime
    *   declines the call when this returns anything else. For an MCP server "always" is
-   *   "allow": each call needs its own card.
+   *   and for a partner's network "always" is "allow": each call needs its own card.
+   *   A partner's request that holds what stays here gets no card (turn_consent.js keptBack).
    */
   static async consent(info) {
+    const partner = info?.kind === "network" ? info : null;
+    // One plain line in the answer, where nothing went to a partner's network.
+    const unsent = (why) => {
+      const running = AssistantMount.answers?.running;
+      if (partner && running) running.exchange = { name: partner.peerLabel, line: `Nothing was sent to ${partner.peerLabel}: ${why}` };
+      return "decline";
+    };
+    if (partner && AssistantMount.partnersClosed) return unsent("this page could not guard its answer.");
+    const held = partner && keptBack(partner.requestText, page?.get());
+    if (held) return unsent(`the question ${held}.`);
     // An MCP server offers the model every tool it has (docs/agent/MODEL_BUDGET.md): the free model never gets them.
     if (info?.kind === "mcp" && !AssistantMount.keyed) return "decline";
     // Without its guard the server would get what the model writes: the card is not even shown.
@@ -1097,16 +1116,30 @@ export class AssistantMount {
     if (!claimCard(info?.kind === "mcp" ? { site: `mcp ${info.peerOrigin}`, phase: info.phase } : {})) return "decline";
     // defaultConsent() adds the card at once. The card has no role, so name it and focus its title.
     const answer = AssistantMount.defaultConsent(info);
-    if (info?.kind === "mcp") AssistantMount.newestCard()?.querySelector('[data-d="always"]')?.remove();
+    // Each call of an MCP server or of a partner's network needs its own card.
+    const once = info?.kind === "mcp" || Boolean(partner);
+    if (once) AssistantMount.newestCard()?.querySelector('[data-d="always"]')?.remove();
+    if (partner) AssistantMount.wholeRequest(AssistantMount.newestCard(), partner.requestText);
     AssistantMount.focusConsentCard();
     const names = info?.peerLabel ? [info.peerLabel] : [];
     AssistantMount.answers?.say(waiting(names));
     const decision = await answer;
-    if (!["allow", "always"].includes(decision)) refuse();
+    if (!["allow", "always"].includes(decision)) {
+      refuse();
+      unsent("you did not agree.");
+    }
     AssistantMount.answers?.say(names.length && ["allow", "always"].includes(decision) ? askingSites([{ name: names[0] }]) : null);
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
-    return info?.kind === "mcp" && decision === "always" ? "allow" : decision;
+    return once && decision === "always" ? "allow" : decision;
+  }
+
+  /** The kit's card shows the first 140 characters: a partner's card shows every word that leaves, and what stays. */
+  static wholeRequest(card, request) {
+    const words = card?.querySelector(".ns-consent-req");
+    if (!words) return;
+    words.textContent = `“${request}”`;
+    words.after(line("div", "ns-consent-stays", `Only this question is sent. ${STAYS}`));
   }
 
   /** The consent card that the runtime added last. */

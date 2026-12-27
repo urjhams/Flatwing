@@ -132,8 +132,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a partner site does not answer
 - When: a question is sent
-- Then: within 10 seconds: who did not answer, nothing changed, the message is offered
-- Observable: within 10 seconds: who did not answer, nothing changed, the message is offered
+- Then: a fixed question by its shared read: within 10 seconds, who did not answer, nothing changed, the message is offered. A free question to a partner's network: the turn ends after one time limit with what the page knows, and one plain line names who did not answer
+- Observable: a fixed question by its shared read: within 10 seconds, who did not answer, nothing changed, the message is offered. A free question to a partner's network: the turn ends after one time limit with what the page knows, and one plain line names who did not answer
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -312,8 +312,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: demands, a budget and three flats are set
 - When: any question leaves
-- Then: the message holds the flat number and the question, and none of the rest
-- Observable: the message holds the flat number and the question, and none of the rest
+- Then: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, shown whole on the card; code refuses one over 300 characters or with an email address, a phone number, the budget, another flat's address or the ranking
+- Observable: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, shown whole on the card; code refuses one over 300 characters or with an email address, a phone number, the budget, another flat's address or the ranking
 - Hero: no
 - Status: planned
 - Source: completion bar

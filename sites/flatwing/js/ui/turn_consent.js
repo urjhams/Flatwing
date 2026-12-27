@@ -12,10 +12,13 @@ const ASKING = /^website_(?:ask_|rent_ask|rent_note|note_reply|check_landlord_co
 let turn = null; // { question, card, refused }
 
 export function beginTurn(question) {
-  turn = { question, card: null, steps: new Set(), refused: false };
+  turn = { question, card: null, steps: new Set(), refused: false, heard: false };
 }
 export const endTurn = () => void (turn = null);
 export const refused = () => Boolean(turn?.refused);
+/** A partner's network answered in this turn: from here on no action of ours changes or sends anything (js/ui/turn.js). */
+export const heardPartner = () => void (turn && (turn.heard = true));
+export const partnerHeard = () => Boolean(turn?.heard);
 /** A card of this turn was shown, so the visitor has answered it: a yes or a no. */
 export const carded = () => Boolean(turn?.card);
 export const refuse = () => void (turn && (turn.refused = true));
@@ -42,6 +45,32 @@ export function withoutAsking(request) {
   const spent = turn.refused || turn.card === true || turn.steps.has("call");
   const asks = (name) => ASKING.test(name) || (spent && name?.startsWith("mcp_"));
   return { ...request, tools: request.tools?.filter((tool) => !asks(tool.function?.name)) };
+}
+
+// ---- what may leave in a free question to a partner's network ----
+const MOST_REQUEST = 300;
+const HELD = [
+  ["held an email address, which stays here", /[^\s@]+@[^\s@]+\.\p{L}{2,}/u],
+  ["held a phone number, which stays here", /(?<![\p{L}\d.,-])(?:\+|\(?0)(?:[\s\/()–-]{0,3}\d){7,}/u],
+  ["spoke of your budget, which stays here", /budget|\b(?:i|we) (?:can|could) (?:only |just )?(?:pay|afford|spend)\b|\b(?:can|could) (?:i|we) afford\b|\b(?:ich|wir) (?:kann|können)\b[^.?!]*\b(?:zahlen|leisten|ausgeben)\b/i],
+  ["spoke of your ranking, which stays here", /\brank(?:ed|ing)?\b|\b(?:my|our) (?:\w+ )?(?:choice|pick|favou?rite)\b|\brang(?:folge|liste)\b|\berste wahl\b/i],
+];
+/** An address as it is compared: its words and number alone, one spelling of street. */
+const spelled = (text) => ` ${String(text).toLowerCase().replace(/ß/g, "ss").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/(?:strasse|str)\b/g, "str").trim()} `;
+/** The street and house number of a flat, in each form the page holds it. */
+const streetsOf = (flat) => [flat.name, flat.query, ...(flat.text?.match(/[^\n,;|]*\d+\s?[a-z]?(?=\s*,?\s*1\d{4}\b)/giu) ?? [])]
+  .map((one) => /\p{L}{3}[^\d,(]*?\d+\s?[a-z]?(?![\p{L}\d])/iu.exec(String(one ?? ""))?.[0]).filter(Boolean).map(spelled);
+
+/** Why this request of the model stays here, in the visitor's words, or "". The order's list; code checks it, not the model. */
+export function keptBack(request = "", state) {
+  if (request.length > MOST_REQUEST) return `was longer than ${MOST_REQUEST} characters`;
+  const held = HELD.find(([, what]) => what.test(request));
+  if (held) return held[0];
+  const flats = state?.flats ?? [], open = flats.find((flat) => flat.id === state.at), said = spelled(request);
+  const own = new Set(open ? streetsOf(open) : []);
+  // With no flat open a question may be about any one of them, and about one alone.
+  const others = new Set(flats.filter((flat) => flat !== open).flatMap(streetsOf).filter((street) => !own.has(street) && said.includes(street)));
+  return others.size > (open ? 0 : 1) ? "held the address of another flat, which stays here" : "";
 }
 
 // ---- what the page knows of a flat ----

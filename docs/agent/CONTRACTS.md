@@ -179,6 +179,16 @@ What the page asks of three sites beyond a flat's company, each through `askPeer
 - Fixture or mock: `sites/flatwing/flows/plan_b_wave2.test.mjs`
 - Change log: 2026-12-25, new. The desk's line in the directory is public since 25 December 2026
 
+## A partner's agent network (free questions)
+
+- Owner lane: assistant (`flatwing.hocon` other_sites and link_labels, `guardPartners` in `js/ui/turn.js`, `keptBack` in `js/ui/turn_consent.js`, `js/ui/views/exchange.js`)
+- Consumers: the answer panel and our agent other_sites
+- Order: the kit's card (no "Always allow", the whole request), then the partner's files and bridge, then its agent in this browser. 45 seconds for all of it. One call for one question of the visitor
+- What leaves: the request text alone. `keptBack(request, state)` returns why one stays here (over 300 characters, email, phone, budget, ranking, another flat's address), then no card is shown
+- What comes back: `plainWords` of `js/peer.js` (plain text, at most 600 characters), given to our model as a quote. The page's block: `{ name, host, question, words, at }`, or `line` in place of the words. After an answer no action of ours with an effect other than "read" runs in that turn
+- Fixture or mock: `sites/flatwing/flows/a2a_stand_in.mjs`
+- Change log: 2026-12-27, new (order item F1)
+
 ## What the page keeps on the device
 
 - Owner lane: page (`sites/flatwing/js/keep.js` the storage and the shapes, `js/ui/remember.js` what comes back and what is asked again, `js/ui/views/keep.js` and `js/ui/views/device.js` the words)

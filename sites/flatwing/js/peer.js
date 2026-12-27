@@ -102,6 +102,16 @@ function used(reply, fields) {
   return shortened ? { ...kept, shortened } : kept;
 }
 
+// Markup, links, pictures, a fenced block (the kit draws one as a form) and the signs of bold or code.
+const DRAWN = [[/```[\s\S]*?(?:```|$)/g, " "], [/<\/?[a-z!][^<>]*>?/gi, " "], [/!?\[([^\]]*)\]\([^)]*\)/g, "$1"],
+  [/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi, "(link removed)"], [/\*\*|__|`|^#+\s/gm, ""]];
+
+/** Free words of another site, as a partner's agent answers them: plain text, at most 600 characters. */
+export function plainWords(text) {
+  const bare = String(text ?? "").slice(0, MOST.all).replace(/\p{Cf}+/gu, "");
+  return clean(DRAWN.reduce((out, [what, by]) => out.replace(what, by), bare).replace(/\s+/g, " ").trim());
+}
+
 /** The manifest's text, up to the limit. A longer one is not read to its end. */
 async function shortText(response) {
   const reader = response.body.getReader(), decoder = new TextDecoder();
