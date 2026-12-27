@@ -656,3 +656,38 @@ test("a flat about the same as one that shares the first rank shares it too, wha
   assert.deepEqual(r.ranks, [{ id: "a", rank: 1 }, { id: "b", rank: 1 }, { id: "c", rank: 3 }]);
   assert.equal(r.side.first, null);
 });
+
+// --- Repair round 3: an answered question is not asked again ---
+
+const DAY = "2026-12-27";
+const pasted = (flats, id, fact, value) => settle({ flats }, { flat: id, fact, value, source: "message", by: "the owner, by message", date: DAY }).flats;
+
+test("a yes that stays a claim, by card, pasted or from a trial card, is not asked again", () => {
+  for (const yes of [(f, id) => card(f, id, { answers: { offer: "yes" } }), (f, id) => cardSaid({ flats: f, history: [], wants: {} }, id, { known: true, by: "card", answers: { offer: "yes" }, trial: true, as_of: DAY }, DAY).state.flats, (f, id) => pasted(f, id, "genuine", "yes")]) {
+    const flats = free();
+    assert.deepEqual(compare(flats, { wants: COST_WAY }).question?.asks, ["genuine"]);
+    assert.equal(compare(yes(flats, "x"), { wants: COST_WAY }).question, null);
+  }
+});
+
+test("the next flat's unanswered question is asked, not the answered one", () => {
+  const flats = [...free(), mk("y", { monthly_eur: 600, commute_min: 60 }, { open: [genuineQ] })];
+  const first = compare(flats, { wants: COST_WAY }).question.flat;
+  const next = compare(pasted(flats, first, "genuine", "yes"), { wants: COST_WAY }).question;
+  assert.ok(next && next.flat !== first);
+});
+
+test("the three samples and a copy, all answered yes by card: no flat is asked again whether it is on offer", () => {
+  let flats = [...FLATS, { ...structuredClone(FLATS[2]), id: "copy" }].map((f) => ({ ...f, open: stillAsked(f) }));
+  for (const { id } of flats) flats = card(flats, id, { answers: { offer: "yes" } });
+  assert.ok(!compare(flats).question?.asks.includes("genuine"));
+});
+
+test("a bedroom side the listing claims is answered as a claim and is not the one question", () => {
+  const flats = [...loud(), mk("x", { monthly_eur: 1000 }, { open: [{ ...nights(40, 62), said: true }] })];
+  assert.equal(compare(flats, QUIET).question, null);
+});
+
+test("an unclear reply answers nothing, so the question is still asked", () => {
+  assert.deepEqual(compare(pasted(free(), "x", "genuine", "Please call me."), { wants: COST_WAY }).question?.asks, ["genuine"]);
+});

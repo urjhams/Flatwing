@@ -132,6 +132,12 @@ function answered(flat, question, option) {
   return { ...flat, facts, open };
 }
 
+/**
+ * A claim answers a question too, also one that stays open in decide.js: the listing's word (`said`) and a yes by
+ * message or card. It is not asked again. A reply that could not be read (`quote`) answers nothing.
+ */
+const answeredAlready = (flat, q) => Boolean(q.said || (flat.got?.[q.id] && flat.got[q.id].quote === undefined));
+
 /** The one question whose answer can still put one more flat on the list of those that can go, or null. */
 function lastQuestion(sorted, canGo, weights, counts, limit) {
   const listed = new Set(canGo.map((g) => g.id));
@@ -148,7 +154,7 @@ function lastQuestion(sorted, canGo, weights, counts, limit) {
   // What the visitor can look up alone comes first, then by rank. "Is it on offer" comes last: its "no" lists a flat
   // only from an answer card or a company's site, any other question's answer also by message.
   const early = (q) => (q.owner === "you" ? 2 : q.id === "genuine" ? 0 : 1);
-  const all = sorted.flatMap((e) => e.flat.open.map((q) => ({ e, q }))).sort((a, b) => early(b.q) - early(a.q) || a.e.rank - b.e.rank || byId(a.e, b.e));
+  const all = sorted.flatMap((e) => e.flat.open.filter((q) => !answeredAlready(e.flat, q)).map((q) => ({ e, q }))).sort((a, b) => early(b.q) - early(a.q) || a.e.rank - b.e.rank || byId(a.e, b.e));
   const found = all.find(({ e, q }) => removes(e, q));
   return found ? { flat: found.e.id, owner: found.q.owner, asks: [found.q.id] } : null;
 }
