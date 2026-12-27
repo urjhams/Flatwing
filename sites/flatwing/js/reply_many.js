@@ -12,7 +12,7 @@ const whole = (...patterns) => new RegExp(`^(?:${patterns.join("|")})$`, "u");
 
 // ------------------------------------------------------------------ the parts of a text
 // A dot after these, or after a day or a floor number, ends no sentence.
-const SHORT = /(?:^|[^\p{L}])(?:\p{L}|tel|nr|str|ca|inkl|zzgl|bzw|ggf|evtl|mr|mrs|ms|dr)$/iu;
+const SHORT = /(?:^|[^\p{L}])(?:\p{L}|tel|nr|\p{L}*str|ca|inkl|zzgl|bzw|ggf|evtl|mr|mrs|ms|dr)$/iu;
 const NUMBER_GOES_ON = /^\s*(?:og\b|obergeschoss|stock|etage|januar|februar|märz|april|mai\b|juni|juli|august|september|oktober|november|dezember|january|february|march|may\b|june|july|october|december|um\b|at\b|\d)/i;
 
 /** [{ start, end, words, sentence, asks }] with places in the text as pasted. */
@@ -57,6 +57,20 @@ const SENT_FROM = /^(?:gesendet von|von meinem|sent from)(?![\p{L}])/u;
 // Under a sign-off: a name or a phone number
 const NAME = /^[-–]? ?(?:(?:Herr|Frau|Mr|Mrs|Ms|Dr)\.? )?(?:\p{Lu}[\p{L}'-]*\.?)(?: \p{Lu}[\p{L}'-]*\.?){0,3}$/u;
 const PHONE = /^(?:(?:tel|telefon|mobil|phone|handy)\.?:? ?)?\+?[\d ()/-]{6,30}$/i;
+
+// Under a sign-off too: the address, the postcode, the company, the mail or web address of the sender
+const STREET = "(?:\\p{L}*(?:straße|strasse|str\\.?|weg|platz|allee|gasse|damm|ufer|ring|chaussee)|Straße|Str\\.?|Weg|Platz|Allee|Damm|Ufer|Ring|Street|Road|Avenue|Lane|Square|Drive|Way|Court|Close)";
+const WORD = "[\\p{Lu}\\d][\\p{L}\\d.'&-]*";
+const COMPANY = /GmbH|mbH|& ?(?:Partner|Co)(?!\p{L})|Immobilien|Hausverwaltung|(?<!\p{L})(?:AG|KG|UG|Ltd|LLP|Estates|Lettings|Realty|Properties|Real Estate)(?!\p{L})/u;
+const TITLE = new RegExp(`^(?:${WORD}|&|\\+)(?: (?:${WORD}|&|\\+|und|and|mbH|e\\.K\\.))*$`, "u");
+const ADDRESS = [
+  new RegExp(`^(?:\\p{Lu}[\\p{L}.'-]* (?:(?:der|des) )?){0,4}${STREET} \\d{1,4} ?[a-z]?$`, "u"), // "Hauptstraße 5"
+  new RegExp(`^\\d{1,4}[a-z]?,? (?:\\p{Lu}[\\p{L}'-]* ){0,3}${STREET}$`, "u"), // "12 High Street"
+  /^(?:D-)?\d{5} \p{Lu}[\p{L} .-]*$/u, // "10115 Berlin"
+  /^(?:\p{Lu}[\p{L}-]* )*[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/u, // "London SW1A 1AA"
+  /^(?:(?:e-?mail|web|fax|mail):? ?)?(?:\S+@\S+\.\p{L}{2,}|(?:https?:\/\/|www\.)\S+)$/iu,
+];
+const isSignature = (words) => NAME.test(words) || PHONE.test(words) || ADDRESS.some((a) => a.test(words)) || (COMPANY.test(words) && TITLE.test(words));
 
 // ------------------------------------------------------------------ what one part says
 const FLAT_DE = "(?:(?:die wohnung|sie) ist )?", FLAT_EN = "(?:(?:the flat|it) is )?";
@@ -140,12 +154,18 @@ function claimsOf(part) {
 // A part that was not read can still take back what stands before it, or what it names.
 const TAKES_BACK = /^(?:actually|in fact|doch|aber|but|jedoch|allerdings|nur|only|or|oder|if|wenn|falls|sofern|unless|except|ausser|nicht|not)(?![\p{L}])/u;
 const DOUBT = /(?<![\p{L}])(?:nur|only|if|wenn|falls|sofern|unless|except|ausser|vielleicht|maybe|perhaps|might|eventuell|angeblich|meistens|absprache|arrangement|nicht|not|no|keine?)(?![\p{L}])/u;
+// Words that may stand around a correction: "Nein, ich meinte doch eher zur Straße"
+const CORRECTS = "nein|no|nicht|not|doch|oder|or|aber|but|eher|also|auch|actually|vielleicht|maybe|leider|unfortunately|sorry|ich meinte|i meant?|besser gesagt|teils|es|it|sie|ist|is|liegt|geht";
 // An unread part that names the same thing as an answer takes that answer away
 const TOPIC = {
   genuine: /(?<!\p{L})(?:frei|let(?! (?:me|us))|gone)(?!\p{L})|vergeben|vermietet|reserviert|zusage|available|taken|reserved|rented/u,
-  side: /schlafzimmer|hof|strasse|bedroom|yard|street/, heating: /heiz|heating|kaputt|defekt|broken/,
-  floor: /stock|etage|geschoss|floor/, viewings: /besichtig|viewing/, furnished: /möbl|furnish/,
-  built: /baujahr|gebaut|built/, exception: /ausnahme|exception/,
+  // The bedroom, or a bare direction with no other subject: not the kitchen's street, not the "Bahnhof"
+  side: new RegExp(`(?<!\\p{L})(?:schlafzimmer\\p{L}*|bedroom)(?!\\p{L})|^(?:(?:${CORRECTS}) )*(?:(?:zur?|zum|to|on|faces|towards) )?(?:the )?(?:(?:hinter|innen)?hof(?:seite)?|strasse(?:nseite)?|(?:back ?|court)?yard|street)(?: side| seite)?$`, "u"),
+  // the heating, or "kaputt" with nothing else it could be about: not the lift
+  heating: new RegExp(`heizung(?!\\p{L})|heizkörper|(?<!\\p{L})heating(?!\\p{L}| costs?)|^(?:(?:${CORRECTS}|seit \\p{L}+|since \\p{L}+|jetzt|gerade|now) )*(?:kaputt|defekt|broken)$`, "u"),
+  floor: /(?<!\p{L})(?:\p{L}*stock|etage|(?:ober|erd|dach)geschoss|og|eg|floor)(?!\p{L})/u,
+  viewings: /besichtig|viewing/, furnished: /möbl|furnish/,
+  built: /(?<!\p{L})(?:baujahr|gebaut|built(?!-))(?!\p{L})/u, exception: /ausnahme|exception/,
 };
 // Pets per animal: talking about cats takes nothing from "Dogs: no.", but it does from "no pets"
 const ANIMALS = [["Cat:", /(?<!\p{L})(?:katzen?|cats?)(?!\p{L})/u], ["Dogs:", /(?<!\p{L})(?:hunde?|dogs?)(?!\p{L})/u], ["Small pets:", /kleintier|small (?:pet|animal)/]];
@@ -160,7 +180,11 @@ const RETRACTS = /(?<!\p{L})(?:kidding|joke|scherz|spass|never ?mind)(?!\p{L})/u
 
 // A cancelled date, wherever the words stand. And words that take back the statement before them.
 const CANCELS = /(?<!\p{L})(?:absagen|abgesagt|absage|fällt (?:leider )?aus|verschoben|verschieben|cancel(?:led)?|postpone[d]?)(?!\p{L})/u;
-const UNSAYS = /(?<!\p{L})(?:nicht mehr|no longer|not any ?more|leider nein|falsch|wrong)(?!\p{L})/u;
+const UNSAYS = /(?<!\p{L})(?:nicht mehr|no longer|not any ?more|leider nein|falsch|wrong|doch (?:nicht|keine?)|stimmt (?:\p{L}+ ){0,2}nicht|(?:not|isn't) (?:true|correct|right)|quatsch|(?:eben|gerade|schon|jetzt|nun|leider|bereits) weg)(?!\p{L})/u;
+// A part that is nothing but "nein", or that says the thing is off now: "Seit gestern ist sie aus"
+const DENIES = /^(?:nein|no|nope|weg|gone)$|(?<!\p{L})(?:(?:ist|is) (?:sie|es|it) (?:aus|off)|(?:sie|es|it) (?:ist|is) (?:aus|off))(?!\p{L})/u;
+// "I can't make it", "das klappt leider doch nicht": the date is off
+const CANNOT = /(?<!\p{L})(?:(?:can't|cannot|can not|won't|will not) make (?:it|that)|(?:that|this|it) (?:won't|will not|doesn't|does not) work|(?:klappt|passt|schaffe ich|geht) (?:(?:das|es|leider|doch|so|dann) )*nicht|kann (?:ich )?(?:(?:leider|doch|dann) )*nicht(?: kommen| da sein)?$)/u;
 
 /** Every part of the text: the ones read for one of the facts, and the ones left over. */
 function readParts(text, facts) {
@@ -195,7 +219,7 @@ function readParts(text, facts) {
     }
     const said = plain(part.words.slice(0, LONGEST));
     if (SIGN_OFF.test(said) && (!said.replace(SIGN_OFF, "") || NAME.test(part.words))) signed = greeted = true;
-    else if (SENT_FROM.test(said) || (signed && ((NAME.test(part.words) && !DOUBT.test(said)) || PHONE.test(part.words)))) continue;
+    else if (SENT_FROM.test(said) || (signed && (PHONE.test(part.words) || (part.words.length <= LONGEST && isSignature(part.words) && !DOUBT.test(said))))) continue;
     else if (!said.replace(POLITE, "").trim()) { if (SINCE.test(said)) since.add(part.sentence); } // "No pets, sorry"
     else if (GREETING.test(said)) greeted = true;
     else items.push(part);
@@ -206,8 +230,9 @@ function readParts(text, facts) {
     if (item.claim) return;
     const said = plain(item.words.slice(0, LONGEST));
     // the statement before it, in its own sentence or the one before
-    const takes = TAKES_BACK.test(said) || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || CANCELS.test(said) || UNSAYS.test(said);
-    if (CANCELS.test(said)) lost.add("viewings");
+    const takes = CANCELS.test(said) || CANNOT.test(said) || TAKES_BACK.test(said) || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || UNSAYS.test(said) || DENIES.test(said);
+    const cancels = CANCELS.test(said) || CANNOT.test(said);
+    if (cancels) lost.add("viewings");
     const before = takes && items.slice(0, i).findLast((other) => other.claim);
     if (before && item.sentence - before.sentence <= 1) lost.add(before.claim.fact);
     if (item.asks && !DOUBT.test(said)) return;

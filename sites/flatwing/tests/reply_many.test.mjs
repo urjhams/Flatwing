@@ -509,3 +509,67 @@ for (const text of [
     assert.ok(["listing", "unclear"].includes(what_is(text, { facts: ALL })), what_is(text, { facts: ALL }));
   });
 }
+
+// ---------------------------------------------------------------- checker, round 3
+// BH-012: an address or a company under the sign-off is signature, not a statement that takes an answer back
+for (const [text, expected] of [
+  ["Hallo,\ndas Schlafzimmer liegt zum Hof.\n\nViele Grüße\nAnna Weber\nHauptstraße 5\n10115 Berlin", { side: "yard" }],
+  ["The bedroom faces the yard.\n\nKind regards\nJane Doe\n12 High Street\nLondon", { side: "yard" }],
+  ["Die Wohnung ist noch frei.\n\nMit freundlichen Grüßen\nImmobilien Frei & Partner", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei.\n\nViele Grüße\nFrei Hausverwaltung GmbH\nHofstr. 12a, 10115 Berlin\nTel: 030 1234567\nwww.frei-wohnen.de\ninfo@frei-wohnen.de", { genuine: "yes" }],
+  ["Schlafzimmer zum Hof.\n\nLG\nMax\nAn der Alten Straße 3\n10115 Berlin", { side: "yard" }],
+  ["The flat is still available.\n\nBest regards\nYard Lettings Ltd\n3 Court Road, London SW1A 1AA", { genuine: "yes" }],
+]) {
+  test("a signature takes nothing away: " + JSON.stringify(text), () => {
+    answers(many(text), expected, text);
+    assert.equal(what_is(text, { facts: ALL }), "reply", text);
+    placed(text, many(text), text);
+  });
+}
+// BH-012: another room, another thing or a word inside a word is not the thing that was answered
+for (const [text, expected] of [
+  ["Das Schlafzimmer geht zum Hof, die Küche zur Straße.", { side: "yard" }],
+  ["Das Schlafzimmer geht zum Hof. Der nächste Bahnhof ist nah.", { side: "yard" }],
+  ["Das Schlafzimmer geht zum Hof. Wir wohnen in der Hauptstraße.", { side: "yard" }],
+  ["Schlafzimmer zum Hof. Das Wohnzimmer liegt zur Straße.", { side: "yard" }],
+  ["The bedroom faces the yard, the kitchen faces the street.", { side: "yard" }],
+  ["The bedroom faces the yard. The courtyard is lovely.", { side: "yard" }],
+  ["Die Heizung läuft. Der Aufzug ist kaputt.", { heating: "yes" }],
+  ["The heating works. The lift is broken.", { heating: "yes" }],
+  ["3. OG. Der Parkettboden ist neu, die Küche eingebaut.", { floor: 3 }],
+  ["Baujahr 1995. Die Küche ist eingebaut.", { built: /1995/ }],
+]) {
+  test("another subject takes nothing away: " + JSON.stringify(text), () => answers(many(text), expected, text));
+}
+// BH-012: a bare direction, or the bedroom named again, still takes the side away
+for (const text of [
+  "Schlafzimmer zum Hof. Nein, zur Straße.",
+  "Schlafzimmer zum Hof. Ich meinte zur Straße.",
+  "Schlafzimmer zum Hof. Also doch eher zur Straßenseite.",
+  "Schlafzimmer zum Hof. Vom Schlafzimmer sieht man die Straße.",
+  "Bedroom faces the yard. Or the street.",
+  "Die Heizung läuft. Leider kaputt.",
+]) {
+  test("still taken back: " + JSON.stringify(text), () => answers(many(text), {}, text));
+}
+// BH-012: common retractions take the answer away
+for (const text of [
+  "Besichtigung am 12.01. um 14 Uhr. Das klappt leider doch nicht.",
+  "Besichtigung am 12.01. um 14 Uhr. Ich kann leider nicht.",
+  "Besichtigung am 12.01. um 14 Uhr. Das schaffe ich doch nicht.",
+  "Viewing on 12 January at 2 pm. I can't make it.",
+  "Viewing on 12 January at 2 pm. I won't make it, sorry.",
+  "Viewing on 12 January at 2 pm. That won't work.",
+  "Die Wohnung ist noch frei. Nein, Quatsch, gerade eben weg.",
+  "Die Wohnung ist noch frei. Das stimmt nicht.",
+  "Die Wohnung ist noch frei. Stimmt so nicht.",
+  "Die Wohnung ist noch frei. Nein.",
+  "The flat is still available. That is not true.",
+  "Die Heizung läuft. Seit gestern ist sie aus.",
+  "The heating works. Since yesterday it is off.",
+]) {
+  test("retracted: " + JSON.stringify(text), () => {
+    answers(many(text), {}, text);
+    placed(text, many(text), text);
+  });
+}
