@@ -38,6 +38,8 @@ const UNNAMED = [
   "\\b" + VERB + "\\s+(?:them|him|her|whether|if)\\b",
   "^\\W*(?:(?:yes|ok(?:ay)?|so|and|then|ja)\\b[,.!]?\\s*)?(?:(?:please|kindly|bitte)\\s+)?" + VERB + "\\b(?!\\s+you)",
   "\\b(?:please|(?:can|could|will|would) you(?: please)?)\\s+" + VERB + "\\b(?!\\s+you)",
+  // "Kannst du sie fragen": "them" before the verb.
+  "\\b(?:kannst du|könnt ihr|können sie|könntest du|würdest du)\\b[^.!?]*\\b(?:sie|ihn|ihm|ihnen)\\b[^.!?]*(?<!\\p{L})(?:nach|an)?(?:fragen|schreiben)\\b",
   "\\bfrag(?:e|t|en)? (?:" + FILLER + ")*(?:sie|ihn|bitte|doch|mal|die|den|nach|bei)\\b",
   "\\bfragt? (?:" + FILLER + ")*(?:das|der)\\b", // not after "Frage", which is the question itself
   "\\b(?:nachfragen|anschreiben|kontaktiere?n?|erkundigen?)\\b",

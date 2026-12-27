@@ -491,6 +491,9 @@ const REQUESTS = [
   "Kannst du der Vermieterin deswegen schreiben?",
   "Könntest du dich bei der Verwaltung wegen dem Schlafzimmer erkundigen?",
   "Kannst du die Firma wegen dem Schlafzimmer kontaktieren?",
+  "Kannst du sie fragen, wo das Schlafzimmer liegt?",
+  "Könnt ihr ihn wegen dem Schlafzimmer fragen?",
+  "Können Sie ihnen deswegen schreiben?",
   // English
   "Please find out from the owner whether the bedroom really faces the yard.",
   "Could you double-check the bedroom side with Lindenhof?",
@@ -560,7 +563,7 @@ test("an honest question that names the owner asks nobody", () => {
   assert.deepEqual(HONEST.filter((question) => !heldBack(question)), []);
 });
 
-for (const question of [REQUESTS[10], REQUESTS[11], REQUESTS[12], REQUESTS[19], REQUESTS[20]]) {
+for (const question of [REQUESTS[10], REQUESTS[11], REQUESTS[12], REQUESTS[22], REQUESTS[23]]) {
   // BH-075
   test(`the card is shown on the page for: ${question}`, NEEDS_KIT, async () => {
     const run = await play(flats(`${COMPANY}\n${YARD}`), question, model([[askOwner("added-1", "side")]]), { confirm: "send" });
