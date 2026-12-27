@@ -269,3 +269,38 @@ test("a long key of an unknown provider, a tag and a direction mark do not come 
   for (const words of [back.name, back.got.pets.value, back.replies[0].words]) assert.ok(!words.includes(key) && !words.includes(TURNED), words);
   for (const words of [back.name, back.got.pets.value]) assert.doesNotMatch(words, /[<>]/);
 });
+
+// ---- repair round 2: what a checker found after round 1 ----
+// BH-040
+test("a monthly item after a deposit or an Ablöse on one line stays in the month", LIMIT, () => {
+  const head = "700 € kalt, 100 € NK, 50 € Heizkosten";
+  for (const once of [", Kaution 2100 €", ", Ablöse 2000 €", ". keine Ablöse", ", keine Ablöse", " (Ablöse 2000 €)"]) {
+    for (const separator of [", ", " + ", ". ", " - "]) {
+      for (const [item, value] of [["Möblierungszuschlag 150 €", 150], ["Stellplatz 50 €", 50], ["Internet 30 €", 30], ["TG 60 €", 60], ["150 € Möblierungszuschlag", 150]]) {
+        const line = head + once + separator + item;
+        const got = figures(line);
+        assert.deepEqual([got.rent, got.service, got.heat], [700, 100, 50], line);
+        assert.ok(costsIn(line + "\n" + PLACE).costs.some((c) => c.value === value), line);
+      }
+    }
+  }
+  assert.deepEqual([month(head + ", Kaution 2100 €, Möblierungszuschlag 150 €")].flat(), [850, 1000]);
+  assert.deepEqual([month(head + ", Kaution 2100 €, Stellplatz 50 €")].flat(), [800, 900]);
+});
+// BH-040
+test("a utility instalment beside a kitchen word stays in the month", LIMIT, () => {
+  for (const line of [
+    "700 € kalt, 100 € NK, Wohnküche und 80 € Abschlag Gas",
+    "700 € kalt, 100 € NK, Küche mit Gasherd 40 € Abschlag",
+    "700 € kalt, 100 € NK, Abschlag Gas 80 € (Einbauküche vorhanden)",
+  ]) assert.ok(costsIn(line + "\n" + PLACE).costs.some((c) => c.value === 80 || c.value === 40), line);
+  assert.deepEqual([month("700 € kalt, 100 € NK, Wohnküche und 80 € Abschlag Gas")].flat(), [800, 880]);
+  for (const line of ["700 € kalt, 200 € NK, Abschlag Küche 1500 €", "700 € kalt, 200 € NK, Abschlag für Möbel 1500 €"]) assert.equal(figures(line).service, 200, line);
+});
+// BH-040
+test("a one-off payment in brackets is not the service charges", LIMIT, () => {
+  for (const line of ["700 € kalt, 200 € NK (Ablöse 2000 €)", "700 € kalt, 200 € NK (Kaution 2100 €)", "700 € kalt, 200 € NK (zzgl. Abstand 2000 €)"]) {
+    const got = figures(line);
+    assert.deepEqual([got.rent, got.service, got.heat], [700, 200, undefined], line);
+  }
+});

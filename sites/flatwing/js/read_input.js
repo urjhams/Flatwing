@@ -486,25 +486,39 @@ const RENT_WORD = "(?:Netto-?\\s?)?(?:Monats-?)?(?:Netto-?)?(?:kalt|grund)?-?mie
 const COUNTED = new RegExp(`${TIMES}${RENT_WORD}n(?!\\p{L})|(?<=Kaution[^,;]{0,30}?)(?:${TIMES}|(?:zwei|drei)fachen?\\s+)${RENT_WORD}(?!\\p{L}|\\s*[:=]?\\s*(?:(?:€|EUR)\\s*)?\\d)`, "giu");
 // "700 € kalt, Kaution 2100 €": "kalt" has its figure in front, so it does not reach on to the deposit's.
 const BEFORE_DEPOSIT = /(?<=\d\s*(?:€|EUR|Euro)\s*(?:kalt|warm)(?:\s*(?:[,+]|und\b|zzgl\.?|plus\b))?\s*)(?=(?:Miet)?Kaution\b)/i;
-// The same for the charges: "200 € NK, Ablöse 2000 €". What follows is paid once, so the line is cut there.
-// "Abschlag" is also a monthly instalment: it is paid once only where a thing that is bought stands with it.
-const CHARGED = "(?<=\\d\\s*(?:€|EUR|Euro)\\s*(?:\\bNK\\b|Nebenkosten|Betriebskosten|Heizkosten|\\bHK\\b)(?:[- ]?(?:Abschlag|Vorauszahlung|Pauschale))?(?:\\s*(?:monatlich|mtl\\.))?)";
+// The same for the charges: "200 € NK, Ablöse 2000 €" is no month of 2000 €. Behind the charges, what is paid once is
+// taken out of the line. Nothing is cut off, so the other items on the line are read with the charges as before.
+// "Abschlag" is also a monthly instalment: it is paid once only where a thing that is bought belongs to it, and no utility.
+const CHARGED = /(?<=\d\s*(?:€|EUR|Euro)\s*(?:\bNK\b|Nebenkosten|Betriebskosten|Heizkosten|\bHK\b)(?:[- ]?(?:Abschlag|Vorauszahlung|Pauschale))?(?:\s*(?:monatlich|mtl\.))?)/iu;
 const ONCE = "(?:Ablöse|Abloese|Abstand|Kaution)";
-const BEFORE_ONE_OFF = new RegExp(`${CHARGED}(?=` + [
-  `\\s*[,+]\\s(?:(?![,+]\\s)[^;])*?${ONCE}`,
-  `\\s*(?:und\\b|zzgl\\.?|plus\\b|\\.)\\s*(?:[\\d.,]+\\s*(?:€|EUR|Euro)\\s+)?(?:[\\p{L}-]+\\s)?${ONCE}`,
-  `\\s*[/–-]\\s*${ONCE}`,
-  `\\s*[,+]\\s(?=(?:(?![,+]\\s).)*(?:küche|möbel|einrichtung|inventar))(?:(?![,+]\\s).)*Abschlag`,
-].join("|") + ")", "iu");
+const SUM = "(?:(?:€|EUR)\\s*\\d[\\d.,]*\\d|(?<![\\d.,])\\d[\\d.,]*\\s*(?:€|EUR\\b|Euro\\b))";
+const BOUGHT = "(?:küche|möbel|einrichtung|inventar)"; // no letters before it: a long word is tried once, not from each letter
+const UTILITY = "(?:Gas(?!herd)|Strom|Fernwärme|Müll|Heiz)";
+// What stands before the figure, and behind it. Both go out with it.
+const PAID_ONCE = [
+  // "+ 2000 € Ablöse", with no figure of its own behind the word
+  ["(?<=[,+(]\\s*)", `\\s*${ONCE}(?!(?:(?!\\.\\s|\\s(?:[-–/]|und)\\s|[,;+)]).)*\\d)`],
+  // "Ablöse Küche: 2000 €". The words between do not reach into the next item.
+  [`(?<!(?:keine?|ohne)\\s+)${ONCE}(?:\\s*[:=–-]\\s*(?=€|EUR|\\d)|(?:ca\\.|(?!\\.\\s|\\s(?:[-–/]|und)\\s|[,;+!?€]).){0,30}?)`, ""],
+  [`${BOUGHT}(?:\\s+(?:für|gegen))?\\s*:?\\s*`, `\\s*Abschlag(?![\\s:-]*${UTILITY})`],
+  [`Abschlag\\s+(?:(?:für|die|der)\\s+)*[\\p{L}-]*${BOUGHT}\\s*:?\\s*`, ""],
+].map(([before, after]) => new RegExp(`${before}${SUM}${after}`, "giu"));
+PAID_ONCE.push(new RegExp(`(?<!\\p{L})(?:keine?|ohne)\\s+${ONCE}\\p{L}*`, "giu")); // "keine Ablöse" is a gap too
+// The reader of every cost reads the line as without the one-off payment. The readers of one part (service, heat) read
+// each side of it by itself, so that no label reaches past the gap to a figure of another item.
+function withoutOneOff(line) {
+  const at = line.search(CHARGED);
+  return at < 0 ? line : line.slice(0, at) + PAID_ONCE.reduce((tail, re) => tail.replace(re, "~"), line.slice(at));
+}
 
 // A number and its unit often stand on two lines. Free prose is left for the AI step.
-const linesOf = (rest) => rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").replace(DASH, "").split(/\n|;|•|\|/).flatMap((l) => l.split(BEFORE_ONE_OFF)).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+const linesOf = (rest) => rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").replace(DASH, "").split(/\n|;|•|\|/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
 
 /** Every figure on the cost lines of a listing, and the cold rents it names (collect in cost_lines.js). */
 export function costsIn(text) {
   const lines = linesOf(thisFlat(text.replace(/https?:\/\/\S+/g, " ").trim()).trim());
   const { flat } = readInput(text);
-  return { ...collect(lines, flat, (i) => valueNear(lines, i, ALONE, LABELS)), rent: flat.rent };
+  return { ...collect(lines.map(withoutOneOff), flat, (i) => valueNear(lines, i, ALONE, LABELS)), rent: flat.rent };
 }
 
 /** What one pasted text tells about the place and the flat. Fields it does not find are left out. */
@@ -552,7 +566,7 @@ export function readInput(text) {
     if (away) out.place.elsewhere = away;
     // "700 € kalt, 120 € NK" is a list: each figure stands with the word behind it, not with the next one.
     // Only where such a line names all three parts of a month: other lines are read as they were.
-    const items = lines.map(forCosts).flatMap((l) => ((/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) || FIGURE_THEN_CHARGES.test(l)) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz|\bHK\b/i.test(l) ? l.split(/(?:,|\s*\+|\s+und|\s+zzgl\.?|\s+zuzüglich|\s+plus)\s+(?=\d)/) : [l]))
+    const items = lines.flatMap((l) => withoutOneOff(l).split("~")).map(forCosts).flatMap((l) => ((/^\d[\d.,]*\s*(?:€|EUR\b|Euro\b)/.test(l) || FIGURE_THEN_CHARGES.test(l)) && /\bNK\b|Nebenkosten/i.test(l) && /Heiz|\bHK\b/i.test(l) ? l.split(/(?:,|\s*\+|\s+und|\s+zzgl\.?|\s+zuzüglich|\s+plus)\s+(?=\d)/) : [l]))
       // "120 € Nebenkosten zzgl. Heizkosten 90 €": the first figure is the charges', what follows is the heating's
       .flatMap((l) => FIGURE_FIRST.exec(l)?.slice(1) ?? [l]);
     // "890 € kalt, 1.050 € warm": each figure belongs to the word behind it, so each pair is read by itself
@@ -585,7 +599,7 @@ export function readInput(text) {
     if (heat !== undefined) flat.heat ??= heat;
     flat.warm ??= warmAfterCosts(lines, flat.rent);
     // "Umlagen: 120 €", "Heizung: 80 €": a figure of its kind that stands alone. A range is none.
-    const { costs } = collect(lines, flat, (i) => valueNear(lines, i, ALONE, LABELS)), only = (kind) => { const of = costs.filter((c) => c.kind === kind); return of.length === 1 && !of[0].vague && of[0].value >= 10 ? of[0].value : undefined; };
+    const { costs } = collect(lines.map(withoutOneOff), flat, (i) => valueNear(lines, i, ALONE, LABELS)), only = (kind) => { const of = costs.filter((c) => c.kind === kind); return of.length === 1 && !of[0].vague && of[0].value >= 10 ? of[0].value : undefined; };
     flat.service ??= only("service");
     flat.heat ??= only("heat");
     // A price that stands alone near the top: the page does not say if it is with or without the extra costs, so the visitor is asked.
