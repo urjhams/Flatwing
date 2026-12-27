@@ -19,7 +19,7 @@ import { BUILDERS } from "./views/start.js";
 import { guardPartners, guardReplies, ownAnswer } from "./turn.js";
 import { exchangeBlock } from "./views/exchange.js";
 import { esc } from "./views/html.js";
-import { claimCard, keptBack, needless, onlyUnknown, refuse, releaseCard } from "./turn_consent.js";
+import { claimCard, heldBack, holdBack, keptBack, needless, onlyUnknown, refuse, releaseCard } from "./turn_consent.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -48,6 +48,8 @@ const sayNo = (card) => {
 };
 
 const STAYS = "Your budget, your other flats and which one is first stay here.";
+// On a partner's card: what keptBack checks (turn_consent.js) and no promise beyond it.
+const HELD_BACK = "A question with an @, another of your flats, or a number of three digits or more (not this flat's own) stays here.";
 
 const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 const line = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -1117,9 +1119,16 @@ export class AssistantMount {
    *   declines the call when this returns anything else. For an MCP server "always" is
    *   and for a partner's network "always" is "allow": each call needs its own card.
    *   A partner's request that holds what stays here gets no card (turn_consent.js keptBack).
+   * :raises Error: For a partner's network where the page itself shows no card. The kit gives the model the error's
+   *   ``toolResult`` in place of "the user declined": the visitor saw no card.
    */
   static async consent(info) {
     const partner = info?.kind === "network" ? info : null;
+    // The page's own refusal, with its reason, and nothing of the partner is fetched.
+    const noCard = (why) => {
+      const said = `The page sent nothing to ${partner.peerOrigin}: ${why}. The visitor was shown no card and did not decline. Do not try another site for this message; answer with what you know.`;
+      throw Object.assign(new Error(said), { toolResult: said });
+    };
     // One plain line in the answer, where nothing went to a partner's network.
     const unsent = (why) => {
       const running = AssistantMount.answers?.running;
@@ -1127,9 +1136,19 @@ export class AssistantMount {
       if (partner && running && !running.exchange?.question) running.exchange = { name: partner.peerLabel, line: `Nothing was sent to ${partner.peerLabel}: ${why}` };
       return "decline";
     };
-    if (partner && AssistantMount.partnersClosed) return unsent("this page could not guard its answer.");
-    const held = partner && keptBack(partner.requestText, page?.get());
-    if (held) return unsent(`the question ${held}.`);
+    if (partner) {
+      if (AssistantMount.partnersClosed) {
+        unsent("this page could not guard its answer.");
+        noCard("this page could not guard the answer of another site");
+      }
+      if (heldBack()) noCard(heldBack());
+      const held = keptBack(partner.requestText, page?.get());
+      if (held) {
+        holdBack(`the question ${held}`);
+        unsent(`the question ${held}.`);
+        noCard(`the question ${held}`);
+      }
+    }
     // An MCP server offers the model every tool it has (docs/agent/MODEL_BUDGET.md): the free model never gets them.
     if (info?.kind === "mcp" && !AssistantMount.keyed) return "decline";
     // Without its guard the server would get what the model writes: the card is not even shown.
@@ -1137,13 +1156,16 @@ export class AssistantMount {
       AssistantMount.status(MCP_CLOSED);
       return "decline";
     }
-    if (!claimCard(info?.kind === "mcp" ? { site: `mcp ${info.peerOrigin}`, phase: info.phase } : {})) return "decline";
+    if (!claimCard(info?.kind === "mcp" ? { site: `mcp ${info.peerOrigin}`, phase: info.phase } : {})) {
+      if (partner) noCard("one question to the visitor was already put for this message");
+      return "decline";
+    }
     // defaultConsent() adds the card at once. The card has no role, so name it and focus its title.
     const answer = AssistantMount.defaultConsent(info);
     // Each call of an MCP server or of a partner's network needs its own card.
     const once = info?.kind === "mcp" || Boolean(partner);
     if (once) AssistantMount.newestCard()?.querySelector('[data-d="always"]')?.remove();
-    if (partner) AssistantMount.wholeRequest(AssistantMount.newestCard(), partner.requestText);
+    if (partner) AssistantMount.wholeRequest(AssistantMount.newestCard(), partner);
     AssistantMount.focusConsentCard();
     const names = info?.peerLabel ? [info.peerLabel] : [];
     AssistantMount.answers?.say(waiting(names));
@@ -1159,11 +1181,14 @@ export class AssistantMount {
   }
 
   /** The kit's card shows the first 140 characters: a partner's card shows every word that leaves, and what stays. */
-  static wholeRequest(card, request) {
+  static wholeRequest(card, { requestText: request, peerOrigin }) {
+    // Whom it goes to, by the host alone: an estimate of tokens says nothing to a person who decides.
+    const to = card?.querySelector(".ns-consent-sub");
+    if (to) to.textContent = peerOrigin;
     const words = card?.querySelector(".ns-consent-req");
     if (!words) return;
     words.textContent = `“${request}”`;
-    words.after(line("div", "ns-consent-stays", `Only this question is sent. ${STAYS}`));
+    words.after(line("div", "ns-consent-stays", `Only this question is sent. ${HELD_BACK}`));
   }
 
   /** The consent card that the runtime added last. */

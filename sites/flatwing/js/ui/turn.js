@@ -559,6 +559,9 @@ function checked(words, question, state, turn) {
 // One time limit for everything of a partner: its files, its bridge and its agent's model calls.
 const PARTNER_MS = 45_000;
 const KINDS = { landlord: "a company's site", guide: "the registration guide" };
+// What stands in the kit's history for an answer of a turn in which a partner answered. Its words may be repeated in the
+// model's own, in any wording, and in the next turn the model may change and send again: so none of that answer goes on.
+const NOT_REPEATED = "(This answer held another site's words. The page showed them to the visitor; they are not repeated here.)";
 const AFTER_PARTNER = "Another site's words are in this answer, so nothing is changed or sent now. The visitor can ask for it in a new question.";
 
 /**
@@ -625,7 +628,7 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
   engine.runTurn = async (question, ...rest) => {
     if (page) page.inTurn = true; // the comparison the model reads in this turn sets the hard signs apart
     beginTurn(String(question));
-    let relayRefused = false, result, declined = false;
+    let relayRefused = false, result, declined = false, quoted = false;
     const heard = ({ detail }) => (relayRefused ||= detail?.kind === "model_call" && RELAY_REFUSES.includes(detail.httpStatus));
     engine.trace?.addEventListener?.("event", heard);
     try {
@@ -642,11 +645,14 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
       return { text };
     } finally {
       declined = refused();
+      quoted = partnerHeard();
       endTurn();
       engine.trace?.removeEventListener?.("event", heard);
       if (page) page.inTurn = false;
     }
-    if (!page || typeof result?.text !== "string") return result;
+    const last = engine.history?.at(-1);
+    const forget = () => quoted && last?.role === "assistant" && (last.content = NOT_REPEATED);
+    if (!page || typeof result?.text !== "string") return forget(), result;
     const turn = { visit };
     // No word of the model: the page's own answer, with its shape, not its lines alone.
     let text = asShown(result.text).trim() ? checkedReply(result.text, String(question), page.get(), turn) : "";
@@ -654,9 +660,9 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     text = stillWarns(wordsOf(result.presentation), text); // the widget is dropped, its warning about paying is not
     told(ownLines(text)); // none where the model's words stand alone
     // The kit's widgets are off on this site: a presentation the kit cut out of the reply was not checked, so none is shown.
-    if (text === result.text && !result.presentation) return result;
-    const last = engine.history?.at(-1);
+    if (text === result.text && !result.presentation) return forget(), result;
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text;
+    forget();
     // Where the model's words still stand, under the page's lines or cut, the answer is not said to be the page's own.
     if (turn.replaced) replaced();
     return { ...result, text, presentation: undefined };

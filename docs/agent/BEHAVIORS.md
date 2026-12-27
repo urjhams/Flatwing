@@ -312,8 +312,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: demands, a budget and three flats are set
 - When: any question leaves
-- Then: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, shown whole on the card; code refuses one over 300 characters or with an email address, a phone number, the budget, another flat's address or the ranking
-- Observable: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, shown whole on the card; code refuses one over 300 characters or with an email address, a phone number, the budget, another flat's address or the ranking
+- Then: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, shown whole on the card; code holds a request that is longer than 300 characters, holds a run of three or more digits (also joined by a dot, a comma, a space, a slash or a hyphen) that is not the open flat's own reference, address or postcode, holds an "@", or holds the name, street or reference of any other flat of the visitor. A held request shows no card, stops partner calls for that turn and names the page's own reason
+- Observable: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, shown whole on the card; code holds a request that is longer than 300 characters, holds a run of three or more digits (also joined by a dot, a comma, a space, a slash or a hyphen) that is not the open flat's own reference, address or postcode, holds an "@", or holds the name, street or reference of any other flat of the visitor. A held request shows no card, stops partner calls for that turn and names the page's own reason
 - Hero: no
 - Status: planned
 - Source: completion bar

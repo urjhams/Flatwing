@@ -340,6 +340,15 @@ test("the two cards of one other source both show and count as one", { timeout: 
   assert.equal(shown.length, 2);
 });
 
+// BH-074
+test("a no on the first card of a two-card source: its second card is not shown", { timeout: 10_000 }, async (t) => {
+  const { shown, turn } = await doors(t, { peer: "decline", keyed: true });
+  const mcp = (phase) => ({ kind: "mcp", phase, peerLabel: "Destination service", peerOrigin: "market.example", requestText: phase });
+  const got = await turn("What are the market figures for Mitte?", async () => [await AssistantMount.consent(mcp("discover")), await AssistantMount.consent(mcp("call"))]);
+  assert.deepEqual(got, ["decline", "decline"]);
+  assert.equal(shown.length, 1, shown.join(", "));
+});
+
 // As today: outside a turn of the assistant nothing is counted.
 // BH-014
 test("outside a turn of the assistant every dialog is still shown", { timeout: 10_000 }, async (t) => {

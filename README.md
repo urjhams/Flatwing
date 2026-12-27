@@ -87,7 +87,7 @@ For a free question that the fixed reads above cannot answer, the assistant of F
 | Ankommen registration guide, by another team | https://ankommen-registration.pages.dev/registration_desk | the public requirements for registering an address |
 
 - **Your yes first.** A card names the site, shows the exact question and says what stays here. It has no "Always allow". Before your yes nothing of that site is fetched.
-- **What leaves:** only the question. The page's code refuses one over 300 characters or with an email address, a phone number, your budget, another flat's address or your ranking.
+- **What leaves:** only the question. The page's code holds it back where it is over 300 characters, or holds a number of three digits or more (the open flat's own reference, address and postcode pass), an "@", or the name, street or reference of another of your flats. It reads nothing else, so read the question on the card. After a held question no other site is tried for that message.
 - **Where it runs:** the other site's agent runs in your browser, on the same AI model as Flatwing's assistant.
 - **What comes back** is shown as that site's words, with the date and time they arrived. Flatwing's model reads them as a quote, nothing is changed or sent after them in that answer, and the ranking never moves because of them.
 - One question calls one site once. A site that does not answer within 45 seconds is named, and the answer goes on without it.

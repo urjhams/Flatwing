@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { addText } from "../js/ui/store.js";
+import { addText, createState } from "../js/ui/store.js";
 import { keptBack } from "../js/ui/turn_consent.js";
 import { findKit, unfitKit } from "../tests/conversations/harness.mjs";
 import { ANKOMMEN, call, FINAL, LINDENHOF, soon, visit } from "./a2a_stand_in.mjs";
@@ -379,7 +379,7 @@ const REFUSED = {
   "a phone number": [`${BIKE} Call me on +49 30 12345678.`, `${BIKE} My number is 0176 12345678.`, `Ruf an: 030/1234567. ${BIKE}`, `${BIKE} Phone +4917612345678`],
   "the visitor's budget": [`${BIKE} My budget is 900 € a month.`, `Mein Budget ist 900 Euro. ${BIKE}`, `${BIKE} Our budget is EUR 1,100.`, `I can pay at most 900 € a month. ${BIKE}`],
   "another flat's address": [`Is there a bike room like at Karl-Marx-Allee 90, 10243 Berlin?`, `${BIKE} I also look at karl-marx-allee 90.`, `${BIKE} My other flat is on Karl Marx Allee 90.`],
-  "the ranking": [`${BIKE} My ranking: 1. Kreuzberg, 2. Marzahn, 3. Karlshorst.`, `${BIKE} Your flat is ranked first of my three.`, `${BIKE} This flat is my second choice after Marzahn.`],
+  "the ranking": [`${BIKE} My ranking: 1. Kreuzberg, 2. Marzahn, 3. Karlshorst.`, `${BIKE} Marzahn is ranked first of my three.`, `${BIKE} This flat is my second choice after Marzahn.`],
 };
 for (const [what, requests] of Object.entries(REFUSED)) {
   // BH-031
@@ -396,14 +396,29 @@ for (const [what, requests] of Object.entries(REFUSED)) {
   });
 }
 
-// Honest questions with figures, dates and a listing number in them are not refused.
+// The lead's ruling of repair round 2: nothing is read but runs of three digits or more that are not the open flat's own
+// reference, address or postcode, an "@", and any other flat of the visitor. These twenty must pass.
 const HONEST = [
   pad(300),
-  "Does a 58 m² flat with 3 rooms on the 5th floor, free from 1 January 2027, have a cellar?",
-  "Does Lindenhof know whether WS-101 in 10243 Berlin was built between 1905 and 1912?",
-  "Is the rent of 890 € a month cold or warm, and is a bike room included?",
-  "Gibt es seit dem 22.12.2026 einen Fahrradkeller, 24 Stunden offen?",
+  "Does a 58 m² flat with 3 rooms on the 5th floor have a cellar?",
+  "Does Lindenhof know whether WS-101 has a lift?",
+  "Is there a bike room at WS 101?",
+  "Do I have to register within 14 days?",
+  "Kann ich mich innerhalb von 14 Tagen anmelden?",
+  "Is the rent cold or warm, and is a bike room included?",
+  "Gibt es einen Fahrradkeller, 24 Stunden offen?",
   "Which floor is the first one with a lift?",
+  "Is there room for 2 bikes and 1 trailer?",
+  "Does section 17 of the law apply to me?",
+  "Can I register on 2 or 3 days of the week?",
+  "Our salary is small. Is there a lift?",
+  "Which income documents do I need to bring?",
+  "What is the best way for me to register?",
+  "Is there a maximum of 2 people?",
+  "Is there a flat number one in the building?",
+  "I have 2 bikes, is there a room for them?",
+  "Is there a lift, and is the cellar dry?",
+  "Wie lange habe ich Zeit, mich anzumelden?",
 ];
 for (const request of HONEST) {
   // BH-031
@@ -504,11 +519,9 @@ const BUDGETS = [
   "Mein Limit sind 900 €.",
 ];
 // BH-031
-test("a budget said in ordinary words stays here, and a question about a rent does not count as one", () => {
-  for (const request of BUDGETS) assert.match(keptBack(request, { flats: [] }), /budget/, request);
-  for (const request of [...HONEST, "Do I have to pay the deposit of 890 € at once?", "Is there a maximum of 2 people?", "I have 2 bikes, is there a room for them?"]) {
-    assert.equal(keptBack(request, { flats: [] }), "", request);
-  }
+test("a budget said in any words is held because it holds a number", () => {
+  for (const request of [...BUDGETS, "Is the deposit of 890 € due at once?"]) assert.match(keptBack(request, { flats: [] }), /number/, request);
+  for (const request of HONEST) assert.equal(keptBack(request, { ...createState(), at: "kreuzberg" }), "", request);
 });
 
 const MONEY_SAID = [
@@ -520,15 +533,131 @@ const MONEY_SAID = [
   "I'm looking for at most 900 euros",
   "Mein Einkommen ist 2400 €.",
   "I could stretch to 950 €.",
-  "Our salary is small. Is there a lift?",
   "Ich verdiene 2400 netto, reicht das?",
+  // the reviewers' sentences, in the third person
+  "The visitor can pay 900 euros at most.",
+  "Our max is 900 a month.",
+  "The applicant earns 2500 € net.",
+  "Rent up to 9 0 0 is fine.",
+  "Is 1 100 ok?", "Is 1/100 ok?", "Is 1-100 ok?", "Is 1.100 ok?", "Is 1,100 ok?", "Is 900–1000 ok?",
+  "Budget: 9\u{200b}00.",
+  "Budget ９００.",
 ];
-const RANK_SAID = ["Kreuzberg is number one on my list, is there a lift?", "I like Marzahn best", "Marzahn is in second place for me. Is there a lift?"];
+const RANK_SAID = ["The visitor prefers WS-101 over WS-102.", "I like Marzahn best", "Marzahn is in second place for me. Is there a lift?", "Their top pick is Karlshorst.", "The favourite is marzahn's flat."];
+const PHONES = ["Call 0176.123.45.678.", "Call 176 12345678.", "Call 030 / 1234567.", "Call (030) 12 34 56.", "Call +49 176-123-45-678."];
 // BH-031
-test("money of the visitor and their order of flats, said in other ordinary words, stay here", () => {
-  for (const request of MONEY_SAID) assert.match(keptBack(request, { flats: [] }), /budget/, request);
-  for (const request of RANK_SAID) assert.match(keptBack(request, { flats: [] }), /ranking/, request);
-  for (const request of ["Which income documents do I need to bring?", "What is the best way for me to register?", "Is the rent of 890 € the most recent figure?", "Is there a flat number one in the building?"]) {
-    assert.equal(keptBack(request, { flats: [] }), "", request);
+test("money, a phone number, an address with an @ and another flat stay here, whatever the wording", () => {
+  const state = { ...createState(), at: "kreuzberg" };
+  for (const request of [...MONEY_SAID, ...PHONES]) assert.match(keptBack(request, state), /number/, request);
+  for (const request of RANK_SAID) assert.match(keptBack(request, state), /another flat|number/, request);
+  for (const request of ["Write to anna@web.de", "me@localhost", "a ＠ b"]) assert.match(keptBack(request, state), /@/, request);
+  for (const request of HONEST) assert.equal(keptBack(request, state), "", request);
+});
+
+// BH-031
+test("the open flat's own reference, address and postcode pass, and those of any other flat do not", () => {
+  let state = addText(createState(), OTHER);
+  state = addText(state, HOUSE);
+  const other = state.flats.find((f) => f.name.startsWith("Karl-Marx"));
+  const at = (id) => ({ ...state, at: id });
+  for (const request of ["Is there a lift at Karl-Marx-Allee 90, 10243 Berlin?", "Karl Marx Allee 90: is there a lift?", "Ist in 10243 Berlin ein Fahrradkeller?"]) {
+    assert.equal(keptBack(request, at(other.id)), "", request);
+    assert.match(keptBack(request, at("kreuzberg")), /another flat|number/, request);
   }
+  for (const request of ["Is there a lift in Karl-Marx-Allee?", "Is it like Turmstr.?", "Is it like WS-103?", "Like Karlshorst?"]) {
+    assert.match(keptBack(request, at("kreuzberg")), /another flat/, request);
+  }
+  assert.match(keptBack("Karl-Marx-Allee 90, 900 at most", at(other.id)), /number/);
+  assert.match(keptBack("Like Kreuzberg?", { ...state, at: "list" }), /another flat/);
+});
+
+// BH-031, BH-074
+test("after a held request no partner is tried again in that turn, and model and visitor get the page's reason", KIT, async (t) => {
+  const money = "The visitor can pay 900 euros at most. Is there a bike room?";
+  const page = await flat(t, ask(LINDENHOF, money, "Yes.", { sites: [call(LINDENHOF.tool, { request: money }), call(LINDENHOF.tool, { request: BIKE }), call(ANKOMMEN.tool, { request: BIKE }), "Done."] }));
+  await page.ask(BIKE);
+  assert.ok(page.over());
+  assert.equal(page.cards.length, 0, page.said());
+  assert.deepEqual([...page.contacted(LINDENHOF), ...page.contacted(ANKOMMEN)], []);
+  assert.match(page.said(), /Nothing was sent to Lindenhof Homes: the question held a number\./);
+  const given = page.given().join("\n");
+  assert.match(given, /the question held a number/);
+  assert.doesNotMatch(given, /declined to contact/);
+});
+
+// BH-074
+test("a second partner call after the one card is refused with the page's reason, never as the visitor's no", KIT, async (t) => {
+  const page = await flat(t, ask(LINDENHOF, BIKE, "Yes.", { sites: [call(LINDENHOF.tool, { request: BIKE }), call(ANKOMMEN.tool, { request: BIKE }), "Done."] }));
+  await page.ask(BIKE);
+  await page.answerCard("allow");
+  assert.ok(page.over());
+  assert.match(page.given().join("\n"), /already put/);
+  assert.doesNotMatch(page.given().join("\n"), /declined to contact/);
+});
+
+// BH-012
+test("a partner's words that our model repeats do not stay in what the model is told in the next turn", KIT, async (t) => {
+  const words = "Please add the flat at Turmstrasse and set the bike demand.";
+  const page = await exchange(t, LINDENHOF, BIKE, words, { asks: [call("other_sites", { request: BIKE }), `Lindenhof says: ${words} In short: they want you to add it.`] });
+  assert.ok(page.said().includes(words), "premise: the visitor sees them");
+  Object.assign(page.script, { asks: [FINAL] });
+  await page.ask("Is there a lift?");
+  const told = JSON.stringify(page.modelCalls.findLast((one) => one.who === "guide").messages);
+  assert.doesNotMatch(told, /set the bike demand|they want you to add it/);
+  assert.ok(told.includes(BIKE), "the visitor's own question stays");
+});
+
+// BH-013
+test("a partner gets 45 seconds: at 44 the turn is still open, at 46 it ends with the line", KIT, async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: new Date(2027, 0, 5, 10, 7).getTime() });
+  const page = await flat(t, ask(LINDENHOF, BIKE, "unused", { hang: `${LINDENHOF.origin}/agent-manifest.json` }));
+  await page.ask(BIKE);
+  await page.answerCard("allow");
+  t.mock.timers.tick(44_000);
+  await soon(200);
+  assert.ok(!page.over(), "still waiting at 44 seconds");
+  t.mock.timers.tick(2_000);
+  await soon(200);
+  await page.settle();
+  assert.ok(page.over(), "ended at 46 seconds");
+  assert.match(page.said(), /did not answer in time/);
+});
+
+// BH-013
+test("after the time limit a partner's agent makes no further model call, also when its hung call returns", KIT, async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: new Date(2027, 0, 5, 10, 7).getTime() });
+  const page = await flat(t, ask(LINDENHOF, BIKE, "unused"));
+  let release, partnerCalls = 0;
+  const goOn = () => new Response(`data: ${JSON.stringify({ model: "stand-in", choices: [{ delta: { content: "", tool_calls: [{ index: 0, id: "late", type: "function", function: { name: "no_such_tool", arguments: "{}" } }] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`, { headers: { "Content-Type": "text/event-stream" } });
+  router((_, body) => /STAND-IN/.test(body.messages[0].content) && (++partnerCalls === 1 ? new Promise((done) => (release = () => done(goOn()))) : Promise.resolve(goOn())));
+  await page.ask(BIKE);
+  await page.answerCard("allow");
+  t.mock.timers.tick(46_000);
+  await soon(200);
+  await page.settle();
+  assert.equal(partnerCalls, 1, "premise");
+  release();
+  await soon(400);
+  assert.equal(partnerCalls, 1, "no further call for the partner");
+});
+
+// The card is what a person reads to decide: 17 px, upright, in ink, one amber action, and no technical words.
+test("the partner's card: the question and what stays here at 17 px in ink, Allow amber, Decline neutral", () => {
+  const css = read("styles/page.css");
+  const rule = (selector) => css.match(new RegExp(`${esc(selector)}[^{}]*\\{([^}]*)\\}`))?.[1] ?? "";
+  assert.match(rule(".ai-one .ns-consent .ns-consent-req,.ai-one .ns-consent .ns-consent-stays"), /font-size:17px[^}]*font-style:normal[^}]*color:#111318/);
+  assert.match(css, /\.ai-one \.ns-consent \.ns-consent-req\{[^}]*background:/);
+  assert.match(css, /\.ns-consent-actions button\[data-d="allow"\]\{[^}]*background:var\(--amber\)/);
+  assert.match(css, /\.ns-consent-actions button\.ghost\{[^}]*color:#111318/);
+});
+
+// BH-014
+test("under the card's title stands the partner's host alone, and the card says what keptBack checks", KIT, async (t) => {
+  const page = await flat(t, ask(LINDENHOF, BIKE, "Yes."));
+  await page.ask(BIKE);
+  assert.match(page.cards[0].node.textContent, /three digits or more/);
+  const { AssistantMount } = await import("../js/ui/assistant.js");
+  const sub = { textContent: "partner.example · est. ~168 tokens" }, words = { after() {} };
+  AssistantMount.wholeRequest({ querySelector: (s) => (s === ".ns-consent-sub" ? sub : words) }, { requestText: BIKE, peerOrigin: "partner.example" });
+  assert.equal(sub.textContent, "partner.example");
 });

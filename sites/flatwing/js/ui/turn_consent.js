@@ -9,16 +9,19 @@ import { listedSays, rentMissing, rentOf } from "../rent_agent.js";
 // The tools whose card asks or records something. After a card the model is not offered them again in that turn.
 const ASKING = /^website_(?:ask_|rent_ask|rent_note|note_reply|check_landlord_contact|get_landlord_facts)/;
 
-let turn = null; // { question, card, refused }
+let turn = null; // { question, card, refused, heard, held }
 
 export function beginTurn(question) {
-  turn = { question, card: null, steps: new Set(), refused: false, heard: false };
+  turn = { question, card: null, steps: new Set(), refused: false, heard: false, held: "" };
 }
 export const endTurn = () => void (turn = null);
 export const refused = () => Boolean(turn?.refused);
 /** A partner's network answered in this turn: from here on no action of ours changes or sends anything (js/ui/turn.js). */
 export const heardPartner = () => void (turn && (turn.heard = true));
 export const partnerHeard = () => Boolean(turn?.heard);
+/** A partner's request was held: its reason. No partner is tried again in this turn, so none is reworded and retried. */
+export const holdBack = (why) => void (turn && (turn.held = why));
+export const heldBack = () => turn?.held ?? "";
 /** A card of this turn was shown, so the visitor has answered it: a yes or a no. */
 export const carded = () => Boolean(turn?.card);
 export const refuse = () => void (turn && (turn.refused = true));
@@ -48,52 +51,45 @@ export function withoutAsking(request) {
 }
 
 // ---- what may leave in a free question to a partner's network ----
+// Nothing of the wording is read: no list of budget or ranking words holds against another way to say it. A request is
+// held for what it carries: a figure, an "@" or another flat of the visitor.
 const MOST_REQUEST = 300;
-// A budget said without the word: a sentence of the visitor about their own money, with a sum.
-const OWN = /(?<!\p{L})(?:i|we|my|our|ich|wir|mein\p{L}*|unser\p{L}*)(?!\p{L})/iu;
-const SUM = /(?:€|(?<!\p{L})(?:eur|euros?))\s?\d|\d\s?(?:€|(?:eur|euros?)(?!\p{L}))/iu;
-const MOST = /(?<!\p{L})(?:limit|max|maximum|maximal|höchstens)(?!\p{L})/iu;
-const MEANS = /(?<!\p{L})(?:(?:i|we|ich|wir) (?:(?:only|just|nur) )?(?:have|earn|make|habe|haben|verdiene|verdienen) (?:(?:only|just|about|around|nur|etwa) )*(?:€|eur )?\d[\d.,]*\s?(?:€|eur)|(?:i|we) (?:(?:only|just) )?(?:want|wish|would like) (?:(?:only|just) )?to (?:pay|spend)(?!\p{L}))/iu;
-// A figure that is the listing's own, as in "the deposit of 890 €", says nothing of the visitor's money.
-const THEIRS = /(?<!\p{L})(?:the|die|der) (?:deposit|rent|kaution|miete) (?:of|von) (?:€ ?|eur )?\d[\d.,]*(?: ?(?:€|euros?|eur))?/giu;
-const FOR_ME = /(?<!\p{L})(?:for (?:me|us)|für (?:mich|uns))(?!\p{L})/iu;
-// Income with no currency named, their own pay, or "at most" before or after a figure.
-const INCOME = /(?<!\p{L})(?:my|our|mein\p{L}*|unser\p{L}*) (?:\p{L}+ )?(?:income|salary|einkommen|gehalt)(?!\p{L})/iu;
-const PAY = /(?<!\p{L})(?:i|we|ich|wir) (?:\p{L}+ )?(?:make|earn|verdiene|verdienen) (?:\p{L}+ )?\d[.,]?\d{2}/iu;
-const AT_MOST = /(?<!\p{L})(?:at most|the most)(?!\p{L})/iu;
-// Their order of the flats, in a sentence about themselves.
-const PLACED = /(?<!\p{L})(?:number (?:one|two|three) (?:on|for) |(?:first|second|third) place|(?:on|top of) (?:my|our) list|(?:i|we) (?:like|love|prefer) [^.?!]{0,40}(?<!\p{L})best)(?!\p{L})/iu;
-const sentences = (request) => request.split(/(?<=[.!?])\s+(?=\p{Lu})/u);
-const ownMoney = {
-  test: (request) => sentences(request).some((one) => INCOME.test(one) || PAY.test(one) ||
-    (OWN.test(one) || FOR_ME.test(one)) && (SUM.test(one.replace(THEIRS, "")) || SUM.test(one) && (MOST.test(one) || MEANS.test(one) || AT_MOST.test(one)))),
-};
-const ownOrder = { test: (request) => sentences(request).some((one) => (OWN.test(one) || FOR_ME.test(one)) && PLACED.test(one)) };
-const HELD_BUDGET = "spoke of your budget, which stays here";
-const HELD = [
-  ["held an email address, which stays here", /[^\s@]+@[^\s@]+\.\p{L}{2,}/u],
-  ["held a phone number, which stays here", /(?<![\p{L}\d.,-])(?:\+|\(?0)(?:[\s\/()–-]{0,3}\d){7,}/u],
-  [HELD_BUDGET, ownMoney],
-  [HELD_BUDGET, /budget|\b(?:i|we) (?:can|could) (?:only |just )?(?:pay|afford|spend)\b|\b(?:can|could) (?:i|we) afford\b|\b(?:ich|wir) (?:kann|können)\b[^.?!]*\b(?:zahlen|leisten|ausgeben)\b/i],
-  ["spoke of your ranking, which stays here", ownOrder],
-  ["spoke of your ranking, which stays here", /\brank(?:ed|ing)?\b|\b(?:my|our) (?:\w+ )?(?:choice|pick|favou?rite)\b|\brang(?:folge|liste)\b|\berste wahl\b/i],
-];
+// Three digits or more, also where a dot, a comma, a space, a slash or any dash joins them: a sum, a phone number.
+const FIGURE = /\p{Nd}(?:[.,\s/\p{Pd}\u{2212}]*\p{Nd}){2}/u;
 /** An address as it is compared: its words and number alone, one spelling of street. */
 const spelled = (text) => ` ${String(text).toLowerCase().replace(/ß/g, "ss").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/(?:strasse|str)\b/g, "str").trim()} `;
 /** The street and house number of a flat, in each form the page holds it. */
-const streetsOf = (flat) => [flat.name, flat.query, ...(flat.text?.match(/[^\n,;|]*\d+\s?[a-z]?(?=\s*,?\s*1\d{4}\b)/giu) ?? [])]
-  .map((one) => /\p{L}{3}[^\d,(]*?\d+\s?[a-z]?(?![\p{L}\d])/iu.exec(String(one ?? ""))?.[0]).filter(Boolean).map(spelled);
+const streetsOf = (flat) => [flat.name, flat.query, flat.address?.label, ...(flat.text?.match(/[^\n,;|]*\d+\s?[a-z]?(?=\s*,?\s*1\d{4}\b)/giu) ?? [])]
+  .map((one) => /\p{L}{3}[^\d,(]*?\d+\s?[a-z]?(?![\p{L}\d])/iu.exec(String(one ?? ""))?.[0]).filter(Boolean);
+const refsOf = (flat) => [flat.ref, flat.adNumber, flat.aside?.ref, flat.aside?.adNumber].filter(Boolean).map(String);
+const postcodesOf = (flat) => [
+  ...(`${flat.query ?? ""} ${flat.address?.label ?? ""} ${flat.address?.plz ?? ""}`.match(/(?<!\d)1\d{4}(?!\d)/g) ?? []),
+  ...(flat.text?.match(/(?<![\d.,])1\d{4}(?=[ \t]+\p{Lu})/gu) ?? []),
+];
+/** The request without the open flat's own reference, address and postcode: their digits are no figure of the visitor. */
+function withoutOwn(request, flat) {
+  if (!flat) return request;
+  return [...streetsOf(flat), ...refsOf(flat), ...postcodesOf(flat)].reduce((text, own) => {
+    const parts = (own.toLowerCase().replace(/ß/g, "ss").match(/\p{L}+|\p{Nd}+/gu) ?? []).map((part) => part.replace(/(?:strasse|str)$/, "(?:strasse|str)"));
+    return parts.length ? text.replace(new RegExp(`(?<![\\p{L}\\p{Nd}])${parts.join("[\\s.,\\p{Pd}]{0,3}")}(?![\\p{L}\\p{Nd}])`, "gu"), "|") : text;
+  }, request.toLowerCase().replace(/ß/g, "ss"));
+}
+/** The names, streets and references a flat is known by, as they are compared. A street counts without its number. */
+const knownAs = (flat) => [flat.name, ...streetsOf(flat)].flatMap((one) => [one, String(one ?? "").replace(/\s*\d+\s?[a-z]?$/i, "")])
+  .concat(refsOf(flat).flatMap((ref) => [ref, ref.replace(/[^\p{L}\p{N}]/gu, "")]))
+  .map(spelled).filter((one) => one.length > 4);
 
-/** Why this request of the model stays here, in the visitor's words, or "". The order's list; code checks it, not the model. */
+/** Why this request of the model stays here, or "". The lead's rule; code checks it, not the model. */
 export function keptBack(request = "", state) {
   if (request.length > MOST_REQUEST) return `was longer than ${MOST_REQUEST} characters`;
-  const held = HELD.find(([, what]) => what.test(request));
-  if (held) return held[0];
-  const flats = state?.flats ?? [], open = flats.find((flat) => flat.id === state.at), said = spelled(request);
-  const own = new Set(open ? streetsOf(open) : []);
-  // With no flat open a question may be about any one of them, and about one alone.
-  const others = new Set(flats.filter((flat) => flat !== open).flatMap(streetsOf).filter((street) => !own.has(street) && said.includes(street)));
-  return others.size > (open ? 0 : 1) ? "held the address of another flat, which stays here" : "";
+  // Digits of any width are digits, and a character that cannot be seen splits nothing.
+  const text = request.normalize("NFKC").replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "");
+  if (text.includes("@")) return "held an @";
+  const flats = state?.flats ?? [], open = flats.find((flat) => flat.id === state.at), said = spelled(text);
+  const own = new Set(open ? knownAs(open) : []);
+  const other = flats.some((flat) => flat !== open && knownAs(flat).some((one) => !own.has(one) && (said.includes(one) || said.includes(`${one.trimEnd()}s `))));
+  if (other) return "held an address of another flat";
+  return FIGURE.test(withoutOwn(text, open)) ? "held a number" : "";
 }
 
 // ---- what the page knows of a flat ----
