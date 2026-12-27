@@ -657,5 +657,36 @@ test("a viewing at any time gets its card, and no date of moving in is told as t
   answered(run);
 });
 
+// ---- after a yes too, every question ends with an answer (checker, final repair) ----
+const failing = (error) => () => {
+  throw error;
+};
+const BROKEN = {
+  "status 500": Object.assign(new Error("Internal Server Error"), { status: 500 }),
+  "fetch failed": new TypeError("fetch failed"),
+  "status 502": Object.assign(new Error("Bad Gateway"), { status: 502 }),
+};
+for (const [how, error] of Object.entries(BROKEN)) {
+  // BH-074
+  test(`the model breaks after a yes (${how}): the answer shows what the company said`, NEEDS_KIT, async () => {
+    const run = await play(sample("kreuzberg"), CATS, model([[askOwner("kreuzberg", "pets")], failing(error)]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [1, 1]);
+    // The company's free words stay in the page's panel: the answer says that there is one, from whom and of which day.
+    assert.match(answered(run), /"Pets allowed\?" has an answer.*Lindenhof Homes.*22 Dec 2026/);
+  });
+}
+for (const status of [429, 503, 504]) {
+  // BH-074
+  test(`a refusal of the relay (${status}) after a yes keeps its own message`, NEEDS_KIT, async () => {
+    const run = await play(sample("kreuzberg"), CATS, model([[askOwner("kreuzberg", "pets")], failing(Object.assign(new Error("refused"), { status }))]), { confirm: "send" });
+    assert.notEqual(run.status, "done");
+  });
+}
+// BH-074
+test("a turn the visitor stops after a yes gets no answer of the page", NEEDS_KIT, async () => {
+  const run = await play(sample("kreuzberg"), CATS, model([[askOwner("kreuzberg", "pets")], failing(Object.assign(new Error("stopped"), { name: "AbortError" }))]), { confirm: "send" });
+  assert.notEqual(run.status, "done");
+});
+
 
 test.after(() => connect(null));

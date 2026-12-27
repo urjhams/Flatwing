@@ -6,7 +6,7 @@ import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
 import { WARNS_PAYING, ASKS_SAFETY, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, wishIn, wishLines, without } from "./answer_first.js";
 import { wentOut } from "../went_out.js";
-import { beginTurn, endTurn, refused, withoutAsking } from "./turn_consent.js";
+import { beginTurn, carded, endTurn, refused, withoutAsking } from "./turn_consent.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
 
 // Only the guide reads the comparison: a sub-agent's request gets nothing about the visitor's page.
@@ -364,8 +364,9 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     try {
       result = await run(question, ...rest);
     } catch (error) {
-      // Every question ends with an answer: where the steps ran out, or the turn broke after a no.
-      const ends = /used all \d+ of its steps/.test(error?.message) || (refused() && error?.name !== "AbortError");
+      // Every question ends with an answer: where the steps ran out, or the turn broke after a card. After a yes the
+      // company was asked already, and the page's answer shows what it said.
+      const ends = /used all \d+ of its steps/.test(error?.message) || ((carded() || refused()) && error?.name !== "AbortError");
       if (!page || !ends || relayRefused || RELAY_REFUSES.includes(error?.status)) throw error;
       const text = pageAnswer(page.get(), String(question), refused());
       engine.history?.push({ role: "user", content: question }, { role: "assistant", content: text });

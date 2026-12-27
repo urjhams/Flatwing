@@ -16,6 +16,8 @@ export function beginTurn(question) {
 }
 export const endTurn = () => void (turn = null);
 export const refused = () => Boolean(turn?.refused);
+/** A card of this turn was shown, so the visitor has answered it: a yes or a no. */
+export const carded = () => Boolean(turn?.card);
 export const refuse = () => void (turn && (turn.refused = true));
 
 /**
