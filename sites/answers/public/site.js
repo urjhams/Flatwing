@@ -3,6 +3,22 @@
 // template's own confirmation dialog and consent card handling are left out.
 
 /**
+ * Words of a model are never a link, as on Flatwing: in the chat a link becomes "label (address)" and a picture its
+ * describing words, so neither can be pressed or loaded.
+ */
+function neverLinks(msgs) {
+  if (!msgs || !globalThis.MutationObserver) return;
+  const scrub = () => {
+    for (const node of msgs.querySelectorAll("a, img")) {
+      const words = (node.tagName === "IMG" ? node.getAttribute("alt") : node.textContent) ?? "", to = node.getAttribute("href");
+      node.replaceWith(to && !words.includes(to) ? `${words} (${to})` : words);
+    }
+  };
+  new MutationObserver(scrub).observe(msgs, { childList: true, subtree: true });
+  scrub();
+}
+
+/**
  * Boots the browser runtime in the page's assistant section.
  *
  * It points the runtime at this folder, so the manifest, network and actions load from
@@ -35,6 +51,7 @@ export class AssistantMount {
         originUrl: siteBase,
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
+      neverLinks(document.querySelector("#ns-msgs"));
       AssistantMount.engine = booted.engine;
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;

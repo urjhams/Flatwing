@@ -1,11 +1,10 @@
 // node scripts/check_deploy.mjs <folder>: stops a folder that is not ready to be deployed.
 // Exit 0, or exit 1 with one plain sentence. To deploy, run these in order from the repository root:
 //   1. npm ci --prefix sites/flatwing --no-audit --no-fund
-//   2. node sites/flatwing/copy-runtime.mjs <path to the kit>
-//   3. If data/directory.json changed: node sites/flatwing/scripts/build_directory.mjs
-//      (it writes _headers, agent-manifest.json and links.json; this check runs its --check)
-//   4. npm run prepare-deploy --prefix sites/flatwing   (copies three.js and the plan reader, then checks)
-//   5. Deploy the folder sites/flatwing.
+//   2. If data/directory.json changed: node sites/flatwing/scripts/build_directory.mjs
+//      (it writes _headers, agent-manifest.json and links.json; this check runs its --check), then commit
+//   3. scripts/deploy/site.sh flatwing   (copies the runtime, three.js and the plan reader, stages a clean
+//      folder, runs this check on it and deploys it)
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { pageFiles } from "../copy-plan-reader.mjs";

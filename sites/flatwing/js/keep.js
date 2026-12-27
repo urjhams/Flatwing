@@ -73,13 +73,15 @@ const isKeyLike = (run) => {
 export const noKeys = (v) => v.replace(KNOWN, leftOut).replace(RUNS, (run, address) => (!address && isKeyLike(run) ? leftOut(run) : run));
 
 // ---- text ----
-const cleanText = (v) => v.replace(CONTROL, " ").replace(/[<>]/g, "");
+/** Invisible characters go, as the check of the listing takes them out (fit.js): the word stays whole. Other control characters become a space. */
+const visible = (v) => v.replace(/\p{Cf}/gu, "").replace(CONTROL, " ");
+const cleanText = (v) => visible(v).replace(/[<>]/g, "");
 /** Text that the page's own code, a source or an answer wrote. No tag can stand in it. */
 const text = (most) => (v) => (typeof v === "string" && v.length <= most ? noKeys(cleanText(v)).slice(0, most) : undefined);
 /** A number of the address register, which is not cut however long it is. */
 const ident = (v) => (typeof v === "string" && v.length <= 120 ? cleanText(v) : undefined);
 /** A listing or a reply as it was pasted, which the page escapes wherever it shows it. It may hold a "<". */
-const pasted = (v) => (typeof v === "string" && v.length <= 200_000 ? noKeys(v.replace(CONTROL, " ")).slice(0, 5000) : undefined);
+const pasted = (v) => (typeof v === "string" && v.length <= 200_000 ? noKeys(visible(v)).slice(0, 5000) : undefined);
 /** The last look at everything that is written, also at what has no shape of its own. */
 const withoutKeys = (name, v) => (name.search(KNOWN) >= 0 ? undefined : typeof v === "string" ? v.replace(KNOWN, leftOut) : v);
 const like = (pattern) => (v) => (typeof v === "string" && pattern.test(v) && noKeys(v) === v ? v : undefined);
@@ -256,13 +258,18 @@ const REPLIES = list(fields({ words: pasted, clear: flag }, { fact: like(FACT), 
 // A pasted reply that still waits for the visitor's yes ("not read yet", js/ui/heard.js). no: he said no to what was read.
 const UNREAD = list(fields({ fact: like(FACT), words: pasted }, { date: day, no: flag }), 20);
 const COMPANY = fields({ name: text(200), knows: flag }, { onList: flag, date: day });
+// A field the visitor emptied is undefined in the tab. JSON would drop it and the figure of the text would be back: it is written as null.
+const FIX = table(NAME, small(1));
+const fix = (v) => FIX(isObject(v) ? Object.fromEntries(Object.entries(v).map(([name, one]) => [name, one ?? null])) : v);
+const emptied = (flat) => (flat.fix ? { ...flat, fix: Object.fromEntries(Object.entries(flat.fix).map(([name, one]) => [name, one ?? undefined])) } : flat);
+
 const flatShape = fields({
   id: like(FLAT), name: text(200), open: QUESTION_IDS, facts: FACTS,
 }, {
   closed: QUESTION_IDS, text: pasted, rent: number, size: number, ref: like(/^[\w-]{1,30}$/), adNumber: like(/^[\w-]{1,30}$/), numberTyped: flag,
   query: text(200), coords: row(number, number), rough: flag, district: text(80), side: oneOf("street", "yard"), read: day,
   address: fields({ id: ident, label: text(200), at: row(number, number), lonLat: row(number, number) }, { district: text(80), borough: text(80), area: text(20) }),
-  fix: table(NAME, small(1)), got: gotOf,
+  fix, got: gotOf,
   apart: APART, replies: REPLIES, unread: UNREAD, company: COMPANY, otherListing: day,
   dismissed: LINES, confirmed: LINES, city: cityOf, born, changed: time,
 });
@@ -423,7 +430,7 @@ export function read(entry, now = Date.now()) {
   const ids = new Set(flats.map((f) => f.id));
   return {
     written: v.written, remember: day(v.remember) ?? null, later: v.later === true,
-    flats: flats.map((f) => ({ ...f, born: f.born ?? f.id, changed: f.changed ?? 0 })), gone: list(born, MOST_GONE)(v.gone) ?? [],
+    flats: flats.map((f) => ({ ...emptied(f), born: f.born ?? f.id, changed: f.changed ?? 0 })), gone: list(born, MOST_GONE)(v.gone) ?? [],
     at: ids.has(v.at) || v.at === "list" ? v.at : null,
     next: Math.max(whole(v.next) ?? 1, 1, ...flats.map((f) => Number(f.id.slice(6)) + 1)),
     wants: wishes(v.wants),

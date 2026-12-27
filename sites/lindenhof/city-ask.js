@@ -26,12 +26,19 @@ export function askable(typed) {
   return { address };
 }
 
+// A house letter typed apart ("5 b") belongs to its number. a, i, o, u and the start of "z. B." can also be words.
+const LETTER = /(\d)(?:[^\S\n]|[-/])+(?=(?![aiou])[a-z](?![\p{L}\p{N}]|\.[^\S\n]*\p{L}\.))/gu;
+// Such a one is a letter only where no article can stand: at the end of a phrase, or before a postcode or a word like "in".
+const OR_WORD = /(\d)(?:[^\S\n]|[-/])+(?=[a-z](?![\p{L}\p{N}])[^\S\n]*(?:$|\n|[^\p{L}\p{N}\s]|\d{5}\b|(?:berlin|in|on|at|near|for|and|or|please|bitte)\b))/gu;
+
 /** Words that can be compared: no capitals, accents or signs, "straße" as "str", and no "Berlin". */
-const plainly = text => " " + text.toLowerCase().replaceAll("ß", "ss").normalize("NFD").replace(/\p{M}/gu, "").replace(/([aou])e/g, "$1")
-  .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s?str(?:asse)?\b/g, "str").replace(/(\d) (?=[a-z]\b)/g, "$1").replace(/\bberlin\b/g, "").replace(/\s+/g, " ").trim() + " ";
+const plainly = (text, joined) => " " + text.toLowerCase().replaceAll("ß", "ss").normalize("NFD").replace(/\p{M}/gu, "").replace(/([aou])e/g, "$1")
+  .replace(LETTER, "$1").replace(OR_WORD, joined ? "$1" : "$&").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s?str(?:asse)?\b/g, "str").replace(/\bberlin\b/g, "").replace(/\s+/g, " ").trim() + " ";
 
 /** Whether the visitor's own messages hold this address, so that the assistant cannot bring one of its own. */
-export const saidBy = (messages, address) => plainly(address).trim() !== "" && plainly(messages).includes(plainly(address));
+// Both are read the same way, once with such a letter joined and once not, for "5 o. ä." and an address passed as typed.
+export const saidBy = (messages, address) => plainly(address).trim() !== ""
+  && [true, false].some(joined => plainly(messages, joined).includes(plainly(address, joined)));
 
 const number = value => Number.isFinite(value) ? String(value) : "an unknown number of";
 

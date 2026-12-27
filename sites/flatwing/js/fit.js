@@ -74,7 +74,8 @@ function saysNoCommission(words) {
 function fold(s) {
   const spelled = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
   return s.normalize("NFC").replace(/\p{Cf}/gu, "").toLowerCase()
-    .replace(/[äöüß]/g, (c) => spelled[c]).replace(/[’´]/g, "'").replace(/n't\b/g, " not").replace(/\s+/g, " ").trim();
+    .replace(/[äöüß]/g, (c) => spelled[c]).replace(/[’´]/g, "'").replace(/n't\b/g, " not").replace(/\s+/g, " ").trim()
+    .replace(/(\d)[.,][-–]{1,2}(?= ?(?:€|eur))/g, "$1"); // "50,- €" is 50 €, after every kind of space became one
 }
 
 const LONGEST = 500; // a longer "sentence" is cut there, so no pattern ever reads a whole page

@@ -421,14 +421,15 @@ function fitBox() {
   if (box?.tagName !== "TEXTAREA") return;
   box.style.height = ""; // the look's own height (page.css): an empty box has that
   const rim = box.offsetHeight - box.clientHeight || 0; // its see-through edges above and below, which scrollHeight leaves out
-  if (box.value && box.scrollHeight > box.clientHeight) box.style.height = `${Math.min(box.scrollHeight + rim, 156)}px`;
+  // At most five whole lines of 24px with 4px above and below them (page.css), so that no line is sliced. Where the
+  // edges cannot be measured, they count as the start screen's on a phone, 14px each.
+  if (box.value && box.scrollHeight > box.clientHeight) box.style.height = `${Math.min(box.scrollHeight + rim, 5 * 24 + 8 + (rim || 28))}px`;
 }
 
 /** The send control says what a press does now. */
 function paintGo() {
-  fitBox();
   const go = $("go");
-  if (!go) return;
+  if (!go) return fitBox();
   const free = offered !== null;
   go.classList?.toggle?.("say", free);
   // The start screen's button holds words; the one at the bottom an arrow, and its name (views/start.js).
@@ -437,6 +438,7 @@ function paintGo() {
     go.innerHTML = free ? ASK_FREE : icon("up");
     go.setAttribute?.("aria-label", free ? ASK_FREE : "Send");
   }
+  fitBox(); // after the control has its words: they set how wide the box is
 }
 /**
  * The start screen stands on its bottom edge, so lines that come under the box would lift the headline onto the lit
@@ -542,7 +544,7 @@ const loadPlan = () => {
   document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: PLAN_CSS }));
   return import(new URL(`${PLAN_READER}ui/plan_step.js`, document.baseURI).href);
 };
-const makeStep = () => createStep({ load: loadPlan, box: () => document.createElement("div"), onFlat: (id, reading) => update(takePlan(state, id, reading)) });
+const makeStep = () => createStep({ load: loadPlan, box: () => document.createElement("div"), onFlat: (id, reading) => update({ ...takePlan(state, id, reading), picking: id }) }); // the step he used stays
 let planStep = makeStep();
 // The assistant's answers (assistant.js, D-013). Their panel is one element for the whole visit: each redraw puts it back
 // where the tiles open. The start screen has no place for it.
@@ -1786,6 +1788,10 @@ function clicked(event) {
     update(startOver(state));
   }
   else if (keeping.press(action, id)) return;
+  else if (action === "picture") {
+    update({ ...state, picking: state.at });
+    onSheet("#planstep")?.focus?.(); // the button is gone, and the step is what he asked for
+  }
   else if (action === "street") update(turnPlan(state, state.at, id));
   else if (action === "sleep") update(sleepIn(state, state.at, Number(id)));
   else if (action === "remove") update(open(removeFlat(state, id), "list"));
@@ -1800,7 +1806,7 @@ function clicked(event) {
     onSheet(OPEN_TAB)?.focus?.(); // the X is gone
   } else if (action === "panel") {
     answers.shut();
-    update(openPanel(state, id));
+    update(openPanel({ ...state, picking: null }, id));
     showOpened();
   } else if (action === "offer") {
     answers.shut();
