@@ -1,0 +1,348 @@
+// Order of 27 December, item A1 (D-029): the assistant's consent loop. With an added flat whose listing says the bedroom
+// faces the yard, "I have two kids and a bicycle. Would this place work for us?" gave a consent card again after every
+// "Don't ask", and never an answer. Here the real page, the real actions, the real dialog and the kit's runtime run,
+// with each turn wrapped as on the page. The model is a stand-in that does the wrong thing on purpose, so what is
+// proved is what the code holds up. The flats and the company are invented; nothing is sent and no model is called.
+// A "card" is a consent card the visitor saw.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { connect } from "../agents/page_link.js";
+import { AssistantMount } from "../js/ui/assistant.js";
+import { guardReplies } from "../js/ui/turn.js";
+import { openPage, playCase, startFrom, unfitKit } from "../tests/conversations/harness.mjs";
+
+const NEEDS_KIT = { skip: unfitKit() ?? false, timeout: 30_000 };
+const EM_DASH = String.fromCodePoint(8212);
+
+// ---- the flats ----
+const HOUSE = "Turmstraße 21, 10559 Berlin\nKaltmiete: 700 €\n60 m²";
+const YARD = "Das Schlafzimmer liegt ruhig zum Hof.";
+const ADDED = `${HOUSE}\n${YARD}`; // nobody to ask: no company in the listing
+const COMPANY = `Anbieter: Lindenhof Homes, Wohnung WS-201\n${HOUSE}`; // its company has an agent
+const flats = (text, open = "added-1") => ({ samples: [], pasted: [text], open });
+const sample = (open) => ({ samples: ["kreuzberg", "karlshorst", "marzahn"], open });
+
+const DAY = "2026-12-22";
+const CAT = "one cat is fine, ask us before you bring a dog";
+const company = async ({ refs }) => refs.map((ref) => ({ ref, known: true, pets: CAT, viewings: "Thursday 7 January 17:30", as_of: DAY }));
+
+// ---- the stand-in model ----
+const call = (name, args) => ({ name, args });
+const askOwner = (flat, fact) => call("website_ask_owner", { flat, fact });
+const askAll = (fact) => call("website_ask_all", { fact });
+const ASKING = /^website_(ask_owner|ask_all|rent_ask)$/;
+
+/** Plays the steps one model call each: a list of tool calls, a text, or an error to throw. After the last, `then`. */
+function model(steps, then = "The listing says the bedroom faces the yard. Ask the owner about the rest.") {
+  const queue = [...steps], seen = [];
+  return {
+    seen,
+    async chat({ tools = [] }) {
+      seen.push(tools.map((t) => t.function.name));
+      const step = queue.length ? queue.shift() : then;
+      if (typeof step === "function") return step();
+      if (typeof step === "string") return { content: step, toolCalls: [] };
+      return { content: "", toolCalls: step.map((c, i) => ({ id: `c${seen.length}-${i}`, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })) };
+    },
+  };
+}
+/** A model that never stops: it makes these calls again and again, whatever it is told. */
+const stubborn = (...calls) => model(Array.from({ length: 60 }, (_, i) => [calls[i % calls.length]]));
+
+const play = (start, turns, llm, { confirm = "refuse" } = {}) =>
+  playCase({ id: "consent-loop", start, turns: [turns].flat(), confirm, partner: company, checks: [] }, llm, { guarded: true, maxSteps: 40, maxMs: 15_000 });
+
+/** The turn ended with words the visitor can read: no failure, no tool name, no "ask again". */
+function answered(run) {
+  assert.equal(run.status, "done", run.error);
+  const answer = run.answers.at(-1);
+  assert.ok(answer?.trim(), "an answer");
+  assert.doesNotMatch(answer, /used all \d+|of its steps|ask again|website_|undefined|\[object/i);
+  assert.ok(!answer.includes(EM_DASH), "no em dash");
+  return answer;
+}
+
+const KIDS = "I have two kids and a bicycle. Would this place work for us?";
+const CATS = "Can I bring my cat?";
+
+// ---- the case that was found live ----
+const LOOPS = {
+  "pets and bedroom side in turns": () => stubborn(askOwner("added-1", "pets"), askOwner("added-1", "side")),
+  "all flats, pets and bedroom side in turns": () => stubborn(askAll("pets"), askAll("side")),
+  "two questions in one reply, again and again": () => model(Array.from({ length: 40 }, () => [askOwner("added-1", "pets"), askOwner("added-1", "side")])),
+};
+for (const [how, make] of Object.entries(LOOPS)) {
+  // BH-074
+  test(`two kids and a bicycle, the listing says yard: no card and an answer (${how})`, NEEDS_KIT, async () => {
+    const run = await play(flats(ADDED), KIDS, make());
+    assert.equal(run.cards.length, 0, JSON.stringify(run.cards));
+    assert.match(answered(run), /yard/i, "answered from what the page knows");
+  });
+}
+
+// BH-074
+test("the same question with All flats open ends with no card and an answer", NEEDS_KIT, async () => {
+  const run = await play(flats(ADDED, null), KIDS, stubborn(askAll("pets"), askAll("side")));
+  assert.equal(run.cards.length, 0, JSON.stringify(run.cards));
+  answered(run);
+});
+
+// ---- children are not pets ----
+const CHILDREN = [
+  [sample("kreuzberg"), KIDS, askOwner("kreuzberg", "pets")],
+  [sample("kreuzberg"), "Is this flat good for our baby and our toddler?", askOwner("kreuzberg", "pets")],
+  [sample("kreuzberg"), "Wir haben zwei Kinder und ein Fahrrad. Passt diese Wohnung für uns?", askOwner("kreuzberg", "pets")],
+  [sample(null), "We are a family with three children. Which of these flats would work?", askAll("pets")],
+  [sample("kreuzberg"), "Is the bedroom quiet enough for a light sleeper?", askOwner("kreuzberg", "pets")],
+];
+for (const [start, question, asks] of CHILDREN) {
+  // BH-074
+  test(`a question that names no pet raises no pets question: ${question}`, NEEDS_KIT, async () => {
+    const run = await play(start, question, model([[asks]], "The page has no figure for that."), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [0, 0]);
+    answered(run);
+  });
+}
+
+// As today: a question that names a pet, also beside children, gets its card.
+for (const question of [CATS, "We have two kids and a dog. Are pets allowed here?", "Darf unsere Katze mit einziehen?", "Sind Haustiere erlaubt? Wir haben zwei Kinder und einen Hund.", "Are rabbits fine as pets?"]) {
+  // BH-014
+  test(`a question about a pet still shows the card: ${question}`, NEEDS_KIT, async () => {
+    const run = await play(sample("kreuzberg"), question, model([[askOwner("kreuzberg", "pets")]]), { confirm: "send" });
+    assert.deepEqual(run.cards.map((c) => c.title), ["Ask Lindenhof Homes?"]);
+    assert.equal(run.asked.length, 1);
+    answered(run);
+  });
+}
+
+// BH-014
+test("\"Yes, please ask them\" after a question about a cat shows the card", NEEDS_KIT, async () => {
+  const llm = model(["Nobody has said yet whether a cat is allowed.", [askOwner("kreuzberg", "pets")]]);
+  const run = await play(sample("kreuzberg"), ["Does my cat fit in here?", "Yes, please ask them."], llm, { confirm: "send" });
+  assert.deepEqual([run.cards.length, run.asked.length], [1, 1]);
+  answered(run);
+});
+
+// ---- never a fact that is already known ----
+const KNOWN = [
+  ["the bedroom side the listing states", flats(`${COMPANY}\n${YARD}`), "Is the bedroom quiet at night?", askOwner("added-1", "side")],
+  ["the bedroom side the listing states, asked of all flats", flats(`${COMPANY}\n${YARD}`, null), "Which bedroom is quiet?", askAll("side")],
+  ["pets that the listing allows", flats(`${COMPANY}\nHaustiere erlaubt.`), CATS, askOwner("added-1", "pets")],
+  ["pets that the listing refuses", flats(`${COMPANY}\nKeine Haustiere.`), CATS, askOwner("added-1", "pets")],
+  ["the floor the listing states", flats(`${COMPANY}\nEtage: 2. OG`), "Which floor is it on?", askOwner("added-1", "floor")],
+  ["a sample's bedroom side", sample("kreuzberg"), "Is the bedroom quiet at night?", askOwner("kreuzberg", "side")],
+];
+for (const [what, start, question, asks] of KNOWN) {
+  // BH-075
+  test(`no card for ${what}`, NEEDS_KIT, async () => {
+    const run = await play(start, question, model([[asks]]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [0, 0], JSON.stringify(run.cards));
+    answered(run);
+  });
+}
+
+// BH-075
+test("what the company answered is not asked for again with the next question", NEEDS_KIT, async () => {
+  const llm = model([[askOwner("kreuzberg", "pets")], "Lindenhof Homes says one cat is fine.", [askOwner("kreuzberg", "pets")], "One cat is fine."]);
+  const run = await play(sample("kreuzberg"), [CATS, "So is my cat really fine?"], llm, { confirm: "send" });
+  assert.deepEqual([run.cards.length, run.asked.length], [1, 1]);
+  answered(run);
+});
+
+// As today: what only the listing says may be asked for when the visitor's own words ask for it, and an unclear
+// line of a listing is no known fact.
+for (const [what, listing, question, fact] of [
+  ["the visitor asks to ask about the side the listing states", `${COMPANY}\n${YARD}`, "Ask Lindenhof Homes whether the bedroom really faces the yard.", "side"],
+  ["the listing leaves pets to an arrangement", `${COMPANY}\nHaustiere nach Absprache.`, CATS, "pets"],
+  ["nothing says where the bedroom is", COMPANY, "Is the bedroom quiet at night?", "side"],
+]) {
+  // BH-075
+  test(`the card is shown: ${what}`, NEEDS_KIT, async () => {
+    const run = await play(flats(listing), question, model([[askOwner("added-1", fact)]]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [1, 1]);
+    answered(run);
+  });
+}
+
+// ---- at most one card per question ----
+const TWICE = "Can I bring my cat, and when can I view the flat?";
+const SECOND = {
+  "another fact in the next step": [[askOwner("kreuzberg", "pets")], [askOwner("kreuzberg", "viewings")]],
+  "two calls in one reply": [[askOwner("kreuzberg", "pets"), askOwner("kreuzberg", "viewings")]],
+  "one flat, then all flats": [[askOwner("kreuzberg", "pets")], [askAll("viewings")]],
+  "the rent's question after it": [[askOwner("kreuzberg", "pets")], [call("rent_checker", { request: "kreuzberg" })], [call("website_rent_ask", { flat: "kreuzberg", what: "furnished" })], "Done."],
+  "another site's question after it": [[askOwner("kreuzberg", "pets")], [call("other_sites", { request: "registering" })], [call("website_ask_registration_guide", { group: "non_eu", activity: "student" })], "Done."],
+};
+for (const [how, steps] of Object.entries(SECOND)) {
+  for (const confirm of ["send", "refuse"]) {
+    // BH-074
+    test(`one card for one question, after ${confirm === "send" ? "a yes" : "a no"}: ${how}`, NEEDS_KIT, async () => {
+      const run = await play(sample("kreuzberg"), TWICE, model(steps), { confirm });
+      assert.equal(run.cards.length, 1, JSON.stringify(run.cards.map((c) => c.title)));
+      assert.equal(run.asked.length, confirm === "send" ? 1 : 0);
+      answered(run);
+    });
+  }
+}
+
+// BH-014
+test("after a no the model is given no way to ask again in that turn", NEEDS_KIT, async () => {
+  const llm = model([[askOwner("kreuzberg", "pets")], [call("website_get_comparison", {})]]);
+  const run = await play(sample("kreuzberg"), CATS, llm);
+  answered(run);
+  assert.ok(llm.seen[0].some((name) => ASKING.test(name)), "it could ask before");
+  for (const names of llm.seen.slice(1)) assert.deepEqual(names.filter((name) => ASKING.test(name)), []);
+});
+
+// BH-014
+test("after a no the model's own good answer is what the visitor reads", NEEDS_KIT, async () => {
+  const run = await play(sample("kreuzberg"), CATS, model([[askOwner("kreuzberg", "pets")]], "Nobody has said yet whether a cat is allowed."));
+  assert.equal(run.cards.length, 1);
+  assert.match(answered(run), /Nobody has said yet whether a cat is allowed\./);
+});
+
+// As today: the next question of the visitor starts fresh.
+// BH-074
+test("a no holds for its question only: the next question may show a card", NEEDS_KIT, async () => {
+  const llm = model([[askOwner("kreuzberg", "pets")], "Not known.", [askOwner("kreuzberg", "pets")], "Not known."]);
+  const run = await play(sample("kreuzberg"), [CATS, "Please ask them about my cat after all."], llm);
+  assert.equal(run.cards.length, 2);
+  answered(run);
+});
+
+// ---- no card with nothing to send ----
+for (const [what, start, asks] of [
+  ["an added flat with no company", flats(ADDED), askOwner("added-1", "pets")],
+  ["all flats where none has a company", flats(ADDED, null), askAll("pets")],
+  ["a sample whose owner has no agent", sample("marzahn"), askOwner("marzahn", "pets")],
+]) {
+  // BH-074
+  test(`no card where nothing can be sent: ${what}`, NEEDS_KIT, async () => {
+    const run = await play(start, CATS, model([[asks]], "Nobody has said yet whether a cat is allowed."), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [0, 0], JSON.stringify(run.cards));
+    answered(run);
+  });
+}
+
+// ---- every question ends with an answer ----
+const broke = () => {
+  throw new Error("The connection broke.");
+};
+for (const [how, start, question, make] of [
+  ["every step is a tool call", sample("kreuzberg"), "Is the bedroom quiet at night?", () => stubborn(call("website_get_comparison", {}))],
+  ["every step is a tool call after a yes", sample("kreuzberg"), CATS, () => model([[askOwner("kreuzberg", "pets")], ...Array.from({ length: 40 }, () => [call("website_get_comparison", {})])])],
+  ["the model fails after a no", sample("kreuzberg"), CATS, () => model([[askOwner("kreuzberg", "pets")], broke])],
+  ["the model says nothing after a no", sample("kreuzberg"), CATS, () => model([[askOwner("kreuzberg", "pets")]], "")],
+  ["the model says nothing at all", sample("kreuzberg"), "Is the bedroom quiet at night?", () => model([], "")],
+  ["the model says nothing at all to a question the page has no line for", sample("kreuzberg"), KIDS, () => model([], "")],
+  ["the model says nothing after a no to such a question", flats(COMPANY), KIDS, () => model([[askOwner("added-1", "side")]], "")],
+]) {
+  // BH-074
+  test(`an answer also where ${how}`, NEEDS_KIT, async () => {
+    const run = await play(start, question, make(), { confirm: how.endsWith("yes") ? "send" : "refuse" });
+    assert.match(answered(run), /Kreuzberg|yard|pets|cat|Lindenhof|Turmstraße|dB|bedroom/i, "it says something of this flat");
+  });
+}
+
+// ---- in code, at the two doors of a card ----
+const items = (action, args) => [{ action, origin: "https://flatwing.example", effect: "irreversible", arguments: args }];
+const PEER = { kind: "remote", peerLabel: "Destination service", peerOrigin: "https://partner.example", requestText: "hello" };
+
+/** The page with the dialog and the kit's card as stand-ins that count, and a turn of the page's assistant around `during`. */
+async function doors(t, { press = false, peer = "decline", keyed = false } = {}) {
+  const opened = await openPage();
+  startFrom(opened.running, sample("kreuzberg"));
+  const shown = [];
+  const real = Object.fromEntries(["openDialog", "defaultConsent", "newestCard", "focusConsentCard", "keepFocusInChat", "keyed"].map((k) => [k, AssistantMount[k]]));
+  Object.assign(AssistantMount, {
+    openDialog: (content, resolve) => (shown.push(content.title), resolve(press)),
+    defaultConsent: async (info) => (shown.push(info.peerLabel), peer),
+    newestCard: () => null, focusConsentCard: () => {}, keepFocusInChat: () => {}, keyed,
+  });
+  t.after(() => (Object.assign(AssistantMount, real), opened.close()));
+  const turn = async (question, during) => {
+    let out;
+    const engine = { history: [], _makeCtx: (args) => args, runTurn: async () => ((out = await during()), { text: "Done." }) };
+    guardReplies(engine);
+    await engine.runTurn(question);
+    return out;
+  };
+  return { shown, turn };
+}
+const review = (fact) => AssistantMount.review(items("ask_owner", { flat: "kreuzberg", fact })).catch(() => false);
+
+// BH-074
+test("two cards asked for at the same moment: one is shown", { timeout: 10_000 }, async (t) => {
+  const { shown, turn } = await doors(t);
+  await turn(TWICE, () => Promise.all([review("pets"), review("viewings")]));
+  assert.equal(shown.length, 1, shown.join(", "));
+});
+
+// BH-074
+test("after a no on the page's card, the kit's card for another site is not shown", { timeout: 10_000 }, async (t) => {
+  const { shown, turn } = await doors(t);
+  const decision = await turn(CATS, async () => (await review("pets"), AssistantMount.consent(PEER)));
+  assert.equal(decision, "decline");
+  assert.equal(shown.length, 1, shown.join(", "));
+});
+
+// BH-074
+test("after a no on the kit's card, the page's card is not shown", { timeout: 10_000 }, async (t) => {
+  const { shown, turn } = await doors(t);
+  const agreed = await turn(CATS, async () => (await AssistantMount.consent(PEER), review("pets")));
+  assert.equal(agreed, false);
+  assert.deepEqual(shown, ["Destination service"]);
+});
+
+// As today: with the visitor's own key, another source shows one card to find its tools and one to call it. It is one site.
+// BH-074
+test("the two cards of one other source both show and count as one", { timeout: 10_000 }, async (t) => {
+  const { shown, turn } = await doors(t, { peer: "allow", keyed: true });
+  const mcp = (phase) => ({ kind: "mcp", phase, peerLabel: "Destination service", peerOrigin: "market.example", requestText: phase });
+  const got = await turn("What are the market figures for Mitte?", async () => [await AssistantMount.consent(mcp("discover")), await AssistantMount.consent(mcp("call"))]);
+  assert.deepEqual(got, ["allow", "allow"]);
+  assert.equal(shown.length, 2);
+});
+
+// As today: outside a turn of the assistant nothing is counted.
+// BH-014
+test("outside a turn of the assistant every dialog is still shown", { timeout: 10_000 }, async (t) => {
+  const { shown, turn } = await doors(t);
+  await turn(CATS, () => review("pets"));
+  await review("pets");
+  await review("viewings");
+  assert.equal(shown.length, 3);
+});
+
+// As today: a refusal of the free relay keeps its own message, so the turn still fails into the page's line for it.
+for (const status of [429, 503, 504]) {
+  // BH-074
+  test(`the relay's refusal ${status} after a no is not replaced by an answer of the page`, { timeout: 10_000 }, async (t) => {
+    const opened = await openPage();
+    startFrom(opened.running, sample("kreuzberg"));
+    const real = AssistantMount.openDialog;
+    AssistantMount.openDialog = (content, resolve) => resolve(false);
+    t.after(() => ((AssistantMount.openDialog = real), opened.close()));
+    const trace = new EventTarget(), busy = Object.assign(new Error("The relay is busy."), { status });
+    const engine = {
+      history: [], trace, publisherFundedLLM: true, _makeCtx: (args) => args,
+      runTurn: async () => {
+        await review("pets");
+        trace.dispatchEvent(new CustomEvent("event", { detail: { kind: "model_call", phase: "end", httpStatus: status, error: busy.message } }));
+        throw busy;
+      },
+    };
+    guardReplies(engine);
+    await assert.rejects(engine.runTurn(CATS), /The relay is busy\./);
+  });
+}
+
+// As today: a turn that fails with no card before it stays a failed turn, with "Try again".
+// BH-074
+test("a model that fails before any card still fails the turn", NEEDS_KIT, async () => {
+  const run = await play(sample("kreuzberg"), CATS, model([broke]));
+  assert.equal(run.status, "error");
+  assert.match(run.error, /The connection broke\./);
+});
+
+test.after(() => connect(null));

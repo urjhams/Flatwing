@@ -142,8 +142,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the consent dialog is open
 - When: the visitor declines
-- Then: "Nothing was sent", the question stays
-- Observable: "Nothing was sent", the question stays
+- Then: "Nothing was sent", the question stays; a question to the assistant gets no further card, and it is answered from what the page knows
+- Observable: "Nothing was sent", the question stays; a question to the assistant gets no further card, and it is answered from what the page knows
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -667,3 +667,23 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: plan part C
+
+## BH-074 One question, at most one card
+
+- Given: a question of the visitor to the assistant
+- When: the model wants to ask a company or another site, once or again and again
+- Then: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; children are not pets, so a question that names no pet raises no pets question; every question ends with an answer
+- Observable: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; children are not pets, so a question that names no pet raises no pets question; every question ends with an answer
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A1 (D-029)
+
+## BH-075 A known fact is not asked for
+
+- Given: a fact the page knows, also from the listing's own words
+- When: the model wants to ask for it
+- Then: no card; the answer uses what is known. Only the visitor's own words asking to ask the owner lift this
+- Observable: no card; the answer uses what is known. Only the visitor's own words asking to ask the owner lift this
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A1 (D-029)

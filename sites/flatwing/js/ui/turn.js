@@ -6,6 +6,7 @@ import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
 import { WARNS_PAYING, ASKS_SAFETY, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, wishIn, wishLines, without } from "./answer_first.js";
 import { wentOut } from "../went_out.js";
+import { beginTurn, endTurn, refused, withoutAsking } from "./turn_consent.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
 
 // Only the guide reads the comparison: a sub-agent's request gets nothing about the visitor's page.
@@ -26,7 +27,7 @@ function withFacts(request) {
 
 export function turnLlm(llm) {
   const wrapped = Object.create(llm);
-  wrapped.chat = (request) => llm.chat(withFacts(request));
+  wrapped.chat = (request) => llm.chat(withoutAsking(withFacts(request)));
   return wrapped;
 }
 
@@ -229,8 +230,23 @@ export function unmarked(words) {
   return text;
 }
 
-// Where nothing of a reply is left, or it held a widget alone.
-const NOTHING_TO_SHOW = "This page: the assistant's answer held nothing the page can show. Please ask again.";
+/**
+ * The page's own answer, where the model gave none: nothing of a reply is left, or it held a widget alone, or the turn
+ * broke off. It is what the page knows of the open flat, or of each flat.
+ */
+function pageAnswer(state, question, declined) {
+  const open = state.flats.find((f) => f.id === state.at);
+  const short = (flat) => factsOf(flat).filter((line) => /^(?:Signs|Night noise|Rent|Bedroom side)|^not compared/.test(line)).join(". ");
+  const about = () => {
+    const lines = flatLines(open, question);
+    return lines.length ? lines.map((line) => `This page: ${line}`).join("\n") : [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
+  };
+  const all = () => listed(state).map((flat) => `This page: ${flat.name}. ${short(flat)}`).join("\n");
+  return [declined && "This page: Nothing was sent.", open ? about() : all() || "This page: it has no flat to answer about yet."].filter(Boolean).join("\n");
+}
+
+// The free relay refused (its limit, or it is down): the page has its own line for that, with "Try again".
+const RELAY_REFUSES = [429, 503, 504];
 
 // The page's own warning, for a reply whose warning went with a sentence the page took away.
 export const PAY_WARNING = "This page: Pay nothing and don't send your ID before you have seen the flat.";
@@ -333,11 +349,31 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
   const visit = {}; // what this visit has been told once
   engine.runTurn = async (question, ...rest) => {
     if (page) page.inTurn = true; // the comparison the model reads in this turn sets the hard signs apart
-    const result = await run(question, ...rest).finally(() => { if (page) page.inTurn = false; });
+    beginTurn(String(question), engine.history);
+    let relayRefused = false, result, declined = false;
+    const heard = ({ detail }) => (relayRefused ||= detail?.kind === "model_call" && RELAY_REFUSES.includes(detail.httpStatus));
+    engine.trace?.addEventListener?.("event", heard);
+    try {
+      result = await run(question, ...rest);
+    } catch (error) {
+      // Every question ends with an answer: where the steps ran out, or the turn broke after a no.
+      const ends = /used all \d+ of its steps/.test(error?.message) || (refused() && error?.name !== "AbortError");
+      if (!page || !ends || relayRefused || RELAY_REFUSES.includes(error?.status)) throw error;
+      const text = pageAnswer(page.get(), String(question), refused());
+      engine.history?.push({ role: "user", content: question }, { role: "assistant", content: text });
+      told(ownLines(text));
+      replaced();
+      return { text };
+    } finally {
+      declined = refused();
+      endTurn();
+      engine.trace?.removeEventListener?.("event", heard);
+      if (page) page.inTurn = false;
+    }
     if (!page || typeof result?.text !== "string") return result;
     const turn = { visit };
     let text = checkedReply(result.text, String(question), page.get(), turn);
-    if (!text.trim()) (text = NOTHING_TO_SHOW), (turn.replaced = true);
+    if (!text.trim()) (text = pageAnswer(page.get(), String(question), declined)), (turn.replaced = true);
     text = stillWarns(wordsOf(result.presentation), text); // the widget is dropped, its warning about paying is not
     told(ownLines(text)); // none where the model's words stand alone
     // The kit's widgets are off on this site: a presentation the kit cut out of the reply was not checked, so none is shown.

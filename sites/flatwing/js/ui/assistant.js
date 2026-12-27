@@ -17,6 +17,7 @@ import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
 import { BUILDERS } from "./views/start.js";
 import { guardReplies } from "./turn.js";
+import { claimCard, needless, refuse, releaseCard } from "./turn_consent.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -931,8 +932,9 @@ export class AssistantMount {
    * :param items: The actions waiting for confirmation, each with action, origin, effect
    *   and arguments.
    * :return: True when the visitor confirms.
-   * :raises Error: The site's reason, when its own check refuses the action, or when a
-   *   chat form bundles one of this page's DIALOGS actions with other actions.
+   * :raises Error: The site's reason, when its own check refuses the action, when a
+   *   chat form bundles one of this page's DIALOGS actions with other actions, or when
+   *   this question of the visitor gets no card (js/ui/turn_consent.js).
    */
   static async review(items) {
     let confirmed = false;
@@ -951,6 +953,10 @@ export class AssistantMount {
     // runtime's dialog, which names the partner's origin, and this page's check never runs.
     const own = items.length === 1 && items[0].origin === pageOrigin;
     if (own && Object.hasOwn(AssistantMount.DIALOGS, items[0].action)) {
+      const needlessly = needless(items[0].action, items[0].arguments, page?.get());
+      if (needlessly) throw new Error(needlessly);
+      // Before the first await: of two calls in one reply only one gets the card.
+      if (!claimCard({ note: ["note_reply", "rent_note"].includes(items[0].action) })) throw new Error(AssistantMount.NO_MORE);
       const asksSite = Object.hasOwn(AssistantMount.SITES, items[0].action);
       if (asksSite) await directory.list(); // our own file, read before the card is built from it
       const content = AssistantMount.dialogContent(items[0]);
@@ -959,6 +965,7 @@ export class AssistantMount {
         AssistantMount.status(content.refusal);
       }
       if (content.refusal) {
+        releaseCard();
         // A dialog would offer a button that cannot work. The runtime runs nothing
         // and gives the agent this reason as an "Error from tool" message.
         throw new Error(content.refusal);
@@ -966,14 +973,22 @@ export class AssistantMount {
       const { action, arguments: args } = items[0];
       const near = action === "rent_asking_rents"; // like a site of the directory, it has its card already
       const cards = asksSite ? [AssistantMount.SITES[action]()] : near ? nearCard(page.get(), args.flat) : !["note_reply", "rent_note"].includes(action) && page.cards ? await page.cards(args.fact ?? args.what, args.flat) : [];
+      // Asked by the assistant, a card with nothing to send is not shown at all.
+      if (!cards.length && ["ask_owner", "ask_all", "rent_ask"].includes(action) && page?.inTurn) {
+        releaseCard();
+        throw new Error("Nothing can be sent: there is no company to ask here. Answer from what is known.");
+      }
       if (cards.length && !asksSite && !near) Object.assign(content, AssistantMount.cardContent(cards));
       AssistantMount.answers?.say(waiting(cards.map((card) => card.name), action));
       confirmed = await new Promise(AssistantMount.openDialog.bind(null, content));
+      if (!confirmed) refuse();
       if (confirmed && cards.length) approve(action, args, cards); // for this one call (agents/site-actions.js ask)
       AssistantMount.answers?.say(confirmed && cards.length ? askingAfter(action, cards, page.get().flats.find((flat) => flat.id === args.flat)) : null);
     } else {
+      if (!claimCard()) throw new Error(AssistantMount.NO_MORE);
       AssistantMount.answers?.say(waiting([], items[0]?.action));
       confirmed = await AssistantMount.defaultReview(items);
+      if (!confirmed) refuse();
       AssistantMount.answers?.say(null);
     }
     AssistantMount.keepFocusInChat();
@@ -988,6 +1003,8 @@ export class AssistantMount {
       status.classList.add("on");
     }
   }
+
+  static NO_MORE = "One question to the visitor was already put for this message. Ask nothing more: answer now from what is known.";
 
   /** True on a runtime whose engine lacks a function that the guard of GUTHMANN wraps. */
   static mcpClosed = false;
@@ -1009,6 +1026,7 @@ export class AssistantMount {
       AssistantMount.status(MCP_CLOSED);
       return "decline";
     }
+    if (!claimCard({ site: info?.kind === "mcp" ? `mcp ${info.peerOrigin}` : undefined })) return "decline";
     // defaultConsent() adds the card at once. The card has no role, so name it and focus its title.
     const answer = AssistantMount.defaultConsent(info);
     if (info?.kind === "mcp") AssistantMount.newestCard()?.querySelector('[data-d="always"]')?.remove();
@@ -1016,6 +1034,7 @@ export class AssistantMount {
     const names = info?.peerLabel ? [info.peerLabel] : [];
     AssistantMount.answers?.say(waiting(names));
     const decision = await answer;
+    if (!["allow", "always"].includes(decision)) refuse();
     AssistantMount.answers?.say(names.length && ["allow", "always"].includes(decision) ? askingSites([{ name: names[0] }]) : null);
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
