@@ -1,0 +1,262 @@
+// One pasted reply of an owner that answers several open questions at once (SPEC section 3, B3 of 27 December 2026).
+// Plain code, pure: it only returns what it read. Nothing is counted before the visitor's yes.
+// The reply is cut into parts. A part is read only as a whole, so a "nicht" or "keine" in it is never dropped.
+import { checkListing } from "./fit.js";
+import { answer, petsReply, read_reply } from "./reply.js";
+
+const READABLE = ["genuine", "side", "pets", "heating", "floor", "viewings", "furnished", "built", "exception"];
+const LONGEST = 200; // no statement is longer, and a pattern never runs over a whole page
+
+const plain = (words) => words.normalize("NFC").toLowerCase().replace(/ß/g, "ss").replace(/\s+/g, " ").trim();
+const whole = (...patterns) => new RegExp(`^(?:${patterns.join("|")})$`, "u");
+
+// ------------------------------------------------------------------ the parts of a text
+// A dot after these, or after a day or a floor number, ends no sentence.
+const SHORT = /(?:^|[^\p{L}])(?:\p{L}|tel|nr|str|ca|inkl|zzgl|bzw|ggf|evtl|mr|mrs|ms|dr)$/iu;
+const NUMBER_GOES_ON = /^\s*(?:og\b|obergeschoss|stock|etage|januar|februar|märz|april|mai\b|juni|juli|august|september|oktober|november|dezember|january|february|march|may\b|june|july|october|december|um\b|at\b|\d)/i;
+
+/** [{ start, end, words, sentence, asks }] with places in the text as pasted. */
+function partsOf(text) {
+  const parts = [];
+  let from = 0, sentence = 0, first = 0;
+  const cut = (to) => {
+    const raw = text.slice(from, to), words = raw.trim();
+    if (/[\p{L}\p{N}]/u.test(words)) {
+      const start = from + raw.indexOf(words);
+      parts.push({ start, end: start + words.length, words, sentence, asks: false });
+    }
+  };
+  for (const mark of text.matchAll(/[\n.!?;,]|[^\S\n](?=(?:aber|but|jedoch) )/g)) {
+    const at = mark.index, sign = mark[0];
+    if (sign === "." || sign === ",") {
+      const next = text.slice(at + 1, at + 16);
+      if (/^[\p{L}\p{N}]/u.test(next)) continue; // "12.01", "1,5"
+      const before = text.slice(Math.max(0, at - 8), at);
+      if (sign === "." && (SHORT.test(before) || (/\d$/.test(before) && NUMBER_GOES_ON.test(next)))) continue;
+    }
+    cut(at);
+    from = at + 1;
+    if (/[\n.!?;]/.test(sign)) {
+      if (sign === "?") for (let i = first; i < parts.length; i++) parts[i].asks = true;
+      sentence++;
+      first = parts.length;
+    }
+  }
+  cut(text.length);
+  return parts;
+}
+
+// ------------------------------------------------------------------ greetings and signatures
+const GREETING = whole(
+  "(?:hallo|hi|hey|hello|moin|guten (?:tag|morgen|abend)|dear|liebe[rs]?|sehr geehrte[rs]?)(?: there)?(?: (?:(?:herr|frau|mr|mrs|ms)\\.? )?(?!(?:no|not|nein|nicht|keine?)\\b)\\p{L}[\\p{L}.'-]*){0,2}",
+  "(?:(?:vielen|herzlichen) )?danke?(?: (?:für|fuer) (?:ihre|deine|die) (?:nachricht|anfrage))?",
+  "(?:thank you|thanks)(?: (?:very much|a lot))?(?: for (?:your (?:message|enquiry|inquiry)|asking|writing))?",
+);
+const SIGN_OFF = /^(?:(?:mit )?(?:viele[n]?|liebe[n]?|beste[n]?|freundliche[n]?|herzliche[n]?) (?:grüsse[n]?|gruss)|gruss|grüsse|(?:(?:kind|best|warm) )?regards|best|lg|vg|mfg|cheers|(?:yours )?sincerely)(?![\p{L}])/u;
+const SENT_FROM = /^(?:gesendet von|von meinem|sent from)(?![\p{L}])/u;
+// Under a sign-off: a name or a phone number
+const NAME = /^[-–]? ?(?:(?:Herr|Frau|Mr|Mrs|Ms|Dr)\.? )?(?:\p{Lu}[\p{L}'-]*\.?)(?: \p{Lu}[\p{L}'-]*\.?){0,3}$/u;
+const PHONE = /^(?:(?:tel|telefon|mobil|phone|handy)\.?:? ?)?\+?[\d ()/-]{6,30}$/i;
+
+// ------------------------------------------------------------------ what one part says
+const FLAT_DE = "(?:(?:die wohnung|sie) ist )?", FLAT_EN = "(?:(?:the flat|it) is )?";
+const YES = "(?:(?:ja|yes) )?"; // "Ja die Wohnung ist noch frei", without its comma
+const ROOM_DE = "(?:(?:(?:das |mein |unser )?schlafzimmer|es)(?: (?:liegt|geht|ist))? )?";
+const ROOM_EN = "(?:(?:(?:the )?bedroom|it) )?(?:(?:is )?on|faces|is facing) the ";
+const FLOOR_DE = "(?:(?:die wohnung|sie) (?:liegt|ist) )?(?:im )?", FLOOR_EN = "(?:(?:the flat|it) is )?(?:on the )?";
+const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth"];
+const SAYS = {
+  genuine: {
+    yes: whole(`${YES}${FLAT_DE}noch (?:frei|verfügbar|zu haben)`, `${YES}${FLAT_EN}still (?:free|available)`),
+    no: whole(`${FLAT_DE}(?:(?:schon|bereits) )?vergeben`, `${FLAT_DE}nicht mehr (?:frei|verfügbar|zu haben)`, `${FLAT_EN}(?:already )?taken`, `${FLAT_EN}(?:no longer|not any ?more) (?:free|available)`),
+  },
+  side: {
+    yard: whole(`${ROOM_DE}zum (?:innen|hinter)?hof`, `${ROOM_EN}(?:back ?yard|yard|courtyard)(?: side)?`),
+    street: whole(`${ROOM_DE}zur strasse`, `${ROOM_EN}street(?: side)?`),
+  },
+  heating: {
+    yes: whole("die heizung (?:läuft|funktioniert|geht)", "the heating (?:is (?:running|working|on)|works|runs)"),
+    no: whole("die heizung (?:läuft|funktioniert|geht) nicht", "the heating (?:is not|isn't|does not|doesn't) (?:running|working|on|work|run)"),
+  },
+};
+const FLOOR = whole(`${FLOOR_DE}(\\d{1,2})\\. ?(?:stock|og|obergeschoss|etage)`, `${FLOOR_EN}(\\d{1,2})(?:st|nd|rd|th) floor`, `${FLOOR_EN}(${ORDINALS.join("|")}) floor`);
+const GROUND = whole(`${FLOOR_DE}(?:erdgeschoss|eg)`, `${FLOOR_EN}ground floor`);
+const VIEWING = /^(?:(?:die )?besichtigung(?:stermin)?|(?:the )?viewing)(?: ist| is)?:? /i;
+const BITTE = /(?<![\p{L}])bitte /gu;
+// "Katzen gerne" is a yes: reply.js takes "gerne" for politeness only, so it is said in the word it knows.
+const GLADLY = /(?<![\p{L}])(katzen?|hunde?|kleintiere|haustiere|tiere|cats?|dogs?|pets?)(?: (?:ist|sind))?(?: sehr)? gerne?(?: gesehen)?$/u;
+const POLITE = /(?<![\p{L}])(?:leider|unfortunately|sorry|aber|but|jedoch|auch|natürlich|of course)(?![\p{L}])/gu;
+const BARE = /^(?:ja|yes|nein|no)$/;
+
+/** { fact, value, said } of one part that is read as a whole, or null. */
+function claim(words) {
+  if (words.length > LONGEST) return null;
+  const said = plain(words);
+  const pets = said.replace(BITTE, "").replace(GLADLY, "$1 erlaubt");
+  // "No pets, sorry" alone holds no animal: petsReply reads only parts that name one
+  const animal = petsReply(pets);
+  if (animal) return { fact: "pets", value: animal, said: pets };
+  const rest = said.replace(POLITE, "").replace(/\s+/g, " ").trim();
+  for (const [fact, values] of Object.entries(SAYS)) {
+    const value = Object.keys(values).find((v) => values[v].test(rest));
+    if (value) return { fact, value };
+  }
+  const floor = FLOOR.exec(rest)?.slice(1).find(Boolean);
+  if (floor) return { fact: "floor", value: ORDINALS.includes(floor) ? ORDINALS.indexOf(floor) + 1 : Number(floor) };
+  if (GROUND.test(rest)) return { fact: "floor", value: 0 };
+  if (VIEWING.test(words)) {
+    const value = answer(words.replace(VIEWING, ""), "viewings");
+    if (value !== undefined) return { fact: "viewings", value };
+  }
+  for (const [fact, named] of [["furnished", /möbliert|furnished/], ["built", /baujahr|built|gebaut/], ["exception", /ausnahme|exception|neubau|modernis|vormiete|previous rent|first use|erstbezug/]]) {
+    const value = named.test(rest) ? answer(rest, fact) : undefined;
+    if (value !== undefined) return { fact, value };
+  }
+  return null;
+}
+
+/** A part, or the two or more statements that "und" joins, but only if every one of them is read. */
+function claimsOf(part) {
+  const one = claim(part.words);
+  if (one) return [{ ...part, claim: one }];
+  if (part.words.length > LONGEST) return [];
+  const pieces = [];
+  let from = 0;
+  for (const and of [...part.words.matchAll(/ (?:und|and) /g), { index: part.words.length, 0: "" }]) {
+    const words = part.words.slice(from, and.index);
+    pieces.push({ ...part, words, start: part.start + from, end: part.start + and.index, claim: claim(words) });
+    from = and.index + and[0].length;
+  }
+  return pieces.length > 1 && pieces.every((p) => p.claim) ? pieces : [];
+}
+
+// A part that was not read can still take back what stands before it, or what it names.
+const TAKES_BACK = /^(?:actually|in fact|doch|aber|but|jedoch|allerdings|nur|only|or|oder|if|wenn|falls|sofern|unless|except|ausser|nicht|not)(?![\p{L}])/u;
+const DOUBT = /(?<![\p{L}])(?:nur|only|if|wenn|falls|sofern|unless|except|ausser|vielleicht|maybe|perhaps|might|eventuell|angeblich|meistens|absprache|arrangement|nicht|not|no|keine?)(?![\p{L}])/u;
+const TOPIC = {
+  genuine: /frei|vergeben|reserviert|zusage|available|taken|reserved/, side: /schlafzimmer|hof|strasse|bedroom|yard|street/, pets: /katze|hund|tier|cat|dog|pet/,
+  heating: /heiz|heating/, floor: /stock|etage|geschoss|floor/, viewings: /besichtig|viewing/, furnished: /möbl|furnish/,
+  built: /baujahr|gebaut|built/, exception: /ausnahme|exception/,
+};
+
+/** Every part of the text: the ones read for one of the facts, and the ones left over. */
+function readParts(text, facts) {
+  let signed = false, greeted = false;
+  const items = [], parts = partsOf(text);
+  for (let i = 0; i < parts.length; i++) {
+    let part = parts[i];
+    // "Ja, noch frei": the yes belongs to the statement behind its comma, if both say the same
+    const next = parts[i + 1];
+    const bare = BARE.test(plain(part.words)) && next?.sentence === part.sentence ? plain(part.words) : null;
+    const found = part.asks ? [] : claimsOf(bare ? next : part);
+    if (bare && found.length === 1) {
+      const { fact, value } = found[0].claim;
+      const yes = bare === "ja" || bare === "yes";
+      const agrees = fact === "pets" ? petsReply(`${bare}, ${found[0].claim.said}`) !== undefined : ["genuine", "heating", "furnished"].includes(fact) && value === (yes ? "yes" : "no");
+      if (agrees) {
+        const joined = { ...found[0], start: part.start, words: text.slice(part.start, found[0].end) };
+        items.push(joined);
+        i++;
+        continue;
+      }
+      if (["genuine", "heating", "furnished", "pets"].includes(fact)) {
+        items.push(part, next); // "Nein, noch frei" says two things: neither is read
+        i++;
+        continue;
+      }
+    }
+    if (!bare && found.length) {
+      items.push(...found);
+      continue;
+    }
+    const said = plain(part.words.slice(0, LONGEST));
+    if (SIGN_OFF.test(said) && (!said.replace(SIGN_OFF, "") || NAME.test(part.words))) signed = greeted = true;
+    else if (SENT_FROM.test(said) || (signed && ((NAME.test(part.words) && !DOUBT.test(said)) || PHONE.test(part.words)))) continue;
+    else if (!said.replace(POLITE, "").trim()) continue; // "No pets, sorry"
+    else if (GREETING.test(said)) greeted = true;
+    else items.push(part);
+  }
+  // What the parts left over take back
+  const lost = new Set();
+  items.forEach((item, i) => {
+    if (item.claim) return;
+    const said = plain(item.words.slice(0, LONGEST));
+    // the statement before it, in its own sentence or the one before
+    const before = TAKES_BACK.test(said) && items.slice(0, i).findLast((other) => other.claim);
+    if (before && item.sentence - before.sentence <= 1) lost.add(before.claim.fact);
+    if (DOUBT.test(said)) for (const [fact, topic] of Object.entries(TOPIC)) if (topic.test(said)) lost.add(fact);
+  });
+  // One question, one value: two that differ answer nothing
+  const read = [];
+  for (const fact of facts) {
+    const mine = items.filter((item) => item.claim?.fact === fact);
+    if (!mine.length || lost.has(fact)) continue;
+    const values = [...new Set(mine.map((item) => item.claim.value))];
+    const value = fact === "pets" ? petsReply(mine.map((item) => item.claim.said).join(", ")) : values.length === 1 ? values[0] : undefined;
+    if (value !== undefined) read.push({ fact, value, mine });
+  }
+  read.sort((a, b) => a.mine[0].start - b.mine[0].start);
+  const used = new Set(read.flatMap((r) => r.mine));
+  const span = ({ start, end }) => ({ start, end, words: text.slice(start, end) });
+  return {
+    read: read.map(({ fact, value, mine }) => ({ fact, value, spans: mine.map(span) })),
+    unread: items.filter((item) => !used.has(item)).map(span),
+    greeted,
+  };
+}
+
+/**
+ * What a reply answers among the open questions of a flat, with the words of each answer for marking them, what was
+ * left unread, and the money and ID warnings. With one open question a whole bare answer is read as read_reply does.
+ */
+export function read_many(text, { flat, facts, date, company }) {
+  const all = String(text ?? ""), quote = all.trim();
+  const { signs, ask } = checkListing({ text: "", replies: [quote], company }); // BH-035: both tiers
+  const one = facts.length === 1 && quote.length <= LONGEST ? read_reply(quote, { flat, fact: facts[0], date, company }).settle : null;
+  if (one) {
+    const start = all.indexOf(quote);
+    return { read: [{ fact: one.fact, value: one.value, spans: [{ start, end: start + quote.length, words: quote }] }], unread: [], signs, ask };
+  }
+  const { read, unread } = readParts(all, [...new Set(facts)]);
+  return { read, unread, signs, ask };
+}
+
+// ------------------------------------------------------------------ what a pasted text is
+const CODE = /(?<![\w-])FW-[A-Z0-9]{4}(?![\w-])/gi;
+// What a listing names. A reply rarely names two of these, and never three.
+const LISTING = [
+  /\d ?(?:m²|m2\b|qm\b|sqm\b)|wohnfläche|size:/i,
+  /\d[- ](?:zimmer|rooms?\b)|zimmer:|rooms:/i,
+  /kaltmiete|warmmiete|cold rent|warm rent|\d ?(?:€|eur\b|euro\b) ?(?:kalt|warm)/i,
+  /zur miete|for rent|to let|nachmieter|kleinanzeige|^(?:etage|floor|objekt|baujahr|kaution|nebenkosten)\s*:/im,
+];
+const ASKING = /^(?:how|what|when|where|which|who|why|is|are|can|could|does|do|will|would|should|tell|show|wie|was|wann|wo|welche[rs]?|wer|warum|ist|sind|kann|darf|läuft|liegt|gibt|muss|zeig|zeige|sag)(?![\p{L}])/u;
+const OWN_VOICE = /(?<![\p{L}])(?:i|my|ich|mein[e]?)(?![\p{L}])/u;
+
+/** The text stands, line by line and sentence by sentence, in the listing. */
+function copied(text, listing) {
+  const page = plain(listing ?? "");
+  if (!page || plain(text).length < 12) return false;
+  return partsOf(text).every((part) => page.includes(plain(part.words)));
+}
+
+/** "reply", "listing", "question", "code", or "unclear": then the page asks one short question. */
+export function what_is(text, { facts = [], listing } = {}) {
+  const quote = String(text ?? "").trim();
+  if (!quote) return "unclear";
+  const oneLine = !quote.includes("\n");
+  if (oneLine && quote.length <= 60 && !quote.includes("?") && quote.match(CODE)?.length === 1) return "code";
+  if (copied(quote, listing)) return "listing";
+  const asks = quote.endsWith("?");
+  const { read, greeted } = readParts(quote, READABLE);
+  const marks = LISTING.filter((mark) => mark.test(quote)).length;
+  if (!(oneLine && asks) && (marks >= 3 || (marks === 2 && !greeted))) return "listing";
+  if (read.length) return "reply";
+  const said = plain(quote.slice(0, LONGEST));
+  const { signs, ask } = checkListing({ text: "", replies: [quote] });
+  const demands = signs.length + ask.length > 0;
+  // "Do I have to pay 500 € before the viewing?" is the visitor's question, "Can you pay first?" an owner's demand
+  if (!greeted && (asks || ASKING.test(said))) return demands && !OWN_VOICE.test(said) ? "reply" : "question";
+  if (demands) return "reply";
+  return facts.length === 1 && oneLine && read_reply(quote, { fact: facts[0] }).settle ? "reply" : "unclear";
+}
