@@ -223,6 +223,57 @@ test("a floor the house has: no red, no label about floors, only the flat's name
   world.dispose();
 });
 
+/* The checker's scenarios, round 1 */
+
+/** Everything red on the screen: the box around the missing floors, and their faces as triangles. */
+function redOf(page, { width, height }) {
+  const xs = [], ys = [], faces = [];
+  for (const thing of houseIn(page.scene).more) thing.traverse((o) => {
+    if (!o.isMesh || !o.material.color || !RED.includes(hex(o.material.color))) return;
+    o.updateWorldMatrix(true, false);
+    const at = o.geometry.getAttribute("position"), v = new T.Vector3();
+    const seen = [];
+    for (let i = 0; i < at.count; i++) {
+      v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).project(page.lens);
+      seen.push([((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height]);
+      xs.push(seen[i][0]); ys.push(seen[i][1]);
+    }
+    const index = o.geometry.index?.array ?? seen.map((_, i) => i);
+    for (let i = 0; i < index.length; i += 3) faces.push([seen[index[i]], seen[index[i + 1]], seen[index[i + 2]]]);
+  });
+  return { around: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], faces };
+}
+/** True when a point of the box, looked at every 2 px, lies on one of the faces. */
+function onRed([l, t, r, b], faces) {
+  const side = ([ax, ay], [bx, by], x, y) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+  for (let x = l; x <= r; x += 2) for (let y = t; y <= b; y += 2) {
+    if (faces.some(([p, q, s]) => { const all = [side(p, q, x, y), side(q, s, x, y), side(s, p, x, y)]; return all.every((n) => n > 0) || all.every((n) => n < 0); })) return true;
+  }
+  return false;
+}
+/** A name as js/ui/dom.js draws it: fully inside the screen. */
+function drawnBox(label, { width }) {
+  const [l, t, r, b] = boxOf(label), in_ = Math.max(0, 10 - l) - Math.max(0, r - (width - 10));
+  return [l + in_, t, r + in_, b];
+}
+const SIZES = [[{ width: 375, height: 812 }, 0], [{ width: 375, height: 812 }, 438], [{ width: 1440, height: 900 }, 0]];
+
+// BH-042
+test("the camera holds the whole stack: the listed floor is in the picture, and Listing stands on it", LIMIT, async () => {
+  for (const [size, sheet] of SIZES) {
+    for (const [flat, listed] of [[KARL, 9], [{ id: "a", name: "Flat A", house: invent(3) }, 9], [KARL, 15]]) {
+      const { page, world, heard } = await ghost(flat, { listed, register: 3, colour: "red" }, size, sheet);
+      const what = `${flat.name}, level ${listed}, ${size.width} px, sheet ${sheet}`, [l, t, r, b] = redOf(page, size).around;
+      assert.ok(t >= (size.width >= 860 ? 66 : 58), `${what}: the top of the stack is at ${Math.round(t)}, under the switch or above the picture`);
+      assert.ok(l >= (size.width >= 860 ? 430 : 0) && r <= size.width && b <= size.height - sheet, `${what}: the stack is in the free part, ${[l, t, r, b].map(Math.round)}`);
+      const said = find(heard, "Listing:"), top = Math.max(...floorsIn(houseIn(page.scene).more).map((f) => f.top));
+      assert.ok(said.at.z > top - FLOOR && said.at.z <= top, `${what}: Listing is anchored in the top block`);
+      assert.ok(said.top > t && said.top < b, `${what}: and there on the screen, ${said.top}`);
+      world.dispose();
+    }
+  }
+});
+
 /* Only when the listing check has the sign, and in words for a screen reader */
 
 const PLAIN = "3D view of the house and its neighbourhood."; // index.html

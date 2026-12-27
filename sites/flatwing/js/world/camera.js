@@ -9,6 +9,7 @@
 //        lift               height of the walls of the flat, 0 to 1      wave  how far the city has grown, metres
 //        day                0 night, 1 day (see sky.js)
 import { facing, isTall, flatTurn } from "./houses.js";
+import { roofsOf } from "./fronts.js";
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const mix = (a, b, k) => a + (b - a) * k;
@@ -92,9 +93,9 @@ function wholeHouse(house, { yaw, pitch }, screen, least) {
 /**
  * The end position of a view.
  * more: plan { w, d } and side (view "flat"), reach in metres ("near"), stop and end as [east, north] ("work"),
- * area as a list of [east, north] ("area").
+ * area as a list of [east, north] ("area"), stack: how high the missing floors reach ("stack").
  */
-export function shot(view, house, screen, { plan, side, reach = 240, stop, end, area } = {}) {
+export function shot(view, house, screen, { plan, side, reach = 240, stop, end, area, stack } = {}) {
   const [across, up] = screen.free, tall = isTall(house), narrow = LENS * Math.min(across * 1.1, up);
   const rest = { glass: 0, flat: 0, clear: 0, lx: 0, lz: 0, haze: 0, offx: screen.offx, offy: screen.offy };
   const fit = (r, pitch) => Math.max((2 * r) / (LENS * across), (2 * r * Math.sin(pitch) + 40) / (LENS * up));
@@ -120,7 +121,18 @@ export function shot(view, house, screen, { plan, side, reach = 240, stop, end, 
   }
   // the house: also for a view whose data is not there yet
   const from = { yaw: house.yaw, pitch: tall ? 0.42 : 0.6 }, dist = ((tall ? 104 : 46) * (view === "stack" ? 1.15 : 1)) / narrow;
-  return { ...rest, ...from, dist, glass: 1, clear: 1, ...(!house.hm && wholeHouse(house, from, screen, dist)) };
+  const pose = { ...rest, ...from, dist, glass: 1, clear: 1, ...(!house.hm && wholeHouse(house, from, screen, dist)) };
+  return view === "stack" && stack ? holdStack(pose, house, screen, stack) : pose;
+}
+
+/**
+ * Missing floors stand on the house, `stack` metres high. When they would reach up under the controls, the camera steps
+ * back until it holds all of them, also for a sample. A lower stack leaves the view as it is.
+ */
+function holdStack(pose, house, screen, stack) {
+  const outline = house.outline ?? roofsOf(house).flat(), seen = (up) => outline.map(([east, north]) => screenAt(pose, house, screen, [east, north, up]));
+  const high = Math.min(...seen(stack).map(([, y]) => y)) < (screen.wide ? CONTROLS.wide : CONTROLS.phone);
+  return high ? { ...pose, ...wholeHouse({ ...house, outline, top: stack }, pose, screen, pose.dist) } : pose;
 }
 
 /** Where a place, as [east, north, up], is on the screen from this camera position: [x, y] in pixels. */

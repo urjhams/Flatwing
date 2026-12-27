@@ -62,7 +62,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   const target = (id = chosen, name = view) => {
     const to = wall && id === chosen && open === "night" && name === "house" ? heardFrom(wall, homeOf(id)) : null; // the wall that is shown
     if (to) return { ...shot(name, { ...homeOf(id), yaw: to.yaw }, screen()), ...to };
-    const plan = plans.get(id), pose = shot(name, homeOf(id), screen(), { plan: plan?.plan, side: plan?.side, ...(id === chosen && show?.more) });
+    const plan = plans.get(id), pose = shot(name, homeOf(id), screen(), { plan: plan?.plan, side: plan?.side, stack: built.get(id)?.sign?.top, ...(id === chosen && show?.more) });
     return name === "work" && id === chosen ? goalClear(pose, homeOf(id), screen(), show?.marks, ringOf(show)) : pose;
   };
 
