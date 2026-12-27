@@ -219,8 +219,16 @@ const isGreeting = (words, said) => {
   const hello = HELLO.exec(words);
   return GREETING.test(said) && (!hello || NAMES.test(words.slice(hello[0].length))) && !/(?<!\p{L})(?:weg|gone|vergeben|vermietet|taken)(?!\p{L})/u.test(said);
 };
+const tellsDeposit = (said) => DEPOSIT.test(said) && RECEIVED.test(said);
+// "LG Nein": what stands behind a sign-off is also read on its own, for the words that count only as a whole
+const unsigned = (said) => said.replace(SIGN_OFF, "").replace(/^[^\p{L}\p{N}]+/u, "");
 // A known word that takes something back is never a signature or the name on a sign-off line
-const takesBack = (said) => [CANCELS, CANNOT, RETRACTS, REFERS, SINCE, PAID, UNSAYS, DENIES, ELSEWHERE, TOPIC.genuine].some((known) => known.test(said));
+const takesBack = (said) =>
+  [said, unsigned(said)].some(
+    (words) =>
+      tellsDeposit(words) ||
+      [CANCELS, CANNOT, RETRACTS, REFERS, SINCE, PAID, UNSAYS, DENIES, ELSEWHERE, ...Object.values(TOPIC), ...SOME_ANIMAL].some((known) => known.test(words)),
+  );
 // A line of a signature is a name, a phone number or an address, and never a word that could say something
 const isSigned = (words, said) =>
   words.length <= LONGEST && (PHONE.test(words) || isSignature(words)) && !DOUBT.test(said) && !claim(words) && !takesBack(said);
@@ -294,9 +302,9 @@ function readParts(text, facts) {
   const lost = new Set();
   items.forEach((item, i) => {
     if (item.claim) return;
-    const said = plain(item.words.slice(0, LONGEST));
+    const said = unsigned(plain(item.words.slice(0, LONGEST)));
     const earlier = items.slice(0, i).filter((other) => other.claim && other.sentence < item.sentence);
-    const deposit = DEPOSIT.test(said) && RECEIVED.test(said) && !demands(item.words);
+    const deposit = tellsDeposit(said) && !demands(item.words);
     if ((ELSEWHERE.test(said) || PAID.test(said) || deposit) && items.some((other) => other.claim?.fact === "genuine" && other.claim.value === "yes")) lost.add("genuine");
     // "Jemand anderes hat sie bekommen" after "vergeben" says the same again
     const again = ELSEWHERE.test(said) && earlier.at(-1)?.claim.value === "no";

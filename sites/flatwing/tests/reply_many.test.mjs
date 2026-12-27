@@ -1089,3 +1089,62 @@ for (const text of [
 ]) {
   test("taken back across marks and blank lines: " + JSON.stringify(text), () => answers(many(text), {}, text, false));
 }
+
+// BH-011, BH-035: every word the reader takes an answer back with is never taken for a signature name.
+const notSigned = (answer, bye, fact) => {
+  const text = answer + "\n" + bye;
+  test("takes the answer back, no signature: " + JSON.stringify(text), () => {
+    const result = many(text);
+    placed(text, result, text);
+    assert.equal(result.sure, false, text);
+    assert.ok(!result.read.some((r) => r.fact === fact), "not offered: " + text);
+    assert.ok(result.unread.some((u) => u.words.includes(bye.split("\n").at(-1).split(" ").at(-1))), "the word is listed: " + text);
+    assert.notEqual(what_is(text, { facts: ALL }), "reply", text);
+  });
+};
+// heating and bedroom side
+for (const [answer, bye, fact] of [
+  ["Die Heizung läuft.", "Viele Grüße\nKaputt", "heating"],
+  ["Die Heizung läuft.", "Viele Grüße\nJetzt Kaputt", "heating"],
+  ["Die Heizung läuft.", "Viele Grüße\nDefekt", "heating"],
+  ["The heating works.", "Regards\nBroken", "heating"],
+  ["The heating works.", "Regards Broken", "heating"],
+  ["Die Heizung läuft.", "LG Heizkörper", "heating"],
+  ["Schlafzimmer zum Hof.", "Viele Grüße\nStraße", "side"],
+  ["Schlafzimmer zum Hof.", "Viele Grüße\nStraßenseite", "side"],
+  ["Schlafzimmer zum Hof.", "Viele Grüße Straße", "side"],
+  ["The bedroom faces the yard.", "Regards\nStreet", "side"],
+  ["The bedroom faces the street.", "Regards Courtyard", "side"],
+  // an animal takes a pets answer back
+  ["Keine Haustiere.", "Viele Grüße\nHunde", "pets"],
+  ["No pets, sorry.", "Regards\nCats", "pets"],
+  // a sign-off line: the words after the sign-off are read on their own
+  ["Die Wohnung ist noch frei.", "Viele Grüße Weg", "genuine"],
+  ["Die Wohnung ist noch frei.", "LG Nein", "genuine"],
+  ["Die Wohnung ist noch frei.", "Viele Grüße Nein", "genuine"],
+  ["The flat is still available.", "Regards Gone", "genuine"],
+  ["The flat is still available.", "Kind regards No", "genuine"],
+  ["The flat is still available.", "Cheers Nope", "genuine"],
+  ["Die Heizung läuft.", "Mit freundlichen Grüßen Nein", "heating"],
+  // a deposit that arrived
+  ["Die Wohnung ist noch frei.", "Viele Grüße\nKaution Erhalten", "genuine"],
+  ["Die Wohnung ist noch frei.", "Viele Grüße\nKaution Eingegangen", "genuine"],
+  ["Die Wohnung ist noch frei.", "Viele Grüße Kaution Erhalten", "genuine"],
+  ["The flat is still available.", "Kind regards\nDeposit Received", "genuine"],
+  ["The flat is still available.", "Kind regards\nDeposit Paid", "genuine"],
+  ["The flat is still available.", "Regards Deposit Came", "genuine"],
+]) notSigned(answer, bye, fact);
+test("a date stands no longer sure behind a bare no on the sign-off line", () => {
+  const text = "Besichtigung am 12.01. um 14 Uhr\nLG Nein";
+  const result = many(text);
+  assert.equal(result.sure, false, text);
+  assert.deepEqual(result.read, [], text);
+});
+// Addresses and names that only hold such letters stay signatures
+for (const bye of [
+  "Viele Grüße\nAnna Weber\nHauptstraße 5", "Regards\nJohn\n12 High Street", "Viele Grüße Anna Hofmann",
+  "LG Nina", "Viele Grüße\nErhard Wegner", "Regards Noah",
+]) {
+  const text = "Die Wohnung ist noch frei.\n" + bye;
+  test("still signed: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text, true));
+}
