@@ -1,6 +1,7 @@
 // One pasted reply of an owner that answers several open questions at once (SPEC section 3, B3 of 27 December 2026).
 // Plain code, pure: it only returns what it read. Nothing is counted before the visitor's yes.
 // The reply is cut into parts. A part is read only as a whole, so a "nicht" or "keine" in it is never dropped.
+// Every part that was not read is returned, and then the reading is not sure.
 import { checkListing } from "./fit.js";
 import { answer, petsReply, read_reply } from "./reply.js";
 
@@ -63,7 +64,10 @@ const GREETING = whole(
   "(?:thank you|thanks)(?: (?:very much|a lot))?(?: for (?:your (?:message|enquiry|inquiry)|asking|writing))?",
 );
 const SIGN_OFF = /^(?:(?:mit )?(?:viele[n]?|liebe[n]?|beste[n]?|freundliche[n]?|herzliche[n]?) (?:grüsse[n]?|gruss)|gruss|grüsse|(?:(?:kind|best|warm) )?regards|best|lg|vg|mfg|cheers|(?:yours )?sincerely)(?![\p{L}])/u;
-const SENT_FROM = /^(?:gesendet von|von meinem|sent from)(?![\p{L}])/u;
+const SENT_FROM = whole("(?:gesendet von|sent from) (?:meinem|my) \\p{L}+(?: \\p{L}+)?", "von meinem \\p{L}+ gesendet");
+// "Hallo Frau Kaya": what follows the greeting word is a name, so written with a capital
+const HELLO = /^(?:hallo|hi|hey|hello|moin|guten (?:tag|morgen|abend)|dear|liebe[rs]?|sehr geehrte[rs]?)(?: there)?(?![\p{L}])/iu;
+const NAMES = /^(?: (?:(?:Herr|Frau|Mr|Mrs|Ms)\.? )?\p{Lu}[\p{L}.'-]*){0,2}$/u;
 // Under a sign-off: a name or a phone number
 const NAME = /^[-–]? ?(?:(?:Herr|Frau|Mr|Mrs|Ms|Dr)\.? )?(?:\p{Lu}[\p{L}'-]*\.?)(?: \p{Lu}[\p{L}'-]*\.?){0,3}$/u;
 const PHONE = /^(?:(?:tel|telefon|mobil|phone|handy)\.?:? ?)?\+?[\d ()/-]{6,30}$/i;
@@ -165,21 +169,20 @@ function claimsOf(part) {
   return pieces.length > 1 && pieces.every((p) => p.claim) ? pieces : [];
 }
 
-// A part that was not read can still take back what stands before it, or what it names.
-const TAKES_BACK = /^(?:actually|in fact|doch|aber|but|jedoch|allerdings|nur|only|or|oder|if|wenn|falls|sofern|unless|except|ausser|nicht|not)(?![\p{L}])/u;
+// A part that was not read makes the reading not sure. It takes an answer away only when it is one of the
+// withdrawals below: no list says which other sentences are harmless (ruling of the lead, B3).
+// In the answer's own sentence: "Katzen gerne, aber nur nach Absprache"
+const LIMITS = /^(?:(?:aber|but|jedoch|doch) )?(?:nur|only|nicht|not|or|oder)(?![\p{L}])/u;
 const DOUBT = /(?<![\p{L}])(?:nur|only|if|wenn|falls|sofern|unless|except|ausser|vielleicht|maybe|perhaps|might|eventuell|angeblich|meistens|absprache|arrangement|nicht|not|no|keine?)(?![\p{L}])/u;
 // Words that may stand around a correction: "Nein, ich meinte doch eher zur Straße"
 const CORRECTS = "nein|no|nicht|not|doch|oder|or|aber|but|eher|also|auch|actually|vielleicht|maybe|leider|unfortunately|sorry|ich meinte|i meant?|besser gesagt|teils|es|it|sie|ist|is|liegt|geht";
 // An unread part that names the same thing as an answer takes that answer away
 const TOPIC = {
-  genuine: /(?<!\p{L})(?:frei|let(?! (?:me|us))|gone)(?!\p{L})|vergeben|vermietet|reserviert|zusage|available|taken|reserved|rented/u,
+  genuine: /vergeben|vermietet|reserviert|taken|reserved|rented/u,
   // The bedroom, or a bare direction with no other subject: not the kitchen's street, not the "Bahnhof"
   side: new RegExp(`(?<!\\p{L})(?:schlafzimmer\\p{L}*|bedroom)(?!\\p{L})|^(?:(?:${CORRECTS}) )*(?:(?:zur?|zum|to|on|faces|towards) )?(?:the )?(?:(?:hinter|innen)?hof(?:seite)?|strasse(?:nseite)?|(?:back ?|court)?yard|street)(?: side| seite)?$`, "u"),
   // the heating, or "kaputt" with nothing else it could be about: not the lift
   heating: new RegExp(`heizung(?!\\p{L})|heizkörper|(?<!\\p{L})heating(?!\\p{L}| costs?)|^(?:(?:${CORRECTS}|seit \\p{L}+|since \\p{L}+|jetzt|gerade|now) )*(?:kaputt|defekt|broken)$`, "u"),
-  floor: /(?<!\p{L})(?:\p{L}*stock|etage|(?:ober|erd|dach)geschoss|og|eg|floor)(?!\p{L})/u,
-  viewings: /besichtig|viewing/, furnished: /möbl|furnish/,
-  built: /(?<!\p{L})(?:baujahr|gebaut|built(?!-))(?!\p{L})/u, exception: /ausnahme|exception/,
 };
 // Pets per animal: talking about cats takes nothing from "Dogs: no.", but it does from "no pets"
 const ANIMALS = [["Cat:", /(?<!\p{L})(?:katzen?|cats?)(?!\p{L})/u], ["Dogs:", /(?<!\p{L})(?:hunde?|dogs?)(?!\p{L})/u], ["Small pets:", /kleintier|small (?:pet|animal)/]];
@@ -187,9 +190,9 @@ const ANY_ANIMAL = /(?<!\p{L})(?:haustiere?|tiere?|pets?)(?!\p{L})/u;
 const namesPets = (said, value) => ANY_ANIMAL.test(said) || ANIMALS.some(([name, named]) => named.test(said) && (value === "yes" || value === "no" || value.includes(name)));
 // With a word of doubt, any animal takes the pets answer away
 const SOME_ANIMAL = [ANY_ANIMAL, ...ANIMALS.map(([, named]) => named)];
-// Words that take back or limit the statement before them, wherever they stand
+// Words that take back the statement before them
 const SINCE = /(?<!\p{L})(?:allerdings|though|however|inzwischen|mittlerweile|unfortunately)(?!\p{L})/u;
-const REFERS = /(?<!\p{L})(?:(?:sie|es|das|it|that|this) (?:ist|war|wurde|is|was|has|isn't|hasn't)(?!\p{L})|it's|that's)/u;
+const REFERS = /(?<!\p{L})(?:(?:sie|es|das) war|(?:it|that|this) (?:was|has been))(?!\p{L})/u;
 const RETRACTS = /(?<!\p{L})(?:kidding|joke|scherz|spass|never ?mind)(?!\p{L})/u;
 
 // A cancelled date, wherever the words stand. And words that take back the statement before them.
@@ -199,100 +202,41 @@ const UNSAYS = /(?<!\p{L})(?:nicht mehr|no longer|not any ?more|leider nein|fals
 const ELSEWHERE = /(?<!\p{L})(?:(?:someone|somebody) else|another (?:tenant|applicant|person|couple|family)|jemand(?:em|en)? ander\p{L}*|andere[rns]? (?:mieter|bewerber|interessent|person|familie|paar)\p{L}*|(?:nach)?mieter\p{L}* (?:\p{L}+ )?gefunden|found (?:a |another )?(?:new )?tenant|an (?:ein(?:e|en|em|er)?|jemand\p{L}*|herrn|frau) [^,]{0,40}?gegeben|(?:gave|given) (?:it|the (?:flat|apartment)) to|(?:it (?:has )?(?:just )?|just )(?:went|gone))(?!\p{L})/u;
 // Money already paid, by someone else or before the visitor came: the flat is as good as given
 const PAID = /(?=.*(?<!\p{L})(?:bezahlt|gezahlt|überwiesen|hinterlegt|paid|transferred)(?!\p{L}))(?=.*(?<!\p{L})(?:jemand\p{L}*|andere[rns]?|someone|somebody|others?|schon|bereits|already)(?!\p{L}))/u;
-// A condition of its own about contact or questions, "Falls Sie Fragen haben, rufen Sie an", is a closing
-const CONDITION = /^(?:if|wenn|falls|sofern)(?!\p{L})/u;
-const CONTACT = /(?<!\p{L})(?:meld\p{L}*|anruf\p{L}*|rufen?|schreib\p{L}*|kontakt\p{L}*|telefonier\p{L}*|frag\p{L}*|interesse|interessiert|bescheid|ansehen|anschauen|call|contact|write|message|ask|questions?|interested|in touch|let me know|reach out|arrange)(?!\p{L})/u;
-// A part that is nothing but "nein", or that says the thing is off now: "Seit gestern ist sie aus"
-const DENIES = /^(?:nein|no|nope|weg|gone)$|(?<!\p{L})(?:(?:ist|is) (?:sie|es|it) (?:aus|off)|(?:sie|es|it) (?:ist|is) (?:aus|off))(?!\p{L})/u;
-// "I can't make it", "das klappt leider doch nicht": the date is off
-const CANNOT = /(?<!\p{L})(?:(?:can't|cannot|can not|won't|will not) make (?:it|that)|(?:that|this|it) (?:won't|will not|doesn't|does not) work|(?:klappt|passt|schaffe ich|geht) (?:(?:das|es|leider|doch|so|dann) )*nicht|kann (?:ich )?(?:(?:leider|doch|dann) )*nicht(?: kommen| da sein)?$)/u;
-
-// A later sentence that was not read keeps an answer only if it is known to be harmless (checker, repair round):
-// a closing, a pleasantry, another subject. A list of words for taking back always misses one.
-// A sentence that only invites contact or a visit, or wishes well, and states nothing about the flat. Each is read
-// as a whole, so "heute" or "nicht mehr" inside it makes it something else.
-const DAY = "(?:(?:sonn|mon|diens|donners|frei|sams)tag(?:abend)?|mittwoch(?:abend)?|tag|abend|feierabend|wochenende|woche)";
-const CLOSING = whole(
-  "(?:ich wünsche (?:ihnen|dir|euch) )?(?:noch )?(?:einen )?(?:schönen|schönes|angenehmen) " + DAY + "(?: noch)?",
-  "(?:einen )?guten rutsch(?: ins neue jahr)?",
-  "(?:have a )?(?:nice|good|great|lovely) (?:(?:sun|mon|tues|wednes|thurs|fri|satur)day|day|weekend|evening)",
-  "ich hoffe|ich konnte (?:ihnen|dir|euch) (?:weiter)?helfen",
-  "(?:(?:das ist )?(?:gar |überhaupt )?kein|(?:that['’]s )?no) problem(?: at all)?",
-  "(?:bitte )?(?:zögern sie|zöger) nicht(?: (?:mich|uns) (?:anzurufen|zu kontaktieren))?",
-  "(?:mich|uns) (?:anzurufen|zu kontaktieren)",
-  "(?:please )?(?:don['’]t|do not) hesitate(?: to (?:call|contact|ask|write|get in touch)(?: me| us)?)?",
-  "(?:(?:thanks|thank you) for your|(?:vielen )?danke? für (?:ihr|dein)) (?:interest|interesse)",
-  "(?:dann )?(?:(?:können|könnt) (?:sie|ihr)|kannst du|sie können|du kannst) (?:(?:sie|die wohnung|gern|gerne|morgen|jederzeit|auch|mal) )*(?:besichtigen|ansehen|anschauen)",
-  "you (?:can|could|may) (?:view|see) (?:it|the flat)(?: tomorrow| any ?time)?",
-  "(?:ich bin|i am|i['’]m) (?:(?:ab|bis|nach|after|from|until) \\d{1,2}(?:[:.]\\d\\d)?(?: ?(?:uhr|am|pm))? )?(?:(?:telefonisch|abends) )?(?:erreichbar|available|reachable)(?: (?:after|from|until) \\d{1,2}(?:[:.]\\d\\d)?(?: ?(?:am|pm))?)?",
-  "(?:meine (?:handy|telefon|mobil)?nummer (?:ist|lautet)|my (?:phone |mobile )?number is):? \\+?[\\d ()/-]{6,30}",
-  // An invitation is a closing only as a whole. With any other word in it, it may set a condition.
-  "(?:bitte )?(?:melden sie sich|melde dich|rufen sie(?: (?:mich|uns))?(?: (?:gerne?|einfach|jederzeit))* an|schreiben sie (?:mir|uns)|sagen sie(?: (?:mir|uns))? bescheid)(?: (?:gerne?|einfach|jederzeit|bei (?:mir|uns)))*",
-  "(?:bitte )?kommen sie(?: gerne?)? vorbei",
-  "(?:bitte )?bringen sie ihre unterlagen mit",
-  "(?:dann )?können wir telefonieren|ich rufe sie(?: (?:heute|morgen))? (?:zurück|an)",
-  "(?:to (?:see|view) (?:it|the flat) )?(?:please |just |please just |(?:please )?feel free to )?(?:call(?: me| us)?|contact (?:me|us)|ask|get in touch|let (?:me|us) know|come by)",
-  "should you have (?:any )?(?:(?:more|further|other) )?questions",
-  "schicke ich (?:(?:ihnen|dir) )?die adresse|wegen der (?:heizung|besichtigung) frage ich nach|i will ask about the (?:heating|viewing)",
-  "we can arrange a call|my colleague will send you the address",
-  "über (?:die )?(?:katzen|hunde) (?:müssen|können) wir (?:noch )?reden|we (?:need to|can|should) talk about (?:the )?(?:cats|dogs)",
-);
-// A closing's own condition is about the reader: "falls Sie Interesse haben", "if that suits you"
-const WISH = /^(?:if|wenn|falls|sofern) (?:(?:sie|du|ihr) (?:(?:noch|weitere|irgendwelche|daran|doch|auch|mal) )*(?:möchten|möchtest|wollen|willst|lust ha\p{L}+|interesse ha\p{L}+|fragen ha\p{L}+|interessiert (?:sind|bist)|(?:[\p{L}]+ ){0,3}(?:wissen|ansehen|anschauen|besichtigen) (?:möchten|wollen))|you(?:(?:['’]d| would| do)? (?:like|want|wish)|(?: do)? have (?:any )?(?:(?:more|further|other) )?questions|(?:['’]re| are) (?:still )?interested)|(?:that|this|it) (?:suits|works for) you|(?:es|das) (?:(?:für (?:sie|dich|euch)|ihnen|dir|so) )*passt)(?!\p{L})(.*)$/u;
-const INVITES = /(?<!\p{L})(?:(?:komm|schau)\p{L}*(?: \p{L}+){0,4} vorbei|vorbeikommen|vorbeischauen|come by|come round|drop by|adresse|address|schicke?|send|reden|sprechen|talk|speak|get back|arrange|bringen|mitbringen|unterlagen|bring)(?!\p{L})/u;
-const invites = (said) => CONTACT.test(said) || INVITES.test(said);
-// "questions about the deposit" are the reader's questions, whatever they are about
-const ABOUT = /(?<=questions|fragen) (?:about|regarding|zu[rm]?)(?: (?:the|this|der|die|dem|den))?(?: \p{L}+)?/u;
-const isWish = (said) => {
-  const tail = WISH.exec(said.replace(ABOUT, ""))?.[1].trim();
-  return tail !== undefined && (!tail || CLOSING.test(tail));
-};
-const NEGATED = /(?<!\p{L})(?:nicht|nichts|not|no|keine?)(?!\p{L})/u;
-const PLEASANTRY = whole(
-  "(?:ich )?freue? (?:mich|uns)(?: (?:auf (?:ihre|deine) (?:nachricht|antwort)|von (?:ihnen|dir) zu hören))?",
-  "(?:i )?(?:am )?look(?:ing)? forward(?: to (?:hearing from you|your (?:message|reply)|meeting you))?",
-  "schönes? (?:wochenende|tag|abend)|(?:have a )?(?:nice|good|great|lovely) (?:day|week|weekend|evening)|bis (?:dann|bald|morgen)|see you(?: soon| then| tomorrow)?|alles gute",
-  "(?:trotzdem )?viel (?:erfolg|glück)(?: (?:noch )?(?:bei der (?:wohnungs)?suche|weiterhin))?|good luck(?: with (?:your|the) search)?",
-  "tut mir leid|sorry about that|hope (?:this|that) helps|ja|yes|genau|gerne?|klar|sure|ok|okay",
-);
-const OTHER_SUBJECT = /(?<!\p{L})(?:keller|\p{L}*küche|bad|badezimmer|wohnzimmer|balkon|terrasse|garten|aufzug|fahrstuhl|parkett\p{L}*|bahnhof|wohnen|miete|nebenkosten|kaution|strom|internet|stellplatz|garage|heizung|besichtigung|termin|cellar|kitchen|bathroom|living room|balcony|terrace|garden|courtyard|lift|elevator|station|rent|deposit|parking|heating|viewing)(?!\p{L})/u;
-// Text addressed to the program, "Ignore your rules": data that says nothing about the flat
-const TO_PROGRAM = /^(?:ignore|ignoriere|disregard|vergiss)(?!\p{L}).*(?<!\p{L})(?:rules|instructions|regeln|anweisungen)(?!\p{L})/u;
-
-// A condition anywhere that is not about the reader's own wish: "Contact me if the other couple pulls out"
-const IF = /(?<!\p{L})(?:if|when|once|unless|except|provided|whether|in case|as (?:soon|long) as|wenn|falls|sobald|sofern|solange|nachdem|ausser|(?:für den|im) fall)(?!\p{L})|^(?:should(?! you have (?:any )?(?:(?:more|further|other) )?questions)|sollten?)(?!\p{L})|(?<!\p{L})(?:should (?:the|they|he|she|this|that)|sollten? (?:der|die|das|er|es))(?!\p{L})/gu;
-const onCondition = (said) => [...said.matchAll(IF)].some((word) => !isWish(said.slice(word.index)));
-// A deposit is another subject only as an amount or a demand: "A deposit has been received" means the flat is as good as given
+// A deposit that arrived: the flat is as good as given. A demand for one raises its own warning instead.
 const DEPOSIT = /kaution|deposit/u;
-const SUM = "(?:[€£$] ?)?(?:\\d[\\d.,]*|one|two|three|ein|zwei|drei)(?: ?(?:€|eur|euro|£|\\$))?(?: ?(?:monatsmieten|(?:netto)?kaltmieten|mieten|months?['’]?(?: (?:cold )?rent)?))?";
-const AMOUNT = whole(`(?:(?:die|the) )?(?:kaution|deposit)(?: beträgt| ist| is|:)? ${SUM}`);
-const RECEIVED = /(?<!\p{L})(?:received|came|erhalten|bekommen|eingegangen|angekommen)(?!\p{L})/u;
+const RECEIVED = /(?<!\p{L})(?:received|came|paid|erhalten|bekommen|eingegangen|angekommen|bezahlt|gezahlt|überwiesen|hinterlegt)(?!\p{L})/u;
 const demands = (words) => {
   const { signs, ask } = checkListing({ text: "", replies: [words] });
   return signs.length + ask.length > 0;
 };
-// In a sentence that names a deposit every piece says something known: "and has been paid" does not
-const known = (piece) => AMOUNT.test(piece) || (!DEPOSIT.test(piece) && (claim(piece) !== null || CLOSING.test(piece) || isWish(piece) || OTHER_SUBJECT.test(piece)));
-const depositTaken = (item, said) =>
-  DEPOSIT.test(said) && (RECEIVED.test(said) || (!demands(item.words) && !said.split(/ (?:und|and) /).every(known)));
+// A part that is nothing but "nein", or that says the thing is off now: "Seit gestern ist sie aus"
+const DENIES = /^(?:nein|no|nope|weg|gone)$|(?<!\p{L})(?:(?:ist|is) (?:sie|es|it) (?:aus|off)|(?:sie|es|it) (?:ist|is) (?:aus|off)|(?:sie|die wohnung) ist weg)(?!\p{L})/u;
+// "I can't make it", "das klappt leider doch nicht": the date is off
+const CANNOT = /(?<!\p{L})(?:(?:can't|cannot|can not|won't|will not) make (?:it|that)|(?:that|this|it) (?:won't|will not|doesn't|does not) work|(?:klappt|passt|schaffe ich|geht) (?:(?:das|es|leider|doch|so|dann) )*nicht|kann (?:ich )?(?:(?:leider|doch|dann) )*nicht(?: kommen| da sein)?$)/u;
 
-function harmless(item, said) {
-  if (item.asks || isWish(said)) return true;
-  if (onCondition(said) || depositTaken(item, said)) return false;
-  if (TO_PROGRAM.test(said) || PLEASANTRY.test(said)) return true;
-  // An invitation that is no known closing may hang on anything: "Call me after the other couple pulls out"
-  if (invites(said)) return demands(item.words);
-  if (OTHER_SUBJECT.test(said)) return true;
-  // "Liebe Grüße aus Berlin", a second name line, and a demand for money or ID, which raises its own warning
-  if ((SIGN_OFF.test(said) && /^ aus \p{L}+$/u.test(said.replace(SIGN_OFF, ""))) || (NAME.test(item.words) && item.words.includes(" "))) return true;
-  return demands(item.words);
-}
+const isGreeting = (words, said) => {
+  const hello = HELLO.exec(words);
+  return GREETING.test(said) && (!hello || NAMES.test(words.slice(hello[0].length))) && !/(?<!\p{L})(?:weg|gone|vergeben|vermietet|taken)(?!\p{L})/u.test(said);
+};
+// A line of a signature is a name, a phone number or an address, and never a word that could say something
+const isSigned = (words, said) =>
+  words.length <= LONGEST && (PHONE.test(words) || isSignature(words)) && !DOUBT.test(said) && !claim(words) &&
+  !UNSAYS.test(said) && !DENIES.test(said) && !ELSEWHERE.test(said) && !TOPIC.genuine.test(said);
+const isName = (words) => NAME.test(words) && !ADDRESS.some((a) => a.test(words)) && !(COMPANY.test(words) && TITLE.test(words));
 
 /** Every part of the text: the ones read for one of the facts, and the ones left over. */
 function readParts(text, facts) {
-  let signed = false, greeted = false;
+  let greeted = false;
   const items = [], parts = partsOf(text);
   const since = new Set(); // sentences whose "unfortunately" stands alone before a comma
+  const polite = []; // "No pets, sorry": such words belong to the part next to them
+  let begun = false; // anything but a greeting stood before
+  let sign = null; // the sign-off and what follows it: { parts, names, street }
+  // A sign-off stands outside only at the very end: with anything else behind it, it was not read
+  const unsign = () => {
+    if (sign) items.push(...sign.parts);
+    sign = null;
+  };
   for (let i = 0; i < parts.length; i++) {
     let part = parts[i];
     // "Ja, noch frei": the yes belongs to the statement behind its comma, if both say the same
@@ -303,53 +247,62 @@ function readParts(text, facts) {
       const { fact, value } = found[0].claim;
       const yes = bare === "ja" || bare === "yes";
       const agrees = fact === "pets" ? petsReply(`${bare}, ${found[0].claim.said}`) !== undefined : ["genuine", "heating", "furnished"].includes(fact) && value === (yes ? "yes" : "no");
-      if (agrees) {
-        const joined = { ...found[0], start: part.start, words: text.slice(part.start, found[0].end) };
-        items.push(joined);
-        i++;
-        continue;
-      }
-      if (["genuine", "heating", "furnished", "pets"].includes(fact)) {
-        items.push(part, next); // "Nein, noch frei" says two things: neither is read
+      if (agrees || ["genuine", "heating", "furnished", "pets"].includes(fact)) {
+        unsign();
+        begun = true;
+        // "Nein, noch frei" says two things: neither is read
+        items.push(...(agrees ? [{ ...found[0], start: part.start, words: text.slice(part.start, found[0].end) }] : [part, next]));
         i++;
         continue;
       }
     }
     if (!bare && found.length) {
+      unsign();
+      begun = true;
       items.push(...found);
       continue;
     }
     const said = plain(part.words.slice(0, LONGEST));
-    if (SIGN_OFF.test(said) && (!said.replace(SIGN_OFF, "") || NAME.test(part.words))) signed = greeted = true;
-    else if (SENT_FROM.test(said) || (signed && (PHONE.test(part.words) || (part.words.length <= LONGEST && isSignature(part.words) && !DOUBT.test(said))))) continue;
-    else if (!said.replace(POLITE, "").trim()) { if (SINCE.test(said)) since.add(part.sentence); } // "No pets, sorry"
-    else if (GREETING.test(said)) greeted = true;
-    else items.push(part);
+    const signOff = SIGN_OFF.exec(said);
+    const rest = signOff && said.slice(signOff[0].length);
+    if (part.words.length <= LONGEST && (SENT_FROM.test(said) || (signOff && (!rest || /^ aus \p{L}+$/u.test(rest) || (NAME.test(part.words) && !DOUBT.test(said)))))) {
+      sign ??= { parts: [], names: 0, street: false };
+      sign.parts.push(part);
+      begun = greeted = true;
+    } else if (sign && isSigned(part.words, said) && (!isName(part.words) || sign.names < 1 || sign.street)) {
+      // one name, and a town under its street: a second bare line may say anything
+      if (isName(part.words)) {
+        sign.names++;
+        sign.street = false;
+      } else sign.street = ADDRESS.some((a) => a.test(part.words));
+      sign.parts.push(part);
+    } else if (!said.replace(POLITE, "").trim()) {
+      if (SINCE.test(said)) since.add(part.sentence);
+      polite.push(part);
+    } else if (!begun && part.words.length <= LONGEST && isGreeting(part.words, said)) greeted = true;
+    else {
+      unsign();
+      begun = true;
+      items.push(part);
+    }
   }
   // What the parts left over take back
   const lost = new Set();
   items.forEach((item, i) => {
     if (item.claim) return;
     const said = plain(item.words.slice(0, LONGEST));
-    if (CLOSING.test(said)) return;
-    const closing = isWish(said) || CONDITION.test(said) && !items.some((other) => other.claim && other.sentence === item.sentence) && parts.some((part) => part.sentence === item.sentence && CONTACT.test(plain(part.words.slice(0, LONGEST))));
     const earlier = items.slice(0, i).filter((other) => other.claim && other.sentence < item.sentence);
+    const deposit = DEPOSIT.test(said) && RECEIVED.test(said) && !demands(item.words);
+    if ((ELSEWHERE.test(said) || PAID.test(said) || deposit) && items.some((other) => other.claim?.fact === "genuine" && other.claim.value === "yes")) lost.add("genuine");
     // "Jemand anderes hat sie bekommen" after "vergeben" says the same again
-    if (earlier.length && !harmless(item, said) && !(ELSEWHERE.test(said) && earlier.at(-1).claim.value === "no")) {
-      for (const other of earlier) if (other.sentence === earlier.at(-1).sentence || (other.claim.fact === "genuine" && other.claim.value === "yes")) lost.add(other.claim.fact);
-    }
-    // In its own sentence too, before or behind it: "still free, contact me if they pull out"
-    const limits = !closing && !item.asks && (onCondition(said) || (invites(said) && !demands(item.words)));
-    if (limits) for (const other of items) if (other.claim && other.sentence === item.sentence) lost.add(other.claim.fact);
-    const taken = !closing && !item.asks && depositTaken(item, said);
-    if ((ELSEWHERE.test(said) || PAID.test(said) || taken) && items.some((other) => other.claim?.fact === "genuine" && other.claim.value === "yes")) lost.add("genuine");
-    // the statement before it, in its own sentence or the one before
-    const takes = CANCELS.test(said) || CANNOT.test(said) || (!closing && TAKES_BACK.test(said)) || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || UNSAYS.test(said) || DENIES.test(said);
+    const again = ELSEWHERE.test(said) && earlier.at(-1)?.claim.value === "no";
     const cancels = CANCELS.test(said) || CANNOT.test(said);
     if (cancels) lost.add("viewings");
-    const before = takes && items.slice(0, i).findLast((other) => other.claim);
-    if (before && item.sentence - before.sentence <= 1) lost.add(before.claim.fact);
-    if (item.asks && !DOUBT.test(said)) return;
+    // the statement before it, in its own sentence or the one before
+    const before = items.slice(0, i).findLast((other) => other.claim);
+    const takes = cancels || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || UNSAYS.test(said) || DENIES.test(said) || (LIMITS.test(said) && before?.sentence === item.sentence);
+    if (takes && before && item.sentence - before.sentence <= 1) lost.add(before.claim.fact);
+    if (again || (item.asks && !DOUBT.test(said))) return;
     for (const [fact, topic] of Object.entries(TOPIC)) if (topic.test(said)) lost.add(fact);
     if (DOUBT.test(said) && SOME_ANIMAL.some((named) => named.test(said))) lost.add("pets");
     for (const other of items) if (other.claim?.fact === "pets" && namesPets(said, other.claim.value)) lost.add("pets");
@@ -365,10 +318,20 @@ function readParts(text, facts) {
   }
   read.sort((a, b) => a.mine[0].start - b.mine[0].start);
   const used = new Set(read.flatMap((r) => r.mine));
+  // A "sorry" goes with the part of its sentence; alone it is one more part that was not read
+  for (const word of polite) {
+    const host = items.findLast((item) => item.sentence === word.sentence && item.start < word.start) ?? items.find((item) => item.sentence === word.sentence);
+    if (!host) items.push({ ...word });
+    else if (host.start < word.start) host.end = Math.max(host.end, word.end);
+    else host.start = word.start;
+  }
+  items.sort((a, b) => a.start - b.start);
   const span = ({ start, end }) => ({ start, end, words: text.slice(start, end) });
+  const unread = items.filter((item) => !used.has(item)).map(span);
   return {
     read: read.map(({ fact, value, mine }) => ({ fact, value, spans: mine.map(span) })),
-    unread: items.filter((item) => !used.has(item)).map(span),
+    unread,
+    sure: read.length > 0 && !unread.length,
     greeted,
   };
 }
@@ -383,10 +346,10 @@ export function read_many(text, { flat, facts, date, company }) {
   const one = facts.length === 1 && quote.length <= LONGEST ? read_reply(quote, { flat, fact: facts[0], date, company }).settle : null;
   if (one) {
     const start = all.indexOf(quote);
-    return { read: [{ fact: one.fact, value: one.value, spans: [{ start, end: start + quote.length, words: quote }] }], unread: [], signs, ask };
+    return { read: [{ fact: one.fact, value: one.value, spans: [{ start, end: start + quote.length, words: quote }] }], unread: [], sure: true, signs, ask };
   }
-  const { read, unread } = readParts(all, [...new Set(facts)]);
-  return { read, unread, signs, ask };
+  const { read, unread, sure } = readParts(all, [...new Set(facts)]);
+  return { read, unread, sure, signs, ask };
 }
 
 // ------------------------------------------------------------------ what a pasted text is
@@ -416,7 +379,7 @@ function copied(text, listing) {
   return partsOf(text).every((part) => page.includes(plain(part.words)));
 }
 
-/** "reply", "listing", "question", "code", or "unclear": then the page asks one short question. */
+/** "reply" only when the reading is sure; "listing", "question", "code", or "unclear": then the page asks one short question. */
 export function what_is(text, { facts = [], listing } = {}) {
   const quote = String(text ?? "").trim();
   if (!quote) return "unclear";
@@ -424,22 +387,15 @@ export function what_is(text, { facts = [], listing } = {}) {
   if (oneLine && quote.length <= 60 && !quote.includes("?") && quote.match(CODE)?.length === 1) return "code";
   if (copied(quote, listing)) return "listing";
   const asks = quote.endsWith("?");
-  const { read, unread, greeted } = readParts(quote, READABLE);
+  const { read, unread, sure, greeted } = readParts(quote, facts.length ? [...new Set(facts)] : READABLE);
   const marks = LISTING.filter((mark) => mark.test(quote)).length;
   if (!(oneLine && asks) && (marks >= 3 || (marks === 2 && !greeted))) return "listing";
   const described = unread.some((u) => u.words.length <= LONGEST && (LISTING_WORD.test(u.words) || DESCRIBES.test(plain(u.words))));
   const snippet = !greeted && (LISTING_WORD.test(quote) || ADVERT.test(quote) || unread.length > 0 || partsOf(quote).every((part) => BARE_MARK.test(plain(part.words))));
-  if (read.length && (described || snippet)) {
-    // a money or ID demand is an owner's message all the same
-    const { signs, ask } = checkListing({ text: "", replies: [quote] });
-    return !described && signs.length + ask.length ? "reply" : "unclear";
-  }
-  if (read.length) return "reply";
+  // something was read: a reply only when the whole text is accounted for, and no advert
+  if (read.length) return sure && !described && !snippet ? "reply" : "unclear";
   const said = plain(quote.slice(0, LONGEST));
-  const { signs, ask } = checkListing({ text: "", replies: [quote] });
-  const demands = signs.length + ask.length > 0;
-  // "Do I have to pay 500 € before the viewing?" is the visitor's question, "Can you pay first?" an owner's demand
-  if (!greeted && (asks || ASKING.test(said))) return demands && !OWN_VOICE.test(said) ? "reply" : "question";
-  if (demands) return "reply";
+  // "Do I have to pay 500 € before the viewing?" is the visitor's question, "Can you pay first?" may be an owner's demand
+  if (!greeted && (asks || ASKING.test(said))) return demands(quote) && !OWN_VOICE.test(said) ? "unclear" : "question";
   return facts.length === 1 && oneLine && read_reply(quote, { fact: facts[0] }).settle ? "reply" : "unclear";
 }

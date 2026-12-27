@@ -6,6 +6,8 @@
 //       read    [{ fact, value, spans }]  one entry per answered question, value as read_reply keeps it
 //       spans   [{ start, end, words }]   the exact words, text.slice(start, end) === words, for marking
 //       unread  [{ start, end, words }]   what could not be read (greetings and signatures are neither)
+//       sure                              true only when every sentence is a read answer, a greeting at the start
+//                                         or a sign-off with its name and address at the end
 //       signs, ask                        the money and ID warnings of checkListing for this reply
 //   what_is(text, { facts, listing })  "reply", "listing", "question", "code" or "unclear" (then one short question)
 //     listing  the text of the open flat's listing, if it has one
@@ -36,7 +38,13 @@ function placed(text, result, note) {
 }
 
 /** expected: { fact: value or RegExp }. Exactly these questions are answered. */
-function answers(result, expected, note) {
+// An answer the reader does not take back: what is not read beside it only makes the reading not sure.
+const kept = (text) => (/^(?:Katzen|Cats)/.test(text) ? { pets: CATS } : { genuine: "yes" });
+
+function answers(result, expected, note, sure) {
+  assert.equal(result.sure, sure, "sure, " + note);
+  if (sure) assert.deepEqual(result.unread, [], note);
+  else assert.ok(result.unread.length, "not sure, so something is listed as not read, " + note);
   assert.deepEqual(result.read.map((r) => r.fact).sort(), Object.keys(expected).sort(), note);
   for (const { fact, value } of result.read) {
     if (expected[fact] instanceof RegExp) assert.match(String(value), expected[fact], note);
@@ -100,7 +108,7 @@ const CLEAR = [
 for (const [text, expected] of CLEAR) {
   test("clear: " + JSON.stringify(text), () => {
     const result = many(text);
-    answers(result, expected, text);
+    answers(result, expected, text, true);
     assert.deepEqual(result.unread, [], text);
     placed(text, result, text);
     assert.ok(["reply", "unclear"].includes(what_is(text, { facts: ALL })), "never a listing, a question or a code: " + what_is(text, { facts: ALL }));
@@ -123,7 +131,7 @@ const LETTERS = [
 for (const [text, expected] of LETTERS) {
   test("a letter: " + JSON.stringify(text), () => {
     const result = many(text);
-    answers(result, expected, text);
+    answers(result, expected, text, true);
     assert.deepEqual(result.unread, [], text);
     placed(text, result, text);
     assert.equal(what_is(text, { facts: ALL }), "reply", text);
@@ -148,7 +156,7 @@ test("the order's example marks the words of each answer, and only those", () =>
 test("a marked part keeps its 'nicht', and places count from the start of the pasted text", () => {
   const text = "  \n\nHallo,\nHunde sind nicht erlaubt.\n";
   const result = many(text);
-  answers(result, { pets: NO_DOGS }, text);
+  answers(result, { pets: NO_DOGS }, text, true);
   assert.match(result.read[0].spans.map((s) => s.words).join(" "), /Hunde sind nicht erlaubt/);
   assert.equal(result.read[0].spans[0].start, text.indexOf(result.read[0].spans[0].words));
   placed(text, result, text);
@@ -156,8 +164,8 @@ test("a marked part keeps its 'nicht', and places count from the start of the pa
 
 // BH-011
 test("only the open questions are answered", () => {
-  answers(many("Katzen gerne, keine Hunde, Schlafzimmer zum Hof", ["side"]), { side: "yard" }, "side only");
-  answers(many("Katzen gerne, keine Hunde, Schlafzimmer zum Hof", ["pets", "heating"]), { pets: CATS_NO_DOGS }, "pets only");
+  answers(many("Katzen gerne, keine Hunde, Schlafzimmer zum Hof", ["side"]), { side: "yard" }, "side only", false);
+  answers(many("Katzen gerne, keine Hunde, Schlafzimmer zum Hof", ["pets", "heating"]), { pets: CATS_NO_DOGS }, "pets only", false);
 });
 
 // ---------------------------------------------------------------- partly clear
@@ -214,7 +222,7 @@ const PARTLY = [
 for (const [text, expected, left] of PARTLY) {
   test("partly clear: " + JSON.stringify(text), () => {
     const result = many(text);
-    answers(result, expected, text);
+    answers(result, expected, text, false);
     for (const words of left) assert.ok(result.unread.some((u) => u.words.toLowerCase().includes(words.toLowerCase())), "unread should hold " + words + ": " + JSON.stringify(result.unread));
     placed(text, result, text);
     assert.ok(["reply", "unclear"].includes(what_is(text, { facts: ALL })), text);
@@ -237,6 +245,7 @@ test("a denial is never turned into the other answer", () => {
     const result = many(text);
     assert.ok(result.read.length + result.unread.length, "the words are read or named as unread: " + text);
     assert.notEqual(result.read.find((r) => r.fact === fact)?.value, wrong, text);
+    assert.equal(result.sure, result.read.length > 0 && !result.unread.length, text);
     if (wrong === NO_DOGS) assert.doesNotMatch(String(result.read.find((r) => r.fact === fact)?.value ?? ""), /no/, text);
     placed(text, result, text);
   }
@@ -250,6 +259,7 @@ for (const text of ["ja", "Ja.", "nein", "Nein!", "yes", "No.", "1", "2", " 1. "
       const result = many(text, facts);
       assert.deepEqual(result.read, [], text + " " + facts);
       assert.ok(result.unread.length, text);
+      assert.equal(result.sure, false, text + " " + facts);
       placed(text, result, text);
       assert.equal(what_is(text, { facts }), "unclear", text + " " + facts);
     }
@@ -259,7 +269,7 @@ for (const text of ["ja", "Ja.", "nein", "Nein!", "yes", "No.", "1", "2", " 1. "
 // BH-011
 test("with one open question a bare answer is still read, as read_reply reads it", () => {
   for (const [text, fact, value] of [["Ja", "pets", "yes"], ["2", "genuine", "no"], ["1", "side", "yard"], ["3", "floor", 3], ["Ja", "Ist eine Einbauküche dabei?", "Ja"]]) {
-    answers(many(text, [fact]), { [fact]: value }, text + " " + fact);
+    answers(many(text, [fact]), { [fact]: value }, text + " " + fact, true);
   }
 });
 
@@ -297,6 +307,7 @@ for (const [kind, texts, allowed] of [
       assert.equal(what_is(text, { facts: ALL }), allowed[0], text);
       const result = many(text);
       assert.deepEqual(result.read, [], text);
+      assert.equal(result.sure, false, text);
       placed(text, result, text);
     });
   }
@@ -344,17 +355,19 @@ for (const text of DEMANDS) {
     const result = many(text);
     assert.deepEqual(result.signs, expected.signs);
     assert.deepEqual(result.ask, expected.ask);
+    assert.equal(result.sure, false, text);
+    assert.ok(result.unread.length, text);
     placed(text, result, text);
     // a commission line alone may as well stand in a listing
-    if (!text.startsWith("Die Provision")) assert.equal(what_is(text, { facts: ALL }), "reply", text);
+    if (!text.startsWith("Die Provision")) assert.equal(what_is(text, { facts: ALL }), "unclear", text); // the demand is not read, so not sure
     else assert.ok(["reply", "listing", "unclear"].includes(what_is(text, { facts: ALL })), text);
   });
 }
 
 // BH-035
 test("the facts beside a demand are still read", () => {
-  answers(many(DEMANDS[0]), { genuine: "yes" }, DEMANDS[0]);
-  answers(many(DEMANDS[1]), { pets: CATS_NO_DOGS }, DEMANDS[1]);
+  answers(many(DEMANDS[0]), { genuine: "yes" }, DEMANDS[0], false);
+  answers(many(DEMANDS[1]), { pets: CATS_NO_DOGS }, DEMANDS[1], false);
 });
 
 // BH-035
@@ -379,7 +392,7 @@ test("reading only returns what it read: nothing to settle, nothing sent, nothin
   globalThis.fetch = (...args) => (sent.push(args), Promise.reject(new Error("no")));
   try {
     const result = read_many("Katzen gerne, keine Hunde, Schlafzimmer zum Hof", { flat: "marzahn", facts, date: "2026-12-27" });
-    assert.deepEqual(Object.keys(result).sort(), ["ask", "read", "signs", "unread"]);
+    assert.deepEqual(Object.keys(result).sort(), ["ask", "read", "signs", "sure", "unread"]);
     for (const reading of result.read) assert.deepEqual(Object.keys(reading).sort(), ["fact", "spans", "value"]);
     assert.equal(typeof what_is("Katzen gerne", { facts }), "string");
     assert.deepEqual(sent, []);
@@ -391,7 +404,7 @@ test("reading only returns what it read: nothing to settle, nothing sent, nothin
 // BH-012
 test("an empty paste reads nothing and is not clear", () => {
   for (const text of ["", "   \n "]) {
-    assert.deepEqual(many(text), { read: [], unread: [], signs: [], ask: [] });
+    assert.deepEqual(many(text), { read: [], unread: [], sure: false, signs: [], ask: [] });
     assert.equal(what_is(text, { facts: ALL }), "unclear");
   }
 });
@@ -402,7 +415,7 @@ test("very long input is read at once", () => {
     const ms = bestTime(() => (many(text), what_is(text, { facts: ALL })), 3000);
     assert.ok(ms < 3000, JSON.stringify(text.slice(0, 20)) + " " + Math.round(ms) + " ms");
   }
-  answers(many("\n".repeat(30_000) + "Zum Hof"), { side: "yard" }, "after many empty lines");
+  answers(many("\n".repeat(30_000) + "Zum Hof"), { side: "yard" }, "after many empty lines", true);
 });
 
 // ---------------------------------------------------------------- as today: one question, one reply (passes before the change)
@@ -454,7 +467,7 @@ for (const [text, expected] of [
 ]) {
   test("taken back: " + JSON.stringify(text), () => {
     const result = many(text);
-    answers(result, expected, text);
+    answers(result, expected, text, false);
     assert.ok(result.unread.length, text);
     placed(text, result, text);
   });
@@ -473,13 +486,13 @@ for (const [text, expected] of [
   ["Hallo,\nleider ist die Wohnung schon vergeben.\nViele Grüße", { genuine: "no" }],
 ]) {
   test("read: " + JSON.stringify(text), () => {
-    answers(many(text), expected, text);
+    answers(many(text), expected, text, true);
     assert.equal(what_is(text, { facts: ALL }), "reply", text);
   });
 }
 // BH-012: without "leider" the same words are a question written without its mark
 for (const text of ["Ist die Wohnung schon vergeben", "Ist die Heizung kaputt", "Die Wohnung ist nicht schon weg.", "Die Wohnung wurde nicht vermietet."]) {
-  test("not an answer: " + JSON.stringify(text), () => answers(many(text), {}, text));
+  test("not an answer: " + JSON.stringify(text), () => answers(many(text), {}, text, false));
 }
 
 // BH-012: a following sentence that cancels an answer takes it away
@@ -492,7 +505,7 @@ for (const text of [
   "Viewing: 12.01. at 14:00. I have to cancel it.",
 ]) {
   test("cancelled: " + JSON.stringify(text), () => {
-    answers(many(text), {}, text);
+    answers(many(text), {}, text, false);
     placed(text, many(text), text);
   });
 }
@@ -521,7 +534,7 @@ for (const [text, expected] of [
   ["The flat is still available.\n\nBest regards\nYard Lettings Ltd\n3 Court Road, London SW1A 1AA", { genuine: "yes" }],
 ]) {
   test("a signature takes nothing away: " + JSON.stringify(text), () => {
-    answers(many(text), expected, text);
+    answers(many(text), expected, text, true);
     assert.equal(what_is(text, { facts: ALL }), "reply", text);
     placed(text, many(text), text);
   });
@@ -539,7 +552,7 @@ for (const [text, expected] of [
   ["3. OG. Der Parkettboden ist neu, die Küche eingebaut.", { floor: 3 }],
   ["Baujahr 1995. Die Küche ist eingebaut.", { built: /1995/ }],
 ]) {
-  test("another subject takes nothing away: " + JSON.stringify(text), () => answers(many(text), expected, text));
+  test("another subject takes nothing away: " + JSON.stringify(text), () => answers(many(text), expected, text, false));
 }
 // BH-012: a bare direction, or the bedroom named again, still takes the side away
 for (const text of [
@@ -550,7 +563,7 @@ for (const text of [
   "Bedroom faces the yard. Or the street.",
   "Die Heizung läuft. Leider kaputt.",
 ]) {
-  test("still taken back: " + JSON.stringify(text), () => answers(many(text), {}, text));
+  test("still taken back: " + JSON.stringify(text), () => answers(many(text), {}, text, false));
 }
 // BH-012: common retractions take the answer away
 for (const text of [
@@ -569,7 +582,7 @@ for (const text of [
   "The heating works. Since yesterday it is off.",
 ]) {
   test("retracted: " + JSON.stringify(text), () => {
-    answers(many(text), {}, text);
+    answers(many(text), {}, text, false);
     placed(text, many(text), text);
   });
 }
@@ -589,7 +602,7 @@ for (const [text, expected] of [
   ["The bedroom faces the yard. If you like, we can arrange a call.", { side: "yard" }],
 ]) {
   test("a contact closing takes nothing away: " + JSON.stringify(text), () => {
-    answers(many(text), expected, text);
+    answers(many(text), expected, text, false);
     placed(text, many(text), text);
   });
 }
@@ -601,7 +614,7 @@ for (const text of [
   "Die Wohnung ist noch frei. Wenn der Vormieter wirklich auszieht.",
   "Die Wohnung ist noch frei. Nur wenn Sie heute anrufen.",
 ]) {
-  test("a condition still takes it back: " + JSON.stringify(text), () => answers(many(text), {}, text));
+  test("a condition makes it unsure: " + JSON.stringify(text), () => answers(many(text), kept(text), text, false));
 }
 // BH-012: someone else got the flat, a correction, or the words are taken back
 for (const text of [
@@ -621,7 +634,7 @@ for (const text of [
   "Die Heizung läuft. Das nehme ich zurück.",
 ]) {
   test("withdrawn: " + JSON.stringify(text), () => {
-    answers(many(text), {}, text);
+    answers(many(text), {}, text, false);
     placed(text, many(text), text);
   });
 }
@@ -631,7 +644,7 @@ for (const [text, expected] of [
   ["The flat is still available. My colleague will send you the address.", { genuine: "yes" }],
   ["Die Wohnung ist schon vergeben. Jemand anderes hat sie bekommen.", { genuine: "no" }],
 ]) {
-  test("nothing withdrawn: " + JSON.stringify(text), () => answers(many(text), expected, text));
+  test("nothing withdrawn: " + JSON.stringify(text), () => answers(many(text), expected, text, false));
 }
 // BH-012: a comma between a weekday and its day, or before the time, does not cut a date
 for (const text of [
@@ -645,7 +658,7 @@ for (const text of [
   "Besichtigung am Samstag, den 09.01., um 11 Uhr.",
 ]) {
   test("a date with commas is read: " + JSON.stringify(text), () => {
-    answers(many(text), { viewings: /\d/ }, text);
+    answers(many(text), { viewings: /\d/ }, text, true);
     assert.equal(what_is(text, { facts: ALL }), "reply", text);
     placed(text, many(text), text);
   });
@@ -668,7 +681,7 @@ for (const [text, expected] of [
   ["The flat is still available. I look forward to hearing from you.", { genuine: "yes" }],
 ]) {
   test("a polite closing: " + JSON.stringify(text), () => {
-    answers(many(text), expected, text);
+    answers(many(text), expected, text, false);
     placed(text, many(text), text);
   });
 }
@@ -680,9 +693,27 @@ for (const text of [
   "Die Wohnung ist noch frei. Wenn der Vormieter auszieht, melden Sie sich.",
   "Cats are fine, if you want to pay extra.",
 ]) {
-  test("a real limit: " + JSON.stringify(text), () => answers(many(text), {}, text));
+  test("a limit is shown as not read: " + JSON.stringify(text), () => answers(many(text), kept(text), text, false));
 }
-// BH-012: any later sentence that is not a known closing or another subject takes the answer away
+// BH-012: a known withdrawal takes the answer away, other words only make the reading not sure
+const UNKNOWN = new Map([
+  ["Die Heizung läuft. War einmal.", { heating: "yes" }],
+  ["Die Heizung läuft. Seit gestern kalt.", { heating: "yes" }],
+  ["Die Wohnung ist noch frei. Rufen Sie nicht an. Schon Geschichte.", { genuine: "yes" }],
+  ["The flat is still available. Forget what I wrote.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Die Küche ist neu. Das hat sich zerschlagen.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Schlafzimmer zum Hof. Alles hinfällig.", { genuine: "yes", side: "yard" }],
+  ["Die Wohnung ist noch frei. Falls der Vormieter auszieht, können Sie sie besichtigen.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Meine Nummer ist raus.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Die Mietkaution ist da.", { genuine: "yes" }],
+  ["The flat is still available. The deposit is in.", { genuine: "yes" }],
+  ["The flat is still available. The deposit is 1500 € and is in.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Die Kaution beträgt 2.700 € und ist schon da.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Die Kaution ist 2.700 € und liegt uns vor.", { genuine: "yes" }],
+  ["The flat is still available. The deposit is £1,500 and we have it.", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei, die Kaution ist 2.700 € und liegt uns vor.", { genuine: "yes" }],
+  ["The flat is still available. The rent is 900 € and the deposit is 2700 € and has been settled.", { genuine: "yes" }],
+]);
 for (const text of [
   "Hallo, die Wohnung ist noch frei. Hat sich erledigt. LG",
   "Die Wohnung ist noch frei. Gerade eben zugesagt.",
@@ -703,13 +734,13 @@ for (const text of [
   "Die Wohnung ist noch frei. Schlafzimmer zum Hof. Alles hinfällig.",
 ]) {
   test("a later sentence takes it away: " + JSON.stringify(text), () => {
-    answers(many(text), {}, text);
+    answers(many(text), UNKNOWN.get(text) ?? {}, text, false);
     placed(text, many(text), text);
   });
 }
 // BH-012: only the answers next to it go, and a flat that is free no longer goes with them
-test("a later unknown sentence keeps what stands further back", () => {
-  answers(many("Schlafzimmer zum Hof. Katzen gerne. War einmal."), { side: "yard" }, "nearest only");
+test("a later unknown sentence takes nothing away", () => {
+  answers(many("Schlafzimmer zum Hof. Katzen gerne. War einmal."), { side: "yard", pets: CATS }, "both stay", false);
 });
 // BH-012: ordinary requests and sign-offs of an owner take nothing away
 for (const text of [
@@ -717,7 +748,7 @@ for (const text of [
   "Die Wohnung ist noch frei. Liebe Grüße aus Berlin",
   "The flat is still available. Hope this helps.",
 ]) {
-  test("an ordinary ending: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text));
+  test("an ordinary ending: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text, text.includes("Grüße")));
 }
 
 // ---------------------------------------------------------------- checker, last repair round
@@ -742,7 +773,7 @@ for (const [said, expected] of [
 ]) {
   test("a common wording: " + JSON.stringify(said), () => {
     const text = "Hello,\n" + said + "\nKind regards\nAnna";
-    answers(many(text), expected, text);
+    answers(many(text), expected, text, true);
     assert.equal(what_is(text, { facts: ALL }), "reply", text);
     placed(text, many(text), text);
   });
@@ -771,7 +802,7 @@ for (const [said, expected] of [
 ]) {
   test("an invitation or wish: " + JSON.stringify(said), () => {
     for (const text of [said, "Hallo,\n" + said + "\nViele Grüße\nAnna"]) {
-      answers(many(text), expected, text);
+      answers(many(text), expected, text, false);
       placed(text, many(text), text);
     }
   });
@@ -784,7 +815,7 @@ for (const text of [
   "Die Wohnung ist noch frei. Ich bin ab morgen nicht erreichbar, sie ist weg.",
   "The flat is still available. Thanks for your interest, but it went to others.",
 ]) {
-  test("not only an invitation: " + JSON.stringify(text), () => answers(many(text), {}, text));
+  test("not only an invitation: " + JSON.stringify(text), () => answers(many(text), UNKNOWN.get(text) ?? {}, text, false));
 }
 // BH-012: money already paid by someone else, or "until yesterday", takes "still free" back
 for (const text of [
@@ -799,7 +830,7 @@ for (const text of [
   "The flat is still available, at least it was until yesterday.",
 ]) {
   test("paid or past: " + JSON.stringify(text), () => {
-    answers(many(text), {}, text);
+    answers(many(text), {}, text, false);
     placed(text, many(text), text);
   });
 }
@@ -825,7 +856,7 @@ for (const text of [
   "Katzen gerne. Schreiben Sie mir, wenn der Eigentümer zustimmt.",
 ]) {
   test("a condition about something else: " + JSON.stringify(text), () => {
-    answers(many(text), {}, text);
+    answers(many(text), /abgesagt|Absage/.test(text) ? {} : kept(text), text, false);
     placed(text, many(text), text);
   });
 }
@@ -843,7 +874,7 @@ for (const text of [
   "The flat is still available. The deposit is in.",
 ]) {
   test("a deposit that arrived: " + JSON.stringify(text), () => {
-    answers(many(text), {}, text);
+    answers(many(text), UNKNOWN.get(text) ?? {}, text, false);
     placed(text, many(text), text);
   });
 }
@@ -858,7 +889,7 @@ for (const text of [
   "The flat is still available. Should you have any questions, contact me.",
   "The flat is still available. The rent is 900 € and the deposit 2700 €.",
 ]) {
-  test("a deposit as amount or demand: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text));
+  test("a deposit as amount or demand: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text, false));
 }
 
 // ---------------------------------------------------------------- checker, second repair round
@@ -892,7 +923,7 @@ for (const text of [
   "Hello,\nThe flat is still available. Call me whenever the other couple withdraws.\nKind regards\nAnna",
 ]) {
   test("an invitation with a condition in other words: " + JSON.stringify(text), () => {
-    answers(many(text), {}, text);
+    answers(many(text), /abgesagt|Absage/.test(text) ? {} : kept(text), text, false);
     placed(text, many(text), text);
   });
 }
@@ -909,7 +940,105 @@ for (const text of [
   "The flat is still available. The rent is 900 € and the deposit is 2700 € and has been settled.",
 ]) {
   test("a sum and then a receipt: " + JSON.stringify(text), () => {
-    answers(many(text), {}, text);
+    answers(many(text), UNKNOWN.get(text) ?? {}, text, false);
     placed(text, many(text), text);
   });
 }
+
+// ---------------------------------------------------------------- the lead's ruling: sure, read, unread
+// BH-011: the order's example, alone and inside a letter with a signature and an address, is sure
+for (const text of [
+  "Katzen gerne, keine Hunde, Schlafzimmer zum Hof",
+  "Hallo,\n\nKatzen gerne, keine Hunde, Schlafzimmer zum Hof\n\nViele Grüße\nAnna Weber\nHauptstraße 5\n10115 Berlin\nTel. 030 1234567",
+]) {
+  test("the order's example is sure: " + JSON.stringify(text), () => {
+    const result = many(text);
+    answers(result, { pets: CATS_NO_DOGS, side: "yard" }, text, true);
+    assert.deepEqual(result.unread, [], text);
+    assert.equal(result.sure, true, text);
+    assert.equal(what_is(text, { facts: ALL }), "reply", text);
+  });
+}
+// BH-012: a sentence the reader does not know deletes nothing and never passes as harmless
+for (const [said, fact, value, more] of [
+  ["The flat is still available.", "genuine", "yes", "Somebody from the third floor will get it."],
+  ["The flat is still available.", "genuine", "yes", "The people from the kitchen appointment will probably get it."],
+  ["The flat is still available,", "genuine", "yes", "call me after the others pull out."],
+  ["Die Wohnung ist noch frei,", "genuine", "yes", "sobald die anderen abspringen."],
+  ["Die Wohnung ist noch frei.", "genuine", "yes", "Der Keller geht an die Nachbarn."],
+  ["Katzen gerne.", "pets", CATS, "Have a great Sunday!"],
+  ["Schlafzimmer zum Hof.", "side", "yard", "Das Ganze ist Schnee von morgen."],
+]) {
+  const text = said + " " + more;
+  test("unknown words make it unsure: " + JSON.stringify(text), () => {
+    const result = many(text);
+    answers(result, { [fact]: value }, text, false);
+    assert.equal(result.sure, false, text);
+    assert.ok(result.unread.length, text);
+    assert.equal(what_is(text, { facts: ALL }), "unclear", text);
+    placed(text, result, text);
+  });
+}
+// BH-012: what the checker found: another applicant is a recognised withdrawal, "sie ist weg" too
+for (const text of [
+  "The flat is still available. Another applicant takes the flat.",
+  "Die Wohnung ist noch frei. Sie ist weg.",
+  "Die Wohnung ist noch frei, die Wohnung ist weg.",
+]) {
+  test("withdrawn, and not sure: " + JSON.stringify(text), () => answers(many(text), {}, text, false));
+}
+// BH-012: only a greeting at the very start and a sign-off at the very end stand outside
+for (const text of [
+  "Schlafzimmer zum Hof. Hallo.",
+  "Hallo vergeben weg. Schlafzimmer zum Hof.",
+  "Schlafzimmer zum Hof.\nViele Grüße\nAnna\nDas war einmal so",
+  "Schlafzimmer zum Hof.\nViele Grüße\nAnna\nVergeben",
+  "Schlafzimmer zum Hof.\nLG\nAnna\nPS: Katzen gerne",
+]) {
+  test("not at the edge: " + JSON.stringify(text), () => {
+    const result = many(text);
+    assert.equal(result.sure, false, text);
+    assert.ok(result.unread.length, text);
+    placed(text, result, text);
+  });
+}
+
+// BH-011, BH-012: generated replies. Every letter outside greeting and sign-off is read or unread, sure is false
+// whenever something is unread, and no answer vanishes unless a recognised withdrawal follows it.
+const ANSWER_LINES = [
+  ["Die Wohnung ist noch frei.", "genuine", "yes"], ["The flat is still available.", "genuine", "yes"],
+  ["Katzen gerne.", "pets", CATS], ["No pets, sorry.", "pets", "no"], ["Schlafzimmer zum Hof.", "side", "yard"],
+  ["The bedroom faces the street.", "side", "street"], ["Die Heizung läuft.", "heating", "yes"],
+];
+const HARMLESS = [
+  // closings
+  "Have a great Sunday!", "Einen schönen Abend noch!", "Falls Sie Fragen haben, rufen Sie an.", "If you have questions, just ask.",
+  // conditions, in words no list has
+  "Call me after the others pull out.", "Sobald die anderen abspringen, sind Sie dran.", "Pending the other application.", "Should anyone withdraw, I will write.",
+  // withdrawals in words the reader does not know
+  "Das ist Schnee von gestern, ehrlich.", "Forget what I wrote.", "Alles hinfällig.", "Another chapter is closed for us.",
+  // chatter and addresses
+  "Der Keller ist klein.", "I am available after 6 pm.", "Wir sehen uns in der Küche.", "Hauptstraße 5, 10115 Berlin.",
+  "Meine Nummer ist 0170 1234567.", "The people upstairs are lovely.",
+];
+test("generated replies keep every answer and account for every letter", () => {
+  let seed = 7;
+  const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let run = 0; run < 1500; run++) {
+    const [line, fact, value] = ANSWER_LINES[pick(ANSWER_LINES.length)];
+    const more = Array.from({ length: pick(4) }, () => HARMLESS[pick(HARMLESS.length)]);
+    const hello = pick(2) ? "Hallo Frau Kaya,\n\n" : "", bye = pick(2) ? "\n\nViele Grüße\nAnna Weber\nHauptstraße 5\n10115 Berlin" : "";
+    const body = [line, ...more].join(pick(2) ? " " : "\n");
+    const text = hello + body + bye;
+    const result = many(text);
+    placed(text, result, text);
+    answers(result, { [fact]: value }, text, more.length === 0);
+    const spans = [...result.read.flatMap((r) => r.spans), ...result.unread];
+    for (let i = hello.length; i < hello.length + body.length; i++) {
+      if (!/[\p{L}\p{N}]/u.test(text[i])) continue;
+      assert.equal(spans.filter((s) => s.start <= i && i < s.end).length, 1, "letter " + i + " of " + JSON.stringify(text));
+    }
+    assert.equal(result.sure, more.length === 0, JSON.stringify(text));
+    assert.equal(what_is(text, { facts: ALL }) === "reply", result.sure, JSON.stringify(text));
+  }
+});
