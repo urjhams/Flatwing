@@ -657,7 +657,7 @@ test("a flat about the same as one that shares the first rank shares it too, wha
   assert.equal(r.side.first, null);
 });
 
-// --- Repair round 3: an answered question is not asked again ---
+// --- Repair round 3: an answered question is not asked again, and more than 3 flats with nothing left to do ---
 
 const DAY = "2026-12-27";
 const pasted = (flats, id, fact, value) => settle({ flats }, { flat: id, fact, value, source: "message", by: "the owner, by message", date: DAY }).flats;
@@ -690,4 +690,52 @@ test("a bedroom side the listing claims is answered as a claim and is not the on
 
 test("an unclear reply answers nothing, so the question is still asked", () => {
   assert.deepEqual(compare(pasted(free(), "x", "genuine", "Please call me."), { wants: COST_WAY }).question?.asks, ["genuine"]);
+});
+
+// Four flats of which none beats another, and "d" got the pasted reply that it is already let.
+const oneLet = () => pasted([...three(), mk("d", { monthly_eur: 1100, commute_min: 5 }, { open: [genuineQ] })], "d", "genuine", "no");
+
+test("more than 3 flats, nothing can go, no question: the three best still on offer side by side, the others named with why", () => {
+  const r = compare(oneLet(), { wants: COST_WAY });
+  assert.deepEqual([r.canGo, r.question], [[], null]);
+  assert.deepEqual(rowFacts({ side: r.shortlist }), ["commute_min", "monthly_eur"]);
+  assert.deepEqual(Object.keys(r.shortlist.rows[0].of).sort(), ["a", "b", "c"]);
+  assert.deepEqual(r.shortlist.left.map((l) => [l.id, l.reason]), [["d", "offer"]]);
+  assert.match(r.shortlist.left[0].says, /not on offer/);
+  assert.deepEqual(r.shortlist.left[0].check, { by: "the owner, by message", date: DAY });
+
+  const five = compare([...three(), mk("d", { monthly_eur: 1100, commute_min: 5 }), mk("e", { monthly_eur: 700, commute_min: 40 })], { wants: COST_WAY });
+  const shown = Object.keys(five.shortlist.rows[0].of);
+  assert.deepEqual(shown.sort(), five.ranks.slice(0, 3).map((x) => x.id).sort());
+  assert.ok(shown.includes(five.shortlist.first?.id ?? shown[0]));
+  assert.deepEqual(five.shortlist.left.map((l) => [l.id, l.reason]), five.ranks.slice(3).map((x) => [x.id, "rank"]));
+});
+
+test("a flat without heating is left out of the three best for the heating", () => {
+  const flats = pasted([...three(), mk("d", { monthly_eur: 1100, commute_min: 5 }, { open: [heatingQ] })], "d", "heating", "no");
+  assert.deepEqual(compare(flats, { wants: COST_WAY }).shortlist.left.map((l) => [l.id, l.reason]), [["d", "heating"]]);
+});
+
+test("no three best while a flat can go or a question is left, or with 3 flats or fewer", () => {
+  assert.equal(compare(three(), { wants: COST_WAY }).shortlist, null);
+  assert.equal(compare(free(), { wants: COST_WAY }).shortlist, null);
+  assert.equal(compare([...three(), mk("x", { monthly_eur: 1100, commute_min: 40 })], { wants: COST_WAY }).shortlist, null);
+});
+
+test("generated lists: every list ends somewhere, and every flat is shown or left out with a reason", () => {
+  let ends = 0;
+  for (const seed of SEEDS) {
+    const { flats, opts } = generate(seed);
+    const r = compare(flats, opts);
+    const stuck = r.ranks.length > 3 && !r.canGo.length && !r.question;
+    assert.equal(Boolean(r.shortlist), stuck, `seed ${seed}`);
+    if (!stuck) continue;
+    ends += 1;
+    const out = r.shortlist.left.map((l) => l.id);
+    const shown = r.ranks.map((x) => x.id).filter((id) => !out.includes(id));
+    assert.ok(shown.length <= 3, `seed ${seed}`);
+    for (const row of r.shortlist.rows) assert.deepEqual(Object.keys(row.of).sort(), [...shown].sort(), `seed ${seed}`);
+    for (const l of r.shortlist.left) assert.ok(l.says, `seed ${seed}`);
+  }
+  assert.ok(ends > 0, "the lists reach the rule");
 });

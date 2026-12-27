@@ -184,9 +184,30 @@ function sideBySide(all, counts) {
   return { rows, first: pro ? { id: top.id, for: say(pro), against: con ? say(con) : null } : null };
 }
 
+/** Why a flat is not among the three: an answer that rules it out (a gate), or its rank. */
+function leftOut(e, shown) {
+  const no = (fact) => e.flat.facts[fact]?.value === false || e.flat.got?.[fact]?.value === "no";
+  const gate = e.out && (no("genuine") ? ["offer", "genuine", "an answer says it is not on offer"] : ["heating", "heating", "an answer says the building is not being heated"]);
+  if (gate) {
+    const [reason, fact, says] = gate;
+    const { by, date } = e.flat.got?.[fact] ?? {};
+    return { id: e.id, reason, says, check: { by, date } };
+  }
+  const tied = shown.some((s) => s.rank === e.rank);
+  return { id: e.id, reason: "rank", says: tied ? "about the same as one of the three shown" : "ranked behind the three shown" };
+}
+
+/** More than 3 flats, none can go and no question is left: the three best still on offer, side by side. */
+function bestThree(sorted, counts) {
+  const shown = sorted.filter((e) => !e.out).slice(0, 3);
+  return { ...sideBySide(shown, counts), left: sorted.filter((e) => !shown.includes(e)).map((e) => leftOut(e, shown)) };
+}
+
 /**
  * wants: the visitor's wishes as in decide.js, only once the visitor has chosen them. limit: the highest cold rent.
  * hard: the ids of the flats with a hard sign. They are never ranked or compared.
+ * side is for up to 3 flats. shortlist is for more than 3 where nothing can go and no question is left: side by side
+ * of the three best still on offer, as side, with left: [{ id, reason: "offer" | "heating" | "rank", says, check? }].
  */
 export function compare(flats, { wants, limit, hard = [] } = {}) {
   const weights = wants ?? DEFAULTS;
@@ -194,6 +215,7 @@ export function compare(flats, { wants, limit, hard = [] } = {}) {
   const warned = new Set(hard);
   const sorted = order(flats.filter((f) => !warned.has(f.id)).map((f) => entry(f, weights, limit)), counts);
   const canGo = toGo(sorted, counts, limit);
+  const question = lastQuestion(sorted, canGo, weights, counts, limit);
   return {
     chosen: Boolean(wants),
     counts,
@@ -205,6 +227,7 @@ export function compare(flats, { wants, limit, hard = [] } = {}) {
     }),
     side: sorted.length && sorted.length <= 3 ? sideBySide(sorted, counts) : null,
     canGo,
-    question: lastQuestion(sorted, canGo, weights, counts, limit),
+    question,
+    shortlist: sorted.length > 3 && !canGo.length && !question ? bestThree(sorted, counts) : null,
   };
 }
