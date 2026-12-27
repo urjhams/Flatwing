@@ -459,3 +459,53 @@ for (const [text, expected] of [
     placed(text, result, text);
   });
 }
+
+// ---------------------------------------------------------------- checker, round 2
+// BH-012: common wordings of the main answers, with the verb before the subject too
+for (const [text, expected] of [
+  ["Leider ist die Wohnung schon vergeben.", { genuine: "no" }],
+  ["Die Wohnung ist leider schon weg.", { genuine: "no" }],
+  ["Die Wohnung wurde bereits vermietet.", { genuine: "no" }],
+  ["Sorry, the flat has already been taken.", { genuine: "no" }],
+  ["The flat has been let.", { genuine: "no" }],
+  ["Leider ist die Heizung kaputt.", { heating: "no" }],
+  ["Die Heizung ist defekt.", { heating: "no" }],
+  ["Hallo,\nleider ist die Wohnung schon vergeben.\nViele Grüße", { genuine: "no" }],
+]) {
+  test("read: " + JSON.stringify(text), () => {
+    answers(many(text), expected, text);
+    assert.equal(what_is(text, { facts: ALL }), "reply", text);
+  });
+}
+// BH-012: without "leider" the same words are a question written without its mark
+for (const text of ["Ist die Wohnung schon vergeben", "Ist die Heizung kaputt", "Die Wohnung ist nicht schon weg.", "Die Wohnung wurde nicht vermietet."]) {
+  test("not an answer: " + JSON.stringify(text), () => answers(many(text), {}, text));
+}
+
+// BH-012: a following sentence that cancels an answer takes it away
+for (const text of [
+  "Besichtigung am 12.01. um 14 Uhr. Muss ich leider absagen.",
+  "Besichtigung am 12.01. um 14 Uhr. Der Termin fällt aus.",
+  "Die Wohnung ist noch frei. Morgen nicht mehr.",
+  "Die Wohnung ist noch frei. Leider nein.",
+  "Die Wohnung ist noch frei. Halt, falsch, die andere.",
+  "Viewing: 12.01. at 14:00. I have to cancel it.",
+]) {
+  test("cancelled: " + JSON.stringify(text), () => {
+    answers(many(text), {}, text);
+    placed(text, many(text), text);
+  });
+}
+
+// BH-012: a short listing snippet without a greeting is never a clear reply
+for (const text of [
+  "Zentral gelegen, möbliert, ab sofort frei, keine Haustiere.",
+  "Ruhige Lage.\nKeine Haustiere.\nNichtraucher.",
+  "Erdgeschoss, möbliert, keine Haustiere",
+  "möbliert, keine Haustiere",
+  "Balkon, Schlafzimmer zum Hof, keine Haustiere",
+]) {
+  test("a snippet is not clear: " + JSON.stringify(text), () => {
+    assert.ok(["listing", "unclear"].includes(what_is(text, { facts: ALL })), what_is(text, { facts: ALL }));
+  });
+}

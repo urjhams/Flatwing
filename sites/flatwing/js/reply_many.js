@@ -68,7 +68,11 @@ const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth"];
 const SAYS = {
   genuine: {
     yes: whole(`${YES}${FLAT_DE}noch (?:frei|verfügbar|zu haben)`, `${YES}${FLAT_EN}still (?:free|available)`),
-    no: whole(`${FLAT_DE}(?:(?:schon|bereits) )?vergeben`, `${FLAT_DE}nicht mehr (?:frei|verfügbar|zu haben)`, `${FLAT_EN}(?:already )?taken`, `${FLAT_EN}(?:no longer|not any ?more) (?:free|available)`),
+    no: whole(
+      `${FLAT_DE}(?:(?:schon|bereits) )?vergeben`, `${FLAT_DE}(?:schon|bereits) (?:weg|vermietet)`, "(?:die wohnung|sie) wurde (?:(?:schon|bereits) )?(?:vergeben|vermietet)",
+      `${FLAT_DE}nicht mehr (?:frei|verfügbar|zu haben)`, `${FLAT_EN}(?:already )?taken`, `${FLAT_EN}(?:no longer|not any ?more) (?:free|available)`,
+      "(?:the flat|it) has (?:already )?been (?:taken|let|rented)",
+    ),
   },
   side: {
     yard: whole(`${ROOM_DE}zum (?:innen|hinter)?hof`, `${ROOM_EN}(?:back ?yard|yard|courtyard)(?: side)?`),
@@ -76,7 +80,7 @@ const SAYS = {
   },
   heating: {
     yes: whole("die heizung (?:läuft|funktioniert|geht)", "the heating (?:is (?:running|working|on)|works|runs)"),
-    no: whole("die heizung (?:läuft|funktioniert|geht) nicht", "the heating (?:is not|isn't|does not|doesn't) (?:running|working|on|work|run)"),
+    no: whole("die heizung (?:(?:läuft|funktioniert|geht) nicht|ist (?:kaputt|defekt))", "the heating (?:(?:is not|isn't|does not|doesn't) (?:running|working|on|work|run)|is broken)"),
   },
 };
 const FLOOR = whole(`${FLOOR_DE}(\\d{1,2})\\. ?(?:stock|og|obergeschoss|etage)`, `${FLOOR_EN}(\\d{1,2})(?:st|nd|rd|th) floor`, `${FLOOR_EN}(${ORDINALS.join("|")}) floor`);
@@ -87,6 +91,8 @@ const BITTE = /(?<![\p{L}])bitte /gu;
 const GLADLY = /(?<![\p{L}])(katzen?|hunde?|kleintiere|haustiere|tiere|cats?|dogs?|pets?)(?: (?:ist|sind))?(?: sehr)? gerne?(?: gesehen)?$/u;
 const POLITE = /(?<![\p{L}])(?:leider|unfortunately|sorry|aber|but|jedoch|auch|natürlich|of course)(?![\p{L}])/gu;
 const BARE = /^(?:ja|yes|nein|no)$/;
+// "Leider ist die Wohnung vergeben": behind "leider" German puts the verb first. Without it that is a question.
+const INVERTED = /^(ist|wurde) (die wohnung|sie|die heizung)(?= )/;
 
 /** { fact, value, said } of one part that is read as a whole, or null. */
 function claim(words) {
@@ -96,7 +102,8 @@ function claim(words) {
   // "No pets, sorry" alone holds no animal: petsReply reads only parts that name one
   const animal = petsReply(pets);
   if (animal) return { fact: "pets", value: animal, said: pets };
-  const rest = said.replace(POLITE, "").replace(/\s+/g, " ").trim();
+  let rest = said.replace(POLITE, "").replace(/\s+/g, " ").trim();
+  if (said.startsWith("leider ")) rest = rest.replace(INVERTED, "$2 $1");
   for (const [fact, values] of Object.entries(SAYS)) {
     const value = Object.keys(values).find((v) => values[v].test(rest));
     if (value) return { fact, value };
@@ -151,6 +158,10 @@ const SINCE = /(?<!\p{L})(?:allerdings|though|however|inzwischen|mittlerweile|un
 const REFERS = /(?<!\p{L})(?:(?:sie|es|das|it|that|this) (?:ist|war|wurde|is|was|has|isn't|hasn't)(?!\p{L})|it's|that's)/u;
 const RETRACTS = /(?<!\p{L})(?:kidding|joke|scherz|spass|never ?mind)(?!\p{L})/u;
 
+// A cancelled date, wherever the words stand. And words that take back the statement before them.
+const CANCELS = /(?<!\p{L})(?:absagen|abgesagt|absage|fällt (?:leider )?aus|verschoben|verschieben|cancel(?:led)?|postpone[d]?)(?!\p{L})/u;
+const UNSAYS = /(?<!\p{L})(?:nicht mehr|no longer|not any ?more|leider nein|falsch|wrong)(?!\p{L})/u;
+
 /** Every part of the text: the ones read for one of the facts, and the ones left over. */
 function readParts(text, facts) {
   let signed = false, greeted = false;
@@ -195,7 +206,8 @@ function readParts(text, facts) {
     if (item.claim) return;
     const said = plain(item.words.slice(0, LONGEST));
     // the statement before it, in its own sentence or the one before
-    const takes = TAKES_BACK.test(said) || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said);
+    const takes = TAKES_BACK.test(said) || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || CANCELS.test(said) || UNSAYS.test(said);
+    if (CANCELS.test(said)) lost.add("viewings");
     const before = takes && items.slice(0, i).findLast((other) => other.claim);
     if (before && item.sentence - before.sentence <= 1) lost.add(before.claim.fact);
     if (item.asks && !DOUBT.test(said)) return;
@@ -251,6 +263,10 @@ const LISTING = [
 const LISTING_WORD = /(?:wohnung|flat) in(?!\p{L})|apartment|zur miete|for rent|to let|m²|(?<!\p{L})(?:m2|qm|sqm|zimmer|rooms|warm|kalt)(?!\p{L})/iu;
 // "Helle Wohnung", "Nice flat": a part that describes a flat, not a sentence about it
 const DESCRIBES = /^(?:(?!(?:die|der|das|the|meine|my|unsere|our|eine?|a) )\p{L}+ ){1,3}(?:\p{L}*wohnung|apartment|flat|altbau)$/u;
+// Advert words. With one of them and no greeting nothing is clearly a reply.
+const ADVERT = /(?<!\p{L})(?:\p{L}*gelegen|lage|ab sofort|nichtraucher)(?!\p{L})/iu;
+// A bare descriptor, as a list in an advert has it. Only such fragments and no greeting is not clearly a reply.
+const BARE_MARK = whole("(?:un|teil|voll)?möbliert", "(?:un)?furnished", "(?:im )?(?:erdgeschoss|eg)", "\\d{1,2}\\. ?(?:og|obergeschoss|stock|etage)", "(?:keine|no) (?:haustiere|pets)");
 const ASKING = /^(?:how|what|when|where|which|who|why|is|are|can|could|does|do|will|would|should|tell|show|wie|was|wann|wo|welche[rs]?|wer|warum|ist|sind|kann|darf|läuft|liegt|gibt|muss|zeig|zeige|sag)(?![\p{L}])/u;
 const OWN_VOICE = /(?<![\p{L}])(?:i|my|ich|mein[e]?)(?![\p{L}])/u;
 
@@ -273,7 +289,13 @@ export function what_is(text, { facts = [], listing } = {}) {
   const marks = LISTING.filter((mark) => mark.test(quote)).length;
   if (!(oneLine && asks) && (marks >= 3 || (marks === 2 && !greeted))) return "listing";
   const described = unread.some((u) => u.words.length <= LONGEST && (LISTING_WORD.test(u.words) || DESCRIBES.test(plain(u.words))));
-  if (read.length) return described || (!greeted && LISTING_WORD.test(quote)) ? "unclear" : "reply";
+  const snippet = !greeted && (LISTING_WORD.test(quote) || ADVERT.test(quote) || unread.length > 0 || partsOf(quote).every((part) => BARE_MARK.test(plain(part.words))));
+  if (read.length && (described || snippet)) {
+    // a money or ID demand is an owner's message all the same
+    const { signs, ask } = checkListing({ text: "", replies: [quote] });
+    return !described && signs.length + ask.length ? "reply" : "unclear";
+  }
+  if (read.length) return "reply";
   const said = plain(quote.slice(0, LONGEST));
   const { signs, ask } = checkListing({ text: "", replies: [quote] });
   const demands = signs.length + ask.length > 0;
