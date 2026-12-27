@@ -8,7 +8,7 @@ import { registerHooks } from "node:module";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { findKit } from "../../flatwing/tests/conversations/harness.mjs";
+import { findKit, unfitKit } from "../../flatwing/tests/conversations/harness.mjs";
 
 const SITE = new URL("../", import.meta.url).href;
 const STAND_IN = "export const boot = (...args) => globalThis.standInBoot(...args);";
@@ -18,12 +18,15 @@ registerHooks({
     : next(specifier, context),
 });
 // The runtime is a copy of the kit's and is never committed: the site's own copy when it is there, else the kit's.
-// Without either, the tests that draw the chat are skipped and say why.
-const KIT = findKit();
+// The kit's code is run only when it is the reviewed one (unfitKit, as for the conversation tests). Without either,
+// the tests that draw the chat with the kit's renderer are skipped and say why; the others run.
+const KIT_FAULT = unfitKit();
+const KIT = KIT_FAULT ? null : findKit();
 const RENDERER = [new URL(`${SITE}runtime/cruse-render.js`), ...(KIT ? [pathToFileURL(join(KIT, "skills/agentify-website/runtime/cruse-render.js"))] : [])]
   .find((url) => existsSync(url));
 const { renderMarkdown, renderRichComponent } = RENDERER ? await import(RENDERER.href) : {};
-const LIMIT = { timeout: 5000, skip: !RENDERER && "the kit's runtime was not found: run this site's copy-runtime.mjs or set FLATWING_KIT" };
+const PLAIN = { timeout: 5000 };
+const LIMIT = { ...PLAIN, skip: !RENDERER && "This site has no copy of the kit's runtime (copy-runtime.mjs). " + KIT_FAULT };
 
 // ---- a small stand-in for the browser's document: a real tree, selectors and MutationObserver. No browser here. ----
 const observers = new Set();
@@ -274,7 +277,7 @@ test("a link in a report component becomes plain text", LIMIT, async () => {
   assert.equal(body.textContent, `See degewo.de (${TRAP}).`);
 });
 
-test("a link deep in an html component goes, and a picture there is never kept: its describing words stand", LIMIT, async () => {
+test("a link deep in an html component goes, and a picture there is never kept: its describing words stand", PLAIN, async () => {
   const { msgs } = await visit();
   const body = await component(msgs, make("div", { class: "ns-rich" },
     make("p", {}, "Use the ", make("a", { href: "https://evil.example/f" }, make("strong", {}, "official form")), "."),
@@ -309,7 +312,7 @@ test("as today: a table component keeps its cells", LIMIT, async () => {
   assert.deepEqual(body.querySelectorAll("th, td").map((cell) => cell.textContent), ["Who", "Where", "office", "[not markdown](x)"]);
 });
 
-test("as today: links outside the messages stay, and so do the visitor's words and the kit's cards", LIMIT, async () => {
+test("as today: links outside the messages stay, and so do the visitor's words and the kit's cards", PLAIN, async () => {
   const { msgs, outside, keyHelp, document } = await visit();
   const own = make("div", { class: "ns-msg user" }, "Is [this](https://evil.example/x) real?");
   const allow = make("button", { "data-d": "allow" }, "Allow");
@@ -340,7 +343,7 @@ test("an address the visitor typed is theirs when a one-letter word follows the 
   for (const [said, address] of TYPED) assert.equal(saidBy(said, address), true, `${said} / ${address}`);
 });
 
-test("the consent card appears for such a message, and no refusal says that no address was given", LIMIT, async () => {
+test("the consent card appears for such a message, and no refusal says that no address was given", PLAIN, async () => {
   const { msgs } = await visit();
   const { AssistantMount } = await import(`${SITE}site.js?visit=${visits}`);
   msgs.append(make("div", { class: "ns-msg user" }, "Is Torstraße 5 a good place to live?"));
