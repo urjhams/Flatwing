@@ -66,9 +66,9 @@ const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h
 const inside = (box, area) => box.x >= area.x && box.y >= area.y && box.x + box.w <= area.x + area.w && box.y + box.h <= area.y + area.h;
 
 /** The free square nearest to the house, at least `gap` px from what is there, for which `fits` says yes. */
-function pinAt(x, y, taken, area, gap, fits = () => true) {
+function pinAt(x, y, taken, area, gap, fits = () => true, most = area.w + area.h) {
   const clamp = (v, from, size) => Math.min(Math.max(v - PIN / 2, from), from + size - PIN);
-  for (let r = 0; r <= area.w + area.h; r += 6) {
+  for (let r = 0; r <= most; r += 6) {
     const turns = r ? Math.max(8, Math.round(r / 2)) : 1;
     for (let i = 0; i < turns; i++) {
       const angle = Math.PI / 2 + (2 * Math.PI * i) / turns;
@@ -90,55 +90,106 @@ const widthOf = (text) => [...text].reduce((sum, c) => sum + (/[ .,;:'!|ijlI]/.t
  */
 function sizeOf(text, width) {
   const most = width - CHIP - SPARE;
-  let lines = 1, used = 0, longest = 0;
+  let lines = 1, used = 0, longest = 0, unbroken = true;
   for (const word of text.split(/(?<=[ -])/)) {
     const whole = widthOf(word.trimEnd());
     if (used && used + whole > most) [lines, used] = [lines + 1, 0];
-    if (whole > most) [lines, used, longest] = [lines + Math.ceil(whole / (most - BROKEN)) - 1, most, most];
+    if (whole > most) [lines, used, longest, unbroken] = [lines + Math.ceil(whole / (most - BROKEN)) - 1, most, most, false];
     else {
       longest = Math.max(longest, used + whole);
       used += widthOf(word);
     }
   }
-  return { w: Math.ceil(longest) + CHIP, h: lines * LINE + 4 };
+  return { w: Math.ceil(longest) + CHIP, h: lines * LINE + 4, whole: unbroken };
 }
 
-/** A place for the text right beside its pin that covers nothing, or null. */
-function labelAt(text, pin, taken, area) {
-  for (const width of [144, 104]) {
-    const { w, h } = sizeOf(text, width);
-    const centre = pin.x + (PIN - w) / 2, middle = pin.y + (PIN - h) / 2;
-    const left = pin.x - w - 2, right = pin.x + PIN + 2, above = pin.y - h - 2, below = pin.y + PIN + 2;
-    for (const [x, y] of [[centre, below], [right, middle], [left, middle], [centre, above]]) {
-      const box = { x, y, w, h, text };
-      if (inside(box, area) && !taken.some((other) => overlaps(box, other))) return box;
+const measured = new Map();
+/** The boxes a label can have: those that break no word first, among them the one with fewest lines. */
+function sizesOf(text) {
+  let sizes = measured.get(text);
+  if (!sizes) measured.set(text, sizes = [144, 200, 104].map((width) => sizeOf(text, width)).sort((a, b) => b.whole - a.whole || a.h - b.h));
+  return sizes;
+}
+
+/** Whether the straight line from one point to the other runs through the box. */
+function crosses([x1, y1], [x2, y2], b) {
+  let from = 0, to = 1;
+  for (const [p, q] of [[x1 - x2, x1 - b.x], [x2 - x1, b.x + b.w - x1], [y1 - y2, y1 - b.y], [y2 - y1, b.y + b.h - y1]]) {
+    if (!p) { if (q <= 0) return false; }
+    else if (p < 0) from = Math.max(from, q / p);
+    else to = Math.min(to, q / p);
+  }
+  return from < to;
+}
+
+/**
+ * A place for the text right beside its pin that covers nothing, or null. Words stay whole while a box lets them, and
+ * among such places one that no lead line runs through is taken.
+ */
+function labelAt(text, pin, taken, area, leads = []) {
+  for (const unbroken of [true, false]) {
+    let crossed = null;
+    for (const { w, h, whole } of sizesOf(text)) {
+      if (whole !== unbroken) continue;
+      const centre = pin.x + (PIN - w) / 2, middle = pin.y + (PIN - h) / 2;
+      const left = pin.x - w - 2, right = pin.x + PIN + 2, above = pin.y - h - 2, below = pin.y + PIN + 2;
+      for (const [x, y] of [[centre, below], [right, middle], [left, middle], [centre, above]]) {
+        const box = { x, y, w, h, text, whole };
+        if (!inside(box, area) || taken.some((other) => overlaps(box, other))) continue;
+        if (!leads.some(([house, end]) => crosses(house, end, box))) return box;
+        crossed ??= box;
+      }
     }
+    if (crossed) return crossed;
   }
   return null;
 }
 
+/** The lead line of a pin moved off its house, from the house to its middle; else null. */
+function leadOf([x, y], pin) {
+  const end = [pin.x + PIN / 2, pin.y + PIN / 2];
+  return Math.hypot(end[0] - x, end[1] - y) > PIN / 2 ? [[x, y], end] : null;
+}
+
+const houseDot = ([x, y]) => ({ x: x - 4, y: y - 4, w: 8, h: 8 });
+
 /**
  * A flat with neither a rank nor a sign has nothing but its name, so with `first` its pin and name are placed first,
- * together; where a pin finds no free spot, it is `crowded`. Then the other pins, then their labels: the name where it covers nothing, else the rank or the count inside the pin,
- * or nothing but the dot: a name is never written inside a pin.
+ * together; where a pin finds no free spot, it is `crowded`. Then the other pins, then their labels: the name where it
+ * covers nothing, else the rank or the count inside the pin, or nothing but the dot: a name is never written inside a
+ * pin. The dots on the other houses stay uncovered while there is room, and no lead line runs through a pin or a label
+ * where another spot near the house allows it; `covered` counts the dots that could not be kept free.
  */
 function arrange(all, at, area, gap, kept, first) {
   const pins = [], labels = [], taken = [];
   let crowded = false;
+  const points = all.map((house) => at(house.place)), dots = points.map(houseDot);
   const off = (pin) => !kept.some((other) => overlaps(pin, other));
   const bare = ({ flats }) => flats.length === 1 && !flats[0].hard && flats[0].rank == null;
+  const others = (i) => dots.filter((_, j) => j !== i);
+  const leads = () => pins.map((pin, i) => pin && leadOf(points[i], pin)).filter(Boolean);
   const put = (i, fits) => {
-    const [x, y] = at(all[i].place);
-    const find = (space, also) => pinAt(x, y, taken, area, space, (pin) => off(pin) && (!also || also(pin)));
-    // Where no spot has room for the name too, the pin still keeps off what is there.
-    pins[i] = (fits && (find(gap, fits) ?? find(0, fits))) ?? find(gap) ?? find(0);
+    const [x, y] = points[i], foreign = others(i);
+    const open = (pin) => off(pin) && !foreign.some((dot) => overlaps(pin, dot));
+    const straight = (pin) => {
+      const lead = leadOf(points[i], pin);
+      return !lead || ![...taken, ...kept].some((other) => crosses(...lead, other));
+    };
+    const find = (space, wanted, most) => pinAt(x, y, taken, area, space, (pin) => wanted.every((one) => one(pin)), most);
+    // Near the house first for a straight line; a name, then the line, then the other houses' dots give way, in turn.
+    pins[i] = (fits && (find(gap, [open, straight, fits], 150) ?? find(0, [open, straight, fits], 150)
+      ?? find(gap, [open, fits]) ?? find(0, [open, fits])))
+      ?? find(gap, [open, straight], 150) ?? find(0, [open, straight], 150) ?? find(gap, [open]) ?? find(0, [open])
+      ?? find(gap, [off]) ?? find(0, [off]);
     if (!pins[i]) [crowded, pins[i]] = [true, { x: x - PIN / 2, y: y - PIN / 2, w: PIN, h: PIN }];
     taken.push(pins[i]);
   };
   let named = 0;
   const name = (i) => {
     const { flats } = all[i], [first] = flats, count = flats.length > 1 ? `${flats.length} flats` : "";
-    const label = labelAt(count ? `${short(first)}, ${count}` : short(first), pins[i], [...taken, ...kept], area);
+    const own = leadOf(points[i], pins[i]) ? [dots[i]] : [];
+    const lines = pins.map((pin, j) => pin && j !== i && leadOf(points[j], pin)).filter(Boolean);
+    const label = labelAt(count ? `${short(first)}, ${count}` : short(first), pins[i], [...taken, ...kept, ...others(i), ...own], area, lines);
     if (label) named++;
     labels[i] = label ?? { ...pins[i], text: count || (first.hard ? "" : String(first.rank ?? "")) };
     taken.push(labels[i]);
@@ -146,13 +197,15 @@ function arrange(all, at, area, gap, kept, first) {
   const order = [...all.keys()];
   const early = order.filter((i) => first && bare(all[i]));
   for (const i of early) {
-    put(i, (pin) => labelAt(short(all[i].flats[0]), pin, [...taken, ...kept, pin], area));
+    put(i, (pin) => labelAt(short(all[i].flats[0]), pin, [...taken, ...kept, ...others(i), pin], area, leads()));
     name(i);
   }
   const rest = order.filter((i) => !early.includes(i));
   for (const i of rest) put(i);
   for (const i of rest) name(i);
-  return { pins, labels, named, crowded };
+  const covered = order.filter((i) => leadOf(points[i], pins[i])
+    && [...pins.filter((_, j) => j !== i), ...labels].some((box) => overlaps(dots[i], box))).length;
+  return { pins, labels, named, crowded, covered };
 }
 
 /** The places the centre's mark can take: the dot on the centre, the name on a side or at a corner of it. */
@@ -184,9 +237,10 @@ function arranged(all, at, area, kept = []) {
       const dots = arrange(all, at, area, gap, kept, false);
       if (!dots.crowded) tried = dots;
     }
-    const better = !best || (best.crowded === tried.crowded ? tried.named > best.named : best.crowded);
+    const better = !best || (best.crowded !== tried.crowded ? best.crowded
+      : best.covered !== tried.covered ? tried.covered < best.covered : tried.named > best.named);
     if ((near(tried) || gap === 4) && better) best = tried;
-    if (best?.named === all.length && !best.crowded) break;
+    if (best?.named === all.length && !best.crowded && !best.covered) break;
   }
   return { ...best, near: near(best) };
 }
@@ -197,7 +251,7 @@ function arranged(all, at, area, kept = []) {
  * then there is no mark.
  */
 function marked(all, at, area) {
-  const houses = all.map((house) => at(house.place)).map(([x, y]) => ({ x: x - 4, y: y - 4, w: 8, h: 8 }));
+  const houses = all.map((house) => houseDot(at(house.place)));
   const spots = marks(at, area).filter((spot) => free(spot, houses));
   const plain = arranged(all, at, area);
   const there = spots.find((spot) => free(spot, [...plain.pins, ...plain.labels]));
@@ -208,13 +262,13 @@ function marked(all, at, area) {
     const boxes = tried.pins.map((pin, i) => [pin, tried.labels[i]]);
     const clean = boxes.every((mine, i) => mine.every((one) => free(spot, [one])
       && boxes.slice(i + 1).every((others) => !others.some((other) => overlaps(one, other)))));
-    if (tried.near && clean && !(best?.named >= tried.named)) best = { ...tried, centre: spot };
+    if (tried.near && clean && tried.covered <= plain.covered && !(best?.named >= tried.named)) best = { ...tried, centre: spot };
     if (best?.named === plain.named) break;
   }
   return best ?? { ...plain, centre: null };
 }
 
-function place(flats, options) {
+function search(flats, options) {
   const { area, ...rest } = parts(flats, options);
   const all = houses(flats), at = projection(all, area);
   const best = marked(all, at, area);
@@ -223,6 +277,19 @@ function place(flats, options) {
     return { ids: house.flats.map((f) => f.id), x, y, pin: best.pins[i], label: best.labels[i] };
   });
   return { ...rest, area, all, at, layout, centre: best.centre, named: best.named };
+}
+
+// Choosing a flat draws the map again with the same flats in the same picture: that is not searched a second time.
+const laid = new Map();
+function place(flats, options) {
+  const { width, height, free } = options;
+  const key = JSON.stringify([width, height, free, flats.map((f) => [f.id, f.name, f.rank, f.hard, f.place])]);
+  let found = laid.get(key);
+  if (!found) {
+    laid.set(key, found = search(flats, options));
+    if (laid.size > 8) laid.delete(laid.keys().next().value);
+  }
+  return found;
 }
 
 /** Where each house, its pin and its label are, in picture px, in rank order. */
@@ -241,7 +308,7 @@ function button({ flats }, { ids, pin, label }, selected) {
   const name = flats.length > 1 ? `${flats.length} flats: ${flats.map(spoken).join("; ")}` : spoken(first);
   return `<button class="${classes}" data-action="open" data-id="${esc(first.id)}" data-ids="${esc(ids.join(" "))}" aria-label="${esc(name)}" aria-pressed="${sel}" style="${box(pin)}">`
     + `<span class="dot">${number}</span>`
-    + `<span class="lbl${inPin ? " inpin" : ""}" lang="de" style="${box({ x: label.x - pin.x, y: label.y - pin.y, w: label.w })}">${esc(label.text)}</span>`
+    + `<span class="lbl${inPin ? ` inpin${/^\d+$/.test(label.text) ? " rank" : ""}` : label.whole ? " whole" : ""}" lang="de" style="${box({ x: label.x - pin.x, y: label.y - pin.y, w: label.w })}">${esc(label.text)}</span>`
     + `${flats.some((f) => f.hard) ? SIGN : ""}</button>`;
 }
 

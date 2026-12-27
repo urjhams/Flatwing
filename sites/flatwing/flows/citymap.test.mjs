@@ -672,6 +672,47 @@ test("no rank, long names and flats on no map: the pins still stay apart in the 
 const pieces = () => [...read("styles/citymap.css").replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, s, body]) => [s.split(/,(?![^()]*\))/).map((x) => x.trim()), body]);
 const ruleAt = (selector) => pieces().findLastIndex(([s]) => s.includes(selector));
 const declared = (selector) => pieces().filter(([s]) => s.includes(selector)).map(([, body]) => body).join(";");
+const spanOf = (pin) => /<span\b[^>]*class="lbl[^"]*"[^>]*>/.exec(pin.inside)[0];
+const CHECKED = [...NINE.slice(0, 3), NINE[3], NINE[4], NINE[5], flat("s", "Straße der Pariser Kommune 12", null, [392400, 5819500]), NINE[8]];
+const ROOMS = [...SIZES.map(([w, h, free]) => [w, h, free]), [320, 568, { x: 0, y: 0, w: 120, h: 190 }], [320, 568, { x: 0, y: 0, w: 100, h: 160 }]];
+
+test("two warned flats in one pin: the count is written and the sign stays in the corner, off the words", async () => {
+  const { cityMap } = await map();
+  const house = [flat("p", "Vorderhaus Ostflügel", null, [392000, 5820000], true), flat("q", "Hinterhaus Westflügel", null, [392000, 5820000], true)];
+  const counted = ROOMS.map((size) => pins(cityMap(house, opts(size)))[0]).filter((p) => /\binpin\b/.test(spanOf(p)));
+  assert.ok(counted.length, "one of the sizes has no room for the name");
+  for (const p of counted) {
+    assert.match(p.shown, /2 flats/);
+    assert.ok(p.inside.indexOf('class="lbl') < p.inside.indexOf('class="sign"'), "the rule below reaches the sign after the label");
+  }
+  const corner = ".citymap .pin.scam .lbl.inpin:not(:empty)~.sign";
+  assert.match(declared(corner), /right:-2px/);
+  assert.match(declared(corner), /top:-2px/);
+  assert.ok(ruleAt(corner) > ruleAt(".citymap .pin.scam .sign"), "it wins over the sign in the middle");
+});
+
+test("the words inside a selected pin are white on its black, also for rank 1 and a warned house", async () => {
+  const sel = ".citymap .pin.sel .lbl.inpin";
+  assert.match(declared(sel), /(^|;)color:#fff/);
+  for (const other of [".citymap .pin.first .lbl.inpin", ".citymap .pin.scam .lbl.inpin"]) assert.ok(ruleAt(sel) > ruleAt(other), other);
+});
+
+test("choosing a flat does not search the arrangement again, and a changed flat is placed anew", async () => {
+  const { cityMap, pinLayout } = await map();
+  const flats = scattered(5862, 9, 0, 0, 6000), size = SIZES[4]; // nine whose arrangement is searched for long
+  const time = (more) => { const from = performance.now(); const html = cityMap(flats, opts(size, more)); return [performance.now() - from, html]; };
+  const [first] = time(), [second, chosen] = time({ selected: "m3" });
+  assert.ok(second < Math.max(60, first / 4), `first ${Math.round(first)} ms, then ${Math.round(second)} ms`);
+  assert.equal(pinOf(chosen, "m3").classes.includes("sel"), true);
+  // Every input of the arrangement still counts.
+  const at = (list, s = size) => JSON.stringify(pinLayout(list, opts(s)));
+  assert.notEqual(at(THREE), at(THREE, SIZES[0]), "another picture");
+  assert.notEqual(at(THREE), at([{ ...KREUZBERG, place: [392000, 5825000] }, KARLSHORST, MARZAHN]), "another place");
+  assert.match(cityMap([{ ...KREUZBERG, name: "Neukölln" }, KARLSHORST, MARZAHN], opts(size)), /Neukölln/);
+  assert.match(cityMap([{ ...KREUZBERG, rank: 7 }, KARLSHORST, MARZAHN], opts(size)), /Kreuzberg, rank 7/);
+  assert.match(cityMap([{ ...KREUZBERG, hard: true }, KARLSHORST, MARZAHN], opts(size)), /Warning signs of a scam, Kreuzberg/);
+});
+
 test("a point of the ground stands where a flat at the same place stands: north up, east right", async () => {
   const { cityMap, pinLayout } = await map();
   const [e, n] = KREUZBERG.place;
@@ -714,3 +755,67 @@ test("a focused pin shows a ring, and pins and labels stand where their style sa
   for (const selector of [".citymap .pin", ".citymap .lbl"]) assert.match(declared(selector), /(^|;)position:absolute/, selector);
 });
 
+test("the house dot of a moved pin lies under no other flat's label or pin", async () => {
+  const { pinLayout } = await map();
+  const street = [1, 2, 3, 4, 5].map((i) => flat(`s${i}`, `Weserstraße ${i}`, i, [393900 + 12 * i, 5817300]));
+  const sets = { nine: NINE, checked: CHECKED, street: [...street, flat("m", "Marzahn", 6, MARZAHN.place)] };
+  for (const [name, flats] of Object.entries(sets)) for (const size of [...SIZES, [375, 812, { x: 0, y: 0, w: 375, h: 420 }], [1440, 900, { x: 420, y: 0, w: 1020, h: 900 }]]) {
+    const layout = pinLayout(flats, opts(size)), where = `${name} at ${size[0]}x${size[1]}`;
+    clear(layout, size[2], where);
+    for (const one of layout.filter(moved)) for (const two of layout) {
+      const dot = { x: one.x - 3.5, y: one.y - 3.5, w: 7, h: 7 };
+      if (one === two) continue; // its own pin may reach over it: that is where the flat is
+      assert.ok(!covers(dot, two.label), `${where}: the house of ${one.ids} is under the label of ${two.ids}, ${boxes(two)}`);
+      assert.ok(!covers(dot, two.pin), `${where}: the house of ${one.ids} is under the pin of ${two.ids}`);
+    }
+  }
+});
+
+/** Whether the straight line between two points runs through the box. */
+const crosses = ([x1, y1], [x2, y2], b) => [...Array(201)].some((_, i) => {
+  const x = x1 + (x2 - x1) * i / 200, y = y1 + (y2 - y1) * i / 200;
+  return x > b.x + 0.5 && x < b.x + b.w - 0.5 && y > b.y + 0.5 && y < b.y + b.h - 0.5;
+});
+
+test("where there is room, no lead line runs through another flat's label or pin", async () => {
+  const { pinLayout } = await map();
+  for (const flats of [NINE, CHECKED]) for (const size of [SIZES[0], SIZES[5], [1440, 900, { x: 420, y: 0, w: 1020, h: 900 }]]) {
+    const layout = pinLayout(flats, opts(size));
+    for (const one of layout.filter(moved)) for (const two of layout) {
+      if (one === two) continue;
+      for (const b of [two.pin, two.label]) assert.ok(!crosses([one.x, one.y], [one.pin.x + 22, one.pin.y + 22], b), `${size[0]}x${size[1]}: the line of ${one.ids} runs through ${two.ids}`);
+    }
+  }
+});
+
+test("a name is broken only between words where there is room, so Chrome is told not to hyphenate it", async () => {
+  const { cityMap } = await map();
+  const names = ["Straße der Pariser Kommune 12", "Charlottenburger Chaussee 118", "Weserstraße 50"];
+  for (const name of names) for (const size of [SIZES[0], SIZES[1], SIZES[5], SIZES[6]]) {
+    const pin = pins(cityMap([flat("f", name, 1, [392400, 5819500])], opts(size)))[0];
+    assert.match(spanOf(pin), /class="lbl whole"/, `${name} at ${size[0]}`);
+    // No narrower than the longest word of it needs.
+    assert.ok(style(spanOf(pin), "width") >= 12 + 7 * Math.max(...name.split(" ").map((w) => w.length)), name);
+  }
+  for (const p of pins(cityMap(CHECKED, opts(SIZES[0])))) assert.match(spanOf(p), /\bwhole\b/, p.name);
+  assert.match(declared(".citymap .lbl.whole"), /(^|;)hyphens:manual/);
+  // A word longer than any label is still hyphenated, not cut.
+  const long = pins(cityMap([flat("f", "Donaudampfschifffahrtsgesellschaftsweg 1", 1, [392400, 5819500])], opts(SIZES[0])))[0];
+  assert.doesNotMatch(spanOf(long), /\bwhole\b/);
+});
+
+test("the strip with the credit has the night colour behind it, so no dot runs through its letters", async () => {
+  const night = /(^|;)background:(#[0-9a-f]+)/.exec(declared(".citymap"))[2];
+  assert.ok(declared(".citymap .about").split(";").includes(`background:${night}`));
+});
+
+test("a rank is as large inside its pin as beside a name, and a count of flats stays small", async () => {
+  const { cityMap } = await map();
+  const all = [...ROOMS, ...LOW].flatMap((size) => [NINE, CHECKED].flatMap((flats) => pins(cityMap(flats, opts(size)))));
+  const inPin = all.filter((p) => /\binpin\b/.test(spanOf(p)));
+  assert.ok(inPin.some((p) => /^\d+$/.test(p.shown)), "some size writes a rank in a pin");
+  assert.ok(inPin.some((p) => /flats/.test(p.shown)), "and some size a count");
+  for (const p of inPin) assert.equal(/\brank\b/.test(spanOf(p)), /^\d+$/.test(p.shown), p.shown);
+  assert.match(declared(".citymap .dot"), /font-size:17px/);
+  assert.match(declared(".citymap .lbl.inpin.rank"), /font-size:17px/);
+});
