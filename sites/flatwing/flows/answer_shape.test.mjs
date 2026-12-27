@@ -496,3 +496,40 @@ test("the instructions keep their rules about safety and paying", LIMIT, () => {
   assert.match(GUIDE, /Never answer yes or no\./);
   assert.match(GUIDE, /never from memory/);
 });
+
+// ---- repair round 1: the page's own direct answer ----
+const firstOf = async (question, state) => sentences(rows(await standIn(question, state))[0])[0].replace(/^This page: /, "");
+
+// BH-080
+test("without a model answer a question that is not a plain is there gets no plain yes or no", LIMIT, async () => {
+  for (const [question, first] of [
+    ["Is it far to the park?", /^It depends on /], ["Do I have to walk far for groceries?", /^It depends on /],
+    ["Are there no shops nearby?", /^It depends on /], ["Gibt es keinen Park in der Nähe?", /^It depends on /],
+    ["Is it hard to get a Kita place here?", /does not know .*place/], ["Will my child have trouble finding a Kita?", /does not know .*place/],
+    ["Is there a free Kita place nearby?", /does not know .*place/],
+  ]) assert.match(await firstOf(question, home()), first, question);
+});
+// BH-080
+test("without a model answer a question about bars is answered from OpenStreetMap, and the model gets the bars", LIMIT, async () => {
+  const state = () => home({ hints: [BARS] });
+  for (const question of ["Are there bars nearby?", "Gibt es Kneipen in der Nähe?"]) {
+    const text = await shaped(question, state(), /^This page: Yes\b/);
+    apart(rows(text).slice(1).join("\n"), question); // the line that names the source; the yes before it names none
+    apart(sent(question, state()).split("[Page data]")[1], question);
+  }
+  await shaped("Is there much nightlife here?", home(), NOT_KNOWN);
+  assert.doesNotMatch(said(state(), "Soll ich die Kaution bar zahlen?", "Nein."), /bars or pubs/);
+});
+// BH-080
+test("without a model answer a question about the day is not answered with the night figure", LIMIT, async () => {
+  for (const question of ["Is it noisy during the day?", "Ist es tagsüber laut?"]) {
+    assert.match(await firstOf(question, yard()), /does not know .*day.*night figures/, question);
+  }
+});
+// BH-080
+test("without a model answer whether the bedroom faces the street is answered from the bedroom side", LIMIT, async () => {
+  for (const question of ["Does the bedroom face a loud street?", "Does the bedroom face the street?"]) {
+    assert.match(await firstOf(question, yard()), /^No, the bedroom faces the yard/, question);
+    assert.match(await firstOf(question, home()), /^It depends on which side the bedroom faces/, question);
+  }
+});
