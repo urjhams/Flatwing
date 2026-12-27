@@ -21,7 +21,7 @@ import { readFileSync } from "node:fs";
 import { DEMANDS, rank, questions } from "../js/decide.js";
 import { settle } from "../js/settle.js";
 import { FLATS } from "../js/flats.js";
-import { cardSaid, stillAsked } from "../js/ui/store.js";
+import { cardSaid, setWall, stillAsked } from "../js/ui/store.js";
 
 const missingModule = () => { throw new Error("js/compare.js does not exist yet"); };
 const { compare = missingModule, LIMITS } = await import("../js/compare.js").catch((e) => {
@@ -683,9 +683,33 @@ test("the three samples and a copy, all answered yes by card: no flat is asked a
   assert.ok(!compare(flats).question?.asks.includes("genuine"));
 });
 
-test("a bedroom side the listing claims is answered as a claim and is not the one question", () => {
-  const flats = [...loud(), mk("x", { monthly_eur: 1000 }, { open: [{ ...nights(40, 62), said: true }] })];
-  assert.equal(compare(flats, QUIET).question, null);
+// A flat as the page holds it where only the listing names the bedroom's side: got and closed, and stillAsked re-opens it.
+const listingSide = (yard = 40, street = 62) => mk("x", { monthly_eur: 1000, night_db: yard }, { closed: { side: nights(yard, street) }, got: { side: { value: "yard", source: "listing", by: "the listing says", date: "not checked" } } });
+const asAsked = (flats) => flats.map((f) => ({ ...f, open: stillAsked(f) }));
+const SIDE_OF_X = { flat: "x", owner: "manager", asks: ["side"] };
+
+test("a bedroom side only the listing claims is no answer and can be the one question", () => {
+  const hand = [...loud(), mk("x", { monthly_eur: 1000 }, { open: [{ ...nights(40, 62), said: true }] })];
+  assert.deepEqual(compare(hand, QUIET).question, SIDE_OF_X);
+  const held = asAsked([...loud(), listingSide()]);
+  assert.deepEqual(compare(held, QUIET).question, SIDE_OF_X);
+  // The listing's word also answers nothing where the question never left the open ones.
+  const open = [...loud(), mk("x", { monthly_eur: 1000 }, { open: [nights(40, 62)], got: { side: listingSide().got.side } })];
+  assert.deepEqual(compare(open, QUIET).question, SIDE_OF_X);
+});
+
+test("a side that the owner side or the visitor answered is not asked again", () => {
+  for (const source of ["site", "card", "message", "visitor", "plan", "trial"]) {
+    for (const value of ["yard", "street"]) {
+      const { flats } = settle({ flats: [...loud(), listingSide()] }, { flat: "x", fact: "side", value, source, by: source, date: DAY });
+      assert.equal(flats.at(-1).got.side.source, source);
+      assert.equal(compare(asAsked(flats), QUIET).question, null, `${source} ${value}`);
+    }
+  }
+  for (const wall of ["yard", "street"]) {
+    const { flats } = setWall({ flats: [...loud(), listingSide()], wants: QUIET, history: [] }, "x", wall);
+    assert.equal(compare(asAsked(flats), QUIET).question, null, wall);
+  }
 });
 
 test("an unclear reply answers nothing, so the question is still asked", () => {

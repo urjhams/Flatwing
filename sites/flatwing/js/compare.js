@@ -133,10 +133,13 @@ function answered(flat, question, option) {
 }
 
 /**
- * A claim answers a question too, also one that stays open in decide.js: the listing's word (`said`) and a yes by
- * message or card. It is not asked again. A reply that could not be read (`quote`) answers nothing.
+ * What the owner side or the visitor answered is not asked again, also a yes by message or card that stays a claim and
+ * open in decide.js. The listing's own words are no answer, and a reply that could not be read (`quote`) is none.
  */
-const answeredAlready = (flat, q) => Boolean(q.said || (flat.got?.[q.id] && flat.got[q.id].quote === undefined));
+const answeredAlready = (flat, q) => {
+  const got = flat.got?.[q.id];
+  return Boolean(got && got.source !== "listing" && got.quote === undefined);
+};
 
 /** The one question whose answer can still put one more flat on the list of those that can go, or null. */
 function lastQuestion(sorted, canGo, weights, counts, limit) {
