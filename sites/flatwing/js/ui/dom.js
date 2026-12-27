@@ -869,14 +869,22 @@ function placeStrip(at) {
   if (at !== null) broughtTo = at;
   fadeEdges(run);
 }
-// A mouse wheel turns up and down: over the flats or the ready questions it scrolls them sideways. With ctrl it is a
-// trackpad's pinch, which is the browser's. At an end of the row the wheel goes on to the page.
+// A mouse wheel turns up and down. Over the flats it scrolls their row while that can go on, and then the page: the row
+// stands above the scrolling page, so the browser would take the wheel nowhere. Over the ready questions, which are part
+// of the page, it stays the page's, and only with shift does it move their row. A sideways wheel is the browser's, as is
+// ctrl with the wheel, a trackpad's pinch.
 for (const id of ["strip", "pages"]) $(id)?.addEventListener?.("wheel", (event) => {
-  const row = event.target.closest?.(ROWS);
-  if (!row || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-  if (event.deltaY > 0 ? row.scrollLeft >= row.scrollWidth - row.clientWidth - 1 : row.scrollLeft <= 0) return;
+  const { deltaX, deltaY, ctrlKey, shiftKey } = event;
+  if (ctrlKey || Math.abs(deltaY) <= Math.abs(deltaX)) return;
+  const row = (id === "strip" || shiftKey) && event.target.closest?.(ROWS);
+  const step = deltaY * (event.deltaMode ? 40 : 1);
+  if (row && (step > 0 ? row.scrollLeft < row.scrollWidth - row.clientWidth - 1 : row.scrollLeft > 0)) {
+    event.preventDefault();
+    return row.scrollBy({ left: step, behavior: "instant" });
+  }
+  if (id !== "strip" || shiftKey) return;
   event.preventDefault();
-  row.scrollBy({ left: event.deltaY * (event.deltaMode ? 40 : 1), behavior: "instant" });
+  $("pages").querySelector(".page")?.scrollBy({ top: step, behavior: "instant" });
 }, { passive: false });
 // A ready question that the keyboard reaches comes whole into view, clear of the fades (the row's scroll padding).
 $("pages")?.addEventListener?.("focusin", (event) => {

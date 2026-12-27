@@ -535,14 +535,14 @@ test("the questions' fades follow the window and a redrawn page", LIMIT, async (
 });
 
 // BH-022
-test("every ready question is still in reach on a laptop: a mouse wheel scrolls the row, and the keyboard brings each into view", LIMIT, async (t) => {
+test("every ready question is still in reach on a laptop: a mouse wheel with shift scrolls the row, and the keyboard brings each into view", LIMIT, async (t) => {
   const page = await visit(t, { width: 1440, at: "list" });
   if (!page) return;
   await page.scroll("questions", 0);
   const { room, items } = await page.measure("questions");
   assert.ok(items.every((chip) => near(chip.top, items[0].top)), "premise: one row");
   if (room > 1) {
-    const moved = await page.run(WHEEL, "questions", { deltaY: 200 });
+    const moved = await page.run(WHEEL, "questions", { deltaY: 200, shiftKey: true });
     assert.ok(moved.moved > 0, "the wheel scrolls it, " + JSON.stringify(moved));
   }
   for (let i = 0; i < items.length; i++) {
@@ -565,4 +565,124 @@ test("as today: a ready question asks all flats when it is pressed", LIMIT, asyn
       assert.equal(await page.run(async () => (await import("/agents/page_link.js")).page.get().all?.fact), ids[i], width + " px");
     }
   }
+});
+
+/* ---- whose wheel it is (ruling of the lead after the check of the lane) ---- */
+
+/** Where the page of the sheet is, how far it goes, and where the row is. */
+const PLACE = (which) => {
+  const page = document.querySelector("#pages .page"), run = window.r.row(which);
+  return { top: Math.round(page.scrollTop), most: Math.round(page.scrollHeight - page.clientHeight), left: Math.round(run.scrollLeft), room: Math.round(run.scrollWidth - run.clientWidth) };
+};
+const SET = (which, left, top) => {
+  const page = document.querySelector("#pages .page"), run = window.r.row(which);
+  run.style.scrollSnapType = "";
+  page.scrollTop = top < 0 ? 1e6 : top;
+  run.scrollTo({ left: left < 0 ? 1e6 : left, behavior: "instant" });
+};
+/** A real wheel of the browser over a place; shift as a mouse user holds it. */
+async function turn(page, selector, deltaY, { deltaX = 0, shift = false } = {}) {
+  const [x, y] = await page.run((selector) => {
+    const r = document.querySelector(selector).getBoundingClientRect();
+    return [Math.min(Math.max(r.left + r.width / 2, 20), innerWidth - 20), r.top + r.height / 2];
+  }, selector);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX, deltaY, modifiers: shift ? 8 : 0 });
+  await sleep(600);
+}
+const CHIP = '#sheet [aria-label="Questions for all flats"] [data-id]';
+/** The page with its ready questions in view, somewhere in its middle. */
+const atQuestions = async (page, left = 0) => {
+  await page.run(SET, "questions", left, 0);
+  await page.run(() => { document.querySelector("#pages .page").scrollTop = 0; window.r.row("questions").scrollIntoView({ block: "center" }); });
+  await sleep(300);
+  return page.run(PLACE, "questions");
+};
+
+// BH-022
+for (const width of [320, 375, 1440]) {
+  test(width + " px: an up and down wheel over the ready questions scrolls the page, not the row", LIMIT, async (t) => {
+    const page = await visit(t, { width, names: SHORT, at: "list" });
+    if (!page) return;
+    for (const [deltaY, left] of [[100, 0], [4, 0], [300, 0], [-100, 0], [100, -1], [-100, -1]]) {
+      const from = await atQuestions(page, left), said = "a wheel of " + deltaY + ", " + JSON.stringify(from);
+      await turn(page, CHIP, deltaY);
+      const to = await page.run(PLACE, "questions");
+      assert.equal(to.left, from.left, said + ": the row stays");
+      if (deltaY > 0 ? from.top < from.most : from.top > 0) assert.ok(deltaY > 0 ? to.top > from.top : to.top < from.top, said + ": the page moves, " + to.top);
+    }
+  });
+}
+
+// BH-022
+test("over the ready questions a sideways wheel, and a wheel with shift, move the row and not the page", LIMIT, async (t) => {
+  const page = await visit(t, { width: 320, names: SHORT, at: "list" });
+  if (!page) return;
+  for (const [said, deltaY, more, start, sign] of [["sideways", 0, { deltaX: 150 }, 0, 1], ["shift, down", 150, { shift: true }, 0, 1], ["shift, up", -150, { shift: true }, -1, -1]]) {
+    const from = await atQuestions(page, start);
+    await turn(page, CHIP, deltaY, more);
+    const to = await page.run(PLACE, "questions");
+    assert.ok((to.left - from.left) * sign > 50, said + ": the row moves, " + from.left + " to " + to.left);
+    assert.equal(to.top, from.top, said + ": the page stays");
+  }
+});
+
+/** A flat or All flats, its page scrollable, and the row of flats and the page at these places. */
+const both = async (page, left, top) => {
+  await page.run(SET, "flats", left, top);
+  await sleep(300);
+  return page.run(PLACE, "flats");
+};
+
+// BH-022
+for (const [at, where] of [["list", "All flats"], [0, "a flat"]]) {
+  test(where + ": the wheel moves the row of flats while it can go on, and then moves the page", LIMIT, async (t) => {
+    const page = await visit(t, { width: 320, names: SHORT, at });
+    if (!page) return;
+    let from = await both(page, 0, 0);
+    assert.ok(from.room > 100 && from.most > 100, "premise: the row and the page both scroll, " + JSON.stringify(from));
+    await turn(page, "#strip .run", 100);
+    let to = await page.run(PLACE, "flats");
+    assert.ok(to.left > 50, "the row moves");
+    assert.equal(to.top, 0, "and the page stays");
+    for (const deltaY of [100, 300]) {
+      from = await both(page, -1, 0);
+      await turn(page, "#strip .run", deltaY);
+      to = await page.run(PLACE, "flats");
+      assert.equal(to.left, from.left, "at the end of the row it stays");
+      assert.ok(to.top > 50, "and the page goes on, " + to.top);
+    }
+    from = await both(page, 0, -1);
+    await turn(page, "#strip .run", -100);
+    to = await page.run(PLACE, "flats");
+    assert.equal(to.left, 0, "at the start of the row it stays");
+    assert.ok(to.top < from.top - 50, "and the page goes back, " + from.top + " to " + to.top);
+    for (const fixed of ['#strip [data-action="list"]', '#strip [data-action="add-flat"]']) {
+      await both(page, 0, 0);
+      await turn(page, fixed, 100);
+      assert.ok((await page.run(PLACE, "flats")).top > 50, fixed + ": the page moves under the wheel there too");
+    }
+    await both(page, -1, 0);
+    await turn(page, "#strip .run", 100, { shift: true });
+    assert.equal((await page.run(PLACE, "flats")).top, 0, "a wheel with shift is sideways: it never moves the page");
+  });
+}
+
+// BH-022
+test("one flat has nothing to scroll in its row: the wheel there moves the page", LIMIT, async (t) => {
+  const page = await visit(t, { width: 320, names: ["A"], at: 0 });
+  if (!page) return;
+  const from = await both(page, 0, 0);
+  assert.ok(from.room <= 1 && from.most > 100, "premise: " + JSON.stringify(from));
+  await turn(page, "#strip .run", 100);
+  assert.ok((await page.run(PLACE, "flats")).top > 50);
+});
+
+// BH-022
+test("the small steps of a trackpad do not stick on the row of flats", LIMIT, async (t) => {
+  const page = await visit(t, { width: 320, names: SHORT });
+  if (!page) return;
+  await both(page, 0, 0);
+  for (let i = 0; i < 12; i++) await turn(page, "#strip .run", 8);
+  const to = await page.run(PLACE, "flats");
+  assert.ok(to.left > 40 || to.top > 40, "something moves: " + JSON.stringify(to));
 });
