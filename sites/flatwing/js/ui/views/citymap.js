@@ -118,19 +118,21 @@ function labelAt(text, pin, taken, area) {
 }
 
 /**
- * A flat with neither a rank nor a sign has nothing but its name, so its pin and name are placed first, together.
- * Then the other pins, then their labels: the name where it covers nothing, else the rank or the count inside the pin,
+ * A flat with neither a rank nor a sign has nothing but its name, so with `first` its pin and name are placed first,
+ * together; where a pin finds no free spot, it is `crowded`. Then the other pins, then their labels: the name where it covers nothing, else the rank or the count inside the pin,
  * or nothing but the dot: a name is never written inside a pin.
  */
-function arrange(all, at, area, gap, kept) {
+function arrange(all, at, area, gap, kept, first) {
   const pins = [], labels = [], taken = [];
+  let crowded = false;
   const off = (pin) => !kept.some((other) => overlaps(pin, other));
   const bare = ({ flats }) => flats.length === 1 && !flats[0].hard && flats[0].rank == null;
   const put = (i, fits) => {
     const [x, y] = at(all[i].place);
     const find = (space, also) => pinAt(x, y, taken, area, space, (pin) => off(pin) && (!also || also(pin)));
     // Where no spot has room for the name too, the pin still keeps off what is there.
-    pins[i] = (fits && (find(gap, fits) ?? find(0, fits))) ?? find(gap) ?? find(0) ?? { x: x - PIN / 2, y: y - PIN / 2, w: PIN, h: PIN };
+    pins[i] = (fits && (find(gap, fits) ?? find(0, fits))) ?? find(gap) ?? find(0);
+    if (!pins[i]) [crowded, pins[i]] = [true, { x: x - PIN / 2, y: y - PIN / 2, w: PIN, h: PIN }];
     taken.push(pins[i]);
   };
   let named = 0;
@@ -142,14 +144,15 @@ function arrange(all, at, area, gap, kept) {
     taken.push(labels[i]);
   };
   const order = [...all.keys()];
-  for (const i of order.filter((i) => bare(all[i]))) {
+  const early = order.filter((i) => first && bare(all[i]));
+  for (const i of early) {
     put(i, (pin) => labelAt(short(all[i].flats[0]), pin, [...taken, ...kept, pin], area));
     name(i);
   }
-  const rest = order.filter((i) => !bare(all[i]));
+  const rest = order.filter((i) => !early.includes(i));
   for (const i of rest) put(i);
   for (const i of rest) name(i);
-  return { pins, labels, named };
+  return { pins, labels, named, crowded };
 }
 
 /** The places the centre's mark can take: the dot on the centre, the name on a side or at a corner of it. */
@@ -165,7 +168,10 @@ function marks(at, area) {
 
 const free = ({ dot, name }, taken) => !taken.some((other) => overlaps(dot, other) || overlaps(name, other));
 
-/** Pins further apart leave more room for names, as long as none is moved far from its house. */
+/**
+ * Pins further apart leave more room for names, as long as none is moved far from its house. Where a name placed early
+ * leaves no spot for a later pin, the names give way: a free spot for every pin counts for more than any name.
+ */
 function arranged(all, at, area, kept = []) {
   const near = ({ pins }) => pins.every((pin, i) => {
     const [x, y] = at(all[i].place);
@@ -173,9 +179,14 @@ function arranged(all, at, area, kept = []) {
   });
   let best;
   for (const gap of [48, 24, 4]) {
-    const tried = arrange(all, at, area, gap, kept);
-    if ((near(tried) || gap === 4) && !(best?.named >= tried.named)) best = tried;
-    if (best?.named === all.length) break;
+    let tried = arrange(all, at, area, gap, kept, true);
+    if (tried.crowded) {
+      const dots = arrange(all, at, area, gap, kept, false);
+      if (!dots.crowded) tried = dots;
+    }
+    const better = !best || (best.crowded === tried.crowded ? tried.named > best.named : best.crowded);
+    if ((near(tried) || gap === 4) && better) best = tried;
+    if (best?.named === all.length && !best.crowded) break;
   }
   return { ...best, near: near(best) };
 }

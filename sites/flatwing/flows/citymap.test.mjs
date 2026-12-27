@@ -623,3 +623,45 @@ test("nine long addresses around the centre: the mark keeps its place among them
   ].map(([name, e, n], i) => flat(`r${i + 1}`, name, i + 1, [e, n]));
   for (const size of PHONES.slice(0, 2)) marked(m, flats, size, `${size[0]}x${size[1]}`);
 });
+
+// ---- repair round 4: where the room runs out, names give way and no pin covers another ----
+
+const STREETS = ["Frankfurter Allee 3", "Landsberger Allee 4", "Greifswalder Straße 5", "Prenzlauer Allee 6", "Kantstraße 7",
+  "Sonnenallee 8", "Schloßstraße 9", "Wrangelstraße 10", "Boxhagener Straße 11"];
+/** Flats at random places, anywhere in the city or in one quarter of it; the same ones for the same seed. */
+function scattered(seed, unranked, hard, ranked, spread) {
+  const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  return [...Array(unranked + hard + ranked)].map((_, i) => {
+    const place = [392000 + (next() - 0.5) * spread, 5819000 + (next() - 0.5) * spread];
+    return flat(`m${i}`, STREETS[i % STREETS.length], i < ranked ? i + 1 : null, place, i >= ranked + unranked);
+  });
+}
+
+async function apart(mixes, sizes, count, from = 1) {
+  const { pinLayout } = await map();
+  for (const [unranked, hard, ranked] of mixes) for (const spread of [24000, 6000, 800]) for (let seed = from; seed <= count; seed++) {
+    const flats = scattered(seed * 977, unranked, hard, ranked, spread);
+    for (const size of sizes) {
+      const layout = pinLayout(flats, opts(size));
+      clear(layout, size[2], `${unranked} unranked, ${hard} hard, ${ranked} ranked, spread ${spread}, seed ${seed}, ${size[0]}x${size[1]}`);
+    }
+  }
+}
+
+test("nine flats without a rank on a small phone: no pin covers a pin or a label, so each can be tapped", async () => {
+  await apart([[9, 0, 0]], [SIZES[2]], 4);
+});
+
+test("flats without a rank beside warned and ranked ones: no pin covers a pin or a label", async () => {
+  await apart([[7, 2, 0]], [SIZES[2]], 15, 15);
+  await apart([[3, 2, 0], [5, 0, 4], [3, 2, 4], [0, 9, 0]], [SIZES[2]], 2);
+  await apart([[9, 0, 0], [3, 2, 0], [5, 2, 2]], [SIZES[1], SIZES[3], SIZES[4]], 1);
+});
+
+test("no rank, long names and flats on no map: the pins still stay apart in the little room left", async () => {
+  const { pinLayout } = await map();
+  for (let seed = 1; seed <= 4; seed++) {
+    const flats = [...scattered(seed * 131, 9, 0, 0, 24000), flat("x", "Sonnenallee 4", null, null)];
+    clear(pinLayout(flats, opts(SIZES[2])), SIZES[2][2], `seed ${seed}`);
+  }
+});
