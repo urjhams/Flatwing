@@ -30,11 +30,14 @@ function about(fact, a, b) {
 }
 const better = (fact, a, b) => !about(fact, a, b) && (HIGHER.has(fact) ? a > b : a < b);
 
-/** { best, worst } of one figure of a flat, or null. The rent question's two sums only stand for "low" and "high". */
+/**
+ * { best, worst } of one figure of a flat, or null. The rent question's two sums only stand for "low" and "high".
+ * A `said` question is the listing's claim: both its answers stay open, and the claim fills no gap.
+ */
 function spread(flat, fact) {
   const own = flat.facts[fact];
-  const asked = flat.open.find((q) => q.id !== "rent" && !q.said && q.options.some((o) => fact in o.sets));
-  const all = asked ? asked.options.map((o) => o.sets[fact] ?? own?.value) : own?.range ?? [own?.value];
+  const asked = flat.open.find((q) => q.id !== "rent" && q.options.some((o) => fact in o.sets));
+  const all = asked ? asked.options.map((o) => o.sets[fact] ?? (asked.said ? undefined : own?.value)) : own?.range ?? [own?.value];
   if (all.some((v) => v == null)) return null;
   const [low, high] = [Math.min(...all), Math.max(...all)];
   return HIGHER.has(fact) ? { best: high, worst: low } : { best: low, worst: high };

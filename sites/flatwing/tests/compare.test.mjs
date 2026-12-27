@@ -555,3 +555,23 @@ test("generated lists: the result does not depend on the order of the list, and 
   }
   assert.ok(ties > 30, "the lists hold ties");
 });
+
+// --- The listing's word about the bedroom is a claim: the question stays open ---
+
+test("a side the listing only claims counts both ways: it sets no flat aside, and its own flat is not set aside for it", () => {
+  const claimed = (db) => ({ ...nights(39, 60), said: true, db });
+  const claim = mk("claim", { night_db: 39, monthly_eur: 900 }, { open: [claimed()] });
+  const flats = [claim, mk("x", { night_db: 45, monthly_eur: 950 }), mk("c", { night_db: 50, monthly_eur: 700 }), mk("d", { night_db: 60, monthly_eur: 600 })];
+  const r = compare(flats, { wants: { quiet: 1, cost: 1 } });
+  assert.deepEqual(gone(r), [], "if the street side is true, claim does not beat x");
+  // Its own claim of the street side does not set it aside: in its best case it is on the yard.
+  const own = mk("claim", { night_db: 60, monthly_eur: 950 }, { open: [claimed()] });
+  assert.deepEqual(gone(compare([own, mk("a", { night_db: 45, monthly_eur: 900 }), ...flats.slice(2)], { wants: { quiet: 1, cost: 1 } })), []);
+});
+
+test("a claimed side whose other wall the city did not calculate leaves the night figure unknown", () => {
+  const x = mk("x", { night_db: 39, sun_h: 1, monthly_eur: 1500 }, { open: [{ ...sideQ({ night_db: 39, sun_h: 1 }, { sun_h: 6 }), said: true }] });
+  const r = compare([x, ...loud().slice(0, 3)], QUIET);
+  assert.ok(!gone(r).includes("x"));
+  assert.deepEqual(r.unknown.find((u) => u.id === "x")?.facts, ["night_db"]);
+});
