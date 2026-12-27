@@ -82,8 +82,14 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     const reason = missing(flat) ?? (!flat.sample && (coming === flat.id || (at !== flat.id && (state?.at !== "list" || pictured(state)?.id === flat.id) && fromMap(flat.id))) ? "soon" : null);
     return reason === "soon" && slow === flat.id ? "slow" : reason;
   }
-  /** The flat map is what the visitor sees, or a flight would wait in the haze for this house: then the 3D takes over from the map. */
-  const fromMap = (id) => Boolean(world) && (canvas?.hidden || world.flies?.(id) === false);
+  /** A picture can change softly here: the browser animates, and "reduce motion" is off. */
+  const animates = () => Boolean(canvas.animate) && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  /**
+   * The flat map is what the visitor sees: then the 3D takes over from the map. A 3D that shows one flat cross-fades or
+   * flies to the next one, also where the house takes a while (mountWorld's cross). Out of the start page, and where
+   * nothing can change softly, a flight that would wait in the haze for its house gives way to the map.
+   */
+  const fromMap = (id) => Boolean(world) && (canvas?.hidden || (world.flies?.(id) === false && (at === null || !animates())));
   /** The part of why() that does not ask what is on the screen. */
   function missing(flat) {
     if (flat.sample) return broken.has(flat.id) ? "broken" : null;
@@ -107,13 +113,16 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     timer?.unref?.(); // in node a flight that never ends keeps no test waiting
   }
   function endWait() { clearTimeout(timer); late = null; }
-  /** map: the flat map stands there, and the 3D takes over from it when the house is built, instead of a flight through the haze. */
-  function fly(flat, map = false) {
+  /**
+   * map: the flat map stands there, and the 3D takes over from it when the house is built. Else the 3D is seen, and the
+   * world cross-fades or flies. under: how much of the 3D was still seen in a fade to the flat map.
+   */
+  function fly(flat, map = false, under = 1) {
     const trip = ++trips, to = flat.sample ? flat.id : { id: flat.id, name: flat.name, house: houseOf(flat) };
     if (map) endWait(); else waitFor(flat, trip);
     coming = map ? flat.id : null;
     const onHouse = () => { if (trip === trips && coming !== null) { coming = null; apply(true); onChange(); } };
-    Promise.resolve(map ? world.flyTo(to, { map: mapView, onHouse }) : world.flyTo(to)).then((landed) => {
+    Promise.resolve(map ? world.flyTo(to, { map: mapView, onHouse }) : under < 1 ? world.flyTo(to, { under }) : world.flyTo(to)).then((landed) => {
       if (trip !== trips) return; // another flight took over
       const waited = late !== null || coming !== null;
       endWait(); coming = null;
@@ -161,18 +170,21 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
 
   /**
    * The 3D comes at once and goes softly. It goes at once under "reduce motion", where nothing can animate, and without a
-   * graphics card, when the canvas is empty.
+   * graphics card, when the canvas is empty. Its still layers (world.uncross) go the same way. Returns how much of the
+   * picture was seen when a fade to the flat map was stopped here, else 1.
    */
   function show(shown, joined) {
-    const soft = !shown && !canvas.hidden && ready && !lost && Boolean(canvas.animate) && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (soft && fade) return; // one fade, also over a redraw or the next tap
+    const soft = !shown && !canvas.hidden && ready && !lost && animates();
+    if (soft && fade) return 1; // one fade, also over a redraw or the next tap
+    if (!shown) world.uncross?.(!soft);
     if (!soft) {
       const comes = shown && joined && fade; // the old picture is just gone: the new house comes in softly too
+      const seen = shown && !joined && fade ? Number(globalThis.getComputedStyle?.(canvas).opacity ?? 1) : 1;
       fade?.cancel();
       fade = null;
       canvas.hidden = !shown;
       if (comes) canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CROSSFADE, easing: "ease-out" });
-      return;
+      return seen;
     }
     const out = canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CROSSFADE, easing: "ease-in-out", fill: "forwards" });
     out.onfinish = () => {
@@ -184,6 +196,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     };
     fade = out;
     onLabels?.([]); // the names go with the picture
+    return 1;
   }
 
   /** joined: the 3D stands where the map looks already, so nothing brings it there. */
@@ -194,9 +207,10 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     const flat = open && coming !== open.id && !missing(open) ? open : null, map = Boolean(flat) && fromMap(flat.id);
     const corrected = flat && !flat.sample && houses.has(flat.id) && houses.get(flat.id).house !== houseOf(flat);
     const flies = Boolean(flat) && (flat.id !== at || corrected);
-    show(ready && !lost && !(open && !flat) && !(flies && map), joined);
+    const under = show(ready && !lost && !(open && !flat) && !(flies && map), joined);
     if (state.at === null && (at !== null || cityView)) { trips++; endWait(); coming = null; world.home(); at = layer = null; cityView = early = false; }
-    if (flies) { fly(flat, map); cityView = false; }
+    if (flies) { fly(flat, map, under); cityView = false; }
+    else if (under < 1) canvas.animate([{ opacity: under }, { opacity: 1 }], { duration: CROSSFADE, easing: "ease-out" }); // back from half way
     else if (flat && stood && !canvas.hidden && !joined) world.rejoin?.(mapView); // it was away: the graphics card was gone, or the flight took too long
     if (flat && early && !list) { early = false; world.setNight(false); }
     if (flat && cityView && !list) { world.look("house"); cityView = false; } // back from All flats
@@ -245,6 +259,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
         const [{ mountWorld }, ...loaded] = await Promise.all([load(), import("../world/houses.js"), import("../world/near.js")]);
         [shapes, register] = loaded;
         world = mountWorld(canvas, {
+          cross: true,
           onLabels: onLabels && ((names) => onLabels(state.at === "list" && at !== marked ? [] : names)),
           flats: state.flats.filter((f) => f.sample).map((f) => ({ id: f.id, name: f.name, places: placesOf(f) })),
           onReady: () => { ready = true; apply(); onChange(); }, // until the first picture the page keeps its own

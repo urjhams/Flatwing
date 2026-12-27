@@ -36,10 +36,11 @@ const stored = (n, state = createState()) => Array.from({ length: n }, (_, i) =>
 assert.equal(stored(8).flats.filter((f) => f.id.startsWith("added") && f.city?.house).length, 8, "premise: eight added flats with their houses");
 
 /* The real world: the bridge and the 3D on the stage */
-async function onStage(t, { first = createState(), reduced = false } = {}) {
+async function onStage(t, { first = createState(), reduced = false, prepare } = {}) {
   t.after(() => Object.assign(globalThis, real));
   const page = openPage({ reduced });
   page.canvas.hidden = true;
+  prepare?.(page);
   const fade = fading(page.canvas, () => page.now);
   let state = first, world;
   const bridge = createBridge({ canvas: page.canvas, meta: {}, mapView: () => SEEN, load: async () => ({ mountWorld: (...all) => (world = mountWorld(...all)) }) });
@@ -473,4 +474,203 @@ test("as today: a browser that cannot animate shows the flat map at once", LIMIT
   const page = await atKreuzberg(t, { canFade: false });
   await page.go((s) => house(addFlat(s), "added-1"));
   assert.equal(page.canvas.hidden, true);
+});
+
+/* Lead's ruling of 27 December, evening: no neighbourhood change behind haze. Between two flats of one house the camera
+ * flies (0.4 to 0.8 s); else the last frame stays as a still layer and fades out over the new scene in 0.4 s. */
+
+/** The stage with a canvas that can take still layers. weights(): how much of the screen each picture has right now. */
+async function withStills(t, more = {}) {
+  let ids = [];
+  const stills = []; // bottom to top: canvas.after() puts the newest right above the canvas
+  const stage = await onStage(t, {
+    ...more,
+    prepare(page) {
+      const who = () => ids.find((id) => stage?.world.shows(id)) ?? null;
+      page.canvas.after = (still) => stills.unshift(still);
+      page.canvas.ownerDocument = { createElement: () => {
+        const still = { style: {}, className: "", setAttribute() {}, remove() { stills.splice(stills.indexOf(still), 1); } };
+        still.getContext = () => ({ drawImage: () => { still.of = who(); } });
+        return still;
+      } };
+    },
+  });
+  ids = stage.state.flats.map((f) => f.id);
+  const opacity = ({ style }) => Number(style.opacity === undefined || style.opacity === "" ? 1 : style.opacity);
+  return Object.assign(stage, {
+    stills,
+    weights() {
+      const got = {};
+      let rest = 1;
+      const take = (of, share) => { got[of] = (got[of] ?? 0) + rest * share; rest *= 1 - share; };
+      for (const still of [...stills].reverse()) take(still.of, opacity(still));
+      take(ids.find((id) => stage.world.shows(id)) ?? "nothing", stage.page.canvas.hidden ? 0 : opacity(stage.page.canvas));
+      if (rest > 0.001) got.map = rest;
+      return got;
+    },
+  });
+}
+/** Frames of 16 ms: the screen is always full, and no picture's share steps by more than a 0.4 s fade does. */
+async function watchFade(stage, ms, last = stage.weights()) {
+  const seen = [];
+  for (let passed = 16; passed <= ms; passed += 16) {
+    await stage.frame(16);
+    const now = stage.weights();
+    assert.ok(!now.map && !now.nothing, `at ${passed} ms the screen is not a full picture: ${JSON.stringify(now)}`);
+    for (const of of new Set([...Object.keys(last), ...Object.keys(now)])) {
+      const step = Math.abs((now[of] ?? 0) - (last[of] ?? 0));
+      assert.ok(step <= 0.08, `at ${passed} ms ${of} jumps by ${step.toFixed(2)}: ${JSON.stringify(last)} to ${JSON.stringify(now)}`);
+    }
+    seen.push({ at: passed, now, pose: stage.page.last.lens.position.toArray().join(), clear: showing(stage.page.last) });
+    last = now;
+  }
+  return seen;
+}
+const only = (weights, id) => Math.abs((weights[id] ?? 0) - 1) < 0.001;
+
+// BH-002
+test("between two neighbourhoods the old picture stays and fades out over the new one, at its final camera, in 0.4 s", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(stored(2), "kreuzberg") });
+  await stage.play(10_000);
+  for (const [from, to] of [["kreuzberg", "marzahn"], ["marzahn", "added-1"], ["added-1", "added-2"], ["added-2", "karlshorst"]]) {
+    const before = stage.weights();
+    assert.ok(only(before, from), `premise: ${from}`);
+    stage.go((s) => open(s, to));
+    const seen = await watchFade(stage, 1200, before);
+    const done = seen.find((s) => only(s.now, to));
+    assert.ok(done && done.at >= 300 && done.at <= 500, `${to}: whole after ${done?.at} ms`);
+    assert.equal(new Set(seen.filter((s) => s.now[to] > 0).map((s) => s.pose)).size, 1, `${to}: the camera stands at its end`);
+    assert.ok(seen.every((s) => s.clear > 0.9), `${to}: no haze`);
+    assert.equal(stage.stills.length, 0, "the still layer is taken away");
+  }
+  assert.equal(stage.fade.made.length, 0, "the canvas itself does not fade");
+});
+
+// BH-002
+test("to a house that is not built yet the old picture stays until the new one stands, then they cross-fade", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(stored(8), "kreuzberg") });
+  await stage.play(20_000);
+  for (const to of ["added-8", "added-1", "added-5"]) {
+    const before = stage.weights();
+    stage.go((s) => open(s, to));
+    const seen = await watchFade(stage, 6000, before);
+    assert.ok(only(seen.at(-1).now, to), `${to} arrives: ${JSON.stringify(seen.at(-1).now)}`);
+    assert.ok(seen.every((s) => s.clear > 0.9), `${to}: no haze`);
+    assert.deepEqual([stage.page.canvas.hidden, stage.stills.length], [false, 0]);
+    await stage.play(8000);
+  }
+});
+
+// BH-002
+test("a tap in the middle of a fade fades on from what is on the screen, also twice and back", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(stored(6), "kreuzberg") });
+  await stage.play(20_000);
+  for (const [taps, after] of [[["marzahn", "kreuzberg"], 200], [["marzahn", "karlshorst"], 64], [["marzahn", "karlshorst", "marzahn"], 320], [["added-6", "marzahn"], 100], [["marzahn", "added-5"], 200], [["added-4", "added-3"], 48]]) {
+    stage.go((s) => open(s, "kreuzberg"));
+    await stage.play(8000, 16);
+    for (const id of taps.slice(0, -1)) { stage.go((s) => open(s, id)); await watchFade(stage, after); }
+    const before = stage.weights();
+    stage.go((s) => open(s, taps.at(-1)));
+    const seen = await watchFade(stage, 6000, before);
+    assert.ok(only(seen.at(-1).now, taps.at(-1)), `${taps}: the last tap wins ${JSON.stringify(seen.at(-1).now)}`);
+    assert.equal(stage.stills.length, 0);
+  }
+});
+
+// BH-023
+test("under reduce motion the picture switches at once, with no still layer", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(stored(2), "kreuzberg"), reduced: true });
+  await stage.play(10_000);
+  for (const to of ["marzahn", "added-2", "kreuzberg"]) {
+    stage.go((s) => open(s, to));
+    await stage.frame(16); await stage.frame(16); await stage.frame(16);
+    assert.ok(only(stage.weights(), to), `${to}: ${JSON.stringify(stage.weights())}`);
+    assert.equal(stage.stills.length, 0);
+    await stage.play(2000);
+  }
+});
+
+// BH-002
+test("between two flats of one house the camera flies, 0.4 to 0.8 s, with no still layer and no jump of the floor", LIMIT, async (t) => {
+  let first = createState();
+  for (const floor of [1, 4]) { // two entrances of one house
+    first = addText(first, `${PLACES[0].street} ${floor}, 10999 Berlin\n${floor}. OG`);
+    const id = first.flats.at(-1).id;
+    first = house(found(first, id, [{ id: "one", label: "x", at: PLACES[0].at }]), id, PLACES[0].figure);
+  }
+  const stage = await withStills(t, { first: open(first, "added-1") });
+  await stage.play(10_000);
+  for (const to of ["added-2", "added-1"]) {
+    const height = () => stage.page.last.lens.position.y, from = height();
+    stage.go((s) => open(s, to));
+    const seen = [];
+    for (let passed = 16; passed <= 1600; passed += 16) { await stage.frame(16); seen.push({ at: passed, y: height(), pose: stage.page.last.lens.position.toArray().join() }); assert.equal(stage.stills.length, 0); }
+    const stands = seen.find((s) => s.pose === seen.at(-1).pose).at;
+    assert.ok(stands <= 850, `${to}: stands after ${stands} ms`);
+    const steps = seen.map((s, i) => Math.abs(s.y - (i ? seen[i - 1].y : from))), whole = Math.abs(seen.at(-1).y - from);
+    assert.ok(Math.max(...steps) <= Math.max(0.5, whole * 0.2), `${to}: a step of ${Math.max(...steps).toFixed(1)} of ${whole.toFixed(1)} m`);
+    assert.equal(stage.world.shows(to), true);
+  }
+});
+
+// BH-002
+test("back to the start page from a flat of another neighbourhood: a cross-fade, never haze", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(createState(), "marzahn") });
+  await stage.play(8000);
+  stage.go((s) => open(s, null));
+  assert.equal(stage.stills.length, 1, "the picture that was there stays on top");
+  for (let i = 0; i < 40; i++) { await stage.frame(16); assert.ok(showing(stage.page.last) > 0.9, "no haze"); }
+  assert.equal(stage.stills.length, 0);
+});
+
+// BH-002
+test("a tap while the 3D fades into the flat map goes on from that mix, with no pop back to full strength", LIMIT, async (t) => {
+  const before = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ opacity: "0.4" });
+  t.after(() => { globalThis.getComputedStyle = before; });
+  const same = await atKreuzberg(t);
+  await same.go((s) => house(addFlat(s), "added-1", { value: null, source: "register", why: "none" }));
+  assert.equal(same.fade.running().length, 1, "premise: it fades");
+  await same.go((s) => open(s, "kreuzberg"));
+  assert.deepEqual(same.fade.running().map((a) => a.frames.map((f) => f.opacity)), [[0.4, 1]]);
+
+  const other = await atKreuzberg(t, { built: () => true, first: stored(1) });
+  await other.go((s) => house(addFlat(s, 1), "added-2", { value: null, source: "register", why: "none" }));
+  await other.go((s) => open(s, "added-1"));
+  assert.equal(other.flights.at(-1).under, 0.4, "the world's still layer starts at that strength");
+});
+
+// BH-002
+test("where the 3D goes, its still layers go with it", LIMIT, async (t) => {
+  const page = await atKreuzberg(t, { built: () => true, first: stored(1) });
+  await page.go((s) => open(s, "added-1"));
+  await page.go((s) => house(addFlat(s, 1), "added-2", { value: null, source: "register", why: "none" }));
+  assert.deepEqual(page.of("uncross").at(-1), [false], "with the fade into the map they fade too");
+  page.heard.webglcontextlost();
+  assert.deepEqual(page.of("uncross").at(-1), [true], "with no graphics card they go at once");
+});
+
+// BH-002
+test("while the 3D fades into the map of a flat with no house, a redraw starts no second fade and the last tap wins", LIMIT, async (t) => {
+  const page = await atKreuzberg(t, { built: () => true, first: stored(1) });
+  await page.go((s) => house(addFlat(s, 1), "added-2", { value: null, source: "register", why: "none" }));
+  await page.go((s) => ({ ...s }));
+  await page.go((s) => openPanel(s, "night"));
+  assert.deepEqual([page.canvas.hidden, page.fade.made.length, page.fade.running().length], [false, 1, 1]);
+  await page.go((s) => open(s, "added-1"));
+  assert.equal(page.flights.at(-1).to, "added-1");
+  await assertStays(page, "added-1");
+});
+
+// BH-002
+test("a tap on a flat of the same house while another one is waited for, then on a third: never a cut", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(stored(6), "kreuzberg") });
+  await stage.play(20_000);
+  const before = stage.weights();
+  stage.go((s) => open(s, "added-6"));
+  stage.go((s) => open(s, "kreuzberg"));
+  stage.go((s) => open(s, "added-5"));
+  const seen = await watchFade(stage, 6000, before);
+  assert.ok(only(seen.at(-1).now, "added-5"), JSON.stringify(seen.at(-1).now));
+  assert.equal(stage.stills.length, 0);
 });
