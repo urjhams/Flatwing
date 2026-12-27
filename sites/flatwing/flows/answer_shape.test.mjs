@@ -357,7 +357,8 @@ test("without a model answer the page shows its line for the thing asked, and no
   for (const [question, figure] of [
     ["Is there a park nearby?", /243 m/], ["Gibt es einen Park in der Nähe?", /243 m/], ["Are there shops close by?", /137 m/], ["Is there a Kita nearby?", /7 Kitas/],
     ["Is it far to the park?", /243 m/], ["Are there no shops nearby?", /137 m/], ["Is there a supermarket within 100 m?", /137 m/], ["Is it hard to get a Kita place here?", /7 Kitas/],
-    ["Is there a park within 2 minutes?", /243 m/],  ]) assert.match(await said_(question, home()), figure, question);
+    ["Is there a park within 2 minutes?", /243 m/], ["How far is it to work?", /min to Alexanderplatz|Way to the centre/],
+  ]) assert.match(await said_(question, home()), figure, question);
 });
 // BH-080
 test("without a model answer a night question shows the night figures and picks no side", LIMIT, async () => {
@@ -551,10 +552,13 @@ test("the point of an abbreviation does not end the model's first sentence", LIM
 // BH-078
 test("a removed address leaves a whole sentence with a plain source name, and a listing link stays", LIMIT, () => {
   const ask = (reply) => said(yard(), "How do I register after moving in?", reply);
-  assert.equal(ask("Yes. Read more at https://service.berlin.de/dienstleistung/120686/ to register."), "Yes. Read more at the City of Berlin's site to register.");
+  // Lead's ruling, repair round 3: the city's pages for citizens are addresses a visitor needs.
+  const guide = "Yes. Read more at https://service.berlin.de/dienstleistung/120686/ to register.";
+  assert.equal(ask(guide), guide);
+  assert.equal(ask("Yes. Read more at https://gdi.berlin.de/services/wfs to see it."), "Yes. Read more at the City of Berlin's site to see it.");
   const links = "The listing is at https://example.com/flat.json and the site is https://www.howoge.de/wohnung/mcp-1.";
   assert.equal(ask(links), links);
-  for (const host of ["gdi.berlin.de", "transport.rest", "v6.vbb.transport.rest", "service.berlin.de", "the WFS"]) {
+  for (const host of ["gdi.berlin.de", "transport.rest", "v6.vbb.transport.rest", "fbinter.stadt-berlin.de", "the WFS"]) {
     const text = ask(`You find it on ${host} today.`);
     assert.doesNotMatch(text, /berlin\.de|transport\.rest|wfs/i, text);
     assert.match(text, /^You find it on (?:the )?.*(?:City of Berlin|timetable service).* today\.$/, text);
@@ -627,3 +631,38 @@ test("lines cut to three keep the source of their figures", LIMIT, async () => {
   assert.match(text, /dB[^]*noise map[^]*2022/);
 });
 
+// BH-078
+test("the commute is read from how far it is to work, in any wording", LIMIT, () => {
+  for (const question of ["How far is it to work?", "Is it far to work?", "How far is work from here?", "How far is the office?", "What is the distance to the city centre?",
+    "How many minutes to the centre?", "Wie weit ist es zur Arbeit?", "Ist es weit zur Arbeit?", "Wie ist der Arbeitsweg?"]) {
+    assert.ok(topicsOf(question).includes("commute"), question);
+  }
+  for (const question of ["How far is the park?", "Does the heating work?", "Would this place work for us?", "How far is the Kita?", "Is it far to the shops?"]) {
+    assert.ok(!topicsOf(question).includes("commute"), question);
+  }
+});
+const REGISTER = "How do I register after moving in?";
+test("only the page's own tiles are reworded, and the sentence keeps its capital", LIMIT, () => {
+  const ask = (reply) => said(yard(), REGISTER, reply);
+  assert.equal(ask("The night tile says 39 dB. Ask at the viewing."), "The page shows 39 dB. Ask at the viewing.");
+  for (const reply of ['Yes. The kitchen tile says "Home".', "Yes, the bathroom floor tile shows cracks in one corner."]) assert.equal(ask(reply), reply);
+});
+// BH-078
+test("an address or a path that only holds wms or wfs is not rewritten", LIMIT, () => {
+  for (const reply of [
+    "See (https://geo.example.org/fb/wms/senstadt/wmsk_07_05_2017).", "Open https://example.org/wfs today.", "The file is at example.org/a.wms today.",
+    "It is https://example.org/map?service=WFS today.",
+  ]) assert.equal(said(yard(), REGISTER, reply), reply);
+});
+// BH-078
+test("the city's pages for citizens stay, the addresses of data and map services go", LIMIT, () => {
+  const ask = (reply) => said(yard(), REGISTER, reply);
+  for (const reply of [
+    "Register at https://service.berlin.de/dienstleistung/120686/ within 14 days.", "See www.berlin.de/sen/wohnen/siwo/mietpreispruefstelle-1535292.php for the office.",
+    "Read https://mietspiegel.berlin.de today.", "The guide is [here](https://service.berlin.de/dienstleistung/120686/).",
+  ]) assert.equal(ask(reply), reply);
+  for (const address of [
+    "https://gdi.berlin.de/services/wfs", "https://fbinter.stadt-berlin.de/fb/wms/senstadt/wmsk_07_05_2017",
+    "https://daten.berlin.de/datensaetze", "https://www.berlin.de/polizei/_assets/dienststellen/lka/fallzahlen_hz-2016-2025.xlsx",
+  ]) assert.doesNotMatch(ask(`You find it at ${address} today.`), /https|stadt-berlin|\.xlsx/, address);
+});

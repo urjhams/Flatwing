@@ -86,7 +86,10 @@ const TOPICS = {
   // "should I rent", "to rent", "rent it" are about taking a flat, not about its rent
   rent: words("(?<!\\b(?:to|i|we|you|should|would|could|can|shall|must|not|gonna)\\s)\\brent\\b(?!\\s+(?:it|this|that|one|them|here|there)\\b)|\\b(?:fair|expensive|overpriced|overpaying|price|miete|mietpreis|mietspiegel|teuer)\\b"),
   cost: words("\\b(?:costs?|cheap\\w*|a month|per month|monthly|all in|kostet|kosten|monatlich|warmmiete|günstig\\w*|billig\\w*)\\b"),
-  commute: words("\\b(?:commute|alexanderplatz|fahrzeit|city centre|city center|zentrum|(?:way|get|commute) (?:in)?to (?:work|town|the (?:office|cent(?:re|er)|city|town))|wie lange brauch\\w*|zur arbeit)\\b"),
+  commute: words("\\b(?:commute|alexanderplatz|fahrzeit|city centre|city center|zentrum|(?:way|get|commute) (?:in)?to (?:work|town|the (?:office|cent(?:re|er)|city|town))|wie lange brauch\\w*|zur arbeit"
+    // how far it is, in any wording
+    + "|how far\\b[^.?!]{0,30}?\\b(?:work|the (?:office|cent(?:re|er)|city|town))|(?:far|distance|minutes|travel time|journey)(?: is it)? (?:to|from) (?:work|the (?:office|cent(?:re|er)|city|town))"
+    + "|arbeitsweg|weit\\b[^.?!]{0,30}?\\b(?:ins büro|in die (?:innen)?stadt))\\b"),
   sun: words("\\b(?:sun(?!days?\\b)\\w*|sonn(?!tags?\\b|abends?\\b|en(?:allee|burg|damm|str(?!ahl)|platz|weg))\\w*|bright\\w*|hell|light(?! sleep))\\b"),
   pets: words("\\b(?:cats?|dogs?|pets?|katzen?|hunde?|haustiere?)\\b"),
   viewings: words("\\bviewings\\b|when (?:can|is) [^?]{0,200}\\b(?:view|viewing)\\b|besichtigungstermin"),

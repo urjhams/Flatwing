@@ -249,14 +249,16 @@ const TOOLS = `(?:the\\s+)?${TOOL}(?:\\s*,?\\s*(?:and\\s+)?(?:the\\s+)?${TOOL})*
 const GONE = "\x01"; // where a phrase was taken out: the sentence may need its capital back
 const LAYER = "[`*]*\\b[a-z][a-z0-9_]*:[a-z][a-z0-9_]{2,}\\b[`*]*";
 // The data services and the agents' hosts, with the plain name each has. A listing's or an owner's address stays.
-const HOST = "(?:[a-z0-9-]+\\.)*(?:berlin\\.de|transport\\.rest|openstreetmap\\.org|geofabrik\\.de|netlify\\.app|railway\\.app)(?![\\w-]|\\.\\w)";
+// Of the city only its map and data services and its data files: its pages for citizens are addresses a visitor needs.
+const HOST = "(?:(?:[a-z0-9-]+\\.)*(?:gdi\\.berlin\\.de|daten\\.berlin\\.de|fbinter\\.stadt-berlin\\.de|transport\\.rest|openstreetmap\\.org|geofabrik\\.de|netlify\\.app|railway\\.app)(?![\\w-]|\\.\\w)"
+  + "|(?:[a-z0-9-]+\\.)*berlin\\.de(?=/[^\\s,)<>\\]]*\\.(?:xlsx?|csv|geojson|zip)(?![\\w-])))";
 const PATH = "(?:[/?#:][^\\s,)<>\\]]*?)?(?=[.;:!?]?(?:[\\s,)<>\\]]|$))";
 const plainName = (address) => (/transport\.rest/i.test(address) ? "the timetable service" : /openstreetmap|geofabrik/i.test(address) ? "OpenStreetMap"
-  : /netlify|railway/i.test(address) ? "the agent's service" : /berlin\.de|^w[fm]s/i.test(address) ? (/^w[fm]s/i.test(address) ? "the City of Berlin's map data" : "the City of Berlin's site") : "that service");
+  : /netlify|railway/i.test(address) ? "the agent's service" : /berlin\.de|^w[fm]s/i.test(address) ? (/^w[fm]s|fbinter/i.test(address) ? "the City of Berlin's map data" : "the City of Berlin's site") : "that service");
 // In a list of sources (after a comma or a bracket) the address just goes; inside a sentence its plain name takes its place.
 const named = (_, mark = "", space, address) => (mark === "(" ? "(" : mark ? "" : `${space}${GONE}${plainName(address)}`);
 const ADDRESS = new RegExp(`([,;(]?)(\\s*)(?:\\bthe\\s+)?(?<![\\w.@/-])(<?(?:https?:\\/\\/)?${HOST}${PATH}>?)`, "gi");
-const MAP_SERVICE = /([,;(]?)(\s*)(?:\bthe\s+)?\b(W[FM]S)(?:\s+(?:service|layer|server|endpoint))?\b/gi;
+const MAP_SERVICE = /([,;(]?)(\s*)(?:\bthe\s+)?\b(?<![./=])(W[FM]S)(?![_=]|\.\w)(?:\s+(?:service|layer|server|endpoint))?\b/gi;
 // The page's own tiles by name. Another tile (a kitchen's, a bathroom floor's) is a tile of the flat and stays as written.
 const NAMED = "(?:night(?: noise)?|noise|sun|rooms|to alex|commute|groceries|shops?|kitas?(?: and school)?|safety|parks?|rent)";
 const INSIDE = [
