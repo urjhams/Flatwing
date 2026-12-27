@@ -666,3 +666,50 @@ test("the city's pages for citizens stay, the addresses of data and map services
     "https://daten.berlin.de/datensaetze", "https://www.berlin.de/polizei/_assets/dienststellen/lka/fallzahlen_hz-2016-2025.xlsx",
   ]) assert.doesNotMatch(ask(`You find it at ${address} today.`), /https|stadt-berlin|\.xlsx/, address);
 });
+
+// ---- repair round 4: the checker's scenarios ----
+const STREETS = ["Teststraße 1", "Allee 2", "Weg 3", "Damm 4", "Ring 5", "Gasse 6", "Ufer 7", "Platz 8", "Zeile 9"];
+/** Added flats on All flats, with what the city answered about each and the samples left out. */
+function many(count, city = () => ({})) {
+  let state = createState();
+  for (const [i, street] of STREETS.slice(0, count).entries()) {
+    state = addText(state, LISTING.replace("Karl-Marx-Allee 90", street).replace("890", String(800 + i * 10)));
+    const { id } = state.flats.filter((f) => !f.sample).at(-1);
+    state = learned(state, id, { ...CITY, noise: NOISE, ...city(i) }, false);
+  }
+  const flats = state.flats.filter((f) => !f.sample).map((f) => ({ ...f, looking: false }));
+  return open({ ...state, flats }, "list");
+}
+const names = (state) => state.flats.map((f) => f.name);
+const ACROSS = [
+  "When are the viewings?", "Is the heating gas?", "Hello", "What do you think?", "What is still open?", "Do any of them allow cats?",
+  "Which flat is the quietest?", "Which has the shortest commute?", "Which has the most sun?", "Which is cheapest?", "Is the rent fair?",
+  "Is there a lift in any of them?", "Are there Kitas near these flats?",
+];
+// BH-080
+test("on All flats no flat is lost from the page's own answer or from its lines under the model's words", LIMIT, async () => {
+  for (const count of [4, 5, 9]) {
+    for (const question of ACROSS) {
+      const state = many(count, (i) => (i % 2 ? { noise: FAR, commute: { value: { minutes: 20 + i }, source: "VBB", date: `2026-12-${10 + i}` } } : {}));
+      const own = await standIn(question, state);
+      const under = said(state, question, "It depends on what matters most to you.");
+      for (const name of names(state)) assert.ok(own.includes(name), `${count} flats, ${question}: ${name} is missing in ${own}`);
+      if (pageRows(under).length) for (const name of names(state)) assert.ok(under.includes(name), `${count} flats, ${question}: ${name} is missing in ${under}`);
+      for (const text of [own, under]) {
+        const reasons = pageRows(text).filter((line) => !line.startsWith("This page: Next:") && !line.includes("The AI model gave no answer"));
+        assert.ok(reasons.length <= 4, `at most three reasons beside a ranking's pick: ${text}`);
+      }
+    }
+  }
+});
+// BH-080
+test("where the page ranks in place of the model the figures keep their source", LIMIT, () => {
+  // The three samples stay in the list beside the added flat.
+  const added = addText(all(), LISTING.replace("Karl-Marx-Allee 90", "Probeweg 1").replace("Kaltmiete: 890 €\n", ""));
+  const state = open(open(added, "list"), "samples");
+  for (const question of ["Which flat has the fairest rent?", "Welche Wohnung hat die fairste Miete?"]) {
+    const text = said(state, question, "I would pick Karlshorst.");
+    for (const name of ["Kreuzberg", "Marzahn", "Probeweg 1"]) assert.ok(text.includes(name), text);
+    assert.match(text, /Source: our calculation from [^\n]*Mietspiegel[^\n]*never a verdict\.\nThis page: Next: /, text);
+  }
+});

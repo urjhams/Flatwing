@@ -4,7 +4,7 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
-import { WARNS_PAYING, ASKS_SAFETY, askedLines, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, nextStep, threeReasons, topicsOf, wishIn, wishLines, without } from "./answer_first.js";
+import { WARNS_PAYING, ASKS_SAFETY, askedLines, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, nextStep, together, topicsOf, wishIn, wishLines, without } from "./answer_first.js";
 import { wentOut } from "../went_out.js";
 import { beginTurn, carded, endTurn, refused, withoutAsking } from "./turn_consent.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
@@ -87,7 +87,7 @@ function pageFinds(state, question, open) {
   if (!choosesBetween(question, open, listed(state))) return flatLines(open, question);
   if (!chooses(question, listed(state))) return open ? [] : askedLines(state, question);
   const wish = wishIn(question);
-  return threeReasons([...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)]);
+  return everyFlat([...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)]);
 }
 
 /** True where the reply names one of the flats. */
@@ -193,13 +193,17 @@ function pageRanking(state, wish, question) {
   }
   const between = [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)];
   const why = `No, not ${hard.map((f) => f.name).join(" or ")}: this page's own ranking picks ${pick.name}.`;
-  return instead(apart, why, between.length ? between : facts(pick).map((line) => `${pick.name}. ${line}.`.replace(/\.\.$/, ".")), `open ${pick.name} and see it before you pay anything.`);
+  return instead(apart, why, between.length ? everyFlat(between) : facts(pick).map((line) => `${pick.name}. ${line}.`.replace(/\.\.$/, ".")), `open ${pick.name} and see it before you pay anything.`);
 }
 
 const warning = (flat) => `${flat.name}: do not pay yet: ${signsOf(flat)}`;
 const ownRows = (lines) => lines.map((line) => `This page: ${plainly(line)}`).join("\n");
 /** The page's answer in place of the model's on a flat with a hard sign, in the shape of any answer (D-037). */
-const instead = (warnings, direct, reasons, next) => ownRows([...warnings, direct, ...threeReasons(reasons).slice(0, 3), `Next: ${next}`]);
+const instead = (warnings, direct, reasons, next) => {
+  // Three reasons at most. The line that names the source of their figures is no reason: it stays under them.
+  const source = (line) => line.startsWith("Source: ");
+  return ownRows([...warnings, direct, ...reasons.filter((line) => !source(line)).slice(0, 3), ...reasons.filter(source), `Next: ${next}`]);
+};
 /** The signs of a flat as reasons, the hard ones first, each with its source in plain words. */
 const signReasons = (flat) => [...checkFlat(flat).signs].sort((a, b) => Number(b.kind === "hard") - Number(a.kind === "hard")).map((sign) => {
   const source = (sign.source ?? "the listing").replace(/\s*\([^()]*\bfield [^()]*\)/, "");
@@ -358,6 +362,20 @@ function atMostThree(lines) {
   return top.length ? [...top.slice(0, -1), [top.at(-1), ...sources].join(" ")] : [];
 }
 
+/** Lines about several flats in three rows: what is over goes into the third one, so that no flat is left out. */
+function everyFlat(lines) {
+  const sources = lines.filter((line) => line.startsWith("Source: ")), top = lines.filter((line) => !sources.includes(line));
+  return [...(top.length > 3 ? [...top.slice(0, 2), top.slice(2).join(" ")] : top), ...sources];
+}
+
+/** What is said of each flat, by name. Of more than three flats a row holds one thing of them all, as askedLines has it. */
+function perFlat(flats, say) {
+  const said = new Map(flats.map((f) => [f, say(f)]).filter(([, lines]) => lines.length));
+  if (said.size <= 3) return [...said].map(([f, lines]) => `${f.name}: ${lines.join(" ")}`);
+  const rows = Math.max(...[...said.values()].map((lines) => lines.length));
+  return Array.from({ length: rows }, (_, i) => together([...said.keys()].filter((f) => said.get(f)[i]), (f) => said.get(f)[i]).join(" "));
+}
+
 /**
  * The page's own answer, where the model gave none: nothing of a reply is left, or it held a widget alone, or the turn
  * broke off, or no free question is left. A warning first, then that the model gave no answer, then three lines of the
@@ -377,12 +395,11 @@ export function ownAnswer(state, question, declined) {
   const all = () => {
     if (!flats.length) return { warnings: [], lines: ["It has no flat to answer about yet."], next: "Next: add a flat." };
     const wish = wishIn(question), good = flats.filter((f) => !hardSign(f));
-    const each = (say) => good.flatMap((f) => { const found = say(f); return found.length ? [`${f.name}: ${found.join(" ")}`] : []; });
     let lines = [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)];
-    if (!lines.length) lines = each((f) => flatLines(f, question));
-    if (!lines.length && noThing) lines = each(facts);
+    if (!lines.length) lines = perFlat(good, (f) => flatLines(f, question));
+    if (!lines.length && noThing) lines = perFlat(good, facts);
     if (!lines.length) lines = ["It does not know this about your flats: the owners or a viewing can tell."];
-    return { warnings: flats.filter(hardSign).map(warning), lines, next: "Next: open a flat to see its figures and their sources." };
+    return { warnings: flats.filter(hardSign).map(warning), lines: everyFlat(lines), next: "Next: open a flat to see its figures and their sources." };
   };
   const { warnings, lines, next } = open ? about() : all();
   return ownRows([...warnings, ...(declined ? ["Nothing was sent."] : []), NO_ANSWER, ...atMostThree(lines), next]);

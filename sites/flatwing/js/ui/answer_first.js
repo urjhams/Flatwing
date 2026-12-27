@@ -398,7 +398,7 @@ export function compared(state, wish) {
 }
 
 /** A sentence that is said of several flats stands once, behind their names. */
-function together(flats, say) {
+export function together(flats, say) {
   const said = new Map();
   for (const f of flats) said.set(say(f), [...(said.get(say(f)) ?? []), f.name]);
   return [...said].map(([words, names]) => `${names.join(", ")}: ${words}`);
