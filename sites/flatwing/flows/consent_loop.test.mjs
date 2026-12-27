@@ -614,4 +614,12 @@ test("no card for a viewing the listing dates", NEEDS_KIT, async () => {
   answered(run);
 });
 
+// ---- All flats: the page's own answer is about what was asked (checker, repair round 7) ----
+// BH-074
+test("on All flats the page's own answer speaks of the children and the bicycle", NEEDS_KIT, async () => {
+  const answer = answered(await play(flats(ADDED, null), KIDS, stubborn(askAll("pets"), askAll("side"))));
+  assert.match(answer, /Kita/i);
+  assert.match(answer, /bike|bicycle/i);
+});
+
 test.after(() => connect(null));

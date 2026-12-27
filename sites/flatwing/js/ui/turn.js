@@ -247,7 +247,9 @@ function pageAnswer(state, question, declined) {
     const lines = flatLines(open, question);
     return lines.length ? lines.map((line) => `This page: ${plainly(line)}`).join("\n") : [`The page answered this, not the assistant: the open flat is ${open.name}. ${CANNOT_WEIGH}`, ...personFacts(open)].join("\n\n");
   };
-  const all = () => listed(state).length && [`This page: ${CANNOT_WEIGH}`, ...listed(state).map((flat) => `This page: ${flat.name}. ${short(flat)}`)].join("\n");
+  // Of each flat what was asked, as for the open one. A flat with a hard sign keeps its signs.
+  const each = (flat) => (!hardSign(flat) && flatLines(flat, question).map(plainly).join(" ")) || short(flat);
+  const all = () => listed(state).length && [`This page: ${CANNOT_WEIGH}`, ...listed(state).map((flat) => `This page: ${flat.name}. ${each(flat)}`)].join("\n");
   return [declined && "This page: Nothing was sent.", open ? about() : all() || "This page: it has no flat to answer about yet."].filter(Boolean).join("\n");
 }
 
