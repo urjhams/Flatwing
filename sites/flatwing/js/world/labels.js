@@ -10,10 +10,17 @@ export function labelsOf({ state, view, house, name, plan, side, marks = [], sig
   if (state.flat > 0.92 && plan && state.lift > 0.85) return ofFlat(plan, side);
   if (state.flat >= 0.05) return [];
   const list = marks.map((m, i) => ({ id: `mark${i}`, title: m.title, small: m.small, kind: m.side ?? "roof", at: { x: m.x, y: m.y, z: m.z }, first: !!m.first, edge: !!m.edge }));
-  if (sign && !marks.length) list.push({ id: "sign", title: `${ordinal(sign.listed)} floor?`, small: "The house ends below", kind: "roof", at: { x: house.at[0], y: house.at[1], z: sign.top + 1.6 }, first: true });
-  if (name && !["flat", "area"].includes(view) && !marks.some((m) => m.side)) list.push({ id: "house", title: name, small: "", kind: "house", at: { x: house.at[0], y: house.at[1], z: house.top + 3 }, first: !list.length });
+  if (sign && !marks.length) {
+    // The city's number beside the real top, the listing's floor beside its block; both stay at the edge of a tall stack.
+    const [city, listing] = floorWords(sign), put = (id, title, kind, z) => ({ id, title, small: "", kind, at: { x: house.at[0], y: house.at[1], z }, first: true, edge: true });
+    list.push(put("city", city, "left", sign.low + 0.4), put("sign", listing, "right", sign.top - 1.2));
+  }
+  if (name && !["flat", "area"].includes(view) && !marks.some((m) => m.side)) list.push({ id: "house", title: name, small: "", kind: "house", at: { x: house.at[0], y: house.at[1], z: (sign && !marks.length ? sign.top : house.top) + 3 }, first: !list.length, ...(sign && !marks.length && { edge: true }) });
   return list;
 }
+
+/** What the two names of missing floors say: in the picture, and to a screen reader. */
+export const floorWords = ({ listed, register }) => [`City: ${register} floor${register === 1 ? "" : "s"}`, `Listing: ${ordinal(listed)} floor`];
 
 export function ordinal(n) {
   const tens = n % 100, ones = n % 10;

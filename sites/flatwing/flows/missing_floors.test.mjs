@@ -1,0 +1,294 @@
+// F3 of Quân's order of 27 December 2026: every missing floor is drawn, up to the one the listing names, with
+// "City: 3 floors" and "Listing: 5th floor" in the scene. Lead's ruling: the count is levels. "3 floors" is levels
+// 0, 1 and 2, a "5. OG" is level 5, so three floors are missing: 3, 4 and 5. One block of 2.8 m each (D-021).
+//
+//   drawn      createRooms().sign(house, facts) in js/world/flat.js and the world's setFloorSign (contract "World")
+//   said       the names the world sends with onLabels, and the canvas's aria-label for a screen reader
+//   only when  the listing check (checkFlat) has the floor sign: the page hands the world nothing else
+import test from "node:test";
+import assert from "node:assert/strict";
+import { T, createRooms, edges, hex, houseIn, openPage, openWorld } from "../js/world/tests/stage.mjs";
+import { CITY } from "../js/world/tests/helpers.mjs";
+import { HOMES, houseFrom } from "../js/world/houses.js";
+import { createBridge } from "../js/ui/world_bridge.js";
+import { checkFlat, createState, dismiss, open, openFit } from "../js/ui/store.js";
+
+const LIMIT = { timeout: 120_000 };
+const FLOOR = 2.8;
+const RED = ["#e2562b", "#b8371a"], AMBER = ["#ffb52e", "#9a6200"];
+const near = (got, want, gap, what) => assert.ok(Math.abs(got - want) <= gap, `${what}: ${got} is not ${want}`);
+
+/** The drawn floors among these things, from the bottom: every mesh in a sign colour, those at one height as one floor. */
+function floorsIn(things) {
+  const floors = new Map();
+  for (const thing of things) thing.traverse((o) => {
+    if (!o.isMesh || !o.material.color || ![...RED, ...AMBER].includes(hex(o.material.color))) return;
+    const [low, top] = edges(o).y, key = `${low.toFixed(1)} ${top.toFixed(1)}`;
+    if (!floors.has(key)) floors.set(key, { low, top, parts: 0, colours: new Set(), looks: new Set(), opacity: [] });
+    const floor = floors.get(key);
+    floor.parts++;
+    floor.colours.add(hex(o.material.color));
+    floor.looks.add(`${hex(o.material.color)} ${o.material.opacity}`);
+    floor.opacity.push(o.material.opacity);
+  });
+  return [...floors.values()].sort((a, b) => a.low - b.low);
+}
+/** n floors of one floor's height each, stacked from the real top of the house, none inside another. */
+function stacked(floors, n, roof, what) {
+  assert.equal(floors.length, n, `${what}: ${n} floors can be counted`);
+  floors.forEach((f, i) => {
+    assert.ok(f.top - f.low > 2.2 && f.top - f.low <= FLOOR + 0.01, `${what}: floor ${i} is one floor high, not ${f.top - f.low}`);
+    near(f.low, floors[0].low + i * FLOOR, 0.05, `${what}: floor ${i} stands 2.8 m above the one below`);
+    if (i) assert.ok(f.low >= floors[i - 1].top - 0.01, `${what}: floor ${i} does not run into the one below`);
+  });
+  near(floors[0].low, roof, 0.6, `${what}: the first missing floor begins at the real top`);
+}
+/** The listed floor, the top one, looks different from those below it, and those look alike. */
+function toldApart(floors, what) {
+  const look = (f) => [...f.looks].sort().join(), listed = look(floors.at(-1)), below = new Set(floors.slice(0, -1).map(look));
+  assert.equal(below.size, 1, `${what}: the floors below the listed one look alike`);
+  assert.ok(!below.has(listed), `${what}: the listed floor is told apart, all look like ${listed}`);
+}
+
+const KARL_ROOF = Math.max(...CITY.houses.karlshorst.roofs.flat().map((p) => p[2]));
+const bare = (house) => ({ house, g: new T.Group(), spot: new T.Group(), flat: null, layer: null, sign: null });
+const INSIDE = { day: 1, glass: 1, flat: 0, lift: 1 };
+
+/* What is drawn */
+
+// BH-042
+test("a 5. OG in a house with 3 floors: three red floors, one for each of the levels 3, 4 and 5", () => {
+  const rooms = createRooms(), h = bare(HOMES.karlshorst);
+  rooms.sign(h, { listed: 5, register: 3, colour: "red" });
+  const floors = floorsIn(h.g.children);
+  stacked(floors, 3, KARL_ROOF, "Karlshorst");
+  for (const f of floors) assert.ok([...f.colours].every((c) => RED.includes(c)), `the red of a hard sign: ${[...f.colours]}`);
+  for (const f of floors) assert.equal(f.parts, CITY.houses.karlshorst.roofs.length, "each floor stands on every part of the house");
+  toldApart(floors, "Karlshorst");
+});
+
+// BH-034
+test("as many floors as are missing, whatever the listing names and however high the house", () => {
+  const block = (floors) => houseFrom({ id: "h", centre: [0, 0], outline: [[-10, -6], [10, -6], [10, 6], [-10, 6]], floors });
+  for (const [register, listed, missing] of [[3, 6, 4], [5, 7, 3], [2, 9, 8], [3, 5, 3], [5, 5, 1], [1, 3, 3]]) {
+    const rooms = createRooms(), house = block(register), h = bare(house);
+    rooms.sign(h, { listed, register, colour: "red" });
+    stacked(floorsIn(h.g.children), missing, house.top, `level ${listed} of ${register} floors`);
+    if (missing > 1) toldApart(floorsIn(h.g.children), `level ${listed} of ${register} floors`);
+  }
+});
+
+// BH-034
+test("alone, a soft sign, the same floors are amber and not red", () => {
+  const rooms = createRooms(), h = bare(HOMES.karlshorst);
+  for (const colour of ["amber", undefined]) {
+    rooms.sign(h, { listed: 5, register: 3, colour });
+    const floors = floorsIn(h.g.children);
+    stacked(floors, 3, KARL_ROOF, String(colour));
+    for (const f of floors) assert.ok([...f.colours].every((c) => AMBER.includes(c)), `no red without hard evidence: ${[...f.colours]}`);
+    toldApart(floors, String(colour));
+  }
+});
+
+// BH-034: as today
+test("no floor named, or a floor the house has: nothing is drawn; a new answer takes the old floors away", () => {
+  const rooms = createRooms(), h = bare(HOMES.karlshorst), facts = { listed: 5, register: 3, colour: "red" };
+  for (const none of [null, undefined, { register: 3 }, { listed: 5 }, { listed: 0, register: 3 }, { listed: 2, register: 3 }]) {
+    rooms.sign(h, facts);
+    rooms.sign(h, none);
+    assert.deepEqual([h.g.children.length, floorsIn(h.g.children).length], [0, 0], JSON.stringify(none));
+  }
+});
+
+// BH-034: as today
+test("the floors fade on the way into the flat, and are not there inside it", () => {
+  const rooms = createRooms(), h = bare(HOMES.karlshorst);
+  rooms.sign(h, { listed: 5, register: 3, colour: "red" });
+  rooms.update(INSIDE, h);
+  const whole = floorsIn(h.g.children).flatMap((f) => f.opacity);
+  rooms.update({ ...INSIDE, flat: 0.5 }, h);
+  floorsIn(h.g.children).flatMap((f) => f.opacity).forEach((o, i) => near(o, whole[i] / 2, 1e-6, "half gone"));
+  rooms.update({ ...INSIDE, flat: 1 }, h);
+  assert.ok(h.g.children.every((o) => !o.visible));
+});
+
+/* What the scene says */
+
+const square = (x, y, r) => [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
+const invent = (floors) => houseFrom({ id: "a", centre: [0, 0], outline: [[-10, -6], [10, -6], [10, 6], [-10, 6]], floors, floor: 0, street: [0, -1], around: [{ outline: square(40, 0, 6), floors: 4 }] });
+/** The world at one flat with the floor sign, as the listing check's panel shows it. */
+async function ghost(flat, facts, size = { width: 375, height: 812 }, sheet = 0) {
+  const all = await openWorld([flat], { page: openPage(size) });
+  all.world.setSheet(sheet);
+  all.world.flyTo(flat.id);
+  await all.page.play(9000);
+  all.world.setFloorSign(flat.id, facts);
+  all.world.showLayer("ghost");
+  await all.page.play(3000);
+  return all;
+}
+const KARL = { id: "karlshorst", name: "Karlshorst" };
+const titles = (heard) => heard.labels.map((l) => l.title);
+const find = (heard, start) => heard.labels.find((l) => l.title.startsWith(start));
+
+// BH-042
+test("Karlshorst as the listing check reads it: three floors and the two short labels", LIMIT, async () => {
+  const state = open(createState(), "karlshorst"), facts = checkFlat(state.flats.find((f) => f.id === "karlshorst")).floor;
+  assert.deepEqual(facts, { listed: 5, register: 3, colour: "red" }, "premise: 5. OG, the city counts 3 floors");
+  const { page, world, heard } = await ghost(KARL, facts);
+  stacked(floorsIn(houseIn(page.scene).more), 3, KARL_ROOF, "in the picture");
+  assert.ok(titles(heard).includes("City: 3 floors"), titles(heard).join(" | "));
+  assert.ok(titles(heard).includes("Listing: 5th floor"), titles(heard).join(" | "));
+  assert.ok(!titles(heard).some((t) => t.includes("?")), "no question instead of the figures");
+  for (const l of [find(heard, "City:"), find(heard, "Listing:")]) assert.deepEqual([l.small, l.first], ["", true], `${l.title}: short, and always shown`);
+  world.dispose();
+});
+
+// BH-034
+test("the labels say the city's number and the floor as the listing names it, in English", LIMIT, async () => {
+  for (const [register, listed, city, listing] of [[1, 3, "City: 1 floor", "Listing: 3rd floor"], [2, 4, "City: 2 floors", "Listing: 4th floor"], [5, 11, "City: 5 floors", "Listing: 11th floor"], [6, 22, "City: 6 floors", "Listing: 22nd floor"], [5, 21, "City: 5 floors", "Listing: 21st floor"]]) {
+    const { world, heard } = await ghost({ id: "a", name: "Flat A", house: invent(register) }, { listed, register, colour: "red" });
+    assert.ok(titles(heard).includes(city) && titles(heard).includes(listing), `${city}, ${listing}: ${titles(heard).join(" | ")}`);
+    world.dispose();
+  }
+});
+
+// BH-034
+test("City stands at the real top of the house, Listing at the listed floor", LIMIT, async () => {
+  for (const [register, listed] of [[3, 5], [5, 7], [5, 5]]) {
+    const house = invent(register), { world, heard } = await ghost({ id: "a", name: "Flat A", house }, { listed, register, colour: "red" });
+    const city = find(heard, "City:"), said = find(heard, "Listing:"), from = house.top - 0.4 + (listed - register) * FLOOR;
+    assert.ok(city && said, titles(heard).join(" | "));
+    near(city.at.z, house.top, 1, "City");
+    assert.ok(said.at.z >= from - 0.1 && said.at.z <= from + FLOOR + 1.7, `Listing at level ${listed}: ${said.at.z}, the floor begins at ${from}`);
+    world.dispose();
+  }
+});
+
+/** What a name takes on the screen, placed as js/ui/dom.js places it. */
+function boxOf({ title, kind, left, top }) {
+  const width = 24 + title.length * 7.6, height = 28, above = kind === "roof" || kind === "house";
+  const x = left + (kind === "right" ? 26 : kind === "left" ? -26 - width : -width / 2), y = top - height * (above ? 1.2 : 0.5);
+  return [x, y, x + width, y + height];
+}
+const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+/** The street wall of the real house on the screen, below its top edge. */
+function frontOf(page, house, { width, height }) {
+  const corners = [[-10, -6, 0], [10, -6, 0], [10, -6, house.top - 1], [-10, -6, house.top - 1]].map(([x, y, z]) => new T.Vector3(x, z, -y).project(page.lens));
+  const xs = corners.map((v) => ((v.x + 1) / 2) * width), ys = corners.map((v) => ((1 - v.y) / 2) * height);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+// BH-034
+test("both labels can be read at 375 and 1440 px, by day and by night, and leave the house's front free", LIMIT, async () => {
+  for (const [size, sheet] of [[{ width: 375, height: 812 }, 0], [{ width: 375, height: 812 }, 440], [{ width: 1440, height: 900 }, 0]]) {
+    for (const [register, listed] of [[3, 5], [5, 5]]) {
+      const house = invent(register), { page, world, heard } = await ghost({ id: "a", name: "Flat A", house }, { listed, register, colour: "red" }, size, sheet);
+      for (const night of [false, true]) {
+        world.setNight(night);
+        await page.play(3000);
+        const what = `${size.width} px, sheet ${sheet}, ${night ? "night" : "day"}, level ${listed} of ${register}`;
+        const mine = [find(heard, "City:"), find(heard, "Listing:")];
+        assert.ok(mine.every(Boolean), `${what}: ${titles(heard).join(" | ")}`);
+        const boxes = mine.map(boxOf);
+        for (const [i, box] of boxes.entries()) {
+          assert.ok(box[0] >= (size.width >= 860 ? 470 : 0) && box[2] <= size.width && box[1] >= 0 && box[3] <= size.height - sheet, `${what}: ${mine[i].title} is in the free part, ${box.map(Math.round)}`);
+          assert.ok(!overlap(box, frontOf(page, house, size)), `${what}: ${mine[i].title} covers the front of the house`);
+        }
+        assert.ok(!overlap(...boxes), `${what}: one label covers the other`);
+        assert.equal(floorsIn(houseIn(page.scene).more).length, listed - register + 1, `${what}: the floors are there`);
+      }
+      world.dispose();
+    }
+  }
+});
+
+// BH-034
+test("floors far above the picture still have their labels", LIMIT, async () => {
+  for (const size of [{ width: 375, height: 812 }, { width: 1440, height: 900 }]) {
+    const { world, heard } = await ghost(KARL, { listed: 12, register: 3, colour: "red" }, size);
+    for (const start of ["City:", "Listing:"]) {
+      const l = find(heard, start);
+      assert.ok(l && (l.edge || (l.left >= 0 && l.left <= size.width && l.top >= 0 && l.top <= size.height)), `${size.width} px, ${start} is on the screen or held at its edge: ${JSON.stringify(l)}`);
+    }
+    world.dispose();
+  }
+});
+
+// BH-034: as today
+test("a floor the house has: no red, no label about floors, only the flat's name", LIMIT, async () => {
+  const { page, world, heard } = await ghost({ id: "a", name: "Flat A", house: invent(5) }, { listed: 2, register: 5, colour: "red" });
+  assert.equal(floorsIn(houseIn(page.scene).more).length, 0);
+  assert.deepEqual(titles(heard), ["Flat A"]);
+  world.dispose();
+});
+
+/* Only when the listing check has the sign, and in words for a screen reader */
+
+const PLAIN = "3D view of the house and its neighbourhood."; // index.html
+const soon = () => new Promise((done) => setImmediate(done));
+
+/** The page's side of the world: what it is told, and what the canvas says to a screen reader. */
+async function page() {
+  const signs = [], attrs = { "aria-label": PLAIN };
+  const canvas = {
+    hidden: true,
+    getAttribute: (name) => attrs[name] ?? null,
+    setAttribute: (name, value) => { attrs[name] = String(value); },
+    removeAttribute: (name) => { delete attrs[name]; },
+    get ariaLabel() { return attrs["aria-label"] ?? null; },
+    set ariaLabel(value) { attrs["aria-label"] = String(value); },
+  };
+  const mountWorld = (_, options) => {
+    queueMicrotask(() => options.onReady({}));
+    return { flyTo: () => Promise.resolve(true), setFloorSign: (id, facts) => { signs.push(facts); return !!facts; }, showLayer: () => true, setNight() {}, look() {}, setFlat() {}, setSheet() {}, home() {}, shows: () => true };
+  };
+  const bridge = createBridge({ canvas, meta: { content: "" }, load: async () => ({ mountWorld }) });
+  let state = createState();
+  await bridge.start(state);
+  await soon();
+  return {
+    sign: () => signs.at(-1) ?? null,
+    said: () => attrs["aria-label"],
+    async go(change) { state = change(state); bridge.update(state); await soon(); return state; },
+  };
+}
+/** The Karlshorst sample with another line where the listing says "Etage: 5. OG". */
+const withFloorLine = (line) => (state) => ({ ...state, flats: state.flats.map((f) => (f.id === "karlshorst" ? { ...f, text: f.text.replace("Etage: 5. OG", line) } : f)) });
+const checked = async (change = (s) => s) => {
+  const p = await page();
+  await p.go(change);
+  await p.go((s) => open(s, "karlshorst"));
+  await p.go(openFit);
+  return p;
+};
+
+// BH-042
+test("a screen reader hears what the two labels say, while the missing floors are drawn", async () => {
+  const p = await checked();
+  assert.deepEqual(p.sign(), { listed: 5, register: 3, colour: "red" });
+  for (const part of [PLAIN, "City: 3 floors", "Listing: 5th floor"]) assert.ok(p.said().includes(part), `"${part}" in: ${p.said()}`);
+  const higher = await checked(withFloorLine("Etage: 7. OG"));
+  for (const part of ["City: 3 floors", "Listing: 7th floor"]) assert.ok(higher.said().includes(part), `"${part}" in: ${higher.said()}`);
+});
+
+// BH-034
+test("when the floors go, their words go with them", async () => {
+  const p = await checked();
+  assert.ok(p.said().includes("Listing: 5th floor"), `premise: said: ${p.said()}`);
+  await p.go((s) => open(s, "kreuzberg"));
+  assert.equal(p.said(), PLAIN, "another flat");
+  const rejected = await checked();
+  await rejected.go((s) => dismiss(s, "karlshorst", "floor"));
+  assert.deepEqual([rejected.sign(), rejected.said()], [null, PLAIN], "\"That is not what it says\"");
+});
+
+// BH-034: as today
+test("no floor named, the ground floor, a Dachgeschoss without a number, or a floor the check allows: nothing", async () => {
+  for (const line of ["", "Erdgeschoss", "Dachgeschoss", "Etage: 1. OG", "Etage: 2. OG", "Etage: 3. OG", "Etage: 4. OG"]) {
+    const p = await checked(withFloorLine(line));
+    assert.deepEqual([p.sign(), p.said()], [null, PLAIN], JSON.stringify(line));
+  }
+  const unknown = await checked((s) => ({ ...s, flats: s.flats.map((f) => (f.id === "karlshorst" ? { ...f, city: { ...f.city, house: undefined } } : f)) }));
+  assert.deepEqual([unknown.sign(), unknown.said()], [null, PLAIN], "the city has no number of floors");
+});

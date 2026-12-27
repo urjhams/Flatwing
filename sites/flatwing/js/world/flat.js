@@ -9,8 +9,8 @@ const smooth = (k) => { const x = Math.max(0, Math.min(1, k)); return x * x * (3
 const OPPOSITE = { left: "right", right: "left", top: "bottom", bottom: "top" };
 const CUT = 1.5; // the walls are cut at this height, metres
 const SIGN = { amber: ["#ffb52e", "#9a6200"], red: ["#e2562b", "#b8371a"] }; // surface and edges
-const SIGN_OPACITY = 0.34;
-
+const SIGN_OPACITY = 0.34, LISTED_OPACITY = 0.66; // a missing floor, and the one the listing names
+const GAP = 0.6; // metres of air under the next floor, so that they can be counted
 export function createRooms() {
   const paint = (color, roughness, more) => new T.MeshStandardMaterial({ color, roughness, ...more });
   const M = {
@@ -56,17 +56,29 @@ export function createRooms() {
       f.g.add(f.walls, f.furniture); h.spot.add(f.g);
       turn(h, side);
     },
-    /** listed: the floor in the listing. register: how many floors the city has. Without a missing floor the sign goes. */
+    /** listed: the floor in the listing. register: how many floors the city has. A block for every floor up to the listed one, none without a missing floor. */
     sign(h, facts) {
-      if (h.sign) { h.g.remove(h.sign.g); for (const o of h.sign.g.children) o.geometry.dispose(); h.sign.surface.dispose(); h.sign.edges.dispose(); h.sign = null; }
-      if (!isMissingFloor(facts)) return;
-      const [low, top] = signHeight(h.house), [fill, line] = SIGN[facts.colour] ?? SIGN.amber, g = new T.Group();
-      const surface = new T.MeshBasicMaterial({ color: fill, transparent: true, opacity: SIGN_OPACITY, depthWrite: false, fog: false }), edges = new T.LineBasicMaterial({ color: line, transparent: true, fog: false });
-      for (const roof of roofsOf(h.house)) {
-        const shape = new T.ExtrudeGeometry(shapeOfRoof(roof, yardsOf(h.house)), { depth: top - low, bevelEnabled: false });
-        for (const o of [new T.Mesh(shape, surface), new T.LineSegments(new T.EdgesGeometry(shape, 30), edges)]) { o.rotation.x = -Math.PI / 2; o.position.y = low; o.renderOrder = o.isLine ? 4.5 : 5; g.add(o); }
+      if (h.sign) {
+        h.g.remove(h.sign.g);
+        for (const geometry of new Set(h.sign.g.children.map((o) => o.geometry))) geometry.dispose();
+        for (const [material] of h.sign.looks) material.dispose();
+        h.sign = null;
       }
-      h.sign = { g, surface, edges, top, listed: facts.listed }; h.g.add(g);
+      if (!isMissingFloor(facts)) return;
+      const [low, high] = signHeight(h.house), step = high - low, count = facts.listed - facts.register + 1, [fill, line] = SIGN[facts.colour] ?? SIGN.amber, g = new T.Group();
+      const surface = (opacity) => new T.MeshBasicMaterial({ color: fill, transparent: true, opacity, depthWrite: false, fog: false });
+      const below = surface(SIGN_OPACITY), listed = surface(LISTED_OPACITY), edges = new T.LineBasicMaterial({ color: line, transparent: true, fog: false });
+      for (const roof of roofsOf(h.house)) {
+        const block = (depth) => { const shape = new T.ExtrudeGeometry(shapeOfRoof(roof, yardsOf(h.house)), { depth, bevelEnabled: false }); return [shape, new T.EdgesGeometry(shape, 30)]; };
+        const top = block(step), under = count > 1 && block(step - GAP);
+        for (let n = 0; n < count; n++) {
+          const last = n === count - 1, [shape, rim] = last ? top : under;
+          for (const o of [new T.Mesh(shape, last ? listed : below), new T.LineSegments(rim, edges)]) {
+            o.rotation.x = -Math.PI / 2; o.position.y = low + n * step; o.renderOrder = o.isLine ? 4.5 : 5; g.add(o);
+          }
+        }
+      }
+      h.sign = { g, looks: [[below, SIGN_OPACITY], [listed, LISTED_OPACITY], [edges, 1]], low, top: low + count * step, listed: facts.listed, register: facts.register }; h.g.add(g);
     },
     update(s, h) {
       const whole = !h.layer?.stack, night = nightShare(s.day);
@@ -76,7 +88,7 @@ export function createRooms() {
         g.visible = whole && Math.max(s.glass, night) > 0.01;
         walls.scale.y = Math.max(0.001, s.lift); furniture.scale.y = Math.max(0.001, smooth(s.lift * 1.6 - 0.6)); furniture.visible = s.lift > 0.4;
       }
-      if (h.sign) { h.sign.g.visible = whole && s.flat < 0.98; h.sign.surface.opacity = SIGN_OPACITY * (1 - s.flat); h.sign.edges.opacity = 1 - s.flat; }
+      if (h.sign) { h.sign.g.visible = whole && s.flat < 0.98; for (const [material, opacity] of h.sign.looks) material.opacity = opacity * (1 - s.flat); }
     },
     dispose() { cube.dispose(); for (const m of [...Object.values(M), ...Object.values(FLOOR)]) m.dispose(); },
   };

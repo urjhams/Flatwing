@@ -56,8 +56,9 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
   let early = false; // the 3D went to the first flat of All flats before any flat was opened: in the start page's night, and the first open flat still brings the day
   let at = null, layer = null, sign = null; // what the world was last told: the flat, its layer with what it draws, the floor sign
   const told = new Map(); // and the floor plan of each flat
+  const view = canvas?.getAttribute?.("aria-label"); // what the canvas says to a screen reader without missing floors
   let cityView = false, marked = null; // All flats shows the city, and marks this flat
-  let shapes = null, register = null, off = null, trips = 0; // js/world/houses.js and near.js; why no 3D comes in this visit: "webgl" none in this browser, "slow" not drawn; flights asked for
+  let shapes = null, register = null, words = null, off = null, trips = 0; // js/world/houses.js, near.js and labels.js; why no 3D comes in this visit: "webgl" none in this browser, "slow" not drawn; flights asked for
   let late = null, timer = null, lost = false; // the added flat whose house is not in the picture in time, its limit, and the graphics card is gone
   let coming = null, slow = null, clock = null, clockOf = null; // the flat the 3D is made for behind the flat map, the one without a graphics card for DRAWING, and that limit
   const houses = new Map(), broken = new Set(); // of added flats: { ground, floor, house }, and the ones the world could not build
@@ -178,6 +179,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
       if (before && before !== flat?.id) world.setFloorSign(before, null);
       if (flat) world.setFloorSign(flat.id, floor);
       sign = next;
+      if (view) canvas.setAttribute("aria-label", floor ? `${view} ${words.floorWords(floor).join(". ")}.` : view);
     }
     for (const { id, sample } of state.flats) {
       const plan = state.plans?.[id] ?? null;
@@ -206,8 +208,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
       if (!canvas) return;
       for (const [name, gone] of [["webglcontextlost", true], ["webglcontextrestored", false]]) canvas.addEventListener?.(name, () => { lost = gone; apply(); onChange(); });
       try {
-        const [{ mountWorld }, ...loaded] = await Promise.all([load(), import("../world/houses.js"), import("../world/near.js")]);
-        [shapes, register] = loaded;
+        const [{ mountWorld }, ...loaded] = await Promise.all([load(), import("../world/houses.js"), import("../world/near.js"), import("../world/labels.js")]);
+        [shapes, register, words] = loaded;
         world = mountWorld(canvas, {
           onLabels: onLabels && ((names) => onLabels(state.at === "list" && at !== marked ? [] : names)),
           flats: state.flats.filter((f) => f.sample).map((f) => ({ id: f.id, name: f.name, places: placesOf(f) })),
