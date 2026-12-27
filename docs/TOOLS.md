@@ -265,4 +265,4 @@ const ARGS = { address: "Karl-Marx-Allee 90, 10243 Berlin" };
 }
 ```
 
-On 25 December 2026 the public address https://flatwing.pages.dev still served an older build without `rent_check`. When this build is there, use that address as `SITE`.
+Since 27 December 2026 the public address https://flatwing.pages.dev serves a build with `rent_check` (its manifest names it): that address works as `SITE` too.

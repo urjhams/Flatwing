@@ -236,7 +236,7 @@ Low findings of the last review rounds. None stops a visitor; each is a known ga
 
 ## The page answers first (pull requests 31 to 35), left open on 26 December
 
-- **The proof run is not repeated.** 6 of 16 answers were useful on the build before pull request 32; the goal is 18 of 20. It needs the live model, and the free amount of one connection is 900 neurons a day until the relay is deployed (pull request 29 is merged).
+- **The proof run is not repeated.** 6 of 16 answers were useful on the build before pull request 32; the goal is 18 of 20. It needs the live model. One connection gets 2,500 neurons a day since the relay was deployed on 27 December.
 - **The 90 percent goal for owner replies** is measured with a stand-in reader only (79 of 79), never with the real model.
 - A listing with a year's heating figure and no warm rent shows no month in all: the page does not divide by twelve without a word. A line that offers to say "960 € a year is 80 € a month" would be better.
 - "Heizkosten jährlich: 80 € (monatlich)", a line that contradicts itself, is divided by twelve.
@@ -258,6 +258,7 @@ The batch review of everything since `main` on `780375c`. What it found of mediu
 - "Kaution: 3 Kaltmieten, 700 € netto", a deposit first and a rent without a word for rent, now gives no rent (it gave 700).
 - "850,- € kalt, Abschlag Küche 1.200,- €" gives a rent of 1,200, since the dash form is read.
 - Two houses written "Karl-Marx-Str. 5" and "Karl-Marx-Straße 5" are not seen as one, so a clean copy by address can stand beside the listing with the warning.
+- A price per area whose label has no "pro", "je", "per" or slash ("Kaltmiete m²: 12,- €" above "Kaltmiete: 700 €") gives a rent of 12 (lows of the second review round of pull request 37). With the label on the line before the figure ("Kaltmiete je m²", then "12,- €") and no other rent, the rent is also 12. The edge of that rule, no other figure between the unit and the amount, has no test.
 
 **The page**
 
@@ -287,4 +288,5 @@ The batch review of everything since `main` on `780375c`. What it found of mediu
 - CI runs only `sites/flatwing/tests` and the plan reader. The flows never run on a pull request, and the conversation tests skip there without the kit.
 - Tests that prove less than their name: the relay request in `flows/free_path.test.mjs:470`; the escaping of figures in `flows/review15_round3a.test.mjs:53`; the loop over sun hours in `flows/pr20_fix2.test.mjs:197`; `release()` in `flows/dom.test.mjs:74` is a fixed wait of 2 s; the 4,000 listings of `flows/pr25_fix3.test.mjs:193` take half their time limit; the Chrome test of `flows/judge_a.test.mjs:232` skips silently without three.js; BH-060 is only partly held (`js/keep.js:78`).
 - `scripts/studio/verdict.py` records a verdict on whatever commit is checked out at that moment, with no `--sha`; the promotion question of `land.py` reads "Recommended: yes" beside a failed lens with medium findings; the ask rules for `land.py promote` and `approved` match exact spellings only.
-- `docs/TOOLS.md` line 268 still says the public address serves a build without `rent_check`.
+- Lows of the five lenses on `76d3cce` (27 December): `flows/cp1_guard.test.mjs` still passes when one of the two cleaning steps of the answer check is removed (`asShown` or `asIs`), and fails only with both removed; the "reads as before" test of `flows/cp1_reader.test.mjs` holds the known wrong figures of the parked one-line listings, so a right fix turns it red; no test fails when the floor plan card stops resetting its step on reopening or stops giving the upload step the focus (`js/ui/dom.js`).
+- `gates.setup_cmd` copies no kit runtime into the sites, so a gate in a fresh worktree runs the tests that need it only when the kit is found (`FLATWING_KIT`, or `agentic-web` beside the repository).

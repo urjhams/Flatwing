@@ -42,7 +42,7 @@ Answer for a sample flat as its owner would, then see your answer arrive in Flat
 3. Press "Back to Flatwing and ask". The sample flat opens with your card's code. Nothing is sent before you press "Send it".
 4. Press "Send it". Your answer stands there as "trial card, not a real owner". With "Heating works: No" the flat moves to the last place. Undo takes it back.
 
-**What is live today.** Since 25 December 2026 the addresses above serve this code. The steps were checked on that day on a local copy of it.
+**What is live today.** Since 27 December 2026 the addresses above serve commit `76d3cce` of this code. The steps were last checked on 25 December, on a local copy of the code of that day.
 
 ## Who asks whom
 

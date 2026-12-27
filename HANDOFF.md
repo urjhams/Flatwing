@@ -1,6 +1,6 @@
 # Handoff
 
-How to run, test and deploy each site, where each key goes, and what costs money. State of 26 December 2026. What is not finished is in `PARKED.md`, what was checked is in `REPORT.md`.
+How to run, test and deploy each site, where each key goes, and what costs money. State of 27 December 2026. What is not finished is in `PARKED.md`, what was checked is in `REPORT.md`.
 
 ## What is public
 
@@ -18,12 +18,11 @@ How to run, test and deploy each site, where each key goes, and what costs money
 
 ### What is deployed where
 
-State of 27 December 2026, 00:10.
+State of 27 December 2026, 12:30.
 
-- **Flatwing** https://flatwing.pages.dev , **the answer cards** https://answers-8o0.pages.dev and **the demo company** https://lindenhof-2zx.pages.dev serve commit `702b5b8` (pull request 27) since 26 December, 11:44. **`dev` is ahead of them: it holds the fix of a hole in Flatwing (a link inside a pasted scam listing can be pressed in the assistant's reply), so Flatwing waits for a deploy. Lindenhof waits for one too, for its new waiting line.** The answer cards did not change.
-- **Spree Heat and the landlords desk** serve commit `4fef4ea` (in `dev`) since 26 December, 01:10. Nothing later changes their files.
-- **The preview** https://flatwing-spike.pages.dev/next/ serves `8cb1ad3` (the head of pull request 35) since 26 December, 22:51. The official check without its real model request passes there.
-- **The relay** still gives one connection 900 neurons a day. Pull request 29, merged on 27 December, raises that to 2,500 in the code: run `wrangler deploy` in `sites/relay`. The landlords desk is in its list.
+- **All five sites** serve commit `76d3cce` (`dev` with pull request 37) since 27 December, 12:14: **Flatwing** https://flatwing.pages.dev , **the answer cards** https://answers-8o0.pages.dev , **the demo company** https://lindenhof-2zx.pages.dev , **Spree Heat** https://spree-heat.pages.dev and **the landlords desk** https://landlords-desk.pages.dev . After the deploy the start page and the changed scripts of each address were the same as in the commit, and the official check without its real model request passed on all five.
+- **The relay** was deployed from the same commit on 27 December, 12:13, and its probe passed. One connection now gets 2,500 neurons a day. The landlords desk is in its list. The counts per address were not cleared.
+- **The preview** https://flatwing-spike.pages.dev/next/ serves the build of `bc5cae5` (the head of pull request 37; the site's files are the same as in `76d3cce`) since the night of 27 December. The official check without its real model request passes there.
 - When both change, deploy the answer cards together with Flatwing: an older Flatwing shows a trial card as a real one, and without the new answer cards "Try it as the owner" opens the normal form.
 
 A build goes to the preview first. It goes to the final address only when its commit has passed review.
@@ -89,7 +88,7 @@ The relay is a Worker, not a Pages project: in `sites/relay` run `wrangler deplo
 
 The relay answers only pages whose address is on its list, `PAGES` in `sites/relay/src/worker.js`: `flatwing`, `flatwing-spike`, `lindenhof-2zx`, `answers-8o0`, `spree-heat` and `landlords-desk`, each on `pages.dev`, and any port of this machine. A new or renamed site must be added there and the relay deployed, or its assistant gets "This relay answers only for the pages of its own project."
 
-Before a demo, or after a day of testing from one connection, clear the counts per address and keep the day's total: `wrangler d1 execute relay --remote --command "DELETE FROM hits WHERE who != 'everybody'"`. One connection gets 60 model calls and 2,500 neurons a day, the whole relay 240 calls and 9,000 neurons. The 2,500 are in the code since 26 December 2026; the deployed relay keeps 900 until `wrangler deploy` has run.
+Before a demo, or after a day of testing from one connection, clear the counts per address and keep the day's total: `wrangler d1 execute relay --remote --command "DELETE FROM hits WHERE who != 'everybody'"`. One connection gets 60 model calls and 2,500 neurons a day, the whole relay 240 calls and 9,000 neurons. The 2,500 are live since 27 December 2026, 12:13.
 
 Only once per project, and already done for all of them:
 

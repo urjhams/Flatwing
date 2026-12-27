@@ -1,3 +1,16 @@
+# Report: 27 December, 12:30
+
+It adds to the report of 03:00 below.
+
+- **Pull request 37 is merged** into `dev` on Quân's word (`76d3cce`).
+- **Live since 12:14:** Flatwing, the answer cards, Lindenhof, Spree Heat and the landlords desk serve `76d3cce`. The relay was deployed from the same commit at 12:13, so one connection now gets 2,500 neurons a day.
+- **How the deploy was checked:** before it, the staged Flatwing folder was the same, file by file, as the one reviewed and previewed for pull request 37. After it, the start page and the changed scripts of each address were the same as in the commit, the relay's probe passed its five checks, and the official check without its real model request passed on all five addresses.
+- **The five lenses on `76d3cce`:** security, correctness and demo impact pass. Tests fail: five new test files crashed where the copy of the kit's runtime is missing (two of them in the main checkout, all five in a clean export). It is a fault of the test setup and not of a site; a second agent confirmed it and rated it medium. Taste fails on one known point: the trial form and its done screen, the card page, and the landlords desk with its 404 page have no approval of Quân, and the trial form is English first. The result is in `.claude/worktrees/_preview-keep/checkpoint-1-lenses-76d3cce.json`.
+- **Pull request 38 is open and waits for Quân.** It changes tests only: the five test files use the site's own copy of the runtime, else the kit at its reviewed commit, and otherwise skip and say why. `land.py commit` refused the slice, as one of the files holds tests of BH-003. Its review rounds are on the pull request.
+- **`main` has not moved and there is no checkpoint tag.** The checkpoint needs the five verdicts on the head of `dev`, so it runs when 38 is in. I deployed before it: Quân asked for the deploy after the merge, the security lens passes on the deployed commit, and 38 changes no file of a site.
+- **Not done:** the relay's counts per address are not cleared, as that deletes rows in the live database and needs Quân's word; the proof run with the real model; a new blind judge; the official check with its real model request; the demo steps DS-00 to DS-08 on the live address.
+- **Cleared:** the worktree and the six local branches of pull request 37.
+
 # Report: 27 December, 03:00
 
 It adds to the report of 00:10 below.
