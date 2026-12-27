@@ -44,7 +44,6 @@ export function withoutAsking(request) {
 
 // ---- what the page knows of a flat ----
 // A viewing date or time in the listing's own words. Only the date and the time are passed on, never the line.
-const VIEWING = /besichtig|(?<!\p{L})(?:viewings?|open (?:house|day))(?!\p{L})/iu;
 const NO_DATE = /absprache|vereinbarung|anfrage|arrangement|agreement|on request|by appointment|(?<!\p{L})(?:keine|no viewing|nicht möglich)(?!\p{L})/iu;
 const MONTH = "(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|January|February|March|May|June|July|October|December|Jan|Feb|Mär|Mar|Apr|Jun|Jul|Aug|Sept?|Okt|Oct|Nov|Dez|Dec)(?!\\p{L})\\.?";
 const WHEN = new RegExp("(?<![\\p{L}\\d.,])(?:" + [
@@ -55,16 +54,26 @@ const WHEN = new RegExp("(?<![\\p{L}\\d.,])(?:" + [
   MONTH + "\\s*[0-3]?\\d(?:st|nd|rd|th)?(?!\\d)",
   "(?:[01]?\\d|2[0-3])(?:[:.][0-5]\\d)?\\s*(?:Uhr|[ap]\\.?m\\.?)(?!\\p{L})",
   "(?:[01]?\\d|2[0-3]):[0-5]\\d",
-].join("|") + ")", "giu");
+].join("|") + ")", "iu");
+
+// A date is the viewing's only where it stands right after the word for the viewing, and its sentence speaks of nothing
+// else a date could belong to: moving in, a deadline, papers or money. Where it is unsure, the date is not known.
+const TIED = new RegExp("(?:\\p{L}*besichtigung(?:en|s?termine?)?|(?<!\\p{L})(?:viewings?(?:[ -](?:date|day|appointment|time)s?)?|open (?:house|day)))(?!\\p{L})" +
+  "[ \\t]*[:–-]?[ \\t]*(?:(?:is|ist|findet)[ \\t]+)?(?:(?:am|on|at|den|der)[ \\t]+)?", "iu");
+const BETWEEN_DATES = /^(?:\s*[,–-]\s*|\s+(?:(?:um|at|den|the|von)\s+)?)/u;
+const OTHER_DATE = /(?<!\p{L})(?:ab|bis|frei|from|until|by)(?!\p{L})|einzug|bezug|beginn|unterlagen|dokument|kaution|miete|überweis|zahl|send|schick|deposit|rent|move|available|verfügbar|entfällt|abgesagt|cancel|(?<!\p{L})kein/iu;
 
 function viewingDate(text = "") {
   // A label alone and its value on the next line are one line.
   const joined = text.normalize("NFC").replace(/((?:besichtigung(?:stermin)?|viewing|open (?:house|day))[ \t]*:?)[ \t]*\n/giu, "$1 ");
   // The point of "7. Januar" ends no sentence.
   for (const sentence of joined.split(/\n|[;|•]|(?<=\p{L}{3}[.!?])\s+/u)) {
-    if (!VIEWING.test(sentence) || NO_DATE.test(sentence)) continue;
-    const found = sentence.match(WHEN);
-    if (found) return found.map((one) => one.trim()).join(", ");
+    const tied = TIED.exec(sentence);
+    if (!tied || NO_DATE.test(sentence) || OTHER_DATE.test(sentence)) continue;
+    const found = [];
+    let rest = sentence.slice(tied.index + tied[0].length);
+    for (let next; (next = WHEN.exec(rest)) && next.index === 0; rest = rest.slice(next[0].length).replace(BETWEEN_DATES, "")) found.push(next[0].trim());
+    if (found.length) return found.join(", ");
   }
   return "";
 }

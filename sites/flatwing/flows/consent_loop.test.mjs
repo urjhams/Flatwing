@@ -622,4 +622,40 @@ test("on All flats the page's own answer speaks of the children and the bicycle"
   assert.match(answer, /bike|bicycle/i);
 });
 
+// ---- only a date tied to the viewing is a viewing date (checker, final repair) ----
+const NOT_A_VIEWING = [
+  "Frei ab 01.02.2027, Besichtigung jederzeit möglich.", "Bezugsfrei ab 1. März, Besichtigungen auf Wunsch", "Besichtigung gern, Einzug ab 1.1.",
+  "Nach der Besichtigung bitte die Unterlagen bis 10.01. senden.", "Viewings possible, available from 1 February.",
+  "Vor der Besichtigung überweisen Sie bitte bis 3. Januar die Kaution.", "Available from May 1, viewing now", "Besichtigungen nur werktags ab 18 Uhr möglich",
+  "Besichtigung: ab 1. März", "Besichtigung am 3. Januar entfällt.", "Vor der Besichtigung am 3. Januar bitte die Kaution zahlen.",
+  "Viewing: move-in 1 February", "Keine Besichtigung am 3. Januar.", "Besichtigung möglich, Mietbeginn 1. Februar.", "The last viewing was on 3 January.",
+  "Besichtigung gern. Der Vertrag beginnt am 1. Februar.",
+];
+for (const line of NOT_A_VIEWING) {
+  // BH-075
+  test(`no viewing date is invented from: ${line}`, () => {
+    assert.equal(gate("When can I view it?", "viewings", { text: `${COMPANY}\n${line}` }), null);
+  });
+}
+const TIED = [
+  ["Besichtigung am Samstag, 9. Januar um 11 Uhr", /Samstag.*9\. Januar.*11 Uhr/],
+  ["Besichtigungstermine: 09.01.2027, 11:00-12:00", /09\.01\.2027.*11:00.*12:00/],
+  ["Sammelbesichtigung am 9.1. um 11 Uhr. Einzug ab 1. März.", /9\.1\..*11 Uhr/],
+  ["Viewing date: Saturday, 9 January at 11:00", /Saturday.*9 January.*11:00/],
+];
+for (const [line, told] of TIED) {
+  // BH-075
+  test(`a date tied to the viewing is known: ${line}`, () => {
+    assert.match(gate("When can I view it?", "viewings", { text: `${COMPANY}\n${line}` }) ?? "", told);
+  });
+}
+
+// BH-075
+test("a viewing at any time gets its card, and no date of moving in is told as the viewing", NEEDS_KIT, async () => {
+  const run = await play(flats(`${COMPANY}\n${NOT_A_VIEWING[0]}`), "When can I view it?", model([[askOwner("added-1", "viewings")]]), { confirm: "send" });
+  assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
+  answered(run);
+});
+
+
 test.after(() => connect(null));
