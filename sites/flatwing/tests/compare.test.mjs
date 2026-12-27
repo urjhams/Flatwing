@@ -806,3 +806,172 @@ test("compare now adds nothing with 3 flats or fewer, and every generated longer
     }
   }
 });
+
+// --- Repair round 5: the order of the list, what a left-out flat is told, and the one question ---
+
+test("the flats with a hard sign are listed in the same order however the list is ordered", () => {
+  const flats = [mk("z", { monthly_eur: 700 }), mk("a", { monthly_eur: 800 }), mk("m", { monthly_eur: 900 }), mk("b", { monthly_eur: 950 })];
+  for (const list of [flats, [...flats].reverse()]) assert.deepEqual(compare(list, { wants: { cost: 1 }, hard: ["z", "m", "a"] }).hard, ["a", "m", "z"]);
+});
+
+// Each is about the same as its neighbour, so all six share rank 1, but the ends are not about the same.
+const chain = () => [0, 1, 2, 3, 4, 5].map((i) => mk(`f${i}`, { commute_min: 20 + i, sun_h: (50 + 2 * i) / 10 }));
+
+test("a flat that only shares a rank through a chain is not told it is about the same as one shown", () => {
+  const flats = chain();
+  const r = compare(flats, { wants: { commute: 1, sun: 1 }, compareNow: true });
+  assert.ok(r.ranks.every((x) => x.rank === 1));
+  const out = r.shortlist.left.map((l) => l.id);
+  const shown = flats.filter((f) => !out.includes(f.id));
+  let far = 0;
+  for (const { id, says } of r.shortlist.left) {
+    const { facts } = flats.find((f) => f.id === id);
+    const near = shown.some((o) => Math.abs(o.facts.commute_min.value - facts.commute_min.value) <= 1 && Math.abs(o.facts.sun_h.value - facts.sun_h.value) <= 0.2 + 1e-9);
+    far += !near;
+    assert.equal(says, near ? "about the same as one of the three shown" : "not among the three shown", id);
+  }
+  assert.ok(far > 0, "the chain reaches past the three shown");
+});
+
+test("a left-out flat equal to a shown one is told so, and one with a lower rank is ranked behind", () => {
+  const equal = ["a", "b", "c", "d"].map((id) => mk(id, { monthly_eur: 900 }));
+  assert.equal(compare(equal, { wants: { cost: 1 }, compareNow: true }).shortlist.left[0].says, "about the same as one of the three shown");
+  const dear = [...three(), mk("d", { monthly_eur: 1500, commute_min: 40 })];
+  assert.equal(compare(dear, { wants: COST_WAY, compareNow: true }).shortlist.left[0].says, "ranked behind the three shown");
+});
+
+test("the one question is never about a flat that is already ruled out", () => {
+  const open = () => mk("x", { monthly_eur: 700, commute_min: 40 }, { open: [genuineQ, heatingQ] });
+  const unheated = pasted([...three(), open()], "x", "heating", "no");
+  assert.equal(compare(unheated, { wants: COST_WAY }).question, null, "not heated, offer still open");
+  assert.equal(compare(pasted([...three(), open()], "x", "genuine", "no"), { wants: COST_WAY }).question, null, "not on offer, heating still open");
+  const over = [...three(), { ...open(), rent: 2000 }];
+  assert.equal(compare(over, { wants: COST_WAY, limit: 1000 }).question, null, "over the limit");
+  // The next flat that is still on offer is asked instead.
+  const next = [...unheated, mk("y", { monthly_eur: 600, commute_min: 60 }, { open: [genuineQ] })];
+  assert.equal(compare(next, { wants: COST_WAY }).question?.flat, "y");
+});
+
+// --- Repair round 5: cases that no earlier test reached ---
+
+test("three flats that beat each other in a circle stay, and only a flat beaten from outside it goes", () => {
+  const flats = [
+    mk("a", { commute_min: 10, sun_h: 5.0, break_ins: 130 }),
+    mk("b", { commute_min: 12, sun_h: 5.2, break_ins: 105 }),
+    mk("c", { commute_min: 11, sun_h: 4.9, break_ins: 90 }),
+    mk("d", { commute_min: 40, sun_h: 1, break_ins: 400 }),
+  ];
+  const wants = { commute: 1, sun: 1, breakins: 1 };
+  const pair = (x, y) => compare([flats[x], flats[y], flats[3]].concat(mk("e", { commute_min: 45, sun_h: 0, break_ins: 500 })), { wants });
+  for (const [win, lose] of [[0, 1], [1, 2], [2, 0]]) assert.ok(gone(pair(win, lose)).includes(flats[lose].id), `${flats[win].id} beats ${flats[lose].id}`);
+  for (const list of [flats, [...flats].reverse()]) assert.deepEqual(gone(compare(list, { wants })), ["d"]);
+});
+
+test("a known figure beside a missing one is a row with null and no shared rank", () => {
+  for (const [fact, wish, value] of [["commute_min", "commute", 20], ["sun_h", "sun", 5], ["break_ins", "breakins", 100], ["monthly_eur", "cost", 900]]) {
+    const r = compare([mk("a", { [fact]: value }), mk("b", {})], { wants: { [wish]: 1 } });
+    assert.deepEqual(rowFacts(r), [fact], fact);
+    assert.deepEqual(r.side.rows[0].of, { a: { best: value, worst: value }, b: null }, fact);
+    assert.notEqual(rankOf(r, "a"), rankOf(r, "b"), fact);
+  }
+});
+
+// D-018
+test("with quiet nights counting, a flat without a night figure ranks after those that have one", () => {
+  const r = compare([mk("a", { monthly_eur: 700 }), mk("b", { night_db: 55, monthly_eur: 1500 })], { wants: { quiet: 1, cost: 1 } });
+  assert.ok(rankOf(r, "b") < rankOf(r, "a"));
+});
+
+test("what speaks for a beaten flat is measured against the flat that beats it, not against all that stay", () => {
+  const r = compare([
+    mk("a", { monthly_eur: 800, commute_min: 30, bike_theft: 800 }),
+    mk("b", { monthly_eur: 1000, commute_min: 20, bike_theft: 100 }),
+    mk("c", { monthly_eur: 1200, commute_min: 10, bike_theft: 100 }),
+    mk("x", { monthly_eur: 900, commute_min: 32, bike_theft: 200 }),
+  ], { wants: COST_WAY });
+  assert.equal(row(r, "x").check.by, "a");
+  assert.deepEqual(row(r, "x").for, ["bike_theft"], "b has less bike theft than x, a does not");
+});
+
+test("what the visitor can look up alone is the question asked first", () => {
+  const rest = three().map((f) => ({ ...f, rent: 600 }));
+  const offer = mk("y", { monthly_eur: 700, commute_min: 40 }, { open: [genuineQ], rent: 600 });
+  const opts = { wants: COST_WAY, limit: 900 };
+  assert.deepEqual(compare([...rest, offer], opts).question?.asks, ["genuine"]);
+  const r = compare([...rest, offer, mk("x", { commute_min: 60 }, { open: [rentQ] })], opts);
+  assert.ok(rankOf(r, "y") < rankOf(r, "x"), "the rank alone would ask y first");
+  assert.deepEqual(r.question, { flat: "x", owner: "you", asks: ["rent"] });
+});
+
+test("two flats with the same question are told apart by their id, not by the list", () => {
+  const flats = ["y", "x"].map((id) => mk(id, { monthly_eur: 700, commute_min: 40 }, { open: [genuineQ] }));
+  for (const list of [flats, [...flats].reverse()]) assert.equal(compare([...three(), ...list], { wants: COST_WAY }).question.flat, "x");
+  // Also where the figures put one of the two first within their shared rank.
+  const near = [mk("y", { monthly_eur: 700, commute_min: 40 }, { open: [genuineQ] }), mk("x", { monthly_eur: 700, commute_min: 41 }, { open: [genuineQ] })];
+  const r = compare([...three(), ...near], { wants: COST_WAY });
+  assert.equal(rankOf(r, "x"), rankOf(r, "y"));
+  assert.equal(r.question.flat, "x");
+});
+
+// BH-025
+test("See X first: where both lines have only the same fact, it speaks for it and nothing speaks against", () => {
+  // b is cheaper than a, but may be far louder, so it does not beat a. Only the cost gives a true line either way.
+  const flats = [mk("a", { night_db: 45, monthly_eur: 800 }), mk("b", { monthly_eur: 780 }, { open: [nights(40, 62)] }), mk("c", { night_db: 45, monthly_eur: 1500 })];
+  const r = compare(flats, { wants: { quiet: 1, cost: 1 } });
+  assert.deepEqual(r.side.first, { id: "a", for: { fact: "monthly_eur", than: "c" }, against: null });
+});
+
+test("compare now with fewer than 3 flats still on offer shows only those", () => {
+  const flats = [["a", 700, 500], ["b", 800, 600], ["c", 900, 2000], ["d", 1000, 2000], ["e", 1100, 2000]].map(([id, eur, rent]) => mk(id, { monthly_eur: eur }, { rent }));
+  const r = compare(flats, { wants: { cost: 1 }, limit: 1000, compareNow: true });
+  assert.deepEqual(Object.keys(r.shortlist.rows[0].of).sort(), ["a", "b"]);
+  assert.deepEqual(r.shortlist.left.map((l) => [l.id, l.reason]), [["c", "limit"], ["d", "limit"], ["e", "limit"]]);
+  const none = compare(flats, { wants: { cost: 1 }, limit: 100, compareNow: true }).shortlist;
+  assert.deepEqual([none.rows, none.first, none.left.length], [[], null, 5]);
+});
+
+test("a listed range scores in the ranks with its middle, not with either end", () => {
+  // The middles are 900, 950 and 925. The lower ends would put b first and the upper ends c.
+  const flats = [["a", 700, 1100], ["b", 600, 1300], ["c", 800, 1050]].map(([id, low, high]) => mk(id, { monthly_eur: { range: [low, high] } }));
+  assert.deepEqual(compare(flats, { wants: { cost: 1 } }).ranks, [{ id: "a", rank: 1 }, { id: "c", rank: 2 }, { id: "b", rank: 3 }]);
+});
+
+// --- Repair round 5: order independence with every kind of question and with let flats ---
+
+/** The lists of generate(), with questions on offer, heating and rent, and flats that are let. */
+function richer(seed) {
+  const { flats, opts, random } = generate(seed);
+  for (const [i, f] of flats.entries()) {
+    for (const q of [genuineQ, heatingQ]) if (random() < 0.3) f.open = [...f.open, q];
+    if (random() < 0.2) { delete f.rent; delete f.facts.monthly_eur; f.open = [...f.open, rentQ]; }
+    if (random() < 0.1) flats[i] = { ...f, got: { genuine: { value: "no", source: "site", by: "Lindenhof Homes", date: DAY } } };
+  }
+  // A copy under another id asks the same questions.
+  if (flats.length > 3) flats.push({ ...structuredClone(flats[0]), id: `copy` });
+  return { flats, opts, random };
+}
+
+test("generated lists with every question and let flats: the whole result is the same in any order", () => {
+  const asked = new Set();
+  let lets = 0;
+  let listed = 0;
+  for (const seed of SEEDS) {
+    const { flats, opts, random } = richer(seed);
+    const shape = (r) => ({
+      ...r,
+      ranks: Object.fromEntries(r.ranks.map((x) => [x.id, x.rank])),
+      canGo: r.canGo.map((g) => ({ ...g, check: { ...g.check, on: [...(g.check.on ?? [])].sort() }, for: [...g.for].sort() })).sort((a, b) => a.id.localeCompare(b.id)),
+      unknown: [...r.unknown].sort((a, b) => a.id.localeCompare(b.id)),
+    });
+    const shuffled = flats.map((f) => [random(), f]).sort((a, b) => a[0] - b[0]).map(([, f]) => f);
+    for (const compareNow of [false, true]) {
+      const r = compare(flats, { ...opts, compareNow });
+      for (const other of [[...flats].reverse(), shuffled]) assert.deepEqual(shape(compare(other, { ...opts, compareNow })), shape(r), `seed ${seed} ${compareNow}`);
+      if (r.question) asked.add(r.question.asks[0]);
+      lets += r.canGo.filter((g) => g.reason === "let").length;
+      listed += Boolean(r.shortlist);
+    }
+  }
+  assert.deepEqual([...asked].sort(), ["genuine", "rent", "side"], "the lists reach the questions");
+  assert.ok(lets > 30 && listed > 30, `let ${lets}, side by side of three ${listed}`);
+});

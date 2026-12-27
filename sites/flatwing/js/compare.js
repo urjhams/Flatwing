@@ -157,7 +157,7 @@ function lastQuestion(sorted, canGo, weights, counts, limit) {
   // What the visitor can look up alone comes first, then by rank. "Is it on offer" comes last: its "no" lists a flat
   // only from an answer card or a company's site, any other question's answer also by message.
   const early = (q) => (q.owner === "you" ? 2 : q.id === "genuine" ? 0 : 1);
-  const all = sorted.flatMap((e) => e.flat.open.filter((q) => !answeredAlready(e.flat, q)).map((q) => ({ e, q }))).sort((a, b) => early(b.q) - early(a.q) || a.e.rank - b.e.rank || byId(a.e, b.e));
+  const all = sorted.filter((e) => !e.out).flatMap((e) => e.flat.open.filter((q) => !answeredAlready(e.flat, q)).map((q) => ({ e, q }))).sort((a, b) => early(b.q) - early(a.q) || a.e.rank - b.e.rank || byId(a.e, b.e));
   const found = all.find(({ e, q }) => removes(e, q));
   return found ? { flat: found.e.id, owner: found.q.owner, asks: [found.q.id] } : null;
 }
@@ -187,8 +187,11 @@ function sideBySide(all, counts) {
   return { rows, first: pro ? { id: top.id, for: say(pro), against: con ? say(con) : null } : null };
 }
 
-/** Why a flat is not among the three: an answer that rules it out (a gate), or its rank. */
-function leftOut(e, shown, limit) {
+/**
+ * Why a flat is not among the three: an answer that rules it out (a gate), or its rank. A rank shared through a chain
+ * of flats is not "about the same": that is only said of a flat that is so with one of those shown.
+ */
+function leftOut(e, shown, counts, limit) {
   const no = (fact) => e.flat.facts[fact]?.value === false || e.flat.got?.[fact]?.value === "no";
   const gate = e.out && ((no("genuine") && ["offer", "genuine", "an answer says it is not on offer"]) || (no("heating") && ["heating", "heating", "an answer says the building is not being heated"]));
   if (gate) {
@@ -198,14 +201,15 @@ function leftOut(e, shown, limit) {
   }
   const rent = coldRent(e.flat);
   if (limit != null && rent > limit) return { id: e.id, reason: "limit", says: "over your rent limit", check: { limit, rent } };
+  if (shown.some((s) => alike(e, s, counts))) return { id: e.id, reason: "rank", says: "about the same as one of the three shown" };
   const tied = shown.some((s) => s.rank === e.rank);
-  return { id: e.id, reason: "rank", says: tied ? "about the same as one of the three shown" : "ranked behind the three shown" };
+  return { id: e.id, reason: "rank", says: tied ? "not among the three shown" : "ranked behind the three shown" };
 }
 
 /** More than 3 flats: the three best still on offer, side by side. */
 function bestThree(sorted, counts, limit) {
   const shown = sorted.filter((e) => !e.out).slice(0, 3);
-  return { ...sideBySide(shown, counts), left: sorted.filter((e) => !shown.includes(e)).map((e) => leftOut(e, shown, limit)) };
+  return { ...sideBySide(shown, counts), left: sorted.filter((e) => !shown.includes(e)).map((e) => leftOut(e, shown, counts, limit)) };
 }
 
 /**
@@ -226,7 +230,7 @@ export function compare(flats, { wants, limit, hard = [], compareNow = false } =
     chosen: Boolean(wants),
     counts,
     ranks: sorted.map(({ id, rank }) => ({ id, rank })),
-    hard: flats.filter((f) => warned.has(f.id)).map((f) => f.id),
+    hard: flats.filter((f) => warned.has(f.id)).map((f) => f.id).sort(),
     unknown: sorted.flatMap((e) => {
       const facts = counts.filter((f) => !e.of[f]);
       return facts.length ? [{ id: e.id, facts, says: "not enough known" }] : [];
