@@ -713,3 +713,46 @@ test("where the page ranks in place of the model the figures keep their source",
     assert.match(text, /Source: our calculation from [^\n]*Mietspiegel[^\n]*never a verdict\.\nThis page: Next: /, text);
   }
 });
+// BH-078
+test("a first sentence that was dropped is not replaced by the next step", LIMIT, () => {
+  const shop = () => home();
+  const [shopLine] = lines("Is there a supermarket?", shop());
+  const [commuteLine] = lines("How far is it to work?", home({ commute: { value: { minutes: 24 }, source: "VBB", date: "2026-12-23" } }));
+  const cases = [
+    [shop, "Is there a supermarket?", `${shopLine} Next: walk there.`],
+    [shop, "Is there a supermarket?", `${shopLine}\n\nNext: walk there.`],
+    [() => home({ commute: { value: { minutes: 24 }, source: "VBB", date: "2026-12-23" } }), "How far is it to work?", `${commuteLine} Next: walk there.`],
+    [() => home({ hints: [BARS] }), "Are there bars nearby?", "The City of Berlin shows 2 bars nearby. Next: walk there."],
+    [shop, "Is there a supermarket?", "Next: walk there."],
+  ];
+  for (const [state, question, reply] of cases) {
+    const text = said(state(), question, reply);
+    assert.match(rows(text)[0], /^This page: /, `${reply} -> ${text}`);
+    assert.equal(rows(text).at(-1), "Next: walk there.", text);
+  }
+});
+// BH-078
+test("a leading yes or no stays when only the rest of its sentence is a repeat or names the wrong source", LIMIT, () => {
+  const state = () => home({ hints: [BARS] });
+  const [shopLine] = lines("Is there a supermarket?", home());
+  for (const [word, question, rest] of [
+    ["Yes", "Are there bars nearby?", "the City of Berlin shows 2 bars nearby."],
+    ["No", "Are there bars nearby?", "the city's data shows no pubs within 100 m."],
+    ["Ja", "Gibt es Kneipen in der Nähe?", "laut Stadt Berlin gibt es 2 Kneipen."],
+    ["Yes", "Is there a supermarket?", shopLine],
+  ]) {
+    for (const join of [", ", ". "]) {
+      const text = said(state(), question, `${word}${join}${rest} Next: walk past.`);
+      assert.equal(rows(text)[0], `${word}.`, text);
+      assert.equal(rows(text).at(-1), "Next: walk past.", text);
+      assert.doesNotMatch(text, /city of berlin shows|stadt berlin|city's data/i, text);
+    }
+  }
+});
+// BH-078
+test("a warning about paying stays on top where the sentence after it was dropped", LIMIT, () => {
+  const [line] = lines("Is there a supermarket?", home());
+  const text = said(home(), "Is there a supermarket?", `Do not pay anything before a viewing. ${line} Next: walk there.`);
+  assert.equal(rows(text)[0], "Do not pay anything before a viewing.", text);
+  assert.match(rows(text)[1], /^This page: /, text);
+});

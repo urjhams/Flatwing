@@ -240,10 +240,27 @@ function firstSaid(reply) {
   return [reply, ""];
 }
 
+const NEXT_STEP = /^[\s*_>#-]*(?:next(?: step)?|nächster schritt|als nächstes)[*_ ]*:/i;
+const LEADING_YES_NO = /^[\s*_>]*(yes|no|ja|nein)[*_]*(?:\s*[,.!:;]|\s+[-–])\s*/i;
+const SENTENCE = /(?<=[.!?])(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof)\.)\s+|\n+/iu;
+
+/**
+ * The model's direct answer and the rest of its words. Where its first sentence was taken out (headless), or what it
+ * says first is the next step, it has none: the page's reasons come first, under a warning about paying of its own.
+ */
+function answerAndRest(reply, headless) {
+  const said = reply.split(SENTENCE);
+  const warns = said.findIndex((s) => !WARNS_PAYING.test(bare(s)));
+  if (!headless && !NEXT_STEP.test(said[Math.max(warns, 0)])) return firstSaid(reply);
+  let rest = reply.trim();
+  for (const sentence of said.slice(0, Math.max(warns, 0))) rest = rest.slice(rest.indexOf(sentence) + sentence.length).trim();
+  return [reply.trim().slice(0, reply.trim().length - rest.length).trim(), rest];
+}
+
 /** The warnings, then the direct answer, then the page's reasons, then the rest of the model's words with its next step. */
-function shaped(warnings, reasons, reply) {
+function shaped(warnings, reasons, reply, headless) {
   if (!warnings.length && !reasons.length) return reply;
-  const [head, rest] = reasons.length ? firstSaid(reply) : [reply, ""];
+  const [head, rest] = reasons.length ? answerAndRest(reply, headless) : [reply, ""];
   return [warnings.join("\n"), head, reasons.join("\n"), rest].filter(Boolean).join("\n\n");
 }
 
@@ -315,14 +332,24 @@ function cleaned(reply, question, state, turn, found = []) {
   const warned = open ? hardSign(open) : listed(state).some((f) => hardSign(f) && question.toLowerCase().includes(f.name.toLowerCase()));
   const once = !warned && !ASKS_SAFETY.test(question) && visit.boiler;
   const repeats = saidByPage(found);
-  // The inner names go first: a sentence that names a tool is then read for what it says.
-  const text = without(inPlainWords(reply), (s) => {
+  const drop = (s) => {
     if (claimsAction(s)) return (claimed = true);
     return (once && isBoilerplate(s)) || repeats(s);
-  });
+  };
+  // The inner names go first: a sentence that names a tool is then read for what it says.
+  let plain = inPlainWords(reply), headless = false;
+  // The first sentence that is no warning is the direct answer. A yes or no it begins with stays when only the rest of it
+  // is what the page says.
+  const first = plain.split(SENTENCE).find((s) => s.trim() && !WARNS_PAYING.test(bare(s)));
+  if (first) {
+    const lead = first.match(LEADING_YES_NO), after = lead ? first.slice(lead[0].length) : "";
+    if (after && !claimsAction(after) && repeats(after)) plain = plain.replace(first, () => `${lead[1][0].toUpperCase()}${lead[1].slice(1)}.`);
+    else headless = (once && isBoilerplate(first)) || claimsAction(first) || repeats(first);
+  }
+  const text = without(plain, drop);
   if (reply.split(/(?<=[.!?])\s+|\n+/).some(isBoilerplate)) visit.boiler = true;
   // Once more after the cuts, so that no cut can bring two halves of a mark together.
-  return { text: unmarked(text), claimed, lines: claimed ? [record()] : [] };
+  return { text: unmarked(text), claimed, headless, lines: claimed ? [record()] : [] };
 }
 
 // "This page:" is the page's own mark. The model's words lose it wherever it stands, not only at the head of a line: a
@@ -478,19 +505,19 @@ function checked(words, question, state, turn) {
     if (picksHard(reply, question, listed(state))) return replace(pageRanking(state, wish, question));
     // With a flat open only a question that compares gets the page's lines, also where the reply named another flat.
     const found = choosing || !open ? pageFinds(state, question, open) : [];
-    const { text, lines } = cleaned(reply, question, state, turn, found);
+    const { text, lines, headless } = cleaned(reply, question, state, turn, found);
     // Nothing of the model's words is left: the page's own answer, which has a direct answer and a next step.
     if (!open && !text.trim() && !lines.length && found.length && reply.trim()) return replace(ownAnswer(state, question));
     // A reply made only of what was already shown is not left empty.
     const { warnings, picks, words } = guarded(text || (found.length || lines.length ? "" : reply), question, state);
-    return shaped(warnings, [...picks, ...found.map((l) => `This page: ${l}`), ...lines], words);
+    return shaped(warnings, [...picks, ...found.map((l) => `This page: ${l}`), ...lines], words, headless);
   }
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
   if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return replace(opened());
   const found = flatLines(open, question);
-  const { text, lines, claimed } = cleaned(reply, question, state, turn, found);
+  const { text, lines, claimed, headless } = cleaned(reply, question, state, turn, found);
   if (!text.trim() && !claimed && found.length && reply.trim()) return replace(ownAnswer(state, question));
-  return shaped(hardSign(open) ? [`This page: ${warning(open)}`] : [], [...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply));
+  return shaped(hardSign(open) ? [`This page: ${warning(open)}`] : [], [...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply), headless);
 }
 
 /**
