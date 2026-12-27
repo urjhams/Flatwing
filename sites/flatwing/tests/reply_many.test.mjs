@@ -573,3 +573,63 @@ for (const text of [
     placed(text, many(text), text);
   });
 }
+
+// ---------------------------------------------------------------- checker, round 4
+// BH-012: a closing that opens its own condition about contact or questions takes nothing away
+const HOF = "Katzen gerne, keine Hunde, Schlafzimmer zum Hof";
+for (const [text, expected] of [
+  ["Hallo, die Wohnung ist noch frei. Melden Sie sich, wenn Sie Interesse haben.", { genuine: "yes" }],
+  ["Hallo, die Wohnung ist noch frei. Falls Sie Fragen haben, rufen Sie an.", { genuine: "yes" }],
+  ["Hello, the flat is still available. If you have any questions, just ask.", { genuine: "yes" }],
+  ["Hallo, das Schlafzimmer geht zum Hof. Wenn Sie möchten, können wir telefonieren.", { side: "yard" }],
+  [HOF + ". Falls Sie noch Fragen haben, melden Sie sich.", { pets: CATS_NO_DOGS, side: "yard" }],
+  ["Hallo, die Wohnung ist noch frei. Wenn Sie sie ansehen wollen, sagen Sie Bescheid.", { genuine: "yes" }],
+  ["Hello, the flat is still available. If you are interested, please get in touch.", { genuine: "yes" }],
+  ["Hallo, das Schlafzimmer geht zum Hof. Schreiben Sie mir, falls Sie noch etwas wissen möchten.", { side: "yard" }],
+  ["The bedroom faces the yard. If you like, we can arrange a call.", { side: "yard" }],
+]) {
+  test("a contact closing takes nothing away: " + JSON.stringify(text), () => {
+    answers(many(text), expected, text);
+    placed(text, many(text), text);
+  });
+}
+// BH-012: a condition on the answer itself still takes it away
+for (const text of [
+  "Die Wohnung ist noch frei, wenn Sie heute anrufen.",
+  "Die Wohnung ist noch frei, wenn der Vormieter auszieht.",
+  "The flat is still available, if you call today.",
+  "Die Wohnung ist noch frei. Wenn der Vormieter wirklich auszieht.",
+  "Die Wohnung ist noch frei. Nur wenn Sie heute anrufen.",
+]) {
+  test("a condition still takes it back: " + JSON.stringify(text), () => answers(many(text), {}, text));
+}
+// BH-012: someone else got the flat, a correction, or the words are taken back
+for (const text of [
+  "Hello, the flat is still available. We have chosen another tenant.",
+  "Hallo, die Wohnung ist noch frei. Ich habe sie gestern an ein Paar gegeben.",
+  "Die Wohnung ist noch frei. Wir haben uns für jemand anderen entschieden.",
+  "The flat is still available. It just went.",
+  "The flat is still available. Someone else got it.",
+  "The flat is still available. We gave it to a family.",
+  "The flat is still available. Thanks for asking, there is another applicant before you.",
+  "Die Wohnung ist noch frei. Wir haben schon einen Nachmieter gefunden.",
+  "Die Wohnung ist noch frei. Update: seit heute weg.",
+  "Hallo, Schlafzimmer zum Hof. Korrektur: Straße.",
+  "Bedroom faces the yard. Correction: the street.",
+  "Katzen gerne. Ich nehme das zurück.",
+  "Katzen gerne. Scratch that.",
+  "Die Heizung läuft. Das nehme ich zurück.",
+]) {
+  test("withdrawn: " + JSON.stringify(text), () => {
+    answers(many(text), {}, text);
+    placed(text, many(text), text);
+  });
+}
+// BH-012: a promise to call back and another person who is not the new tenant withdraw nothing
+for (const [text, expected] of [
+  ["Die Wohnung ist noch frei. Ich rufe Sie morgen zurück.", { genuine: "yes" }],
+  ["The flat is still available. My colleague will send you the address.", { genuine: "yes" }],
+  ["Die Wohnung ist schon vergeben. Jemand anderes hat sie bekommen.", { genuine: "no" }],
+]) {
+  test("nothing withdrawn: " + JSON.stringify(text), () => answers(many(text), expected, text));
+}

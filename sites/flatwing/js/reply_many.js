@@ -180,7 +180,12 @@ const RETRACTS = /(?<!\p{L})(?:kidding|joke|scherz|spass|never ?mind)(?!\p{L})/u
 
 // A cancelled date, wherever the words stand. And words that take back the statement before them.
 const CANCELS = /(?<!\p{L})(?:absagen|abgesagt|absage|fällt (?:leider )?aus|verschoben|verschieben|cancel(?:led)?|postpone[d]?)(?!\p{L})/u;
-const UNSAYS = /(?<!\p{L})(?:nicht mehr|no longer|not any ?more|leider nein|falsch|wrong|doch (?:nicht|keine?)|stimmt (?:\p{L}+ ){0,2}nicht|(?:not|isn't) (?:true|correct|right)|quatsch|(?:eben|gerade|schon|jetzt|nun|leider|bereits) weg)(?!\p{L})/u;
+const UNSAYS = /(?<!\p{L})(?:nicht mehr|no longer|not any ?more|leider nein|falsch|wrong|doch (?:nicht|keine?)|stimmt (?:\p{L}+ ){0,2}nicht|(?:not|isn't) (?:true|correct|right)|quatsch|(?:eben|gerade|schon|jetzt|nun|leider|bereits|heute|gestern) weg|korrektur|correction|berichtigung|nehme (?:\p{L}+ ){0,3}zurück|zurück(?:nehmen|ziehen|gezogen)|ziehe (?:\p{L}+ ){0,3}zurück|(?:scratch|strike) that|(?:take|taking) (?:that|it) back)(?!\p{L})/u;
+// Someone else has the flat now. This takes away only that it is still free, never that it is gone.
+const ELSEWHERE = /(?<!\p{L})(?:(?:someone|somebody) else|another (?:tenant|applicant|person|couple|family)|jemand(?:em|en)? ander\p{L}*|andere[rns]? (?:mieter|bewerber|interessent|person|familie|paar)\p{L}*|(?:nach)?mieter\p{L}* (?:\p{L}+ )?gefunden|found (?:a |another )?(?:new )?tenant|an (?:ein(?:e|en|em|er)?|jemand\p{L}*|herrn|frau) [^,]{0,40}?gegeben|(?:gave|given) (?:it|the (?:flat|apartment)) to|(?:it (?:has )?(?:just )?|just )(?:went|gone))(?!\p{L})/u;
+// A condition of its own about contact or questions, "Falls Sie Fragen haben, rufen Sie an", is a closing
+const CONDITION = /^(?:if|wenn|falls|sofern)(?!\p{L})/u;
+const CONTACT = /(?<!\p{L})(?:meld\p{L}*|anruf\p{L}*|rufen?|schreib\p{L}*|kontakt\p{L}*|telefonier\p{L}*|frag\p{L}*|interesse|interessiert|bescheid|ansehen|anschauen|call|contact|write|message|ask|questions?|interested|in touch|let me know|reach out|arrange)(?!\p{L})/u;
 // A part that is nothing but "nein", or that says the thing is off now: "Seit gestern ist sie aus"
 const DENIES = /^(?:nein|no|nope|weg|gone)$|(?<!\p{L})(?:(?:ist|is) (?:sie|es|it) (?:aus|off)|(?:sie|es|it) (?:ist|is) (?:aus|off))(?!\p{L})/u;
 // "I can't make it", "das klappt leider doch nicht": the date is off
@@ -229,8 +234,10 @@ function readParts(text, facts) {
   items.forEach((item, i) => {
     if (item.claim) return;
     const said = plain(item.words.slice(0, LONGEST));
+    const closing = CONDITION.test(said) && !items.some((other) => other.claim && other.sentence === item.sentence) && parts.some((part) => part.sentence === item.sentence && CONTACT.test(plain(part.words.slice(0, LONGEST))));
+    if (ELSEWHERE.test(said) && items.some((other) => other.claim?.fact === "genuine" && other.claim.value === "yes")) lost.add("genuine");
     // the statement before it, in its own sentence or the one before
-    const takes = CANCELS.test(said) || CANNOT.test(said) || TAKES_BACK.test(said) || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || UNSAYS.test(said) || DENIES.test(said);
+    const takes = CANCELS.test(said) || CANNOT.test(said) || (!closing && TAKES_BACK.test(said)) || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || UNSAYS.test(said) || DENIES.test(said);
     const cancels = CANCELS.test(said) || CANNOT.test(said);
     if (cancels) lost.add("viewings");
     const before = takes && items.slice(0, i).findLast((other) => other.claim);
