@@ -174,17 +174,17 @@ test("a warning about paying with a word in bold still counts as one when its se
 test("words in angle brackets that are no tag stay words", LIMIT, () => {
   const warned = "That proves nothing <never send money before a viewing>.";
   assert.equal(isBoilerplate(warned), false);
-  assert.ok(said(flat(), "Is there a lift?", `There is a lift. ${warned}`, { visit: { boiler: true } }).includes(warned));
+  assert.ok(said(flat(), "Is there a balcony?", `There is a balcony. ${warned}`, { visit: { boiler: true } }).includes(warned));
   assert.equal(claimsAction("I have <sent> it."), true);
   assert.equal(claimsAction('I have <a href="https://x.example/a">sent</a> it.'), true);
 });
 test("the repeated paragraph about signs goes with a word in bold too", LIMIT, () => {
-  const text = said(flat(), "Is there a lift?", "There is a lift. No sign was found. That **proves** nothing.", { visit: { boiler: true } });
-  assert.equal(text, "There is a lift.");
+  const text = said(flat(), "Is there a balcony?", "There is a balcony. No sign was found. That **proves** nothing.", { visit: { boiler: true } });
+  assert.equal(text, "There is a balcony.");
 });
 test("a kept warning with a word in bold is not followed by the page's own", LIMIT, () => {
-  const text = said(flat(), "Is there a lift?", "There is a lift. Do **not** pay any deposit yet.");
-  assert.equal(text, "There is a lift. Do **not** pay any deposit yet.");
+  const text = said(flat(), "Is there a balcony?", "There is a balcony. Do **not** pay any deposit yet.");
+  assert.equal(text, "There is a balcony. Do **not** pay any deposit yet.");
 });
 test("the hours of a flat that is not compared for sun say that they are sun, and of which day", LIMIT, () => {
   const HOUSE = { value: { floors: 5, ground: { centre: [6, 6], outline: [[0, 0], [12, 0], [12, 12], [0, 12]], floors: 5, street: [0, 1], around: [] } }, source: "ALKIS", date: "2026-12-26" };

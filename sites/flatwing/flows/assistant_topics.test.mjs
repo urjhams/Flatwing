@@ -1,0 +1,269 @@
+// Order of 27 December 2026, item A2 (D-030): the assistant knows what the tiles show. "Where would I park my bike and is
+// the area okay for my kids?" was answered with "I do not know" about Kitas while the tile showed 19 Kitas. Every line
+// here is the page's own, so it is read from the page and not from the model. No browser, no network, no model.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { connect } from "../agents/page_link.js";
+import { flatLines } from "../js/ui/answer_first.js";
+import { addText, createState, learned, open } from "../js/ui/store.js";
+import { checkedReply, turnLlm } from "../js/ui/turn.js";
+import { tileWords } from "../js/ui/views/city.js";
+
+const LIMIT = { timeout: 8000 };
+const LISTING = "2 Zimmer\nKarl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 890 €\nNebenkosten: 100 €\nHeizkosten: 60 €\nWohnfläche: 58 m²\n3. OG";
+const WFS = "https://gdi.berlin.de/services/wfs";
+const OSM = "© OpenStreetMap contributors (ODbL), supermarkets and grocery shops in Berlin";
+const POLICE = "Police Berlin, Kriminalitätsatlas, https://www.berlin.de/polizei/_assets/dienststellen/lka/fallzahlen_hz-2016-2025.xlsx";
+const year = (robbery, breakIns, bikes, kiez) => ({ 2025: {
+  "Straßenraub, Handtaschen-raub": robbery, "Wohnraumeinbruch": breakIns, "Fahrraddiebstahl": bikes, "Kieztaten": kiez,
+} });
+const CITY = {
+  kitas: { value: 7, source: `City of Berlin, layer kita:kita, ${WFS}`, date: "2026-12-26" },
+  school: { value: { name: "Musterschule", metres: 611 }, source: `City of Berlin, layer schulen:schulen_esb and schulen:schulen, school year 2026/27, ${WFS}`, date: "2026/27" },
+  shops: { value: [{ name: "Testmarkt", metres: 137 }], source: OSM, date: "2026-12-23" },
+  parks: { value: [{ name: "Probepark", metres: 243 }], source: `City of Berlin, layer gruenanlagen:gruenanlagen, date it was read, ${WFS}`, date: "2026-12-26" },
+  crime: {
+    area: { value: { name: "Karlshorst", years: year(37, 210, 500, 1600), rank: { of: 143, higher: {} } }, source: POLICE, date: "2025" },
+    berlin: { value: { name: "Berlin", years: year(124, 272, 843, 3174) }, source: POLICE, date: "2025" },
+  },
+};
+
+/** An added flat, open, with what the city answered about it. */
+function home(city = CITY, { listing = LISTING, asking = false } = {}) {
+  const state = addText(createState(), listing);
+  const { id } = state.flats.find((f) => !f.sample);
+  const looked = learned(state, id, city, asking);
+  return open({ ...looked, flats: looked.flats.map((f) => (f.sample ? f : { ...f, looking: false })) }, id);
+}
+const flatOf = (state) => state.flats.find((f) => f.id === state.at);
+const sample = (id) => open(createState(), id);
+const all = () => open(createState(), "list");
+/** The page's lines about the open flat, for one question. */
+const lines = (question, state = home()) => flatLines(flatOf(state), question);
+const answer = (question, state) => lines(question, state).join("\n");
+const said = (state, question, reply, turn = { visit: {} }) => (connect({ get: () => state }), checkedReply(reply, question, state, turn));
+/** The number on a tile, or in its label: the answer and the tile never differ. */
+const onTile = (flat, id) => { const { value, label } = tileWords(flat, id); return /\d[\d,.]*/.exec(`${value} ${label}`)[0]; };
+const has = (text, number) => new RegExp(`(?<![\\d,.])${number.replace(".", "\\.")}(?![\\d]|[,.]\\d)`).test(text);
+
+// No tool, layer or web address, and no "the tile says" (D-030).
+const INSIDE = /\blayer\b|https?:|\.xlsx|kita:kita|schulen:|gruenanlagen:|website_|the tile/i;
+const KITAS = /\b7 Kitas\b/, SCHOOL = /Musterschule[^\n]*\b611 m\b/, SHOP = /Testmarkt[^\n]*\b137 m\b/, PARK = /Probepark[^\n]*\b243 m\b/;
+const BIKES = /(?:bike|bicycle)[^\n]*(?:theft|stolen)|(?:theft|stolen)[^\n]*(?:bike|bicycle)/i, POLICE_SAYS = /police/i;
+const NOBODY = /nobody (?:here )?knows|no (?:source|listing|one)\b[^.]*\b(?:says|knows|tells|has)|(?:is|are) not known|not known whether|(?:does|do) not (?:say|know)|says nothing|we do not know/i;
+const WHO = /\b(?:owner|landlord|company|building manager|house manager|viewing)\b/i;
+
+function sayEach(questions, ...expected) {
+  for (const question of questions) {
+    const text = answer(question);
+    for (const one of expected) assert.match(text, one, `${question} -> ${text || "(no line)"}`);
+    assert.doesNotMatch(text, INSIDE, question);
+  }
+}
+
+// ---- Kitas, schools and children ----
+// BH-076
+test("a question about Kitas, English or German, gets the count the tile shows, with its source and date", LIMIT, () => {
+  assert.equal(tileWords(flatOf(home()), "kids").value, "7 Kitas");
+  sayEach(["How many Kitas are nearby?", "Is there a daycare near here?", "Is there a kindergarten close by?", "Wie viele Kitas gibt es hier?", "Gibt es eine Kita in der Nähe?"], KITAS, /Berlin/, /2026/);
+});
+// BH-076
+test("a question about a school gets the school of this address with its metres", LIMIT, () => {
+  sayEach(["Is there a school nearby?", "How far is the primary school?", "Gibt es eine Schule in der Nähe?", "Wie weit ist die Grundschule?"], SCHOOL, /Berlin/, /2026/);
+});
+// BH-076
+test("a question about children gets the Kitas of the tile", LIMIT, () => {
+  sayEach(["Is the area okay for my kids?", "Is this a good place for a child?", "We have children. Does the area work?", "Ist die Gegend gut für Kinder?", "Passt das für unsere Familie mit Kind?"], KITAS);
+});
+// BH-076
+test("children are not pets: a question about kids raises nothing about pets", LIMIT, () => {
+  for (const question of ["Is the area okay for my kids?", "Is it good for my children?", "Ist die Gegend gut für Kinder?"]) {
+    assert.doesNotMatch(answer(question), /\bpets?\b|haustier/i, question);
+  }
+});
+
+// ---- groceries ----
+// BH-076
+test("a question about shopping gets the nearest shop of the tile, from OpenStreetMap with its date", LIMIT, () => {
+  assert.equal(tileWords(flatOf(home()), "food").value, "137 m");
+  sayEach(["Where can I buy groceries?", "Is there a supermarket nearby?", "Are there shops close by?", "Gibt es Supermärkte?", "Wo kann ich einkaufen?", "Gibt es Lebensmittel in der Nähe?"], SHOP, /OpenStreetMap/, /2026/);
+  assert.doesNotMatch(answer("Is there a supermarket nearby?"), /City of Berlin/);
+});
+
+// ---- parks ----
+// BH-076
+test("a question about a park or green gets the park of the tile with its date", LIMIT, () => {
+  assert.equal(tileWords(flatOf(home()), "green").value, "243 m");
+  sayEach(["Is there a park nearby?", "Are there parks or green spaces?", "Where can I go jogging in a park?", "Gibt es einen Park in der Nähe?", "Gibt es Grünflächen?"], PARK, /Berlin/, /2026/);
+});
+test("parking, park my bike and a street or floor with park in its name are no parks", LIMIT, () => {
+  for (const question of ["Where would I park my bike?", "Where can I park my car?", "Is there parking?", "Is parking free here?", "Kann ich hier parken?", "Is the flat on Parkstraße?", "Has it got a parquet floor, or Parkett?"]) {
+    assert.doesNotMatch(answer(question), /Probepark|\b243 m\b/, question);
+  }
+});
+
+// ---- safety ----
+// BH-076
+test("a question whether the area is safe gets the police figure of the Safety tile, with its year", LIMIT, () => {
+  const figure = onTile(flatOf(home()), "safety");
+  for (const question of ["Is the area safe?", "Is it safe to walk here at night?", "Is this neighbourhood safe for my kids?", "Is there much crime here?", "Ist die Gegend sicher?", "Wie ist die Sicherheit hier?", "Gibt es hier viel Kriminalität?"]) {
+    const text = answer(question);
+    assert.match(text, POLICE_SAYS, `${question} -> ${text || "(no line)"}`);
+    assert.ok(has(text, figure), `${question}: ${figure} of the tile in ${text}`);
+    assert.match(text, /Berlin/, question);
+    assert.match(text, /2025/, question);
+    assert.doesNotMatch(text, INSIDE, question);
+  }
+});
+// BH-076
+test("a question about the area's safety is not answered with the scam paragraph again", LIMIT, () => {
+  const paragraph = "No sign was found. That proves nothing. I cannot say whether a flat is safe. Is the flat really on offer?";
+  for (const question of ["Is the area safe?", "Is the neighbourhood safe at night?", "Ist die Gegend sicher?"]) {
+    const text = said(home(), question, `It is about average.\n\n${paragraph}`, { visit: { boiler: true } });
+    assert.doesNotMatch(text, /No sign was found|proves nothing|really on offer/, question);
+  }
+});
+test("a question whether the offer is safe to pay stays the scam one and gets no crime figure", LIMIT, () => {
+  const paragraph = "No sign was found. That proves nothing. I cannot say whether a flat is safe. Is the flat really on offer?";
+  for (const question of ["Is this flat safe to pay for?", "Is my deposit safe?", "Is it safe to send my ID?", "Is it safe to pay the deposit before the viewing?", "Ist es sicher, die Kaution zu zahlen?"]) {
+    assert.doesNotMatch(answer(question), POLICE_SAYS, question);
+    assert.match(said(home(), question, `Pay nothing yet.\n\n${paragraph}`, { visit: { boiler: true } }), /No sign was found/, question);
+  }
+});
+test("the police group of the Safety tile is written in one place, and not a second time here", LIMIT, () => {
+  assert.doesNotMatch(readFileSync(new URL("../js/ui/answer_first.js", import.meta.url), "utf8"), /Straßenraub|Kieztaten/);
+});
+
+// ---- bikes ----
+// BH-076
+test("a question about a bike gets the police figure for bike theft, against Berlin, with its year", LIMIT, () => {
+  for (const question of ["Where would I park my bike?", "I have a bicycle. Is that a problem here?", "Are bikes stolen a lot here?", "Wo kann ich mein Fahrrad abstellen?", "Wo stelle ich mein Rad ab?"]) {
+    const text = answer(question);
+    assert.match(text, /(?:bike|bicycle)/i, `${question} -> ${text || "(no line)"}`);
+    assert.match(text, /theft|stolen/i, question);
+    assert.ok(has(text, "500") || has(text, "0.6"), `${question}: ${text}`);
+    assert.match(text, POLICE_SAYS, question);
+    assert.match(text, /Berlin/, question);
+    assert.match(text, /2025/, question);
+    assert.doesNotMatch(text, INSIDE, question);
+  }
+});
+test("Rad inside another word is not a bike", LIMIT, () => {
+  for (const question of ["Wie warm sind 20 Grad im Zimmer?", "Gibt es ein Radio?", "Is the radiator new?", "Wohnt Konrad hier?", "Is it on Gradestraße?"]) {
+    assert.doesNotMatch(answer(question), BIKES, question);
+  }
+});
+
+// ---- the order's own question, two topics ----
+// BH-076
+test("the question of 27 December gets the bike and the Kitas, on an added flat and on the sample with 19 Kitas", LIMIT, () => {
+  const question = "Where would I park my bike and is the area okay for my kids?";
+  sayEach([question], KITAS, BIKES);
+  const kreuzberg = answer(question, sample("kreuzberg"));
+  assert.match(kreuzberg, /\b19 Kitas\b/);
+  assert.match(kreuzberg, BIKES);
+  assert.doesNotMatch(answer(question), /Probepark/);
+  const shown = said(home(), question, "I do not know about Kitas. I do not know where to put a bike.");
+  assert.match(shown, KITAS, "the figure stands on the page although the model did not know it");
+});
+// BH-076
+test("two topics in one question get both", LIMIT, () => {
+  sayEach(["Is there a supermarket and a park nearby?", "Gibt es Supermärkte und einen Park?"], SHOP, PARK);
+  sayEach(["How are the schools and the shopping?"], SCHOOL, SHOP);
+});
+
+// ---- a tile's figure that is not there ----
+// BH-077
+test("a figure the city did not give is said as missing, with why, and never made up", LIMIT, () => {
+  const none = (source) => ({ value: null, source, date: "2026-12-26", reason: "the city did not answer" });
+  const state = home({ kitas: none("City of Berlin"), school: none("City of Berlin"), shops: none(OSM), parks: none("City of Berlin") });
+  for (const question of ["How many Kitas are nearby?", "Is there a supermarket nearby?", "Is there a park nearby?"]) {
+    const text = answer(question, state);
+    assert.match(text, /no figure|did not (?:answer|give)|not known/i, `${question} -> ${text || "(no line)"}`);
+    assert.doesNotMatch(text, /\b0 (?:Kitas|m)\b|undefined|null|NaN/, question);
+  }
+});
+// BH-077
+test("a figure still on its way is said to be on its way", LIMIT, () => {
+  const state = home({}, { asking: true });
+  for (const question of ["How many Kitas are nearby?", "Is there a supermarket nearby?", "Is there a park nearby?", "Is the area safe?"]) {
+    assert.match(answer(question, state), /still|being (?:asked|looked)/i, question);
+  }
+});
+
+// ---- what nobody knows ----
+const unknown = (questions, thing) => {
+  for (const question of questions) {
+    const found = lines(question).filter((line) => thing.test(line) && NOBODY.test(line));
+    assert.equal(found.length, 1, `${question} -> ${answer(question) || "(no line)"}`);
+    assert.match(found[0], WHO, `${question}: who can tell`);
+    assert.equal(found[0].split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter((sentence) => NOBODY.test(sentence)).length, 1, found[0]);
+  }
+};
+// BH-077
+test("nobody knows of a bike room: one sentence says so and names who can tell", LIMIT, () => {
+  unknown(["Is there a bike room?", "Where would I park my bike?", "Is there bicycle storage?", "Gibt es einen Fahrradkeller?", "Where would I park my bike and is the area okay for my kids?"], /bike|bicycle|fahrrad/i);
+});
+// BH-077
+test("nobody knows of a cellar the listing says nothing of: one sentence, and who can tell", LIMIT, () => {
+  unknown(["Is there a cellar?", "Does the flat have a basement storage room?", "Gibt es einen Keller?"], /cellar|basement|keller/i);
+});
+// BH-077
+test("nobody knows of a lift the listing says nothing of: one sentence, and who can tell", LIMIT, () => {
+  unknown(["Is there a lift?", "Is there an elevator?", "Gibt es einen Aufzug?"], /lift|elevator|aufzug/i);
+});
+test("where the listing does name the lift, the cellar or the bike room, the page never says that nobody knows", LIMIT, () => {
+  for (const [named, question] of [["Aufzug vorhanden", "Is there a lift?"], ["Kein Aufzug", "Gibt es einen Aufzug?"], ["Kellerabteil vorhanden", "Is there a cellar?"], ["Fahrradkeller im Haus", "Is there a bike room?"]]) {
+    const state = home(CITY, { listing: `${LISTING}\n${named}` });
+    for (const line of lines(question, state)) assert.doesNotMatch(line, /(?:nobody|no source|no listing)[^.]*(?:lift|cellar|bike room)|(?:lift|cellar|bike room)[^.]*(?:not known|nobody knows)|listing says nothing/i, `${named}: ${line}`);
+  }
+});
+
+// ---- across the flats ----
+// BH-076
+test("on All flats the choice by Kitas, shops, parks, safety or bikes uses the figures of the tiles", LIMIT, () => {
+  const flat = (id) => createState().flats.find((f) => f.id === id);
+  for (const [question, tile] of [
+    ["Which of these flats is best for my kids?", "kids"], ["Welche Wohnung ist am besten für Kinder?", "kids"],
+    ["Which flat is closest to a supermarket?", "food"], ["Which of these flats has a park nearest?", "green"],
+    ["Which of these flats is in the safest area?", "safety"],
+  ]) {
+    const text = said(all(), question, "It depends.");
+    for (const id of ["kreuzberg", "marzahn"]) {
+      const figure = onTile(flat(id), tile), name = flat(id).name;
+      assert.ok(text.split("\n").some((line) => line.includes(name) && has(line, figure)), `${question}: ${name} ${figure} in ${text}`);
+    }
+  }
+  const bikes = said(all(), "Which of these flats is best for my bike?", "It depends.");
+  assert.match(bikes, /Kreuzberg[^\n]*1,?149/);
+  assert.match(bikes, /Marzahn[^\n]*182/);
+});
+test("a flat with a hard sign gets no figure of the city, whatever is asked", LIMIT, () => {
+  for (const question of ["How many Kitas are nearby?", "Is there a supermarket nearby?", "Is the area safe?", "Where would I park my bike?"]) {
+    assert.doesNotMatch(answer(question, sample("karlshorst")), /\b\d+ Kitas\b|\b\d+ m\b|police|theft/i, question);
+  }
+});
+
+// ---- what goes to the model ----
+/** The visitor's question as the model gets it, with the page's data under it. */
+function sent(question, state = home()) {
+  connect({ get: () => state });
+  let got;
+  turnLlm({ chat: (request) => (got = request) }).chat({ tools: [{ function: { name: "website_get_comparison" } }], messages: [{ role: "user", content: question }] });
+  return got.messages[0].content;
+}
+// BH-076
+test("the model gets the figures of the asked topics with the question", LIMIT, () => {
+  for (const [question, ...expected] of [
+    ["How many Kitas are nearby?", /7 Kitas/], ["Gibt es Supermärkte?", /Testmarkt/], ["Is there a park nearby?", /Probepark/],
+    ["Is the area safe?", POLICE_SAYS], ["Where would I park my bike and is the area okay for my kids?", /7 Kitas/, BIKES],
+  ]) for (const one of expected) assert.match(sent(question), one, question);
+});
+test("the model gets no figure of a topic that was not asked", LIMIT, () => {
+  for (const question of ["Is it quiet?", "Is the rent fair?", "Can I bring my cat?"]) {
+    assert.doesNotMatch(sent(question), /Kitas|Musterschule|Testmarkt|Probepark|police|theft/i, question);
+    assert.match(sent(question), /\[Page data\]/, question);
+  }
+  assert.doesNotMatch(sent("How many Kitas are nearby?"), /Testmarkt|Probepark|theft/i);
+});

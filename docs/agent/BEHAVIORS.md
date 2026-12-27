@@ -687,3 +687,23 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A1 (D-029)
+
+## BH-076 The assistant answers with what the tiles show
+
+- Given: a flat whose tiles show figures, one flat or All flats
+- When: a question in English or German about Kitas, a school, children, groceries, a park, the safety of the area or a bike, one or two topics at once
+- Then: the page's lines give the figure the tile shows, with its source in plain words and its date, and the model gets the figures of the asked topics only; a question about the area's safety is not the scam question, parking is no park, and Rad inside another word is no bike; a flat with a hard warning gets no figure
+- Observable: the page's lines give the figure the tile shows, with its source in plain words and its date, and the model gets the figures of the asked topics only; a question about the area's safety is not the scam question, parking is no park, and Rad inside another word is no bike; a flat with a hard warning gets no figure
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A2 (D-030)
+
+## BH-077 What nobody knows is said
+
+- Given: a bike room, a cellar or a lift that no listing and no answer names, or a figure that is not there
+- When: the visitor asks for it
+- Then: one sentence says that it is not known and names who can tell; a missing figure is said as missing or still on its way, and no figure is made up
+- Observable: one sentence says that it is not known and names who can tell; a missing figure is said as missing or still on its way, and no figure is made up
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A2 (D-030)

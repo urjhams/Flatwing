@@ -76,7 +76,10 @@ for (const [how, make] of Object.entries(LOOPS)) {
   test(`two kids and a bicycle, the listing says yard: no card and an answer (${how})`, NEEDS_KIT, async () => {
     const run = await play(flats(ADDED), KIDS, make());
     assert.equal(run.cards.length, 0, JSON.stringify(run.cards));
-    assert.match(answered(run), /yard/i, "answered from what the page knows");
+    // Order of 27 December, item A2: the page's own answer is about what was asked, the children and the bicycle.
+    const answer = answered(run);
+    assert.match(answer, /Kita/i, "the children are answered");
+    assert.match(answer, /bike|bicycle/i, "and the bicycle");
   });
 }
 
@@ -204,7 +207,8 @@ for (const [where, open] of [["the open flat", "added-1"], ["All flats", null]])
   // BH-074
   test(`the page's own answer for ${where} names no layer and no address of a service`, NEEDS_KIT, async () => {
     const asks = open ? [askOwner("added-1", "pets"), askOwner("added-1", "side")] : [askAll("pets"), askAll("side")];
-    const answer = answered(await play(flats(ADDED, open), KIDS, stubborn(...asks)));
+    // A question with no topic of its own: the page's answer is then the flat's facts.
+    const answer = answered(await play(flats(ADDED, open), "Would this place work for us?", stubborn(...asks)));
     assert.match(answer, /dB/, "the night figure is in it");
     assert.match(answer, /City of Berlin|Berlin noise map/i, "with a short source name");
     assert.doesNotMatch(answer, /http|layer|alkis|Open questions|An owner/i);
@@ -282,8 +286,8 @@ for (const [how, start, question, make] of [
   ["the model fails after a no", sample("kreuzberg"), CATS, () => model([[askOwner("kreuzberg", "pets")], broke])],
   ["the model says nothing after a no", sample("kreuzberg"), CATS, () => model([[askOwner("kreuzberg", "pets")]], "")],
   ["the model says nothing at all", sample("kreuzberg"), "Is the bedroom quiet at night?", () => model([], "")],
-  ["the model says nothing at all to a question the page has no line for", sample("kreuzberg"), KIDS, () => model([], "")],
-  ["the model says nothing after a no to such a question", flats(COMPANY), KIDS, () => model([[askOwner("added-1", "side")]], "")],
+  ["the model says nothing at all to a question the page has no line for", sample("kreuzberg"), "Would this place work for us?", () => model([], "")],
+  ["the model says nothing after a no to such a question", flats(COMPANY), "Would this place work for us?", () => model([[askOwner("added-1", "side")]], "")],
 ]) {
   // BH-074
   test(`an answer also where ${how}`, NEEDS_KIT, async () => {

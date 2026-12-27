@@ -15,6 +15,15 @@ import { span } from "../cost.js";
 import { eur } from "./views/html.js";
 
 const words = (source) => new RegExp(source, "iu");
+
+// Is the area safe, or is the offer safe to pay? The first is read from crime words, or from "safe" said of a place with
+// nothing about money, papers or the offer in the question.
+const CRIME = words("\\bcrim(?:es?|inal\\w*)\\b|\\brobber\\w*|\\bburglar\\w*|\\bbreak-?ins?\\b|kriminal|einbr[uü]ch");
+const SAFE = /\b(?:un)?safe(?:r|st|ty)?\b|\bdangerous\b|\bsicher(?:heit|e[rn]?|ste[n]?)?\b|gefährlich/giu;
+const PLACE = words("\\b(?:area|neighbou?rhood|street|district|walk\\w*|night|outside|around|here|gegend|viertel|kiez|nachbarschaft|hier|nachts)\\b");
+const MONEY = words("\\b(?:pay\\w*|deposit|money|send\\w*|transfer\\w*|id|passport|documents?|offer|listing|scam|fraud|real|genuine|zahl\\w*|kaution|geld|ausweis|angebot|betrug|schick\\w*)\\b|überweis");
+const asksArea = (question) => CRIME.test(question) || (question.search(SAFE) >= 0 && PLACE.test(question) && !MONEY.test(question));
+
 const TOPICS = {
   night: words("\\b(?:quiet(?:er|est)?|loud(?:er|est)?|nois(?:y|ier|iest)|noise|sleep\\w*|window|fenster|laut\\w*|leise|ruhig\\w*|lärm)\\b|schlafen|am ruhigsten"),
   // "should I rent", "to rent", "rent it" are about taking a flat, not about its rent
@@ -28,11 +37,25 @@ const TOPICS = {
   open: words("still (?:not|don['’]?t) know|do i not (?:yet )?know|open questions?|\\bmissing\\b|what should i ask|was fehlt|noch (?:offen|unklar|nicht)|offene[n]? fragen"),
   verdict: words("would you (?:take|rent|choose)|(?:should|shall) (?:i|we) (?:take|rent)|würdest du|soll(?:te)? ich[^?]{0,200}(?:nehmen|mieten)"),
   worry: words("\\b(?:worry|worried|concerns?|suspicious|sorgen|verdächtig)\\b"),
+  // What the tiles show. "Kind" is a child only where it is not "what kind of".
+  kitas: words("\\b(?:kitas?|day\\s?care|nursery|creche|kids?|child(?:ren|care)?|family|families|familien?|kindern?)\\b|kinderg[aä]rt|(?<!\\b(?:what|which|some|any|a|that|this)\\s)\\bkind(?:es)?\\b(?!\\s+of)"),
+  school: words("\\b(?:schools?|schulen?|schulweg)\\b|grundschule"),
+  shops: words("\\b(?:grocer\\w*|supermarkets?|shops?|shopping|food stores?|laden)\\b|\\bsuperm(?:arkt|ärkt)|\\beinkauf|\\blebensmittel|\\bläden"),
+  // a park, not the verb ("park my bike", "can I park") and not a car park
+  park: words("(?<!\\b(?:to|i|we|you|car|can|could|should|would|will|do)\\s)\\bparks?\\b(?!\\s+(?:my|our|your|their|his|her|a|the|it)\\b)|\\bgreen (?:space|area)s?\\b|grünfläche|grünanlage"),
+  safety: { test: asksArea },
+  bike: words("\\b(?:bikes?|bicycles?|cycling|cyclists?|rad|räder|radkeller)\\b|fahrr[aä]d"),
+  lift: words("\\blifts?\\b|\\belevators?\\b|aufzug|fahrstuhl"),
+  cellar: words("\\bcellars?\\b|\\bbasement|\\bkeller(?:raum|abteil)?\\b"),
 };
 export const topicsOf = (question) => Object.keys(TOPICS).filter((topic) => TOPICS[topic].test(question));
 
-/** The questions under which the safety paragraph of the instructions belongs on every answer. */
-export const ASKS_SAFETY = words("safe|sicher|on offer|genuine|real\\b|scam|fraud|suspicious|betrug|angebot|worr|sorgen|concern|(?:should|shall|would) (?:i|we|you) (?:take|rent|pay)|would you (?:take|rent)|nehmen|good deal|\\bpay\\b|deposit|kaution");
+// The topics whose figure or word only the tiles and their panels hold.
+const TILE_TOPICS = ["kitas", "school", "shops", "park", "safety", "bike", "lift", "cellar"];
+
+const ASKS_PARAGRAPH = words("safe|sicher|on offer|genuine|real\\b|scam|fraud|suspicious|betrug|angebot|worr|sorgen|concern|(?:should|shall|would) (?:i|we|you) (?:take|rent|pay)|would you (?:take|rent)|nehmen|good deal|\\bpay\\b|deposit|kaution");
+/** The questions under which the safety paragraph of the instructions belongs on every answer. The area's safety is another question. */
+export const ASKS_SAFETY = { test: (question) => ASKS_PARAGRAPH.test(asksArea(question) ? question.replace(SAFE, "") : question) };
 
 // Each day the page works the sun out for: the words that ask for it, and its date.
 const DAYS = {
@@ -46,7 +69,8 @@ const daysOf = (question) => {
   return asked.length ? asked : ["march"];
 };
 
-const from = ({ source, date } = {}) => (source ? ` (${source.split(", layer")[0]}${date ? `, ${date}` : ""})` : "");
+// A source in plain words: no data layer and no address of a service.
+const from = ({ source, date } = {}) => (source ? ` (${source.split(", layer")[0].replace(/,? https?:\/\/[^\s,)]+/g, "")}${date ? `, ${date}` : ""})` : "");
 
 function night(flat) {
   const city = cityOf(flat), value = city.noise?.value, bedroom = flat.facts.night_db?.value;
@@ -168,7 +192,57 @@ const openLines = (flat) => [`Still open on this flat's screen: ${stillOpen(flat
 /** What weighs most by the page's ranking rules: the rent above the range, a street that is not calculated, the night. */
 const weighs = (flat) => [...(rentWords(flat) ? rent(flat) : []), ...night(flat)];
 
-const BY_TOPIC = { night, rent, cost, commute, sun, pets: ownerQuestion("pets"), viewings: ownerQuestion("viewings"), heating: ownerQuestion("heating"), open: openLines };
+// ---- what the tiles show ----
+/** A tile's figure that is not there: still on its way, or why there is none. */
+const noFigure = (flat, key, name, figure) => [`${name}: no figure. ${waitsFor(flat, key) ? "It is still being looked up." : `Reason: ${figure?.reason ?? "the page has none"}.`}`];
+/** One line from a city figure, the same one the tile shows, with its source and date. */
+const cityLine = (key, name, say) => (flat) => {
+  const figure = cityOf(flat)[key], text = figure?.value == null ? "" : say(figure.value);
+  return text ? [`${name}: ${text}${from(figure)}.`] : noFigure(flat, key, name, figure);
+};
+const nearest = ([first]) => first && `${first.name}, ${first.metres} m in a straight line`;
+const kitas = cityLine("kitas", "Kitas", (n) => `${n} ${n === 1 ? "Kita" : "Kitas"} within 500 m`);
+const school = cityLine("school", "Primary school of this address", ({ name, metres }) => `${name}, ${metres} m`);
+const shops = cityLine("shops", "Nearest shop", nearest);
+const park = cityLine("parks", "Nearest park", nearest);
+
+const police = (flat) => ` (Berlin police, ${cityOf(flat).crime.area.date})`;
+/** What the Safety tile shows, in words. The one place that says which police figure it is. */
+const safetyFigure = (flat) => {
+  const { value, label } = tileWords(flat, "safety");
+  return `street robbery at ${value} ${label}`.replaceAll("&#39;", "'"); // the tile's words are HTML
+};
+function safety(flat) {
+  const area = cityOf(flat).crime?.area;
+  return flat.facts.street_robbery?.value == null ? noFigure(flat, "crime", "Safety", area) : [`Safety: ${safetyFigure(flat)}${police(flat)}.`];
+}
+
+// What only a listing can name. Its words are matched here, never repeated, and a mention is no yes: "Kein Aufzug".
+const ROOMS = {
+  bike: ["a bike room", /fahrrad(?:keller|raum|abstell|stellpl|st[aä]nd)|abstellraum für (?:fahr)?räder|(?:bike|bicycle) (?:room|storage|cellar|shed|parking|rack)/i],
+  lift: ["a lift", /aufzug|fahrstuhl|\blift\b|elevator/i],
+  cellar: ["a cellar", /(?<!fahrrad|rad)keller|cellar|basement/i],
+};
+const room = (id) => (flat) => {
+  const [what, named] = ROOMS[id];
+  return [named.test(flat.text ?? "") ? `The listing mentions ${what}. Read what it says there: this page has not checked it.`
+    : `No source here says whether there is ${what}: ask the owner, or look at the viewing.`];
+};
+const count = (n) => n.toLocaleString("en-US");
+const THEFT = /theft|stolen|steal|diebstahl|gestohlen|geklaut/i;
+/** The police figure for bike theft against Berlin's, and the bike room, which no city figure knows. */
+function bike(flat, question) {
+  const { crime } = cityOf(flat), mine = flat.facts.bike_theft?.value;
+  const years = crime?.berlin?.value?.years, all = years?.[Math.max(...Object.keys(years))]?.["Fahrraddiebstahl"];
+  const theft = mine == null ? noFigure(flat, "crime", "Bike theft", crime?.area)
+    : [`Bike theft: ${count(mine)} per 100,000 residents in this police area${all ? `, in all of Berlin ${count(all)}` : ""}${police(flat)}.`];
+  return THEFT.test(question) ? theft : [...theft, ...room("bike")(flat)];
+}
+
+const BY_TOPIC = {
+  night, rent, cost, commute, sun, pets: ownerQuestion("pets"), viewings: ownerQuestion("viewings"), heating: ownerQuestion("heating"), open: openLines,
+  kitas, school, shops, park, safety, bike, lift: room("lift"), cellar: room("cellar"),
+};
 
 // The topics a flat with a hard sign is still answered on: none of them is a figure that could win.
 const NO_FIGURE = ["pets", "viewings", "heating", "open"];
@@ -188,8 +262,14 @@ export function flatLines(flat, question, opened) {
   return [...new Set(lines)];
 }
 
+/** The lines of the asked topics that hold a tile's figure, for the model (agents/site-actions.js). */
+export const figureLines = (flat, question) => (hardSign(flat) ? [] : topicsOf(question)
+  .filter((topic) => ["commute", "sun", "cost", ...TILE_TOPICS].includes(topic)).flatMap((topic) => BY_TOPIC[topic](flat, question)));
+
 // ---- a choice between flats ----
-const WISHES = { quiet: ["night"], commute: ["commute"], sun: ["sun"], cost: ["cost", "rent"], pets: ["pets"] };
+const WISHES = { quiet: ["night"], commute: ["commute"], sun: ["sun"], cost: ["cost", "rent"], pets: ["pets"], child: ["kitas"], groceries: ["shops"], late: ["safety"], bike: ["bike"] };
+// The topic whose line says why a flat is not compared, where it is not named as the wish is.
+const WISH_TOPIC = { child: "kitas", groceries: "shops", late: "safety" };
 // "The fairest rent" asks how each rent stands to the official range, not which sum is the lowest.
 const FAIR_RENT = words("\\bfair(?:er|est|e[mnrs]?|ste[mnrs]?)?\\b|\\bover(?:priced|paying)\\b|mietspiegel");
 /** The one wish the question names, or nothing: with two wishes in it the page's whole ranking answers, not one of them. */
@@ -201,6 +281,15 @@ export const wishIn = (question) => {
 const FIGURE = {
   quiet: (v) => `${v} dB at the bedroom wall`, commute: (v) => `${v} min to Alexanderplatz`,
   sun: (v) => `${v} h of sun in the bedroom on 21 March`, cost: (v) => `${eur(v)} a month, all in`,
+  child: (v) => `${v} ${v === 1 ? "Kita" : "Kitas"} within 500 m`, groceries: (_, flat) => `${cityOf(flat).shops.value[0].metres} m to the nearest shop`,
+  late: (_, flat) => safetyFigure(flat), bike: (v) => `${count(v)} bike thefts per 100,000 residents`,
+};
+// Where the line must stand in the order of the tile's figure: a sample's nearest shop on the tile is not the one its fact
+// holds, and "Small child" weighs the school too.
+const TILE_ORDER = { child: (a, b) => b.facts.kitas_500m.value - a.facts.kitas_500m.value, groceries: (a, b) => cityOf(a).shops.value[0].metres - cityOf(b).shops.value[0].metres };
+// A tile's figure has the tile's own source and date; any other has that of the ranking's fact.
+const TILE_SOURCE = {
+  cost: (f) => from(cityOf(f).money), child: (f) => from(cityOf(f).kitas), groceries: (f) => from(cityOf(f).shops), late: police, bike: police,
 };
 
 /** The flats without a hard sign in the ranking's order for one wish, and those among them with a figure of their own for it. */
@@ -224,16 +313,17 @@ export function wishLines(state, wish) {
     return good.length ? ["For pets, by what this page has read:", ...together(good, (f) => answered(f, "pets") || listedPets(f))] : [];
   }
   const { good, fact, known } = compared(state, wish);
+  if (TILE_ORDER[wish]) known.sort(TILE_ORDER[wish]);
   if (!good.length) return [];
   const out = good.filter((f) => !known.includes(f));
-  const name = { quiet: "quiet nights", commute: "a short commute", sun: "sun in the room", cost: "low monthly cost" }[wish];
-  const source = (f) => from(wish === "cost" ? cityOf(f).money : sourceOf(f, fact)), sources = [...new Set(known.map(source).filter(Boolean))];
+  const name = { quiet: "quiet nights", commute: "a short commute", sun: "sun in the room", cost: "low monthly cost", child: "Kitas nearby", groceries: "groceries nearby", late: "the area's safety", bike: "your bike" }[wish];
+  const source = TILE_SOURCE[wish] ?? ((f) => from(sourceOf(f, fact))), sources = [...new Set(known.map(source).filter(Boolean))];
   // One source stands once, behind the figures. Where they differ, each flat has its line with its own.
   const first = !known.length ? [`For ${name} this page can pick no flat yet.`]
-    : sources.length > 1 ? [`For ${name} by this page's figures:`, ...known.map((f) => `${f.name}: ${FIGURE[wish](valueOf(f, fact))}${source(f)}.`)]
-      : [`For ${name} by this page's figures: ${known.map((f) => `${f.name} ${FIGURE[wish](valueOf(f, fact))}`).join(", ")}${sources[0] ?? ""}.`];
+    : sources.length > 1 ? [`For ${name} by this page's figures:`, ...known.map((f) => `${f.name}: ${FIGURE[wish](valueOf(f, fact), f)}${source(f)}.`)]
+      : [`For ${name} by this page's figures: ${known.map((f) => `${f.name} ${FIGURE[wish](valueOf(f, fact), f)}`).join(", ")}${sources[0] ?? ""}.`];
   // Why another flat is not compared: the words of its own line, without the line's title. "Sun on 21 March" says what the hours are: it stays.
-  if (wish !== "quiet") return [...first, ...together(out, (f) => BY_TOPIC[wish](f, "")[0].replace(/^(?!Sun on )[^:]*: /, ""))];
+  if (wish !== "quiet") return [...first, ...together(out, (f) => BY_TOPIC[WISH_TOPIC[wish] ?? wish](f, "")[0].replace(/^(?!Sun on )[^:]*: /, ""))];
   // For quiet nights the figure of each side, or why there is none, as the page's own answer to "Which flat is the
   // quietest?" words it (views/answers.js).
   const half = out.filter((f) => f.address || cityOf(f).noise?.value), sides = half.filter((f) => either(f, fact)), bare = out.filter((f) => !half.includes(f));
@@ -255,6 +345,9 @@ export function betweenLines(state, question) {
     const told = (f) => rentWords(f)?.standing ?? `rent check: ${rentState(f)}.`;
     return [...together(good, told), ...(good.some(rentWords) ? [`Source: our calculation from ${rentSource()}. A reason to ask, never a verdict.`] : [])];
   }
+  // Where no single wish picks a flat, each flat gets the tiles' lines of the topics that were asked.
+  const tiles = asked.filter((topic) => TILE_TOPICS.includes(topic));
+  if (tiles.length && !wishIn(question)) return good.map((f) => `${f.name}: ${tiles.flatMap((topic) => BY_TOPIC[topic](f, question)).join(" ")}`);
   return [];
 }
 

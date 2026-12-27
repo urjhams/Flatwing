@@ -2,6 +2,7 @@
 // the open page. A refusal is { ok: false, reason } and changes no
 // answer. It changes nothing at all, except that a reply with a warning is kept and marked.
 import { askAll } from "../js/ask_all.js";
+import { figureLines } from "../js/ui/answer_first.js";
 import { DEMANDS, utility } from "../js/decide.js";
 import { PLAIN } from "../js/fit_words.js";
 import { directory } from "../js/directory.js";
@@ -69,13 +70,14 @@ export function factsOf(flat) {
   return [...lines, `Night noise: ${night}`, `Rent: ${rent}`, side, open];
 }
 
-/** Which flat is open, or all of them by name, as text for the model. "" without a flat. */
-export function pageData(state, choosing = true) {
+/** Which flat is open, or all of them by name, as text for the model, with the tiles' figures of the question's topics. "" without a flat. */
+export function pageData(state, choosing = true, question = "") {
   const flats = listed(state), open = state.flats.find((f) => f.id === state.at);
-  if (open) return [`Open flat: ${open.name}. "This flat" means it: never ask for its address or listing.`, ...factsOf(open)].join("\n");
+  if (open) return [`Open flat: ${open.name}. "This flat" means it: never ask for its address or listing.`, ...factsOf(open), ...figureLines(open, question)].join("\n");
   if (!flats.length) return "";
   const fair = flats.filter((f) => !hardSign(f)).map((f) => f.name), hard = flats.filter(hardSign);
-  return [`All flats is open: ${fair.join(", ") || "none to compare"}.${choosing ? " Name one pick, or why not." : ""}`, ...(hard.length ? [`${NOT_COMPARED}: ${hard.map((f) => `${f.name} (${signNames(f).join(", ")})`).join("; ")}`] : [])].join("\n");
+  const figures = flats.flatMap((f) => { const lines = figureLines(f, question); return lines.length ? [`${f.name}: ${lines.join(" ")}`] : []; });
+  return [`All flats is open: ${fair.join(", ") || "none to compare"}.${choosing ? " Name one pick, or why not." : ""}`, ...figures, ...(hard.length ? [`${NOT_COMPARED}: ${hard.map((f) => `${f.name} (${signNames(f).join(", ")})`).join("; ")}`] : [])].join("\n");
 }
 
 // The version changes whenever the page's state does.
