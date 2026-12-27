@@ -3,9 +3,10 @@
 // flights, the last tap wins, and under "reduce motion" it switches at once.
 //
 // What a visitor sees is the canvas of the 3D over the flat map (#c over #sky). "A cut" is a canvas that goes while
-// nothing fades it. A house that can be ready is built while the machine is idle, and the camera flies to it. Where it
-// cannot be ready in time, the canvas fades out over the new flat's map (canvas.animate, see fading_canvas.mjs) and only
-// then goes. The first tests use the real world on the stage, the later ones a stand-in world.
+// nothing fades it. A house is built while the machine is idle. To a house elsewhere the old picture stays as a still
+// layer and cross-fades into the new one, as soon as that stands (the lead's ruling of 27 December, evening). Where
+// there is no house, or it takes too long, the canvas fades out over the new flat's map (canvas.animate, see
+// fading_canvas.mjs) and only then goes. The first tests use the real world on the stage, later ones a stand-in world.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PATIENCE, createBridge } from "../js/ui/world_bridge.js";
@@ -65,42 +66,43 @@ async function onStage(t, { first = createState(), reduced = false, prepare } = 
     },
   };
 }
-/** The camera flew there: the canvas was there all the way, nothing faded, it took the time of one flight and it arrived. */
-function assertFlew(stage, seen, id, fades) {
-  assert.equal(stage.fade.made.length, fades, "a flight needs no cross-fade");
-  assert.deepEqual(seen.filter((s) => s.hidden).length, 0, "the canvas never goes: no flat map replaces the picture");
-  assert.ok(new Set(seen.map((s) => s.pose)).size > 20, "the camera moves");
-  const arrived = seen.find((s) => s.house && s.at >= 1000);
-  assert.ok(arrived && arrived.at <= 4500, `one flight, here ${arrived?.at} ms`);
-  assert.ok(seen.at(-1).house, "the new house is in the picture");
-  assert.equal(stage.world.shows(id), true);
+/** From what is on the screen to this flat: a full picture in every frame, no haze, no fade of the canvas, and only that flat at the end. */
+async function assertCrosses(stage, id, within = 500) {
+  const before = stage.weights();
+  stage.go((s) => open(s, id));
+  const seen = await watchFade(stage, within, before);
+  assert.ok(only(seen.at(-1).now, id), `${id} is whole after ${within} ms: ${JSON.stringify(seen.at(-1).now)}`);
+  assert.ok(seen.every((s) => s.clear > 0.9), `${id}: no haze`);
+  assert.deepEqual([stage.page.canvas.hidden, stage.stills.length, stage.fade.made.length], [false, 0, 0]);
+}
+/** The bridge leaves the picture to the world: the canvas stays, nothing fades it, and the flight is asked for without the map. */
+function assertWaits(page, id, what) {
+  const flight = page.flights.at(-1);
+  assert.deepEqual([flight.to, flight.map, page.canvas.hidden, page.fade.made.length], [id, undefined, false, 0], what);
 }
 
 // BH-002, BH-003
-test("an added flat that came back from the storage is flown to, also the first time it is opened", LIMIT, async (t) => {
-  const stage = await onStage(t, { first: open(stored(2), "kreuzberg") });
+test("an added flat that came back from the storage is there in one cross-fade, also the first time it is opened", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(stored(2), "kreuzberg") });
   await stage.play(10_000); // the machine is idle
-  stage.go((s) => open(s, "added-2"));
-  assertFlew(stage, await stage.watch(6000, "added-2"), "added-2", 0);
+  await assertCrosses(stage, "added-2");
 });
 
 // BH-002, BH-003
-test("an added flat whose house the register gave while another flat was open is flown to", LIMIT, async (t) => {
-  const stage = await onStage(t, { first: open(addFlat(createState()), "kreuzberg") });
+test("an added flat whose house the register gave while another flat was open is there in one cross-fade", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(addFlat(createState()), "kreuzberg") });
   stage.go((s) => house(s, "added-1"));
   await stage.play(10_000);
-  stage.go((s) => open(s, "added-1"));
-  assertFlew(stage, await stage.watch(6000, "added-1"), "added-1", 0);
+  await assertCrosses(stage, "added-1");
 });
 
 // BH-002
-test("from one added flat to another added flat the camera flies, and back again", LIMIT, async (t) => {
-  const stage = await onStage(t, { first: open(stored(2), "marzahn") });
+test("from one added flat to another added flat the pictures cross-fade, and back again", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(stored(2), "marzahn") });
   await stage.play(10_000);
   for (const id of ["added-1", "added-2", "added-1"]) {
-    const fades = stage.fade.made.length;
-    stage.go((s) => open(s, id));
-    assertFlew(stage, await stage.watch(6000, id), id, fades);
+    await assertCrosses(stage, id);
+    await stage.play(5000);
   }
 });
 
@@ -152,11 +154,10 @@ test("with 8 added flats, one that is not built is still never cut to", LIMIT, a
 /* As today, in the real world */
 
 // BH-002
-test("as today: between two samples the camera flies, with no fade and no map", LIMIT, async (t) => {
-  const stage = await onStage(t, { first: open(createState(), "kreuzberg") });
+test("between two samples the pictures cross-fade, with no fade of the canvas and no map", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(createState(), "kreuzberg") });
   await stage.play(5000);
-  stage.go((s) => open(s, "marzahn"));
-  assertFlew(stage, await stage.watch(6000, "marzahn"), "marzahn", 0);
+  await assertCrosses(stage, "marzahn");
 });
 
 // BH-002
@@ -224,50 +225,31 @@ test("no frame of a flight to a house that stands is one plain colour, by day an
   assert.equal(stage.fade.made.length, 0, "premise: flights, no cross-fades");
 });
 
-/** Notes at each drawing how much showed through, as it was drawn: building a house changes the fog again afterwards. */
-function drawings(t, stage) {
-  const seen = [], scene = stage.page.last.scene.constructor.prototype, note = scene.onBeforeRender;
-  scene.onBeforeRender = function (renderer, drawn, lens) {
-    note.call(this, renderer, drawn, lens);
-    if (!renderer.getScissorTest() && !stage.page.canvas.hidden) seen.push(showing({ scene: drawn, lens }));
-  };
-  t.after(() => { scene.onBeforeRender = note; });
-  return seen;
-}
-/** A tap, another tap `after` ms later, and no drawing of all this is one plain colour. */
-async function assertNeverPlain(t, stage, one, two, after) {
-  const seen = drawings(t, stage);
-  stage.go((s) => open(s, one));
-  await stage.play(after, 16);
-  stage.go((s) => open(s, two));
-  await stage.play(6000, 16);
-  const least = Math.min(...seen);
-  assert.ok(seen.length > 20, "premise: it was drawn");
-  assert.ok(least >= 0.15, `to ${one}, after ${after} ms to ${two}: ${Math.round(least * 100)} % shows through in one frame`);
-  assert.deepEqual([stage.page.canvas.hidden, stage.world.shows(two)], [false, true], `${two} arrives`);
-}
-
 // BH-002
-test("a tap back to the flat just left, in the middle of the flight, shows no plain frame", LIMIT, async (t) => {
-  const stage = await onStage(t, { first: open(stored(2), "kreuzberg") });
+test("a tap back to the flat just left, in the middle of the cross-fade, goes on from what is on the screen", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(stored(2), "kreuzberg") });
   await stage.play(10_000);
   for (const [from, to, night] of [["kreuzberg", "marzahn"], ["added-1", "added-2"], ["kreuzberg", "added-1", true]]) {
     if (night) stage.bridge.toggleNight();
-    for (const after of [500, 1000, 1200, 1600]) {
+    for (const after of [32, 100, 200, 300, 390]) {
       stage.go((s) => open(s, from));
-      await stage.play(6000);
-      await assertNeverPlain(t, stage, to, from, after);
+      await stage.play(6000, 16);
+      stage.go((s) => open(s, to));
+      await watchFade(stage, after);
+      await assertCrosses(stage, from, 1200);
     }
   }
 });
 
 // BH-002, BH-024
-test("a tap in the middle of a flight to a house that is not built shows no plain frame before the fade", LIMIT, async (t) => {
-  for (const after of [800, 1200, 1600]) {
-    const stage = await onStage(t, { first: open(stored(6), "kreuzberg") });
+test("a tap in the middle of a cross-fade on a house that is not built keeps the mix until that house stands", LIMIT, async (t) => {
+  for (const after of [48, 200, 340]) {
+    const stage = await withStills(t, { first: open(stored(6), "kreuzberg") });
     await stage.play(20_000);
-    await assertNeverPlain(t, stage, "marzahn", "added-6", after);
-    assert.ok(stage.fade.made.length > 0, "premise: the second house was not built, the 3D cross-faded");
+    assert.equal(stage.world.flies({ id: "added-6" }), false, "premise: the second house is not built");
+    stage.go((s) => open(s, "marzahn"));
+    await watchFade(stage, after);
+    await assertCrosses(stage, "added-6", 6000);
   }
 });
 
@@ -328,14 +310,15 @@ async function assertStays(page, what) {
 }
 
 // BH-002, BH-024
-test("where the house cannot be ready in time the 3D fades into the flat map: an added flat, a sample on a slow machine", LIMIT, async (t) => {
-  for (const [what, change] of [
-    ["an added house that is not built", (s) => house(addFlat(s), "added-1")],
-    ["a sample on a slow machine", (s) => open(s, "marzahn")],
+test("where the house is not ready at the tap the old picture stays: no fade into the map, the world takes it over", LIMIT, async (t) => {
+  for (const [what, id, change] of [
+    ["an added house that is not built", "added-1", (s) => house(addFlat(s), "added-1")],
+    ["a sample on a slow machine", "marzahn", (s) => open(s, "marzahn")],
   ]) {
-    const page = await atKreuzberg(t);
+    const page = await atKreuzberg(t), taken = page.of("uncross").length;
     await page.go(change);
-    await assertFadesOut(page, what);
+    assertWaits(page, id, what);
+    assert.equal(page.of("uncross").length, taken, `${what}: and no still layer is taken away`);
   }
 });
 
@@ -369,24 +352,31 @@ test("a flight that takes too long ends in a cross-fade to the map, not in a cut
 });
 
 // BH-002
-test("a redraw while the picture fades starts no second fade and cuts nothing short", LIMIT, async (t) => {
-  const page = await atKreuzberg(t);
-  await page.go((s) => house(addFlat(s), "added-1"));
-  await page.go((s) => ({ ...s }));
-  await page.go((s) => openPanel(s, "night"));
-  assert.deepEqual([page.canvas.hidden, page.fade.made.length], [false, 1]);
-  await page.fade.end();
-  await page.go((s) => ({ ...s }));
-  assert.deepEqual([page.canvas.hidden, page.fade.made.length], [true, 1]);
+test("a redraw while a house is waited for starts no second flight and cuts nothing short", LIMIT, async (t) => {
+  const stage = await withStills(t, { first: open(stored(8), "kreuzberg") });
+  await stage.play(20_000);
+  assert.equal(stage.world.flies({ id: "added-8" }), false, "premise: the house is not built");
+  const before = stage.weights();
+  stage.go((s) => open(s, "added-8"));
+  stage.go((s) => ({ ...s }));
+  stage.go((s) => openPanel(s, "night"));
+  assert.equal(stage.stills.length, 1, "one still layer");
+  const first = await watchFade(stage, 160, before);
+  stage.go((s) => ({ ...s }));
+  const seen = await watchFade(stage, 6000, first.at(-1).now);
+  assert.ok(only(seen.at(-1).now, "added-8"), JSON.stringify(seen.at(-1).now));
+  assert.deepEqual([stage.page.canvas.hidden, stage.stills.length, stage.fade.made.length], [false, 0, 0]);
 });
 
 // BH-002
-test("the house that is ready while the picture still fades is shown, and the old fade takes nothing away", LIMIT, async (t) => {
+test("the house that is ready in time is shown, and its limit takes nothing away afterwards", LIMIT, async (t) => {
   for (const [what, change] of [["an added flat", (s) => house(addFlat(s), "added-1")], ["a sample", (s) => open(s, "marzahn")]]) {
     const page = await atKreuzberg(t);
     await page.go(change);
-    assert.equal(page.fade.running().length, 1, `${what}: premise, it fades`);
-    page.flights.at(-1).onHouse();
+    page.flights.at(-1).land(true);
+    await new Promise(setImmediate);
+    await page.limit();
+    assert.equal(page.fade.made.length, 0, `${what}: no fade`);
     await assertStays(page, what);
   }
 });
@@ -395,36 +385,46 @@ test("the house that is ready while the picture still fades is shown, and the ol
 test("the house that comes after the fade is shown at its full strength", LIMIT, async (t) => {
   const page = await atKreuzberg(t);
   await page.go((s) => house(addFlat(s), "added-1"));
-  await assertFadesOut(page, "premise");
-  page.flights.at(-1).onHouse();
-  assert.equal(page.canvas.hidden, false);
+  await page.limit();
+  await assertFadesOut(page, "premise: it did not come in time");
+  page.flights.at(-1).land(true);
+  await new Promise(setImmediate);
   await assertStays(page, "added-1");
 });
 
 // BH-002
-test("the last tap wins while the picture fades: back to a flat that stands, the 3D stays", LIMIT, async (t) => {
+test("the last tap wins while a house is waited for: back to a flat that stands, the 3D stays", LIMIT, async (t) => {
   for (const back of ["kreuzberg", "karlshorst"]) {
     const page = await atKreuzberg(t, { built: (id) => id !== "added-1", first: stored(1) });
     await page.go((s) => open(s, "added-1"));
-    assert.equal(page.fade.running().length, 1, "premise: it fades");
+    const waited = page.flights.at(-1);
     await page.go((s) => open(s, back));
     assert.equal(page.flights.at(-1).to, back);
+    page.flights.at(-1).land(true);
+    waited.land(false); // the world gives up the older one
+    await new Promise(setImmediate);
+    await page.limit();
+    assert.equal(page.fade.made.length, 0, `${back}: no fade`);
     await assertStays(page, back);
+    await page.go((s) => open(s, "added-1"));
+    assert.equal(page.flights.at(-1).to, "added-1", "a flat that was tapped past can still be opened");
   }
 });
 
 // BH-002
-test("the last tap wins between flats that cannot be ready: one fade, and only the last house comes", LIMIT, async (t) => {
+test("the last tap wins between flats that cannot be ready: no queue, and only the last one can give way to the map", LIMIT, async (t) => {
   const page = await atKreuzberg(t, { first: stored(3) });
+  const flown = page.flights.length;
   for (const id of ["added-1", "added-2", "added-3"]) await page.go((s) => open(s, id));
-  assert.equal(page.flights.at(-1).to, "added-3");
-  assert.equal(page.fade.running().length <= 1, true, "no queue of fades");
-  assert.equal(page.canvas.hidden, false, "still fading, not cut");
-  await page.fade.end();
-  assert.equal(page.canvas.hidden, true);
-  for (const old of page.flights.slice(1, -1)) old.onHouse?.();
-  assert.equal(page.canvas.hidden, true, "a flat that was tapped past brings nothing");
-  page.flights.at(-1).onHouse();
+  assert.deepEqual(page.flights.slice(flown).map((f) => f.to), ["added-1", "added-2", "added-3"], "each tap is told at once");
+  for (const old of page.flights.slice(flown, -1)) old.land(false);
+  await new Promise(setImmediate);
+  assertWaits(page, "added-3", "added-3");
+  await page.limit();
+  await assertFadesOut(page, "one fade at the limit");
+  assert.equal(page.fade.made.length, 1, "no queue of fades");
+  page.flights.at(-1).land(true);
+  await new Promise(setImmediate);
   await assertStays(page, "added-3");
 });
 
