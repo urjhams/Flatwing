@@ -61,6 +61,11 @@ function row(page) {
     // Only the tabs themselves are found in the row.
     return /^(\.tabs \[|\[data-action)/.test(selector) ? inRow(selector) : null;
   };
+  // The row itself (D-031), with an open tab that stands past its end: what scrolls it is its own scrollTo.
+  const tab = { dataset: { id: "marzahn" }, offsetLeft: 300, offsetWidth: 100, getAttribute: () => "true", focus() {} };
+  const run = { scrollLeft: 0, scrollWidth: 600, clientWidth: 200, style: { setProperty() {} }, classList: { toggle() {} }, querySelector: () => ({ style: {} }), querySelectorAll: () => [tab], scrollTo: (to) => seen.scrolled.push(to) };
+  const find = strip.querySelector;
+  strip.querySelector = (selector) => (selector === ".run" ? (held.length ? run : null) : find(selector));
   const pages = page.byId("pages");
   pages.querySelector = (selector) => (selector === ".tabs" && pages.innerHTML.includes('class="tabs"') ? nav : null);
   return { seen, nav, held: () => held };
@@ -88,6 +93,7 @@ test("in their row a pressed tab keeps the keyboard, and a redraw of the same fl
   await page.press("open", "marzahn");
   assert.deepEqual(strip.seen.focused, ['[data-action="open"][data-id="marzahn"]']);
   const before = strip.seen.scrolled.length;
+  assert.ok(before > 0, "premise: the opened flat's tab was scrolled to, so the count sees it");
   await page.press("panel", "night");
   assert.equal(strip.seen.scrolled.length, before);
 });

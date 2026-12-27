@@ -579,7 +579,7 @@ function moveAnswers() {
   else answers.follow(from, state.at);
 }
 globalThis.addEventListener?.("resize", tellSheet);
-globalThis.addEventListener?.("resize", () => placeStrip(null));
+globalThis.addEventListener?.("resize", () => (placeStrip(null), fadeEdges(theQuestions())));
 
 // Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
 // has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
@@ -703,6 +703,7 @@ function render() {
     if (own.model) $("ai-model").value = own.model;
   }
   const open3d = openFlat();
+  const across = theQuestions()?.scrollLeft; // where the visitor left the row of ready questions
   if (form && form === drawnForm) {
     const drawnAnew = document.createElement?.("div");
     if (drawnAnew) drawnAnew.innerHTML = tabs(state);
@@ -760,6 +761,9 @@ function render() {
   suggest.redrawn();
   if (land && shownBefore !== null) $("land").scrollTop = 0; // back on the start screen: it begins with the name, wherever it was left
   placeStrip(state.at);
+  const asks = theQuestions();
+  if (asks && across) asks.scrollLeft = across;
+  fadeEdges(asks);
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
   // Whom the page asks now is seen where he pressed, also where the card that went was longer than this one line.
   const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
@@ -804,6 +808,9 @@ function newFirst(was) {
 // scrolled to where it was. All and the plus stand fixed at its ends, the flats between them scroll (.run, page.css).
 const OPEN_TAB = '.tabs [aria-current="true"]';
 const FADE = 24; // px at an edge of the row that fade out while there is more behind it (page.css)
+const QUESTIONS = "Questions for all flats"; // the row of ready questions (views/all.js) scrolls and fades as the flats do
+const ROWS = `.tabs .run, [aria-label="${QUESTIONS}"]`;
+const theQuestions = () => $("pages").querySelector?.(`[aria-label="${QUESTIONS}"]`);
 const flatTabs = (run) => [...run.querySelectorAll('[data-action="open"]')];
 const theRun = () => $("strip")?.querySelector?.(".run");
 const lessMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -837,8 +844,10 @@ function bring(run, tab, behavior) {
   run.scrollTo({ left, behavior });
 }
 function fadeEdges(run) {
-  run.style.setProperty("--l", run.scrollLeft > 1 ? FADE + "px" : "0px");
-  run.style.setProperty("--r", run.scrollLeft < run.scrollWidth - run.clientWidth - 1 ? FADE + "px" : "0px");
+  if (!run?.style?.setProperty) return; // no row on this screen
+  const room = run.getAttribute?.("aria-label") === QUESTIONS ? 16 : 8; // the row's own room at its ends (page.css): under it, nothing is hidden
+  run.style.setProperty("--l", run.scrollLeft > room ? FADE + "px" : "0px");
+  run.style.setProperty("--r", run.scrollLeft < run.scrollWidth - run.clientWidth - room ? FADE + "px" : "0px");
 }
 let broughtTo = null; // the flat the row was last scrolled to
 /** After a redraw, or a change of the window (at null): the highlight under the open tab, one tab stop, and a newly opened flat in view. */
@@ -860,13 +869,20 @@ function placeStrip(at) {
   if (at !== null) broughtTo = at;
   fadeEdges(run);
 }
-// A mouse wheel turns up and down: over the flats it scrolls them sideways.
-$("strip")?.addEventListener?.("wheel", (event) => {
-  const run = event.target.closest?.(".run");
-  if (!run || run.scrollWidth <= run.clientWidth || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+// A mouse wheel turns up and down: over the flats or the ready questions it scrolls them sideways. With ctrl it is a
+// trackpad's pinch, which is the browser's. At an end of the row the wheel goes on to the page.
+for (const id of ["strip", "pages"]) $(id)?.addEventListener?.("wheel", (event) => {
+  const row = event.target.closest?.(ROWS);
+  if (!row || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+  if (event.deltaY > 0 ? row.scrollLeft >= row.scrollWidth - row.clientWidth - 1 : row.scrollLeft <= 0) return;
   event.preventDefault();
-  run.scrollBy({ left: event.deltaY * (event.deltaMode ? 40 : 1), behavior: "instant" });
+  row.scrollBy({ left: event.deltaY * (event.deltaMode ? 40 : 1), behavior: "instant" });
 }, { passive: false });
+// A ready question that the keyboard reaches comes whole into view, clear of the fades (the row's scroll padding).
+$("pages")?.addEventListener?.("focusin", (event) => {
+  const chip = event.target;
+  if (chip.parentElement?.getAttribute?.("aria-label") === QUESTIONS && chip.matches(":focus-visible")) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+});
 /** The flats are one tab stop: the arrow keys go from flat to flat, Home and End to the ends. Enter opens, as on any button. */
 function stripKey(event) {
   const run = event.target.closest?.(".run");
@@ -1001,7 +1017,7 @@ document.addEventListener("scroll", (event) => {
   const { target } = event;
   answers.touched({ type: "scroll", target });
   if (target.classList?.contains("page")) moreBelow();
-  if (target.classList?.contains("run")) fadeEdges(target);
+  if (target.classList?.contains("run") || target.getAttribute?.("aria-label") === QUESTIONS) fadeEdges(target);
   suggest.place(); // the list of street names moves with its field
 }, true);
 

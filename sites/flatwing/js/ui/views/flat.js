@@ -15,7 +15,7 @@ import { twinAsk } from "./start.js";
 export const tabs = (state) => `<nav class="tabs" aria-label="Your flats"><button class="all" data-action="list" aria-label="All flats" aria-current="${state.at === "list"}"></button><div class="run"><i class="glide" aria-hidden="true"></i>${ranking(state).filter((r) => !(state.adding && r.id === state.waiting)).map((r, i) => { // no tab before there is a house
   const flat = state.flats.find((f) => f.id === r.id);
   return `<button data-action="open" data-id="${flat.id}" aria-current="${flat.id === state.at}"><i>${r.out || hardSign(flat) ? "-" : i + 1}</i><span>${esc(flat.name)}</span></button>`;
-}).join("")}</div><button class="add-tab" data-action="add-flat" aria-label="Add a flat"></button></nav>`;
+}).join("")}</div><button class="add-tab" data-action="add-flat" aria-label="Add a flat"><em>Add<span> a flat</span></em></button></nav>`;
 
 /** Undo is there once the visitor has done something (BH-018). */
 export const undoButton = (state) => (state.history.length ? `<button class="lnk" data-action="undo">Undo</button>` : "");

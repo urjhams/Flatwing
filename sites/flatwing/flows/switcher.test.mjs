@@ -40,7 +40,8 @@ test("as today: every flat has its tab with number and name, a red flat has no n
   assert.deepEqual(found.filter(([, , current]) => current === "true").map(([, id]) => id), ["kreuzberg"]);
   assert.deepEqual(found.map(([, , , no]) => no), ["1", "2", "-"]);
   assert.match(html, /^<nav class="tabs" aria-label="Your flats">(<[^>]+>)*?<button class="all" data-action="list" aria-label="All flats"/);
-  assert.match(html, /<button class="add-tab" data-action="add-flat" aria-label="Add a flat"><\/button>(<\/\w+>)*<\/nav>$/);
+  // D-041: the button at the end has words now; what it shows is measured in switcher_row.test.mjs.
+  assert.match(html, /<button class="add-tab" data-action="add-flat"[^>]*>(?:(?!<button)[^])*<\/button>(<\/\w+>)*<\/nav>$/);
   const named = tabs({ ...state, flats: state.flats.map((flat) => ({ ...flat, name: '<b>"' + flat.id })) });
   assert.doesNotMatch(named, /<b>/, "a name is text");
 });
@@ -79,7 +80,9 @@ const TOOLS = () => {
   const measure = () => {
     const run = scroller(), all = $("#strip .all"), plus = $("#strip .add-tab");
     return {
-      strip: box($("#strip")), all: box(all), plus: box(plus), run: run && box(run),
+      // D-041: the row runs under All and the plus. "run" is the part of it that can be seen, "scroller" all of it.
+      strip: box($("#strip")), all: box(all), plus: box(plus), scroller: run && box(run),
+      run: run && ((r, left = Math.max(r.left, box(all).right), right = Math.min(r.right, box(plus).left)) => ({ ...r, left, right, width: right - left }))(box(run)),
       left: run?.scrollLeft, room: run ? run.scrollWidth - run.clientWidth : 0,
       wide: document.documentElement.scrollWidth - innerWidth,
       tabs: flats().map((tab) => {
@@ -176,7 +179,8 @@ for (const width of WIDTHS) {
         assert.ok(m.run, here + ": the flats stand in a row that scrolls sideways");
         assert.equal(m.tabs.length, count, here);
         assert.deepEqual(m.tabs.filter((tab) => !tab.seen).map((tab) => tab.name), [], here + ": hidden tabs");
-        assert.ok(m.all.left >= m.strip.left && m.plus.right <= m.strip.right + 0.5 && m.all.right <= m.run.left + 1 && m.run.right <= m.plus.left + 1, here + ": the flats scroll between All and the plus");
+        assert.ok(m.all.left >= m.strip.left && m.plus.right <= m.strip.right + 0.5, here + ": All and the plus stand at the ends");
+        assert.ok(m.scroller.left <= m.all.right + 0.5 && m.scroller.right >= m.plus.left - 0.5, here + ": the flats scroll under both of them");
         assert.ok(m.wide <= 0, here + ": the page does not scroll sideways");
         const chosen = m.tabs.find((tab) => tab.current);
         assert.ok(whole(chosen, m.run), here + ": the open flat's tab is whole in view, " + JSON.stringify([chosen.left, chosen.right, m.run.left, m.run.right]));

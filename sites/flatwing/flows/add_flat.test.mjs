@@ -37,7 +37,7 @@ test("a tab's background is opaque by day and by night, the look of --fill over 
 });
 
 // ---- the plus ----
-const PLUS = /<button class="add-tab" data-action="add-flat" aria-label="Add a flat"><\/button>(<\/\w+>)*<\/nav>$/;
+const PLUS = /<button class="add-tab" data-action="add-flat"[^>]*>(?:(?!<button)[^])*<\/button>(<\/\w+>)*<\/nav>$/; // D-041: it has words
 
 // No behavior in BEHAVIORS.md fits the strip itself. D-031: no arrow stands before the plus.
 test("a plus ends the tab strip on a flat and on All flats, also when only the samples are listed", () => {
@@ -48,9 +48,11 @@ test("a plus ends the tab strip on a flat and on All flats, also when only the s
   }
 });
 
-test("the plus is a round dashed button of 44 px, and no rule of an arrow is left beside it", () => {
+// D-041: it is a labelled button, so it is as wide as its words and no longer a circle.
+test("the plus is a dashed button of 44 px height, as wide as its words, and no rule of an arrow is left beside it", () => {
   const plus = declared(".tabs .add-tab");
-  for (const needed of [/width:44px/, /border:2px dashed var\(--ink2\)/]) assert.match(plus, needed);
+  assert.doesNotMatch(plus, /(^|;)width:44px/);
+  assert.match(plus, /border:2px dashed var\(--ink2\)/);
   assert.match(declared(".tabs button"), /height:44px;border-radius:22px/);
   assert.equal(declared(".tabs .next"), "");
   assert.equal(declared(".tabs.after .next"), "");
@@ -342,13 +344,16 @@ test("a panel that is opened closes the form, and a form without an open screen 
 });
 
 // ---- All flats ----
-test("All flats has one control to add a flat, a row under the list that opens the form", () => {
-  for (const state of [createState(), byAddress()]) {
+// D-041: the second add card is gone; the button of the row is the one way to add.
+test("All flats has one control to add a flat, the button of the row, and no add card under the list", () => {
+  const two = addText(byAddress(), LISTING.replace("Oranienstr. 25, 10999", "Leipziger Straße 47, 10117"));
+  for (const state of [createState(), byAddress(), two]) {
     const html = listView(open(state, "list"));
-    assert.equal(html.match(/<b>Add a flat<\/b>|>Add a flat<\/button>/g).length, 1);
-    assert.match(html, /<div class="flats">[\s\S]*<button class="addrow" data-action="add-flat"><i aria-hidden="true"><\/i><span><b>Add a flat<\/b><small>address or listing text<\/small><\/span><\/button>[\s\S]*id="all"/);
+    assert.equal(html.match(/data-action="add-flat"/g).length, 1);
+    assert.match(/<nav class="tabs"[^]*?<\/nav>/.exec(html)[0], /data-action="add-flat"/);
+    assert.doesNotMatch(html, /class="addrow"/);
     assert.doesNotMatch(html, /data-action="home"/);
   }
-  const two = listView(open(addText(byAddress(), LISTING.replace("Oranienstr. 25, 10999", "Leipziger Straße 47, 10117")), "list"));
-  assert.ok(two.indexOf('class="addrow"') < two.indexOf("setline"), "above the samples line");
 });
+
+
