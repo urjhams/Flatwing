@@ -540,3 +540,55 @@ test("sending money or papers stays the scam question, with children named or no
     assert.equal(ASKS_SAFETY.test(question), true, `${question}: the scam question`);
   }
 });
+
+// ---- checker round: more words for a crime and for a child ----
+// BH-076
+test("a robbery, a mugging, a theft or a break-in asked in any words gets the Safety figure", LIMIT, () => {
+  for (const question of [
+    "Will I get robbed here?", "Do people get mugged here?", "Is there a lot of theft here?", "Are there muggings or robberies?",
+    "Do things get stolen here?", "Is there much violence here?", "Are there pickpockets?", "Wird hier oft eingebrochen?", "Gibt es viele Überfälle hier?",
+    "Wie hoch ist die Verbrechensrate?", "Gibt es hier viele Diebstähle?", "Wird man hier überfallen?", "Wird hier viel geklaut?",
+  ]) {
+    police(question);
+    assert.equal(ASKS_SAFETY.test(question), false, `${question}: not the scam question`);
+  }
+  // Beside money in another part, both are answered: the area's figure here, the scam paragraph from the money.
+  police("Do people get robbed here, and what is the deposit?");
+});
+// BH-076
+test("theft said of a bike stays the bike's question", LIMIT, () => {
+  for (const question of [
+    "Is bike theft a problem?", "Is there much theft of bikes here?", "Are bikes stolen here often?", "Could my bicycle get stolen?",
+    "Gibt es viele Fahrraddiebstähle?", "Wie viel Diebstahl von Fahrrädern gibt es?", "Werden hier Räder geklaut?",
+  ]) {
+    const text = answer(question);
+    assert.match(text, BIKES, question);
+    assert.doesNotMatch(text, /street robbery/i, question);
+  }
+});
+// BH-076
+test("a theft word about money, papers or a due date is no question about the area", LIMIT, () => {
+  for (const question of [
+    "Will I get robbed if I send the deposit?", "Could sending my ID lead to identity theft?", "Is this identity theft?", "Ist die Kaution überfällig?",
+  ]) assert.doesNotMatch(answer(question, sample("kreuzberg")), /police/i, question);
+});
+// BH-076
+test("a girl, a boy, a grandchild or a pre-schooler is a child, in English and German", LIMIT, () => {
+  for (const question of [
+    "Is it safe for my girls?", "Is it safe for our little boy?", "Is the area good for my grandchildren?", "Is it okay for our grandson?",
+    "Is there room for a pre-schooler around here?", "Is the area good for my niece?", "Ist es sicher für mein Mädchen?",
+    "Ist die Gegend gut für unseren Jungen?", "Ist die Gegend gut für unsere Jungs?", "Ist die Gegend gut für meine Enkel?",
+  ]) assert.match(answer(question), KITAS, question);
+  for (const question of ["Is it safe for my girls?", "Is it safe for our little boy?", "Ist es sicher für mein Mädchen?"]) {
+    police(question);
+    assert.equal(ASKS_SAFETY.test(question), false, `${question}: not the scam question`);
+  }
+});
+// BH-076
+test("the adjective junge, a girlfriend and teenagers bring no Kitas line", LIMIT, () => {
+  for (const question of [
+    "Ist die Gegend gut für junge Familien ohne Nachwuchs?".replace("Familien ohne Nachwuchs", "Leute"), "Gibt es hier viele junge Menschen?",
+    "Ist das Viertel etwas für ein junges Paar?", "Ich bin ein junger Mann, ist es hier laut?", "Is it quiet enough for my girlfriend?",
+  ]) assert.doesNotMatch(answer(question), KITAS, question);
+  police("Is it safe for my teenagers?");
+});

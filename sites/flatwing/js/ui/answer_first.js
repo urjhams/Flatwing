@@ -20,13 +20,22 @@ const words = (source) => new RegExp(source, "iu");
 // street, a place to live or walk, children, or of which flat is safer, with nothing about money, papers, a signature or
 // the people behind the offer in the question. "Is this flat safe?" alone stays the second.
 const CRIME = words("\\bcrim(?:es?|inal\\w*)\\b|\\brobber\\w*|\\bburglar\\w*|\\bbreak-?ins?\\b|kriminal|einbr[uü]ch");
+// The wider words for a crime. Some are also said of money and papers ("robbed of my deposit"), so they count only in a
+// part of the question without them.
+const DEEDS = words("\\brobbed\\b|\\bmugg\\w*|\\btheft\\w*|\\bthie(?:f|ves)\\b|\\bstolen\\b|\\bstealing\\b|pickpocket|\\bviolen(?:t|ce)\\b|\\bassault\\w*|überf(?:all(?:en|s)?|älle[n]?)(?!\\p{L})|einbrech|eingebroch|einbricht|verbrech|diebst(?:a|ä)hl|taschendieb|\\bdiebe[n]?\\b|gestohlen|geklaut|\\bklauen\\b|ausgeraubt|beraubt|straftat|\\bgewalt\\b");
+// A theft said of a bike is the bike's question: its words are taken out before the reading for a crime.
+const BIKE_THEFT = /(?:bike|bicycle|cycle|fahrrad|\brad)[- ]?(?:thefts?|diebst(?:a|ä)hl\w*)/giu;
+const OF_BIKES = /\b(?:bikes?|bicycles?|e-?bikes?|fahrr[aä]d\w*|rad|räder\w*)\b/iu;
+const THEFT_WORDS = /\btheft\w*|\bstolen\b|\bstealing\b|\bthie(?:f|ves)\b|diebst(?:a|ä)hl\w*|\bdiebe[n]?\b|gestohlen|geklaut|\bklauen\b/giu;
 const SAFE = /\b(?:un)?safe(?:r|st|ty|ly)?\b|\bdangerous\b|\b(?:un)?sicher(?:heit|e?re?[rnms]?|ste[rnms]?)?\b|gefährlich/giu;
 // Every word for a child, for the Kitas and for the area. "Kind" alone is read with the Kitas: it is also "what kind of".
-const CHILD = "(?<!\\p{L})(?:kids?|child(?:ren)?|bab(?:y|ys|ies)|toddlers?|newborns?|infants?|sons?|daughters?|twins|strollers?|prams?|kinder|kindern|kleinkind\\w*|säugling(?:e|en)?|sohn(?:es)?|söhnen?|tochter|töchtern?|zwilling(?:e|en)?|kinderw[aä]gen)(?!\\p{L})";
+const CHILD = "(?<!\\p{L})(?:kids?|child(?:ren)?|bab(?:y|ys|ies)|toddlers?|newborns?|infants?|sons?|daughters?|twins|strollers?|prams?|kinder|kindern|kleinkind\\w*|säugling(?:e|en)?|sohn(?:es)?|söhnen?|tochter|töchtern?|zwilling(?:e|en)?|kinderw[aä]gen|girls?|boys?|grand(?:child(?:ren)?|kids?|sons?|daughters?)|pre-?schoolers?|school ?child(?:ren)?|nieces?|nephews?|mädchen|jungs|buben|enkel(?:n|s|in|innen|kind\\w*|sohn|tochter)?" +
+  // "Junge" is a boy only after an article or the like and where no noun follows: "junge Leute" are young, not boys.
+  "|(?<=\\b(?:ein|einen|einem|mein|meine[nm]?|unser|unsere[nm]?|dein\\w*|ihre?[nm]?|der|den|dem|die|zwei|drei|kleine[nr]?|für|mit)\\s)jungen?(?=\\s*(?:$|[.?!,;]|(?:und|oder|ist|sind|hier|dort|da|gut|sicher|geeignet|in|im|zu|zur|zum|allein\\w*|nachts|abends|hat|haben|geht|kann|soll\\w*|wird|spielen)\\b)))(?!\\p{L})";
 const AREA = words([
   CHILD,
   "\\b(?:area|neighbou?rhood|street|district|place|walk\\w*|night|outside|around|here|liv(?:e|es|ing)|alone|wom[ae]n|family",
-  "gegend|viertel|kiez|nachbarschaft|hier|dort|nachts|wohnen|allein\\w*|kinder\\w*|familie|frau(?:en)?",
+  "teens?|teenagers?|jugendliche\\w*|gegend|viertel|kiez|nachbarschaft|hier|dort|nachts|wohnen|allein\\w*|kinder\\w*|familie|frau(?:en)?",
   "berlin|mitte|friedrichshain|kreuzberg|pankow|prenzlauer berg|wedding|moabit|charlottenburg|wilmersdorf|spandau|steglitz",
   "zehlendorf|tempelhof|sch[oö]neberg|neuk[oö]lln|treptow|k[oö]penick|marzahn|hellersdorf|lichtenberg|karlshorst|reinickendorf",
   // which of several is safer
@@ -56,9 +65,13 @@ const OPENS = "(?:what|how|where|when|which|who|is|are|can|could|do|does|should|
 const PARTS = new RegExp(`[.?!;]+|(?:,\\s*|,?\\s+(?:and|but|or|also|und|aber|oder)\\s+)(?=${OPENS})|,?\\s+(?:and|but|or|und|aber|oder)\\s+(?=(?:the|any|a|an|die|der|das|den|ein\\w*)\\b)`, "iu");
 // With money in the question, only a part without it can ask about the area.
 const safeArea = (part) => part.search(SAFE) >= 0 && AREA.test(part) && !money(part);
+const deed = (part) => {
+  const asks = part.replace(/identity theft/gi, " ").replace(BIKE_THEFT, " ");
+  return DEEDS.test(OF_BIKES.test(asks) ? asks.replace(THEFT_WORDS, " ") : asks);
+};
 function asksArea(question) {
-  const asks = question.replace(UNSURE, " ");
-  return CRIME.test(asks) || (money(asks) ? asks.split(PARTS).some(safeArea) : safeArea(asks));
+  const asks = question.replace(UNSURE, " "), parts = asks.split(PARTS);
+  return CRIME.test(asks) || parts.some((part) => !money(part) && deed(part)) || (money(asks) ? parts.some(safeArea) : safeArea(asks));
 }
 
 // A room for bikes, or where to leave one: no figure of the city says it, and it is no wish about bike theft.
@@ -270,7 +283,7 @@ const room = (id) => (flat) => {
     : `No source here says whether there is ${what}: ask the owner, or look at the viewing.`];
 };
 const count = (n) => n.toLocaleString("en-US");
-const THEFT = /theft|stolen|steal|diebstahl|gestohlen|geklaut/i;
+const THEFT = /theft|stolen|steal|thie(?:f|ves)|diebst(?:a|ä)hl|gestohlen|geklaut|klauen/i;
 /** The police figure for bike theft against Berlin's, and the bike room, which no city figure knows. */
 function bike(flat, question) {
   const { crime } = cityOf(flat), mine = flat.facts.bike_theft?.value;
