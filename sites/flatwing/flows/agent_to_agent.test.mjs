@@ -709,6 +709,16 @@ test("what stays here is said in one short line that still names all the page ch
   for (const one of [/@/, /other flats/i, /three digits or more/, /stays? here/]) assert.match(said, one);
 });
 
+// BH-014
+test("on All flats no flat is open, so the card names no exception", KIT, async (t) => {
+  const page = await flat(t, ask(LINDENHOF, BIKE, "Yes."), "list");
+  assert.equal(page.state().at, "list", "premise");
+  await page.ask(BIKE);
+  const said = page.cards[0].node.querySelector(".ns-consent-stays").textContent;
+  assert.match(said, /numbers of three digits or more stay here/);
+  assert.doesNotMatch(said, /this flat/);
+});
+
 // The line said all numbers of three digits or more stay here, while the open flat's own are sent.
 // BH-014
 test("the card names the exception it makes: the open flat's own numbers can leave", KIT, async (t) => {
