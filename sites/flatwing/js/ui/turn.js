@@ -569,14 +569,11 @@ export function guardPartners(engine, told) {
         if (over) return "";
         left = true;
         noteSent(name, KINDS[lineOf((line) => line.page === ref)?.kind] ?? "another site", page?.get().at ?? null);
-        // After the limit no further model call is made for the partner.
+        // After the limit no further model call is made for the partner. The kit keeps the session for the next
+        // question, so the limit goes on a copy of this call alone.
         const llm = session.llm;
-        session.llm = Object.assign(Object.create(llm), { chat: (call) => (over ? Promise.reject(new Error("the time for this partner is over")) : llm.chat(call)) });
-        try {
-          return (await session.invoke(request, options)).result.text;
-        } finally {
-          session.llm = llm;
-        }
+        const limited = Object.assign(Object.create(llm), { chat: (call) => (over ? Promise.reject(new Error("the time for this partner is over")) : llm.chat(call)) });
+        return (await Object.assign(Object.create(session), { llm: limited }).invoke(request, options)).result.text;
       };
       const words = plainWords(await Promise.race([work().catch(() => ""), late]));
       clearTimeout(timer);

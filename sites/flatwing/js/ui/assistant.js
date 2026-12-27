@@ -337,12 +337,18 @@ export class Answers {
    * is gone when it is closed.
    */
   tell(question, html, { at = this.at(), notice = false } = {}) {
+    // What left the browser for this question before its answer was dropped stands in this one. The kit may refuse more
+    // than one call of a turn, so an earlier notice hands it on too.
+    const left = this.asked.find((one) => (one.record || one.notice) && one.exchange && one.at === at && one.question === question);
+    if (left) this.asked = this.asked.filter((one) => one !== left);
     this.close(at);
     const host = document.createElement("div");
     host.className = "ai-one";
     // Where the free questions are used up, the page's own answer stands above that news (BH-080).
     host.innerHTML = (notice ? ownFor(question, at).map((said) => `<p><b>${MARK}</b> ${esc(said)}</p>`).join("") : "") + html;
-    this.asked.push({ at, question, host, open: true, done: true, own: true, notice, messages: [] });
+    if (left) host.append?.(exchangeBlock(left.exchange));
+    const exchange = left?.exchange;
+    this.asked.push({ at, question, host, open: true, done: true, own: true, notice, exchange, placed: Boolean(exchange), messages: [] });
     if (this.old) this.old.open = false;
     this.panel?.classList?.add?.("new");
     this.paint();
@@ -356,8 +362,17 @@ export class Answers {
   /** Take the notice away. True when there was one. */
   dropNotice() {
     const one = this.asked.find((other) => other.notice);
-    this.drop(one ?? null);
+    if (one && this.unsay(one)) this.paint();
+    else this.drop(one ?? null);
     return Boolean(one);
+  }
+
+  /** Where a notice holds the record of what left the browser, only the notice goes and the record stays. */
+  unsay(notice) {
+    if (!notice.exchange) return false;
+    notice.host.replaceChildren?.(exchangeBlock(notice.exchange));
+    notice.notice = false;
+    return true;
   }
 
   /** A new question on the screen that is shown. The answer before it folds. */
@@ -400,7 +415,7 @@ export class Answers {
     if (!one) return;
     one.open = false;
     sayNo(one.host);
-    if (one.notice) this.asked = this.asked.filter((other) => other !== one);
+    if (one.notice && !this.unsay(one)) this.asked = this.asked.filter((other) => other !== one);
   }
 
   /** The visitor pressed X, or opened something else in this place. */
@@ -427,9 +442,17 @@ export class Answers {
   /** This question got no answer, and the page says why at the box. */
   drop(one = this.running) {
     if (!one) return;
+    // A question that left the browser stays on record, with what came back.
+    const left = !one.dropped && !one.record && one.exchange?.question ? one.exchange : null;
     one.dropped = true;
     if (one === this.running) unrefuse();
     this.asked = this.asked.filter((other) => other !== one);
+    if (left) {
+      const host = document.createElement("div");
+      host.className = "ai-one";
+      host.append?.(exchangeBlock(left));
+      this.asked.push({ at: one.at, question: one.question, host, open: false, done: true, own: true, record: true, placed: true, exchange: left, messages: [] });
+    }
     this.paint();
   }
 
@@ -1100,7 +1123,8 @@ export class AssistantMount {
     // One plain line in the answer, where nothing went to a partner's network.
     const unsent = (why) => {
       const running = AssistantMount.answers?.running;
-      if (partner && running) running.exchange = { name: partner.peerLabel, line: `Nothing was sent to ${partner.peerLabel}: ${why}` };
+      // A line about a request kept back never takes the place of a question that already left.
+      if (partner && running && !running.exchange?.question) running.exchange = { name: partner.peerLabel, line: `Nothing was sent to ${partner.peerLabel}: ${why}` };
       return "decline";
     };
     if (partner && AssistantMount.partnersClosed) return unsent("this page could not guard its answer.");

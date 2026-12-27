@@ -49,10 +49,18 @@ export function withoutAsking(request) {
 
 // ---- what may leave in a free question to a partner's network ----
 const MOST_REQUEST = 300;
+// A budget said without the word: a sentence of the visitor about their own money, with a sum.
+const OWN = /(?<!\p{L})(?:i|we|my|our|ich|wir|mein\p{L}*|unser\p{L}*)(?!\p{L})/iu;
+const SUM = /(?:€|(?<!\p{L})(?:eur|euros?))\s?\d|\d\s?(?:€|(?:eur|euros?)(?!\p{L}))/iu;
+const MOST = /(?<!\p{L})(?:limit|max|maximum|maximal|höchstens)(?!\p{L})/iu;
+const MEANS = /(?<!\p{L})(?:(?:i|we|ich|wir) (?:(?:only|just|nur) )?(?:have|earn|make|habe|haben|verdiene|verdienen) (?:(?:only|just|about|around|nur|etwa) )*(?:€|eur )?\d[\d.,]*\s?(?:€|eur)|(?:i|we) (?:(?:only|just) )?(?:want|wish|would like) (?:(?:only|just) )?to (?:pay|spend)(?!\p{L}))/iu;
+const ownMoney = { test: (request) => request.split(/(?<=[.!?])\s+(?=\p{Lu})/u).some((one) => SUM.test(one) && OWN.test(one) && (MOST.test(one) || MEANS.test(one))) };
+const HELD_BUDGET = "spoke of your budget, which stays here";
 const HELD = [
   ["held an email address, which stays here", /[^\s@]+@[^\s@]+\.\p{L}{2,}/u],
   ["held a phone number, which stays here", /(?<![\p{L}\d.,-])(?:\+|\(?0)(?:[\s\/()–-]{0,3}\d){7,}/u],
-  ["spoke of your budget, which stays here", /budget|\b(?:i|we) (?:can|could) (?:only |just )?(?:pay|afford|spend)\b|\b(?:can|could) (?:i|we) afford\b|\b(?:ich|wir) (?:kann|können)\b[^.?!]*\b(?:zahlen|leisten|ausgeben)\b/i],
+  [HELD_BUDGET, ownMoney],
+  [HELD_BUDGET, /budget|\b(?:i|we) (?:can|could) (?:only |just )?(?:pay|afford|spend)\b|\b(?:can|could) (?:i|we) afford\b|\b(?:ich|wir) (?:kann|können)\b[^.?!]*\b(?:zahlen|leisten|ausgeben)\b/i],
   ["spoke of your ranking, which stays here", /\brank(?:ed|ing)?\b|\b(?:my|our) (?:\w+ )?(?:choice|pick|favou?rite)\b|\brang(?:folge|liste)\b|\berste wahl\b/i],
 ];
 /** An address as it is compared: its words and number alone, one spelling of street. */

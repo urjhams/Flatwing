@@ -8,6 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { addText } from "../js/ui/store.js";
+import { keptBack } from "../js/ui/turn_consent.js";
 import { findKit, unfitKit } from "../tests/conversations/harness.mjs";
 import { ANKOMMEN, call, FINAL, LINDENHOF, soon, visit } from "./a2a_stand_in.mjs";
 
@@ -434,4 +435,78 @@ test("the README has a section on the linked sites", () => {
   for (const partner of [LINDENHOF, ANKOMMEN]) assert.ok(section.includes(partner.page), partner.page);
   assert.match(section, /card|consent|your yes|you agree/i);
   assert.ok(!section.includes(EM_DASH));
+});
+
+// ---- repair round 1 ----
+/** The router, with one hand in between: `at` gets the number of each model call and may answer it in place of the stand-in. */
+function router(at) {
+  const stand = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (url, options) => (String(url).endsWith("/chat/completions") && at(++calls, JSON.parse(options.body))) || stand(url, options);
+}
+const limit = async () => new Response(JSON.stringify({ error: { message: "daily limit reached" } }), { status: 429, headers: { "Content-Type": "application/json" } });
+
+// BH-080
+for (const from of [3, 4]) {
+  test(`the free limit reached at model call ${from}, after the question left, keeps the exchange on the page`, KIT, async (t) => {
+    const page = await flat(t, ask(LINDENHOF, BIKE, "There is a bike room in the yard."));
+    router((n) => n >= from && limit());
+    await page.ask(BIKE);
+    await page.answerCard("allow");
+    await soon(200);
+    assert.match(page.said(), /used up/i, "premise: the free-limit notice");
+    assert.match(page.said(), asked(LINDENHOF));
+    assert.match(page.said(), quoted(BIKE));
+    if (from === 4) assert.match(page.said(), /answered\b.*There is a bike room in the yard\./);
+    // The notice goes with the next question; the record of what left stays.
+    await page.ask("Is there a lift?");
+    assert.match(page.said() + page.older(), asked(LINDENHOF));
+  });
+}
+
+// BH-031
+test("a kept-back request to a second partner leaves the first exchange as it is", KIT, async (t) => {
+  const mail = `${ONLINE} Antwort an anna@web.de`;
+  const page = await flat(t, ask(LINDENHOF, BIKE, "Yes, in the yard.", { sites: [call(LINDENHOF.tool, { request: BIKE }), call(ANKOMMEN.tool, { request: mail }), "Done."] }));
+  await page.ask(BIKE);
+  await page.answerCard("allow");
+  assert.ok(page.over());
+  assert.match(page.said(), asked(LINDENHOF));
+  assert.match(page.said(), quoted(BIKE));
+  assert.match(page.said(), /Lindenhof Homes answered\b.*Yes, in the yard\./);
+});
+
+// BH-013
+test("after a timed-out partner model call that is still open, the next question reaches the partner", KIT, async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: new Date(2027, 0, 5, 10, 7).getTime() });
+  const page = await flat(t, ask(LINDENHOF, BIKE, "There is a bike room in the yard."));
+  let stuck = true;
+  router((_, body) => stuck && /STAND-IN/.test(body.messages[0].content) && new Promise(() => {}));
+  await page.ask(BIKE);
+  await page.answerCard("allow");
+  t.mock.timers.tick(120_000);
+  await soon(200);
+  await page.settle();
+  assert.ok(page.over(), "premise: the first turn ended");
+  assert.match(page.said(), /in time/);
+  stuck = false;
+  await page.ask(BIKE);
+  await page.answerCard("allow");
+  assert.match(page.said(), /There is a bike room in the yard\./);
+});
+
+const BUDGETS = [
+  "My limit is 900 € a month, is there a bike room?",
+  "I have 900 euros a month. Is heating extra?",
+  "My maximum is 900 €. Is that enough?",
+  "I only want to pay 900 €.",
+  "Ich habe höchstens 900 Euro im Monat.",
+  "Mein Limit sind 900 €.",
+];
+// BH-031
+test("a budget said in ordinary words stays here, and a question about a rent does not count as one", () => {
+  for (const request of BUDGETS) assert.match(keptBack(request, { flats: [] }), /budget/, request);
+  for (const request of [...HONEST, "Do I have to pay the deposit of 890 € at once?", "Is there a maximum of 2 people?", "I have 2 bikes, is there a room for them?"]) {
+    assert.equal(keptBack(request, { flats: [] }), "", request);
+  }
 });
