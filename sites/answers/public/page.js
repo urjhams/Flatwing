@@ -16,7 +16,7 @@ const FAILED_ENGLISH = {
 const OTHER_ENGLISH = 'That did not work. Please try again.';
 
 // A phone is scrolled down to the button that made the card. What came is read from its heading: the page goes to its
-// top, where the code and the way back stand, and the keyboard goes to the heading. The QR code comes below.
+// top, where the code and the way back stand, and the keyboard goes to the heading. The QR code is below, under "More".
 function lookAt(result) {
   const heading = result.querySelector?.('h2');
   if (!heading) return;
@@ -187,7 +187,7 @@ export function start({ document, location, fetch, copy = toClipboard }) {
     const listing = number();
     send('POST', '/api/cards', { listing, answers }, ({ code, private_address }) => {
       $('form').hidden = true;
-      const share = shareHtml(cardLink(private_address.split('/#')[0], code, listing), !trial);
+      const share = shareHtml(cardLink(private_address.split('/#')[0], code, listing), !trial, true);
       const address = `<p class="address">${private_address.replaceAll('&', '&amp;')}</p>`;
       if (trial) {
         show(`

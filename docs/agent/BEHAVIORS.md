@@ -652,8 +652,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a card was made or its page is open
 - When: the owner or a reader wants to pass it on
-- Then: the link of the card page, its QR code and a copy button, without the delete key, and the words that they belong into a listing only where the portal clearly allows it
-- Observable: the link of the card page, its QR code and a copy button, without the delete key, and the words that they belong into a listing only where the portal clearly allows it
+- Then: the link of the card page, its QR code and a copy button, without the delete key, and the words that they belong into a listing only where the portal clearly allows it; on a done screen the QR code and the link stand under a closed "More" part that a tap or the keyboard opens (D-028), and the card page shows them at once
+- Observable: the link of the card page, its QR code and a copy button, without the delete key, and the words that they belong into a listing only where the portal clearly allows it; on a done screen the QR code and the link stand under a closed "More" part that a tap or the keyboard opens (D-028), and the card page shows them at once
 - Hero: no
 - Status: planned
 - Source: review of pull request 19
