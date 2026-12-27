@@ -79,17 +79,21 @@ const knownAs = (flat) => [flat.name, ...streetsOf(flat)].flatMap((one) => [one,
   .concat(refsOf(flat).flatMap((ref) => [ref, ref.replace(/[^\p{L}\p{N}]/gu, "")]))
   .map(spelled).filter((one) => one.length > 4);
 
+const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
 /** Why this request of the model stays here, or "". The lead's rule; code checks it, not the model. */
 export function keptBack(request = "", state) {
   if (request.length > MOST_REQUEST) return `was longer than ${MOST_REQUEST} characters`;
   // Digits of any width are digits, and a character that cannot be seen splits nothing.
-  const text = request.normalize("NFKC").replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "");
+  const text = request.normalize("NFKC").replace(UNSEEN, "");
   if (text.includes("@")) return "held an @";
   const flats = state?.flats ?? [], open = flats.find((flat) => flat.id === state.at), said = spelled(text);
   const own = new Set(open ? knownAs(open) : []);
   const other = flats.some((flat) => flat !== open && knownAs(flat).some((one) => !own.has(one) && (said.includes(one) || said.includes(`${one.trimEnd()}s `))));
   if (other) return "held an address of another flat";
-  return FIGURE.test(withoutOwn(text, open)) ? "held a number" : "";
+  if (FIGURE.test(withoutOwn(text, open))) return "held a number";
+  // The card does not show such a character and the kit sends it: it can encode anything.
+  return request.search(UNSEEN) < 0 ? "" : "held a character that cannot be seen";
 }
 
 // ---- what the page knows of a flat ----

@@ -555,6 +555,16 @@ test("money, a phone number, an address with an @ and another flat stay here, wh
 });
 
 // BH-031
+test("a request with a character that cannot be seen is held, whatever it encodes", () => {
+  // Unicode tag characters: the kit sends them and the card does not show them.
+  const tagged = (words) => [...words].map((c) => String.fromCodePoint(0xe0000 + c.codePointAt(0))).join("");
+  const state = { ...createState(), at: "kreuzberg" };
+  for (const hidden of ["anna@web.de", "900", "Marzahn"].map(tagged).concat(String.fromCodePoint(0x200b), String.fromCodePoint(0xad))) {
+    assert.ok(keptBack(`${BIKE}${hidden}`, state), JSON.stringify(hidden));
+  }
+});
+
+// BH-031
 test("the open flat's own reference, address and postcode pass, and those of any other flat do not", () => {
   let state = addText(createState(), OTHER);
   state = addText(state, HOUSE);
