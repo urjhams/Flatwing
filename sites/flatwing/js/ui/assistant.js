@@ -17,7 +17,7 @@ import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
 import { BUILDERS } from "./views/start.js";
 import { guardReplies } from "./turn.js";
-import { claimCard, needless, refuse, releaseCard } from "./turn_consent.js";
+import { claimCard, needless, onlyUnknown, refuse, releaseCard } from "./turn_consent.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -689,7 +689,7 @@ export class AssistantMount {
    */
   static cardContent(cards) {
     return {
-      title: cards.length === 1 ? `Ask ${cards[0].name}?` : `Ask ${cards.length} companies?`,
+      title: new Set(cards.map((card) => card.name)).size === 1 ? `Ask ${cards[0].name}?` : `Ask ${new Set(cards.map((card) => card.name)).size} companies?`,
       leaves: cards.map(({ name, sentence, domain }) => {
         const about = aboutSite(lineOf((line) => line.domain === domain));
         return { name, sentence, ...(about && { about }) };
@@ -972,14 +972,15 @@ export class AssistantMount {
       }
       const { action, arguments: args } = items[0];
       const near = action === "rent_asking_rents"; // like a site of the directory, it has its card already
-      const cards = asksSite ? [AssistantMount.SITES[action]()] : near ? nearCard(page.get(), args.flat) : !["note_reply", "rent_note"].includes(action) && page.cards ? await page.cards(args.fact ?? args.what, args.flat) : [];
+      const only = onlyUnknown(action, args, page?.get());
+      const cards = asksSite ? [AssistantMount.SITES[action]()] : near ? nearCard(page.get(), args.flat) : only ? await AssistantMount.cardsFor(args.fact, only) : !["note_reply", "rent_note"].includes(action) && page.cards ? await page.cards(args.fact ?? args.what, args.flat) : [];
       // Asked by the assistant, a card with nothing to send is not shown at all.
       if (!cards.length && ["ask_owner", "ask_all", "rent_ask"].includes(action) && page?.inTurn) {
         releaseCard();
         throw new Error("Nothing can be sent: there is no company to ask here. Answer from what is known.");
       }
       if (cards.length && !asksSite && !near) Object.assign(content, AssistantMount.cardContent(cards));
-      AssistantMount.answers?.say(waiting(cards.map((card) => card.name), action));
+      AssistantMount.answers?.say(waiting([...new Set(cards.map((card) => card.name))], action));
       confirmed = await new Promise(AssistantMount.openDialog.bind(null, content));
       if (!confirmed) refuse();
       if (confirmed && cards.length) approve(action, args, cards); // for this one call (agents/site-actions.js ask)
@@ -993,6 +994,21 @@ export class AssistantMount {
     }
     AssistantMount.keepFocusInChat();
     return confirmed;
+  }
+
+  /**
+   * The cards for some of the flats only: one for each of them that a company can be asked about, so that what is
+   * sent is word for word what the card shows. The sites asked and the flats of a site are limited as in ask_all.js.
+   *
+   * :param fact: The question.
+   * :param ids: The flats that do not know it.
+   * :return: The cards. parts holds [flat id, card] of each, and asked the ids, for agents/site-actions.js ask.
+   */
+  static async cardsFor(fact, ids) {
+    const parts = (await Promise.all(ids.map(async (id) => (await page.cards(fact, id)).map((card) => [id, card])))).flat();
+    const sites = [...new Set(parts.map(([, card]) => card.domain))].slice(0, 4);
+    const kept = sites.flatMap((domain) => parts.filter(([, card]) => card.domain === domain).slice(0, 8));
+    return Object.assign(kept.map(([, card]) => card), { parts: kept, asked: ids });
   }
 
   /** One sentence on the page's status line. */

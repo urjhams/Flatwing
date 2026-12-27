@@ -421,4 +421,45 @@ for (const question of [
   });
 }
 
+// ---- all flats: only those that do not know the fact are asked (checker, repair round 2) ----
+const second = (ref, more = "") => `Anbieter: Lindenhof Homes, Wohnung ${ref}\nTurmstraße 23, 10559 Berlin\nKaltmiete: 750 €\n55 m²\n${more}`;
+const several = (...texts) => ({ samples: [], pasted: texts, open: null });
+const sentences = (run) => run.cards.flatMap((card) => card.leaves.map((leaf) => leaf.sentence));
+
+for (const [fact, says, question] of [["side", YARD, "Which bedroom is quiet?"], ["pets", "Keine Haustiere.", CATS]]) {
+  // BH-075
+  test(`ask all asks only about the flat that does not know it: ${fact}`, NEEDS_KIT, async () => {
+    const run = await play(several(`${COMPANY}\n${says}`, second("WS-202")), question, model([[askAll(fact)]]), { confirm: "send" });
+    assert.equal(run.cards.length, 1, JSON.stringify(run.cards));
+    assert.equal(sentences(run).length, 1);
+    assert.match(sentences(run)[0], /^Flat WS-202: /);
+    assert.deepEqual(run.asked.map((one) => one.refs), [["WS-202"]]);
+    answered(run);
+  });
+}
+
+// BH-075
+test("ask all with two unknown flats sends exactly the sentences on its one card", NEEDS_KIT, async () => {
+  const start = several(`${COMPANY}\n${YARD}`, second("WS-202"), second("WS-203"));
+  const run = await play(start, "Which bedroom is quiet?", model([[askAll("side")]]), { confirm: "send" });
+  assert.deepEqual(run.cards.map((card) => card.title), ["Ask Lindenhof Homes?"]);
+  assert.deepEqual(run.asked.map((one) => one.sentence), sentences(run));
+  assert.deepEqual(run.asked.flatMap((one) => one.refs).sort(), ["WS-202", "WS-203"]);
+  answered(run);
+});
+
+// BH-075
+test("ask all shows no card where the only unknown flat has no company", NEEDS_KIT, async () => {
+  const run = await play(several(`${COMPANY}\n${YARD}`, HOUSE.replace("21", "25")), "Which bedroom is quiet?", model([[askAll("side")]]), { confirm: "send" });
+  assert.deepEqual([run.cards.length, run.asked.length], [0, 0], JSON.stringify(run.cards));
+  answered(run);
+});
+
+// BH-075
+test("where the visitor asks to ask, ask all covers the flat whose listing states it too", NEEDS_KIT, async () => {
+  const run = await play(several(`${COMPANY}\n${YARD}`, second("WS-202")), "Ask the company which bedroom is quiet.", model([[askAll("side")]]), { confirm: "send" });
+  assert.deepEqual(run.asked.map((one) => one.refs), [["WS-201", "WS-202"]]);
+  answered(run);
+});
+
 test.after(() => connect(null));

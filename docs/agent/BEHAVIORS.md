@@ -682,8 +682,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a fact the page knows, also from the listing's own words
 - When: the model wants to ask for it
-- Then: no card; the answer uses what is known. Only the visitor's own words asking to ask the owner lift this
-- Observable: no card; the answer uses what is known. Only the visitor's own words asking to ask the owner lift this
+- Then: no card; the answer uses what is known. A question to all flats asks only about the flats that do not know the fact. Only the visitor's own words asking to ask the owner lift this
+- Observable: no card; the answer uses what is known. A question to all flats asks only about the flats that do not know the fact. Only the visitor's own words asking to ask the owner lift this
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A1 (D-029)

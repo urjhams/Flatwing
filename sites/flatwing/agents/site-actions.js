@@ -312,8 +312,9 @@ function setDemand({ demand, weight }) {
 // sent: the page shows the question as its buttons do, and askAll without a partner reaches nobody.
 async function ask(fact, id) {
   const all = id === undefined;
-  const flats = all ? listed(page.get()) : [flatOf(id)];
   const agreed = takeApproval(all ? "ask_all" : "ask_owner", all ? { fact } : { flat: id, fact });
+  // Where only some of the flats were on the card (js/ui/turn_consent.js onlyUnknown), only those are asked about.
+  const flats = all ? listed(page.get()).filter((flat) => agreed?.asked?.includes(flat.id) ?? true) : [flatOf(id)];
   // D-015: a flat with only an address has no listing and no owner, so it gets no message.
   const bare = flats.filter(addressOnly);
   const why = bare.map((flat) => ` ${flat.name} has only an address: there is no listing and no owner to ask yet.`).join("");
@@ -323,7 +324,7 @@ async function ask(fact, id) {
     return { ...(messages.length && { message_ready: `A German message is ready for ${messages.map((m) => m.name).join(", ")}, to copy and send.` }), messages };
   };
   if (agreed) {
-    const { answers, messages, companies, notes, reached } = await page.send(fact, id, agreed);
+    const { answers, messages, companies, notes, reached } = await (agreed.parts ? sendParts(fact, agreed) : page.send(fact, id, agreed));
     const asked = reached.map(({ domain, sentence }) => `${agreed.find((card) => card.domain === domain).name} was asked: "${sentence}"`);
     const named = (flat) => ({ flat, name: flatOf(flat).name });
     // Under the assistant's words stands what was answered, with its own source, as in the page's panels.
@@ -352,6 +353,16 @@ async function ask(fact, id) {
     answers,
     ...written(messages),
   };
+}
+
+/** Each card of these goes on its own, with its flat: the company gets the sentence the card showed. */
+async function sendParts(fact, { parts, asked }) {
+  const each = [];
+  for (const [flat, card] of parts) each.push(await page.send(fact, flat, [card]));
+  const all = (key) => each.flatMap((one) => one[key] ?? []);
+  // A flat with nobody to ask was on no card: it gets the written message, as when all flats are asked.
+  const unsent = asked.filter((id) => !parts.some(([flat]) => flat === id));
+  return { answers: all("answers"), messages: [...all("messages"), ...unsent], companies: all("companies"), notes: [...new Set(all("notes"))], reached: all("reached") };
 }
 
 const askOwner = ({ flat, fact }) => (!flatOf(flat) ? no(NO_FLAT) : !FACTS.includes(fact) ? no(NO_FACT) : ask(fact, flat));

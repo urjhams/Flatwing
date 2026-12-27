@@ -82,6 +82,13 @@ function known(flat, fact) {
   return false;
 }
 
+/** For one question to all flats where some know the fact already: the ids of the others, which alone are asked. */
+export function onlyUnknown(action, { fact } = {}, state) {
+  if (!turn || action !== "ask_all" || asksToAsk(turn.question, state)) return null;
+  const flats = listed(state), unknown = flats.filter((flat) => !known(flat, fact));
+  return unknown.length === flats.length ? null : unknown.map((flat) => flat.id);
+}
+
 /** Why this question of the model is not put to the visitor, or null. */
 export function needless(action, { flat: id, fact, what } = {}, state) {
   if (!turn || !["ask_owner", "ask_all", "rent_ask"].includes(action)) return null;
