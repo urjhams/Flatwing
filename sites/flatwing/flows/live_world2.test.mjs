@@ -164,7 +164,10 @@ test("the own house in the picture has its courtyard open: glass, lines and the 
   };
   near(up(solid.geometry, "y"), 1600 - 576, 1e-2, "roof");
   near(up(band.children[0].geometry, "z"), 2 * (1600 - 576), 1e-2, "floor and ceiling of the storey");
-  near(up(more[0].children[0].geometry, "z"), 2 * (1600 - 576), 1e-2, "the floor that is not there");
+  // changed by the order of 27 December 2026, F3: levels 5, 6 and 7 are missing, each a block with the courtyard open
+  const missing = []; more[0].traverse((o) => { if (o.isMesh) missing.push(o); });
+  assert.equal(missing.length, 3, "a block for each floor that is not there");
+  for (const block of missing) near(up(block.geometry, "z"), 2 * (1600 - 576), 1e-2, "a floor that is not there");
   assert.equal(lines.geometry.attributes.position.count, 8 * (4 + 2 * 4), "lines on the walls of the yard too");
   world.dispose();
 });

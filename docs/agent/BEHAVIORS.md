@@ -342,8 +342,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a listing says 5th floor, the house has 3, nothing else is wrong
 - When: "Really on offer?" is opened
-- Then: the amber floor above the house, both numbers, "Floors are sometimes added. Ask when." No red
-- Observable: the amber floor above the house, both numbers, "Floors are sometimes added. Ask when." No red
+- Then: every missing floor up to the listed one stands above the house in pale grey with a thin outline, never amber or red (3 floors and a "5. OG": levels 3, 4 and 5), the listed one told apart by a heavier outline, with "City: 3 floors" and "Listing: 5th floor" in the scene and for a screen reader; both numbers, "Floors are sometimes added. Ask when." No red
+- Observable: every missing floor up to the listed one stands above the house in pale grey with a thin outline, never amber or red (3 floors and a "5. OG": levels 3, 4 and 5), the listed one told apart by a heavier outline, with "City: 3 floors" and "Listing: 5th floor" in the scene and for a screen reader; both numbers, "Floors are sometimes added. Ask when." No red
 - Hero: yes
 - Status: planned
 - Source: completion bar
@@ -422,8 +422,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the same listing also asks for money before a viewing, or the company says "not ours"
 - When: the second sign arrives
-- Then: the floor turns red, "Don't pay and don't send your ID"
-- Observable: the floor turns red, "Don't pay and don't send your ID"
+- Then: the missing floors turn red, "Don't pay and don't send your ID"
+- Observable: the missing floors turn red, "Don't pay and don't send your ID"
 - Hero: yes
 - Status: planned
 - Source: completion bar
@@ -652,8 +652,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a card was made or its page is open
 - When: the owner or a reader wants to pass it on
-- Then: the link of the card page, its QR code and a copy button, without the delete key, and the words that they belong into a listing only where the portal clearly allows it
-- Observable: the link of the card page, its QR code and a copy button, without the delete key, and the words that they belong into a listing only where the portal clearly allows it
+- Then: the link of the card page, its QR code and a copy button, without the delete key, and the words that they belong into a listing only where the portal clearly allows it; on a done screen the QR code and the link stand under a closed "More" part that a tap or the keyboard opens (D-028), and the card page shows them at once
+- Observable: the link of the card page, its QR code and a copy button, without the delete key, and the words that they belong into a listing only where the portal clearly allows it; on a done screen the QR code and the link stand under a closed "More" part that a tap or the keyboard opens (D-028), and the card page shows them at once
 - Hero: no
 - Status: planned
 - Source: review of pull request 19

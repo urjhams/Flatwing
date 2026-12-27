@@ -46,6 +46,7 @@ a.big{text-align:center;text-decoration:none}
 .said .en{font-weight:400}
 summary{padding:12px 0;font-weight:600;cursor:pointer}
 summary .en{font-weight:400}
+.more summary small{margin-left:8px;font-size:14px;font-weight:400;color:#565b66}
 /* The rent questions: the year as a number, and a list of long answers under each other. */
 .rentbox{margin-top:12px}
 .rentbox summary{padding:0;line-height:1.22}

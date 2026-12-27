@@ -9,6 +9,7 @@
 //        lift               height of the walls of the flat, 0 to 1      wave  how far the city has grown, metres
 //        day                0 night, 1 day (see sky.js)
 import { facing, isTall, flatTurn } from "./houses.js";
+import { roofsOf } from "./fronts.js";
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const mix = (a, b, k) => a + (b - a) * k;
@@ -62,7 +63,7 @@ export function screenOf({ width, height, sheet = 0 }) {
 }
 
 const EDGE = 0.86; // this much of the free part of the screen an added house may fill
-const LENS = 0.536; // twice the tangent of half the camera's 30 degrees: metres seen per metre away
+export const LENS = 0.536; // twice the tangent of half the camera's 30 degrees: metres seen per metre away
 
 /**
  * An added house can be long, an L or a tower with the flat at its foot. How far away the camera has to stand to see all of
@@ -92,9 +93,9 @@ function wholeHouse(house, { yaw, pitch }, screen, least) {
 /**
  * The end position of a view.
  * more: plan { w, d } and side (view "flat"), reach in metres ("near"), stop and end as [east, north] ("work"),
- * area as a list of [east, north] ("area").
+ * area as a list of [east, north] ("area"), stack: how high the missing floors reach ("stack").
  */
-export function shot(view, house, screen, { plan, side, reach = 240, stop, end, area } = {}) {
+export function shot(view, house, screen, { plan, side, reach = 240, stop, end, area, stack } = {}) {
   const [across, up] = screen.free, tall = isTall(house), narrow = LENS * Math.min(across * 1.1, up);
   const rest = { glass: 0, flat: 0, clear: 0, lx: 0, lz: 0, haze: 0, offx: screen.offx, offy: screen.offy };
   const fit = (r, pitch) => Math.max((2 * r) / (LENS * across), (2 * r * Math.sin(pitch) + 40) / (LENS * up));
@@ -120,7 +121,34 @@ export function shot(view, house, screen, { plan, side, reach = 240, stop, end, 
   }
   // the house: also for a view whose data is not there yet
   const from = { yaw: house.yaw, pitch: tall ? 0.42 : 0.6 }, dist = ((tall ? 104 : 46) * (view === "stack" ? 1.15 : 1)) / narrow;
-  return { ...rest, ...from, dist, glass: 1, clear: 1, ...(!house.hm && wholeHouse(house, from, screen, dist)) };
+  const pose = { ...rest, ...from, dist, glass: 1, clear: 1, ...(!house.hm && wholeHouse(house, from, screen, dist)) };
+  return view === "stack" && stack ? holdStack(pose, house, screen, stack) : pose;
+}
+
+const NAME = 190; // pixels left of the house for "Listing: 14th floor" and "City: 3 floors": the name, its arrow and the margin, as js/ui/dom.js places it
+
+/**
+ * Missing floors stand on the house, `stack` metres high. The camera leaves room left of it for the city's name, so that
+ * the name covers neither the red floors nor the front (the panel of a wide screen ends at 470), and when the floors would
+ * reach up under the controls or the house does not fit beside that room, it steps back, also for a sample.
+ */
+function holdStack(pose, house, screen, stack) {
+  const outline = house.outline ?? roofsOf(house).flat(), start = (screen.wide ? 470 : 0) + NAME, free = screen.width - start - 10;
+  const seen = (held) => outline.flatMap(([east, north]) => [0, stack].map((up) => screenAt(held, house, screen, [east, north, up])));
+  const across = seen(pose).map(([x]) => x), high = Math.min(...seen(pose).map(([, y]) => y));
+  const cramped = high < (screen.wide ? CONTROLS.wide : CONTROLS.phone) || Math.max(...across) - Math.min(...across) > free;
+  const room = { ...screen, free: [Math.min(screen.free[0], free / screen.height / EDGE), screen.free[1]] };
+  const held = cramped ? { ...pose, ...wholeHouse({ ...house, outline, top: stack }, pose, room, pose.dist) } : pose;
+  return { ...held, offx: held.offx - Math.max(0, start - Math.min(...seen(held).map(([x]) => x))) };
+}
+
+/**
+ * The picture moved down and, on a phone, to the right, when it has to be: this place, as [east, north, up], is then `y`
+ * pixels or more from the top, and a name left of it has its room (175 px for "Listing: 14th floor", arrow and margin).
+ */
+export function moved(pose, house, screen, place, y) {
+  const [x0, y0] = screenAt(pose, house, screen, place), right = screen.wide ? 0 : Math.max(0, 175 - x0);
+  return { ...pose, offx: pose.offx - right, offy: pose.offy - Math.max(0, y - y0) };
 }
 
 /** Where a place, as [east, north, up], is on the screen from this camera position: [x, y] in pixels. */

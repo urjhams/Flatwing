@@ -59,8 +59,10 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
   let early = false; // the 3D went to the first flat of All flats before any flat was opened: in the start page's night, and the first open flat still brings the day
   let at = null, layer = null, sign = null; // what the world was last told: the flat, its layer with what it draws, the floor sign
   const told = new Map(); // and the floor plan of each flat
+  const view = canvas?.getAttribute?.("aria-label"); // what the canvas says to a screen reader without missing floors
+  let inside = false; // the visitor chose the Flat view: only the rooms are drawn, no missing floor
   let cityView = false, marked = null; // All flats shows the city, and marks this flat
-  let shapes = null, register = null, off = null, trips = 0; // js/world/houses.js and near.js; why no 3D comes in this visit: "webgl" none in this browser, "slow" not drawn; flights asked for
+  let shapes = null, register = null, words = null, off = null, trips = 0; // js/world/houses.js, near.js and labels.js; why no 3D comes in this visit: "webgl" none in this browser, "slow" not drawn; flights asked for
   let late = null, timer = null, lost = false; // the added flat whose house is not in the picture in time, its limit, and the graphics card is gone
   let coming = null, slow = null, clock = null, clockOf = null; // the flat the 3D is made for behind the flat map, the one without a graphics card for DRAWING, and that limit
   const houses = new Map(), broken = new Set(); // of added flats: { ground, floor, house }, and the ones the world could not build
@@ -118,6 +120,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
    * world cross-fades or flies. under: how much of the 3D was still seen in a fade to the flat map.
    */
   function fly(flat, map = false, under = 1) {
+    inside = false;
     const trip = ++trips, to = flat.sample ? flat.id : { id: flat.id, name: flat.name, house: houseOf(flat) };
     if (map) endWait(); else waitFor(flat, trip);
     coming = map ? flat.id : null;
@@ -199,6 +202,14 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     return 1;
   }
 
+  /** The canvas's words for a screen reader: the missing floors only while they are drawn. */
+  function say() {
+    if (!view) return;
+    const [id, floor] = sign ? JSON.parse(sign) : [];
+    const drawn = floor && !(inside && told.get(id));
+    canvas.setAttribute("aria-label", drawn ? `${view} ${words.floorWords(floor).join(". ")}.` : view);
+  }
+
   /** joined: the 3D stands where the map looks already, so nothing brings it there. */
   function apply(joined = false) {
     if (!world) return;
@@ -213,7 +224,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     else if (under < 1) canvas.animate([{ opacity: under }, { opacity: 1 }], { duration: CROSSFADE, easing: "ease-out" }); // back from half way
     else if (flat && stood && !canvas.hidden && !joined) world.rejoin?.(mapView); // it was away: the graphics card was gone, or the flight took too long
     if (flat && early && !list) { early = false; world.setNight(false); }
-    if (flat && cityView && !list) { world.look("house"); cityView = false; } // back from All flats
+    if (flat && cityView && !list) { world.look("house"); cityView = inside = false; } // back from All flats
     if (canvas.hidden && !stood) onLabels?.([]); // the names go with the picture
 
     const checks = Boolean(flat) && !list && (state.panel === "offer" || showsRefusal(state, flat)); // the panel shows the listing check's warning
@@ -234,6 +245,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
       if (!(sample || houses.has(id)) || plan === (told.get(id) ?? null)) continue;
       world.setFlat(id, plan);
       told.set(id, plan);
+      if (!plan && id === at) inside = false; // the world went back to the house by itself
     }
     // After the sign: the camera can only look at a sign that is there.
     const name = !flat || list ? null : checks ? floor && "ghost" : state.panel;
@@ -242,9 +254,11 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     if (drawn !== layer) {
       world.showLayer(name, places);
       layer = drawn;
+      inside = false;
     }
     // Last: taking a layer away moves the camera to the house.
-    if (list && !cityView) { world.look("city"); cityView = true; }
+    if (list && !cityView) { world.look("city"); cityView = true; inside = false; }
+    say();
     tell(open);
     paint();
   }
@@ -256,8 +270,8 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
       if (!canvas) return;
       for (const [name, gone] of [["webglcontextlost", true], ["webglcontextrestored", false]]) canvas.addEventListener?.(name, () => { lost = gone; apply(); onChange(); });
       try {
-        const [{ mountWorld }, ...loaded] = await Promise.all([load(), import("../world/houses.js"), import("../world/near.js")]);
-        [shapes, register] = loaded;
+        const [{ mountWorld }, ...loaded] = await Promise.all([load(), import("../world/houses.js"), import("../world/near.js"), import("../world/labels.js")]);
+        [shapes, register, words] = loaded;
         world = mountWorld(canvas, {
           cross: true,
           onLabels: onLabels && ((names) => onLabels(state.at === "list" && at !== marked ? [] : names)),
@@ -297,7 +311,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
       else { withoutWorld(from); tell(pictured(state)); paint(); }
     },
     /** The camera height: "flat", "house" or "city". */
-    look(name) { world?.look(name); },
+    look(name) { if (!world) return; world.look(name); inside = name === "flat"; say(); },
     /** The wall that is heard: "yard", "street" or null. Its noise bars beat and the camera turns to it. */
     hear(side) { world?.hear?.(side); },
     /** Turns the picture to one wall of the open flat while its night panel is open: "street", "yard", a compass word, or null to end it. True when the house has that wall. */
