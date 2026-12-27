@@ -5,6 +5,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { findKit } from "../../flatwing/tests/conversations/harness.mjs";
 
 const SITE = new URL("../", import.meta.url).href;
 const STAND_IN = "export const boot = (...args) => globalThis.standInBoot(...args);";
@@ -13,8 +17,13 @@ registerHooks({
     ? { url: `data:text/javascript,${encodeURIComponent(STAND_IN)}`, shortCircuit: true }
     : next(specifier, context),
 });
-const { renderMarkdown, renderRichComponent } = await import(`${SITE}runtime/cruse-render.js`);
-const LIMIT = { timeout: 5000 };
+// The runtime is a copy of the kit's and is never committed: the site's own copy when it is there, else the kit's.
+// Without either, the tests that draw the chat are skipped and say why.
+const KIT = findKit();
+const RENDERER = [new URL(`${SITE}runtime/cruse-render.js`), ...(KIT ? [pathToFileURL(join(KIT, "skills/agentify-website/runtime/cruse-render.js"))] : [])]
+  .find((url) => existsSync(url));
+const { renderMarkdown, renderRichComponent } = RENDERER ? await import(RENDERER.href) : {};
+const LIMIT = { timeout: 5000, skip: !RENDERER && "the kit's runtime was not found: run this site's copy-runtime.mjs or set FLATWING_KIT" };
 
 // ---- a small stand-in for the browser's document: a real tree, selectors and MutationObserver. No browser here. ----
 const observers = new Set();

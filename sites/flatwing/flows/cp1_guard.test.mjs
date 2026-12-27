@@ -4,19 +4,27 @@
 // no model and no network.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { createState, found, hardSign, open } from "../js/ui/store.js";
 import { PAY_WARNING, checkedReply, guardReplies } from "../js/ui/turn.js";
-import { parseAgentResponse } from "../runtime/cruse.js";
+import { findKit } from "../tests/conversations/harness.mjs";
 
-const LIMIT = { timeout: 8000 };
+// The runtime is a copy of the kit's and is never committed: the page's own copy when it is there, else the kit's.
+// Without either, these tests are skipped and say why.
+const KIT = findKit();
+const RUNTIME = [new URL("../runtime/", import.meta.url), ...(KIT ? [pathToFileURL(join(KIT, "skills/agentify-website/runtime/"))] : [])]
+  .find((url) => existsSync(new URL("cruse.js", url)));
+const { parseAgentResponse } = RUNTIME ? await import(new URL("cruse.js", RUNTIME).href) : {};
+const LIMIT = { timeout: 8000, skip: !RUNTIME && "the kit's runtime was not found: run copy-runtime.mjs or set FLATWING_KIT" };
 const EM_DASH = String.fromCharCode(0x2014), UNSEEN = String.fromCharCode(0x200b);
 
 // The kit's own cleaning of a reply before it is shown (runtime/ui.js, which needs a DOM as a whole).
-const UI = readFileSync(new URL("../runtime/ui.js", import.meta.url), "utf8");
-const visibleText = new Function(UI.slice(UI.indexOf("function visibleText(s)"), UI.indexOf("function lockWidget")) + "; return visibleText;")();
+const UI = RUNTIME ? readFileSync(new URL("ui.js", RUNTIME), "utf8") : "";
+const visibleText = RUNTIME && new Function(UI.slice(UI.indexOf("function visibleText(s)"), UI.indexOf("function lockWidget")) + "; return visibleText;")();
 
 const kreuzberg = () => open(createState(), "kreuzberg"), karlshorst = () => open(createState(), "karlshorst");
 const all = () => open(createState(), "list"), start = () => createState();
