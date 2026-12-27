@@ -229,22 +229,58 @@ export function unmarked(words) {
   return text;
 }
 
+// Where nothing of a reply is left, or it held a widget alone.
+const NOTHING_TO_SHOW = "This page: the assistant's answer held nothing the page can show. Please ask again.";
+
 // The page's own warning, for a reply whose warning went with a sentence the page took away.
 export const PAY_WARNING = "This page: Pay nothing and don't send your ID before you have seen the flat.";
+
+// The kit changes a reply once more before it shows it (runtime/ui.js visibleText and unwrapAaosa): it cuts a cruse-ui
+// block, and of a text that holds an agent envelope it shows the envelope's Response alone. The same here, so that the
+// check reads what the visitor will read.
+function kitShows(words) {
+  let out = words.replace(/```cruse-ui[\s\S]*?```/gi, "");
+  const cut = out.search(/```cruse-ui/i);
+  if (cut >= 0) out = out.slice(0, cut);
+  const t = out.replace(/<\/?tool_(?:response|call)>/gi, "").trim();
+  const start = t.indexOf("{"), end = t.lastIndexOf("}");
+  if (!/"Mode"\s*:/.test(t) || start < 0 || end <= start) return t;
+  const doc = tolerantParse(t.slice(start, end + 1));
+  if (!doc || doc.Mode === undefined || (doc.Name === undefined && doc.Inquiry === undefined)) return t;
+  if (typeof doc.Response === "string" && doc.Response.trim()) return doc.Response.trim();
+  return Array.isArray(doc.Requirements) ? doc.Requirements.map((r) => r && (r.description || r.title)).filter(Boolean).join("\n") : "";
+}
+
+function tolerantParse(s) {
+  try { return JSON.parse(s); } catch { /* the kit tries once more */ }
+  try { return JSON.parse(s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/,\s*([}\]])/g, "$1")); } catch { return null; }
+}
+
+/** The model's words as the kit would show them, without the page's mark: what the check reads. */
+function asShown(words) {
+  let text = unmarked(words);
+  // Until the kit would change nothing more: a Response may hold another envelope. Each pass makes the text shorter.
+  for (let next; (next = kitShows(text)) !== text.trim();) text = unmarked(next);
+  return text;
+}
+
+// The page's lines and the model's words together: should the kit still read an envelope or a block in them, the signs
+// it reads them by are taken away, so that it shows every line.
+const asIs = (text) => (kitShows(text) === text.trim() ? text : text.replace(/```|<(?=\/?tool_)/g, "").replace(/\{/g, "(").replace(/\}/g, ")"));
 
 /**
  * The reply as the visitor may read it: itself, or what the page puts in its place. This is the one exit of the check: a
  * reply that warned against paying or sending an ID never leaves it without such a warning, whichever rule cut it.
  */
 export function checkedReply(words, question, state, turn = {}) {
-  const text = checked(words, question, state, turn);
+  const text = asIs(checked(words, question, state, turn));
   // The page's own lines do not count: "Karlshorst: do not pay yet" is about one flat, not the warning the model gave.
   const kept = text.split("\n").some((line) => !line.startsWith("This page: ") && WARNS_PAYING.test(bare(line)));
   return WARNS_PAYING.test(bare(words)) && !kept && !text.includes(PAY_WARNING) ? [text, PAY_WARNING].filter(Boolean).join("\n") : text;
 }
 
 function checked(words, question, state, turn) {
-  const reply = unmarked(words);
+  const reply = asShown(words);
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
   const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
   const instead = (text) => ((turn.replaced = true), text); // the page's text stands where the model's words would
@@ -293,9 +329,11 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     const result = await run(question, ...rest).finally(() => { if (page) page.inTurn = false; });
     if (!page || typeof result?.text !== "string") return result;
     const turn = { visit };
-    const text = checkedReply(result.text, String(question), page.get(), turn);
+    let text = checkedReply(result.text, String(question), page.get(), turn);
+    if (!text.trim()) (text = NOTHING_TO_SHOW), (turn.replaced = true);
     told(ownLines(text)); // none where the model's words stand alone
-    if (text === result.text) return result;
+    // The kit's widgets are off on this site: a presentation the kit cut out of the reply was not checked, so none is shown.
+    if (text === result.text && !result.presentation) return result;
     const last = engine.history?.at(-1);
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text;
     // Where the model's words still stand, under the page's lines or cut, the answer is not said to be the page's own.
