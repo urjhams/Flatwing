@@ -4,7 +4,7 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
-import { WARNS_PAYING, ASKS_SAFETY, askedLines, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, nextStep, together, topicsOf, wishIn, wishLines, without } from "./answer_first.js";
+import { WARNS_PAYING, ASKS_SAFETY, askedLines, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, nextStep, oneSource, together, topicsOf, wishIn, wishLines, without } from "./answer_first.js";
 import { wentOut } from "../went_out.js";
 import { beginTurn, carded, endTurn, refused, withoutAsking } from "./turn_consent.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
@@ -412,7 +412,7 @@ function perFlat(flats, say) {
   const said = new Map(flats.map((f) => [f, say(f)]).filter(([, lines]) => lines.length));
   if (said.size <= 3) return [...said].map(([f, lines]) => `${f.name}: ${lines.join(" ")}`);
   const rows = Math.max(...[...said.values()].map((lines) => lines.length));
-  return Array.from({ length: rows }, (_, i) => together([...said.keys()].filter((f) => said.get(f)[i]), (f) => said.get(f)[i]).join(" "));
+  return Array.from({ length: rows }, (_, i) => oneSource(together([...said.keys()].filter((f) => said.get(f)[i]), (f) => said.get(f)[i])));
 }
 
 /**

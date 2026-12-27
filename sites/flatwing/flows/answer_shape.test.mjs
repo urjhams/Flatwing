@@ -808,3 +808,27 @@ test("no name of a tile of the page stays in an answer, however the model cites 
     assert.ok(said(home(), "Tell me more.", kept).includes(kept), kept);
   }
 });
+
+// BH-076
+test("on All flats a source that the flats share stands once in each row", LIMIT, () => {
+  let state = createState();
+  for (let n = 1; n <= 9; n++) {
+    state = addText(state, LISTING.replace("Karl-Marx-Allee 90", `Probeweg ${n}`));
+    const { id } = state.flats.find((f) => f.address?.includes(`Probeweg ${n}`) || f.name === `Probeweg ${n}`);
+    state = learned(state, id, CITY, false);
+  }
+  state = open(open({ ...state, flats: state.flats.map((f) => ({ ...f, looking: false })) }, "list"), "samples");
+  const question = "Are there Kitas, shops and a park near these flats?";
+  for (const text of [said(state, question, "I do not know."), said(state, question, "")]) {
+    const reasons = pageRows(text).filter((line) => /Kitas: |Nearest (?:shop|park): /.test(line));
+    assert.ok(reasons.length >= 1 && reasons.length <= 3, text);
+    for (const line of reasons) {
+      for (let n = 1; n <= 9; n++) assert.ok(line.includes(`Probeweg ${n}`), `every flat stays: ${line}`);
+      for (const source of ["City of Berlin, 2026-12-26", "supermarkets and grocery shops in Berlin, 2026-12-23"]) {
+        assert.ok(times(line, source) <= 1, `${source} once: ${line}`);
+      }
+    }
+    assert.match(text, /supermarkets and grocery shops in Berlin, 2026-12-23/, text);
+    assert.match(text, /City of Berlin, 2026-12-26/, text);
+  }
+});

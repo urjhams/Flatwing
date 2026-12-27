@@ -456,6 +456,19 @@ export const threeReasons = (lines) => {
   return lines.filter((line) => !/\d/.test(line) || ++figures <= 3);
 };
 
+// A source with its date, in the brackets that close a sentence; "(ODbL)" may stand inside them.
+const SOURCE = /\s\(((?:[^()]|\([^()]*\))*)\)(?=\.)/g;
+/** Sentences about several flats as one row: a source that some of them share stands once, behind theirs. */
+export function oneSource(said) {
+  const by = new Map();
+  for (const text of said) {
+    const found = [...text.matchAll(SOURCE)].map((one) => one[1]).filter((one) => one.includes(","));
+    const source = found.length === 1 ? found[0] : "";
+    by.set(source, [...(by.get(source) ?? []), text]);
+  }
+  return [...by].flatMap(([source, texts]) => (source && texts.length > 1 ? [...texts.map((text) => text.replace(` (${source})`, "")), `Source: ${source}.`] : texts)).join(" ");
+}
+
 /**
  * For each flat without a hard sign its name and the tiles' lines of the asked topics, three topics at most. Where that
  * would be more than three lines of figures, one line stands for each topic instead, with every flat in it.
@@ -465,7 +478,7 @@ export function askedLines(state, question, skip = []) {
   if (!tiles.length) return [];
   const flats = listed(state).filter((f) => !hardSign(f));
   const say = (f, topics) => `${f.name}: ${topics.flatMap((topic) => BY_TOPIC[topic](f, question)).join(" ")}`;
-  return flats.length * tiles.length <= 3 ? flats.map((f) => say(f, tiles)) : tiles.map((topic) => flats.map((f) => say(f, [topic])).join(" "));
+  return flats.length * tiles.length <= 3 ? flats.map((f) => say(f, tiles)) : tiles.map((topic) => oneSource(flats.map((f) => say(f, [topic]))));
 }
 
 // ---- the next step of the page's own answer (D-037) ----
