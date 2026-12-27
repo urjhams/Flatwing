@@ -14,7 +14,7 @@
 // wants: the visitor's wishes as in decide.js. limit: the highest rent, or nothing. hard: ids with a hard sign.
 // A fact is { value }, or { range: [low, high] } where the listing gives two sums.
 // LIMITS[fact] = { limit, reason }: how far apart is "about the same". A fact without an entry has no limit.
-// For the three crime figures the limit is a share of the larger rate, and "under" it. For the others it is "or less".
+// For the three crime figures the limit is a share of the smaller rate, and "under" it. For the others it is "or less".
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -94,7 +94,7 @@ test("flats about the same on everything that counts share a rank", () => {
 
 test("a flat that another beats never ranks above it, even when small differences add up in its favour", () => {
   // b is one minute, 0.2 h and a quarter of the break-ins behind a on three wishes, all about the same, and clearly dearer.
-  const flats = [mk("b", { commute_min: 11, sun_h: 5.2, break_ins: 100, monthly_eur: 920 }), mk("a", { commute_min: 12, sun_h: 5, break_ins: 135, monthly_eur: 900 })];
+  const flats = [mk("b", { commute_min: 11, sun_h: 5.2, break_ins: 100, monthly_eur: 920 }), mk("a", { commute_min: 12, sun_h: 5, break_ins: 129, monthly_eur: 900 })];
   const r = compare(flats, { wants: { commute: 1, sun: 1, breakins: 1, cost: 1 } });
   assert.ok(rankOf(r, "a") <= rankOf(r, "b"));
 });
@@ -128,7 +128,7 @@ test("sun: 0.2 h apart is about the same, 0.3 h are a difference", () => {
   assert.deepEqual(rowFacts(two(4.7)), ["sun_h"]);
 });
 
-for (const [fact, wish, same, differs] of [["break_ins", "breakins", 71, 70], ["bike_theft", "bike", 83, 82], ["street_robbery", "late", 69, 68]]) {
+for (const [fact, wish, same, differs] of [["break_ins", "breakins", 77, 70], ["bike_theft", "bike", 85, 82], ["street_robbery", "late", 76, 68]]) {
   test(`${fact}: under its share apart is about the same, at it a difference`, () => {
     const two = (a, b) => compare([mk("a", { [fact]: a }), mk("b", { [fact]: b })], { wants: { [wish]: 1 } });
     assert.deepEqual(rowFacts(two(100, same)), []);
@@ -452,7 +452,7 @@ const POOL = {
 const SHARE = { break_ins: 0.3, bike_theft: 0.18, street_robbery: 0.32 };
 const HIGHER = new Set(["sun_h", "kitas_500m"]);
 /** The written rule, told again here: is a about the same as b? */
-const about = (fact, a, b) => (SHARE[fact] ? a === b || Math.abs(a - b) < SHARE[fact] * Math.max(a, b) - 1e-9
+const about = (fact, a, b) => (SHARE[fact] ? a === b || Math.abs(a - b) < SHARE[fact] * Math.min(a, b) - 1e-9
   : Math.abs(a - b) <= ({ commute_min: 1, sun_h: 0.2 }[fact] ?? 0) + 1e-9);
 const better = (fact, a, b) => !about(fact, a, b) && (HIGHER.has(fact) ? a > b : a < b);
 /** { best, worst } of a generated flat, or null where no figure is known. */
@@ -911,6 +911,16 @@ test("two flats with the same question are told apart by their id, not by the li
   const r = compare([...three(), ...near], { wants: COST_WAY });
   assert.equal(rankOf(r, "x"), rankOf(r, "y"));
   assert.equal(r.question.flat, "x");
+});
+
+test("what the visitor can look up alone also comes before an owner's question on a better ranked flat", () => {
+  const side = mk("x", { monthly_eur: 1000 }, { open: [nights(40, 62)] });
+  const own = mk("y", { night_db: 60 }, { open: [rentQ] });
+  const opts = { ...QUIET, limit: 2000 };
+  assert.deepEqual(compare([...loud(), side], opts).question?.asks, ["side"]);
+  const r = compare([...loud(), side, own], opts);
+  assert.ok(rankOf(r, "x") < rankOf(r, "y"), "the rank alone would ask x first");
+  assert.deepEqual(r.question, { flat: "y", owner: "you", asks: ["rent"] });
 });
 
 // BH-025
