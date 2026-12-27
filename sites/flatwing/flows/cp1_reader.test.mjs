@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkListing } from "../js/fit.js";
 import { read, write } from "../js/keep.js";
-import { readInput } from "../js/read_input.js";
+import { costsIn, readInput } from "../js/read_input.js";
 import { restored } from "../js/ui/remember.js";
 import { addText, checkFlat, correct, createState, fieldsOf, setFloor } from "../js/ui/store.js";
 import { cityOf } from "../js/ui/views/city.js";
@@ -199,6 +199,61 @@ test("a price per area, a range and a date are still no rent, and plain figures 
   assert.equal(figures("Kaltmiete: 1.200,50 €").rent, 1200.5);
   assert.equal(figures("Nebenkosten: € 150").service, 150);
   assert.equal(figures("Nebenkosten: 150,- €").service, 150);
+});
+
+// ---- repair round 1: what a checker found in the fixes above ----
+// BH-035
+test("such an amount is read also where a no-break space or two spaces stand before the euro", LIMIT, () => {
+  for (const space of ["\u{A0}", "\u{202F}", "  "]) {
+    const line = "Besichtigungsgebühr: 50,-" + space + "€";
+    assert.deepEqual(said(checked(line)), { level: "hard", signs: [["hard", "viewing_fee"]], ask: [] }, JSON.stringify(line));
+  }
+});
+// BH-040
+test("a deposit counted in other wordings is not taken for the cold rent", LIMIT, () => {
+  for (const deposit of [
+    "Kaution: 3 x Kaltmiete (2.100 €)", "Kaution: 3x Nettokaltmiete (2.100 €)", "Kaution: 3 Nettokaltmiete (2.100 €)",
+    "Kaution: 3 (drei) Nettokaltmieten (2.100 €)", "Kaution: drei (3) Kaltmieten: 2.100 €", "Kaution: dreifache Kaltmiete (2.100 €)",
+    "Kaution: 2,5 Kaltmieten (1.750 €)",
+  ]) {
+    for (const [other, rent, warm] of [["Kaltmiete: 700 €", 700], ["Warmmiete: 950 €", undefined, 950]]) {
+      for (const lines of [deposit + "\n" + other, other + "\n" + deposit]) {
+        const got = figures(lines);
+        assert.deepEqual([got.rent, got.warm], [rent, warm], lines);
+      }
+    }
+  }
+});
+test("a number before the word for the rent, with no deposit, is read as before", LIMIT, () => {
+  for (const line of ["Zimmer 3 Kaltmiete 700 €", "Zimmer: 3 Kaltmiete: 700 €", "Keine Kaution, Zimmer 2 Kaltmiete 700 €"]) assert.equal(figures(line).rent, 700, line);
+});
+// BH-040
+test("a monthly instalment for another running cost stays in the month", LIMIT, () => {
+  for (const [line, value] of [
+    ["700 € kalt, 100 € NK, 80 € Abschlag Fernwärme", 80], ["700 € kalt, 200 € NK, Abschlag 90 € Fernwärme", 90], ["700 € kalt, 100 € NK, Abschlag Müll 20 €", 20],
+  ]) assert.ok(costsIn(line + "\n" + PLACE).costs.some((c) => c.value === value), line);
+  assert.deepEqual([month("700 € kalt, 100 € NK, 80 € Abschlag Fernwärme")].flat(), [800, 880]);
+  assert.deepEqual([month("700 € kalt, 200 € NK, Abschlag 90 € Fernwärme")].flat(), [900, 990]);
+});
+// BH-032
+test("a price per area with the euro first is still no rent", LIMIT, () => {
+  for (const line of [
+    "Kaltmiete: € 12,- / m²", "Kaltmiete: € 14,-/qm", "Kaltmiete: € 12,- pro Quadratmeter", "Kaltmiete: € 12,50 netto/m²",
+    "Kaltmiete: € 12 je Quadratmeter", "Kaltmiete: 12,- € pro Quadratmeter", "Kaltmiete: 12,- € netto/m²",
+  ]) assert.equal(figures(line).rent, undefined, line);
+});
+// BH-040
+test("a one-off payment after other words for the charges is not a monthly charge", LIMIT, () => {
+  for (const line of [
+    "700 € kalt, 200 € NK Vorauszahlung, Ablöse 2000 €", "700 € kalt, 200 € NK monatlich, Ablöse 2000 €", "700 € kalt, 200 € Nebenkostenpauschale, Ablöse 2000 €",
+    "700 € kalt, 200 € NK und Ablöse 2000 €", "700 € kalt, 200 € NK zzgl. Ablöse 2000 €", "700 € kalt, 200 € NK. Ablöse 2000 €",
+    "700 € kalt, 200 € NK / Ablöse 2000 €", "700 € kalt, 200 € NK - Ablöse 2000 €",
+  ]) {
+    const got = figures(line);
+    assert.deepEqual([got.rent, got.service, got.heat], [700, 200, undefined], line);
+    const sum = month(line);
+    assert.ok(sum === undefined || Math.max(...[sum].flat()) < 1000, line + ": " + sum);
+  }
 });
 
 // ---- what is kept holds no key and no tag (pins keep.js as it stands) ----

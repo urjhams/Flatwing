@@ -475,16 +475,27 @@ export function readLink(text) {
 }
 
 // "700,- €" and "€700,-" are 700. A price per area keeps its dash, so it is read as it was.
-const DASH = /(?:(?<=\d)[.,][-–]{1,2}(?=\s*(?:€|EUR\b|Euro\b)(?!\s*(?:(?:\/|pro|per|je|a)\s*)?(?:m²|m2|qm|sqm)))|(?<=(?:€|EUR)\s*\d[\d.]*)[.,][-–]{1,2}(?![\p{L}\d]|\s*(?:(?:\/|pro|per|je|a)\s*)?(?:m²|m2|qm|sqm)))/giu;
+const PER_AREA = "(?:netto\\s*)?(?:(?:\\/|pro|per|je|a)\\s*)?(?:m²|m2|qm|sqm|Quadratmeter)";
+const DASH = new RegExp(`(?:(?<=\\d)[.,][-–]{1,2}(?=\\s*(?:€|EUR\\b|Euro\\b)(?!\\s*${PER_AREA}))|(?<=(?:€|EUR)\\s*\\d[\\d.]*)[.,][-–]{1,2}(?![\\p{L}\\d]|\\s*${PER_AREA}))`, "giu");
 // "Kaltmiete: € 700", for the reader of rents only. Not a range and not a price per area.
-const EURO_FIRST = /((?:Kaltmiete|Grundmiete|Warmmiete|Gesamtmiete|Bruttomiete)\s*[:=]?\s*)(?:€|EUR)\s*(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{2,5}(?:,\d{1,2})?)(?![.,]?\d)(?!\s*(?:€|EUR\b|Euro\b|-|–|bis\b|(?:(?:\/|pro|per|je|a)\s*)?(?:m²|m2|qm|sqm)))/gi;
-// "3 Kaltmieten" counts a deposit. It is no label of the rent.
-const COUNTED = /(?<![\d.,])(?:[2-6]|zwei|drei|two|three)\s*(?:x\s*)?(?:Netto-?\s?)?(?:Monats-?)?(?:Netto-?)?(?:kalt|grund)?-?mieten(?!\p{L})/giu;
+const EURO_FIRST = new RegExp(`((?:Kaltmiete|Grundmiete|Warmmiete|Gesamtmiete|Bruttomiete)\\s*[:=]?\\s*)(?:€|EUR)\\s*(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{2,5}(?:,\\d{1,2})?)(?![.,]?\\d|[.,][-–])(?!\\s*(?:€|EUR\\b|Euro\\b|-|–|bis\\b|${PER_AREA}))`, "gi");
+// "3 Kaltmieten" counts a deposit. It is no label of the rent. One "Kaltmiete" after a number is counted only where
+// "Kaution" stands before it and no figure follows it: "Zimmer 3 Kaltmiete 700 €" names the rent.
+const TIMES = "(?<![\\d.,])(?:[2-6](?:,5)?|zwei|drei|two|three)\\s*(?:\\([^()\\d]{0,6}\\d?\\)\\s*)?(?:x\\s*)?";
+const RENT_WORD = "(?:Netto-?\\s?)?(?:Monats-?)?(?:Netto-?)?(?:kalt|grund)?-?miete";
+const COUNTED = new RegExp(`${TIMES}${RENT_WORD}n(?!\\p{L})|(?<=Kaution[^,;]{0,30}?)(?:${TIMES}|(?:zwei|drei)fachen?\\s+)${RENT_WORD}(?!\\p{L}|\\s*[:=]?\\s*(?:(?:€|EUR)\\s*)?\\d)`, "giu");
 // "700 € kalt, Kaution 2100 €": "kalt" has its figure in front, so it does not reach on to the deposit's.
 const BEFORE_DEPOSIT = /(?<=\d\s*(?:€|EUR|Euro)\s*(?:kalt|warm)(?:\s*(?:[,+]|und\b|zzgl\.?|plus\b))?\s*)(?=(?:Miet)?Kaution\b)/i;
 // The same for the charges: "200 € NK, Ablöse 2000 €". What follows is paid once, so the line is cut there.
-// "Abschlag" is also a monthly instalment: it is paid once only where no word for a running cost stands with it.
-const BEFORE_ONE_OFF = /(?<=\d\s*(?:€|EUR|Euro)\s*(?:\bNK\b|Nebenkosten|Betriebskosten|Heizkosten|\bHK\b)(?:[- ]?Abschlag)?)(?=\s*[,+]\s(?:(?![,+]\s)[^;])*?(?:Ablöse|Abloese|Abstand|Kaution)|\s*[,+]\s(?!(?:(?![,+]\s).)*(?:\bNK\b|\bHK\b|neben|betriebs|heiz|warm|wasser|strom|gas))(?:(?![,+]\s).)*Abschlag)/i;
+// "Abschlag" is also a monthly instalment: it is paid once only where a thing that is bought stands with it.
+const CHARGED = "(?<=\\d\\s*(?:€|EUR|Euro)\\s*(?:\\bNK\\b|Nebenkosten|Betriebskosten|Heizkosten|\\bHK\\b)(?:[- ]?(?:Abschlag|Vorauszahlung|Pauschale))?(?:\\s*(?:monatlich|mtl\\.))?)";
+const ONCE = "(?:Ablöse|Abloese|Abstand|Kaution)";
+const BEFORE_ONE_OFF = new RegExp(`${CHARGED}(?=` + [
+  `\\s*[,+]\\s(?:(?![,+]\\s)[^;])*?${ONCE}`,
+  `\\s*(?:und\\b|zzgl\\.?|plus\\b|\\.)\\s*(?:[\\d.,]+\\s*(?:€|EUR|Euro)\\s+)?(?:[\\p{L}-]+\\s)?${ONCE}`,
+  `\\s*[/–-]\\s*${ONCE}`,
+  `\\s*[,+]\\s(?=(?:(?![,+]\\s).)*(?:küche|möbel|einrichtung|inventar))(?:(?![,+]\\s).)*Abschlag`,
+].join("|") + ")", "iu");
 
 // A number and its unit often stand on two lines. Free prose is left for the AI step.
 const linesOf = (rest) => rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").replace(DASH, "").split(/\n|;|•|\|/).flatMap((l) => l.split(BEFORE_ONE_OFF)).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
