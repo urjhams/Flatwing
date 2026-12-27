@@ -121,7 +121,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     if (at) spread(at);
     const moved = camera.tick(clock);
     paintSky();
-    if (at && !arriving && (moved || dirty || at.layer?.live?.(clock / 1000, hearing))) draw();
+    // Behind the flat map nothing is drawn. While the page still fades the old picture out, a glimpse must not blank it.
+    if (at && (!arriving || canvas.hidden === false) && (moved || dirty || at.layer?.live?.(clock / 1000, hearing))) draw();
   }
 
   // ---------- building, in small steps before the picture of each frame ----------
@@ -296,13 +297,23 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     for (const f of waiting.splice(0)) f();
     await warmLayers(at);
     if (dead) return;
-    for (const id of known.keys()) if (homeOf(id)) ensure(id);
+    for (const id of known.keys()) prepare(id);
   }
   const whenReady = (f) => { if (at || broken) f(); else waiting.push(f); };
 
   // ---------- what the page asks for ----------
   const idOf = (flat) => (typeof flat === "string" ? flat : flat?.id);
   const learn = (flat) => { if (flat && typeof flat === "object") known.set(flat.id, { ...known.get(flat.id), ...flat }); fit(idOf(flat)); return idOf(flat); };
+
+  /**
+   * Builds the house of a flat before somebody flies to it, while the camera stands (nextJob). Added houses only as many
+   * as stay on the graphics card: more would be built again and again.
+   */
+  function prepare(flat) {
+    const id = learn(flat), house = homeOf(id);
+    const added = () => [...jobs].filter(([key, job]) => key && key === job.id && key !== start && !homeOf(key).hm).length;
+    if (at && !dead && house && (house.hm || jobs.has(id) || added() < KEPT)) ensure(id);
+  }
 
   /**
    * Flies to a flat. The first time out of the night, about 5 to 7 seconds, later about 3. True on arrival.
@@ -322,6 +333,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     for (const h of built.values()) layers.clear(h);
     camera.stop(); view = "house"; open = show = sunRun = wall = null; arriving = true;
     await job.done;
+    // The old picture first fades out whole: the new house is not drawn into a half faded canvas.
+    await Promise.all((canvas.getAnimations?.() ?? []).map((fading) => fading.finished?.catch(() => {})));
     if (trip !== trips || dead) return false;
     arriving = false; dirty = true;
     if (!place(id)) { chosen = before; view = "house"; open = show = null; camera.look(() => target(), TIMES.settle); return false; }
@@ -516,7 +529,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
       if (programs.size) Promise.all(programs).then(free); else free(); // three.js still asks about shaders it is making
     },
     // Not in the contract yet, see README.md
-    look, widen, rejoin, faster: () => camera.faster(),
+    look, prepare, widen, rejoin, faster: () => camera.faster(),
     /** False when the picture stands still: it is there, no flight, view, haze, sun or bar is on its way. The start page still swings a little. */
     get busy() { return !dead && !broken && (!at || arriving || camera.busy || spreading(at) || !!sunRun || !!at.layer?.live?.(clock / 1000, null)); },
     /** True when a flight to this flat shows no long haze: its house stands, and this machine keeps up. */

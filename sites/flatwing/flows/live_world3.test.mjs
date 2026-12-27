@@ -16,6 +16,7 @@ import { houseFrom } from "../js/world/houses.js";
 import { buildingsAt } from "../js/world/near.js";
 import { ANSWERS, registerOf, within } from "../js/world/tests/answers.mjs";
 import { mountWorld, openPage, openWorld } from "../js/world/tests/stage.mjs";
+import { fading } from "./fading_canvas.mjs";
 
 const LIMIT = { timeout: 60_000 };
 const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout }; // the stage has a clock of its own
@@ -44,13 +45,15 @@ async function onStage(t, { reduced = false } = {}) {
 
 // BH-002, BH-024
 test("a machine that needs a second for each picture: the flat map stands there until the house does, then the 3D comes back", LIMIT, async (t) => {
-  const { page, world, changes, go, why } = await onStage(t);
+  const { page, world, changes, go, why } = await onStage(t), fade = fading(page.canvas, () => page.now);
   go((s) => told(placed(s)));
   const id = "added-1", from = page.now, seen = [];
   // changed by plan part D1: no flight through the haze to a house that is not built, the flat map stands from the start
-  assert.deepEqual([page.canvas.hidden, why()], [true, "soon"], "the map stands at once");
+  // changed by item B1 of 27 December (D-031): the 3D fades into the map instead of going at once
+  assert.deepEqual([page.canvas.hidden, fade.running().length, why()], [false, 1, "soon"], "the old picture fades out, it does not cut");
   for (let i = 0; i < 400 && (!seen.length || world.busy || page.canvas.hidden); i++) {
     await page.frame(1000);
+    await fade.tick();
     seen.push({ ms: page.now - from, map: page.canvas.hidden, house: world.shows(id), why: why() });
   }
   const dark = seen.filter((s) => !s.house);
@@ -65,12 +68,20 @@ test("a machine that needs a second for each picture: the flat map stands there 
 
 // BH-002
 test("a machine that keeps up shows the flat map for less than a second, and then the house without a break", LIMIT, async (t) => {
-  const { page, world, changes, go } = await onStage(t);
+  const { page, world, changes, go } = await onStage(t), fade = fading(page.canvas, () => page.now);
   go((s) => told(placed(s)));
+  // changed by item B1 of 27 December (D-031): the old picture fades out, it does not cut
+  assert.deepEqual([page.canvas.hidden, fade.running().length], [false, 1]);
   // changed by plan part D1: the map stands while the house is built, where the dark flight was
-  let hidden = 0;
-  for (let i = 0; i < 600; i++) { await page.frame(1000 / 60 * 2); hidden += page.canvas.hidden; assert.equal(page.canvas.hidden, !world.shows("added-1")); }
-  assert.ok(hidden > 0 && hidden < 30, `${hidden} frames`);
+  let waited = 0;
+  for (let i = 0; i < 600; i++) {
+    await page.frame(1000 / 60 * 2);
+    await fade.tick();
+    waited += !world.shows("added-1");
+    // the 3D is only ever clear with the new house in it: else it fades, or the map stands there
+    if (!fade.running().length) assert.equal(page.canvas.hidden, !world.shows("added-1"));
+  }
+  assert.ok(waited > 0 && waited < 30, `${waited} frames`);
   assert.deepEqual([page.canvas.hidden, changes.length], [false, 2]);
 });
 
@@ -123,10 +134,13 @@ async function setUp(t) {
 
 // BH-024
 test("at the limit the canvas goes when the house cannot be seen, and stays when it can", LIMIT, async (t) => {
-  const page = await setUp(t);
+  const page = await setUp(t), fade = fading(page.canvas);
   await page.go((s) => told(placed(s)));
   assert.deepEqual([page.waits(), page.canvas.hidden], [[PATIENCE], false]);
   await page.limit();
+  // changed by item B1 of 27 December (D-031): at the limit the 3D fades into the map instead of going at once
+  assert.deepEqual([page.canvas.hidden, fade.running().length], [false, 1]);
+  await fade.end();
   assert.deepEqual([page.canvas.hidden, page.why(), page.changes.length], [true, "soon", 2]);
   await page.go((s) => ({ ...s }));
   assert.deepEqual([page.canvas.hidden, page.of("flyTo").length], [true, 1], "a redraw does not fly again");

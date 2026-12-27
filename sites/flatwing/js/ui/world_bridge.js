@@ -27,6 +27,9 @@ const DRAWN = { night: ["noise", "walls", "names"], food: ["shops"], kids: ["kit
 export const PATIENCE = 6000;
 const MAP_NIGHT = "#050a1f", MAP_DAY = "#e9edf3"; // #sky.night in page.css, and what a redraw of dom.js writes
 
+/** ms the 3D takes to fade into the flat map, where a house cannot be ready for a flight. */
+const CROSSFADE = 350;
+
 /** ms without the graphics card before the page says that the 3D could not be drawn. A 3D that is only late is still being built. */
 export const DRAWING = 10_000;
 
@@ -61,6 +64,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
   let late = null, timer = null, lost = false; // the added flat whose house is not in the picture in time, its limit, and the graphics card is gone
   let coming = null, slow = null, clock = null, clockOf = null; // the flat the 3D is made for behind the flat map, the one without a graphics card for DRAWING, and that limit
   const houses = new Map(), broken = new Set(); // of added flats: { ground, floor, house }, and the ones the world could not build
+  let fade = null; // the 3D is on its way out, over the flat map
 
   /** The house of an added flat for the world, with the flat on the floor the listing gives or that was typed with the address. */
   function houseOf(flat) {
@@ -147,12 +151,39 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     else if (asleep && state.at !== null && state.at !== "list") night = asleep = false;
   }
 
-  /** The flat map is what the visitor sees. It shows the day from the moment the first flat is open. */
-  const onMap = () => !canvas || canvas.hidden;
+  /** The flat map is what the visitor sees, or gets to see in a moment. It shows the day from the moment the first flat is open. */
+  const onMap = () => !canvas || canvas.hidden || Boolean(fade);
   /** The colour of the browser's bars: the 3D's own sky, or while a flat map stands the top of its night or the page's colour by day. */
   function paint() {
     if (!onMap()) { if (sky) meta.content = sky; }
     else if (meta && state && state.at !== null) meta.content = night && !dawn ? MAP_NIGHT : MAP_DAY;
+  }
+
+  /**
+   * The 3D comes at once and goes softly. It goes at once under "reduce motion", where nothing can animate, and without a
+   * graphics card, when the canvas is empty.
+   */
+  function show(shown, joined) {
+    const soft = !shown && !canvas.hidden && ready && !lost && Boolean(canvas.animate) && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (soft && fade) return; // one fade, also over a redraw or the next tap
+    if (!soft) {
+      const comes = shown && joined && fade; // the old picture is just gone: the new house comes in softly too
+      fade?.cancel();
+      fade = null;
+      canvas.hidden = !shown;
+      if (comes) canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CROSSFADE, easing: "ease-out" });
+      return;
+    }
+    const out = canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CROSSFADE, easing: "ease-in-out", fill: "forwards" });
+    out.onfinish = () => {
+      if (fade !== out) return;
+      fade = null;
+      canvas.hidden = true;
+      out.cancel(); // or it would hold the next picture at nothing
+      tell(pictured(state)); paint();
+    };
+    fade = out;
+    onLabels?.([]); // the names go with the picture
   }
 
   /** joined: the 3D stands where the map looks already, so nothing brings it there. */
@@ -161,10 +192,11 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     const open = pictured(state), list = state.at === "list", stood = canvas.hidden;
     marked = open?.id ?? null;
     const flat = open && coming !== open.id && !missing(open) ? open : null, map = Boolean(flat) && fromMap(flat.id);
-    canvas.hidden = !ready || lost || Boolean(open && !flat);
-    if (state.at === null && (at !== null || cityView)) { trips++; endWait(); coming = null; world.home(); at = layer = null; cityView = early = false; }
     const corrected = flat && !flat.sample && houses.has(flat.id) && houses.get(flat.id).house !== houseOf(flat);
-    if (flat && (flat.id !== at || corrected)) { fly(flat, map); if (coming) canvas.hidden = true; cityView = false; }
+    const flies = Boolean(flat) && (flat.id !== at || corrected);
+    show(ready && !lost && !(open && !flat) && !(flies && map), joined);
+    if (state.at === null && (at !== null || cityView)) { trips++; endWait(); coming = null; world.home(); at = layer = null; cityView = early = false; }
+    if (flies) { fly(flat, map); cityView = false; }
     else if (flat && stood && !canvas.hidden && !joined) world.rejoin?.(mapView); // it was away: the graphics card was gone, or the flight took too long
     if (flat && early && !list) { early = false; world.setNight(false); }
     if (flat && cityView && !list) { world.look("house"); cityView = false; } // back from All flats
@@ -178,6 +210,10 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
       if (before && before !== flat?.id) world.setFloorSign(before, null);
       if (flat) world.setFloorSign(flat.id, floor);
       sign = next;
+    }
+    // The houses of the other added flats are made while the camera stands, so that a tap flies there too.
+    if (ready) for (const other of state.flats) {
+      if (!other.sample && !missing(other)) world.prepare?.({ id: other.id, name: other.name, house: houseOf(other) });
     }
     for (const { id, sample } of state.flats) {
       const plan = state.plans?.[id] ?? null;
