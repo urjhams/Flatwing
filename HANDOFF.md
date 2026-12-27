@@ -83,7 +83,7 @@ The whole suite, about a minute. Four layout tests in `sites/answers` skip where
     scripts/deploy/site.sh answers
     scripts/deploy/site.sh landlords-desk
 
-The script copies the generated files in, stages the site without tests and tools, and uploads it to the Pages project of the same name. `--stage-only` after the name stops before the upload and prints the folder. After every deploy run the official check on the address.
+The script copies the generated files in, stages the site without tests and tools, and uploads it to the Pages project of the same name. `--stage-only` after the name stops before the upload and prints the folder; any other second word stops the script. It stops when a copy step fails, refuses to upload while the site's folder holds uncommitted or untracked files, and prints the commit it uploads. It does not check that this commit is the reviewed one: deploy from a clean checkout of it. After every deploy run the official check on the address.
 
 The relay is a Worker, not a Pages project: in `sites/relay` run `wrangler deploy`, then `node sites/relay/scripts/probe.mjs https://relay.dimi-missing-moon.workers.dev/v1`.
 

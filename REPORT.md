@@ -1,6 +1,22 @@
+# Report: 27 December, 03:00
+
+It adds to the report of 00:10 below.
+
+- **Checkpoint 1 was reviewed as one batch:** everything since `main`, 921 commits and 866 files, on `780375c`. Nine area reviewers read the range, a second agent tried to refute each finding of medium or higher, and the five lenses recorded their verdicts: tests pass; correctness, security, demo impact and taste fail. The whole result is in `.claude/worktrees/_preview-keep/checkpoint-1-review-780375c.json`.
+- **The worst it found, all fixed in this pull request:**
+  1. Critical: on the landlords desk, Lindenhof, Spree Heat and the answer card site the words of a model could be a live link. The fix of 26 December covered Flatwing only.
+  2. High: a demand for money written "50,- €" got no hard sign.
+  3. High: "Kaution: 3 Nettokaltmieten (2.100 €)" was read as the cold rent.
+  4. Medium: a reply of the model in the shape of a widget, or with an agent envelope, went past the answer check; a stored listing lost its hard sign after a reload; an emptied field came back after a reload; the agent's add_listing made a second, clean flat of the same house; "Kaltmiete: 700,- €" gave no rent; Lindenhof refused an address the visitor had typed; the deploy script went on after a failed step; the question box cut its text on a phone; four texts were under 14 px; the floor plan card opened as an upload step for a flat whose rooms are known.
+- **How it was fixed:** five lanes, each with a test writer, a builder who may not touch the tests, and a checker who reverts the fix and tries to break it. The reader of listing text failed its checker three times, because every rule that cut inside a one-line listing broke honest other listings. I narrowed it: old reader against new on 72,000 generated listings, 16,260 read differently, all with a dash amount, a euro before a labelled rent or a deposit line of its own, none outside these. A second generator of 90,000 by the checker found the same.
+- **Not fixed, and why** (`PARKED.md`, "Checkpoint 1 review"): a deposit or a one-off payment on the same line as the rent is still read as rent or as monthly charges; the long headline on a flat's page stays, as it is item 4 of Quân's own list of 26 December and the reference picture is older; the screens nobody has approved and the steps DS-02 and DS-03 of the demo script are Quân's.
+- **Checks:** whole suite on the five lanes together: 4,098 tests, 4,086 pass, 0 fail, 0 skipped, 12 todo.
+- **Not live yet, as before:** Flatwing, Lindenhof and the answer cards serve `702b5b8`, and the deployed relay keeps 900 neurons. Quân asked on 27 December for the deploy once this is merged and the checkpoint stands.
+- **Cleared on 27 December, on Quân's word:** about 270 old worktrees and 274 local branches that were fully in `dev`. 184 old local branches of earlier workflows hold commits that git does not count as merged, and seven merged branches remain on GitHub; the git guard blocks both deletions, so they wait for him.
+
 # Report: 27 December, 00:10
 
-It adds to the report of 11:50 below.
+It adds to the report of 26 December, 11:50, below.
 
 - **Merged into `dev` this evening:** pull requests 31 (Quân's list, the fourth judge's findings, the fix of the link hole), 32 (the page answers first from its own facts) and 33 (four lows of 32), each on Quân's word. At midnight, again on his word: 34, 35, 36 and 29. No pull request is open.
 - **Not live yet:** Flatwing, Lindenhof and the answer cards still serve `702b5b8` of the morning (Spree Heat and the landlords desk serve `4fef4ea`, and nothing later changes them). Until Flatwing is deployed, a link from a pasted scam listing can be pressed inside the assistant's reply. Lindenhof waits for a deploy too, for its new waiting line only.

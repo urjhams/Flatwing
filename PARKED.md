@@ -247,3 +247,42 @@ Low findings of the last review rounds. None stops a visitor; each is a known ga
 - "The reply is long. Scroll inside the box to read all of it." explains the interface in words. A fade at the cut edge would show it.
 - The page's lines are written into the same text as the model's words and told apart by the check's own list. A path of their own to the display would be cleaner.
 - The tests of the page's own lines name no behaviour number: `docs/agent/BEHAVIORS.md` has none for them (Quân rules).
+
+## Checkpoint 1 review (27 December), left open
+
+The batch review of everything since `main` on `780375c`. What it found of medium or higher is fixed, but for the points below. Its low findings are also in `.product-studio/fix-slices.jsonl` once the checkpoint has run.
+
+**Reading a listing**
+
+- **A one-line listing with a deposit or a payment made once.** "700 € kalt, Kaution 2100 €" gives a rent of 2,100, and "700€ kalt + 200€ NK, Ablöse 2000€" gives service charges of 2,000. Three attempts to cut such a line each broke honest one-line listings, so the lane was narrowed and these read as before. With the figures on lines of their own they are right. The tests wait as todo in `sites/flatwing/flows/cp1_reader.test.mjs`.
+- "Kaution: 3 Kaltmieten, 700 € netto", a deposit first and a rent without a word for rent, now gives no rent (it gave 700).
+- "850,- € kalt, Abschlag Küche 1.200,- €" gives a rent of 1,200, since the dash form is read.
+- Two houses written "Karl-Marx-Str. 5" and "Karl-Marx-Straße 5" are not seen as one, so a clean copy by address can stand beside the listing with the warning.
+
+**The page**
+
+- **The long headline on a flat's page.** At 390 px the first row of tile figures is below the first screen on the Kreuzberg sample, against the reference `02_flat-phone`. The rent excess stands in the headline on purpose: item 4 of Quân's list of 26 December, held by `flows/own_c.test.mjs`. The reference is older. His to decide.
+- On a phone the card "Go and see it" on All flats puts its details in a fourth row since the new rule for the note's title.
+- After a visitor's own picture was read, coming back to the floor plan hides the step; "Not a room" and "Move the corners" are then behind "Use another picture".
+- Not photographed for the taste lens: Ask all, the answers, a card's answers, "Does it fit" with the red floor, a real answer of the assistant (the free amount was used up), and the width of 768 px.
+- `.product-studio/ideation/live-demo.md`, steps DS-02 and DS-03, describe the old samples: Marzahn has a plan and no "Add plan" tile. Quân's file.
+
+**The agents**
+
+- `rent_check` on a flat with a hard sign carries no warning in its result; the answer check adds the page's warning only when that flat is open or named.
+- `note_reply` answers "does not clearly answer" also when the reply made the flat a do-not-pay one, and does not name the warning.
+- Lindenhof: with a house letter typed apart ("5 a") the bare number is also accepted, and a letter set off by a comma or bracket is no longer joined.
+
+**The deploy script**
+
+- It does not check that the commit is the reviewed one, and has no preview option.
+- Its check for uncommitted files looks at the site's folder only: not at `packages/plan-reader`, which Flatwing's build copies in, and not at files git ignores, such as `.DS_Store`.
+- For the answer cards the whole `public` folder is uploaded, also a `tests` or `.claude` folder inside it.
+
+**Tests and tools**
+
+- No test for BH-007 (a file of 30 MB, a file that cannot be opened), for the plan step's gates against a sheet on a desk or a camera photo, or for BH-006 "no network call" in the plan step.
+- CI runs only `sites/flatwing/tests` and the plan reader. The flows never run on a pull request, and the conversation tests skip there without the kit.
+- Tests that prove less than their name: the relay request in `flows/free_path.test.mjs:470`; the escaping of figures in `flows/review15_round3a.test.mjs:53`; the loop over sun hours in `flows/pr20_fix2.test.mjs:197`; `release()` in `flows/dom.test.mjs:74` is a fixed wait of 2 s; the 4,000 listings of `flows/pr25_fix3.test.mjs:193` take half their time limit; the Chrome test of `flows/judge_a.test.mjs:232` skips silently without three.js; BH-060 is only partly held (`js/keep.js:78`).
+- `scripts/studio/verdict.py` records a verdict on whatever commit is checked out at that moment, with no `--sha`; the promotion question of `land.py` reads "Recommended: yes" beside a failed lens with medium findings; the ask rules for `land.py promote` and `approved` match exact spellings only.
+- `docs/TOOLS.md` line 268 still says the public address serves a build without `rent_check`.
