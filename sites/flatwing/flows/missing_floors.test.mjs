@@ -449,3 +449,22 @@ test("the rooms go while the visitor is in the Flat view: the house and its word
   assert.ok(p.said().includes("Listing: 5th floor"), p.said());
 });
 
+// BH-042
+test("House, pressed after City, shows the floors as the panel first did: the camera holds the whole stack", LIMIT, async () => {
+  for (const [size, sheet] of SIZES) {
+    for (const listed of [5, 15]) {
+      const { page, world, heard } = await ghost(KARL, { listed, register: 3, colour: "red" }, size, sheet);
+      const first = page.lens.position.toArray(), said = find(heard, "Listing:");
+      world.look("city");
+      await page.play(3000);
+      world.look("house");
+      await page.play(3000);
+      const what = `level ${listed}, ${size.width} px, sheet ${sheet}`;
+      page.lens.position.toArray().forEach((v, i) => near(v, first[i], 0.5, `${what}: the same camera`));
+      const [, top] = redOf(page, size).around, again = find(heard, "Listing:");
+      assert.ok(top >= (size.width >= 860 ? 66 : 58), `${what}: the stack's top is at ${Math.round(top)}`);
+      near(again.top, said.top, 3, `${what}: Listing stands where it stood`);
+      world.dispose();
+    }
+  }
+});

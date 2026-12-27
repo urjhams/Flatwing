@@ -406,6 +406,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     whenReady(() => {
       if (dead || broken) return;
       open = show = sunRun = wall = null; view = name === "flat" && !plans.has(chosen) ? "house" : name;
+      if (view === "house" && built.get(chosen)?.sign) view = "stack"; // the camera holds the missing floors
       camera.sway(false);
       if (built.has(chosen)) dress(built.get(chosen));
       camera.look(() => target(), TIMES.look);
