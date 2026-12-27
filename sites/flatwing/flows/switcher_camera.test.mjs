@@ -614,6 +614,52 @@ test("between two flats of one house the camera flies, 0.4 to 0.8 s, with no sti
 });
 
 // BH-002
+test("between two flats of one house the camera flies also where the second house is not built yet: no still layer", LIMIT, async (t) => {
+  let first = stored(3); // as many added houses as stay on the graphics card
+  for (const floor of [1, 4]) {
+    first = addText(first, `${PLACES[1].street} ${floor + 20}, 10999 Berlin\n${floor}. OG`);
+    const id = first.flats.at(-1).id;
+    first = house(found(first, id, [{ id: `e${floor}`, label: "x", at: PLACES[0].at }]), id, PLACES[0].figure);
+  }
+  for (const [from, to] of [["added-4", "added-5"], ["added-5", "added-4"]]) {
+    const stage = await withStills(t, { first: open(first, "kreuzberg") });
+    await stage.play(20_000);
+    stage.go((s) => open(s, from));
+    await stage.play(8000);
+    assert.equal(stage.world.flies({ id: to }), false, `premise: ${to} is not built`);
+    const height = () => stage.page.last.lens.position.y, start = height(), seen = [];
+    stage.go((s) => open(s, to));
+    for (let passed = 16; passed <= 6000; passed += 16) {
+      await stage.frame(16);
+      assert.equal(stage.stills.length, 0, `${to}: no still layer, at ${passed} ms`);
+      assert.equal(stage.page.canvas.hidden, false);
+      seen.push({ at: passed, y: height(), shows: stage.world.shows(to), pose: stage.page.last.lens.position.toArray().join() });
+    }
+    assert.equal(stage.world.shows(to), true, `${to} arrives`);
+    const stands = seen.find((s) => s.pose === seen.at(-1).pose).at, comes = seen.find((s) => s.shows).at;
+    assert.ok(stands - comes <= 850, `${to}: the move takes ${stands - comes} ms`);
+    const whole = Math.abs(seen.at(-1).y - start), steps = seen.map((s, i) => Math.abs(s.y - (i ? seen[i - 1].y : start)));
+    assert.ok(Math.max(...steps) <= Math.max(0.5, whole * 0.2), `${to}: a step of ${Math.max(...steps).toFixed(1)} of ${whole.toFixed(1)} m`);
+  }
+});
+
+// BH-002
+test("to a flat of the same house out of a half faded picture: the old picture stays at that strength, no pop", LIMIT, async (t) => {
+  let first = createState();
+  for (const floor of [1, 4]) {
+    first = addText(first, `${PLACES[0].street} ${floor}, 10999 Berlin\n${floor}. OG`);
+    const id = first.flats.at(-1).id;
+    first = house(found(first, id, [{ id: "one", label: "x", at: PLACES[0].at }]), id, PLACES[0].figure);
+  }
+  const stage = await withStills(t, { first: open(first, "added-1") });
+  await stage.play(10_000);
+  stage.world.flyTo("added-2", { under: 0.4 });
+  assert.deepEqual(stage.stills.map((s) => Number(s.style.opacity)), [0.4]);
+  await stage.play(3000);
+  assert.deepEqual([stage.stills.length, stage.world.shows("added-2")], [0, true]);
+});
+
+// BH-002
 test("back to the start page from a flat of another neighbourhood: a cross-fade, never haze", LIMIT, async (t) => {
   const stage = await withStills(t, { first: open(createState(), "marzahn") });
   await stage.play(8000);

@@ -434,8 +434,10 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const first = asleep, from = at.house, to = homeOf(id), same = from.id === id, job = ensure(id);
     const waited = cross; // a house was waited for: its still is what is on the screen
     cross = null; waited?.done(false);
-    // One scene: the houses of one place. Flats of one house are flown between, everything else cross-fades.
-    const hop = soft && !same && job.over && built.has(id) && String(from.km) === String(to.km);
+    // One scene: the houses of one place. Flats of one house are flown between, also one whose house is still to be built:
+    // until it stands the old one stays in the canvas, and no still is needed. Everything else cross-fades, and so does
+    // a picture the page had half faded into its flat map.
+    const hop = soft && !same && seen === 1 && String(from.km) === String(to.km);
     const fades = soft && !same && !hop;
     if (fades && !(waited && !waited.hop && stills.length)) freeze(seen); // else its still is what is seen already
     for (const h of built.values()) layers.clear(h);
