@@ -230,18 +230,24 @@ export function unmarked(words) {
   return text;
 }
 
+// The facts and lines of the page as a person reads them: short source names (no data layer, no address of a service), the
+// listing as its own speaker, and no list that is meant for the model.
+const plainly = (text) => text.replace(/,? layer [^,)]+/g, "").replace(/,? https?:\/\/[^\s,)]+/g, "").replace(/An owner: the listing says/g, "the listing says");
+const personFacts = (flat) => factsOf(flat).filter((line) => !line.startsWith("Open questions")).map(plainly);
+const CANNOT_WEIGH = "It cannot weigh your whole question. These are the facts it has.";
+
 /**
  * The page's own answer, where the model gave none: nothing of a reply is left, or it held a widget alone, or the turn
  * broke off. It is what the page knows of the open flat, or of each flat.
  */
 function pageAnswer(state, question, declined) {
   const open = state.flats.find((f) => f.id === state.at);
-  const short = (flat) => factsOf(flat).filter((line) => /^(?:Signs|Night noise|Rent|Bedroom side)|^not compared/.test(line)).join(". ");
+  const short = (flat) => personFacts(flat).filter((line) => /^(?:Signs|Night noise|Rent|Bedroom side)|^not compared/.test(line)).join(". ");
   const about = () => {
     const lines = flatLines(open, question);
-    return lines.length ? lines.map((line) => `This page: ${line}`).join("\n") : [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
+    return lines.length ? lines.map((line) => `This page: ${plainly(line)}`).join("\n") : [`The page answered this, not the assistant: the open flat is ${open.name}. ${CANNOT_WEIGH}`, ...personFacts(open)].join("\n\n");
   };
-  const all = () => listed(state).map((flat) => `This page: ${flat.name}. ${short(flat)}`).join("\n");
+  const all = () => listed(state).length && [`This page: ${CANNOT_WEIGH}`, ...listed(state).map((flat) => `This page: ${flat.name}. ${short(flat)}`)].join("\n");
   return [declined && "This page: Nothing was sent.", open ? about() : all() || "This page: it has no flat to answer about yet."].filter(Boolean).join("\n");
 }
 
@@ -305,7 +311,7 @@ const wordsOf = (value) => (typeof value === "string" ? value : Object.values(va
 function checked(words, question, state, turn) {
   const reply = asShown(words);
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
-  const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...factsOf(open)].join("\n\n");
+  const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...personFacts(open)].join("\n\n");
   const instead = (text) => ((turn.replaced = true), text); // the page's text stands where the model's words would
   if (open && asksForFlat(reply)) return instead(facts());
   if (open && !flats.includes(open)) flats.push(open);

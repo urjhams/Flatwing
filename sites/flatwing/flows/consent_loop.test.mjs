@@ -199,6 +199,19 @@ for (const yes of ["Go ahead.", "Send it."]) {
   });
 }
 
+// ---- the page's own answer is for a person ----
+for (const [where, open] of [["the open flat", "added-1"], ["All flats", null]]) {
+  // BH-074
+  test(`the page's own answer for ${where} names no layer and no address of a service`, NEEDS_KIT, async () => {
+    const asks = open ? [askOwner("added-1", "pets"), askOwner("added-1", "side")] : [askAll("pets"), askAll("side")];
+    const answer = answered(await play(flats(ADDED, open), KIDS, stubborn(...asks)));
+    assert.match(answer, /dB/, "the night figure is in it");
+    assert.match(answer, /City of Berlin|Berlin noise map/i, "with a short source name");
+    assert.doesNotMatch(answer, /http|layer|alkis|Open questions|An owner/i);
+    assert.match(answer, /yard \(the listing says/i, "the listing is the speaker");
+  });
+}
+
 // ---- at most one card per question ----
 const TWICE = "Can I bring my cat, and when can I view the flat?";
 const SECOND = {
