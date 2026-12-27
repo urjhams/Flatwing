@@ -159,7 +159,7 @@ test("reduced motion: the flight, the night and a view are there at once", async
   near(page.scene.fog.far, fogAt(0, shot("land", A, screenOf({ width: 390, height: 844 })).dist, 0).far, "no haze to come out of");
   world.setNight(false); assert.deepEqual(heard.sky.at(-1), DAY, "in the call itself"); world.setNight(true);
   await page.play(1000); const landed = world.flyTo("b"); await page.frame(); await page.frame(); assert.equal(await landed, true); standsAt(page, "house", B); assert.deepEqual(heard.sky.at(-1), DAY);
-  world.setFloorSign("b", { listed: 5, register: 5 }); world.showLayer("ghost"); await page.frame(); standsAt(page, "stack", B);
+  world.setFloorSign("b", { listed: 5, register: 5 }); world.showLayer("ghost"); await page.frame(); standsAt(page, "stack", B, { stack: 19.6 }); // the top of the sign (F3)
   world.showLayer("sun"); await page.play(3000); assert.deepEqual(heard.hours, [], "the sun does not run"); assert.equal(world.busy, false);
   world.flyTo({ id: "c", house: invent("c", -2000) }); world.showLayer("sun"); await page.play(500); standsAt(page, "sun", invent("c", -2000));
 });
@@ -270,7 +270,7 @@ test("the floor sign: amber, red, gone, and only where the city has no such floo
   // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
   sameNumbers(edges(signIn(page.scene)).y, [16.8, 19.6], "on top of the house", 1e-5);
   const sign = signIn(page.scene); world.setFloorSign("a", { listed: 5, register: 5 }); await page.frame(); assert.equal(signIn(page.scene), sign, "the same sign is not made again");
-  assert.equal(world.showLayer("ghost"), true); await page.play(1600); standsAt(page, "stack", A);
+  assert.equal(world.showLayer("ghost"), true); await page.play(1600); standsAt(page, "stack", A, { stack: 19.6 }); // the top of the sign (F3)
   world.setFloorSign("a", { listed: 5, register: 5, colour: "red" }); await page.frame(); assert.equal(hex(signIn(page.scene).material.color), "#b8371a");
   assert.equal(world.setFloorSign("a", null), false); await page.frame(); assert.equal(signIn(page.scene), undefined); assert.deepEqual(heard.labels.map((l) => l.title), ["Flat A"]);
   world.setFloorSign("b", { listed: 7, register: 5 }); world.flyTo("b"); await page.play(3200); assert.ok(heard.labels.some((l) => l.title === "Listing: 7th floor"), "a sign waits in its house");
