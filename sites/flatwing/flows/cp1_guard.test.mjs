@@ -4,19 +4,30 @@
 // no model and no network.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { createState, found, hardSign, open } from "../js/ui/store.js";
 import { PAY_WARNING, checkedReply, guardReplies } from "../js/ui/turn.js";
-import { parseAgentResponse } from "../runtime/cruse.js";
+import { findKit, unfitKit } from "../tests/conversations/harness.mjs";
 
-const LIMIT = { timeout: 8000 };
+// The runtime is a copy of the kit's and is never committed: the page's own copy when it is there, else the kit's.
+// The kit's code is run only when it is the reviewed one (unfitKit, as for the conversation tests). Without either,
+// the tests of the answer check are skipped and say why; those of add_listing need no runtime and run.
+const KIT_FAULT = unfitKit();
+const KIT = KIT_FAULT ? null : findKit();
+const RUNTIME = [new URL("../runtime/", import.meta.url), ...(KIT ? [pathToFileURL(join(KIT, "skills/agentify-website/runtime/"))] : [])]
+  .find((url) => existsSync(new URL("cruse.js", url)));
+const { parseAgentResponse } = RUNTIME ? await import(new URL("cruse.js", RUNTIME).href) : {};
+const PLAIN = { timeout: 8000 };
+const LIMIT = { ...PLAIN, skip: !RUNTIME && "The page has no copy of the kit's runtime (copy-runtime.mjs). " + KIT_FAULT };
 const EM_DASH = String.fromCharCode(0x2014), UNSEEN = String.fromCharCode(0x200b);
 
 // The kit's own cleaning of a reply before it is shown (runtime/ui.js, which needs a DOM as a whole).
-const UI = readFileSync(new URL("../runtime/ui.js", import.meta.url), "utf8");
-const visibleText = new Function(UI.slice(UI.indexOf("function visibleText(s)"), UI.indexOf("function lockWidget")) + "; return visibleText;")();
+const UI = RUNTIME ? readFileSync(new URL("ui.js", RUNTIME), "utf8") : "";
+const visibleText = RUNTIME && new Function(UI.slice(UI.indexOf("function visibleText(s)"), UI.indexOf("function lockWidget")) + "; return visibleText;")();
 
 const kreuzberg = () => open(createState(), "kreuzberg"), karlshorst = () => open(createState(), "karlshorst");
 const all = () => open(createState(), "list"), start = () => createState();
@@ -200,7 +211,7 @@ async function oneWarned(p, out, id) {
 
 for (const [what, listing] of LISTINGS) {
   // BH-003
-  test("address, then its listing through add_listing, is one flat with the warning: " + what, LIMIT, async (t) => {
+  test("address, then its listing through add_listing, is one flat with the warning: " + what, PLAIN, async (t) => {
     const p = page(t);
     assert.equal((await run("add_listing", { text: ADDRESS })).added, "added-1");
     await oneWarned(p, await run("add_listing", { text: listing }), "added-1");
@@ -208,7 +219,7 @@ for (const [what, listing] of LISTINGS) {
 }
 
 // BH-003
-test("the flat that took the listing is named also where it is not the last one added", LIMIT, async (t) => {
+test("the flat that took the listing is named also where it is not the last one added", PLAIN, async (t) => {
   const p = page(t);
   await run("add_listing", { text: ADDRESS });
   await run("add_listing", { text: "Weserstraße 8, 12047 Berlin" });
@@ -216,7 +227,7 @@ test("the flat that took the listing is named also where it is not the last one 
   assert.deepEqual(p.added().map((f) => f.id), ["added-1", "added-2"]);
 });
 
-test("as today: a listing with no address-only twin is a flat of its own", LIMIT, async (t) => {
+test("as today: a listing with no address-only twin is a flat of its own", PLAIN, async (t) => {
   const p = page(t);
   assert.equal((await run("add_listing", { text: ADDRESS })).added, "added-1");
   assert.equal((await run("add_listing", { text: LISTINGS[0][1].replaceAll("Sonnenallee 5", "Weserstraße 8") })).added, "added-2");
@@ -225,7 +236,7 @@ test("as today: a listing with no address-only twin is a flat of its own", LIMIT
   assert.ok(!hardSign(p.added()[0]), "the address alone has no warning");
 });
 
-test("as today: a second listing of an address that has a listing is another flat (D-016)", LIMIT, async (t) => {
+test("as today: a second listing of an address that has a listing is another flat (D-016)", PLAIN, async (t) => {
   const p = page(t);
   const listing = (rent) => ["2 Zimmer", ADDRESS, "Kaltmiete: " + rent + " €", "Wohnfläche: 50 m²"].join("\n");
   assert.equal((await run("add_listing", { text: listing(700) })).added, "added-1");
@@ -233,7 +244,7 @@ test("as today: a second listing of an address that has a listing is another fla
   assert.deepEqual(p.added().map((f) => f.rent), [700, 950]);
 });
 
-test("as today: a text the page does not take is refused and changes nothing", LIMIT, async (t) => {
+test("as today: a text the page does not take is refused and changes nothing", PLAIN, async (t) => {
   const p = page(t);
   await run("add_listing", { text: ADDRESS });
   const { flats, history } = p.state();
