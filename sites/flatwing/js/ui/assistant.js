@@ -49,7 +49,7 @@ const sayNo = (card) => {
 
 const STAYS = "Your budget, your other flats and which one is first stay here.";
 // On a partner's card: what keptBack checks (turn_consent.js) and no promise beyond it.
-const HELD_BACK = "A question with an @, another of your flats, or a number of three digits or more (not this flat's own) stays here.";
+const HELD_BACK = "Your other flats, an @ and numbers of three digits or more stay here.";
 
 const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 const line = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -1211,6 +1211,8 @@ export class AssistantMount {
     }
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", title.textContent);
+    // Its buttons are in view without a scroll of the visitor's: all of a card that fits, else its start. His own place stays.
+    if (!AssistantMount.answers?.running?.his) card.scrollIntoView?.({ block: "nearest" });
     // A visitor typing in the page's own form keeps focus, and their keystrokes.
     const active = document.activeElement;
     if (active && active !== document.body && !active.closest("#agent-app")) {

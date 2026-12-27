@@ -661,3 +661,27 @@ test("under the card's title stands the partner's host alone, and the card says 
   AssistantMount.wholeRequest({ querySelector: (s) => (s === ".ns-consent-sub" ? sub : words) }, { requestText: BIKE, peerOrigin: "partner.example" });
   assert.equal(sub.textContent, "partner.example");
 });
+
+// On a phone the card stood under the question box: its two buttons could not be pressed without scrolling.
+// BH-014
+test("the partner's card comes into view when it appears, clear of the question box", KIT, async (t) => {
+  const page = await flat(t, ask(LINDENHOF, BIKE, "Yes."));
+  const element = Object.getPrototypeOf(page.document.createElement("div")), before = element.scrollIntoView, seen = [];
+  element.scrollIntoView = function (how) { if (this.classList.contains("ns-consent")) seen.push(how); };
+  t.after(() => (element.scrollIntoView = before));
+  await page.ask(BIKE);
+  assert.equal(page.cards.length, 1, page.said());
+  // "nearest" shows a card that fits whole, and the start of one that is taller than the sheet.
+  assert.deepEqual(seen.at(-1), { block: "nearest" });
+  const margin = read("styles/page.css").match(/\.ai-one \.ns-consent\{[^}]*scroll-margin-bottom:(\d+)px/)?.[1];
+  assert.ok(Number(margin) >= 80, `room for the question box: ${margin}`);
+});
+
+// BH-014
+test("what stays here is said in one short line that still names all the page checks", KIT, async (t) => {
+  const page = await flat(t, ask(LINDENHOF, BIKE, "Yes."));
+  await page.ask(BIKE);
+  const said = page.cards[0].node.querySelector(".ns-consent-stays").textContent;
+  assert.ok(said.length <= 100, `${said.length}: ${said}`);
+  for (const one of [/@/, /other flats/i, /three digits or more/, /stays? here/]) assert.match(said, one);
+});
