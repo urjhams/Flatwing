@@ -99,8 +99,15 @@ const WATCH = String.raw`(() => {
     const cut = Math.floor(xs.length * 0.004), end = xs.length - 1 - cut;
     return [xs[cut], ys[cut], xs[end], ys[end]].map((n) => n * k);
   };
+  let before = 1; // the clearness of the frame before
   const measure = () => {
-    const c = document.getElementById("c"), own = [...document.querySelectorAll("#sky .own")].map((o) => o.getBoundingClientRect());
+    // The 3D going into the flat map is not the takeover that is measured here: its frames are dropped.
+    const shown = document.getElementById("c"), now = shown && !shown.hidden ? Number(getComputedStyle(shown).opacity) : 1;
+    if (now < before) over.length = 0;
+    const falls = now < before;
+    before = now;
+    if (falls) return;
+    const c = shown, own = [...document.querySelectorAll("#sky .own")].map((o) => o.getBoundingClientRect());
     if (c?.hidden) over.length = 0;
     if (!globalThis.__measure || !c || c.hidden || !own.length || document.body.classList.contains("land")) return;
     const clear = Number(getComputedStyle(c).opacity);
