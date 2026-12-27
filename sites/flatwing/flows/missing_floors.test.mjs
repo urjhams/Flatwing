@@ -420,3 +420,32 @@ test("the floors can be counted on a phone: each has a strong lower edge and a f
   }
 });
 
+// BH-042
+test("in the Flat view no floor is drawn, so the picture says nothing of floors; back at the house it does", async () => {
+  const p = await checked(withRooms);
+  assert.ok(p.said().includes("Listing: 5th floor"), `premise: ${p.said()}`);
+  p.look("flat");
+  assert.equal(p.said(), PLAIN, "Flat");
+  await p.go((s) => ({ ...s }));
+  assert.equal(p.said(), PLAIN, "Flat, after the page was drawn again");
+  for (const back of ["house", "city"]) {
+    p.look("flat"); p.look(back);
+    assert.ok(p.said().includes("City: 3 floors") && p.said().includes("Listing: 5th floor"), `${back}: ${p.said()}`);
+  }
+});
+
+// BH-034
+test("a flat without rooms has no Flat view: the words stay with the floors", async () => {
+  const p = await checked();
+  p.look("flat");
+  assert.ok(p.said().includes("Listing: 5th floor"), p.said());
+});
+
+// BH-034
+test("the rooms go while the visitor is in the Flat view: the house and its words are back", async () => {
+  const p = await checked(withRooms);
+  p.look("flat");
+  await p.go((s) => ({ ...s, plans: {} }));
+  assert.ok(p.said().includes("Listing: 5th floor"), p.said());
+});
+
