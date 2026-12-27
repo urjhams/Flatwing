@@ -856,6 +856,21 @@ test("a tile cited as the subject is not named, whatever its marks, number or ve
 });
 
 // BH-078
+test("a tile before is, has or looks is not turned into the page", LIMIT, () => {
+  const ask = (reply) => said(yard(), REGISTER, reply);
+  for (const reply of [
+    "The night tile is 39 dB outside the bedroom.", "the night noise tile is loud at 60 dB", "The night tile has 39 dB outside the bedroom.",
+    "The Night tile looks quiet.", "The night tile also is 39 dB.", "The night tile isn't loud.",
+  ]) assert.equal(ask(reply), reply);
+  for (const verb of ["is", "are", "has", "have", "looks", "look", "was", "were"]) {
+    for (const tile of ["The night tile", "The Night and Safety tiles", "**The night tile**", "The **night** tile", "The tile", "The tiles", "**The tile**"]) {
+      const reply = `${tile} ${verb} quiet.`;
+      assert.doesNotMatch(ask(reply), /\bpage(?:['’]s figures)?[*_]* (?:also )?(?:is|are|has|have|looks?|was|were)\b/i, reply);
+    }
+  }
+});
+
+// BH-078
 test("a yes or no warning is not the direct answer where the answer still follows it", LIMIT, () => {
   for (const warning of ["No, do not pay anything before a viewing.", "Yes, but do not pay before a viewing."]) {
     for (const question of ["Is there a supermarket?", "Should I take it, and is there a supermarket?"]) {

@@ -298,6 +298,8 @@ const SOME = `(?:${NAMED}(?:(?:\\s*,\\s*|\\s+and\\s+)(?:the )?${NAMED})* )`;
 const subject = (named, number) => `${MARKS}\\b(?:the|its|this|these) ${named}tile${number}\\b${MARKS}`;
 // Where a clause begins: there the tile is its subject, whatever verb follows. "Tap the night tile" is left as it is.
 const CLAUSE = "(?<=(?:^|[.!?;:]\\s+|\\n[^\\S\\n]*|(?:^|\\n)[^\\S\\n]*(?:[-*>#]|\\d+[.)])[^\\S\\n]+|,\\s+(?:(?:and|but|so) )?|\\b(?:because|that|while) ))";
+// Before these the sentence stays as written: "The page is 39 dB" or "the page has no lift door" would say it of the page.
+const OF_TILE = "(?:(?:also|now|still|only|even)\\s+)?(?:is|are|was|were|looks?|has|have)(?:n['’]t)?\\b";
 // A word that begins no verb: after it the sentence speaks of something else.
 const NO_VERB = "(?:for|about|of|on|in|to|at|with|from|by|under|near|next|and|or|but|as|than|that|which|too|here|there)\\b";
 /** "the page" in place of the tile, with the capital it had and without marks that would be left alone. */
@@ -319,11 +321,11 @@ const INSIDE = [
   [new RegExp(`\\b${ON_TILE},?\\s*`, "gi"), GONE],
   [new RegExp(`(?<=^|[.!?]\\s+|\\n)on (?:the|its) (?:${NAMED} )?tile,\\s*`, "gi"), GONE],
   [new RegExp(`${subject(`(?:${NAMED} )?`, "")}(?: (?:also|now))? ${SAYS}\\b(?: that\\b)?`, "gi"), thePage("the page shows")],
-  [new RegExp(`${CLAUSE}${subject(SOME, "")}(?= (?!${NO_VERB})[a-z])`, "gi"), thePage("the page")],
-  [new RegExp(`${CLAUSE}${subject(SOME, "s")}(?= (?!${NO_VERB})[a-z])`, "gi"), thePage("the page's figures")],
+  [new RegExp(`${CLAUSE}${subject(SOME, "")}(?= (?!${NO_VERB}|${OF_TILE})[a-z])`, "gi"), thePage("the page")],
+  [new RegExp(`${CLAUSE}${subject(SOME, "s")}(?= (?!${NO_VERB}|${OF_TILE})[a-z])`, "gi"), thePage("the page's figures")],
   // With no name a tile may be one of the flat's own: not where it is only described, or its room is named.
-  [new RegExp(`${CLAUSE}${subject("", "")}(?= (?!${NO_VERB}|(?:is|are|was|were|looks?)\\b)[a-z])(?![^.!?\\n]*(?:bath|kitchen|floor|wall))`, "gi"), thePage("the page")],
-  [new RegExp(`${CLAUSE}${subject("", "s")}(?= (?!${NO_VERB}|(?:is|are|was|were|looks?)\\b)[a-z])(?![^.!?\\n]*(?:bath|kitchen|floor|wall))`, "gi"), thePage("the page's figures")],
+  [new RegExp(`${CLAUSE}${subject("", "")}(?= (?!${NO_VERB}|${OF_TILE})[a-z])(?![^.!?\\n]*(?:bath|kitchen|floor|wall))`, "gi"), thePage("the page")],
+  [new RegExp(`${CLAUSE}${subject("", "s")}(?= (?!${NO_VERB}|${OF_TILE})[a-z])(?![^.!?\\n]*(?:bath|kitchen|floor|wall))`, "gi"), thePage("the page's figures")],
   [/\bdie (?:(?:Nacht|Lärm|Sonnen?|Kitas?|Sicherheits?|Parks?|Miet|Einkaufs|Pendel)-)?Kachel (?:sagt|zeigt)/giu, `${GONE}die Seite zeigt`],
   [new RegExp(`\\bI (?:have |also )?(?:called|used|asked|ran|checked|queried|consulted) ${TOOLS}(?:\\s+too|\\s+as well)?\\s*(?:[:,.]|\\band\\b)\\s*`, "gi"), GONE],
   [new RegExp(`\\b(?:according to|as per|per|from|using|via) ${TOOLS},?\\s*`, "gi"), GONE],
