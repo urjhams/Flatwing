@@ -915,3 +915,16 @@ test("an answer under a consent card rests at the line that says who wrote it", 
   assert.equal(seen.length, 1);
   assert.equal(seen[0], host.children[1], "the first node after the card");
 });
+
+// The page stand-ins of other flows give an element no list of its children, or one that cannot be walked.
+// BH-078
+test("an answer rests also where its element gives no list of children to walk", LIMIT, (t) => {
+  for (const children of [undefined, null, { length: 0 }]) {
+    const answers = panel(t, home()), seen = [];
+    answers.panel = { scrollIntoView: () => seen.push("panel") };
+    answers.asked.push({ open: true, at: home().at, host: { children }, words: null });
+    answers.at = () => home().at;
+    assert.doesNotThrow(() => answers.rest());
+    assert.deepEqual(seen, ["panel"]);
+  }
+});

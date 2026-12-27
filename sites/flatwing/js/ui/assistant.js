@@ -568,7 +568,7 @@ export class Answers {
     const one = this.openAt(this.at());
     if (!one || one.his) return;
     this.hand = false;
-    const above = [...one.host.children];
+    const above = Array.from(one.host.children ?? []);
     const under = one.words && above.slice(0, above.indexOf(one.words)).some((node) => node.classList?.contains("ns-consent"));
     (under ? one.words : this.panel)?.scrollIntoView?.({ block: "start" });
   }
