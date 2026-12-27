@@ -4,7 +4,7 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
-import { WARNS_PAYING, ASKS_SAFETY, askedLines, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, shortAnswer, wishIn, wishLines, without } from "./answer_first.js";
+import { WARNS_PAYING, ASKS_SAFETY, askedLines, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, shortAnswer, threeReasons, wishIn, wishLines, without } from "./answer_first.js";
 import { wentOut } from "../went_out.js";
 import { beginTurn, carded, endTurn, refused, withoutAsking } from "./turn_consent.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
@@ -87,7 +87,7 @@ function pageFinds(state, question, open) {
   if (!choosesBetween(question, open, listed(state))) return flatLines(open, question);
   if (!chooses(question, listed(state))) return open ? [] : askedLines(state, question);
   const wish = wishIn(question);
-  return [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)];
+  return threeReasons([...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)]);
 }
 
 /** True where the reply names one of the flats. */
@@ -182,17 +182,30 @@ function guarded(reply, question, state) {
 /** The ranking All flats shows, in words, with one pick or why there is none. */
 function pageRanking(state, wish, question) {
   const { flats, fair } = ranked(wish && wish !== "pets" ? { ...state, wants: { [wish]: 1 } } : state);
-  const hard = flats.filter((r) => hardSign(r.flat)).map((r) => `${r.flat.name} (${checkFlat(r.flat).headline.replace(/\.$/, "")})`);
+  const hard = flats.filter((r) => hardSign(r.flat)).map((r) => r.flat);
   // By a wish only flats with a figure for it stand in the list: the others would stand there by nothing but their order.
   const order = wish && wish !== "pets" ? compared(state, wish).known.map((f) => f.name) : fair;
-  return [
-    "The page replaced the assistant's answer: it put forward a flat with a hard sign. This is the page's own ranking.",
-    order.map((name, i) => `${i + 1}. ${name}`).join("\n"),
-    `Not compared, do not pay yet: ${hard.join(", ")}.`,
-    !fair.length ? "No flat can be picked: every flat has a hard sign or is ruled out." : order.length ? `Pick: ${order[0]}.` : "",
-    ...(fair.length ? [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)] : []),
-  ].filter(Boolean).join("\n\n");
+  const pick = listed(state).find((f) => f.name === order[0]);
+  const apart = hard.map((f) => `Not compared: ${f.name} (do not pay yet: ${signsOf(f)})`);
+  if (!pick) {
+    const why = fair.length ? "No, it cannot name a pick for this yet." : "No, this page picks no flat: every flat has a hard sign or is ruled out.";
+    return instead(apart, why, signReasons(hard[0]), "see a flat before you pay anything.");
+  }
+  const between = [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)];
+  const why = `No, not ${hard.map((f) => f.name).join(" or ")}: this page's own ranking picks ${pick.name}.`;
+  return instead(apart, why, between.length ? between : facts(pick).map((line) => `${pick.name}. ${line}.`.replace(/\.\.$/, ".")), `open ${pick.name} and see it before you pay anything.`);
 }
+
+const warning = (flat) => `${flat.name}: do not pay yet: ${signsOf(flat)}`;
+const ownRows = (lines) => lines.map((line) => `This page: ${plainly(line)}`).join("\n");
+/** The page's answer in place of the model's on a flat with a hard sign, in the shape of any answer (D-037). */
+const instead = (warnings, direct, reasons, next) => ownRows([...warnings, direct, ...threeReasons(reasons).slice(0, 3), `Next: ${next}`]);
+/** The signs of a flat as reasons, the hard ones first, each with its source in plain words. */
+const signReasons = (flat) => [...checkFlat(flat).signs].sort((a, b) => Number(b.kind === "hard") - Number(a.kind === "hard")).map((sign) => {
+  const source = (sign.source ?? "the listing").replace(/\s*\([^()]*\bfield [^()]*\)/, "");
+  return `${sign.says} (${source}${sign.date && !source.includes(sign.date) ? `, ${sign.date}` : ""})`;
+});
+const scamAnswer = (flat) => instead([warning(flat)], "No, do not take it or pay for it before you have seen it.", signReasons(flat), "see the flat before you pay anything.");
 
 // Not "to anybody": the question itself went to the AI model, and addresses go to the city's services.
 const NOTHING_SENT = "This page: no question was sent to an owner, a company or another site in this visit. A message shown here is for you to copy and send.";
@@ -205,13 +218,15 @@ function record() {
 
 // ---- the shape of an answer (D-037) ----
 // Where the first sentence ends: after a full stop (not of "Dr.", "z. B." or "3. OG") or at an empty line.
-const BREAK = /(?<=[.!?][*_"”')]{0,3})(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof|nr|ca|str|\p{L})\.)(?<!(?<!\d)\d{1,2}\.)\s+|\n[^\S\n]*\n\s*/giu;
+const BREAK = /(?<=[.!?][*_"”')]{0,3})(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof|nr|ca|str|approx|circa|bzw|inkl|incl|exkl|vs|ggf|evtl|sog|zzgl|\p{L})\.)(?<!(?<!\p{L})max\.(?=\s+\d))(?<!(?<!\d)\d{1,2}\.)\s+|\n[^\S\n]*\n\s*/giu;
 
 /** The model's direct answer, with a warning about paying that follows it, and the rest of its words. */
 function firstSaid(reply) {
   for (const found of reply.matchAll(BREAK)) {
     let head = reply.slice(0, found.index).trim(), rest = reply.slice(found.index + found[0].length).trim();
     if (!head || head.endsWith(":")) continue; // a list and its heading stay together
+    // A small letter after a point on the same line goes on with the sentence ("5 min. walk").
+    if (!found[0].includes("\n") && /^\p{Ll}/u.test(rest)) continue;
     for (let next; rest && WARNS_PAYING.test(bare((next = rest.split(BREAK)[0])));) {
       head = `${head}${found[0].includes("\n") ? "\n\n" : " "}${next}`;
       rest = rest.slice(next.length).trim();
@@ -229,17 +244,29 @@ function shaped(warnings, reasons, reply) {
 }
 
 // ---- what of the inside of the page never stands in an answer ----
-const TOOL = "[`*]*\\b(?:website_\\w+|(?:get_comparison|check_listing|ask_owner|ask_all|address_facts|write_message|show_on_map|add_listing|note_reply|set_demand|rent_checker|listing_reader|other_sites|ask_registration_guide|check_landlord_contact|get_landlord_facts|flatwing_guide)\\b)[`*]*(?:\\s+(?:tool|action|function)\\b)?";
+const TOOL = "[`*]*\\b(?:website_\\w+|(?:get_comparison|check_listing|ask_owner|ask_all|address_facts|write_message|show_on_map|add_listing|note_reply|set_demand|rent_checker|listing_reader|other_sites|ask_registration_guide|check_landlord_contact|get_landlord_facts|flatwing_guide)\\b)[`*]*(?:\\s+(?:tool|action|function|sub-?agent|agent)\\b)?";
 const TOOLS = `(?:the\\s+)?${TOOL}(?:\\s*,?\\s*(?:and\\s+)?(?:the\\s+)?${TOOL})*`;
 const GONE = "\x01"; // where a phrase was taken out: the sentence may need its capital back
 const LAYER = "[`*]*\\b[a-z][a-z0-9_]*:[a-z][a-z0-9_]{2,}\\b[`*]*";
+// The data services and the agents' hosts, with the plain name each has. A listing's or an owner's address stays.
+const HOST = "(?:[a-z0-9-]+\\.)*(?:berlin\\.de|transport\\.rest|openstreetmap\\.org|geofabrik\\.de|netlify\\.app|railway\\.app)(?![\\w-]|\\.\\w)";
+const PATH = "(?:[/?#:][^\\s,)<>\\]]*?)?(?=[.;:!?]?(?:[\\s,)<>\\]]|$))";
+const plainName = (address) => (/transport\.rest/i.test(address) ? "the timetable service" : /openstreetmap|geofabrik/i.test(address) ? "OpenStreetMap"
+  : /netlify|railway/i.test(address) ? "the agent's service" : /berlin\.de|^w[fm]s/i.test(address) ? (/^w[fm]s/i.test(address) ? "the City of Berlin's map data" : "the City of Berlin's site") : "that service");
+// In a list of sources (after a comma or a bracket) the address just goes; inside a sentence its plain name takes its place.
+const named = (_, mark = "", space, address) => (mark === "(" ? "(" : mark ? "" : `${space}${GONE}${plainName(address)}`);
+const ADDRESS = new RegExp(`([,;(]?)(\\s*)(?:\\bthe\\s+)?(?<![\\w.@/-])(<?(?:https?:\\/\\/)?${HOST}${PATH}>?)`, "gi");
+const MAP_SERVICE = /([,;(]?)(\s*)(?:\bthe\s+)?\b(W[FM]S)(?:\s+(?:service|layer|server|endpoint))?\b/gi;
 const INSIDE = [
   [new RegExp(`,?\\s*\\blayers?\\s+${LAYER}(?:\\s*(?:,|and|with)\\s*${LAYER})*`, "gi"), ""],
   [/,?\s*\b(?:ua_|alkis_|kita:|schulen:|gruenanlagen:)[a-z0-9_:]+/g, ""],
   // the address of a data service or an agent; an address from a listing stays readable (js/ui/assistant.js)
-  [/,?\s*<?\bhttps?:\/\/(?:[^\s,)<>\]]*(?:berlin\.de|transport\.rest|openstreetmap\.org|geofabrik\.de|netlify\.app|railway\.app)|[^\s,)<>\]]*(?:\/(?:services|wfs|wms|mcp|\.well-known)\b|\.(?:xlsx|json)\b))[^\s,)<>\]]*?(?=[.;:!?]?(?:[\s,)<>\]]|$))>?/gi, ""],
-  [/\bas (?:the|its) (?:[\w-]+ ){0,2}?tile (?:says|said|shows),?\s*/gi, GONE],
-  [/\b(?:the|its) (?:[\w-]+ ){0,2}?tile (?:says|said|shows)(?: that)?/gi, "the page shows"],
+  [new RegExp(`\\[([^\\]\\n]*)\\]\\((?:https?:\\/\\/)?${HOST}[^)\\s]*\\)`, "gi"), "$1"],
+  [ADDRESS, named],
+  [MAP_SERVICE, named],
+  [/\b(?:the|its) tile (?:for|about|of|on) (?:the )?((?:[\w-]+ ){0,2}?[\w-]+) (?:says|said|shows|reads)(?: that)?/gi, `${GONE}on $1 the page shows`],
+  [/\bas (?:the|its) (?:[\w-]+ ){0,2}?tile (?:says|said|shows|reads),?\s*/gi, GONE],
+  [/\b(?:the|its) (?:[\w-]+ ){0,2}?tile (?:says|said|shows|reads)(?: that)?/gi, "the page shows"],
   [/\bdie (?:\p{L}+-)?Kachel (?:sagt|zeigt)/giu, "die Seite zeigt"],
   [new RegExp(`\\bI (?:have |also )?(?:called|used|asked|ran|checked|queried|consulted) ${TOOLS}(?:\\s+too|\\s+as well)?\\s*(?:[:,.]|\\band\\b)\\s*`, "gi"), GONE],
   [new RegExp(`\\b(?:according to|as per|per|from|using|via) ${TOOLS},?\\s*`, "gi"), GONE],
@@ -314,6 +341,8 @@ export function unmarked(words) {
 // listing as its own speaker, and no list that is meant for the model.
 const plainly = (text) => text.replace(/,? layer [^,)]+/g, "").replace(/,? https?:\/\/[^\s,)]+/g, "").replace(/An owner: the listing says/g, "the listing says");
 const personFacts = (flat) => factsOf(flat).filter((line) => !line.startsWith("Open questions")).map(plainly);
+// Where the page has no line for the question, it says so and gives what it has of the flat: three facts at most.
+const facts = (flat) => personFacts(flat).filter((line) => /^(?:Night noise|Rent|Bedroom side)/.test(line)).map((line) => line.replace("Bedroom side: not known", "Bedroom side: still open"));
 
 /**
  * The page's own answer, where the model gave none: nothing of a reply is left, or it held a widget alone, or the turn
@@ -321,9 +350,6 @@ const personFacts = (flat) => factsOf(flat).filter((line) => !line.startsWith("O
  */
 export function ownAnswer(state, question, declined) {
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
-  const warning = (flat) => `${flat.name}: do not pay yet: ${signsOf(flat)}`;
-  // Where the page has no line for the question, it says so and gives what it has of the flat: three facts at most.
-  const facts = (flat) => personFacts(flat).filter((line) => /^(?:Night noise|Rent|Bedroom side)/.test(line)).map((line) => line.replace("Bedroom side: not known", "Bedroom side: still open"));
   const about = () => {
     const lines = flatLines(open, question).map(plainly);
     if (hardSign(open)) return [warning(open), ...lines.slice(0, 3), "Next: see the flat before you pay anything."];
@@ -333,12 +359,19 @@ export function ownAnswer(state, question, declined) {
     if (!flats.length) return ["It has no flat to answer about yet.", "Next: add a flat."];
     const wish = wishIn(question), warnings = flats.filter(hardSign).map(warning);
     const next = "Next: open a flat to see its figures and their sources.";
-    const compared = [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)].map(plainly);
+    const compared = threeReasons([...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)]).map(plainly);
+    // "Which flat?" with no single wish in it: the ranking's pick, not "it depends on which flat".
+    if (!wish && chooses(question, flats)) {
+      const pick = flats.find((f) => f.name === ranked(state).fair[0]);
+      if (!pick) return [...warnings, "It picks no flat: every flat has a hard sign or is ruled out.", "Next: see a flat before you pay anything."];
+      const reasons = compared.length ? compared : facts(pick).map((line) => `${pick.name}. ${line}`);
+      return [...warnings, `This page's own ranking picks ${pick.name}.`, ...reasons, `Next: open ${pick.name} and see it before you pay anything.`];
+    }
     if (compared.length) return [...warnings, ...(wish ? [] : ["It depends on which flat you mean."]), ...compared, next];
     const each = flats.filter((f) => !hardSign(f)).flatMap((f) => { const lines = flatLines(f, question); return lines.length ? [plainly(`${f.name}: ${lines.join(" ")}`)] : []; });
-    if (each.length) return [...warnings, "It depends on which flat you mean.", ...each, next];
+    if (each.length) return [...warnings, "It depends on which flat you mean.", ...threeReasons(each), next];
     const known = flats.filter((f) => !hardSign(f)).flatMap((f) => (facts(f).length ? [`${f.name}. ${facts(f).join(". ")}`] : []));
-    return [...warnings, "It does not know the answer to this question about your flats.", ...known, "Next: open a flat and ask about it there."];
+    return [...warnings, "It does not know the answer to this question about your flats.", ...threeReasons(known), "Next: open a flat and ask about it there."];
   };
   return [...(declined ? ["Nothing was sent."] : []), ...(open ? about() : all())].map((line) => `This page: ${line}`).join("\n");
 }
@@ -404,29 +437,31 @@ const wordsOf = (value) => (typeof value === "string" ? value : Object.values(va
 function checked(words, question, state, turn) {
   const reply = asShown(words);
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
-  const facts = () => [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...personFacts(open)].join("\n\n");
-  const instead = (text) => ((turn.replaced = true), text); // the page's text stands where the model's words would
-  if (open && asksForFlat(reply)) return instead(facts());
+  const opened = () => (hardSign(open) ? scamAnswer(open) : [`The page answered this, not the assistant: the open flat is ${open.name}.`, ...personFacts(open)].join("\n\n"));
+  const replace = (text) => ((turn.replaced = true), text); // the page's text stands where the model's words would
+  if (open && asksForFlat(reply)) return replace(opened());
   if (open && !flats.includes(open)) flats.push(open);
   // A reply that names a flat with a hard sign other than the open one is a choice too, whatever the question's words were
   // ("Which would you pick ...?" with Kreuzberg open, answered "Karlshorst, with 36 dB."): the same check, and at least the page's lines.
   const namesOther = listed(state).some((f) => f !== open && hardSign(f) && new RegExp(`(?<![\\p{L}\\p{N}])${literal(f.name)}(?![\\p{L}\\p{N}])`, "iu").test(reply));
   if (choosesBetween(question, open, flats) || namesOther) {
     const wish = wishIn(question), choosing = chooses(question, listed(state));
-    if (picksHard(reply, question, listed(state))) return instead(pageRanking(state, wish, question));
+    if (picksHard(reply, question, listed(state))) return replace(pageRanking(state, wish, question));
     // With a flat open only a question that compares gets the page's lines, also where the reply named another flat.
     const found = choosing || !open ? pageFinds(state, question, open) : [];
     const { text, lines } = cleaned(reply, question, state, turn, found);
+    // Nothing of the model's words is left: the page's own answer, which has a direct answer and a next step.
+    if (!open && !text.trim() && !lines.length && found.length && reply.trim()) return replace(ownAnswer(state, question));
     // A reply made only of what was already shown is not left empty.
     const { warnings, picks, words } = guarded(text || (found.length || lines.length ? "" : reply), question, state);
     return shaped(warnings, [...picks, ...found.map((l) => `This page: ${l}`), ...lines], words);
   }
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
-  if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return instead(facts());
+  if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return replace(opened());
   const found = flatLines(open, question);
   const { text, lines, claimed } = cleaned(reply, question, state, turn, found);
-  const warning = hardSign(open) ? [`This page: ${open.name}: do not pay yet: ${signsOf(open)}`] : [];
-  return shaped(warning, [...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply));
+  if (!text.trim() && !claimed && found.length && reply.trim()) return replace(ownAnswer(state, question));
+  return shaped(hardSign(open) ? [`This page: ${warning(open)}`] : [], [...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply));
 }
 
 /**

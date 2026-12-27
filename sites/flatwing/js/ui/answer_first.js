@@ -353,8 +353,7 @@ export function flatLines(flat, question, opened) {
     lines.unshift(asked.includes("verdict") ? "It gives no verdict. What weighs most by its own rules:" : "What weighs most by its own rules:");
     lines.push(...weighs(flat));
   }
-  let figures = 0; // at most three reasons with figures (D-037)
-  return [...new Set(lines)].filter((line) => !/\d/.test(line) || ++figures <= 3);
+  return threeReasons([...new Set(lines)]);
 }
 
 /** The lines of the asked topics that hold a tile's figure, for the model (agents/site-actions.js). */
@@ -448,11 +447,22 @@ export function betweenLines(state, question) {
   return atHome ? [...lines, ...together(good, (f) => room("bike")(f)[0])] : lines;
 }
 
-/** For each flat without a hard sign its name and the tiles' lines of the asked topics, three topics at most. */
+/** At most three lines with figures: the reasons of an answer (D-037). */
+export const threeReasons = (lines) => {
+  let figures = 0;
+  return lines.filter((line) => !/\d/.test(line) || ++figures <= 3);
+};
+
+/**
+ * For each flat without a hard sign its name and the tiles' lines of the asked topics, three topics at most. Where that
+ * would be more than three lines of figures, one line stands for each topic instead, with every flat in it.
+ */
 export function askedLines(state, question, skip = []) {
   const tiles = topicsOf(question).filter((topic) => TILE_TOPICS.includes(topic) && !skip.includes(topic)).slice(0, 3);
   if (!tiles.length) return [];
-  return listed(state).filter((f) => !hardSign(f)).map((f) => `${f.name}: ${tiles.flatMap((topic) => BY_TOPIC[topic](f, question)).join(" ")}`);
+  const flats = listed(state).filter((f) => !hardSign(f));
+  const say = (f, topics) => `${f.name}: ${topics.flatMap((topic) => BY_TOPIC[topic](f, question)).join(" ")}`;
+  return flats.length * tiles.length <= 3 ? flats.map((f) => say(f, tiles)) : tiles.map((topic) => flats.map((f) => say(f, [topic])).join(" "));
 }
 
 // ---- the page's own short answer, where the model gave none (D-037) ----

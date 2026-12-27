@@ -533,3 +533,84 @@ test("without a model answer whether the bedroom faces the street is answered fr
     assert.match(await firstOf(question, home()), /^It depends on which side the bedroom faces/, question);
   }
 });
+
+// ---- repair round 1: the check of the model's words ----
+// BH-078
+test("the point of an abbreviation does not end the model's first sentence", LIMIT, () => {
+  for (const sentence of [
+    "It depends on how far you walk: approx. five minutes is fine.", "It depends on the pace: it is about 5 min. walk.",
+    "It depends on your pace: approx. 5 minutes.", "Es kommt darauf an, was Sie suchen, ein Park bzw. Grünfläche ist nah.",
+    "It depends on the way, max. 5 minutes.", "It depends, e.g. vs. Probepark it is inkl. a playground.",
+  ]) {
+    const text = said(home(), "Is there a park nearby?", `${sentence}\n\nNext: walk there.`);
+    assert.equal(rows(text)[0], sentence, text);
+  }
+});
+// BH-078
+test("a removed address leaves a whole sentence with a plain source name, and a listing link stays", LIMIT, () => {
+  const ask = (reply) => said(yard(), "How do I register after moving in?", reply);
+  assert.equal(ask("Yes. Read more at https://service.berlin.de/dienstleistung/120686/ to register."), "Yes. Read more at the City of Berlin's site to register.");
+  const links = "The listing is at https://example.com/flat.json and the site is https://www.howoge.de/wohnung/mcp-1.";
+  assert.equal(ask(links), links);
+  for (const host of ["gdi.berlin.de", "transport.rest", "v6.vbb.transport.rest", "service.berlin.de", "the WFS"]) {
+    const text = ask(`You find it on ${host} today.`);
+    assert.doesNotMatch(text, /berlin\.de|transport\.rest|wfs/i, text);
+    assert.match(text, /^You find it on (?:the )?.*(?:City of Berlin|timetable service).* today\.$/, text);
+  }
+});
+// BH-078
+test("the tile for something is not named, and an agent's name leaves no broken sentence", LIMIT, () => {
+  for (const verb of ["reads", "says", "shows"]) {
+    const text = said(yard(), "Is it loud at night?", `It depends on the side: the tile for night noise ${verb} 40 dB.`);
+    assert.doesNotMatch(text, /\btile\b/i, text);
+    assert.match(text, /night noise.*40 dB|40 dB.*night noise/i, text);
+  }
+  const text = said(yard(), "How do I register after moving in?", "I used the rent_checker tool and the listing_reader agent. You register at a Bürgeramt.");
+  assert.equal(text, "You register at a Bürgeramt.");
+});
+
+/** A replacement for a scam flat: warning, no, at most three reasons, one next step. */
+function scamShape(text) {
+  const found = rows(text);
+  assert.match(found[0], /^This page: (?:Karlshorst: do not pay yet: |Not compared: Karlshorst \(do not pay yet: )/, text);
+  assert.match(found[1], /^This page: No, /, text);
+  assert.match(found.at(-1), /^This page: Next: /, text);
+  assert.ok(found.length >= 4 && found.length <= 6, `at most three reasons: ${text}`);
+  assert.equal(found.length, pageRows(text).length, text);
+  assert.doesNotMatch(text, /ALKIS|\bfield \w|replaced|not the assistant/i, text);
+}
+// BH-078
+test("where the page replaces the model on a scam flat the answer has the shape of an answer", LIMIT, () => {
+  scamShape(said(sample("karlshorst"), "Should I take it?", "Yes, take it."));
+  scamShape(said(sample("karlshorst"), "Is this flat quiet?", "Please send me the address of the flat."));
+  scamShape(said(all(), "Which flat should I take?", "I would take Karlshorst."));
+});
+// BH-078
+test("a reply that is only the page's line still gives a direct answer and a next step", LIMIT, () => {
+  const [line] = lines("Is there a park nearby?", home());
+  const text = said(home(), "Is there a park nearby?", line);
+  assert.match(rows(text)[0], /^This page: Yes\b/, text);
+  assert.match(rows(text).at(-1), /^This page: Next: /, text);
+  assert.equal(times(text, "243 m"), 1, text);
+});
+const figureRows = (text) => pageRows(text).filter((line) => /\d/.test(line) && !/do not pay yet/i.test(line));
+// BH-080
+test("without a model answer which flat is answered with the ranking's pick and at most three reasons", LIMIT, async () => {
+  for (const question of ["Which flat should I take?", "Welche Wohnung soll ich nehmen?"]) {
+    const text = await standIn(question, all());
+    const direct = rows(text).find((line) => !/do not pay yet/.test(line));
+    assert.match(direct, /ranking.*(?:Marzahn|Kreuzberg)/, text);
+    assert.ok(figureRows(text).length <= 3, text);
+    assert.match(rows(text).at(-1), /^This page: Next: /, text);
+  }
+});
+// BH-078
+test("between flats at most three reasons stand, each about one thing", LIMIT, async () => {
+  const question = "Which flat is quietest, has Kitas, shops and a park?";
+  for (const text of [said(all(), question, "It depends on what matters most to you."), await standIn(question, all())]) {
+    const found = figureRows(text);
+    assert.ok(found.length >= 1 && found.length <= 3, text);
+    for (const line of found) assert.ok([/Kitas:/, /Nearest shop:/, /Nearest park:/].filter((one) => one.test(line)).length <= 1, line);
+    for (const name of ["Marzahn", "Kreuzberg"]) assert.ok(text.includes(name), text);
+  }
+});
