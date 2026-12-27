@@ -435,3 +435,36 @@ test("as today: the page keeps its own stylesheet and the 3D picture", () => {
   assert.match(html, /<link rel="stylesheet" href="styles\/page\.css">/);
   assert.match(html, /<canvas id="c"/);
 });
+
+// ---- repair round 1 ----
+
+test("a long word that wraps to three lines has a label box of three lines, and no label covers another", async () => {
+  const { pinLayout } = await map();
+  const spots = [
+    ["Oranienstraße 174", 392316, 5821478], ["Märkische Allee 13", 392167, 5821810], ["Mühlenstraße 98", 391027, 5819074],
+    ["Kurfürstendamm 179", 392622, 5819814], ["Müggelheimer Damm 42", 393453, 5819810], ["Manteuffelstraße 229", 392592, 5822358],
+    ["Weitlingstraße 113", 392770, 5819139], ["Kurfürstendamm 192", 391300, 5820748], ["Müggelheimer Damm 68", 393578, 5819170],
+  ];
+  const flats = spots.map(([name, e, n], i) => flat(`r${i + 1}`, name, i + 1, [e, n]));
+  for (const size of [PHONE, [375, 812, { x: 0, y: 0, w: 375, h: 405 }]]) {
+    const layout = pinLayout(flats, opts(size));
+    clear(layout, size[2], `${size[0]}x${size[1]}`);
+    // Chrome draws "Müggelhei-/mer Damm/42" in a narrow label: three lines of 18 px.
+    for (const { label } of layout) {
+      if (/^Müggelheimer Damm/.test(label.text) && label.w <= 110) assert.ok(label.h >= 3 * 18 + 4, `"${label.text}" in ${label.w}x${label.h}`);
+    }
+  }
+});
+
+test("unranked flats with long names and little room: pins stay apart and no long name is written inside a pin", async () => {
+  const { pinLayout } = await map();
+  const flats = [0, 1, 2, 3, 4, 5].map((i) => flat(`u${i}`, `Charlottenburger Chaussee ${110 + i}`, null, [392000 + 40 * i, 5820000]));
+  for (const size of SIZES) {
+    const layout = pinLayout(flats, opts(size));
+    assert.equal(layout.length, 6);
+    clear(layout, size[2], `${size[0]}x${size[1]}`);
+    for (const { pin, label } of layout) {
+      if (label.x === pin.x && label.y === pin.y) assert.equal(label.text, "", "only the dot is in the pin");
+    }
+  }
+});

@@ -8,7 +8,8 @@ import { esc } from "./html.js";
 /** Where a flat's house is, metres in EPSG:25833: known for a sample, the address register's for an added flat. */
 export const placeOf = (flat) => HOMES[flat.id]?.km.map((km) => Math.round(km * 1000)) ?? flat.address?.at ?? null;
 
-const PIN = 44, LINE = 18, CHAR = 8.2, CHIP = 14; // px: a pin, a line of 14 px text, a letter of it (rounded up), a label's padding
+const PIN = 44, LINE = 18, CHAR = 8.2, CHIP = 14; // px: a pin, a line of 14 px text, a letter of it (on average), a label's padding
+const SPARE = 4, BROKEN = 32; // px: kept free in a line; lost in a line that ends inside a word (the syllable moved on, the hyphen)
 const LEAST = 9000; // metres the picture shows at least, so that one flat is still seen in its city
 const BERLIN = [392000, 5820000];
 
@@ -68,17 +69,27 @@ function pinAt(x, y, taken, area, gap, fits = () => true) {
   return null;
 }
 
-/** The box a text needs when it wraps at this width. The browser hyphenates a word that is longer than a line. */
+// No narrower than a letter of 14 px semibold is drawn, so a box is never smaller than its text.
+const widthOf = (text) => [...text].reduce((sum, c) => sum + (/[ .,;:'!|ijlI]/.test(c) ? 5 : /[frt()/-]/.test(c) ? 6.5
+  : /[mwMW@%]/.test(c) ? 13 : /[A-ZÄÖÜ]/.test(c) ? 10.5 : /[ -ÿ]/.test(c) ? 9 : 15), 0);
+
+/**
+ * The box a text needs when it wraps at this width. The browser hyphenates a word that is longer than a line, at a
+ * place not known here: each of its lines is counted as partly lost, and what follows it starts a new line.
+ */
 function sizeOf(text, width) {
-  const most = Math.floor((width - CHIP) / CHAR);
+  const most = width - CHIP - SPARE;
   let lines = 1, used = 0, longest = 0;
   for (const word of text.split(/(?<=[ -])/)) {
-    if (used && used + word.trimEnd().length > most) [lines, used] = [lines + 1, 0];
-    used += word.length;
-    while (used > most) [lines, used, longest] = [lines + 1, used - most, most];
-    longest = Math.max(longest, used);
+    const whole = widthOf(word.trimEnd());
+    if (used && used + whole > most) [lines, used] = [lines + 1, 0];
+    if (whole > most) [lines, used, longest] = [lines + Math.ceil(whole / (most - BROKEN)) - 1, most, most];
+    else {
+      longest = Math.max(longest, used + whole);
+      used += widthOf(word);
+    }
   }
-  return { w: Math.ceil(longest * CHAR) + CHIP, h: lines * LINE + 4 };
+  return { w: Math.ceil(longest) + CHIP, h: lines * LINE + 4 };
 }
 
 /** A place for the text right beside its pin that covers nothing, or null. */
@@ -97,14 +108,17 @@ function labelAt(text, pin, taken, area) {
 
 /**
  * A flat with neither a rank nor a sign has nothing but its name, so its pin and name are placed first, together.
- * Then the other pins, then their labels: the name where it covers nothing, else the rank or the count inside the pin.
+ * Then the other pins, then their labels: the name where it covers nothing, else the rank or the count inside the pin,
+ * or nothing but the dot: a name is never written inside a pin.
  */
 function arrange(all, at, area, gap) {
   const pins = [], labels = [], taken = [];
   const bare = ({ flats }) => flats.length === 1 && !flats[0].hard && flats[0].rank == null;
   const put = (i, fits) => {
     const [x, y] = at(all[i].place);
-    pins[i] = pinAt(x, y, taken, area, gap, fits) ?? pinAt(x, y, taken, area, 0, fits) ?? { x: x - PIN / 2, y: y - PIN / 2, w: PIN, h: PIN };
+    // Where no spot has room for the name too, the pin still keeps off what is there.
+    pins[i] = pinAt(x, y, taken, area, gap, fits) ?? pinAt(x, y, taken, area, 0, fits)
+      ?? pinAt(x, y, taken, area, gap) ?? pinAt(x, y, taken, area, 0) ?? { x: x - PIN / 2, y: y - PIN / 2, w: PIN, h: PIN };
     taken.push(pins[i]);
   };
   let named = 0;
@@ -112,7 +126,7 @@ function arrange(all, at, area, gap) {
     const { flats } = all[i], [first] = flats, count = flats.length > 1 ? `${flats.length} flats` : "";
     const label = labelAt(count ? `${short(first)}, ${count}` : short(first), pins[i], taken, area);
     if (label) named++;
-    labels[i] = label ?? { ...pins[i], text: count || (first.hard ? "" : String(first.rank ?? short(first))) };
+    labels[i] = label ?? { ...pins[i], text: count || (first.hard ? "" : String(first.rank ?? "")) };
     taken.push(labels[i]);
   };
   const order = [...all.keys()];
