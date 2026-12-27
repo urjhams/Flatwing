@@ -633,3 +633,20 @@ for (const [text, expected] of [
 ]) {
   test("nothing withdrawn: " + JSON.stringify(text), () => answers(many(text), expected, text));
 }
+// BH-012: a comma between a weekday and its day, or before the time, does not cut a date
+for (const text of [
+  "Hallo, Besichtigung am Samstag, 09.01. um 11 Uhr. Viele Grüße",
+  "Hallo, Besichtigung am Samstag, den 9. Januar um 11 Uhr.",
+  "Hello, viewing: Saturday, 9 January at 11 am.",
+  "Die Besichtigung ist am Montag, 11.01.2027, um 18:30 Uhr.",
+  "Besichtigung: Freitag, 8. Januar, um 17 Uhr",
+  "Viewing on Sunday, the 10 January, at 14:00",
+  "Besichtigung am 09.01., um 11 Uhr.",
+  "Besichtigung am Samstag, den 09.01., um 11 Uhr.",
+]) {
+  test("a date with commas is read: " + JSON.stringify(text), () => {
+    answers(many(text), { viewings: /\d/ }, text);
+    assert.equal(what_is(text, { facts: ALL }), "reply", text);
+    placed(text, many(text), text);
+  });
+}

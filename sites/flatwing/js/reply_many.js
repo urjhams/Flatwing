@@ -13,7 +13,13 @@ const whole = (...patterns) => new RegExp(`^(?:${patterns.join("|")})$`, "u");
 // ------------------------------------------------------------------ the parts of a text
 // A dot after these, or after a day or a floor number, ends no sentence.
 const SHORT = /(?:^|[^\p{L}])(?:\p{L}|tel|nr|\p{L}*str|ca|inkl|zzgl|bzw|ggf|evtl|mr|mrs|ms|dr)$/iu;
-const NUMBER_GOES_ON = /^\s*(?:og\b|obergeschoss|stock|etage|januar|februar|märz|april|mai\b|juni|juli|august|september|oktober|november|dezember|january|february|march|may\b|june|july|october|december|um\b|at\b|\d)/i;
+const MONTH = "januar|january|februar|february|märz|march|april|mai|may|juni|june|juli|july|august|september|oktober|october|november|dezember|december";
+// The commas of a written date end no part: "Samstag, den 9. Januar, um 11 Uhr"
+const WEEKDAY_LAST = /(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i;
+const DAY_NEXT = new RegExp(`^\\s*(?:(?:den|the|am|on) )?\\d{1,2}(?:\\.| (?:${MONTH}))`, "i");
+const DATE_LAST = new RegExp(`(?:\\d\\.?|${MONTH})$`, "i");
+const TIME_NEXT = /^\s*(?:um|at) \d/i;
+const NUMBER_GOES_ON = /^\s*(?:,\s*(?:um|at) \d|og\b|obergeschoss|stock|etage|januar|februar|märz|april|mai\b|juni|juli|august|september|oktober|november|dezember|january|february|march|may\b|june|july|october|december|um\b|at\b|\d)/i;
 
 /** [{ start, end, words, sentence, asks }] with places in the text as pasted. */
 function partsOf(text) {
@@ -33,6 +39,10 @@ function partsOf(text) {
       if (/^[\p{L}\p{N}]/u.test(next)) continue; // "12.01", "1,5"
       const before = text.slice(Math.max(0, at - 8), at);
       if (sign === "." && (SHORT.test(before) || (/\d$/.test(before) && NUMBER_GOES_ON.test(next)))) continue;
+    }
+    if (sign === ",") {
+      const before = text.slice(Math.max(0, at - 12), at), next = text.slice(at + 1, at + 24);
+      if ((WEEKDAY_LAST.test(before) && DAY_NEXT.test(next)) || (DATE_LAST.test(before) && TIME_NEXT.test(next))) continue;
     }
     cut(at);
     from = at + 1;
