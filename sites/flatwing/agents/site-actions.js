@@ -284,10 +284,12 @@ function showOnMap({ flat, property }) {
 async function addListing({ text }) {
   if (typeof text !== "string" || !text.trim()) return no("Give an address or the text of a listing.");
   const before = page.get();
-  const next = addText(before, text);
+  // As from the form (D-016): the listing of a house that stands here as an address alone fills that flat.
+  const next = addText(before, text, { join: true });
   page.update(next);
   if (next.history.length === before.history.length) return no(next.notice);
-  const { id } = next.flats.at(-1);
+  // The flat that took the listing is the new or changed one, which need not be the last.
+  const { id } = next.flats.find((flat) => !before.flats.some((old) => old.id === flat.id && old.text === flat.text)) ?? next.flats.at(-1);
   // The page asks the city's register by itself. Wait for it, a little longer than its own time limit.
   for (const end = Date.now() + 16_000; flatOf(id)?.looking && !flatOf(id).matches && Date.now() < end;) await new Promise((done) => setTimeout(done, 20));
   const flat = flatOf(id);
