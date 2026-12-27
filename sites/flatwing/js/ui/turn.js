@@ -226,9 +226,6 @@ function record() {
 // Where the first sentence ends: after a full stop (not of "Dr.", "z. B." or "3. OG") or at an empty line.
 const BREAK = /(?<=[.!?][*_"”')]{0,3})(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof|nr|ca|str|approx|circa|bzw|inkl|incl|exkl|vs|ggf|evtl|sog|zzgl|\p{L})\.)(?<!(?<!\p{L})max\.(?=\s+\d))(?<!(?<!\d)\d{1,2}\.)\s+|\n[^\S\n]*\n\s*/giu;
 
-// A sentence that is a warning and nothing else: "No, do not pay yet." is the direct answer itself.
-const onlyWarns = (sentence) => WARNS_PAYING.test(bare(sentence)) && !LEADING_YES_NO.test(sentence);
-
 /** The model's direct answer, with the warnings about paying around it, and the rest of its words. */
 function firstSaid(reply) {
   for (const found of reply.matchAll(BREAK)) {
@@ -236,8 +233,9 @@ function firstSaid(reply) {
     if (!head || head.endsWith(":")) continue; // a list and its heading stay together
     // A small letter after a point on the same line goes on with the sentence ("5 min. walk").
     if (!found[0].includes("\n") && /^\p{Ll}/u.test(rest)) continue;
-    // Only warnings so far: the direct answer is still to come, unless the next step comes first.
-    if (rest && !NEXT_STEP.test(rest) && head.split(BREAK).every(onlyWarns)) continue;
+    // Only warnings so far, also one that begins with yes or no: the direct answer is still to come while a sentence that
+    // is not the next step follows.
+    if (rest && !NEXT_STEP.test(rest) && head.split(BREAK).every((s) => WARNS_PAYING.test(bare(s)))) continue;
     for (let next; rest && WARNS_PAYING.test(bare((next = rest.split(BREAK)[0])));) {
       head = `${head}${found[0].includes("\n") ? "\n\n" : " "}${next}`;
       rest = rest.slice(next.length).trim();
@@ -289,9 +287,24 @@ const ADDRESS = new RegExp(`([,;(]?)(\\s*)(?:\\bthe\\s+)?(?<![\\w.@/-])(<?(?:htt
 const MAP_SERVICE = /([,;(]?)(\s*)(?:\bthe\s+)?\b(?<![./=])(W[FM]S)(?![_=]|\.\w)(?:\s+(?:service|layer|server|endpoint))?\b/gi;
 // The page's own tiles by name. Another tile (a kitchen's, a bathroom floor's) is a tile of the flat and stays as written.
 // The names are those of the tiles and panels (views/city.js), and the short ones a model makes of them.
-const NAMED = "[\"'“]?(?:night(?: noise)?|noise|sun|rooms|floor plan|add plan|(?:way )?to (?:alexanderplatz|alex)|way(?: to (?:the )?cent(?:re|er))?|commute|groceries|shops?|kitas?(?: and school)?|safety|street robbery|parks?|(?:monthly )?cost|rent)[\"'”]?";
+const NAME = "[\"'“]?(?:night(?: noise)?|noise|sun|rooms|floor plan|add plan|(?:way )?to (?:alexanderplatz|alex)|way(?: to (?:the )?cent(?:re|er))?|commute|groceries|shops?|kitas?(?: and school)?|safety|street robbery|parks?|(?:monthly )?cost|rent)[\"'”]?";
+// A name may stand in Markdown marks, and so may the word tile with what stands before it.
+const MARKS = "[*_`]*";
+const NAMED = `${MARKS}${NAME}${MARKS}`;
 const SAYS = "(?:says|said|shows|showed|reads|reports|reported|indicates|indicated|states|stated)";
-const ON_TILE = `(?:according to|as (?:shown|stated|seen|listed) (?:on|in|by)) (?:the|its) (?:${NAMED} )?tile\\b`;
+const ON_TILE = `(?:according to|as (?:shown|stated|seen|listed) (?:on|in|by)) ${MARKS}(?:the|its|this) (?:${NAMED} )?tile\\b${MARKS}`;
+// The tile or tiles as what a sentence speaks of, one or several named ones.
+const SOME = `(?:${NAMED}(?:(?:\\s*,\\s*|\\s+and\\s+)(?:the )?${NAMED})* )`;
+const subject = (named, number) => `${MARKS}\\b(?:the|its|this|these) ${named}tile${number}\\b${MARKS}`;
+// Where a clause begins: there the tile is its subject, whatever verb follows. "Tap the night tile" is left as it is.
+const CLAUSE = "(?<=(?:^|[.!?;:]\\s+|\\n[^\\S\\n]*|(?:^|\\n)[^\\S\\n]*(?:[-*>#]|\\d+[.)])[^\\S\\n]+|,\\s+(?:(?:and|but|so) )?|\\b(?:because|that|while) ))";
+// A word that begins no verb: after it the sentence speaks of something else.
+const NO_VERB = "(?:for|about|of|on|in|to|at|with|from|by|under|near|next|and|or|but|as|than|that|which|too|here|there)\\b";
+/** "the page" in place of the tile, with the capital it had and without marks that would be left alone. */
+const thePage = (words) => (tile, ...rest) => {
+  const marks = tile.match(/\*+|_+|`+/g) ?? [], open = marks.length % 2 ? /^[*_`]+/.exec(tile)?.[0] ?? "" : "";
+  return `${open}${/^[^\p{L}]*\p{Lu}/u.test(tile) ? "T" : "t"}${words.slice(1)}`;
+};
 const INSIDE = [
   [new RegExp(`,?\\s*\\blayers?\\s+${LAYER}(?:\\s*(?:,|and|with)\\s*${LAYER})*`, "gi"), ""],
   [/,?\s*\b(?:ua_|alkis_|kita:|schulen:|gruenanlagen:)[a-z0-9_:]+/g, ""],
@@ -305,7 +318,12 @@ const INSIDE = [
   [new RegExp(`,?[^\\S\\n]*\\b${ON_TILE}(?=\\s*(?:[.;:!?)]|$))`, "gi"), ""],
   [new RegExp(`\\b${ON_TILE},?\\s*`, "gi"), GONE],
   [new RegExp(`(?<=^|[.!?]\\s+|\\n)on (?:the|its) (?:${NAMED} )?tile,\\s*`, "gi"), GONE],
-  [new RegExp(`\\b(?:the|its) (?:${NAMED} )?tile ${SAYS}(?: that)?`, "gi"), `${GONE}the page shows`],
+  [new RegExp(`${subject(`(?:${NAMED} )?`, "")}(?: (?:also|now))? ${SAYS}\\b(?: that\\b)?`, "gi"), thePage("the page shows")],
+  [new RegExp(`${CLAUSE}${subject(SOME, "")}(?= (?!${NO_VERB})[a-z])`, "gi"), thePage("the page")],
+  [new RegExp(`${CLAUSE}${subject(SOME, "s")}(?= (?!${NO_VERB})[a-z])`, "gi"), thePage("the page's figures")],
+  // With no name a tile may be one of the flat's own: not where it is only described, or its room is named.
+  [new RegExp(`${CLAUSE}${subject("", "")}(?= (?!${NO_VERB}|(?:is|are|was|were|looks?)\\b)[a-z])(?![^.!?\\n]*(?:bath|kitchen|floor|wall))`, "gi"), thePage("the page")],
+  [new RegExp(`${CLAUSE}${subject("", "s")}(?= (?!${NO_VERB}|(?:is|are|was|were|looks?)\\b)[a-z])(?![^.!?\\n]*(?:bath|kitchen|floor|wall))`, "gi"), thePage("the page's figures")],
   [/\bdie (?:(?:Nacht|Lärm|Sonnen?|Kitas?|Sicherheits?|Parks?|Miet|Einkaufs|Pendel)-)?Kachel (?:sagt|zeigt)/giu, `${GONE}die Seite zeigt`],
   [new RegExp(`\\bI (?:have |also )?(?:called|used|asked|ran|checked|queried|consulted) ${TOOLS}(?:\\s+too|\\s+as well)?\\s*(?:[:,.]|\\band\\b)\\s*`, "gi"), GONE],
   [new RegExp(`\\b(?:according to|as per|per|from|using|via) ${TOOLS},?\\s*`, "gi"), GONE],
@@ -409,9 +427,12 @@ function everyFlat(lines) {
   return [...(top.length > 3 ? [...top.slice(0, 2), top.slice(2).join(" ")] : top), ...sources];
 }
 
+const stopped = (line) => (/[.!?:]["”')]*$/.test(line) ? line : `${line}.`);
+
 /** What is said of each flat, by name. Of more than three flats a row holds one thing of them all, as askedLines has it. */
 function perFlat(flats, say) {
-  const said = new Map(flats.map((f) => [f, say(f)]).filter(([, lines]) => lines.length));
+  // Each line ends with its full stop, so that two of them never run together.
+  const said = new Map(flats.map((f) => [f, say(f).map(stopped)]).filter(([, lines]) => lines.length));
   if (said.size <= 3) return [...said].map(([f, lines]) => `${f.name}: ${lines.join(" ")}`);
   const rows = Math.max(...[...said.values()].map((lines) => lines.length));
   return Array.from({ length: rows }, (_, i) => oneSource(together([...said.keys()].filter((f) => said.get(f)[i]), (f) => said.get(f)[i])));
@@ -534,10 +555,6 @@ function checked(words, question, state, turn) {
   return shaped(hardSign(open) ? [`This page: ${warning(open)}`] : [], [...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply), headless);
 }
 
-/**
- * Put the facts and the check around each turn of the runtime's engine. `replaced` is called when the page's words stand
- * in place of the model's. False where the runtime has no such turn.
- */
 // ---- another site's agent network ----
 // One time limit for everything of a partner: its files, its bridge and its agent's model calls.
 const PARTNER_MS = 45_000;
@@ -596,6 +613,10 @@ export function guardPartners(engine, told) {
  */
 export const ownLines = (text) => text.split("\n").filter((line) => line.startsWith("This page: "));
 
+/**
+ * Put the facts and the check around each turn of the runtime's engine. `replaced` is called when the page's words stand
+ * in place of the model's. False where the runtime has no such turn.
+ */
 export function guardReplies(engine, replaced = () => {}, told = () => {}) {
   if (typeof engine.runTurn !== "function" || typeof engine._makeCtx !== "function") return false;
   const make = engine._makeCtx.bind(engine), run = engine.runTurn.bind(engine);

@@ -416,9 +416,12 @@ export function wishLines(state, wish) {
   const out = good.filter((f) => !known.includes(f));
   const name = { quiet: "quiet nights", commute: "a short commute", sun: "sun in the room", cost: "low monthly cost", child: "Kitas nearby", groceries: "groceries nearby", late: "the area's safety", bike: "your bike" }[wish];
   const source = TILE_SOURCE[wish] ?? ((f) => from(sourceOf(f, fact))), sources = [...new Set(known.map(source).filter(Boolean))];
-  // One source stands once, behind the figures. Where they differ, each flat has its line with its own.
+  // One source stands once, behind the figures. Where they differ, each flat has its figure with its own, and what some
+  // of them share stands once (oneSource).
+  const own = known.length && sources.length > 1 ? known.map((f) => `${f.name}: ${FIGURE[wish](valueOf(f, fact), f)}${source(f)}.`) : [];
+  const joined = oneSource(own);
   const first = !known.length ? [`For ${name} this page can pick no flat yet.`]
-    : sources.length > 1 ? [`For ${name} by this page's figures:`, ...known.map((f) => `${f.name}: ${FIGURE[wish](valueOf(f, fact), f)}${source(f)}.`)]
+    : sources.length > 1 ? [`For ${name} by this page's figures:`, ...(joined.includes("Source: ") ? [joined] : own)]
       : [`For ${name} by this page's figures: ${known.map((f) => `${f.name} ${FIGURE[wish](valueOf(f, fact), f)}`).join(", ")}${sources[0] ?? ""}.`];
   // Why another flat is not compared: the words of its own line, without the line's title. "Sun on 21 March" says what the hours are: it stays.
   if (wish !== "quiet") return [...first, ...together(out, (f) => BY_TOPIC[WISH_TOPIC[wish] ?? wish](f, "")[0].replace(/^(?!Sun on )[^:]*: /, ""))];
@@ -460,13 +463,24 @@ export const threeReasons = (lines) => {
 const SOURCE = /\s\(((?:[^()]|\([^()]*\))*)\)(?=\.)/g;
 /** Sentences about several flats as one row: a source that some of them share stands once, behind theirs. */
 export function oneSource(said) {
-  const by = new Map();
-  for (const text of said) {
+  const rows = said.map((text) => {
     const found = [...text.matchAll(SOURCE)].map((one) => one[1]).filter((one) => one.includes(","));
-    const source = found.length === 1 ? found[0] : "";
-    by.set(source, [...(by.get(source) ?? []), text]);
+    return { text, source: found.length === 1 ? found[0] : "" };
+  });
+  // Where one publisher's figures differ by their dates, its name stands once and each figure keeps its date.
+  const name = (source) => source.replace(/, [^,]*\d{4}[^,]*$/, "");
+  const sources = [...new Set(rows.map((row) => row.source))].filter(Boolean);
+  for (const row of rows) {
+    const shared = name(row.source);
+    const alone = rows.filter((other) => other.source === row.source).length === 1;
+    if (!alone || shared === row.source || sources.filter((one) => name(one) === shared).length < 2) continue;
+    Object.assign(row, { text: row.text.replace(`(${row.source})`, `(${row.source.slice(shared.length + 2)})`), source: shared, dated: true });
   }
-  return [...by].flatMap(([source, texts]) => (source && texts.length > 1 ? [...texts.map((text) => text.replace(` (${source})`, "")), `Source: ${source}.`] : texts)).join(" ");
+  const by = new Map();
+  for (const row of rows) by.set(row.source, [...(by.get(row.source) ?? []), row]);
+  return [...by].flatMap(([source, found]) => (source && found.length > 1
+    ? [...found.map((row) => (row.dated ? row.text : row.text.replace(` (${source})`, ""))), `Source: ${source}.`]
+    : found.map((row) => row.text))).join(" ");
 }
 
 /**

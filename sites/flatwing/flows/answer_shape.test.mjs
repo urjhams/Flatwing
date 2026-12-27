@@ -832,3 +832,86 @@ test("on All flats a source that the flats share stands once in each row", LIMIT
     assert.match(text, /City of Berlin, 2026-12-26/, text);
   }
 });
+
+// ---- repair round 2 ----
+// BH-078
+test("a tile cited as the subject is not named, whatever its marks, number or verb", LIMIT, () => {
+  const ask = (reply) => said(yard(), REGISTER, reply);
+  const forms = [
+    "**The Kitas tile** shows 7 Kitas.", "The **Kitas** tile shows 7 Kitas.", "*The Kitas tile* shows 7 Kitas.", "The tiles show 7 Kitas.",
+    "The Safety tile suggests caution.", "This tile lists 7 Kitas.", "These tiles give 7 Kitas.", "The tile mentions 7 Kitas.",
+    "The Night and Safety tiles point to a quiet street.", "Yes. The Kitas tile counts 7.", "It is close, and the Parks tile puts it at 243 m.",
+    "- The Groceries tile names a shop.", "**The tile** says 39 dB.",
+  ];
+  for (const reply of forms) {
+    const text = ask(reply);
+    assert.doesNotMatch(text, /\btiles?\b/i, `${reply} -> ${text}`);
+    assert.doesNotMatch(text, /(^|\. |- )\p{Ll}|\bpage show\b|figures shows/u, `${reply} -> ${text}`);
+    assert.equal((text.match(/\*\*/g)?.length ?? 0) % 2, 0, `${reply} -> ${text}`);
+  }
+  for (const kept of [
+    "The kitchen tiles show damage.", "The bathroom floor tile is cracked.", "The tiles in the bathroom look old.", "The tiles are cracked.",
+    "Tap the night tile to hear it.", "Open the Safety tile and the Parks tile for more.",
+  ]) assert.equal(ask(kept), kept);
+});
+
+// BH-078
+test("a yes or no warning is not the direct answer where the answer still follows it", LIMIT, () => {
+  for (const warning of ["No, do not pay anything before a viewing.", "Yes, but do not pay before a viewing."]) {
+    for (const question of ["Is there a supermarket?", "Should I take it, and is there a supermarket?"]) {
+      const text = said(home(), question, `${warning} There is a supermarket close by. Next: walk there.`);
+      const found = rows(text), at = (words) => found.findIndex((line) => line.includes(words));
+      const reason = found.findIndex((line) => line.startsWith("This page: ") && /137 m/.test(line));
+      assert.ok(at(warning) >= 0 && at(warning) <= at("close by") && at("close by") < reason, `${question}: ${text}`);
+    }
+  }
+});
+
+// BH-076
+test("on All flats shared sources stand once also where the flats' dates differ, and each row ends with a full stop", LIMIT, async () => {
+  const state = many(5, (i) => ({ commute: { value: { minutes: 20 + i }, source: "VBB timetable", date: `2026-12-1${i}` } }));
+  for (const text of [await standIn("Which has the shortest commute?", state), said(state, "Which has the shortest commute?", "It depends.")]) {
+    const found = pageRows(text).filter((line) => line.includes("Teststraße 1"));
+    assert.ok(found.length, text);
+    for (let i = 0; i < 5; i++) assert.ok(text.includes(`2026-12-1${i}`), `every date stays: ${text}`);
+    for (const line of pageRows(text)) assert.ok(times(line, "VBB timetable") <= 1, line);
+  }
+  for (const count of [2, 5]) {
+    for (const question of ["What do you think?", "Hello", "Which flat is the quietest?"]) {
+      for (const line of pageRows(await standIn(question, many(count)))) {
+        assert.match(line, /[.!?:]["”)]*$/, `${count}, ${question}: ${line}`);
+        assert.doesNotMatch(line, /[^.!?:;,] (?:Night noise|Rent|Bedroom side)\b/, line);
+      }
+    }
+  }
+});
+
+// ---- where an answer rests ----
+function rested(t, { card }) {
+  const state = home(), seen = [];
+  const text = said(state, "Is there a supermarket?", "Yes, one is close.\n\nNext: walk there.");
+  const answers = panel(t, state), host = new Node_("DIV"), bubble = new Node_("DIV", "ns-msg bot");
+  for (const block of text.split(/\n\n+/)) {
+    const p = new Node_("P");
+    block.split("\n").forEach((line, i) => p.append(...(i ? [new Node_("BR")] : []), new Text_(line)));
+    bubble.append(p);
+  }
+  if (card) host.append(new Node_("DIV", "ns-msg bot ns-consent"));
+  host.append(bubble);
+  const one = { open: true, at: state.at, question: "Is there a supermarket?", heard: [], figures: [], messages: [], free: true, host, words: bubble, pageLines: ownLines(text) };
+  answers.asked.push(one);
+  answers.finish(one);
+  answers.panel = { scrollIntoView: () => seen.push("panel") };
+  for (const node of host.children) node.scrollIntoView = () => seen.push(node);
+  answers.rest();
+  return { seen, host };
+}
+// BH-078
+test("an answer without a consent card rests at the top of the panel, under its question title", LIMIT, (t) => {
+  assert.deepEqual(rested(t, { card: false }).seen, ["panel"]);
+});
+test("an answer under a consent card rests at the line that says who wrote it", LIMIT, (t) => {
+  const { seen, host } = rested(t, { card: true });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0], host.children[1], "the first node after the card");
+});

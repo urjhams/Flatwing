@@ -198,14 +198,13 @@ function setApart(bubble, own, who) {
     return node;
   });
   if (!last.own) bubble.replaceChildren(...last.nodes);
-  const first = nodes[0];
   if (models.length) {
     const below = models.length === 1 && !last.own;
     nodes.splice(found.indexOf(models[0]), 0, whoNode(who, `it wrote the words ${below ? "below" : "that are not marked as this page's"}. It can be wrong.`));
   }
   bubble.before(...nodes.filter((node) => node !== bubble));
   if (last.own) bubble.remove();
-  return first;
+  return nodes[0];
 }
 
 /** The card of those figures, each with its own source. */
@@ -560,14 +559,15 @@ export class Answers {
   }
 
   /**
-   * The open answer rests with its first line at the top of what is visible, under its question. Where a consent card stands
-   * above the answer, the answer itself goes to the top. Once the visitor scrolled, his place stays until the next answer.
+   * The open answer rests with its question's title at the top of what is visible. Where a consent card stands above the
+   * answer, the answer's first line, who wrote it, goes to the top instead. Once the visitor scrolled, his place stays until the next answer.
    */
   rest() {
     const one = this.openAt(this.at());
     if (!one || one.his) return;
     this.hand = false;
-    const under = one.words && one.host.firstElementChild !== one.words;
+    const above = [...one.host.children];
+    const under = one.words && above.slice(0, above.indexOf(one.words)).some((node) => node.classList?.contains("ns-consent"));
     (under ? one.words : this.panel)?.scrollIntoView?.({ block: "start" });
   }
 
