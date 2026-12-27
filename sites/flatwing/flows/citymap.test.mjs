@@ -1,0 +1,437 @@
+// The city map of All flats, the picture only (D-044 and D-043; the order of 27 December 2026, parts 1, 4, 5, 6, 7).
+// No browser and no network. The behaviour, and the interface the tests read it through, js/ui/views/citymap.js:
+//
+//   placeOf(flat) -> [east, north] in metres (EPSG:25833) | null
+//       a sample: HOMES[id].km; an added flat: flat.address.at; without one: null.
+//   cityMap(flats, { width, height, free, selected, ground }) -> markup of the map
+//       flats   [{ id, name, rank: number | null, hard: boolean, place: [east, north] | null }]
+//       width, height   the picture in CSS px. free {x, y, w, h}: the part no sheet covers (the whole picture without it).
+//       selected   the id of the chosen flat. ground { shops, night }: data/baked/shops.json and night.json as they are.
+//   pinLayout(flats, { width, height, free }) -> [{ ids, x, y, pin: {x,y,w,h}, label: {x,y,w,h,text} }]
+//       one entry per house, in rank order, unranked last. x, y: where the house is, in picture px.
+//
+// The markup: a root element with the class "citymap"; one <button class="pin ..." data-action="open" data-id="..."
+// data-ids="... ..." aria-label="..." style="left:..px;top:..px;width:..px;height:..px"> per house, with its label
+// inside as <span class="lbl" lang="de" style="left:..px;top:..px;width:..px">, left and top from the button's corner.
+// Classes of a pin: "first" (rank 1), "scam", "sel". The small red sign is an element with the class "sign".
+// A tap reports: data-id is the best-ranked flat of the house (the page's "open" action), data-ids are all of them.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { HOMES } from "../js/world/houses.js";
+import { addText, createState, found, hardSign, open, ranking } from "../js/ui/store.js";
+
+const map = () => import("../js/ui/views/citymap.js");
+const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const GROUND = { shops: JSON.parse(read("data/baked/shops.json")), night: JSON.parse(read("data/baked/night.json")) };
+
+const flat = (id, name, rank, place, hard = false) => ({ id, name, rank, hard, place });
+const KREUZBERG = flat("kreuzberg", "Kreuzberg", 1, [392820, 5817940]);
+const KARLSHORST = flat("karlshorst", "Karlshorst", 2, [400270, 5815350]);
+const MARZAHN = flat("marzahn", "Marzahn", 3, [401350, 5822370]);
+const ONE = [KREUZBERG];
+const THREE = [KREUZBERG, KARLSHORST, MARZAHN];
+// Nine flats: three in one street (60 m apart), two in one house, one with a hard warning.
+const NINE = [
+  flat("a", "Weserstraße 50", 1, [393900, 5817300]),
+  flat("b", "Weserstraße 54", 2, [393960, 5817280]),
+  flat("c", "Weserstraße 58", 3, [394020, 5817260]),
+  flat("d", "Karl-Marx-Allee 90", 4, [393700, 5820200]),
+  flat("e", "Karl-Marx-Allee 90, 7. OG", 5, [393700, 5820200]),
+  flat("f", "Charlottenburger Chaussee 118", 6, [380500, 5820800]),
+  flat("g", "Schönhauser Allee 12", 7, [392400, 5822900]),
+  flat("h", "Karlshorst", 8, [400270, 5815350]),
+  flat("i", "Marzahn", null, [401350, 5822370], true),
+];
+
+// The seven sizes of the order, each with the part a sheet leaves free: below the picture when higher than wide,
+// right of the sheet when wider than high.
+const SIZES = [
+  [1280, 800, { x: 420, y: 0, w: 860, h: 800 }],
+  [390, 844, { x: 0, y: 0, w: 390, h: 420 }],
+  [320, 568, { x: 0, y: 0, w: 320, h: 260 }],
+  [844, 390, { x: 380, y: 0, w: 464, h: 390 }],
+  [640, 400, { x: 300, y: 0, w: 340, h: 400 }],
+  [1180, 820, { x: 420, y: 0, w: 760, h: 820 }],
+  [820, 1180, { x: 0, y: 0, w: 820, h: 620 }],
+];
+const opts = ([width, height, free], more) => ({ width, height, free, ground: GROUND, ...more });
+const PHONE = SIZES[1], DESK = SIZES[0];
+
+const unescape = (s) => s.replace(/&#39;/g, "'").replace(/&quot;|&#34;/g, '"').replace(/&lt;|&#60;/g, "<").replace(/&gt;|&#62;/g, ">").replace(/&amp;|&#38;/g, "&");
+const text = (html) => unescape(html.replace(/<svg[^]*?<\/svg>/g, (s) => (s.match(/<text[^]*?<\/text>/g) ?? []).join(" ")).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+const attr = (tag, name) => { const m = new RegExp("\\s" + name + '="([^"]*)"').exec(tag); return m ? unescape(m[1]) : null; };
+const style = (tag, name) => Number(new RegExp("(?:^|;)\\s*" + name + ":\\s*(-?[\\d.]+)(?:px)?").exec(attr(tag, "style") ?? "")?.[1] ?? NaN);
+const pins = (html) => [...html.matchAll(/<button\b([^>]*)>([^]*?)<\/button>/g)].map(([, head, inside]) => ({
+  head, inside, id: attr(head, "data-id"), ids: (attr(head, "data-ids") ?? "").split(/\s+/).filter(Boolean),
+  name: attr(head, "aria-label"), classes: (attr(head, "class") ?? "").split(/\s+/), shown: text(inside),
+}));
+const pinOf = (html, id) => pins(html).find((p) => p.ids.includes(id));
+const hasSign = (pin) => /class="[^"]*\bsign\b/.test(pin.inside);
+
+const covers = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+const within = (box, area) => box.x >= area.x - 0.5 && box.y >= area.y - 0.5 && box.x + box.w <= area.x + area.w + 0.5 && box.y + box.h <= area.y + area.h + 0.5;
+const boxes = (l) => `pin ${JSON.stringify(l.pin)} label ${JSON.stringify(l.label)}`;
+const fromHouse = (l) => Math.hypot(l.pin.x + l.pin.w / 2 - l.x, l.pin.y + l.pin.h / 2 - l.y);
+
+/** No label covers another label or another pin, every pin can be tapped, and all of it is in the free part. */
+function clear(layout, area, where) {
+  for (const [i, one] of layout.entries()) {
+    assert.ok(within(one.pin, area), `${where}: the pin of ${one.ids} is in the free part, ${boxes(one)}`);
+    assert.ok(within(one.label, area), `${where}: the label of ${one.ids} is in the free part, ${boxes(one)}`);
+    assert.ok(one.pin.w >= 44 && one.pin.h >= 44, `${where}: the pin of ${one.ids} is large enough to tap`);
+    for (const two of layout.slice(i + 1)) {
+      const at = `${where}: ${one.ids} and ${two.ids}`;
+      assert.ok(!covers(one.label, two.label), `${at}: the labels cover each other`);
+      assert.ok(!covers(one.label, two.pin) && !covers(two.label, one.pin), `${at}: a label covers a pin`);
+      assert.ok(!covers(one.pin, two.pin), `${at}: the pins cover each other`);
+    }
+  }
+}
+
+// ---- "City map with every flat" ----
+
+test("every flat is on the map as a pin with its name and its rank", async () => {
+  const { cityMap } = await map();
+  for (const flats of [ONE, THREE, [MARZAHN, KREUZBERG, KARLSHORST]]) {
+    const all = pins(cityMap(flats, opts(DESK)));
+    assert.equal(all.length, flats.length);
+    for (const f of flats) {
+      const pin = all.find((p) => p.id === f.id);
+      assert.ok(pin, f.name);
+      assert.ok(pin.shown.includes(f.name), `${f.name} is written at its pin: ${pin.shown}`);
+      assert.match(pin.shown, new RegExp(`(^|\\D)${f.rank}(\\D|$)`), `rank ${f.rank} is visible`);
+    }
+  }
+});
+
+test("all nine flats are on the map, the two of one house behind one pin", async () => {
+  const { cityMap } = await map();
+  for (const size of SIZES) {
+    const all = pins(cityMap(NINE, opts(size)));
+    assert.equal(all.length, 8, `${size[0]}x${size[1]}`);
+    assert.deepEqual(all.flatMap((p) => p.ids).sort(), NINE.map((f) => f.id), "no flat is left out and none is twice");
+  }
+});
+
+test("north is up, east is right, and both have one scale", async () => {
+  const { pinLayout } = await map();
+  const flats = [flat("o", "Mitte", 1, [392000, 5820000]), flat("n", "Nord", 2, [392000, 5828000]), flat("e", "Ost", 3, [400000, 5820000])];
+  for (const size of SIZES) {
+    const at = Object.fromEntries(pinLayout(flats, opts(size)).map((l) => [l.ids[0], l]));
+    const up = at.o.y - at.n.y, right = at.e.x - at.o.x;
+    assert.ok(up > 0 && right > 0, `${size[0]}x${size[1]}: north ${up}, east ${right}`);
+    assert.ok(Math.abs(at.n.x - at.o.x) < 1 && Math.abs(at.e.y - at.o.y) < 1, "straight up and straight right");
+    assert.ok(Math.abs(up - right) <= 0.02 * up, `8 km are as long both ways: ${up} and ${right}`);
+  }
+});
+
+test("a flat stands where its house is: pins far apart are not moved away from it", async () => {
+  const { pinLayout } = await map();
+  for (const size of SIZES) assert.equal(pinLayout(THREE, opts(size)).length, 3);
+  for (const size of SIZES) for (const l of pinLayout(THREE, opts(size))) {
+    assert.ok(fromHouse(l) <= 48, `${size[0]}x${size[1]}, ${l.ids}: ${Math.round(fromHouse(l))} px from its house`);
+    assert.ok(within({ x: l.x, y: l.y, w: 0, h: 0 }, size[2]), "the house itself is in the free part");
+  }
+});
+
+test("a flat's place is its house: the known one of a sample, the register's one of an added flat", async () => {
+  const { placeOf } = await map();
+  for (const f of createState().flats) assert.deepEqual(placeOf(f).map(Math.round), HOMES[f.id].km.map((km) => Math.round(km * 1000)), f.id);
+  const house = { id: "h1", label: "Oranienstraße 25, 10999 Berlin", district: "Kreuzberg", at: [391800, 5819100], lonLat: [13.4, 52.5], area: "01" };
+  const asked = addText(createState(), house.label), mine = found(asked, asked.waiting, [house]).flats.find((f) => f.id === "added-1");
+  assert.deepEqual(placeOf(mine), [391800, 5819100]);
+  // Still looked up: nobody knows where it is, so no place is made up.
+  assert.equal(placeOf(asked.flats.find((f) => f.id === "added-1")), null);
+});
+
+test("a flat without a known place gets no pin, and the map says that it is not on it", async () => {
+  const { cityMap } = await map();
+  const html = cityMap([KREUZBERG, flat("x", "Sonnenallee 4", 2, null)], opts(PHONE));
+  assert.deepEqual(pins(html).map((p) => p.id), ["kreuzberg"]);
+  assert.match(text(html), /Sonnenallee 4[^.]*not on the map|not on the map[^.]*Sonnenallee 4/i);
+  assert.doesNotMatch(text(cityMap(THREE, opts(PHONE))), /not on the map/i, "all placed: nothing is said");
+});
+
+test("the ground is drawn from the baked points, with OpenStreetMap's credit and the dates of the data", async () => {
+  const { cityMap } = await map();
+  const html = cityMap(THREE, opts(DESK));
+  assert.match(html, /<svg\b/);
+  assert.ok(html.length - cityMap(THREE, opts(DESK, { ground: undefined })).length > 5000, "some 3,400 points are drawn");
+  assert.match(text(html), /© OpenStreetMap contributors/);
+  assert.match(text(html), /\b24( to| and)? (December 2026|25 December 2026)/, "the shops' date");
+  assert.match(text(html), /\b25 December 2026/, "the bars' date");
+  assert.doesNotMatch(html.replace(/xmlns(:\w+)?="[^"]*"/g, ""), /<image\b|<img\b|<iframe\b|https?:\/\/(?!www\.openstreetmap\.org\/copyright)/, "no tiles and no outside service");
+});
+
+// ---- "Flats in one house share one pin ("2 flats")" ----
+
+test("two flats in one house share one pin that says 2 flats and speaks of both", async () => {
+  const { cityMap } = await map();
+  const pin = pinOf(cityMap(NINE, opts(PHONE)), "d");
+  assert.deepEqual(pin.ids, ["d", "e"]);
+  assert.match(pin.shown, /2 flats/);
+  assert.match(pin.name, /Karl-Marx-Allee 90\b[^]*rank 4[^]*rank 5/);
+});
+
+test("three flats in one house share one pin that says 3 flats, also in another order of the list", async () => {
+  const { cityMap } = await map();
+  const house = [flat("p", "Hinterhaus", 3, [392000, 5820000]), flat("q", "Vorderhaus", 1, [392000, 5820000]), flat("r", "Dach", 2, [392000.4, 5820000])];
+  for (const flats of [house, [...house].reverse()]) {
+    const all = pins(cityMap(flats, opts(PHONE)));
+    assert.equal(all.length, 1);
+    assert.match(all[0].shown, /3 flats/);
+    assert.equal(all[0].id, "q", "a tap reports the best-ranked flat of the house");
+    assert.deepEqual(all[0].ids, ["q", "r", "p"], "and every flat of it, in rank order");
+  }
+});
+
+test("the house next door has a pin of its own, and a house with one flat never says flats", async () => {
+  const { cityMap } = await map();
+  const doors = [flat("p", "Weserstraße 50", 1, [393900, 5817300]), flat("q", "Weserstraße 52", 2, [393915, 5817296])];
+  const all = pins(cityMap(doors, opts(PHONE)));
+  assert.deepEqual(all.map((p) => p.ids), [["p"], ["q"]]);
+  for (const p of [...all, ...pins(cityMap(THREE, opts(PHONE)))]) assert.doesNotMatch(p.shown + " " + p.name, /\bflats\b/);
+});
+
+// ---- the tap ----
+
+test("a tap on a pin reports the flat through the page's own open action", async () => {
+  const { cityMap } = await map();
+  const all = pins(cityMap(THREE, opts(PHONE)));
+  assert.equal(all.length, 3);
+  for (const [i, p] of all.entries()) {
+    assert.equal(attr(p.head, "data-action"), "open");
+    assert.equal(p.id, THREE[i].id);
+    assert.deepEqual(p.ids, [THREE[i].id]);
+  }
+});
+
+// ---- "On the map: a white pin with a small red sign." A flat with a hard warning has no rank. ----
+
+test("a flat with a hard warning has a pin with a red sign, no rank, and says so", async () => {
+  const { cityMap } = await map();
+  // The second case is a careless caller: a rank beside a hard warning is not shown.
+  for (const rank of [null, 1]) {
+    const html = cityMap([flat("z", "Marzahn", rank, MARZAHN.place, true), flat("k", "Karlshorst", 2, KARLSHORST.place)], opts(PHONE));
+    const pin = pinOf(html, "z");
+    assert.ok(pin.classes.includes("scam") && !pin.classes.includes("first"), pin.classes.join(" "));
+    assert.ok(hasSign(pin), "the small red sign");
+    assert.equal(pin.name, "Warning signs of a scam, Marzahn, not ranked");
+    assert.doesNotMatch(pin.shown, /\d/, "no rank is written");
+  }
+});
+
+test("a warned flat in a house with another flat: the pin keeps the sign and speaks of the warning", async () => {
+  const { cityMap } = await map();
+  const pin = pins(cityMap([flat("p", "Vorderhaus", 1, [392000, 5820000]), flat("z", "Hinterhaus", null, [392000, 5820000], true)], opts(PHONE)))[0];
+  assert.deepEqual(pin.ids, ["p", "z"]);
+  assert.ok(hasSign(pin));
+  assert.match(pin.name, /Vorderhaus, rank 1/);
+  assert.match(pin.name, /Warning signs of a scam, Hinterhaus, not ranked/);
+});
+
+test("a flat without a warning has no sign and no warning words, ranked or not", async () => {
+  const { cityMap } = await map();
+  const all = pins(cityMap([...THREE, flat("n", "Sonnenallee 4", null, [394500, 5815800])], opts(PHONE)));
+  assert.equal(all.length, 4);
+  for (const p of all) {
+    assert.ok(!hasSign(p) && !p.classes.includes("scam"), p.name);
+    assert.doesNotMatch(p.name + p.shown, /scam/i);
+  }
+  assert.equal(all.at(-1).name, "Sonnenallee 4, not ranked");
+  assert.ok(!all.at(-1).classes.includes("first"));
+});
+
+// ---- the colours of a pin and its spoken name ----
+
+test("only rank 1 is the first place, and only the chosen flat is selected", async () => {
+  const { cityMap } = await map();
+  for (const selected of [undefined, "karlshorst", "kreuzberg", "e"]) {
+    const flats = selected === "e" ? NINE : THREE, all = pins(cityMap(flats, opts(PHONE, { selected })));
+    assert.deepEqual(all.filter((p) => p.classes.includes("first")).map((p) => p.id), [flats[0].id]);
+    // The chosen flat may share its house with a better one: the house's pin is the chosen one.
+    const chosen = all.filter((p) => p.classes.includes("sel"));
+    assert.deepEqual(chosen.map((p) => p.ids.includes(selected)), selected ? [true] : []);
+    for (const p of all) assert.equal(attr(p.head, "aria-pressed") === "true", p.classes.includes("sel"), p.name);
+  }
+});
+
+// BH-022
+test("every pin is a real button with a spoken name, reached by keyboard in rank order", async () => {
+  const { cityMap } = await map();
+  const warned = flat("z", "Marzahn", null, MARZAHN.place, true);
+  const flats = [warned, KARLSHORST, KREUZBERG, flat("n", "Sonnenallee 4", 3, [394500, 5815800])];
+  const all = pins(cityMap(flats, opts(PHONE)));
+  assert.deepEqual(all.map((p) => p.name), ["Kreuzberg, rank 1", "Karlshorst, rank 2", "Sonnenallee 4, rank 3", "Warning signs of a scam, Marzahn, not ranked"]);
+  for (const p of all) assert.doesNotMatch(p.head, /tabindex|disabled|aria-hidden/);
+});
+
+// ---- "Map labels stay short and never cover each other." ----
+
+for (const [count, flats, houses] of [[1, ONE, 1], [3, THREE, 3], [9, NINE, 8]]) {
+  test(`${count} flats at the seven sizes: no label covers another, and all stay in the part the sheet leaves free`, async () => {
+    const { pinLayout } = await map();
+    for (const size of SIZES) {
+      const where = `${size[0]}x${size[1]}`;
+      const under = pinLayout(flats, opts(size));
+      assert.equal(under.length, houses, where);
+      clear(under, size[2], where);
+      const whole = pinLayout(flats, { width: size[0], height: size[1] });
+      assert.equal(whole.length, houses, where);
+      clear(whole, { x: 0, y: 0, w: size[0], h: size[1] }, `${where} without a sheet`);
+    }
+  });
+}
+
+test("flats that all but touch still have pins and labels apart", async () => {
+  const { pinLayout } = await map();
+  const street = [1, 2, 3, 4, 5].map((n) => flat(`s${n}`, `Weserstraße ${n}`, n, [393900 + 12 * n, 5817300]));
+  for (const size of SIZES) {
+    const layout = pinLayout([...street, flat("m", "Marzahn", 6, MARZAHN.place)], opts(size));
+    assert.equal(layout.length, 6);
+    clear(layout, size[2], `${size[0]}x${size[1]}`);
+    for (const l of layout.slice(0, 5)) assert.ok(fromHouse(l) <= 160, "moved, but not across the map");
+  }
+});
+
+test("what is drawn is what was placed: each button and its label stand where pinLayout says", async () => {
+  const { cityMap, pinLayout } = await map();
+  for (const size of [PHONE, SIZES[2], DESK]) {
+    const layout = pinLayout(NINE, opts(size)), all = pins(cityMap(NINE, opts(size)));
+    assert.equal(layout.length, 8);
+    assert.deepEqual(all.map((p) => p.ids), layout.map((l) => l.ids));
+    for (const [i, l] of layout.entries()) {
+      const { head, inside } = all[i], label = /<span\b[^>]*class="lbl[^"]*"[^>]*>/.exec(inside)?.[0];
+      for (const [key, css] of [["x", "left"], ["y", "top"], ["w", "width"], ["h", "height"]]) assert.ok(Math.abs(style(head, css) - l.pin[key]) <= 1, `${l.ids}: ${css} of the pin`);
+      assert.ok(label, "a label in the button");
+      assert.ok(Math.abs(style(label, "left") - (l.label.x - l.pin.x)) <= 1 && Math.abs(style(label, "top") - (l.label.y - l.pin.y)) <= 1, `${l.ids}: the label's place`);
+      assert.ok(Math.abs(style(label, "width") - l.label.w) <= 1, `${l.ids}: the label's width`);
+      assert.ok(text(inside).includes(l.label.text), `${l.ids}: "${l.label.text}" is written`);
+    }
+  }
+});
+
+test("a label is the short name, the rank number or the count of flats, whole and with room at 14 px", async () => {
+  const { pinLayout } = await map();
+  const long = [
+    flat("a", "Karl-Marx-Allee 90, 10243 Berlin", 1, [393700, 5820200]),
+    flat("b", "Charlottenburger Chaussee 118, 13597 Berlin", 2, [380500, 5820800]),
+    flat("c", "Straße der Pariser Kommune 1234a, 10243 Berlin", 3, [393800, 5819800]),
+  ];
+  const SOFT_HYPHEN = String.fromCharCode(0xad);
+  for (const size of SIZES) for (const flats of [long, NINE, THREE]) {
+    const layout = pinLayout(flats, opts(size));
+    assert.equal(layout.length, flats === NINE ? 8 : 3);
+    for (const l of layout) {
+      const mine = l.ids.map((id) => flats.find((f) => f.id === id));
+      const short = mine[0].name.split(",")[0], words = l.label.text.split(SOFT_HYPHEN).join("");
+      const allowed = mine[0].hard ? [short, ""] : [short, String(mine[0].rank), `${mine[0].rank} ${short}`];
+      if (mine.length > 1) assert.match(words, /2 flats/);
+      else if (mine[0].hard) assert.ok(allowed.includes(words), `the warned flat's label "${words}" has no rank`);
+      else assert.ok(allowed.includes(words), `${size[0]}x${size[1]}: "${words}" is one of ${allowed.join(" | ")}`);
+      assert.doesNotMatch(words, /…|\.\.\.|\b\d{5}\b|Berlin/);
+      if (!words) continue;
+      const lines = Math.floor(l.label.h / 16);
+      assert.ok(lines >= 1 && l.label.w * lines >= 6 * words.length, `"${words}" fits in ${l.label.w}x${l.label.h}`);
+    }
+  }
+});
+
+test("where there is room the name is written, not only the number", async () => {
+  const { pinLayout } = await map();
+  for (const size of [DESK, SIZES[5], PHONE]) {
+    assert.equal(pinLayout(THREE, opts(size)).length, 3);
+    for (const [i, l] of pinLayout(THREE, opts(size)).entries()) assert.ok(l.label.text.includes(THREE[i].name), `${size[0]}: ${l.label.text}`);
+  }
+});
+
+test("the same flats give the same map, whatever their order, and the caller's list is left as it was", async () => {
+  const { pinLayout, cityMap } = await map();
+  const given = structuredClone(NINE).reverse(), before = structuredClone(given);
+  assert.deepEqual(pinLayout(given, opts(PHONE)), pinLayout(NINE, opts(PHONE)));
+  assert.equal(cityMap(given, opts(PHONE)), cityMap(NINE, opts(PHONE)));
+  assert.deepEqual(given, before);
+  assert.equal(pinLayout(given, opts(PHONE)).length, 8);
+});
+
+test("no flats at all give a map without pins", async () => {
+  const { cityMap, pinLayout } = await map();
+  assert.deepEqual(pinLayout([], opts(PHONE)), []);
+  const html = cityMap([], opts(PHONE));
+  assert.equal(pins(html).length, 0);
+  assert.match(text(html), /© OpenStreetMap contributors/);
+});
+
+test("a name from a listing is text, never markup, and the map's own words have no em dash", async () => {
+  const { cityMap } = await map();
+  const bad = '"><img src=x onerror=alert(1)>';
+  const html = cityMap([flat("x", bad, 1, KREUZBERG.place), flat("y", bad, 2, null)], opts(DESK));
+  assert.doesNotMatch(html, /<img/);
+  assert.equal(pins(html).length, 1);
+  const own = cityMap(NINE, opts(PHONE));
+  assert.ok(!own.includes(String.fromCharCode(0x2014)) && !own.includes("&mdash;"));
+});
+
+// ---- the stylesheet: night, the colours, no cut text, 14 px ----
+
+const rules = () => [...read("styles/citymap.css").replace(/\/\*[^]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
+const RED = /var\(--bad\)|\bred\b|#(?:[c-f][0-9a-f])[0-5][0-9a-f][0-5][0-9a-f]\b|#[c-f][0-4][0-4]\b/i;
+const AMBER = /var\(--amber\)|#ffb52e|#f59a12/i;
+const fill = (body) => /(?:^|;)\s*(?:background(?:-color)?|fill)\s*:\s*([^;]+)/.exec(body)?.[1].trim() ?? "";
+const fillsOf = (cls) => rules().filter((r) => new RegExp(`\\.${cls}(?![\\w-])`).test(r.sel)).map((r) => fill(r.body)).filter(Boolean);
+
+test("the page links the map's stylesheet", () => {
+  assert.ok(existsSync(new URL("../styles/citymap.css", import.meta.url)), "styles/citymap.css");
+  assert.equal(read("index.html").match(/<link[^>]*href="styles\/citymap\.css"/g)?.length, 1);
+});
+
+test("the city map is always night", async () => {
+  const { cityMap } = await map();
+  assert.match(cityMap(THREE, opts(DESK)), /class="[^"]*\bcitymap\b/);
+  const css = read("styles/citymap.css");
+  assert.doesNotMatch(css, /prefers-color-scheme|body:not\(\.night\)/);
+  const ground = rules().find((r) => /(^|,)\s*\.citymap$/.test(r.sel) && fill(r.body));
+  assert.match(fill(ground?.body ?? ""), /#0[0-9a-f]{5}\b|#[0-2][0-9a-f][0-2][0-9a-f][0-5][0-9a-f]\b/i, "its own dark ground");
+});
+
+test("amber is only the first place, red only the warning sign, the warned pin is white and the chosen one black", () => {
+  for (const r of rules()) {
+    if (AMBER.test(r.body)) assert.match(r.sel, /\.first|:focus/, `amber in "${r.sel}"`);
+    if (RED.test(r.body)) assert.match(r.sel, /\.sign\b/, `red in "${r.sel}"`);
+  }
+  assert.ok(fillsOf("first").some((v) => AMBER.test(v)), "rank 1 is amber");
+  assert.ok(rules().some((r) => /\.sign\b/.test(r.sel) && RED.test(r.body)), "the sign is red");
+  assert.ok(fillsOf("scam").some((v) => /^(#fff(fff)?|white)\b/i.test(v)), "a white pin");
+  assert.ok(fillsOf("sel").some((v) => /^(#000(000)?|#111318|black)\b/i.test(v)), "selected is black");
+  const order = rules().map((r) => r.sel);
+  assert.ok(order.findIndex((s) => /\.sel\b/.test(s)) > order.findIndex((s) => /\.first\b/.test(s)), "a chosen first place is black, not amber");
+});
+
+test("labels wrap with German hyphenation, are never cut, and no text is under 14 px", async () => {
+  const { cityMap } = await map();
+  assert.match(cityMap(THREE, opts(PHONE)), /class="lbl[^"]*"[^>]*lang="de"|lang="de"[^>]*class="lbl/);
+  const css = read("styles/citymap.css");
+  assert.match(css, /(^|[;{\s])hyphens:\s*auto/);
+  assert.doesNotMatch(css, /text-overflow|line-clamp|white-space:\s*nowrap[^}]*overflow:\s*hidden/);
+  for (const [, size] of css.matchAll(/font(?:-size)?:[^;}]*?(\d+(?:\.\d+)?)px/g)) assert.ok(Number(size) >= 14, `${size}px`);
+});
+
+// ---- as today: what the map stands on ----
+
+test("as today: the page's open action, which a pin uses, opens that flat", () => {
+  for (const id of ["kreuzberg", "karlshorst", "marzahn"]) assert.equal(open(open(createState(), "list"), id).at, id);
+});
+
+test("as today: every sample is ranked, only the warned one has a hard sign, and it goes last", () => {
+  const state = createState();
+  assert.equal(ranking(state).length, 3);
+  assert.deepEqual(state.flats.filter(hardSign).map((f) => f.id), ["karlshorst"]);
+  assert.equal(ranking(state).at(-1).id, "karlshorst");
+});
+
+test("as today: the page keeps its own stylesheet and the 3D picture", () => {
+  const html = read("index.html");
+  assert.match(html, /<link rel="stylesheet" href="styles\/page\.css">/);
+  assert.match(html, /<canvas id="c"/);
+});

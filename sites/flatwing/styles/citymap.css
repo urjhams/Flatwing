@@ -1,0 +1,27 @@
+/* The city map of All flats (js/ui/views/citymap.js). Always night, so no colour here follows the page's theme. */
+.citymap{position:relative;overflow:hidden;background:#0b1230;color:#fff}
+.citymap .ground{position:absolute;inset:0;fill:none;stroke-linecap:round}
+.citymap .built{stroke:#7f95e0;stroke-width:18;opacity:.08}
+.citymap .points{stroke:#9db0ee;stroke-width:2.5;opacity:.55}
+.citymap .lead{stroke:#bcc6e2;stroke-width:1.5}
+.citymap .house{fill:#fff}
+.citymap .pin{position:absolute;padding:0;border:0;background:none;color:#fff;overflow:visible}
+.citymap .dot{position:absolute;inset:4px;border-radius:50%;display:grid;place-items:center;background:#2c3a72;box-shadow:0 0 0 2px #bcc6e2;font-size:17px;font-weight:700}
+.citymap .dot:empty:has(+ .lbl:not(.inpin))::after{content:"";width:8px;height:8px;border-radius:4px;background:#fff}
+.citymap .lbl{position:absolute;box-sizing:border-box;padding:2px 6px;border-radius:9px;background:rgba(6,11,34,.88);font-size:14px;line-height:18px;font-weight:600;text-align:center;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
+.citymap .lbl.inpin{height:44px;display:grid;place-content:center;padding:0 2px;background:none;line-height:15px}
+.citymap .pin.first .dot{background:var(--amber);box-shadow:0 0 0 2px #fff;color:#1c1300}
+.citymap .pin.first .lbl.inpin{color:#1c1300}
+.citymap .pin.scam .dot{background:#fff;box-shadow:0 0 0 2px #fff}
+.citymap .pin.scam .lbl.inpin{color:#111318}
+.citymap .sign{position:absolute;right:-2px;top:-2px;fill:#d92d20;stroke:none}
+.citymap .pin.scam .sign{right:13px;top:12px}
+.citymap .sign .mark{stroke:#fff;stroke-width:1.8;stroke-linecap:round}
+.citymap .pin.sel .dot{background:#000;box-shadow:0 0 0 3px #fff;color:#fff}
+.citymap .pin.sel .lbl{background:#000;color:#fff}
+.citymap .pin.sel .lbl.inpin{background:none}
+.citymap .pin:focus-visible{outline:0}
+.citymap .pin:focus-visible .dot{outline:3px solid var(--amber);outline-offset:4px}
+.citymap .about{position:absolute;box-sizing:border-box;padding:0 8px 4px;display:flex;flex-direction:column;justify-content:flex-end;font-size:14px;line-height:18px;color:#bcc6e2;overflow-wrap:anywhere}
+.citymap .about p{margin:0}
+.citymap .about a{color:inherit}

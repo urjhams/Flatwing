@@ -1,0 +1,191 @@
+// The city map of All flats, the picture only: the points the city map data has, and one pin per house (D-044, D-043).
+// Pure: no page and no network. A pin is a button with the page's "open" action: data-id is the best-ranked flat of
+// the house, data-ids are all of them, so a tap says which flat or which house was chosen.
+// The behaviour is in ../../../flows/citymap.test.mjs.
+import { HOMES } from "../../world/houses.js";
+import { esc } from "./html.js";
+
+/** Where a flat's house is, metres in EPSG:25833: known for a sample, the address register's for an added flat. */
+export const placeOf = (flat) => HOMES[flat.id]?.km.map((km) => Math.round(km * 1000)) ?? flat.address?.at ?? null;
+
+const PIN = 44, LINE = 18, CHAR = 8.2, CHIP = 14; // px: a pin, a line of 14 px text, a letter of it (rounded up), a label's padding
+const LEAST = 9000; // metres the picture shows at least, so that one flat is still seen in its city
+const BERLIN = [392000, 5820000];
+
+const rankOf = (flat) => (flat.hard ? Infinity : flat.rank ?? Infinity);
+const byRank = (a, b) => a.hard - b.hard || (rankOf(a) === rankOf(b) ? 0 : rankOf(a) - rankOf(b)) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+const short = (flat) => flat.name.split(",")[0];
+
+/** Flats within a metre of each other are in one house. In rank order, so each house is named by its best flat. */
+function houses(flats) {
+  const all = [];
+  for (const flat of [...flats].sort(byRank)) {
+    if (!flat.place) continue;
+    const house = all.find(({ place }) => Math.hypot(place[0] - flat.place[0], place[1] - flat.place[1]) <= 1);
+    if (house) house.flats.push(flat);
+    else all.push({ place: flat.place, flats: [flat] });
+  }
+  return all;
+}
+
+/** The part of the free area for the pins: its bottom strip is for the credit and the flats that are on no map. */
+function parts(flats, { width, height, free = { x: 0, y: 0, w: width, h: height } }) {
+  const off = flats.filter((f) => !f.place);
+  const lines = (text) => Math.ceil((text.length * CHAR) / (free.w - 16));
+  const strip = Math.min(free.h / 3, 8 + LINE * (lines("© OpenStreetMap contributors. Shops: 24 December 2026. Bars: 25 December 2026.")
+    + (off.length ? lines(`Not on the map: ${off.map((f) => f.name).join("; ")}`) : 0)));
+  return { off, strip, free, area: { x: free.x, y: free.y, w: free.w, h: free.h - strip } };
+}
+
+/** North up, east right, one scale: every house inside the area, with room for its pin and label. */
+function projection(all, area) {
+  const span = (axis) => {
+    const values = all.map((h) => h.place[axis]);
+    return all.length ? [(Math.min(...values) + Math.max(...values)) / 2, Math.max(...values) - Math.min(...values)] : [BERLIN[axis], 0];
+  };
+  const [[east, wide], [north, high]] = [span(0), span(1)];
+  const side = Math.min(48, area.w * 0.14), top = Math.min(32, area.h * 0.12), bottom = Math.min(56, area.h * 0.22);
+  const scale = Math.min((area.w - 2 * side) / Math.max(wide, LEAST), (area.h - top - bottom) / Math.max(high, LEAST));
+  const x = area.x + area.w / 2, y = area.y + top + (area.h - top - bottom) / 2;
+  return ([e, n]) => [x + (e - east) * scale, y - (n - north) * scale];
+}
+
+const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const inside = (box, area) => box.x >= area.x && box.y >= area.y && box.x + box.w <= area.x + area.w && box.y + box.h <= area.y + area.h;
+
+/** The free square nearest to the house, at least `gap` px from what is there, for which `fits` says yes. */
+function pinAt(x, y, taken, area, gap, fits = () => true) {
+  const clamp = (v, from, size) => Math.min(Math.max(v - PIN / 2, from), from + size - PIN);
+  for (let r = 0; r <= area.w + area.h; r += 6) {
+    const turns = r ? Math.max(8, Math.round(r / 2)) : 1;
+    for (let i = 0; i < turns; i++) {
+      const angle = Math.PI / 2 + (2 * Math.PI * i) / turns;
+      const pin = { x: clamp(x + r * Math.cos(angle), area.x, area.w), y: clamp(y + r * Math.sin(angle), area.y, area.h), w: PIN, h: PIN };
+      const room = { x: pin.x - gap, y: pin.y - gap, w: PIN + 2 * gap, h: PIN + 2 * gap };
+      if (!taken.some((other) => overlaps(room, other)) && fits(pin)) return pin;
+    }
+  }
+  return null;
+}
+
+/** The box a text needs when it wraps at this width. The browser hyphenates a word that is longer than a line. */
+function sizeOf(text, width) {
+  const most = Math.floor((width - CHIP) / CHAR);
+  let lines = 1, used = 0, longest = 0;
+  for (const word of text.split(/(?<=[ -])/)) {
+    if (used && used + word.trimEnd().length > most) [lines, used] = [lines + 1, 0];
+    used += word.length;
+    while (used > most) [lines, used, longest] = [lines + 1, used - most, most];
+    longest = Math.max(longest, used);
+  }
+  return { w: Math.ceil(longest * CHAR) + CHIP, h: lines * LINE + 4 };
+}
+
+/** A place for the text right beside its pin that covers nothing, or null. */
+function labelAt(text, pin, taken, area) {
+  for (const width of [144, 104]) {
+    const { w, h } = sizeOf(text, width);
+    const centre = pin.x + (PIN - w) / 2, middle = pin.y + (PIN - h) / 2;
+    const left = pin.x - w - 2, right = pin.x + PIN + 2, above = pin.y - h - 2, below = pin.y + PIN + 2;
+    for (const [x, y] of [[centre, below], [right, middle], [left, middle], [centre, above]]) {
+      const box = { x, y, w, h, text };
+      if (inside(box, area) && !taken.some((other) => overlaps(box, other))) return box;
+    }
+  }
+  return null;
+}
+
+/**
+ * A flat with neither a rank nor a sign has nothing but its name, so its pin and name are placed first, together.
+ * Then the other pins, then their labels: the name where it covers nothing, else the rank or the count inside the pin.
+ */
+function arrange(all, at, area, gap) {
+  const pins = [], labels = [], taken = [];
+  const bare = ({ flats }) => flats.length === 1 && !flats[0].hard && flats[0].rank == null;
+  const put = (i, fits) => {
+    const [x, y] = at(all[i].place);
+    pins[i] = pinAt(x, y, taken, area, gap, fits) ?? pinAt(x, y, taken, area, 0, fits) ?? { x: x - PIN / 2, y: y - PIN / 2, w: PIN, h: PIN };
+    taken.push(pins[i]);
+  };
+  let named = 0;
+  const name = (i) => {
+    const { flats } = all[i], [first] = flats, count = flats.length > 1 ? `${flats.length} flats` : "";
+    const label = labelAt(count ? `${short(first)}, ${count}` : short(first), pins[i], taken, area);
+    if (label) named++;
+    labels[i] = label ?? { ...pins[i], text: count || (first.hard ? "" : String(first.rank ?? short(first))) };
+    taken.push(labels[i]);
+  };
+  const order = [...all.keys()];
+  for (const i of order.filter((i) => bare(all[i]))) {
+    put(i, (pin) => labelAt(short(all[i].flats[0]), pin, [...taken, pin], area));
+    name(i);
+  }
+  const rest = order.filter((i) => !bare(all[i]));
+  for (const i of rest) put(i);
+  for (const i of rest) name(i);
+  return { pins, labels, named };
+}
+
+function place(flats, options) {
+  const { area, ...rest } = parts(flats, options);
+  const all = houses(flats), at = projection(all, area);
+  let best;
+  // Pins further apart leave more room for names, as long as none is moved far from its house.
+  for (const gap of [48, 24, 4]) {
+    const tried = arrange(all, at, area, gap);
+    const near = tried.pins.every((pin, i) => {
+      const [x, y] = at(all[i].place);
+      return Math.hypot(pin.x + PIN / 2 - x, pin.y + PIN / 2 - y) <= 150;
+    });
+    if ((near || gap === 4) && !(best?.named >= tried.named)) best = tried;
+    if (best?.named === all.length) break;
+  }
+  const layout = all.map((house, i) => {
+    const [x, y] = at(house.place);
+    return { ids: house.flats.map((f) => f.id), x, y, pin: best.pins[i], label: best.labels[i] };
+  });
+  return { ...rest, all, at, layout };
+}
+
+/** Where each house, its pin and its label are, in picture px, in rank order. */
+export const pinLayout = (flats, options) => place(flats, options).layout;
+
+const px = (n) => Math.round(n * 10) / 10;
+const box = ({ x, y, w, h }) => `left:${px(x)}px;top:${px(y)}px;width:${px(w)}px${h ? `;height:${px(h)}px` : ""}`;
+const date = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const spoken = (flat) => (flat.hard ? `Warning signs of a scam, ${flat.name}, not ranked` : `${flat.name}, ${flat.rank == null ? "not ranked" : `rank ${flat.rank}`}`);
+const SIGN = `<svg class="sign" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1.5 17 16H1z"/><path class="mark" d="M9 7v4M9 13.6v.1"/></svg>`;
+
+function button({ flats }, { ids, pin, label }, selected) {
+  const [first] = flats, sel = ids.includes(selected), inPin = label.x === pin.x && label.y === pin.y;
+  const classes = ["pin", first.hard ? "scam" : first.rank === 1 ? "first" : "", sel ? "sel" : ""].filter(Boolean).join(" ");
+  const number = inPin || first.hard || first.rank == null ? "" : first.rank;
+  const name = flats.length > 1 ? `${flats.length} flats: ${flats.map(spoken).join("; ")}` : spoken(first);
+  return `<button class="${classes}" data-action="open" data-id="${esc(first.id)}" data-ids="${esc(ids.join(" "))}" aria-label="${esc(name)}" aria-pressed="${sel}" style="${box(pin)}">`
+    + `<span class="dot">${number}</span>`
+    + `<span class="lbl${inPin ? " inpin" : ""}" lang="de" style="${box({ x: label.x - pin.x, y: label.y - pin.y, w: label.w })}">${esc(label.text)}</span>`
+    + `${flats.some((f) => f.hard) ? SIGN : ""}</button>`;
+}
+
+/** The points of the baked city data inside the picture, as dots: where they are dense, the city is built. */
+function dots(ground, at, width, height) {
+  const points = [...(ground?.shops.shops ?? []), ...(ground?.night.bars ?? [])];
+  return points.map((point) => at([point.at(-2), point.at(-1)]))
+    .filter(([x, y]) => x > -8 && y > -8 && x < width + 8 && y < height + 8)
+    .map(([x, y]) => `M${Math.round(x)} ${Math.round(y)}h0`).join("");
+}
+
+/** The map as markup. `free` is the part no sheet covers; the ground is drawn behind the sheet too. */
+export function cityMap(flats, options) {
+  const { width, height, selected, ground } = options;
+  const { all, at, layout, off, strip, free } = place(flats, options);
+  const drawn = dots(ground, at, width, height);
+  const leads = layout.filter(({ x, y, pin }) => Math.hypot(pin.x + PIN / 2 - x, pin.y + PIN / 2 - y) > PIN / 2)
+    .map(({ x, y, pin }) => `<path class="lead" d="M${px(x)} ${px(y)}L${px(pin.x + PIN / 2)} ${px(pin.y + PIN / 2)}"/><circle class="house" cx="${px(x)}" cy="${px(y)}" r="3.5"/>`).join("");
+  const credit = ground ? `<p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Shops: ${date(ground.shops.date)}. Bars: ${date(ground.night.date)}.</p>` : "";
+  const missing = off.length ? `<p>Not on the map: ${off.map((f) => esc(f.name)).join("; ")}</p>` : "";
+  return `<div class="citymap" style="width:${width}px;height:${height}px">`
+    + `<svg class="ground" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true"><path class="built" d="${drawn}"/><path class="points" d="${drawn}"/>${leads}</svg>`
+    + all.map((house, i) => button(house, layout[i], selected)).join("")
+    + `<div class="about" style="${box({ x: free.x, y: free.y + free.h - strip, w: free.w, h: strip })}">${missing}${credit}</div></div>`;
+}
