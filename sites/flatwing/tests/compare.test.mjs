@@ -614,7 +614,7 @@ test("See X first and the rows leave out a flat that is let or over the limit", 
   }
 });
 
-// --- Repair round 2: who can say "let" and which question is asked first ---
+// --- Repair round 2: who can say "let", which question is asked first, and shared ranks ---
 
 const free = () => [...three(), mk("x", { monthly_eur: 700, commute_min: 5 }, { open: [genuineQ] })];
 // An answer card as the page takes it (ui/store.js cardSaid): a typed code is a message by "answer card".
@@ -651,3 +651,8 @@ test("a question that removes a flat by any answer comes before 'is it on offer'
   assert.ok(gone(compare(card(last, asked.flat), { wants: COST_WAY })).includes(asked.flat));
 });
 
+test("a flat about the same as one that shares the first rank shares it too, whatever stands between them", () => {
+  const r = compare([mk("a", { monthly_eur: 900, commute_min: 20 }), mk("b", { monthly_eur: 900, commute_min: 21 }), mk("c", { monthly_eur: 1185, commute_min: 10 })], { wants: COST_WAY });
+  assert.deepEqual(r.ranks, [{ id: "a", rank: 1 }, { id: "b", rank: 1 }, { id: "c", rank: 3 }]);
+  assert.equal(r.side.first, null);
+});

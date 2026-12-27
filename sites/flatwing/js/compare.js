@@ -93,12 +93,12 @@ function order(entries, counts) {
   const depth = (a) => levels.get(a) ?? levels.set(a, a.out ? 0 : Math.max(0, ...above.get(a).map((b) => depth(b) + 1))).get(a);
   for (const e of entries) Object.assign(e, { depth: depth(e), key: JSON.stringify(counts.map((f) => e.of[f])) });
   const sorted = [...entries].sort((a, b) => a.out - b.out || a.depth - b.depth || a.noNight - b.noNight || b.mid - a.mid || a.key.localeCompare(b.key) || byId(a, b));
-  let leader;
+  // A flat takes the rank of the first flat before it that it is about the same as, whatever stands between them.
   sorted.forEach((e, i) => {
-    const shares = leader && e.out === leader.out && e.depth === leader.depth && alike(e, leader, counts);
-    e.rank = shares ? leader.rank : i + 1;
-    if (!shares) leader = e;
+    e.group = sorted.slice(0, i).find((o) => o.out === e.out && o.depth === e.depth && alike(e, o, counts))?.group ?? i;
   });
+  sorted.sort((a, b) => a.group - b.group); // stable: within a shared rank the order above stays
+  sorted.forEach((e, i) => (e.rank = e.group === sorted[i - 1]?.group ? sorted[i - 1].rank : i + 1));
   for (const e of sorted) e.by = above.get(e).filter((b) => !beaten(b)).sort((a, b) => a.rank - b.rank || byId(a, b))[0];
   return sorted;
 }
