@@ -10,7 +10,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PATIENCE, createBridge } from "../js/ui/world_bridge.js";
-import { addText, createState, found, learned, open, openPanel } from "../js/ui/store.js";
+import { addText, createState, found, learned, open, openFit, openPanel } from "../js/ui/store.js";
 import { buildingsAt } from "../js/world/near.js";
 import { ANSWERS, registerOf, within } from "../js/world/tests/answers.mjs";
 import { mountWorld, openPage } from "../js/world/tests/stage.mjs";
@@ -37,14 +37,14 @@ const stored = (n, state = createState()) => Array.from({ length: n }, (_, i) =>
 assert.equal(stored(8).flats.filter((f) => f.id.startsWith("added") && f.city?.house).length, 8, "premise: eight added flats with their houses");
 
 /* The real world: the bridge and the 3D on the stage */
-async function onStage(t, { first = createState(), reduced = false, prepare } = {}) {
+async function onStage(t, { first = createState(), reduced = false, prepare, onLabels } = {}) {
   t.after(() => Object.assign(globalThis, real));
   const page = openPage({ reduced });
   page.canvas.hidden = true;
   prepare?.(page);
   const fade = fading(page.canvas, () => page.now);
   let state = first, world;
-  const bridge = createBridge({ canvas: page.canvas, meta: {}, mapView: () => SEEN, load: async () => ({ mountWorld: (...all) => (world = mountWorld(...all)) }) });
+  const bridge = createBridge({ canvas: page.canvas, meta: {}, mapView: () => SEEN, onLabels, load: async () => ({ mountWorld: (...all) => (world = mountWorld(...all)) }) });
   bridge.update(state);
   await within(bridge.start(state));
   t.after(() => world.dispose());
@@ -719,4 +719,35 @@ test("a tap on a flat of the same house while another one is waited for, then on
   const seen = await watchFade(stage, 6000, before);
   assert.ok(only(seen.at(-1).now, "added-5"), JSON.stringify(seen.at(-1).now));
   assert.equal(stage.stills.length, 0);
+});
+
+// BH-002, BH-042: both sides of the merge in one picture: the real world that cross-fades, and the floor sign after it.
+test("after a cross-fade from Marzahn to Karlshorst the floor sign stands with both its labels", LIMIT, async (t) => {
+  let labels = [];
+  const stage = await withStills(t, { first: open(createState(), "marzahn"), onLabels: (all) => { labels = all.map((l) => l.title); } });
+  await stage.play(10_000);
+  stage.go((s) => openFit(open(s, "karlshorst")));
+  assert.equal(stage.stills.length, 1, "premise: it cross-fades");
+  stage.world.showLayer("ghost");
+  await stage.play(4000);
+  assert.equal(stage.stills.length, 0);
+  assert.ok(labels.includes("City: 3 floors") && labels.includes("Listing: 5th floor"), labels.join(" | "));
+});
+
+// BH-002
+test("in a cross-fade the new flat's name waits until the old picture is at half strength or less", LIMIT, async (t) => {
+  let labels = [];
+  const stage = await withStills(t, { first: open(createState(), "kreuzberg"), onLabels: (all) => { labels = all.map((l) => l.title); } });
+  await stage.play(10_000);
+  for (const [to, name] of [["karlshorst", "Karlshorst"], ["marzahn", "Marzahn"], ["kreuzberg", "Kreuzberg"]]) {
+    stage.go((s) => open(s, to));
+    let named = false;
+    for (let passed = 16; passed <= 1200; passed += 16) {
+      await stage.frame(16);
+      const old = Math.max(0, ...stage.stills.map((still) => Number(still.style.opacity)));
+      if (labels.includes(name)) { named = true; assert.ok(old <= 0.5, `${name} over an old house at ${old}`); }
+    }
+    assert.ok(named, name + " comes");
+    await stage.play(2000);
+  }
 });

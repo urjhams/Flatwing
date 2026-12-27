@@ -105,7 +105,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     if (onLabels) onLabels(labels());
   }
   function labels() {
-    if (camera.flying || at.house.id !== chosen) return [];
+    if (camera.flying || at.house.id !== chosen || veiled()) return []; // a new name never stands on the old house
     const plan = plans.get(chosen);
     const ring = view === "work" && ringOf(show);
     // With one wall lit the camera has turned to it: a name over a wall behind the house would stand on the lit one.
@@ -136,8 +136,11 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     canvas.after(still);
     stills.push({ el: still, from: opacity, k: 0, free: false });
   }
+  /** Is the old picture still more than half of what is seen? */
+  function veiled() { return stills.some(({ from, k }) => from * (1 - k) > 0.5); }
   /** The stills fade while no house is waited for. */
   function fadeStills(passed) {
+    const was = veiled();
     for (const still of stills) {
       if (cross && !still.free) continue;
       still.k = Math.min(1, still.k + Math.min(100, passed) / CROSS);
@@ -146,6 +149,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
       if (still.k === 1) still.el.remove();
     }
     stills = stills.filter((still) => still.k < 1);
+    if (was && !veiled()) dirty = true; // the names come now
     if (under && !stills.length) { under = false; canvas.style.opacity = ""; }
   }
   /** The stills go: with the canvas, which the page fades into its flat map (now: false), or at once. */

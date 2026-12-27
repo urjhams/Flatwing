@@ -538,6 +538,27 @@ for (const width of WIDTHS) {
   });
 }
 
+// BH-002
+test("a redraw in the middle of the slide carries it on: the headline does not jump back to its start", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const ids = (await page.measure()).tabs.map((tab) => tab.id);
+  const rest = await rests(page, [ids[1], ids[0]]);
+  const seen = await page.run(async (to) => {
+    const { page } = await import("/agents/page_link.js");
+    window.s.$('#strip [data-id="' + to + '"]').click();
+    await new Promise((done) => setTimeout(done, 80));
+    const before = window.s.headline().x, old = document.querySelector("#pages .page");
+    page.update({ ...page.get() });
+    const after = window.s.headline().x, drawn = document.querySelector("#pages .page") !== old;
+    return { before, after, drawn };
+  }, ids[1]);
+  assert.ok(seen.drawn, "premise: the page was drawn again");
+  const off = (x) => x - rest[ids[1]].x;
+  assert.ok(off(seen.before) < 24, "premise: it was on its way, " + off(seen.before));
+  assert.ok(off(seen.after) <= off(seen.before) + 1 && off(seen.after) > -4, off(seen.before) + " then " + off(seen.after));
+});
+
 test("fast taps do not queue up: the last tap wins, and its content comes from its side", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;

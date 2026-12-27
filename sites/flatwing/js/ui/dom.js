@@ -856,7 +856,10 @@ function placeStrip(at) {
   if (!run?.scrollTo) return; // no row, or no picture of the page to measure
   const tabs = flatTabs(run), open = tabs.find((tab) => tab.getAttribute("aria-current") === "true");
   const stop = tabs.includes(document.activeElement) ? document.activeElement : open ?? tabs[0];
-  for (const tab of tabs) tab.tabIndex = tab === stop ? 0 : -1;
+  for (const tab of tabs) {
+    tab.tabIndex = tab === stop ? 0 : -1;
+    tab.classList?.toggle("first", tab.querySelector?.("i")?.textContent === "1"); // amber is the first place's (page.css)
+  }
   const glide = run.querySelector(".glide");
   if (open) {
     glide.style.width = open.offsetWidth + "px";

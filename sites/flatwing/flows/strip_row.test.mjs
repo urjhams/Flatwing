@@ -112,6 +112,11 @@ test("no tab keeps room for an arrow at its sides, and the tiles keep their edge
   assert.match(declared(".page"), /padding:0 16px/, "the tiles' edge");
 });
 
+// D-031: the same, for any room kept at a tab's side, not the two old figures alone.
+test("no rule of the row of flats keeps a scroll margin", () => {
+  assert.doesNotMatch(css, /\.tabs[^{}]*\{[^}]*scroll-margin/);
+});
+
 // ---- the name over a house, with the boxes the browser would measure ----
 const PHONE = [{ left: 16, right: 62, top: 12, bottom: 58, height: 46 }, { left: 95, right: 295, top: 12, bottom: 58, height: 46 }, { left: 328, right: 374, top: 12, bottom: 58, height: 46 }];
 /** Open a flat and let the world name its house at (left, top). The tag is 110 wide and 35 high, moved up by 120%. */
