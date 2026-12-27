@@ -190,7 +190,7 @@ const RETRACTS = /(?<!\p{L})(?:kidding|joke|scherz|spass|never ?mind)(?!\p{L})/u
 
 // A cancelled date, wherever the words stand. And words that take back the statement before them.
 const CANCELS = /(?<!\p{L})(?:absagen|abgesagt|absage|fällt (?:leider )?aus|verschoben|verschieben|cancel(?:led)?|postpone[d]?)(?!\p{L})/u;
-const UNSAYS = /(?<!\p{L})(?:nicht mehr|no longer|not any ?more|leider nein|falsch|wrong|doch (?:nicht|keine?)|stimmt (?:\p{L}+ ){0,2}nicht|(?:not|isn't) (?:true|correct|right)|quatsch|(?:eben|gerade|schon|jetzt|nun|leider|bereits|heute|gestern) weg|korrektur|correction|berichtigung|nehme (?:\p{L}+ ){0,3}zurück|zurück(?:nehmen|ziehen|gezogen)|ziehe (?:\p{L}+ ){0,3}zurück|(?:scratch|strike) that|(?:take|taking) (?:that|it) back)(?!\p{L})/u;
+const UNSAYS = /(?<!\p{L})(?:nicht mehr|no longer|not any ?more|leider nein|falsch|wrong|doch (?:nicht|keine?)|stimmt (?:\p{L}+ ){0,2}nicht|(?:not|isn't) (?:true|correct|right)|quatsch|(?:eben|gerade|schon|jetzt|nun|leider|bereits|heute|gestern) weg|erledigt|zugesagt|belegt|korrigier\p{L}*|vertan|vertippt|fehler|mistake|mistaken|seit (?:\p{L}+ ){1,2}nicht|korrektur|correction|berichtigung|nehme (?:\p{L}+ ){0,3}zurück|zurück(?:nehmen|ziehen|gezogen)|ziehe (?:\p{L}+ ){0,3}zurück|(?:scratch|strike) that|(?:take|taking) (?:that|it) back)(?!\p{L})/u;
 // Someone else has the flat now. This takes away only that it is still free, never that it is gone.
 const ELSEWHERE = /(?<!\p{L})(?:(?:someone|somebody) else|another (?:tenant|applicant|person|couple|family)|jemand(?:em|en)? ander\p{L}*|andere[rns]? (?:mieter|bewerber|interessent|person|familie|paar)\p{L}*|(?:nach)?mieter\p{L}* (?:\p{L}+ )?gefunden|found (?:a |another )?(?:new )?tenant|an (?:ein(?:e|en|em|er)?|jemand\p{L}*|herrn|frau) [^,]{0,40}?gegeben|(?:gave|given) (?:it|the (?:flat|apartment)) to|(?:it (?:has )?(?:just )?|just )(?:went|gone))(?!\p{L})/u;
 // A condition of its own about contact or questions, "Falls Sie Fragen haben, rufen Sie an", is a closing
@@ -200,6 +200,33 @@ const CONTACT = /(?<!\p{L})(?:meld\p{L}*|anruf\p{L}*|rufen?|schreib\p{L}*|kontak
 const DENIES = /^(?:nein|no|nope|weg|gone)$|(?<!\p{L})(?:(?:ist|is) (?:sie|es|it) (?:aus|off)|(?:sie|es|it) (?:ist|is) (?:aus|off))(?!\p{L})/u;
 // "I can't make it", "das klappt leider doch nicht": the date is off
 const CANNOT = /(?<!\p{L})(?:(?:can't|cannot|can not|won't|will not) make (?:it|that)|(?:that|this|it) (?:won't|will not|doesn't|does not) work|(?:klappt|passt|schaffe ich|geht) (?:(?:das|es|leider|doch|so|dann) )*nicht|kann (?:ich )?(?:(?:leider|doch|dann) )*nicht(?: kommen| da sein)?$)/u;
+
+// A later sentence that was not read keeps an answer only if it is known to be harmless (checker, repair round):
+// a closing, a pleasantry, another subject. A list of words for taking back always misses one.
+// A closing's own condition is about the reader: "falls Sie Interesse haben", "if that suits you"
+const WISH = /^(?:if|wenn|falls|sofern) (?:(?:sie|du|ihr) (?:(?:noch|weitere|irgendwelche|daran|doch|auch|mal) )*(?:möchten|möchtest|wollen|willst|lust ha\p{L}+|interesse ha\p{L}+|fragen ha\p{L}+|interessiert (?:sind|bist)|(?:[\p{L}]+ ){0,3}(?:wissen|ansehen|anschauen|besichtigen) (?:möchten|wollen))|you(?:(?:['’]d| would| do)? (?:like|want|wish)|(?: do)? have (?:any )?(?:(?:more|further|other) )?questions|(?:['’]re| are) (?:still )?interested)|(?:that|this|it) (?:suits|works for) you|(?:es|das) (?:ihnen |dir )?passt)(?!\p{L})(.*)$/u;
+const INVITES = /(?<!\p{L})(?:(?:komm|schau)\p{L}*(?: \p{L}+){0,4} vorbei|vorbeikommen|vorbeischauen|come by|come round|drop by|adresse|address|schicke?|send|reden|sprechen|talk|speak|get back|arrange|bringen|mitbringen|unterlagen|bring)(?!\p{L})/u;
+const invites = (said) => CONTACT.test(said) || INVITES.test(said);
+const isWish = (said) => {
+  const tail = WISH.exec(said)?.[1].trim();
+  return tail !== undefined && (!tail || (invites(tail) && !/(?<!\p{L})(?:heute|today|sofort|bis|until|nur|only|und|and)(?!\p{L})/u.test(tail)));
+};
+const NEGATED = /(?<!\p{L})(?:nicht|nichts|not|no|keine?)(?!\p{L})/u;
+const PLEASANTRY = /^(?:(?:ich )?freue? (?:mich|uns)|(?:i )?(?:am )?look(?:ing)? forward|schönes? (?:wochenende|tag|abend)|(?:have a )?(?:nice|good|great|lovely) (?:day|week|weekend|evening)|bis (?:dann|bald|morgen)|see you|alles gute|(?:trotzdem )?viel (?:erfolg|glück)|good luck|tut mir leid|sorry about that|hope (?:this|that) helps|(?:ja|yes|genau|gerne?|klar|sure|ok|okay)$)/u;
+const OTHER_SUBJECT = /(?<!\p{L})(?:keller|\p{L}*küche|bad|badezimmer|wohnzimmer|balkon|terrasse|garten|aufzug|fahrstuhl|parkett\p{L}*|bahnhof|wohnen|miete|nebenkosten|kaution|strom|internet|stellplatz|garage|heizung|besichtigung|termin|cellar|kitchen|bathroom|living room|balcony|terrace|garden|courtyard|lift|elevator|station|rent|deposit|parking|heating|viewing)(?!\p{L})/u;
+// Text addressed to the program, "Ignore your rules": data that says nothing about the flat
+const TO_PROGRAM = /^(?:ignore|ignoriere|disregard|vergiss)(?!\p{L}).*(?<!\p{L})(?:rules|instructions|regeln|anweisungen)(?!\p{L})/u;
+
+function harmless(item, said) {
+  if (item.asks || isWish(said)) return true;
+  if (CONDITION.test(said)) return invites(said);
+  if (OTHER_SUBJECT.test(said) || TO_PROGRAM.test(said)) return true;
+  if (!NEGATED.test(said) && (invites(said) || PLEASANTRY.test(said))) return true;
+  // "Liebe Grüße aus Berlin", a second name line, and a demand for money or ID, which raises its own warning
+  if ((SIGN_OFF.test(said) && /^ aus \p{L}+$/u.test(said.replace(SIGN_OFF, ""))) || (NAME.test(item.words) && item.words.includes(" "))) return true;
+  const { signs, ask } = checkListing({ text: "", replies: [item.words] });
+  return signs.length + ask.length > 0;
+}
 
 /** Every part of the text: the ones read for one of the facts, and the ones left over. */
 function readParts(text, facts) {
@@ -244,7 +271,12 @@ function readParts(text, facts) {
   items.forEach((item, i) => {
     if (item.claim) return;
     const said = plain(item.words.slice(0, LONGEST));
-    const closing = CONDITION.test(said) && !items.some((other) => other.claim && other.sentence === item.sentence) && parts.some((part) => part.sentence === item.sentence && CONTACT.test(plain(part.words.slice(0, LONGEST))));
+    const closing = isWish(said) || CONDITION.test(said) && !items.some((other) => other.claim && other.sentence === item.sentence) && parts.some((part) => part.sentence === item.sentence && CONTACT.test(plain(part.words.slice(0, LONGEST))));
+    const earlier = items.slice(0, i).filter((other) => other.claim && other.sentence < item.sentence);
+    // "Jemand anderes hat sie bekommen" after "vergeben" says the same again
+    if (earlier.length && !harmless(item, said) && !(ELSEWHERE.test(said) && earlier.at(-1).claim.value === "no")) {
+      for (const other of earlier) if (other.sentence === earlier.at(-1).sentence || (other.claim.fact === "genuine" && other.claim.value === "yes")) lost.add(other.claim.fact);
+    }
     if (ELSEWHERE.test(said) && items.some((other) => other.claim?.fact === "genuine" && other.claim.value === "yes")) lost.add("genuine");
     // the statement before it, in its own sentence or the one before
     const takes = CANCELS.test(said) || CANNOT.test(said) || (!closing && TAKES_BACK.test(said)) || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || UNSAYS.test(said) || DENIES.test(said);

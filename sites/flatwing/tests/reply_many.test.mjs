@@ -650,3 +650,72 @@ for (const text of [
     placed(text, many(text), text);
   });
 }
+
+// ---------------------------------------------------------------- checker, repair round
+// BH-012: a polite conditional closing after a comma or about the reader's wish takes nothing away
+for (const [text, expected] of [
+  ["Hallo, die Wohnung ist noch frei, wenn Sie möchten, können Sie sie ansehen. Viele Grüße", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei, falls Sie Interesse haben.", { genuine: "yes" }],
+  ["The flat is still available, if you have any questions just ask.", { genuine: "yes" }],
+  ["Hello, the flat is still available, if you'd like to see it just let me know. Kind regards", { genuine: "yes" }],
+  ["Die Wohnung ist noch frei. Wenn Sie wollen, kommen Sie vorbei.", { genuine: "yes" }],
+  ["The bedroom faces the yard. If that suits you, come by.", { side: "yard" }],
+  ["The bedroom faces the yard, if you are interested, please come by.", { side: "yard" }],
+  ["Schlafzimmer zum Hof, falls Sie noch Fragen haben, schreiben Sie mir.", { side: "yard" }],
+  ["Die Heizung läuft, wenn es Ihnen passt, schicke ich die Adresse.", { heating: "yes" }],
+  ["Die Wohnung ist noch frei. Kommen Sie gern vorbei.", { genuine: "yes" }],
+  ["Die Wohnung ist leider schon vergeben. Trotzdem viel Erfolg bei der Suche.", { genuine: "no" }],
+  ["The flat is still available. I look forward to hearing from you.", { genuine: "yes" }],
+]) {
+  test("a polite closing: " + JSON.stringify(text), () => {
+    answers(many(text), expected, text);
+    placed(text, many(text), text);
+  });
+}
+// BH-012: a limit is still a limit
+for (const text of [
+  "Die Wohnung ist noch frei, wenn der Vormieter auszieht.",
+  "The flat is still available, if you pay the deposit today.",
+  "Die Wohnung ist noch frei, wenn Sie möchten und heute noch zahlen.",
+  "Die Wohnung ist noch frei. Wenn der Vormieter auszieht, melden Sie sich.",
+  "Cats are fine, if you want to pay extra.",
+]) {
+  test("a real limit: " + JSON.stringify(text), () => answers(many(text), {}, text));
+}
+// BH-012: any later sentence that is not a known closing or another subject takes the answer away
+for (const text of [
+  "Hallo, die Wohnung ist noch frei. Hat sich erledigt. LG",
+  "Die Wohnung ist noch frei. Gerade eben zugesagt.",
+  "Die Wohnung ist noch frei. Seit heute leider belegt.",
+  "Die Wohnung ist noch frei. Seit heute nicht.",
+  "Die Wohnung ist noch frei. Korrigiere: weg.",
+  "Die Wohnung ist noch frei, hat sich erledigt.",
+  "Katzen gerne. Ich habe mich vertan.",
+  "Katzen gerne. Sorry, mein Fehler.",
+  "Cats are fine. My mistake.",
+  "Cats are fine. I was mistaken.",
+  "Schlafzimmer zum Hof. Vertippt, ich meine Straße.",
+  "Die Heizung läuft. War einmal.",
+  "Die Heizung läuft. Seit gestern kalt.",
+  "Die Wohnung ist noch frei. Rufen Sie nicht an. Schon Geschichte.",
+  "The flat is still available. Forget what I wrote.",
+  "Die Wohnung ist noch frei. Die Küche ist neu. Das hat sich zerschlagen.",
+  "Die Wohnung ist noch frei. Schlafzimmer zum Hof. Alles hinfällig.",
+]) {
+  test("a later sentence takes it away: " + JSON.stringify(text), () => {
+    answers(many(text), {}, text);
+    placed(text, many(text), text);
+  });
+}
+// BH-012: only the answers next to it go, and a flat that is free no longer goes with them
+test("a later unknown sentence keeps what stands further back", () => {
+  answers(many("Schlafzimmer zum Hof. Katzen gerne. War einmal."), { side: "yard" }, "nearest only");
+});
+// BH-012: ordinary requests and sign-offs of an owner take nothing away
+for (const text of [
+  "Hallo, die Wohnung ist noch frei. Bitte bringen Sie Ihre Unterlagen mit.",
+  "Die Wohnung ist noch frei. Liebe Grüße aus Berlin",
+  "The flat is still available. Hope this helps.",
+]) {
+  test("an ordinary ending: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text));
+}
