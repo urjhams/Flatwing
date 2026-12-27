@@ -1,0 +1,188 @@
+// The fair rules for a list of flats. Pure functions on the same input as decide.js: no page, no network.
+// A flat loses only if it loses even in its best case, and a missing figure never sets a flat aside.
+import { coldRent, DEMANDS, rate } from "./decide.js";
+
+const YEARS = "half of the changes of an area's rate from one year to the next are this large or smaller (Police Berlin, 143 areas, 2020 to 2025).";
+
+/**
+ * How far apart two figures are "about the same", each with its reason. A fact without an entry has no limit, so any
+ * difference counts: night noise, monthly cost, Kitas, school and shop have no source that states their error.
+ * `share`: the limit is a share of the larger rate, and a difference under it is about the same. Else "limit or less".
+ */
+export const LIMITS = {
+  commute_min: { limit: 1, reason: "Timetable times are whole minutes." },
+  sun_h: { limit: 0.2, reason: "Our calculation samples every 10 minutes and rounds to 0.1 h." },
+  break_ins: { limit: 0.3, share: true, reason: `Break-ins: ${YEARS}` },
+  bike_theft: { limit: 0.18, share: true, reason: `Bike theft: ${YEARS}` },
+  street_robbery: { limit: 0.32, share: true, reason: `Street robbery: ${YEARS}` },
+};
+
+// What counts until the visitor has chosen: the same four wishes the page starts with.
+const DEFAULTS = { quiet: 1, sun: 1, commute: 1, cost: 1 };
+const PARTS = Object.values(DEMANDS).flatMap((d) => d.parts);
+const HIGHER = new Set(PARTS.filter((p) => p.good > p.bad).map((p) => p.fact));
+
+// The 1e-9 is for sums like 5 - 4.8, which a computer gives as 0.20000000000000018.
+function about(fact, a, b) {
+  const { limit = 0, share } = LIMITS[fact] ?? {};
+  const apart = Math.abs(a - b);
+  return share ? a === b || apart < limit * Math.max(a, b) - 1e-9 : apart <= limit + 1e-9;
+}
+const better = (fact, a, b) => !about(fact, a, b) && (HIGHER.has(fact) ? a > b : a < b);
+
+/** { best, worst } of one figure of a flat, or null. The rent question's two sums only stand for "low" and "high". */
+function spread(flat, fact) {
+  const own = flat.facts[fact];
+  const asked = flat.open.find((q) => q.id !== "rent" && !q.said && q.options.some((o) => fact in o.sets));
+  const all = asked ? asked.options.map((o) => o.sets[fact] ?? own?.value) : own?.range ?? [own?.value];
+  if (all.some((v) => v == null)) return null;
+  const [low, high] = [Math.min(...all), Math.max(...all)];
+  return HIGHER.has(fact) ? { best: high, worst: low } : { best: low, worst: high };
+}
+
+/** The facts on which b is better than a, even with b's worst case against a's best case. */
+const ahead = (b, a, facts) => facts.filter((f) => b.of[f] && a.of[f] && better(f, b.of[f].worst, a.of[f].best));
+
+/** b is better on everything that counts: every figure known, none worse beyond the limit, one better beyond it. */
+const beats = (b, a, counts) => counts.every((f) => b.of[f] && a.of[f] && !better(f, a.of[f].best, b.of[f].worst)) && ahead(b, a, counts).length > 0;
+
+const alike = (a, b, counts) => counts.every((f) => {
+  const [x, y] = [a.of[f], b.of[f]];
+  return x && y ? about(f, x.best, y.best) && about(f, x.worst, y.worst) : x === y;
+});
+
+// Never the order of the list: flats with the same figures are told apart by their id only.
+const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** The owner's agent says it is let: a "no" from the company's own site. */
+const isLet = (flat) => flat.got?.genuine?.value === "no" && flat.got.genuine.source === "site";
+
+function entry(flat, weights, limit) {
+  // decide.js scores the flat. A listed range counts there with its middle, and the rent question's sums not at all.
+  const facts = Object.fromEntries(Object.entries(flat.facts).map(([k, f]) => [k, f.range ? { value: (f.range[0] + f.range[1]) / 2 } : f]));
+  const { out, noNight, mid } = rate({ ...flat, facts, open: flat.open.filter((q) => q.id !== "rent") }, weights, { rent: limit });
+  return { id: flat.id, flat, out: out || isLet(flat), noNight, mid, of: Object.fromEntries(PARTS.map((p) => [p.fact, spread(flat, p.fact)])) };
+}
+
+/**
+ * Ranks the flats and says which are beaten. Small differences can go round in a circle (a beats b, b beats c,
+ * c beats a). No flat of such a circle beats another one of it.
+ */
+function order(entries, counts) {
+  const staying = entries.filter((e) => !e.out);
+  const reach = new Map(staying.map((b) => [b, new Set(staying.filter((a) => beats(b, a, counts)))]));
+  for (const via of staying) for (const from of staying) if (reach.get(from).has(via)) for (const to of reach.get(via)) reach.get(from).add(to);
+  const above = new Map(entries.map((a) => [a, staying.filter((b) => beats(b, a, counts) && !reach.get(a)?.has(b))]));
+  // A flat is beaten only by a flat that stays itself, so every reason names one that does.
+  const memo = new Map();
+  const beaten = (a) => memo.get(a) ?? memo.set(a, above.get(a).some((b) => !beaten(b))).get(a);
+  // How many flats stand one above the other over this one: a flat never ranks above one that beats it.
+  const levels = new Map();
+  const depth = (a) => levels.get(a) ?? levels.set(a, a.out ? 0 : Math.max(0, ...above.get(a).map((b) => depth(b) + 1))).get(a);
+  for (const e of entries) Object.assign(e, { depth: depth(e), key: JSON.stringify(counts.map((f) => e.of[f])) });
+  const sorted = [...entries].sort((a, b) => a.out - b.out || a.depth - b.depth || a.noNight - b.noNight || b.mid - a.mid || a.key.localeCompare(b.key) || byId(a, b));
+  let leader;
+  sorted.forEach((e, i) => {
+    const shares = leader && e.out === leader.out && e.depth === leader.depth && alike(e, leader, counts);
+    e.rank = shares ? leader.rank : i + 1;
+    if (!shares) leader = e;
+  });
+  for (const e of sorted) e.by = above.get(e).filter((b) => !beaten(b)).sort((a, b) => a.rank - b.rank || byId(a, b))[0];
+  return sorted;
+}
+
+/** The flats that can go, each with one reason and the data to check it. */
+function toGo(sorted, counts, limit) {
+  if (sorted.length <= 3) return [];
+  const stay = sorted.filter((e) => !e.out && !e.by);
+  const every = PARTS.map((p) => p.fact);
+  return sorted.flatMap((e) => {
+    const rent = coldRent(e.flat);
+    let why;
+    if (isLet(e.flat)) why = { reason: "let", check: { site: e.flat.got.genuine.by, date: e.flat.got.genuine.date } };
+    else if (limit != null && rent > limit) why = { reason: "limit", check: { limit, rent } };
+    else if (e.by) why = { reason: "beaten", check: { by: e.by.id, on: ahead(e.by, e, counts) } };
+    else return [];
+    // What speaks for it: better than the flat that beats it, or else than every flat that stays.
+    const rivals = why.reason === "beaten" ? [e.by] : stay;
+    const speaks = every.filter((f) => rivals.some((r) => r.of[f]) && rivals.every((r) => !r.of[f] || ahead(e, r, [f]).length));
+    return [{ id: e.id, ...why, for: speaks }];
+  });
+}
+
+/** The flat as it would be after this answer. "No, it is not on offer" is taken as said by the company's site. */
+function answered(flat, question, option) {
+  const open = flat.open.filter((q) => q !== question);
+  if (option.sets.genuine === false) return { ...flat, open, got: { ...flat.got, genuine: { value: "no", source: "site" } } };
+  const facts = { ...flat.facts };
+  if (question.said) for (const o of question.options) for (const name of Object.keys(o.sets)) delete facts[name];
+  for (const [name, value] of Object.entries(option.sets)) facts[name] = { value };
+  return { ...flat, facts, open };
+}
+
+/** The one question whose answer can still put one more flat on the list of those that can go, or null. */
+function lastQuestion(sorted, canGo, weights, counts, limit) {
+  const listed = new Set(canGo.map((g) => g.id));
+  const removes = (e, q) => {
+    // The answer can be a cold rent over the limit, whatever the two stand-in sums say.
+    if (q.id === "rent") return limit != null && coldRent(e.flat) == null && sorted.length > 3 && !listed.has(e.id);
+    return q.options.some((o) => {
+      // Heating is none of the three reasons.
+      if (o.sets.heating === false) return false;
+      const after = sorted.map((x) => entry(x === e ? answered(e.flat, q, o) : x.flat, weights, limit));
+      return toGo(order(after, counts), counts, limit).some((g) => !listed.has(g.id));
+    });
+  };
+  // As in questions(): what the visitor can look up alone first, then "is it on offer", then by rank.
+  const early = (q) => (q.owner === "you" ? 2 : q.id === "genuine" ? 1 : 0);
+  const all = sorted.flatMap((e) => e.flat.open.map((q) => ({ e, q }))).sort((a, b) => early(b.q) - early(a.q) || a.e.rank - b.e.rank || byId(a.e, b.e));
+  const found = all.find(({ e, q }) => removes(e, q));
+  return found ? { flat: found.e.id, owner: found.q.owner, asks: [found.q.id] } : null;
+}
+
+/** Up to 3 flats side by side: only what differs, and which to see first with a line for it and one against it. */
+function sideBySide(sorted, counts) {
+  const rows = counts.filter((f) => sorted.some((a) => sorted.some((b) => !alike(a, b, [f]))))
+    .map((fact) => ({ fact, of: Object.fromEntries(sorted.map((e) => [e.id, e.of[fact]])) }));
+  const [top, ...others] = sorted;
+  // Flats that share the first rank are about the same, so none of them is named.
+  if (!top || top.out || others[0]?.rank === 1) return { rows, first: null };
+  // One true line: the first fact that counts on which one flat is ahead of the other, against the flat furthest off.
+  const line = (ofTop) => {
+    for (const fact of counts) {
+      const found = others.filter((o) => ahead(ofTop ? top : o, ofTop ? o : top, [fact]).length);
+      if (!found.length) continue;
+      const sign = HIGHER.has(fact) === ofTop ? 1 : -1;
+      const [than] = found.sort((a, b) => sign * (a.of[fact].best - b.of[fact].best) || byId(a, b));
+      return { fact, than: than.id };
+    }
+    return null;
+  };
+  const pro = line(true);
+  return { rows, first: pro ? { id: top.id, for: pro, against: line(false) } : null };
+}
+
+/**
+ * wants: the visitor's wishes as in decide.js, only once the visitor has chosen them. limit: the highest cold rent.
+ * hard: the ids of the flats with a hard sign. They are never ranked or compared.
+ */
+export function compare(flats, { wants, limit, hard = [] } = {}) {
+  const weights = wants ?? DEFAULTS;
+  const counts = Object.entries(weights).filter(([, w]) => w).flatMap(([k]) => DEMANDS[k].parts.map((p) => p.fact));
+  const warned = new Set(hard);
+  const sorted = order(flats.filter((f) => !warned.has(f.id)).map((f) => entry(f, weights, limit)), counts);
+  const canGo = toGo(sorted, counts, limit);
+  return {
+    chosen: Boolean(wants),
+    counts,
+    ranks: sorted.map(({ id, rank }) => ({ id, rank })),
+    hard: flats.filter((f) => warned.has(f.id)).map((f) => f.id),
+    unknown: sorted.flatMap((e) => {
+      const facts = counts.filter((f) => !e.of[f]);
+      return facts.length ? [{ id: e.id, facts, says: "not enough known" }] : [];
+    }),
+    side: sorted.length && sorted.length <= 3 ? sideBySide(sorted, counts) : null,
+    canGo,
+    question: lastQuestion(sorted, canGo, weights, counts, limit),
+  };
+}

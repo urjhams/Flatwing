@@ -46,7 +46,7 @@ const failed = (values) => GATES.some((g) => values[g] === false);
 // With a rent limit, the rent of a flat whose listing names none can rule it out, whatever the demands are.
 const rules = (flat, q, limits) => limits?.rent != null && flat.rent == null && q.options.some((o) => "monthly_eur" in o.sets);
 // The cold rent is the listing's own, or else the answered figure (an answer leaves `by` on monthly_eur).
-const coldRent = (flat) => flat.rent ?? ("by" in (flat.facts.monthly_eur ?? {}) ? flat.facts.monthly_eur.value : undefined);
+export const coldRent = (flat) => flat.rent ?? ("by" in (flat.facts.monthly_eur ?? {}) ? flat.facts.monthly_eur.value : undefined);
 const open = (flat, weights, limits) => flat.open.filter((q) => isGate(q) || matters(q, weights) || rules(flat, q, limits));
 
 /** Every way these questions could be answered, as a list of picked options. */
