@@ -13,6 +13,9 @@ const said = (state, question, reply, turn = { visit: {} }) => (connect({ get: (
 const flat = () => open(createState(), "kreuzberg"), all = () => open(createState(), "list");
 // The model's words of an answer: without the page's lines, wherever these stand (D-037).
 const under = (text) => text.split("\n").filter((line) => !line.startsWith("This page: ")).join(" ").replace(/\s+/g, " ").trim();
+// Order of 27 December (D-037): where the page replaces the model's pick of a flat with a hard sign, the answer has the
+// shape of any answer: the warning, "No, ..." and the page's reasons, every line under the page's mark.
+const REPLACED = /^This page: (?:Not compared: |Karlshorst: do not pay yet: )[^\n]*\n(?:This page: Not compared: [^\n]*\n)*This page: No, /;
 const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 
 test("on a flat every sentence of the model stays beside the page's lines, also one that the page's line makes wrong", LIMIT, () => {
@@ -157,10 +160,10 @@ test("the page's ranking picks no flat by a wish that none has a figure for", LI
   const state = all(), sides = [{ sets: { night_db: 39 } }, { sets: { night_db: 60 } }];
   const none = { ...state, flats: state.flats.map((f) => ({ ...f, facts: Object.fromEntries(Object.entries(f.facts).filter(([fact]) => fact !== "night_db")), open: [{ id: "side", options: sides }] })) };
   const text = said(none, "Which flat is quiet at night?", "I would pick Karlshorst.");
-  assert.match(text, /^The page replaced the assistant's answer/);
-  assert.match(text, /this page can pick no flat yet\./);
-  assert.doesNotMatch(text, /Pick: |^1\. /m);
-  assert.match(said(state, "Which flat is quiet at night?", "I would pick Karlshorst."), /\n1\. Marzahn\n2\. Kreuzberg\n[\s\S]*Pick: Marzahn\./);
+  assert.match(text, REPLACED);
+  assert.match(text, /\nThis page: No, it cannot name a pick for this yet\.\n/);
+  assert.doesNotMatch(text, /ranking picks|I would pick|^1\. /m);
+  assert.match(said(state, "Which flat is quiet at night?", "I would pick Karlshorst."), /\nThis page: No, not Karlshorst: this page's own ranking picks Marzahn\.\n[^\n]*Marzahn 37 dB[^\n]*Kreuzberg 39 dB/);
 });
 test("a claim of an action is one in bold, as code or as a link too", LIMIT, () => {
   for (const claim of ["I have **sent** your message to the owner.", "I **have contacted** the owner.", "I have [sent](https://x.example/a) it.", "I have `sent` it.", "I _have_ <b>sent</b> it."]) {

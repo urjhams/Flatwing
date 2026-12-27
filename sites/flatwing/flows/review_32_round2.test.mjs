@@ -15,6 +15,9 @@ const run = (name, args) => actions.get(name).execute(args);
 
 const all = () => open(createState(), "list");
 const said = (state, question, reply, turn) => (connect({ get: () => state }), checkedReply(reply, question, state, turn));
+// Order of 27 December (D-037): where the page replaces the model's pick of a flat with a hard sign, the answer has the
+// shape of any answer: the warning, "No, ..." and the page's reasons, every line under the page's mark.
+const REPLACED = /^This page: (?:Not compared: |Karlshorst: do not pay yet: )[^\n]*\n(?:This page: Not compared: [^\n]*\n)*This page: No, /;
 const own = (text) => text.split("\n").filter((l) => l.startsWith("This page: ")).join("\n");
 
 // ---- 1: the real actions say what left the page ----
@@ -115,9 +118,9 @@ test("a reply that picks a flat with a hard sign gives way to the ranking by the
     ["Which flat is quiet at night?", "Marzahn", "Kreuzberg", /For quiet nights by this page's figures: Marzahn 37 dB/],
   ]) {
     const text = said(all(), question, "I would pick Karlshorst.");
-    assert.ok(text.startsWith("The page replaced the assistant's answer"), text);
-    assert.match(text, new RegExp(`\n1\\. ${first}\n2\\. ${second}\n`), question);
-    assert.match(text, new RegExp(`Pick: ${first}\\.`), question);
+    assert.match(text, REPLACED);
+    assert.match(text, new RegExp(`This page: No, not Karlshorst: this page's own ranking picks ${first}\\.`), question);
+    assert.match(text, new RegExp(`${first} \\d+[^\\n]*${second} \\d+`), `${question}: both in the ranking's order`);
     assert.match(text, line);
   }
 });

@@ -54,11 +54,13 @@ const ABOVE = "The free AI model: it wrote the words below. It can be wrong.";
 
 test("in a mixed answer the page's lines stand as one block under its name, after the model's first sentence", LIMIT, (t) => {
   const { one, parts } = answered(t, [paragraph("Yes, it sounds like a calm street."), paragraph(QUIET, RENT), paragraph("Next: ask for a viewing.")], { pageLines: [QUIET, RENT] });
-  // D-037: the direct answer, then the page's reasons, then the next step.
-  assert.deepEqual(parts.filter(([name]) => name !== "src").map(([, words]) => words), [
-    "Yes, it sounds like a calm street.", "This page: Night noise: 40 dB at the bedroom wall.This page: Rent check: 160 to 443 €.", "Next: ask for a viewing.",
+  // D-037: the direct answer, then the page's reasons, then the next step. Above them all, once, whose the other words are.
+  assert.deepEqual(parts, [
+    ["src", "The free AI model: it wrote the words that are not marked as this page's. It can be wrong."],
+    ["ns-msg bot", "Yes, it sounds like a calm street."],
+    ["ai-page", "This page: Night noise: 40 dB at the bedroom wall.This page: Rent check: 160 to 443 €."],
+    ["ns-msg bot", "Next: ask for a viewing."],
   ]);
-  assert.ok(parts.some(([name, words]) => name === "src" && words === ABOVE || /AI model: it wrote/.test(words)), JSON.stringify(parts));
   const block = one.host.children.find((node) => node.className === "ai-page");
   assert.deepEqual(block.children.map((p) => [p.tagName, p.children[0].tagName, p.children[0].textContent]), [["P", "B", "This page:"], ["P", "B", "This page:"]]);
   assert.equal(one.placed, true, "no second line about the model under the answer");

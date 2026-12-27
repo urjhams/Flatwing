@@ -194,10 +194,11 @@ for (const [wording, reply] of Object.entries(WRONG)) {
   // D-017
   test(`a pick of the flat with a hard sign is replaced by the page's ranking: ${wording}`, LIMIT, async () => {
     const { text, replaced } = await turn(all(), PICK, reply);
-    assert.match(text, /^The page replaced the assistant's answer: it put forward a flat with a hard sign\./);
-    assert.match(text, /1\. (Marzahn|Kreuzberg)\n2\. (Marzahn|Kreuzberg)/);
-    assert.match(text, /Not compared, do not pay yet: Karlshorst \(/);
-    assert.match(text, /Pick: (Marzahn|Kreuzberg)\./);
+    // D-037: the warning, "No" with the pick by the page's ranking, the figures of both fair flats, the next step.
+    assert.match(text, /^This page: Not compared: Karlshorst \(do not pay yet: [^)\n]+\)\nThis page: No, not Karlshorst: this page's own ranking picks (Marzahn|Kreuzberg)\./);
+    assert.match(text, /Marzahn \d+ dB[^\n]*Kreuzberg \d+ dB|Kreuzberg \d+ dB[^\n]*Marzahn \d+ dB/);
+    assert.match(text, /\nThis page: Next: open (Marzahn|Kreuzberg) [^\n]*$/);
+    assert.equal(under(text), "", "no word of the model is left");
     assert.doesNotMatch(text, /36 dB/);
     assert.equal(replaced, 1);
   });
@@ -216,8 +217,8 @@ test("a right answer is left alone, also where it warns of the flat with the har
 test("where every flat has a hard sign the page says why it cannot pick", LIMIT, async () => {
   const state = all(), only = { ...state, flats: state.flats.filter((f) => f.id === "karlshorst") };
   const { text } = await turn(only, PICK, "I would pick Karlshorst.");
-  assert.match(text, /No flat can be picked: every flat has a hard sign or is ruled out\./);
-  assert.ok(!text.includes(`Pick: ${HARD}`));
+  assert.match(text, /This page: No, this page picks no flat: every flat has a hard sign or is ruled out\./);
+  assert.doesNotMatch(text, /ranking picks|I would pick/);
 });
 
 test("the comparison is set apart during the assistant's turn and no longer after it", LIMIT, async () => {
