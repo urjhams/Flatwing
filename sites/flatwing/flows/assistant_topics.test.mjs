@@ -421,3 +421,29 @@ test("on All flats a question about a bike room is told that nobody knows of one
     assert.doesNotMatch(text, /For your bike by this page's figures/, question);
   }
 });
+
+// ---- repair round 3: a question about the area and about money gets both ----
+// BH-076
+test("a question about the area's safety and about money gets the Safety figure, and the money part stays the scam one", LIMIT, () => {
+  for (const question of [
+    "Is the area safe and what is the deposit?", "How safe is this neighbourhood, and can I pay the deposit in cash?",
+    "What is the deposit, and is it safe to walk here at night?", "Is Kreuzberg safe? Should I send them my ID?",
+    "Is it safe and quiet here, and what is the deposit?", "Is it safe for my kids, do I have to pay a deposit?",
+    "Ist die Gegend sicher und wie hoch ist die Kaution?", "Ist es dort nachts sicher und muss ich vorher Geld überweisen?",
+  ]) {
+    const state = sample("kreuzberg"), text = answer(question, state);
+    assert.ok(has(text, onTile(flatOf(state), "safety")) && /police/i.test(text), `${question} -> ${text || "(no line)"}`);
+    assert.equal(ASKS_SAFETY.test(question), true, `${question}: the money part`);
+  }
+});
+// BH-076
+test("a question only about paying safely gets no police figure, whatever else stands in it", LIMIT, () => {
+  for (const question of [
+    "Is it safe to pay the deposit here?", "Is it safe to view it there and pay later?", "Is it safe to send money and my passport there?",
+    "Is it safe to pay, and how do I get there?", "Is this flat safe to pay for?", "Is it safe and what is the deposit?",
+    "Ist es sicher, die Kaution zu überweisen, wenn ich hier noch nicht war?", "Ist es sicher, hier Geld und meinen Ausweis zu schicken?",
+  ]) {
+    assert.doesNotMatch(answer(question, sample("kreuzberg")), /police/i, question);
+    assert.equal(ASKS_SAFETY.test(question), true, `${question}: the scam question`);
+  }
+});

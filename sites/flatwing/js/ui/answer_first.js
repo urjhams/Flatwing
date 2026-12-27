@@ -40,7 +40,13 @@ const MONEY = words([
   "gehalt\\w*|kopie\\w*|unterlagen|dokument\\w*|bargeld|vermieter\\w*|vertrau\\w*|meine daten)\\b",
   "überweis|gebühr|schlüssel",
 ].join("|"));
-const asksArea = (question) => CRIME.test(question) || (question.search(SAFE) >= 0 && AREA.test(question) && !MONEY.test(question));
+// A question may ask two things. A new one begins after a full stop, or after "and" or a comma where a question or a
+// subject follows: "safe and quiet here" stays one, "safe and what is the deposit" is two.
+const OPENS = "(?:what|how|where|when|which|who|is|are|can|could|do|does|should|shall|will|would|may|must|have|i|we|wie|was|wo|wann|welche\\w*|ist|sind|muss|kann|soll\\w*|darf|ich|wir|gibt)\\b";
+const PARTS = new RegExp(`[.?!;]+|(?:,\\s*|,?\\s+(?:and|but|or|also|und|aber|oder)\\s+)(?=${OPENS})`, "iu");
+// With money in the question, only a part without it can ask about the area.
+const safeArea = (part) => part.search(SAFE) >= 0 && AREA.test(part) && !MONEY.test(part);
+const asksArea = (question) => CRIME.test(question) || (MONEY.test(question) ? question.split(PARTS).some(safeArea) : safeArea(question));
 
 // A room for bikes, or where to leave one: no figure of the city says it, and it is no wish about bike theft.
 const BIKE_ROOM = words("(?:bike|bicycle) (?:room|storage|cellar|shed|parking|rack|store)|\\b(?:stor(?:e|age)|keep|park|lock|leave|put|room|place|space|somewhere)\\b[^.?!]{0,25}?\\b(?:bikes?|bicycles?)\\b|fahrrad(?:keller|raum|abstell|stellpl|st[aä]nd)|radkeller|(?:abstell|unterstell|park|lager)\\w*[^.?!]{0,30}?(?:fahrr[aä]d|\\brad\\b)|(?:fahrr[aä]d\\w*|\\brad)\\b[^.?!]{0,30}?(?:abstell|unterstell|parken|lagern)|wohin mit (?:dem|meinem) (?:fahr)?rad");
@@ -76,7 +82,7 @@ const TILE_TOPICS = ["kitas", "school", "shops", "park", "safety", "bike", "lift
 
 const ASKS_PARAGRAPH = words("safe|sicher|on offer|genuine|real\\b|scam|fraud|suspicious|betrug|angebot|worr|sorgen|concern|(?:should|shall|would) (?:i|we|you) (?:take|rent|pay)|would you (?:take|rent)|nehmen|good deal|\\bpay\\b|deposit|kaution");
 /** The questions under which the safety paragraph of the instructions belongs on every answer. The area's safety is another question. */
-export const ASKS_SAFETY = { test: (question) => ASKS_PARAGRAPH.test(asksArea(question) ? question.replace(SAFE, "") : question) };
+export const ASKS_SAFETY = { test: (question) => ASKS_PARAGRAPH.test(asksArea(question) && !MONEY.test(question) ? question.replace(SAFE, "") : question) };
 
 // Each day the page works the sun out for: the words that ask for it, and its date.
 const DAYS = {
