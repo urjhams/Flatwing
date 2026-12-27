@@ -16,13 +16,34 @@ import { eur } from "./views/html.js";
 
 const words = (source) => new RegExp(source, "iu");
 
-// Is the area safe, or is the offer safe to pay? The first is read from crime words, or from "safe" said of a place with
-// nothing about money, papers or the offer in the question.
+// Is the area safe, or is the offer safe to pay? The first is read from crime words, or from "safe" said of a district, a
+// street, a place to live or walk, children, or of which flat is safer, with nothing about money, papers, a signature or
+// the people behind the offer in the question. "Is this flat safe?" alone stays the second.
 const CRIME = words("\\bcrim(?:es?|inal\\w*)\\b|\\brobber\\w*|\\bburglar\\w*|\\bbreak-?ins?\\b|kriminal|einbr[uü]ch");
 const SAFE = /\b(?:un)?safe(?:r|st|ty)?\b|\bdangerous\b|\bsicher(?:heit|e[rn]?|ste[n]?)?\b|gefährlich/giu;
-const PLACE = words("\\b(?:area|neighbou?rhood|street|district|walk\\w*|night|outside|around|here|gegend|viertel|kiez|nachbarschaft|hier|nachts)\\b");
-const MONEY = words("\\b(?:pay\\w*|deposit|money|send\\w*|transfer\\w*|id|passport|documents?|offer|listing|scam|fraud|real|genuine|zahl\\w*|kaution|geld|ausweis|angebot|betrug|schick\\w*)\\b|überweis");
-const asksArea = (question) => CRIME.test(question) || (question.search(SAFE) >= 0 && PLACE.test(question) && !MONEY.test(question));
+const AREA = words([
+  "\\b(?:area|neighbou?rhood|street|district|place|walk\\w*|night|outside|around|here|liv(?:e|es|ing)|alone|wom[ae]n|kids?|child(?:ren)?|family",
+  "gegend|viertel|kiez|nachbarschaft|hier|dort|nachts|wohnen|allein\\w*|kinder\\w*|familie|frau(?:en)?",
+  "berlin|mitte|friedrichshain|kreuzberg|pankow|prenzlauer berg|wedding|moabit|charlottenburg|wilmersdorf|spandau|steglitz",
+  "zehlendorf|tempelhof|sch[oö]neberg|neuk[oö]lln|treptow|k[oö]penick|marzahn|hellersdorf|lichtenberg|karlshorst|reinickendorf",
+  // which of several is safer
+  "safe(?:r|st)|sicherer|sicherste[nr]?)\\b",
+  // "there", but not the "is there" that asks for a strongbox
+  "(?<!\\b(?:is|are) )\\bthere\\b",
+  "(?:straße|strasse|allee|damm)\\b",
+].join("|"));
+const MONEY = words([
+  "\\b(?:pay\\w*|deposit|money|send\\w*|transfer\\w*|id|passport|documents?|offer|listing|scam|fraud|real|genuine|zahl\\w*|kaution|geld|ausweis|angebot|betrug|schick\\w*",
+  "sign(?:s|ing|ed)?|contract\\w*|lease|agreement|bank\\w*|iban|wir(?:e|ing|ed)|cash|card|fees?|book(?:ing|ed)?|reserv\\w*|appl(?:y|ying|ication\\w*)",
+  "schufa|salary|pay ?slips?|my (?:data|details|number)|cop(?:y|ies)|e-?mail|keys?|landlord|owner|company|agent|trust\\w*|rent (?:it|this|that)",
+  "without (?:a )?(?:viewing|seeing)|ohne besichtigung|unterschr\\w*|unterschreib\\w*|unterzeichn\\w*|\\w*vertrag\\w*|konto\\w*|vorkasse|anzahlung",
+  "gehalt\\w*|kopie\\w*|unterlagen|dokument\\w*|bargeld|vermieter\\w*|vertrau\\w*|meine daten)\\b",
+  "überweis|gebühr|schlüssel",
+].join("|"));
+const asksArea = (question) => CRIME.test(question) || (question.search(SAFE) >= 0 && AREA.test(question) && !MONEY.test(question));
+
+// A room for bikes, or where to leave one: no figure of the city says it, and it is no wish about bike theft.
+const BIKE_ROOM = words("(?:bike|bicycle) (?:room|storage|cellar|shed|parking|rack|store)|\\b(?:stor(?:e|age)|keep|park|lock|leave|put|room|place|space|somewhere)\\b[^.?!]{0,25}?\\b(?:bikes?|bicycles?)\\b|fahrrad(?:keller|raum|abstell|stellpl|st[aä]nd)|radkeller|(?:abstell|unterstell|park|lager)\\w*[^.?!]{0,30}?(?:fahrr[aä]d|\\brad\\b)|(?:fahrr[aä]d\\w*|\\brad)\\b[^.?!]{0,30}?(?:abstell|unterstell|parken|lagern)|wohin mit (?:dem|meinem) (?:fahr)?rad");
 
 const TOPICS = {
   night: words("\\b(?:quiet(?:er|est)?|loud(?:er|est)?|nois(?:y|ier|iest)|noise|sleep\\w*|window|fenster|laut\\w*|leise|ruhig\\w*|lärm)\\b|schlafen|am ruhigsten"),
@@ -293,7 +314,8 @@ const WISH_TOPIC = { child: "kitas", groceries: "shops", late: "safety" };
 const FAIR_RENT = words("\\bfair(?:er|est|e[mnrs]?|ste[mnrs]?)?\\b|\\bover(?:priced|paying)\\b|mietspiegel");
 /** The one wish the question names, or nothing: with two wishes in it the page's whole ranking answers, not one of them. */
 export const wishIn = (question) => {
-  const asked = topicsOf(question).filter((topic) => topic !== "rent" || !FAIR_RENT.test(question));
+  const atHome = BIKE_ROOM.test(question) && !THEFT.test(question);
+  const asked = topicsOf(question).filter((topic) => (topic !== "rent" || !FAIR_RENT.test(question)) && (topic !== "bike" || !atHome));
   const named = Object.keys(WISHES).filter((wish) => WISHES[wish].some((topic) => asked.includes(topic)));
   return named.length === 1 ? named[0] : undefined;
 };
@@ -367,6 +389,8 @@ export function betweenLines(state, question) {
   // Where no single wish picks a flat, each flat gets the tiles' lines of the topics that were asked.
   const tiles = asked.filter((topic) => TILE_TOPICS.includes(topic));
   if (tiles.length && !wishIn(question)) return good.map((f) => `${f.name}: ${tiles.flatMap((topic) => BY_TOPIC[topic](f, question)).join(" ")}`);
+  // Beside another wish, what is known of a bike room is still said.
+  if (BIKE_ROOM.test(question)) return together(good, (f) => room("bike")(f)[0]);
   return [];
 }
 

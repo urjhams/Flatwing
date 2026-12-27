@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
-import { flatLines, wishLines } from "../js/ui/answer_first.js";
+import { ASKS_SAFETY, flatLines, wishLines } from "../js/ui/answer_first.js";
 import { addText, createState, learned, open } from "../js/ui/store.js";
 import { checkedReply, guardReplies, turnLlm } from "../js/ui/turn.js";
 import { tileWords } from "../js/ui/views/city.js";
@@ -354,4 +354,70 @@ test("a sample has one distance to the nearest shop: tile, answer, comparison, m
     assert.match(byChoice, new RegExp(`${flat.name} ${metres} m\\b`), id);
   }
   assert.equal(wishLines(state, "groceries")[0].indexOf("Kreuzberg") < wishLines(state, "groceries")[0].indexOf("Marzahn"), true);
+});
+
+// ---- repair round 2: the area's safety in any words, money at the door, the bike room across flats ----
+const gets = (question, state) => {
+  const text = answer(question, state);
+  assert.ok(has(text, onTile(flatOf(state), "safety")) && /police/i.test(text), `${question} -> ${text || "(no line)"}`);
+  assert.equal(ASKS_SAFETY.test(question), false, `${question}: not the scam question`);
+};
+// BH-076
+test("a question whether a district, a place or living there is safe gets the figure of the Safety tile", LIMIT, () => {
+  for (const question of [
+    "Is Kreuzberg safe?", "Is Marzahn dangerous?", "Ist Neukölln sicher?", "Is it safe to live there?", "How safe is this place?",
+    "Is it safe there?", "Is it safe for a woman to walk home alone?", "Ist es sicher, dort zu wohnen?", "Wie sicher ist es dort?",
+    "Is Karl-Marx-Allee safe?", "Which is the safest?", "Is it safe to live in a rented flat there?",
+  ]) gets(question, sample("kreuzberg"));
+});
+// BH-076
+test("a question whether it is safe for the children gets the Safety figure and the Kitas", LIMIT, () => {
+  for (const question of ["Is it safe for my kids?", "Is it safe for children?", "Ist es sicher für meine Kinder?"]) {
+    gets(question, sample("kreuzberg"));
+    assert.match(answer(question, sample("kreuzberg")), /19 Kitas/, question);
+  }
+});
+// BH-076
+test("on All flats the safest flat is picked by the police figures", LIMIT, () => {
+  const flat = (id) => createState().flats.find((f) => f.id === id);
+  for (const question of ["Which of these is the safest?", "Which flat is safest?", "Welche Wohnung ist am sichersten?", "Which one is safer?"]) {
+    const text = said(all(), question, "It depends.");
+    for (const id of ["kreuzberg", "marzahn"]) {
+      assert.ok(text.split("\n").some((line) => line.includes(flat(id).name) && has(line, onTile(flat(id), "safety"))), `${question}: ${id} in ${text}`);
+    }
+  }
+});
+// BH-076
+test("a question about signing, sending money or details stays the scam one, with here or there in it", LIMIT, () => {
+  for (const question of [
+    "Is it safe to sign the contract here?", "Is it safe to give them my bank details here?", "Ist es sicher, hier zu unterschreiben?",
+    "Is it safe to wire the rent here?", "Is it safe to book it here without a viewing?", "Is it safe to reserve it there?",
+    "Is it safe to apply here with my SCHUFA?", "Is it safe to share my salary slips with the landlord there?", "Ist es sicher, hier den Mietvertrag zu unterzeichnen?",
+    "Ist es sicher, dort mein Konto anzugeben?", "Ist Vorkasse hier sicher?", "Is it safe to give my IBAN for this place?",
+    "Is it safe to hand over cash for the keys there?", "Is it safe to agree to it here without seeing it?", "Is it safe to rent it here?",
+    "Ist es sicher, hier eine Anzahlung zu leisten?",
+  ]) {
+    assert.doesNotMatch(answer(question, sample("kreuzberg")), /police/i, question);
+    assert.equal(ASKS_SAFETY.test(question), true, `${question}: the scam question`);
+  }
+});
+test("a safe as a strongbox and being sure are no questions about the area", LIMIT, () => {
+  for (const question of ["Is there a safe in the flat?", "Are you sure?", "Bist du sicher?"]) {
+    assert.doesNotMatch(answer(question, sample("kreuzberg")), /police/i, question);
+  }
+});
+
+// BH-077
+test("on All flats a question about a bike room is told that nobody knows of one, and is no ranking by theft", LIMIT, () => {
+  for (const question of [
+    "Which one has a bike room?", "Welche Wohnung hat einen Fahrradkeller?", "Which of these flats has bike storage?",
+    "Which flat has a place to park my bike?", "Where can I store my bike in these flats?", "Welche Wohnung hat einen Abstellplatz für mein Fahrrad?",
+    "Which of these flats is best for my kids, and which has a bike room?",
+  ]) {
+    const text = said(all(), question, "I do not know.");
+    for (const name of ["Kreuzberg", "Marzahn"]) {
+      assert.ok(text.split("\n").some((line) => line.includes(name) && /bike room/.test(line) && NOBODY.test(line)), `${question}: ${name} in ${text}`);
+    }
+    assert.doesNotMatch(text, /For your bike by this page's figures/, question);
+  }
 });
