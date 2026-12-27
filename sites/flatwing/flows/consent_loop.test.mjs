@@ -647,4 +647,66 @@ test("after the page's card, and after a no, no tool of another source is offere
   }
 });
 
+// ---- more plain ways to ask to ask (checker, repair round 4) ----
+const MORE_REQUESTS = [
+  "Why don't you ask the owner?",
+  "Why not just ask them about the bedroom?",
+  "Why don't we ask Lindenhof Homes?",
+  "Warum fragst du nicht den Vermieter?",
+  "Wieso nicht bei der Firma nachfragen?",
+  "Could you please also ask about the bedroom?",
+  "Can you also just ask about the bedroom?",
+  "Würden Sie bitte nachhaken, ob das Zimmer wirklich zum Hof geht?",
+  "Hakst du wegen dem Schlafzimmer nach?",
+  "Can you get the owner to confirm the bedroom side?",
+  "Please have the landlord confirm where the bedroom is.",
+  "Can you get them to confirm the bedroom side?",
+  "Fragst du für mich nach, wo das Schlafzimmer liegt?",
+  "I'd like you to ask about the bedroom.",
+  "I want you to ask about the bedroom.",
+  "I need you to check with them about the bedroom.",
+  "Email the company about the bedroom.",
+  "Please e-mail Lindenhof Homes about the bedroom.",
+  "Send the landlord a question about the bedroom.",
+  "Can you send them a message about the bedroom?",
+  "Schick der Hausverwaltung eine Frage zum Schlafzimmer.",
+  "Schicke dem Vermieter bitte eine Nachricht wegen dem Schlafzimmer.",
+  "Can you find out from them whether the bedroom faces the yard?",
+];
+const MORE_HONEST = [
+  "What is the company's email address?",
+  "Do you have the owner's email?",
+  "Did the company send a message about the bedroom?",
+  "Hat der Vermieter eine Nachricht geschickt?",
+  "Why does the landlord not allow cats?",
+  "Why did you not ask the owner?",
+  "Why don't you know where the bedroom is?",
+  "I don't want you to ask the owner.",
+  "I never said I want you to ask about it.",
+  "Please do not email the company.",
+  "Can you also ask me what matters to us?",
+  "Should I send the landlord a question?",
+  "Soll ich dem Vermieter eine Nachricht schicken?",
+  "Did you get the owner to confirm it?",
+];
+
+// BH-075
+test("more plain requests to ask the owner are read as requests", () => {
+  assert.deepEqual(MORE_REQUESTS.filter(heldBack), []);
+});
+
+// BH-075
+test("words about mail, or about why, that ask nobody", () => {
+  assert.deepEqual(MORE_HONEST.filter((question) => !heldBack(question)), []);
+});
+
+for (const question of MORE_REQUESTS.filter((one) => /^(Why don't you|Could you please also|Würden|Can you get the owner|Fragst)/.test(one))) {
+  // BH-075
+  test(`the card is shown on the page for: ${question}`, NEEDS_KIT, async () => {
+    const run = await play(flats(`${COMPANY}\n${YARD}`), question, model([[askOwner("added-1", "side")]]), { confirm: "send" });
+    assert.deepEqual([run.cards.length, run.asked.length], [1, 1], JSON.stringify(run.cards));
+    answered(run);
+  });
+}
+
 test.after(() => connect(null));

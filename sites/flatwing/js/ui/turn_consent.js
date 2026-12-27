@@ -29,15 +29,27 @@ const VERBS = [
   "(?:an)?schreib(?:e|en|st|t)?|(?:nach|an)zu(?:fragen|schreiben|haken)|erkundig(?:e|en|st|t)?|(?:ab)?klär(?:e|en|st|t)?|kontaktier(?:e|en|st|t)?|(?:nach)?haken?",
   // "Ich will vom Vermieter wissen", not "was wissen wir über ihn".
   "(?<=(?:möchte|will|würde|wüsste|wollen|möchten)(?!\\p{L})[^.!?]*)wissen",
+  // "Email the company", not "their email" or "the company's email address".
+  "(?<!(?<!\\p{L})(?:the|a|an|their|by|per|die|eine|der) )(?<!['’]s )e-?mail(?:ing|e|en|st|t)?(?!\\s+(?:address|adresse|of|from|is)(?!\\p{L}))",
+  "send(?:ing)?(?=[^.!?]*\\b(?:question|message|e-?mail|note)\\b)",
+  "schick(?:e|en|st|t)?(?=[^.!?]*(?:frage|nachricht|mail))",
 ].join("|");
 const whole = (source) => new RegExp("(?<!\\p{L})(?:" + source + ")(?!\\p{L})", "iu");
-const VERB = "(?:ask|write to|contact|message|confirm with|check with)";
+const VERB = "(?:ask|write to|e-?mail|contact|message|confirm with|check with)";
+// What leads into a plain order: "please also", "can you just", "I'd like you to".
+const LEAD = "(?:please|(?:can|could|will|would) you|i (?:want|need) you to|i(?:['’]d| would) like you to)(?:\\s+(?:please|also|just|kindly|then|now|quickly|go ahead and))*";
 const FILLER = "(?:doch|mal|bitte|einfach|kurz) ";
 // These need no name: the verb is aimed at "them", or the sentence is a plain order or "can you".
 const UNNAMED = [
   "\\b" + VERB + "\\s+(?:them|him|her|whether|if)\\b",
   "^\\W*(?:(?:yes|ok(?:ay)?|so|and|then|ja)\\b[,.!]?\\s*)?(?:(?:please|kindly|bitte)\\s+)?" + VERB + "\\b(?!\\s+you)",
-  "\\b(?:please|(?:can|could|will|would) you(?: please)?)\\s+" + VERB + "\\b(?!\\s+you)",
+  "\\b" + LEAD + "\\s+" + VERB + "\\b(?!\\s+(?:you|me\\b))",
+  "\\bfind(?:ing)? out from (?:them|him|her)\\b",
+  "\\b(?:get|have) (?:them|him|her) (?:to )?(?:confirm|check|verify|clarify)\\b",
+  "\\bsend (?:them|him|her) (?:an? )?(?:question|message|e-?mail|note)\\b",
+  "\\b(?:nachhaken|nachzuhaken)\\b",
+  // "Fragst du für mich nach", "hakst du nach": the "nach" that ends the clause.
+  "\\b(?:fragst du|fragt ihr|hakst du|hakt ihr|haken sie)\\b(?! mich)[^.!?]*?\\bnach(?=\\s*(?:[,.?!]|$))",
   // "Kannst du sie fragen": "them" before the verb.
   "\\b(?:kannst du|könnt ihr|können sie|könntest du|würdest du)\\b[^.!?]*\\b(?:sie|ihn|ihm|ihnen)\\b[^.!?]*(?<!\\p{L})(?:nach|an)?(?:fragen|schreiben)\\b",
   "\\bfrag(?:e|t|en)? (?:" + FILLER + ")*(?:sie|ihn|bitte|doch|mal|die|den|nach|bei)\\b",
@@ -46,11 +58,11 @@ const UNNAMED = [
 ].map((source) => new RegExp(source, "iu"));
 // The owner is the one who asks or writes: "will the landlord ask me", "was schreibt der Vermieter".
 const theirs = (owner) => [
-  "\\b(?:did|does|do|will|would|is|are|has|have|can|could|might|may|should) (?:the |my |this |that )?(?:" + owner + ") (?:\\p{L}+ )?(?:ask|writ|contact|messag|check|confirm|verify)",
+  "\\b(?<!\\b(?:please|kindly|you|to) )(?:did|does|do|will|would|is|are|has|have|can|could|might|may|should) (?:the |my |this |that )?(?:" + owner + ") (?:\\p{L}+ )?(?:ask|writ|contact|messag|check|confirm|verify|send|e-?mail)",
   "(?<!\\p{L})(?:hat|will|wird|möchte) (?:der|die) (?:" + owner + ")(?!\\p{L})",
-  "(?<!\\p{L})(?:fragt|schreibt|klärt) der (?:vermieter|eigentümer|makler)",
-  "(?<!\\p{L})(?:der (?:vermieter|eigentümer|makler)|die (?:vermieterin|eigentümerin|firma|(?:haus)?verwaltung)) (?:\\p{L}+ )?(?:fragt|schreibt)(?!\\p{L})",
-  "(?<!\\p{L})(?:was|warum|wie\\p{L}*) (?:fragt|schreibt|klärt) (?:der|die)(?!\\p{L})",
+  "(?<!\\p{L})(?:fragt|schreibt|schickt|klärt) der (?:vermieter|eigentümer|makler)",
+  "(?<!\\p{L})(?:der (?:vermieter|eigentümer|makler)|die (?:vermieterin|eigentümerin|firma|(?:haus)?verwaltung)) (?:\\p{L}+ )?(?:fragt|schreibt|schickt)(?!\\p{L})",
+  "(?<!\\p{L})(?:was|warum|wie\\p{L}*) (?:fragt|schreibt|schickt|klärt) (?:der|die)(?!\\p{L})",
 ].map((source) => new RegExp(source, "iu"));
 // Before those words in the same clause: a no, or the visitor wondering about asking, or whether it was done.
 const NOT_ASKED = /\b(?:not|never|don['’]?t|without|(?:should|shall|can|may|could|must) i|do i (?:need|have) to|should we|(?:did|have|has) (?:you|we|i|they)|nicht|kein\w*|ohne|soll(?:te)? ich|sollten wir|darf ich|kann ich|muss ich|hast du|habt ihr|haben sie)\b/i;
@@ -60,8 +72,15 @@ function asksToAsk(question, state) {
   // A company's name, as the page knows it or as the listing's "Anbieter:" line gives it, and its first word.
   const names = state.flats.flatMap((flat) => flat.company?.name ?? /^Anbieter:\s*([^,\n]+)/imu.exec(flat.text ?? "")?.[1].trim() ?? []);
   const owners = [OWNERS, ...[...names, ...names.map((name) => name.split(" ")[0]).filter((first) => first.length > 3)].map(literal)].join("|");
-  const owner = whole(owners), verb = whole(VERBS), own = theirs(owners);
-  return question.split(/(?<=[.!?:])\s+/).some((sentence) => sentence.split(CLAUSE).some((clause) => {
+  // "Get the owner to confirm", "have the landlord check".
+  const through = "(?:get|have) (?:(?:the|my|this|that) )?(?:" + owners + ") (?:to )?(?:confirm|check|verify|clarify)";
+  const owner = whole(owners), verb = whole(VERBS + "|" + through), own = theirs(owners);
+  // "Why don't you ask them?" asks to ask: the "not" of it is no no.
+  const said = question
+    .replace(/\bwhy (?:don['’]?t (?:you|we)|not)(?: just)?\b/gi, "please")
+    .replace(/\b(?:warum|wieso) (fragst du|fragt ihr|fragen sie)\b([^.!?]*?)\s+nicht\b/gi, "bitte $1$2")
+    .replace(/\b(?:warum|wieso) nicht\b/gi, "bitte");
+  return said.split(/(?<=[.!?:])\s+/).some((sentence) => sentence.split(CLAUSE).some((clause) => {
     const named = owner.test(sentence) ? verb.exec(clause) : null;
     const found = named ?? UNNAMED.map((one) => one.exec(clause)).find(Boolean);
     if (!found || own.some((one) => one.test(clause))) return false;
