@@ -247,6 +247,20 @@ const BY_TOPIC = {
 // The topics a flat with a hard sign is still answered on: none of them is a figure that could win.
 const NO_FIGURE = ["pets", "viewings", "heating", "open"];
 
+// A question about the flat as a whole ("would this place work for us"): the named topics alone would leave out what
+// else such a question needs.
+const BROAD = words("\\b(?:is|would|will|could|might|does)\\b[^.?!]{0,30}?\\b(?:work|suit|fit|right|good|ok(?:ay)?)\\b[^.?!]{0,20}?\\bfor (?:us|me|(?:a|my|our) family)\\b|\\b(?:would|will|does) (?:this|that|it|the)(?: (?:place|flat|apartment|home))? (?:work|suit|fit)\\b|\\bpasst\\b[^.?!]{0,40}?\\b(?:uns|mich)\\b|\\b(?:wäre|ist) (?:das|es|die wohnung) (?:was|etwas|richtig|geeignet|gut) für (?:uns|mich)\\b");
+/** What else the page knows that such a question needs: the night and the bedroom side, the cost, the way. */
+function needs(flat) {
+  const city = cityOf(flat), side = flat.got?.side ?? listedSide(flat);
+  return [
+    // The night's figure without the words about the tile; where there is none, the side that is known.
+    ["night", flat.facts.night_db?.value !== undefined || city.noise?.value ? () => night(flat)[0].replace(/the tile says "([^"]*)"/, "$1") : side && (() => `Bedroom side: ${side.value} (${saidLine(side)}).`)],
+    ["cost", (city.money || unclearMonth(flat)) && (() => cost(flat)[0])],
+    ["commute", city.commute?.value && (() => commute(flat)[0])],
+  ];
+}
+
 /**
  * The page's lines about the one open flat, for the topics of the question. A flat with a hard sign gets no figure: its
  * warning stands first already (js/ui/turn.js).
@@ -254,8 +268,13 @@ const NO_FIGURE = ["pets", "viewings", "heating", "open"];
 export function flatLines(flat, question, opened) {
   const asked = topicsOf(question);
   const topics = hardSign(flat) ? asked.filter((t) => NO_FIGURE.includes(t)) : asked;
-  const lines = topics.flatMap((topic) => BY_TOPIC[topic]?.(flat, question, opened) ?? []);
-  if (!hardSign(flat) && (asked.includes("verdict") || asked.includes("worry"))) {
+  const judged = asked.includes("verdict") || asked.includes("worry");
+  const broad = !hardSign(flat) && !judged && topics.length > 0 && BROAD.test(question);
+  // For a broad question each topic is one line, and what else it needs fills up to three.
+  const of = (topic) => BY_TOPIC[topic]?.(flat, question, opened) ?? [];
+  const lines = broad ? topics.map((topic) => of(topic).join(" ")).filter(Boolean) : topics.flatMap(of);
+  if (broad) for (const [topic, say] of needs(flat)) if (say && lines.length < 3 && !asked.includes(topic)) lines.push(say());
+  if (!hardSign(flat) && judged) {
     lines.unshift(asked.includes("verdict") ? "It gives no verdict. What weighs most by its own rules:" : "What weighs most by its own rules:");
     lines.push(...weighs(flat));
   }
@@ -284,8 +303,8 @@ const FIGURE = {
   child: (v) => `${v} ${v === 1 ? "Kita" : "Kitas"} within 500 m`, groceries: (_, flat) => `${cityOf(flat).shops.value[0].metres} m to the nearest shop`,
   late: (_, flat) => safetyFigure(flat), bike: (v) => `${count(v)} bike thefts per 100,000 residents`,
 };
-// Where the line must stand in the order of the tile's figure: a sample's nearest shop on the tile is not the one its fact
-// holds, and "Small child" weighs the school too.
+// Where the line must stand in the order of the tile's figure: the ranking scores every near shop alike, and "Small child"
+// weighs the school too.
 const TILE_ORDER = { child: (a, b) => b.facts.kitas_500m.value - a.facts.kitas_500m.value, groceries: (a, b) => cityOf(a).shops.value[0].metres - cityOf(b).shops.value[0].metres };
 // A tile's figure has the tile's own source and date; any other has that of the ranking's fact.
 const TILE_SOURCE = {

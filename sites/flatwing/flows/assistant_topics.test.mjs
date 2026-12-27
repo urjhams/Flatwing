@@ -8,7 +8,7 @@ import { connect } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
 import { flatLines, wishLines } from "../js/ui/answer_first.js";
 import { addText, createState, learned, open } from "../js/ui/store.js";
-import { checkedReply, turnLlm } from "../js/ui/turn.js";
+import { checkedReply, guardReplies, turnLlm } from "../js/ui/turn.js";
 import { tileWords } from "../js/ui/views/city.js";
 
 const LIMIT = { timeout: 8000 };
@@ -269,7 +269,68 @@ test("the model gets no figure of a topic that was not asked", LIMIT, () => {
   assert.doesNotMatch(sent("How many Kitas are nearby?"), /Testmarkt|Probepark|theft/i);
 });
 
-// ---- repair round: one shop figure ----
+// ---- repair round: a broad question, one shop figure ----
+/** The page's own answer where the model said nothing (js/ui/turn.js guardReplies). */
+async function standIn(question, state) {
+  connect({ get: () => state });
+  const engine = { runTurn: async () => ({ text: "" }), _makeCtx: () => ({}), history: [] };
+  guardReplies(engine);
+  return (await engine.runTurn(question)).text;
+}
+const BROAD = [
+  "I have two kids and a bicycle. Would this place work for us?",
+  "We have a child and a bike. Is this flat right for us?",
+  "Would that work for a family with a bicycle?",
+  "Wir haben zwei Kinder und ein Fahrrad. Passt diese Wohnung für uns?",
+  "Ist das was für uns? Wir haben ein Kind und ein Rad.",
+];
+const addedWithNoise = () => home({ ...CITY, noise: { value: { quiet: 41, loud: 55 }, source: "Berlin noise map 2022", date: "2022" } }, { listing: `${LISTING}\nSchlafzimmer zum Hof` });
+// BH-076
+test("a broad question keeps the night and the bedroom side after the lines of its topics, three lines in all", LIMIT, async () => {
+  for (const state of [sample("kreuzberg"), addedWithNoise()]) {
+    for (const question of BROAD) {
+      const found = lines(question, state), text = found.join("\n");
+      assert.equal(found.length, 3, `${question} -> ${text}`);
+      assert.match(found[0], /Kita/, question);
+      assert.match(found[1], /bike|bicycle/i, question);
+      assert.match(found[1], /bike room/i, "that nobody knows of a bike room stays");
+      assert.match(found[2], /night noise/i, question);
+      assert.match(found[2], /yard/i, question);
+      assert.doesNotMatch(found[2], /the tile says/i, question);
+      const shown = await standIn(question, state);
+      assert.equal(shown.split("\n").filter((line) => line.startsWith("This page: ")).length, 3, shown);
+      assert.match(shown, /night noise/i, question);
+    }
+  }
+});
+// BH-076
+test("a broad question about one topic gets that line first and at most three in all", LIMIT, () => {
+  const found = lines("We have two kids. Would this place work for us?", sample("kreuzberg"));
+  assert.equal(found.length, 3, found.join("\n"));
+  assert.match(found[0], /19 Kitas/);
+  assert.match(found[1], /night noise/i);
+  assert.match(found[2], /month/i);
+});
+test("a narrow question gets only its own topics, and a flat with a hard sign no figure", LIMIT, () => {
+  for (const question of ["Is the area okay for my kids?", "Do the shops work for you on Sundays?", "Is there a park nearby?"]) {
+    assert.doesNotMatch(answer(question, sample("kreuzberg")), /night noise|a month/i, question);
+  }
+  assert.doesNotMatch(answer(BROAD[0], sample("karlshorst")), /night noise|a month|Kitas|theft/i);
+});
+
+// BH-076
+test("the model's figures are those of the last question, not of an earlier one", LIMIT, () => {
+  const state = home();
+  connect({ get: () => state });
+  let got;
+  turnLlm({ chat: (request) => (got = request) }).chat({ tools: [{ function: { name: "website_get_comparison" } }], messages: [
+    { role: "user", content: "Is there a park nearby?" }, { role: "assistant", content: "Yes." }, { role: "user", content: "How many Kitas are nearby?" },
+  ] });
+  assert.match(got.messages[2].content, /7 Kitas/);
+  assert.doesNotMatch(got.messages[2].content, /Probepark/);
+  assert.equal(got.messages[0].content, "Is there a park nearby?");
+});
+
 // BH-076
 test("a sample has one distance to the nearest shop: tile, answer, comparison, model and ranking give the same", LIMIT, async () => {
   const actions = {};
