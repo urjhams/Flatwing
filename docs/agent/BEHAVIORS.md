@@ -192,8 +192,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the daily limit is reached
 - When: the visitor writes a question
-- Then: a plain sentence, the field for an own key. Everything else works
-- Observable: a plain sentence, the field for an own key. Everything else works
+- Then: a plain sentence, the field for an own key, and the page's own answer to the question where the page knows the fact (BH-080). Everything else works
+- Observable: a plain sentence, the field for an own key, and the page's own answer to the question where the page knows the fact (BH-080). Everything else works
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -707,3 +707,33 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A2 (D-030)
+
+## BH-078 Short answers, the direct one first
+
+- Given: a question to the assistant
+- When: the answer is shown
+- Then: a warning about paying or sending an ID stands above everything; the first sentence is the direct answer; then at most three reasons with figures, the page's own lines where it knows the fact; then one next step; no line of the page is said twice; no tool, layer or web address and no "the tile says", while the panel and the figures card keep the full source
+- Observable: a warning about paying or sending an ID stands above everything; the first sentence is the direct answer; then at most three reasons with figures, the page's own lines where it knows the fact; then one next step; no line of the page is said twice; no tool, layer or web address and no "the tile says", while the panel and the figures card keep the full source
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A3 (D-030, D-037)
+
+## BH-079 Bars and pubs are from OpenStreetMap
+
+- Given: a street the city did not calculate, with bars or pubs near
+- When: the tile, an answer or the model's page data names them
+- Then: their source is OpenStreetMap with its date, and the city's noise source stands apart from it
+- Observable: their source is OpenStreetMap with its date, and the city's noise source stands apart from it
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A3 (D-030, D-037)
+
+## BH-080 An answer without the model
+
+- Given: no model answer: the free amount is used up, or an error
+- When: the visitor asks a question
+- Then: the page's own answer begins with yes, no or "it depends on X" where it can work that out, with at most three reasons and one next step; otherwise one sentence says what it does not know
+- Observable: the page's own answer begins with yes, no or "it depends on X" where it can work that out, with at most three reasons and one next step; otherwise one sentence says what it does not know
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A3 (D-030, D-037)

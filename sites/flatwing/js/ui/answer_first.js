@@ -136,9 +136,19 @@ function night(flat) {
     return [`Night noise at the bedroom wall: ${bedroom} dB outside${side}${from(flat.facts.night_db.source ? flat.facts.night_db : city.noise)}. ${room.replace(/\.$/, "")} (this page's estimate). On this page's scale for Quiet nights: ${good} dB or less is best, ${bad} dB or more is worst, so ${bedroom} dB is ${where}.`];
   }
   if (!value) return [`Night noise: no figure. ${waitsFor(flat, "noise") ? "The city is still being asked." : `Reason: ${city.noise?.reason ?? "the city has none"}.`}`];
-  const tile = tileWords(flat, "night");
-  // The tile's own words. A wall that has no figure is never called anything.
-  return [`Night noise: the tile says "${tile.value}" (${tile.label}). Which side the bedroom is on: ${given ? `${given.value} (${saidLine(given)})` : "not known"}${from(city.noise)}.`];
+  // The words of the night tile. A wall that has no figure is never called anything. Where the tile says what is known near
+  // the house instead, its label holds those words, and each hint has its own sentence with its own source.
+  const tile = tileWords(flat, "night"), hinted = Boolean(city.hints?.length) && tile.value === city.hints.map((h) => h.text).join(", ");
+  const figure = hinted ? tile.label : /^\d/.test(tile.value) ? `${tile.value} ${tile.label}` : `${tile.value}, ${tile.label}`;
+  const side = given ? `${given.value} (${saidLine(given)})` : "not known";
+  return [[`Night noise: ${figure}${from(city.noise)}.`, `Which side the bedroom is on: ${side}.`, ...(hinted ? nearby(city.hints) : [])].join(" ")];
+}
+
+/** What is known near the house: bars, pubs and cobblestones from OpenStreetMap, tram tracks from the city's road data. */
+function nearby(hints) {
+  const osm = hints.filter((h) => /OpenStreetMap/.test(h.source)), road = hints.filter((h) => !osm.includes(h));
+  const say = (who, list) => (list.length ? [`${who} shows ${list.map((h) => h.text).join(", ")} (${list[0].date}).`] : []);
+  return [...say("OpenStreetMap", osm), ...say("The city's road data", road)];
 }
 
 function rent(flat) {
@@ -332,7 +342,8 @@ export function flatLines(flat, question, opened) {
     lines.unshift(asked.includes("verdict") ? "It gives no verdict. What weighs most by its own rules:" : "What weighs most by its own rules:");
     lines.push(...weighs(flat));
   }
-  return [...new Set(lines)];
+  let figures = 0; // at most three reasons with figures (D-037)
+  return [...new Set(lines)].filter((line) => !/\d/.test(line) || ++figures <= 3);
 }
 
 /** The lines of the asked topics that hold a tile's figure, for the model (agents/site-actions.js). */
@@ -419,12 +430,64 @@ export function betweenLines(state, question) {
     const told = (f) => rentWords(f)?.standing ?? `rent check: ${rentState(f)}.`;
     return [...together(good, told), ...(good.some(rentWords) ? [`Source: our calculation from ${rentSource()}. A reason to ask, never a verdict.`] : [])];
   }
-  // Where no single wish picks a flat, each flat gets the tiles' lines of the topics that were asked.
-  const tiles = asked.filter((topic) => TILE_TOPICS.includes(topic));
-  if (tiles.length && !wishIn(question)) return good.map((f) => `${f.name}: ${tiles.flatMap((topic) => BY_TOPIC[topic](f, question)).join(" ")}`);
+  // Each flat gets the tiles' lines of the asked topics that no single wish compares already.
+  const wish = wishIn(question), atHome = Boolean(wish) && BIKE_ROOM.test(question);
+  const lines = askedLines(state, question, [...(WISHES[wish] ?? []), ...(atHome ? ["bike"] : [])]);
   // Beside another wish, what is known of a bike room is still said.
-  if (BIKE_ROOM.test(question)) return together(good, (f) => room("bike")(f)[0]);
-  return [];
+  return atHome ? [...lines, ...together(good, (f) => room("bike")(f)[0])] : lines;
+}
+
+/** For each flat without a hard sign its name and the tiles' lines of the asked topics, three topics at most. */
+export function askedLines(state, question, skip = []) {
+  const tiles = topicsOf(question).filter((topic) => TILE_TOPICS.includes(topic) && !skip.includes(topic)).slice(0, 3);
+  if (!tiles.length) return [];
+  return listed(state).filter((f) => !hardSign(f)).map((f) => `${f.name}: ${tiles.flatMap((topic) => BY_TOPIC[topic](f, question)).join(" ")}`);
+}
+
+// ---- the page's own short answer, where the model gave none (D-037) ----
+const YES_NO = /^\W*(?:(?:and|und)\s+)?(?:is|are|can|could|does|do|will|would|has|have|gibt|ist|sind|kann|wird|hat|haben)\b/i;
+const ASKS_LOUD = /loud|nois|\blaut|lärm/i;
+const PRESENT = ["kitas", "school", "shops", "park"];
+const NEXT = {
+  night: "Next: ask which side the bedroom faces, and listen at the viewing.", kitas: "Next: ask the Kitas whether they have a place.",
+  school: "Next: ask the school whether this address belongs to it.", shops: "Next: walk to the shop at the viewing.",
+  park: "Next: walk to the park at the viewing.", safety: "Next: walk the street in the evening.", room: "Next: ask the owner, or look at the viewing.",
+};
+const LOOK = "Next: see the flat and ask the owner what is still open.";
+
+/** Yes, no or it depends for the night, or that the page cannot say. */
+function nightSays(flat, question) {
+  const bedroom = flat.facts.night_db?.value, sides = either(flat, "night_db");
+  if (bedroom === undefined) return sides ? `It depends on which side the bedroom faces: ${sides.join(" or ")} dB outside at night.` : "It cannot say how loud it is at night at this flat.";
+  const score = utility(DEMANDS.quiet.parts[0], bedroom);
+  if (score > 1 / 3 && score < 2 / 3) return "It depends on how lightly you sleep.";
+  const quiet = score >= 2 / 3, loud = ASKS_LOUD.test(question);
+  return `${quiet !== loud ? "Yes" : "No"}, by this page's scale the night at the bedroom wall is ${quiet ? "quiet" : "loud"}.`;
+}
+
+/** Yes or no for one thing a tile shows near the house, or nothing where there is no figure. */
+function nearSays(flat, topic) {
+  const value = cityOf(flat)[topic === "park" ? "parks" : topic]?.value;
+  if (topic === "kitas") return value == null ? "" : value ? "Yes, there are Kitas nearby." : "No, the city's register shows no Kita within 500 m.";
+  if (topic === "school") return value ? "Yes, this address has a primary school." : "";
+  const [first] = value ?? [], what = topic === "park" ? "park" : "shop";
+  return !first ? "" : first.metres <= 1000 ? `Yes, there is a ${what} nearby.` : `It depends on how far you want to go to a ${what}.`;
+}
+
+/** The direct answer, at most three reasons and one next step. lines: flatLines() of this flat and question. */
+export function shortAnswer(flat, question, lines) {
+  const asked = topicsOf(question), [topic] = asked, three = (list) => list.slice(0, 3);
+  const unknown = lines.find((line) => line.startsWith("No source here says"));
+  if (unknown) return [`${unknown.split(":")[0]}.`, ...three(lines.filter((line) => line !== unknown)), NEXT.room];
+  let first = "";
+  if (asked.length > 1 && asked.some((one) => [...PRESENT, "safety", "night"].includes(one))) first = "It depends on what matters most to you.";
+  else if (YES_NO.test(question)) {
+    if (topic === "night") first = nightSays(flat, question);
+    else if (PRESENT.includes(topic)) first = nearSays(flat, topic);
+    else if (topic === "safety") first = "It depends on what you mean by safe.";
+  }
+  const next = NEXT[topic] ?? LOOK;
+  return first ? [first, ...three(lines), next] : [lines[0], ...three(lines.slice(1)), next];
 }
 
 // ---- what of the model's words stands ----

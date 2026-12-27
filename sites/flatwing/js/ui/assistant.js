@@ -16,7 +16,8 @@ import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
 import { BUILDERS } from "./views/start.js";
-import { guardReplies } from "./turn.js";
+import { guardReplies, ownAnswer } from "./turn.js";
+import { esc } from "./views/html.js";
 import { claimCard, needless, onlyUnknown, refuse, releaseCard } from "./turn_consent.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
@@ -130,27 +131,78 @@ function scrub(node) {
 const MARK = "This page:";
 const plain = (words) => words.replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim();
 const wordsIn = (nodes) => nodes.map((node) => node.textContent).join("");
-/** Take the page's lines out of the kit's bubble: each as a line under the page's name. */
-function pageLines(bubble, own) {
-  const found = [], mine = new Set(own.map(plain));
+/** One line under the page's name. */
+function pageRow(words) {
+  const said = line("p", "", "");
+  said.append(line("b", "", MARK), line("span", "", words));
+  return said;
+}
+
+/** The page's own answer to a question, line by line without the mark. None where there is no flat to speak of. */
+function ownFor(question, at) {
+  const state = page?.get();
+  if (!state || !listed(state).length) return [];
+  return ownAnswer({ ...state, at }, question).split("\n").map((said) => said.slice(MARK.length + 1));
+}
+
+/**
+ * The kit's bubble in parts, in the order of the answer: [{ own, nodes }], the page's lines apart from the model's
+ * words. None where no line of the page stands in it.
+ */
+function parts(bubble, own) {
+  const found = [], raised = [], mine = new Set(own.map(plain));
+  const add = (ours, node) => (found.at(-1)?.own === ours ? found.at(-1).nodes.push(node) : found.push({ own: ours, nodes: [node] }));
   for (const block of [...(bubble.childNodes ?? [])]) {
-    if (block.tagName !== "P") continue;
     const rows = [{ nodes: [] }]; // a break starts a row
-    for (const node of [...block.childNodes]) {
+    for (const node of block.tagName === "P" ? [...block.childNodes] : []) {
       if (node.tagName === "BR") rows.push({ br: node, nodes: [] });
       else rows.at(-1).nodes.push(node);
     }
-    const kept = rows.filter(({ nodes }) => !mine.has(plain(wordsIn(nodes))));
-    if (kept.length === rows.length) continue;
-    found.push(...rows.filter((row) => !kept.includes(row)).map(({ nodes }) => {
-      const said = line("p", "", "");
-      said.append(line("b", "", MARK), line("span", "", wordsIn(nodes).slice(MARK.length)));
-      return said;
-    }));
-    if (kept.length) block.replaceChildren(...kept.flatMap(({ br, nodes }, i) => (i ? [br, ...nodes] : nodes)));
-    else block.remove();
+    for (const row of rows) row.own = mine.has(plain(wordsIn(row.nodes)));
+    if (!rows.some((row) => row.own)) {
+      add(false, block);
+      continue;
+    }
+    for (let i = 0, end; i < rows.length; i = end) {
+      end = i + 1;
+      while (end < rows.length && rows[end].own === rows[i].own) end += 1;
+      const run = rows.slice(i, end);
+      // A line of the page that was added under the model's own paragraph is a warning put back: it goes to the top.
+      if (rows[i].own) for (const { nodes } of run) (i ? raised.push(pageRow(wordsIn(nodes).slice(MARK.length))) : add(true, pageRow(wordsIn(nodes).slice(MARK.length))));
+      else {
+        const words = line("p", "", "");
+        words.append(...run.flatMap(({ br, nodes }, n) => (n ? [br, ...nodes] : nodes)));
+        add(false, words);
+      }
+    }
   }
-  return found;
+  if (raised.length) found.unshift({ own: true, nodes: raised });
+  return found.some((part) => part.own) ? found : [];
+}
+
+/**
+ * Set the page's lines of a mixed answer apart as the page's, where they stand: after the model's direct answer. The line
+ * that says who wrote the other words stands above the first of them. The first node of the answer, or nothing.
+ */
+function setApart(bubble, own, who) {
+  const found = parts(bubble, own);
+  if (!found.length) return null;
+  const last = found.at(-1), models = found.filter((part) => !part.own);
+  const nodes = found.map((part) => {
+    if (part === last && !part.own) return bubble;
+    const node = line("div", part.own ? "ai-page" : bubble.className, "");
+    node.append(...part.nodes);
+    return node;
+  });
+  if (!last.own) bubble.replaceChildren(...last.nodes);
+  const first = nodes[0];
+  if (models.length) {
+    const below = models.length === 1 && !last.own;
+    nodes.splice(found.indexOf(models[0]), 0, whoNode(who, `it wrote the words ${below ? "below" : "that are not marked as this page's"}. It can be wrong.`));
+  }
+  bubble.before(...nodes.filter((node) => node !== bubble));
+  if (last.own) bubble.remove();
+  return first;
 }
 
 /** The card of those figures, each with its own source. */
@@ -285,7 +337,8 @@ export class Answers {
     this.close(at);
     const host = document.createElement("div");
     host.className = "ai-one";
-    host.innerHTML = html;
+    // Where the free questions are used up, the page's own answer stands above that news (BH-080).
+    host.innerHTML = (notice ? ownFor(question, at).map((said) => `<p><b>${MARK}</b> ${esc(said)}</p>`).join("") : "") + html;
     this.asked.push({ at, question, host, open: true, done: true, own: true, notice, messages: [] });
     if (this.old) this.old.open = false;
     this.panel?.classList?.add?.("new");
@@ -511,25 +564,18 @@ export class Answers {
     for (const node of [...one.host.children]) if (node.classList && isWords(node)) scrub(node); // words that came after the node did
     const said = oneLine(one.host.textContent);
     const figures = one.failed ? [] : figuresIn(said, one.figures ?? []), flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
-    // A mixed answer: the page's lines stand first as the page's, and the line about the model goes with its words only.
+    // A mixed answer: the page's lines stand as the page's, and the line about the model goes with its words only.
     const bubble = !one.failed && !one.byPage && one.words?.classList.contains("ns-msg") ? one.words : null;
-    const own = bubble && one.pageLines?.length ? pageLines(bubble, one.pageLines) : [];
-    if (own.length) {
-      const block = line("div", "ai-page", "");
-      block.append(...own);
-      bubble.before(block);
-      if (bubble.textContent.trim()) bubble.before(whoNode(wordsOf(one)[0], "it wrote the words below. It can be wrong."));
-      else bubble.remove();
-      one.words = block;
-    }
+    const apart = bubble && one.pageLines?.length ? setApart(bubble, one.pageLines, wordsOf(one)[0]) : null;
+    if (apart) one.words = apart;
     const cards = [
       ...(figures.length ? [figuresBlock(figures)] : []), ...(one.heard ?? []).map(heardBlock),
       ...one.messages.map((message) => messageBlock(message, Boolean(message.german) && said.includes(oneLine(message.german)), one.free === false ? "own" : "free")),
       ...(flat ? [Object.assign(line("div", "ai-rent", ""), { innerHTML: rentCard(flat, page.get().rents?.[flat.id]) })] : []),
     ];
     // Whose words they are stands right under the words: above the cards, which carry their own sources.
-    one.placed = (own.length > 0 || cards.length > 0) && !one.failed;
-    one.host.append(...(one.placed && !own.length ? [whoNode(...wordsOf(one))] : []), ...cards);
+    one.placed = (Boolean(apart) || cards.length > 0) && !one.failed;
+    one.host.append(...(one.placed && !apart ? [whoNode(...wordsOf(one))] : []), ...cards);
     if (this.forgetting) this.forget();
   }
 
@@ -544,6 +590,12 @@ export class Answers {
     again.type = "button";
     again.addEventListener?.("click", () => this.again?.(one.question));
     const back = !one.dropped && one.open && this.kept?.(one);
+    const said = ownFor(one.question, one.at).map((words) => pageRow(` ${words}`)); // the page's own answer (BH-080)
+    if (said.length) {
+      const block = line("div", "ai-page", "");
+      block.append(...said);
+      one.host.append(block);
+    }
     one.host.append(line("p", "", back ? noModel(one.free, one.late) : noModel(one.free, one.late).replace(" Your question is still here.", "")), again);
   }
 

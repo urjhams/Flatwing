@@ -129,11 +129,12 @@ test("a lift and a cellar the listing says nothing of each get one line of the p
     assert.match(found[0], /owner|landlord|company|manager|viewing/i, question);
   }
 });
-test("a sentence that does not know stays under the page's line (D-027)", LIMIT, () => {
+test("a sentence that does not know stays beside the page's line (D-027, D-037)", LIMIT, () => {
   const state = open(createState(), "kreuzberg");
   const text = said(state, "Is it quiet?", "I do not know how noisy it is. I do not know if there is a lift.");
-  assert.match(text, /^This page: /);
-  assert.match(text, /I do not know how noisy it is\. I do not know if there is a lift\.$/);
+  assert.match(text, /^I do not know how noisy it is\./);
+  assert.match(text, /^This page: /m);
+  assert.match(text, /I do not know if there is a lift\./);
   for (const question of ["How long is the way to work?", "Wie lange brauche ich ins Zentrum?", "How do I get to Alexanderplatz?", "Wie ist die Fahrzeit?"]) {
     assert.match(said(state, question, "It depends."), /This page: Way to the centre/, question);
   }

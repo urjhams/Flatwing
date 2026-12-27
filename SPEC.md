@@ -218,7 +218,7 @@ The ranking engine (`decide.js`): a fact is known or open. Gates (`genuine`, `he
 | Houses in 3D | `alkis_gebaeude:gebaeude`, 250 m, `aog` is the number of floors | Floors times 3 m. The three samples keep their detailed roofs from the prototype |
 | Trip | `https://v6.bvg.transport.rest/journeys` | Community service: cache, show the time it was read |
 | Crime | Police Berlin, 143 areas, 2016 to 2025 | No browser access: bake `data/crime.json` with all 17 groups |
-| Shops, parks | OpenStreetMap | Bake from a Geofabrik extract. Credit the contributors |
+| Shops, parks, bars and pubs | OpenStreetMap | Bake from a Geofabrik extract. Credit the contributors. Every place that names the source of bars and pubs says OpenStreetMap with its date, apart from the city's noise source |
 | Sun | Computed from the houses around and the date | Same code as the prototype |
 
 Crime file: `https://www.berlin.de/polizei/_assets/dienststellen/lka/fallzahlen_hz-2016-2025.xlsx`, sheet `HZ_2025`, cases per 100,000 residents. Check the bake:
@@ -266,6 +266,7 @@ Run on every site at every checkpoint: `node conformance/check_site.mjs <url>`. 
 - Network file, manifest, `links.json` and the `.well-known` files have `Access-Control-Allow-Origin: *`.
 - An irreversible action opens a dialog first. A partner is contacted only after consent. The visitor's key goes only to the model router.
 - One question of the visitor to the assistant shows at most one consent card, and none where nothing can be sent. After a no nothing more is asked for that question. A fact the page already knows, from any source, also from the listing's own words, is never asked for through the assistant; the model is told the value and its source. Where the question has topics, no card is shown for a fact outside them (pets: pets; bedroom side: night; still on offer: what is open; viewing date: viewings; heating: heating; rent questions: rent and cost), unless the question names that fact itself (a viewing or coming to see it, whether it is still free, heating or gas, an animal, the bedroom or the yard, furniture); a question with no topic leaves the one card to the model. The visitor's verbs are never read. Every question ends with an answer. This holds in code, not only in the instructions.
+- An answer of the assistant (D-037): a warning about paying or sending an ID stands above everything; then the first sentence is the direct answer (yes, no, or "it depends on X"); then at most three reasons with figures, which are the page's own lines where the page knows the fact; then one next step. The model gets the page's lines and does not repeat them, and code drops a sentence that only repeats one. Code takes tool names, layer names, service addresses and "the tile says" out of what is shown; the full source stays in the panel and in the figures card. Without a model answer the page's own answer has the same shape, or says in one sentence what it does not know.
 - Never edit `runtime/` or generated files. Build with `scripts/build_network.mjs`.
 - At most 4 partner calls per message and one per partner. The consent card shows the first 140 characters, so requests stay shorter.
 - `bridge/` must stay frameable. `sandbox-worker.js` needs its own content policy header.
