@@ -5,7 +5,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { connect } from "../agents/page_link.js";
-import { flatLines } from "../js/ui/answer_first.js";
+import { registerActions } from "../agents/site-actions.js";
+import { flatLines, wishLines } from "../js/ui/answer_first.js";
 import { addText, createState, learned, open } from "../js/ui/store.js";
 import { checkedReply, turnLlm } from "../js/ui/turn.js";
 import { tileWords } from "../js/ui/views/city.js";
@@ -266,4 +267,30 @@ test("the model gets no figure of a topic that was not asked", LIMIT, () => {
     assert.match(sent(question), /\[Page data\]/, question);
   }
   assert.doesNotMatch(sent("How many Kitas are nearby?"), /Testmarkt|Probepark|theft/i);
+});
+
+// ---- repair round: one shop figure ----
+// BH-076
+test("a sample has one distance to the nearest shop: tile, answer, comparison, model and ranking give the same", LIMIT, async () => {
+  const actions = {};
+  registerActions({ register: (action) => (actions[action.name] = action.execute) });
+  const wanting = (state) => ({ ...state, wants: { groceries: 1 } });
+  const state = wanting(all());
+  connect({ get: () => state, figures: () => {} });
+  const compared_ = await actions.get_comparison({});
+  const byChoice = wishLines(state, "groceries").join("\n");
+  for (const id of ["kreuzberg", "karlshorst", "marzahn"]) {
+    const flat = state.flats.find((f) => f.id === id), tile = tileWords(flat, "food");
+    const metres = Number(/\d+/.exec(tile.value)[0]);
+    assert.equal(flat.facts.supermarket_m.value, metres, `${id}: the ranking's figure is the tile's`);
+    assert.equal(flat.info.shop, tile.label.replaceAll("&amp;", "&").replaceAll("&#38;", "&"), `${id}: and the shop's name`);
+    const row = compared_.ranking.find((r) => r.id === id);
+    if (id === "karlshorst") continue; // a hard sign: no figure in an answer
+    assert.match(String(row.figures.shop), new RegExp(`^${metres} m\\b`), id);
+    assert.match(answer("Is there a supermarket nearby?", wanting(sample(id))), new RegExp(`\\b${metres} m\\b`), id);
+    assert.match(sent("Is there a supermarket nearby?", sample(id)), new RegExp(`\\b${metres} m\\b`), id);
+    assert.doesNotMatch(sent("Is there a supermarket nearby?", sample(id)), new RegExp(`shop (?!${metres} m)\\d+ m`), id);
+    assert.match(byChoice, new RegExp(`${flat.name} ${metres} m\\b`), id);
+  }
+  assert.equal(wishLines(state, "groceries")[0].indexOf("Kreuzberg") < wishLines(state, "groceries")[0].indexOf("Marzahn"), true);
 });

@@ -692,8 +692,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a flat whose tiles show figures, one flat or All flats
 - When: a question in English or German about Kitas, a school, children, groceries, a park, the safety of the area or a bike, one or two topics at once
-- Then: the page's lines give the figure the tile shows, with its source in plain words and its date, and the model gets the figures of the asked topics only; a question about the area's safety is not the scam question, parking is no park, and Rad inside another word is no bike; a flat with a hard warning gets no figure
-- Observable: the page's lines give the figure the tile shows, with its source in plain words and its date, and the model gets the figures of the asked topics only; a question about the area's safety is not the scam question, parking is no park, and Rad inside another word is no bike; a flat with a hard warning gets no figure
+- Then: the page's lines give the figure the tile shows, with its source in plain words and its date, and the model gets the figures of the asked topics only; a question about the area's safety is not the scam question, parking is no park, and Rad inside another word is no bike; a flat with a hard warning gets no figure; a sample's nearest shop is one figure for the tile, the answer, the comparison and the ranking
+- Observable: the page's lines give the figure the tile shows, with its source in plain words and its date, and the model gets the figures of the asked topics only; a question about the area's safety is not the scam question, parking is no park, and Rad inside another word is no bike; a flat with a hard warning gets no figure; a sample's nearest shop is one figure for the tile, the answer, the comparison and the ranking
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A2 (D-030)
