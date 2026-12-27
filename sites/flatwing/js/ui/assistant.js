@@ -956,7 +956,7 @@ export class AssistantMount {
       const needlessly = needless(items[0].action, items[0].arguments, page?.get());
       if (needlessly) throw new Error(needlessly);
       // Before the first await: of two calls in one reply only one gets the card.
-      if (!claimCard({ note: ["note_reply", "rent_note"].includes(items[0].action) })) throw new Error(AssistantMount.NO_MORE);
+      if (!claimCard()) throw new Error(AssistantMount.NO_MORE);
       const asksSite = Object.hasOwn(AssistantMount.SITES, items[0].action);
       if (asksSite) await directory.list(); // our own file, read before the card is built from it
       const content = AssistantMount.dialogContent(items[0]);

@@ -569,4 +569,25 @@ for (const question of [REQUESTS[10], REQUESTS[11], REQUESTS[12], REQUESTS[19], 
   });
 }
 
+// ---- a note's card is the one card of its question (checker, repair round 3) ----
+const note = (value) => call("website_note_reply", { flat: "kreuzberg", fact: "pets", reply: value });
+const rentNote = call("website_rent_note", { flat: "kreuzberg", what: "furnished", value: "not furnished", who: "visitor" });
+const NOTES = {
+  "a note, then a question to the company": [[note("Katzen gerne")], [askOwner("kreuzberg", "viewings")]],
+  "the same note four times": Array.from({ length: 4 }, () => [note("Katzen gerne")]),
+  "a note and a question in one reply": [[note("Katzen gerne"), askOwner("kreuzberg", "viewings")]],
+  "a question to the company, then a note": [[askOwner("kreuzberg", "viewings")], [note("Katzen gerne")]],
+  "the rent's note, twice": [[call("rent_checker", { request: "kreuzberg" })], [rentNote], [rentNote], "Done."],
+};
+for (const [how, steps] of Object.entries(NOTES)) {
+  for (const confirm of ["send", "refuse"]) {
+    // BH-074
+    test(`one card for one question, after ${confirm === "send" ? "a yes" : "a no"}: ${how}`, NEEDS_KIT, async () => {
+      const run = await play(sample("kreuzberg"), "The owner wrote: Katzen gerne. When can I view it?", model(steps), { confirm });
+      assert.equal(run.cards.length, 1, JSON.stringify(run.cards.map((c) => c.title)));
+      answered(run);
+    });
+  }
+}
+
 test.after(() => connect(null));

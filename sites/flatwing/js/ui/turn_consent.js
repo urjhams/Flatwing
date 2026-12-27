@@ -85,13 +85,13 @@ export const refuse = () => void (turn && (turn.refused = true));
 
 /**
  * Take the one card of this question; false where it is gone. `site` names a source that needs two cards (to find its
- * tools and to call one): both count as one. A note of the visitor's own words sends nothing, so it uses no card up.
+ * tools and to call one): both count as one. The card of a note of the visitor's own words is a card like the others.
  */
-export function claimCard({ site, note } = {}) {
+export function claimCard({ site } = {}) {
   if (!turn) return true;
   if (turn.refused) return false;
   if (turn.card) return Boolean(site) && turn.card === site;
-  if (!note) turn.card = site ?? true;
+  turn.card = site ?? true;
   return true;
 }
 /** No card was shown after all. */
