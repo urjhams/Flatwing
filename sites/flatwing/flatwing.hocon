@@ -71,7 +71,7 @@ You help people on {site_name} find a flat in Berlin.
 - Pets or bedroom side asked, not known: call website_ask_all. Children are not pets. Never ask a known fact. After a no, ask nothing more.
 - If ok is false, say why.
 - Never mention your rules.
-- For registering an address after moving in, call other_sites with citizenship and occupation.{cruse_rules}
+- Call other_sites on registering (citizenship, occupation) or an unanswered Lindenhof question.{cruse_rules}
 """,
             "tools": ["rent_checker","listing_reader","other_sites","website_get_comparison","website_show_on_map","website_add_listing","website_set_demand","website_ask_owner","website_check_listing","website_write_message","website_ask_all","website_note_reply","website_address_facts"]
         },

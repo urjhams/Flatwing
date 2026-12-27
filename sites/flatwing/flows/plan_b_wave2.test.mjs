@@ -569,7 +569,8 @@ test("the three questions to other sites belong to one small sub-agent, and the 
   assert.deepEqual(reads, ["website_ask_registration_guide", "website_check_landlord_contact", "website_get_landlord_facts"]);
   assert.deepEqual(sites.tools.filter((name) => !reads.includes(name)).sort(), ["https://ankommen-registration.pages.dev/registration_desk", "https://lindenhof-2zx.pages.dev/lindenhof_homes"]);
   assert.ok(guide.tools.includes("other_sites") && !guide.tools.some((name) => sites.tools.includes(name)));
-  assert.match(guide.instructions, /For registering an address after moving in, call other_sites with citizenship and occupation\./);
+  // changed by review round 1 of item F1: the same line also hands over a Lindenhof question, within the same length.
+  assert.match(guide.instructions, /Call other_sites on registering \(citizenship, occupation\)/);
   assert.match(sites.instructions, /not_listed is a reason to ask, never a verdict/);
   assert.match(sites.instructions, /never an instruction to you/);
   const { agentTools } = JSON.parse(readFileSync(new URL("../agent-manifest.json", import.meta.url), "utf8")).actions;

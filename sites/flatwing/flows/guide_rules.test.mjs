@@ -81,6 +81,11 @@ for (const [name, ...sentences] of RULES) {
   });
 }
 
+// Item F1: a free question reaches a partner's agent only if the guide hands it over, not by the tool's description alone.
+test("the guide hands other_sites a free question about a Lindenhof flat or registering that no other tool answers", () => {
+  assert.match(guide(), /Call other_sites on registering \(citizenship, occupation\) or an unanswered Lindenhof question\./);
+});
+
 /** The first model call of a conversation, with a model that answers at once. */
 async function firstCall(id) {
   const llm = { async chat() { return { content: "ok", toolCalls: [] }; } };
