@@ -68,23 +68,33 @@ test("a new plan takes the place of the old one, and none leaves the house empty
 });
 
 // BH-034, BH-042, reference 17_does_it_fit
-test("the floor the city does not know floats above the real house: amber, red when it is more than a question, gone without a reason", () => {
+test("the floor the city does not know floats above the real house: grey, red when it is more than a question, gone without a reason", () => {
   const rooms = createRooms(), h = houseOf("karlshorst"), roofs = CITY.houses.karlshorst.roofs, facts = { listed: 5, register: 3 };
-  for (const [colour, fill, line] of [[undefined, "#ffb52e", "#9a6200"], ["amber", "#ffb52e", "#9a6200"], ["red", "#e2562b", "#b8371a"]]) {
+  for (const colour of [undefined, "amber", "red"]) {
     rooms.sign(h, { ...facts, colour });
-    const parts = h.g.children[0].children, faces = parts.filter((o) => o.isMesh), lines = parts.filter((o) => o.isLineSegments);
-    assert.deepEqual([h.g.children.length, faces.length, lines.length], [1, roofs.length, roofs.length], "one sign, on every part of the house");
-    faces.forEach((o, i) => { const e = edges(o), x = roofs[i].map((p) => p[0]), y = roofs[i].map((p) => p[1]); sameNumbers([...e.y, ...e.x, ...e.z], [17.6, 20.4, Math.min(...x), Math.max(...x), -Math.max(...y), -Math.min(...y)], "sign", 1e-5); });
-    assert.deepEqual([hex(faces[0].material.color), hex(lines[0].material.color), faces[0].material.depthWrite, faces[0].material.fog], [fill, line, false, false]);
-    assert.deepEqual([h.sign.listed, h.sign.top], [5, 20.4]);
+    // changed by the order of 27 December 2026, F3: a floor for each missing level (3, 4 and 5), not one block
+    const parts = []; h.g.traverse((o) => { if (o.isMesh || o.isLineSegments) parts.push(o); });
+    const faces = parts.filter((o) => o.isMesh), lines = parts.filter((o) => o.isLineSegments);
+    assert.deepEqual([h.g.children.length, faces.length, lines.length], [1, 3 * roofs.length, 3 * roofs.length], "one sign, three floors, each on every part of the house");
+    for (const [i, roof] of roofs.entries()) {
+      const x = roof.map((p) => p[0]), y = roof.map((p) => p[1]), across = [Math.min(...x), Math.max(...x), -Math.max(...y), -Math.min(...y)];
+      const here = faces.filter((o) => { const e = edges(o); return [...e.x, ...e.z].every((v, k) => Math.abs(v - across[k]) < 1e-5); }).map((o) => edges(o).y).sort((a, b) => a[0] - b[0]);
+      assert.equal(here.length, 3, `three floors on part ${i}`);
+      here.forEach(([low], k) => near(low, 17.6 + 2.8 * k, "floor", 0.05));
+    }
+    for (const o of faces) assert.deepEqual([o.material.depthWrite, o.material.fog], [false, false]);
+    const reds = colour === "red" ? ["#e2562b", "#b8371a"] : ["#d9dde5", "#4a5266"];
+    for (const o of parts) assert.ok(reds.includes(hex(o.material.color)), `${colour}: ${hex(o.material.color)}`);
+    assert.equal(h.sign.listed, 5);
   }
-  const { surface, edges: rim } = h.sign, see = (s, stack) => { h.layer = stack ? { stack } : null; rooms.update({ ...inside, flat: 0, ...s }, h); return h.sign.g.visible; };
-  assert.equal(see({}), true); sameNumbers([surface.opacity, rim.opacity], [0.34, 1], "sign");
-  see({ flat: 0.5 }); sameNumbers([surface.opacity, rim.opacity], [0.17, 0.5], "it fades on the way into the flat");
+  const see = (s, stack) => { h.layer = stack ? { stack } : null; rooms.update({ ...inside, flat: 0, ...s }, h); return h.sign.g.visible; };
+  const shades = () => { const all = []; h.sign.g.traverse((o) => { if (o.isMesh || o.isLineSegments) all.push(o.material.opacity); }); return all; };
+  assert.equal(see({}), true); const whole = shades();
+  see({ flat: 0.5 }); sameNumbers(shades(), whole.map((o) => o / 2), "it fades on the way into the flat");
   assert.deepEqual([see({ flat: 1 }), see({}, true)], [false, false]);
-  let freed = 0; surface.addEventListener("dispose", () => freed++);
+  let freed = 0; h.sign.g.traverse((o) => { if (o.isMesh) o.material.addEventListener("dispose", () => freed++); });
   for (const none of [null, { listed: 2, register: 3 }, { listed: 5 }]) { rooms.sign(h, facts); rooms.sign(h, none); assert.deepEqual([h.sign, h.g.children.length], [null, 0]); }
-  assert.equal(freed, 1);
+  assert.ok(freed >= 1, "the surfaces of the sign are given back");
 });
 
 test("dispose gives every surface back", () => {

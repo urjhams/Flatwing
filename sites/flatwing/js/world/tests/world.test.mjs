@@ -159,7 +159,7 @@ test("reduced motion: the flight, the night and a view are there at once", async
   near(page.scene.fog.far, fogAt(0, shot("land", A, screenOf({ width: 390, height: 844 })).dist, 0).far, "no haze to come out of");
   world.setNight(false); assert.deepEqual(heard.sky.at(-1), DAY, "in the call itself"); world.setNight(true);
   await page.play(1000); const landed = world.flyTo("b"); await page.frame(); await page.frame(); assert.equal(await landed, true); standsAt(page, "house", B); assert.deepEqual(heard.sky.at(-1), DAY);
-  world.setFloorSign("b", { listed: 5, register: 5 }); world.showLayer("ghost"); await page.frame(); standsAt(page, "stack", B);
+  world.setFloorSign("b", { listed: 5, register: 5 }); world.showLayer("ghost"); await page.frame(); standsAt(page, "stack", B, { stack: 19.6 }); // the top of the sign (F3)
   world.showLayer("sun"); await page.play(3000); assert.deepEqual(heard.hours, [], "the sun does not run"); assert.equal(world.busy, false);
   world.flyTo({ id: "c", house: invent("c", -2000) }); world.showLayer("sun"); await page.play(500); standsAt(page, "sun", invent("c", -2000));
 });
@@ -262,18 +262,28 @@ test("another street turns the flat in place, and the camera turns with it", asy
 });
 
 // BH-034, BH-042
-test("the floor sign: amber, red, gone, and only where the city has no such floor", async () => {
+test("the floor sign: grey, red, gone, and only where the city has no such floor", async () => {
   const { page, world, heard } = await atHouse();
   assert.equal(world.setFloorSign("a", { listed: 2, register: 5 }), false); await page.frame(); assert.equal(signIn(page.scene), undefined);
   assert.equal(world.setFloorSign("a", { listed: 5, register: 5 }), true); await page.frame();
-  assert.equal(hex(signIn(page.scene).material.color), "#9a6200"); assert.deepEqual(heard.labels.map((l) => l.title), ["5th floor?", "Flat A"]);
+  assert.equal(hex(signIn(page.scene).material.color), "#4a5266"); // a soft sign is grey
+  assert.deepEqual(heard.labels.map((l) => l.title).sort(), ["City: 5 floors", "Flat A", "Listing: 5th floor"]); // F3, order of 27 December 2026
   // changed by the plan of 2026-12-25, parts N and S (D-021): a house is 3.2 m plus 2.8 m for each floor
   sameNumbers(edges(signIn(page.scene)).y, [16.8, 19.6], "on top of the house", 1e-5);
   const sign = signIn(page.scene); world.setFloorSign("a", { listed: 5, register: 5 }); await page.frame(); assert.equal(signIn(page.scene), sign, "the same sign is not made again");
-  assert.equal(world.showLayer("ghost"), true); await page.play(1600); standsAt(page, "stack", A);
+  assert.equal(world.showLayer("ghost"), true); await page.play(1600); standsAt(page, "stack", A, { stack: 19.6 }); // the top of the sign (F3)
   world.setFloorSign("a", { listed: 5, register: 5, colour: "red" }); await page.frame(); assert.equal(hex(signIn(page.scene).material.color), "#b8371a");
   assert.equal(world.setFloorSign("a", null), false); await page.frame(); assert.equal(signIn(page.scene), undefined); assert.deepEqual(heard.labels.map((l) => l.title), ["Flat A"]);
-  world.setFloorSign("b", { listed: 7, register: 5 }); world.flyTo("b"); await page.play(3200); assert.equal(heard.labels[0].title, "7th floor?", "a sign waits in its house");
+  world.setFloorSign("b", { listed: 7, register: 5 }); world.flyTo("b"); await page.play(3200); assert.ok(heard.labels.some((l) => l.title === "Listing: 7th floor"), "a sign waits in its house");
+});
+
+// BH-034
+test("the floor sign names both figures, whatever floor the listing names", async () => {
+  const { page, world, heard } = await atHouse();
+  for (const [listed, ordinal] of [[5, "5th"], [6, "6th"], [11, "11th"], [21, "21st"]]) {
+    world.setFloorSign("a", { listed, register: 5 }); await page.frame();
+    assert.deepEqual(heard.labels.map((l) => l.title).sort(), ["City: 5 floors", "Flat A", `Listing: ${ordinal} floor`], `level ${listed}`);
+  }
 });
 
 test("the panel on a phone: the house moves into the free part, and the start page stays", async () => {

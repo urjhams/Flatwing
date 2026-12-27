@@ -46,9 +46,13 @@ test("the house has its name, and the start page has none", () => {
 });
 
 // BH-034
-test("the floor that is not there is a question above the house", () => {
-  const [sign, name] = labelsOf({ ...base, sign: { listed: 5, top: 20.4 } });
-  assert.deepEqual([sign.title, sign.small, sign.at, sign.first, name.first], ["5th floor?", "The house ends below", { x: 2.4, y: 3.6, z: 22 }, true, false]);
+// changed by the order of 27 December 2026, F3: two short labels in place of "5th floor?" and "The house ends below"
+// h.sign: { listed, register, low, top }, low: where the first missing floor begins, top: where the listed one ends
+test("the floors that are not there are named: the city's number and the listing's floor", () => {
+  const all = labelsOf({ ...base, sign: { listed: 5, register: 3, low: 17.6, top: 26 } });
+  assert.deepEqual(all.map((l) => l.title).sort(), ["City: 3 floors", "Karlshorst", "Listing: 5th floor"]);
+  for (const l of all.filter((one) => one.title.includes(":"))) assert.deepEqual([l.small, l.first], ["", true], l.title);
+  assert.equal(all.find((l) => l.title === "Karlshorst").first, false);
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 111].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "111th"]);
 });
 
