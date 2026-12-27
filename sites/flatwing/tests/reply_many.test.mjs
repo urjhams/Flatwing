@@ -1042,3 +1042,50 @@ test("generated replies keep every answer and account for every letter", () => {
     assert.equal(what_is(text, { facts: ALL }) === "reply", result.sure, JSON.stringify(text));
   }
 });
+
+// BH-011, BH-035: a withdrawal the reader knows is never taken for a signature name, so the date or "still free" is not sure.
+for (const [answer, bye] of [
+  ["Besichtigung am 12.01. um 14 Uhr", "Viele Grüße\nAbgesagt"],
+  ["Besichtigung am 12.01. um 14 Uhr", "LG Anna\nVerschoben"],
+  ["Besichtigung am 12.01. um 14 Uhr", "Viele Grüße\nAbsage"],
+  ["Viewing: 12.01. at 14:00", "Kind regards\nCancelled"],
+  ["Viewing: 12.01. at 14:00", "Best regards\nPostponed"],
+  ["Viewing: 12.01. at 14:00", "Kind regards Cancelled"],
+  ["The flat is still available.", "Cheers\nJust Kidding"],
+  ["The flat is still available.", "Cheers\nNever Mind"],
+  ["The flat is still available.", "Regards\nHowever"],
+  ["The flat is still available.", "Regards\nThat Was"],
+  ["Die Wohnung ist noch frei.", "Viele Grüße\nScherz"],
+  ["Die Wohnung ist noch frei.", "Viele Grüße\nWar Spaß"],
+  ["Die Wohnung ist noch frei.", "Viele Grüße\nDas War"],
+  ["Die Wohnung ist noch frei.", "Viele Grüße\nAllerdings"],
+  ["Die Wohnung ist noch frei.", "LG Anna\nVerkauft"],
+  ["Die Wohnung ist noch frei.", "LG Vergeben"],
+  ["The flat is still available.", "Best regards John\nSold"],
+]) {
+  const text = answer + "\n" + bye;
+  test("no signature name: " + JSON.stringify(text), () => {
+    const result = many(text);
+    const last = bye.split("\n").at(-1).split(" ").at(-1);
+    placed(text, result, text);
+    assert.equal(result.sure, false, text);
+    assert.ok(result.unread.some((u) => u.words.includes(last)), "the word is listed: " + text);
+    assert.notEqual(what_is(text, { facts: ALL }), "reply", text);
+    if (/abgesagt|verschoben|absage|cancelled|postponed|kidding|never|scherz|spaß|war$/i.test(bye)) assert.deepEqual(result.read, [], text);
+  });
+}
+for (const bye of [
+  "LG Anna", "Viele Grüße\nAnna Weber", "Viele Grüße aus Berlin\nAnna", "LG Anna\nHauptstraße 5\n10115 Berlin",
+  "LG John\n+44 20 7946 0000", "Best Wishes\nAnna", "Mit Freundlichen Grüßen\nAnna Weber",
+]) {
+  const text = "Die Wohnung ist noch frei.\n" + bye;
+  test("still a signature: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text, true));
+}
+
+// The statement before stands one sentence back, however many marks and blank lines end it.
+for (const text of [
+  "Die Wohnung ist noch frei.\nScherz", "Die Wohnung ist noch frei!!\n\nWar Spaß", "The flat is still available.\n\nJust kidding.",
+  "The flat is still available...\nThat was last week", "Die Wohnung ist noch frei.\n\nViele Grüße\n\nScherz",
+]) {
+  test("taken back across marks and blank lines: " + JSON.stringify(text), () => answers(many(text), {}, text, false));
+}

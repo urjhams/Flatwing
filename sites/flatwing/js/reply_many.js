@@ -49,7 +49,8 @@ function partsOf(text) {
     from = at + 1;
     if (/[\n.!?;]/.test(sign)) {
       if (sign === "?") for (let i = first; i < parts.length; i++) parts[i].asks = true;
-      sentence++;
+      // ".\n" and a blank line end one sentence, not two or three
+      if (parts.length > first) sentence++;
       first = parts.length;
     }
   }
@@ -218,10 +219,11 @@ const isGreeting = (words, said) => {
   const hello = HELLO.exec(words);
   return GREETING.test(said) && (!hello || NAMES.test(words.slice(hello[0].length))) && !/(?<!\p{L})(?:weg|gone|vergeben|vermietet|taken)(?!\p{L})/u.test(said);
 };
+// A known word that takes something back is never a signature or the name on a sign-off line
+const takesBack = (said) => [CANCELS, CANNOT, RETRACTS, REFERS, SINCE, PAID, UNSAYS, DENIES, ELSEWHERE, TOPIC.genuine].some((known) => known.test(said));
 // A line of a signature is a name, a phone number or an address, and never a word that could say something
 const isSigned = (words, said) =>
-  words.length <= LONGEST && (PHONE.test(words) || isSignature(words)) && !DOUBT.test(said) && !claim(words) &&
-  !UNSAYS.test(said) && !DENIES.test(said) && !ELSEWHERE.test(said) && !TOPIC.genuine.test(said);
+  words.length <= LONGEST && (PHONE.test(words) || isSignature(words)) && !DOUBT.test(said) && !claim(words) && !takesBack(said);
 const isName = (words) => NAME.test(words) && !ADDRESS.some((a) => a.test(words)) && !(COMPANY.test(words) && TITLE.test(words));
 
 /** Every part of the text: the ones read for one of the facts, and the ones left over. */
@@ -234,7 +236,7 @@ function readParts(text, facts) {
   let sign = null; // the sign-off and what follows it: { parts, names, street }
   // A sign-off stands outside only at the very end: with anything else behind it, it was not read
   const unsign = () => {
-    if (sign) items.push(...sign.parts);
+    if (sign) items.push(...sign.parts.map((line) => ({ ...line, signed: true })));
     sign = null;
   };
   for (let i = 0; i < parts.length; i++) {
@@ -265,8 +267,10 @@ function readParts(text, facts) {
     const said = plain(part.words.slice(0, LONGEST));
     const signOff = SIGN_OFF.exec(said);
     const rest = signOff && said.slice(signOff[0].length);
-    if (part.words.length <= LONGEST && (SENT_FROM.test(said) || (signOff && (!rest || /^ aus \p{L}+$/u.test(rest) || (NAME.test(part.words) && !DOUBT.test(said)))))) {
+    if (part.words.length <= LONGEST && (SENT_FROM.test(said) || (signOff && (!rest || /^ aus \p{L}+$/u.test(rest) || (NAME.test(part.words) && !DOUBT.test(said) && !takesBack(said)))))) {
       sign ??= { parts: [], names: 0, street: false };
+      // "LG Anna" is the one name already. "aus Berlin" and "Best Wishes" name nobody
+      if (rest && !/^ (?:aus \p{L}+|wishes)$/u.test(rest)) sign.names = 1;
       sign.parts.push(part);
       begun = greeted = true;
     } else if (sign && isSigned(part.words, said) && (!isName(part.words) || sign.names < 1 || sign.street)) {
@@ -301,7 +305,9 @@ function readParts(text, facts) {
     // the statement before it, in its own sentence or the one before
     const before = items.slice(0, i).findLast((other) => other.claim);
     const takes = cancels || SINCE.test(said) || since.has(item.sentence) || REFERS.test(said) || RETRACTS.test(said) || UNSAYS.test(said) || DENIES.test(said) || (LIMITS.test(said) && before?.sentence === item.sentence);
-    if (takes && before && item.sentence - before.sentence <= 1) lost.add(before.claim.fact);
+    // the lines of a sign-off between the two are no sentences of their own: "Viele Grüße" before "Scherz"
+    const between = items.slice(0, i).filter((other) => other.signed && other.sentence > before?.sentence);
+    if (takes && before && item.sentence - before.sentence - between.length <= 1) lost.add(before.claim.fact);
     if (again || (item.asks && !DOUBT.test(said))) return;
     for (const [fact, topic] of Object.entries(TOPIC)) if (topic.test(said)) lost.add(fact);
     if (DOUBT.test(said) && SOME_ANIMAL.some((named) => named.test(said))) lost.add("pets");
