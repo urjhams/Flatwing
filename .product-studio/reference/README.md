@@ -28,3 +28,20 @@ Differences that are wanted:
 - The product must read the code from the pasted listing. The prototype only pretends.
 - The prototype's note about invented data moves to a place that is always reachable.
 - The question box really understands the question.
+
+# Approved screens of the built sites
+
+These pictures come from the built sites, not from the prototype. The screens below were approved by Quân on 27 December 2026 (D-028). Each one at 390 px wide (`-phone`) and 1280 px wide (`-desktop`), the whole page as it scrolls. They were taken in headless Chrome after `copy-runtime.mjs`, served on this machine from the repository, with the cards in the tests' stand-in database (`sites/answers/tests/fake_d1.mjs`). Nothing was sent to a live site or a model. Codes, addresses and times in the pictures are from that run.
+
+| File | Screen |
+|---|---|
+| 18_trial_form | The trial form for a sample flat, `/#trial=WS-103` |
+| 19_trial_done | The done screen of the trial: the QR code and the public link under a closed "More" part |
+| 20_card_page | The card page `/c/<code>` |
+| 21_landlords_desk | The landlords desk |
+| 22_landlords_404 | The 404 page of the landlords desk |
+
+Differences that are wanted:
+
+- The trial form is English first on purpose, because visitors of Flatwing read it.
+- The normal owner form stays German first, and so does its done screen ("Mehr" in place of "More").
