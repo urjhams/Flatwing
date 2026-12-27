@@ -975,3 +975,34 @@ test("generated lists with every question and let flats: the whole result is the
   assert.deepEqual([...asked].sort(), ["genuine", "rent", "side"], "the lists reach the questions");
   assert.ok(lets > 30 && listed > 30, `let ${lets}, side by side of three ${listed}`);
 });
+
+// --- Repair round 5: the crime limits are applied on the base they were measured on, the smaller rate ---
+
+for (const [fact, wish, same, differs] of [["break_ins", "breakins", 129, 131], ["bike_theft", "bike", 117, 119], ["street_robbery", "late", 131, 133]]) {
+  test(`${fact}: the share is one of the smaller of the two rates, so 100 and ${differs} differ and 100 and ${same} do not`, () => {
+    for (const times of [1, 7]) {
+      const two = (a, b) => compare([mk("a", { [fact]: a * times }), mk("b", { [fact]: b * times })], { wants: { [wish]: 1 } });
+      for (const [b, rows] of [[same, []], [differs, [fact]]]) {
+        for (const r of [two(100, b), two(b, 100)]) {
+          assert.deepEqual(rowFacts(r), rows, `100 and ${b}`);
+          assert.equal(rankOf(r, "a") === rankOf(r, "b"), !rows.length, `100 and ${b}`);
+        }
+      }
+    }
+    assert.deepEqual(rowFacts(compare([mk("a", { [fact]: 0 }), mk("b", { [fact]: 0 })], { wants: { [wish]: 1 } })), []);
+    assert.deepEqual(rowFacts(compare([mk("a", { [fact]: 0 }), mk("b", { [fact]: 1 })], { wants: { [wish]: 1 } })), [fact]);
+  });
+}
+
+test("the crime limits are medians of the change against the earlier year, and the reason says they are applied to the smaller rate", () => {
+  const { groups, areas } = JSON.parse(readFileSync(new URL("../data/baked/crime.json", import.meta.url)));
+  for (const [fact, group] of [["break_ins", "Wohnraumeinbruch"], ["bike_theft", "Fahrraddiebstahl"], ["street_robbery", "Straßenraub, Handtaschen-raub"]]) {
+    const i = groups.indexOf(group);
+    const changes = Object.values(areas).flatMap((a) => [2020, 2021, 2022, 2023, 2024].flatMap((earlier) => (a.years[earlier][i] ? [Math.abs(a.years[earlier + 1][i] - a.years[earlier][i]) / a.years[earlier][i]] : []))).sort((x, z) => x - z);
+    const half = changes.length >> 1;
+    const median = changes.length % 2 ? changes[half] : (changes[half - 1] + changes[half]) / 2;
+    assert.equal(Math.round(100 * median), Math.round(100 * LIMITS[fact].limit), fact);
+    assert.match(LIMITS[fact].reason, /earlier year/i, fact);
+    assert.match(LIMITS[fact].reason, /smaller of the two rates/i, fact);
+  }
+});

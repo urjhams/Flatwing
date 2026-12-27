@@ -2,12 +2,13 @@
 // A flat loses only if it loses even in its best case, and a missing figure never sets a flat aside.
 import { coldRent, DEMANDS, rate, utility } from "./decide.js";
 
-const YEARS = "half of the changes of an area's rate from one year to the next are this large or smaller (Police Berlin, 143 areas, 2020 to 2025).";
+const YEARS = "half of the changes of an area's rate from one year to the next, measured against the earlier year, are this large or smaller (Police Berlin, 143 areas, 2020 to 2025). Between two flats it is a share of the smaller of the two rates.";
 
 /**
  * How far apart two figures are "about the same", each with its reason. A fact without an entry has no limit, so any
  * difference counts: night noise, monthly cost, Kitas, school and shop have no source that states their error.
- * `share`: the limit is a share of the larger rate, and a difference under it is about the same. Else "limit or less".
+ * `share`: the limit is a share of the smaller rate, as the change of a year is one of the earlier rate, and a difference
+ * under it is about the same. Else "limit or less".
  */
 export const LIMITS = {
   commute_min: { limit: 1, reason: "Timetable times are whole minutes." },
@@ -26,7 +27,7 @@ const HIGHER = new Set(PARTS.filter((p) => p.good > p.bad).map((p) => p.fact));
 function about(fact, a, b) {
   const { limit = 0, share } = LIMITS[fact] ?? {};
   const apart = Math.abs(a - b);
-  return share ? a === b || apart < limit * Math.max(a, b) - 1e-9 : apart <= limit + 1e-9;
+  return share ? a === b || apart < limit * Math.min(a, b) - 1e-9 : apart <= limit + 1e-9;
 }
 const better = (fact, a, b) => !about(fact, a, b) && (HIGHER.has(fact) ? a > b : a < b);
 
