@@ -19,7 +19,7 @@ const isGuide = (request) => request.tools?.some((tool) => tool.function?.name =
 function withFacts(request) {
   if (!page || !isGuide(request)) return request;
   const at = request.messages.findLastIndex((message) => message.role === "user");
-  const state = page.get(), data = pageData(state, chooses(String(request.messages[at]?.content), listed(state)));
+  const state = page.get(), data = pageData(state, chooses(String(request.messages[at]?.content), listed(state)), String(request.messages[at]?.content));
   if (!data) return request;
   const messages = request.messages.map((message, i) => (i === at ? { ...message, content: `${message.content}\n\n[Page data]\n${data}` } : message));
   return { ...request, messages, onContentDelta: undefined };
