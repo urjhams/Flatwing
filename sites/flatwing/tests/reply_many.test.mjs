@@ -1148,3 +1148,23 @@ for (const bye of [
   const text = "Die Wohnung ist noch frei.\n" + bye;
   test("still signed: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text, true));
 }
+
+// BH-012: a sentence with "und" is read only when every piece is read
+for (const text of ["Katzen gerne und der Keller ist nass", "Die Wohnung ist noch frei und die Miete steigt", "No pets and the lift is broken", "Der Keller ist nass und Schlafzimmer zum Hof"]) {
+  test("half an und sentence is not cut: " + JSON.stringify(text), () => {
+    const result = many(text);
+    answers(result, {}, text, false);
+    assert.deepEqual(result.unread.map((u) => u.words), [text]);
+  });
+}
+
+// BH-012: a cancellation takes the viewing date away, also when another answer stands between
+for (const off of ["Der Termin fällt aus.", "Ich muss leider absagen.", "I have to cancel.", "Der Termin ist verschoben."]) {
+  const text = "Besichtigung am 12.01. um 14 Uhr. Schlafzimmer zum Hof. " + off;
+  test("cancelled further on: " + JSON.stringify(off), () => {
+    const result = many(text);
+    assert.ok(!result.read.some((r) => r.fact === "viewings"), text);
+    assert.equal(result.sure, false, text);
+  });
+}
+
