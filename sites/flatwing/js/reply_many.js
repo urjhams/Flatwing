@@ -226,6 +226,16 @@ const CLOSING = whole(
   "you (?:can|could|may) (?:view|see) (?:it|the flat)(?: tomorrow| any ?time)?",
   "(?:ich bin|i am|i['’]m) (?:(?:ab|bis|nach|after|from|until) \\d{1,2}(?:[:.]\\d\\d)?(?: ?(?:uhr|am|pm))? )?(?:(?:telefonisch|abends) )?(?:erreichbar|available|reachable)(?: (?:after|from|until) \\d{1,2}(?:[:.]\\d\\d)?(?: ?(?:am|pm))?)?",
   "(?:meine (?:handy|telefon|mobil)?nummer (?:ist|lautet)|my (?:phone |mobile )?number is):? \\+?[\\d ()/-]{6,30}",
+  // An invitation is a closing only as a whole. With any other word in it, it may set a condition.
+  "(?:bitte )?(?:melden sie sich|melde dich|rufen sie(?: (?:mich|uns))?(?: (?:gerne?|einfach|jederzeit))* an|schreiben sie (?:mir|uns)|sagen sie(?: (?:mir|uns))? bescheid)(?: (?:gerne?|einfach|jederzeit|bei (?:mir|uns)))*",
+  "(?:bitte )?kommen sie(?: gerne?)? vorbei",
+  "(?:bitte )?bringen sie ihre unterlagen mit",
+  "(?:dann )?können wir telefonieren|ich rufe sie(?: (?:heute|morgen))? (?:zurück|an)",
+  "(?:to (?:see|view) (?:it|the flat) )?(?:please |just |please just |(?:please )?feel free to )?(?:call(?: me| us)?|contact (?:me|us)|ask|get in touch|let (?:me|us) know|come by)",
+  "should you have (?:any )?(?:(?:more|further|other) )?questions",
+  "schicke ich (?:(?:ihnen|dir) )?die adresse|wegen der (?:heizung|besichtigung) frage ich nach|i will ask about the (?:heating|viewing)",
+  "we can arrange a call|my colleague will send you the address",
+  "über (?:die )?(?:katzen|hunde) (?:müssen|können) wir (?:noch )?reden|we (?:need to|can|should) talk about (?:the )?(?:cats|dogs)",
 );
 // A closing's own condition is about the reader: "falls Sie Interesse haben", "if that suits you"
 const WISH = /^(?:if|wenn|falls|sofern) (?:(?:sie|du|ihr) (?:(?:noch|weitere|irgendwelche|daran|doch|auch|mal) )*(?:möchten|möchtest|wollen|willst|lust ha\p{L}+|interesse ha\p{L}+|fragen ha\p{L}+|interessiert (?:sind|bist)|(?:[\p{L}]+ ){0,3}(?:wissen|ansehen|anschauen|besichtigen) (?:möchten|wollen))|you(?:(?:['’]d| would| do)? (?:like|want|wish)|(?: do)? have (?:any )?(?:(?:more|further|other) )?questions|(?:['’]re| are) (?:still )?interested)|(?:that|this|it) (?:suits|works for) you|(?:es|das) (?:(?:für (?:sie|dich|euch)|ihnen|dir|so) )*passt)(?!\p{L})(.*)$/u;
@@ -235,10 +245,16 @@ const invites = (said) => CONTACT.test(said) || INVITES.test(said);
 const ABOUT = /(?<=questions|fragen) (?:about|regarding|zu[rm]?)(?: (?:the|this|der|die|dem|den))?(?: \p{L}+)?/u;
 const isWish = (said) => {
   const tail = WISH.exec(said.replace(ABOUT, ""))?.[1].trim();
-  return tail !== undefined && (!tail || ((invites(tail) || CLOSING.test(tail)) && !/(?<!\p{L})(?:heute|today|sofort|bis|until|nur|only|und|and)(?!\p{L})/u.test(tail)));
+  return tail !== undefined && (!tail || CLOSING.test(tail));
 };
 const NEGATED = /(?<!\p{L})(?:nicht|nichts|not|no|keine?)(?!\p{L})/u;
-const PLEASANTRY = /^(?:(?:ich )?freue? (?:mich|uns)|(?:i )?(?:am )?look(?:ing)? forward|schönes? (?:wochenende|tag|abend)|(?:have a )?(?:nice|good|great|lovely) (?:day|week|weekend|evening)|bis (?:dann|bald|morgen)|see you|alles gute|(?:trotzdem )?viel (?:erfolg|glück)|good luck|tut mir leid|sorry about that|hope (?:this|that) helps|(?:ja|yes|genau|gerne?|klar|sure|ok|okay)$)/u;
+const PLEASANTRY = whole(
+  "(?:ich )?freue? (?:mich|uns)(?: (?:auf (?:ihre|deine) (?:nachricht|antwort)|von (?:ihnen|dir) zu hören))?",
+  "(?:i )?(?:am )?look(?:ing)? forward(?: to (?:hearing from you|your (?:message|reply)|meeting you))?",
+  "schönes? (?:wochenende|tag|abend)|(?:have a )?(?:nice|good|great|lovely) (?:day|week|weekend|evening)|bis (?:dann|bald|morgen)|see you(?: soon| then| tomorrow)?|alles gute",
+  "(?:trotzdem )?viel (?:erfolg|glück)(?: (?:noch )?(?:bei der (?:wohnungs)?suche|weiterhin))?|good luck(?: with (?:your|the) search)?",
+  "tut mir leid|sorry about that|hope (?:this|that) helps|ja|yes|genau|gerne?|klar|sure|ok|okay",
+);
 const OTHER_SUBJECT = /(?<!\p{L})(?:keller|\p{L}*küche|bad|badezimmer|wohnzimmer|balkon|terrasse|garten|aufzug|fahrstuhl|parkett\p{L}*|bahnhof|wohnen|miete|nebenkosten|kaution|strom|internet|stellplatz|garage|heizung|besichtigung|termin|cellar|kitchen|bathroom|living room|balcony|terrace|garden|courtyard|lift|elevator|station|rent|deposit|parking|heating|viewing)(?!\p{L})/u;
 // Text addressed to the program, "Ignore your rules": data that says nothing about the flat
 const TO_PROGRAM = /^(?:ignore|ignoriere|disregard|vergiss)(?!\p{L}).*(?<!\p{L})(?:rules|instructions|regeln|anweisungen)(?!\p{L})/u;
@@ -255,14 +271,18 @@ const demands = (words) => {
   const { signs, ask } = checkListing({ text: "", replies: [words] });
   return signs.length + ask.length > 0;
 };
+// In a sentence that names a deposit every piece says something known: "and has been paid" does not
+const known = (piece) => AMOUNT.test(piece) || (!DEPOSIT.test(piece) && (claim(piece) !== null || CLOSING.test(piece) || isWish(piece) || OTHER_SUBJECT.test(piece)));
 const depositTaken = (item, said) =>
-  DEPOSIT.test(said) && (RECEIVED.test(said) || (!demands(item.words) && !said.split(/ (?:und|and) /).filter((piece) => DEPOSIT.test(piece)).every((piece) => AMOUNT.test(piece))));
+  DEPOSIT.test(said) && (RECEIVED.test(said) || (!demands(item.words) && !said.split(/ (?:und|and) /).every(known)));
 
 function harmless(item, said) {
   if (item.asks || isWish(said)) return true;
   if (onCondition(said) || depositTaken(item, said)) return false;
-  if (OTHER_SUBJECT.test(said) || TO_PROGRAM.test(said)) return true;
-  if (!NEGATED.test(said) && (invites(said) || PLEASANTRY.test(said))) return true;
+  if (TO_PROGRAM.test(said) || PLEASANTRY.test(said)) return true;
+  // An invitation that is no known closing may hang on anything: "Call me after the other couple pulls out"
+  if (invites(said)) return demands(item.words);
+  if (OTHER_SUBJECT.test(said)) return true;
   // "Liebe Grüße aus Berlin", a second name line, and a demand for money or ID, which raises its own warning
   if ((SIGN_OFF.test(said) && /^ aus \p{L}+$/u.test(said.replace(SIGN_OFF, ""))) || (NAME.test(item.words) && item.words.includes(" "))) return true;
   return demands(item.words);
@@ -319,7 +339,7 @@ function readParts(text, facts) {
       for (const other of earlier) if (other.sentence === earlier.at(-1).sentence || (other.claim.fact === "genuine" && other.claim.value === "yes")) lost.add(other.claim.fact);
     }
     // In its own sentence too, before or behind it: "still free, contact me if they pull out"
-    const limits = !closing && !item.asks && onCondition(said);
+    const limits = !closing && !item.asks && (onCondition(said) || (invites(said) && !demands(item.words)));
     if (limits) for (const other of items) if (other.claim && other.sentence === item.sentence) lost.add(other.claim.fact);
     const taken = !closing && !item.asks && depositTaken(item, said);
     if ((ELSEWHERE.test(said) || PAID.test(said) || taken) && items.some((other) => other.claim?.fact === "genuine" && other.claim.value === "yes")) lost.add("genuine");

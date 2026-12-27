@@ -860,3 +860,56 @@ for (const text of [
 ]) {
   test("a deposit as amount or demand: " + JSON.stringify(text), () => answers(many(text), { genuine: "yes" }, text));
 }
+
+// ---------------------------------------------------------------- checker, second repair round
+// BH-012: an invite word alone keeps no answer: the condition may be said in any words
+for (const text of [
+  "The flat is still available. Call me whenever the other couple withdraws.",
+  "The flat is still available. Call me after the other couple pulls out.",
+  "The flat is still available. Contact me before the other couple signs.",
+  "The flat is still available. I will contact you should anyone pull out.",
+  "The flat is still available. Contact me should anything change with the other couple.",
+  "The flat is still available. I will get back to you pending the other application.",
+  "The flat is still available. I will contact you subject to the other couple withdrawing.",
+  "The flat is still available. Contact me depending on the other couple.",
+  "The flat is still available. Ask me again assuming the others withdraw.",
+  "The flat is still available. Contact me in the unlikely event the others withdraw.",
+  "Die Wohnung ist noch frei. Rufen Sie im Falle eines Rücktritts an.",
+  "Die Wohnung ist noch frei. Ich melde mich sollte sich bei den anderen etwas ändern.",
+  "Die Wohnung ist noch frei. Ich melde mich nach deren Schufa-Prüfung.",
+  "The flat is still available. I will contact you as a backup.",
+  "Die Wohnung ist noch frei. Melden Sie sich nach dem Rücktritt der anderen.",
+  "The flat is still available. If you are interested call me after the others pull out.",
+  "Die Wohnung ist noch frei. Falls Sie Interesse haben rufen Sie mich nach deren Absprung an.",
+  "The flat is still available. I will call you about the viewing after the others withdraw.",
+  "The flat is still available. See you after the others withdraw.",
+  "The flat is still available. I look forward to your call pending the other application.",
+  "Die Wohnung ist noch frei. Bis dann nach deren Rücktritt.",
+  "Die Wohnung ist noch frei. Ich freue mich auf Ihren Anruf nach deren Absage.",
+  "The flat is still available. Please write to me following the other couple.",
+  "The flat is still available, call me after the other couple pulls out.",
+  "Die Wohnung ist noch frei, ich melde mich nach deren Schufa-Prüfung.",
+  "Hello,\nThe flat is still available. Call me whenever the other couple withdraws.\nKind regards\nAnna",
+]) {
+  test("an invitation with a condition in other words: " + JSON.stringify(text), () => {
+    answers(many(text), {}, text);
+    placed(text, many(text), text);
+  });
+}
+// BH-012: a deposit sentence that states a sum and then reports more takes "still free" back
+for (const text of [
+  "The flat is still available. The deposit is 1500 € and has been paid.",
+  "The flat is still available. The deposit is 1500 € and was paid yesterday.",
+  "The flat is still available. The deposit is 1500 € and is in.",
+  "Die Wohnung ist noch frei. Die Kaution beträgt 2.700 € und wurde bezahlt.",
+  "Die Wohnung ist noch frei. Die Kaution beträgt 2.700 € und ist schon da.",
+  "Die Wohnung ist noch frei. Die Kaution ist 2.700 € und liegt uns vor.",
+  "The flat is still available. The deposit is £1,500 and we have it.",
+  "Die Wohnung ist noch frei, die Kaution ist 2.700 € und liegt uns vor.",
+  "The flat is still available. The rent is 900 € and the deposit is 2700 € and has been settled.",
+]) {
+  test("a sum and then a receipt: " + JSON.stringify(text), () => {
+    answers(many(text), {}, text);
+    placed(text, many(text), text);
+  });
+}
