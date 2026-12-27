@@ -267,6 +267,8 @@ The batch review of everything since `main` on `780375c`. What it found of mediu
 - Not photographed for the taste lens: Ask all, the answers, a card's answers, "Does it fit" with the red floor, a real answer of the assistant (the free amount was used up), and the width of 768 px.
 - `.product-studio/ideation/live-demo.md`, steps DS-02 and DS-03, describe the old samples: Marzahn has a plan and no "Add plan" tile. Quân's file.
 
+- Lows of the review of pull request 37: the deciding question on All flats is 16 px beside its 17 px reason; the room sizes and the Yard and Street line on the floor plan card are 15 px; the photo hint stays on that card while the upload step is hidden; the pay warning of a dropped widget is looked for in its values, not in its field names; three fallbacks of the answer check (a trailing comma, a nested envelope, an envelope with Requirements only) work and have no test.
+
 **The agents**
 
 - `rent_check` on a flat with a hard sign carries no warning in its result; the answer check adds the page's warning only when that flat is open or named.

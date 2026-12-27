@@ -362,3 +362,10 @@ test("a one-line listing that begins with the deposit and has a second sum reads
     assert.deepEqual([rent, service], [700, 150], line);
   }
 });
+
+// ---- the review of pull request 37 ----
+test("a price per square metre with its unit before the figure is no rent, with a dash too", LIMIT, () => {
+  for (const lines of ["Kaltmiete je m²: 12,- €\nKaltmiete: 700 €", "Kaltmiete/m²: 12,- €\nKaltmiete: 700,- €", "Kaltmiete pro qm: € 12,-\nKaltmiete: 700 €", "Kaltmiete: 700,- €\nKaltmiete je m²: 12,- €"]) {
+    assert.equal(figures(lines).rent, 700, lines);
+  }
+});

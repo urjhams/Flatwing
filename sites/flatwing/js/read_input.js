@@ -497,7 +497,9 @@ function withoutDeposit(line) {
 }
 
 // A number and its unit often stand on two lines. Free prose is left for the AI step.
-const linesOf = (rest) => rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").replace(DASH, "").split(/\n|;|•|\|/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+// "Kaltmiete je m²: 12,- €": with the unit before the figure it is a price per area too, and keeps its dash.
+const AREA_BEFORE = /(?:\/|pro|per|je)\s*(?:m²|m2|qm|sqm|Quadratmeter)[^\d\n;•|]*$/i;
+const linesOf = (rest) => rest.replace(/(?<![\d.,])([\d.,]+)[^\S\n]*\n\s*(?=(?:€|EUR\b|Euro\b|m²|qm\b))/g, "$1 ").replace(DASH, (dash, at, all) => (AREA_BEFORE.test(all.slice(Math.max(0, at - 80), at).replace(/[\d.,]+$/, "")) ? dash : "")).split(/\n|;|•|\|/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
 
 /** Every figure on the cost lines of a listing, and the cold rents it names (collect in cost_lines.js). */
 export function costsIn(text) {
