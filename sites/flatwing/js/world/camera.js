@@ -63,7 +63,7 @@ export function screenOf({ width, height, sheet = 0 }) {
 }
 
 const EDGE = 0.86; // this much of the free part of the screen an added house may fill
-const LENS = 0.536; // twice the tangent of half the camera's 30 degrees: metres seen per metre away
+export const LENS = 0.536; // twice the tangent of half the camera's 30 degrees: metres seen per metre away
 
 /**
  * An added house can be long, an L or a tower with the flat at its foot. How far away the camera has to stand to see all of
@@ -125,7 +125,7 @@ export function shot(view, house, screen, { plan, side, reach = 240, stop, end, 
   return view === "stack" && stack ? holdStack(pose, house, screen, stack) : pose;
 }
 
-const NAME = 166; // pixels left of the house for "City: 3 floors": the name, its arrow and the margin, as js/ui/dom.js places it
+const NAME = 190; // pixels left of the house for "Listing: 14th floor" and "City: 3 floors": the name, its arrow and the margin, as js/ui/dom.js places it
 
 /**
  * Missing floors stand on the house, `stack` metres high. The camera leaves room left of it for the city's name, so that

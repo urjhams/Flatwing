@@ -7,11 +7,15 @@
 //   only when  the listing check (checkFlat) has the floor sign: the page hands the world nothing else
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { T, createRooms, edges, hex, houseIn, openPage, openWorld } from "../js/world/tests/stage.mjs";
 import { CITY } from "../js/world/tests/helpers.mjs";
 import { HOMES, houseFrom } from "../js/world/houses.js";
 import { createBridge } from "../js/ui/world_bridge.js";
 import { checkFlat, createState, dismiss, open, openFit } from "../js/ui/store.js";
+import { buildingsAt } from "../js/world/near.js";
+import { frameOf, roofsOf } from "../js/world/fronts.js";
 
 const LIMIT = { timeout: 120_000 };
 const FLOOR = 2.8;
@@ -467,4 +471,116 @@ test("House, pressed after City, shows the floors as the panel first did: the ca
       world.dispose();
     }
   }
+});
+
+/* The checker's scenarios, round 2: the names go through the page's own placement (placeOf in js/ui/dom.js) */
+
+// The 3D, stood in for where dom.js asks for it: it keeps what the page gave it, so that a test can send it real names.
+registerHooks({
+  resolve: (specifier, context, next) => (specifier === "../world/index.js" && context.parentURL.endsWith("/world_bridge.js")
+    ? { url: `data:text/javascript,${encodeURIComponent('export function mountWorld(canvas, options) { globalThis.worldOptions = options; queueMicrotask(() => options.onReady({})); return new Proxy({}, { get: (_, name) => (name === "then" ? undefined : () => true) }); }')}`, shortCircuit: true }
+    : next(specifier, context)),
+});
+
+/** The recorded house on Karl-Marx-Allee, 7 floors in the city's register, as the page builds it. */
+async function karlMarx() {
+  const answer = JSON.parse(readFileSync(new URL("../js/world/tests/fixtures/near/karlmarx.json", import.meta.url)));
+  const { ground } = (await buildingsAt(answer.at, async () => answer)).value;
+  return houseFrom({ ...ground, id: "k", floor: null, later: true });
+}
+/** The phones of the finding: size, and how much of it the sheet covers. */
+const PHONES = [[375, 812, 438], [390, 844, 455], [414, 896, 480]];
+/** The real world's names in House and City view, with what was on the screen then: the house's walls and the red floors. */
+async function shots(flat, house, register, floors, phones = PHONES) {
+  const all = [];
+  for (const [width, height, sheet] of phones) for (const listed of floors) {
+    const { page, world, heard } = await ghost(flat, { listed, register, colour: "red" }, { width, height }, sheet);
+    for (const view of ["house", "city"]) {
+      if (view === "city") {
+        world.look("city");
+        await page.play(3000);
+      }
+      const at = frameOf(roofsOf(house)).walls, walls = [];
+      const seen = at.map((p) => { const v = new T.Vector3(...p).project(page.lens); return [((v.x + 1) / 2) * width, ((1 - v.y) / 2) * height]; });
+      for (let i = 0; i < seen.length; i += 3) walls.push(seen.slice(i, i + 3));
+      // The front is what faces the camera: the walls that turn the same way on the screen as the nearest one, the lowest.
+      const turn = ([[ax, ay], [bx, by], [cx, cy]]) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+      const low = (w) => Math.max(...w.map((p) => p[1])), facing = turn(walls.reduce((a, b) => (low(b) > low(a) ? b : a)));
+      all.push({ what: `${flat.name}, level ${listed}, ${width} px, ${view} view`, width, height, sheet, view, labels: heard.labels, walls: walls.filter((w) => turn(w) === facing), red: redOf(page, { width, height }).around });
+    }
+    world.dispose();
+  }
+  return all;
+}
+/** As wide and high as the browser draws these names (measured by the checker: "Listing: 9th floor" is 137 x 34). */
+const sizeOf = (name, words) => ({ width: Math.round(words.length * (name ? 11 : 7.6)), height: name ? 35 : 34 });
+/** js/ui/dom.js itself, on a stand-in document: send(shot) is one picture of the world, and gives where each name is drawn. */
+let visits = 0;
+async function thePage(t) {
+  const made = {}, listeners = {}, tags = [];
+  const element = (id) => ({ id, dataset: {}, style: { setProperty() {} }, textContent: "", innerHTML: "", value: "", className: "", classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, append() {}, setAttribute() {}, getAttribute: () => null, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], focus() {}, closest: () => null,
+    get offsetWidth() { const words = (this.innerHTML || this.textContent).replace(/<[^>]*>/g, ""); return words ? sizeOf(this.id === "name", words).width : 0; },
+    get offsetHeight() { return sizeOf(this.id === "name", "").height; } });
+  const byId = (id) => (made[id] ||= element(id)), body = Object.assign(element("body"), { className: "night land", appendChild: (tag) => tags.push(tag) });
+  const now = { width: 375, height: 812, sheet: 438 };
+  const rect = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
+  byId("sheet").getBoundingClientRect = () => rect(0, now.height - now.sheet, now.width, now.height);
+  const controls = () => [rect(16, 12, 62, 58), rect(now.width / 2 - 72, 12, now.width / 2 + 72, 58), rect(now.width - 62, 12, now.width - 16, 58)].map((r) => ({ getBoundingClientRect: () => r }));
+  const document = { baseURI: new URL("../", import.meta.url).href, body, head: element("head"), activeElement: body, getElementById: byId, querySelector: (s) => (/^#[\w-]+$/.test(s) ? byId(s.slice(1)) : element(s)), querySelectorAll: (s) => (s === "#views, #top .round" ? controls() : []), createElement: () => element(""), addEventListener: (type, listener) => (listeners[type] ??= []).push(listener) };
+  const store = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+  const globals = { innerWidth: now.width, innerHeight: now.height, document, location: { hostname: "flatwing.example", origin: "https://flatwing.example", href: "https://flatwing.example/", pathname: "/", search: "", hash: "" }, sessionStorage: store(), localStorage: store(), fetch: async () => ({ ok: true, status: 200, json: async () => ({ features: [] }) }), addEventListener() {} };
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  const settle = async () => { for (let i = 0; i < 30; i++) await soon(); };
+  await import(`../js/ui/dom.js?missing_floors=${++visits}`);
+  await settle();
+  for (const [action, id] of [["open", "marzahn"], ["offer"]]) {
+    const button = { dataset: { action, id }, closest: (s) => (s === "[data-action]" ? button : null) };
+    for (const listener of listeners.click) listener({ target: button });
+    await settle();
+  }
+  return ({ width, height, sheet, labels }) => {
+    Object.assign(now, { width, height, sheet });
+    Object.assign(globalThis, { innerWidth: width, innerHeight: height });
+    globalThis.worldOptions.onLabels(labels);
+    return Object.fromEntries(labels.map((label) => {
+      const tag = label.id === "house" ? byId("name") : tags.find((one) => one.innerHTML === label.title);
+      if (tag?.style.opacity !== "1") return [label.id, null];
+      const [, x, y, ax, ay] = /^translate\((-?[\d.]+)px, (-?[\d.]+)px\) translate\((.+), (.+)\)$/.exec(tag.style.transform);
+      const { width: w, height: h } = sizeOf(label.id === "house", label.title);
+      const left = Number(x) + (ax === "26px" ? 26 : ax.startsWith("calc") ? -w - 26 : -w / 2), top = Number(y) - h * (ay === "-120%" ? 1.2 : 0.5);
+      return [label.id, [left, top, left + w, top + h]];
+    }));
+  };
+}
+/** Listing stands at the listed floor: level with the red floors, beside them, clear of the real house and of the names. */
+function listingStands(send, shot) {
+  const { city, sign, house } = send(shot), { what, width, walls, red: [left, top, right, bottom] } = shot;
+  assert.ok(sign, `${what}: Listing is drawn`);
+  const [l, t, r, b] = sign, middle = (t + b) / 2;
+  assert.ok(l >= 10 && r <= width - 10, `${what}: inside the screen, ${sign.map(Math.round)}`);
+  assert.ok(middle >= top - 30 && middle <= bottom, `${what}: level with the red floors ${Math.round(top)} to ${Math.round(bottom)}, not at ${Math.round(t)} to ${Math.round(b)}`);
+  assert.ok(l <= right + 40 && r >= left - 40, `${what}: beside the red floors, ${sign.map(Math.round)}`);
+  assert.ok(!onRed(sign, walls), `${what}: Listing ${sign.map(Math.round)} covers the real house`);
+  if (city) assert.ok(!overlap(sign, city) && t < city[1], `${what}: Listing ${sign.map(Math.round)} stands above City ${city.map(Math.round)}`);
+  if (house) assert.ok(!overlap(sign, house), `${what}: Listing and the house's name do not cover each other`);
+}
+
+// BH-034
+test("on a phone the page keeps Listing at the listed floor of the Karl-Marx-Allee house, in House and City view", LIMIT, async (t) => {
+  const house = await karlMarx();
+  assert.equal(house.n, 7, "premise: the city counts 7 floors");
+  const taken = await shots({ id: "k", name: "Karl-Marx-Allee 72", house }, house, 7, [7, 9, 14]);
+  const send = await thePage(t);
+  for (const shot of taken) listingStands(send, shot);
+});
+
+// BH-034
+test("on a phone the page keeps Listing at the listed floor of Karlshorst too", LIMIT, async (t) => {
+  const taken = await shots(KARL, HOMES.karlshorst, 3, [3, 5, 9]);
+  const send = await thePage(t);
+  for (const shot of taken) listingStands(send, shot);
 });
