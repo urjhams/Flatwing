@@ -178,7 +178,10 @@ test("every figure of a sample flat has source and date, and the figures are unc
     assert.match(flat.facts.monthly_eur.source, /invented|sample/i, "a cost built on an invented rent stays labelled");
   }
   const values = (flat) => Object.fromEntries(Object.entries(flat.facts).map(([k, f]) => [k, f.value]));
-  assert.deepEqual(values(FLATS[0]), { night_db: 39, sun_h: 0.4, commute_min: 13, supermarket_m: 202, kitas_500m: 19, school_m: 516, street_robbery: 464, break_ins: 237, bike_theft: 1149, monthly_eur: 1318 });
+  // The nearest shop is the nearest one of the list the tile is drawn from (js/ui/sample_places.js, OpenStreetMap,
+  // read on 22 December 2026): 151 m, an organic grocer. Until 27 December flats.js had typed 202 m, the nearest
+  // chain supermarket, beside it, so tile and ranking could differ (D-030).
+  assert.deepEqual(values(FLATS[0]), { night_db: 39, sun_h: 0.4, commute_min: 13, supermarket_m: 151, kitas_500m: 19, school_m: 516, street_robbery: 464, break_ins: 237, bike_theft: 1149, monthly_eur: 1318 });
   assert.deepEqual(BERLIN, { street_robbery: 74, break_ins: 272, bike_theft: 580 });
 });
 
