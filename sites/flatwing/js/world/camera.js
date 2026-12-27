@@ -125,14 +125,21 @@ export function shot(view, house, screen, { plan, side, reach = 240, stop, end, 
   return view === "stack" && stack ? holdStack(pose, house, screen, stack) : pose;
 }
 
+const NAME = 166; // pixels left of the house for "City: 3 floors": the name, its arrow and the margin, as js/ui/dom.js places it
+
 /**
- * Missing floors stand on the house, `stack` metres high. When they would reach up under the controls, the camera steps
- * back until it holds all of them, also for a sample. A lower stack leaves the view as it is.
+ * Missing floors stand on the house, `stack` metres high. The camera leaves room left of it for the city's name, so that
+ * the name covers neither the red floors nor the front (the panel of a wide screen ends at 470), and when the floors would
+ * reach up under the controls or the house does not fit beside that room, it steps back, also for a sample.
  */
 function holdStack(pose, house, screen, stack) {
-  const outline = house.outline ?? roofsOf(house).flat(), seen = (up) => outline.map(([east, north]) => screenAt(pose, house, screen, [east, north, up]));
-  const high = Math.min(...seen(stack).map(([, y]) => y)) < (screen.wide ? CONTROLS.wide : CONTROLS.phone);
-  return high ? { ...pose, ...wholeHouse({ ...house, outline, top: stack }, pose, screen, pose.dist) } : pose;
+  const outline = house.outline ?? roofsOf(house).flat(), start = (screen.wide ? 470 : 0) + NAME, free = screen.width - start - 10;
+  const seen = (held) => outline.flatMap(([east, north]) => [0, stack].map((up) => screenAt(held, house, screen, [east, north, up])));
+  const across = seen(pose).map(([x]) => x), high = Math.min(...seen(pose).map(([, y]) => y));
+  const cramped = high < (screen.wide ? CONTROLS.wide : CONTROLS.phone) || Math.max(...across) - Math.min(...across) > free;
+  const room = { ...screen, free: [Math.min(screen.free[0], free / screen.height / EDGE), screen.free[1]] };
+  const held = cramped ? { ...pose, ...wholeHouse({ ...house, outline, top: stack }, pose, room, pose.dist) } : pose;
+  return { ...held, offx: held.offx - Math.max(0, start - Math.min(...seen(held).map(([x]) => x))) };
 }
 
 /** Where a place, as [east, north, up], is on the screen from this camera position: [x, y] in pixels. */

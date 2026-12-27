@@ -3,6 +3,8 @@
 //   kind   roof (above a place) | left | right | street | yard | room | size | house
 //   at     { x, y, z } in the city (metres east, north, up) or { flat: [x, up, y] } in the drawing of the flat
 //   first  is shown even if it covers another one         edge  stays in the picture when its place is outside
+import { roofsOf } from "./fronts.js";
+
 const OPPOSITE = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
 export function labelsOf({ state, view, house, name, plan, side, marks = [], sign = null }) {
@@ -11,13 +13,26 @@ export function labelsOf({ state, view, house, name, plan, side, marks = [], sig
   if (state.flat >= 0.05) return [];
   const list = marks.map((m, i) => ({ id: `mark${i}`, title: m.title, small: m.small, kind: m.side ?? "roof", at: { x: m.x, y: m.y, z: m.z }, first: !!m.first, edge: !!m.edge }));
   if (sign && !marks.length) {
-    // The city's number beside the real top, the listing's floor beside its block; both stay at the edge of a tall stack.
-    const [city, listing] = floorWords(sign), put = (id, title, kind, z) => ({ id, title, small: "", kind, at: { x: house.at[0], y: house.at[1], z }, first: true, edge: true });
-    list.push(put("city", city, "left", sign.low + 0.4), put("sign", listing, "right", sign.top - 1.2));
+    // The city's number beside the roof's outermost corner on the left, where nothing is red; the listing's floor over its block.
+    const [city, listing] = floorWords(sign), put = (id, title, kind, [x, y], z) => ({ id, title, small: "", kind, at: { x, y, z }, first: true, edge: true });
+    list.push(put("city", city, "left", cornerOf(house, state), sign.low - 0.5), put("sign", listing, "roof", house.at, sign.top - 1.8));
   }
   if (name && !["flat", "area"].includes(view) && !marks.some((m) => m.side)) list.push({ id: "house", title: name, small: "", kind: "house", at: { x: house.at[0], y: house.at[1], z: (sign && !marks.length ? sign.top : house.top) + 3 }, first: !list.length, ...(sign && !marks.length && { edge: true }) });
   return list;
 }
+
+/** Of the corners at the left edge of the house in the picture the nearest one, as [east, north]: the front of the roof. */
+function cornerOf(house, { yaw = house.yaw, pitch = 0.6, dist = 100 }) {
+  if (!house.hm && !house.outline) return house.at;
+  const seen = ([east, north]) => {
+    const x = east - house.at[0], y = north - house.at[1], near = x * Math.sin(yaw) - y * Math.cos(yaw);
+    return { east, north, near, across: ((x * Math.cos(yaw) + y * Math.sin(yaw)) * dist) / (dist - near * Math.cos(pitch)) };
+  };
+  const corners = roofsOf(house).flat().map(seen), edge = Math.min(...corners.map((c) => c.across)) + EDGE_WIDTH;
+  const front = corners.filter((c) => c.across <= edge).reduce((a, b) => (b.near > a.near ? b : a));
+  return [front.east, front.north];
+}
+const EDGE_WIDTH = 1.5; // metres: less than the gap between a name and its place
 
 /** What the two names of missing floors say: in the picture, and to a screen reader. */
 export const floorWords = ({ listed, register }) => [`City: ${register} floor${register === 1 ? "" : "s"}`, `Listing: ${ordinal(listed)} floor`];

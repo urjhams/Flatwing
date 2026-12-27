@@ -258,6 +258,20 @@ function drawnBox(label, { width }) {
 }
 const SIZES = [[{ width: 375, height: 812 }, 0], [{ width: 375, height: 812 }, 438], [{ width: 1440, height: 900 }, 0]];
 
+// BH-034
+test("City is not drawn on the red floors: it stands at the roof, where the real house ends", LIMIT, async () => {
+  for (const [size, sheet] of SIZES) {
+    for (const [flat, register, listed] of [[KARL, 3, 5], [KARL, 3, 9], [{ id: "a", name: "Flat A", house: invent(3) }, 3, 5]]) {
+      const { page, world, heard } = await ghost(flat, { listed, register, colour: "red" }, size, sheet);
+      const what = `${flat.name}, level ${listed}, ${size.width} px, sheet ${sheet}`, city = find(heard, "City:"), box = drawnBox(city, size), { around: red, faces } = redOf(page, size);
+      assert.ok(!onRed(box, faces), `${what}: City ${box.map(Math.round)} lies on the red floors ${red.map(Math.round)}`);
+      near(city.at.z, flat === KARL ? KARL_ROOF : flat.house.top, 1, `${what}: at the height of the real top`);
+      assert.ok(box[1] < red[3] + 5 && box[3] > red[3] - 60, `${what}: City stays beside the roof, not far from it, ${box.map(Math.round)} and red ${red.map(Math.round)}`);
+      world.dispose();
+    }
+  }
+});
+
 // BH-042
 test("the camera holds the whole stack: the listed floor is in the picture, and Listing stands on it", LIMIT, async () => {
   for (const [size, sheet] of SIZES) {
