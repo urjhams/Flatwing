@@ -577,3 +577,49 @@ test("the names are written while they fit, and a count only when they do not", 
   assert.equal(note(LOW[0], LONG, 6), "6 flats are not on the map");
   assert.equal(note(LOW[1], LONG, 8), "8 flats are not on the map");
 });
+
+// ---- repair round 3: nine flats do not crowd the centre's mark out on a phone ----
+
+const PHONES = [PHONE, [375, 812, { x: 0, y: 0, w: 375, h: 405 }], SIZES[2], SIZES[3], SIZES[4]];
+
+/** The mark is there with its name, in the free part, over no pin or label; and those still cover nothing. */
+function marked({ cityMap, pinLayout }, flats, size, where) {
+  const mark = centreOf(cityMap(flats, opts(size))), layout = pinLayout(flats, opts(size));
+  assert.ok(mark, `${where}: the centre is marked`);
+  assert.equal(mark.text, "Alexanderplatz", where);
+  assert.ok(within(mark.dot, size[2]) && within(mark.name, size[2]), `${where}: the mark is in the free part`);
+  for (const l of layout) for (const mine of [mark.dot, mark.name]) {
+    assert.ok(!covers(mine, l.pin) && !covers(mine, l.label), `${where}: ${l.ids}, ${boxes(l)}, mark ${JSON.stringify(mine)}`);
+  }
+  clear(layout, size[2], where);
+}
+
+test("nine flats away from the centre: Alexanderplatz is still marked on a phone, under no pin and no label", async () => {
+  const m = await map();
+  const [east, north] = await ALEX();
+  const nine = (spots, names) => spots.map(([e, n], i) => flat(`m${i}`, names[i % names.length], i + 1, [e, n]));
+  const far = [[378000, 5821000], [401350, 5822370], [391000, 5805000], [397000, 5835000], [405000, 5812000], [384000, 5830000], [383000, 5812000], [400270, 5815350], [398000, 5828000]];
+  const sets = [["far flats", nine(far, SHORT)], ["far flats, long addresses", nine(far, LONG)]];
+  // Sets anywhere in the city, each flat more than 2.5 km from the centre; the same sets in every run.
+  let seed = 7;
+  const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let set = 0; set < 12; set++) {
+    const spots = [];
+    while (spots.length < 9) {
+      const spot = [382000 + next() * 24000, 5810000 + next() * 22000];
+      if (Math.hypot(spot[0] - east, spot[1] - north) > 2500) spots.push(spot);
+    }
+    sets.push([`set ${set}`, nine(spots, set % 2 ? LONG : ["Weserstraße 50", "Müggelheimer Damm 42", "Marzahn"])]);
+  }
+  for (const [name, flats] of sets) for (const size of PHONES) marked(m, flats, size, `${name} at ${size[0]}x${size[1]}`);
+});
+
+test("nine long addresses around the centre: the mark keeps its place among them on a phone", async () => {
+  const m = await map();
+  const flats = [
+    ["Oranienstraße 174", 392316, 5821478], ["Märkische Allee 13", 392167, 5821810], ["Mühlenstraße 98", 391027, 5819074],
+    ["Kurfürstendamm 179", 392622, 5819814], ["Müggelheimer Damm 42", 393453, 5819810], ["Manteuffelstraße 229", 392592, 5822358],
+    ["Weitlingstraße 113", 392770, 5819139], ["Kurfürstendamm 192", 391300, 5820748], ["Müggelheimer Damm 68", 393578, 5819170],
+  ].map(([name, e, n], i) => flat(`r${i + 1}`, name, i + 1, [e, n]));
+  for (const size of PHONES.slice(0, 2)) marked(m, flats, size, `${size[0]}x${size[1]}`);
+});

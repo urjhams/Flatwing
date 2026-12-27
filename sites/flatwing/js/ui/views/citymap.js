@@ -122,27 +122,28 @@ function labelAt(text, pin, taken, area) {
  * Then the other pins, then their labels: the name where it covers nothing, else the rank or the count inside the pin,
  * or nothing but the dot: a name is never written inside a pin.
  */
-function arrange(all, at, area, gap) {
+function arrange(all, at, area, gap, kept) {
   const pins = [], labels = [], taken = [];
+  const off = (pin) => !kept.some((other) => overlaps(pin, other));
   const bare = ({ flats }) => flats.length === 1 && !flats[0].hard && flats[0].rank == null;
   const put = (i, fits) => {
     const [x, y] = at(all[i].place);
+    const find = (space, also) => pinAt(x, y, taken, area, space, (pin) => off(pin) && (!also || also(pin)));
     // Where no spot has room for the name too, the pin still keeps off what is there.
-    pins[i] = pinAt(x, y, taken, area, gap, fits) ?? pinAt(x, y, taken, area, 0, fits)
-      ?? pinAt(x, y, taken, area, gap) ?? pinAt(x, y, taken, area, 0) ?? { x: x - PIN / 2, y: y - PIN / 2, w: PIN, h: PIN };
+    pins[i] = (fits && (find(gap, fits) ?? find(0, fits))) ?? find(gap) ?? find(0) ?? { x: x - PIN / 2, y: y - PIN / 2, w: PIN, h: PIN };
     taken.push(pins[i]);
   };
   let named = 0;
   const name = (i) => {
     const { flats } = all[i], [first] = flats, count = flats.length > 1 ? `${flats.length} flats` : "";
-    const label = labelAt(count ? `${short(first)}, ${count}` : short(first), pins[i], taken, area);
+    const label = labelAt(count ? `${short(first)}, ${count}` : short(first), pins[i], [...taken, ...kept], area);
     if (label) named++;
     labels[i] = label ?? { ...pins[i], text: count || (first.hard ? "" : String(first.rank ?? "")) };
     taken.push(labels[i]);
   };
   const order = [...all.keys()];
   for (const i of order.filter((i) => bare(all[i]))) {
-    put(i, (pin) => labelAt(short(all[i].flats[0]), pin, [...taken, pin], area));
+    put(i, (pin) => labelAt(short(all[i].flats[0]), pin, [...taken, ...kept, pin], area));
     name(i);
   }
   const rest = order.filter((i) => !bare(all[i]));
@@ -151,40 +152,66 @@ function arrange(all, at, area, gap) {
   return { pins, labels, named };
 }
 
+/** The places the centre's mark can take: the dot on the centre, the name on a side or at a corner of it. */
+function marks(at, area) {
+  const [x, y] = at(CENTRE), dot = { x: x - 4, y: y - 4, w: 8, h: 8 };
+  return [144, 104].flatMap((width) => {
+    const { w, h } = sizeOf("Alexanderplatz", width);
+    return [[x + 6, y - h / 2], [x - 6 - w, y - h / 2], [x - w / 2, y + 6], [x - w / 2, y - 6 - h],
+      [x + 4, y + 4], [x - 4 - w, y + 4], [x + 4, y - 4 - h], [x - 4 - w, y - 4 - h]]
+      .map(([left, top]) => ({ dot, name: { x: left, y: top, w, h } }));
+  }).filter(({ name }) => inside(dot, area) && inside(name, area));
+}
+
+const free = ({ dot, name }, taken) => !taken.some((other) => overlaps(dot, other) || overlaps(name, other));
+
+/** Pins further apart leave more room for names, as long as none is moved far from its house. */
+function arranged(all, at, area, kept = []) {
+  const near = ({ pins }) => pins.every((pin, i) => {
+    const [x, y] = at(all[i].place);
+    return Math.hypot(pin.x + PIN / 2 - x, pin.y + PIN / 2 - y) <= 150;
+  });
+  let best;
+  for (const gap of [48, 24, 4]) {
+    const tried = arrange(all, at, area, gap, kept);
+    if ((near(tried) || gap === 4) && !(best?.named >= tried.named)) best = tried;
+    if (best?.named === all.length) break;
+  }
+  return { ...best, near: near(best) };
+}
+
+/**
+ * The arrangement and the centre's mark, or null. Where the flats as arranged leave no place for the mark, they are
+ * arranged again around one, and the one that keeps most names wins. A house on the centre itself stays where it is:
+ * then there is no mark.
+ */
+function marked(all, at, area) {
+  const houses = all.map((house) => at(house.place)).map(([x, y]) => ({ x: x - 4, y: y - 4, w: 8, h: 8 }));
+  const spots = marks(at, area).filter((spot) => free(spot, houses));
+  const plain = arranged(all, at, area);
+  const there = spots.find((spot) => free(spot, [...plain.pins, ...plain.labels]));
+  if (there) return { ...plain, centre: there };
+  let best;
+  for (const spot of spots) {
+    const tried = arranged(all, at, area, [spot.dot, spot.name]);
+    const boxes = tried.pins.map((pin, i) => [pin, tried.labels[i]]);
+    const clean = boxes.every((mine, i) => mine.every((one) => free(spot, [one])
+      && boxes.slice(i + 1).every((others) => !others.some((other) => overlaps(one, other)))));
+    if (tried.near && clean && !(best?.named >= tried.named)) best = { ...tried, centre: spot };
+    if (best?.named === plain.named) break;
+  }
+  return best ?? { ...plain, centre: null };
+}
+
 function place(flats, options) {
   const { area, ...rest } = parts(flats, options);
   const all = houses(flats), at = projection(all, area);
-  let best;
-  // Pins further apart leave more room for names, as long as none is moved far from its house.
-  for (const gap of [48, 24, 4]) {
-    const tried = arrange(all, at, area, gap);
-    const near = tried.pins.every((pin, i) => {
-      const [x, y] = at(all[i].place);
-      return Math.hypot(pin.x + PIN / 2 - x, pin.y + PIN / 2 - y) <= 150;
-    });
-    if ((near || gap === 4) && !(best?.named >= tried.named)) best = tried;
-    if (best?.named === all.length) break;
-  }
+  const best = marked(all, at, area);
   const layout = all.map((house, i) => {
     const [x, y] = at(house.place);
     return { ids: house.flats.map((f) => f.id), x, y, pin: best.pins[i], label: best.labels[i] };
   });
-  return { ...rest, area, all, at, layout };
-}
-
-/**
- * The centre's dot and name, or null: placed after everything else, so it gives way to every pin, label and house
- * point. The dot cannot move from its place; the name takes the first free side of it.
- */
-function centreMark(at, layout, area) {
-  const [x, y] = at(CENTRE);
-  const taken = layout.flatMap((l) => [l.pin, l.label, { x: l.x - 4, y: l.y - 4, w: 8, h: 8 }]);
-  const free = (box) => inside(box, area) && !taken.some((other) => overlaps(box, other));
-  const dot = { x: x - 4, y: y - 4, w: 8, h: 8 };
-  const { w, h } = sizeOf("Alexanderplatz", 144);
-  const name = [[x + 6, y - h / 2], [x - 6 - w, y - h / 2], [x - w / 2, y + 6], [x - w / 2, y - 6 - h]]
-    .map(([left, top]) => ({ x: left, y: top, w, h })).find(free);
-  return name && free(dot) ? { dot, name } : null;
+  return { ...rest, area, all, at, layout, centre: best.centre, named: best.named };
 }
 
 /** Where each house, its pin and its label are, in picture px, in rank order. */
@@ -218,8 +245,7 @@ function dots(ground, at, width, height) {
 /** The map as markup. `free` is the part no sheet covers; the ground is drawn behind the sheet too. */
 export function cityMap(flats, options) {
   const { width, height, selected, ground } = options;
-  const { area, all, at, layout, note, strip, free } = place(flats, options);
-  const centre = centreMark(at, layout, area);
+  const { area, all, at, layout, note, strip, free, centre } = place(flats, options);
   const mark = centre ? `<div class="centre" aria-hidden="true"><i style="${box(centre.dot)}"></i><span style="${box(centre.name)}">Alexanderplatz</span></div>` : "";
   const drawn = dots(ground, at, width, height);
   const leads = layout.filter(({ x, y, pin }) => Math.hypot(pin.x + PIN / 2 - x, pin.y + PIN / 2 - y) > PIN / 2)
