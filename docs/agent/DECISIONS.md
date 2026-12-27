@@ -137,3 +137,43 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân decided it on 26 December 2026 after eleven review rounds of pull request 32: since round 4 almost every correctness finding was "the page took a useful sentence of the model away", and each fix brought the next wording. The cost is known: now and then a wrong sentence of the model stands below the page's right line (the replay of the proof run counted two such answers of 16 even with the wider rules). NOT BUILT YET at this entry: pull request 32 still has the wider rules (overruled, NO_PICK and the heading rule of without in sites/flatwing/js/ui/answer_first.js).
 - Commit: d57ae37
 - Status: active
+
+## D-028 · 2026-12-27 · Quân approves these screens: the trial form (English first is right there; the normal owner form stays German first), its done screen, the card page /c/<code>, the landlords desk and its 404 page. One change on the done screen: the QR code and the public link go under a closed "More" part. The taste lens no longer fails on these screens once their pictures are in the reference.
+- Why: Quân's order of 27 December 2026 for the next round (goal: an honest 18 of 20). Where it contradicts SPEC, BEHAVIORS or an older test, the order wins and they are updated.
+- Commit: d24075f
+- Status: active
+
+## D-029 · 2026-12-27 · The assistant and consent: at most one consent card for one question of the visitor. After a no ("Don't ask") nothing more is asked for that question and the answer comes from what is known. A fact that is already known is never asked for. Children are not pets. Every question ends with an answer. All of this is enforced in code, not only in the instructions. Found live on 27 December: "I have two kids and a bicycle. Would this place work for us?" gave consent cards for pets and the bedroom side again and again and never an answer.
+- Why: Quân's order of 27 December 2026 for the next round (goal: an honest 18 of 20). Where it contradicts SPEC, BEHAVIORS or an older test, the order wins and they are updated.
+- Commit: d24075f
+- Status: active
+
+## D-030 · 2026-12-27 · The assistant's answers: the first sentence is the direct answer (yes, no, or "it depends on X"), then at most three reasons with figures, then one next step. The model does not repeat lines the page already added. No tool names, layer names or service addresses and no "the tile says"; sources are named in plain words and the full source stays in the panel. Bars and pubs come from OpenStreetMap, not from the City of Berlin. If a tile shows a fact the answer uses it (topics for Kitas, schools and children, groceries, parks, safety and bikes, in English and German); if nobody knows, the answer says so in one sentence.
+- Why: Quân's order of 27 December 2026 for the next round (goal: an honest 18 of 20). Where it contradicts SPEC, BEHAVIORS or an older test, the order wins and they are updated.
+- Commit: d24075f
+- Status: active
+
+## D-031 · 2026-12-27 · The flat switcher is a real scroll view. As many flats as fit are shown; a tab that does not fit is partly visible with a soft fade at the edge, never hidden (the old rule "no half tab" is gone). The two arrow buttons go. "All" and "+" stay fixed at the ends. It scrolls by finger, trackpad, wheel and keyboard; the selected flat is highlighted, scrolls into view, and the highlight glides. The strip element and its scroll position are kept between updates. On a change of flat the panel moves softly in the direction of the new tab and the camera flies to the new house; the last tap wins; under reduce motion it switches at once.
+- Why: Quân's order of 27 December 2026 for the next round (goal: an honest 18 of 20). Where it contradicts SPEC, BEHAVIORS or an older test, the order wins and they are updated.
+- Commit: d24075f
+- Status: active
+
+## D-032 · 2026-12-27 · The tile "Street robbery" becomes "Safety". Its figure is the police's own summed group "Kieztaten" for the latest year against Berlin (data/baked/crime.json); no score is invented. The large text is "Below average", "About average" or "Above average" by written, tested limits; the small text gives the figure ("0.5x Berlin's rate"). The panel keeps its rows, starts with this figure and one sentence on what the group contains, and keeps the note on areas with many visitors. The assistant, address_facts and Lindenhof's address card use the same name and figure. Street robbery stays as a detail row and as the basis of the wish "Safe late at night".
+- Why: Quân's order of 27 December 2026 for the next round (goal: an honest 18 of 20). Where it contradicts SPEC, BEHAVIORS or an older test, the order wins and they are updated.
+- Commit: d24075f
+- Status: active
+
+## D-033 · 2026-12-27 · "What only the owner knows": the prepared message, "Paste the reply here", the code field and the "make an answer card" line leave all tile panels and the rent panel. A tile panel has one main action: (a) the owner's site has an agent: ask it, with the consent card; (b) the flat has an answer card code: open the card, with the consent card; (c) neither: the sentence "This owner has no agent, so only they can tell you" and small choices to enter the answer as the visitor's own word, and an open question goes to "What to check there". A code and an owner's reply are typed or pasted into the one question box; one reply can answer several open questions; what was read is shown with the words marked and counts nothing before the visitor's yes; an unclear text gets one short question; code reads first and words go to the free model only after the visitor's tap. Under the tiles one line: "Heard from the owner? Paste it below." The assistant writes a message to the owner only when the visitor asks: one natural German message with all open questions, no "1 = ja, 2 = nein", never a link. "Ask all flats": a flat whose owner has no agent says so and keeps the question in its list. This is Quân's ruling on BH-011: a pasted reply counts only after the visitor's yes (D-026 stands).
+- Why: Quân's order of 27 December 2026 for the next round (goal: an honest 18 of 20). Where it contradicts SPEC, BEHAVIORS or an older test, the order wins and they are updated.
+- Commit: d24075f
+- Status: active
+
+## D-034 · 2026-12-27 · The UX round of 27 December: "All flats" shows a map of Berlin with every flat as a pin with name and rank, a hard warning in red, and a tap flies down to the flat. The view switch always shows the real view, and for one flat "City" is called "Area". "All flats" has only the bottom question box, with the ready questions as chips. A flat with a hard warning never suggests writing to that person: where the named company is on our list the action is "Check with <its real name>", otherwise the main action is to leave the flat. The rent panel's first screen is the verdict, the bar and, if needed, "I know the year"; tables, the 10 percent rule and sources are in closed parts and nothing is lost. Start page: the main button is "Go", Paste is a small second action, and "Samples" at the top right goes there. The Kreuzberg headline is one short line with the rest below it; this replaces item 4 of Quân's list of 26 December (the rent excess in the headline). Every panel opens at its title.
+- Why: Quân's order of 27 December 2026 for the next round (goal: an honest 18 of 20). Where it contradicts SPEC, BEHAVIORS or an older test, the order wins and they are updated.
+- Commit: d24075f
+- Status: active
+
+## D-035 · 2026-12-27 · Not to be done: the relay's counts per address are not cleared; the old local branches and the branch protection on GitHub are left alone.
+- Why: Quân's order of 27 December 2026.
+- Commit: d24075f
+- Status: active
