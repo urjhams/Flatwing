@@ -1741,7 +1741,13 @@ document.addEventListener("input", (event) => {
   if (event.target.id !== "q") return;
   consider(event.target.value);
 });
+// Escape shuts the tooltip of the sample labels (page.css) until a label or a button is come to anew.
+const tries = () => $("land")?.querySelector?.(".tries");
+for (const type of ["focusin", "pointerover"]) $("land")?.addEventListener?.(type, (event) => {
+  if (event.target.closest?.("#tries button")) tries()?.classList.remove("shut");
+});
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") tries()?.classList.add("shut");
   answers.touched({ type: "keydown", key: event.key, target: event.target });
   // A list of street names that is open takes its own Escape first.
   if (suggest.key(event)) return consider($("q")?.value ?? "");
