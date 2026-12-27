@@ -5,6 +5,8 @@
 .citymap .points{stroke:#9db0ee;stroke-width:2.5;opacity:.55}
 .citymap .lead{stroke:#bcc6e2;stroke-width:1.5}
 .citymap .house{fill:#fff}
+.citymap .centre i{position:absolute;box-sizing:border-box;border:2px solid #bcc6e2;transform:rotate(45deg)}
+.citymap .centre span{position:absolute;display:grid;place-items:center;font-size:14px;line-height:18px;color:#bcc6e2;text-shadow:0 0 4px #0b1230,0 0 4px #0b1230}
 .citymap .pin{position:absolute;padding:0;border:0;background:none;color:#fff;overflow:visible}
 .citymap .dot{position:absolute;inset:4px;border-radius:50%;display:grid;place-items:center;background:#2c3a72;box-shadow:0 0 0 2px #bcc6e2;font-size:17px;font-weight:700}
 .citymap .dot:empty:has(+ .lbl:not(.inpin),+ .lbl:empty)::after{content:"";width:8px;height:8px;border-radius:4px;background:#fff}

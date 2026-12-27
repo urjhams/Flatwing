@@ -3,6 +3,7 @@
 // the house, data-ids are all of them, so a tap says which flat or which house was chosen.
 // The behaviour is in ../../../flows/citymap.test.mjs.
 import { HOMES } from "../../world/houses.js";
+import { PLACES } from "../sample_places.js";
 import { esc } from "./html.js";
 
 /** Where a flat's house is, metres in EPSG:25833: known for a sample, the address register's for an added flat. */
@@ -11,7 +12,11 @@ export const placeOf = (flat) => HOMES[flat.id]?.km.map((km) => Math.round(km * 
 const PIN = 44, LINE = 18, CHAR = 8.2, CHIP = 14; // px: a pin, a line of 14 px text, a letter of it (on average), a label's padding
 const SPARE = 4, BROKEN = 32; // px: kept free in a line; lost in a line that ends inside a word (the syllable moved on, the hyphen)
 const LEAST = 9000; // metres the picture shows at least, so that one flat is still seen in its city
-const BERLIN = [392000, 5820000];
+
+// The centre every flat is measured against ("Way to the centre"): where the three sample trips end, Alexanderplatz.
+// Their stops are a few platforms apart, so the middle of them.
+const CENTRE = [0, 1].map((axis) => Object.entries(PLACES)
+  .reduce((sum, [id, { trip }]) => sum + HOMES[id].km[axis] * 1000 + trip.legs.at(-1)[2].at(-1)[2 + axis], 0) / Object.keys(PLACES).length);
 
 const rankOf = (flat) => (flat.hard ? Infinity : flat.rank ?? Infinity);
 const byRank = (a, b) => a.hard - b.hard || (rankOf(a) === rankOf(b) ? 0 : rankOf(a) - rankOf(b)) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
@@ -38,11 +43,11 @@ function parts(flats, { width, height, free = { x: 0, y: 0, w: width, h: height 
   return { off, strip, free, area: { x: free.x, y: free.y, w: free.w, h: free.h - strip } };
 }
 
-/** North up, east right, one scale: every house inside the area, with room for its pin and label. */
+/** North up, east right, one scale: every house and the centre inside the area, with room for a pin and label. */
 function projection(all, area) {
   const span = (axis) => {
-    const values = all.map((h) => h.place[axis]);
-    return all.length ? [(Math.min(...values) + Math.max(...values)) / 2, Math.max(...values) - Math.min(...values)] : [BERLIN[axis], 0];
+    const values = [CENTRE, ...all.map((h) => h.place)].map((place) => place[axis]);
+    return [(Math.min(...values) + Math.max(...values)) / 2, Math.max(...values) - Math.min(...values)];
   };
   const [[east, wide], [north, high]] = [span(0), span(1)];
   const side = Math.min(48, area.w * 0.14), top = Math.min(32, area.h * 0.12), bottom = Math.min(56, area.h * 0.22);
@@ -158,7 +163,22 @@ function place(flats, options) {
     const [x, y] = at(house.place);
     return { ids: house.flats.map((f) => f.id), x, y, pin: best.pins[i], label: best.labels[i] };
   });
-  return { ...rest, all, at, layout };
+  return { ...rest, area, all, at, layout };
+}
+
+/**
+ * The centre's dot and name, or null: placed after everything else, so it gives way to every pin, label and house
+ * point. The dot cannot move from its place; the name takes the first free side of it.
+ */
+function centreMark(at, layout, area) {
+  const [x, y] = at(CENTRE);
+  const taken = layout.flatMap((l) => [l.pin, l.label, { x: l.x - 4, y: l.y - 4, w: 8, h: 8 }]);
+  const free = (box) => inside(box, area) && !taken.some((other) => overlaps(box, other));
+  const dot = { x: x - 4, y: y - 4, w: 8, h: 8 };
+  const { w, h } = sizeOf("Alexanderplatz", 144);
+  const name = [[x + 6, y - h / 2], [x - 6 - w, y - h / 2], [x - w / 2, y + 6], [x - w / 2, y - 6 - h]]
+    .map(([left, top]) => ({ x: left, y: top, w, h })).find(free);
+  return name && free(dot) ? { dot, name } : null;
 }
 
 /** Where each house, its pin and its label are, in picture px, in rank order. */
@@ -192,7 +212,9 @@ function dots(ground, at, width, height) {
 /** The map as markup. `free` is the part no sheet covers; the ground is drawn behind the sheet too. */
 export function cityMap(flats, options) {
   const { width, height, selected, ground } = options;
-  const { all, at, layout, off, strip, free } = place(flats, options);
+  const { area, all, at, layout, off, strip, free } = place(flats, options);
+  const centre = centreMark(at, layout, area);
+  const mark = centre ? `<div class="centre" aria-hidden="true"><i style="${box(centre.dot)}"></i><span style="${box(centre.name)}">Alexanderplatz</span></div>` : "";
   const drawn = dots(ground, at, width, height);
   const leads = layout.filter(({ x, y, pin }) => Math.hypot(pin.x + PIN / 2 - x, pin.y + PIN / 2 - y) > PIN / 2)
     .map(({ x, y, pin }) => `<path class="lead" d="M${px(x)} ${px(y)}L${px(pin.x + PIN / 2)} ${px(pin.y + PIN / 2)}"/><circle class="house" cx="${px(x)}" cy="${px(y)}" r="3.5"/>`).join("");
@@ -200,6 +222,7 @@ export function cityMap(flats, options) {
   const missing = off.length ? `<p>Not on the map: ${off.map((f) => esc(f.name)).join("; ")}</p>` : "";
   return `<div class="citymap" style="width:${width}px;height:${height}px">`
     + `<svg class="ground" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true"><path class="built" d="${drawn}"/><path class="points" d="${drawn}"/>${leads}</svg>`
+    + mark
     + all.map((house, i) => button(house, layout[i], selected)).join("")
     + `<div class="about" style="${box({ x: free.x, y: free.y + free.h - strip, w: free.w, h: strip })}">${missing}${credit}</div></div>`;
 }

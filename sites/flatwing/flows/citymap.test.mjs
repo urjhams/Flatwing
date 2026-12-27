@@ -468,3 +468,72 @@ test("unranked flats with long names and little room: pins stay apart and no lon
     }
   }
 });
+
+// ---- repair round 2: the centre of Berlin is marked ----
+
+// The one fixed place every flat is measured against ("Way to the centre"): where the sample trips end.
+const ALEX = async () => {
+  const { PLACES } = await import("../js/ui/sample_places.js");
+  const ends = Object.entries(PLACES).map(([id, { trip }]) => {
+    const [name, , east, north] = trip.legs.at(-1)[2].at(-1);
+    assert.equal(name, "Alexanderplatz");
+    return [HOMES[id].km[0] * 1000 + east, HOMES[id].km[1] * 1000 + north];
+  });
+  return [0, 1].map((axis) => ends.reduce((sum, e) => sum + e[axis], 0) / ends.length);
+};
+const centreOf = (html) => {
+  const found = /<div class="centre"[^>]*>([^]*?)<\/div>/.exec(html);
+  if (!found) return null;
+  const box = (tag) => ({ x: style(tag, "left"), y: style(tag, "top"), w: style(tag, "width"), h: style(tag, "height") });
+  return { dot: box(/<i\b[^>]*>/.exec(found[1])[0]), name: box(/<span\b[^>]*>/.exec(found[1])[0]), text: text(found[1]), markup: found[0] };
+};
+const FAR = [["Spandau", 378000, 5821000], ["Marzahn", 401350, 5822370], ["Lichtenrade", 391000, 5805000], ["Buch", 397000, 5835000], ["Köpenick", 405000, 5812000]];
+
+test("one flat anywhere in Berlin: Alexanderplatz is marked on the picture, so far and near can be told", async () => {
+  const { cityMap, pinLayout } = await map();
+  const [east, north] = await ALEX();
+  for (const [name, e, n] of FAR) for (const size of SIZES) {
+    const flats = [flat("f", name, 1, [e, n])], where = `${name} at ${size[0]}x${size[1]}`;
+    const mark = centreOf(cityMap(flats, opts(size)));
+    assert.ok(mark, `${where}: the centre is marked`);
+    assert.equal(mark.text, "Alexanderplatz");
+    assert.ok(within(mark.dot, size[2]) && within(mark.name, size[2]), `${where}: the mark is in the free part`);
+    // It stands where Alexanderplatz is: seen from the flat, in its direction.
+    const [house] = pinLayout(flats, opts(size));
+    const dx = mark.dot.x + mark.dot.w / 2 - house.x, dy = mark.dot.y + mark.dot.h / 2 - house.y;
+    const scale = Math.hypot(dx, dy) / Math.hypot(east - e, north - n);
+    assert.ok(Math.abs(dx - (east - e) * scale) <= 2 && Math.abs(dy + (north - n) * scale) <= 2, `${where}: ${dx}, ${dy}`);
+  }
+});
+
+test("the centre's mark is part of the ground: no button, not in the tab order, drawn under the pins", async () => {
+  const { cityMap } = await map();
+  const html = cityMap(THREE, opts(DESK)), mark = centreOf(html);
+  assert.ok(mark);
+  assert.doesNotMatch(mark.markup, /<button|<a\b|tabindex|data-action/);
+  assert.match(mark.markup, /aria-hidden="true"/);
+  assert.ok(html.indexOf('class="centre"') < html.indexOf("<button"), "pins are drawn over it");
+  assert.equal(pins(html).length, 3);
+});
+
+test("the centre's mark never covers a pin or a pin's label: it gives way first", async () => {
+  const { cityMap, pinLayout } = await map();
+  const [east, north] = await ALEX();
+  const around = [[0, 0], [150, 0], [0, -400], [900, 300], [-700, -700], [2500, 0]].map(([e, n], i) => flat(`c${i}`, `Rosa-Luxemburg-Straße ${i}`, i + 1, [east + e, north + n]));
+  let shown = 0;
+  for (const flats of [ONE, THREE, NINE, around, around.slice(0, 1), around.slice(3)]) for (const size of SIZES) {
+    const mark = centreOf(cityMap(flats, opts(size)));
+    if (!mark) continue;
+    shown++;
+    for (const l of pinLayout(flats, opts(size))) for (const mine of [mark.dot, mark.name]) {
+      assert.ok(!covers(mine, l.pin) && !covers(mine, l.label), `${size[0]}x${size[1]}: ${l.ids}, ${boxes(l)}, mark ${JSON.stringify(mine)}`);
+    }
+  }
+  assert.ok(shown > 20, `${shown} maps show it`);
+  // A flat right on the centre: its pin stays where it is and the mark is left out.
+  for (const size of SIZES) {
+    const flats = around.slice(0, 1);
+    assert.equal(centreOf(cityMap(flats, opts(size))), null, `${size[0]}x${size[1]}`);
+    assert.ok(fromHouse(pinLayout(flats, opts(size))[0]) <= 1);
+  }
+});
