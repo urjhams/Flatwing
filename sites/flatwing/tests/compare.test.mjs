@@ -20,6 +20,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEMANDS, rank, questions } from "../js/decide.js";
 import { settle } from "../js/settle.js";
+import { FLATS } from "../js/flats.js";
+import { stillAsked } from "../js/ui/store.js";
 
 const missingModule = () => { throw new Error("js/compare.js does not exist yet"); };
 const { compare = missingModule, LIMITS } = await import("../js/compare.js").catch((e) => {
@@ -574,4 +576,40 @@ test("a claimed side whose other wall the city did not calculate leaves the nigh
   const r = compare([x, ...loud().slice(0, 3)], QUIET);
   assert.ok(!gone(r).includes("x"));
   assert.deepEqual(r.unknown.find((u) => u.id === "x")?.facts, ["night_db"]);
+});
+
+// --- "See X first": the lines name the largest differences, and never one fact twice ---
+
+// BH-025
+test("See X first on the three samples: for Marzahn its cost, not 2 dB, and two different facts", () => {
+  const r = compare(FLATS.map((f) => ({ ...f, open: stillAsked(f) })));
+  const { first } = r.side;
+  assert.equal(first.id, "marzahn");
+  assert.equal(first.for.fact, "monthly_eur");
+  assert.ok(first.against);
+  assert.notEqual(first.against.fact, first.for.fact);
+});
+
+// BH-025
+test("See X first: where the first flat is in the middle on its strongest fact, the two lines still differ", () => {
+  // a is far cheaper than b and dearer than c. It is closer than c and farther than none.
+  const r = compare([mk("a", { monthly_eur: 800, commute_min: 20 }), mk("b", { monthly_eur: 1500, commute_min: 20 }), mk("c", { monthly_eur: 750, commute_min: 40 })], { wants: COST_WAY });
+  const { first } = r.side;
+  assert.equal(first.id, "a");
+  assert.deepEqual(first.for, { fact: "commute_min", than: "c" });
+  assert.deepEqual(first.against, { fact: "monthly_eur", than: "c" });
+});
+
+// --- A flat that is let or over the limit is in no line and no row ---
+
+// BH-025
+test("See X first and the rows leave out a flat that is let or over the limit", () => {
+  const let_ = { got: { genuine: { value: "no", source: "site", by: "Lindenhof Homes", date: "2026-12-27" } } };
+  const flats = [mk("a", { monthly_eur: 900, commute_min: 20 }), mk("b", { monthly_eur: 1000, commute_min: 30 })];
+  for (const [out, opts] of [[mk("gone", { monthly_eur: 500, commute_min: 5 }, let_), {}], [mk("gone", { monthly_eur: 500, commute_min: 5 }, { rent: 2000 }), { limit: 1000 }]]) {
+    const r = compare([...flats, out], { wants: COST_WAY, ...opts });
+    assert.equal(r.side.first.id, "a");
+    assert.equal(r.side.first.against, null);
+    assert.doesNotMatch(JSON.stringify(r.side), /gone/);
+  }
 });

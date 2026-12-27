@@ -1,6 +1,6 @@
 // The fair rules for a list of flats. Pure functions on the same input as decide.js: no page, no network.
 // A flat loses only if it loses even in its best case, and a missing figure never sets a flat aside.
-import { coldRent, DEMANDS, rate } from "./decide.js";
+import { coldRent, DEMANDS, rate, utility } from "./decide.js";
 
 const YEARS = "half of the changes of an area's rate from one year to the next are this large or smaller (Police Berlin, 143 areas, 2020 to 2025).";
 
@@ -144,25 +144,28 @@ function lastQuestion(sorted, canGo, weights, counts, limit) {
 }
 
 /** Up to 3 flats side by side: only what differs, and which to see first with a line for it and one against it. */
-function sideBySide(sorted, counts) {
+function sideBySide(all, counts) {
+  // A flat that is let, over the limit or failed a gate is in no row and no line.
+  const sorted = all.filter((e) => !e.out);
   const rows = counts.filter((f) => sorted.some((a) => sorted.some((b) => !alike(a, b, [f]))))
     .map((fact) => ({ fact, of: Object.fromEntries(sorted.map((e) => [e.id, e.of[fact]])) }));
   const [top, ...others] = sorted;
   // Flats that share the first rank are about the same, so none of them is named.
-  if (!top || top.out || others[0]?.rank === 1) return { rows, first: null };
-  // One true line: the first fact that counts on which one flat is ahead of the other, against the flat furthest off.
-  const line = (ofTop) => {
-    for (const fact of counts) {
-      const found = others.filter((o) => ahead(ofTop ? top : o, ofTop ? o : top, [fact]).length);
-      if (!found.length) continue;
-      const sign = HIGHER.has(fact) === ofTop ? 1 : -1;
-      const [than] = found.sort((a, b) => sign * (a.of[fact].best - b.of[fact].best) || byId(a, b));
-      return { fact, than: than.id };
-    }
-    return null;
-  };
-  const pro = line(true);
-  return { rows, first: pro ? { id: top.id, for: pro, against: line(false) } : null };
+  if (!top || others[0]?.rank === 1) return { rows, first: null };
+  // The true lines, the largest difference first: how far one flat is ahead on the scale of decide.js, its worst case
+  // against the other's best. Equal differences keep the order of the wishes, then of the ids.
+  const lines = (ofTop) => counts.flatMap((fact) => [...others].sort(byId).flatMap((o) => {
+    const [win, lose] = ofTop ? [top, o] : [o, top];
+    if (!ahead(win, lose, [fact]).length) return [];
+    const part = PARTS.find((p) => p.fact === fact);
+    return [{ fact, than: o.id, gap: utility(part, win.of[fact].worst) - utility(part, lose.of[fact].best) }];
+  })).sort((a, b) => b.gap - a.gap);
+  const [pros, cons] = [lines(true), lines(false)];
+  // Never one fact for both lines. Where all that speaks against it is on the strongest fact for it, the next one speaks for it.
+  const pro = pros.find((p) => !cons.length || cons.some((c) => c.fact !== p.fact)) ?? pros[0];
+  const con = cons.find((c) => c.fact !== pro?.fact);
+  const say = ({ fact, than }) => ({ fact, than });
+  return { rows, first: pro ? { id: top.id, for: say(pro), against: con ? say(con) : null } : null };
 }
 
 /**
