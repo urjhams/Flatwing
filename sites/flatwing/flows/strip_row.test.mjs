@@ -51,14 +51,15 @@ async function visit(t, { controls = [] } = {}) {
 function row(page) {
   const seen = { scrolled: [], focused: [], measured: 0 };
   const inRow = (selector) => ({ focus: () => seen.focused.push(selector), scrollIntoView: () => seen.scrolled.push(selector) });
-  const nav = { querySelector: () => null };
+  const nav = { querySelector: () => null, querySelectorAll: () => [] };
   const strip = page.byId("strip");
   let held = [];
   strip.replaceChildren = (...nodes) => (held = nodes);
   strip.querySelector = (selector) => {
     if (!held.length) return null;
     if (selector === ".tabs") return (seen.measured++, nav);
-    return inRow(selector);
+    // Only the tabs themselves are found in the row.
+    return /^(\.tabs \[|\[data-action)/.test(selector) ? inRow(selector) : null;
   };
   const pages = page.byId("pages");
   pages.querySelector = (selector) => (selector === ".tabs" && pages.innerHTML.includes('class="tabs"') ? nav : null);
@@ -79,25 +80,29 @@ test("the tabs stand outside the scrolling page, in a row of the sheet's own, an
   assert.deepEqual(strip.held(), []);
 });
 
-test("in their row the opened tab is brought into view, the tabs are measured and a pressed tab keeps the keyboard", LIMIT, async (t) => {
+// D-031: the row keeps its place over a redraw, so a redraw of the same flat does not throw the open tab into view again.
+test("in their row a pressed tab keeps the keyboard, and a redraw of the same flat does not scroll to it again", LIMIT, async (t) => {
   const page = await visit(t);
   const strip = row(page);
   page.document.activeElement = { dataset: { action: "open", id: "marzahn" } };
   await page.press("open", "marzahn");
-  assert.deepEqual(strip.seen.scrolled, ['.tabs [aria-current="true"]']);
-  assert.ok(strip.seen.measured > 0, "no half tab beside All");
   assert.deepEqual(strip.seen.focused, ['[data-action="open"][data-id="marzahn"]']);
+  const before = strip.seen.scrolled.length;
+  await page.press("panel", "night");
+  assert.equal(strip.seen.scrolled.length, before);
 });
 
 test("the strip has no background of its own, and nothing in it paints a cover", () => {
-  for (const selector of ["#strip", ".tabs", ".tabs .prev"]) assert.doesNotMatch(declared(selector), /background|box-shadow|backdrop-filter/, selector);
+  for (const selector of ["#strip", ".tabs"]) assert.doesNotMatch(declared(selector), /background|box-shadow|backdrop-filter/, selector);
   assert.doesNotMatch(declared(".tabs .all"), /background|box-shadow/);
   assert.equal(declared(".tabs .all::before"), "");
   assert.doesNotMatch(css, /\.page>\.tabs/);
 });
 
-test("an opened tab ends 16 px from the panel's edge, as the tiles do", () => {
-  assert.match(declared(".tabs button"), /scroll-margin-right:16px/);
+// D-031: a tab that does not fit shows in part at the edge of the row, so no room is kept behind it for an arrow.
+test("no tab keeps room for an arrow at its sides, and the tiles keep their edge", () => {
+  assert.doesNotMatch(css, /\.tabs[^{}]*\{[^}]*scroll-margin-right:84px/);
+  assert.doesNotMatch(css, /\.tabs[^{}]*\{[^}]*scroll-margin-left:116px/);
   assert.match(declared(".page"), /padding:0 16px/, "the tiles' edge");
 });
 

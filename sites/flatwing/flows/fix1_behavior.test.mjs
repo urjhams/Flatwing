@@ -253,10 +253,14 @@ test("Start over is there when only a floor plan was added, and it clears the pl
   assert.match(startView({ ...plain, plans: { marzahn: { rooms: [] } } }), /data-action="restart"/);
 });
 
-test("the open flat's tab is scrolled into view", async (t) => {
+// D-031: the row keeps its place. That the open tab is in view is measured in switcher.test.mjs.
+test("a redraw of the same flat does not scroll its tab into view again", async (t) => {
   const page = await visit(t);
   await page.click("open", "marzahn");
-  assert.deepEqual(page.scrolled.at(-1), { selector: '.tabs [aria-current="true"]', options: { inline: "nearest", block: "nearest" } });
+  const tab = () => page.scrolled.filter((one) => one.selector === '.tabs [aria-current="true"]').length;
+  const before = tab();
+  await page.click("panel", "night");
+  assert.equal(tab(), before);
 });
 
 // BH-005

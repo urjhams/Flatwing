@@ -282,14 +282,16 @@ test("while the send control is the free one, the whole question stands in the p
   assert.match(declared(".asked"), /font-size:17px/);
 });
 
-// No behavior in BEHAVIORS.md fits: it is a look ("nothing overlaps or cuts off").
-test("an opened tab is brought into view by the smallest scroll, and nothing scrolls it again", LIMIT, async (t) => {
+// D-031: the row keeps its place. That the open tab is brought into view, smoothly, is measured in switcher.test.mjs.
+test("an opened tab is not scrolled to again when its page is drawn anew", LIMIT, async (t) => {
   const page = await visit(t);
   const calls = [];
   const tab = { parentElement: { getBoundingClientRect: () => ({ right: 390 }) }, getBoundingClientRect: () => ({ right: 419 }), scrollIntoView: (options) => calls.push(options.inline) };
   page.byId("pages").querySelector = (selector) => (selector === '.tabs [aria-current="true"]' ? tab : null);
   await page.fire("click", element("button", 'data-action="open" data-id="marzahn"'));
-  assert.deepEqual(calls, ["nearest"]);
+  const before = calls.length;
+  await page.fire("click", element("button", 'data-action="panel" data-id="night"'));
+  assert.equal(calls.length, before);
 });
 
 // BH-019

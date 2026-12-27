@@ -579,7 +579,7 @@ function moveAnswers() {
   else answers.follow(from, state.at);
 }
 globalThis.addEventListener?.("resize", tellSheet);
-globalThis.addEventListener?.("resize", () => clearTabs());
+globalThis.addEventListener?.("resize", () => placeStrip(null));
 
 // Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
 // has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
@@ -665,6 +665,7 @@ const ADD_FIELDS = ["add-street", "add-text"];
 let askedBefore = false; // a line "Asking ..." stood in the page at the last redraw
 function render() {
   const shownBefore = shownAt;
+  const move = slideFor(shownBefore);
   moveAnswers();
   restored = null;
   // The form is written only when it changes: a figure of the city that arrives leaves the field, its caret and its list alone.
@@ -703,11 +704,14 @@ function render() {
   }
   const open3d = openFlat();
   if (form && form === drawnForm) {
-    if ($("strip")) $("strip").innerHTML = tabs(state);
+    const drawnAnew = document.createElement?.("div");
+    if (drawnAnew) drawnAnew.innerHTML = tabs(state);
+    putStrip(drawnAnew?.querySelector?.("nav"));
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
     $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state)}${state.at === "list" ? withGuide(listView(state), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
-    liftTabs();
+    putStrip($("pages").querySelector?.(".tabs"));
+    slide(move);
     for (const [id, value] of kept) if (value) $(id).value = value;
     if (kept.length && ADD_FIELDS.includes(held?.id)) $(held.id)?.focus();
   }
@@ -747,7 +751,7 @@ function render() {
   turnToWall(flat);
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
   if (host) planStep.show(host, flat);
-  if (held?.closest?.(".ps, #assistant, #dock") && held.isConnected) held.focus(STILL); // in the plan step, the answers or the box, which stay
+  if (held?.closest?.(".ps, #assistant, #dock, #strip") && held.isConnected) held.focus(STILL); // in the plan step, the answers, the strip or the box, which stay
   else if (held?.id === "ai-key") $("ai-key")?.focus(STILL);
   else if (held?.dataset?.card !== undefined) focusCard(cardHeading()); // a redraw while the card is read
   else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
@@ -755,10 +759,7 @@ function render() {
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus(STILL);
   suggest.redrawn();
   if (land && shownBefore !== null) $("land").scrollTop = 0; // back on the start screen: it begins with the name, wherever it was left
-  if (flat) {
-    reveal(OPEN_TAB, { inline: "nearest", block: "nearest" });
-  }
-  clearTabs();
+  placeStrip(state.at);
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
   // Whom the page asks now is seen where he pressed, also where the card that went was longer than this one line.
   const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
@@ -798,14 +799,104 @@ function newFirst(was) {
   if (state.at === null || id === first(was) || aside(state) !== aside(was)) return undefined;
   return listed(was).find((f) => f.id === id);
 }
-// What was just opened is brought into view: the flat's tab in its row (every redraw puts the row back to its
-// start), or the pressed fact's panel.
-const OPEN_TAB = '.tabs [aria-current="true"]';
 // The strip of flat tabs stands in a row of its own above the scrolling page (#strip in index.html). The views draw it
-// first in their HTML, and each redraw moves it there.
-function liftTabs() {
-  const tabs = $("pages").querySelector?.(".tabs");
-  $("strip")?.replaceChildren?.(...(tabs ? [tabs] : []));
+// first in their HTML, and each redraw brings the row that is there up to date from it: the same element, the same tabs,
+// scrolled to where it was. All and the plus stand fixed at its ends, the flats between them scroll (.run, page.css).
+const OPEN_TAB = '.tabs [aria-current="true"]';
+const FADE = 24; // px at an edge of the row that fade out while there is more behind it (page.css)
+const flatTabs = (run) => [...run.querySelectorAll('[data-action="open"]')];
+const theRun = () => $("strip")?.querySelector?.(".run");
+const lessMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+function putStrip(nav) {
+  const strip = $("strip"), run = theRun(), drawnRun = nav?.querySelector?.(".run");
+  if (!run || !drawnRun) return strip?.replaceChildren?.(...(nav ? [nav] : []));
+  strip.querySelector(".all").setAttribute("aria-current", nav.querySelector(".all").getAttribute("aria-current"));
+  const kept = new Map(flatTabs(run).map((tab) => [tab.dataset.id, tab]));
+  let last = run.firstElementChild; // the highlight
+  for (const drawnTab of flatTabs(drawnRun)) {
+    const tab = kept.get(drawnTab.dataset.id) ?? drawnTab;
+    kept.delete(drawnTab.dataset.id);
+    if (tab !== drawnTab) {
+      tab.setAttribute("aria-current", drawnTab.getAttribute("aria-current"));
+      if (tab.innerHTML !== drawnTab.innerHTML) tab.innerHTML = drawnTab.innerHTML;
+    }
+    if (last.nextElementSibling !== tab) last.after(tab); // only a tab out of place is moved: a move takes the keyboard from it
+    last = tab;
+  }
+  for (const gone of kept.values()) gone.remove();
+  nav.remove?.();
+}
+/** Scrolls the row no further than needed for this tab to stand clear of both edges. It rests where a tab begins, where the row snaps. */
+function bring(run, tab, behavior) {
+  const from = tab.offsetLeft - FADE, to = tab.offsetLeft + tab.offsetWidth + FADE - run.clientWidth;
+  let left = run.scrollLeft;
+  if (left > from) left = from;
+  else if (left < to) left = Math.min(from, flatTabs(run).map((one) => one.offsetLeft - FADE).find((start) => start >= to) ?? to);
+  else return;
+  run.scrollTo({ left, behavior });
+}
+function fadeEdges(run) {
+  run.style.setProperty("--l", run.scrollLeft > 1 ? FADE + "px" : "0px");
+  run.style.setProperty("--r", run.scrollLeft < run.scrollWidth - run.clientWidth - 1 ? FADE + "px" : "0px");
+}
+let broughtTo = null; // the flat the row was last scrolled to
+/** After a redraw, or a change of the window (at null): the highlight under the open tab, one tab stop, and a newly opened flat in view. */
+function placeStrip(at) {
+  const run = theRun();
+  if (!run?.scrollTo) return; // no row, or no picture of the page to measure
+  const tabs = flatTabs(run), open = tabs.find((tab) => tab.getAttribute("aria-current") === "true");
+  const stop = tabs.includes(document.activeElement) ? document.activeElement : open ?? tabs[0];
+  for (const tab of tabs) tab.tabIndex = tab === stop ? 0 : -1;
+  const glide = run.querySelector(".glide");
+  if (open) {
+    glide.style.width = open.offsetWidth + "px";
+    glide.style.transform = `translateX(${open.offsetLeft}px)`;
+    void glide.offsetWidth; // a first highlight stands there at once: it glides only from a tab it has stood under
+  }
+  run.classList.toggle("lit", Boolean(open));
+  // Smoothly from a flat that was in the row to another. The first look at the row, and a changed window, are there at once.
+  if (open && (at === null || at !== broughtTo)) bring(run, open, at === null || broughtTo === null || lessMotion() ? "instant" : "smooth");
+  if (at !== null) broughtTo = at;
+  fadeEdges(run);
+}
+// A mouse wheel turns up and down: over the flats it scrolls them sideways.
+$("strip")?.addEventListener?.("wheel", (event) => {
+  const run = event.target.closest?.(".run");
+  if (!run || run.scrollWidth <= run.clientWidth || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+  event.preventDefault();
+  run.scrollBy({ left: event.deltaY * (event.deltaMode ? 40 : 1), behavior: "instant" });
+}, { passive: false });
+/** The flats are one tab stop: the arrow keys go from flat to flat, Home and End to the ends. Enter opens, as on any button. */
+function stripKey(event) {
+  const run = event.target.closest?.(".run");
+  if (!run || event.altKey || event.ctrlKey || event.metaKey) return false;
+  const tabs = flatTabs(run), at = tabs.indexOf(event.target);
+  const next = tabs[{ ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tabs.length - 1 }[event.key]];
+  if (at < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return false;
+  event.preventDefault();
+  if (next) {
+    for (const tab of tabs) tab.tabIndex = tab === next ? 0 : -1;
+    next.focus(STILL);
+    // Home and End may cross the whole row: there at once. A smooth scroll that long leaves the focused tab out of sight.
+    bring(run, next, lessMotion() || event.key === "Home" || event.key === "End" ? "instant" : "smooth");
+  }
+  return true;
+}
+// The content of another flat comes in from the side of its tab. The new page stands at once and only moves into place,
+// so there is no blank frame, and a quick next press replaces it: the last one wins. A redraw on the way carries it on.
+const SLIDE = 260; // ms, as .page.from-left and .from-right in page.css
+let sliding = null;
+function slideFor(before) {
+  if (before === state.at) return sliding && Date.now() - sliding.since < SLIDE ? sliding : (sliding = null);
+  const order = ranking(state).map((r) => r.id), place = (id) => (id === "list" ? -1 : order.indexOf(id));
+  sliding = before && state.at && !state.adding ? { side: place(state.at) < place(before) ? "from-left" : "from-right", since: Date.now() } : null;
+  return sliding;
+}
+function slide(move) {
+  const page = move && $("pages").querySelector?.(".page");
+  if (!page) return;
+  page.classList?.add?.(move.side);
+  page.style?.setProperty?.("--since", `${move.since - Date.now()}ms`);
 }
 // What is looked for on the sheet: in the strip's row, else in the page.
 const onSheet = (selector) => $("strip")?.querySelector?.(selector) ?? $("pages").querySelector?.(selector);
@@ -904,38 +995,12 @@ function showReply() {
   rest(below ? told : panel);
 }
 const offline = () => globalThis.navigator?.onLine === false;
-// The strip of flat tabs: no half tab shows beside All or beside the plus. A tab that is not clear of the arrow beside
-// either is taken out with visibility, which keeps its place and takes it from the keyboard too. The arrow beside All
-// (.more) and the one beside the plus (.after) stand while a tab is hidden on their side. Returns those tabs, in order.
-function clearTabs(strip = onSheet(".tabs")) {
-  const before = [], after = [];
-  const arrow = strip?.querySelector?.(".prev");
-  if (!arrow?.getBoundingClientRect) return { before, after }; // no picture of the page, nothing to measure
-  const from = arrow.getBoundingClientRect().right - 1; // a part of a pixel is not half a tab
-  const to = strip.querySelector(".next")?.getBoundingClientRect().left + 1;
-  for (const tab of strip.querySelectorAll('[data-action="open"]')) {
-    const { left, right } = tab.getBoundingClientRect();
-    const side = left < from ? before : right > to ? after : null;
-    side?.push(tab);
-    tab.style.visibility = side ? "hidden" : "";
-  }
-  strip.classList.toggle("more", before.length > 0);
-  strip.classList.toggle("after", after.length > 0);
-  return { before, after };
-}
-/** An arrow of the strip: one tab back or on. When it goes with that, the keyboard goes to the tab it brought. */
-function stepTabs(side) {
-  const tab = clearTabs()[side].at(side === "before" ? -1 : 0);
-  if (!tab) return;
-  tab.scrollIntoView({ inline: "nearest", block: "nearest" });
-  if (!clearTabs()[side].length) tab.focus({ preventScroll: true });
-}
 // A scroll does not bubble, so it is caught on its way down.
 document.addEventListener("scroll", (event) => {
   const { target } = event;
   answers.touched({ type: "scroll", target });
   if (target.classList?.contains("page")) moreBelow();
-  if (target.classList?.contains("tabs")) clearTabs(target);
+  if (target.classList?.contains("run")) fadeEdges(target);
   suggest.place(); // the list of street names moves with its field
 }, true);
 
@@ -1652,6 +1717,7 @@ document.addEventListener("keydown", (event) => {
   answers.touched({ type: "keydown", key: event.key, target: event.target });
   // A list of street names that is open takes its own Escape first.
   if (suggest.key(event)) return consider($("q")?.value ?? "");
+  if (stripKey(event)) return;
   if (event.key === "Escape" && state.adding && !event.defaultPrevented) return closeForm();
   if (event.key !== "Enter") return;
   // The box takes several lines, and Enter still sends it, as from a field of one line: Shift and Enter writes a new line.
@@ -1747,8 +1813,6 @@ function clicked(event) {
     // The button beside the box says "What matters to you": the wishes are what it shows. The tab "All" begins at the top.
     if (id === "wants") rest($("pages").querySelector?.(".wants"));
   }
-  else if (action === "tabs-back") stepTabs("before");
-  else if (action === "tabs-next") stepTabs("after");
   else if (action === "add-flat") {
     answers.shut();
     update(openAdd(state));

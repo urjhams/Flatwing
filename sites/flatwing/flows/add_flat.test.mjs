@@ -37,22 +37,23 @@ test("a tab's background is opaque by day and by night, the look of --fill over 
 });
 
 // ---- the plus ----
-const PLUS = /<button class="next" data-action="tabs-next" aria-label="Show the flat after"><\/button><button class="add-tab" data-action="add-flat" aria-label="Add a flat"><\/button><\/nav>$/;
+const PLUS = /<button class="add-tab" data-action="add-flat" aria-label="Add a flat"><\/button>(<\/\w+>)*<\/nav>$/;
 
-// No behavior in BEHAVIORS.md fits the strip itself.
+// No behavior in BEHAVIORS.md fits the strip itself. D-031: no arrow stands before the plus.
 test("a plus ends the tab strip on a flat and on All flats, also when only the samples are listed", () => {
-  for (const at of ["marzahn", "list"]) assert.match(tabs(open(createState(), at)), PLUS, at);
+  for (const at of ["marzahn", "list"]) {
+    const html = tabs(open(createState(), at));
+    assert.match(html, PLUS, at);
+    assert.doesNotMatch(html, /tabs-back|tabs-next/, at);
+  }
 });
 
-test("the plus is a round dashed button of 44 px, pinned at the right as All is at the left", () => {
+test("the plus is a round dashed button of 44 px, and no rule of an arrow is left beside it", () => {
   const plus = declared(".tabs .add-tab");
-  for (const needed of [/position:sticky;right:0;/, /width:44px/, /border:2px dashed var\(--ink2\)/]) assert.match(plus, needed);
+  for (const needed of [/width:44px/, /border:2px dashed var\(--ink2\)/]) assert.match(plus, needed);
   assert.match(declared(".tabs button"), /height:44px;border-radius:22px/);
-  assert.match(declared(".tabs .next"), /position:sticky;right:44px;[^}]*width:24px/);
-  assert.match(declared(".tabs .next"), /visibility:hidden/);
-  assert.match(declared(".tabs.after .next"), /visibility:visible/);
-  assert.match(declared(".tabs button[data-action=open]"), /scroll-margin-right:84px/, "an opened tab rests left of the arrow and the plus");
-  assert.match(declared(".tabs button[data-action=open]"), /max-width:calc\(100% - 176px\)/, "a long name still fits whole between the two");
+  assert.equal(declared(".tabs .next"), "");
+  assert.equal(declared(".tabs.after .next"), "");
 });
 
 // ---- the running page ----
@@ -262,31 +263,6 @@ test("on a phone the sheet goes to its full height once a field of the form has 
   await page.press("add-close");
   assert.ok(!page.byId("sheet").on.has("typing"));
   assert.match(css, /@media\(max-width:859px\)\{body\.work #sheet\.typing\{height:calc\(100dvh - env\(safe-area-inset-top,0px\) - 66px\)\}\}/);
-});
-
-test("the arrows beside All and the plus take the tabs that are not clear of them, one at a time", LIMIT, async (t) => {
-  const page = await visit(t);
-  const box = (left, width) => () => ({ left, right: left + width });
-  const flats = [20, 130, 250].map((left) => {
-    const tab = { left, style: {}, seen: [], focused: 0, scrollIntoView: (o) => tab.seen.push(o), focus: () => tab.focused++ };
-    tab.getBoundingClientRect = () => ({ left: tab.left, right: tab.left + 110 });
-    return tab;
-  });
-  const on = new Set();
-  const nav = {
-    classList: { toggle: (c, yes) => (yes ? on.add(c) : on.delete(c)), contains: () => true },
-    querySelector: (s) => (s === ".prev" ? { getBoundingClientRect: box(90, 24) } : s === ".next" ? { getBoundingClientRect: box(290, 24) } : null),
-    querySelectorAll: () => flats,
-  };
-  page.byId("pages").querySelector = (s) => (s === ".tabs" ? nav : null);
-  await page.press("open", "marzahn");
-  assert.deepEqual(flats.map((tab) => tab.style.visibility), ["hidden", "", "hidden"]);
-  assert.deepEqual([...on].sort(), ["after", "more"]);
-  flats[2].scrollIntoView = (o) => { flats[2].seen.push(o); for (const tab of flats) tab.left -= 110; };
-  await page.press("tabs-next");
-  assert.deepEqual(flats[2].seen, [{ inline: "nearest", block: "nearest" }]);
-  assert.equal(flats[2].focused, 1, "the arrow went, so the keyboard goes to the tab it brought");
-  assert.ok(!on.has("after"));
 });
 
 test("the form starts at its top on All flats too, and closing it goes back to where the list stood", LIMIT, async (t) => {
