@@ -390,6 +390,24 @@ test("a flat that is opened out of sight scrolls smoothly into view", LIMIT, asy
   assert.ok(whole(m.tabs[7], m.run));
 });
 
+// BH-022
+test("375 px: two quick taps, the row still gliding to the first: the last tapped tab is whole in view", LIMIT, async (t) => {
+  const page = await visit(t, { names: SHORT });
+  if (!page) return;
+  for (const gap of [0, 30, 100]) {
+    await page.seed(PLAIN); // a fresh row, at its start
+    await page.seed(SHORT);
+    let m = await page.measure();
+    const [first, last] = [m.tabs.find((tab) => !whole(tab, m.run) && shownPart(tab, m.run) > 0), m.tabs[1]];
+    assert.ok(m.left === 0 && first && whole(last, m.run), "the row is at its start, the second tab whole and one tab partly in view");
+    await page.run((ids, gap) => window.s.watch(ids, 1200, gap), [first.id, last.id], gap);
+    m = await page.measure();
+    const chosen = m.tabs.find((tab) => tab.current);
+    assert.equal(chosen.id, last.id, "the last tap wins");
+    assert.ok(whole(chosen, m.run), gap + " ms apart: the tapped tab is whole in view, " + JSON.stringify([m.left, chosen.left, chosen.right, m.run.left, m.run.right]));
+  }
+});
+
 // BH-023
 test("under reduce motion the row is at the open flat at once", LIMIT, async (t) => {
   const page = await visit(t, { names: SHORT, less: true });

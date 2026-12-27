@@ -832,7 +832,8 @@ function bring(run, tab, behavior) {
   let left = run.scrollLeft;
   if (left > from) left = from;
   else if (left < to) left = Math.min(from, flatTabs(run).map((one) => one.offsetLeft - FADE).find((start) => start >= to) ?? to);
-  else return;
+  // Also where the tab already stands clear: a glide from the press before may still run, and would carry it out of view.
+  else behavior = "instant";
   run.scrollTo({ left, behavior });
 }
 function fadeEdges(run) {
