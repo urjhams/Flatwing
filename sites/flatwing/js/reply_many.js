@@ -28,7 +28,8 @@ function partsOf(text) {
   let from = 0, sentence = 0, first = 0;
   const cut = (to) => {
     const raw = text.slice(from, to), words = raw.trim();
-    if (/[\p{L}\p{N}]/u.test(words)) {
+    // a symbol alone can say no: "❌" behind "noch frei"
+    if (/[\p{L}\p{N}\p{So}\p{Extended_Pictographic}×⊘]/u.test(words)) {
       const start = from + raw.indexOf(words);
       parts.push({ start, end: start + words.length, words, sentence, asks: false });
     }
@@ -398,7 +399,8 @@ export function what_is(text, { facts = [], listing } = {}) {
   const quote = String(text ?? "").trim();
   if (!quote) return "unclear";
   const oneLine = !quote.includes("\n");
-  if (oneLine && quote.length <= 60 && !quote.includes("?") && quote.match(CODE)?.length === 1) return "code";
+  // a card code, unless a demand stands beside it: then the page must not just open the card
+  if (oneLine && quote.length <= 60 && !quote.includes("?") && quote.match(CODE)?.length === 1 && !demands(quote)) return "code";
   if (copied(quote, listing)) return "listing";
   const asks = quote.endsWith("?");
   const { read, unread, sure, greeted } = readParts(quote, facts.length ? [...new Set(facts)] : READABLE);

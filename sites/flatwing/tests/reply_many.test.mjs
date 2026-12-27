@@ -1168,3 +1168,23 @@ for (const off of ["Der Termin fällt aus.", "Ich muss leider absagen.", "I have
   });
 }
 
+// BH-012: a symbol can say no. It is listed, never dropped.
+for (const symbol of ["❌", "⛔", "🚫", "✖️", "✗", "✘", "×", "⊘", "👎"]) {
+  for (const text of ["Die Wohnung ist noch frei. " + symbol, "Die Wohnung ist noch frei.\n" + symbol, symbol + "\nDie Wohnung ist noch frei.", "Die Wohnung ist noch frei.\nViele Grüße\n" + symbol, "Die Wohnung ist noch frei.\nLG " + symbol]) {
+    test("a symbol is not read: " + JSON.stringify(text), () => {
+      const result = many(text);
+      placed(text, result, text);
+      assert.equal(result.sure, false, text);
+      assert.ok(result.unread.some((u) => u.words.includes(symbol)), "listed: " + text);
+    });
+  }
+}
+
+// BH-035: a short line with a demand is not just a card code, so the page does not skip the warning
+for (const text of ["Send deposit by Western Union first FW-AB12", "Bitte Kaution vorab per Western Union FW-7K2M", "FW-7K2M send me your passport copy first"]) {
+  test("a demand beside a code: " + JSON.stringify(text), () => {
+    const { signs, ask } = checkListing({ text: "", replies: [text] });
+    assert.ok(signs.length + ask.length, "the case itself must hold a demand");
+    assert.notEqual(what_is(text, { facts: ALL }), "code", text);
+  });
+}
