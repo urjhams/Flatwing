@@ -57,6 +57,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   let away = false, picked = false; // a flat was asked for since the start page; night or day was chosen after that: the first flight leaves it as it is
   let arriving = false, dark = true, pace = 0; // the next house is made behind the page's flat map; the night was asked for; ms a frame, lately
   let veil = 1; // the thickest haze the picture of this flight shows: 1 while its house is still built
+  /** Ends a flight's move where the picture stands: what the veil held back is not shown by the next frame either. */
+  const stopFlight = () => { if (camera.flying) camera.state.haze = Math.min(camera.state.haze, veil); camera.stop(); };
   let size = [1, 1], dirty = true, shadows = null, painted = null, trips = 0, dead = false, frame = 0, clock = 0, last = null;
 
   // ---------- the picture ----------
@@ -333,7 +335,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   async function arrive(id, trip, map, onHouse) {
     const before = at.house.id, job = ensure(id);
     for (const h of built.values()) layers.clear(h);
-    camera.stop(); view = "house"; open = show = sunRun = wall = null; arriving = true;
+    stopFlight(); view = "house"; open = show = sunRun = wall = null; arriving = true;
     await job.done;
     // The old picture first fades out whole: the new house is not drawn into a half faded canvas.
     await Promise.all((canvas.getAnimations?.() ?? []).map((fading) => fading.finished?.catch(() => {})));
@@ -375,6 +377,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     let missing = false;
     asleep = false;
     if (dawn) dark = false;
+    stopFlight(); // a flight under way ends here, the next one begins with the haze that was seen
     veil = !same && job.over ? VEIL[camera.state.day < 0.5 ? "night" : "day"] : 1; // decided here, so that the haze does not step in the middle of the flight
     const landed = await camera.fly({
       from, to, target: () => target(id, "house"), ms: first ? (same ? TIMES.arriveHere : TIMES.arriveThere) : TIMES.between,

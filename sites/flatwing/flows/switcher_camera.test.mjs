@@ -223,6 +223,53 @@ test("no frame of a flight to a house that stands is one plain colour, by day an
   assert.equal(stage.fade.made.length, 0, "premise: flights, no cross-fades");
 });
 
+/** Notes at each drawing how much showed through, as it was drawn: building a house changes the fog again afterwards. */
+function drawings(t, stage) {
+  const seen = [], scene = stage.page.last.scene.constructor.prototype, note = scene.onBeforeRender;
+  scene.onBeforeRender = function (renderer, drawn, lens) {
+    note.call(this, renderer, drawn, lens);
+    if (!renderer.getScissorTest() && !stage.page.canvas.hidden) seen.push(showing({ scene: drawn, lens }));
+  };
+  t.after(() => { scene.onBeforeRender = note; });
+  return seen;
+}
+/** A tap, another tap `after` ms later, and no drawing of all this is one plain colour. */
+async function assertNeverPlain(t, stage, one, two, after) {
+  const seen = drawings(t, stage);
+  stage.go((s) => open(s, one));
+  await stage.play(after, 16);
+  stage.go((s) => open(s, two));
+  await stage.play(6000, 16);
+  const least = Math.min(...seen);
+  assert.ok(seen.length > 20, "premise: it was drawn");
+  assert.ok(least >= 0.15, `to ${one}, after ${after} ms to ${two}: ${Math.round(least * 100)} % shows through in one frame`);
+  assert.deepEqual([stage.page.canvas.hidden, stage.world.shows(two)], [false, true], `${two} arrives`);
+}
+
+// BH-002
+test("a tap back to the flat just left, in the middle of the flight, shows no plain frame", LIMIT, async (t) => {
+  const stage = await onStage(t, { first: open(stored(2), "kreuzberg") });
+  await stage.play(10_000);
+  for (const [from, to, night] of [["kreuzberg", "marzahn"], ["added-1", "added-2"], ["kreuzberg", "added-1", true]]) {
+    if (night) stage.bridge.toggleNight();
+    for (const after of [500, 1000, 1200, 1600]) {
+      stage.go((s) => open(s, from));
+      await stage.play(6000);
+      await assertNeverPlain(t, stage, to, from, after);
+    }
+  }
+});
+
+// BH-002, BH-024
+test("a tap in the middle of a flight to a house that is not built shows no plain frame before the fade", LIMIT, async (t) => {
+  for (const after of [800, 1200, 1600]) {
+    const stage = await onStage(t, { first: open(stored(6), "kreuzberg") });
+    await stage.play(20_000);
+    await assertNeverPlain(t, stage, "marzahn", "added-6", after);
+    assert.ok(stage.fade.made.length > 0, "premise: the second house was not built, the 3D cross-faded");
+  }
+});
+
 /* The bridge against a stand-in world: what is seen when the house cannot be ready */
 
 /** built: whether a flight to this flat shows no long haze. reduced: "reduce motion" is on. */
