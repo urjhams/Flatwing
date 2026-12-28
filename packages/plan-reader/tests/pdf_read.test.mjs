@@ -551,3 +551,11 @@ test("20 pages are read and 21 are refused before any page is opened", async () 
   assert.equal(seen.pages, 0);
 });
 
+test("text beside the page, on any side, is not on the sheet", async () => {
+  const beside = [[-300, 400, "links"], [700, 400, "rechts"], [60, 900, "oben"], [60, -60, "unten"]];
+  const [page] = await pagesOf(rawPdf([{ text: [...beside, [60, 700, "Zimmer: 2"]] }]), 1);
+  assert.deepEqual(page.words.map((w) => w.text), ["Zimmer: 2"]);
+  const [only] = await pagesOf(rawPdf([{ text: beside }]), 1);
+  picture(only);
+});
+
