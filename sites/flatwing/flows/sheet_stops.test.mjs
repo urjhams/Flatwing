@@ -112,8 +112,18 @@ async function visit(t, { width = 390, height = 844, at = "kreuzberg", less = tr
 /* ---- the gestures ---- */
 
 const settle = () => sleep(800);
-async function touch(page, type, x, y) {
-  await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+async function touch(page, type, x, y, timestamp) {
+  await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }], ...(timestamp && { timestamp }) });
+}
+/** A flick by dy from the handle, in two moves "gap" ms apart, let go "rest" ms later. The events carry these times, whatever the machine does. */
+async function flick(page, dy, { gap = 24, rest = 10 } = {}) {
+  const h = await page.handle();
+  assert.ok(h.seen, "there is a handle to take hold of");
+  let at = Date.now() / 1000;
+  await touch(page, "touchStart", h.x, h.y, at);
+  for (const part of [0.5, 1]) await touch(page, "touchMove", h.x, h.y + dy * part, (at += gap / 1000));
+  await touch(page, "touchEnd", h.x, h.y + dy, at + rest / 1000);
+  await settle();
 }
 async function mouse(page, type, x, y, buttons = 1) {
   await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
@@ -265,9 +275,9 @@ test("a drag on the handle: the sheet follows the finger, goes to the nearer sto
     isAt(await page.sheet(), middle, said + "dragged most of the way down");
     await drag(page, -24);
     isAt(await page.sheet(), middle, said + "a short slow push stays in the middle");
-    await drag(page, -90, { fast: true });
+    await flick(page, -90);
     isFull(await page.sheet(), said + "a quick flick up");
-    await drag(page, 90, { fast: true });
+    await flick(page, 90);
     isAt(await page.sheet(), middle, said + "a quick flick down");
   }
 });
@@ -856,4 +866,16 @@ test("check_scene takes the picture to be beside a sheet at the left, also on a 
     assert.ok(beside > 0, size([width, height]) + ": premise: the flat map is drawn beside the sheet");
     assert.equal(seen, beside, size([width, height]) + ": shapes that check_scene counts");
   }
+});
+
+test("a flick whose events come late under load is still a flick, and a finger that rests before it is let go is not", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const middle = await page.sheet();
+  await flick(page, -120, { gap: 120, rest: 180 }); // 0.5 px a millisecond, every event late
+  isFull(await page.sheet(), "late events");
+  await flick(page, 120, { gap: 120, rest: 180 });
+  isAt(await page.sheet(), middle, "late events, down");
+  await flick(page, -120, { gap: 120, rest: 600 });
+  isAt(await page.sheet(), middle, "rested, then let go: the nearer stop");
 });

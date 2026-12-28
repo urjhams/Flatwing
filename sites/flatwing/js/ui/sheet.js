@@ -55,13 +55,18 @@ export function mountSheet($, moved) {
     dragged = true;
     sheet.classList.add("drag");
     sheet.style.height = held.height + held.y - event.clientY + "px"; // min-height and max-height keep it between the stops
-    held.seen.push([event.timeStamp, event.clientY]);
+    if (event.clientY !== held.seen.at(-1)[1]) held.seen.push([event.timeStamp, event.clientY]); // movements only
   });
   grab.addEventListener("pointerup", (event) => {
     if (!held || !dragged) return void (held = null);
-    const [when, y] = held.seen.find(([at]) => at >= event.timeStamp - 100) ?? [event.timeStamp, event.clientY];
+    // The speed is that of the last movement, counted to where it ended and not to the release: under load the release
+    // comes late, and the flick would look like a slow drag. A quarter of a second without movement is a finger at rest.
+    const { seen } = held;
+    if (event.clientY !== seen.at(-1)[1]) seen.push([event.timeStamp, event.clientY]);
+    const [end, last] = seen.at(-1), [when, y] = seen.slice(0, -1).find(([at]) => at >= end - 100) ?? seen.at(-2);
+    const speed = event.timeStamp - end > 250 ? 0 : (y - last) / Math.max(1, end - when);
     const style = getComputedStyle(sheet);
-    const at = nearestStop(sheet.offsetHeight, (y - event.clientY) / Math.max(1, event.timeStamp - when), STOPS.map((stop) => stop.height(style)));
+    const at = nearestStop(sheet.offsetHeight, speed, STOPS.map((stop) => stop.height(style)));
     letGo();
     set(at);
   });
