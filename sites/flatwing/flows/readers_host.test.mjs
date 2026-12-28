@@ -109,6 +109,18 @@ test("a NOTICE in the staged site names each package with its version and licenc
 });
 
 // BH-006
+test("the NOTICE names the libraries compiled into the OCR engine, with the notices they ask to go with binary copies", LIMIT, () => {
+  const said = readFileSync(join(staged().out, "js/vendor/NOTICE-readers.txt"), "utf8").replace(/\s+/g, " ");
+  for (const name of ["Leptonica", "libjpeg", "libtiff", "libpng", "zlib", "libwebp", "giflib", "Emscripten", "musl"]) assert.ok(said.includes(name), `the NOTICE does not name ${name}`);
+  assert.match(said, /This software is based in part on the work of the Independent JPEG Group\./);
+  for (const holder of [/Copyright \(C\) 2001[-\d]* Leptonica/, /Sam Leffler/, /Silicon Graphics/, /Google Inc/, /Eric S\. Raymond/, /Rich Felker/]) assert.match(said, holder);
+  assert.match(said, /Redistributions in binary form must reproduce the above copyright notice/);
+  assert.match(said, /Neither the name of Google/);
+  assert.match(said, /Permission is hereby granted, free of charge/);
+  assert.ok(!said.includes(String.fromCharCode(8212)), "no em dash");
+});
+
+// BH-006
 test("the copy script takes the files from the installed packages alone: no network, and it fails when a package is not there", LIMIT, () => {
   const script = join(SITE, "copy-readers.mjs");
   assert.ok(existsSync(script), "sites/flatwing/copy-readers.mjs is missing");
