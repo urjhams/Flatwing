@@ -472,7 +472,8 @@ describe("Escape on \"Your open questions\" gives the focus back to \"Check now?
 
 /* ---- what Escape does today, and keeps doing ---- */
 // Guards of today's behaviour: these pass without the change, and so do the three "as today" layout cases and the
-// hidden upload step above. They hold what the change must not move.describe("Escape keeps what it does today", () => {
+// hidden upload step above. They hold what the change must not move.
+describe("Escape keeps what it does today", () => {
   for (const typed of ["", "is there a lift?"]) {
     test(`in the question box ${typed ? "with words in it" : "while it is empty"}: the panel stays, and so do the words`, LIMIT, async () => {
       const page = await visit(390);
