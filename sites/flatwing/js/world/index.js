@@ -16,7 +16,7 @@ import { wallNamed } from "./sides.js";
 
 const START_BUDGET = 8, LATER_BUDGET = 4; // ms of building per frame: before the first picture, and beside a moving one
 const FIRST_LIGHT = { after: 150, takes: 2200 }; // the first picture comes out of the haze
-const RISE = { after: 1000, takes: 1500 }; // the walls of a flat that was just read
+const RISE = { after: 200, takes: 500 }; // the walls of a flat that was just read
 const SPREAD = { from: 110, to: 420, takes: 1600 }; // the houses further out grow in a ring that runs outward, metres and ms
 const KEPT = 3; // added houses that stay on the graphics card, about 2 MB each (analysis-rendering, 24 December 2026)
 const PACE = 100; // ms a frame: slower than this, a flight would stand in the haze for seconds
@@ -389,7 +389,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   }
 
   /**
-   * Flies to a flat. The first time out of the night, about 5 to 7 seconds, later about 3. True on arrival.
+   * Flies to a flat, the first time out of the night. TIMES in camera.js says how long. True on arrival.
    * map: the page shows a flat map of this flat. Then nothing is drawn until the house is built, the picture begins where
    * the map looks (what map() gives: see above() in camera.js), onHouse() is called with it drawn, and the camera goes down.
    * under: how much of the old picture is still seen, when the page was fading it into its flat map (mountWorld's cross).

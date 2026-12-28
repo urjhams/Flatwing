@@ -20,15 +20,16 @@ export const soft = (k) => k * k * k * (k * (k * 6 - 15) + 10);
 export const turnTo = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** Milliseconds. */
+// D-040: a change of screen takes about 0.4 s, a long camera flight up to 0.8 s.
 export const TIMES = {
-  arriveHere: 5200, // first flight, to the house the start page shows
-  arriveThere: 7400, // first flight, to another house
-  between: 3000, // from one flat to another
-  look: 1300, layer: 1500, city: 1500, close: 1000, settle: 900, land: 1800, plan: 1700, sheet: 550,
-  sky: 1500,
+  arriveHere: 800, // first flight, to the house the start page shows
+  arriveThere: 800, // first flight, to another house
+  between: 800, // from one flat to another
+  look: 400, layer: 400, city: 400, close: 400, settle: 400, land: 800, plan: 400, sheet: 400,
+  sky: 400,
 };
 /** From the page's flat map down to the house. */
-export const DOWN = 2600;
+export const DOWN = 800;
 /** In the first flight the night ends after this share of the time, and takes this share. */
 export const DAWN = { after: 0.44, takes: 0.5 };
 /** How much faster everything moves after a tap. */
@@ -44,7 +45,7 @@ export const LAYER_VIEW = {
   safety: "area", money: "stack", ghost: "stack",
 };
 
-/** Pixels an added house leaves free: at the top for the House/City switch (to 66, on a phone to 58) and the name below it, and at the bottom. */
+/** Pixels an added house leaves free: at the top for the round buttons (to 66, on a phone to 58) and the name below them, and at the bottom. */
 const CONTROLS = { wide: 116, phone: 108, foot: 20 };
 
 /**
@@ -164,7 +165,7 @@ export function screenAt(pose, house, screen, [east, north, up]) {
 
 /**
  * What is free for a trip on a wide screen, in pixels. screen.end is where the panel ends, `side` the margin beside it and at
- * the right edge. The switch ends at 66: `high` is below it, and `top` leaves room for the goal's marker and name. A goal
+ * the right edge. The top bar ends at 66: `high` is below it, and `top` leaves room for the goal's marker and name. A goal
  * above `off` is out of the picture. `foot` is kept under the lowest listed place.
  */
 const GOAL = { side: 20, high: 80, top: 140, off: -40, foot: 70 };
@@ -202,7 +203,7 @@ export function goalClear(pose, house, screen, marks = [], ring = null) {
   };
   let best = holding(listed);
   if (!best) return pose;
-  // A goal that is far above is not pulled down under the switch for a stop on the way.
+  // A goal that is far above is not pulled down under the top bar for a stop on the way.
   const lowest = far ? Math.max(GOAL.off, screenAt(best, house, screen, [goal.x, goal.y, goal.z])[1]) : Infinity;
   const most = best.dist * 1.15, held = [...listed];
   for (const stop of marks.filter((m) => !m.edge && !listed.includes(m))) { // the stops on the way

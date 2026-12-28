@@ -30,7 +30,8 @@ test("a real address: the first flight of a sample, to its street side, and insi
     const all = await openWorld(SAMPLE), { page, world, heard } = all, flat = live(name), before = page.now;
     let landed = null; world.flyTo(flat).then((yes) => { landed = yes; });
     await page.until(() => landed !== null, 400);
-    assert.equal(landed, true); assert.ok(page.now - before < TIMES.arriveThere + 500, "the flight does not wait for the houses");
+    assert.equal(landed, true); // changed by the order of 27 December 2026, D-040: the flight is shorter than the build of the house it goes to, which it waits for
+    assert.ok(page.now - before < Math.max(TIMES.arriveThere, 1500) + 500, "the flight does not wait for the houses further out");
     await page.play(200);
     const s = shot("house", flat.house, screenOf({ width: 390, height: 844 }));
     sameNumbers(page.lens.position.toArray(), eyeOf(s, flat.house).position, "camera", 1e-3);
