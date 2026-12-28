@@ -478,6 +478,18 @@ test("a sentence that shares a figure with a line of the page but says something
   }
 });
 
+// BH-078
+test("the page's lines on what did not happen are full sentences with a capital", KIT, async (t) => {
+  const page = await flat(t, { asks: [BIKE_SAID], sites: ["I cannot answer that."] });
+  await page.ask(BIKE);
+  assert.match(page.said(), /This page: No partner site was asked\./);
+  for (const [step, line] of [[FAILED[0][1], "No message was written."], [FAILED[2][1], "No flat was added."], [FAILED[3][1], "Nothing was shown on the map."]]) {
+    const other = await flat(t, { asks: [step, "I have done that for you."] });
+    await other.ask("Please do that for me.");
+    assert.ok(other.said().includes(`This page: ${line}`), other.said());
+  }
+});
+
 // BH-014, BH-074
 test("after a no to the page's own card on a question with no source, the page starts no partner call", KIT, async (t) => {
   const question = "Is there a bike room, and can I bring a cat?";

@@ -51,7 +51,7 @@ function withQuestion(request) {
 }
 
 // The tools that make something the visitor can see, each with the line for when it did not.
-const ACTS = { website_write_message: "no message was written.", website_add_listing: "no flat was added.", website_show_on_map: "nothing was shown on the map." };
+const ACTS = { website_write_message: "No message was written.", website_add_listing: "No flat was added.", website_show_on_map: "Nothing was shown on the map." };
 function succeeded(content) {
   try {
     const got = JSON.parse(content);
@@ -111,7 +111,7 @@ export function turnLlm(llm) {
   return wrapped;
 }
 
-const NO_PARTNER = "This page: no partner site was asked.";
+const NO_PARTNER = "This page: No partner site was asked.";
 /** The page's own lines on what did not happen in a turn: an act that failed, a hand-over that reached no partner. */
 const notDone = ({ failed = [], handed, sought, card, held } = {}) => [...failed, ...(handed && !sought && !card && !held ? [NO_PARTNER] : [])];
 
