@@ -428,3 +428,38 @@ test("MODEL_BUDGET.md holds the second live test's figures as measured, and that
   assert.match(doc, /(?:no|without (?:a|any)) model call/i);
   assert.match(read("scripts/measure_calls.mjs"), /measured live, 28 December 2026, 13:40/, "the script writes it");
 });
+
+// ---- repair round 1: what the checker found ----
+// BH-078
+for (const question of ["Are there Kitas nearby?", SHOP, UBAHN]) {
+  test(`on All flats the question reaches the model and is answered, with no error: ${question}`, KIT, async (t) => {
+    const page = await flat(t, { asks: ["It depends on the flat."], sites: [""] }, null);
+    await page.press("open", "list");
+    await page.ask(question);
+    await soon(200);
+    assert.ok(page.over());
+    assert.ok(page.modelCalls.some((one) => one.who === "guide"), page.said());
+    assert.ok(page.said().includes("It depends on the flat."), page.said());
+    assert.doesNotMatch(page.said(), /did not answer|Try again/i, page.said());
+  });
+}
+
+// BH-078
+for (const question of [
+  "How far is the next supermarket that sells Vietnamese food?",
+  "Is the U-Bahn wheelchair accessible?",
+  "Do the Kitas nearby speak English?",
+  "Is the supermarket cheap?",
+  "Who pays the heating costs?",
+  "How often does the U-Bahn run at night?",
+  "Is there a bus at night?",
+  "How much is the rent without the kitchen?",
+]) {
+  test(`a question that asks more than the page's line says goes to the model: ${question}`, KIT, async (t) => {
+    const page = await flat(t, { asks: ["It depends."], sites: [""] });
+    await page.ask(question);
+    await soon(200);
+    assert.ok(page.over(), question);
+    assert.ok(page.modelCalls.some((one) => one.who === "guide"), page.said());
+  });
+}

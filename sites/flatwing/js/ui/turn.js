@@ -754,20 +754,35 @@ const PARTS = /[?!.;,]+|\s(?:and|or|but|also|und|oder|aber)\s/i;
 // Something to be done or asked of somebody: no line of the page does it.
 const TO_DO = /(?<!\p{L})(?:map|karte|message|nachricht|owner|landlord|company|vermieter\p{L}*)(?!\p{L})/iu;
 
+// The only shapes the page answers alone: where, how far, how loud, how much, is there, followed by words that name the
+// thing and nothing else. A word more asks more than the page's line says ("that sells ...", "at night", "cheap").
+const OPENER = /^\s*(?:how (?:far|loud|much)|where|are there|is there|wie (?:weit|laut|viel|hoch)|wo|gibt es)(?!\p{L})/iu;
+const AT_NIGHT = /(?<!\p{L})(?:at|by) night(?!\p{L})|(?<!\p{L})(?:nachts|in der nacht)(?!\p{L})/giu;
+const PLAIN = new Set(("is are do does it be the a an this that to from of in on per month near nearby close closest nearest next here there away "
+  + "flat apartment supermarket supermarkets shop shops grocery store u-bahn s-bahn tram bus stop stops station kita kitas school schools park parks "
+  + "rent cost costs alexanderplatz centre center ist sind es die der das den dem ein eine einen zu zum zur bis in von im pro nähe hier "
+  + "nächste nächsten nächster supermarkt laden haltestelle schule schulen wohnung miete monat kostet").split(" "));
+function narrow(part) {
+  const opener = OPENER.exec(part)?.[0];
+  if (!opener) return false;
+  let rest = part.slice(opener.length);
+  if (/loud|laut/i.test(opener)) rest = rest.replace(AT_NIGHT, " "); // only a question on noise is one on the night
+  return (rest.toLowerCase().match(/[\p{L}\p{N}-]+/gu) ?? []).every((word) => PLAIN.has(word));
+}
+
 /**
  * The page's answer where its own fact lines answer the whole question, or "": every part of the question hits a topic
- * the page has a line for, nothing is left over, and it asks for no choice, no judgment and nothing to be done. Then no
- * model is asked.
+ * the page has a line for, in a narrow shape that leaves nothing over, and it asks for no choice, no judgment and nothing
+ * to be done. Then no model is asked. On All flats the model is always asked.
  */
 function pageAlone(state, question) {
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
-  if (!question.includes("?") || ASKS_SAFETY.test(question) || TO_DO.test(question)) return "";
-  if (open ? choosesBetween(question, open, flats) : chooses(question, flats)) return "";
+  if (!open || !question.includes("?") || ASKS_SAFETY.test(question) || TO_DO.test(question) || choosesBetween(question, open, flats)) return "";
   // A part is answered by a line with a figure: "the page read nothing about pets" is no answer.
   const lined = (part) => answersItself(part, pageFinds(state, part, open));
   const found = pageFinds(state, question, open);
   // Three topics at most: of more, the three lines of an answer would leave one out.
-  if (!answersItself(question, found) || topicsOf(question).length > 3 || !question.split(PARTS).filter((part) => part.trim()).every(lined)) return "";
+  if (!answersItself(question, found) || topicsOf(question).length > 3 || !question.split(PARTS).filter((part) => part.trim()).every((part) => narrow(part) && lined(part))) return "";
   return ownRows([...(hardSign(open) ? [warning(open)] : []), ...found, nextStep(question)]);
 }
 
