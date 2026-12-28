@@ -8,7 +8,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { connect } from "../agents/page_link.js";
-import { checkedReply } from "../js/ui/turn.js";
+import { checkedReply, turnLlm } from "../js/ui/turn.js";
+import { beginTurn, endTurn } from "../js/ui/turn_consent.js";
 import { addText, createState, open } from "../js/ui/store.js";
 import { findKit, unfitKit } from "../tests/conversations/harness.mjs";
 import { ANKOMMEN, call, FINAL, LINDENHOF, soon, visit } from "./a2a_stand_in.mjs";
@@ -621,11 +622,46 @@ test("an action of the guide that returned ok keeps the page's hand-over away, a
     [WASHING, call("website_show_on_map", { flat: "kreuzberg", property: "kitas" })],
     [BIKE, call("website_show_on_map", { flat: "kreuzberg", property: "night" })],
     [WASHING, call("website_set_demand", { demand: "quiet", weight: 1 })],
+    [WASHING, call("website_note_reply", { flat: "kreuzberg", fact: "pets", reply: "Ja, Haustiere sind erlaubt." })],
   ]) {
     const page = await flat(t, { asks: [act, ALONE], sites: passOn(LINDENHOF, question) });
     await page.ask(question);
+    // A note asks for the visitor's yes first.
+    const yes = page.dialogs()[0]?.querySelectorAll("button").find((b) => /^Note /.test(b.textContent));
+    if (yes) {
+      yes.click();
+      await soon(200);
+      await page.settle();
+    }
     assert.ok(page.over(), question);
+    assert.match(page.given().join("\n"), /"ok":true/, `premise: ${act.tool} returned ok`);
     assert.equal(toSites(page).length, 0, `${question} ${act.tool} ${page.given()}`);
+  }
+});
+
+// The card a note asks for keeps the hand-over away too, and the guide has no website_rent_note of its own: so the rule on
+// ACTIONS_DONE is checked on the guide's step alone, with no card.
+// BH-074
+test("a note of a reply or of the rent that returned ok is by itself no reason to hand over", async () => {
+  const state = open(createState(), "kreuzberg");
+  const tools = ["website_get_comparison", "other_sites"].map((name) => ({ function: { name } }));
+  const llm = turnLlm({ chat: async () => ({ content: ALONE, toolCalls: [] }) });
+  const step = async (name, result) => {
+    const messages = [{ role: "user", content: WASHING },
+      { role: "assistant", content: "", tool_calls: [{ id: "a", type: "function", function: { name, arguments: "{}" } }] },
+      { role: "tool", tool_call_id: "a", content: JSON.stringify({ status: "succeeded", result }) }];
+    beginTurn(WASHING, state.at);
+    return (await llm.chat({ tools, messages })).toolCalls.map((one) => one.function.name);
+  };
+  connect({ get: () => state });
+  try {
+    for (const name of ["website_note_reply", "website_rent_note"]) {
+      assert.deepEqual(await step(name, { ok: true }), [], name);
+      assert.deepEqual(await step(name, { ok: false }), ["other_sites"], `premise: ${name} that failed`);
+    }
+  } finally {
+    endTurn();
+    connect(null);
   }
 });
 
