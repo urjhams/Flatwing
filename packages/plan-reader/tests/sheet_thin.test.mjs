@@ -92,25 +92,25 @@ async function oneRoom(image, names, want) {
 }
 const TWO = [["Wohnen", 330, 400], ["Schlafen", 770, 400]];
 
-// BH-044
+// BH-090
 test("two names and nothing between them: one room with both names, wall not read", async () => {
   const { image, names } = plan({ names: TWO });
   await oneRoom(image, names, ["Wohnen", "Schlafen"]);
 });
 
-// BH-044
+// BH-090
 test("two names one above the other with nothing between them: one room with both names", async () => {
   const { image, names } = plan({ names: [["Wohnen", 550, 250], ["Essen", 550, 560]] });
   await oneRoom(image, names, ["Wohnen", "Essen"]);
 });
 
-// BH-044
+// BH-090
 test("three names and nothing between them: one room with all three", async () => {
   const { image, names } = plan({ names: [["Wohnen", 260, 400], ["Essen", 550, 400], ["Kochen", 840, 400]] });
   await oneRoom(image, names, ["Wohnen", "Essen", "Kochen"]);
 });
 
-// BH-044: "Do not invent a wall": what does not run from wall to wall is none
+// BH-090: "Do not invent a wall": what does not run from wall to wall is none
 for (const [what, drawn] of [
   ["a counter from one wall to the middle", { lines: [{ from: [550, 124], to: [550, 400], width: 4 }] }],
   ["a stroke that touches no wall", { lines: [{ from: [550, 200], to: [550, 600], width: 4 }] }],
@@ -123,7 +123,7 @@ for (const [what, drawn] of [
   });
 }
 
-// BH-044
+// BH-090
 test("a thin wall that does not run between the two names is not the missed one", async () => {
   const { image, names } = plan({ names: [["Wohnen", 280, 300], ["Essen", 280, 520]], lines: [{ from: [700, 124], to: [700, 676], width: 4 }] });
   const got = await run(image, names);
@@ -132,7 +132,7 @@ test("a thin wall that does not run between the two names is not the missed one"
   assert.deepEqual([...both[0].names].sort(), ["Essen", "Wohnen"]);
 });
 
-// BH-044: sheet 5 prints "Wohnen" and "Essen" in one open room
+// BH-090: sheet 5 prints "Wohnen" and "Essen" in one open room
 test("sheet 5: the open living and dining room keeps both names and says so, the other rooms say nothing", async () => {
   const s = SHEETS.find((q) => q.id === "s5-thin-walls"), d = await draw(s);
   const got = await run(d.image, readFacts(d.words).names);
@@ -141,25 +141,25 @@ test("sheet 5: the open living and dining room keeps both names and says so, the
   assert.deepEqual(noted(got.rooms).map((r) => [r.note, r.names.length]), [[NOTE, 2]]);
 });
 
-// BH-044: one hairline is a joint of the floor or a dimension line
+// BH-090: one hairline is a joint of the floor or a dimension line
 test("two names with only one 1 px line from wall to wall: one room with both names", async () => {
   const { image, names } = plan({ names: TWO, lines: [{ from: [550, 124], to: [550, 676], width: 1 }] });
   await oneRoom(image, names, ["Wohnen", "Schlafen"]);
 });
 
-// BH-044: which of the two is the missed one is not known
+// BH-090: which of the two is the missed one is not known
 test("two thin walls from wall to wall between the names: none is chosen, one room with both names", async () => {
   const { image, names } = plan({ names: TWO, lines: [500, 600].map((x) => ({ from: [x, 124], to: [x, 676], width: 4 })) });
   await oneRoom(image, names, ["Wohnen", "Schlafen"]);
 });
 
-// BH-044: two short stubs leave a gap wider than any doorway
+// BH-090: two short stubs leave a gap wider than any doorway
 test("two names with only two short stubs and a wide gap between them: one room with both names", async () => {
   const { image, names } = plan({ names: TWO, lines: [[124, 200], [600, 676]].map(([y0, y1]) => ({ from: [550, y0], to: [550, y1], width: 4 })) });
   await oneRoom(image, names, ["Wohnen", "Schlafen"]);
 });
 
-// BH-044: with the names taken as unturned, each would stand on the other side of this wall
+// BH-090: with the names taken as unturned, each would stand on the other side of this wall
 test("on a turned sheet each name keeps its own side of the thin wall", async () => {
   const { image, names } = plan({ names: [["Wohnen", 920, 386], ["Schlafen", 180, 426]], lines: [{ from: [124, 400], to: [976, 400], width: 4 }], turn: 4 });
   const got = await run(image, names);
@@ -167,25 +167,25 @@ test("on a turned sheet each name keeps its own side of the thin wall", async ()
   assert.deepEqual(fromTop, [["Wohnen"], ["Schlafen"]]);
 });
 
-// BH-044: 0.7 m of floor beside the line is a niche or a shaft, no room
+// BH-090: 0.7 m of floor beside the line is a niche or a shaft, no room
 test("a thin line that leaves under 0.9 m on one side: not split, one room with both names", async () => {
   const { image, names } = plan({ names: [["Bad", 160, 400], ["Wohnen", 600, 400]], lines: [{ from: [200, 124], to: [200, 676], width: 4 }] });
   await oneRoom(image, names, ["Bad", "Wohnen"]);
 });
 
-// BH-044: a band of 0.55 m is a built-in wardrobe or a mat, no thin wall
+// BH-090: a band of 0.55 m is a built-in wardrobe or a mat, no thin wall
 test("a grey band of 60 px from wall to wall between the names: not split, one room with both names", async () => {
   const { image, names } = plan({ names: TWO, fills: [[520, 124, 60, 552, "#c8c8c8"]] });
   await oneRoom(image, names, ["Wohnen", "Schlafen"]);
 });
 
-// BH-044: a gap under 0.5 m is no doorway
+// BH-090: a gap under 0.5 m is no doorway
 test("a line between the names with a gap of 40 px: not split, one room with both names", async () => {
   const { image, names } = plan({ names: TWO, lines: [[124, 380], [420, 676]].map(([y0, y1]) => ({ from: [550, y0], to: [550, y1], width: 4 })) });
   await oneRoom(image, names, ["Wohnen", "Schlafen"]);
 });
 
-// BH-044: a counter or peninsula is no wall with a doorway, however little room it leaves at its far end
+// BH-090: a counter or peninsula is no wall with a doorway, however little room it leaves at its far end
 for (const short of [60, 80, 100, 130]) {
   for (const [side, from, to] of [["top", [550, 124], [550, 676 - short]], ["bottom", [550, 676], [550, 124 + short]]]) {
     test(`two names with only a counter from the ${side} wall that ends ${short} px short: one room with both names`, async () => {
@@ -195,7 +195,7 @@ for (const short of [60, 80, 100, 130]) {
   }
 }
 
-// BH-044: a dashed line is a beam, a roof slope or an upper cabinet
+// BH-090: a dashed line is a beam, a roof slope or an upper cabinet
 for (const dash of [[12, 5], [10, 6], [20, 6], [8, 4]]) {
   test(`two names with only a dashed line, ${dash.join("/")} px, from wall to wall: one room with both names`, async () => {
     const { image, names } = plan({ names: TWO, lines: [{ from: [550, 124], to: [550, 676], width: 3, dash }] });
@@ -203,7 +203,7 @@ for (const dash of [[12, 5], [10, 6], [20, 6], [8, 4]]) {
   });
 }
 
-// BH-044: a finely dashed line has many breaks of 1 or 2 px, a drawn wall has none
+// BH-090: a finely dashed line has many breaks of 1 or 2 px, a drawn wall has none
 for (const dash of [[8, 2], [6, 2], [4, 2]]) {
   test(`two names with only a finely dashed line, ${dash.join("/")} px, from wall to wall: one room with both names`, async () => {
     const { image, names } = plan({ names: TWO, lines: [{ from: [550, 124], to: [550, 676], width: 3, dash }] });
@@ -233,7 +233,7 @@ async function split(image, names, at, axis) {
   return got;
 }
 
-// BH-044
+// BH-090
 for (const width of [3, 4]) {
   test(`an upright wall of ${width} px between two names is found`, async () => {
     const { image, names } = plan({ names: TWO, lines: [{ from: [550, 124], to: [550, 676], width }] });
@@ -241,13 +241,13 @@ for (const width of [3, 4]) {
   });
 }
 
-// BH-044
+// BH-090
 test("a level wall of 4 px between two names is found", async () => {
   const { image, names } = plan({ names: [["Wohnen", 550, 260], ["Schlafen", 550, 560]], lines: [{ from: [124, 420], to: [976, 420], width: 4 }] });
   await split(image, names, 420, 1);
 });
 
-// BH-044
+// BH-090
 test("a thin wall with a door in it, between two names, is found", async () => {
   const { image, names } = plan({ names: [["Wohnen", 300, 300], ["Schlafen", 800, 300]], lines: [{ from: [550, 124], to: [550, 676], width: 4 }], doors: [[550, 420]] });
   const got = await split(image, names, 550, 0);
@@ -264,7 +264,7 @@ test("a thin wall with a door in it, between two names, is found", async () => {
   assert.ok(near(walls[0], [548, 124, 552, 420]) && near(walls[1], [548, 500, 552, 676]), `the walls are where they are drawn: ${JSON.stringify(walls)}`);
 });
 
-// BH-044
+// BH-090
 test("three names and one thin wall: that wall is found, the two names with none stay one room", async () => {
   const { image, names } = plan({ names: [["Wohnen", 260, 300], ["Essen", 260, 520], ["Schlafen", 800, 400]], lines: [{ from: [550, 124], to: [550, 676], width: 4 }] });
   const got = await run(image, names);
