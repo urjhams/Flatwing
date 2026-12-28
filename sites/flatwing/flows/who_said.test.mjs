@@ -583,12 +583,19 @@ test("a model that fails is named, its line goes, and nothing is called an answe
   const page = await visit(t);
   await page.ask(QUESTION);
   await page.end();
-  assert.equal(page.said(), noModel(true) + "Try again"); // changed by judge 3, task A: a failed turn offers the press
+  // D-037, BH-080: the page's own answer stands above, under the page's name, then that the model gave none.
+  const none = (text) => {
+    assert.match(text, /^This page: (?:[^]*This page: )?The AI model gave no answer of its own/);
+    assert.ok(text.endsWith(noModel(true) + "Try again"), text);
+    assert.equal(text.split(noModel(true)).length, 2, text);
+  };
+  none(page.said()); // changed by judge 3, task A: a failed turn offers the press
   await page.ask("And a painter?");
   page.say("ns-msg bot ns-turn-status", "x");
   page.say("ns-msg bot", "⚠️ The router said no.");
   await page.end();
-  assert.equal(page.said(), noModel(true) + "Try again"); // changed by judge 3, task A: the free model's warning bubble goes
+  none(page.said()); // changed by judge 3, task A: the free model's warning bubble goes
+  assert.doesNotMatch(page.said(), /The router said no/);
   assert.equal(page.get("ai-source").hidden, true);
 });
 
