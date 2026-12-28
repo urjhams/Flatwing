@@ -702,3 +702,27 @@ test("while the tour plays on a low wide screen, its bar does not cover the Send
     }), { covered: false, under: false }, size([width, height]));
   }
 });
+
+/* ---- the checker's scenario, repair round 4 ---- */
+
+test("after the tour is closed, the page's foot is what it was before the tour", LIMIT, async (t) => {
+  const foot = () => getComputedStyle(window.s.page()).paddingBottom;
+  for (const [[width, height], by] of [[[390, 844], "Escape"], [[1280, 800], "outside"], [[640, 400], "start"], [[375, 812], "Escape"]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const before = await page.run(foot);
+    await page.open(null);
+    await page.press('#land [data-action="tour"]', { wait: 500 });
+    await page.until(() => window.s.shown(document.querySelector("#tour-start")), 90_000);
+    if (by === "start") await page.press("#tour-start", { wait: 900 });
+    else if (by === "Escape") await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    else {
+      await mouse(page, "mousePressed", width - 5, height / 2);
+      await mouse(page, "mouseReleased", width - 5, height / 2, 0);
+    }
+    await settle();
+    assert.ok(await page.run(() => document.querySelector("#tour").hidden), size([width, height]) + ": " + by + " closes the tour");
+    await page.open("kreuzberg");
+    assert.equal(await page.run(foot), before, size([width, height]) + ", closed by " + by);
+  }
+});
