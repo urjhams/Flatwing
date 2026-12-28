@@ -21,6 +21,7 @@ case $site in
     # One command a line: set -e does not stop when an earlier command of an && chain fails.
     node copy-three.mjs
     node copy-plan-reader.mjs
+    node copy-readers.mjs
     node copy-runtime.mjs "$kit"
     rsync -a --exclude .claude --exclude node_modules --exclude tests --exclude flows --exclude scripts \
       --exclude 'package*.json' --exclude 'copy-*.mjs' --exclude .gitignore \

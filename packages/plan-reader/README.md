@@ -111,6 +111,28 @@ await reader.close();
 
 A weak word is cut out, enlarged and read again. A coloured plan is read from its near-black ink, and once more turned for upright numbers. Not every word is read, and "m²" often comes back as "m?" with a high confidence.
 
+### What the site serves
+
+`sites/flatwing/copy-readers.mjs` copies these from the installed packages into the site, with their licences and a NOTICE. The page asks for none of them before a file is chosen. Bytes in the staged site, raw and after `gzip -9`, measured on 28 December 2026. What the host's own compression sends can differ.
+
+| File under `js/vendor/` | Raw bytes | gzip bytes |
+| --- | --- | --- |
+| ocr/tesseract.esm.min.js | 63,220 | 10,615 |
+| ocr/worker.min.js | 111,307 | 33,625 |
+| ocr/tesseract-core-lstm.wasm.js | 3,896,484 | 1,460,889 |
+| ocr/tesseract-core-simd-lstm.wasm.js | 3,899,472 | 1,461,552 |
+| ocr/tesseract-core-relaxedsimd-lstm.wasm.js | 3,905,767 | 1,462,763 |
+| ocr/deu.traineddata.gz | 1,333,102 | 1,331,781 |
+| pdf/pdf.min.mjs | 537,769 | 155,595 |
+| pdf/pdf.worker.min.mjs | 1,327,591 | 394,374 |
+| pdf/wasm/jbig2.wasm | 103,671 | 41,079 |
+| pdf/wasm/openjpeg.wasm | 220,817 | 70,569 |
+| pdf/wasm/qcms_bg.wasm | 96,589 | 35,473 |
+
+A browser takes one of the three engine builds, by what its processor can do. All three are LSTM only, as the engine is run that way; the builds with the old engine are left out, and so are the `.wasm` files beside them, because each `.wasm.js` holds its own. Reading a sheet so takes about 2.84 MB with gzip. A PDF takes about 0.55 MB, and a scanned one up to 0.15 MB more for its image decoders.
+
+The whole staged site is 207 files and 21,105,161 bytes. No file is over the 25 MiB that Cloudflare Pages takes: the largest has 3,905,767 bytes.
+
 ## The plan step for a page
 
 `ui/plan_step.js` is the whole step as one component: choose a picture, set four corners on a photo with a magnifier above the finger, read, tap a stairwell away. `ui/plan_step.css` belongs to it. `demo/index.html` shows it, also at https://flatwing-spike.pages.dev/plan-reader/demo/ while the spike sites are up.

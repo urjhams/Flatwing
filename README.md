@@ -150,6 +150,7 @@ You need Node.js 22 or newer, and the challenge kit [agentic-web](https://github
     npm ci --prefix packages/plan-reader
     node sites/flatwing/copy-three.mjs
     node sites/flatwing/copy-plan-reader.mjs
+    node sites/flatwing/copy-readers.mjs
     node sites/flatwing/copy-runtime.mjs ../agentic-web
     node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs . --port 8080
 

@@ -6,11 +6,14 @@ import { fileURLToPath } from "node:url";
 
 // What the page asks for by name: the step (js/ui/dom.js) and its style (js/ui/plan.js).
 const ENTRIES = ["ui/plan_step.js", "ui/plan_step.css"];
+// The readers of a sheet's words and of a PDF, for when a file is chosen. No page code asks for them yet.
+// ponytail: scripts/check_deploy.mjs does not look for these two; move them into ENTRIES once the page imports them.
+const READS = ["sheet/ocr.js", "pdf/read_pdf.js"];
 const IMPORT = /^\s*(?:import|export)\s(?:[^;'"]*?\sfrom\s*)?["'](\.[^"']+)["']/gm;
 
-/** Every file under `root` the page can reach, from the two entries along their imports. Throws when one is not there. */
-export function pageFiles(root) {
-  const found = new Set(ENTRIES);
+/** Every file under `root` the page can reach, from the entries along their imports. Throws when one is not there. */
+export function pageFiles(root, entries = ENTRIES) {
+  const found = new Set(entries);
   for (const file of found) {
     const text = readFileSync(join(root, file), "utf8");
     for (const [, path] of text.matchAll(IMPORT)) found.add(posix.join(posix.dirname(file), path));
@@ -21,7 +24,7 @@ export function pageFiles(root) {
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const from = fileURLToPath(new URL("../../packages/plan-reader/", import.meta.url));
   const to = fileURLToPath(new URL("plan-reader/", import.meta.url));
-  const files = pageFiles(from);
+  const files = pageFiles(from, [...ENTRIES, ...READS]);
   rmSync(to, { recursive: true, force: true });
   for (const file of files) cpSync(join(from, file), join(to, file));
 }

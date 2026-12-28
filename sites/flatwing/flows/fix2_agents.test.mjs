@@ -13,6 +13,7 @@ import { connect } from "../agents/page_link.js";
 import { checkFlat, createState } from "../js/ui/store.js";
 import { originOf } from "./peer_stand_in.mjs";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { READERS } from "./reader_files.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -96,7 +97,7 @@ function folder(t, { config = read("data/directory.json"), manifest = read("agen
   put(root, "agent-manifest.json", manifest);
   put(root, "404.html", "");
   if (headers !== null) put(root, "_headers", headers);
-  for (const path of ["runtime/action-transport.js", "js/vendor/three.module.js", "js/vendor/three.core.js"]) put(root, path);
+  for (const path of ["runtime/action-transport.js", "js/vendor/three.module.js", "js/vendor/three.core.js", ...READERS.map((r) => r.to)]) put(root, path);
   // The files of the plan step, as the page reaches them.
   for (const path of ["ui/plan_step.js", "ui/plan_step.css"]) put(root, `plan-reader/${path}`);
   return root;

@@ -12,6 +12,7 @@ import { connect } from "../agents/page_link.js";
 import { askAll } from "../js/ask_all.js";
 import { cardSaid, createState, onAll, open } from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
+import { READERS } from "./reader_files.mjs";
 
 const realTimeout = setTimeout;
 /** An answer that never comes fails the test instead of hanging it. */
@@ -97,7 +98,7 @@ test("the deploy check stops a folder without 404.html, with one sentence", (t) 
     mkdirSync(dirname(join(root, file)), { recursive: true });
     cpSync(join(SITE, file), join(root, file));
   }
-  for (const file of ["runtime/index.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css"]) {
+  for (const file of ["runtime/index.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", ...READERS.map((r) => r.to)]) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), "");
   }

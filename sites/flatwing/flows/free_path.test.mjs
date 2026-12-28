@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { registerHooks } from "node:module";
 import { createState } from "../js/ui/store.js";
 import { DOCK_BOX, FREE_OFFER, START_BOX, refusedView, startView } from "../js/ui/views/start.js";
+import { READERS } from "./reader_files.mjs";
 
 const RELAY = "https://relay.dimi-missing-moon.workers.dev";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -33,7 +34,7 @@ test("a deploy folder whose policy does not reach the relay is stopped", { timeo
   const root = mkdtempSync(join(tmpdir(), "flatwing-free-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const file of ["data/directory.json", "agent-manifest.json", "_headers", "404.html"]) cpSync(join(site, file), join(root, file), { recursive: true });
-  for (const file of ["runtime/action-transport.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css"]) {
+  for (const file of ["runtime/action-transport.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", ...READERS.map((r) => r.to)]) {
     mkdirSync(join(root, file, ".."), { recursive: true });
     writeFileSync(join(root, file), "");
   }
