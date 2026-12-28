@@ -508,3 +508,16 @@ test("a place set between two places that look different ways is not level c", a
   assert.ok(facesOf(got.places).has("E") && got.places.length >= 2, JSON.stringify(got.places));
   noSingle(got);
 });
+
+// BH-003
+test("c) places near the mark that differ by more than 1 h of sun or 2 dB are not one answer", async () => {
+  const shaded = groundOf(box(-30, -6, 30, 6), { around: [{ outline: abs(box(-30, -20, 0, -12)), floors: 6 }] });
+  const loud = noiseOf((e) => (e < 4 ? 55 : 60));
+  for (const [say, more] of [["sun", { house: shaded, noise: undefined, floor: floorIs(1) }], ["night", { noise: loud }]]) {
+    const got = await ask({ ...more, map: mapOf(0.5, "right"), north: northIs(0) });
+    assert.deepEqual([got.level, got.from], ["b", null], say);
+    noSingle(got);
+    if (say === "sun") assert.ok(got.sun.high - got.sun.low > 1, JSON.stringify([got.sun.low, got.sun.high]));
+    else assert.deepEqual([got.night.low, got.night.high], [55, 60]);
+  }
+});
