@@ -782,3 +782,25 @@ describe("the flats of one question for all flats add no space of their own at e
   }
 });
 
+describe("a closed text row of a question has its words in the middle of its height", () => {
+  for (const size of [390, 320, 1280]) {
+    test(`at ${size}`, LIMIT, async () => {
+      const page = await visit(size);
+      await sample(page);
+      await page.click(act("ask", "pets"));
+      const off = () => page.run(() => [...document.querySelectorAll(".pan summary.lnk")].filter(window.view.seen).map((row) => {
+        const words = document.createRange();
+        words.selectNodeContents(row);
+        const box = row.getBoundingClientRect(), text = words.getBoundingClientRect();
+        return { row: row.textContent, height: box.height, off: Math.round(Math.abs(text.top + text.bottom - box.top - box.bottom) / 2) };
+      }));
+      for (const when of ["the consent card", "the card refused"]) {
+        if (when === "the card refused") await page.click(act("decline"));
+        const rows = await off();
+        assert.ok(rows.length, `${when}: it has a closed row`);
+        assert.deepEqual(rows.filter((row) => row.off > 2 || row.height < 44), [], when);
+      }
+    });
+  }
+});
+
