@@ -305,6 +305,32 @@ test("the photo of paper lies on a desk, leans and has noise", async () => {
   }
 });
 
+// ---------------------------------------------------------------- flats somebody could live in
+
+test("on every sheet the front door opens into a hall, and no room lies behind the bathroom", async () => {
+  const { SHEETS, cut, areaOf } = await list();
+  for (const s of SHEETS) {
+    const { W, D, T, outer } = s.plan, { rooms, walls } = cut(s.plan);
+    const at = (x, y) => rooms.findIndex(({ box: [x0, y0, x1, y1] }) => x > x0 && x < x1 && y > y0 && y < y1);
+    // the one room that the whole width of an opening looks into
+    const into = (point, from, len) => {
+      const [a, b] = [from + 0.01, from + len - 0.01].map((v) => at(...point(v)));
+      assert.ok(a >= 0 && a === b, `${s.id}: the opening at ${from} does not lie in one room`);
+      return a;
+    };
+    const doors = walls.flatMap(({ box: [x0, y0, x1, y1], gaps }) => gaps.map(({ from, len }) =>
+      (y1 - y0 > x1 - x0 ? [x0 - 0.01, x1 + 0.01].map((x) => into((v) => [x, v], from, len)) : [y0 - 0.01, y1 + 0.01].map((y) => into((v) => [v, y], from, len)))));
+    const inward = { top: (v) => [v, T + 0.01], bottom: (v) => [v, D - T - 0.01], left: (v) => [T + 0.01, v], right: (v) => [W - T - 0.01, v] };
+    const faces = outer.map((o) => ({ kind: o.kind, room: into(inward[o.side], o.from, o.len) }));
+    const hall = faces.find((f) => f.kind === "door").room, names = rooms[hall].names;
+    if (names.length) assert.ok(names.some((n) => /^(flur|diele)$/i.test(n)), `${s.id}: the front door opens into ${names}`);
+    else assert.ok(doors.filter((d) => d.includes(hall)).length >= 2 && areaOf(rooms[hall].box) < 8, `${s.id}: the front door opens into no hall`);
+    const seen = new Set([hall]);
+    for (const room of seen) if (!rooms[room].names.includes("Bad")) for (const d of doors) if (d.includes(room)) d.forEach((next) => seen.add(next));
+    assert.equal(seen.size, rooms.length, `${s.id}: a room is cut off or lies behind the bathroom`);
+  }
+});
+
 // ---------------------------------------------------------------- the two coloured, furnished plans
 
 test("two coloured plans: walls of one even colour that is not black, on a wood floor", async () => {
