@@ -794,7 +794,24 @@ test("on a low screen the open box stays for a press whose button gets no focus,
     assert.equal(await page.run(BOX), false, said + "a press outside the box puts it away");
     await press_(page, "#askround");
     await press_(page, "#go");
-    assert.equal(await page.run(() => document.querySelector("#dock").classList.contains("asking")), false, said + "after a send it is not held open");
+    assert.equal(await page.run(() => document.querySelector("#dock").classList.contains("boxopen")), false, said + "after a send it is not held open");
+  }
+});
+
+test("a press in the question box draws no loading ring and does not grow the dock, and a send leaves none", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [1280, 800]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const dock = () => page.run(() => {
+      const d = document.querySelector("#dock");
+      return { ring: getComputedStyle(d, "::before").content, height: Math.round(d.getBoundingClientRect().height) };
+    });
+    assert.deepEqual(await dock(), { ring: "none", height: 72 }, size([width, height]) + ": before the press");
+    await press_(page, "#q");
+    assert.deepEqual(await dock(), { ring: "none", height: 72 }, size([width, height]) + ": after a press in the box");
+    await press_(page, "#go");
+    await sleep(800);
+    assert.ok(!(await page.run(() => document.querySelector("#dock").matches(".asking"))), size([width, height]) + ": after a send the dock itself does not wait");
   }
 });
 

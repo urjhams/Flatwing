@@ -83,7 +83,7 @@ export function mountSheet($, moved) {
   sheet.addEventListener("transitionend", (event) => { if (event.target === sheet) moved(); });
   // Whether the box is open on a low screen is the page's own state (sheet.css): Safari does not focus a pressed button.
   const dock = $("dock"), low = () => matchMedia("(max-height:599px)").matches; // as in sheet.css
-  const asking = (on) => dock.classList.toggle("asking", on);
+  const asking = (on) => dock.classList.toggle("boxopen", on);
   const leave = () => { if (dock.contains(document.activeElement)) document.activeElement.blur(); };
   ask.addEventListener("click", () => { asking(true); $("q").focus(); });
   for (const type of ["pointerdown", "focusin"]) dock.addEventListener(type, () => asking(true));
