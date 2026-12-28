@@ -156,7 +156,7 @@ const line = (text, y, page) => ({ text, x: LABEL_X, y, ...(page && { page }) })
 export const PDFS = [
   {
     id: "p1-listing", kind: "listing",
-    expected: { address: "Papierweg 8, 10999 Berlin", rent: 1150, total: 1360, size: 64.5, heating: "included", parking: 95, year: 2016 },
+    expected: { address: "Papierweg 8, 10999 Berlin", rent: 1150, total: 1360, size: 64.5, floor: 3, rooms: 2, heating: "included", parking: 95, year: 2016 },
     items: [
       line("Helle Wohnung mit zwei Zimmern", 780),
       line("Papierweg 8, 10999 Berlin", 752),
@@ -165,7 +165,7 @@ export const PDFS = [
   },
   {
     id: "p2-others", kind: "others",
-    expected: { address: "Erfundene Allee 17, 10999 Berlin", rent: 890, size: 52 },
+    expected: { address: "Erfundene Allee 17, 10999 Berlin", rent: 890, size: 52, rooms: 2 },
     others: [{ rent: 1420, size: 81.5 }, { rent: 640, size: 33 }],
     loggedIn: "Erika Beispiel",
     items: [

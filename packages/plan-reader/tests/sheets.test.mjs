@@ -11,8 +11,8 @@
 //              compass.deg is where north points, clockwise from the top of the sheet.
 //     pdf:   { id, kind: "listing" | "others" | "scan", sheet? (the id of the sheet a scan shows), expected,
 //              items: [{ text, x, y, page? }] (every text of all pages: PDF points, baseline, from the lower left; page from 1) }
-//              listing: expected = { address, rent, total, size, heating: "included", parking, year }
-//              others:  expected = { address, rent, size }, others: [{ rent, size }], loggedIn: "First Last"
+//              listing: expected = { address, rent, total, size, floor, rooms, heating: "included", parking, year }
+//              others:  expected = { address, rent, size, rooms }, others: [{ rent, size }], loggedIn: "First Last"
 //              a printed label and its value are two items with one y; the value item carries { label: "..." }.
 //   draw.mjs  draw(sheet) -> { image: { data, width, height }, words: [{ text, box, upright? }], truth }
 //     truth: { ppm (pixels to the metre, before a photo), walls: [{ box, outer }], rooms: [{ names, m2, boxes }],
@@ -390,6 +390,15 @@ const holds = (got, want, id) => {
 };
 // 1234 also as 1.234, with or without ",00", followed by the euro sign
 const money = (n) => new RegExp(`(^|[^\\d.])${String(n).replace(/\B(?=(\d{3})+$)/, "\\.?")}(,00)? ?€`);
+
+test("the PDFs expect the floor and the room count they print", async () => {
+  for (const pdf of (await list()).PDFS.filter((p) => p.items.length)) {
+    for (const [label, key] of [["Etage", "floor"], ["Zimmer", "rooms"]]) {
+      const printed = pdf.items.find((i) => i.label === label);
+      if (printed) assert.equal(pdf.expected[key], parseInt(printed.text, 10), `${pdf.id}: ${key}`);
+    }
+  }
+});
 
 test("there are two listing PDFs and one page without a text layer", async () => {
   const { PDFS } = await list();
