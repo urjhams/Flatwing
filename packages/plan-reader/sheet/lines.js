@@ -12,18 +12,23 @@ export const union = (items) => items.map((i) => i.box).reduce((a, b) =>
  */
 export function toLines(words) {
   const rows = [];
-  // a row is as high as its typical word; a far taller word (headline, logo, a stroke) only joins words as tall
+  // a row is as high as its typical word; a far taller word (headline, logo, a stroke) does not join far smaller ones.
+  // A small sign (a middle dot, a colon, a dash) neither splits a row nor counts for its height.
   const typical = (heights) => [...heights].sort((a, b) => a - b)[heights.length >> 1];
-  const big = 1.8 * typical(words.map((w) => w.box[3] - w.box[1]));
+  const high = (w) => w.box[3] - w.box[1];
+  const worded = (w) => /[\p{L}\p{N}]/u.test(w.text);
+  const height = (list) => typical((list.some(worded) ? list.filter(worded) : list).map(high));
+  const big = 1.8 * height(words);
+  const sign = (w) => !worded(w) && high(w) <= big;
   for (const w of [...words].sort((a, b) => a.box[0] - b.box[0])) {
-    const h = w.box[3] - w.box[1];
+    const h = high(w);
     let best, off = Infinity;
     for (const row of rows) {
-      if ((h > big) !== (row.h > big)) continue;
-      const last = row.words.at(-1), d = Math.abs(cy(w) - cy(last)), high = Math.max(h, row.h);
-      if (d < off && d < 0.6 * high && w.box[0] - last.box[2] > -0.5 * high) [best, off] = [row, d];
+      const last = row.words.at(-1), d = Math.abs(cy(w) - cy(last)), tall = Math.max(h, row.h);
+      if (tall > big && tall > 2.5 * Math.min(h, row.h) && !sign(w) && !row.words.every(sign)) continue;
+      if (d < off && d < 0.6 * tall && w.box[0] - last.box[2] > -0.5 * tall) [best, off] = [row, d];
     }
-    if (best) { best.words.push(w); best.h = typical(best.words.map((v) => v.box[3] - v.box[1])); } else rows.push({ words: [w], h });
+    if (best) { best.words.push(w); best.h = height(best.words); } else rows.push({ words: [w], h });
   }
   return rows.map(({ words: row, h }) => {
     const cells = [[row[0]]];

@@ -706,3 +706,27 @@ test("the counterexamples of every checker round are written down for the assemb
   written("size", 12, "Praxis Wohnfläche: 12 m²");
   written("rooms", 1, "Keller 1 Zimmer");
 });
+
+test("a large value or a large word stays in the row beside small text", async () => {
+  const small = (...texts) => texts.flatMap((x, i) => line(x, 600, 600 + i * 46));
+  reads("size", 57, [...line("Wohnfläche:", 100, 208), ...line("57 m²", 320, 200, 32), ...small("Ihre neue Wohnung", "Weitere Angaben folgen")]);
+  const tiny = [0, 1, 2, 3].flatMap((i) => line("bitte beachten Sie den Hinweis", 100, 600 + i * 20, 10));
+  const words = [...line("Wohnfläche:", 100, 200, 19), ...line("57 m²", 320, 201, 16), ...line("Zimmer:", 100, 260, 19), ...line("2", 320, 261, 16), ...tiny];
+  reads("size", 57, words);
+  reads("rooms", 2, words);
+  refused("size", [...line("Balkon", 100, 192, 32), ...line("Fläche: 12 m²", 260, 200), ...small("Ihre neue Wohnung", "Weitere Angaben folgen")]);
+  refused("floor", [...line("Fahrradkeller:", 60, 192, 32), ...line("EG", 420, 200), ...line("2 Zimmer", 520, 200), ...small("Ihre neue Wohnung", "Weitere Angaben folgen", "Bitte beachten")]);
+});
+
+test("a small sign neither splits nor decides a row", async () => {
+  const { toLines } = await import("../sheet/lines.js");
+  const word = (text, x0, y0, x1, y1) => ({ text, box: [x0, y0, x1, y1], confidence: 91 });
+  const tiny = [0, 1, 2].flatMap((i) => line("bitte beachten Sie", 100, 600 + i * 20, 10));
+  for (const sign of ["·", ":", "-", "|"]) {
+    const rows = toLines([word("4.", 100, 200, 130, 232), word("OG", 140, 200, 180, 232), word(sign, 188, 215, 192, 218), word("Zimmer", 200, 200, 300, 232), ...tiny]);
+    const printed = rows.map((r) => r.map((c) => c.text).join(" ")).filter((x) => !x.startsWith("bitte"));
+    assert.deepEqual(printed, [`4. OG ${sign} Zimmer`]);
+    const lead = toLines([word(sign, 80, 215, 84, 218), word("Zimmer", 100, 200, 200, 232), ...tiny]);
+    assert.equal(lead.filter((r) => !r[0].text.startsWith("bitte")).length, 1, sign);
+  }
+});
