@@ -88,6 +88,8 @@ const ORDERS = {
 
 const ADDRESS = { street: "Papierweg", number: 8, plz: "10999" };
 const addressOf = ({ place }) => place.address && { street: place.address.street, number: place.address.number, plz: place.address.plz };
+// Ruling of 28 December 09:36: where the address is not read, these are the streets the page asks about.
+const askedStreets = (got) => got.both.address?.map((a) => a.street);
 const FACTS = { rent: 1150, service: 210, warm: 1360, size: 64.5, rooms: 2, floor: 3, floors: 5, year: 2016, parking: 95, heatingIn: "inside" };
 const facts = (got, expected, note) => {
   for (const [key, value] of Object.entries(expected)) assert.equal(got.flat[key], value, `${note ?? ""} ${key}`);
@@ -323,8 +325,10 @@ for (const name of ["line by line", "all labels, then all values", "from the las
   test(`page with other flats below, ${name}: this flat's facts and nothing of the rest`, async () => {
     const got = await read([sheet(ORDERS[name](OTHERS))]);
     facts(got, { rent: 890, size: 52, rooms: 2 }, name);
-    assert.deepEqual(addressOf(got), { street: "Erfundene Allee", number: 17, plz: "10999" });
-    assert.deepEqual(got.both, {}, "another flat's figure does not compete");
+    // Ruling of 28 December 09:36: the other flats' addresses are in the file, so this one is asked, not read.
+    assert.equal(got.place.address, undefined);
+    assert.deepEqual(askedStreets(got), ["Erfundene Allee"]);
+    assert.deepEqual(Object.keys(got.both), ["address"], "another flat's figure does not compete");
     nothingElse(got, FOREIGN);
   });
 }
@@ -336,8 +340,10 @@ function onlyMine(got) {
   facts(got, { rent: 890, size: 52, rooms: 2 });
   assert.equal(got.flat.year, undefined);
   assert.equal(got.flat.parking, undefined);
-  assert.equal(addressOf(got)?.street, "Papierweg");
-  assert.deepEqual(got.both, {});
+  // Ruling of 28 December 09:36: a second address is in the file, past the block: asked, and it is no candidate.
+  assert.equal(got.place.address, undefined);
+  assert.deepEqual(askedStreets(got), ["Papierweg"]);
+  assert.deepEqual(Object.keys(got.both), ["address"]);
   nothingElse(got, ELSEWHERE);
 }
 // Ruling of 28 December 09:22: a second address inside the first block, and no label of the flat: it is asked.
@@ -361,7 +367,9 @@ test("other flats in small type beside this one, on the same lines", async () =>
   for (const words of [[...MINE, ...side], [...side, ...MINE]]) {
     const got = await read([sheet(words)]);
     assert.deepEqual(got.flat, {});
-    nothingElse(got, ELSEWHERE);
+    // Ruling of 28 December 09:36: the address beside this one stands at the page's head, so it is a candidate.
+    assert.deepEqual(askedStreets(got).sort(), ["Musterhofstieg", "Papierweg"]);
+    nothingElse(got, ELSEWHERE.filter((x) => x !== "Musterhofstieg"));
   }
 });
 
@@ -505,10 +513,11 @@ for (const [name, words] of [
   ["beside the provider", [w("Muster Wohnen AG", 60, 200), w("Amtsweg 5, 10623 Berlin", 300, 200)]],
   ["far below the facts", [w("Amtsweg 5, 10623 Berlin", 60, 500)]],
 ]) {
-  test(`an address ${name} is not read as the flat's`, async () => {
+  // Ruling of 28 December 09:36: the only address of the file is read, wherever it stands.
+  test(`the only address of the file is read: ${name}`, async () => {
     const got = await read([sheet([...DISTRICT_ONLY, ...words])]);
-    assert.equal(got.place.address, undefined);
-    assert.equal(got.place.plz, undefined);
+    assert.deepEqual(addressOf(got), { street: "Amtsweg", number: 5, plz: "10623" });
+    assert.equal(got.place.plz, "10623");
     assert.equal(got.flat.rent, 890);
   });
 }
@@ -568,26 +577,29 @@ for (const [name, extra] of [
 
 // BH-070
 // Ruling of 28 December 09:22: a line with any other word on it is no address line.
-test("the address line with a company in a sidebar on its row is not read", async () => {
+// Ruling of 28 December 09:36: it is the only address, so it is read, cut to the address.
+test("the address line with a company in a sidebar on its row is read, cut to the address", async () => {
   const got = await read([sheet([...head(), w("Muster Immobilien GmbH", 420, 84), ...table([["Kaltmiete:", "890 €"]])])]);
-  assert.equal(got.place.address, undefined);
+  assert.deepEqual(addressOf(got), ADDRESS);
+  assert.ok(!JSON.stringify(got).includes("Muster"));
   assert.equal(got.both.address, undefined);
 });
 
 // BH-070
-// Ruling of 28 December 09:15: an unlabelled address below the facts is not settled by the page; it is asked.
-test("further down, an unlabelled address is not read, and it is the candidate", async () => {
+// Ruling of 28 December 09:36: the only address of the file is read, wherever it stands.
+test("further down, the only address is read", async () => {
   for (const extra of [w("Ideal auch mit Büro", 60, 186)]) {
     const got = await read([sheet([...DISTRICT_ONLY, w("Papierweg 8, 10999 Berlin", 60, 200), extra])]);
-    assert.equal(got.place.address, undefined, extra.text);
-    assert.deepEqual(got.both.address, [{ ...ADDRESS, suffix: null }], extra.text);
+    assert.deepEqual(addressOf(got), ADDRESS, extra.text);
+    assert.equal(got.both.address, undefined, extra.text);
   }
 });
 
 // BH-070
-test("an address under a line labelled Büro: is the provider's", async () => {
+// Ruling of 28 December 09:36: no label decides, and it is the only address.
+test("the only address is read under a line labelled Büro: too", async () => {
   const got = await read([sheet([...DISTRICT_ONLY, w("Büro:", 60, 200), w("Amtsweg 5, 10623 Berlin", 60, 216)])]);
-  assert.equal(got.place.address, undefined);
+  assert.deepEqual(addressOf(got), { street: "Amtsweg", number: 5, plz: "10623" });
 });
 
 // ---------------------------------------------------------------- ruling of 28 December 09:15: the page settles it, or it is not read
@@ -596,12 +608,12 @@ const AMT = { street: "Amtsweg", number: 5, suffix: null, plz: "10623" };
 const AMTSWEG = "Amtsweg 5, 10623 Berlin";
 const RENT = () => table([["Kaltmiete:", "890 €"], ["Zimmer:", "2"]]);
 const TITLE = () => w("Helle Wohnung mit zwei Zimmern", 60, 50, 18);
-const unsettled = async (words, note) => {
+// Ruling of 28 December 09:36: the only address of the file is read, cut to the address.
+const onlyOne = async (words, note) => {
   const got = await read([sheet(words)]);
-  assert.equal(got.place.address, undefined, note);
-  assert.equal(got.place.plz, undefined, note);
-  assert.equal(got.from.address, undefined, note);
-  assert.deepEqual(got.both.address, [AMT], `${note}: the candidate, cut to the address`);
+  assert.deepEqual(got.place.address, AMT, note);
+  assert.equal(got.from.address.text, AMTSWEG, note);
+  assert.deepEqual(got.both, {}, note);
   assert.equal(got.flat.rent, 890, note);
   for (const word of ["Muster", "Anbieter", "Büro", "GmbH"]) assert.ok(!JSON.stringify(got).includes(word), `${note}: ${word}`);
 };
@@ -609,18 +621,15 @@ const unsettled = async (words, note) => {
 // BH-070
 for (const line of [`Anbieter: Muster Immobilien GmbH, ${AMTSWEG}`, `Muster Immobilien GmbH, ${AMTSWEG}`, `Anbieter: Muster, ${AMTSWEG}`,
   `Kontakt: ${AMTSWEG}`, `Muster e.K. | ${AMTSWEG}`]) {
-  test(`"${line}" under the title is not settled as the flat's address`, async () => {
-    // Ruling of 28 December 09:22: the line has other words, so it is no address line and no candidate.
-    const got = await read([sheet([TITLE(), w(line, 60, 84), ...RENT()])]);
-    assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}], line);
-    assert.equal(got.flat.rent, 890, line);
+  test(`"${line}" under the title, the only address, is read cut to the address`, async () => {
+    await onlyOne([TITLE(), w(line, 60, 84), ...RENT()], line);
   });
 }
 
 // BH-070
 for (const name of ["Immobilienbüro Muster", "Maklerbüro Muster e.K.", "Büroanschrift:", "Unser Büro", "Büro Mitte", "Muster & Partner"]) {
-  test(`an address further down under "${name}" is not settled as the flat's`, async () => {
-    await unsettled([TITLE(), w("Kreuzberg, Berlin", 60, 84), ...RENT(), w(name, 60, 200), w(AMTSWEG, 60, 216)], name);
+  test(`the only address is read further down under "${name}"`, async () => {
+    await onlyOne([TITLE(), w("Kreuzberg, Berlin", 60, 84), ...RENT(), w(name, 60, 200), w(AMTSWEG, 60, 216)], name);
   });
 }
 
@@ -638,11 +647,12 @@ for (const [name, words] of [
   ["in the same words", [w("Anschrift der Wohnung: Papierweg 8, 10999 Berlin", 60, 200)]],
   ["in English", [w("Location:", 60, 200), w("Papierweg 8, 10999 Berlin", 300, 200)]],
 ]) {
-  test(`an address joined to an address label ${name} is the flat's, beside another`, async () => {
+  // Ruling of 28 December 09:36: no label decides between two addresses.
+  test(`an address joined to an address label ${name}, beside another: both are asked`, async () => {
     const got = await read([sheet([TITLE(), ...RENT(), ...words, w("Muster Immobilien GmbH", 60, 300), w(AMTSWEG, 60, 316)])]);
-    assert.deepEqual(addressOf(got), ADDRESS);
-    assert.equal(got.from.address.text, "Papierweg 8, 10999 Berlin");
-    assert.equal(got.both.address, undefined);
+    assert.equal(got.place.address, undefined);
+    assert.equal(got.from.address, undefined);
+    assert.deepEqual(askedStreets(got), ["Papierweg", "Amtsweg"]);
   });
 }
 
@@ -725,24 +735,23 @@ test("an unread word over a column that ends in a value: the column is not read"
 // ---------------------------------------------------------------- repair: words before the street without a separator
 
 // BH-070
-test("an address with other words before the street on its line is not read and is no candidate", async () => {
+// Ruling of 28 December 09:36: such a line is a place. Alone it is read, beside another both are asked. Where the
+// words and the street are one run of text, no list says where the street starts.
+test("an address with other words before the street on its line is a place like any other", async () => {
   for (const line of [
     `Besichtigung mit Erika Beispiel ${AMTSWEG}`,
     `Muster Immobilien GmbH ${AMTSWEG}`,
-    `Erika Beispiel ${AMTSWEG}`.replace("Erika", "Frau Erika"),
+    `Frau Erika Beispiel ${AMTSWEG}`,
     `Muster GmbH ${AMTSWEG}`,
   ]) {
     const under = await read([sheet([TITLE(), w(line, 60, 84), ...RENT()])]);
     const below = await read([sheet([...head(), ...RENT(), w(line, 60, 200)])]);
-    for (const got of [under, below]) {
-      for (const word of ["Erika", "Muster", "GmbH", "Besichtigung"]) assert.ok(!JSON.stringify(got).includes(word), `${line}: ${word}`);
-      assert.equal(got.flat.rent, 890, line);
-    }
-    assert.equal(under.place.address, undefined, line);
-    assert.equal(under.both.address, undefined, line);
-    // Ruling of 28 December 09:22: that line is no address, so the flat's own is the only one.
-    assert.deepEqual(addressOf(below), ADDRESS, line);
-    assert.equal(below.both.address, undefined, line);
+    assert.ok(under.place.address?.street.endsWith("Amtsweg"), line);
+    assert.equal(under.flat.rent, 890, line);
+    assert.equal(below.place.address, undefined, line);
+    assert.equal(below.both.address.length, 2, line);
+    assert.equal(below.both.address[0].street, "Papierweg", line);
+    assert.ok(below.both.address[1].street.endsWith("Amtsweg"), line);
   }
 });
 
@@ -821,10 +830,13 @@ test("an address line may name its district, and nothing else", async () => {
     const got = await read([sheet([w(line, 60, 84), ...table([["Kaltmiete:", "890 €"]])])]);
     assert.deepEqual(addressOf(got), ADDRESS, line);
   }
-  for (const line of ["Papierweg 8, 10999 Berlin frei", "Erika Papierweg 8, 10999 Berlin, Muster", "Muster GmbH Papierweg 8, 10999 Berlin", "Papierweg 8", "10999 Berlin"]) {
+  // Ruling of 28 December 09:36: the only place is read if it is whole, cut to the address; else it is asked.
+  for (const [line, whole] of [["Papierweg 8, 10999 Berlin frei", true], ["Erika Papierweg 8, 10999 Berlin, Muster", true],
+    ["Muster GmbH Papierweg 8, 10999 Berlin", true], ["Papierweg 8", false], ["10999 Berlin", false]]) {
     for (const words of [[w(line, 60, 84)], [w("Adresse:", 60, 84), w(line, 300, 84)]]) {
       const got = await read([sheet([...words, ...table([["Kaltmiete:", "890 €"]])])]);
-      assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}], line);
+      if (whole) assert.ok(got.place.address.street.endsWith("Papierweg"), line);
+      else assert.deepEqual([got.place, got.from.address, got.both.address?.length], [{}, undefined, 1], line);
     }
   }
 });
@@ -842,10 +854,12 @@ test("an address line with a word standing apart from it is not read and is no c
       [w("Amtsweg 5", 60, 84), w("10623 Berlin", 60, 97), w(word, 400, 97)],
     ]) {
       const got = await read([sheet([TITLE(), ...words, ...RENT()])]);
-      assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}], words.map((x) => x.text).join(" | "));
+      // Ruling of 28 December 09:36: the only address is read, cut to it; beside another, both are asked.
+      assert.deepEqual(got.place.address, AMT, words.map((x) => x.text).join(" | "));
+      assert.ok(!JSON.stringify(got).includes(word), word);
       assert.equal(got.flat.rent, 890, word);
       const beside = await read([sheet([...head(), ...RENT(), ...words.map((x) => ({ ...x, box: [x.box[0], x.box[1] + 160, x.box[2], x.box[3] + 160] }))])]);
-      assert.equal(beside.both.address, undefined, word);
+      assert.deepEqual(askedStreets(beside), ["Papierweg", "Amtsweg"], word);
       assert.ok(!JSON.stringify(beside).includes(word), word);
     }
   }
@@ -854,7 +868,9 @@ test("an address line with a word standing apart from it is not read and is no c
 });
 
 // BH-070
-test("a word in front of a one-word street, in the same text, is not part of the street", async () => {
+// Ruling of 28 December 09:36: see "other words before the street" above. A word in the same run of text cannot be
+// told from the street.
+test("a word in front of a one-word street, in the same text, leaves the address a place", async () => {
   for (const word of ["Kontakt", "Büro", "Anbieter", "Exposé", "Erika", "Makler", "Wohnung", "Vermieter"]) {
     for (const words of [
       [w(`${word} ${AMTSWEG}`, 60, 84)],
@@ -863,10 +879,11 @@ test("a word in front of a one-word street, in the same text, is not part of the
       [w(`${word} Amtsweg 5`, 60, 84), w("10623 Berlin", 60, 97)],
     ]) {
       const got = await read([sheet([TITLE(), ...words, ...RENT()])]);
-      assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}], words.map((x) => x.text).join(" | "));
-      const beside = await read([sheet([...head(), ...RENT(), w(`${word} ${AMTSWEG}`, 60, 260)])]);
-      assert.ok(!JSON.stringify(beside).includes(word), word);
+      assert.ok(got.place.address?.street.endsWith("Amtsweg"), words.map((x) => x.text).join(" | "));
     }
+    const beside = await read([sheet([...head(), ...RENT(), w(`${word} ${AMTSWEG}`, 60, 260)])]);
+    assert.equal(beside.place.address, undefined, word);
+    assert.equal(beside.both.address.length, 2, word);
   }
   for (const street of ["Erfundene Allee", "Erfundene Straße", "Erfundene Str.", "Erfundener Damm"]) {
     const got = await read([sheet([TITLE(), w(`${street} 17, 10999 Berlin`, 60, 84), ...RENT()])]);
@@ -884,13 +901,14 @@ test("another labelled address after the block's end: the unlabelled one above i
     ["a second page", [w("Kaltmiete:", 60, 200), w("890 €", 300, 200), w("Lage: Papierweg 8, 10999 Berlin", 60, 230)]],
   ]) {
     const got = await read([sheet([...letterhead, TITLE(), ...tileRow, ...after])]);
-    assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}], note);
+    // Ruling of 28 December 09:36: two addresses, so neither is read; only the first block's is a candidate.
+    assert.deepEqual([got.place, got.from.address, askedStreets(got)], [{}, undefined, ["Amtsweg"]], note);
     assert.equal(got.flat.rent, 890, note);
   }
   const same = await read([sheet([...head(), ...tileRow, w("Kaltmiete:", 60, 200), w("890 €", 300, 200), w("Objektadresse: Papierweg 8, 10999 Berlin", 60, 230)])]);
   assert.deepEqual(addressOf(same), ADDRESS, "the same address after the end competes with nothing");
   const own = await read([sheet([TITLE(), w("Objektadresse: Papierweg 8, 10999 Berlin", 60, 84), ...tileRow, w("Kaltmiete:", 60, 200), w("890 €", 300, 200), w(`Objektadresse: ${AMTSWEG}`, 60, 230)])]);
-  assert.deepEqual(addressOf(own), ADDRESS, "a labelled address of the first block stays");
+  assert.deepEqual([own.place, askedStreets(own)], [{}, ["Papierweg"]], "a label of the flat does not choose");
 });
 
 // ---------------------------------------------------------------- repair: an address-like line that is not read still counts
@@ -898,7 +916,9 @@ test("another labelled address after the block's end: the unlabelled one above i
 const LETTERHEAD = () => w(AMTSWEG, 60, 20);
 const none = async (words, note) => {
   const got = await read([sheet(words)]);
-  assert.deepEqual([got.place, got.from.address, got.both.address], [{}, undefined, undefined], note);
+  // Ruling of 28 December 09:36: neither is read, and the letterhead's is one of the candidates.
+  assert.deepEqual([got.place, got.from.address], [{}, undefined], note);
+  assert.ok(askedStreets(got).includes("Amtsweg"), note);
   assert.equal(got.flat.rent, 890, note);
 };
 /** The flat's own line, in ways that are not read. */
@@ -926,12 +946,15 @@ for (const [name, lines] of Object.entries(UNREAD)) {
 }
 
 // BH-070
-test("a flat label whose value is not read withholds an unlabelled address", async () => {
+// Ruling of 28 December 09:36: a label with no address behind it is no place, so the other address is the only one.
+test("a flat label whose value is no address withholds nothing; a street behind it does", async () => {
+  for (const words of [[w("Objektadresse:", 60, 200), w("auf Anfrage", 300, 200)], [w("Zimmer:", 60, 200), w("2", 150, 200), w("Lage:", 300, 200), w("auf Anfrage", 360, 200)]]) {
+    const got = await read([sheet([LETTERHEAD(), TITLE(), ...RENT(), ...words])]);
+    assert.deepEqual(addressOf(got), { street: "Amtsweg", number: 5, plz: "10623" });
+  }
   for (const words of [
-    [w("Objektadresse:", 60, 200), w("auf Anfrage", 300, 200)],
     [w("Lage", 60, 200), w("Papierweg 8-10", 60, 214)],
     [w("Objektadresse: Am Treptower Park 5", 60, 200)],
-    [w("Zimmer:", 60, 200), w("2", 150, 200), w("Lage:", 300, 200), w("auf Anfrage", 360, 200)],
   ]) await none([LETTERHEAD(), TITLE(), ...RENT(), ...words], words.map((x) => x.text).join(" | "));
 });
 
@@ -949,9 +972,93 @@ test("any other address past the block's end: the unlabelled one above is not re
 });
 
 // BH-070
-test("under a heading for other flats an unlabelled address is theirs, and withholds nothing", async () => {
+// Ruling of 28 December 09:36: two addresses in the file, so this flat's is asked; theirs is no candidate.
+test("under a heading for other flats an address is theirs, and no candidate", async () => {
   for (const after of [w("Musterhofstieg 1, 10999 Berlin", 60, 230), w("Musterhofstieg 1: 81,5 m², 10999 Berlin", 60, 230)]) {
     const got = await read([sheet([...head(), ...RENT(), w("Ähnliche Wohnungen in der Nähe", 60, 200), after])]);
-    assert.deepEqual(addressOf(got), ADDRESS);
+    assert.deepEqual([got.place, askedStreets(got)], [{}, ["Papierweg"]]);
   }
+});
+
+// ---------------------------------------------------------------- ruling of 28 December 09:36: the reader never decides between two addresses
+
+const streetsOf = (got) => (got.both.address ?? []).map((a) => [a.street, a.number].filter((x) => x != null).join(" ") || a.plz);
+const asks = async (words, expected, note) => {
+  const got = await read([sheet(words)]);
+  assert.deepEqual([got.place, got.from.address], [{}, undefined], note);
+  assert.deepEqual(streetsOf(got), expected, note);
+  assert.equal(got.flat.rent, 890, note);
+};
+
+// BH-070
+for (const line of ["Am Friedrichshain 5, 10407 Berlin", "Alt Moabit 8, 10555 Berlin", "An der Urania 4, 10787 Berlin", "Am Treptower Park 5, 12435 Berlin",
+  "Unter den Linden 5, 10117 Berlin", "Straße des 17. Juni 135, 10623 Berlin", "Papierweg 8-10, 10999 Berlin", "Papierweg 8/10, 10999 Berlin", "Wo: Papierweg 8",
+  "Papierweg 8, Kreuzberg", "Papierweg 8, Berlin", "Papierweg 8, 10999", "Papierweg 8", "Am Friedrichshain 5", "Papierweg Nr. 8", "Papierweg8", "Papier Str.8", "papierweg 8",
+  "Ihr Zuhause: Papierweg 8 a, ruhig", "10999 Berlin", "Kreuzberg 10999", "D-10999 Berlin", "80331 München"]) {
+  test(`"${line}" beside another address: neither is read, both are asked`, async () => {
+    const found = /Am Friedrichshain|Alt Moabit|An der Urania|Am Treptower Park|Unter den Linden|Straße des 17\. Juni/.exec(line)?.[0];
+    for (const [note, words] of [
+      ["under the title, a letterhead above", [w(AMTSWEG, 60, 20), TITLE(), w(line, 60, 84), ...RENT()]],
+      ["below the facts, another under the title", [TITLE(), w(AMTSWEG, 60, 84), ...RENT(), w(line, 60, 260)]],
+    ]) {
+      const got = await read([sheet(words)]);
+      assert.deepEqual([got.place, got.from.address], [{}, undefined], note);
+      assert.equal(got.both.address?.length, 2, note);
+      assert.ok(streetsOf(got).includes("Amtsweg 5"), note);
+      if (found) assert.ok(streetsOf(got).some((s) => s.startsWith(found)), `${note}: ${streetsOf(got)}`);
+    }
+  });
+}
+
+// BH-070
+test("a label, the type size or the place under the title does not choose", async () => {
+  for (const words of [
+    [TITLE(), w(AMTSWEG, 60, 84), ...RENT(), w("Objektadresse:", 60, 200), w("Papierweg 8, 10999 Berlin", 300, 200)],
+    [TITLE(), w("Papierweg 8, 10999 Berlin", 60, 84, 16), ...RENT(), w(AMTSWEG, 60, 600, 7)],
+    [TITLE(), w("Papierweg 8, 10999 Berlin", 60, 84), ...RENT(), w(AMTSWEG, 420, 84)],
+  ]) {
+    const got = await read([sheet(words)]);
+    assert.deepEqual([got.place, got.from.address], [{}, undefined]);
+    assert.deepEqual(streetsOf(got).sort(), ["Amtsweg 5", "Papierweg 8"]);
+  }
+});
+
+// BH-070
+test("the only address of the file is read, cut to the address, wherever it stands", async () => {
+  for (const [line, street, number] of [
+    ["Am Friedrichshain 5, 10407 Berlin", "Am Friedrichshain", 5], ["Alt Moabit 8, 10555 Berlin", "Alt Moabit", 8], ["Unter den Linden 5, 10117 Berlin", "Unter den Linden", 5],
+    ["Anbieter: Muster GmbH, Amtsweg 5, 10623 Berlin, Hinterhaus", "Amtsweg", 5], ["Hier wohnen Sie: Amtsweg 5, 10623 Berlin ab sofort", "Amtsweg", 5],
+  ]) {
+    for (const words of [[TITLE(), w(line, 60, 84), ...RENT()], [TITLE(), ...RENT(), w(line, 60, 500)]]) {
+      const got = await read([sheet(words)]);
+      assert.deepEqual([got.place.address?.street, got.place.address?.number], [street, number], line);
+      assert.ok(got.from.address.text.startsWith(`${street} ${number}`), got.from.address.text);
+      assert.ok(!JSON.stringify(got).includes("Muster"), line);
+    }
+  }
+});
+
+// BH-070
+test("one address that is not whole is asked, not read", async () => {
+  for (const [line, expected] of [["Papierweg 8", ["Papierweg 8"]], ["Papierweg 8, 80331 München", ["Papierweg 8"]], ["10999 Berlin", ["10999"]], ["Papierweg 8-10, 10999 Berlin", ["Papierweg 8"]]]) {
+    await asks([TITLE(), w(line, 60, 84), ...RENT()], expected, line);
+  }
+});
+
+// BH-070
+test("another flat's address past the block is no candidate, and keeps this flat's from being read", async () => {
+  await asks([...head(), ...RENT(), w("Ähnliche Wohnungen in der Nähe", 60, 200), w("Musterhofstieg 1, 10999 Berlin", 60, 230)], ["Papierweg 8"], "under a heading");
+});
+
+// BH-070
+test("a phone's area code is no house number", async () => {
+  const got = await read([sheet([...head(), ...RENT(), w("Tel. 030 1234567", 60, 250)])]);
+  assert.deepEqual(addressOf(got), ADDRESS);
+});
+
+// BH-070
+test("figures of a listing are no house numbers", async () => {
+  const got = await read([sheet([...head(), ...table([["Kaltmiete:", "890 €"], ["Schlafzimmer", "2"], ["Etage", "3 von 5"]]),
+    w("Schöne 2 Zimmer im 3. OG, ca. 52 m², nur 5 Minuten zur U6, frei ab 01.03.2027", 60, 250), w("Miete EUR 890 und Kaution 3 Nettokaltmieten", 60, 270)])]);
+  assert.deepEqual(addressOf(got), ADDRESS);
 });
