@@ -172,8 +172,7 @@ test("the bird at the top left is named for where it goes, and only the plus add
 });
 
 test("on a phone the trip strip scrolls and fades at its cut edge, and a wide screen stays as it is", () => {
-  // By the order of 27 December a phone is told by the screen's shape: any condition, not only "up to 859 px".
-  const phone = [...css.matchAll(/@media[^{]*\{((?:[^{}]*\{[^{}]*\})*)\}/g)].map(([, body]) => body).join("");
+  const phone = [...css.matchAll(/@media\(max-width:859px\)\{((?:[^{}]*\{[^{}]*\})*)\}/g)].map(([, body]) => body).join("");
   assert.match(css, /\.trip\{[^}]*overflow-x:auto/);
   assert.match(phone, /\.trip\{[^}]*[;{]?mask-image:linear-gradient\(90deg,#000 calc\(100% - 36px\),transparent\)/);
   assert.match(phone, /\.trip::after\{content:"";flex:none;width:22px\}/);
