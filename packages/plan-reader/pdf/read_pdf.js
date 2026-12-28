@@ -15,7 +15,8 @@
 //     nothing but images (PAINT), with saves, restores, transforms and clips to one rectangle around them; under a
 //     stamp also text (STAMP), which is not drawn into the picture. no is "not a plain scan" for such a page that
 //     paints anything else or cannot be listed, else null. Every such page is checked; only the first MOST_PICTURES plain
-//     scans are drawn (the later ones have no picture and no reason), and not a page that cannot be drawn.
+//     scans are drawn (the later ones have no picture and no reason), and not a page that cannot be drawn. A scan whose
+//     image cannot be decoded has no picture and says "not a plain scan" too, one over MOST_IMAGE says "too large".
 //
 // The file is untrusted: an arbitrary page is never drawn, and it is read in a worker of this module's own, which is
 // ended at the deadline. Typed arrays (all that are made) and canvases (those not yet destroyed) may take MOST_TAKEN
@@ -40,6 +41,8 @@ const MOST_CANVAS = LONG_SIDE * LONG_SIDE * 4; // bytes: no image needs to be fi
 const MOST_ONE_CANVAS = MOST_IMAGE * 4; // bytes: pdf.js draws an image on a canvas of its full size before it scales it
 const MOST_PICTURES = 3; // each is up to 19 MB, more can end a phone's tab
 const NOT_PLAIN = "not a plain scan";
+// pdf.js only warns when it goes on without an image, and then draws blank or wrong paper
+const UNDECODED = /Unable to decode|Dependent image isn't ready|dimensions are missing|ignoring XObject|ignoring errors during|Invalid stream|Filter "[^"]*" is not supported|Unrecognized ColorSpace/;
 const FEW_CHARS = 200; // less text than this over a large image may be only a stamp or a scanner's header
 // bytes of typed arrays and canvases for one page: pdf.js's own JPEG decoder takes 630 MB for a colour A4 at 600 dpi, and
 // the canvas that image is drawn on another 140 MB
@@ -174,7 +177,7 @@ async function readFile({ data, lib, worker, wasm }, noted, post) {
     for (const i of candidates) {
       const { page, read } = sheets[i];
       noted.page();
-      noted.leftOut = false;
+      noted.leftOut = null;
       let [toDraw, no] = await check(page, read.text);
       let image = null;
       if (toDraw && pictures < MOST_PICTURES) {
@@ -183,13 +186,15 @@ async function readFile({ data, lib, worker, wasm }, noted, post) {
       }
       // the refusal has ended the reading already
       if (noted.tooLarge) return "too large";
-      // pdf.js leaves an image over the limit out and draws blank paper, which is not this page's picture
-      if (noted.leftOut) image = null;
-      tooLarge ||= noted.leftOut;
+      // what was drawn without its image is not this page's picture
+      if (toDraw && noted.leftOut) [image, no] = [null, noted.leftOut];
+      tooLarge ||= noted.leftOut === "too large";
       read.image = image; // only to know below whether anything was read
       post({ at: i, image, reason: no });
       // gives the page's images back to the memory
       page.cleanup?.();
+      // and forgets a broken image, so that the next page with it is warned of again
+      if (noted.leftOut) await doc.cleanup?.();
     }
     return tooLarge && !sheets.some(({ read }) => read.text || read.image) ? "too large" : null;
   } catch (e) {
@@ -202,7 +207,7 @@ async function readFile({ data, lib, worker, wasm }, noted, post) {
 function guard() {
   let end, taken = 0, before = 0; // before: what was taken until the page at hand
   const noted = {
-    tooLarge: false, leftOut: false, ended: new Promise((done) => { end = done; }),
+    tooLarge: false, leftOut: null, ended: new Promise((done) => { end = done; }),
     refuse() { noted.tooLarge = true; end("too large"); },
     page() { before = taken; },
     // bytes of a new array or canvas; a canvas that is destroyed gives its bytes back as a negative number
@@ -215,7 +220,10 @@ function guard() {
       }
     },
   };
-  console.log = console.warn = (line) => { if (/exceeded maximum allowed size/.test(line)) noted.leftOut = true; };
+  console.log = console.warn = (line) => {
+    if (/exceeded maximum allowed size/.test(line)) noted.leftOut = "too large";
+    else if (UNDECODED.test(line)) noted.leftOut ??= NOT_PLAIN;
+  };
   // without it pdf.js unpacks into its own arrays, which are counted below, and not into the browser's chunks
   globalThis.DecompressionStream = undefined;
   for (const name of ["Int8", "Uint8", "Uint8Clamped", "Int16", "Uint16", "Int32", "Uint32", "Float32", "Float64", "BigInt64", "BigUint64"].map((t) => t + "Array")) {

@@ -992,3 +992,41 @@ test("the filter that draws leaves out a filled clip that the checked list did n
   const [page] = await pagesOf(bytes, 1, { lib });
   assert.ok(at(picture(page), 0.5, 0.5) > 225, "the fill is in the picture");
 });
+
+const junk = Buffer.from(Array.from({ length: 300 }, (_, i) => (i * 37 + 11) & 255));
+/** An image that pdf.js cannot decode, by what is wrong with it. */
+const broken = (entries, data = junk) => ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 8 /Width 64 /Height 64 " + entries, data];
+const BROKEN = {
+  jpeg: broken("/Filter /DCTDecode"), jpx: broken("/Filter /JPXDecode"), jbig2: broken("/Filter /JBIG2Decode /BitsPerComponent 1"),
+  flate: broken("/Filter /FlateDecode"), filter: broken("/Filter /FooDecode"), space: broken("/ColorSpace /Nope"),
+  size: broken("/Width 0"), "not a stream": "<< /Subtype /Image >>",
+};
+/** Pages that each paint the same image, object 3. */
+const same = (image, count) => pdfOf(["<< /Type /Catalog /Pages 2 0 R >>",
+  "<< /Type /Pages /Kids [" + Array.from({ length: count }, (_, i) => 4 + i + " 0 R").join(" ") + "] /Count " + count + " >>", image,
+  ...Array(count).fill(pageOf(0, "/XObject << /P 3 0 R >>", 4 + count)), ["", bytesOf(IMAGE)]]);
+
+// BH-006
+test("a scan whose image cannot be decoded has no picture and says why, never blank paper", async () => {
+  for (const [what, image] of Object.entries(BROKEN)) {
+    const [page] = await pagesOf(same(image, 1), 1);
+    assert.deepEqual([!!page.image, page.no], [false, REASON], what);
+  }
+});
+
+// BH-006
+test("pages that share an image which cannot be decoded each say why; a good page after them is drawn", async () => {
+  for (const what of ["jpeg", "flate", "space"]) {
+    const pages = await pagesOf(same(BROKEN[what], 3), 3);
+    assert.deepEqual(answers(pages), Array(3).fill(NOT_PLAIN), what);
+  }
+  const mixed = pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [5 0 R 6 0 R] /Count 2 >>", BROKEN.jpeg, grey(8, 8),
+    pageOf(0, "/XObject << /P 3 0 R >>", 7), pageOf(1, "/XObject << /P 4 0 R >>", 7), ["", bytesOf(IMAGE)]]);
+  assert.deepEqual(answers(await pagesOf(mixed, 2)), [NOT_PLAIN, PICTURE]);
+});
+
+// BH-006
+test("an image over the size limit says too large on its page", async () => {
+  const pages = await pagesOf(file_({ text: "Zimmer: 2" }, { image: [7000, 7000, "DeviceGray", "FlateDecode", deflateSync(Buffer.alloc(7000 * 7000))] }), 2);
+  assert.deepEqual(answers([pages[1]]), [[false, "too large"]]);
+});
