@@ -173,6 +173,12 @@ test("a thin line that leaves under 0.9 m on one side: not split, one room with 
   await oneRoom(image, names, ["Bad", "Wohnen"]);
 });
 
+// BH-044: a band of 0.55 m is a built-in wardrobe or a mat, no thin wall
+test("a grey band of 60 px from wall to wall between the names: not split, one room with both names", async () => {
+  const { image, names } = plan({ names: TWO, fills: [[520, 124, 60, 552, "#c8c8c8"]] });
+  await oneRoom(image, names, ["Wohnen", "Schlafen"]);
+});
+
 // BH-044: a counter or peninsula is no wall with a doorway, however little room it leaves at its far end
 for (const short of [60, 80, 100, 130]) {
   for (const [side, from, to] of [["top", [550, 124], [550, 676 - short]], ["bottom", [550, 676], [550, 124 + short]]]) {
