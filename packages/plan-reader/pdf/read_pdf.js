@@ -6,18 +6,21 @@
 //   deadline: milliseconds, DEADLINE when left out.
 //   no: null, or "not a PDF", "password", "pages", "library", "too large", "too much text" or "took too long";
 //     then pages is [].
-//   pages: { width, height, text, words: [{ text, box, confidence }], image } in PDF points from the top left, as
+//   pages: { width, height, text, words: [{ text, box, confidence }], image, no } in PDF points from the top left, as
 //     the page is shown. image is { data, width, height } (RGBA) or null. It is drawn for a page without text, and for
-//     one with little text over a large image (a stamped scan); only for the first MOST_PICTURES such pages, and not
-//     for a page that cannot be drawn.
+//     one with little text over a large image (a stamped scan), and only if the page is a plain scan: it paints
+//     nothing but images (PAINT), with saves, restores, transforms and clips to one rectangle around them; under a
+//     stamp also text (STAMP), which is not drawn into the picture. no is "not a plain scan" for such a page that
+//     paints anything else, else null. Only the first MOST_PICTURES plain scans are drawn, and not a page that cannot
+//     be drawn.
 //
-// The file is untrusted: it is read in a worker of this module's own, which is ended at the deadline. One reading may
+// The file is untrusted: an arbitrary page is never drawn, and it is read in a worker of this module's own, which is ended at the deadline. One reading may
 // take MOST_TAKEN bytes of typed arrays (in all) and canvases (those not yet destroyed) together, and a page may list
 // MOST_OPERATORS operators; past either, or for a canvas over MOST_ONE_CANVAS, it is "too large".
-// Accepted risk: for up to 8 s a hostile PDF that the visitor chose can use memory that is not counted (strings and
-// operator lists inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and
-// canvases that pdf.js makes without the factory), which can end the visitor's own tab. Nothing leaks and nothing is
-// stored. The page that calls this has to offer "Stop" and show the reason of a refusal.
+// Accepted risk: before it is known what a page paints, pdf.js has to list it, which decodes its images and fonts. For
+// up to 8 s a hostile PDF that the visitor chose can use memory there that is not counted (strings and operator lists
+// inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and canvases that
+// pdf.js makes without the factory), which can end the visitor's own tab. Nothing leaks and nothing is stored. The page that calls this has to offer "Stop" and show the reason of a refusal.
 
 const MOST_PAGES = 20; // a listing is a few pages
 const LONG_SIDE = 2200; // px, fine enough to read a scan's print
@@ -32,6 +35,17 @@ const MOST_PICTURES = 3; // each is up to 19 MB, more can end a phone's tab
 const FEW_CHARS = 200; // less text than this over a large image may be only a stamp or a scanner's header
 const MOST_TAKEN = 300e6; // bytes of all typed arrays of one reading together, so that no file can fill the memory with them
 const MOST_OPERATORS = 500000; // in one page's list, far above a drawn floor plan
+
+// The closed lists of operators, by their names in pdf.js. A page is drawn only when it lists no other.
+// dependency only waits for an image or a font; the groups and repeats are pdf.js's own bundles of the single paints.
+const PAINT = ["dependency", "save", "restore", "transform", "paintImageXObject", "paintImageXObjectRepeat", "paintInlineImageXObject",
+  "paintInlineImageXObjectGroup", "paintImageMaskXObject", "paintImageMaskXObjectGroup", "paintImageMaskXObjectRepeat", "paintSolidColorImageMask"];
+// a clip and its path, which has to be one rectangle
+const CLIP = ["clip", "eoClip", "constructPath"];
+// what a stamp or a scanner's text layer may list besides: checked, but never drawn
+const STAMP = ["beginText", "endText", "setFont", "setTextMatrix", "moveText", "setLeading", "setLeadingMoveText", "nextLine", "showText",
+  "showSpacedText", "nextLineShowText", "nextLineSetSpacingShowText", "setCharSpacing", "setWordSpacing", "setHScale", "setTextRise",
+  "setTextRenderingMode", "setFillGray", "setFillRGBColor", "setFillCMYKColor", "setStrokeGray", "setStrokeRGBColor", "setStrokeCMYKColor"];
 
 const node = globalThis.process?.getBuiltinModule?.("node:worker_threads");
 // Only a worker of our own reads: a window can be given any name and takes messages from any page.
@@ -116,16 +130,23 @@ async function readFile({ data, lib, worker, wasm }, noted) {
       const { width, height, words, chars } = await readWords(page, count);
       if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return refused("too much text");
       let image = null;
+      let no = null;
       noted.leftOut = false;
-      if (pictures < MOST_PICTURES && (!words.length || (chars < FEW_CHARS && await mostlyImage(pdfjs, page)))) {
-        pictures++;
-        image = await draw(doc, page, LONG_SIDE / Math.max(width, height)).catch(() => null);
+      if (pictures < MOST_PICTURES && (!words.length || chars < FEW_CHARS)) {
+        // read before anything is drawn: the same intent as the drawing, so annotations are listed too
+        const list = await page.getOperatorList({ intent: "print" }).catch(() => null);
+        if (list && (!words.length || mostlyImage(pdfjs, page, list))) {
+          if (plain(pdfjs, list, words.length > 0)) {
+            pictures++;
+            image = await draw(pdfjs, doc, page, LONG_SIDE / Math.max(width, height)).catch(() => null);
+          } else no = "not a plain scan";
+        }
       }
       if (noted.tooLarge) return refused("too large");
       // pdf.js leaves an image over the limit out and draws blank paper, which is not this page's picture
       if (noted.leftOut) image = null;
       tooLarge ||= noted.leftOut;
-      pages.push({ width, height, text: words.length > 0, words, image });
+      pages.push({ width, height, text: words.length > 0, words, image, no });
     }
     if (tooLarge && !pages.some((p) => p.text || p.image)) return refused("too large");
     return { no: null, pages };
@@ -142,9 +163,10 @@ function guard() {
     tooLarge: false, leftOut: false, ended: new Promise((done) => { end = done; }),
     refuse() { noted.tooLarge = true; end(refused("too large")); },
     // bytes of a new array or canvas; a canvas that is destroyed gives its bytes back as a negative number
-    take(bytes) {
-      taken += bytes;
-      if (taken > MOST_TAKEN) {
+    take(bytes, back = 0) {
+      taken += bytes - back;
+      // a sum that is not a number would pass every comparison from then on, so it refuses too
+      if (!(finite(bytes) && Number.isFinite(taken) && taken <= MOST_TAKEN)) {
         noted.refuse();
         throw new RangeError("too large");
       }
@@ -159,7 +181,7 @@ function guard() {
         const [from] = args;
         // a length, or an array to copy; a view on a buffer that is already there takes nothing
         const length = typeof from === "number" ? from : from instanceof ArrayBuffer ? 0 : from?.length;
-        if (length > 0) noted.take(length * Array_.BYTES_PER_ELEMENT);
+        if (length !== undefined) noted.take(length * Array_.BYTES_PER_ELEMENT);
         return Reflect.construct(Array_, args, target);
       },
     });
@@ -167,15 +189,17 @@ function guard() {
   return noted;
 }
 
+const finite = (n) => Number.isFinite(n) && n >= 0;
+
 // pdf.js makes every canvas it draws on through this: the page, soft masks, patterns, groups and images
 function counting(noted) {
   const resize = (canvas, width, height) => {
     const bytes = width * height * 4;
-    if (bytes > MOST_ONE_CANVAS) {
+    if (!(finite(width) && finite(height) && bytes <= MOST_ONE_CANVAS)) {
       noted.refuse();
       throw new RangeError("too large");
     }
-    noted.take(bytes - (canvas.counted ?? 0));
+    noted.take(bytes, canvas.counted ?? 0);
     canvas.counted = bytes;
     canvas.width = width;
     canvas.height = height;
@@ -242,8 +266,7 @@ async function readWords(page, count) {
 }
 
 // whether one image covers half of the page: the unit square it fills, under the transforms in force
-async function mostlyImage({ OPS, Util }, page) {
-  const { fnArray, argsArray } = await page.getOperatorList();
+function mostlyImage({ OPS, Util }, page, { fnArray, argsArray }) {
   const [x0, y0, x1, y1] = page.view, stack = [];
   let m = [1, 0, 0, 1, 0, 0];
   return fnArray.some((fn, i) => {
@@ -260,12 +283,32 @@ async function mostlyImage({ OPS, Util }, page) {
   });
 }
 
-async function draw(doc, page, scale) {
+// whether a page's operators are those of a plain scan
+function plain({ OPS }, { fnArray, argsArray }, stamped) {
+  const allowed = new Set([...PAINT, ...CLIP, ...(stamped ? STAMP : [])].map((name) => OPS[name]));
+  const clip = (fn) => fn === OPS.clip || fn === OPS.eoClip;
+  return fnArray.every((fn, i) => allowed.has(fn)
+    // a clip is followed by its path, and a path is nothing but that: it paints nothing and it is one rectangle
+    && (!clip(fn) || fnArray[i + 1] === OPS.constructPath)
+    && (fn !== OPS.constructPath || (clip(fnArray[i - 1]) && argsArray[i][0] === OPS.endPath && rectangle(argsArray[i][1][0]))));
+}
+
+// pdf.js's path data: 0 move to, 1 line to (each with x and y), 4 close
+function rectangle(path) {
+  if (path?.length !== 13 || String([0, 3, 6, 9, 12].map((i) => path[i])) !== "0,1,1,1,4" || !path.every(Number.isFinite)) return false;
+  const [x, y] = [0, 1].map((k) => [1, 4, 7, 10].map((i) => path[i + k]));
+  const sides = (a, b) => a[0] === a[1] && b[1] === b[2] && a[2] === a[3] && b[3] === b[0];
+  return sides(x, y) || sides(y, x);
+}
+
+async function draw({ OPS }, doc, page, scale) {
+  const drawn = new Set([...PAINT, ...CLIP].map((name) => OPS[name]));
   const viewport = page.getViewport({ scale });
   const sheet = doc.canvasFactory.create(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
   const { width, height } = sheet.canvas;
   // "print" draws without waiting for animation frames, which a hidden tab does not give
-  await page.render({ canvas: sheet.canvas, viewport, intent: "print" }).promise;
+  // the filter leaves a stamp's text undrawn: a font can hold drawings of its own
+  await page.render({ canvas: sheet.canvas, viewport, intent: "print", operationsFilter: (i, list) => drawn.has(list.fnArray[i]) }).promise;
   const { data } = sheet.context.getImageData(0, 0, width, height);
   doc.canvasFactory.destroy(sheet);
   return { data, width, height };

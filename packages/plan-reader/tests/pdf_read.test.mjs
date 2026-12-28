@@ -270,12 +270,12 @@ test("a file with a text page and a picture page says which is which", async () 
 
 // BH-006
 test("an empty page and a page of blanks have no text layer", async () => {
-  for (const pages of [[{}], [{ text: [[60, 700, "   "]] }]]) {
-    const [page] = await pagesOf(rawPdf(pages), 1);
-    const image = picture(page);
-    assert.ok(at(image, 0.5, 0.5) > 250 && at(image, 0.1, 0.1) > 250, "white paper");
-    assert.equal(image.data[3], 255, "paper, not glass");
-  }
+  const [page] = await pagesOf(rawPdf([{}]), 1);
+  const image = picture(page);
+  assert.ok(at(image, 0.5, 0.5) > 250 && at(image, 0.1, 0.1) > 250, "white paper");
+  assert.equal(image.data[3], 255, "paper, not glass");
+  const [blanks] = await pagesOf(rawPdf([{ text: [[60, 700, "   "]] }]), 1);
+  assert.deepEqual([blanks.text, blanks.words, blanks.image, blanks.no], [false, [], null, "not a plain scan"]);
 });
 
 // BH-006
@@ -588,7 +588,7 @@ test("text beside the page, on any side, is not on the sheet", async () => {
   const barely = [[-8, 400, "W"], [592, 400, "M"], [60, 841, "hoch", 40]];
   assert.deepEqual((await pagesOf(rawPdf([{ text: [...barely, [60, 700, "Zimmer: 2"]] }]), 1))[0].words.map((w) => w.text), ["Zimmer: 2"]);
   const [only] = await pagesOf(rawPdf([{ text: beside }]), 1);
-  picture(only);
+  assert.deepEqual([only.text, only.words, only.image, only.no], [false, [], null, "not a plain scan"]);
 });
 
 test("no image is held finer than the picture needs", async () => {
@@ -680,9 +680,9 @@ function softMasks(levels) {
       i === levels - 1 ? bytesOf("0 0 595 842 re f") : paint]));
 }
 
-test("soft masks nested 100 deep count their canvases and are too large", async () => {
-  // 300 MB may be taken; twice that leaves room for what the engine holds besides
-  assert.deepEqual(await bounded(softMasks(100), 0.7e9), { no: "too large", pages: [] });
+test("soft masks nested 100 deep are not drawn", async () => {
+  const [page] = (await bounded(softMasks(100), 0.6e9)).pages;
+  assert.deepEqual([page.image, page.no], [null, "not a plain scan"]);
 });
 
 test("three colour scans at 300 dpi fit in what one reading may take", async () => {
@@ -692,4 +692,101 @@ test("three colour scans at 300 dpi fit in what one reading may take", async () 
   const bytes = pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>", page(0), page(1), page(2),
     ["", bytesOf("q 595 0 0 842 0 0 cm /P Do Q")], ...Array(3).fill(["/Type /XObject /Subtype /Image " + side, data])]);
   for (const p of await pagesOf(bytes, 3)) assert.ok(at(picture(p), 0.5, 0.5) < 30);
+});
+
+// ---------------------------------------------------------------- only a plain scan is drawn (lead's ruling, 28 December 10:55)
+
+const REASON = "not a plain scan", SMALL = 600e6;
+const pageOf = (n, resources, content) => "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << " + resources + " >> /Contents " + content + " 0 R >>";
+const grey = (w, h) => ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 8 /Width " + w + " /Height " + h, Buffer.alloc(w * h)];
+/** A page with the image /P, the font /F, a pattern, a shading, a graphics state and a form, and this content. */
+const sample = (content, more = "") => pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+  "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /P 5 0 R /X 6 0 R >> /Font << /F 7 0 R >> /Pattern << /T 8 0 R >> /Shading << /S 9 0 R >> /ExtGState << /G << /ca 0.5 >> >> >> /Contents 4 0 R " + more + " >>",
+  ["", bytesOf(content)], grey(8, 8), ["/Type /XObject /Subtype /Form /BBox [0 0 595 842]", bytesOf("")], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ["/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /Resources << >>", bytesOf("0 0 5 5 re f")],
+  "<< /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 595 0] /Function << /FunctionType 2 /Domain [0 1] /N 1 >> >>"]);
+const IMAGE = "q 595 0 0 842 0 0 cm /P Do Q";
+
+// BH-006
+test("a page without text that paints more than a plain scan is not drawn and says why", async () => {
+  const others = ["0 0 m 500 500 l S", "10 10 500 500 re f", "/Pattern cs /T scn 0 0 595 842 re f", "/S sh", "/G gs " + IMAGE, "/X Do " + IMAGE,
+    "0.5 g " + IMAGE, "BT /F 11 Tf 60 700 Td (   ) Tj ET " + IMAGE,
+    // a clip that is not one rectangle
+    "0 0 m 500 0 l 250 500 l h W n " + IMAGE, "0 0 m 500 100 l 500 500 l 0 500 l h W n " + IMAGE, "0 0 9 9 re 20 20 9 9 re W n " + IMAGE, "0 0 500 500 re n " + IMAGE];
+  for (const content of others) {
+    const [page] = await pagesOf(sample(content), 1);
+    assert.deepEqual([page.image, page.no], [null, REASON], content);
+  }
+  const annotated = sample(IMAGE, "/Annots [<< /Type /Annot /Subtype /Square /Rect [10 10 90 90] /F 4 /AP << /N 6 0 R >> >>]");
+  assert.equal((await pagesOf(annotated, 1))[0].no, REASON);
+});
+
+// BH-006
+test("images with saves, transforms and rectangle clips are a plain scan", async () => {
+  for (const content of [IMAGE, "q 0 0 595 842 re W n " + IMAGE + " Q", "q 0 0 595 842 re W* n " + IMAGE + " Q",
+    "q 595 0 0 842 0 0 cm BI /W 2 /H 2 /BPC 8 /CS /G ID \0\0\0\0 EI Q", Array(12).fill(IMAGE).join(" ")]) {
+    const [page] = await pagesOf(sample(content), 1);
+    assert.equal(page.no, null, content);
+    assert.ok(at(picture(page), 0.5, 0.5) < 30, content);
+  }
+});
+
+// BH-006
+test("a stamp over a scan may set a colour; its picture is drawn, a stamp with a path is not", async () => {
+  const stamp = "BT /F 11 Tf 1 0 0 rg 60 20 Td (Scan 1) Tj ET ";
+  const [page] = await pagesOf(sample(IMAGE + " " + stamp), 1);
+  assert.deepEqual([page.no, page.words.map((w) => w.text)], [null, ["Scan 1"]]);
+  assert.ok(at(page.image, 0.5, 0.5) < 30);
+  const [framed] = await pagesOf(sample(IMAGE + " " + stamp + "50 10 100 30 re S"), 1);
+  assert.deepEqual([framed.image, framed.no, framed.words.length], [null, REASON, 1]);
+});
+
+/** Page 1 fills with a tiling pattern of a near singular matrix, whose canvas size is not a number; page 2 nests soft masks. */
+function notANumber(levels, matrix = "0.1 1.1 0.10000001 1.10000011 0 0") {
+  const gs = (n) => "/ExtGState << /G << /SMask << /S /Luminosity /G " + n + " 0 R >> >> >>";
+  const paint = bytesOf("/G gs 0 0 595 842 re f");
+  return pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    pageOf(3, "/Pattern << /T 7 0 R >>", 5), pageOf(4, gs(8), 6), ["", bytesOf("/Pattern cs /T scn 0 0 595 842 re f")], ["", paint],
+    ["/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /Resources << >> /Matrix [" + matrix + "]", bytesOf("0 0 5 5 re f")],
+    ...Array.from({ length: levels }, (_, i) => ["/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Group << /S /Transparency /CS /DeviceRGB >> /Resources << " +
+      (i === levels - 1 ? "" : gs(9 + i)) + " >>", i === levels - 1 ? bytesOf("0 0 595 842 re f") : paint])]);
+}
+
+// BH-006
+test("a canvas size that is not a number cannot switch the budget off: neither page is drawn", async () => {
+  for (const levels of [100, 200]) {
+    const got = await bounded(notANumber(levels), SMALL);
+    assert.equal(got.no, null);
+    assert.deepEqual(got.pages.map((p) => [p.image, p.no]), [[null, REASON], [null, REASON]]);
+  }
+});
+
+// BH-006
+test("the bombs of the earlier rounds are refused or not drawn, and stay small", async () => {
+  for (const bytes of [softMasks(100), softMasks(200), nested(9, "0 0 m 9 9 l S ".repeat(20)), nested(9, ""), images(300, 3000), await deflatedTwice(1024)]) {
+    const got = await bounded(bytes, SMALL);
+    assert.ok(got.no || got.pages.every((p) => !p.image && p.no === REASON), JSON.stringify(got.no));
+  }
+});
+
+// BH-006
+test("a wild transform around an image stays small", async () => {
+  const mask = ["/Type /XObject /Subtype /Image /ImageMask true /BitsPerComponent 1 /Width 64 /Height 64", Buffer.alloc(512)];
+  for (const image of [grey(64, 64), mask]) for (const m of ["0.1 1.1 0.10000001 1.10000011 0 0", "1e30 0 0 1e30 0 0", "1e-30 0 0 1e-30 0 0", "0 0 0 0 0 0", "1e38 1e38 1e38 1e38 0 0"]) {
+    await bounded(onePage("/XObject << /P 5 0 R >>", ["", bytesOf("q " + m + " cm /P Do Q ").subarray(0)], image), SMALL);
+  }
+});
+
+/** The installed library, which first asks the reading's canvas factory or typed arrays for `ask`, and goes on whatever comes of it. */
+const asking = (ask) => installed("pdf.mjs",
+  'import * as real from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
+  "export function getDocument(source) { try { " + ask + "; } catch {} return real.getDocument(source); }\n");
+
+// BH-006
+test("a size or byte count that is not a finite number of zero or more is refused at once", async () => {
+  const asks = ["NaN, 1", "1, NaN", "Infinity, 0", "0, Infinity", "-1, 1", "1, -1", "-2, -2", "undefined, 1"].map((size) => "new source.CanvasFactory().create(" + size + ")");
+  asks.push("new Uint8Array({ length: Infinity })", "new Float64Array({ length: NaN })", "new Uint8Array({ length: -1 })");
+  const bytes = await makePdf(listing);
+  for (const ask of asks) assert.deepEqual(await read(bytes, { lib: asking(ask) }), { no: "too large", pages: [] }, ask);
+  await pagesOf(bytes, 1, { lib: asking("new source.CanvasFactory().create(10, 10)") });
 });
