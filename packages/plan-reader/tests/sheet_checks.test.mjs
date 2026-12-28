@@ -1,0 +1,392 @@
+// The floor plan order, lane A5: the scale of a sheet and the plain checks, the second witnesses of "two witnesses".
+// The order's sentences: "Scale: the bar first", "Balcony and terrace normally", "A floor or size that fails".
+//
+// What sheet/checks.js has to export (pure functions of plain data, it reads no picture and marks nothing sure):
+//   DIMENSION_TOLERANCE, SIZE_TOLERANCE   fractions, each stated in the code with its reason
+//   scaleOf({ bar, words, rooms, size }) -> { from: "bar" | "dimensions" | "size" | null, ppm, checksSize, candidate?, dropped, reason }
+//     bar: { stepPx } (one metre in pixels) or null. words: what ocr() gives, [{ text, box, confidence }].
+//     rooms: [{ names: [], boxes: [[x0, y0, x1, y1]] }] in the pixels of the picture. size: the listed size in m², or absent.
+//     from is the word flat.scale uses. ppm: pixels to the metre. checksSize: false where the room sizes can not check a size.
+//     candidate: the pixels to the metre of one dimension that nothing confirms. dropped: the metres of the dimensions not used.
+//   checkSize({ size, rooms, outdoor, from }) -> { verdict, reason, printed, low, high, included }
+//     size: the printed size. rooms: [{ names, m2 }] as measured. outdoor: m² of balcony, loggia and terrace, 0 if left out;
+//     a room named as one counts as outdoor too. from: what scaleOf() said. low, high: the rooms with a quarter and with a
+//     half of outdoor. included: the m² of outdoor in the printed size.
+//   checkRooms({ count, rooms }) -> { verdict, reason, printed, found }
+//   checkFloor({ floor, floors, lowest }) -> { verdict, reason, printed, floors }
+//     floors: the storeys of the house as the city counts them, the ground floor included. lowest: 0 if left out.
+//   verdict is "agrees", "differs" or "cannot be checked". reason is a short text.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SHEETS, areaOf } from "./sheets/list.mjs";
+import { draw } from "./sheets/draw.mjs";
+import { toFlat } from "../to_flat.js";
+
+const checks = () => import("../sheet/checks.js");
+const AGREES = "agrees", DIFFERS = "differs", CANNOT = "cannot be checked";
+
+const witness = (got, verdict, what) => {
+  assert.equal(got.verdict, verdict, `${what}: ${JSON.stringify(got)}`);
+  assert.ok(typeof got.reason === "string" && got.reason.length > 0, `${what}: no reason`);
+  assert.ok(!got.reason.includes(String.fromCharCode(8212)), `${what}: a dash in the reason`);
+  assert.ok(!got.sure && got.reading !== "sure", `${what}: a check marks nothing sure`);
+};
+const close = (got, want, share, what) => assert.ok(Math.abs(got / want - 1) <= share, `${what}: ${got} instead of ${want}`);
+
+// Two rooms side by side, 4.70 x 3.10 and 3.00 x 3.10 m, drawn at 90 pixels to the metre.
+const PPM = 90;
+const box = (x, y, w, d) => [x, y, x + Math.round(w * PPM), y + Math.round(d * PPM)];
+const A = box(100, 100, 4.7, 3.1), B = box(537, 100, 3, 3.1);
+const ROOMS = [{ names: ["Wohnen"], boxes: [A] }, { names: ["Schlafen"], boxes: [B] }];
+const AREA = 4.7 * 3.1 + 3 * 3.1;
+const word = (text, x, y, w, h) => ({ text, box: [x - w / 2, y - h / 2, x + w / 2, y + h / 2].map(Math.round), confidence: 93 });
+// a room's width is written level along its upper wall, its depth upright along its left wall
+const wide = (room, text) => word(text, (room[0] + room[2]) / 2, room[1] + 24, 44, 16);
+const deep = (room, text) => word(text, room[0] + 24, room[1] + (room[3] - room[1]) * 0.6, 16, 44);
+
+const scale = async (more) => (await checks()).scaleOf({ bar: null, words: [], rooms: ROOMS, ...more });
+
+// ---------------------------------------------------------------- "Scale: the bar first, then the listed size."
+
+// BH-044
+test("scale: the bar comes first, before dimensions and the listed size", async () => {
+  for (const [what, more] of [
+    ["a bar alone", {}],
+    ["a bar and a listed size that counts part of a balcony", { size: AREA + 3 }],
+    ["a bar and agreeing dimensions that say otherwise", { words: [wide(A, "5.20"), wide(B, "3.32")], size: AREA }],
+    ["a bar and dimensions that agree with it", { words: [wide(A, "4.70"), wide(B, "3.00")] }],
+  ]) {
+    const got = await scale({ bar: { stepPx: PPM }, ...more });
+    assert.equal(got.from, "bar", what);
+    assert.equal(got.ppm, PPM, what);
+    assert.equal(got.checksSize, true, what);
+  }
+});
+
+// BH-044
+test("scale: a bar that puts the rooms far from the listed size is no bar, as the reader holds it today", async () => {
+  for (const stepPx of [PPM * 2.4, PPM / 2]) {
+    const got = await scale({ bar: { stepPx }, size: AREA });
+    assert.equal(got.from, "size", `${stepPx} pixels to the metre`);
+    const dims = await scale({ bar: { stepPx }, size: AREA, words: [wide(A, "4.70"), wide(B, "3.00")] });
+    assert.equal(dims.from, "dimensions", `${stepPx} pixels to the metre, with dimensions`);
+  }
+});
+
+// ---------------------------------------------------------------- "printed dimensions that agree with each other"
+
+// BH-044
+test("scale: two printed dimensions that agree give the scale, before the listed size", async () => {
+  for (const [what, words] of [
+    ["two widths", [wide(A, "4.70"), wide(B, "3.00")]],
+    ["a width and an upright depth", [wide(A, "4.70"), deep(A, "3.10")]],
+    ["two upright depths", [deep(A, "3.10"), deep(B, "3.10")]],
+    ["written with a comma", [wide(A, "4,70"), deep(B, "3,10")]],
+  ]) {
+    const got = await scale({ words, size: AREA * 1.2 });
+    assert.equal(got.from, "dimensions", what);
+    close(got.ppm, PPM, 0.01, what);
+    assert.equal(got.checksSize, true, what);
+  }
+  const without = await scale({ words: [wide(A, "4.70"), wide(B, "3.00")] });
+  assert.equal(without.from, "dimensions", "no listed size is needed");
+});
+
+test("scale: a misread dimension disagrees with the others and is dropped", async () => {
+  const { DIMENSION_TOLERANCE } = await checks();
+  // 2.50 for 2.60 is what the OCR lane saw at small print: 4 percent
+  assert.ok(DIMENSION_TOLERANCE >= 0.005 && DIMENSION_TOLERANCE < 0.038, String(DIMENSION_TOLERANCE));
+  const C = box(100, 500, 2.6, 2);
+  const rooms = [...ROOMS, { names: ["Bad"], boxes: [C] }];
+  for (const [misread, at] of [["2.50", wide(C, "2.50")], ["8.00", wide(B, "8.00")], ["1.10", deep(A, "1.10")]]) {
+    const others = [wide(A, "4.70"), deep(B, "3.10")];
+    for (const words of [[at, ...others], [...others, at]]) {
+      const got = await scale({ rooms, words });
+      assert.equal(got.from, "dimensions", misread);
+      close(got.ppm, PPM, 0.01, misread);
+      assert.ok(got.dropped.includes(Number(misread)), `${misread} is not named as dropped: ${JSON.stringify(got.dropped)}`);
+      assert.ok(!got.dropped.includes(4.7) && !got.dropped.includes(3.1), misread);
+    }
+  }
+});
+
+test("scale: one dimension alone is only a candidate", async () => {
+  for (const [what, words] of [
+    ["one width", [wide(A, "4.70")]],
+    ["one depth", [deep(B, "3.10")]],
+    ["the same word read twice", [wide(A, "4.70"), wide(A, "4.70")]],
+  ]) {
+    const got = await scale({ words, size: AREA });
+    assert.equal(got.from, "size", what);
+    assert.equal(got.checksSize, false, what);
+    close(got.candidate, PPM, 0.01, what);
+    const bare = await scale({ words });
+    assert.equal(bare.from, null, what);
+    assert.equal(bare.checksSize, false, what);
+  }
+});
+
+test("scale: dimensions that only disagree give no scale", async () => {
+  for (const [what, words] of [
+    ["two that disagree", [wide(A, "4.70"), wide(B, "2.50")]],
+    ["two pairs that disagree", [wide(A, "4.70"), wide(B, "3.00"), deep(A, "4.00"), deep(B, "4.00")]],
+  ]) {
+    const got = await scale({ words, size: AREA });
+    assert.equal(got.from, "size", what);
+    assert.equal(got.checksSize, false, what);
+    assert.equal((await scale({ words })).from, null, what);
+  }
+});
+
+test("scale: areas, floors, counts and numbers outside the rooms are no dimensions", async () => {
+  const unit = (room) => word("m²", (room[0] + room[2]) / 2 + 40, room[1] + 24, 24, 16);
+  for (const [what, words] of [
+    ["areas with their unit", [wide(A, "14,57"), unit(A), wide(B, "9,30"), unit(B)]],
+    ["a floor and a count", [wide(A, "4."), wide(B, "2")]],
+    ["sizes in a table beside the flat", [word("4.70", 1200, 300, 44, 16), word("3.00", 1200, 350, 44, 16)]],
+  ]) {
+    const got = await scale({ words, size: AREA });
+    assert.equal(got.from, "size", what);
+    assert.equal(got.candidate ?? null, null, what);
+  }
+});
+
+// ---------------------------------------------------------------- "the room sizes come from the listed size and can then not check that size"
+
+// BH-044
+test("scale: from the listed size the result says that it can not check that size", async () => {
+  for (const size of [AREA, 40, 61.5]) {
+    const got = await scale({ size });
+    assert.equal(got.from, "size");
+    assert.equal(got.checksSize, false);
+    close(got.ppm, Math.sqrt((AREA * PPM ** 2) / size), 0.02, `listed ${size}`);
+    assert.match(got.reason, /listed size/i);
+  }
+  const none = await scale({});
+  assert.equal(none.from, null, "no bar, no dimensions, no listed size");
+  assert.equal(none.checksSize, false);
+});
+
+test("size: rooms scaled from the listed size do not check the printed size, however well it fits", async () => {
+  const { checkSize } = await checks();
+  const rooms = [{ names: ["Wohnen"], m2: 30 }, { names: ["Schlafen"], m2: 20 }];
+  for (const size of [50, 51, 12]) for (const from of ["size", null]) witness(checkSize({ size, rooms, from }), CANNOT, `${size} from ${from}`);
+  witness(checkSize({ size: 50, rooms: [], from: "bar" }), CANNOT, "no rooms measured");
+  witness(checkSize({ rooms, from: "bar" }), CANNOT, "no printed size");
+});
+
+// ---------------------------------------------------------------- "Balcony and terrace normally count a quarter ..., at most half"
+
+const FLAT = [{ names: ["Wohnen"], m2: 30 }, { names: ["Schlafen"], m2: 14 }, { names: ["Bad"], m2: 6 }];
+
+test("size: balcony and terrace count at least a quarter and at most a half", async () => {
+  const { checkSize, SIZE_TOLERANCE } = await checks();
+  assert.ok(SIZE_TOLERANCE > 0 && SIZE_TOLERANCE <= 0.1, String(SIZE_TOLERANCE));
+  // 50 m² inside, 6 m² of balcony: 51.5 with a quarter, 53 with a half
+  for (const size of [51.5, 52, 53]) {
+    const got = checkSize({ size, rooms: FLAT, outdoor: 6, from: "bar" });
+    witness(got, AGREES, String(size));
+    assert.deepEqual([got.printed, got.low, got.high].map((v) => +v.toFixed(2)), [size, 51.5, 53]);
+    close(got.included, size - 50, 0.01, `the part of ${size} that is balcony`);
+  }
+  // 30 m² of terrace: 57.5 to 65. Left out altogether, or counted in full, is neither.
+  for (const size of [50, 80]) witness(checkSize({ size, rooms: FLAT, outdoor: 30, from: "dimensions" }), DIFFERS, `${size} with a large terrace`);
+  const part = checkSize({ size: 62, rooms: FLAT, outdoor: 30, from: "dimensions" });
+  witness(part, AGREES, "part of a terrace");
+  close(part.included, 12, 0.01, "says how much of the terrace");
+});
+
+test("size: a balcony, loggia or terrace found as a room is not counted in full", async () => {
+  const { checkSize } = await checks();
+  for (const name of ["Balkon", "Loggia", "Terrasse", "Balcony", "Terrace"]) {
+    const rooms = [...FLAT, { names: [name], m2: 30 }];
+    witness(checkSize({ size: 80, rooms, from: "bar" }), DIFFERS, `${name} in full`);
+    const got = checkSize({ size: 60, rooms, from: "bar" });
+    witness(got, AGREES, name);
+    close(got.included, 10, 0.01, name);
+  }
+});
+
+// ---------------------------------------------------------------- "size far from the measured rooms"
+
+test("size: the printed size agrees within the reading's error and differs when far off, with both figures", async () => {
+  const { checkSize } = await checks();
+  for (const size of [48.6, 49.5, 50, 50.5, 51.5]) witness(checkSize({ size, rooms: FLAT, from: "bar" }), AGREES, `${size} against 50 measured`);
+  for (const size of [6, 14, 30, 42.5, 57.5, 500]) {
+    const got = checkSize({ size, rooms: FLAT, from: "bar" });
+    witness(got, DIFFERS, `${size} against 50 measured`);
+    assert.deepEqual([got.printed, +got.low.toFixed(2), +got.high.toFixed(2)], [size, 50, 50]);
+  }
+});
+
+test("size: nothing given is changed", async () => {
+  const { checkSize } = await checks();
+  const rooms = [...FLAT, { names: ["Balkon"], m2: 4 }], before = structuredClone(rooms);
+  checkSize({ size: 51, rooms, from: "bar" });
+  assert.deepEqual(rooms, before);
+});
+
+// ---------------------------------------------------------------- the printed count of rooms
+
+const named = (...rooms) => rooms.map((names) => ({ names: [names].flat().filter(Boolean), m2: 10 }));
+
+test("rooms: living rooms and bedrooms count; kitchen, bath, hall, storage and balcony do not", async () => {
+  const { checkRooms } = await checks();
+  for (const [count, rooms] of [
+    [2, named("Wohnen", "Schlafen", "Küche", "Flur", "Bad")],
+    [2, named("WOHNZIMMER", "Schlafzimmer", "Kochen", "Diele", "WC", "Abstellraum", "Balkon", "Terrasse", "Loggia")],
+    [2, named("Living room", "Bedroom", "Kitchen", "Hall", "Bathroom", "Bath", "Storage", "Balcony", "Terrace")],
+    [3, named("Wohnen", "Schlafen", "Kind", "Küche", "Bad")],
+    [3, named("Zimmer 1", "Zimmer 2", "Arbeitszimmer", "Küche", "Bad")],
+    [1, named(["Wohnen", "Küche"], "Bad")],
+    [2, named(["Wohnen", "Essen"], "Schlafen", "Flur", "Bad")],
+  ]) {
+    const got = checkRooms({ count, rooms }), what = `${count}: ${rooms.map((r) => r.names.join("/")).join(", ")}`;
+    witness(got, AGREES, what);
+    assert.deepEqual([got.printed, got.found], [count, count], what);
+  }
+});
+
+test("rooms: another count differs, with both figures", async () => {
+  const { checkRooms } = await checks();
+  const rooms = named("Wohnen", "Schlafen", "Küche", "Flur", "Bad");
+  for (const count of [1, 3, 5]) {
+    const got = checkRooms({ count, rooms });
+    witness(got, DIFFERS, `printed ${count}`);
+    assert.deepEqual([got.printed, got.found], [count, 2]);
+  }
+});
+
+test("rooms: without names, or without a printed count, it can not be checked", async () => {
+  const { checkRooms } = await checks();
+  for (const [what, count, rooms] of [
+    ["no names at all", 2, named(null, null, null, null)],
+    ["as many rooms as the count, none named", 2, named(null, null)],
+    ["one room has no name", 2, named("Wohnen", null, "Küche", "Bad")],
+    ["no rooms found", 2, []],
+    ["no count printed", undefined, named("Wohnen", "Schlafen")],
+  ]) witness(checkRooms({ count, rooms }), CANNOT, what);
+});
+
+test("rooms: a half room on an honest sheet never counts against it", async () => {
+  const { checkRooms } = await checks();
+  for (const [count, rooms] of [[1.5, named("Wohnen", "Schlafen", "Bad")], [2.5, named("Wohnen", "Schlafen", "Kind", "Bad")], [2.5, named("Wohnen", "Schlafen", "Bad")]])
+    assert.notEqual(checkRooms({ count, rooms }).verdict, DIFFERS, String(count));
+  witness(checkRooms({ count: 1.5, rooms: named("Wohnen", "Schlafen", "Kind", "Arbeiten") }), DIFFERS, "1.5 printed, 4 found");
+});
+
+// ---------------------------------------------------------------- "A floor or size that fails a plain check (floor above the house ...)"
+
+// BH-034
+test("floor: a floor the house has agrees", async () => {
+  const { checkFloor } = await checks();
+  for (const [floor, floors, lowest] of [[0, 1], [0, 5], [4, 5], [2, 6], [-1, 5, -1]]) {
+    const got = checkFloor({ floor, floors, lowest });
+    witness(got, AGREES, `floor ${floor} of ${floors}`);
+    assert.deepEqual([got.printed, got.floors], [floor, floors]);
+  }
+});
+
+// BH-034
+test("floor: a floor above the house or below its lowest fails", async () => {
+  const { checkFloor } = await checks();
+  for (const [floor, floors, lowest] of [[4, 3], [6, 5], [30, 5], [-1, 5], [-2, 5, -1]]) {
+    const got = checkFloor({ floor, floors, lowest });
+    witness(got, DIFFERS, `floor ${floor} of ${floors}, lowest ${lowest ?? 0}`);
+    assert.deepEqual([got.printed, got.floors], [floor, floors]);
+  }
+});
+
+// BH-034: one level is allowed for the attic, so it is no proof either way
+test("floor: one above the counted storeys is never a witness for the floor", async () => {
+  const { checkFloor } = await checks();
+  for (const floors of [1, 3, 5]) assert.notEqual(checkFloor({ floor: floors, floors }).verdict, AGREES, `floor ${floors} of ${floors}`);
+});
+
+test("floor: without a floor or without the house's floors it can not be checked", async () => {
+  const { checkFloor } = await checks();
+  for (const given of [{ floors: 5 }, { floor: 2 }, { floor: 2, floors: null }, { floor: 2, floors: 0 }, { floor: 0 }])
+    witness(checkFloor(given), CANNOT, JSON.stringify(given));
+});
+
+// ---------------------------------------------------------------- the drawn sheets' truth
+
+const drawnSheets = SHEETS.filter((s) => !s.photo);
+const sheet = (id) => SHEETS.find((s) => s.id.startsWith(id + "-"));
+const indoorOf = (s) => s.expected.rooms.reduce((a, r) => a + r.m2, 0);
+/** The truth of a sheet as the find and OCR lanes would give it, and the checks run over it. */
+async function run(s, { bar, floors = 6 } = {}) {
+  const lib = await checks(), { truth, words } = await draw(s), { facts } = s.expected;
+  const scale = lib.scaleOf({
+    bar: bar === undefined ? truth.bar : bar,
+    words: words.map(({ text, box }) => ({ text, box, confidence: 95 })),
+    rooms: truth.rooms.map((r) => ({ names: r.names, boxes: r.boxes })),
+    size: facts.size,
+  });
+  const rooms = truth.rooms.map((r) => ({ names: r.names, m2: r.boxes.reduce((a, b) => a + areaOf(b), 0) / scale.ppm ** 2 }));
+  const b = s.plan.balcony, outdoor = b ? b.len * b.depth : 0;
+  return {
+    scale, rooms, outdoor,
+    size: lib.checkSize({ size: facts.size, rooms, outdoor, from: scale.from }),
+    count: lib.checkRooms({ count: facts.rooms, rooms }),
+    floor: lib.checkFloor({ floor: facts.floor, floors }),
+  };
+}
+
+test("on every drawn sheet the right scale is used and no true fact is called wrong", async (t) => {
+  const want = {
+    s1: ["bar", AGREES, AGREES, AGREES], s2: ["bar", AGREES, AGREES, AGREES], s3: ["bar", AGREES, AGREES, CANNOT],
+    s4: ["bar", AGREES, AGREES, AGREES], s5: ["size", CANNOT, AGREES, AGREES], s6: ["size", CANNOT, AGREES, AGREES],
+    s7: ["size", CANNOT, AGREES, AGREES], s9: ["size", CANNOT, AGREES, AGREES], s10: ["dimensions", CANNOT, CANNOT, CANNOT],
+  };
+  assert.deepEqual(drawnSheets.map((s) => s.id.split("-")[0]), Object.keys(want), "every sheet has its expectation");
+  for (const s of drawnSheets) {
+    const got = await run(s);
+    t.diagnostic(`${s.id}: scale ${got.scale.from}; size ${got.size.verdict}; rooms ${got.count.verdict}; floor ${got.floor.verdict}`);
+    assert.deepEqual([got.scale.from, got.size.verdict, got.count.verdict, got.floor.verdict], want[s.id.split("-")[0]], s.id);
+    if (got.scale.from !== "size") close(got.scale.ppm, s.ppm, 0.01, s.id);
+  }
+});
+
+test("the sheet with printed dimensions is scaled by them, and its rooms can then check a listed size", async () => {
+  const { checkSize } = await checks(), s = sheet("s10"), got = await run(s);
+  assert.equal(got.scale.checksSize, true);
+  const size = Math.round(indoorOf(s) + 0.25 * got.outdoor);
+  witness(checkSize({ size, rooms: got.rooms, outdoor: got.outdoor, from: got.scale.from }), AGREES, "s10, its own size");
+  witness(checkSize({ size: 12, rooms: got.rooms, outdoor: got.outdoor, from: got.scale.from }), DIFFERS, "s10, a cellar's area");
+});
+
+test("the sheet whose balcony is counted agrees once its rooms are measured, and says how much is balcony", async () => {
+  const s = sheet("s7"), got = await run(s, { bar: { stepPx: s.ppm } });
+  witness(got.size, AGREES, "s7");
+  assert.ok(Math.abs(got.size.included - (s.expected.facts.size - indoorOf(s))) <= 0.2, `${got.size.included} m² of balcony`);
+});
+
+test("a cellar's or a room's area printed as the flat's size differs on every sheet", async () => {
+  const { checkSize } = await checks();
+  for (const s of drawnSheets) {
+    const got = await run(s, { bar: { stepPx: s.ppm } }), indoor = indoorOf(s);
+    // 6, 12 and 14.6 m² are cellar and room areas the checkers found read as the flat's size
+    for (const size of [6, 12, 14.6, ...(indoor > 30 ? [18.4] : [])]) witness(checkSize({ size, rooms: got.rooms, outdoor: got.outdoor, from: "bar" }), DIFFERS, `${s.id}: ${size}`);
+  }
+});
+
+// ---------------------------------------------------------------- as today
+
+// BH-044
+test("as today: the reader takes the bar where there is one and the listed size where there is none", async () => {
+  const s = sheet("s1"), { image } = await draw(s);
+  assert.equal(toFlat(image, s.expected.facts.size).scale, "bar");
+  const bare = await draw({ ...s, bar: false, id: "s1-without-bar" });
+  const flat = toFlat(bare.image, 57);
+  assert.equal(flat.scale, "size");
+  close(flat.rooms.reduce((a, r) => a + r.m2, 0), 57, 0.02, "the rooms add up to the listed size");
+});
+
+test("as today: the sheets state what these checks are held to", async () => {
+  for (const s of drawnSheets) {
+    const { truth } = await draw(s);
+    close(truth.rooms.reduce((a, r) => a + areaOf(r.boxes[0]), 0) / s.ppm ** 2, indoorOf(s), 0.01, s.id);
+  }
+  assert.ok(sheet("s7").plan.balcony.counted && sheet("s10").dimensions);
+});
