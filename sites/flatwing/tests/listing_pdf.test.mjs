@@ -892,3 +892,66 @@ test("another labelled address after the block's end: the unlabelled one above i
   const own = await read([sheet([TITLE(), w("Objektadresse: Papierweg 8, 10999 Berlin", 60, 84), ...tileRow, w("Kaltmiete:", 60, 200), w("890 €", 300, 200), w(`Objektadresse: ${AMTSWEG}`, 60, 230)])]);
   assert.deepEqual(addressOf(own), ADDRESS, "a labelled address of the first block stays");
 });
+
+// ---------------------------------------------------------------- repair: an address-like line that is not read still counts
+
+const LETTERHEAD = () => w(AMTSWEG, 60, 20);
+const none = async (words, note) => {
+  const got = await read([sheet(words)]);
+  assert.deepEqual([got.place, got.from.address, got.both.address], [{}, undefined, undefined], note);
+  assert.equal(got.flat.rent, 890, note);
+};
+/** The flat's own line, in ways that are not read. */
+const UNREAD = {
+  "a street of two words that names no kind": [w("Am Friedrichshain 5, 10407 Berlin", 60, 84)],
+  "another one": [w("Alt Moabit 8, 10559 Berlin", 60, 84)],
+  "a street of three words": [w("Am Treptower Park 5, 12435 Berlin", 60, 84)],
+  "one cut into words": [w("Am", 60, 84), w("Volkspark", 76, 84), w("5, 10715 Berlin", 131, 84)],
+  "one over two lines": [w("Am Treptower Park 5", 60, 84), w("12435 Berlin", 60, 97)],
+  "a number range": [w("Papierweg 8-10, 10999 Berlin", 60, 84)],
+  "a sidebar word on the line": [w("Papierweg 8, 10999 Berlin", 60, 84), w("Kontakt", 450, 84)],
+  "wide gaps": [w("Papierweg", 60, 84), w("8,", 160, 84), w("10999 Berlin", 260, 84)],
+  "a flat label, three words": [w("Objektadresse: Am Treptower Park 5, 12435 Berlin", 60, 84)],
+  "a bare label": [w("Adresse:", 60, 84), w("Am Friedrichshain 5, 10407 Berlin", 300, 84)],
+};
+
+// BH-070
+for (const [name, lines] of Object.entries(UNREAD)) {
+  test(`the flat's line is not read (${name}): no other unlabelled address is taken for it`, async () => {
+    await none([LETTERHEAD(), TITLE(), ...lines, ...RENT()], "under the title");
+    const below = lines.map((x) => ({ ...x, box: [x.box[0], x.box[1] + 160, x.box[2], x.box[3] + 160] }));
+    await none([LETTERHEAD(), TITLE(), ...RENT(), ...below], "below the facts");
+    await none([LETTERHEAD(), ...RENT(), ...below], "no title");
+  });
+}
+
+// BH-070
+test("a flat label whose value is not read withholds an unlabelled address", async () => {
+  for (const words of [
+    [w("Objektadresse:", 60, 200), w("auf Anfrage", 300, 200)],
+    [w("Lage", 60, 200), w("Papierweg 8-10", 60, 214)],
+    [w("Objektadresse: Am Treptower Park 5", 60, 200)],
+    [w("Zimmer:", 60, 200), w("2", 150, 200), w("Lage:", 300, 200), w("auf Anfrage", 360, 200)],
+  ]) await none([LETTERHEAD(), TITLE(), ...RENT(), ...words], words.map((x) => x.text).join(" | "));
+});
+
+// BH-070
+test("any other address past the block's end: the unlabelled one above is not read", async () => {
+  const end = [w("Kaltmiete: 890 €", 60, 200)];
+  for (const [note, after] of [
+    ["unlabelled", [w("Papierweg 8, 10999 Berlin", 60, 230)]],
+    ["a bare label", [w("Adresse: Papierweg 8, 10999 Berlin", 60, 230)]],
+    ["a label over its value", [w("Lage", 60, 230), w("Papierweg 8, 10999 Berlin", 60, 244)]],
+    ["a line that is not read", [w("Am Treptower Park 5, 12435 Berlin", 60, 230)]],
+  ]) await none([LETTERHEAD(), TITLE(), ...RENT(), ...end, ...after], note);
+  const same = await read([sheet([...head(), ...RENT(), ...end, w("Papierweg 8, 10999 Berlin", 60, 230)])]);
+  assert.deepEqual(addressOf(same), ADDRESS, "the same address again competes with nothing");
+});
+
+// BH-070
+test("under a heading for other flats an unlabelled address is theirs, and withholds nothing", async () => {
+  for (const after of [w("Musterhofstieg 1, 10999 Berlin", 60, 230), w("Musterhofstieg 1: 81,5 m², 10999 Berlin", 60, 230)]) {
+    const got = await read([sheet([...head(), ...RENT(), w("Ähnliche Wohnungen in der Nähe", 60, 200), after])]);
+    assert.deepEqual(addressOf(got), ADDRESS);
+  }
+});

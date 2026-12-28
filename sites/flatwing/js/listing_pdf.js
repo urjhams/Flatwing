@@ -11,7 +11,8 @@
 //     two words is one only if the second names its kind (STREET_KIND). No word says whose an address is: of several unlabelled ones none is read, and a single one
 //     only where it stands above the facts. Else they are the candidates.
 // Only the first flat's block is read: from the top to the first line that has a label a second time, or that announces
-// other flats (OTHER_FLATS). Past that end nothing is read; a labelled address there only withholds an unlabelled one.
+// other flats (OTHER_FLATS). Past that end nothing is read.
+// An address without a label of the flat is withheld where the page holds anything else that may be the flat's (doubted).
 import { DISTRICTS } from "./berlin.js";
 import { amount } from "./cost_lines.js";
 import { OTHER_FLATS, readInput } from "./read_input.js";
@@ -153,6 +154,39 @@ function addressAt(lines, i) {
   return { place: { address, plz: address.plz }, label, from: { page: words[0].page, text, box: boxOf(words), how } };
 }
 
+// A Berlin postcode and "Berlin" on one line, read or not.
+const PLZ = /(?<![\d.,])1[0-4]\d{3}(?!\d|[.,]\d)/;
+const looksLikeAddress = (text) => PLZ.test(text) && /Berlin/i.test(text);
+const namesAddress = ({ text }) => ADDRESS_LABEL.test(bare(inOne(text)?.[1] ?? text));
+
+/** Whether the page holds something that may be the flat's address instead of `own`, an address without a label of the
+ *  flat: another address anywhere, one more line that looks like an address and is not read, or an address label whose
+ *  value is not read. A line with words before its street is no address (a provider's line), so it is passed over in one
+ *  case only: it stands below the facts, and `own` stands under the page's title, not in a letterhead over it. */
+function doubted(all, own) {
+  const read = all.map((_, i) => addressAt(all, i));
+  const facts = all.findIndex((line) => line.some(labelOn));
+  const title = all.reduce((top, line, i) => (size(line[0]) > size(all[top][0]) ? i : top), 0);
+  const underTitle = own.i > title && size(all[title][0]) > size(all[own.i][0]);
+  const announced = all.findIndex(announcesOthers);
+  return all.some((line, i) => {
+    // Under the page's own heading for other flats, an address is theirs unless a label of the flat says otherwise.
+    if (announced >= 0 && i >= announced) return Boolean(read[i]) && flatLabelled(read[i]) && key(read[i]) !== key(own);
+    if (read[i]) return key(read[i]) !== key(own);
+    if (read[i - 1]?.from.how.startsWith("two lines")) return false; // the postcode line of that address
+    const text = line.map((w) => w.text).join(" ");
+    if (line.some(namesAddress)) return true;
+    return looksLikeAddress(text) && !(underTitle && facts >= 0 && i > facts && wordsBefore(line));
+  });
+}
+
+/** Whether the line is one run of words with more before the house number and postcode than an address has. */
+function wordsBefore(line) {
+  if (line.some((word, j) => j && word.box[0] - line[j - 1].box[2] >= size(word))) return false;
+  const [, street] = /^(.*?) ?\d{1,3}(?: ?[a-z])?,? 1[0-4]\d{3} Berlin$/u.exec(line.map((w) => w.text).join(" ")) ?? [];
+  return street?.trim().includes(" ") ?? false;
+}
+
 /** The flat's address among the block's: { own }, or { choices } where the page does not settle it. */
 function flatAddress(found) {
   const flats = found.filter(flatLabelled);
@@ -166,10 +200,12 @@ function flatAddress(found) {
 const flatLabelled = ({ label }) => label && !BARE_LABEL.test(label);
 const key = ({ place: { address: a } }) => `${a.street} ${a.number}${a.suffix} ${a.plz}`;
 
+const announcesOthers = (line) => OTHER_FLATS.test(line.map((w) => w.text).join(" "));
+
 /** The first flat's lines: up to the first that has a label a second time, or that announces other flats. */
 function firstBlock(lines) {
   const seen = new Set();
-  const end = lines.findIndex((line) => OTHER_FLATS.test(line.map((w) => w.text).join(" "))
+  const end = lines.findIndex((line) => announcesOthers(line)
     || line.map(labelOn).some((name) => name && (seen.has(name) || !seen.add(name))));
   return end < 0 ? lines : lines.slice(0, end);
 }
@@ -181,7 +217,7 @@ export function readListing(pages) {
   const all = linesOf(words), lines = firstBlock(all), block = lines.flat();
   for (const [i, line] of lines.entries()) {
     const address = addressAt(lines, i);
-    if (address) addresses.push({ ...address, above: !seen.size });
+    if (address) addresses.push({ ...address, i, above: !seen.size });
     for (const name of line.map(labelOn)) if (name) seen.add(name);
     const width = pages[line[0].page - 1].width;
     for (const [word, facts, how] of [...pairs(line, block, width), ...tiles(lines, i)]) {
@@ -192,12 +228,8 @@ export function readListing(pages) {
     }
   }
   let { own, choices } = flatAddress(addresses);
-  // Past the block's end, another address said to be the flat's: the one above without such a label may be a provider's.
-  // Nothing from past the end is given back.
-  if (own && !flatLabelled(own) && all.some((_, i) => {
-    const later = i >= lines.length && addressAt(all, i);
-    return later && flatLabelled(later) && key(later) !== key(own);
-  })) own = undefined;
+  // Nothing that raises the doubt is given back.
+  if (own && !flatLabelled(own) && doubted(all, own)) own = undefined;
   if (choices) out.both.address = choices;
   if (own) { out.place = own.place; out.from.address = own.from; }
   for (const [key, values] of Object.entries(found)) {
