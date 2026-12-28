@@ -313,3 +313,75 @@ for (const [what, s] of [["2.8 m", sheet(10)], ["2 m", glass(2, 1.6)], ["3.8 m",
 test("a balcony with a heavier railing of 6 px is still no room", async () => {
   await door(sheet(10), (image, truth) => { const [x0, , , y1] = truth.frames.flat; outline(image, [x0 + 81, y1 - 6, x0 + 423, y1 + 144], 6); });
 });
+
+
+// ---------------------------------------------------------------- honest plans in plain strokes (checker's round 1)
+
+/** A flat drawn with plain strokes on white paper: outer walls of t px round `box`, gaps in them, and one inner wall with a door. */
+function drawn2(width, height, { box: [x0, y0, x1, y1], t, inner, gaps }) {
+  const image = { data: new Uint8ClampedArray(width * height * 4).fill(255), width, height };
+  outline(image, [x0, y0, x1, y1], t);
+  for (const [side, from, len, lines] of gaps) {
+    const flatways = side === "top" || side === "bottom", at = side === "top" ? y0 : side === "bottom" ? y1 - t : side === "left" ? x0 : x1 - t;
+    const r = (a, b, c, d) => (flatways ? [a, c, b, d] : [c, a, d, b]);
+    fill(image, r(from, from + len, at, at + t), WHITE);
+    for (const o of lines ?? []) fill(image, r(from, from + len, at + o, at + o + 1));
+    if (!lines) { // a door: its leaf and the quarter circle of its swing, into the flat
+      const into = side === "top" || side === "left" ? 1 : -1, foot = into > 0 ? at + t : at;
+      fill(image, r(from, from + 2, Math.min(foot, foot + into * len), Math.max(foot, foot + into * len)));
+      for (let a = 0; a <= 90; a += 0.25) {
+        const p = Math.round(from + len * Math.cos((a * Math.PI) / 180)), q = Math.round(foot + into * len * Math.sin((a * Math.PI) / 180));
+        fill(image, r(p, p + 1, q, q + 1));
+      }
+    }
+  }
+  if (inner) { const [at, door] = inner; fill(image, [at, y0, at + t, door]); fill(image, [at, door + 90, at + t, y1]); }
+  return image;
+}
+const three = (t) => [0, Math.floor(t / 2), t - 1];
+
+/** 900 by 600 px with two windows, a front door and one inner door: two rooms. */
+const slim = (width, height, t) => drawn2(width, height, { box: [150, 150, 1050, 750], t, inner: [600, 400], gaps: [["top", 280, 150, three(t)], ["top", 750, 150, three(t)], ["bottom", 300, 100]] });
+// BH-006
+for (const [width, height, t] of [[1600, 1100, 6], [1600, 1100, 8], [1600, 1100, 10], [2200, 1600, 8], [2200, 1600, 12], [2200, 1600, 14], [1100, 800, 7]])
+  test(`a flat with walls of ${t} px on a page of ${width} px is read, not refused`, () => {
+    const got = readPicture(slim(width, height, t), { kind: "scan", size: 60 });
+    assert.equal(got.no, undefined, `refused: ${got.no}`);
+    assert.equal(got.flat.rooms.length, 2, `rooms [${sizes(got.flat)}]`);
+  });
+
+/** A lower level of 800 by 550 px with two rooms, and a smaller second level beside it. */
+function levels(upper, gaps) {
+  const lower = drawn2(1600, 900, { box: [100, 100, 900, 650], t: 14, inner: [520, 330], gaps: [["top", 200, 150, three(14)], ["top", 640, 150, three(14)], ["bottom", 260, 100]] });
+  const above = drawn2(1600, 900, { box: [1000, 100, 1000 + upper[0], 100 + upper[1]], t: 14, gaps });
+  for (let i = 0; i < lower.data.length; i++) lower.data[i] = Math.min(lower.data[i], above.data[i]);
+  return lower;
+}
+const SECOND = [
+  ["300 by 300 px with two windows and a door", [300, 300], [["top", 1080, 130, three(14)], ["right", 180, 130, three(14)], ["left", 240, 90]]],
+  ["420 by 330 px with bare gaps and overlapping windows", [420, 330], [["top", 1060, 130, three(14)], ["bottom", 1060, 130, three(14)], ["left", 240, 90, []]]],
+  ["300 by 300 px with one door", [300, 300], [["left", 240, 90]]],
+];
+// BH-007
+for (const [what, upper, gaps] of SECOND) test(`a second level of ${what} is not left out without a word`, () => {
+  const got = readPicture(levels(upper, gaps), { kind: "scan", size: 90 });
+  if (got.no) assert.equal(got.no, "levels");
+  else assert.equal(got.flat.rooms.length, 3, `rooms [${sizes(got.flat)}]`);
+});
+
+// BH-006
+test("one room with a front door and a glass door of 300 px is read", () => {
+  const image = drawn2(1100, 800, { box: [200, 150, 900, 650], t: 18, gaps: [["top", 300, 100], ["bottom", 400, 300, [6, 12]]] });
+  const got = readPicture(image, { kind: "scan", size: 30 });
+  assert.equal(got.no, undefined, `refused: ${got.no}`);
+  assert.equal(got.flat.rooms.length, 1, `rooms [${sizes(got.flat)}]`);
+});
+
+const WINDOWS = [["three lines of 2 px in a wall of 10 px", 10, 140, [0, 1, 4, 5, 8, 9]], ["190 px in a wall of 12 px", 12, 190, three(12)]];
+// BH-006
+for (const [what, t, len, lines] of WINDOWS) test(`two windows of ${what} count as windows`, () => {
+  const image = drawn2(1100, 800, { box: [200, 150, 900, 650], t, gaps: [["top", 280, len, lines], ["top", 620, len, lines], ["bottom", 300, 100]] });
+  const got = readPicture(image, { kind: "scan", size: 60 });
+  assert.equal(got.no, undefined, `refused: ${got.no}`);
+  assert.equal(got.flat.rooms.length, 1, `rooms [${sizes(got.flat)}]`);
+});

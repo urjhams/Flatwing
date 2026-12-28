@@ -27,11 +27,20 @@ export function plain(image) {
 }
 
 /**
- * The flats in the ink of a picture: `frames`, the largest first and more than one only where another is nearly as large, such as a
+ * The flats in the ink of a picture: `frames`, the largest first and more than one only where another also has room in it, such as a
  * second level, and the scale bar. `faint` also has the thin lines, `shell` the strokes as thick as a wall.
  */
 export function flats(ink, faint, w, h) {
-  const shell = solid(ink, w, h, Math.max(5, Math.round(Math.max(w, h) / 150)));
+  // A wall is first taken to be as thick as its share of the page. Where nothing qualifies so, the walls are slimmer than that.
+  for (let k = Math.max(5, Math.round(Math.max(w, h) / 150)); ; k = Math.max(5, k - 3)) {
+    const found = flatsOf(ink, faint, w, h, k);
+    if (found.frames.length || k === 5) return found;
+  }
+}
+
+/** The flats whose outer walls survive a square of k pixels. */
+function flatsOf(ink, faint, w, h, k) {
+  const shell = solid(ink, w, h, k);
   const pieces = parts(shell, w, h), bar = scaleBar(pieces), drawn = parts(faint, w, h);
   const of = new Int32Array(w * h).fill(-1);
   drawn.forEach((d, n) => { for (const p of d.part) of[p] = n; });
@@ -47,16 +56,26 @@ export function flats(ink, faint, w, h) {
       let next = null;
       for (const b of ends) {
         const gap = b[axis] - a[axis + 2] - 1, t = Math.min(thick(a), thick(b));
-        if (gap < t * 0.9 || gap > t * 15 || Math.max(thick(a), thick(b)) > t * 1.35 || Math.abs(a[c] + a[c + 2] - b[c] - b[c + 2]) > t * 0.6) continue;
+        if (gap < t * 0.9 || gap > t * 40 || Math.max(thick(a), thick(b)) > t * 1.35 || Math.abs(a[c] + a[c + 2] - b[c] - b[c + 2]) > t * 0.6) continue;
         if (!next || gap < next.gap) next = { b, gap };
       }
       if (!next) continue;
-      let thickInk = 0, anyInk = 0, lined = 0, n = 0;
+      let thickInk = 0, anyInk = 0, lined = 0, n = 0, lines = 0, lineInk = 0;
       for (let p = a[axis + 2] + 1; p < next.b[axis]; p++) {
         let line = 0;
         for (let m = a[c]; m <= a[c + 2]; m++, n++) { const q = axis ? p * w + m : m * w + p; thickInk += shell[q]; anyInk += ink[q]; line |= faint[q]; }
         lined += line;
       }
+      // the lines that run through the whole gap, such as those of a window, are no filling of it
+      for (let m = a[c]; m <= a[c + 2]; m++) {
+        let dark = 0;
+        for (let p = a[axis + 2] + 1; p < next.b[axis]; p++) dark += ink[axis ? p * w + m : m * w + p];
+        if (dark >= next.gap * 0.9) { lines++; lineInk += dark; }
+      }
+      const bridged = lined >= next.gap * 0.9, few = lines <= thick(a) * 0.75;
+      if (bridged && few) { anyInk -= lineInk; n -= lines * next.gap; }
+      // a gap far longer than a door is one only where lines bridge it
+      if (next.gap > Math.min(thick(a), thick(next.b)) * 15 && !bridged) continue;
       // The two ends belong together when they are drawn in one go or a line, also a broken one, runs between them. A gap that is
       // mostly ink is none: a thick stroke, or a thin line of a table that is only broken in places.
       const i = of[a[1] * w + a[0]], j = of[next.b[1] * w + next.b[0]];
@@ -76,8 +95,11 @@ export function flats(ink, faint, w, h) {
   for (const i of gaps) { const g = groups.get(root(i)); if (g) g.gaps++; }
   // A picture that is mostly one dark thing has no gaps to show. It is read, and isPlan() says whether its rooms are any.
   const dark = ({ box: [x0, y0, x1, y1], ink: n }) => (x1 - x0) * (y1 - y0) > w * h * 0.25 && n > (x1 - x0) * (y1 - y0) * 0.5;
-  const found = [...groups.values()].filter((g) => g.gaps >= 2 || dark(g)).sort((a, b) => b.ink - a.ink);
-  return { frames: found.filter((g) => g.ink > found[0].ink * 0.4).map((g) => g.box), bar, shell, drawn };
+  const [main] = [...groups.values()].filter((g) => g.gaps >= 2 || dark(g)).sort((a, b) => b.ink - a.ink);
+  // Another group with a door or a window and space for a room in it, such as a second level, stays, however little ink it has.
+  const area = ({ box: [x0, y0, x1, y1] }) => (x1 - x0) * (y1 - y0);
+  const more = main ? [...groups.values()].filter((g) => g !== main && (g.gaps >= 1 || dark(g)) && area(g) >= area(main) * 0.1) : [];
+  return { frames: main ? [main, ...more].map((g) => g.box) : [], bar, shell, drawn };
 }
 
 /** Leaves only the flats and the scale bar: what lies beside them goes, and loose thin strokes in them, which are furniture. */
