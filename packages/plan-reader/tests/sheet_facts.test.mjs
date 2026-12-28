@@ -488,7 +488,7 @@ test("a floor broken off a phrase on the line above is not the flat's floor", ()
 // ---------------------------------------------------------------- repair round 3
 
 // BH-006
-test("a house, flat or unit line is never taken for the street", () => {
+test("as today: a house, flat or unit line is never taken for the street", () => {
   const flat = "Nirgendwogasse 12, 10999 Berlin";
   for (const unit of ["Haus 2", "Wohnung 17", "WE 17", "Whg. 3", "Aufgang B 2", "Block 3", "Stand 3", "Objekt Nr. 5", "Stellplatz 4", "Gartenhaus 1", "Unit 7", "Neubau Haus 2"]) {
     never("address", [
