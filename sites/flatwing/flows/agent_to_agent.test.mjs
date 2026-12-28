@@ -99,7 +99,7 @@ test("the card holds the whole of a long question, not its first 140 characters"
   const long = "I work from home on most days and my partner starts very early, so: is there a room in the building, a cellar or a shared space, where two bicycles and a trailer can stand dry and locked?";
   assert.ok(long.length > 140 && long.length <= 300);
   const page = await flat(t, ask(LINDENHOF, long, "I do not know."));
-  await page.ask("Is there room for our bikes?");
+  await page.ask(long);
   assert.equal(page.cards.length, 1, page.said());
   assert.ok(page.cards[0].node.textContent.includes(long), page.cards[0].node.textContent);
 });
@@ -186,10 +186,12 @@ for (const [partner, question, words] of [PARTNER_CASES[0], PARTNER_CASES[3]]) {
 test("the block shows the question that left, also where the visitor typed other words", KIT, async (t) => {
   const sent = "Does the building at flat WS-101 have a bike room?";
   const page = await flat(t, ask(LINDENHOF, sent, "I do not know."));
-  await page.ask("and my bike, where would it go?");
+  const typed = "and my bike, where would it go?";
+  await page.ask(typed);
   assert.equal(page.cards.length, 1, page.said());
   await page.answerCard("allow");
-  assert.match(page.said(), quoted(ABOUT + sent));
+  assert.match(page.said(), quoted(ABOUT + typed));
+  assert.ok(!page.said().includes(sent), "the helper's words leave nowhere");
 });
 
 const GERMAN = [
@@ -367,12 +369,12 @@ test("in a turn that asked no other site a demand is changed and a flat added as
 
 // ---- what leaves ----
 const OTHER = "2 Zimmer\nKarl-Marx-Allee 90, 10243 Berlin\nKaltmiete: 890 €\nWohnfläche: 58 m²";
-/** The request our model wrote, on the open flat Kreuzberg beside a flat the visitor added. */
+/** The visitor's question, which is the request that leaves, on the open flat Kreuzberg beside a flat the visitor added. */
 async function leaving(t, request) {
   const page = await visit(t, ask(LINDENHOF, request, "I do not know."));
   await page.update(addText(page.state(), OTHER));
   await page.press("open", "kreuzberg");
-  await page.ask(BIKE);
+  await page.ask(request);
   return page;
 }
 const pad = (length) => `${BIKE} ${"Please say. ".repeat(90)}`.slice(0, length - 1) + "?";
@@ -592,7 +594,7 @@ test("a flat opened by the model in this turn does not become the open flat for 
   await page.press("open", "kreuzberg");
   const added = page.state().flats.find((f) => !f.sample);
   page.script.asks.unshift(call("website_show_on_map", { flat: added.id, property: "night" }));
-  await page.ask(BIKE);
+  await page.ask("Is there a bike room at Karl-Marx-Allee 90, 10243 Berlin?");
   assert.equal(page.state().at, added.id, "premise: the model's read opened the other flat");
   assert.equal(page.cards.length, 0, page.said());
   assert.match(page.said(), /Nothing was sent to Lindenhof Homes/);
@@ -602,7 +604,7 @@ test("a flat opened by the model in this turn does not become the open flat for 
 test("after a held request no partner is tried again in that turn, and model and visitor get the page's reason", KIT, async (t) => {
   const money = "The visitor can pay 900 euros at most. Is there a bike room?";
   const page = await flat(t, ask(LINDENHOF, money, "Yes.", { sites: [call(LINDENHOF.tool, { request: money }), call(LINDENHOF.tool, { request: BIKE }), call(ANKOMMEN.tool, { request: BIKE }), "Done."] }));
-  await page.ask(BIKE);
+  await page.ask(money);
   assert.ok(page.over());
   assert.equal(page.cards.length, 0, page.said());
   assert.deepEqual([...page.contacted(LINDENHOF), ...page.contacted(ANKOMMEN)], []);

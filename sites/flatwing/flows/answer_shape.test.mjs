@@ -527,7 +527,8 @@ test("in the panel the page's fact line is read first, as the page's, then the d
 });
 test("the card of figures under an answer keeps the full source", LIMIT, (t) => {
   const from = { source: `City of Berlin, layer kita:kita, ${WFS}`, date: "2026-12-26" };
-  const host = answered(t, home(), "What is a Kaltmiete?", "Karlshorst has 7 Kitas.", { figures: [{ flat: "Karlshorst", name: "Kitas in 500 m", value: "7", from }] });
+  const state = home(), flat = state.flats.find((f) => f.id === state.at).name; // the open flat's figures alone stand under it
+  const host = answered(t, state, "What is a Kaltmiete?", "It has 7 Kitas.", { figures: [{ flat, name: "Kitas in 500 m", value: "7", from }] });
   assert.match(classed(host, "ai-figures").map((node) => readAll(node)).join(" "), /layer kita:kita|gdi\.berlin\.de/);
 });
 

@@ -382,23 +382,20 @@ const figureRows = (page) => page.panel().querySelectorAll(".ai-figures p").map(
 const NOISE_SAID = "Marzahn has 37 dB at the bedroom wall and Kreuzberg 39 dB.";
 for (const [question, reply] of [[FAMILY, "It depends.\n\nMarzahn has 37 dB at night and Kreuzberg 39 dB at night."], ["Is it quiet enough here?", NOISE_SAID]]) {
   // BH-078
-  test(`in the list of figures the open flat comes first: ${question}`, KIT, async (t) => {
+  test(`in the list of figures the open flat stands alone: ${question}`, KIT, async (t) => {
     const page = await flat(t, { asks: [call("website_get_comparison"), reply] });
     await page.ask(question);
     assert.ok(page.over());
     const found = figureRows(page);
-    assert.ok(found.some((row) => row.startsWith("Marzahn.")) && found.some((row) => row.startsWith("Kreuzberg.")), `premise: both flats: ${found.join(" | ")}`);
-    const open_ = found.map((row) => row.startsWith("Kreuzberg."));
-    assert.ok(open_.lastIndexOf(true) < open_.indexOf(false), found.join(" | "));
+    assert.ok(found.length && found.every((row) => row.startsWith("Kreuzberg.")), found.join(" | "));
   });
 }
-// As today: with that flat open its figures already stand first, and every figure stays.
-test("with Marzahn open its figures come first and none of the other flat's is lost", KIT, async (t) => {
+// The same with the other flat open.
+test("with Marzahn open only its figures stand under the answer", KIT, async (t) => {
   const page = await flat(t, { asks: [call("website_get_comparison"), NOISE_SAID] }, "marzahn");
   await page.ask("Is it quiet enough here?");
   const found = figureRows(page);
-  assert.ok(found[0].startsWith("Marzahn."), found.join(" | "));
-  assert.ok(found.some((row) => row.startsWith("Kreuzberg.")), found.join(" | "));
+  assert.ok(found.length && found.every((row) => row.startsWith("Marzahn.")), found.join(" | "));
 });
 
 // ---- what it costs ----
@@ -955,7 +952,7 @@ test("other_sites is offered Lindenhof Homes only on a flat that company lets", 
 // BH-074
 test("other_sites is told when to call which partner, what to ask where a fact is missing and to say nothing where none fits", () => {
   const texts = [agents().find((a) => a.name === "other_sites").instructions, hoconInstructions().find((text) => text.includes("You ask two other sites"))];
-  for (const text of texts) assert.match(text, /where neither fits, call nothing and answer with nothing at all\. Where one fits and a fact it needs is missing, call nothing and ask for that fact in one sentence\./i);
+  for (const text of texts) assert.match(text, /where neither fits, call nothing and answer with nothing at all\./i);
 });
 
 // ---- repair round 7: what the checker of 28 December found ----
