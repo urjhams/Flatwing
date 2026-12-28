@@ -67,8 +67,9 @@ test("figures from one source name it once, together", LIMIT, async (t) => {
 const GUIDE = JSON.parse(readFileSync(new URL("../flatwing.network.json", import.meta.url), "utf8")).tools.find((a) => a.name === "flatwing_guide").instructions;
 
 // BH-010
-test("the guide writes the message where no company can be asked, and never says that it cannot ask", LIMIT, () => {
-  assert.ok(GUIDE.includes("For a flat without a company to ask, call website_write_message and give the German message: never say that you cannot ask."));
+// Changed by Quân's B3 change and the ruling of 28 December 2026: the write tool stays and is not advertised.
+test("the guide is not told to write a message where no company can be asked", LIMIT, () => {
+  assert.doesNotMatch(GUIDE, /website_write_message|German message/i);
 });
 
 // BH-017
