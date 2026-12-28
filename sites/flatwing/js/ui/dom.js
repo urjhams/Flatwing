@@ -1448,7 +1448,7 @@ function shutPanel(target) {
   if (!x || target.closest?.("dialog") || (mine ?? x.closest(".pan")).querySelector('[data-action$="send"]')) return;
   const { action } = x.dataset, { panel, card, all } = state;
   x.click();
-  if (action === "answer-shut") return; // its press puts the keyboard on the open flat's tab
+  if (action === "answer-shut") return; // its press puts the keyboard on the question box, which opened it
   // Back to what opened it. Where that button is gone: the panel's place in the page.
   const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? controlOf("all", all.fact) : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
   let back = moonOpened && panel === "night" ? document.querySelector('[data-action="sky"]') : onSheet(opener); // the moon is outside the sheet
@@ -1825,7 +1825,7 @@ function clicked(event) {
   else if (action === "sky") switchSky();
   else if (action === "answer-shut") {
     answers.shut();
-    onSheet(OPEN_TAB)?.focus?.(); // the X is gone
+    $("q")?.focus?.(STILL); // the X is gone. A question sent from the box opened the panel, so the box gets the keyboard
   } else if (action === "panel") {
     moonOpened = false;
     answers.shut();

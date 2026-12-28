@@ -405,6 +405,46 @@ describe("Escape closes the open panel and the focus goes back to the button tha
   });
 });
 
+// The assistant's panel has no button of its own: a question sent from the box opens it, so the box is what opened it.
+describe("the assistant's panel gives the focus back to the question box", () => {
+  const OWN = "Would you say this street suits a light sleeper?"; // for the model
+  const PAGES = "Which is quietest?"; // the page answers it itself
+  /** The words are in the box; `send` is "Enter" or a press on the box's button, twice where the free line comes first. */
+  async function ask(page, words, send) {
+    await focus(page, "#q");
+    await page.send("Input.insertText", { text: words });
+    for (let i = 0; i < 2 && !(await page.run(() => Boolean(window.view.find("#assistant")))); i++) {
+      if (send === "press") await page.click("#go", { scroll: null });
+      else {
+        await focus(page, "#q");
+        await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+        await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+        await sleep(700);
+      }
+    }
+    await page.until(() => Boolean(window.view.find("#assistant")), 60_000);
+    await sleep(700);
+  }
+  const shuts = {
+    "Escape from its ×": async (page) => { assert.ok(await focus(page, "#assistant header .x")); await escape(page); },
+    "Escape with the keyboard nowhere": async (page) => { await page.run(() => document.activeElement.blur()); await escape(page); },
+    "a press on its ×": (page) => page.click("#assistant header .x", { scroll: null }),
+  };
+  // BH-014
+  for (const [how, shut] of Object.entries(shuts)) {
+    for (const [from, words, send, start] of [["sent by the button", OWN, "press", "flat"], ["sent by Enter", OWN, "Enter", "flat"], ["answered by the page", PAGES, "Enter", "flat"], ["asked on the start screen", OWN, "press", "land"]]) {
+      test(`${how}, the question ${from}`, LIMIT, async () => {
+        const page = await visit(390, { model: [{ text: "Sample words." }] });
+        if (start === "flat") await sample(page);
+        await ask(page, words, send);
+        await shut(page);
+        assert.equal(await page.run(() => Boolean(window.view.find("#assistant"))), false, "the panel closes");
+        assert.ok(await holds(page, "#q"), `the focus is on the question box, not on ${await held(page)}`);
+      });
+    }
+  }
+});
+
 // "Check now?" goes while its panel is open and is drawn again once it is shut: it is what opened the panel.
 describe("Escape on \"Your open questions\" gives the focus back to \"Check now?\"", () => {
   // BH-062
@@ -430,8 +470,7 @@ describe("Escape on \"Your open questions\" gives the focus back to \"Check now?
   }
 });
 
-/* ---- what Escape does today, and keeps doing ---- */
-describe("Escape keeps what it does today", () => {
+/* ---- what Escape does today, and keeps doing ---- */describe("Escape keeps what it does today", () => {
   for (const typed of ["", "is there a lift?"]) {
     test(`in the question box ${typed ? "with words in it" : "while it is empty"}: the panel stays, and so do the words`, LIMIT, async () => {
       const page = await visit(390);
