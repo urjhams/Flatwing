@@ -451,3 +451,17 @@ test("both German names of one room are kept, also with the area behind them", (
     for (const { name, box } of got) assert.ok(words.some((w) => w.text.includes(name) && within(w, box)), `${text}: ${name} is not on its word`);
   }
 });
+
+// ---------------------------------------------------------------- repair round 2
+
+const stack = (...texts) => texts.flatMap((t, i) => line(t, 500, 1200 + i * 22));
+
+// BH-006
+test("a firm's name in capitals or small letters still marks its address as the firm's", () => {
+  for (const firm of ["BEISPIEL IMMOBILIEN", "BEISPIEL GMBH", "MUSTER HAUSVERWALTUNG", "MUSTER REAL ESTATE", "Beispiel immobilien",
+    "MUSTER IMMO", "MUSTER MAKLER", "MUSTER WOHNBAU", "BÜRO MUSTER", "TELEFON 000", "WWW.BEISPIEL.EXAMPLE"]) {
+    refused("address", stack(firm, "Papierweg 99", "10117 Berlin"));
+  }
+  // "ag" and "kg" in small letters are no company form
+  reads("address", "Papierweg 99, 10117 Berlin", stack("5 kg", "Papierweg 99", "10117 Berlin"));
+});

@@ -69,7 +69,7 @@ export function readFacts(words) {
     }
     const m = STREET.exec(text);
     if (!m) return /\d{4,} Berlin|Berlin$/.test(text) ? add("address", null) : undefined;
-    if ([at, ...block(used)].some((c) => FIRM.test(c.text))) return;
+    if ([at, ...block(used)].some((c) => FIRM.some((re) => re.test(c.text)))) return;
     const plz = Number(m[3]);
     add("address", plz >= 10115 && plz <= 14199 ? `${m[1]} ${m[2]}, ${m[3]} Berlin` : null, union(used), labelled);
   };

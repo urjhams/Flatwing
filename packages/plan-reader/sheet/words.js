@@ -29,4 +29,8 @@ export function roomNames(text) {
 }
 
 /** A cell that names or reaches the letting firm: an address in one block with it is the firm's, not the flat's. */
-export const FIRM = /Immobilien|Immo(?!\p{L})|[Vv]erwaltung|Makler|GmbH|Wohnbau|Real Estate|(?<!\p{L})(?:AG|KG|Büro|BÜRO|Tel|Telefon|Fax|Inh)(?!\p{L})|[Ww][Ww][Ww]\.|@/u;
+// Firm words in any case, as letterheads are often set in capitals. AG and KG only as whole capital words.
+export const FIRM = [
+  /Immobilien|Immo(?!\p{L})|Verwaltung|Makler|GmbH|Wohnbau|Real Estate|(?<!\p{L})(?:Büro|Tel|Telefon|Fax|Inh)(?!\p{L})|www\.|@/iu,
+  /(?<!\p{L})(?:AG|KG)(?!\p{L})/u,
+];
