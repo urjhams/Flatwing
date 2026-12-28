@@ -17,14 +17,19 @@ function through(n, mine, dark, ppm) {
   // the floor of a room reaches a few pixels into its walls, so the line may start that much later
   for (let q = from, last = from - 1; q <= to + 1; q++) {
     if (q <= to && !dark(q)) continue;
-    const open = q - last - 1;
-    if (open > 6) {
-      // one doorway, with wall on both sides of it
-      if (gap || last < from || q > to || open < ppm * 0.5 || open > ppm * 1.3) return null;
+    // inside the line a break of 2 px at most, so a dashed line (beam, roof slope, upper cabinet) is no wall
+    const open = q - last - 1, inside = last >= from && q <= to;
+    if (open > (inside ? 2 : 6)) {
+      // one doorway
+      if (gap || !inside || open < ppm * 0.5 || open > ppm * 1.3) return null;
       gap = [last + 1, q - 1];
     }
     last = q;
   }
+  // Drawn line on both sides of the doorway, more than the floor's few pixels of overlap into an outer wall: else a counter
+  // that stops short of a wall would pass for a wall with a door.
+  // ponytail: a real door with under 0.2 m of wall beside it stays unread.
+  if (gap && Math.min(gap[0] - from, to - gap[1]) < ppm * 0.2) return null;
   return to > from ? { from, to, gap } : null;
 }
 

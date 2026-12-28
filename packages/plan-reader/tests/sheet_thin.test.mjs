@@ -47,7 +47,7 @@ function plan({ names, lines = [], frames = [], doors = [] }) {
   rect(100, 100, 900, 24); rect(100, 676, 900, 24); rect(100, 100, 24, 600); rect(976, 100, 24, 600);
   for (const x of [220, 700]) { rect(x, 100, 140, 24, "#ffffff"); for (const y of [101, 112, 123]) path([[x, y], [x + 140, y]], 2); }
   rect(200, 676, 80, 24, "#ffffff"); path([[200, 676], [200, 596]], 2); swing(200, 676, 80, -Math.PI / 2, 0);
-  for (const { from, to, width } of lines) path([from, to], width);
+  for (const { from, to, width, dash = [] } of lines) { ctx.setLineDash(dash); path([from, to], width); ctx.setLineDash([]); }
   for (const [x, y, w, h] of frames) { ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h); }
   // a door in an upright thin wall at x: the gap from y to y + 80, its leaf and its swing
   for (const [x, y] of doors) { rect(x - 8, y, 16, 80, "#ffffff"); path([[x, y], [x + 80, y]], 2); swing(x, y, 80, 0, Math.PI / 2); }
@@ -134,6 +134,24 @@ test("sheet 5: the open living and dining room keeps both names and says so, the
   assert.deepEqual(namesOf(got.rooms), ["Bad", "Essen+Wohnen", "Flur", "Schlafen"]);
   assert.deepEqual(noted(got.rooms).map((r) => [r.note, r.names.length]), [[NOTE, 2]]);
 });
+
+// BH-044: a counter or peninsula is no wall with a doorway, however little room it leaves at its far end
+for (const short of [60, 80, 100, 130]) {
+  for (const [side, from, to] of [["top", [550, 124], [550, 676 - short]], ["bottom", [550, 676], [550, 124 + short]]]) {
+    test(`two names with only a counter from the ${side} wall that ends ${short} px short: one room with both names`, async () => {
+      const { image, names } = plan({ names: TWO, lines: [{ from, to, width: 4 }] });
+      await oneRoom(image, names, ["Wohnen", "Schlafen"]);
+    });
+  }
+}
+
+// BH-044: a dashed line is a beam, a roof slope or an upper cabinet
+for (const dash of [[12, 5], [10, 6], [20, 6], [8, 4]]) {
+  test(`two names with only a dashed line, ${dash.join("/")} px, from wall to wall: one room with both names`, async () => {
+    const { image, names } = plan({ names: TWO, lines: [{ from: [550, 124], to: [550, 676], width: 3, dash }] });
+    await oneRoom(image, names, ["Wohnen", "Schlafen"]);
+  });
+}
 
 // ---------------------------------------------------------------- "Look again for a thin wall between them"
 
