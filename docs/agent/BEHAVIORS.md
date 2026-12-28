@@ -22,8 +22,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the start page
 - When: a sample or an address is chosen
-- Then: one movement to the house of at most 0.8 s, no cut, then the grid. A tap makes it faster (D-040)
-- Observable: one movement to the house of at most 0.8 s, no cut, then the grid. A tap makes it faster (D-040)
+- Then: one movement to the house of at most 0.8 s, no cut, then the flat page with its row of questions on Cost. A tap makes it faster (D-040)
+- Observable: one movement to the house of at most 0.8 s, no cut, then the flat page with its row of questions on Cost. A tap makes it faster (D-040)
 - Hero: yes
 - Status: planned
 - Source: completion bar
@@ -242,8 +242,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: WebGL is off
 - When: the page opens
-- Then: the grid, the ranking and the ladder work, with a flat map picture
-- Observable: the grid, the ranking and the ladder work, with a flat map picture
+- Then: the row of questions, the ranking and the ladder work, with a flat map picture
+- Observable: the row of questions, the ranking and the ladder work, with a flat map picture
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -754,6 +754,46 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - When: the page is looked at
 - Then: the start page and All flats are always night. A flat has one floating button that switches light and dark and opens nothing; what it chose lasts until the question changes, and on the sun question it is hidden
 - Observable: the start page and All flats are always night. A flat has one floating button that switches light and dark and opens nothing; what it chose lasts until the question changes, and on the sun question it is hidden
+- Hero: no
+- Status: planned
+- Source: the builder's order of 27 December 2026 (D-040)
+
+## BH-084 The row of questions
+
+- Given: a flat is open
+- When: its page is looked at
+- Then: one row of nine buttons stands where the grid was: Cost, Night noise, Sun, Rooms, Way, Safety, Groceries, Kitas, Park, 8 px apart. It scrolls under the edges of the sheet and fades at an edge only while more is hidden there; the open one is black
+- Observable: one row of nine buttons stands where the grid was: Cost, Night noise, Sun, Rooms, Way, Safety, Groceries, Kitas, Park, 8 px apart. It scrolls under the edges of the sheet and fades at an edge only while more is hidden there; the open one is black
+- Hero: no
+- Status: planned
+- Source: the builder's order of 27 December 2026 (D-040) and the lead's ruling on the row
+
+## BH-085 The same question, still open
+
+- Given: no question is open yet, or one is
+- When: a flat is opened, another flat, a new one, or one after All flats
+- Then: the first flat opens on Cost, with the rent check as a row in it; an open question stays open at every flat after it; a scam warning is still seen first
+- Observable: the first flat opens on Cost, with the rent check as a row in it; an open question stays open at every flat after it; a scam warning is still seen first
+- Hero: no
+- Status: planned
+- Source: the builder's order of 27 December 2026 (D-040) and the lead's ruling
+
+## BH-086 The capsule
+
+- Given: a phone held upright, a flat open
+- When: the sheet is drawn down by drag, or with the arrow key
+- Then: a floating capsule 72 px high shows the answer of the open question: a small picture, one big line, one small line. The round ask button of 72 px stands beside it, clear of the bottom edge and the safe area. The sheet is never closed
+- Observable: a floating capsule 72 px high shows the answer of the open question: a small picture, one big line, one small line. The round ask button of 72 px stands beside it, clear of the bottom edge and the safe area. The sheet is never closed
+- Hero: yes
+- Status: planned
+- Source: the builder's order of 27 December 2026 (D-040)
+
+## BH-087 A scam flat's capsule
+
+- Given: a flat with a hard sign
+- When: its sheet is at the low stop, whatever question is open
+- Then: the capsule says "Don't pay. Don't send your ID." and no number
+- Observable: the capsule says "Don't pay. Don't send your ID." and no number
 - Hero: no
 - Status: planned
 - Source: the builder's order of 27 December 2026 (D-040)

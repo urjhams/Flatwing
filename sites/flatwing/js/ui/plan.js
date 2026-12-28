@@ -188,7 +188,7 @@ export function planView(state, flatId) {
   const number = numbers(plan);
   const list = [...plan.rooms].sort((a, b) => number.get(a.id) - number.get(b.id));
   const name = (room) => esc(room.name ?? `Room ${number.get(room.id)}`);
-  const rooms = `<p class="sizes">${list.map((r) => `<span>${name(r)}: <b>${r.m2.toFixed(1)} m²</b></span>`).join(" ")}</p>`;
+  const rooms = `<p class="sizes">${list.map((r) => `<span>${name(r)}${r.m2 === undefined ? "" : `: <b>${r.m2.toFixed(1)} m²</b>`}</span>`).join(" ")}</p>`;
   // Which rooms have a window on the street, and which only on the other side. Nothing before the street is said.
   const facing = (label, has) => {
     const names = plan.street ? list.filter((r) => has(r.sides ?? [])).map(name) : [];
@@ -203,14 +203,14 @@ export function planView(state, flatId) {
   return `<div class="edge">${rooms}${sides && `<p>${sides}</p>`}${sleep}${street}${note && `<p>${note}</p>`}</div>${credit}${hint}`;
 }
 
-const LEAD = /<div class="lead">[\s\S]*?<\/div>/; // the headline of views/flat.js, it holds no other div
+export const PLAN_PANEL = "<!--plan-->"; // where views/flat.js leaves the place of the panel
 
-/** The flat page with the place for the plan step while the tile "Add plan" (views/city.js) is open. */
+/** The flat page with the place for the plan step while the question "Rooms" is open. */
 export function withPlan(html, state) {
   const flat = state.flats.find((f) => f.id === state.at);
   const open = state.panel === "rooms";
   const on = open && stepOn(state, flat.id);
   const another = on ? "" : `<button class="big" data-action="picture">Use another picture</button>`;
   const panel = open ? `<div class="pan"><header><b>Floor plan</b><button class="lnk" data-action="open" data-id="${flat.id}">Close</button></header><div id="planstep" tabindex="-1"${on ? "" : " hidden"}></div>${planView(state, flat.id)}${another}</div>` : "";
-  return open ? html.replace(LEAD, () => panel) : html;
+  return open ? html.replace(PLAN_PANEL, () => panel) : html;
 }

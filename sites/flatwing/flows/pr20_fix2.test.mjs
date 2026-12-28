@@ -11,6 +11,7 @@ import { refusalOf } from "../js/message.js";
 import { read_reply } from "../js/reply.js";
 import { addText, cardSaid, createState, found, learned, open, openPanel, ranking, replied, setFloor, setWall, siteSaid, undo } from "../js/ui/store.js";
 import { answerTo } from "../js/ui/views/answers.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { bySide, cityOf, readCase, registerOf } from "../tests/noise_sun.mjs";
 
@@ -99,7 +100,7 @@ function choseStreet() {
   const start = setFloor(put(createState(), "Rathenaustraße 47", city), "added-1", 3);
   return setWall(start, start.at, "street");
 }
-const tile = (state, id) => words(new RegExp('<button class="tile[^"]*" data-action="panel" data-id="' + id + '"[^>]*>([\\s\\S]*?)</button>').exec(flatView(state))[1]);
+const tile = (state, id) => { const said = tileWords(state.flats.find((f) => f.id === state.at), id); return `${said.value} ${said.label}`.replace(/&amp;#39;|&#39;/g, "'").replace(/&#38;|&amp;/g, "&"); };
 const lead = (state) => words(/<h2>([\s\S]*?)<\/h2>/.exec(flatView(state))[1]);
 const panel = (state, id) => { const html = flatView(openPanel(state, id)); return html.slice(html.indexOf('<div class="pan">'), html.indexOf("<h3>What the city knows")); };
 

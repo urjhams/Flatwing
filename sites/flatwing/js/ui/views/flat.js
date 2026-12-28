@@ -1,13 +1,14 @@
 // One flat: (state) -> HTML, for the flat in state.at. The behaviour is in ../../../flows/start.test.mjs.
 import { wallNames } from "../noise.js";
-import { planOf } from "../plan.js";
+import { PLAN_PANEL } from "../plan.js";
 import { span } from "../../cost.js";
 import { rentWords, sourceOf as rentSource, span as rentSpan } from "../../rent_agent.js";
 import { checkFlat, floorOf, hardSign, listed, listedSide, OFFLINE, ranking, unclearMonth } from "../store.js";
-import { cityPanel, cityView } from "./city.js";
+import { cityPanel } from "./city.js";
 import { day, esc, eur } from "./html.js";
 import { ladderView } from "./ladder.js";
 import { ownerView } from "./owner.js";
+import { questionRow } from "./questions.js";
 import { rentPanel } from "./rent.js";
 import { SAMPLES_NOTE } from "./signs.js";
 import { twinAsk } from "./start.js";
@@ -96,9 +97,9 @@ export const NO_3D = {
   floors: "The city's register gives no number of floors for this house, so there is no 3D view of it.",
   broken: "The 3D view of this house could not be built, so there is only a flat picture of it.",
 };
-/** Why an added flat has no 3D. While it is on its way the page says nothing: the tiles do. */
+/** Why an added flat has no 3D. While it is on its way the page says nothing: the flat map stands there. */
 const noPicture = (flat, no3d) => (flat.sample || !no3d || no3d === "soon" || no3d === "address" ? "" : `<p class="say">${NO_3D[no3d]}</p>`);
-/** While the 3D is made behind the flat map. It stands beside the title of the tiles, so that nothing moves when it goes. */
+/** While the 3D is made behind the flat map. It stands beside the city's heading. */
 const DRAWING = `<p class="drawing">Drawing the house...</p>`;
 /** Where the houses in the 3D of an added flat come from. */
 const pictureSource = (flat, no3d) => (flat.sample || no3d !== null ? ""
@@ -114,8 +115,10 @@ export function flatView(state) {
   const table = over ? `<p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
-${cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || `<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${table}</div>`}${guess}${noPicture(flat, state.no3d)}${choice(state)}
-<h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : cityView(flat, state.panel, planOf(state, flat.id), state.no3d)}
+${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${state.panel === "rooms" && !hardSign(flat) ? "" : `<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${table}</div>`}${guess}${noPicture(flat, state.no3d)}${choice(state)}
+${flat.matches ? "" : questionRow(state.panel)}
+${state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || ""}
+<h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : ""}
 ${pictureSource(flat, state.no3d)}
 ${ownerView(flat)}
 <button class="lnk" data-action="remove" data-id="${flat.id}">Remove this flat</button> ${undoButton(state)}

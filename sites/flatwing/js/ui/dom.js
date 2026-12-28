@@ -29,6 +29,8 @@ import { keepView } from "./views/keep.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { mountSheet } from "./sheet.js";
+import { bring, fadeEdges } from "./fade_row.js";
+import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -36,7 +38,7 @@ import { hearWall, stopSound } from "./sound.js";
 import { rentFacts } from "../rent_agent.js";
 import { createRentDesk, rentLines } from "./rent_desk.js";
 import { createTour } from "./tour.js";
-import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
+import { catchUp, createStep, listedSize, planOf, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
 const get = async (url) => {
@@ -556,7 +558,7 @@ function moveAnswers() {
   else answers.follow(from, state.at);
 }
 globalThis.addEventListener?.("resize", tellSheet);
-globalThis.addEventListener?.("resize", () => (placeStrip(null), fadeEdges(theQuestions())));
+globalThis.addEventListener?.("resize", () => (placeStrip(null), fadeAsks(), fadeAbout()));
 
 // Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
 // has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
@@ -681,13 +683,14 @@ function render() {
   }
   const open3d = openFlat();
   const across = theQuestions()?.scrollLeft; // where the visitor left the row of ready questions
+  const along = theAbout()?.scrollLeft; // and the row of questions about the flat
   if (form && form === drawnForm) {
     const drawnAnew = document.createElement?.("div");
     if (drawnAnew) drawnAnew.innerHTML = tabs(state);
     putStrip(drawnAnew?.querySelector?.("nav"));
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
-    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state)}${state.at === "list" ? withGuide(listView(state), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* Cost is how a flat opens: what stands above a flat stays */}${state.at === "list" ? withGuide(listView(state), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
     putStrip($("pages").querySelector?.(".tabs"));
     slide(move);
     for (const [id, value] of kept) if (value) $(id).value = value;
@@ -709,14 +712,17 @@ function render() {
   const flat = state.flats.find((f) => f.id === state.at);
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   // The stop he chose stays until the start screen; a consent card that comes again is full again.
-  if (land) $("sheet")?.classList?.remove("tall", "short");
+  if (land || shownBefore === null) $("sheet")?.classList?.remove("tall", "short", "low"); // nor one set while it was out of sight
   else if (!$("pages").querySelector?.("#asked")) $("sheet")?.classList?.remove("short");
   const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
   const asked = viewOf !== `${state.at}/${state.panel}`; // another question, or another screen
   if (asked) {
     viewOf = `${state.at}/${state.panel}`;
     hush(); // the panel was closed, or another screen is open
+    $("sheet")?.classList?.remove("low"); // what has just been opened is seen
   }
+  const capsule = $("capsule");
+  if (capsule) capsule.innerHTML = land ? "" : flat ? capsuleView(flat, state.panel, planOf(state, flat.id), world.why(flat)) : allCapsule(listed(state).length);
   markHeard();
   const light = $("light")?.style; // .round sets display, so `hidden` would not hide it
   if (light) light.display = flat && state.panel !== "sun" ? "" : "none";
@@ -742,7 +748,13 @@ function render() {
   placeStrip(state.at);
   const asks = theQuestions();
   if (asks && across) asks.scrollLeft = across;
-  fadeEdges(asks);
+  fadeAsks();
+  const about = theAbout();
+  if (about && along) about.scrollLeft = along;
+  // Another question or another flat: the selected button is seen. A figure that arrives leaves the row where it was put.
+  const chosen = asked && about?.querySelector?.('[aria-pressed="true"]');
+  if (chosen && about.scrollTo) bring(about, chosen, "instant", [...about.children]);
+  fadeAbout();
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
   // Whom the page asks now is seen where he pressed, also where the card that went was longer than this one line.
   const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
@@ -786,10 +798,14 @@ function newFirst(was) {
 // first in their HTML, and each redraw brings the row that is there up to date from it: the same element, the same tabs,
 // scrolled to where it was. All and the plus stand fixed at its ends, the flats between them scroll (.run, page.css).
 const OPEN_TAB = '.tabs [aria-current="true"]';
-const FADE = 24; // px at an edge of the row that fade out while there is more behind it (page.css)
 const QUESTIONS = "Questions for all flats"; // the row of ready questions (views/all.js) scrolls and fades as the flats do
-const ROWS = `.tabs .run, [aria-label="${QUESTIONS}"]`;
+const ROWS = `.tabs .run, .qrow, [aria-label="${QUESTIONS}"]`;
 const theQuestions = () => $("pages").querySelector?.(`[aria-label="${QUESTIONS}"]`);
+const theAbout = () => $("pages").querySelector?.(".qrow"); // the questions about the open flat
+// Each row's own room at its ends (page.css, capsule.css).
+const fadeAsks = () => fadeEdges(theQuestions(), 16);
+const fadeAbout = () => fadeEdges(theAbout(), 16);
+const fadeRun = () => fadeEdges(theRun(), 8);
 const flatTabs = (run) => [...run.querySelectorAll('[data-action="open"]')];
 const theRun = () => $("strip")?.querySelector?.(".run");
 const lessMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -812,22 +828,6 @@ function putStrip(nav) {
   for (const gone of kept.values()) gone.remove();
   nav.remove?.();
 }
-/** Scrolls the row no further than needed for this tab to stand clear of both edges. It rests where a tab begins, where the row snaps. */
-function bring(run, tab, behavior) {
-  const from = tab.offsetLeft - FADE, to = tab.offsetLeft + tab.offsetWidth + FADE - run.clientWidth;
-  let left = run.scrollLeft;
-  if (left > from) left = from;
-  else if (left < to) left = Math.min(from, flatTabs(run).map((one) => one.offsetLeft - FADE).find((start) => start >= to) ?? to);
-  // Also where the tab already stands clear: a glide from the press before may still run, and would carry it out of view.
-  else behavior = "instant";
-  run.scrollTo({ left, behavior });
-}
-function fadeEdges(run) {
-  if (!run?.style?.setProperty) return; // no row on this screen
-  const room = run.getAttribute?.("aria-label") === QUESTIONS ? 16 : 8; // the row's own room at its ends (page.css): under it, nothing is hidden
-  run.style.setProperty("--l", run.scrollLeft > room ? FADE + "px" : "0px");
-  run.style.setProperty("--r", run.scrollLeft < run.scrollWidth - run.clientWidth - room ? FADE + "px" : "0px");
-}
 let broughtTo = null; // the flat the row was last scrolled to
 /** After a redraw, or a change of the window (at null): the highlight under the open tab, one tab stop, and a newly opened flat in view. */
 function placeStrip(at) {
@@ -847,9 +847,9 @@ function placeStrip(at) {
   }
   run.classList.toggle("lit", Boolean(open));
   // Smoothly from a flat that was in the row to another. The first look at the row, and a changed window, are there at once.
-  if (open && (at === null || at !== broughtTo)) bring(run, open, at === null || broughtTo === null || lessMotion() ? "instant" : "smooth");
+  if (open && (at === null || at !== broughtTo)) bring(run, open, at === null || broughtTo === null || lessMotion() ? "instant" : "smooth", tabs);
   if (at !== null) broughtTo = at;
-  fadeEdges(run);
+  fadeRun();
 }
 // A mouse wheel turns up and down. Over the flats it scrolls their row while that can go on, and then the page: the row
 // stands above the scrolling page, so the browser would take the wheel nowhere. Over the ready questions, which are part
@@ -871,7 +871,7 @@ for (const id of ["strip", "pages"]) $(id)?.addEventListener?.("wheel", (event) 
 // A ready question that the keyboard reaches comes whole into view, clear of the fades (the row's scroll padding).
 $("pages")?.addEventListener?.("focusin", (event) => {
   const chip = event.target;
-  if (chip.parentElement?.getAttribute?.("aria-label") === QUESTIONS && chip.matches(":focus-visible")) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if ((chip.parentElement?.getAttribute?.("aria-label") === QUESTIONS || chip.parentElement?.classList?.contains("qrow")) && chip.matches(":focus-visible")) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
 });
 /** The flats are one tab stop: the arrow keys go from flat to flat, Home and End to the ends. Enter opens, as on any button. */
 function stripKey(event) {
@@ -885,7 +885,7 @@ function stripKey(event) {
     for (const tab of tabs) tab.tabIndex = tab === next ? 0 : -1;
     next.focus(STILL);
     // Home and End may cross the whole row: there at once. A smooth scroll that long leaves the focused tab out of sight.
-    bring(run, next, lessMotion() || event.key === "Home" || event.key === "End" ? "instant" : "smooth");
+    bring(run, next, lessMotion() || event.key === "Home" || event.key === "End" ? "instant" : "smooth", tabs);
   }
   return true;
 }
@@ -970,7 +970,7 @@ let cardShown = "", cardAt = null; // the card of the last redraw, and how far t
  */
 function noticeCard(moved) {
   const heading = cardHeading(), is = heading ? `${state.at} ${heading.textContent}` : "";
-  if (is && is !== cardShown) $("sheet")?.classList?.remove("short"); // a new card is full, also after one he drew down
+  if (is && is !== cardShown) $("sheet")?.classList?.remove("short", "low"); // a new card is full, also after one he drew down
   const waits = moved && Boolean(is && heading.parentElement.querySelector?.('[data-action="register-send"]'));
   const page = heading?.closest?.(".page");
   // It can grow a moment later, when the line on whose site it is has been read: then it is placed again, unless he scrolled.
@@ -994,7 +994,12 @@ function showOpened() {
   const first = onSheet(".pan"), heading = cardHeading();
   if (first && first === answers.panel && !first.hidden) reveal(".pan", { block: "nearest" });
   else if (heading) showCard(heading);
-  else rest(first === answers.panel ? onSheet(OWN_PANEL) : first);
+  else {
+    const part = first === answers.panel ? onSheet(OWN_PANEL) : first;
+    // A question's panel comes with the row above it: the other questions stay within reach.
+    if (part?.previousElementSibling?.classList?.contains("qrow")) rest(part.previousElementSibling, 8); // 8: the row's own margin, so nothing above peeks in
+    else rest(part);
+  }
 }
 /** What came of the guide's card is seen: the wait or the sentence, which the middle stop of All flats can leave outside. */
 const showSaid = () => rest(onSheet(".pan :is(.asking, [role=status])")?.closest(".pan")); // counted from the layout: the panel may still rise
@@ -1011,12 +1016,26 @@ document.addEventListener("scroll", (event) => {
   answers.touched({ type: "scroll", target });
   if (target.classList?.contains("page")) moreBelow();
   if (target.id === "land") placeTip();
-  if (target.classList?.contains("run") || target.getAttribute?.("aria-label") === QUESTIONS) fadeEdges(target);
+  if (target.classList?.contains("run")) fadeRun();
+  if (target.classList?.contains("qrow")) fadeAbout();
+  if (target.getAttribute?.("aria-label") === QUESTIONS) fadeAsks();
   suggest.place(); // the list of street names moves with its field
 }, true);
 
+// The question that stays open from flat to flat (D-040). Null: none, and a flat opens on Cost.
+let question = null;
+/** A flat that is opened shows the open question. A warning stands above the row, so it is seen first. */
+function onQuestion(next) {
+  const left = openFlat(), come = next.flats.find((f) => f.id === next.at);
+  if (next.at === state.at && !left?.matches) return next; // not another flat, and no choice of house just settled
+  // "ask" and "offer" are the owner's panels, not questions about the house.
+  if (left && !left.matches && state.panel !== "ask" && state.panel !== "offer") question = state.panel === "rent" ? "money" : state.panel;
+  return come && next.panel === null && !come.matches ? { ...next, panel: question ?? "money" } : next;
+}
+
 const update = (next) => {
   if (next === state) return;
+  next = onQuestion(next);
   const was = state;
   // catchUp: a floor plan that waited for the city's noise figure. follow: what an answer did to the rent check. Then it is kept.
   state = keeping.save(rentDesk.follow(was, catchUp(next)));
@@ -1774,6 +1793,7 @@ document.addEventListener("click", (event) => {
 /** Nothing of the visit goes on: no answer that is on its way, no plan step and no conversation. */
 function leaveAll() {
   round++;
+  question = null;
   planStep = makeStep();
   answers.clear();
   offer(null);

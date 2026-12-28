@@ -22,13 +22,13 @@ const css = read("../styles/page.css").replace(/\/\*[^]*?\*\//g, "");
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
 const declared = (selector) => rules.filter(([s]) => s.split(",").includes(selector)).map(([, body]) => body).join(";");
 
-// BH-005
-test("an open fact's panel stands in the headline's place, above the tiles, as in the prototype", () => {
+// BH-005, BH-084
+// changed by the order of 27 December 2026, D-040: the row of questions stands over the panel, where the grid was under it.
+test("an open question's panel stands under the row of questions, one at a time", () => {
   for (const id of ["night", "sun", "work", "food", "kids", "safety", "green", "money"]) {
     const html = view(id);
-    const at = html.indexOf('class="pan"');
-    assert.ok(at > 0 && at < html.indexOf("What the city knows") && at < html.indexOf('class="tiles"'), id);
-    assert.doesNotMatch(html, /<h2>/, `${id}: the headline makes room`);
+    const at = html.indexOf('class="pan"'), row = html.indexOf('data-action="panel" data-id="night"');
+    assert.ok(row > 0 && row < at, id);
     assert.equal(html.match(/class="pan"/g).length, 1, id);
     assert.match(panel(id), /<header><svg/, `${id}: its icon in the head`);
   }

@@ -11,7 +11,7 @@ import { sunOf } from "../js/sun.js";
 import { noiseFor } from "../js/ui/noise.js";
 import { createState, onAll, open } from "../js/ui/store.js";
 import { allView } from "../js/ui/views/all.js";
-import { cityPanel, cityView } from "../js/ui/views/city.js";
+import { cityPanel, tileWords } from "../js/ui/views/city.js";
 import { rentCard, rentPanel } from "../js/ui/views/rent.js";
 import { kindOf, saidLine } from "../js/who_said.js";
 import { broken, cardsOf, collect, wrongNames } from "../scripts/check_night.mjs";
@@ -44,7 +44,7 @@ function networkOf(one) {
   };
 }
 /** The words of one tile of a flat. */
-const tile = (flat, id) => words(new RegExp('<button class="tile[^"]*" data-action="panel" data-id="' + id + '"[^>]*>([\\s\\S]*?)</button>').exec(cityView(flat, null, null, null))[1]);
+const tile = (flat, id) => { const said = tileWords(flat, id); return words(`${said.value} ${said.label}`); };
 const sample = (id) => open(createState(), id).flats.find((f) => f.id === id);
 
 const MODEL = "This page: our own calculation from the city of Berlin's building model, ";
@@ -132,13 +132,10 @@ test("where the street in front is not calculated the night tile names the wall 
   assert.match(tile(await flatOf("weserstrasse_50"), "sun"), /North-east wall$/);
 });
 
-// A wall's compass name is longer than a tile is wide on a phone: its label takes two lines and is never cut.
-test("a tile that names a wall by compass lets the name take two lines", LIMIT, async () => {
-  const flat = await flatOf("weserstrasse_50"), html = cityView(flat, null, null, null);
-  for (const id of ["night", "sun"]) assert.match(html, new RegExp('<button class="tile[^"]* named[^"]*" data-action="panel" data-id="' + id + '"'), id);
-  assert.doesNotMatch(cityView(sample("marzahn"), null, null, null), /class="tile[^"]* named/);
-  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
-  assert.match(css, /\.tile\.named\[data-action=panel\] em\{[^}]*white-space:normal/);
+// changed by the order of 27 December 2026, D-040: the tiles go, so no tile needs two lines; the compass name stays in the words.
+test("as today: the words for a figure name the wall by compass, in full", LIMIT, async () => {
+  const flat = await flatOf("weserstrasse_50");
+  for (const id of ["night", "sun"]) assert.match(tileWords(flat, id).label, /wall$/, id);
 });
 
 test("the check of addresses fails a tile that names a wall otherwise, by itself and in its run over an address", LIMIT, async () => {

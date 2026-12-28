@@ -12,6 +12,7 @@ import { registerActions } from "../agents/site-actions.js";
 import { sunHours, sunOf } from "../js/sun.js";
 import { catchUp, takePlan, turnPlan } from "../js/ui/plan.js";
 import { answerTwin, addText, createState, found, learned, openPanel, ranking, setFloor, setWeight, siteSaid, undo } from "../js/ui/store.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { createBridge } from "../js/ui/world_bridge.js";
 import { buildingsAt, ringFigure } from "../js/world/near.js";
@@ -31,7 +32,8 @@ const TOWER = box(0, -200, 40, 20); // 190 to 210 m to the south
 const TOWN = { features: [record(OWN, 5), record(box(30, 4, 10, 10), 5), record(TOWER, 70)] };
 const MATCH = { id: "a1", label: "Turmstraße 21, 10559 Mitte", at: AT, lonLat: [13.3, 52.5], area: "011001" };
 
-const tile = (html, id) => words(new RegExp(`<button class="tile[^"]*" data-action="panel" data-id="${id}"[^>]*>([\\s\\S]*?)</button>`).exec(html)[1].replace(/<svg[^]*?<\/svg>/, ""));
+// D-040: the tiles go. The figure of a question, as the page says it.
+const figure = (state, id) => { const said = tileWords(state.flats.find((f) => f.id === state.at), id); return `${said.value} ${said.label}`; };
 const panel = (html) => words(html.slice(html.indexOf('<div class="pan">'), html.indexOf("<h3>What the city knows")));
 
 /* The sun sees the houses out to 300 m */
@@ -113,7 +115,7 @@ test("in the running page the sun is being worked out until the ring is there, t
   const gate = new Promise((done) => (free = done));
   const page = await visit(t, { ring: () => gate });
   await page.add();
-  assert.equal(tile(page.html(), "sun"), "looking it up street side");
+  assert.equal(figure(link.get(), "sun"), "looking it up street side");
   await page.press("panel", "sun");
   assert.match(panel(page.html()), /Asking the city of Berlin for the houses that can take the sun/);
   free();
@@ -121,9 +123,9 @@ test("in the running page the sun is being worked out until the ring is there, t
   await soon();
   const right = sunHours({ ...page.flat().city.house.value.ground, around: [...page.flat().city.house.value.ground.around, { outline: TOWER, floors: 70 }] }).street;
   // changed by the check of 2026-12-25 (D-021): a single figure while the floor is not known says that it is the same on every floor
-  assert.equal(tile(page.html(), "sun"), `${right} h on every floor street side`);
-  const shown = new Set(page.drawn.filter((html) => html.includes('data-id="sun"')).map((html) => tile(html, "sun")).filter((text) => /\d h/.test(text)));
-  assert.deepEqual([...shown], [`${right} h on every floor street side`], "no other figure was ever on the page");
+  assert.equal(figure(link.get(), "sun"), `${right} h on every floor street side`);
+  const shown = new Set(page.drawn.flatMap((html) => /21 March<\/th><td>(\d[^<]*?h)/.exec(html)?.[1] ?? []));
+  assert.deepEqual([...shown], [`${right} h`], "no other figure was ever on the page");
 });
 
 // BH-003, BH-024
@@ -133,7 +135,7 @@ test("a ring that does not come leaves the sun without a figure, and the panel s
   await until(() => !page.flat().asking, "the city has answered");
   await page.press("panel", "sun");
   assert.match(panel(page.html()), /No figure: the houses 150 to 300 m away could not be read, and a tall one can take the sun\./);
-  assert.equal(tile(page.html(), "sun"), "no figure street side");
+  assert.equal(figure(link.get(), "sun"), "no figure street side");
 });
 
 /* The ranking reads the sun of an added address */
@@ -296,12 +298,6 @@ test("a floor typed with a bare address is the storey that glows", LIMIT, async 
   }
 });
 
-// BH-003, BH-006
-test("an added flat whose plan stands in 3D says walk in, one without 3D says that the rooms are in the plan", () => {
-  const state = { ...takePlan(add(createState(), SUNNY), "added-1", structuredClone(KREUZBERG_FLAT)), at: "added-1" };
-  assert.match(tile(flatView({ ...state, no3d: null }), "rooms"), /^4 rooms walk in$/);
-  assert.match(tile(flatView({ ...state, no3d: "webgl" }), "rooms"), /^4 rooms in the plan$/);
-});
 
 /* What the look in a browser showed */
 

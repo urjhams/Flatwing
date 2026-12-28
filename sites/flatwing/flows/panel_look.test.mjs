@@ -8,6 +8,7 @@ import { addText, answer, createState, dismiss, open, openPanel } from "../js/ui
 import { settle } from "../js/settle.js";
 import { withPlan } from "../js/ui/plan.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { takeAllPlans } from "./plans_taken.mjs";
 
 takeAllPlans(); // the samples as the prototype shows them: the bedroom question is open
@@ -48,42 +49,27 @@ const FOUND = () => ({
   },
 });
 
-// BH-005
-test("a city tile is its icon, the figure and one label, with no source line", () => {
+// BH-084
+// changed by the order of 27 December 2026, D-040: the city tiles become the row of questions, with no source on a button.
+test("a question's button in the row names no source", () => {
   for (const state of [sample(), added(FOUND())]) {
-    const all = tiles(page(state));
-    for (const id of CITY) {
-      const tile = all.get(id);
-      assert.match(tile.inside, /^<svg[^]*<\/svg><b>[^<]+<\/b><em>[^<]*<\/em>$/, id);
-      assert.doesNotMatch(tile.attrs, /2022|2025|2026|2027|timetable|OpenStreetMap|register|police/i, `${id}: no source in its name`);
-    }
+    const buttons = [...page(state).matchAll(/<button\b([^>]*data-action="panel"[^>]*)>/g)].filter(([, attrs]) => CITY.some((id) => attrs.includes(`data-id="${id}"`)));
+    assert.ok(buttons.length >= CITY.length);
+    for (const [, attrs] of buttons) assert.doesNotMatch(attrs, /2022|2025|2026|2027|timetable|OpenStreetMap|register|police/i);
   }
 });
 
 // BH-003
-test("the night tile reads as in the prototype: the two figures over dB at night", () => {
-  const night = (state) => [tiles(page(state)).get("night").figure, tiles(page(state)).get("night").label];
+test("as today: the night figure reads as the two figures over dB at night", () => {
+  const night = (state) => { const said = tileWords(state.flats.find((f) => f.id === state.at), "night"); return [said.value, said.label]; };
   assert.deepEqual(night(sample()), ["39 or 60", "dB at night"]);
   assert.deepEqual(night(answer(sample(), "kreuzberg", { side: "yard" }, "Lindenhof Homes")), ["39 dB", "bedroom"]);
   assert.deepEqual(night(added({})), ["no figure", "at night"]);
 });
 
 // BH-006
-test("Add plan promises 3D only where a plan is stood up in 3D", () => {
-  assert.equal(tiles(page(sample("marzahn"))).get("rooms").label, "walk in", "a sample comes with its rooms");
-  assert.equal(tiles(page(added(FOUND()))).get("rooms").label, "see the rooms");
-});
-
-test("the city's tiles are 112 px high with 9 px gaps, one value line at 20 px and one label cut with dots", () => {
-  assert.match(declared(".tiles"), /grid-auto-rows:112px/);
-  assert.match(declared(".tiles"), /gap:9px/);
-  assert.doesNotMatch(declared(".tiles"), /gap:7px|150px/);
-  assert.match(declared(".tile b"), /font-size:20px/);
-  assert.match(declared(".tile em"), /font-size:14px/);
-  for (const part of [".tile[data-action=panel] b", ".tile[data-action=panel] em"]) {
-    for (const rule of ["white-space:nowrap", "overflow:hidden", "text-overflow:ellipsis"]) assert.ok(declared(part).includes(rule), `${part}: ${rule}`);
-  }
-  assert.doesNotMatch(css, /\.tile \.src|\.tile b\.two|data-id=(food|green)\] em/);
+test("as today: a house without a plan promises no walk through it", () => {
+  assert.doesNotMatch(page(added(FOUND())), /walk in/);
 });
 
 // BH-003

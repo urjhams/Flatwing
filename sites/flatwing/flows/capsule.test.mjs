@@ -1,0 +1,663 @@
+// Part 1 of the builder's order of 27 December 2026 (D-040), lane "L-capsule": the row of questions and the capsule.
+//   "Flow: start, first flat, add a flat, all flats on the city map, one question for all flats, one flat with the same
+//   question still open, compare." "Low: a floating capsule, 72 px high, with the answer of the open question." "Capsule:
+//   small picture, one big line, one small line. Cost: small donut, 'About 1,318 €'. Noise: small scale, '39 dB, quiet'.
+//   Sun: two bars. Rooms: small plan. Way: line badge, '13 min'. Safety: small bar, '2.4x Berlin'. The round ask button
+//   beside it has the same height, 72 px, with clear space to the bottom edge and the safe area." "A scam flat's capsule
+//   always says 'Don't pay. Don't send your ID.', never a number." "The row of questions works the same way and fades at
+//   the edge of the sheet."
+// The lead's rulings: the nine tiles become one row of questions; a flat opens on Cost unless a question is already open,
+// which then stays open across flats; the rent check is the row under the cost picture.
+// Tests named "as today" hold before and after. Measured in headless Chrome on the real page (scripts/check_view.mjs; no
+// port, nothing leaves the machine): run this file outside a sandbox, without Chrome every test is skipped and says why.
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const LIMIT = { timeout: 180_000 };
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const SCAM = "Don't pay. Don't send your ID.";
+// [the question's id, the words on its button], in the row's order
+const QUESTIONS = [["money", /^(Monthly )?Cost$/i], ["night", /^Night noise$/i], ["sun", /^Sun$/i], ["rooms", /^Rooms$/i], ["work", /^Way( to (the )?centre)?$/i], ["safety", /^Safety$/i], ["food", /^Groceries$/i], ["kids", /^Kitas$/i], ["green", /^Park$/i]];
+const IDS = QUESTIONS.map(([id]) => id);
+// invented listings
+const SCAMS = [
+  "Kaltmiete: 500 €\nWohnfläche: 60 m²\nPlease send the deposit by Western Union before the viewing and a copy of your passport.",
+  "Kaltmiete: 900 €\nWarmmiete: 1100 €\nWohnfläche: 60 m²\nSend the deposit before the viewing, the keys come by post.",
+];
+const SOFT = "Kaltmiete: 600 €\nWarmmiete: 800 €\nWohnfläche: 60 m²\nZimmer: 2\nI am abroad.";
+const WARM = "Kaltmiete: 600 €\nWarmmiete: 800 €\nWohnfläche: 60 m²\nZimmer: 2";
+const BARE = "Kaltmiete: 300 €\nWohnfläche: 60 m²";
+
+/* ---------- what is measured in the page ---------- */
+
+const TOOLS = (ids) => {
+  const $ = (selector) => document.querySelector(selector);
+  const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
+  const shown = (e) => {
+    if (!e) return false;
+    for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.display === "none" || s.visibility === "hidden" || +s.opacity === 0) return false; }
+    const r = e.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+  };
+  const chips = () => ids.map((id) => $('#sheet [data-action="panel"][data-id="' + id + '"]')).filter(Boolean);
+  const row = () => {
+    for (let e = chips()[0]?.parentElement; e && e.id !== "sheet" && !e.classList.contains("page"); e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return e;
+    return null;
+  };
+  const askButtons = () => [...document.querySelectorAll("button, [role=button]")].filter((b) => shown(b) && !b.closest("#pages, #strip, #land, #q"))
+    .filter((b) => /\bask\b|question/i.test(b.getAttribute("aria-label") ?? b.getAttribute("title") ?? b.textContent))
+    .map((b) => ({ ...box(b), radius: parseFloat(getComputedStyle(b).borderTopLeftRadius) }))
+    .filter((b) => Math.abs(b.width - b.height) <= 1);
+  /** The words seen in the foot of the screen, where the capsule stands. */
+  const words = () => {
+    const found = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) {
+      const e = n.parentElement, said = n.data.replace(/\s+/g, " ").trim();
+      if (!said || e.closest("#top, #name, #isle, .tag, #q, #dock, script, style") || !shown(e)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.width < 1 || r.top < innerHeight - 140 || r.bottom > innerHeight) continue;
+      const hit = document.elementFromPoint(r.left + Math.min(3, r.width / 2), r.top + r.height / 2);
+      if (!hit || !(e.contains(hit) || hit.contains(e))) continue;
+      const size = parseFloat(getComputedStyle(e).fontSize);
+      found.push({ e, said, size, left: r.left, right: r.right, middle: r.top + r.height / 2, height: r.height, cut: e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible" || r.right > innerWidth });
+    }
+    return found;
+  };
+  /** The capsule: the box of 72 px around the biggest words of the foot. null where there is none. */
+  const capsule = () => {
+    const all = words();
+    if (!all.length) return null;
+    const big = all.reduce((a, b) => (b.size > a.size ? b : a));
+    let e = big.e;
+    while (e && Math.abs(e.getBoundingClientRect().height - 72) > 1.5) e = e.parentElement;
+    if (!e) return null;
+    const b = box(e), inside = all.filter((w) => w.middle > b.top && w.middle < b.bottom && w.left >= b.left - 1 && w.right <= b.right + 1);
+    const column = inside.filter((w) => w.left >= big.left - 2).sort((a, z) => a.middle - z.middle || a.left - z.left);
+    const lines = [];
+    for (const w of column) {
+      const last = lines.at(-1);
+      if (last && Math.abs(last.middle - w.middle) < 8) { last.said += " " + w.said; last.size = Math.max(last.size, w.size); }
+      else lines.push({ said: w.said, size: w.size, middle: w.middle });
+    }
+    // the small picture stands before the words
+    const painted = (x) => { const s = getComputedStyle(x); return /^(svg|img|canvas)$/i.test(x.tagName) || s.backgroundColor !== "rgba(0, 0, 0, 0)" || s.backgroundImage !== "none" || parseFloat(s.borderTopWidth) > 0; };
+    const picture = [...e.querySelectorAll("*")].filter((x) => { const r = x.getBoundingClientRect(); return !x.parentElement.closest("svg") && shown(x) && painted(x) && r.right <= big.left + 1 && r.width >= 4 && r.height >= 4; });
+    const s = getComputedStyle(e);
+    return {
+      ...b, W: innerWidth, H: innerHeight, radius: parseFloat(s.borderTopLeftRadius),
+      said: inside.sort((a, z) => a.middle - z.middle || a.left - z.left).map((w) => w.said).join(" "),
+      big: lines.reduce((a, l) => (l.size > a.size ? l : a), lines[0]).said,
+      lines: lines.map(({ said, size }) => ({ said, size })),
+      smallest: Math.min(...inside.map((w) => w.size)), cut: inside.filter((w) => w.cut).map((w) => w.said),
+      picture: picture.map((x) => x.outerHTML).join(""),
+      pictureBox: picture.length ? Math.max(...picture.map((x) => x.getBoundingClientRect().width)) : 0,
+      shapes: picture.flatMap((x) => [x, ...x.querySelectorAll("*")]).filter((x) => /^(rect|line|path|circle|i|b|s|u|span|div)$/i.test(x.tagName) && painted(x) || /^(rect|line|path|circle)$/i.test(x.tagName)).length,
+    };
+  };
+  const sheet = () => ({ ...box($("#sheet")), W: innerWidth, H: innerHeight, sideways: document.documentElement.scrollWidth - innerWidth });
+  const rowSeen = () => {
+    const run = row(), s = box($("#sheet"));
+    return {
+      sheet: s, run: run && box(run), left: run ? run.scrollLeft : 0, room: run ? run.scrollWidth - run.clientWidth : 0,
+      wide: document.documentElement.scrollWidth - innerWidth,
+      items: chips().map((e) => ({ ...box(e), id: e.dataset.id, said: (e.textContent || "").replace(/\s+/g, " ").trim(), size: parseFloat(getComputedStyle(e).fontSize), seen: shown(e), on: e.getAttribute("aria-pressed") === "true" || e.getAttribute("aria-current") === "true", ground: getComputedStyle(e).backgroundColor })),
+    };
+  };
+  window.c = { $, box, shown, chips, row, askButtons, capsule, sheet, rowSeen };
+};
+
+let chrome, cannot = "Chrome is not on this machine";
+before(async () => {
+  if (!chromePath()) return;
+  chrome = await startChrome().catch((error) => { cannot = "Chrome cannot start here: " + error.message; });
+}, { timeout: 60_000 });
+after(async () => { await chrome?.stop(); });
+
+/** A fresh page at this size on the start screen, or null and the test is skipped. */
+async function visit(t, { width = 390, height = 844 } = {}) {
+  if (!chrome) return void t.skip(cannot);
+  const page = await openPage(chrome, ROOT, { size: "390", less: true });
+  t.after(() => page.close());
+  const touches = width < 1100;
+  await page.send("Emulation.setTouchEmulationEnabled", { enabled: touches });
+  await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: touches });
+  await page.load();
+  await page.run(TOOLS, IDS);
+  await sleep(700);
+  page.tapOn = (selector) => page.press(selector, { wait: 900 });
+  page.first = (id) => page.tapOn('#land [data-action="open"][data-id="' + id + '"]');
+  page.flat = (id) => page.tapOn('#strip [data-action="open"][data-id="' + id + '"]');
+  page.ask = (id) => page.tapOn('#pages [data-action="panel"][data-id="' + id + '"]');
+  page.capsule = () => page.run(() => window.c.capsule());
+  page.sheet = () => page.run(() => window.c.sheet());
+  page.row = () => page.run(() => window.c.rowSeen());
+  page.key = async (name) => {
+    const code = { ArrowUp: 38, ArrowDown: 40 }[name];
+    for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: name, code: name, windowsVirtualKeyCode: code });
+    await sleep(900);
+  };
+  const handle = () => page.run(() => { window.c.$("#grab").focus(); });
+  /** Draws the sheet down to its low stop with the keyboard, and back to the middle. */
+  page.low = async () => { await handle(); await page.key("ArrowDown"); return page.capsule(); };
+  page.middle = async () => { await handle(); await page.key("ArrowUp"); };
+  /** Puts the page on a flat with this question, without a press. */
+  page.show = async (at, panel) => {
+    await page.run((at, panel) => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), at, panel, card: null, notice: null, all: null, keep: { ...page.get().keep, later: true } })), at, panel);
+    await sleep(800);
+  };
+  return page;
+}
+
+/** The tour's address with its recorded figures and no listing: a flat whose bedroom side nobody has said. Its id. */
+const ADDRESS = () => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), fetch("/data/baked/tour.json").then((r) => r.json())]).then(([{ page }, store, record]) => {
+  let state = store.addText(page.get(), record.address.label.split(",")[0]);
+  const id = state.waiting;
+  state = store.learned(store.found(state, id, [record.address]), id, record.facts, false, new Date().toISOString().slice(0, 10));
+  page.update({ ...state, keep: { ...state.keep, later: true } });
+  return id;
+});
+/** A pasted listing with no address. Its id. */
+const PASTE = (text) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js")]).then(([{ page }, store]) => {
+  const state = store.addText(page.get(), text);
+  page.update({ ...state, keep: { ...state.keep, later: true } });
+  return state.flats.at(-1).id;
+});
+
+const open = (row) => row.items.filter((i) => i.on).map((i) => i.id);
+const panelShown = (page) => page.run(() => { const p = window.c.$("#pages .pan:not(#assistant)"); return p && window.c.shown(p) ? p.textContent.replace(/\s+/g, " ") : null; });
+
+/* ---------- the row of questions ---------- */
+
+// BH-084
+test("a flat's questions are one row of nine buttons, in the lead's order, and no grid of tiles", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    for (const id of ["kreuzberg", "marzahn"]) {
+      await page.show(id, null);
+      const row = await page.row(), at = width + " x " + height + ", " + id;
+      assert.deepEqual(row.items.map((i) => i.id), IDS, at);
+      QUESTIONS.forEach(([q, words], i) => assert.match(row.items[i].said, words, at + ", " + q));
+      assert.ok(row.items.every((i) => Math.abs(i.top - row.items[0].top) <= 1), at + ": one row");
+      assert.ok(row.items.every((i) => i.height >= 44 && i.size >= 14), at + ": 44 px to press, 14 px to read");
+      row.items.slice(1).forEach((item, i) => assert.ok(Math.abs(item.left - row.items[i].right - 8) <= 0.6, at + ": 8 px before " + item.id + ", " + (item.left - row.items[i].right)));
+      assert.ok(row.wide <= 0, at + ": no sideways scrolling of the page");
+    }
+  }
+});
+
+// BH-084
+test("the row scrolls sideways under the edges of the sheet, on a phone and in the panel at the left", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await page.show("kreuzberg", null);
+    const row = await page.row(), at = width + " x " + height;
+    assert.ok(row.run, at + ": a row that scrolls");
+    assert.ok(row.room > 8, at + ": nine questions do not fit, so it scrolls");
+    assert.ok(Math.abs(row.run.left - row.sheet.left) <= 1 && Math.abs(row.run.right - row.sheet.right) <= 1, at + ": from edge to edge of the sheet, " + JSON.stringify([row.run.left, row.run.right, row.sheet.left, row.sheet.right]));
+  }
+});
+
+async function light(page, points) {
+  const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+  return page.run(async (png, points) => {
+    const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: "image/png" }));
+    const pen = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
+    pen.drawImage(picture, 0, 0);
+    return points.map(([x, y]) => { const [r, g, b] = pen.getImageData(Math.floor(x), Math.floor(y), 1, 1).data; return 0.21 * r + 0.72 * g + 0.07 * b; });
+  }, data, points);
+}
+/** How much of the row is there 1 px and 48 px in from each edge of the sheet: 0 gone, 1 whole. Read from two pictures. */
+async function mask(page) {
+  const { sheet, items } = await page.row(), y = items[0].top + items[0].height / 2;
+  const points = [sheet.left + 1, sheet.left + 48, sheet.right - 1.5, sheet.right - 48.5].map((x) => [x, y]);
+  const paint = (colour) => page.run((colour) => { const run = window.c.row(); run.style.background = colour ?? ""; for (const child of run.children) child.style.visibility = colour ? "hidden" : ""; }, colour);
+  const taken = [];
+  for (const colour of ["#000000", "#ffffff"]) {
+    await paint(colour);
+    await sleep(120);
+    taken.push(await light(page, points));
+  }
+  await paint(null);
+  const [left, leftIn, right, rightIn] = taken[1].map((white, i) => (white - taken[0][i]) / 255);
+  return { left: [left, leftIn], right: [right, rightIn] };
+}
+
+// BH-084
+test("the row fades at an edge of the sheet only while more is hidden there", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await page.show("kreuzberg", null);
+    assert.ok((await page.row()).room > 96, "a row that scrolls");
+    for (const to of ["start", "middle", "end"]) {
+      await page.run((to) => { const run = window.c.row(), room = run.scrollWidth - run.clientWidth; run.style.scrollSnapType = "none"; run.scrollTo({ left: to === "end" ? room : to === "middle" ? Math.round(room / 2) : 0, behavior: "instant" }); }, to);
+      await sleep(250);
+      const seen = await mask(page);
+      for (const [side, more] of [["left", to !== "start"], ["right", to !== "end"]]) {
+        const [edge, inner] = seen[side], at = width + " px, at the " + to + ", " + side + " " + JSON.stringify(seen[side]);
+        if (more) assert.ok(edge < 0.15 && inner > 0.95, "faded to nothing at the edge: " + at);
+        else assert.ok(inner > 0.95 && edge > 0.85, "nothing hidden, no fade: " + at);
+      }
+    }
+  }
+});
+
+// BH-084
+test("on a low screen the row scrolls with the reading and every question stays reachable", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [640, 400], [320, 568]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await page.show("kreuzberg", null);
+    const row = await page.row(), at = width + " x " + height;
+    assert.ok(row.run, at + ": a row of questions");
+    assert.ok(await page.run(() => Boolean(window.c.row().closest("#pages .page"))), at + ": it is part of what scrolls");
+    for (const id of IDS) {
+      await page.ask(id);
+      assert.deepEqual(open(await page.row()), [id], at + ": " + id + " is reached and opened");
+    }
+  }
+});
+
+// BH-084
+test("the open question's button is the selected one: black, one only, and in view", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.first("kreuzberg");
+  for (const id of ["night", "green"]) {
+    await page.ask(id);
+    const row = await page.row(), item = row.items.find((i) => i.id === id);
+    assert.deepEqual(open(row), [id]);
+    const [r, g, b] = item.ground.match(/[\d.]+/g).map(Number);
+    assert.ok(r + g + b < 150, "selected is black, not amber: " + item.ground);
+  }
+  await page.flat("marzahn");
+  const row = await page.row(), park = row.items.find((i) => i.id === "green");
+  assert.ok(park.on && park.left >= row.sheet.left && park.right <= row.sheet.right, "at the next flat the open question is seen in the row " + JSON.stringify(park));
+});
+
+/* ---------- the flow: the same question stays open ---------- */
+
+// BH-085
+test("the first flat opens on Cost", LIMIT, async (t) => {
+  for (const id of ["kreuzberg", "karlshorst", "marzahn"]) {
+    const page = await visit(t);
+    if (!page) return;
+    await page.first(id);
+    assert.deepEqual(open(await page.row()), ["money"], id);
+    assert.match(await panelShown(page) ?? "", /a month/, id + ": the cost is shown");
+  }
+});
+
+// BH-085
+test("an added flat opens on Cost too, when no question was open", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.run(PASTE, WARM);
+  await sleep(900);
+  assert.deepEqual(open(await page.row()), ["money"]);
+  assert.match(await panelShown(page) ?? "", /800 €/);
+});
+
+// BH-085
+test("the open question stays open at the next flat, at an added one and after All flats", LIMIT, async (t) => {
+  for (const id of ["night", "sun", "work", "safety", "green"]) {
+    const page = await visit(t);
+    if (!page) return;
+    await page.first("kreuzberg");
+    await page.ask(id);
+    await page.flat("marzahn");
+    assert.deepEqual(open(await page.row()), [id], id + " at the next flat");
+    assert.ok(await panelShown(page), id + ": with its answer");
+    await page.tapOn('#strip [data-action="list"]');
+    await page.flat("karlshorst");
+    assert.deepEqual(open(await page.row()), [id], id + " after All flats");
+    await page.run(PASTE, WARM);
+    await sleep(900);
+    assert.deepEqual(open(await page.row()), [id], id + " at a flat that was just added");
+  }
+});
+
+// BH-085
+test("the rent check is a row in the Cost panel", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.first("kreuzberg");
+  await page.tapOn('#pages .pan [data-action="panel"][data-id="rent"]');
+  assert.match(await panelShown(page) ?? "", /official range/);
+});
+
+// BH-085
+test("an added flat keeps its address above the row while a question is open", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const id = await page.run(ADDRESS);
+  await page.show(id, "money");
+  assert.ok(await page.run(() => {
+    const line = [...document.querySelectorAll("#pages .page *")].find((e) => !e.children.length && /Karl-Marx-Allee|\d{5} /.test(e.textContent) && !e.closest(".pan") && window.c.shown(e));
+    return Boolean(line) && line.getBoundingClientRect().top < window.c.chips()[0].getBoundingClientRect().top;
+  }));
+});
+
+// BH-085, BH-035
+test("as today: a scam flat's warning is seen when it opens, also from an open question", LIMIT, async (t) => {
+  for (const text of SCAMS) {
+    const page = await visit(t);
+    if (!page) return;
+    const id = await page.run(PASTE, text);
+    await page.show("kreuzberg", "night");
+    await page.flat(id);
+    assert.ok(await page.run(() => [...document.querySelectorAll("#pages h2, #pages p, #pages b")].some((e) => /don't send (it|your id)|pay nothing|don't pay/i.test(e.textContent) && window.c.shown(e) && e.getBoundingClientRect().bottom <= innerHeight)), text);
+  }
+});
+
+/* ---------- the capsule ---------- */
+
+/** The capsule at this flat with this question, drawn down from the middle. */
+async function lowAt(page, at, panel) {
+  await page.show(at, panel);
+  const cap = await page.low();
+  assert.ok(cap, at + ", " + panel + ": a capsule of 72 px");
+  return cap;
+}
+
+// BH-086
+test("the low stop is a floating capsule, 72 px high, round at its ends, and the round ask button of 72 px stands beside it", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [320, 568], [820, 1180]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await page.first("kreuzberg");
+    const cap = await page.low(), at = width + " x " + height;
+    assert.ok(cap, at + ": a capsule");
+    assert.ok(Math.abs(cap.height - 72) <= 1, at + ": " + cap.height);
+    assert.ok(cap.radius >= 36, at + ": half its height, " + cap.radius);
+    assert.ok(cap.left >= 8 && cap.H - cap.bottom >= 8, at + ": it floats, clear of the edges " + JSON.stringify([cap.left, cap.bottom, cap.H]));
+    const asks = await page.run(() => window.c.askButtons());
+    assert.equal(asks.length, 1, at + ": one ask button");
+    const [ask] = asks;
+    assert.ok(Math.abs(ask.width - 72) <= 1 && Math.abs(ask.height - 72) <= 1 && ask.radius >= 36, at + ": 72 px and round " + JSON.stringify(ask));
+    assert.ok(Math.abs(ask.bottom - cap.bottom) <= 1, at + ": on one line with the capsule");
+    assert.ok(ask.left - cap.right >= 8 && ask.right <= width - 8, at + ": beside it, not touching " + JSON.stringify([cap.right, ask.left, ask.right]));
+    assert.ok((await page.sheet()).sideways <= 0, at);
+  }
+});
+
+// BH-086
+test("the capsule and the ask button keep clear of the safe area", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  try { await page.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } }); } catch { return t.skip("this Chrome cannot set a safe area"); }
+  await page.first("kreuzberg");
+  const cap = await page.low();
+  assert.ok(cap, "a capsule");
+  const [ask] = await page.run(() => window.c.askButtons());
+  assert.ok(cap.H - cap.bottom >= 34 + 4 && cap.H - ask.bottom >= 34 + 4, JSON.stringify([cap.H - cap.bottom, cap.H - ask.bottom]));
+});
+
+// BH-086
+test("the ask button beside the capsule opens the question box with the keyboard in it", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.first("kreuzberg");
+  assert.ok(await page.low(), "a capsule");
+  const [ask] = await page.run(() => window.c.askButtons());
+  for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x: ask.left + 36, y: ask.top + 36, button: "left", clickCount: 1 });
+  await sleep(900);
+  assert.ok(await page.run(() => document.activeElement?.id === "q" && window.c.shown(document.activeElement)));
+});
+
+// BH-086
+test("the handle reaches the capsule and leaves it, by drag, by keys and by a tap: it is never closed", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.first("kreuzberg");
+  const middle = await page.sheet();
+  const grab = () => page.run(() => { const g = window.c.$("#grab"), r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { x, y, seen: window.c.shown(g) && g.contains(document.elementFromPoint(x, y)) }; });
+  const touch = (type, x, y) => page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  const drag = async (to) => {
+    const h = await grab();
+    assert.ok(h.seen, "a handle to take hold of");
+    await touch("touchStart", h.x, h.y);
+    for (let i = 1; i <= 6; i++) { await touch("touchMove", h.x, h.y + ((to - h.y) * i) / 6); await sleep(20); }
+    await touch("touchEnd");
+    await sleep(900);
+  };
+  const atMiddle = async (said) => assert.ok(Math.abs((await page.sheet()).top - middle.top) <= 3 && !(await page.capsule()), said + ": the middle");
+  for (const way of ["drag", "flick again"]) {
+    await drag(843);
+    assert.ok(await page.capsule(), way + ": the capsule");
+    assert.ok((await grab()).seen, way + ": with its handle");
+  }
+  await drag(middle.top);
+  await atMiddle("drawn up");
+  await page.low();
+  await page.key("ArrowDown");
+  assert.ok(await page.capsule(), "lower than the capsule there is nothing");
+  await page.middle();
+  await atMiddle("arrow up");
+  await page.low();
+  const h = await grab();
+  await touch("touchStart", h.x, h.y);
+  await sleep(40);
+  await touch("touchEnd");
+  await sleep(900);
+  await atMiddle("a tap on the handle");
+});
+
+// BH-086
+test("as today: a screen wider than high has no capsule, its panel at the left stays", LIMIT, async (t) => {
+  for (const [width, height] of [[1280, 800], [844, 390]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await page.first("kreuzberg");
+    assert.ok(await page.run(() => !window.c.shown(window.c.$("#grab"))), "no handle");
+    assert.equal(await page.capsule(), null, width + " x " + height);
+    assert.ok((await page.sheet()).height > height * 0.8);
+  }
+});
+
+/** A capsule has a small picture, one big line and one small line, whole and at least 14 px. */
+function shaped(cap, at) {
+  assert.equal(cap.lines.length, 2, at + ": two lines, " + JSON.stringify(cap.lines));
+  assert.equal(cap.big, cap.lines[0].said, at + ": the big line stands first");
+  assert.ok(cap.lines[0].size > cap.lines[1].size, at + ": big over small " + JSON.stringify(cap.lines));
+  assert.ok(cap.smallest >= 14, at + ": " + cap.smallest);
+  assert.deepEqual(cap.cut, [], at + ": no cut text");
+  assert.ok(cap.picture && cap.pictureBox <= 72, at + ": a small picture before the words");
+}
+
+// BH-086
+test("Cost: a small donut and About with the month, while a part of it is an average", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  for (const [id, figure] of [["kreuzberg", "About 1,318 €"], ["karlshorst", "About 928 €"], ["marzahn", "About 700 €"]]) {
+    await page.middle();
+    const cap = await lowAt(page, id, "money");
+    shaped(cap, id);
+    assert.equal(cap.big, figure, id);
+    assert.match(cap.picture, /<circle|conic-gradient/, id + ": a donut");
+  }
+});
+
+// BH-086
+test("Cost from the listing's warm rent says no About, and without a figure there is no number", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const warm = await page.run(PASTE, WARM), bare = await page.run(PASTE, BARE);
+  let cap = await lowAt(page, warm, "money");
+  assert.equal(cap.big, "800 €", "the figure of the listing, as it is");
+  await page.middle();
+  cap = await lowAt(page, bare, "money");
+  assert.doesNotMatch(cap.said, /\d|About/, "nothing is invented: " + cap.said);
+});
+
+// BH-086
+test("Noise: a small scale, and the bedroom's figure with the word quiet", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  for (const [id, figure] of [["kreuzberg", "39 dB"], ["karlshorst", "36 dB"], ["marzahn", "37 dB"]]) {
+    await page.middle();
+    const cap = await lowAt(page, id, "night");
+    shaped(cap, id);
+    assert.equal(cap.big, figure + ", quiet", id);
+  }
+});
+
+// BH-086
+test("Noise: a bedroom on the street is not called quiet, and an unknown side shows both figures", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.run(() => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js")]).then(([{ page }, store]) => {
+    const state = page.get();
+    page.update({ ...state, flats: state.flats.map((f) => (f.id === "kreuzberg" ? { ...f, got: { ...f.got, side: { value: "street", source: "visitor" } }, facts: { ...f.facts, night_db: { ...f.facts.night_db, value: 60 } } } : f)) });
+  }));
+  let cap = await lowAt(page, "kreuzberg", "night");
+  assert.match(cap.big, /^60 dB/);
+  assert.doesNotMatch(cap.said, /quiet/i);
+  await page.middle();
+  const id = await page.run(ADDRESS);
+  const both = await page.run((id) => Promise.all([import("/agents/page_link.js"), import("/js/ui/views/city.js")]).then(([{ page }, city]) => city.tileWords(page.get().flats.find((f) => f.id === id), "night").value), id);
+  const figures = both.match(/\d+/g);
+  assert.equal(figures?.length, 2, "premise: two walls, no side known: " + both);
+  cap = await lowAt(page, id, "night");
+  for (const db of figures) assert.match(cap.said, new RegExp("\\b" + db + "\\b"), "both figures: " + cap.said);
+  assert.doesNotMatch(cap.big, /quiet/i);
+});
+
+// BH-086
+test("Sun: two bars and the hours", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  for (const [id, hours] of [["kreuzberg", "0.4 h"], ["marzahn", "1.3 h"]]) {
+    await page.middle();
+    const cap = await lowAt(page, id, "sun");
+    shaped(cap, id);
+    assert.ok(cap.said.includes(hours), id + ": " + cap.said);
+    assert.ok(cap.shapes >= 2, id + ": two bars");
+  }
+});
+
+// BH-086
+test("Rooms: a small plan and the count of rooms", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  for (const id of ["kreuzberg", "marzahn"]) {
+    await page.middle();
+    const cap = await lowAt(page, id, "rooms");
+    shaped(cap, id);
+    assert.match(cap.big, /4 rooms/, id);
+  }
+});
+
+// BH-086, BH-006
+test("Rooms: a storage room is not counted", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), plans: { ...page.get().plans, marzahn: { rooms: ["Wohnzimmer", "Küche", "Abstellraum", "Abstellkammer", "Storage room"].map((name, id) => ({ id, name })) } } })));
+  const cap = await lowAt(page, "marzahn", "rooms");
+  assert.match(cap.big, /^2 rooms/);
+});
+
+// BH-086
+test("Way: the line's badge and the minutes", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  for (const [id, minutes, line] of [["kreuzberg", "13 min", "U8"], ["karlshorst", "23 min", "S3"], ["marzahn", "28 min", "S7"]]) {
+    await page.middle();
+    const cap = await lowAt(page, id, "work");
+    assert.equal(cap.big, minutes, id);
+    assert.ok(cap.picture.includes(">" + line), id + ": the badge " + line + " stands as the picture, " + cap.said);
+    assert.equal(cap.lines.length, 2, id + ": one big line, one small line");
+    assert.ok(cap.smallest >= 14 && !cap.cut.length, id);
+  }
+});
+
+// BH-086
+test("Safety: a small bar and the times of Berlin's rate", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  for (const [id, times] of [["kreuzberg", "6.3× Berlin"], ["karlshorst", "0.5× Berlin"], ["marzahn", "0.7× Berlin"]]) {
+    await page.middle();
+    const cap = await lowAt(page, id, "safety");
+    shaped(cap, id);
+    assert.equal(cap.big, times, id);
+  }
+});
+
+// BH-086
+test("Groceries, Kitas and Park answer with their own figure", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  for (const [panel, figure] of [["food", "151 m"], ["kids", "19 Kitas"], ["green", "233 m"]]) {
+    await page.middle();
+    const cap = await lowAt(page, "kreuzberg", panel);
+    shaped(cap, panel);
+    assert.ok(cap.big.includes(figure), panel + ": " + cap.said);
+  }
+});
+
+// BH-086
+test("the capsule answers the question that is open, each with its own picture, also after a press on the row", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.first("kreuzberg");
+  const pictures = new Set(), said = new Set();
+  for (const id of ["money", "night", "sun", "rooms", "work", "safety"]) {
+    await page.ask(id);
+    const cap = await page.low();
+    assert.ok(cap, id);
+    pictures.add(cap.picture);
+    said.add(cap.said);
+    await page.middle();
+    assert.deepEqual(open(await page.row()), [id], id + ": back at the middle the question is still open");
+  }
+  assert.deepEqual([pictures.size, said.size], [6, 6]);
+});
+
+/* ---------- a scam flat ---------- */
+
+// BH-087
+test("a scam flat's capsule says Don't pay. Don't send your ID. at every question, and never a number", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  for (const text of SCAMS) {
+    const id = await page.run(PASTE, text);
+    for (const panel of [null, ...IDS, "rent"]) {
+      await page.middle();
+      const cap = await lowAt(page, id, panel);
+      assert.ok(cap.said.replace(/’/g, "'").includes(SCAM), panel + ": " + cap.said);
+      assert.doesNotMatch(cap.said, /\d/, panel + ": " + cap.said);
+      assert.ok(Math.abs(cap.height - 72) <= 1 && cap.smallest >= 14 && !cap.cut.length, panel + ": whole, in 72 px");
+    }
+  }
+});
+
+// BH-087
+test("a scam flat's words fit the capsule on a small phone, without a number", LIMIT, async (t) => {
+  const page = await visit(t, { width: 320, height: 568 });
+  if (!page) return;
+  const id = await page.run(PASTE, SCAMS[0]);
+  const cap = await lowAt(page, id, "money");
+  assert.ok(cap.said.replace(/’/g, "'").includes(SCAM), cap.said);
+  assert.doesNotMatch(cap.said, /\d/);
+  assert.deepEqual(cap.cut, []);
+});
+
+// BH-087, BH-036
+test("a flat with only a soft sign, or an honest one, keeps its figure and gets no scam words", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  for (const text of [SOFT, WARM]) {
+    const id = await page.run(PASTE, text);
+    await page.middle();
+    const cap = await lowAt(page, id, "money");
+    assert.equal(cap.big, "800 €", text);
+    assert.doesNotMatch(cap.said, /don't pay|your ID/i);
+  }
+});

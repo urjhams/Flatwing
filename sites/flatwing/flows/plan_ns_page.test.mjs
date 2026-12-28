@@ -10,6 +10,7 @@ import { addText, answer, createState, floorOf, found, learned, open, openPanel,
 import { isKnown, noiseFor, sidesOf, standsFree, wallNames } from "../js/ui/noise.js";
 import { sunOf } from "../js/sun.js";
 import { createBridge } from "../js/ui/world_bridge.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { listView } from "../js/ui/views/list.js";
@@ -38,7 +39,7 @@ const at = async (name) => put(createState(), readCase(name).address, await city
 const flatOf = (state, id = state.at) => state.flats.find((f) => f.id === id);
 const panelHtml = (state, id) => { const html = flatView(openPanel(state, id)); return html.slice(html.indexOf('<div class="pan">'), html.indexOf("<h3>What the city knows")); };
 const panel = (state, id) => words(panelHtml(state, id));
-const tile = (state, id) => words(new RegExp(`<button class="tile[^"]*" data-action="panel" data-id="${id}"[^>]*>([\\s\\S]*?)</button>`).exec(flatView(state))[1]);
+const tile = (state, id) => { const said = tileWords(state.flats.find((f) => f.id === state.at), id); return `${said.value} ${said.label}`.replace(/&amp;#39;|&#39;/g, "'").replace(/&#38;|&amp;/g, "&"); };
 const lead = (state) => words(/<h2>([\s\S]*?)<\/h2>/.exec(flatView(state))[1]);
 const rowOf = (state, id) => words(new RegExp(`<button class="flat[^"]*" data-action="open" data-id="${id}">([\\s\\S]*?)</button>`).exec(listView({ ...state, at: "list" }))[1]);
 const listens = (html) => [...html.matchAll(/data-action="listen" data-id="(\w+)"/g)].map((m) => m[1]);

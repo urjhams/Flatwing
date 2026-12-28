@@ -21,7 +21,6 @@ import { startView } from "../js/ui/views/start.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-const tile = (state, id) => words(flatView(open(state, id)).match(/<button class="tile"[^>]*data-id="rooms"[^>]*>([\s\S]*?)<\/button>/)[1]);
 const flatOf = (state, id) => state.flats.find((f) => f.id === id);
 /** A reading as the plan step gives it: no street and no furniture. */
 const reading = () => {
@@ -32,9 +31,8 @@ const reading = () => {
 // BH-006
 test("all three samples open with their plan read", () => {
   const state = createState();
-  assert.equal(tile(state, "kreuzberg"), "4 rooms walk in");
-  assert.equal(tile(state, "karlshorst"), "4 rooms walk in");
-  assert.equal(tile(state, "marzahn"), "4 rooms walk in");
+  // D-040: the rooms tile goes; what the capsule says of the rooms is capsule.test.mjs.
+  for (const id of ["kreuzberg", "karlshorst", "marzahn"]) assert.equal(planOf(state, id).rooms.filter((r) => !/kitchen|bath|hall|storage/i.test(r.name)).length >= 2, true, id);
   assert.equal(planOf(state, "marzahn").street, "left");
   assert.equal(state.plans, undefined, "a sample's plan is not something the visitor did");
   const world = withSamplePlans(state).plans;

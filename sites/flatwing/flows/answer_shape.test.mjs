@@ -308,22 +308,22 @@ test("the model gets the bars with OpenStreetMap, and a sentence of it that give
   }
 });
 // BH-079
-test("the night tile says which source is for the bars and which for the city's part", LIMIT, () => {
+// changed by the order of 27 December 2026, D-040: the tile goes, so the sources are read in the night noise panel.
+const hintsSaid = (state) => [...flatView({ ...state, panel: "night" }).split('class="hints"')[1].split("</div>")[0].matchAll(/<p><b>[\s\S]*?<\/p>/g)].map(([p]) => p.replace(/<[^>]*>/g, " "));
+test("the night noise panel says which source is for the bars and which for the city's part", LIMIT, () => {
   for (const hints of [[BARS, COBBLES, TRAM], [BARS, TRAM], [BARS]]) {
-    const small = /<button class="tile door hinted"[^]*?<small>([^<]*)<\/small>/.exec(flatView(hinted(hints)))[1];
-    const parts = small.split(/(?<=\.)\s+/), osm = parts.filter((p) => /OpenStreetMap/.test(p)), city = parts.filter((p) => /City of Berlin/.test(p));
-    assert.equal(osm.length, 1, small);
-    assert.match(osm[0], /bars|pubs/i, small);
-    assert.match(osm[0], /2026-12-20/, small);
-    assert.doesNotMatch(osm[0], /City of Berlin/, small);
-    for (const part of city) assert.doesNotMatch(part, /bars|pubs/i, small);
-    assert.ok(city.some((p) => /noise|tram/i.test(p)), `what the City of Berlin is the source of: ${small}`);
+    const said = hintsSaid(hinted(hints)), bars = said.filter((p) => /bars|pubs/i.test(p)), tram = said.filter((p) => /tram/i.test(p));
+    assert.equal(bars.length, 1, said.join(" | "));
+    assert.match(bars[0], /OpenStreetMap/);
+    assert.doesNotMatch(bars[0], /City of Berlin/i);
+    assert.equal(tram.length, hints.includes(TRAM) ? 1 : 0);
+    for (const part of tram) { assert.match(part, /City of Berlin/i); assert.doesNotMatch(part, /OpenStreetMap/); }
   }
 });
-test("a tile without bars names no OpenStreetMap, and a calculated wall keeps its figure", LIMIT, () => {
-  const small = /<button class="tile door hinted"[^]*?<small>([^<]*)<\/small>/.exec(flatView(hinted([TRAM])))[1];
+test("a night noise panel without bars names no OpenStreetMap, and a calculated wall keeps its figure", LIMIT, () => {
+  const small = hintsSaid(hinted([TRAM])).join(" ");
   assert.doesNotMatch(small, /OpenStreetMap|bars|pubs/);
-  assert.match(small, /City of Berlin/);
+  assert.match(small, /City of Berlin/i);
   assert.doesNotMatch(flatView(home({ hints: [BARS] })), /bars or pubs within 100 m, /);
   assert.equal(cityOf(flatOf(home({ hints: [BARS] }))).noise.value.quiet, 40);
 });
