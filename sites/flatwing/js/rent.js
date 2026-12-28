@@ -131,7 +131,7 @@ const EXCEPTIONS = [
     says: "The rule applies to furnished flats too, and a surcharge for the furniture comes on top. The city has a guideline for the surcharge, which is not binding." },
 ];
 // A flat of 2014 or later is probably free of the rule: only the date of its first letting would tell, and no one gives it here.
-const FIRST_USE = "The year built points to an exception, so ask: the 10 percent rule probably does not apply to a flat first used and let after 1 October 2014 (§ 556f BGB), and this page does not know the date of the first letting.";
+const FIRST_USE = "The year built points to an exception, so ask: the 10 percent rule probably does not apply to this flat (§ 556f BGB: it does not apply to one first used and let after 1 October 2014), and this page does not know the date of the first letting.";
 /** Every year that built can mean is 2014 or later. */
 const recent = (built) => !unknown(built) && spansOf(built).every((s) => s.from >= 2014);
 /** { year?, says, paragraph, link } when the house's year or the listed year is recent, else undefined. */

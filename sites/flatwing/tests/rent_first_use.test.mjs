@@ -262,3 +262,16 @@ test("as today: a listed year from 2014 on leaves the range, the distance and th
   assert.match(rentSays(one).join(" "), /the listing says 2020 \(not checked\)\..*So the range is for both\./);
   assert.equal(rentSays(one).at(-1), "A reason to ask, never legal advice or a verdict.");
 });
+
+// The law is certain about such a flat. What is only probable is that this flat is one of them.
+// BH-057
+test("the verdict says 'probably' of this flat, and states the law of § 556f BGB without it", LIMIT, () => {
+  const all = [rentCheck({ ...CHECK, built: 2016 }, table).first_use.says, ...rentSays(flat("Baujahr: 2016"))].filter((s) => /556f/.test(s));
+  assert.ok(all.length >= 2, "the sentence is missing");
+  for (const sentence of all) {
+    assert.match(sentence, /10 percent rule probably does not apply to this flat\b/i);
+    assert.match(sentence, /it does not apply to one first used and let after 1 October 2014/);
+    assert.doesNotMatch(sentence, /probably does not apply to a flat/i);
+    isVerdict(sentence, "this flat");
+  }
+});
