@@ -212,7 +212,9 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
   if (spot === "visitor") {
     const byFar = [...found].sort((p, q) => apart(p.at, set.at) - apart(q.at, set.at));
     // as near to the wall across the house as to this one, or as near to a place that looks other ways
-    const across = near.find((w) => dot(w.out, near[0].out) < -0.7 && w.far - near[0].far < TIE);
+    // a flat right through reaches both, so its spot between them names no other place
+    const reaches = (w) => byFar[0]?.sides.some((s) => dot(s.out, w.out) > 0.7);
+    const across = near.find((w) => dot(w.out, near[0].out) < -0.7 && w.far - near[0].far < TIE && !(reaches(near[0]) && reaches(w)));
     const looks = (p) => [...new Set(p.sides.map((s) => compass(s.out)))].sort().join();
     const ties = byFar.filter((p) => apart(p.at, set.at) - apart(byFar[0].at, set.at) < TIE);
     if (across || new Set(ties.map(looks)).size > 1 || !byFar.length) {

@@ -611,3 +611,11 @@ test("a place set outside the house is not used: the sheet's reading stands, and
     words(why);
   }
 });
+
+// BH-003
+test("a through flat placed near the middle line is level c: it reaches both walls", async () => {
+  for (const y of [0, 0.3, -0.3]) {
+    const got = await ask({ noise: undefined, set: { at: [0, y] } });
+    assert.deepEqual([got.level, got.from, got.sun.figures?.map((f) => f.faces).sort()], ["c", "visitor", ["N", "S"]], `at ${y}`);
+  }
+});
