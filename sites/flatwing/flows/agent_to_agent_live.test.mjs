@@ -716,6 +716,31 @@ for (const [what, answer] of [["the partner answered", "allow"], ["the visitor d
   });
 }
 
+// BH-074
+test("a flat its company said is not theirs: no card, no request and no offer of that company on the page's hand-over", KIT, async (t) => {
+  const page = await flat(t, { asks: [ALONE], sites: passOn(LINDENHOF, WASHING) });
+  const state = page.state();
+  await page.update({ ...state, flats: state.flats.map((f) => (f.id === "kreuzberg" ? { ...f, company: { ...f.company, name: LINDENHOF.name, knows: false } } : f)) });
+  await page.ask(WASHING);
+  assert.ok(page.over(), page.said());
+  assert.equal(page.cards.length, 0, page.said());
+  assert.deepEqual(page.contacted(LINDENHOF), []);
+  assert.equal(toSites(page)[0].tools.includes(LINDENHOF.tool), false, `${toSites(page)[0].tools}`);
+});
+
+// The guide answers in the last of its steps: the page's hand-over takes one more, and the runtime throws.
+// BH-031
+test("where the page's hand-over ends in an error of the turn, the guide's answer is still shown", KIT, async (t) => {
+  const reads = Array(JSON.parse(read("flatwing.network.json")).max_steps - 1).fill(call("website_get_comparison"));
+  const page = await flat(t, { asks: [...reads, BIKE_SAID], sites: [""] });
+  await page.ask(BIKE);
+  await soon(200);
+  assert.ok(page.over());
+  assert.equal(toSites(page).length, 1, "premise: the page handed over");
+  assert.ok(page.said().includes("No information about a bike room was found in the listing."), page.said());
+  assert.doesNotMatch(page.said(), /gave no answer/);
+});
+
 // ---- registering in German ----
 // BH-074
 test("a registration question in German is handed over", KIT, async (t) => {
