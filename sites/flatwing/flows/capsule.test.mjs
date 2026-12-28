@@ -247,6 +247,8 @@ test("the row fades at an edge of the sheet only while more is hidden there", LI
     if (!page) return;
     await page.show("kreuzberg", null);
     assert.ok((await page.row()).room > 96, "a row that scrolls");
+    // Lead's ruling of 28 December 20:52: a warning headline stays, so on a low screen the row starts under the round ask button.
+    await page.run(() => window.c.row().scrollIntoView({ block: "start", behavior: "instant" }));
     for (const to of ["start", "middle", "end"]) {
       await page.run((to) => { const run = window.c.row(), room = run.scrollWidth - run.clientWidth; run.style.scrollSnapType = "none"; run.scrollTo({ left: to === "end" ? room : to === "middle" ? Math.round(room / 2) : 0, behavior: "instant" }); }, to);
       await sleep(250);
@@ -702,5 +704,58 @@ test("a rent above the official range is still said on the screen while Cost is 
     assert.match(await page.run(() => window.c.$("#pages .lead h2").textContent), /above the official range/, "premise");
     const row = await page.run(() => { const e = window.c.$('#pages .pan [data-id="rent"]'); e.scrollIntoView({ block: "center" }); return window.c.shown(e) && e.innerText.replace(/\s+/g, " "); });
     assert.match(row || "", /€ above.*official range/i, width + " x " + height);
+  }
+});
+
+/* ---------- the checker's findings, repair round 1 ---------- */
+
+/** Is the flat's headline there to be read on the screen? */
+const headline = (page) => page.run(() => { const h = window.c.$("#pages .lead h2"); return h && window.c.shown(h) ? h.textContent : ""; });
+
+// BH-089
+test("a flat the owner says is let shows those words when it opens, after the reply is read", LIMIT, async (t) => {
+  const page = await visit(t, { width: 375, height: 812 });
+  if (!page) return;
+  await page.first("kreuzberg");
+  await page.tapOn('#pages [data-action="offer"][data-id="genuine"]');
+  await page.tapOn('#pages [data-action="ask"][data-id="genuine"]');
+  await page.run(() => { const box = window.c.$("#reply"), fold = box.closest("details"); if (fold) fold.open = true; box.value = "2"; });
+  await page.tapOn('#pages [data-action="read"]');
+  await page.tapOn('#pages .heard .a');
+  await page.flat("marzahn");
+  await page.flat("kreuzberg");
+  assert.match(await headline(page), /Already taken\. Leave this one\./);
+});
+
+// BH-089, BH-022. Lead's ruling of 28 December 20:52: a headline that warns or says what to do is never hidden from view.
+test("a flat that is out keeps its words at every question, let or not theirs, on every size", LIMIT, async (t) => {
+  for (const [width, height] of [[320, 568], [390, 844], [1280, 800]]) {
+    for (const [knows, words] of [[undefined, /Already taken\. Leave this one\./], [false, /Not theirs\. Leave this one\./]]) {
+      const page = await visit(t, { width, height });
+      if (!page) return;
+      await page.run((knows) => import("/agents/page_link.js").then(({ page }) => {
+        const state = page.get();
+        page.update({ ...state, flats: state.flats.map((f) => (f.id === "kreuzberg" ? { ...f, got: { ...f.got, genuine: { value: "no", date: "2026-12-28", by: "the owner" } }, ...(knows === false && { company: { ...f.company, knows } }) } : f)) });
+      }), knows);
+      for (const panel of ["money", "night", "rooms", "rent"]) {
+        await page.show("kreuzberg", panel);
+        assert.match(await headline(page), words, width + " x " + height + " " + panel);
+      }
+    }
+  }
+});
+
+// BH-089, BH-022. The same ruling: what to do stays; only a plain summary of good facts makes room, on a low screen.
+test("a headline that says what to do stays with a panel open; a plain summary makes room only on a low screen", LIMIT, async (t) => {
+  for (const [width, height, low] of [[320, 568, true], [390, 844, false], [1280, 800, false]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const id = await page.run(ADDRESS);
+    await page.show(id, "money");
+    assert.match(await headline(page), /where is the bedroom\?/i, width + " x " + height);
+    await page.show("marzahn", "money");
+    const all = await page.run(() => window.c.$("#pages .lead h2").textContent);
+    assert.match(all, /^Sleep in the quiet/, "premise");
+    assert.equal(await headline(page), low ? "" : all, width + " x " + height);
   }
 });

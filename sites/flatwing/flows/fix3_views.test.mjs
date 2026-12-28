@@ -17,14 +17,16 @@ const flatOf = (state) => state.flats.find((f) => f.id === state.at);
 const amber = (html) => [...html.matchAll(/<button class="big a"[^>]*>(.*?)<\/button>/g)];
 
 // BH-009
-// changed by the order of 27 December 2026 (D-040) and the lead's ruling: the headline stays in the page, hidden from view and still read out
+// changed by the order of 27 December 2026 (D-040) and the lead's ruling of 28 December 20:52: a plain summary is hidden from view on a low
+// screen and still read out; a headline that warns, as this one does of the rent, is never hidden
 test("the question panel opens under the tabs, in the headline's place, above what the city and the owner know", () => {
   const html = flatView(openAsk(at("kreuzberg"), { fact: "pets" }));
   const panel = html.indexOf('class="pan"');
   assert.ok(panel > html.indexOf("</nav>") && panel < html.indexOf("What the city knows"), "above the city's tiles");
   assert.ok(panel < html.indexOf("What only the owner knows"), "above the owner's tiles");
   assert.ok(html.indexOf('class="lead"') > 0 && html.indexOf('class="lead"') < panel, "the headline stays in the page, before the panel");
-  assert.match(readFileSync(new URL("../styles/capsule.css", import.meta.url), "utf8"), /\.lead:has\(~\.pan\) h2\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)\}/, "and is hidden from view while the panel stands");
+  assert.match(readFileSync(new URL("../styles/capsule.css", import.meta.url), "utf8"), /@media\(max-height:600px\)\{\[data-plain\]\+\.lead:has\(~\.pan\) h2\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)\}\}/, "only a plain summary, on a low screen");
+  assert.doesNotMatch(html, /data-plain/, "a headline that warns is not marked as plain");
   assert.match(flatView(at("kreuzberg")), /class="lead"/, "with no question open the headline is there");
 });
 
