@@ -167,6 +167,12 @@ test("on a turned sheet each name keeps its own side of the thin wall", async ()
   assert.deepEqual(fromTop, [["Wohnen"], ["Schlafen"]]);
 });
 
+// BH-044: 0.7 m of floor beside the line is a niche or a shaft, no room
+test("a thin line that leaves under 0.9 m on one side: not split, one room with both names", async () => {
+  const { image, names } = plan({ names: [["Bad", 160, 400], ["Wohnen", 600, 400]], lines: [{ from: [200, 124], to: [200, 676], width: 4 }] });
+  await oneRoom(image, names, ["Bad", "Wohnen"]);
+});
+
 // BH-044: a counter or peninsula is no wall with a doorway, however little room it leaves at its far end
 for (const short of [60, 80, 100, 130]) {
   for (const [side, from, to] of [["top", [550, 124], [550, 676 - short]], ["bottom", [550, 676], [550, 124 + short]]]) {
