@@ -444,8 +444,6 @@ export function tileWords(flat, id) {
   return { value: /<b>([^<]*)<\/b>/.exec(html)[1], label: /<em>([^<]*)<\/em>/.exec(html)[1] };
 }
 
-const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
-
 // A panel's title where the tile's name is too short for it.
 const TITLES = { kids: "Kitas and school", work: "To Alexanderplatz, the city centre" };
 
@@ -457,7 +455,7 @@ export function cityPanel(flat, open) {
   const down = isDown(figureOf(city, key));
   // Who did not answer stands first; who is asked now stands where the figure will be.
   const failed = down ? line(`<b>${esc(notAnswered(sourceOfPanel(open), Object.keys(flat.city ?? {}).filter((other) => other !== key).map((other) => figureOf(flat.city, other))))}</b>`) : "";
-  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${waitsFor(flat, key) ? askingLine(askingFigure(open)) : failed + body(city, flat) + step(flat, city, key)}</div>`;
+  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${waitsFor(flat, key) ? askingLine(askingFigure(open)) : failed + body(city, flat) + step(flat, city, key)}</div>`;
 }
 
 /** The nine tiles, and under them the rent, as wide as the row. */
