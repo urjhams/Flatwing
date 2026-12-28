@@ -19,8 +19,10 @@ const FLOOR = new RegExp(`^(?:${PHRASE}|(\\d{1,2})\\.?(?:\\s*(?:von|of|/)\\s*\\d
 const ALONE = new RegExp(`^${PHRASE}$`, "u");
 const FLAT = /^(?:(?:Wohnung|Whg\.?|WE|Haus|Flat|Apartment)\s*\d{1,4}[a-z]?|\d{1,2}(?:[.,]5)?\s*(?:Zimmer|rooms))$/i;
 const TOP = /(?<![\p{L}\d])(?:DG|[Dd]achgeschoss)(?![\p{L}\d])/u;
-const STREET = /^(\p{Lu}[\p{L} .'-]*?) ?(\d{1,3}(?: ?[a-z](?!\p{L}))?)(?: ?[,·|])? ?(\d{5}) Berlin$/u;
-const TOWN = /^\d{5} Berlin$/;
+const HOUSE = "\\d{1,3}(?: ?[a-zA-Z](?!\\p{L}))?";
+const CITY = "Berlin(?:[- ]\\p{Lu}[\\p{L}-]+)?(?:, ?(?:Germany|Deutschland))?";
+const STREET = new RegExp(`^(\\p{Lu}[\\p{L} .'-]*?) ?(${HOUSE}(?: ?[-/] ?${HOUSE})?)(?: ?[,·|])? ?(\\d{5}) ${CITY}$`, "u");
+const TOWN = new RegExp(`^\\d{5} ${CITY}$`, "u");
 
 const number = (s) => Number(s.replace(",", "."));
 const size = (s) => (number(s) >= 5 && number(s) < 1000 ? number(s) : null);

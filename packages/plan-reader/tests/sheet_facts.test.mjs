@@ -423,3 +423,14 @@ test("an address with anything of a firm in its block is not the flat's", async 
   ];
   for (const stamp of stamps) refused("address", [...words, ...block(...stamp)]);
 });
+
+test("common Berlin forms of an address are read", () => {
+  for (const [no, text] of [
+    ["12A", "Nirgendwogasse 12A, 10999 Berlin"],
+    ["12-14", "Nirgendwogasse 12-14, 10999 Berlin"],
+    ["12/14", "Nirgendwogasse 12/14, 10999 Berlin"],
+    ["12", "Nirgendwogasse 12, 10999 Berlin-Kreuzberg"],
+    ["12", "Nirgendwogasse 12, 10999 Berlin, Germany"],
+  ]) reads("address", `Nirgendwogasse ${no}, 10999 Berlin`, line(text), table([["Adresse:", text]]));
+  reads("address", "Nirgendwogasse 12, 10999 Berlin", [...line("Nirgendwogasse 12", 100, 100), ...line("10999 Berlin-Kreuzberg", 100, 122)]);
+});
