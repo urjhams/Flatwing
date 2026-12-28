@@ -76,10 +76,29 @@ export function mountSheet($, moved) {
     set(Math.max(0, Math.min(STOPS.length - 1, stopNow() + (event.key === "ArrowUp" ? 1 : -1))));
   });
   sheet.addEventListener("transitionend", (event) => { if (event.target === sheet) moved(); });
-  ask.addEventListener("click", () => $("q").focus()); // the box shows itself while it has the keyboard (sheet.css)
+  // Whether the box is open on a low screen is the page's own state (sheet.css): Safari does not focus a pressed button.
+  const dock = $("dock"), low = () => matchMedia("(max-height:599px)").matches; // as in sheet.css
+  const asking = (on) => dock.classList.toggle("asking", on);
+  const leave = () => { if (dock.contains(document.activeElement)) document.activeElement.blur(); };
+  ask.addEventListener("click", () => { asking(true); $("q").focus(); });
+  for (const type of ["pointerdown", "focusin"]) dock.addEventListener(type, () => asking(true));
+  document.addEventListener("pointerdown", (event) => {
+    if (event.target.closest?.("#dock, #askround, #streets")) return; // #streets: the street names under the box
+    asking(false);
+    if (low()) leave();
+  });
+  document.addEventListener("submit", (event) => {
+    if (event.target.id !== "ask-bar" || !low()) return;
+    asking(false); // words that stay in the box keep it open (sheet.css), and the keyboard
+    if ($("q").value) return;
+    leave();
+    ask.focus();
+  });
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.target.id !== "q" || !matchMedia("(max-height:599px)").matches) return; // as in sheet.css
-    event.target.blur();
+    if (event.key !== "Escape" || event.defaultPrevented || !low()) return;
+    asking(false);
+    if (!dock.contains(event.target)) return;
+    leave();
     ask.focus();
   });
 }

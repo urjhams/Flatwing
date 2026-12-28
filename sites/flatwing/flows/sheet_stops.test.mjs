@@ -746,3 +746,64 @@ test("the black notice takes its width from the picture beside the sheet: whole,
     assert.ok(found.left >= 0 && found.right >= 0 && found.cut <= 0, size([width, height]) + ": " + JSON.stringify(found));
   }
 });
+
+/** A real press in the middle of what this selector names. */
+async function press_(page, selector) {
+  const at = await page.run((selector) => window.s.box(document.querySelector(selector)), selector);
+  await mouse(page, "mousePressed", at.left + at.width / 2, at.top + at.height / 2);
+  await mouse(page, "mouseReleased", at.left + at.width / 2, at.top + at.height / 2, 0);
+  await sleep(600);
+}
+const BOX = () => { const q = document.querySelector("#q"); return window.s.shown(q) && window.s.hit(q); };
+/** As Safari and iOS leave it: the field has lost the focus, and no pressed button gets it. */
+const AS_SAFARI = () => {
+  window.reached = [];
+  document.querySelector("#dock").addEventListener("mousedown", (event) => event.preventDefault());
+  document.querySelector("#dock").addEventListener("click", (event) => { const b = event.target.closest("button"); if (b) window.reached.push(b.id || b.dataset.id); }, true);
+  document.activeElement.blur();
+};
+
+test("on a low screen the open box stays for a press whose button gets no focus, and a press outside or a send puts it away", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [320, 568]]) {
+    for (const button of ['#dock [data-id="wants"]', "#go"]) {
+      const page = await visit(t, { width, height });
+      if (!page) return;
+      const said = size([width, height]) + ", " + button + ": ";
+      await press_(page, "#askround");
+      await page.run(AS_SAFARI);
+      await sleep(400);
+      assert.ok(await page.run(BOX), said + "the box is still there without the focus");
+      await press_(page, button);
+      assert.deepEqual(await page.run(() => window.reached), [button === "#go" ? "go" : "wants"], said + "the press reaches its button");
+    }
+    const page = await visit(t, { width, height });
+    const said = size([width, height]) + ": ";
+    await press_(page, "#askround");
+    await press_(page, "#strip");
+    assert.equal(await page.run(BOX), false, said + "a press outside the box puts it away");
+    await press_(page, "#askround");
+    await press_(page, "#go");
+    assert.equal(await page.run(() => document.querySelector("#dock").classList.contains("asking")), false, said + "after a send it is not held open");
+  }
+});
+
+test("Escape in the question box gives the focus back to the round button, and words keep the box on a low screen", LIMIT, async (t) => {
+  const page = await visit(t, { width: 844, height: 390 });
+  if (!page) return;
+  await press_(page, "#askround");
+  await key(page, "Escape");
+  assert.deepEqual([await page.run(BOX), await page.run(() => document.activeElement.id)], [false, "askround"]);
+  await press_(page, "#askround");
+  await page.send("Input.insertText", { text: "Is it quiet at night?" });
+  await press_(page, "#strip");
+  assert.ok(await page.run(BOX), "words in the box, pressed outside");
+  for (const slot of [".meant", ".free"]) {
+    await page.run((slot) => {
+      document.querySelector("#q").value = "";
+      for (const one of document.querySelectorAll("#dock .meant, #dock .free")) one.textContent = "";
+      document.querySelector("#dock " + slot).textContent = "Something to say";
+    }, slot);
+    await press_(page, "#strip");
+    assert.ok(await page.run(BOX), slot + " holds text");
+  }
+});

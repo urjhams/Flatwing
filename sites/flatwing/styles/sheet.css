@@ -44,11 +44,11 @@ body.work #sheet{--x:0px}
 .page{padding-bottom:72px;scroll-padding-bottom:72px}
 #dock{position:absolute;left:0;right:0;bottom:0;z-index:2;opacity:0;pointer-events:none;padding-top:8px;background:#f3f5f8}
 body.night #dock{background:#111938}
-/* the box is there while it has the keyboard, holds words, or has something to say */
-#dock:is(:focus-within,:has(#q:not(:placeholder-shown)),:has(.meant:not(:empty),.free:not(:empty))){opacity:1;pointer-events:auto}
+/* the box is there while it is asked for (js/ui/sheet.js), holds words, or has something to say */
+#dock:is(.asking,:has(#q:not(:placeholder-shown)),:has(.meant:not(:empty),.free:not(:empty))){opacity:1;pointer-events:auto}
 #askround{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:2;width:52px;height:52px;border-radius:26px;display:grid;place-items:center;background:var(--ink);color:#fff;box-shadow:0 6px 18px rgba(8,14,40,.3)}
 body.night #askround{color:#111a3c}
-#dock:is([hidden],:focus-within,:has(#q:not(:placeholder-shown)),:has(.meant:not(:empty),.free:not(:empty)))~#askround,#tour:not([hidden])~#sheet #askround{display:none}
+#dock:is([hidden],.asking,:has(#q:not(:placeholder-shown)),:has(.meant:not(:empty),.free:not(:empty)))~#askround,#tour:not([hidden])~#sheet #askround{display:none}
 }
 
 /* the tour's last step in a narrow bar (a phone upright, or the panel at the left): the wide button under its words, not beside them */
