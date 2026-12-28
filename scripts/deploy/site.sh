@@ -23,7 +23,7 @@ case $site in
     node copy-plan-reader.mjs
     node copy-readers.mjs
     node copy-runtime.mjs "$kit"
-    rsync -a --exclude .claude --exclude node_modules --exclude tests --exclude flows --exclude scripts \
+    rsync -a --exclude .claude --exclude node_modules --exclude tests --exclude flows --exclude scripts --exclude /licences \
       --exclude 'package*.json' --exclude 'copy-*.mjs' --exclude .gitignore \
       --exclude js/world/tests --exclude js/world/demo.html --exclude data/tests ./ "$out/"
     node scripts/check_deploy.mjs "$out" ;;
