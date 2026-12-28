@@ -6,13 +6,15 @@
 //   - a pair: a known label and, right of it on the same line, its value;
 //   - a tile row: a line of two or more known labels and, directly under or over it, a line of as many values, each
 //     overlapping exactly one label, with nothing else close above or below the two lines.
-// The address is read only where the whole file holds one thing that may be an address (see placesIn).
+// The address is read only where the whole file holds one registered street with a house number (see placesIn).
 // Only the first flat's block is read: from the top to the first line that has a label a second time, or that announces
 // other flats (OTHER_FLATS). Past that end no fact is read and no candidate taken.
-import { DISTRICTS, parseAddress } from "./berlin.js";
 import { amount } from "./cost_lines.js";
 import { OTHER_FLATS, readInput } from "./read_input.js";
 import { listedYear } from "./rent_agent.js";
+import { normalise, readList } from "./streets.js";
+// The city's register of streets, the same file the address field searches.
+import SITE_STREETS from "../data/baked/streets.json" with { type: "json" };
 
 const money = (v) => (/^(?:ca\.\s*)?(?:€\s*\d[\d.,]*|\d[\d.,]*(?:,-)?\s*(?:€|EUR|Euro))$/i.test(v) ? amount(v) : undefined);
 const floorOf = (v) => (/^(?:\d{1,2}(?:\.?\s?(?:OG|Obergeschoss|Stock))?(?:\s*(?:von|\/|of)\s*\d{1,2})?|EG|Erdgeschoss)$/i.test(v) ? readInput(`Etage: ${v}`).flat : {});
@@ -109,138 +111,108 @@ function tiles(lines, i) {
   return out.every((pair) => pair?.[1].length) ? out : [];
 }
 
-// Ruling of 28 December 09:36: the reader never decides between two addresses. Anything in the whole file that may be
-// an address (a five-digit postcode, or a word with a house number) is a place, found wider than a full address on
-// purpose. One whole address and nothing else like it is read; in every other case the places of the first block are
-// the candidates. No label, type size or position, and no list of streets' kinds or of who else has an address.
-const NUMBER = /^(0[1-9]|[1-9]\d{0,2}[a-z]?)([-–/+&]\d{1,3}[a-z]?)?[,;:.)]?$/i;
+// Rulings of 28 December 09:36 and 09:46: the reader never decides between two addresses, and the net is the city's
+// register of streets. A place is a registered street followed by a house number, on its line or directly under it, and
+// nothing else is. What leaves is written from the register and the number, with the postcode only where it is that
+// street's: no other word of the page can be in an address. One place in the whole file that is whole is read; in every
+// other case the places of the first block are the candidates.
+const NUMBER = /^(\d{1,4})([a-z])?([-–/+&]\d{1,4}[a-z]?)?[,;:.)]?$/i;
+const JOINS_RANGE = /^(?:[-–/+&]|bis)$/i;
 const PLZ = /^(?:D-)?(\d{5})[,;:.)]?$/;
-// What a number before these counts: no house. Whole words only, so "Minol" or "Mietdauer" is no unit.
-const UNIT = /^(?:m²|m2|qm|sqm|m|km|€|eur|euro|%|kwh\S*|zi\.?(?:-\p{L}+)?|zimmern?(?:-\p{L}+)?|zimmerwohnung|rooms?|min\.?|(?:geh|fahr)?minuten?|sek\.?|sekunden|uhr|jahr|jahren?|monate?n?|mal|x|(?:netto-?)?(?:kalt|monats|grund)?(?:kalt)?mieten)[,.;:)]?$/iu;
-const FLOOR_WORD = /^(?:OG|Ober|Stock|Etage|Geschoss)/;
-const LAST_WORD = /^(?:\p{Lu}[\p{L}'’.-]+|\p{L}{4,}[\p{L}'’.-]*)$/u;
-const SMALL_WORD = /^(?:am|an|auf|bei|dem|den|der|des|im|in|vor|von|zu|zum|zur)$/;
-const CAPITAL_WORD = /^\p{Lu}[\p{L}\d'’.-]*$/u;
-const PART_END = /[,;:|·•]$|^\p{Pd}$/u;
-const DISTRICT_WORDS = new Set(DISTRICTS.flatMap((d) => d.split(" ")));
+const LONGEST_NAME = 10; // words
 
-/** A line's text in pieces, each with the word it came from; `apart` where that word stands apart from the one before. */
-const piecesOf = (line) => line.flatMap((word, j) => word.text.replace(/(\p{L}{4,}|\p{L}{2,}\.)(?=\d)|(?<=\d{5})(?=\p{L})/gu, "$1 ").trim().split(/\s+/)
-  .map((t, k) => ({ t, word, apart: k === 0 && j > 0 && word.box[0] - line[j - 1].box[2] >= size(word) })));
+/** A line's text in words, each with the printed word it came from: "Papierweg8" and "Wo:Papierweg" are two. */
+const piecesOf = (line) => line.flatMap((word) => word.text
+  .replace(/(\p{L}{4,}|\p{L}{2,}\.)(?=\d)|(?<=\d{5})(?=\p{L})|([:;,|(])(?=\p{L})/gu, "$1$2 ").trim().split(/\s+/)
+  .map((t) => ({ t, word })));
 
-/** Whether the word behind the figure at `i` belongs to it: nothing ends the figure, the word stands close and it is no
- *  fact label ("Zimmer:", "Zimmer 2"). */
-function goesOn(pieces, i) {
-  const next = pieces[i + 1];
-  return Boolean(next) && !/[,;:)]$/.test(pieces[i].t) && !next.apart
-    && !next.t.includes(":") && !(reader(next.t) && /^\d/.test(pieces[i + 2]?.t ?? ""));
-}
-const counts = (pieces, i) => goesOn(pieces, i) && UNIT.test(pieces[i + 1].t);
-
-const postcodeAt = (pieces, i) => (counts(pieces, i) ? undefined : PLZ.exec(pieces[i]?.t ?? "")?.[1]);
-const districtWord = ({ t }) => DISTRICT_WORDS.has(t.replace(/^\(|[,;)]+$/g, "")) || /^[-–|·•,]$/.test(t);
-
-/** The postcode at or behind `i`, a district's name between, and whether "Berlin" follows it. */
-function townAt(pieces, i) {
-  while (pieces[i] && districtWord(pieces[i])) i++;
-  const plz = pieces[i] && postcodeAt(pieces, i);
-  if (!plz) return null;
-  const berlin = /^Berlin(?!\p{L})/u.test(pieces[i + 1]?.t ?? "");
-  return { plz, berlin, at: i, end: i + (berlin ? 1 : 0) };
+const indexes = new WeakMap();
+/** The register by the matcher's key: a name's own spelling and its postcodes. */
+function streetsOf(register) {
+  if (!indexes.has(register)) {
+    const index = new Map();
+    for (const { name, postcodes } of readList(register)) {
+      const key = normalise(name);
+      index.set(key, { name, postcodes: [...(index.get(key)?.postcodes ?? []), ...postcodes] });
+    }
+    indexes.set(register, index);
+  }
+  return indexes.get(register);
 }
 
-/** The places of one line: { street, number, suffix, range, plz, berlin, weak, start, end }. A weak one (its number set
- *  apart from the word, and no postcode) keeps another address from being read, but is no candidate. */
-function placesOn(pieces) {
-  const places = [], taken = new Set();
-  pieces.forEach(({ t, apart }, n) => {
-    const [, digits, range] = NUMBER.exec(t) ?? [], before = pieces[n - 1]?.t, last = before?.replace(/,$/, ""), next = pieces[n + 1]?.t ?? "";
-    // A known label and its figure ("Etage 3") are a fact, not a street.
-    if (!digits || !last || !LAST_WORD.test(last) || UNIT.test(last) || reader(last) || counts(pieces, n) || (t.endsWith(".") && FLOOR_WORD.test(next))) return;
-    // Behind a comma a number is a street's only if it counts nothing: "Papierweg, 8", not "ruhig, 2 Balkone".
-    const comma = last !== before;
-    if (comma && (!/^\p{Lu}/u.test(last) || (goesOn(pieces, n) && /^\p{L}/u.test(next)))) return;
-    // Far from its word a number may be a table's cell, unless it goes on as an address does.
-    const far = apart && !t.endsWith(",");
-    if (far && (!/^\p{Lu}/u.test(last) || /zimmer$/i.test(last))) return; // "Schlafzimmer      2"
-    // The street's words before the number, back to a comma, a wide gap or a word that is no name.
-    let start = n - 1;
-    while (start > 0 && !pieces[start].apart && !PART_END.test(pieces[start - 1].t)
-      && (CAPITAL_WORD.test(pieces[start - 1].t) || SMALL_WORD.test(pieces[start - 1].t) || /^\d{1,2}\.$/.test(pieces[start - 1].t))) start--;
-    while (start < n - 1 && !/^\p{Lu}/u.test(pieces[start].t)) start++;
-    const letter = /^[a-z][,;]?$/i.test(next) ? next[0] : "";
-    let end = letter ? n + 1 : n;
-    const town = townAt(pieces, end + 1);
-    if (town) { end = town.end; taken.add(town.at); }
-    const street = pieces.slice(start, n).map((p) => p.t).join(" ").replace(/,$/, "").replace(/ (?:Nr|No)\.?$/i, "");
-    places.push({ street, number: digits + letter, range, plz: town?.plz, berlin: town?.berlin, weak: far && !town, start, end });
-  });
-  pieces.forEach((_, i) => {
-    const plz = !taken.has(i) && postcodeAt(pieces, i);
-    if (plz) places.push({ plz, berlin: /^Berlin(?!\p{L})/u.test(pieces[i + 1]?.t ?? ""), start: i, end: i });
-  });
-  return places.sort((a, b) => a.start - b.start);
+const nameIn = (pieces) => normalise(pieces.map((p) => p.t).join(" ").replace(/^\(|[\s,:;]*(?:\b(?:haus)?(?:nr|no)\.?)?[\s,:;]*$/gi, ""));
+
+/** The house whose number starts at `n`: { start, end, street, number, suffix, range, printed }, else null. */
+function houseAt(pieces, n, index) {
+  const figure = NUMBER.exec(pieces[n].t);
+  if (!figure) return null;
+  let [, digits, letter = "", range = ""] = figure, end = n;
+  const ends = () => /[,;:.)]$/.test(pieces[end].t);
+  if (!letter && !range && !ends() && /^[a-z][,;.)]?$/i.test(pieces[end + 1]?.t ?? "")) letter = pieces[++end].t[0];
+  if (!range && !ends() && JOINS_RANGE.test(pieces[end + 1]?.t ?? "") && NUMBER.test(pieces[end + 2]?.t ?? "")) {
+    range = `-${pieces[end + 2].t.replace(/[,;:.)]+$/, "")}`;
+    end += 2;
+  }
+  for (let start = Math.max(0, n - LONGEST_NAME); start < n; start++) {
+    const street = index.get(nameIn(pieces.slice(start, n)));
+    if (!street) continue;
+    // "Straße 178" is a name, not house 178 of "Straße".
+    if (index.has(nameIn(pieces.slice(start, n + 1)))) return null;
+    const printed = `${digits}${letter}${range.replace(/[,;:.)]+$/, "")}`;
+    return { start, end, street, number: +digits, suffix: letter.toUpperCase() || null, range: range.replace(/[,;:.)]+$/, ""), printed };
+  }
+  return null;
 }
 
-/** A house number on the line below its street, in the same column: the places the two make, onto the upper line. */
-function joinNumbersBelow(lines, pieces, on) {
+const housesOn = (pieces, index) => pieces.map((_, n) => houseAt(pieces, n, index)).filter(Boolean);
+
+/** Whether `under` stands directly below `above`, in its column. */
+const below = (above, under) => under.page === above.page && Math.abs(under.box[0] - above.box[0]) < 2 * size(under) && under.box[1] - above.box[3] < size(under);
+
+/** The places of one line, or of a street and the number directly under it: { pieces, houses }. */
+function rowsOf(lines, index) {
+  const pieces = lines.map(piecesOf), rows = pieces.map((of) => ({ pieces: of, houses: housesOn(of, index), how: "one line" }));
   lines.slice(1).forEach((under, i) => pieces[i + 1].forEach((piece, j) => {
     if (!NUMBER.test(piece.t) || pieces[i + 1][j - 1]?.word === piece.word) return;
-    const [x, top] = piece.word.box, h = size(piece.word);
-    const above = lines[i].find((w) => w.page === piece.word.page && Math.abs(w.box[0] - x) < 2 * h && top - w.box[3] < h);
+    const above = lines[i].find((w) => below(w, piece.word));
     if (!above) return;
     const upper = pieces[i].slice(0, pieces[i].findLastIndex((p) => p.word === above) + 1);
-    const both = [...upper, { ...piece, apart: false }, ...pieces[i + 1].slice(j + 1)];
-    const place = placesOn(both).find((p) => p.street && p.start < upper.length && p.end >= upper.length);
-    if (!place) return;
-    const below = pieces[i + 1].slice(j, j + place.end - upper.length + 1);
-    on[i] = on[i].filter((p) => p.end < place.start);
-    on[i + 1] = on[i + 1].filter((p) => p.start < j || p.start >= j + below.length);
-    on[i].push({ ...place, weak: !place.plz, below });
+    const both = [...upper, ...pieces[i + 1].slice(j)];
+    const house = houseAt(both, upper.length, index);
+    if (house) rows[i] = { pieces: both, houses: [...rows[i].houses.filter((h) => h.end < house.start), house], how: "two lines, one under the other" };
   }));
+  return rows;
 }
 
-/** Every place of the file, in the order they stand: { line, address, whole, weak, from }. */
-function placesIn(lines) {
-  const pieces = lines.map(piecesOf), on = pieces.map(placesOn);
-  joinNumbersBelow(lines, pieces, on);
-  return on.flatMap((places, i) => places.map((place) => {
-    let words = pieces[i].slice(place.start, place.end + 1), text = words.map((p) => p.t).join(" "), how = "one line";
-    let { street, number, range, plz, berlin, weak } = place;
-    if (place.below) {
-      words = [...pieces[i].slice(place.start), ...place.below];
-      text = words.map((p) => p.t).join(" ");
-      how = "two lines, one under the other";
+const postcodesIn = (pieces) => pieces.flatMap((p, at) => (PLZ.test(p.t) ? [{ at, word: p.word, plz: PLZ.exec(p.t)[1] }] : []));
+
+/** Every place of the file, in the order they stand: { line, address, whole, from }. */
+function placesIn(lines, index) {
+  const rows = rowsOf(lines, index);
+  return rows.flatMap(({ pieces, houses, how }, i) => houses.map((house, k) => {
+    const words = pieces.slice(house.start, house.end + 1).map((p) => p.word);
+    // The postcode behind the number, else the one before it on a line with one house, else the one on the line below.
+    const here = postcodesIn(pieces);
+    let town = here.find((p) => p.at > house.end && p.at < (houses[k + 1]?.start ?? Infinity)) ?? (houses.length === 1 ? here[0] : undefined), where = how;
+    if (!town && !here.length && k === houses.length - 1 && rows[i + 1] && !rows[i + 1].houses.length) {
+      town = postcodesIn(rows[i + 1].pieces).find((p) => below(words[0], p.word));
+      if (town) where = "two lines, one under the other";
     }
-    // A street line and its postcode line directly under it are one place.
-    const under = lines[i + 1], first = words[0].word, h = size(first);
-    const at = under && place === places.at(-1) && street && !plz && !place.below ? on[i + 1].find((p) => !p.street) : undefined;
-    const town = at && townAt(pieces[i + 1], 0);
-    if (town && town.at === at.start) {
-      const second = pieces[i + 1].slice(0, town.end + 1), [x, top] = second[0].word.box;
-      if (under[0].page === first.page && Math.abs(x - first.box[0]) < 2 * h && top - boxOf(words.map((p) => p.word))[3] < h) {
-        ({ plz, berlin } = town);
-        text = `${text.replace(/,$/, "")}, ${second.map((p) => p.t).join(" ")}`;
-        words = [...words, ...second];
-        how = "two lines, one under the other";
-        on[i + 1].splice(on[i + 1].indexOf(at), 1);
-      }
-    }
-    const parsed = street && parseAddress(`${street} ${number}`);
-    const address = { street: parsed?.street ?? street ?? null, number: parsed?.number ?? null, suffix: parsed?.suffix ?? null, plz: plz ?? null };
+    const plz = town && house.street.postcodes.includes(town.plz) ? town.plz : null;
+    const address = { street: house.street.name, number: house.number, suffix: house.suffix, plz,
+      ...(house.range && { range: house.range }), ...(town && !plz && { note: "postcode differs" }) };
+    const first = words[0];
     return {
-      line: i, address, weak: weak && !plz,
-      whole: Boolean(parsed) && !range && berlin === true && /^1[0-4]/.test(plz),
-      from: { page: first.page, text: text.replace(/[,;:.)]+$/, ""), box: boxOf(words.map((p) => p.word)), how },
+      line: i, address, whole: Boolean(plz) && !house.range,
+      from: { page: first.page, text: `${house.street.name} ${house.printed}, ${plz} Berlin`, box: boxOf(plz ? [...words, town.word] : words), how: where },
     };
   }));
 }
 
 /** The flat's address: { own } where the file holds one place and it is whole, else { choices } from the first block. */
 function flatAddress(places, blockLines) {
-  const key = ({ address: a }) => [a.street, a.number, a.suffix, a.plz].join("|").toLowerCase();
-  const distinct = (list) => [...new Map(list.map((p) => [key(p), p])).values()];
-  const all = distinct(places), block = distinct(places.filter((p) => p.line < blockLines && !p.weak));
+  const distinct = (list) => [...new Map(list.map((p) => [JSON.stringify(p.address), p])).values()];
+  const all = distinct(places), block = distinct(places.filter((p) => p.line < blockLines));
   // The same address twice is one; past the block it is not this flat's to read.
   if (all.length === 1 && all[0].whole && block.length === 1) return { own: block[0] };
   return block.length ? { choices: block.map((p) => p.address) } : {};
@@ -256,8 +228,9 @@ function firstBlock(lines) {
   return end < 0 ? lines : lines.slice(0, end);
 }
 
-/** The pages of readPdf, to { place, flat, from, both }. A fact with two values is not read: both holds them. */
-export function readListing(pages) {
+/** The pages of readPdf, to { place, flat, from, both }. A fact with two values is not read: both holds them.
+ *  `register` is the register of streets as data/baked/streets.json holds it. */
+export function readListing(pages, register = SITE_STREETS) {
   const words = pages.flatMap((p, i) => p.words.map((w) => ({ ...w, page: i + 1 })));
   const found = {}, out = { place: {}, flat: {}, from: {}, both: {} };
   const all = linesOf(words), lines = firstBlock(all), block = lines.flat();
@@ -270,7 +243,7 @@ export function readListing(pages) {
       }
     }
   }
-  const { own, choices } = flatAddress(placesIn(all), lines.length);
+  const { own, choices } = flatAddress(placesIn(all, streetsOf(register)), lines.length);
   if (choices) out.both.address = choices;
   if (own) { out.place = { address: own.address, plz: own.address.plz }; out.from.address = own.from; }
   for (const [key, values] of Object.entries(found)) {

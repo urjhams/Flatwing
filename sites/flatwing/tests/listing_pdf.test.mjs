@@ -27,9 +27,17 @@ import { rentCheck } from "../js/rent.js";
 import { MIETSPIEGEL } from "../data/baked/mietspiegel2026.js";
 
 const MODULE = new URL("../js/listing_pdf.js", import.meta.url);
-async function read(pages) {
+// Ruling of 28 December 09:46: the register of streets is an argument of the reader; here it holds the pages' streets.
+const register = (rows) => ({ districts: ["Mitte"], streets: rows.map(([name, ...postcodes], i) => [name, String(i), [0], postcodes]) });
+const REGISTER = register([
+  ["Papierweg", 10999], ["Amtsweg", 10623], ["Musterhofstieg", 10999], ["Beispielzeile", 10999],
+  ["Erfundene Allee", 10999], ["Erfundene Straße", 10999], ["Erfundener Damm", 10999],
+  ["Am Friedrichshain", 10407], ["Alt-Moabit", 10555, 10559], ["An der Urania", 10787], ["Am Treptower Park", 12435],
+  ["Unter den Linden", 10117], ["Straße des 17. Juni", 10623], ["Am Volkspark", 10715], ["Straße 12", 13086], ["Straße 178", 13086],
+]);
+async function read(pages, streets = REGISTER) {
   assert.ok(existsSync(MODULE), "js/listing_pdf.js is missing: a listing PDF cannot be read");
-  return (await import(MODULE)).readListing(pages);
+  return (await import(MODULE)).readListing(pages, streets);
 }
 
 // ---------------------------------------------------------------- pages as plain data
@@ -832,7 +840,7 @@ test("an address line may name its district, and nothing else", async () => {
   }
   // Ruling of 28 December 09:36: the only place is read if it is whole, cut to the address; else it is asked.
   for (const [line, whole] of [["Papierweg 8, 10999 Berlin frei", true], ["Erika Papierweg 8, 10999 Berlin, Muster", true],
-    ["Muster GmbH Papierweg 8, 10999 Berlin", true], ["Papierweg 8", false], ["10999 Berlin", false]]) {
+    ["Muster GmbH Papierweg 8, 10999 Berlin", true], ["Papierweg 8", false]]) {
     for (const words of [[w(line, 60, 84)], [w("Adresse:", 60, 84), w(line, 300, 84)]]) {
       const got = await read([sheet([...words, ...table([["Kaltmiete:", "890 €"]])])]);
       if (whole) assert.ok(got.place.address.street.endsWith("Papierweg"), line);
@@ -993,10 +1001,10 @@ const asks = async (words, expected, note) => {
 // BH-070
 for (const line of ["Am Friedrichshain 5, 10407 Berlin", "Alt Moabit 8, 10555 Berlin", "An der Urania 4, 10787 Berlin", "Am Treptower Park 5, 12435 Berlin",
   "Unter den Linden 5, 10117 Berlin", "Straße des 17. Juni 135, 10623 Berlin", "Papierweg 8-10, 10999 Berlin", "Papierweg 8/10, 10999 Berlin", "Wo: Papierweg 8",
-  "Papierweg 8, Kreuzberg", "Papierweg 8, Berlin", "Papierweg 8, 10999", "Papierweg 8", "Am Friedrichshain 5", "Papierweg Nr. 8", "Papierweg8", "Papier Str.8", "papierweg 8",
-  "Ihr Zuhause: Papierweg 8 a, ruhig", "10999 Berlin", "Kreuzberg 10999", "D-10999 Berlin", "80331 München"]) {
+  "Papierweg 8, Kreuzberg", "Papierweg 8, Berlin", "Papierweg 8, 10999", "Papierweg 8", "Am Friedrichshain 5", "Papierweg Nr. 8", "Papierweg8", "Erfundene Str.8", "papierweg 8",
+  "Ihr Zuhause: Papierweg 8 a, ruhig"]) {
   test(`"${line}" beside another address: neither is read, both are asked`, async () => {
-    const found = /Am Friedrichshain|Alt Moabit|An der Urania|Am Treptower Park|Unter den Linden|Straße des 17\. Juni/.exec(line)?.[0];
+    const found = /Am Friedrichshain|Alt-Moabit|An der Urania|Am Treptower Park|Unter den Linden|Straße des 17\. Juni/.exec(line)?.[0];
     for (const [note, words] of [
       ["under the title, a letterhead above", [w(AMTSWEG, 60, 20), TITLE(), w(line, 60, 84), ...RENT()]],
       ["below the facts, another under the title", [TITLE(), w(AMTSWEG, 60, 84), ...RENT(), w(line, 60, 260)]],
@@ -1026,7 +1034,7 @@ test("a label, the type size or the place under the title does not choose", asyn
 // BH-070
 test("the only address of the file is read, cut to the address, wherever it stands", async () => {
   for (const [line, street, number] of [
-    ["Am Friedrichshain 5, 10407 Berlin", "Am Friedrichshain", 5], ["Alt Moabit 8, 10555 Berlin", "Alt Moabit", 8], ["Unter den Linden 5, 10117 Berlin", "Unter den Linden", 5],
+    ["Am Friedrichshain 5, 10407 Berlin", "Am Friedrichshain", 5], ["Alt-Moabit 8, 10555 Berlin", "Alt-Moabit", 8], ["Unter den Linden 5, 10117 Berlin", "Unter den Linden", 5],
     ["Anbieter: Muster GmbH, Amtsweg 5, 10623 Berlin, Hinterhaus", "Amtsweg", 5], ["Hier wohnen Sie: Amtsweg 5, 10623 Berlin ab sofort", "Amtsweg", 5],
   ]) {
     for (const words of [[TITLE(), w(line, 60, 84), ...RENT()], [TITLE(), ...RENT(), w(line, 60, 500)]]) {
@@ -1040,7 +1048,7 @@ test("the only address of the file is read, cut to the address, wherever it stan
 
 // BH-070
 test("one address that is not whole is asked, not read", async () => {
-  for (const [line, expected] of [["Papierweg 8", ["Papierweg 8"]], ["Papierweg 8, 80331 München", ["Papierweg 8"]], ["10999 Berlin", ["10999"]], ["Papierweg 8-10, 10999 Berlin", ["Papierweg 8"]]]) {
+  for (const [line, expected] of [["Papierweg 8", ["Papierweg 8"]], ["Papierweg 8, 80331 München", ["Papierweg 8"]], ["Papierweg 8-10, 10999 Berlin", ["Papierweg 8"]]]) {
     await asks([TITLE(), w(line, 60, 84), ...RENT()], expected, line);
   }
 });
@@ -1115,4 +1123,81 @@ test("a phone's area code and a comma before a figure are no house numbers", asy
     const got = await read([sheet([...head(), ...RENT(), w(line, 60, 260)])]);
     assert.deepEqual(addressOf(got), ADDRESS, line);
   }
+});
+
+// ---------------------------------------------------------------- ruling of 28 December 09:46: the net is the register of streets
+
+const onTheLine = (words) => [LETTERHEAD(), TITLE(), ...words, ...RENT()];
+const PAPIER = { street: "Papierweg", number: 8, suffix: null, plz: "10999" };
+
+// BH-070
+test("with no register passed, the site's own is used, in its own spelling", async () => {
+  const { readListing } = await import(MODULE);
+  for (const line of ["Alt Moabit 8, 10555 Berlin", "alt-moabit 8, 10555 Berlin"]) {
+    const got = readListing([sheet([TITLE(), w(line, 60, 84), ...RENT()])]);
+    assert.deepEqual(got.place.address, { street: "Alt-Moabit", number: 8, suffix: null, plz: "10555" }, line);
+  }
+});
+
+// BH-070
+test("the flat's street, however its line goes on, is found beside another address", async () => {
+  for (const line of ["Objektadresse: Papierweg 8, Miete 890 €", "Papierweg 8 Kaltmiete 890 €", "Papierweg, 8", "Papierweg 8+10", "Papierweg 8 - 10",
+    "Papierweg 8&10", "Papierweg 08", "Papierweg Hausnr. 8", "Wo:Papierweg 8", "(Papierweg 8)"]) {
+    await beside([w(line, 60, 84)], line);
+    const got = await read([sheet(onTheLine([w(line, 60, 84)]))]);
+    assert.deepEqual(askedStreets(got), ["Amtsweg", "Papierweg"], line);
+  }
+});
+
+// BH-070
+test("a name, a company or any other word is never in an address or a candidate", async () => {
+  for (const line of ["Angemeldet als Erika Beispiel 3", "Hallo Erika 2", "Ansprechpartner: Max Mustermann 30", "Muster GmbH 12",
+    "Erika Beispiel 3, 10999 Berlin", "Tannenfantasie 4, 10999 Berlin"]) {
+    const got = await read([sheet([w(line, 400, 20), ...head(), ...RENT()])]);
+    assert.deepEqual(addressOf(got), ADDRESS, line);
+    assert.doesNotMatch(JSON.stringify(got), /Erika|Beispiel|Mustermann|Muster|Tannen/, line);
+  }
+  const both = await read([sheet([w(`Erika Beispiel ${AMTSWEG}, Frau Muster`, 60, 20), ...head(), ...RENT()])]);
+  assert.deepEqual(both.both.address, [AMT, PAPIER]);
+  assert.doesNotMatch(JSON.stringify(both), /Erika|Beispiel|Muster/);
+});
+
+// BH-070
+test("a street that is not in the register gives no address and no candidate", async () => {
+  const got = await read([sheet([TITLE(), w("Luftschlossgasse 3, 10999 Berlin", 60, 84), ...RENT()])]);
+  assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}]);
+});
+
+// BH-070
+test("a postcode alone, or another town's, is no place", async () => {
+  for (const line of ["10999 Berlin", "Kreuzberg 10999", "D-10999 Berlin", "80331 München"]) {
+    await onlyOne([w(AMTSWEG, 60, 20), TITLE(), w(line, 60, 84), ...RENT()], line);
+  }
+});
+
+// BH-070
+test("a postcode that is not the street's marks the candidate, and nothing is read", async () => {
+  for (const words of [[w("Papierweg 8, 10623 Berlin", 60, 84)], [w("Papierweg 8, 80331 München", 60, 84)], [w("Papierweg 8", 60, 84), w("10623 Berlin", 60, 97)]]) {
+    const got = await read([sheet([TITLE(), ...words, ...RENT()])]);
+    assert.deepEqual([got.place, got.from.address], [{}, undefined]);
+    assert.deepEqual(got.both.address, [{ ...PAPIER, plz: null, note: "postcode differs" }]);
+  }
+});
+
+// BH-070
+test("a numbered street is read from the register's names", async () => {
+  for (const [line, street, number] of [["Straße 12 Nr. 5, 13086 Berlin", "Straße 12", 5], ["Straße 178 Nr. 4, 13086 Berlin", "Straße 178", 4], ["Straße 178 4, 13086 Berlin", "Straße 178", 4]]) {
+    const got = await read([sheet([TITLE(), w(line, 60, 84), ...RENT()])]);
+    assert.deepEqual(got.place.address, { street, number, suffix: null, plz: "13086" }, line);
+    assert.deepEqual(got.both, {}, line);
+  }
+  const bare = await read([sheet([...head(), ...RENT(), w("Straße 178", 60, 250)])], register([["Papierweg", 10999], ["Straße", 10999], ["Straße 178", 13086]]));
+  assert.deepEqual(addressOf(bare), ADDRESS, "a numbered street's own number is no house number");
+});
+
+// BH-070
+test("what leaves is written from the register: its spelling, the number as printed, its postcode", async () => {
+  const got = await read([sheet([TITLE(), w("Erika am treptower park 05a in 12435 Treptow", 60, 84), ...RENT()])]);
+  assert.equal(got.from.address.text, "Am Treptower Park 05a, 12435 Berlin");
+  assert.deepEqual(got.place.address, { street: "Am Treptower Park", number: 5, suffix: "A", plz: "12435" });
 });
