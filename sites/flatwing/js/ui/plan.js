@@ -6,6 +6,7 @@ import { sunOf } from "../sun.js";
 import { KREUZBERG_FLAT } from "../world/sample_flat.js";
 import { correct } from "./store.js";
 import { esc } from "./views/html.js";
+import { icon } from "./views/icons.js";
 
 // Relative to the site root. The deploy copies packages/plan-reader to sites/flatwing/plan-reader/.
 export const PLAN_READER = "./plan-reader/";
@@ -211,6 +212,6 @@ export function withPlan(html, state) {
   const open = state.panel === "rooms";
   const on = open && stepOn(state, flat.id);
   const another = on ? "" : `<button class="big" data-action="picture">Use another picture</button>`;
-  const panel = open ? `<div class="pan"><header><b>Floor plan</b><button class="lnk" data-action="open" data-id="${flat.id}">Close</button></header><div id="planstep" tabindex="-1"${on ? "" : " hidden"}></div>${planView(state, flat.id)}${another}</div>` : "";
+  const panel = open ? `<div class="pan"><header><b>Floor plan</b><button class="x" data-action="open" data-id="${flat.id}" aria-label="Close">${icon("no")}</button></header><div id="planstep" tabindex="-1"${on ? "" : " hidden"}></div>${planView(state, flat.id)}${another}</div>` : "";
   return open ? html.replace(LEAD, () => panel) : html;
 }

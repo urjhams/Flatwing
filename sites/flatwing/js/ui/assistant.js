@@ -19,7 +19,7 @@ import { BUILDERS } from "./views/start.js";
 import { guardPartners, guardReplies, ownAnswer } from "./turn.js";
 import { exchangeBlock } from "./views/exchange.js";
 import { esc } from "./views/html.js";
-import { asAsked, claimCard, heldBack, holdBack, keptBack, needless, onlyUnknown, refuse, releaseCard } from "./turn_consent.js";
+import { asAsked, claimCard, handingOver, heldBack, holdBack, keptBack, letBy, needless, onlyUnknown, refuse, releaseCard, turnNotes } from "./turn_consent.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -591,7 +591,9 @@ export class Answers {
     if (one.failed || !one.host.children.length) this.lose(one);
     for (const node of [...one.host.children]) if (node.classList && isWords(node)) scrub(node); // words that came after the node did
     const said = oneLine(one.host.textContent);
-    const figures = one.failed ? [] : figuresIn(said, one.figures ?? []), flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
+    // The open flat's figures stand first; the order within each flat stays.
+    const open = page?.get().flats.find((f) => f.id === page.get().at)?.name;
+    const figures = one.failed ? [] : figuresIn(said, one.figures ?? []).sort((a, b) => (b.flat === open) - (a.flat === open)), flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
     // A mixed answer: the page's lines stand as the page's, and the line about the model goes with its words only.
     const bubble = !one.failed && !one.byPage && one.words?.classList.contains("ns-msg") ? one.words : null;
     const apart = bubble && one.pageLines?.length ? setApart(bubble, one.pageLines, wordsOf(one)[0]) : null;
@@ -802,6 +804,7 @@ export class AssistantMount {
       if (running && kind === "model_call" && phase === "end" && tooLate(detail)) running.late = true;
       if (!engine.publisherFundedLLM || kind !== "model_call" || phase !== "end" || !httpStatus) return;
       if (httpStatus !== 429 && responseText !== undefined) return;
+      if (handingOver()) return; // the guide's answer stays, with the page's line under it
       AssistantMount.onRefused?.(error, httpStatus);
       AssistantMount.dropBubble(error);
     });
@@ -1137,6 +1140,15 @@ export class AssistantMount {
       return "decline";
     };
     if (partner) {
+      const notes = turnNotes();
+      // A company is asked about its own flats only, whatever the model chose: no card, and nothing of it is fetched.
+      // The kit names a partner by its host.
+      const company = (await directory.list()).find((line) => line.kind === "landlord" && [line.page, line.local].some((at) => at && new URL(at).host === String(partner.peerOrigin).replace(/^https?:\/\//, "")));
+      if (company && !(await letBy(asAsked(page?.get()), (line) => line === company))) {
+        const said = `The page sent nothing to ${partner.peerOrigin}: ${company.name} does not let the open flat. The visitor was shown no card and did not decline.`;
+        throw Object.assign(new Error(said), { toolResult: said });
+      }
+      if (notes) notes.sought = true; // a partner was to be asked (js/ui/turn.js)
       if (AssistantMount.partnersClosed) {
         unsent("this page could not guard its answer.");
         noCard("this page could not guard the answer of another site");

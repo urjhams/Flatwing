@@ -152,12 +152,14 @@ test("a sub-agent and another site's turn get no page data", LIMIT, async () => 
 });
 
 test("a stand-in model that answers from the facts is left alone", LIMIT, async () => {
-  const reply = "At night the yard side has 39 dB (City of Berlin noise map, 2022). The rent is up to 504 € above the official range.";
+  // Ruling after the live test of 28 December 2026: a sentence that only repeats a figure of a page line is not shown
+  // twice, so these figures are ones no line of the page gives; and the page's fact line stands first, not on a worry.
+  const reply = "At night a passing tram reaches 71 dB. The rent may rise by 30 € next year.";
   for (const question of [LIGHT, WORRY, WINDOW]) {
     const { text, replaced } = await turn(at("kreuzberg"), question, reply);
-    // the model's first sentence stands first (D-037), and its words stay whole beside the page's lines (D-027)
+    // the model's words stay whole beside the page's lines (D-027); on a judgement its first sentence leads (D-037)
     assert.equal(under(text), oneLine(reply));
-    assert.ok(text.startsWith("At night the yard side has 39 dB"), text);
+    assert.ok(text.startsWith(question === WORRY ? "At night a passing tram" : "This page: "), text);
     assert.equal(replaced, 0);
   }
 });
