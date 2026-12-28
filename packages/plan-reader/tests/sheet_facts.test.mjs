@@ -81,7 +81,8 @@ function misread(words, from, to) {
 
 // BH-006
 for (const s of SHEETS) {
-  test(`the true words of ${s.id} give exactly the facts that are printed on it`, async () => {
+  // a sheet that prints no fact is a guard: nothing is read today either
+  test(`${Object.keys(s.expected.facts).length ? "" : "as today: "}the true words of ${s.id} give exactly the facts that are printed on it`, async () => {
     const { words, want } = await sheet(s.id);
     assert.deepEqual(values(words), want);
   });
@@ -352,7 +353,7 @@ test("recorded misread: 10999 read as 20999 gives no address, and leaves the oth
   refused("address", bad);
 });
 
-test("recorded misread: one of the two printed addresses wrong never makes the wrong one sure", async () => {
+test("as today: recorded misread: one of the two printed addresses wrong never makes the wrong one sure", async () => {
   const { words, want } = await sheet("s1-everything"), first = words.findIndex((w) => w.text === "10999");
   never("address", [words.map((w, i) => (i === first ? { ...w, text: "20999" } : w))], want.address);
 });
