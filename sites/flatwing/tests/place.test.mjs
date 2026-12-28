@@ -550,3 +550,11 @@ test("b) a mark on a side with no open wall says so, not that several places fit
   assert.match(got.why, /no open wall/);
   words(got.why);
 });
+
+// BH-003
+test("b) a place trimmed at a slanted end takes its sun from the real wall", async () => {
+  const house = groundOf([[-20, -6], [20, -6], [16, 6], [-20, 6], [-20, -6]], { around: [{ outline: abs(box(24, -14, 30, -6)), floors: 6 }] });
+  const got = await ask({ house, noise: undefined, size: 72, map: mapOf(0.9, "right"), north: northIs(0) });
+  // from 0.4 m inside the house the neighbour takes another 0.3 h
+  assert.deepEqual([got.level, got.sun.low, got.sun.high], ["b", 2, 9.3]);
+});

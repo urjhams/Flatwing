@@ -156,11 +156,12 @@ export function rangeOver(candidates, figureOf) {
   return range;
 }
 
-/** The distance from a point to the line from a to b. */
-const off = (p, a, b) => {
+/** The point of the line from a to b nearest to p, and the distance to it. */
+const foot = (p, a, b) => {
   const way = [b[0] - a[0], b[1] - a[1]], k = Math.max(0, Math.min(1, dot([p[0] - a[0], p[1] - a[1]], way) / (dot(way, way) || 1)));
-  return apart(p, add(a, way, k));
+  return add(a, way, k);
 };
+const off = (p, a, b) => apart(p, foot(p, a, b));
 
 /** The loudest of the city's points on this side of a flat: each point belongs to the wall of the house nearest to it. */
 function nightOn({ a, b, out }, points) {
@@ -191,7 +192,11 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
   const sheet = fit !== undefined && north.sure;
 
   const points = (noise ?? []).map(([e, n, db]) => ({ at: [e, n], db, out: outside.reduce((best, w) => (off([e, n], w.a, w.b) < off([e, n], best.a, best.b) ? w : best)).out }));
-  const hours = wallSun(house), sunOn = (w, n) => hours(add(add(w.mid, w.out, 0.5), centre), w.out, n);
+  const hours = wallSun(house);
+  // a place trimmed at a slanted end has a side just inside the house: its sun is that of the real wall there
+  const onWall = ({ mid, out }) => outside.filter((w) => dot(w.out, out) > 0.7).map((w) => foot(mid, w.a, w.b))
+    .reduce((best, p) => (apart(p, mid) < apart(best, mid) ? p : best), [Infinity, Infinity]);
+  const sunOn = (w, n) => { const at = onWall(w); return hours(add(add(apart(at, w.mid) < 1 ? at : w.mid, w.out, 0.5), centre), w.out, n); };
   const levels = known === null ? [0, floors - 1] : [known]; // a higher floor never has less sun: these two hold every floor between
   // Whether these places give one answer: the same outside walls, and about the same figures on each.
   const alike = (list) => new Set(list.map((p) => [...new Set(p.sides.map((s) => compass(s.out)))].sort().join())).size === 1 &&
