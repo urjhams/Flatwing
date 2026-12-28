@@ -356,3 +356,50 @@ test("as today: the 3D still stands the flat in the middle of the house and ligh
   assert.deepEqual([house.at.map(Math.round), house.z, house.any], [[0, 0], 5.6, undefined]);
   assert.equal(onFloor(house, null).any, 20);
 });
+
+// ---- repair round 1: what the small map cannot settle ------------------------------------------------------------------
+
+// BH-003
+test("courtyard block: a courtyard wall of the opposite wing is not on the marked side", async () => {
+  const house = groundOf(box(-30, -25, 30, 25), { holes: [abs(box(-18, -13, 18, 13))] });
+  for (const along of [0.3, 0.5, 0.7]) {
+    const got = await ask({ house, noise: undefined, size: 60, map: mapOf(along, "right"), north: northIs(0) });
+    assert.ok(got.places.every((p) => p.at[1] < -13), `south wing at ${along}: ${JSON.stringify(got.places)}`);
+    assert.ok(got.sun.low >= 11.5, `at ${along}: ${got.sun.low}`);
+  }
+});
+
+// BH-003
+test("a side that does not narrow to one answer stays on level b with the range", async () => {
+  const house = groundOf(box(-25, -12, 25, 12));
+  for (const along of [0.45, 0.5, 0.55]) {
+    const got = await ask({ house, noise: undefined, map: mapOf(along, "both"), north: northIs(0) });
+    assert.equal(got.level, "b", `at ${along}`);
+    assert.equal(got.from, null);
+    words(got.why);
+    assert.doesNotMatch(got.why, /north was not read/);
+    assert.deepEqual([got.sun.low === 0, got.sun.high >= 11.5], [true, true], JSON.stringify([got.sun.low, got.sun.high]));
+    noSingle(got);
+  }
+});
+
+// BH-003
+test("the marked side is built against another house: the other side is never given as read from the sheet", async () => {
+  const house = groundOf(box(-25, -6, 25, 6), { around: [{ outline: abs(box(-25, -20, 25, -6)), floors: 6 }] });
+  const got = await ask({ house, noise: undefined, map: mapOf(0.5, "right"), north: northIs(0) });
+  assert.equal(got.level, "b");
+  assert.equal(got.from, null);
+  noSingle(got);
+});
+
+// BH-003
+test("a front of short pieces with small jogs counts as one front", async () => {
+  const front = Array.from({ length: 12 }, (_, i) => [[-30 + 5 * i, i % 2 ? -7.5 : -6], [-25 + 5 * i, i % 2 ? -7.5 : -6]]).flat();
+  const house = groundOf([...front, [30, 6], [-30, 6], front[0]]);
+  const open = await ask({ house, noise: undefined, size: 72 });
+  assert.ok(open.places.some((p) => p.faces.includes("S") && Math.abs(p.at[0]) < 15), JSON.stringify(open.places));
+  assert.ok(open.sun.high >= 11.5, String(open.sun.high));
+  const south = await ask({ house, noise: undefined, size: 72, map: mapOf(0.5, "right"), north: northIs(0) });
+  assert.ok(south.places.every((p) => p.faces.join() === "S"), JSON.stringify(south.places));
+  assert.ok(south.sun.low >= 8 && south.sun.high >= 8, JSON.stringify([south.sun.low, south.sun.high]));
+});

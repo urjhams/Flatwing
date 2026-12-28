@@ -12,11 +12,14 @@ const THROUGH = 18; // metres: up to this depth a flat can reach from one long w
 const SINGLE = 9; // metres: the depth at most of a flat on one side
 const FITS = 20; // degrees between the compass, turned with the sheet, and the outline
 const NEAR = 0.1; // of the house's length, around the place the small map marks
+const JOG = 4; // metres: a step this small does not end a front
+const SAME = { hours: 1, db: 2 }; // places further apart than this are not one answer
 
 const WHY = {
   floor: "Your floor is not known, so every floor of the house counts.",
   open: "Your floor is known, but not where on it the flat is. The figures cover every place it could be.",
   north: "The small map marks your flat, but north was not read for sure. Both ends and both sides count.",
+  several: "The small map marks your flat, but more than one place fits the mark. The figures cover each of them.",
   misread: "The compass on the sheet does not fit the house, so it counts as not read. Both ends and both sides count.",
   sheet: "Read from the small map and the compass on your sheet.",
   visitor: "You placed it here.",
@@ -43,6 +46,21 @@ const depth = (from, way, walls) => Math.min(...walls.map(([[ax, ay], [bx, by]])
   return cross && far > 0 && along >= 0 && along <= 1 ? far : Infinity;
 }));
 
+/** How long the front is that wall i is a piece of: the walls that look the same way, across small jogs. */
+function frontOf(walls, i) {
+  const { a, b, long, out } = walls[i], along = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+  let low = 0, high = long;
+  for (const step of [1, walls.length - 1]) {
+    for (let k = 1; k < walls.length; k++) {
+      const w = walls[(i + k * step) % walls.length];
+      if (dot(w.out, out) > 0.9 && Math.abs(dot(add(w.mid, a, -1), out)) <= JOG) {
+        for (const end of [w.a, w.b]) { const x = dot(add(end, a, -1), along); low = Math.min(low, x); high = Math.max(high, x); }
+      } else if (w.long > JOG) break;
+    }
+  }
+  return high - low;
+}
+
 /**
  * Every place a flat of this size could be: a rectangle behind a wall, one side deep or through the house, slid along the
  * wall. { at, sides: [{ a, b, out }] }, the sides being its outside walls with no other house built against them.
@@ -51,14 +69,15 @@ function placesIn({ rings, inside, built }, size) {
   const all = rings.flatMap(edges);
   const find = (squeeze) => {
     const found = new Map();
-    rings.forEach((ring, r) => wallsOf(straight(ring)).forEach(({ a, b, long, out }) => {
+    rings.forEach((ring, r) => wallsOf(straight(ring)).forEach(({ a, b, long, out }, i, walls) => {
+      const front = frontOf(walls, i);
       const into = r ? out : [-out[0], -out[1]], along = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
       for (let s = STEP / 2; s < long; s += STEP) {
         const deep = depth(add(add(a, along, s), into, 0.05), into, all) + 0.05;
         if (!(deep >= 3 && deep < Infinity)) continue;
         for (const d of deep <= 8 ? [deep] : deep <= THROUGH ? [deep / 2, deep] : [SINGLE]) {
-          const wide = squeeze ? Math.min(size / d, long) : size / d;
-          if (wide > long + 0.1) continue;
+          if (!squeeze && size / d > front + 0.1) continue;
+          const wide = Math.min(size / d, long); // wider than this piece: it runs on along the front
           // the first and the last place of a wall stand against its ends
           const from = s - STEP < STEP / 2 ? wide / 2 : s + STEP >= long ? long - wide / 2 : Math.max(wide / 2, Math.min(long - wide / 2, s));
           const point = (x, y) => add(add(a, along, x), into, y);
@@ -85,15 +104,19 @@ function axesOf(outline, floors) {
 }
 const between = (a, b) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
-/** The places the small map allows, when the drawn house runs towards `degrees`; the nearest to its mark first. */
+/** The places the small map allows, when the drawn house runs towards `degrees`, the nearest to its mark first; and
+ * whether any of them is on the marked side. */
 function marked(places, { along, side }, degrees, outline) {
   const u = towards(degrees), left = [-u[1], u[0]], ends = outline.map((p) => dot(p, u)), from = Math.min(...ends), long = Math.max(...ends) - from;
   const faces = (p, way) => p.sides.some((s) => dot(s.out, way) > 0.7), right = [u[1], -u[0]];
   const [mine, other] = side === "right" ? [right, left] : [left, right];
-  const tests = side === "both" ? [(p) => faces(p, left) && faces(p, right)] : [(p) => faces(p, mine) && !faces(p, other), (p) => faces(p, mine)];
-  const across = tests.map((test) => places.filter(test)).find((list) => list.length) ?? places;
+  // one side is also a half of the house: a courtyard wall of the other wing looks the same way (1 m for a flat right through)
+  const wide = outline.map((p) => dot(p, mine)), middle = (Math.min(...wide) + Math.max(...wide)) / 2;
+  const here = (p) => faces(p, mine) && dot(p.at, mine) > middle - 1;
+  const tests = side === "both" ? [(p) => faces(p, left) && faces(p, right)] : [(p) => here(p) && !faces(p, other), here];
+  const hit = tests.map((test) => places.filter(test)).find((list) => list.length), across = hit ?? places;
   const off = (p) => Math.abs((dot(p.at, u) - from) / long - along), least = Math.min(...across.map(off));
-  return across.filter((p) => off(p) <= Math.max(NEAR, least + 0.02)).sort((p, q) => off(p) - off(q));
+  return { matched: Boolean(hit), near: across.filter((p) => off(p) <= Math.max(NEAR, least + 0.02)).sort((p, q) => off(p) - off(q)) };
 }
 
 /** The lowest and highest figure of these candidates (places, or rooms), and which gives each. Null without any figure. */
@@ -142,15 +165,26 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
   const reading = map && north ? (fit === undefined ? "misread" : "fits") : null;
   const sheet = fit !== undefined && north.sure;
 
-  let found = placesIn(shape, size > 0 ? size : SMALL);
+  const outside = rings.flatMap((ring, r) => wallsOf(ring).map((w) => ({ ...w, out: r ? [-w.out[0], -w.out[1]] : w.out })));
+  const points = (noise ?? []).map(([e, n, db]) => ({ at: [e, n], db, out: outside.reduce((best, w) => (off([e, n], w.a, w.b) < off([e, n], best.a, best.b) ? w : best)).out }));
+  const hours = wallSun(house), sunOn = (w, n) => hours(add(add(w.mid, w.out, 0.5), centre), w.out, n);
+  const levels = known === null ? [0, floors - 1] : [known]; // a higher floor never has less sun: these two hold every floor between
+  // Whether these places give one answer: the same outside walls, and about the same figures on each.
+  const alike = (list) => new Set(list.map((p) => [...new Set(p.sides.map((s) => compass(s.out)))].sort().join())).size === 1 &&
+    [...Map.groupBy(list.flatMap((p) => p.sides), (s) => compass(s.out)).values()].every((sides) => [
+      ...levels.map((n) => [rangeOver(sides, (w) => sunOn(w, n)), SAME.hours]), [rangeOver(sides, (w) => nightOn(w, points)), SAME.db],
+    ].every(([got, most]) => !got || got.high - got.low <= most));
+
+  let found = placesIn(shape, size > 0 ? size : SMALL), one = false;
   if (set) {
     const near = [...found].sort((p, q) => apart(p.at, set.at) - apart(q.at, set.at))[0];
     found = near ? [{ at: [...set.at], sides: near.sides }] : [];
   } else if (map) {
     const each = (sheet ? [fit] : axes).map((degrees) => marked(found, map, degrees, rings[0]));
-    found = sheet ? each[0].slice(0, 1) : [...new Set(each.flat())];
+    one = sheet && each[0].matched && alike(each[0].near);
+    found = one ? each[0].near.slice(0, 1) : [...new Set(each.flatMap((m) => m.near))];
   }
-  const level = known === null ? "a" : set || sheet ? "c" : "b";
+  const level = known === null ? "a" : set || one ? "c" : "b";
   const places = found.map(({ at, sides }) => ({ at, faces: [...new Set(sides.map((s) => compass(s.out)))] }));
   const walls = found.flatMap(({ sides }, i) => sides.map((side) => ({ ...side, place: places[i] })));
 
@@ -162,16 +196,11 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
     ? [...new Map(walls.map((w) => [compass(w.out), figureOf(w)])).entries()].filter(([, v]) => v !== null).map(([faces, v]) => ({ faces, [name]: v }))
     : null);
 
-  const hours = wallSun(house), sunOn = (w, n) => hours(add(add(w.mid, w.out, 0.5), centre), w.out, n);
-  // A higher floor never has less sun, so the lowest and the highest floor hold every floor between.
-  const onFloors = walls.flatMap((w) => (known === null ? [0, floors - 1] : [known]).map((n) => ({ ...w, n })));
-
-  const outside = rings.flatMap((ring, r) => wallsOf(ring).map((w) => ({ ...w, out: r ? [-w.out[0], -w.out[1]] : w.out })));
-  const points = (noise ?? []).map(([e, n, db]) => ({ at: [e, n], db, out: outside.reduce((best, w) => (off([e, n], w.a, w.b) < off([e, n], best.a, best.b) ? w : best)).out }));
+  const onFloors = walls.flatMap((w) => levels.map((n) => ({ ...w, n })));
 
   // The one place marked "Estimate": the one the map's mark is nearest to, else the one nearest to the middle of the house.
   const estimate = level !== "b" ? null : map ? places[0] ?? null : [...places].sort((p, q) => Math.hypot(...p.at) - Math.hypot(...q.at))[0] ?? null;
-  const why = known === null ? WHY.floor : set ? WHY.visitor : sheet ? WHY.sheet : !map ? WHY.open : reading === "misread" ? WHY.misread : WHY.north;
+  const why = known === null ? WHY.floor : set ? WHY.visitor : one ? WHY.sheet : !map ? WHY.open : sheet ? WHY.several : reading === "misread" ? WHY.misread : WHY.north;
   return {
     level, why, from: set ? "visitor" : level === "c" ? "sheet" : null, places, estimate, compass: reading,
     sun: range(onFloors, (w) => sunOn(w, w.n), single((w) => sunOn(w, known), "hours")),
