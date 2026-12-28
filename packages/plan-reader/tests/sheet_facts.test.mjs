@@ -402,7 +402,8 @@ test("a floor word inside another phrase is not the flat's floor", async () => {
   for (const text of ["Fahrradkeller im EG", "Aufzug bis 5. OG", "1.-4. OG", "1. bis 4. OG", "Nicht im EG", "Gewerbe im EG, Wohnung im 3. Geschoss", "Gewerbe, EG"]) {
     refused("floor", [...words, ...line(text, 500, 1100)]);
   }
-  never("floor", [table([["Fahrradkeller:", "EG"]])]);
+  never("floor", [table([["Fahrradkeller:", "EG"]]),
+    [...line("Fahrradkeller:", 100, 100), ...line("EG", 320, 100), ...line("Wohnfläche 54 m²", 420, 100)]]);
   reads("floor", 3, line("Wohnung 17, 3. OG · 2 Zimmer"), line("3. OG links · 2 Zimmer"), line("Haus 2 · 3. OG · 2 Zimmer"));
 });
 
