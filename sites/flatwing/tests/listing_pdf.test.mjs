@@ -546,7 +546,7 @@ for (const [name, words] of [
   ["far below the facts", [w("Amtsweg 5, 10623 Berlin", 60, 500)]],
 ]) {
   // Ruling of 28 December 09:36: the only address of the file is read, wherever it stands.
-  test(`the only address of the file is read: ${name}`, async () => {
+  test(`the one address of the file, ${name}: ${name === "far below the facts" ? "suggested" : "not reached"}`, async () => {
     const got = await read([sheet([...DISTRICT_ONLY, ...words])]);
     assert.deepEqual(suggestionOf(got), name === "far below the facts" ? { street: "Amtsweg", number: 5, plz: "10623" } : undefined);
     assert.equal(got.flat.rent, 890);
@@ -608,7 +608,7 @@ for (const [name, extra] of [
 // BH-082
 // Ruling of 28 December 09:22: a line with any other word on it is no address line.
 // Ruling of 28 December 09:36: it is the only address, so it is read, cut to the address.
-test("the address line with a company in a sidebar on its row is read, cut to the address", async () => {
+test("the address line with a company in a sidebar on its row is suggested, cut to the address", async () => {
   const got = await read([sheet([...head(), w("Muster Immobilien GmbH", 420, 84), ...table([["Kaltmiete:", "890 €"]])])]);
   assert.deepEqual(suggestionOf(got), ADDRESS);
   assert.ok(!JSON.stringify(got).includes("Muster"));
@@ -649,7 +649,7 @@ const onlyOne = async (words, note) => {
 // BH-082
 for (const line of [`Anbieter: Muster Immobilien GmbH, ${AMTSWEG}`, `Muster Immobilien GmbH, ${AMTSWEG}`, `Anbieter: Muster, ${AMTSWEG}`,
   `Kontakt: ${AMTSWEG}`, `Muster e.K. | ${AMTSWEG}`]) {
-  test(`"${line}" under the title, the only address, is read cut to the address`, async () => {
+  test(`"${line}" under the title, the only address, is suggested, cut to the address`, async () => {
     await onlyOne([TITLE(), w(line, 60, 84), ...RENT()], line);
   });
 }
@@ -872,7 +872,7 @@ test("an address line may name its district, and nothing else", async () => {
 // ---------------------------------------------------------------- repair: words that stand apart on the address line
 
 // BH-082
-test("an address line with a word standing apart from it is not read and is no candidate", async () => {
+test("a word standing apart from an address line is never in the suggestion", async () => {
   for (const word of ["Kontakt", "Büro", "Anbieter", "Exposé", "Erika", "Makler", "Wohnung", "Vermieter"]) {
     for (const words of [
       [w(word, 20, 84), w(AMTSWEG, 300, 84)],
@@ -922,7 +922,7 @@ test("a word in front of a one-word street, in the same text, leaves the address
 });
 
 // BH-082
-test("another labelled address after the block's end: the unlabelled one above is not read", async () => {
+test("another labelled address after the block's end: only the one above is suggested", async () => {
   const tileRow = [w("Kaltmiete", 60, 130), w("Zimmer", 220, 130), w("890 €", 60, 145), w("2", 220, 145)];
   const letterhead = [w("Muster Immobilien GmbH", 60, 14), w(AMTSWEG, 60, 30)];
   for (const [note, after] of [
@@ -967,7 +967,7 @@ const UNREAD = {
 
 // BH-082
 for (const [name, lines] of Object.entries(UNREAD)) {
-  test(`the flat's line is not read (${name}): no other unlabelled address is taken for it`, async () => {
+  test(`the flat's line is not read (${name}): the other unlabelled address stays suggested, neither is a fact`, async () => {
     await none([LETTERHEAD(), TITLE(), ...lines, ...RENT()], "under the title");
     const below = lines.map((x) => ({ ...x, box: [x.box[0], x.box[1] + 160, x.box[2], x.box[3] + 160] }));
     await none([LETTERHEAD(), TITLE(), ...RENT(), ...below], "below the facts");
@@ -989,7 +989,7 @@ test("a flat label whose value is no address withholds nothing; a street behind 
 });
 
 // BH-082
-test("any other address past the block's end: the unlabelled one above is not read", async () => {
+test("any other address past the block's end: the unlabelled one above is still only suggested", async () => {
   const end = [w("Ähnliche Wohnungen in der Nähe", 60, 200)];
   for (const [note, after] of [
     ["unlabelled", [w("Papierweg 8, 10999 Berlin", 60, 230)]],
@@ -1025,7 +1025,7 @@ for (const line of ["Am Friedrichshain 5, 10407 Berlin", "Alt Moabit 8, 10555 Be
   "Unter den Linden 5, 10117 Berlin", "Straße des 17. Juni 135, 10623 Berlin", "Papierweg 8-10, 10999 Berlin", "Papierweg 8/10, 10999 Berlin", "Wo: Papierweg 8",
   "Papierweg 8, Kreuzberg", "Papierweg 8, Berlin", "Papierweg 8, 10999", "Papierweg 8", "Am Friedrichshain 5", "Papierweg Nr. 8", "Papierweg8", "Erfundene Str.8", "papierweg 8",
   "Ihr Zuhause: Papierweg 8 a, ruhig"]) {
-  test(`"${line}" beside another address: neither is read, both are asked`, async () => {
+  test(`"${line}" beside another address: neither is a fact, what is reached is suggested`, async () => {
     const found = /Am Friedrichshain|Alt-Moabit|An der Urania|Am Treptower Park|Unter den Linden|Straße des 17\. Juni/.exec(line)?.[0];
     for (const [note, words] of [
       ["under the title, a letterhead above", [w(AMTSWEG, 60, 20), TITLE(), w(line, 60, 84), ...RENT()]],
@@ -1056,7 +1056,7 @@ test("a label, the type size or the place under the title does not choose", asyn
 });
 
 // BH-082
-test("the only address of the file is read, cut to the address, wherever it stands", async () => {
+test("the only address of the file is suggested, cut to the address, where reading reaches it", async () => {
   for (const [line, street, number] of [
     ["Am Friedrichshain 5, 10407 Berlin", "Am Friedrichshain", 5], ["Alt-Moabit 8, 10555 Berlin", "Alt-Moabit", 8], ["Unter den Linden 5, 10117 Berlin", "Unter den Linden", 5],
     ["Anbieter: Muster GmbH, Amtsweg 5, 10623 Berlin, Hinterhaus", "Amtsweg", 5], ["Hier wohnen Sie: Amtsweg 5, 10623 Berlin ab sofort", "Amtsweg", 5],
@@ -1072,14 +1072,14 @@ test("the only address of the file is read, cut to the address, wherever it stan
 });
 
 // BH-082
-test("one address that is not whole is asked, not read", async () => {
+test("one address that is not whole is suggested by its street and number", async () => {
   for (const [line, expected] of [["Papierweg 8", ["Papierweg 8"]], ["Papierweg 8, 80331 München", ["Papierweg 8"]], ["Papierweg 8-10, 10999 Berlin", ["Papierweg 8"]]]) {
     await asks([TITLE(), w(line, 60, 84), ...RENT()], expected, line);
   }
 });
 
 // BH-082
-test("another flat's address past the block is no candidate, and keeps this flat's from being read", async () => {
+test("another flat's address past the block is no candidate: only this flat's is suggested", async () => {
   await asks([...head(), ...RENT(), w("Ähnliche Wohnungen in der Nähe", 60, 200), w("Musterhofstieg 1, 10999 Berlin", 60, 230)], ["Papierweg 8"], "under a heading");
 });
 
@@ -1203,7 +1203,7 @@ test("a postcode alone, or another town's, is no place", async () => {
 });
 
 // BH-082
-test("a postcode that is not the street's marks the candidate, and nothing is read", async () => {
+test("a postcode that is not the street's is left off the suggestion", async () => {
   for (const words of [[w("Papierweg 8, 10623 Berlin", 60, 84)], [w("Papierweg 8, 80331 München", 60, 84)], [w("Papierweg 8", 60, 84), w("10623 Berlin", 60, 97)]]) {
     const got = await read([sheet([TITLE(), ...words, ...RENT()])]);
     assert.deepEqual([got.place, got.from.address], [{}, undefined]);
@@ -1271,7 +1271,7 @@ test("a house number with a letter range, a joiner, a footnote mark or a word be
 });
 
 // BH-082
-test("a registered street with a figure that is no house number is a place that is not whole: nothing else is read", async () => {
+test("a registered street is suggested only with a plain house number; what follows the number is left off", async () => {
   // Ruling of 28 December 10:02: the plain number rule. What follows the number is left off; a figure behind another word is none.
   for (const [line, numbers] of [["Papierweg 8.1, 10999 Berlin", [8]], ["Papierweg 8-10-12", [8]], ["Papierweg Haus 8", []], ["Papierweg # 8", []], ["Papierweg #8", []],
     ["Papierweg (Eingang 2), 10999 Berlin", []], ["Karl-Marx-Allee, Block C, 8", []], [[w("Papierweg", 60, 84), w("8.1", 60, 98)], [8]]]) {
@@ -1312,7 +1312,7 @@ test("a house number glued to a house word, or written in words, keeps the flat'
 });
 
 // BH-082
-test("a figure further along a sentence is no house number: the flat's own address is read", async () => {
+test("a figure further along a sentence is no house number: only the flat's own address is suggested", async () => {
   const streets = register([["Papierweg", 10999], ["Frankfurter Allee", 10247], ["Karl-Marx-Allee", 10243]]);
   for (const line of ["Die Frankfurter Allee ist 5 Minuten entfernt.", "Zur Frankfurter Allee sind es nur 200 m.", "Der Papierweg liegt 5 Minuten vom Park.",
     "Einkaufen an der Frankfurter Allee, Baujahr 1998", "Ruhige Seitenstraße der Karl-Marx-Allee mit 2 Balkonen", "2 Zimmer an der Frankfurter Allee mit 64 m²"]) {
@@ -1466,6 +1466,7 @@ test("no run of characters holds the reader for long", async () => {
 test("a value or a label of another shape is not read", async () => {
   for (const [key, label, value] of [
     ...["3.000 m²", "52-60 m²", "64 m² + 8 m² Balkon", "12 €/m²", "8 m²", "64"].map((v) => ["size", "Wohnfläche:", v]),
+    ["warm", "Warmmiete pro m²:", "14 €"],
     ["rent", "Kaltmiete pro m²:", "14 €"], ["rent", "Kaltmiete Stellplatz:", "60 €"], ["rent", "bisherige Kaltmiete:", "700 €"],
     ["heat", "Heizkostenvorauszahlung inkl. Warmwasser:", "90 €"], ["heat", "Baujahr Heizkosten:", "90 €"],
     ...["2-3", "12", "2,25", "2 Bäder"].map((v) => ["rooms", "Zimmer:", v]),
