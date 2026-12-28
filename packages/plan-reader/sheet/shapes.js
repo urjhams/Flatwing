@@ -4,7 +4,7 @@
 //   { no, flat | null,
 //     frames: { flat, table, map, north },
 //     rooms: [{ id, names: [], m2, sure }],
-//     facts: { address, floor, size, rooms, heating },  each { value, sure, box }
+//     facts: { address, floor, size, rooms, heating },  each { value, reading, join, sure, box }
 //     map: { along, side, houseAxis } | null,
 //     north: { deg, sure } | null }
 //
@@ -31,10 +31,15 @@
 //     reaches from one long wall to the other). At 90 "left" is the upper wall; at 0 it is the left one.
 // north.deg: where north points, in degrees clockwise from the top of the image, 0 or more and under 360.
 //
-// A fact is shown as sure only with sure: true. A fact that was not read is absent.
+// reading: a reading lane says "read", never "sure": one reading is no proof. join is how it was joined: "label" (under
+//   its own label) or "line" (whole in one line). The assembly sets "sure" and sure: true when a second, independent
+//   witness agrees. A fact that was not read ("not_read") is absent.
+// A fact is shown as sure only with sure: true.
 // The text of a sheet or PDF never becomes flat.text. Pictures and cut-outs stay in memory.
 
 export const FACTS = Object.freeze(["address", "floor", "size", "rooms", "heating"]);
+
+export const READINGS = Object.freeze(["read", "not_read", "sure"]);
 
 // a: floor unknown. b: floor known, place not sure. c: place known.
 export const LEVELS = Object.freeze(["a", "b", "c"]);
