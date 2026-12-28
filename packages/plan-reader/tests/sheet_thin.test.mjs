@@ -153,6 +153,14 @@ for (const dash of [[12, 5], [10, 6], [20, 6], [8, 4]]) {
   });
 }
 
+// BH-044: a finely dashed line has many breaks of 1 or 2 px, a drawn wall has none
+for (const dash of [[8, 2], [6, 2], [4, 2]]) {
+  test(`two names with only a finely dashed line, ${dash.join("/")} px, from wall to wall: one room with both names`, async () => {
+    const { image, names } = plan({ names: TWO, lines: [{ from: [550, 124], to: [550, 676], width: 3, dash }] });
+    await oneRoom(image, names, ["Wohnen", "Schlafen"]);
+  });
+}
+
 // ---------------------------------------------------------------- "Look again for a thin wall between them"
 
 /** The thin wall is found where it is drawn: each name gets its own room, the two together as large as the one before. */

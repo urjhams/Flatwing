@@ -11,19 +11,21 @@ const NOTE = "two rooms, wall not read";
  * wall to wall, else null. mine(q) and dark(q) are asked along the line.
  */
 function through(n, mine, dark, ppm) {
-  let from = 0, to = n - 1, gap = null;
+  let from = 0, to = n - 1, gap = null, breaks = 0;
   while (from < n && !mine(from)) from++;
   while (to > from && !mine(to)) to--;
   // the floor of a room reaches a few pixels into its walls, so the line may start that much later
   for (let q = from, last = from - 1; q <= to + 1; q++) {
     if (q <= to && !dark(q)) continue;
-    // inside the line a break of 2 px at most, so a dashed line (beam, roof slope, upper cabinet) is no wall
+    // inside the line a break of 2 px at most, and 3 such breaks at most: a dashed line (beam, roof slope, upper cabinet)
+    // is no wall. ponytail: a dashed line with so long dashes that it breaks 3 times or less still passes for one.
     const open = q - last - 1, inside = last >= from && q <= to;
     if (open > (inside ? 2 : 6)) {
       // one doorway
       if (gap || !inside || open < ppm * 0.5 || open > ppm * 1.3) return null;
       gap = [last + 1, q - 1];
     }
+    else if (inside && open && ++breaks > 3) return null;
     last = q;
   }
   // Drawn line on both sides of the doorway, more than the floor's few pixels of overlap into an outer wall: else a counter
