@@ -759,3 +759,41 @@ test("a headline that says what to do stays with a panel open; a plain summary m
     assert.equal(await headline(page), low ? "" : all, width + " x " + height);
   }
 });
+
+// BH-089
+test("the question pressed last stays open, also when an owner's panel was open at the change of flat", LIMIT, async (t) => {
+  for (const [before, asked, owner] of [["sun", "safety", '[data-action="ask"][data-id="side"]'], [null, "night", '[data-action="offer"][data-id="genuine"]'], ["night", "rooms", '[data-action="ask"][data-id="pets"]']]) {
+    const page = await visit(t);
+    if (!page) return;
+    await page.first("kreuzberg");
+    if (before) await page.ask(before);
+    await page.flat("marzahn");
+    await page.ask(asked);
+    await page.tapOn("#pages " + owner);
+    await page.flat("kreuzberg");
+    assert.deepEqual(open(await page.row()), [asked], asked + ", after " + owner);
+  }
+});
+
+// BH-089
+test("a panel the visitor closed is no open question: the next flat opens on Cost", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.first("kreuzberg");
+  await page.ask("night");
+  await page.tapOn('#pages .pan:not(#assistant) .x');
+  await page.flat("marzahn");
+  assert.deepEqual(open(await page.row()), ["money"]);
+});
+
+// BH-089. Lead's ruling of 28 December 20:52: an owner's panel changes nothing, also when it is closed.
+test("an owner's panel, closed again, leaves the question that was open before it", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.first("kreuzberg");
+  await page.ask("night");
+  await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
+  await page.tapOn('#pages .pan:not(#assistant) .x');
+  await page.flat("marzahn");
+  assert.deepEqual(open(await page.row()), ["night"]);
+});

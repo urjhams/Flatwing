@@ -30,6 +30,7 @@ import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { mountSheet } from "./sheet.js";
 import { bring, fadeEdges } from "./fade_row.js";
+import { questionOf } from "./views/questions.js";
 import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
@@ -1028,9 +1029,10 @@ let question = null;
 /** A flat that is opened shows the open question. A warning stands above the row, so it is seen first. */
 function onQuestion(next) {
   const left = openFlat(), come = next.flats.find((f) => f.id === next.at);
+  // Recorded when a question is opened or closed; an owner's panel in between changes nothing.
+  if (questionOf(next.panel)) question = questionOf(next.panel);
+  else if (next.panel === null && next.at === state.at && questionOf(state.panel)) question = null;
   if (next.at === state.at && !left?.matches) return next; // not another flat, and no choice of house just settled
-  // "ask" and "offer" are the owner's panels, not questions about the house.
-  if (left && !left.matches && state.panel !== "ask" && state.panel !== "offer") question = state.panel === "rent" ? "money" : state.panel;
   return come && next.panel === null && !come.matches ? { ...next, panel: question ?? "money" } : next;
 }
 
