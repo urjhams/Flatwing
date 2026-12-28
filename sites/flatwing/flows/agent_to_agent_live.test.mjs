@@ -640,6 +640,22 @@ test("where the page hands over and other_sites calls no partner, its reply stan
   assert.ok(text.indexOf("The listing does not say.") < text.indexOf("I need to know your citizenship"), text);
   assert.doesNotMatch(text, /This page:[^.]*citizenship/, "the model's words, not a line of the page");
 });
+// BH-012, BH-031
+test("in the page's hand-over that calls a partner, the closing words of other_sites are not shown", KIT, async (t) => {
+  const closing = "CLOSING-WORDS-OF-OTHER-SITES";
+  for (const answer of ["allow", "decline"]) {
+    const page = await flat(t, { asks: [ALONE], sites: [call(LINDENHOF.tool, { request: WASHING }), closing] });
+    await page.ask(WASHING);
+    assert.equal(page.cards.length, 1, page.said());
+    await page.answerCard(answer);
+    await soon(200);
+    assert.ok(page.over(), answer);
+    assert.ok(toSites(page).length >= 2, `premise, ${answer}: other_sites wrote its closing reply`);
+    assert.ok(page.said().includes("The listing does not say."), page.said());
+    assert.doesNotMatch(page.said(), new RegExp(closing), answer);
+  }
+});
+
 // BH-031
 test("an empty reply of other_sites adds nothing to the guide's answer", KIT, async (t) => {
   const page = await flat(t, { asks: [ALONE], sites: [""] });
