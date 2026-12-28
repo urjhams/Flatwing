@@ -1,6 +1,7 @@
 // Finds the walls of a floor plan in its pixels. No AI, no key, works on the visitor's own device.
 // Walls are the thick dark strokes. Letters, door swings, dimension lines and hatching are thin, so they
 // vanish when only pixels are kept that fit inside a solid square of ink.
+import { flats, onlyFlats, plain } from "./sheet/find_flat.js";
 /** A phone photo has shade and a slight turn. Both go first: divide by the local paper brightness, then turn it straight. */
 export function straighten({ data, width: w, height: h }) {
   const B = 32, bw = Math.ceil(w / B), bh = Math.ceil(h / B), g = new Float32Array(w * h), bg = new Float32Array(bw * bh);
@@ -18,34 +19,35 @@ export function straighten({ data, width: w, height: h }) {
   return { lum: out, w, h, turn };
 }
 
-export function readPlan(image) {
-  const { lum: soft, w, h, turn } = straighten(image);
+/** Which pixels of a straightened picture are ink. `faint` also has the thin and pale lines. */
+export function inkOf({ lum: soft, w, h }) {
   const N = w * h, lum = Uint8Array.from(soft, (v) => Math.max(0, Math.min(255, v)));
   // the grey that best splits ink from paper (Otsu)
   const H = new Array(256).fill(0); for (const v of lum) H[v]++;
   let sum = 0; for (let i = 0; i < 256; i++) sum += i * H[i]; let sB = 0, wB = 0, best = 0, cut = 128;
   for (let i = 0; i < 256; i++) { wB += H[i]; if (!wB) continue; const wF = N - wB; if (!wF) break; sB += i * H[i]; const d = sB / wB - (sum - sB) / wF, v = wB * wF * d * d; if (v > best) { best = v; cut = i; } }
   const ink = new Uint8Array(N); for (let i = 0; i < N; i++) ink[i] = lum[i] <= cut ? 1 : 0;
-  // the usual wall thickness: the width that most of the long strokes have
-  const runs = (n, m, at) => { const out = new Uint16Array(N); for (let a = 0; a < n; a++) for (let b = 0; b < m;) { if (!ink[at(a, b)]) { b++; continue; } let e = b; while (e < m && ink[at(a, e)]) e++; for (let k = b; k < e; k++) out[at(a, k)] = e - b; b = e; } return out; };
-  const across = runs(h, w, (y, x) => y * w + x), down = runs(w, h, (x, y) => y * w + x), share = new Array(120).fill(0), long = Math.min(w, h) * 0.08;
-  for (let i = 0; i < N; i++) if (ink[i]) { const a = Math.min(across[i], down[i]); if (a > 3 && a < 120 && Math.max(across[i], down[i]) > long) share[a]++; }
-  const total = share.reduce((p, q) => p + q, 0), near = (t) => (share[t - 1] ?? 0) + share[t] + (share[t + 1] ?? 0), usual = share.indexOf(Math.max(...share));
-  // inner walls can be much thinner than outer ones, so the square follows the thinnest width with a real share
-  let thin = usual; for (let t = 5; t <= usual; t++) if (near(t) > total * 0.07) { thin = t; break; }
-  const k = Math.max(3, Math.round(thin * 0.45));
-  // keep ink that fits a k by k square
+  return { lum, ink, faint: lum.map((v) => (v < cut + (255 - cut) * 0.6 ? 1 : 0)), cut, w, h };
+}
+
+/** The ink that fits a k by k square, so thinner strokes are gone. */
+export function solid(ink, w, h, k) {
   const S = new Int32Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) for (let x = 0, r = 0; x < w; x++) { r += ink[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + r; }
   const D = new Int32Array((w + 1) * (h + 1));
   for (let y = 0; y + k <= h; y++) for (let x = 0; x + k <= w; x++) { const s = S[(y + k) * (w + 1) + x + k] - S[y * (w + 1) + x + k] - S[(y + k) * (w + 1) + x] + S[y * (w + 1) + x]; if (s === k * k) { D[y * (w + 1) + x]++; D[y * (w + 1) + x + k]--; D[(y + k) * (w + 1) + x]--; D[(y + k) * (w + 1) + x + k]++; } }
-  const wall = new Uint8Array(N); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * (w + 1) + x; D[i] += (x ? D[i - 1] : 0) + (y ? D[i - w - 1] : 0) - (x && y ? D[i - w - 2] : 0); wall[y * w + x] = D[i] > 0 ? 1 : 0; }
-  // drop crumbs, such as the dashes of a balcony
-  const seen = new Uint8Array(N), stack = [], pieces = []; for (let i = 0; i < N; i++) { if (!wall[i] || seen[i]) continue; const part = []; stack.push(i); seen[i] = 1; let x0 = w, x1 = 0, y0 = h, y1 = 0; while (stack.length) { const p = stack.pop(), x = p % w, y = (p / w) | 0; part.push(p); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); for (const q of [x && p - 1, x < w - 1 && p + 1, y && p - w, y < h - 1 && p + w]) if (q !== false && q >= 0 && wall[q] && !seen[q]) { seen[q] = 1; stack.push(q); } } pieces.push({ box: [x0, y0, x1, y1], ink: part.length, part });
-    if (part.length < usual * usual * 1.7 && part.length < w * h * 0.0006) for (const p of part) wall[p] = 0; }
-  // The scale bar under a plan is as thick as a wall. It must not become one, and it gives the true size.
-  const bar = scaleBar(pieces);
-  for (const p of apart(pieces, bar, usual)) for (const q of p.part) wall[q] = 0;
-  // cover the walls with rectangles, the largest one from each corner first
+  const wall = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * (w + 1) + x; D[i] += (x ? D[i - 1] : 0) + (y ? D[i - w - 1] : 0) - (x && y ? D[i - w - 2] : 0); wall[y * w + x] = D[i] > 0 ? 1 : 0; }
+  return wall;
+}
+
+/** The connected parts of a mask. */
+export function parts(mask, w, h) {
+  const seen = new Uint8Array(w * h), stack = [], out = [];
+  for (let i = 0; i < w * h; i++) { if (!mask[i] || seen[i]) continue; const part = []; stack.push(i); seen[i] = 1; let x0 = w, x1 = 0, y0 = h, y1 = 0; while (stack.length) { const p = stack.pop(), x = p % w, y = (p / w) | 0; part.push(p); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); for (const q of [x && p - 1, x < w - 1 && p + 1, y && p - w, y < h - 1 && p + w]) if (q !== false && q >= 0 && mask[q] && !seen[q]) { seen[q] = 1; stack.push(q); } } out.push({ box: [x0, y0, x1, y1], ink: part.length, part }); }
+  return out;
+}
+
+/** Covers a mask with rectangles, the largest one from each corner first. */
+export function cover(wall, w, h) {
   const left = wall.slice(), rects = [], full = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!wall[y * w + x]) return false; return true; };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!left[y * w + x]) continue;
@@ -54,28 +56,38 @@ export function readPlan(image) {
     for (let b = r[1]; b <= r[3]; b++) for (let a = r[0]; a <= r[2]; a++) left[b * w + a] = 0;
     if (Math.min(r[2] - r[0], r[3] - r[1]) >= 2) rects.push(r);
   }
+  return rects;
+}
+
+/** The walls of the flat in a picture, or null when no flat is found on it. */
+export function readPlan(image) {
+  const read = straighten(plain(image)), { w, h, turn } = read, N = w * h;
+  const { lum, ink, faint, cut } = inkOf(read);
+  // the flat first: everything else on the sheet goes before the walls are measured
+  const flat = flats(ink, faint, w, h);
+  if (!flat.frames.length) return null;
+  onlyFlats(flat, ink, lum, w);
+  // the usual wall thickness: the width that most of the long strokes have
+  const runs = (n, m, at) => { const out = new Uint16Array(N); for (let a = 0; a < n; a++) for (let b = 0; b < m;) { if (!ink[at(a, b)]) { b++; continue; } let e = b; while (e < m && ink[at(a, e)]) e++; for (let k = b; k < e; k++) out[at(a, k)] = e - b; b = e; } return out; };
+  const across = runs(h, w, (y, x) => y * w + x), down = runs(w, h, (x, y) => y * w + x), share = new Array(120).fill(0), long = Math.min(w, h) * 0.08;
+  for (let i = 0; i < N; i++) if (ink[i]) { const a = Math.min(across[i], down[i]); if (a > 3 && a < 120 && Math.max(across[i], down[i]) > long) share[a]++; }
+  const total = share.reduce((p, q) => p + q, 0), near = (t) => (share[t - 1] ?? 0) + share[t] + (share[t + 1] ?? 0), usual = share.indexOf(Math.max(...share));
+  // inner walls can be much thinner than outer ones, so the square follows the thinnest width with a real share
+  let thin = usual; for (let t = 5; t <= usual; t++) if (near(t) > total * 0.07) { thin = t; break; }
+  const k = Math.max(3, Math.round(thin * 0.45));
+  const wall = solid(ink, w, h, k);
+  // drop crumbs, such as the dashes of a balcony
+  const pieces = parts(wall, w, h);
+  for (const { part } of pieces) if (part.length < usual * usual * 1.7 && part.length < w * h * 0.0006) for (const p of part) wall[p] = 0;
+  // The scale bar under a plan is as thick as a wall. It must not become one, and it gives the true size.
+  const bar = scaleBar(pieces);
+  const rects = cover(wall, w, h);
   if (bar) {
     const [x0, y0, x1, y1] = bar.box, within = (r) => r[0] >= x0 - 2 && r[1] >= y0 - 2 && r[2] <= x1 + 2 && r[3] <= y1 + 2;
     for (let i = rects.length - 1; i >= 0; i--) if (within(rects[i])) rects.splice(i, 1);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) wall[y * w + x] = 0;
   }
   return { rects, wall, faint: lum.map((v) => (v < cut + (255 - cut) * 0.6 ? 1 : 0)), usual, k, cut, w, h, turn, bar: bar && { step: bar.step, steps: bar.steps } };
-}
-
-/**
- * Small pieces that stand apart from the flat, such as the needle of a north arrow: they lie wholly beyond all larger walls on one
- * side. A corner of the flat between two windows can lie there too, but it is level with the outer line of those walls.
- */
-function apart(pieces, bar, usual) {
-  const small = (p) => Math.max(p.box[2] - p.box[0], p.box[3] - p.box[1]) < usual * 4;
-  const inBar = (p) => !!bar && p.box.every((v, k) => (k < 2 ? v >= bar.box[k] : v <= bar.box[k]));
-  const large = pieces.filter((p) => !small(p) && !inBar(p));
-  if (!large.length) return [];
-  const flat = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...large.map((p) => p.box[k])));
-  return pieces.filter((p) => small(p) && [0, 1].some((k) => {
-    const m = 1 - k, level = [m, m + 2].some((i) => Math.abs(p.box[i] - flat[i]) <= usual / 2);
-    return (p.box[k] > flat[k + 2] || p.box[k + 2] < flat[k]) && !level;
-  }));
 }
 
 /** Black and white stretches of equal length on one line, touching nothing: a scale bar. `step` is one stretch in pixels. */
@@ -105,7 +117,8 @@ export function openings({ rects, usual, wall, faint, w, h }, maxGap, doorMax = 
   // Thin lines all the way across make a window. A window beside a balcony door can be wider than any single opening, and only so it counts.
   const lined = (axis, r) => { const c = 1 - axis; let have = 0; for (let p = r[axis]; p <= r[axis + 2]; p++) for (let m = r[c]; m <= r[c + 2]; m++) if (faint[(axis ? p : m) * w + (axis ? m : p)]) { have++; break; } return have > (r[axis + 2] - r[axis]) * 0.8; };
   for (const axis of [0, 1]) {
-    const c = 1 - axis, ends = rects.filter((r) => r[c + 2] - r[c] + 1 <= thick && r[c + 2] - r[c] > 3);
+    // a rectangle much wider across than it is long is a slice of a crossing wall, not the end of a wall
+    const c = 1 - axis, ends = rects.filter((r) => r[c + 2] - r[c] + 1 <= thick && r[c + 2] - r[c] > 3 && r[c + 2] - r[c] <= 2 * (r[axis + 2] - r[axis]));
     for (const a of ends) {
       let next = null; for (const b of ends) { const gap = b[axis] - a[axis + 2]; if (a === b || gap < usual * 0.9 || gap > maxGap * (faint ? 1.5 : 1)) continue; if (Math.abs(a[c] + a[c + 2] - b[c] - b[c + 2]) / 2 > usual * 0.62) continue; if (!next || gap < next.gap) next = { b, gap }; }
       if (!next) continue;

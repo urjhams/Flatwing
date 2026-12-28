@@ -1,0 +1,315 @@
+// Floor plan order, lane A1: find the flat first on a full sheet, then read only it.
+//   "Find the flat first: the group of thick connected walls. Logo, table, small map and scale bar are not rooms."
+//   "A full sheet (flat, logo, info table, small map of the house) is refused." and a sharper copy made the table a room.
+//   "Find the walls by their own even colour and thickness, starting from the outer shell. Do not hard-code a colour.
+//    Drop loose thin strokes that touch no wall: they are furniture."
+//   "A wide glass door to a balcony is an opening, not a missing wall. The balcony is not a room."
+//
+// The seam for the other reading lanes, sheet/find_flat.js:
+//   findFlat(image) -> { flat: box | null, others: box[] }   (it may also return a promise)
+// image is { data, width, height } (RGBA). A box is [x0, y0, x1, y1] in pixels of that image. flat is the frame around the
+// outer walls of the flat, the balcony not in it. others are the frames of what is drawn and is not the flat.
+// The rooms with their boxes stay where they are today: toFlat(image, size).rooms[].floor. "No flat found" is null from
+// toFlat and { no: "plan" } from readPicture.
+//
+// A test named "as today: ..." passes before the change and has to keep passing.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SHEETS } from "./sheets/list.mjs";
+import { draw } from "./sheets/draw.mjs";
+import { toFlat } from "../to_flat.js";
+import { flatten } from "../flatten.js";
+import { readPicture } from "../ui/plan_math.js";
+
+const sheet = (n) => SHEETS.find((s) => s.id.startsWith(`s${n}-`));
+const drawn = new Map();
+async function drawSheet(s) {
+  if (!drawn.has(s)) drawn.set(s, await draw(s));
+  return drawn.get(s);
+}
+async function findFlat(image) {
+  const m = await import("../sheet/find_flat.js").catch(() => assert.fail("sheet/find_flat.js is missing"));
+  return m.findFlat(image);
+}
+
+// The size a visitor would give: the listed one, or the sum of the drawn rooms on the sheet that prints none.
+const listed = (s, truth) => s.expected.facts.size ?? Math.round(truth.rooms.reduce((a, r) => a + r.m2, 0));
+const area = ([x0, y0, x1, y1]) => Math.max(0, x1 - x0) * Math.max(0, y1 - y0);
+const overlap = (a, b) => area([Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
+const grow = ([x0, y0, x1, y1], m) => [x0 - m, y0 - m, x1 + m, y1 + m];
+const within = (a, b) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+// a box of the flat, in metres, as a box of the picture
+const inPicture = ({ px }, r) => r.map((v, k) => v * px.ppm + (k % 2 ? px.cy : px.cx));
+const sizes = (flat) => flat?.rooms.map((r) => r.m2).join(" ") ?? "no flat";
+
+function copy(image) { return { ...image, data: new Uint8ClampedArray(image.data) }; }
+function fill(image, [x0, y0, x1, y1], color = [20, 20, 20]) {
+  for (let y = Math.max(0, y0 | 0); y < Math.min(image.height, y1); y++)
+    for (let x = Math.max(0, x0 | 0); x < Math.min(image.width, x1); x++) image.data.set([...color, 255], (y * image.width + x) * 4);
+}
+function outline(image, [x0, y0, x1, y1], w, color) {
+  for (const side of [[x0, y0, x1, y0 + w], [x0, y1 - w, x1, y1], [x0, y0, x0 + w, y1], [x1 - w, y0, x1, y1]]) fill(image, side, color);
+}
+const WHITE = [255, 255, 255];
+function resized({ data, width, height }, f) {
+  const W = Math.round(width * f), H = Math.round(height * f), out = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = Math.min(width - 1.001, x / f), v = Math.min(height - 1.001, y / f), i = u | 0, j = v | 0, p = u - i, q = v - j, a = (j * width + i) * 4, b = a + width * 4;
+    for (let k = 0; k < 4; k++) out[(y * W + x) * 4 + k] = (data[a + k] * (1 - p) + data[a + 4 + k] * p) * (1 - q) + (data[b + k] * (1 - p) + data[b + 4 + k] * p) * q;
+  }
+  return { data: out, width: W, height: H };
+}
+
+/** The rooms are the drawn ones: as many, one in each drawn room, each about as large. */
+function sameRooms(flat, truth, f = 1) {
+  assert.ok(flat, "no flat found");
+  assert.equal(flat.rooms.length, truth.rooms.length, `rooms read [${sizes(flat)}], drawn [${truth.rooms.map((r) => r.m2).join(" ")}]`);
+  const share = flat.scale === "bar" ? 0.05 : 0.1;
+  for (const want of truth.rooms) {
+    const box = want.boxes[0].map((v) => v * f);
+    const got = flat.rooms.filter((r) => { const [x, y] = [r.at[0] * flat.px.ppm + flat.px.cx, r.at[1] * flat.px.ppm + flat.px.cy]; return x > box[0] && x < box[2] && y > box[1] && y < box[3]; });
+    assert.equal(got.length, 1, `${got.length} rooms read where "${want.names.join(" ") || "a room"}" is drawn, [${sizes(flat)}]`);
+    assert.ok(Math.abs(got[0].m2 - want.m2) <= Math.max(0.4, want.m2 * share), `${got[0].m2} m² read, ${want.m2} drawn`);
+  }
+}
+
+/** Only the flat was read: every wall and room lies in its frame, and the plan is as wide and as deep as the flat. */
+function onlyFlat(flat, truth, f = 1) {
+  assert.ok(flat, "no flat found");
+  const frame = truth.frames.flat.map((v) => v * f), room = grow(frame, 0.15 * truth.ppm * f);
+  for (const r of flat.rooms) for (const box of r.floor) assert.ok(within(inPicture(flat, box), room), `a room of ${r.m2} m² lies outside the flat`);
+  for (const box of flat.walls) assert.ok(within(inPicture(flat, box), room), `a wall lies outside the flat, at ${inPicture(flat, box).map(Math.round)}`);
+  for (const [got, want, what] of [[flat.w, frame[2] - frame[0], "wide"], [flat.d, frame[3] - frame[1], "deep"]])
+    assert.ok(Math.abs(got * flat.px.ppm - want) <= 0.02 * want + 6, `the plan is ${Math.round(got * flat.px.ppm)} px ${what}, the flat ${Math.round(want)}`);
+}
+
+async function read(s, change) {
+  const { image, truth } = await drawSheet(s);
+  let picture = image;
+  if (change) { picture = copy(image); change(picture, truth); }
+  return { picture, truth, size: listed(s, truth), flat: toFlat(picture, listed(s, truth)) };
+}
+async function readsRight(s, change) {
+  const { flat, truth } = await read(s, change);
+  onlyFlat(flat, truth);
+  sameRooms(flat, truth);
+  return { flat, truth };
+}
+
+// ---------------------------------------------------------------- the flat on each of the ten sheets
+
+// On sheet 4 today the needle of the compass is read as a wall of the flat.
+const FAILS_TODAY = [1, 4, 6], HOLDS_TODAY = [2, 3, 7, 9, 10];
+// BH-006
+for (const n of FAILS_TODAY) test(`sheet ${sheet(n).id}: the flat is found and only its rooms are read`, async () => { await readsRight(sheet(n)); });
+// BH-006
+for (const n of HOLDS_TODAY) test(`as today: sheet ${sheet(n).id} gives its rooms, each in its place`, async () => { await readsRight(sheet(n)); });
+
+// Its two thin walls belong to another lane: here the flat is found and nothing beside it is read.
+// BH-006
+test("the sheet with thin inner walls: only the flat is read, at most its four rooms", async () => {
+  const { flat, truth } = await read(sheet(5));
+  onlyFlat(flat, truth);
+  assert.ok(flat.rooms.length >= 1 && flat.rooms.length <= truth.rooms.length, `rooms [${sizes(flat)}]`);
+});
+
+// BH-044
+for (const most of [1100, 2200]) test(`the photo of paper, flattened to ${most} px by the existing code, gives the flat's rooms`, async () => {
+  const { image, truth } = await drawSheet(sheet(8)), flat = toFlat(flatten(image, truth.corners, most), listed(sheet(8), truth));
+  assert.ok(flat, "no flat found");
+  const want = truth.rooms.map((r) => r.m2).sort((a, b) => a - b), got = flat.rooms.map((r) => r.m2).sort((a, b) => a - b);
+  assert.equal(got.length, want.length, `rooms [${sizes(flat)}], drawn [${want.join(" ")}]`);
+  want.forEach((v, i) => assert.ok(Math.abs(got[i] - v) <= Math.max(0.5, v * 0.1), `[${got}] against [${want}]`));
+});
+
+// BH-044
+test("a visitor who sets the four corners on the photo of the full sheet gets the five rooms", async () => {
+  const { image, truth } = await drawSheet(sheet(8));
+  const got = readPicture(image, { kind: "photo", corners: truth.corners, size: listed(sheet(8), truth) });
+  assert.equal(got.no, undefined, `refused: ${got.no}`);
+  assert.equal(got.flat.rooms.length, truth.rooms.length, `rooms [${sizes(got.flat)}]`);
+});
+
+// ---------------------------------------------------------------- a full sheet is not refused, nor is a sharper copy
+
+// BH-006
+test("a full sheet with logo, table, small map, compass and scale bar is read, not refused", async () => {
+  const { image, truth } = await drawSheet(sheet(1));
+  const got = readPicture(image, { kind: "scan", size: listed(sheet(1), truth) });
+  assert.equal(got.no, undefined, `refused: ${got.no}`);
+  onlyFlat(got.flat, truth);
+  sameRooms(got.flat, truth);
+  assert.equal(got.flat.scale, "bar", "the bar beside the flat still gives the scale");
+});
+
+// BH-006
+for (const long of [1100, 2200]) test(`the same full sheet at ${long} px: the info table is never a room`, async () => {
+  const { image, truth } = await drawSheet(sheet(1)), f = long / image.width;
+  const flat = toFlat(resized(image, f), listed(sheet(1), truth));
+  onlyFlat(flat, truth, f);
+  sameRooms(flat, truth, f);
+  assert.equal(flat.scale, "bar");
+});
+
+// The place of a thing on the page says nothing: each variant moves or thickens what is around the same flat.
+const VARIANTS = [
+  ["the table left of the flat", 1, { tableAt: [40, 150, 640], origin: [760, 150], map: false, compass: null, bar: { at: [900, 900], steps: 5 } }],
+  ["the table close beside the flat", 1, { tableAt: [800, 150, 640] }],
+  ["the table below the flat", 1, { size: [1600, 1700], tableAt: [60, 1250, 900] }],
+  ["table lines thicker than the inner walls", 1, { tableLine: 14 }],
+  ["a table bigger than the flat, with heavy lines", 6, { tableLine: 10 }],
+];
+// BH-006
+for (const [what, n, over] of VARIANTS) test(`not a room: ${what}`, async () => { await readsRight({ ...sheet(n), ...over }); });
+
+const THINGS = [
+  ["a heavy frame around the whole page", 3, (i) => outline(i, [10, 10, i.width - 10, i.height - 10], 14)],
+  ["a black band along the foot of the page", 3, (i) => fill(i, [0, 780, i.width, 840])],
+  ["a logo in a heavy box", 3, (i) => { outline(i, [800, 100, 1100, 300], 14); fill(i, [945, 100, 955, 300]); }],
+  ["a grid of thick lines, larger than a room", 3, (i) => { outline(i, [760, 150, 1150, 450], 12); fill(i, [760, 240, 1150, 252]); fill(i, [760, 340, 1150, 352]); fill(i, [950, 150, 962, 450]); }],
+];
+// BH-006
+for (const [what, n, change] of THINGS) test(`not a room: ${what}`, async () => { await readsRight(sheet(n), change); });
+
+// BH-006
+test("findFlat gives the flat's frame and the frames of logo, table, small map, compass and scale bar", async () => {
+  for (const s of SHEETS.filter((q) => !q.photo)) {
+    const { image, truth } = await drawSheet(s), { flat, others } = await findFlat(image), near = 0.25 * truth.ppm;
+    assert.ok(flat, `${s.id}: no flat found`);
+    truth.frames.flat.forEach((v, i) => assert.ok(Math.abs(flat[i] - v) <= near, `${s.id}: flat at ${flat.map(Math.round)}, drawn at ${truth.frames.flat}`));
+    for (const what of ["logo", "table", "map", "north", "bar"]) {
+      const frame = truth.frames[what];
+      if (frame) assert.ok(others.some((o) => overlap(o, frame) >= 0.5 * Math.min(area(o), area(frame))), `${s.id}: no frame for the ${what}`);
+    }
+    for (const o of others) assert.ok(overlap(o, truth.frames.flat) <= 0.1 * area(truth.frames.flat), `${s.id}: the flat is also listed as another thing`);
+  }
+});
+
+// BH-044
+test("findFlat finds the flat on the flattened photo of paper", async () => {
+  const { image, truth } = await drawSheet(sheet(8)), flat = flatten(image, truth.corners, 2200), got = await findFlat(flat);
+  assert.ok(got.flat, "no flat found");
+  assert.ok(area(got.flat) < 0.5 * flat.width * flat.height, "the frame is the flat, not the whole sheet");
+});
+
+// ---------------------------------------------------------------- no flat found, never a wrong result
+
+const noFlat = (i, truth) => fill(i, grow(truth.frames.flat, 5), WHITE);
+const grid = (i) => { outline(i, [200, 150, 800, 600], 12); for (const y of [300, 450]) fill(i, [200, y, 800, y + 12]); fill(i, [500, 150, 512, 600]); };
+const NOTHING = [
+  ["a table bigger than a flat, a small map and a logo", 6, {}, noFlat],
+  ["the same with heavy table lines", 6, { tableLine: 10 }, noFlat],
+  ["a grid of thick lines and a scale bar", 3, {}, (i, t) => { noFlat(i, t); grid(i); }],
+  ["a heavy frame around an empty page", 3, {}, (i, t) => { noFlat(i, t); outline(i, [10, 10, i.width - 10, i.height - 10], 14); }],
+];
+// BH-007
+for (const [what, n, over, change] of NOTHING) test(`no flat found on a sheet with ${what}`, async () => {
+  const { picture, truth, flat } = await read({ ...sheet(n), ...over }, change);
+  assert.equal(flat, null, `read rooms [${sizes(flat)}] on a sheet without a flat`);
+  for (const size of [listed(sheet(n), truth), undefined]) assert.deepEqual(readPicture(picture, { kind: "scan", size }), { no: "plan" });
+  assert.equal((await findFlat(picture)).flat, null);
+});
+
+// BH-007
+test("as today: a full sheet's table, map, compass and bar without a flat are no flat", async () => {
+  for (const over of [{}, { tableLine: 14 }]) assert.equal((await read({ ...sheet(1), ...over }, noFlat)).flat, null);
+});
+
+// BH-007
+test("as today: a blank page is no flat", () => {
+  const blank = { data: new Uint8ClampedArray(1200 * 900 * 4).fill(255), width: 1200, height: 900 };
+  assert.equal(toFlat(blank, 60), null);
+  assert.deepEqual(readPicture(blank, { kind: "scan", size: 60 }), { no: "plan" });
+});
+
+// ---------------------------------------------------------------- finding one flat must not cut an honest plan down
+
+/** The flat of a sheet, cut out and put on white paper, at each of the places. */
+async function cutOut(s, width, height, places) {
+  const { image, truth } = await drawSheet(s), [x0, y0, x1, y1] = truth.frames.flat, w = x1 - x0, h = y1 - y0;
+  const out = { data: new Uint8ClampedArray(width * height * 4).fill(255), width, height };
+  for (const [ox, oy] of places(w, h)) for (let y = 0; y < h; y++)
+    out.data.set(image.data.subarray(((y0 + y) * image.width + x0) * 4, ((y0 + y) * image.width + x1) * 4), ((oy + y) * width + ox) * 4);
+  const moved = ([a, b]) => (r) => [r[0] - x0 + a, r[1] - y0 + b, r[2] - x0 + a, r[3] - y0 + b];
+  const to = moved(places(w, h)[0]);
+  return { image: out, truth: { ...truth, frames: { flat: to(truth.frames.flat) }, rooms: truth.rooms.map((r) => ({ ...r, boxes: r.boxes.map(to) })) } };
+}
+
+// BH-006
+test("as today: a picture that is only the flat, edge to edge or small on a large page, gives the same rooms", async () => {
+  for (const [width, height, at] of [[612, 492, [10, 10]], [2000, 1600, [1200, 900]]]) {
+    const { image, truth } = await cutOut(sheet(3), width, height, () => [at]), flat = toFlat(image, listed(sheet(3), truth));
+    onlyFlat(flat, truth);
+    sameRooms(flat, truth);
+  }
+});
+
+// BH-007
+test("as today: two drawings of a flat side by side are refused as two levels, not cut down to one", async () => {
+  const { image } = await cutOut(sheet(3), 1500, 700, (w) => [[100, 100], [200 + w, 100]]);
+  assert.deepEqual(readPicture(image, { kind: "scan", size: 80 }), { no: "levels" });
+});
+
+// ---------------------------------------------------------------- walls by their own even colour, no colour hard-coded
+
+const COLOURS = [["light grey", [160, 160, 160]], ["pale blue", [140, 175, 210]], ["mustard", [190, 150, 40]], ["mauve", [170, 120, 180]]];
+// BH-006
+for (const n of [9, 10]) for (const [name, wall] of COLOURS) test(`sheet ${sheet(n).id} with ${name} walls gives the same rooms`, async () => {
+  await readsRight({ ...sheet(n), coloured: { wall } });
+});
+// BH-006
+test("as today: the coloured plans with green walls give the same rooms", async () => {
+  for (const n of [9, 10]) await readsRight({ ...sheet(n), coloured: { wall: [90, 150, 90] } });
+});
+
+// ---------------------------------------------------------------- loose thin strokes are furniture
+
+// Closed outlines inside a room, well clear of every wall. The walls here are 27 px outside and 13 px inside.
+const loose = (w, boxes) => (image, truth) => {
+  const [x0, y0, x1, y1] = truth.rooms[0].boxes[0];
+  for (const b of boxes([x0, y0, x1, y1])) { assert.ok(within(b, grow([x0, y0, x1, y1], -30))); outline(image, b, w); }
+};
+const TWO = ([x0, y0, x1, y1]) => [[x0 + 50, y0 + 90, x0 + 230, y0 + 230], [x0 + 260, y1 - 200, x0 + 380, y1 - 60]];
+const ONE = ([x0, y0]) => [[x0 + 50, y0 + 90, x0 + 230, y0 + 200]];
+async function dropped(n, change, boxes) {
+  const { flat, truth } = await readsRight(sheet(n), change);
+  for (const b of boxes(truth.rooms[0].boxes[0])) for (const w of flat.walls) assert.equal(overlap(inPicture(flat, w), grow(b, -1)), 0, "furniture is drawn as a wall");
+}
+// BH-006
+test("furniture in loose strokes of 7 px is no wall and no room, with a wood floor and room names", async () => { await dropped(9, loose(7, TWO), TWO); });
+// BH-006
+test("furniture in loose strokes of 7 px is no wall and no room, on the plan without names", async () => { await dropped(10, loose(7, ONE), ONE); });
+// BH-006
+test("as today: furniture in loose strokes of 5 px is no wall and no room", async () => { await dropped(9, loose(5, TWO), TWO); });
+
+// BH-006
+test("as today: a short inner wall that touches the outer wall stays a wall and parts no room", async () => {
+  const { image, truth } = await drawSheet(sheet(3)), [x0, y0] = truth.rooms[0].boxes[0], stub = [x0, y0 + 260, x0 + 90, y0 + 272]; // in line with no other wall
+  const picture = copy(image);
+  fill(picture, stub);
+  const flat = toFlat(picture, listed(sheet(3), truth));
+  sameRooms(flat, truth);
+  const [cx, cy] = [(stub[0] + stub[2]) / 2, (stub[1] + stub[3]) / 2];
+  assert.ok(flat.walls.map((w) => inPicture(flat, w)).some((w) => cx >= w[0] && cx <= w[2] && cy >= w[1] && cy <= w[3]), "the short wall is gone");
+});
+
+// ---------------------------------------------------------------- the wide glass door and the balcony
+
+/** The bare coloured plan with a glass door of `len` metres, `from` metres from the left. */
+function glass(len, from, balcony = {}) {
+  const s = sheet(10);
+  return { ...s, plan: { ...s.plan, outer: s.plan.outer.map((o) => (o.kind === "glass" ? { ...o, len, from } : o)), balcony: { ...s.plan.balcony, ...balcony } } };
+}
+async function door(s, change) {
+  const { flat, truth } = await readsRight(s, change); // the balcony lies outside the flat's frame, so it is no room
+  const gap = truth.openings.find((o) => o.kind === "glass").box;
+  assert.ok(flat.open.some((o) => { const r = inPicture(flat, o.r); return overlap(r, gap) >= 0.6 * area(gap); }), "the glass door is no opening");
+}
+// BH-006
+for (const [what, s] of [["2.8 m", sheet(10)], ["2 m", glass(2, 1.6)], ["3.8 m", glass(3.8, 0.9)], ["4.2 m", glass(4.2, 0.5, { from: 0.4, len: 4.4 })]])
+  test(`as today: a glass door of ${what} to the balcony is an opening, and the balcony is no room`, async () => { await door(s); });
+
+// BH-006
+test("a balcony with a heavier railing of 6 px is still no room", async () => {
+  await door(sheet(10), (image, truth) => { const [x0, , , y1] = truth.frames.flat; outline(image, [x0 + 81, y1 - 6, x0 + 423, y1 + 144], 6); });
+});

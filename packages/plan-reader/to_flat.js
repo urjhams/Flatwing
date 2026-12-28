@@ -1,7 +1,9 @@
 import { readPlan, openings, rooms } from "./read_plan.js";
 /** From a picture to a flat in metres. x runs right, y runs down, both from the middle of the drawing. */
 export function toFlat(image, size, names = []) {
-  const t0 = performance.now(), read = readPlan(image), { w, h } = read;
+  const t0 = performance.now(), read = readPlan(image);
+  if (!read) return null;
+  const { w, h } = read;
   const measure = (ppm) => { const open = openings(read, ppm * 3.3), found = rooms(read, open, ppm, 1.2); return { ppm, open, found, sum: found.list.reduce((a, r) => a + r.m2, 0) }; };
   // The listed size often counts part of a balcony, so a size alone draws every room a little too large. A bar made of one metre
   // stretches is exact. It is believed unless the rooms it gives are far away from the listed size: then it was no bar.
