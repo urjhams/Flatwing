@@ -540,3 +540,14 @@ test("a scan at 600 dpi is still drawn", async () => {
   assert.ok(at(picture(page), 0.5, 0.5) < 30);
 });
 
+
+// ---------------------------------------------------------------- guards of the first build
+
+test("20 pages are read and 21 are refused before any page is opened", async () => {
+  const pdf = (n) => rawPdf(Array.from({ length: n }, () => ({ text: [[60, 700, "Seite"]] })));
+  await pagesOf(pdf(20), 20);
+  const { got, seen } = await counted(pdf(21));
+  assert.deepEqual(got, { no: "pages", pages: [] });
+  assert.equal(seen.pages, 0);
+});
+
