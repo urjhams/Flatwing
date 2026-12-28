@@ -118,7 +118,7 @@ const BY_DAY = ["sun", "rooms", "work", "food", "kids", "green", "safety", "mone
 
 /* "Night noise" turns to night */
 
-// BH-081
+// BH-083
 test("the night noise question turns the picture to night, at every sample", LIMIT, async (t) => {
   for (const id of ["kreuzberg", "karlshorst", "marzahn"]) {
     const page = await visit(t);
@@ -131,7 +131,7 @@ test("the night noise question turns the picture to night, at every sample", LIM
   }
 });
 
-// BH-081
+// BH-083
 test("the night noise question turns the picture to night without 3D too, on the flat map", LIMIT, async (t) => {
   const page = await visit(t, { webgl: false });
   await page.press("open", "kreuzberg");
@@ -142,7 +142,7 @@ test("the night noise question turns the picture to night without 3D too, on the
   assert.equal(page.dark(), false, "another question, its own picture");
 });
 
-// BH-081
+// BH-083
 test("the night noise question turns the picture to night at an added address too", LIMIT, async (t) => {
   const page = await visit(t);
   const flat = await page.add();
@@ -153,7 +153,7 @@ test("the night noise question turns the picture to night at an added address to
   assert.equal(page.dark(), true);
 });
 
-// BH-081
+// BH-083
 test("the night follows the question, not the flat: every other question is day again", LIMIT, async (t) => {
   const page = await visit(t);
   await page.press("open", "kreuzberg");
@@ -177,7 +177,7 @@ async function fromTheDark(page, id) {
   await page.ask(id);
 }
 
-// BH-081
+// BH-083
 test("the sun question is day, also when the flat was dark before it", LIMIT, async (t) => {
   for (const webgl of [true, false]) {
     const page = await visit(t, { webgl });
@@ -191,7 +191,7 @@ test("the sun question is day, also when the flat was dark before it", LIMIT, as
   }
 });
 
-// BH-081
+// BH-083
 test("the rooms question opens the flat model, by day, also after the dark", LIMIT, async (t) => {
   for (const id of ["kreuzberg", "marzahn"]) {
     const page = await visit(t);
@@ -203,7 +203,7 @@ test("the rooms question opens the flat model, by day, also after the dark", LIM
   }
 });
 
-// BH-081
+// BH-083
 test("the way to centre question shows the map, by day, also after the dark", LIMIT, async (t) => {
   for (const id of ["kreuzberg", "marzahn"]) {
     const page = await visit(t);
@@ -214,7 +214,7 @@ test("the way to centre question shows the map, by day, also after the dark", LI
   }
 });
 
-// BH-085
+// BH-089
 // changed by the order of 27 December 2026, D-040, and the lead's ruling: a flat opens on Cost.
 test("every question has its own picture, a flat opens with the Cost picture, and closed it shows its house", LIMIT, async (t) => {
   const page = await visit(t);
@@ -254,7 +254,7 @@ test("as today: every flat has a button that opens its model or plan, so no swit
 
 /* Start page and city map are always night */
 
-// BH-082
+// BH-088
 test("All flats is night, whatever the flat before it looked like", LIMIT, async (t) => {
   for (const webgl of [true, false]) {
     for (const before of [null, "sun", "food", "night"]) {
@@ -285,7 +285,7 @@ test("as today: the start page is night, also after a flat by day, and All flats
 
 /* One button switches light and dark in a flat */
 
-// BH-082, BH-085
+// BH-088, BH-089
 test("the light button switches light and dark and nothing else: the open question stays", LIMIT, async (t) => {
   for (const id of ["kreuzberg", "marzahn"]) {
     const page = await visit(t);
@@ -297,7 +297,7 @@ test("the light button switches light and dark and nothing else: the open questi
   }
 });
 
-// BH-082
+// BH-088
 test("what the light button chose lasts until the question changes", LIMIT, async (t) => {
   const page = await visit(t);
   await page.press("open", "kreuzberg");
@@ -379,7 +379,7 @@ test("no screen shows a Flat, House or City switch", IN_CHROME, async (t) => {
   }
 });
 
-// BH-082
+// BH-088
 test("a flat has one floating light button, on every question but the sun", IN_CHROME, async (t) => {
   for (const [width, height] of SIZES) {
     const page = await tab(t, width, height);
@@ -398,7 +398,7 @@ test("a flat has one floating light button, on every question but the sun", IN_C
   }
 });
 
-// BH-082
+// BH-088
 test("the start page and All flats have no light button: they are always night", IN_CHROME, async (t) => {
   for (const [width, height] of SIZES) {
     const page = await tab(t, width, height);
@@ -412,7 +412,7 @@ test("the start page and All flats have no light button: they are always night",
   }
 });
 
-// BH-081, BH-082
+// BH-083, BH-088
 test("pressed by hand: the light button darkens the flat and lights it again, and night noise is night", IN_CHROME, async (t) => {
   const page = await tab(t);
   if (!page) return;

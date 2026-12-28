@@ -427,8 +427,6 @@ export function tileWords(flat, id) {
   return { value: esc(waits ? "looking it up" : silent ? "Try again" : found || "no figure"), label: esc(silent ? "timetable did not answer" : under(city, flat)) };
 }
 
-const CLOSE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
-
 // A panel's title where the tile's name is too short for it.
 const TITLES = { kids: "Kitas and school", work: "To Alexanderplatz, the city centre" };
 
@@ -443,5 +441,5 @@ export function cityPanel(flat, open) {
   const retry = open === "work" && down ? next("commute-again", "Try again: the timetable did not answer") : "";
   // The rent check is a row of the Cost panel.
   const rent = open === "money" && !addressOnly(flat) ? rentTile(flat, open) : ""; // an address alone has no rent to check
-  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${CLOSE}</button></header>${waits ? askingLine(askingFigure(open)) : failed + body(city, flat) + retry + step(flat, city, key)}${rent}</div>`;
+  return `<div class="pan"><header>${icon(glyph)}<b>${TITLES[open] ?? name}</b><button class="x" data-action="open" data-id="${esc(flat.id)}" aria-label="Close">${icon("no")}</button></header>${waits ? askingLine(askingFigure(open)) : failed + body(city, flat) + retry + step(flat, city, key)}${rent}</div>`;
 }

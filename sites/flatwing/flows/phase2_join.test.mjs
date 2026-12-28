@@ -238,7 +238,7 @@ function nightly() {
 }
 
 // changed by the order of 27 December 2026, D-040: the button switches light only, the night noise is its own question.
-// BH-005, BH-082
+// BH-005, BH-088
 test("the light button asks the world if it is night: a press while the first flight is still dark is answered, and opens nothing", LIMIT, async (t) => {
   const sky = nightly(), page = await visit(t, { world: sky.mountWorld });
   await page.press("open", "kreuzberg");
@@ -249,7 +249,7 @@ test("the light button asks the world if it is night: a press while the first fl
 });
 
 // changed by the order of 27 December 2026, D-040
-// BH-005, BH-082
+// BH-005, BH-088
 test("after the landing the light button's first press is night, and again after the start page", LIMIT, async (t) => {
   const sky = nightly(), page = await visit(t, { world: sky.mountWorld });
   for (const id of ["kreuzberg", "marzahn"]) {

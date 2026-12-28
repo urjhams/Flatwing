@@ -284,7 +284,7 @@ test("the open question's button is the selected one: black, one only, and in vi
 
 /* ---------- the flow: the same question stays open ---------- */
 
-// BH-085
+// BH-089
 test("the first flat opens on Cost", LIMIT, async (t) => {
   for (const id of ["kreuzberg", "karlshorst", "marzahn"]) {
     const page = await visit(t);
@@ -295,7 +295,7 @@ test("the first flat opens on Cost", LIMIT, async (t) => {
   }
 });
 
-// BH-085
+// BH-089
 test("an added flat opens on Cost too, when no question was open", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
@@ -305,7 +305,7 @@ test("an added flat opens on Cost too, when no question was open", LIMIT, async 
   assert.match(await panelShown(page) ?? "", /800 €/);
 });
 
-// BH-085
+// BH-089
 test("the open question stays open at the next flat, at an added one and after All flats", LIMIT, async (t) => {
   for (const id of ["night", "sun", "work", "safety", "green"]) {
     const page = await visit(t);
@@ -324,7 +324,7 @@ test("the open question stays open at the next flat, at an added one and after A
   }
 });
 
-// BH-085
+// BH-089
 test("the rent check is a row in the Cost panel", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
@@ -333,7 +333,7 @@ test("the rent check is a row in the Cost panel", LIMIT, async (t) => {
   assert.match(await panelShown(page) ?? "", /official range/);
 });
 
-// BH-085
+// BH-089
 test("an added flat keeps its address above the row while a question is open", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
@@ -345,7 +345,7 @@ test("an added flat keeps its address above the row while a question is open", L
   }));
 });
 
-// BH-085, BH-035
+// BH-089, BH-035
 test("as today: a scam flat's warning is seen when it opens, also from an open question", LIMIT, async (t) => {
   for (const text of SCAMS) {
     const page = await visit(t);

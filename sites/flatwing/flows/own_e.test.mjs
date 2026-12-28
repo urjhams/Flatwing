@@ -62,9 +62,11 @@ const OPEN_FLAT = [
   [10, "Would you take this flat? One sentence.", [/It gives no verdict/, /above the top of the official range/]],
 ];
 for (const [n, question, lines] of OPEN_FLAT) {
-  test(`question ${n} of the record is answered with a line of the page, under the model's first sentence`, LIMIT, () => {
+  // Ruling after the live test of 28 December 2026: where the page answers with its own figure, its line stands first.
+  const factFirst = [1, 3, 4, 7].includes(n);
+  test(`question ${n} of the record is answered with a line of the page, ${factFirst ? "above" : "under"} the model's first sentence`, LIMIT, () => {
     const text = said(home(), question, RECORD[n]);
-    assert.ok(!text.startsWith("This page: "), text.slice(0, 200)); // D-037: the direct answer stands first
+    assert.equal(text.startsWith("This page: "), factFirst, text.slice(0, 200)); // else D-037: the direct answer stands first
     for (const line of lines) assert.match(own(text), line);
   });
 }

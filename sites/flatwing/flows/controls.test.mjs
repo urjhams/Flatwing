@@ -190,7 +190,7 @@ test("the start cards say that their rent is the cold rent", LIMIT, async (t) =>
 /* The light button */
 
 // changed by the order of 27 December 2026, D-040: the light button switches light and dark, it opens no question.
-// BH-005, BH-082
+// BH-005, BH-088
 test("the light button at a flat with two night figures switches light only: the bars come with the night noise question", LIMIT, async (t) => {
   const page = await visit(t);
   await page.click("open", "kreuzberg");

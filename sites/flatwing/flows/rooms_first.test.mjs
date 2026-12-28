@@ -161,7 +161,7 @@ async function running() {
 }
 const setFlats = (calls) => new Map(calls.filter(([n]) => n === "setFlat").map(([, id, plan]) => [id, plan]));
 
-// BH-006, BH-081
+// BH-006, BH-083
 // changed by the order of 27 December 2026, D-040: there is no Flat tab, the Rooms question opens the model.
 test("the 3D gets the rooms of the three samples, and their model is one question away", async () => {
   const app = await running();

@@ -142,7 +142,7 @@ async function visit(t, { mount = () => null } = {}) {
 }
 
 // changed by the order of 27 December 2026, D-040: the button opens no panel.
-// BH-005, BH-024, BH-082
+// BH-005, BH-024, BH-088
 test("on the page the light button stands over the flat map, turns it to night and back to day, and opens no question", LIMIT, async (t) => {
   assert.doesNotMatch(INDEX + CSS, /#c\[hidden\]~#top \[data-action="?sky"?\]\{display:none\}/, "it can be pressed there");
   const page = await visit(t);

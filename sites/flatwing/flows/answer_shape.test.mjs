@@ -68,6 +68,14 @@ function inOrder(text, direct, figure, next, what) {
   assert.ok(b < c, `${what}: the next step comes after the page's reason: ${text}`);
 }
 
+/** The page's own fact line first, then the model's direct answer, then the next step. */
+function factFirst(text, direct, figure, next, what) {
+  const found = rows(text), a = found.findIndex((line) => line.includes(direct)), c = found.findIndex((line) => line.includes(next));
+  assert.match(found[0], /^This page: /, `${what}: the page's line leads: ${text}`);
+  assert.match(found[0], figure, `${what}: and it holds the figure: ${text}`);
+  assert.ok(a > 0 && a < c, `${what}: then the model's answer, then the next step: ${text}`);
+}
+
 /** The page's own answer where the model gave none (js/ui/turn.js guardReplies). */
 async function standIn(question, state) {
   connect({ get: () => state });
@@ -84,7 +92,8 @@ function sent(question, state) {
   return got.messages[0].content;
 }
 
-// ---- the first sentence is the direct answer, then the reasons, then one next step ----
+// ---- the page's fact line, then the model's direct answer, then one next step ----
+// Ruling after the live test of 28 December 2026: where the page answers with its own fact line, that line comes first.
 const SHAPES = [
   ["Is this flat quiet enough for a light sleeper?", yard, "Yes, the bedroom should be quiet enough.", /40 dB/, "Next: listen at the viewing."],
   ["Is there a park nearby?", home, "Yes, there is one close by.", /243 m/, "Next: walk there after the viewing."],
@@ -94,11 +103,10 @@ const SHAPES = [
 ];
 for (const [question, state, direct, figure, next] of SHAPES) {
   // BH-078
-  test(`the direct answer is first, the page's reason next, the next step last: ${question}`, LIMIT, () => {
+  test(`the page's fact line is first, the model's direct answer next, the next step last: ${question}`, LIMIT, () => {
     for (const reply of [`${direct}\n\n${next}`, `${direct} ${next}`, `${direct}\n${next}`]) {
       const text = said(state(), question, reply);
-      assert.ok(rows(text)[0].startsWith(direct), `the first sentence is the direct answer: ${text}`);
-      inOrder(text, direct, figure, next, question);
+      factFirst(text, direct, figure, next, question);
       assert.equal(times(text, direct), 1, text);
       assert.equal(times(text, next), 1, text);
     }
@@ -203,7 +211,8 @@ test("a sentence of the model that only repeats a line of the page is not shown 
       const figure = /\d+ (?:m|Kitas|dB)\b/.exec(first)[0];
       assert.equal(times(text.toLowerCase(), first.toLowerCase().replace(/\.$/, "")), 1, `${question}, repeated as "${shown}": ${text}`);
       assert.ok(text.includes(figure), text);
-      assert.match(text, /^Yes, it works\./);
+      assert.match(text, /^This page: /);
+      assert.ok(text.includes("Yes, it works."), text);
       assert.ok(text.includes("Next: see the flat."), text);
     }
   }
@@ -485,15 +494,15 @@ function answered(t, state, question, reply, more = {}) {
 }
 const classed = (node, name) => [...(node.className?.split(" ").includes(name) ? [node] : []), ...(node.childNodes ?? []).flatMap((child) => classed(child, name))];
 // BH-078
-test("in the panel the direct answer is read first, then the page's lines as the page's, then the next step", LIMIT, (t) => {
+test("in the panel the page's fact line is read first, as the page's, then the direct answer, then the next step", LIMIT, (t) => {
   for (const [question, state, direct, figure, next] of SHAPES) {
     const host = answered(t, state(), question, `${direct}\n\n${next}`);
     const read = host.children.filter((node) => node.className !== "src").map((node) => node.textContent).join(" ");
     const marked = classed(host, "ai-page").map((node) => node.textContent).join(" ");
-    assert.ok(read.startsWith(direct), `${question}: ${read}`);
+    assert.ok(read.startsWith("This page:"), `${question}: ${read}`);
     assert.match(marked, figure, `${question}: the reason is set apart as the page's: ${read}`);
     assert.ok(!marked.includes(direct) && !marked.includes(next), "the model's words are not marked as the page's");
-    assert.ok(read.indexOf("This page:") > 0 && read.indexOf("This page:") < read.indexOf(next), `${question}: ${read}`);
+    assert.ok(read.indexOf(direct) > 0 && read.indexOf(direct) < read.indexOf(next), `${question}: ${read}`);
     assert.equal(times(read, next), 1, read);
     assert.match(host.textContent, /AI model: it wrote/, "whose words the others are stays said");
   }
@@ -546,7 +555,8 @@ test("the point of an abbreviation does not end the model's first sentence", LIM
     "It depends on the way, max. 5 minutes.", "It depends, e.g. vs. Probepark it is inkl. a playground.",
   ]) {
     const text = said(home(), "Is there a park nearby?", `${sentence}\n\nNext: walk there.`);
-    assert.equal(rows(text)[0], sentence, text);
+    assert.match(rows(text)[0], /^This page: /, text);
+    assert.equal(rows(text)[1], sentence, text);
   }
 });
 // BH-078
@@ -743,7 +753,8 @@ test("a leading yes or no stays when only the rest of its sentence is a repeat o
   ]) {
     for (const join of [", ", ". "]) {
       const text = said(state(), question, `${word}${join}${rest} Next: walk past.`);
-      assert.equal(rows(text)[0], `${word}.`, text);
+      assert.match(rows(text)[0], /^This page: /, text);
+      assert.equal(rows(text)[1], `${word}.`, text);
       assert.equal(rows(text).at(-1), "Next: walk past.", text);
       assert.doesNotMatch(text, /city of berlin shows|stadt berlin|city's data/i, text);
     }
@@ -759,7 +770,7 @@ test("a warning about paying stays on top where the sentence after it was droppe
 
 // D-037: a warning first, then the direct answer, then the page's reasons. The model's warning is no direct answer.
 // BH-078
-test("after the model's own warning about paying, its direct answer still comes before the page's reasons", LIMIT, () => {
+test("after the model's own warning about paying come the page's fact line and its direct answer, or between flats the direct answer first", LIMIT, () => {
   const WARNING = "Do not pay before a viewing.";
   const cases = [
     [() => home(), "Is there a supermarket?", "Yes, one is close.", /137 m/],
@@ -773,8 +784,11 @@ test("after the model's own warning about paying, its direct answer still comes 
         const found = rows(text), at = (words) => found.findIndex((line) => line.includes(words));
         const reason = found.findIndex((line) => line.startsWith("This page: ") && !line.includes("Not compared") && figure.test(line));
         for (const warned of warnings) assert.ok(at(warned) >= 0 && at(warned) <= at(direct), text);
-        assert.ok(at(direct) >= 0 && at(direct) < reason, `the direct answer is above the reasons: ${text}`);
-        assert.ok(reason < at("Next: walk there."), text);
+        // With one flat open the page's fact line leads (ruling after the live test of 28 December 2026).
+        if (state === all) assert.ok(at(direct) >= 0 && at(direct) < reason, `the direct answer is above the reasons: ${text}`);
+        else assert.ok(reason >= 0 && reason < at(direct), `the page's fact line is above the direct answer: ${text}`);
+        for (const warned of warnings) assert.ok(at(warned) < reason, text);
+        assert.ok(Math.max(reason, at(direct)) < at("Next: walk there."), text);
       }
     }
   }
@@ -859,7 +873,7 @@ test("a tile cited as the subject is not named, whatever its marks, number or ve
 test("a tile before is, has or looks is not turned into the page", LIMIT, () => {
   const ask = (reply) => said(yard(), REGISTER, reply);
   for (const reply of [
-    "The night tile is 39 dB outside the bedroom.", "the night noise tile is loud at 60 dB", "The night tile has 39 dB outside the bedroom.",
+    "The night tile is 39 dB outside the bedroom.", "The night noise tile is loud at 60 dB", "The night tile has 39 dB outside the bedroom.",
     "The Night tile looks quiet.", "The night tile also is 39 dB.", "The night tile isn't loud.",
   ]) assert.equal(ask(reply), reply);
   for (const verb of ["is", "are", "has", "have", "looks", "look", "was", "were"]) {
@@ -877,7 +891,10 @@ test("a yes or no warning is not the direct answer where the answer still follow
       const text = said(home(), question, `${warning} There is a supermarket close by. Next: walk there.`);
       const found = rows(text), at = (words) => found.findIndex((line) => line.includes(words));
       const reason = found.findIndex((line) => line.startsWith("This page: ") && /137 m/.test(line));
-      assert.ok(at(warning) >= 0 && at(warning) <= at("close by") && at("close by") < reason, `${question}: ${text}`);
+      assert.ok(at(warning) >= 0 && at(warning) <= at("close by"), `${question}: ${text}`);
+      // A question that asks for a judgement keeps the model's sentence first; else the page's fact line leads.
+      if (question.startsWith("Should I")) assert.ok(at("close by") < reason, `${question}: ${text}`);
+      else assert.ok(at(warning) < reason && reason < at("close by"), `${question}: ${text}`);
     }
   }
 });
