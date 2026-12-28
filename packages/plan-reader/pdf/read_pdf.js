@@ -49,7 +49,7 @@ const MOST_OPERATORS = 500000; // in one page's list, far above a drawn floor pl
 
 // The closed lists of operators, by their names in pdf.js. A page is drawn only when it lists no other.
 // dependency only waits for an image or a font; the groups and repeats are pdf.js's own bundles of the single paints.
-const PAINT = ["dependency", "save", "restore", "transform", "paintImageXObject", "paintImageXObjectRepeat", "paintInlineImageXObject",
+const PAINT = ["dependency", "save", "restore", "transform", "setRenderingIntent", "paintImageXObject", "paintImageXObjectRepeat", "paintInlineImageXObject",
   "paintInlineImageXObjectGroup", "paintImageMaskXObject", "paintImageMaskXObjectGroup", "paintImageMaskXObjectRepeat", "paintSolidColorImageMask"];
 // a clip and its path, which has to be one rectangle
 const CLIP = ["clip", "eoClip", "constructPath"];
@@ -351,7 +351,8 @@ async function draw({ OPS }, doc, page, scale) {
   const { width, height } = sheet.canvas;
   // "print" draws without waiting for animation frames, which a hidden tab does not give
   // the filter leaves a stamp's text undrawn: a font can hold drawings of its own
-  await page.render({ canvas: sheet.canvas, viewport, intent: "print", operationsFilter: (i, list) => drawn.has(list.fnArray[i]) }).promise;
+  await page.render({ canvas: sheet.canvas, viewport, intent: "print", operationsFilter: (i, list) =>
+    drawn.has(list.fnArray[i]) && (list.fnArray[i] !== OPS.constructPath || list.argsArray[i][0] === OPS.endPath) }).promise;
   const { data } = sheet.context.getImageData(0, 0, width, height);
   doc.canvasFactory.destroy(sheet);
   return { data, width, height };

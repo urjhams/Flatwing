@@ -959,3 +959,36 @@ test("a deadline while a picture is made keeps the text and the pictures before 
   // with nothing read and nothing drawn the file is refused as before
   await refused(sheets(IMAGE), "took too long", { lib: stalls(1, "getOperatorList"), deadline: 4000 });
 });
+
+// ---------------------------------------------------------------- the findings of review round 5 (lead's rulings, 28 December 12:40)
+
+// BH-006
+test("a one-image page as macOS writes it, with a rendering intent, is a plain scan", async () => {
+  const [page] = await pagesOf(sample("q Q q /Perceptual ri q 595 0 0 842 0 0 cm /P Do Q Q"), 1);
+  assert.equal(page.no, null);
+  assert.ok(at(picture(page), 0.5, 0.5) < 30);
+});
+
+// BH-006
+test("a clip that also fills or strokes is not a plain scan", async () => {
+  for (const paint of ["0 0 9 9 re W f ", "0 0 9 9 re W S ", "0 0 9 9 re W* B "]) {
+    const [page] = await pagesOf(sample(paint + IMAGE), 1);
+    assert.deepEqual([!!page.image, page.no], [false, REASON], paint);
+  }
+});
+
+// BH-006
+test("the filter that draws leaves out a filled clip that the checked list did not hold", async () => {
+  // the list that is checked has lost its colour, clip and fill; what is drawn from has them
+  const lib = installed("pdf.mjs",
+    'import * as real from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
+    "export function getDocument(source) { const task = real.getDocument(source); return { promise: task.promise.then((doc) => ({ numPages: doc.numPages, canvasFactory: doc.canvasFactory,\n" +
+    "  getPage: async (n) => { const page = await doc.getPage(n), list = page.getOperatorList.bind(page);\n" +
+    "    page.getOperatorList = async (o) => { const { fnArray, argsArray } = await list(o); const kept = ['save', 'restore', 'transform', 'dependency', 'paintImageXObject'].map((n) => real.OPS[n]), keep = (_, i) => kept.includes(fnArray[i]);\n" +
+    "      return { fnArray: fnArray.filter(keep), argsArray: argsArray.filter(keep) }; }; return page; } })) }; }\n");
+  // a white scan: a fill that got through would be black, as no colour operator is drawn
+  const bytes = onePage("/XObject << /P 5 0 R >>", ["", bytesOf(IMAGE + " 0 0 595 842 re W f")],
+    ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 8 /Width 8 /Height 8", Buffer.alloc(64, 255)]);
+  const [page] = await pagesOf(bytes, 1, { lib });
+  assert.ok(at(picture(page), 0.5, 0.5) > 225, "the fill is in the picture");
+});
