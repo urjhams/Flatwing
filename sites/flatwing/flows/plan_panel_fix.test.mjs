@@ -522,3 +522,29 @@ describe("Escape keeps what it does today", () => {
     assert.ok(await holds(page, act("panel", "night")));
   });
 });
+
+// The moon button can open the Night noise panel too: it is then the button that opened it.
+describe("Escape on a panel the moon button opened", () => {
+  const sky = act("sky"), tile = `.tiles ${act("panel", "night")}`;
+  /** The wide screen of the finding, and the moon pressed until the page turns to night: the Night noise panel opens. */
+  async function moonNight() {
+    const page = await visit(1280);
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await sample(page);
+    for (let i = 0; i < 2 && !(await panels(page)).length; i++) await page.click(sky, { scroll: null });
+    assert.deepEqual(await panels(page), ["Night noise"], "premise");
+    return page;
+  }
+  test("gives the focus back to the moon button", LIMIT, async () => {
+    const page = await moonNight();
+    await escape(page);
+    await closedTo(page, sky);
+  });
+  test("gives it to the tile, once a tile has opened the panel after that", LIMIT, async () => {
+    const page = await moonNight();
+    await page.click("#pages .pan header .x");
+    await page.click(tile);
+    await escape(page);
+    await closedTo(page, tile);
+  });
+});

@@ -366,12 +366,15 @@ function say(text) {
 /** The flat map has the sky of the moon button. */
 const paintNight = () => $("sky")?.classList?.toggle?.("night", world.night);
 
+let moonOpened = false; // the moon button, not a tile, opened the Night noise panel: Escape goes back to it
+
 /** The moon. Night at a flat with two night figures opens its night panel, where the bars of both walls stand (DS-02). */
 function switchSky() {
   const night = world.toggleNight(), flat = openFlat();
   paintNight();
   if (!night || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
   answers.shut();
+  if (state.panel !== "night") moonOpened = true; // already open: a tile's, or the moon's from before
   update(openPanel(state, "night"));
   showOpened();
 }
@@ -1448,7 +1451,7 @@ function shutPanel(target) {
   if (action === "answer-shut") return; // its press puts the keyboard on the open flat's tab
   // Back to what opened it. Where that button is gone: the panel's place in the page.
   const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? controlOf("all", all.fact) : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
-  let back = onSheet(opener);
+  let back = moonOpened && panel === "night" ? document.querySelector('[data-action="sky"]') : onSheet(opener); // the moon is outside the sheet
   if (!back && (back = onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
   back?.focus(STILL);
 }
@@ -1554,6 +1557,7 @@ function makeRoom() {
   $("q").value = "";
   offer(null);
   if (state.at === null) update(open(state, "list"));
+  moonOpened = false; // what a question opens is not the moon's
   if (state.panel) update(openPanel(state, null)); // one panel at a time
   if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
 }
@@ -1823,6 +1827,7 @@ function clicked(event) {
     answers.shut();
     onSheet(OPEN_TAB)?.focus?.(); // the X is gone
   } else if (action === "panel") {
+    moonOpened = false;
     answers.shut();
     update(openPanel({ ...state, picking: null }, id));
     showOpened();
