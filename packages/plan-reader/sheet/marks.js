@@ -4,6 +4,8 @@ import { parts, solid } from "../read_plan.js";
 
 // pixels: a shape thicker than this is filled (the mark on a map); ink deeper than this inside a house is not its outline
 const THICK = 9, EDGE = 6;
+// a channel under this is no paper: a highlighter in any colour, a light grey
+const PAPER = 232;
 
 const size = ([x0, y0, x1, y1]) => (x1 - x0) * (y1 - y0);
 const apart = (a, b) => a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3];
@@ -49,13 +51,17 @@ function place(house, mark, w) {
   [u0, u1, v0, v1] = span(house, axis);
   // a house about as deep as it is long has no long side
   if (u1 - u0 < (v1 - v0) * 1.1) return null;
-  const [a, b, c, d] = span(mark, axis), lo = (c - v0) / (v1 - v0), hi = (d - v0) / (v1 - v0), across = (lo + hi) / 2;
+  const [a, b, c, d] = span(mark, axis);
+  // the mark fills its own box, turned as the house is: a wall or a triangle does not
+  if (mark.length < (b - a + 1) * (d - c + 1) * 0.8) return null;
+  const lo = (c - v0) / (v1 - v0), hi = (d - v0) / (v1 - v0), across = (lo + hi) / 2;
   const side = lo < 0.2 && hi > 0.8 ? "both" : across > 0.6 ? "left" : across < 0.4 ? "right" : null;
   return side && { along: ((a + b) / 2 - u0) / (u1 - u0), side, houseAxis: axis };
 }
 
-/** The one outline with nothing in it but one filled part. */
-function smallMap(ink, w, h, drawn, outside) {
+/** The one outline with nothing in it but one filled part. tint is all that is not paper, ink or a light colour. */
+function smallMap(ink, tint, w, h, drawn, outside) {
+  const patches = solid(tint, w, h, THICK), near = new Uint8Array(w * h);
   const filled = parts(solid(ink, w, h, THICK), w, h).filter((m) => outside(m.box));
   const outlines = drawn.filter((d) => outside(d.box) && Math.min(d.box[2] - d.box[0], d.box[3] - d.box[1]) >= 30)
     .map((d) => ({ ...d, ...fill(d, w) })).filter((d) => d.area >= size(d.box) * 0.4);
@@ -68,13 +74,15 @@ function smallMap(ink, w, h, drawn, outside) {
   }
   const maps = [];
   for (const [house, [mark, ...more]] of found) {
-    const [x0, y0, x1, y1] = mark.box, n = mark.part.length;
-    // two filled parts: which is the flat is not known. A wall is no filled box.
-    if (more.length || n < (x1 - x0 + 1) * (y1 - y0 + 1) * 0.8 || n < house.area * 0.02 || n > house.area * 0.7) continue;
-    // rooms, words or a second outline inside: a level, a table or a frame, no small map
+    const n = mark.part.length;
+    // two filled parts: which is the flat is not known
+    if (more.length || n < house.area * 0.02 || n > house.area * 0.7) continue;
+    for (const p of mark.part) for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) near[p + y * w + x] = 1;
+    // rooms, words or a second outline inside: a level, a table or a frame, no small map. A second patch in any
+    // colour: the dark one may be a stair and the light one the flat
     let other = 0;
     for (let y = house.box[1]; y <= house.box[3]; y++) for (let x = house.box[0]; x <= house.box[2]; x++) {
-      if (!ink[y * w + x] || (x >= x0 - 3 && x <= x1 + 3 && y >= y0 - 3 && y <= y1 + 3)) continue;
+      if ((!ink[y * w + x] && !patches[y * w + x]) || near[y * w + x]) continue;
       // deep: inside on all eight sides. The diagonals keep the inner corner of an L-shaped house out of it.
       if ([-EDGE, 0, EDGE].every((a) => [-EDGE, 0, EDGE].every((b) => house.has(x + a, y + b)))) other++;
     }
@@ -88,7 +96,22 @@ function smallMap(ink, w, h, drawn, outside) {
   return { map, box: framed?.box ?? house };
 }
 
-/** A ring with a needle in it and a printed N outside: north is from its middle to the N, where the needle points too. */
+/**
+ * Whether the pixels of a shape, turned back by deg, are the strokes of an N: two stems and the stroke from the top of the
+ * left one to the foot of the right one.
+ */
+function isN(part, w, deg) {
+  const r = (deg * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r);
+  const turned = part.map((p) => { const x = p % w, y = (p / w) | 0; return [x * cos + y * sin, y * cos - x * sin]; });
+  const xs = turned.map((t) => t[0]), ys = turned.map((t) => t[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), wide = Math.max(...xs) - x0, high = Math.max(...ys) - y0;
+  if (wide < high * 0.55 || wide > high * 1.2 || high < 8) return false;
+  const has = (x, y) => turned.some(([a, b]) => Math.hypot((a - x0) / wide - x, (b - y0) / high - y) < 0.08);
+  return [0.1, 0.5, 0.9].every((y) => has(0.08, y) && has(0.92, y))
+    && has(0.35, 0.3) && has(0.5, 0.5) && has(0.65, 0.7) && !has(0.66, 0.14) && !has(0.34, 0.86);
+}
+
+/** A ring with a needle in it and an N outside: north is from its middle to the N, where the needle points too. */
 function compass(ink, w, h, drawn, outside, words) {
   const found = [];
   for (const { box, part } of drawn) {
@@ -104,28 +127,35 @@ function compass(ink, w, h, drawn, outside, words) {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (ink[y * w + x] && Math.hypot(x - cx, y - cy) < R * 0.88) { sx += x - cx; sy += y - cy; n++; }
     // a needle that leans to neither end points nowhere
     if (!n || Math.hypot(sx, sy) / n < R * 0.08) continue;
-    for (const { text, box: [a, b, c, d] } of words) {
-      if (!/^(N|Nord|North)$/.test(text)) continue;
+    const tip = bearing(sx, sy);
+    const at = ([a, b, c, d]) => {
       const dx = (a + c) / 2 - cx, dy = (b + d) / 2 - cy, far = Math.hypot(dx, dy), deg = bearing(dx, dy);
-      if (far < R || far > R * 2 || turn(deg, bearing(sx, sy)) > 15) continue;
-      const r = far + Math.max(c - a, d - b) / 2;
-      found.push({ north: { deg, sure: false }, box: [cx - r, cy - r, cx + r, cy + r].map(Math.round) });
-    }
+      return far < R || far > R * 2 || turn(deg, tip) > 15 ? null : { deg, r: far + Math.max(c - a, d - b) / 2 };
+    };
+    // The OCR rarely gives a lone slanted N, so its strokes are matched too: upright on the page, turned by quarters
+    // with the sheet, or turned with the needle.
+    const letter = words.filter((o) => /^(N|Nord|North)$/.test(o.text)).map((o) => at(o.box)).find(Boolean)
+      ?? drawn.filter((d) => size(d.box) <= R * R && at(d.box) && [tip, 0, 90, 180, 270].some((a) => isN(d.part, w, a))).map((d) => at(d.box))[0];
+    if (letter) found.push({ north: { deg: letter.deg, sure: false }, box: [cx - letter.r, cy - letter.r, cx + letter.r, cy + letter.r].map(Math.round) });
   }
   return found.length === 1 ? found[0] : null;
 }
 
 /**
  * { map, north, frames: { map, north } } of a picture, each as in sheet/shapes.js or null. flat is the frame that findFlat()
- * gives, without it nothing is outside the flat and nothing is read. words are those of the OCR, [] without it: then there
- * is no N to read and no north.
+ * gives, without it nothing is outside the flat and nothing is read. words are those of the OCR, [] without it: the N is
+ * matched by its strokes alone.
  */
 export function readMarks({ data, width: w, height: h }, { flat, words = [] }) {
-  const ink = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) ink[i] = 0.3 * data[i * 4] + 0.59 * data[i * 4 + 1] + 0.11 * data[i * 4 + 2] < 170 ? 1 : 0;
+  const ink = new Uint8Array(w * h), tint = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    ink[i] = 0.3 * r + 0.59 * g + 0.11 * b < 170 ? 1 : 0;
+    tint[i] = Math.min(r, g, b) < PAPER ? 1 : 0;
+  }
   const drawn = flat ? parts(ink, w, h) : [];
   // a mark is far smaller than the flat: what is near its size may be a second level
   const outside = (box) => apart(box, flat) && size(box) < size(flat) * 0.35;
-  const m = flat && smallMap(ink, w, h, drawn, outside), n = flat && compass(ink, w, h, drawn, outside, words);
+  const m = flat && smallMap(ink, tint, w, h, drawn, outside), n = flat && compass(ink, w, h, drawn, outside, words);
   return { map: m?.map ?? null, north: n?.north ?? null, frames: { map: m?.box ?? null, north: n?.box ?? null } };
 }

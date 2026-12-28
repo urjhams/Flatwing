@@ -60,7 +60,7 @@ The table is not the whole picture: other colours, glass doors and sizes of thes
 
 ## The small map and the compass
 
-`readMarks(image, { flat, words })` in `sheet/marks.js` reads them outside the flat's frame. A small map is one closed outline, far smaller than the flat, with one filled part and nothing else inside; it gives the place along the house and the side. A compass is a ring with a needle and a printed N outside it; without OCR there is no north. Anything less clear is not read, also a map whose outline has an entrance.
+`readMarks(image, { flat, words })` in `sheet/marks.js` reads them outside the flat's frame. A small map is one closed outline, far smaller than the flat, with one filled part and nothing else inside; it gives the place along the house and the side. A compass is a ring with a needle and an N beyond its tip, read by OCR or by its strokes (upright, turned by quarters or turned with the needle; a thin or ornate letter may match neither). Anything less clear is not read, also a map whose outline has an entrance, a second filled patch in any colour or a filled ground, or a very long house drawn at a slant. A flat highlighted in a light colour is not read.
 
 North is as read, never sure. A compass read off by half a turn is not caught here: the house outline gives only its axis, so only the assembly or the visitor's side of the street can confirm it.
 

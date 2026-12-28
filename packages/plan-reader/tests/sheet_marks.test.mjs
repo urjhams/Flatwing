@@ -15,6 +15,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createCanvas } from "@napi-rs/canvas";
 import { SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";
 import { softCopy } from "./sheets/soft.mjs";
@@ -266,4 +267,57 @@ test("reading the marks leaves the picture as it was", async () => {
   const { image, truth, words } = await draw(sheet(1)), before = Buffer.from(image.data).toString("base64");
   await marks(image, truth.frames.flat, words);
   assert.ok(Buffer.from(image.data).toString("base64") === before, "the picture was changed");
+});
+
+// ---------------------------------------------------------------- the checker's cases
+
+/** 30 px of dark in the upper right of the drawn map of s5: a stair or a lift. */
+const block = (image, { frames: { map: [, y0, x1] } }) => fill(image, [x1 - 70, y0 + 30, x1 - 40, y0 + 60], 20);
+// BH-006
+for (const [what, rgb] of [["yellow", [255, 215, 0]], ["pale yellow", [255, 255, 150]], ["grey", [200, 200, 200]], ["orange", [250, 170, 60]], ["green", [140, 220, 140]]]) {
+  test(`a flat highlighted in ${what} beside a dark block is never placed at the block`, async () => {
+    const { image, truth } = await draw(sheet(5));
+    recolour(rgb)(image, truth);
+    block(image, truth);
+    const { map } = await marks(image, truth.frames.flat);
+    if (map) mapIs(map, MAPS[5], what);
+  });
+}
+
+// BH-006
+for (const deg of [0, 45, 90, 135, 180, 270]) test(`with the words of the real OCR, north at ${deg} degrees is read`, async () => {
+  const { loadOcr } = await import("../sheet/ocr.js"), reader = await loadOcr();
+  try {
+    const { image, truth } = await draw({ ...sheet(4), compass: { deg, at: [1300, 640] } });
+    northIs((await marks(image, truth.frames.flat, await reader.ocr(image))).north, deg, `${deg}`);
+  } finally {
+    await reader.close();
+  }
+});
+
+// BH-006
+for (const letter of ["H", "M", "S", "Z"]) test(`a ring and needle pointing at a ${letter} is no north`, async () => {
+  const { image, truth } = await draw(sheet(4)), [x0, y0, x1, y1] = truth.frames.north, at = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const a = (135 * Math.PI) / 180, c = createCanvas(40, 40).getContext("2d"), nx = at[0] + 68 * Math.sin(a), ny = at[1] - 68 * Math.cos(a);
+  c.fillStyle = "#fff"; c.fillRect(0, 0, 40, 40);
+  c.fillStyle = "#000"; c.font = "bold 26px sans-serif"; c.textAlign = "center"; c.fillText(letter, 20, 29);
+  const glyph = c.getImageData(0, 0, 40, 40).data;
+  for (let y = 0; y < 40; y++) image.data.set(glyph.subarray(y * 160, y * 160 + 160), ((Math.round(ny) - 20 + y) * image.width + Math.round(nx) - 20) * 4);
+  assert.equal((await marks(image, truth.frames.flat)).north, null);
+});
+
+/** One rectangular house with one rectangular marked part, turned by deg on an empty page beside a flat. */
+function slanted(deg) {
+  const c = createCanvas(1200, 700), p = c.getContext("2d");
+  p.fillStyle = "#fff"; p.fillRect(0, 0, 1200, 700);
+  p.translate(850, 350); p.rotate((deg * Math.PI) / 180);
+  p.strokeStyle = "#000"; p.lineWidth = 3; p.strokeRect(-150, -60, 300, 120);
+  p.fillStyle = "rgb(90,90,90)"; p.fillRect(-135, -48, 90, 50);
+  return { data: p.getImageData(0, 0, 1200, 700).data, width: 1200, height: 700 };
+}
+// BH-006
+for (const deg of [8, 15, 20, 30, 45, 60, 120]) test(`a house drawn at ${deg} degrees on the small map is read`, async () => {
+  // past 90 degrees the long side is read the other way round
+  const want = deg < 90 ? { axis: 90 + deg, along: 0.2, side: "left" } : { axis: deg - 90, along: 0.8, side: "right" };
+  mapIs((await marks(slanted(deg), [20, 20, 500, 680])).map, want, `${deg}`);
 });
