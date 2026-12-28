@@ -24,20 +24,20 @@ A scale bar counts only with stretches of equal length, and one stretch is taken
 
 ## What the finder was measured on
 
-The ten own sheets of `tests/sheets/list.mjs`, each sharp and on the 18 soft copies of `tests/sheets/soft.mjs`, on 28 December 2026. "Right" is every drawn room, in its place and about its size. "Refused" is no flat or "levels". "Wrong" is anything else. The time is the median of one soft copy in Node on the build machine. s8 is a photo: flattened with the drawn corners, read once, and only the room sizes compared. The other sheets are read with `toFlatTwice`.
+The ten own sheets of `tests/sheets/list.mjs`, each sharp and on the 18 soft copies of `tests/sheets/soft.mjs`, on 28 December 2026. "Right" is every drawn room, in its place and about its size. "Refused" is no flat or "levels". "Wrong" is anything else. The time is the median of one soft copy in Node 25 on an Apple M1 Pro (8 cores), one process, on 29 December with a load average of 6 to 9 from other work; a phone is slower. s8 is a photo: flattened with the drawn corners, read once, and only the room sizes compared. The other sheets are read with `toFlatTwice`.
 
 | Sheet | Sharp | Right | Refused | Wrong | Median ms |
 | --- | --- | --- | --- | --- | --- |
-| s1-everything | right | 18 | 0 | 0 | 1157 |
-| s2-two-languages | right | 18 | 0 | 0 | 969 |
-| s3-no-floor | right | 18 | 0 | 0 | 583 |
-| s4-turned-north | right | 18 | 0 | 0 | 850 |
-| s5-thin-walls | right | 10 | 8 | 0 | 3723 |
-| s6-big-table | right | 17 | 1 | 0 | 966 |
-| s7-balcony-counted | right | 18 | 0 | 0 | 915 |
-| s8-photo | right | 14 | 4 | 0 | 1306 |
-| s9-coloured | right | 13 | 5 | 0 | 1939 |
-| s10-coloured-bare | right | 17 | 1 | 0 | 1369 |
+| s1-everything | right | 18 | 0 | 0 | 1116 |
+| s2-two-languages | right | 18 | 0 | 0 | 1073 |
+| s3-no-floor | right | 18 | 0 | 0 | 540 |
+| s4-turned-north | right | 18 | 0 | 0 | 1113 |
+| s5-thin-walls | right | 10 | 8 | 0 | 4045 |
+| s6-big-table | right | 17 | 1 | 0 | 1103 |
+| s7-balcony-counted | right | 18 | 0 | 0 | 1115 |
+| s8-photo | right | 14 | 4 | 0 | 1426 |
+| s9-coloured | right | 13 | 5 | 0 | 1478 |
+| s10-coloured-bare | right | 17 | 1 | 0 | 1615 |
 
 The table is not the whole picture: other colours, glass doors and sizes of these sheets do read wrong, see below.
 
