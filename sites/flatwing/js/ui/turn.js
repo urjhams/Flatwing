@@ -522,10 +522,12 @@ function gist(sentence) {
   for (let before = null; before !== text;) [before, text] = [text, text.replace(/\([^()]*\)/g, "")];
   return text.replace(/this page:/gi, "").toLowerCase().replace(/\s+/g, " ").replace(/ (?=[.,;:!?])/g, "").replace(/^[\s\-•>#]+|[\s.!?:,;]+$/g, "");
 }
-const UNITS = { metre: "m", metres: "m", meter: "m", meters: "m", minute: "min", minutes: "min", minuten: "min", hour: "h", hours: "h", stunden: "h", euro: "€", euros: "€" };
-const withoutSources = (words) => bare(words).replace(/\([^()]*\)/g, "").replace(/(?<=\d),(?=\d{3})/g, "");
+const UNITS = { metre: "m", metres: "m", meter: "m", meters: "m", minute: "min", minutes: "min", minuten: "min", hour: "h", hours: "h", stunden: "h", mins: "min", decibel: "db", decibels: "db", dezibel: "db", euro: "€", euros: "€", eur: "€" };
+// A thousands mark goes, "1,318" or "1.318", and "€ 1318" or "EUR 1318" is read as "1318 €".
+const withoutSources = (words) => bare(words).replace(/\([^()]*\)/g, "").replace(/(?<=\d)(?:,(?=\d{3})|\.(?=\d{3}(?!\d)))/g, "")
+  .replace(/(?<!\d\s*)(?:€|\bEUR\b)\s*(\d+(?:[.,]\d+)*)/gi, "$1 €");
 /** Each number of the words with the unit or the word after it: "151 m", "19 kitas". */
-const figuresOf = (words) => [...withoutSources(words).matchAll(/(\d+(?:[.,]\d+)*)\s*([\p{L}€%]*)/gu)]
+const figuresOf = (words) => [...withoutSources(words).matchAll(/(\d+(?:[.,]\d+)*)(?:[-‐‑]|\s*)([\p{L}€%]*)/gu)]
   .map(([, number, unit]) => `${number} ${UNITS[unit.toLowerCase()] ?? unit.toLowerCase()}`);
 // The only words a repeat may add to the page's own: articles, "is" and the like. Any other new word says more (a "not",
 // a "than", another flat), unless it only names what the line is about ("Laden" at the line on the nearest shop).

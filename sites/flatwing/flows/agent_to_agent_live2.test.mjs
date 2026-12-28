@@ -627,3 +627,27 @@ test("the unit 'm' at a sentence's end is no abbreviation: the next sentence sta
   const text = answered(SHOP, "It is 151 m. Walk there first.");
   assert.ok(text.includes("Walk there first.") && !/It is 151 m/.test(text), text);
 });
+
+// ---- repair round 4: what the checker found ----
+// BH-078
+for (const [what, question, said] of [
+  ["a hyphen before minutes", "How long is the way to the centre?", "It is a 13-minute ride."],
+  ["a hyphen before metres", SHOP, "It is a 151-metre walk."],
+  ["mins", "How long is the way to the centre?", "It takes 13 mins."],
+  ["Min", "How long is the way to the centre?", "Es sind 13 Min!"],
+  ["decibels", "How loud is it at night?", "It is 39 decibels outside."],
+  ["a decibel", "How loud is it at night?", "It is a 39-decibel night."],
+  ["Dezibel", "How loud is it at night?", "Draußen sind es 39 Dezibel."],
+  ["a euro sign before the number", "How much is it per month?", "The rent is €1,318 a month."],
+  ["a euro sign, a space, the number", "How much is it per month?", "The rent is € 1,318 a month."],
+  ["EUR before the number", "How much is it per month?", "The rent is EUR 1,318 a month."],
+  ["EUR after the number", "How much is it per month?", "The rent is 1318 EUR a month."],
+  ["German thousands points", "How much is it per month?", "Die Miete ist 1.318 € im Monat."],
+]) {
+  test(`a sentence that holds the page line's figure in another form is not shown: ${what}`, () => {
+    const text = answered(question, `${said} Ask at the viewing.`);
+    assert.match(text, /This page:[^]*(?:13 min|151 m|39 dB|1,318 €)/, `premise: ${text}`);
+    assert.ok(!text.includes(said), text);
+    assert.ok(text.includes("Ask at the viewing."), text);
+  });
+}
