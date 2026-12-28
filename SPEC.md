@@ -28,7 +28,7 @@ Stage 1 is pass or fail. Stage 2 has four criteria with equal weight. A tie goes
 |---|---|---|
 | Technological Implementation | Structured answers between sites change a ranking that code owns, in both directions | A call to a site we did not build. A shared action that others can call |
 | Design | Thirty tabs become one flight, from the city at night into your own bedroom | Any Berlin address works, and a whole pasted page, not only the samples |
-| Potential Impact | It works today with a landlord who has no agent, and an owner without a website gets one from an answer card | The answer card. The open-source plan reader. Berlin facts as a shared action. Real numbers in section 12 |
+| Potential Impact | It works today with a landlord who has no agent, and an owner without a website gets one from an answer card | The answer card. The open-source plan reader. Berlin facts as a shared action. Real numbers in section 13 |
 | Quality of the Idea | The seeker's questions build the web that is missing: a listing can carry its own agent, and a listing that lies is caught by the city's own data | The next visitor gets the answer without writing to anyone. The floor that does not exist floats above the house |
 
 **The test for every feature:** if all agents were switched off, would the judge notice? If a feature is only pretty and no agent needs it, it comes after the ones where the answer is yes.
@@ -276,7 +276,24 @@ Run on every site at every checkpoint: `node conformance/check_site.mjs <url>`. 
 
 Other cities, accounts, scraping portals, applying for a flat, rent-law advice, contract reading, alerts, scoring neighbours, live voice, plans photographed from more than about 30 degrees, hand-drawn plans.
 
-## 12. Numbers for the submission
+Later idea: the visitor's own furniture, moving pieces by hand, a "does it fit" check. Not now: it needs exact measurements, and the measured rooms can be off by several percent.
+
+## 12. Another city
+
+What is Berlin only today, and what a new city needs. Paths are under `sites/flatwing`.
+
+- Outlines and floors: the city's building register, ALKIS (`js/berlin.js`, `js/world/near.js`); sample roofs from LoD2 (`js/world/homes.js`). Needs: outlines and floor counts.
+- Streets and trees: planned, from gdi.berlin.de (D-056). Needs: both layers.
+- Noise map: `ua_stratlaerm_2022` (`js/berlin.js`). Needs: night noise at the walls.
+- Police figures: 143 Berlin areas (`data/baked/crime.json`). Needs: its police table and areas.
+- Rent table and law: Mietspiegel 2026 (`data/baked/mietspiegel2026.json`), location class (`js/rent_sources.js`), § 556d BGB (`js/rent.js`). Needs: its table and its rent rules.
+- Stops and trips: VBB timetable through v6.bvg.transport.rest (`js/berlin.js`, `data/baked/sample_stops.js`). Needs: a timetable service.
+- Coordinates: EPSG:25833 (`toMetres` in `js/berlin.js`). Needs: its own system.
+- Licences: city data under Datenlizenz Deutschland Zero 2.0, OpenStreetMap under ODbL (`data/baked/README.md`). For the police table, rent table and timetable: not found in the code. Needs: a licence for every source.
+
+**The height of the ground.** We leave it out in Berlin: it changes by about 3 to 4 m over 500 m at the Marzahn sample. In a hilly city it changes the sun, the view, the noise and which floor is at street level. So it must be in from the start. Berlin has a 1 m height model (ATKIS DGM1) if we ever need it, also for hilly parts of Berlin.
+
+## 13. Numbers for the submission
 
 Check each one again before it is used, and link the source.
 
