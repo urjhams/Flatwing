@@ -282,14 +282,18 @@ test("while the send control is the free one, the whole question stands in the p
   assert.match(declared(".asked"), /font-size:17px/);
 });
 
-// No behavior in BEHAVIORS.md fits: it is a look ("nothing overlaps or cuts off").
-test("an opened tab is brought into view by the smallest scroll, and nothing scrolls it again", LIMIT, async (t) => {
+// D-031: the row keeps its place. That the open tab is brought into view, smoothly, is measured in switcher.test.mjs.
+test("an opened tab is not scrolled to again when its page is drawn anew", LIMIT, async (t) => {
   const page = await visit(t);
   const calls = [];
-  const tab = { parentElement: { getBoundingClientRect: () => ({ right: 390 }) }, getBoundingClientRect: () => ({ right: 419 }), scrollIntoView: (options) => calls.push(options.inline) };
-  page.byId("pages").querySelector = (selector) => (selector === '.tabs [aria-current="true"]' ? tab : null);
+  const tab = { dataset: { id: "marzahn" }, offsetLeft: 300, offsetWidth: 100, getAttribute: () => "true", focus() {} };
+  const run = { scrollLeft: 0, scrollWidth: 600, clientWidth: 200, style: { setProperty() {} }, classList: { toggle() {} }, querySelector: () => ({ style: {} }), querySelectorAll: () => [tab], scrollTo: (to) => calls.push(to) };
+  page.byId("strip").querySelector = (selector) => (selector === ".run" ? run : null);
   await page.fire("click", element("button", 'data-action="open" data-id="marzahn"'));
-  assert.deepEqual(calls, ["nearest"]);
+  const before = calls.length;
+  assert.ok(before > 0, "premise: the opened flat's tab was scrolled to, so the count sees it");
+  await page.fire("click", element("button", 'data-action="panel" data-id="night"'));
+  assert.equal(calls.length, before);
 });
 
 // BH-019

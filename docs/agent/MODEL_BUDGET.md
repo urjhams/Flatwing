@@ -1,35 +1,35 @@
 # What a question costs the free model
 
-Measured on 2026-12-26 at commit a91f0c0 with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
+Measured on 2026-12-27 at commit 6181300 with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
 
-**These are reserved neurons, worked out from the size of each request.** The relay reserves the worst case of a call before it makes it, and afterwards counts what the call really used. No real model was asked for this table: the page's own code ran with a scripted model, the order of its calls is assumed, and so are answers of 500 characters. In the one real measurement, on 24 December 2026, the billed neurons were about 46 a call (18 calls, 837 neurons). A first request had 9,798 characters then and has 6,471 now, so a call should cost less today. That has not been measured.
+**These are reserved neurons, worked out from the size of each request.** The relay reserves the worst case of a call before it makes it, and afterwards counts what the call really used. No real model was asked for this table: the page's own code ran with a scripted model, the order of its calls is assumed, and so are answers of 500 characters. In the one real measurement, on 24 December 2026, the billed neurons were about 46 a call (18 calls, 837 neurons). A first request had 9,798 characters then and has 6,498 now, so a call should cost less today. That has not been measured.
 
 ## Each flow
 
 | Flow | Request | Guide, characters | Tools | Earlier messages | Question and tool results | In all | Neurons reserved | In all, before | Reserved, before |
 |---|---|---|---|---|---|---|---|---|---|
-| One question about a flat, the first of a visit | 1 of 2 | 2,437 | 3,715 | 0 | 233 | **6,471** | 84 | 7,478 | 93 |
-|  | 2 of 2 | 2,437 | 3,715 | 0 | 3,146 | **9,384** | 110 | 10,719 | 123 |
-| | together | | | | | **15,855** | **194** | 18,197 | 216 |
-| The fifth question in a row | 1 of 2 | 2,437 | 3,715 | 1,828 | 233 | **8,298** | 101 | 9,914 | 115 |
-|  | 2 of 2 | 2,437 | 3,715 | 1,828 | 3,146 | **11,211** | 127 | 13,155 | 145 |
-| | together | | | | | **19,509** | **228** | 23,069 | 260 |
-| A question to a company in words only the model understands, with the card and "Send it" | 1 of 3 | 2,437 | 3,715 | 0 | 265 | **6,503** | 84 | 7,510 | 93 |
-|  | 2 of 3 | 2,437 | 3,715 | 0 | 3,178 | **9,416** | 111 | 10,751 | 123 |
-|  | 3 of 3 | 2,437 | 3,715 | 0 | 4,074 | **10,312** | 119 | 11,647 | 131 |
-| | together | | | | | **26,231** | **314** | 29,908 | 347 |
-| One rent check with a missing year, in words only the model understands, with the card and "Send it" | 1 of 6 | 2,437 | 3,715 | 0 | 319 | **6,557** | 85 |  |  |
-|  | 2 of 6 | 2,437 | 3,715 | 0 | 3,232 | **9,470** | 111 |  |  |
+| One question about a flat, the first of a visit | 1 of 2 | 2,494 | 3,683 | 0 | 233 | **6,498** | 84 | 7,478 | 93 |
+|  | 2 of 2 | 2,494 | 3,683 | 0 | 3,146 | **9,411** | 111 | 10,719 | 123 |
+| | together | | | | | **15,909** | **195** | 18,197 | 216 |
+| The fifth question in a row | 1 of 2 | 2,494 | 3,683 | 1,828 | 233 | **8,325** | 101 | 9,914 | 115 |
+|  | 2 of 2 | 2,494 | 3,683 | 1,828 | 3,146 | **11,238** | 127 | 13,155 | 145 |
+| | together | | | | | **19,563** | **228** | 23,069 | 260 |
+| A question to a company in words only the model understands, with the card and "Send it" | 1 of 3 | 2,494 | 3,683 | 0 | 265 | **6,530** | 85 | 7,510 | 93 |
+|  | 2 of 3 | 2,494 | 3,683 | 0 | 3,178 | **9,443** | 111 | 10,751 | 123 |
+|  | 3 of 3 | 2,494 | 3,683 | 0 | 4,074 | **10,339** | 119 | 11,647 | 131 |
+| | together | | | | | **26,312** | **315** | 29,908 | 347 |
+| One rent check with a missing year, in words only the model understands, with the card and "Send it" | 1 of 6 | 2,494 | 3,683 | 0 | 574 | **6,839** | 87 |  |  |
+|  | 2 of 6 | 2,494 | 3,683 | 0 | 3,487 | **9,752** | 114 |  |  |
 |  | 3 of 6 | 1,209 | 1,909 | 0 | 94 | **3,285** | 55 |  |  |
 |  | 4 of 6 | 1,209 | 1,909 | 0 | 3,899 | **7,090** | 90 |  |  |
 |  | 5 of 6 | 1,209 | 1,909 | 0 | 5,177 | **8,368** | 102 |  |  |
-|  | 6 of 6 | 2,437 | 3,715 | 0 | 4,205 | **10,443** | 120 |  |  |
-| | together | | | | | **45,213** | **563** |  |  |
-| A question to the registration guide through the assistant, with the card and "Send it" | 1 of 4 | 2,437 | 3,715 | 0 | 272 | **6,510** | 84 |  |  |
-|  | 2 of 4 | 1,335 | 1,188 | 0 | 78 | **2,669** | 49 |  |  |
-|  | 3 of 4 | 1,335 | 1,188 | 0 | 926 | **3,517** | 57 |  |  |
-|  | 4 of 4 | 2,437 | 3,715 | 0 | 1,227 | **7,465** | 93 |  |  |
-| | together | | | | | **20,161** | **283** |  |  |
+|  | 6 of 6 | 2,494 | 3,683 | 0 | 4,460 | **10,725** | 123 |  |  |
+| | together | | | | | **46,059** | **571** |  |  |
+| A question to the registration guide through the assistant, with the card and "Send it" | 1 of 4 | 2,494 | 3,683 | 0 | 272 | **6,537** | 85 |  |  |
+|  | 2 of 4 | 1,675 | 1,776 | 0 | 78 | **3,600** | 58 |  |  |
+|  | 3 of 4 | 1,675 | 1,776 | 0 | 926 | **4,448** | 66 |  |  |
+|  | 4 of 4 | 2,494 | 3,683 | 0 | 1,227 | **7,492** | 93 |  |  |
+| | together | | | | | **22,077** | **302** |  |  |
 | A question to a company from its button, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | 0 | 0 |
 | A question the page's own code answers | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
 | One rent check with a missing year from its tile and buttons, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
@@ -44,10 +44,30 @@ The question to the registration guide takes 4 calls: 2 of the guide and 2 of th
 
 | | Model requests | Characters, all requests | Neurons reserved |
 |---|---|---|---|
-| Now: the page's facts go with the question | 1 | 6,887 | 88 |
+| Now: the page's facts go with the question | 1 | 7,667 | 95 |
 | At 9dd5a9e: the model read the comparison first | 2 | 16,183 | 197 |
 
-The number of requests is that of a scripted model: now it answers from the facts, before it had to call get_comparison. What a real model does was not measured, as that needs the relay. The question and the facts are 649 characters. A reply that still asks which flat is answered by the page's own code, with no further request.
+The number of requests is that of a scripted model: now it answers from the facts, before it had to call get_comparison. What a real model does was not measured, as that needs the relay. The question and the facts are 1,402 characters. A reply that still asks which flat is answered by the page's own code, with no further request.
+
+## One exchange with a partner's network (Lindenhof Homes, Ankommen registration guide)
+
+A free question that the fixed reads cannot answer takes 6 model calls: the guide, the agent other_sites, two of the partner's agent in the visitor's browser, other_sites again and the guide again. Our four are measured here with a scripted model; theirs are from the partners' published network files (copy of 27 December 2026).
+
+| Our call | Characters | Neurons reserved |
+|---|---|---|
+| The guide hands over | 7,174 | 90 |
+| other_sites calls the partner | 3,589 | 58 |
+| other_sites reads the quote | 3,340 | 56 |
+| The guide answers | 7,142 | 90 |
+
+| With | Characters, all 6 calls | Neurons reserved, all 6 calls |
+|---|---|---|
+| Lindenhof Homes | 37,076 | 489 |
+| Ankommen registration guide | 39,170 to 42,170 | 508 to 535 |
+
+One connection has 2,500 neurons and 60 calls a day, so the free amount carries an exchange.
+
+Billed neurons of a real exchange: not yet measured. It needs the live test with the real free model, read from the relay's count before and after.
 
 ## GUTHMANN's MCP server and the free model
 

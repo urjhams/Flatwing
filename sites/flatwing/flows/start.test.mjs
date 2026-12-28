@@ -81,15 +81,13 @@ test("index.html is the prototype's skeleton and takes nothing from another host
   assert.ok(script && existsSync(new URL(script, SITE)), "a module under js/ui/ is loaded and there");
 });
 
+// The builder, 27 December: no pill over the page. The start screen says it at its "Sample" labels, a flat at its end.
 test("the note that the samples are invented can be reached from every screen", () => {
-  // #land goes away when a flat is open and #pages is drawn again, so the note stands in neither.
-  const stays = page()
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(head|script|style)\b[^>]*>[\s\S]*?<\/\1>/g, "")
-    .replace(/<main\b[^>]*\bid="land"[\s\S]*?<\/main>/, "")
-    .replace(/<section\b[^>]*\bid="sheet"[\s\S]*?<\/section>/, "");
-  assert.match(words(stays), /(sample|listing)[^.]*\binvented\b/i);
-  assert.match(words(stays), /\breal\b/i, "and says what is real");
+  const state = createState();
+  for (const html of [startView(state), flatView({ ...state, at: "marzahn" })]) {
+    assert.match(words(html), /(sample|listing)[^.]*\binvented\b/i);
+    assert.match(words(html), /\breal\b/i, "and says what is real");
+  }
 });
 
 // BH-004

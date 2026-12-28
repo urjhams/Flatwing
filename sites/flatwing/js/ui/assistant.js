@@ -16,7 +16,10 @@ import { nearCard, RENT_DIALOGS, rentDetails } from "./rent_desk.js";
 import { rentCard } from "./views/rent.js";
 import { whoSaid } from "../who_said.js";
 import { BUILDERS } from "./views/start.js";
-import { guardReplies } from "./turn.js";
+import { guardPartners, guardReplies, ownAnswer } from "./turn.js";
+import { exchangeBlock } from "./views/exchange.js";
+import { esc } from "./views/html.js";
+import { asAsked, claimCard, heldBack, holdBack, keptBack, needless, onlyUnknown, refuse, releaseCard } from "./turn_consent.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -43,6 +46,10 @@ const SAY_NO = '.ns-consent-actions [data-d="decline"], .ns-consent-actions [dat
 const sayNo = (card) => {
   for (const button of card.querySelectorAll?.(SAY_NO) ?? []) button.click();
 };
+
+const STAYS = "Your budget, your other flats and which one is first stay here.";
+// On a partner's card: what keptBack checks (turn_consent.js) and no promise beyond it. With no flat open it makes no exception.
+const heldBackLine = (open) => `Other flats, @ and numbers of three digits or more${open ? " (not this flat's)" : ""} stay here.`;
 
 const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 const line = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
@@ -129,27 +136,77 @@ function scrub(node) {
 const MARK = "This page:";
 const plain = (words) => words.replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim();
 const wordsIn = (nodes) => nodes.map((node) => node.textContent).join("");
-/** Take the page's lines out of the kit's bubble: each as a line under the page's name. */
-function pageLines(bubble, own) {
-  const found = [], mine = new Set(own.map(plain));
+/** One line under the page's name. */
+function pageRow(words) {
+  const said = line("p", "", "");
+  said.append(line("b", "", MARK), line("span", "", words));
+  return said;
+}
+
+/** The page's own answer to a question, line by line without the mark. None where there is no flat to speak of. */
+function ownFor(question, at) {
+  const state = page?.get();
+  if (!state || !listed(state).length) return [];
+  return ownAnswer({ ...state, at }, question).split("\n").map((said) => said.slice(MARK.length + 1));
+}
+
+/**
+ * The kit's bubble in parts, in the order of the answer: [{ own, nodes }], the page's lines apart from the model's
+ * words. None where no line of the page stands in it.
+ */
+function parts(bubble, own) {
+  const found = [], raised = [], mine = new Set(own.map(plain));
+  const add = (ours, node) => (found.at(-1)?.own === ours ? found.at(-1).nodes.push(node) : found.push({ own: ours, nodes: [node] }));
   for (const block of [...(bubble.childNodes ?? [])]) {
-    if (block.tagName !== "P") continue;
     const rows = [{ nodes: [] }]; // a break starts a row
-    for (const node of [...block.childNodes]) {
+    for (const node of block.tagName === "P" ? [...block.childNodes] : []) {
       if (node.tagName === "BR") rows.push({ br: node, nodes: [] });
       else rows.at(-1).nodes.push(node);
     }
-    const kept = rows.filter(({ nodes }) => !mine.has(plain(wordsIn(nodes))));
-    if (kept.length === rows.length) continue;
-    found.push(...rows.filter((row) => !kept.includes(row)).map(({ nodes }) => {
-      const said = line("p", "", "");
-      said.append(line("b", "", MARK), line("span", "", wordsIn(nodes).slice(MARK.length)));
-      return said;
-    }));
-    if (kept.length) block.replaceChildren(...kept.flatMap(({ br, nodes }, i) => (i ? [br, ...nodes] : nodes)));
-    else block.remove();
+    for (const row of rows) row.own = mine.has(plain(wordsIn(row.nodes)));
+    if (!rows.some((row) => row.own)) {
+      add(false, block);
+      continue;
+    }
+    for (let i = 0, end; i < rows.length; i = end) {
+      end = i + 1;
+      while (end < rows.length && rows[end].own === rows[i].own) end += 1;
+      const run = rows.slice(i, end);
+      // A line of the page that was added under the model's own paragraph is a warning put back: it goes to the top.
+      if (rows[i].own) for (const { nodes } of run) (i ? raised.push(pageRow(wordsIn(nodes).slice(MARK.length))) : add(true, pageRow(wordsIn(nodes).slice(MARK.length))));
+      else {
+        const words = line("p", "", "");
+        words.append(...run.flatMap(({ br, nodes }, n) => (n ? [br, ...nodes] : nodes)));
+        add(false, words);
+      }
+    }
   }
-  return found;
+  if (raised.length) found.unshift({ own: true, nodes: raised });
+  return found.some((part) => part.own) ? found : [];
+}
+
+/**
+ * Set the page's lines of a mixed answer apart as the page's, where they stand: after the model's direct answer. The line
+ * that says who wrote the other words stands above the first of them. The first node of the answer, or nothing.
+ */
+function setApart(bubble, own, who) {
+  const found = parts(bubble, own);
+  if (!found.length) return null;
+  const last = found.at(-1), models = found.filter((part) => !part.own);
+  const nodes = found.map((part) => {
+    if (part === last && !part.own) return bubble;
+    const node = line("div", part.own ? "ai-page" : bubble.className, "");
+    node.append(...part.nodes);
+    return node;
+  });
+  if (!last.own) bubble.replaceChildren(...last.nodes);
+  if (models.length) {
+    const below = models.length === 1 && !last.own;
+    nodes.splice(found.indexOf(models[0]), 0, whoNode(who, `it wrote the words ${below ? "below" : "that are not marked as this page's"}. It can be wrong.`));
+  }
+  bubble.before(...nodes.filter((node) => node !== bubble));
+  if (last.own) bubble.remove();
+  return nodes[0];
 }
 
 /** The card of those figures, each with its own source. */
@@ -281,11 +338,18 @@ export class Answers {
    * is gone when it is closed.
    */
   tell(question, html, { at = this.at(), notice = false } = {}) {
+    // What left the browser for this question before its answer was dropped stands in this one. The kit may refuse more
+    // than one call of a turn, so an earlier notice hands it on too.
+    const left = this.asked.find((one) => (one.record || one.notice) && one.exchange && one.at === at && one.question === question);
+    if (left) this.asked = this.asked.filter((one) => one !== left);
     this.close(at);
     const host = document.createElement("div");
     host.className = "ai-one";
-    host.innerHTML = html;
-    this.asked.push({ at, question, host, open: true, done: true, own: true, notice, messages: [] });
+    // Where the free questions are used up, the page's own answer stands above that news (BH-080).
+    host.innerHTML = (notice ? ownFor(question, at).map((said) => `<p><b>${MARK}</b> ${esc(said)}</p>`).join("") : "") + html;
+    if (left) host.append?.(exchangeBlock(left.exchange));
+    const exchange = left?.exchange;
+    this.asked.push({ at, question, host, open: true, done: true, own: true, notice, exchange, placed: Boolean(exchange), messages: [] });
     if (this.old) this.old.open = false;
     this.panel?.classList?.add?.("new");
     this.paint();
@@ -299,8 +363,17 @@ export class Answers {
   /** Take the notice away. True when there was one. */
   dropNotice() {
     const one = this.asked.find((other) => other.notice);
-    this.drop(one ?? null);
+    if (one && this.unsay(one)) this.paint();
+    else this.drop(one ?? null);
     return Boolean(one);
+  }
+
+  /** Where a notice holds the record of what left the browser, only the notice goes and the record stays. */
+  unsay(notice) {
+    if (!notice.exchange) return false;
+    notice.host.replaceChildren?.(exchangeBlock(notice.exchange));
+    notice.notice = false;
+    return true;
   }
 
   /** A new question on the screen that is shown. The answer before it folds. */
@@ -343,7 +416,7 @@ export class Answers {
     if (!one) return;
     one.open = false;
     sayNo(one.host);
-    if (one.notice) this.asked = this.asked.filter((other) => other !== one);
+    if (one.notice && !this.unsay(one)) this.asked = this.asked.filter((other) => other !== one);
   }
 
   /** The visitor pressed X, or opened something else in this place. */
@@ -370,9 +443,17 @@ export class Answers {
   /** This question got no answer, and the page says why at the box. */
   drop(one = this.running) {
     if (!one) return;
+    // A question that left the browser stays on record, with what came back.
+    const left = !one.dropped && !one.record && one.exchange?.question ? one.exchange : null;
     one.dropped = true;
     if (one === this.running) unrefuse();
     this.asked = this.asked.filter((other) => other !== one);
+    if (left) {
+      const host = document.createElement("div");
+      host.className = "ai-one";
+      host.append?.(exchangeBlock(left));
+      this.asked.push({ at: one.at, question: one.question, host, open: false, done: true, own: true, record: true, placed: true, exchange: left, messages: [] });
+    }
     this.paint();
   }
 
@@ -480,14 +561,15 @@ export class Answers {
   }
 
   /**
-   * The open answer rests with its first line at the top of what is visible, under its question. Where a consent card stands
-   * above the answer, the answer itself goes to the top. Once the visitor scrolled, his place stays until the next answer.
+   * The open answer rests with its question's title at the top of what is visible. Where a consent card stands above the
+   * answer, the answer's first line, who wrote it, goes to the top instead. Once the visitor scrolled, his place stays until the next answer.
    */
   rest() {
     const one = this.openAt(this.at());
     if (!one || one.his) return;
     this.hand = false;
-    const under = one.words && one.host.firstElementChild !== one.words;
+    const above = Array.from(one.host.children ?? []);
+    const under = one.words && above.slice(0, above.indexOf(one.words)).some((node) => node.classList?.contains("ns-consent"));
     (under ? one.words : this.panel)?.scrollIntoView?.({ block: "start" });
   }
 
@@ -510,25 +592,19 @@ export class Answers {
     for (const node of [...one.host.children]) if (node.classList && isWords(node)) scrub(node); // words that came after the node did
     const said = oneLine(one.host.textContent);
     const figures = one.failed ? [] : figuresIn(said, one.figures ?? []), flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
-    // A mixed answer: the page's lines stand first as the page's, and the line about the model goes with its words only.
+    // A mixed answer: the page's lines stand as the page's, and the line about the model goes with its words only.
     const bubble = !one.failed && !one.byPage && one.words?.classList.contains("ns-msg") ? one.words : null;
-    const own = bubble && one.pageLines?.length ? pageLines(bubble, one.pageLines) : [];
-    if (own.length) {
-      const block = line("div", "ai-page", "");
-      block.append(...own);
-      bubble.before(block);
-      if (bubble.textContent.trim()) bubble.before(whoNode(wordsOf(one)[0], "it wrote the words below. It can be wrong."));
-      else bubble.remove();
-      one.words = block;
-    }
+    const apart = bubble && one.pageLines?.length ? setApart(bubble, one.pageLines, wordsOf(one)[0]) : null;
+    if (apart) one.words = apart;
     const cards = [
+      ...(one.exchange ? [exchangeBlock(one.exchange)] : []),
       ...(figures.length ? [figuresBlock(figures)] : []), ...(one.heard ?? []).map(heardBlock),
       ...one.messages.map((message) => messageBlock(message, Boolean(message.german) && said.includes(oneLine(message.german)), one.free === false ? "own" : "free")),
       ...(flat ? [Object.assign(line("div", "ai-rent", ""), { innerHTML: rentCard(flat, page.get().rents?.[flat.id]) })] : []),
     ];
     // Whose words they are stands right under the words: above the cards, which carry their own sources.
-    one.placed = (own.length > 0 || cards.length > 0) && !one.failed;
-    one.host.append(...(one.placed && !own.length ? [whoNode(...wordsOf(one))] : []), ...cards);
+    one.placed = (Boolean(apart) || cards.length > 0) && !one.failed;
+    one.host.append(...(one.placed && !apart ? [whoNode(...wordsOf(one))] : []), ...cards);
     if (this.forgetting) this.forget();
   }
 
@@ -543,6 +619,12 @@ export class Answers {
     again.type = "button";
     again.addEventListener?.("click", () => this.again?.(one.question));
     const back = !one.dropped && one.open && this.kept?.(one);
+    const said = ownFor(one.question, one.at).map((words) => pageRow(` ${words}`)); // the page's own answer (BH-080)
+    if (said.length) {
+      const block = line("div", "ai-page", "");
+      block.append(...said);
+      one.host.append(block);
+    }
     one.host.append(line("p", "", back ? noModel(one.free, one.late) : noModel(one.free, one.late).replace(" Your question is still here.", "")), again);
   }
 
@@ -688,12 +770,12 @@ export class AssistantMount {
    */
   static cardContent(cards) {
     return {
-      title: cards.length === 1 ? `Ask ${cards[0].name}?` : `Ask ${cards.length} companies?`,
+      title: new Set(cards.map((card) => card.name)).size === 1 ? `Ask ${cards[0].name}?` : `Ask ${new Set(cards.map((card) => card.name)).size} companies?`,
       leaves: cards.map(({ name, sentence, domain }) => {
         const about = aboutSite(lineOf((line) => line.domain === domain));
         return { name, sentence, ...(about && { about }) };
       }),
-      sentence: "Only the flat numbers and the question are sent. Your budget, your other flats and which one is first stay here.",
+      sentence: `Only the flat numbers and the question are sent. ${STAYS}`,
       confirm: "Send it",
       decline: "Do not send",
       details: {},
@@ -786,6 +868,7 @@ export class AssistantMount {
       const figures = guardTurns(engine, () => AssistantMount.answers?.running?.rent?.says, () => AssistantMount.answers?.running?.gave);
       const reads = guardMcp(engine, { closed: !figures, districts: () => page?.get().flats.map(districtOf).filter(Boolean) ?? [], gave: (result, args) => AssistantMount.answers?.gave(result, args) });
       AssistantMount.mcpClosed = !(figures && reads);
+      AssistantMount.partnersClosed = !guardPartners(engine, (exchange) => { if (AssistantMount.answers?.running) AssistantMount.answers.running.exchange = exchange; });
       // Last, so that it is outermost: the page's facts go with each question, and the reply is checked after the rent's figures.
       guardReplies(engine, () => { if (AssistantMount.answers?.running) AssistantMount.answers.running.byPage = true; },
         (lines) => { if (AssistantMount.answers?.running) AssistantMount.answers.running.pageLines = lines; });
@@ -931,8 +1014,9 @@ export class AssistantMount {
    * :param items: The actions waiting for confirmation, each with action, origin, effect
    *   and arguments.
    * :return: True when the visitor confirms.
-   * :raises Error: The site's reason, when its own check refuses the action, or when a
-   *   chat form bundles one of this page's DIALOGS actions with other actions.
+   * :raises Error: The site's reason, when its own check refuses the action, when a
+   *   chat form bundles one of this page's DIALOGS actions with other actions, or when
+   *   this question of the visitor gets no card (js/ui/turn_consent.js).
    */
   static async review(items) {
     let confirmed = false;
@@ -951,6 +1035,10 @@ export class AssistantMount {
     // runtime's dialog, which names the partner's origin, and this page's check never runs.
     const own = items.length === 1 && items[0].origin === pageOrigin;
     if (own && Object.hasOwn(AssistantMount.DIALOGS, items[0].action)) {
+      const needlessly = needless(items[0].action, items[0].arguments, page?.get());
+      if (needlessly) throw new Error(needlessly);
+      // Before the first await: of two calls in one reply only one gets the card.
+      if (!claimCard()) throw new Error(AssistantMount.NO_MORE);
       const asksSite = Object.hasOwn(AssistantMount.SITES, items[0].action);
       if (asksSite) await directory.list(); // our own file, read before the card is built from it
       const content = AssistantMount.dialogContent(items[0]);
@@ -959,25 +1047,50 @@ export class AssistantMount {
         AssistantMount.status(content.refusal);
       }
       if (content.refusal) {
+        releaseCard();
         // A dialog would offer a button that cannot work. The runtime runs nothing
         // and gives the agent this reason as an "Error from tool" message.
         throw new Error(content.refusal);
       }
       const { action, arguments: args } = items[0];
       const near = action === "rent_asking_rents"; // like a site of the directory, it has its card already
-      const cards = asksSite ? [AssistantMount.SITES[action]()] : near ? nearCard(page.get(), args.flat) : !["note_reply", "rent_note"].includes(action) && page.cards ? await page.cards(args.fact ?? args.what, args.flat) : [];
+      const only = onlyUnknown(action, args, page?.get());
+      const cards = asksSite ? [AssistantMount.SITES[action]()] : near ? nearCard(page.get(), args.flat) : only ? await AssistantMount.cardsFor(args.fact, only) : !["note_reply", "rent_note"].includes(action) && page.cards ? await page.cards(args.fact ?? args.what, args.flat) : [];
+      // Asked by the assistant, a card with nothing to send is not shown at all.
+      if (!cards.length && ["ask_owner", "ask_all", "rent_ask"].includes(action) && page?.inTurn) {
+        releaseCard();
+        throw new Error("Nothing can be sent: there is no company to ask here. Answer from what is known.");
+      }
       if (cards.length && !asksSite && !near) Object.assign(content, AssistantMount.cardContent(cards));
-      AssistantMount.answers?.say(waiting(cards.map((card) => card.name), action));
+      AssistantMount.answers?.say(waiting([...new Set(cards.map((card) => card.name))], action));
       confirmed = await new Promise(AssistantMount.openDialog.bind(null, content));
+      if (!confirmed) refuse();
       if (confirmed && cards.length) approve(action, args, cards); // for this one call (agents/site-actions.js ask)
       AssistantMount.answers?.say(confirmed && cards.length ? askingAfter(action, cards, page.get().flats.find((flat) => flat.id === args.flat)) : null);
     } else {
+      if (!claimCard()) throw new Error(AssistantMount.NO_MORE);
       AssistantMount.answers?.say(waiting([], items[0]?.action));
       confirmed = await AssistantMount.defaultReview(items);
+      if (!confirmed) refuse();
       AssistantMount.answers?.say(null);
     }
     AssistantMount.keepFocusInChat();
     return confirmed;
+  }
+
+  /**
+   * The cards for some of the flats only: one for each of them that a company can be asked about, so that what is
+   * sent is word for word what the card shows. The sites asked and the flats of a site are limited as in ask_all.js.
+   *
+   * :param fact: The question.
+   * :param ids: The flats that do not know it.
+   * :return: The cards. parts holds [flat id, card] of each, and asked the ids, for agents/site-actions.js ask.
+   */
+  static async cardsFor(fact, ids) {
+    const parts = (await Promise.all(ids.map(async (id) => (await page.cards(fact, id)).map((card) => [id, card])))).flat();
+    const sites = [...new Set(parts.map(([, card]) => card.domain))].slice(0, 4);
+    const kept = sites.flatMap((domain) => parts.filter(([, card]) => card.domain === domain).slice(0, 8));
+    return Object.assign(kept.map(([, card]) => card), { parts: kept, asked: ids });
   }
 
   /** One sentence on the page's status line. */
@@ -989,8 +1102,13 @@ export class AssistantMount {
     }
   }
 
+  static NO_MORE = "One question to the visitor was already put for this message. Ask nothing more: answer now from what is known.";
+
   /** True on a runtime whose engine lacks a function that the guard of GUTHMANN wraps. */
   static mcpClosed = false;
+
+  /** True on a runtime whose engine lacks a function that the guard of a partner's network wraps. */
+  static partnersClosed = false;
 
   /**
    * Ask the visitor, with the runtime's consent card, whether to contact a partner site.
@@ -999,9 +1117,38 @@ export class AssistantMount {
    * :param info: What the card shows, such as the partner's label and host and the request.
    * :return: The card's answer, unchanged: "allow", "always" or "decline". The runtime
    *   declines the call when this returns anything else. For an MCP server "always" is
-   *   "allow": each call needs its own card.
+   *   and for a partner's network "always" is "allow": each call needs its own card.
+   *   A partner's request that holds what stays here gets no card (turn_consent.js keptBack).
+   * :raises Error: For a partner's network where the page itself shows no card. The kit gives the model the error's
+   *   ``toolResult`` in place of "the user declined": the visitor saw no card.
    */
   static async consent(info) {
+    const partner = info?.kind === "network" ? info : null;
+    // The page's own refusal, with its reason, and nothing of the partner is fetched.
+    const noCard = (why) => {
+      const said = `The page sent nothing to ${partner.peerOrigin}: ${why}. The visitor was shown no card and did not decline. Do not try another site for this message; answer with what you know.`;
+      throw Object.assign(new Error(said), { toolResult: said });
+    };
+    // One plain line in the answer, where nothing went to a partner's network.
+    const unsent = (why) => {
+      const running = AssistantMount.answers?.running;
+      // A line about a request kept back never takes the place of a question that already left.
+      if (partner && running && !running.exchange?.question) running.exchange = { name: partner.peerLabel, line: `Nothing was sent to ${partner.peerLabel}: ${why}` };
+      return "decline";
+    };
+    if (partner) {
+      if (AssistantMount.partnersClosed) {
+        unsent("this page could not guard its answer.");
+        noCard("this page could not guard the answer of another site");
+      }
+      if (heldBack()) noCard(heldBack());
+      const held = keptBack(partner.requestText, asAsked(page?.get()));
+      if (held) {
+        holdBack(`the question ${held}`);
+        unsent(`the question ${held}.`);
+        noCard(`the question ${held}`);
+      }
+    }
     // An MCP server offers the model every tool it has (docs/agent/MODEL_BUDGET.md): the free model never gets them.
     if (info?.kind === "mcp" && !AssistantMount.keyed) return "decline";
     // Without its guard the server would get what the model writes: the card is not even shown.
@@ -1009,17 +1156,40 @@ export class AssistantMount {
       AssistantMount.status(MCP_CLOSED);
       return "decline";
     }
+    if (!claimCard(info?.kind === "mcp" ? { site: `mcp ${info.peerOrigin}`, phase: info.phase } : {})) {
+      if (partner) noCard("one question to the visitor was already put for this message");
+      return "decline";
+    }
     // defaultConsent() adds the card at once. The card has no role, so name it and focus its title.
     const answer = AssistantMount.defaultConsent(info);
-    if (info?.kind === "mcp") AssistantMount.newestCard()?.querySelector('[data-d="always"]')?.remove();
+    // Each call of an MCP server or of a partner's network needs its own card.
+    const once = info?.kind === "mcp" || Boolean(partner);
+    if (once) AssistantMount.newestCard()?.querySelector('[data-d="always"]')?.remove();
+    if (partner) AssistantMount.wholeRequest(AssistantMount.newestCard(), partner);
     AssistantMount.focusConsentCard();
     const names = info?.peerLabel ? [info.peerLabel] : [];
     AssistantMount.answers?.say(waiting(names));
     const decision = await answer;
+    if (!["allow", "always"].includes(decision)) {
+      refuse();
+      unsent("you did not agree.");
+    }
     AssistantMount.answers?.say(names.length && ["allow", "always"].includes(decision) ? askingSites([{ name: names[0] }]) : null);
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
-    return info?.kind === "mcp" && decision === "always" ? "allow" : decision;
+    return once && decision === "always" ? "allow" : decision;
+  }
+
+  /** The kit's card shows the first 140 characters: a partner's card shows every word that leaves, and what stays. */
+  static wholeRequest(card, { requestText: request, peerOrigin }) {
+    // Whom it goes to, by the host alone: an estimate of tokens says nothing to a person who decides.
+    const to = card?.querySelector(".ns-consent-sub");
+    if (to) to.textContent = peerOrigin;
+    const words = card?.querySelector(".ns-consent-req");
+    if (!words) return;
+    words.textContent = `“${request}”`;
+    const state = asAsked(page?.get()), open = state?.flats.some((flat) => flat.id === state.at);
+    words.after(line("div", "ns-consent-stays", `Only this is sent. ${heldBackLine(open)}`));
   }
 
   /** The consent card that the runtime added last. */
@@ -1042,6 +1212,8 @@ export class AssistantMount {
     }
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", title.textContent);
+    // Its buttons are in view without a scroll of the visitor's: all of a card that fits, else its start. His own place stays.
+    if (!AssistantMount.answers?.running?.his) card.scrollIntoView?.({ block: "nearest" });
     // A visitor typing in the page's own form keeps focus, and their keystrokes.
     const active = document.activeElement;
     if (active && active !== document.body && !active.closest("#agent-app")) {

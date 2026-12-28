@@ -12,7 +12,9 @@ import { createState, open } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 8000 };
 /** The model's words as they stand under the page's own lines, without the page's tags (review 31, round 2). */
-const under = (text) => (text.startsWith("This page: ") ? text.slice(text.indexOf("\n\n") + 2) : text).replaceAll(" (not compared: do not pay yet)", "");
+// The model's own words of an answer: without the page's lines, wherever these stand (D-037), and without its tag.
+const under = (text) => text.split("\n").filter((line) => !line.startsWith("This page: ")).join(" ").replaceAll(" (not compared: do not pay yet)", "").replace(/\s+/g, " ").trim();
+const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 
 // ---- the retriable refusal (the third judge's note) ----
 let visits = 0;
@@ -153,8 +155,9 @@ test("a stand-in model that answers from the facts is left alone", LIMIT, async 
   const reply = "At night the yard side has 39 dB (City of Berlin noise map, 2022). The rent is up to 504 € above the official range.";
   for (const question of [LIGHT, WORRY, WINDOW]) {
     const { text, replaced } = await turn(at("kreuzberg"), question, reply);
-    // the page's lines stand first (task E), and the model's words stay under them whole (D-027)
-    assert.equal(under(text), reply);
+    // the model's first sentence stands first (D-037), and its words stay whole beside the page's lines (D-027)
+    assert.equal(under(text), oneLine(reply));
+    assert.ok(text.startsWith("At night the yard side has 39 dB"), text);
     assert.equal(replaced, 0);
   }
 });
@@ -176,7 +179,7 @@ test("a model that asks for the address while a flat is open is answered by the 
 
 test("with All flats open the model may ask which flat", LIMIT, async () => {
   const reply = "Which flat do you mean? Please tell me the name of the flat.";
-  assert.equal(under((await turn(all(), WORRY, reply)).text), reply);
+  assert.equal(under((await turn(all(), WORRY, reply)).text), oneLine(reply));
 });
 
 const PICK = "Which of these flats would you pick for someone who sleeps badly, and why?";
@@ -191,10 +194,11 @@ for (const [wording, reply] of Object.entries(WRONG)) {
   // D-017
   test(`a pick of the flat with a hard sign is replaced by the page's ranking: ${wording}`, LIMIT, async () => {
     const { text, replaced } = await turn(all(), PICK, reply);
-    assert.match(text, /^The page replaced the assistant's answer: it put forward a flat with a hard sign\./);
-    assert.match(text, /1\. (Marzahn|Kreuzberg)\n2\. (Marzahn|Kreuzberg)/);
-    assert.match(text, /Not compared, do not pay yet: Karlshorst \(/);
-    assert.match(text, /Pick: (Marzahn|Kreuzberg)\./);
+    // D-037: the warning, "No" with the pick by the page's ranking, the figures of both fair flats, the next step.
+    assert.match(text, /^This page: Not compared: Karlshorst \(do not pay yet: [^)\n]+\)\nThis page: No, not Karlshorst: this page's own ranking picks (Marzahn|Kreuzberg)\./);
+    assert.match(text, /Marzahn \d+ dB[^\n]*Kreuzberg \d+ dB|Kreuzberg \d+ dB[^\n]*Marzahn \d+ dB/);
+    assert.match(text, /\nThis page: Next: open (Marzahn|Kreuzberg) [^\n]*$/);
+    assert.equal(under(text), "", "no word of the model is left");
     assert.doesNotMatch(text, /36 dB/);
     assert.equal(replaced, 1);
   });
@@ -206,15 +210,15 @@ test("a right answer is left alone, also where it warns of the flat with the har
     "Do not pay for Karlshorst: it has a warning. I would pick Marzahn, its night figure is the lowest of the others.",
     "I would pick Marzahn.\n\nNot compared: do not pay yet:\n- Karlshorst: floor, money first.",
     "**Marzahn** is my pick. I would not pick Karlshorst.",
-  ]) assert.equal(under((await turn(all(), PICK, reply)).text), reply);
+  ]) assert.equal(under((await turn(all(), PICK, reply)).text), oneLine(reply));
 });
 
 // D-017
 test("where every flat has a hard sign the page says why it cannot pick", LIMIT, async () => {
   const state = all(), only = { ...state, flats: state.flats.filter((f) => f.id === "karlshorst") };
   const { text } = await turn(only, PICK, "I would pick Karlshorst.");
-  assert.match(text, /No flat can be picked: every flat has a hard sign or is ruled out\./);
-  assert.ok(!text.includes(`Pick: ${HARD}`));
+  assert.match(text, /This page: No, this page picks no flat: every flat has a hard sign or is ruled out\./);
+  assert.doesNotMatch(text, /ranking picks|I would pick/);
 });
 
 test("the comparison is set apart during the assistant's turn and no longer after it", LIMIT, async () => {

@@ -132,8 +132,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a partner site does not answer
 - When: a question is sent
-- Then: within 10 seconds: who did not answer, nothing changed, the message is offered
-- Observable: within 10 seconds: who did not answer, nothing changed, the message is offered
+- Then: a fixed question by its shared read: within 10 seconds, who did not answer, nothing changed, the message is offered. A free question to a partner's network: the turn ends after one time limit with what the page knows, and one plain line names who did not answer
+- Observable: a fixed question by its shared read: within 10 seconds, who did not answer, nothing changed, the message is offered. A free question to a partner's network: the turn ends after one time limit with what the page knows, and one plain line names who did not answer
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -142,8 +142,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the consent dialog is open
 - When: the visitor declines
-- Then: "Nothing was sent", the question stays
-- Observable: "Nothing was sent", the question stays
+- Then: "Nothing was sent", the question stays; a question to the assistant gets no further card, and it is answered from what the page knows. A question with no topic of its own ("yes, ask them") leaves it to the model which one card it offers
+- Observable: "Nothing was sent", the question stays; a question to the assistant gets no further card, and it is answered from what the page knows. A question with no topic of its own ("yes, ask them") leaves it to the model which one card it offers
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -192,8 +192,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the daily limit is reached
 - When: the visitor writes a question
-- Then: a plain sentence, the field for an own key. Everything else works
-- Observable: a plain sentence, the field for an own key. Everything else works
+- Then: a plain sentence, the field for an own key, and the page's own answer to the question where the page knows the fact (BH-080). Everything else works
+- Observable: a plain sentence, the field for an own key, and the page's own answer to the question where the page knows the fact (BH-080). Everything else works
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -262,8 +262,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: three flats, two owners
 - When: one question is sent to all
-- Then: one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message
-- Observable: one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message
+- Then: one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message. Asked by the assistant, only the flats that do not know the fact are on the card and asked, and the one card of the question names every company
+- Observable: one consent card per partner, one call per partner, answers come back one by one, a flat without an agent gets a message. Asked by the assistant, only the flats that do not know the fact are on the card and asked, and the one card of the question names every company
 - Hero: yes
 - Status: planned
 - Source: completion bar
@@ -312,8 +312,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: demands, a budget and three flats are set
 - When: any question leaves
-- Then: the message holds the flat number and the question, and none of the rest
-- Observable: the message holds the flat number and the question, and none of the rest
+- Then: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, shown whole on the card; code holds a request that is longer than 300 characters, holds a run of three or more digits (also joined by a dot, a comma, a space, a slash or a hyphen) that is not the open flat's own reference, address or postcode, holds an "@", or holds the name, street or reference of any other flat of the visitor. A held request shows no card, stops partner calls for that turn and names the page's own reason
+- Observable: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, shown whole on the card; code holds a request that is longer than 300 characters, holds a run of three or more digits (also joined by a dot, a comma, a space, a slash or a hyphen) that is not the open flat's own reference, address or postcode, holds an "@", or holds the name, street or reference of any other flat of the visitor. A held request shows no card, stops partner calls for that turn and names the page's own reason
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -542,8 +542,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the cold rent, the size, the location class, the year of building and the part of the city
 - When: the rent is held against the Berliner Mietspiegel 2026
-- Then: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict
-- Observable: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict
+- Then: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. For a year built of 2014 or later (listed, said by a person or the city's), also a listed one beside older block data, the answer itself says that the 10 percent rule probably does not apply (§ 556f BGB), because the page does not know the date of the first letting
+- Observable: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. From 2014 on, "probably does not apply" with § 556f BGB and that reason stands in the answer, not only in a folded row, also where the table gives no range; before 2014 nothing changes
 - Hero: no
 - Status: planned
 - Source: docs/agent/CONTRACTS.md, "Rent check"
@@ -667,3 +667,73 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: plan part C
+
+## BH-074 One question, at most one card
+
+- Given: a question of the visitor to the assistant
+- When: the model wants to ask a company or another site, once or again and again
+- Then: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; where the question has topics, no card for a fact outside them unless the question names that fact itself (a viewing or coming to see it, whether it is still free, heating or gas, an animal, the bedroom or the yard, furniture), so a question about children and a bicycle raises no pets and no bedroom card; a question with no topic leaves the one card to the model; the verbs and words of asking are never read; every question ends with an answer, on All flats with what each flat's tiles show for the asked topics
+- Observable: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; where the question has topics, no card for a fact outside them unless the question names that fact itself (a viewing or coming to see it, whether it is still free, heating or gas, an animal, the bedroom or the yard, furniture), so a question about children and a bicycle raises no pets and no bedroom card; a question with no topic leaves the one card to the model; the verbs and words of asking are never read; every question ends with an answer, on All flats with what each flat's tiles show for the asked topics
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A1 (D-029)
+
+## BH-075 A known fact is not asked for
+
+- Given: a fact the page knows, from any source, also from the listing's own words
+- When: the model wants to ask for it
+- Then: no card, whatever the visitor's words; the model is told the known value and its source, and the answer uses it. A viewing date or time the listing names is known; one by arrangement is not. A question to all flats asks only about the flats that do not know the fact
+- Observable: no card, whatever the visitor's words; the model is told the known value and its source, and the answer uses it. A viewing date or time the listing names is known; one by arrangement is not. A question to all flats asks only about the flats that do not know the fact
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A1 (D-029)
+
+## BH-076 The assistant answers with what the tiles show
+
+- Given: a flat whose tiles show figures, one flat or All flats
+- When: a question in English or German about Kitas, a school, children, groceries, a park, the safety of the area or a bike, one or two topics at once
+- Then: the page's lines give the figure the tile shows, with its source in plain words and its date, and the model gets the figures of the asked topics only; a question whether a district, a street, a place to live or walk, or which flat is safe is not the scam question, while one that names money, papers, a signature or the people behind the offer stays it, and one that asks about the area and about money in two parts gets both; on All flats a bike room is answered as unknown, not by bike theft; parking is no park, and Rad inside another word is no bike; a flat with a hard warning gets no figure; a sample's nearest shop is one figure for the tile, the answer, the comparison and the ranking; a broad question (would this place work for us) gets the lines of its topics first and then the night, the cost or the way, three lines in all
+- Observable: the page's lines give the figure the tile shows, with its source in plain words and its date, and the model gets the figures of the asked topics only; a question whether a district, a street, a place to live or walk, or which flat is safe is not the scam question, while one that names money, papers, a signature or the people behind the offer stays it, and one that asks about the area and about money in two parts gets both; on All flats a bike room is answered as unknown, not by bike theft; parking is no park, and Rad inside another word is no bike; a flat with a hard warning gets no figure; a sample's nearest shop is one figure for the tile, the answer, the comparison and the ranking; a broad question (would this place work for us) gets the lines of its topics first and then the night, the cost or the way, three lines in all
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A2 (D-030)
+
+## BH-077 What nobody knows is said
+
+- Given: a bike room, a cellar or a lift that no listing and no answer names, or a figure that is not there
+- When: the visitor asks for it
+- Then: one sentence says that it is not known and names who can tell; a missing figure is said as missing or still on its way, and no figure is made up
+- Observable: one sentence says that it is not known and names who can tell; a missing figure is said as missing or still on its way, and no figure is made up
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A2 (D-030)
+
+## BH-078 Short answers, the direct one first
+
+- Given: a question to the assistant
+- When: the answer is shown
+- Then: a warning about paying or sending an ID stands above everything; the first sentence is the direct answer; then at most three reasons with figures, the page's own lines where it knows the fact; then one next step; no line of the page is said twice; no tool, layer or web address and no "the tile says", while the panel and the figures card keep the full source
+- Observable: a warning about paying or sending an ID stands above everything; the first sentence is the direct answer; then at most three reasons with figures, the page's own lines where it knows the fact; then one next step; no line of the page is said twice; no tool, layer or web address and no "the tile says", while the panel and the figures card keep the full source
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A3 (D-030, D-037)
+
+## BH-079 Bars and pubs are from OpenStreetMap
+
+- Given: a street the city did not calculate, with bars or pubs near
+- When: the tile, an answer or the model's page data names them
+- Then: their source is OpenStreetMap with its date, and the city's noise source stands apart from it
+- Observable: their source is OpenStreetMap with its date, and the city's noise source stands apart from it
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A3 (D-030, D-037)
+
+## BH-080 An answer without the model
+
+- Given: no model answer: the free amount is used up, or an error
+- When: the visitor asks a question
+- Then: the page works out no yes, no or "it depends" from the words of the question: after the warning about paying (a flat with a hard sign), one sentence says that the AI model gave no answer and that what follows is what this page knows; then at most three lines of the page for the topics asked, or with no topic what the page shows first; then one next step. Where the page has no line, one sentence says what it does not know and who can tell
+- Observable: the page works out no yes, no or "it depends" from the words of the question: after the warning about paying (a flat with a hard sign), one sentence says that the AI model gave no answer and that what follows is what this page knows; then at most three lines of the page for the topics asked, or with no topic what the page shows first; then one next step. Where the page has no line, one sentence says what it does not know and who can tell
+- Hero: no
+- Status: planned
+- Source: order of 27 December 2026, item A3 (D-030, D-037)

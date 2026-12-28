@@ -21,6 +21,7 @@ import { HOMES, houseFrom } from "../js/world/houses.js";
 import { buildingsAt } from "../js/world/near.js";
 import { ANSWERS, registerOf, within } from "../js/world/tests/answers.mjs";
 import { mountWorld, openPage, openWorld } from "../js/world/tests/stage.mjs";
+import { fading } from "./fading_canvas.mjs";
 
 const LIMIT = { timeout: 60_000 };
 const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout }; // the stage has a clock of its own
@@ -182,6 +183,7 @@ test("the canvas never shows anything but the open flat's own house, on a quick 
   for (const [ms, id] of [[16, "added-1"], [300, "added-1"], [300, "marzahn"]]) {
     const page = openPage();
     page.canvas.hidden = true;
+    const fade = fading(page.canvas, () => page.now);
     let state = createState(), world;
     const bridge = createBridge({ canvas: page.canvas, meta: {}, mapView: () => SEEN, load: async () => ({ mountWorld: (...all) => (world = mountWorld(...all)) }) });
     await within(bridge.start(state));
@@ -189,8 +191,11 @@ test("the canvas never shows anything but the open flat's own house, on a quick 
     for (let i = 0; i < 10; i++) await page.frame(ms);
     state = id === "added-1" ? told(placed(state)) : open(state, id);
     bridge.update(state);
+    // changed by item B1 of 27 December (D-031): the map does not cut in, the 3D fades out over it
+    assert.deepEqual([page.canvas.hidden, fade.running().length], [false, 1], "the old picture fades out, it does not cut");
+    await fade.end();
     let changes = 0, before = page.canvas.hidden;
-    assert.equal(before, true, "the map stands at once");
+    assert.equal(before, true, "then the map stands");
     for (let i = 0; i < 1200 && (page.canvas.hidden || world.busy); i++) {
       await page.frame(ms);
       if (!page.canvas.hidden) assert.equal(world.shows(id), true, `${id} at ${ms} ms a frame`);
