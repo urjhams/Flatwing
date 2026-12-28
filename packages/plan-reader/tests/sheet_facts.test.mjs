@@ -627,20 +627,34 @@ test("one reading is never sure: a fact says it was read, how it was joined and 
   assert.equal(joined("floor", [...line("4. OG · 2 Zimmer"), ...table([["Etage:", "4"]])]), "label");
 });
 
-// BH-006
-test("no counterexample of the checkers comes out sure, and a wrong value carries what refuses it", () => {
-  for (const { name, words, key, never: wrong } of HARD_WORDS) {
-    for (const [k, fact] of Object.entries(readFacts(words).facts)) assert.equal(fact.sure, false, `${name}: ${k}`);
-    const got = readFacts(words).facts[key];
-    if (got?.value !== wrong) continue;
-    assert.equal(got.reading, "read", name);
-    assert.ok(["label", "line"].includes(got.join) && got.box.length === 4, name);
-  }
-});
+// The counterexamples one reading still gets wrong, for the assembly to refuse. Every other one is refused here.
+const STILL_READ = [
+  ...["Keller Nr. 4 in one cell", "Keller UG in one cell", "Keller UG beside the size", "Keller UG after the value",
+    "Keller far left of the size", "Hobbyraum far left of the size", "under Balkon Süd", "under Terrasse (Süd)",
+    "Wohnfläche: 12 m² under Praxis"].map((name) => `size: ${name}`),
+  ...["Keller UG", "Keller Nr. 4", "Keller (Nr. 4)", "Keller im UG", "Kellerraum, UG", "Kellerraum 1 UG", "Hobbyraum im Souterrain",
+    "Dachboden ca.", "Schlafzimmer links", "Zimmer links", "Bad en suite"].flatMap((name) => [`size: under ${name}`, `size: Wfl. under ${name}`]),
+  ...["Im Loft 3", "Im Dachgeschoss 2", "Unter Dach 4", "Auf Ebene 3", "Am Aufzug 2", "Garagenplatz 4", "TG-Platz 4", "Carport-Platz 3",
+    "Fahrradplatz 2", "Arbeitsplatz 3", "Fluchtweg 2"].flatMap((unit) => ["in one line with the town", "under an address label",
+    "labelled, the town under it"].map((how) => `address: ${unit} ${how}`)),
+  "address: the landlord's block",
+  "rooms: a count under a cellar",
+];
 
-test("the contract names the readings of a lane, and sure for the assembly", async () => {
+// BH-006
+test("no counterexample of the checkers comes out sure, and only the listed ones are still read wrong", async () => {
   const { READINGS } = await import("../sheet/shapes.js");
   assert.deepEqual(READINGS, ["read", "not_read", "sure"]);
+  const wrongly = [];
+  for (const { name, words, key, never: wrong } of HARD_WORDS) {
+    const { facts } = readFacts(words);
+    for (const [k, fact] of Object.entries(facts)) assert.equal(fact.sure, false, `${name}: ${k}`);
+    if (facts[key]?.value !== wrong) continue;
+    wrongly.push(`${key}: ${name}`);
+    assert.equal(facts[key].reading, "read", name);
+    assert.ok(["label", "line"].includes(facts[key].join) && facts[key].box.length === 4, name);
+  }
+  assert.deepEqual(wrongly.sort(), [...STILL_READ].sort());
 });
 
 // ---------------------------------------------------------------- review of pull request 50
