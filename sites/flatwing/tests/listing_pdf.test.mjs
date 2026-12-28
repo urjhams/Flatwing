@@ -395,6 +395,7 @@ test("other flats far below, under a heading no site list knows", async () => {
 test("other flats in small type beside this one, on the same lines", async () => {
   const side = [w("Musterhofstieg 1", 450, 98, 8), ...table(elsewhereRows, 120, 450, 525, 8)];
   // Ruling of 28 December 09:22: the second "Kaltmiete" is on the first line of facts, so the block ends there.
+  // Ruling of 28 December 10:33: that line repeats a label, so nothing on it is this flat's fact, whatever the type size.
   for (const words of [[...MINE, ...side], [...side, ...MINE]]) {
     const got = await read([sheet(words)]);
     // Ruling of 28 December 10:20: the two rents on one line are candidates, neither is this flat's fact.
@@ -1476,5 +1477,22 @@ test("a value or a label of another shape is not read", async () => {
   ]) {
     const got = await read([sheet([...head(), ...table([[label, value]])])]);
     assert.equal(got.flat[key], undefined, `${label} ${value}`);
+  }
+});
+
+// ---------------------------------------------------------------- review round 3: a line that repeats a label
+
+// BH-082. Ruling of 28 December 10:33: such a line may be another flat's, so nothing on it is this flat's fact.
+test("nothing on a pair line or tile row that repeats a label is a fact: only the repeated values are candidates", async () => {
+  const own = [["Kaltmiete", "890 €"], ["Wohnfläche", "54 m²"]];
+  const columns = (texts, y) => texts.map((text, i) => w(text, 60 + i * 110, y));
+  const tileRow = [...columns(["Kaltmiete", "Wohnfläche", "Zimmer", "Baujahr"], 200), ...columns(["400 €", "30 m²", "1", "1995"], 215)];
+  const pairLine = ["Kaltmiete", "400 €", "Zimmer", "1", "Baujahr", "1995"].reduce((out, t) => [...out, w(t, out.length ? out.at(-1).box[2] + 12 : 60, 160)], []);
+  for (const [note, teaser, flat, both] of [
+    ["a tile row", tileRow, {}, { rent: [890, 400], size: [54, 30] }],
+    ["a line of pairs", pairLine, { size: 54 }, { rent: [890, 400] }],
+  ]) {
+    const got = await read([pairsOf(own, ...teaser)]);
+    assert.deepEqual([got.flat, got.both], [flat, both], note);
   }
 });

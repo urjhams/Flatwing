@@ -286,6 +286,16 @@ function firstBlock(lines, index, width) {
     if (OTHER_FLATS.test(textOf(line))) break;
     const read = tiled.get(line) ?? pairs(line, words, width);
     if (read) {
+      // A line that says a fact again is where another flat may begin, so nothing on it is this flat's: only its values
+      // of the repeated facts are kept, as candidates beside the first, and reading stops. This also holds where another
+      // flat stands in small type beside this one, on the same lines.
+      const mentions = [...labels, ...read.labels].flatMap(familiesIn);
+      if (repeated(mentions)) {
+        const again = ([key]) => { const family = FAMILY_OF[key] ?? key; return mentions.indexOf(family) !== mentions.lastIndexOf(family); };
+        found.push(...read.found.map(([word, facts, how]) => [word, facts.filter(again), how]));
+        labels.push(...read.labels);
+        break;
+      }
       started = true;
       labels.push(...read.labels);
       found.push(...read.found);
@@ -297,8 +307,6 @@ function firstBlock(lines, index, width) {
       break;
     }
     block.push(line);
-    // A second label of one fact may start another flat: the line is read for its candidates, nothing below it.
-    if (repeated(labels.flatMap(familiesIn))) break;
   }
   // A column headed by an area: its figures are per square metre.
   for (const pair of found) {
