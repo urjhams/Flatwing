@@ -17,8 +17,11 @@ const inside = { day: 1, glass: 1, flat: 1, lift: 1 };
 
 // BH-006
 test("the walls of the plan stand 1.5 m high, a window is a low wall with a pane on it, a door is open", () => {
-  const { walls } = open(), parts = [...walls.children], windows = plan.open.filter((o) => o.kind === "window"), solid = plan.walls.filter((r) => r[2] - r[0] > 0.03 && r[3] - r[1] > 0.03);
+  // Walls throw a shadow only deep on the way into the flat (order of 28 December, BH-085): looked at outside and inside.
+  const { rooms, h, walls } = open(), parts = [...walls.children], windows = plan.open.filter((o) => o.kind === "window"), solid = plan.walls.filter((r) => r[2] - r[0] > 0.03 && r[3] - r[1] > 0.03);
   assert.equal(parts.length, solid.length + 2 * windows.length);
+  rooms.update({ ...inside, flat: 0 }, h); assert.ok(walls.children.every((o) => !o.castShadow), "outside the flat no wall throws a shadow");
+  rooms.update(inside, h);
   for (const r of solid) { const o = parts.shift(); lies(o, r, 0, 1.5, "wall"); assert.deepEqual([hex(o.material.color), o.castShadow, o.receiveShadow], ["#ffffff", true, true]); }
   for (const { r, axis } of windows) {
     const low = parts.shift(), pane = parts.shift(), size = onPlan(pane, sizeOf);

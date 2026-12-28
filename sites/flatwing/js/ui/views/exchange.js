@@ -16,10 +16,16 @@ const when = (at) => {
  * The block of one exchange: { name, host, question, words, at }, or with `line` where nothing came back. With no
  * question nothing was asked, and the one line stands alone.
  */
-export function exchangeBlock({ name, host, question, words, at, line: none }) {
+export function exchangeBlock({ name, host, question, words, more, at, line: none }) {
   const block = line("div", "ai-exchange", "");
   if (question) block.append(line("b", "", `Flatwing's assistant asked ${name} (${host})`), quote("asked", `“${question}”`, question));
   if (none) block.append(line("p", "", none));
-  else block.append(line("b", "", `${name} answered, ${when(at)}`), quote("answer", words), line("p", "src", "That site's own words, not checked by this page."));
+  else {
+    // Each line of the answer is its own element, so that a list reads as one.
+    const answer = Object.assign(line("div", "answer", ""), isGerman(words) && { lang: "de" });
+    answer.append(...words.split("\n").map((one) => line("p", "", one)));
+    block.append(line("b", "", `${name} answered, ${when(at)}`), answer, ...(more ? [line("p", "", `The answer goes on at ${name}.`)] : []),
+      line("p", "src", "That site's own words, not checked by this page."));
+  }
   return block;
 }

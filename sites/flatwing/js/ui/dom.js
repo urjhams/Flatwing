@@ -710,7 +710,7 @@ function render() {
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   // The stop he chose stays until the start screen; a consent card that comes again is full again.
   if (land) $("sheet")?.classList?.remove("tall", "short");
-  else if (!$("pages").querySelector?.("#asked")) $("sheet")?.classList?.remove("short");
+  else if (!$("pages").querySelector?.("#asked") && !$("sheet")?.classList?.contains?.("typing")) $("sheet")?.classList?.remove("short");
   const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
   const asked = viewOf !== `${state.at}/${state.panel}`; // another question, or another screen
   if (asked) {
@@ -1384,7 +1384,7 @@ async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), f
   const id = ++questionsAsked;
   const asked = round;
   const { cards } = known ? await forAll(fact) : { cards: [] };
-  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null, declined: [], shut: false }));
+  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), typed: !fixed, cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null, declined: [], shut: false }));
 }
 
 /** The one press that agrees to every card shown: one call for each partner, each answer as it comes. */
@@ -1509,6 +1509,25 @@ function addFromForm(field) {
   const box = $(`add-${field}`);
   if (!box.value.trim()) return box.focus();
   add(box.value, field);
+}
+
+// Escape is the × of the open panel, the one that holds the keyboard or else the last on the screen. It does nothing
+// from the question box, from a field with words in it, or on a panel with a card that waits for a yes or a no: the
+// page's own consent card, or one of the kit's (runtime/ui.js), which its × answers with a no.
+function shutPanel(target) {
+  const field = target.matches?.("input:not([type=file]), textarea");
+  if (field && (target.value || target.id === "q" || target.id === "all")) return;
+  const mine = target.closest?.(".pan");
+  const x = mine ? mine.querySelector("header .x") : [...document.querySelectorAll(".pan header .x")].filter((one) => one.getClientRects().length).at(-1);
+  if (!x || target.closest?.("dialog") || (mine ?? x.closest(".pan")).querySelector('[data-action$="send"], .ns-consent-actions, .ns-linker-form .ghost')) return;
+  const { action } = x.dataset, { panel, card, all } = state;
+  x.click();
+  if (action === "answer-shut") return; // a click without a pointer puts the keyboard on the question box, which opened it
+  // Back to what opened it. Where that button is gone: the panel's place in the page.
+  const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? (!all.typed && onSheet(controlOf("all", all.fact)) ? controlOf("all", all.fact) : '[data-action="all"]:not([data-id])') : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
+  let back = onSheet(opener);
+  if (!back && (back = onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
+  back?.focus(STILL);
 }
 
 function closeForm() {
@@ -1748,7 +1767,7 @@ document.addEventListener("keydown", (event) => {
   // A list of street names that is open takes its own Escape first.
   if (suggest.key(event)) return consider($("q")?.value ?? "");
   if (stripKey(event)) return;
-  if (event.key === "Escape" && state.adding && !event.defaultPrevented) return closeForm();
+  if (event.key === "Escape" && !event.defaultPrevented) return state.adding ? closeForm() : shutPanel(event.target);
   if (event.key !== "Enter") return;
   // The box takes several lines, and Enter still sends it, as from a field of one line: Shift and Enter writes a new line.
   if (event.target.id === "q" && !event.shiftKey && !event.isComposing) {
@@ -1896,7 +1915,10 @@ function clicked(event) {
   else if (action === "sky") switchSky();
   else if (action === "answer-shut") {
     answers.shut();
-    onSheet(OPEN_TAB)?.focus?.(); // the X is gone
+    // The X is gone. By keyboard (no pointer press: detail 0) the box that opened the panel gets the focus. A tap stays
+    // on the open tab: focus in the box would raise a phone's keyboard.
+    if (event.detail) onSheet(OPEN_TAB)?.focus?.();
+    else $("q")?.focus?.(STILL);
   } else if (action === "panel") {
     answers.shut();
     update(openPanel({ ...state, picking: null }, id));

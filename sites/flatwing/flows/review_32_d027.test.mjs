@@ -19,20 +19,23 @@ const REPLACED = /^This page: (?:Not compared: |Karlshorst: do not pay yet: )[^\
 const oneLine = (text) => text.replace(/\s+/g, " ").trim();
 
 test("on a flat every sentence of the model stays beside the page's lines, also one that the page's line makes wrong", LIMIT, () => {
-  for (const [question, reply] of [
-    ["Is it quiet?", "I do not know the night noise."],
-    ["Is the rent fair?", "This is up to 443 € above the official range."],
-    ["Does it get sun in winter?", "On 21 March the yard side gets 5.3 hours of sun."],
+  // Ruling of 28 December 2026: where the page answers with its own figure its line leads (factFirst), and only a
+  // sentence that repeats such a figure goes, so the figures here are wrong ones that no line of the page gives.
+  for (const [question, reply, factFirst] of [
+    ["Is it quiet?", "I do not know the night noise.", true],
+    ["Is the rent fair?", "This is up to 999 € above the official range.", true],
     ["What should I ask the landlord?", 'Ask: Could you tell me the listing\'s exact address?'],
     ["What should I ask the landlord?", "Can you give me the form to register my address?"],
     ["What do I still not know?", "I cannot name a pick. Please share the address with the registration office."],
-    ["Is it quiet?", "Noise\nI do not know the night noise.\n\nRent\nThe rent is 890 € cold."],
+    ["Is it quiet?", "Noise\nI do not know the night noise.\n\nRent\nThe rent is 890 € cold.", true],
   ]) {
     const text = said(flat(), question, reply);
     assert.match(text, /^This page: /m, question);
-    assert.doesNotMatch(text, /^This page: /, question); // D-037: the model's first sentence leads
+    assert.equal(text.startsWith("This page: "), Boolean(factFirst), `${question}: ${text}`); // else D-037
     assert.equal(under(text), oneLine(reply), text);
   }
+  // Ruling of 28 December 2026, 15:40: a number of a line of the page, a date's too, takes its sentence away.
+  assert.equal(under(said(flat(), "Does it get sun in winter?", "On 21 March the yard side gets 23.9 hours of sun.")), "");
 });
 
 test("between flats every sentence of the model stays beside the page's lines", LIMIT, () => {

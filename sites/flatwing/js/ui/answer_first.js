@@ -81,8 +81,15 @@ const BIKE_ROOM = words("(?:bike|bicycle) (?:room|storage|cellar|shed|parking|ra
 const FACES_STREET = words("\\bfac(?:e|es|ed|ing)\\b[^.?!]{0,30}\\b(?:street|road)\\b|\\b(?:schlafzimmer|fenster)\\b[^.?!]{0,30}\\b(?:zur|an der)\\b[^.?!]{0,20}stra(?:ß|ss)e");
 const NIGHT_WORDS = words("\\b(?:quiet(?:er|est)?|loud(?:er|est)?|nois(?:y|ier|iest)|noise|sleep\\w*|window|fenster|laut\\w*|leise|ruhig\\w*|lärm)\\b|schlafen|am ruhigsten");
 
+// Public transport. A school bus is the school's question. A tram that is heard is a question on the night; a question on
+// noise names a stop only where it also asks how near one is.
+const TRANSIT = words("\\b(?:u-?bahn|s-?bahn|tram|stra(?:ß|ss)enbahn|(?<!school ?)bus|busse|bushaltestelle|public transport)\\b");
+const HEARD = words("\\b(?:hear\\w*|audible|hör(?:t|e|en|bar)?)(?!\\p{L})");
+const NEARBY = words("\\b(?:near\\w*|close\\w*|how far|stops?|stations?|haltestelle|bushaltestelle|nah\\w*|nähe|weit)(?!\\p{L})");
+const atNight = (question) => NIGHT_WORDS.test(question) || FACES_STREET.test(question) || (TRANSIT.test(question) && HEARD.test(question));
+
 const TOPICS = {
-  night: { test: (question) => NIGHT_WORDS.test(question) || FACES_STREET.test(question) },
+  night: { test: atNight },
   // "should I rent", "to rent", "rent it" are about taking a flat, not about its rent
   rent: words("(?<!\\b(?:to|i|we|you|should|would|could|can|shall|must|not|gonna)\\s)\\brent\\b(?!\\s+(?:it|this|that|one|them|here|there)\\b)|\\b(?:fair|expensive|overpriced|overpaying|price|miete|mietpreis|mietspiegel|teuer)\\b"),
   cost: words("\\b(?:costs?|cheap\\w*|a month|per month|monthly|all in|kostet|kosten|monatlich|warmmiete|günstig\\w*|billig\\w*)\\b"),
@@ -90,6 +97,7 @@ const TOPICS = {
     // how far it is, in any wording
     + "|how far\\b[^.?!]{0,30}?\\b(?:work|the (?:office|cent(?:re|er)|city|town))|(?:far|distance|minutes|travel time|journey)(?: is it)? (?:to|from) (?:work|the (?:office|cent(?:re|er)|city|town))"
     + "|arbeitsweg|weit\\b[^.?!]{0,30}?\\b(?:ins büro|in die (?:innen)?stadt))\\b"),
+  stops: { test: (question) => TRANSIT.test(question) && (!atNight(question) || NEARBY.test(question)) },
   sun: words("\\b(?:sun(?!days?\\b)\\w*|sonn(?!tags?\\b|abends?\\b|en(?:allee|burg|damm|str(?!ahl)|platz|weg))\\w*|bright\\w*|hell|light(?! sleep))\\b"),
   pets: words("\\b(?:cats?|dogs?|pets?|katzen?|hunde?|haustiere?)\\b"),
   viewings: words("\\bviewings\\b|when (?:can|is) [^?]{0,200}\\b(?:view|viewing)\\b|besichtigungstermin"),
@@ -108,13 +116,14 @@ const TOPICS = {
   bike: words("\\b(?:bikes?|bicycles?|cycling|cyclists?|rad|räder|radkeller)\\b|fahrr[aä]d"),
   lift: words("\\blifts?\\b|\\belevators?\\b|aufzug|fahrstuhl"),
   cellar: words("\\bcellars?\\b|\\bbasement|\\bkeller(?:raum|abteil)?\\b"),
+  concierge: words("\\b(?:concierge|doorman|porter|pförtner\\w*|portier)\\b"),
   // "bar" alone is also German for cash
   bars: words("\\bbars\\b|\\b(?:a|any|the|eine|die) bar\\b(?!\\s+(?:zahl|bezahl))|\\bpubs?\\b|night ?life|kneipen?|nachtleben"),
 };
 export const topicsOf = (question) => Object.keys(TOPICS).filter((topic) => TOPICS[topic].test(question));
 
 // The topics whose figure or word only the tiles and their panels hold.
-const TILE_TOPICS = ["kitas", "school", "shops", "park", "safety", "bike", "lift", "cellar", "bars"];
+const TILE_TOPICS = ["stops", "kitas", "school", "shops", "park", "safety", "bike", "lift", "cellar", "concierge", "bars"];
 
 const ASKS_PARAGRAPH = words("safe|sicher|on offer|genuine|real\\b|scam|fraud|suspicious|betrug|angebot|worr|sorgen|concern|(?:should|shall|would) (?:i|we|you) (?:take|rent|pay)|would you (?:take|rent)|nehmen|good deal|\\bpay\\b|deposit|kaution");
 /** The questions under which the safety paragraph of the instructions belongs on every answer. The area's safety is another question. */
@@ -180,6 +189,25 @@ function commute(flat) {
   if (waitsFor(flat, "commute")) return ["Way to the centre: it is still being looked up."];
   if (isDown(figure)) return ["Way to the centre: no figure. The timetable service did not answer. Press Try again on the tile."];
   return [`Way to the centre: no figure. Reason: ${figure?.reason ?? "the page has none"}.`];
+}
+
+// The kinds of a line in the stops figure, by the words that ask for one.
+const KINDS_ASKED = [["subway", "U-Bahn", /u-?bahn/i], ["suburban", "S-Bahn", /s-?bahn/i], ["tram", "tram", /tram|stra(?:ß|ss)enbahn/i], ["bus", "bus", /\bbus/i]];
+
+/** The nearest stop of each kind that was asked for, or the nearest stop, with its lines: the figure of the stops panel. */
+function stops(flat, question) {
+  // An added address has its stops beside its trip, a sample has them baked (views/city.js).
+  const city = cityOf(flat), figure = flat.sample ? city.stops : city.commute?.places?.stops;
+  if (!figure?.value) return [waitsFor(flat, "commute") ? "Stops nearby: they are still being looked up." : `Stops nearby: no figure. Reason: ${figure?.reason ?? "the page has none"}.`];
+  // The source by its name alone: the rest of its words say how it was read.
+  const source = from({ source: figure.source?.split(",")[0], date: figure.date });
+  const say = (what, { name, metres, lines }) => `${what}: ${name}, ${metres} m (${lines.map(([line]) => line).join(", ")}), in a straight line${source}.`;
+  const asked = KINDS_ASKED.filter(([, , pattern]) => pattern.test(question));
+  if (!asked.length) return [say("Nearest stop", figure.value[0])];
+  return asked.map(([kind, name]) => {
+    const found = figure.value.find((stop) => stop.lines.some(([, of]) => of === kind));
+    return found ? say(`Nearest ${name} stop`, found) : `No ${name} stop is among the nearest stops this page has. ${say("The nearest stop", figure.value[0])}`;
+  });
 }
 
 function sun(flat, question) {
@@ -290,21 +318,25 @@ function safety(flat) {
   return flat.facts.street_robbery?.value == null ? noFigure(flat, "crime", "Safety", area) : [`Safety: ${safetyFigure(flat)}${police(flat)}.`];
 }
 
+/** How a line of the page begins where nothing it reads says the thing asked. */
+export const NO_SOURCE = "No source here says";
+
 // What only a listing can name. Its words are matched here, never repeated, and a mention is no yes: "Kein Aufzug".
 const ROOMS = {
   bike: ["a bike room", /fahrrad(?:keller|raum|abstell|stellpl|st[aä]nd)|abstellraum für (?:fahr)?räder|(?:bike|bicycle) (?:room|storage|cellar|shed|parking|rack)/i],
   lift: ["a lift", /aufzug|fahrstuhl|\blift\b|elevator/i],
   cellar: ["a cellar", /(?<!fahrrad|rad)keller|cellar|basement/i],
+  concierge: ["a concierge", /concierge|doorman|porter|pförtner|portier/i],
 };
 const room = (id) => (flat) => {
   const [what, named] = ROOMS[id];
   return [named.test(flat.text ?? "") ? `The listing mentions ${what}. Read what it says there: this page has not checked it.`
-    : `No source here says whether there is ${what}: ask the owner, or look at the viewing.`];
+    : `${NO_SOURCE} whether there is ${what}: ask the owner, or look at the viewing.`];
 };
 /** What OpenStreetMap has of bars, pubs and clubs near the door: the night tile's hint, with its date. */
 function bars(flat) {
   const found = (cityOf(flat).hints ?? []).filter((h) => /\b(?:bar|pub|club)s?\b/i.test(h.text) && /OpenStreetMap/.test(h.source));
-  return found.length ? nearby(found) : ["No source here says whether there are bars or pubs near the door: look in the evening."];
+  return found.length ? nearby(found) : [`${NO_SOURCE} whether there are bars or pubs near the door: look in the evening.`];
 }
 const count = (n) => n.toLocaleString("en-US");
 const THEFT = /theft|stolen|steal|thie(?:f|ves)|diebst(?:a|ä)hl|gestohlen|geklaut|klauen/i;
@@ -318,8 +350,8 @@ function bike(flat, question) {
 }
 
 const BY_TOPIC = {
-  night, rent, cost, commute, sun, pets: ownerQuestion("pets"), viewings: ownerQuestion("viewings"), heating: ownerQuestion("heating"), open: openLines,
-  kitas, school, shops, park, safety, bike, lift: room("lift"), cellar: room("cellar"), bars,
+  night, rent, cost, commute, stops, sun, pets: ownerQuestion("pets"), viewings: ownerQuestion("viewings"), heating: ownerQuestion("heating"), open: openLines,
+  kitas, school, shops, park, safety, bike, lift: room("lift"), cellar: room("cellar"), concierge: room("concierge"), bars,
 };
 
 // The topics a flat with a hard sign is still answered on: none of them is a figure that could win.
@@ -332,8 +364,9 @@ const BROAD = words("\\b(?:is|would|will|could|might|does)\\b[^.?!]{0,30}?\\b(?:
 function needs(flat) {
   const city = cityOf(flat), side = flat.got?.side ?? listedSide(flat);
   return [
-    // The night's figure without the words about the tile; where there is none, the side that is known.
-    ["night", flat.facts.night_db?.value !== undefined || city.noise?.value ? () => night(flat)[0].replace(/the tile says "([^"]*)"/, "$1") : side && (() => `Bedroom side: ${side.value} (${saidLine(side)}).`)],
+    // The night's figure without the words about the tile; where there is none, the side that is known. A figure at the
+    // bedroom wall is its first sentence alone: nobody asked for the room behind it or the scale.
+    ["night", flat.facts.night_db?.value !== undefined || city.noise?.value ? () => (flat.facts.night_db?.value !== undefined ? night(flat)[0].split(/(?<=\)\.) /)[0] : night(flat)[0]).replace(/the tile says "([^"]*)"/, "$1") : side && (() => `Bedroom side: ${side.value} (${saidLine(side)}).`)],
     ["cost", (city.money || unclearMonth(flat)) && (() => cost(flat)[0])],
     ["commute", city.commute?.value && (() => commute(flat)[0])],
   ];
@@ -358,6 +391,13 @@ export function flatLines(flat, question, opened) {
   }
   return threeReasons([...new Set(lines)]);
 }
+
+/**
+ * True where those lines answer the question with a figure of the page's own, so that they stand before the model's
+ * words: not for a judgement, a broad question, what is still open, or where a line has no source.
+ */
+export const answersItself = (question, lines) => !topicsOf(question).some((topic) => ["verdict", "worry", "open"].includes(topic))
+  && !BROAD.test(question) && !lines.some((line) => line.includes(NO_SOURCE)) && lines.some((line) => /\d/.test(line));
 
 /** The lines of the asked topics that hold a tile's figure, for the model (agents/site-actions.js). */
 export const figureLines = (flat, question) => (hardSign(flat) ? [] : topicsOf(question)
@@ -529,8 +569,8 @@ export const isBoilerplate = (sentence) => PARAGRAPH.test(bare(sentence));
 /** The reply without the sentences that `drop` takes, line by line. */
 export function without(reply, drop) {
   const blocks = reply.split(/\n\s*\n/).map((block) => block.split("\n").flatMap((line) => {
-    // The point after "Mr." or "Dr." ends no sentence.
-    const parts = line.split(/(?<=[.!?])(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof)\.)\s+/iu), left = parts.filter((s) => !drop(s));
+    // The point after "Mr.", "bzw." or "e.g." ends no sentence: a part of a sentence is never taken alone.
+    const parts = line.split(/(?<=[.!?])(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof|nr|ca|str|approx|circa|bzw|inkl|incl|exkl|vs|ggf|evtl|sog|zzgl|(?<!\d\s?)\p{L})\.)(?<!str\.(?=\s+\p{Ll}))\s+/iu), left = parts.filter((s) => !drop(s));
     if (left.length === parts.length) return [line];
     // "2. I have asked the owner." without its sentence is not left as a bare "2."
     return left.length && !/^\s*(?:[-*+•>#]+|\d+[.)])\s*$/.test(left.join(" ")) ? [left.join(" ")] : [];

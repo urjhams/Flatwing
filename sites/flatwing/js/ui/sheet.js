@@ -55,13 +55,18 @@ export function mountSheet($, moved) {
     dragged = true;
     sheet.classList.add("drag");
     sheet.style.height = held.height + held.y - event.clientY + "px"; // min-height and max-height keep it between the stops
-    held.seen.push([event.timeStamp, event.clientY]);
+    if (event.clientY !== held.seen.at(-1)[1]) held.seen.push([event.timeStamp, event.clientY]); // movements only
   });
   grab.addEventListener("pointerup", (event) => {
     if (!held || !dragged) return void (held = null);
-    const [when, y] = held.seen.find(([at]) => at >= event.timeStamp - 100) ?? [event.timeStamp, event.clientY];
+    // The speed is that of the last movement, counted to where it ended and not to the release: under load the release
+    // comes late, and the flick would look like a slow drag. A quarter of a second without movement is a finger at rest.
+    const { seen } = held;
+    if (event.clientY !== seen.at(-1)[1]) seen.push([event.timeStamp, event.clientY]);
+    const [end, last] = seen.at(-1), [when, y] = seen.slice(0, -1).find(([at]) => at >= end - 100) ?? seen.at(-2);
+    const speed = event.timeStamp - end > 250 ? 0 : (y - last) / Math.max(1, end - when);
     const style = getComputedStyle(sheet);
-    const at = nearestStop(sheet.offsetHeight, (y - event.clientY) / Math.max(1, event.timeStamp - when), STOPS.map((stop) => stop.height(style)));
+    const at = nearestStop(sheet.offsetHeight, speed, STOPS.map((stop) => stop.height(style)));
     letGo();
     set(at);
   });
@@ -76,10 +81,29 @@ export function mountSheet($, moved) {
     set(Math.max(0, Math.min(STOPS.length - 1, stopNow() + (event.key === "ArrowUp" ? 1 : -1))));
   });
   sheet.addEventListener("transitionend", (event) => { if (event.target === sheet) moved(); });
-  ask.addEventListener("click", () => $("q").focus()); // the box shows itself while it has the keyboard (sheet.css)
+  // Whether the box is open on a low screen is the page's own state (sheet.css): Safari does not focus a pressed button.
+  const dock = $("dock"), low = () => matchMedia("(max-height:599px)").matches; // as in sheet.css
+  const asking = (on) => dock.classList.toggle("boxopen", on);
+  const leave = () => { if (dock.contains(document.activeElement)) document.activeElement.blur(); };
+  ask.addEventListener("click", () => { asking(true); $("q").focus(); });
+  for (const type of ["pointerdown", "focusin"]) dock.addEventListener(type, () => asking(true));
+  document.addEventListener("pointerdown", (event) => {
+    if (event.target.closest?.("#dock, #askround, #streets")) return; // #streets: the street names under the box
+    asking(false);
+    if (low()) leave();
+  });
+  document.addEventListener("submit", (event) => {
+    if (event.target.id !== "ask-bar" || !low()) return;
+    asking(false); // words that stay in the box keep it open (sheet.css), and the keyboard
+    if ($("q").value) return;
+    leave();
+    ask.focus();
+  });
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.target.id !== "q" || !matchMedia("(max-height:599px)").matches) return; // as in sheet.css
-    event.target.blur();
+    if (event.key !== "Escape" || event.defaultPrevented || !low()) return;
+    asking(false);
+    if (!dock.contains(event.target)) return;
+    leave();
     ask.focus();
   });
 }

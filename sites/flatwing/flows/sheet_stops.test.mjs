@@ -12,6 +12,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { LOOK } from "../scripts/check_scene.mjs";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -111,8 +112,18 @@ async function visit(t, { width = 390, height = 844, at = "kreuzberg", less = tr
 /* ---- the gestures ---- */
 
 const settle = () => sleep(800);
-async function touch(page, type, x, y) {
-  await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+async function touch(page, type, x, y, timestamp) {
+  await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }], ...(timestamp && { timestamp }) });
+}
+/** A flick by dy from the handle, in two moves "gap" ms apart, let go "rest" ms later. The events carry these times, whatever the machine does. */
+async function flick(page, dy, { gap = 24, rest = 10 } = {}) {
+  const h = await page.handle();
+  assert.ok(h.seen, "there is a handle to take hold of");
+  let at = Date.now() / 1000;
+  await touch(page, "touchStart", h.x, h.y, at);
+  for (const part of [0.5, 1]) await touch(page, "touchMove", h.x, h.y + dy * part, (at += gap / 1000));
+  await touch(page, "touchEnd", h.x, h.y + dy, at + rest / 1000);
+  await settle();
 }
 async function mouse(page, type, x, y, buttons = 1) {
   await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
@@ -264,9 +275,9 @@ test("a drag on the handle: the sheet follows the finger, goes to the nearer sto
     isAt(await page.sheet(), middle, said + "dragged most of the way down");
     await drag(page, -24);
     isAt(await page.sheet(), middle, said + "a short slow push stays in the middle");
-    await drag(page, -90, { fast: true });
+    await flick(page, -90);
     isFull(await page.sheet(), said + "a quick flick up");
-    await drag(page, 90, { fast: true });
+    await flick(page, 90);
     isAt(await page.sheet(), middle, said + "a quick flick down");
   }
 });
@@ -725,4 +736,163 @@ test("after the tour is closed, the page's foot is what it was before the tour",
     await page.open("kreuzberg");
     assert.equal(await page.run(foot), before, size([width, height]) + ", closed by " + by);
   }
+});
+
+/* ---- review round 1 of pull request 58 ---- */
+
+const NOTICE = "Nothing was sent. There is no question in the box, so write one first, or take one of the questions above the box.";
+
+test("the black notice takes its width from the picture beside the sheet: whole, and on the screen", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [640, 400]]) {
+    const page = await visit(t, { width, height, at: "list" });
+    if (!page) return;
+    const found = await page.run(async (words) => {
+      const isle = document.querySelector("#isle");
+      isle.textContent = words;
+      isle.classList.add("on");
+      await new Promise((done) => setTimeout(done, 800));
+      const r = isle.getBoundingClientRect(), sheet = document.querySelector("#sheet").getBoundingClientRect();
+      return { left: r.left - sheet.right, right: innerWidth - r.right, cut: isle.scrollWidth - isle.clientWidth };
+    }, NOTICE);
+    assert.ok(found.left >= 0 && found.right >= 0 && found.cut <= 0, size([width, height]) + ": " + JSON.stringify(found));
+  }
+});
+
+/** A real press in the middle of what this selector names. */
+async function press_(page, selector) {
+  const at = await page.run((selector) => window.s.box(document.querySelector(selector)), selector);
+  await mouse(page, "mousePressed", at.left + at.width / 2, at.top + at.height / 2);
+  await mouse(page, "mouseReleased", at.left + at.width / 2, at.top + at.height / 2, 0);
+  await sleep(600);
+}
+const BOX = () => { const q = document.querySelector("#q"); return window.s.shown(q) && window.s.hit(q); };
+/** As Safari and iOS leave it: the field has lost the focus, and no pressed button gets it. */
+const AS_SAFARI = () => {
+  window.reached = [];
+  document.querySelector("#dock").addEventListener("mousedown", (event) => event.preventDefault());
+  document.querySelector("#dock").addEventListener("click", (event) => { const b = event.target.closest("button"); if (b) window.reached.push(b.id || b.dataset.id); }, true);
+  document.activeElement.blur();
+};
+
+test("on a low screen the open box stays for a press whose button gets no focus, and a press outside or a send puts it away", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [320, 568]]) {
+    for (const button of ['#dock [data-id="wants"]', "#go"]) {
+      const page = await visit(t, { width, height });
+      if (!page) return;
+      const said = size([width, height]) + ", " + button + ": ";
+      await press_(page, "#askround");
+      await page.run(AS_SAFARI);
+      await sleep(400);
+      assert.ok(await page.run(BOX), said + "the box is still there without the focus");
+      await press_(page, button);
+      assert.deepEqual(await page.run(() => window.reached), [button === "#go" ? "go" : "wants"], said + "the press reaches its button");
+    }
+    const page = await visit(t, { width, height });
+    const said = size([width, height]) + ": ";
+    await press_(page, "#askround");
+    await press_(page, "#strip");
+    assert.equal(await page.run(BOX), false, said + "a press outside the box puts it away");
+    await press_(page, "#askround");
+    await press_(page, "#go");
+    assert.equal(await page.run(() => document.querySelector("#dock").classList.contains("boxopen")), false, said + "after a send it is not held open");
+  }
+});
+
+test("a press in the question box draws no loading ring and does not grow the dock, and a send leaves none", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [1280, 800]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const dock = () => page.run(() => {
+      const d = document.querySelector("#dock");
+      return { ring: getComputedStyle(d, "::before").content, height: Math.round(d.getBoundingClientRect().height) };
+    });
+    assert.deepEqual(await dock(), { ring: "none", height: 72 }, size([width, height]) + ": before the press");
+    await press_(page, "#q");
+    assert.deepEqual(await dock(), { ring: "none", height: 72 }, size([width, height]) + ": after a press in the box");
+    await press_(page, "#go");
+    await sleep(800);
+    assert.ok(!(await page.run(() => document.querySelector("#dock").matches(".asking"))), size([width, height]) + ": after a send the dock itself does not wait");
+  }
+});
+
+test("Escape in the question box gives the focus back to the round button, and words keep the box on a low screen", LIMIT, async (t) => {
+  const page = await visit(t, { width: 844, height: 390 });
+  if (!page) return;
+  await press_(page, "#askround");
+  await key(page, "Escape");
+  assert.deepEqual([await page.run(BOX), await page.run(() => document.activeElement.id)], [false, "askround"]);
+  await press_(page, "#askround");
+  await page.send("Input.insertText", { text: "Is it quiet at night?" });
+  await press_(page, "#strip");
+  assert.ok(await page.run(BOX), "words in the box, pressed outside");
+  for (const slot of [".meant", ".free"]) {
+    await page.run((slot) => {
+      document.querySelector("#q").value = "";
+      for (const one of document.querySelectorAll("#dock .meant, #dock .free")) one.textContent = "";
+      document.querySelector("#dock " + slot).textContent = "Something to say";
+    }, slot);
+    await press_(page, "#strip");
+    assert.ok(await page.run(BOX), slot + " holds text");
+  }
+});
+
+test("at the tour's last step nothing of the page shows between the bar and the foot of a low sheet", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [640, 400], [320, 568]]) {
+    const page = await visit(t, { width, height, at: null });
+    if (!page) return;
+    await page.press('#land [data-action="tour"]', { wait: 500 });
+    await page.until(() => window.s.shown(document.querySelector("#tour-start")), 90_000);
+    await sleep(800);
+    assert.equal(await page.run(() => {
+      const bar = document.querySelector("#tour").getBoundingClientRect(), p = window.s.page();
+      let rows = 0;
+      for (let y = Math.ceil(bar.bottom) + 0.5; y < innerHeight; y++) if (p.contains(document.elementFromPoint(bar.left + bar.width / 2, y))) rows++;
+      return rows;
+    }), 0, size([width, height]) + ": rows of the page under the bar");
+  }
+});
+
+test("a sheet drawn down while the add form is typed in stays down at a redraw", LIMIT, async (t) => {
+  const page = await visit(t, { at: "list" });
+  if (!page) return;
+  const middle = await page.sheet();
+  await page.press('[data-action="add-flat"]', { wait: 900 });
+  await page.run(() => window.view.find("#add-text").focus());
+  await settle();
+  isFull(await page.sheet(), "premise");
+  await tap(page);
+  isAt(await page.sheet(), middle, "drawn down");
+  await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
+  await settle();
+  isAt(await page.sheet(), middle, "after a redraw");
+});
+
+test("check_scene takes the picture to be beside a sheet at the left, also on a screen under 860 px wide", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [640, 400]]) {
+    const page = await visit(t, { width, height, flat2d: true });
+    if (!page) return;
+    await sleep(1500);
+    const seen = (await page.run((look) => (0, eval)(look), LOOK)).shapes;
+    const beside = await page.run(() => {
+      const left = document.querySelector("#sheet").getBoundingClientRect().right;
+      return [...document.querySelectorAll("#sky svg :is(polygon,rect,circle,path)")].filter((shape) => {
+        const r = shape.getBoundingClientRect();
+        return Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, left)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) > 20;
+      }).length;
+    });
+    assert.ok(beside > 0, size([width, height]) + ": premise: the flat map is drawn beside the sheet");
+    assert.equal(seen, beside, size([width, height]) + ": shapes that check_scene counts");
+  }
+});
+
+test("a flick whose events come late under load is still a flick, and a finger that rests before it is let go is not", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const middle = await page.sheet();
+  await flick(page, -120, { gap: 120, rest: 180 }); // 0.5 px a millisecond, every event late
+  isFull(await page.sheet(), "late events");
+  await flick(page, 120, { gap: 120, rest: 180 });
+  isAt(await page.sheet(), middle, "late events, down");
+  await flick(page, -120, { gap: 120, rest: 600 });
+  isAt(await page.sheet(), middle, "rested, then let go: the nearer stop");
 });
