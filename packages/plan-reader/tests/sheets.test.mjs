@@ -181,15 +181,31 @@ test("each sheet states a level a, b or c that its drawing allows, and all three
   assert.deepEqual([...seen].sort(), ["a", "b", "c"]);
 });
 
+// The count beside the Zimmer word, in a line of text or in a table row. The labels of the scale bar, on it and under it, do not count.
+function printsRooms(words, rooms, bar) {
+  const count = new RegExp(`^${String(rooms).replace(".", "[.,]")}$`);
+  const scale = (w) => bar && w.box[0] < bar[2] + 40 && w.box[2] > bar[0] - 20 && w.box[1] >= bar[1] && w.box[1] < bar[3] + 40;
+  const beside = (a, b) => a.box[1] < b.box[3] && b.box[1] < a.box[3];
+  return words.filter((w) => /^(zimmer|rooms)$/i.test(w.text)).some((label) => words.some((w) => count.test(w.text) && beside(w, label) && !scale(w)));
+}
+
+test("a sheet that prints no room count does not pass the rooms check by its scale bar", async () => {
+  const { draw: redraw } = await need("tests/sheets/draw.mjs");
+  for (const s of await sheetsWhere((q) => q.bar && !q.photo && q.expected.facts.rooms, "with a scale bar and a room count")) {
+    const { rooms, ...facts } = s.expected.facts, { words, truth } = await redraw({ ...s, expected: { ...s.expected, facts } });
+    assert.equal(printsRooms(words, rooms, truth.frames.bar), false, s.id);
+  }
+});
+
 test("every expected fact is printed on its sheet, and a sheet without a floor prints none", async () => {
   for (const s of (await list()).SHEETS) {
-    const { words } = await draw(s), all = textOf(words), { address, floor, size, rooms } = s.expected.facts;
+    const { words, truth } = await draw(s), all = textOf(words), { address, floor, size, rooms } = s.expected.facts;
     const word = (re) => words.some((w) => re.test(w.text));
     if (address !== undefined) assert.ok(all.includes(squash(address)), `${s.id}: address`);
     if (floor !== undefined) assert.match(all, floor === 0 ? /erdgeschoss|eg/ : new RegExp(`${floor}(\\.(og|obergeschoss|etage)|(st|nd|rd|th)floor)`), `${s.id}: floor`);
     else assert.doesNotMatch(words.map((w) => w.text).join(" ").replace(/(\d\.)\s+/g, "$1"), FLOOR_WORD, `${s.id}: a floor is printed but not expected`);
     if (size !== undefined) assert.ok(word(new RegExp(`^${String(size).replace(".", "[.,]")}([.,]00|0)?(m²)?$`)), `${s.id}: size ${size}`);
-    if (rooms !== undefined) assert.ok(word(new RegExp(`^${String(rooms).replace(".", "[.,]")}(-?(zimmer|rooms?))?$`, "i")) && /zimmer|room/.test(all), `${s.id}: rooms`);
+    if (rooms !== undefined) assert.ok(printsRooms(words, rooms, truth.frames.bar), `${s.id}: rooms`);
   }
 });
 
