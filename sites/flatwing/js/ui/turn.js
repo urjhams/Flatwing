@@ -810,7 +810,7 @@ function plainLine(line) {
 function quotedWords(text) {
   const given = String(text ?? ""), read = given.slice(0, 8000); // the bound plainWords sets (js/peer.js)
   if (isCall(unmarked(read))) return { words: "", called: true };
-  const all = read.replace(/[\u{e000}\u{e001}]/gu, "").split("\n").map(plainLine).filter(Boolean).join("\n");
+  const all = read.replace(/[\u{e000}\u{e001}]/gu, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n").map(plainLine).filter(Boolean).join("\n");
   if (all.length <= QUOTE_MOST) return { words: all, more: read !== given };
   const head = all.slice(0, QUOTE_MOST + 1), end = [...head.matchAll(SENTENCE_END)].at(-1);
   const at = end?.index > 100 ? end.index + end[0].length : Math.max(head.lastIndexOf(" "), head.lastIndexOf("\n"));

@@ -867,3 +867,9 @@ function neverShown(what, raw) {
 neverShown("an invoke tag with its parameters on the next lines", '<invoke name="check_unit">\n<parameter name="ref">WS-101</parameter>\n</invoke>');
 neverShown("a function tag with nothing after it", "<function=check_unit>");
 neverShown("a self-closing tag", "<check_unit/>");
+
+// BH-014: a partner's fenced block is dropped before its text is split into lines.
+test("a partner's fenced cruse-ui block is not quoted, only the words around it", KIT, async (t) => {
+  const { lines } = await quoted(t, 'Here is the form.\n```cruse-ui\n{"title": "Book",\n"fields": [{"name": "email"}]}\n```\nThanks.');
+  assert.equal(lines.join(" "), "Here is the form. Thanks.");
+});
