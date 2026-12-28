@@ -26,9 +26,9 @@ function blur({ data, width: w, height: h }, weights) {
   };
   return { data: pass(pass(data, 1, 0), 0, 1), width: w, height: h };
 }
-const gauss = (sigma) => (image) => blur(image, Array.from({ length: 2 * Math.ceil(2.5 * sigma) + 1 }, (_, i) => Math.exp(-((i - Math.ceil(2.5 * sigma)) ** 2) / (2 * sigma * sigma))));
+export const gauss = (sigma) => (image) => blur(image, Array.from({ length: 2 * Math.ceil(2.5 * sigma) + 1 }, (_, i) => Math.exp(-((i - Math.ceil(2.5 * sigma)) ** 2) / (2 * sigma * sigma))));
 const box3 = (image) => blur(image, [1, 1, 1]);
-const jpg = (quality) => (image) => ({ ...image, data: new Uint8ClampedArray(jpeg.decode(jpeg.encode(image, quality).data, { useTArray: true }).data) });
+export const jpg = (quality) => (image) => ({ ...image, data: new Uint8ClampedArray(jpeg.decode(jpeg.encode(image, quality).data, { useTArray: true }).data) });
 
 /** Grain: each pixel lighter or darker by up to `most` greys, from a fixed series. */
 export const noise = (most) => (image) => {
