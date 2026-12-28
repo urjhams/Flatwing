@@ -380,6 +380,14 @@ test("a needle pointing at a solid block is no north", async () => {
   assert.equal((await marks(image, truth.frames.flat, [])).north, null);
 });
 
+// ---------------------------------------------------------------- one case for each refusal
+
+// BH-006
+test("a compass inside the flat is not the sheet's compass", async () => {
+  const { image } = await draw(sheet(4)), { north, frames } = await marks(image, [0, 0, image.width, image.height]);
+  assert.deepEqual([north, frames.north], [null, null]);
+});
+
 // ---------------------------------------------------------------- as today
 
 // BH-006
