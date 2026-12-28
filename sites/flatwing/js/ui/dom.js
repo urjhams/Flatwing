@@ -996,6 +996,7 @@ let cardShown = "", cardAt = null; // the card of the last redraw, and how far t
  */
 function noticeCard(moved) {
   const heading = cardHeading(), is = heading ? `${state.at} ${heading.textContent}` : "";
+  if (is && is !== cardShown) $("sheet")?.classList?.remove("short"); // a new card is full, also after one he drew down
   const waits = moved && Boolean(is && heading.parentElement.querySelector?.('[data-action="register-send"]'));
   const page = heading?.closest?.(".page");
   // It can grow a moment later, when the line on whose site it is has been read: then it is placed again, unless he scrolled.
@@ -1021,6 +1022,8 @@ function showOpened() {
   else if (heading) showCard(heading);
   else rest(first === answers.panel ? onSheet(OWN_PANEL) : first);
 }
+/** What came of the guide's card is seen: the wait or the sentence, which the middle stop of All flats can leave outside. */
+const showSaid = () => rest(onSheet(".pan :is(.asking, [role=status])")?.closest(".pan")); // counted from the layout: the panel may still rise
 /** After "Read it": the panel at its first line where what the reply changed fits in under it, else the quoted reply or the sentence about it (BH-011). */
 function showReply() {
   const panel = onSheet(OWN_PANEL), told = onSheet(`${OWN_PANEL} [data-reply]`), page = panel?.closest(".page");
@@ -1941,8 +1944,8 @@ function clicked(event) {
   else if (action === "send") send();
   else if (action === "decline") update(onCard(state, { declined: true, said: "Nothing was sent." }));
   else if (action === "register") askGuide();
-  else if (action === "register-send") sendGuide();
-  else if (action === "register-decline") update(onAfter(state, { ...state.after, said: "Nothing was sent." }));
+  else if (action === "register-send") { sendGuide(); showSaid(); }
+  else if (action === "register-decline") { update(onAfter(state, { ...state.after, said: "Nothing was sent." })); showSaid(); }
   else if (action === "desk") openDesk(Number(id));
   else if (action === "desk-send") sendDesk();
   else if (action === "desk-decline") update(onDesk(state, { ...state.desk, said: "Nothing was sent." }));

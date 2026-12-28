@@ -518,3 +518,71 @@ test("as today: no sideways scrolling at any of the seven sizes, at the start, o
     }
   }
 });
+
+/* ---- the checker's scenarios, repair round 1 ---- */
+
+const press = (page, action) => page.press('#pages [data-action="' + action + '"]', { wait: 900 });
+/** A sentence of the page that says what happened, on the screen inside the sheet's page. */
+const TOLD = () => [...document.querySelectorAll("#pages .page :is(.asking, [role=status], .who)")].some((e) => {
+  const r = e.getBoundingClientRect(), p = window.s.page().getBoundingClientRect();
+  return r.height > 0 && r.top >= p.top - 1 && r.bottom <= Math.min(p.bottom, window.s.box(document.querySelector("#dock")).top) + 1;
+});
+
+// BH-022
+test("on All flats, what happened to the registration guide's card is in view after Send it and after Do not send", LIMIT, async (t) => {
+  for (const act of ["register-decline", "register-send"]) {
+    const page = await visit(t, { at: "list" });
+    if (!page) return;
+    await page.press("#pages .guide summary");
+    await press(page, "register");
+    await press(page, act);
+    assert.ok(await page.run(TOLD), act);
+  }
+});
+
+test("a card that is gone leaves the sheet at the middle at once, so that the next press does not meet a moving button", LIMIT, async (t) => {
+  const page = await visit(t, { at: "list", less: false });
+  if (!page) return;
+  const middle = await page.sheet();
+  await page.press('#pages [data-action="all"][data-id]', { wait: 1000 });
+  isFull(await page.sheet(), "premise");
+  await page.run(SHOW, "list", null);
+  await sleep(60);
+  isAt(await page.sheet(), middle, "right after");
+});
+
+test("while the tour plays on a phone, the sheet keeps the tour's height", LIMIT, async (t) => {
+  for (const [width, height] of [[320, 568], [375, 667]]) {
+    const page = await visit(t, { width, height, at: null });
+    if (!page) return;
+    await page.press('#land [data-action="tour"]', { wait: 500 });
+    await page.until(() => Boolean(window.view.find('#pages [data-action="send"]')), 40_000);
+    await sleep(1500);
+    const s = await page.sheet();
+    assert.ok(s.height >= height * 0.6, size([width, height]) + ": the sheet is " + Math.round(s.height) + " of " + height);
+  }
+});
+
+test("a sheet drawn down under a consent card is full again for the next card", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [320, 568]]) {
+    const page = await visit(t, { width, height, at: "list" });
+    if (!page) return;
+    await page.press('#pages [data-action="all"][data-id]', { wait: 1000 });
+    isFull(await page.sheet(), "premise");
+    await tap(page);
+    await press(page, "all-decline");
+    await page.press('#pages [data-action="all"][data-id]', { wait: 1000 });
+    isFull(await page.sheet(), size([width, height]) + ", the second card");
+  }
+});
+
+test("in the narrow left panel of a low wide screen no name of a flat is cut, and the button reads + Add", LIMIT, async (t) => {
+  for (const [width, height] of [[640, 400], [568, 320]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    assert.deepEqual(await page.run(() => ({
+      cut: [...document.querySelectorAll('#strip [data-action="open"] span')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
+      long: window.s.shown(document.querySelector("#strip .add-tab span")),
+    })), { cut: [], long: false }, size([width, height]));
+  }
+});
