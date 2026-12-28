@@ -36,6 +36,26 @@ function shadeAt([x, y], [east, north, climb], walls) {
   return shade;
 }
 
+const windowOf = (n) => heights(n).floor + WINDOW;
+/** The walls of these houses that can shade, each with its roof. */
+const shading = (houses) => houses.flatMap((h) => edges(h.outline).map(([[ax, ay], [bx, by]]) => ({ ax, ay, dx: bx - ax, dy: by - ay, roof: heights(h.floors).roof })));
+/** For a point before a wall that looks `out`: the shade at each step of this path on which the sun is in front of the wall. */
+function shadesOn(path, at, out, houses) {
+  const before = houses.filter(({ ax, ay, dx, dy }) => Math.max((ax - at[0]) * out[0] + (ay - at[1]) * out[1], (ax + dx - at[0]) * out[0] + (ay + dy - at[1]) * out[1]) > 0);
+  return path.filter((sun) => sun[0] * out[0] + sun[1] * out[1] > 0).map((sun) => shadeAt(at, sun, before));
+}
+const hoursOn = (shades, n) => Math.round((shades.filter((shade) => shade <= windowOf(n)).length * STEP) / 6) / 10;
+
+/** For any point before a wall of this ground (place.js): (at, out, floor) gives its hours of sun on 21 March. */
+export function wallSun({ outline, holes = [], floors, around }) {
+  const houses = shading([{ outline, floors }, ...holes.map((hole) => ({ outline: hole, floors })), ...around]), seen = new Map();
+  return (at, out, n) => {
+    const key = [...at, ...out].map((v) => v.toFixed(1)).join();
+    if (!seen.has(key)) seen.set(key, shadesOn(PATHS[0][1], at, out, houses));
+    return hoursOn(seen.get(key), n);
+  };
+}
+
 /**
  * The hours of sun on the street side and on the yard side: { street, yard, floor, dates }, as docs/agent/CONTRACTS.md
  * says it ("City figure"). `ground` is near.js's: { centre, outline, floors, street, around: [{ outline, floors }] }.
@@ -44,16 +64,14 @@ function shadeAt([x, y], [east, north, climb], walls) {
  */
 export function sunHours({ centre, outline, floors, street, around }, floor = null) {
   const known = Number.isInteger(floor) && floor >= 0 && floor < floors ? floor : null;
-  const windowOf = (n) => heights(n).floor + WINDOW, others = around.map((h) => h.outline);
-  const houses = [{ outline, floors }, ...around].flatMap((h) => edges(h.outline).map(([[ax, ay], [bx, by]]) => ({ ax, ay, dx: bx - ax, dy: by - ay, roof: heights(h.floors).roof })));
+  const others = around.map((h) => h.outline), houses = shading([{ outline, floors }, ...around]);
   const far = ({ at }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]);
   const walls = wallsOf(outline).map((w) => ({ out: w.out, long: w.long, side: sideOf(w, street), at: w.mid.map((v, i) => v + w.out[i] * BEFORE) }))
     .filter((w) => w.long >= 3 && w.side !== "end" && !others.some((ring) => inRing(w.at, ring))).sort((a, b) => far(a) - far(b));
   for (const wall of walls) {
-    const { at, out } = wall, before = houses.filter(({ ax, ay, dx, dy }) => Math.max((ax - at[0]) * out[0] + (ay - at[1]) * out[1], (ax + dx - at[0]) * out[0] + (ay + dy - at[1]) * out[1]) > 0);
-    wall.shades = Object.fromEntries(PATHS.map(([date, path]) => [date, path.filter((sun) => sun[0] * out[0] + sun[1] * out[1] > 0).map((sun) => shadeAt(at, sun, before))]));
+    wall.shades = Object.fromEntries(PATHS.map(([date, path]) => [date, shadesOn(path, wall.at, wall.out, houses)]));
   }
-  const hours = (wall, date, n) => Math.round((wall.shades[date].filter((shade) => shade <= windowOf(n)).length * STEP) / 6) / 10;
+  const hours = (wall, date, n) => hoursOn(wall.shades[date], n);
   const of = (side) => walls.filter((w) => w.side === side);
   const range = (side, date) => (of(side).length ? { low: Math.min(...of(side).map((w) => hours(w, date, known ?? 0))), high: Math.max(...of(side).map((w) => hours(w, date, known ?? floors - 1))) } : null);
   // One number for 21 March: the middle of the side's walls. Without a floor it is what the page showed before it asked for

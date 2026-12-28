@@ -241,8 +241,10 @@ test("the panel is Kitas and school: the school first, then the Kitas nearest fi
 });
 
 // No behavior in BEHAVIORS.md fits: the room under a button and the ground of the tabs are a look of references 09_ask and 12_ask_all.
-test("Do not send stands clear of the question box, and nothing shows through the flat tabs", () => {
-  assert.match(css, /\.pan \.sent\+\.pill\{margin-top:8px\}/);
+// Changed by the order of 28 December: the 12 px between the blocks of a panel come from the panel (plan_panel_fix.test.mjs
+// measures them), so "Do not send" has no margin of its own, which would double them.
+test("Do not send stands clear by the panel's one gap, and nothing shows through the flat tabs", () => {
+  assert.doesNotMatch(css, /\.pan \.sent\+\.pill\{[^}]*margin/);
   assert.match(readFileSync(new URL("../index.html", import.meta.url), "utf8"), /<div id="strip"><\/div><div id="pages">/, "nothing scrolls under the tabs");
   assert.doesNotMatch(css, /\.page>\.tabs/);
 });

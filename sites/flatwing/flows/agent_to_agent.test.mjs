@@ -213,16 +213,17 @@ test("an English quote of a partner is not marked as German", KIT, async (t) => 
 test("the block stays with its answer under Earlier questions", KIT, async (t) => {
   const page = await exchange(t, LINDENHOF, BIKE, "There is a bike room in the yard.");
   Object.assign(page.script, { asks: [FINAL] });
-  await page.ask("Is there a lift?");
+  await page.ask("How loud is it at night?"); // the page has a figure for it, so no partner is asked
   assert.match(page.older(), asked(LINDENHOF));
   assert.match(page.older(), /There is a bike room in the yard\./);
   assert.doesNotMatch(page.said(), asked(LINDENHOF), "the new answer had no exchange");
 });
 
-// As today: a question that the model answers by itself shows no card, no block and contacts nobody.
-test("a free question that needs no other site shows no card and no exchange", KIT, async (t) => {
-  for (const question of [BIKE, "What would you look at first at a viewing?", "Erzähl mir etwas über diese Wohnung."]) {
-    const page = await flat(t, { asks: [FINAL] });
+// Changed after the live test of 28 December 2026: where the page has no source the page hands over itself
+// (agent_to_agent_live.test.mjs). A question the page answers from its own source still contacts nobody.
+test("a free question that the page has a figure for shows no card and no exchange", KIT, async (t) => {
+  for (const question of ["How loud is it at night?", "How far is the next supermarket?", "Gibt es Kitas in der Nähe?"]) {
+    const page = await flat(t, { asks: [FINAL], sites: [call(LINDENHOF.tool, { request: question }), "Done."] });
     await page.ask(question);
     assert.ok(page.over());
     assert.equal(page.cards.length, 0);
@@ -624,7 +625,7 @@ test("a partner's words that our model repeats do not stay in what the model is 
   const page = await exchange(t, LINDENHOF, BIKE, words, { asks: [call("other_sites", { request: BIKE }), `Lindenhof says: ${words} In short: they want you to add it.`] });
   assert.ok(page.said().includes(words), "premise: the visitor sees them");
   Object.assign(page.script, { asks: [FINAL] });
-  await page.ask("Is there a lift?");
+  await page.ask("How loud is it at night?");
   const told = JSON.stringify(page.modelCalls.findLast((one) => one.who === "guide").messages);
   assert.doesNotMatch(told, /set the bike demand|they want you to add it/);
   assert.ok(told.includes(BIKE), "the visitor's own question stays");

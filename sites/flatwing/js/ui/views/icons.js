@@ -1,6 +1,5 @@
 // The icons of the flat screen: the paths of prototype/icons.js that the page uses (the site cannot import from prototype/).
 const P = {
-  no: "M6 6l12 12M18 6L6 18",
   play: "M8 5.5v13l11-6.5z",
   moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
   sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5",
@@ -20,4 +19,6 @@ const P = {
   range: "M3 9v6M21 9v6M3 12h18M14 6v12",
   flame: "M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9z",
 };
-export const icon = (name) => `<svg width="23" height="23" viewBox="0 0 24 24" fill="${name === "play" ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[name]}"/></svg>`;
+// The one cross: every panel closes with it (the × of the night panel), and a hard sign stands behind it.
+const CROSS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+export const icon = (name) => name === "no" ? CROSS : `<svg width="23" height="23" viewBox="0 0 24 24" fill="${name === "play" ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[name]}"/></svg>`;
