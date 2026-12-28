@@ -480,3 +480,19 @@ for (const [what, raw] of [
     assert.match(text, NO_OWN_ANSWER, text);
   });
 }
+
+// BH-078
+test("the next step of the page's own answer stays on its line, so no empty 'This page:' stands above it", async (t) => {
+  const { Answers } = await import("../js/ui/assistant.js");
+  const before = globalThis.document;
+  globalThis.document = { createElement: (tag) => ({ tag, textContent: "", className: "" }), createTextNode: (data) => ({ data }) };
+  t.after(() => (globalThis.document = before));
+  let parts = null;
+  const words = { data: "This page: Next: walk to the shop at the viewing.", replaceWith: (...nodes) => (parts = nodes) };
+  const list = { classList: { contains: () => false }, childNodes: [words], textContent: words.data, remove() {} };
+  const answers = new Answers(() => null, () => "list", () => {});
+  answers.running = { open: true, at: "list", heard: [], messages: [], host: { append() {}, children: [] } };
+  answers.asked.push(answers.running);
+  answers.collect({ children: [list] }, { dataset: { turnActive: "true" } }, new Set());
+  assert.equal(parts, null, "the row is not split into the mark and a heading");
+});

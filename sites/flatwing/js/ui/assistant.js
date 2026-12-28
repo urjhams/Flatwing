@@ -106,7 +106,8 @@ const SAYS_MORE = /\d|€|\bsource\b/i;
 export const noSelfTalk = (text) => text.split(/(?<=[.!?])(?=\s)|(?<=\n)/).map((one) =>
   (!SAYS_MORE.test(one) && (DUTY.test(one) || OPENED.test(one) || OWN_RULES.test(one)) ? /^\s*(:?)/.exec(one)[1] : one)).join("");
 // The safety answer's labels (flatwing.hocon) are shown as small headings (page.css .ai-label).
-const LABELS = /(Signs found|Compared|Still open|Next):\s*/;
+// Not in a row of the page: split there, "This page:" would stand alone above the heading.
+const LABELS = /(?<!This page:\s*)(Signs found|Compared|Still open|Next):\s*/;
 function headed(node) {
   const parts = node.data.split(LABELS);
   if (parts.length === 1 || !node.replaceWith) return;
