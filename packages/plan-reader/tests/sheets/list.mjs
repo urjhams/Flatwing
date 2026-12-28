@@ -156,11 +156,11 @@ const line = (text, y, page) => ({ text, x: LABEL_X, y, ...(page && { page }) })
 export const PDFS = [
   {
     id: "p1-listing", kind: "listing",
-    expected: { address: "Papierweg 8, 10999 Berlin", rent: 1150, size: 64.5, heating: "included", parking: 95, year: 2016 },
+    expected: { address: "Papierweg 8, 10999 Berlin", rent: 1150, total: 1360, size: 64.5, heating: "included", parking: 95, year: 2016 },
     items: [
       line("Helle Wohnung mit zwei Zimmern", 780),
       line("Papierweg 8, 10999 Berlin", 752),
-      ...lines(710, [["Kaltmiete", "1.150 €"], ["Nebenkosten", "210 €"], ["Heizkosten", "in Nebenkosten enthalten"], ["Garage/Stellplatz", "95 €"], ["Wohnfläche", "64,5 m²"], ["Zimmer", "2"], ["Etage", "3 von 5"], ["Baujahr", "2016"]]),
+      ...lines(710, [["Kaltmiete", "1.150 €"], ["Nebenkosten", "210 €"], ["Gesamtmiete", "1.360 €"], ["Heizkosten", "in Nebenkosten enthalten"], ["Garage/Stellplatz", "95 €"], ["Wohnfläche", "64,5 m²"], ["Zimmer", "2"], ["Etage", "3 von 5"], ["Baujahr", "2016"]]),
     ],
   },
   {

@@ -11,7 +11,7 @@
 //              compass.deg is where north points, clockwise from the top of the sheet.
 //     pdf:   { id, kind: "listing" | "others" | "scan", sheet? (the id of the sheet a scan shows), expected,
 //              items: [{ text, x, y, page? }] (every text of all pages: PDF points, baseline, from the lower left; page from 1) }
-//              listing: expected = { address, rent, size, heating: "included", parking, year }
+//              listing: expected = { address, rent, total, size, heating: "included", parking, year }
 //              others:  expected = { address, rent, size }, others: [{ rent, size }], loggedIn: "First Last"
 //              a printed label and its value are two items with one y; the value item carries { label: "..." }.
 //   draw.mjs  draw(sheet) -> { image: { data, width, height }, words: [{ text, box, upright? }], truth }
@@ -412,6 +412,8 @@ test("the listing PDF has a garage rent, heating inside the Nebenkosten and a ye
   assert.match(value(/heizkosten/i).text, /in Nebenkosten enthalten/);
   assert.match(value(/garage|stellplatz/i).text, money(e.parking));
   assert.match(value(/kaltmiete/i).text, money(e.rent));
+  assert.ok(e.total > e.rent, "the total rent is another figure than the cold rent");
+  assert.match(value(/gesamtmiete|warmmiete/i).text, money(e.total));
   assert.match(value(/baujahr/i).text, new RegExp(String(e.year)));
   assert.ok(e.year >= 2014 && e.parking > 0 && invented(e.address), pdf.id);
   assert.ok(squash(pdf.items.map((i) => i.text).join(" ")).includes(squash(e.address)), "the address is printed");
