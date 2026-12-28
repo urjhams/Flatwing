@@ -56,6 +56,15 @@ export function readFacts(words) {
     return all;
   };
 
+  // a room's own stamp: its bare name stands over the size or beside it. A name with its area in the same row is a list.
+  const bare = (c) => !/\d/.test(c.text) && roomNames(c.text.replace(/:$/, "")).length > 0;
+  const stamp = (at, line) => {
+    const i = line.indexOf(at);
+    if ([line[i - 1], line[i + 1]].some((c) => c && bare(c) && Math.max(c.box[0] - at.box[2], at.box[0] - c.box[2]) < 4 * at.h)) return true;
+    return cells.some((c) => c.box[1] < at.box[1] - 0.5 * at.h && touches(at, c) && bare(c)
+      && !lines.find((l) => l.includes(c)).some((v) => SIZE.test(v.text)));
+  };
+
   const address = (at, labelled) => {
     let text = at.text, used = [at];
     const above = (low) => cells.find((c) => c !== low && low.box[1] - c.box[3] < 1.2 * low.h && low.box[1] - c.box[3] > -0.3 * low.h
@@ -95,7 +104,7 @@ export function readFacts(words) {
         if (stated) add("floor", floor(stated), box);
         if (TOP.test(text)) top = true;
         const first = SIZE_FIRST.exec(text), count = ROOMS_FIRST.exec(text);
-        if (first) add("size", size(first[1]), box, false, LIVING.test(first[2]));
+        if (first) add("size", size(first[1]), box, false, LIVING.test(first[2]) || stamp(whole, line));
         if (count) add("rooms", rooms(count[1]), box);
 
         for (const [key, re] of Object.entries(LABELS)) {
@@ -110,7 +119,7 @@ export function readFacts(words) {
           } else if (key === "rooms" && !colon) continue; // "Zimmer 1" is a room with a number, not a count
           if (key === "address") address(rest === value.text ? value : { ...value, text: rest }, true);
           else if (key === "floor") add(key, floor(FLOOR.exec(rest)), value.box, true);
-          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, false, !colon && LIVING.test(text)); }
+          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, false, (!colon && LIVING.test(text)) || (key === "size" && stamp(whole, line))); }
         }
       }
     });

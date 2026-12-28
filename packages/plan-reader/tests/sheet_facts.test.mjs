@@ -465,3 +465,13 @@ test("a firm's name in capitals or small letters still marks its address as the 
   // "ag" and "kg" in small letters are no company form
   reads("address", "Papierweg 99, 10117 Berlin", stack("5 kg", "Papierweg 99", "10117 Berlin"));
 });
+
+// BH-006
+test("the area stamp under or beside a room name is not the flat's size by itself", () => {
+  refused("size", stack("Balcony", "Area: 6 m²"), stack("Bedroom", "Area: 14.6 m²"), stack("Schlafen", "Wohnfläche: 14,6 m²"),
+    stack("Living room", "Living area: 18.4 m²"), stack("Balkon", "6 m² Wohnfläche"), [...line("Balcony", 300, 400), ...line("Area: 6 m²", 390, 400)]);
+  // it may still confirm a size printed elsewhere
+  reads("size", 54, [...stack("Balcony", "Area: 54 m²"), ...table([["Wohnfläche:", "54 m²"]])]);
+  // a list of rooms with their areas does not take the total under it
+  reads("size", 54, table([["Balkon", "6 m²"]]).concat(line("Wohnfläche: 54 m²", 100, 222)), stack("Wohnen 18,4 m²", "Wohnfläche: 54 m²"));
+});
