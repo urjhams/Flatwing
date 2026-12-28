@@ -135,6 +135,12 @@ test("sheet 5: the open living and dining room keeps both names and says so, the
   assert.deepEqual(noted(got.rooms).map((r) => [r.note, r.names.length]), [[NOTE, 2]]);
 });
 
+// BH-044: one hairline is a joint of the floor or a dimension line
+test("two names with only one 1 px line from wall to wall: one room with both names", async () => {
+  const { image, names } = plan({ names: TWO, lines: [{ from: [550, 124], to: [550, 676], width: 1 }] });
+  await oneRoom(image, names, ["Wohnen", "Schlafen"]);
+});
+
 // BH-044: a counter or peninsula is no wall with a doorway, however little room it leaves at its far end
 for (const short of [60, 80, 100, 130]) {
   for (const [side, from, to] of [["top", [550, 124], [550, 676 - short]], ["bottom", [550, 676], [550, 124 + short]]]) {
