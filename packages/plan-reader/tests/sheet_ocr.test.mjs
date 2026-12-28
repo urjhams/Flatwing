@@ -477,3 +477,18 @@ test("small upright numbers on a drawn coloured plan are read", SLOW, async () =
   const texts = read.map((w) => w.text.replace(",", "."));
   for (const text of values) assert.ok(texts.includes(text), `${text} is lost: ${texts.join(" ")}`);
 });
+
+test("a worker script that never arrives: after 60 seconds the result says so", { timeout: 30000 }, async (t) => {
+  // neither createWorker nor errorHandler ever answers
+  const { lib, log } = fakeLib(`return new Promise(() => {});`);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let reader = null;
+  loadOcr({ paths: { lib, ...PATHS } }).then((r) => (reader = r));
+  const turns = async (until) => { for (let i = 0; i < 1000 && !until(); i++) await new Promise(setImmediate); };
+  await turns(() => log.calls.length);
+  assert.equal(log.calls.length, 1, "createWorker was not called");
+  t.mock.timers.tick(60000);
+  await turns(() => reader);
+  assert.ok(reader, "loadOcr has not settled");
+  await assertQuietlyOff(reader);
+});
