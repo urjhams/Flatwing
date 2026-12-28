@@ -828,3 +828,13 @@ test("on a rent question a warning about paying that holds the page line's figur
   assert.match(text, /This page:[^]*1,318 €/, `premise: ${text}`);
   assert.ok(text.includes(warning), text);
 });
+
+// BH-014: a partner's text is bounded before it is read for a call (CALL_AS_TEXT grows with the square of its braces).
+test("a partner's text of 20,000 braces is read to 8,000 characters, soon, and shown cut with a mark", KIT, async (t) => {
+  const start = Date.now();
+  const { lines, around } = await quoted(t, `Yes, there is one in the yard. ${"{".repeat(20_000)} website_check_unit(1)`);
+  assert.ok(Date.now() - start < 10_000);
+  assert.ok(lines.join(" ").startsWith("Yes, there is one in the yard."), lines.join(" ").slice(0, 80));
+  assert.ok(lines.join(" ").length <= 600);
+  assert.match(around, GOES_ON);
+});
