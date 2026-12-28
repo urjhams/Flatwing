@@ -160,7 +160,7 @@ function askWhom(flat, company) {
   if (flat.company?.knows === false) return "nobody to ask: its company says it is not theirs";
   if (company) return "its company can be asked after you agree";
   if (addressOnly(flat)) return "nobody to ask yet: only an address, the visitor adds the listing text"; // D-015
-  return "no company to ask: the visitor sends a German message, which website_write_message writes";
+  return "no company to ask: the visitor sends the owner a German message";
 }
 
 // Who else than the owner can answer an open question. The page's own name for each kind stays inside the page.

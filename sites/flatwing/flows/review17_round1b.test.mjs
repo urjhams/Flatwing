@@ -41,7 +41,7 @@ test("get_comparison says in plain words whom each flat's question goes to", LIM
   const { ranking } = await run("get_comparison");
   assert.deepEqual(Object.fromEntries(ranking.map((r) => [r.id, [r.company, r.ask]])), {
     kreuzberg: ["Lindenhof Homes", "its company can be asked after you agree"],
-    marzahn: [undefined, "no company to ask: the visitor sends a German message, which website_write_message writes"],
+    marzahn: [undefined, "no company to ask: the visitor sends the owner a German message"],
     karlshorst: ["Lindenhof Homes", "nobody to ask: its company says it is not theirs"],
     "added-1": [undefined, "nobody to ask yet: only an address, the visitor adds the listing text"],
   });

@@ -569,3 +569,19 @@ test("a question the page answers with a figure starts no registration hand-over
   assert.equal(toSites(page).length, 0);
   assert.equal(page.cards.length, 0, page.said());
 });
+
+// ---- the instructions ----
+const agents = () => JSON.parse(read("flatwing.network.json")).tools;
+const hoconInstructions = () => [...read("flatwing.hocon").matchAll(/"""([^]*?)"""/g)].map((one) => one[1]);
+// BH-078
+test("every bullet of the instructions starts on its own line", () => {
+  const texts = [...agents().map((a) => a.instructions ?? ""), ...hoconInstructions()];
+  assert.ok(texts.some((text) => text.includes("\n- ")), "premise");
+  for (const text of texts) assert.doesNotMatch(text, /[.!?:;)"”]- \S/);
+});
+// The write tool stays as it is and is not advertised: no text given to the model names it.
+test("no instruction, description or tool result names website_write_message", () => {
+  for (const a of agents()) assert.doesNotMatch(`${a.instructions ?? ""} ${a.function?.description ?? ""}`, /website_write_message/);
+  for (const text of hoconInstructions()) assert.doesNotMatch(text, /website_write_message/);
+  assert.doesNotMatch(read("agents/site-actions.js"), /website_write_message/);
+});
