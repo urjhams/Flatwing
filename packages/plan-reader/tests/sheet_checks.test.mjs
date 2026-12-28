@@ -63,13 +63,22 @@ test("scale: the bar comes first, before dimensions and the listed size", async 
   }
 });
 
+/** scaleOf, then checkSize on the rooms measured with its scale, as the assembly runs them. */
+async function chain({ size, ...more }) {
+  const got = await scale({ size, ...more });
+  const rooms = ROOMS.map(({ names, boxes: [[x0, y0, x1, y1]] }) => ({ names, m2: ((x1 - x0) * (y1 - y0)) / got.ppm ** 2 }));
+  return { scale: got, size: (await checks()).checkSize({ size, rooms, from: got.from }) };
+}
+
 // BH-044
-test("scale: a bar that puts the rooms far from the listed size is no bar, as the reader holds it today", async () => {
-  for (const stepPx of [PPM * 2.4, PPM / 2]) {
-    const got = await scale({ bar: { stepPx }, size: AREA });
-    assert.equal(got.from, "size", `${stepPx} pixels to the metre`);
-    const dims = await scale({ bar: { stepPx }, size: AREA, words: [wide(A, "4.70"), wide(B, "3.00")] });
-    assert.equal(dims.from, "dimensions", `${stepPx} pixels to the metre, with dimensions`);
+test("scale: the bar and agreeing dimensions stand whatever the listed size says, and a far size then differs", async () => {
+  const words = [wide(A, "4.70"), wide(B, "3.00")];
+  // 6, 12 and 14.6 m² are cellar and room areas found read as the flat's size
+  for (const size of [6, 12, 14.6, 60, 500]) for (const [from, more] of [["bar", { bar: { stepPx: PPM } }], ["dimensions", { words }]]) {
+    const got = await chain({ size, ...more });
+    assert.equal(got.scale.from, from, `${size}`);
+    close(got.scale.ppm, PPM, 0.01, `${from}, ${size}`);
+    witness(got.size, DIFFERS, `${from}, ${size}`);
   }
 });
 
@@ -498,15 +507,6 @@ test("scale: a number with a glued or lost unit is no dimension, and the result 
     assert.equal(got.leftOut.length, 2, what);
     assert.match(got.reason, /left out/, what);
   }
-});
-
-// BH-044
-test("scale: dimensions that put the rooms far from the listed size are no scale", async () => {
-  const words = [wide(A, "14,57"), wide(B, "9,30")];
-  const got = await scale({ words, size: 23.9 });
-  assert.equal(got.from, "size");
-  assert.equal(got.checksSize, false);
-  assert.deepEqual(got.dropped.sort(), [14.57, 9.3].sort());
 });
 
 // ---------------------------------------------------------------- checker finding, repair round 4: two names, one room

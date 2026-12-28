@@ -101,18 +101,16 @@ function agreeing(found) {
 /** The pixels to the metre: the scale bar first, then printed dimensions that agree with each other, the listed size last. */
 export function scaleOf({ bar, words, rooms, size }) {
   const px = sum(rooms.filter((r) => outdoorRoom(r) !== true), (r) => sum(r.boxes, ([x0, y0, x1, y1]) => (x1 - x0) * (y1 - y0)));
-  // As in toFlat(): a scale that puts the rooms far from the listed size was none, from a bar or from dimensions.
-  const far = (ppm) => size && px && (px / ppm ** 2 < size * 0.45 || px / ppm ** 2 > size * 1.6);
-  if (bar && !far(bar.stepPx)) return { from: "bar", ppm: bar.stepPx, checksSize: true, dropped: [], leftOut: [], reason: "from the scale bar" };
-  const { found, leftOut } = dimensions(words, rooms), agreed = agreeing(found);
-  const ppm = agreed && sum(agreed, (d) => d.ppm) / agreed.length, best = agreed && !far(ppm) ? agreed : null;
+  // The listed size never overrules a bar or agreeing dimensions: a far-off one is for checkSize() to call out.
+  if (bar) return { from: "bar", ppm: bar.stepPx, checksSize: true, dropped: [], leftOut: [], reason: "from the scale bar" };
+  const { found, leftOut } = dimensions(words, rooms), best = agreeing(found);
   const dropped = found.filter((d) => !best?.includes(d)).map((d) => d.metres);
   const candidate = found.length === 1 ? found[0].ppm : null;
   const result = (from, ppm, reason) => ({
     from, ppm, checksSize: from === "dimensions", candidate, dropped, leftOut,
     reason: leftOut.length ? `${reason}; a figure with an unclear unit was left out` : reason,
   });
-  if (best) return result("dimensions", ppm, "from printed dimensions that agree");
+  if (best) return result("dimensions", sum(best, (d) => d.ppm) / best.length, "from printed dimensions that agree");
   if (size && px) return result("size", Math.sqrt(px / size), "from the listed size, so it cannot check that size");
   return result(null, null, "no scale bar, no agreeing dimensions, no listed size");
 }
