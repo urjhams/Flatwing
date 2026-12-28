@@ -1,0 +1,387 @@
+// The floor plan order, part 1: "The sheet prints address, floor, size and rooms, and the page reads none of it."
+// and "There is no fixed layout for these sheets in Germany. Read by words and strokes, never by position on the page."
+//
+// The interface these tests ask for, in sheet/facts.js:
+//   readFacts(words) -> { facts, names, notRead }
+//     words:   [{ text, box: [x0, y0, x1, y1], confidence }], as ocr() gives them (sheet/shapes.js), in any order.
+//     facts:   { address?, floor?, size?, rooms? }, each { value, sure: true, box }. A fact that was not read is absent.
+//     names:   [{ name, box }], the printed names of rooms and outside spaces, for the lanes that find rooms.
+//     notRead: { address?, floor?, size?, rooms? }, a short reason for each of the four that is absent.
+// Not read is acceptable, wrong is not. Confidence is never proof: the words here come at a high confidence.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { SHEETS } from "./sheets/list.mjs";
+import { draw } from "./sheets/draw.mjs";
+
+const KEYS = ["address", "floor", "size", "rooms"];
+const EM_DASH = String.fromCharCode(8212);
+const FILE = new URL("../sheet/facts.js", import.meta.url);
+// Until the file is there the page reads nothing: the tests below then say what is not read.
+const readFacts = existsSync(FILE) ? (await import(FILE)).readFacts : () => ({ facts: {}, names: [], notRead: {} });
+
+const values = (words) => Object.fromEntries(Object.entries(readFacts(words).facts).filter(([, f]) => f.sure).map(([k, f]) => [k, f.value]));
+const names = (words) => readFacts(words).names.map((n) => n.name).sort();
+const said = (words) => words.map((w) => w.text).join(" ");
+
+// ---------------------------------------------------------------- words made by hand
+
+/** One printed line as word boxes, the way ocr() gives them. */
+function line(text, x = 100, y = 100, h = 16) {
+  let at = x;
+  return text.split(" ").map((t) => {
+    const box = [Math.round(at), y, Math.round(at + t.length * h * 0.55), y + h];
+    at = box[2] + h * 0.3;
+    return { text: t, box, confidence: 91 };
+  });
+}
+/** A table: a label in the left cell and its value in the right one, one row under the other. */
+const table = (rows, x = 100, y = 200) => rows.flatMap(([label, value], i) => [...line(label, x, y + i * 46), ...(value ? line(value, x + 220, y + i * 46) : [])]);
+const lines = (...texts) => texts.flatMap((t, i) => line(t, 100, 100 + i * 46));
+
+/** Each wording gives this value for this fact, sure. */
+function reads(key, value, ...wordings) {
+  for (const words of wordings) assert.equal(values(words)[key], value, `${key} from "${said(words)}"`);
+}
+/** No wording gives a wrong value for this fact. `right` lists values that would be true, so reading them is allowed. */
+function never(key, wordings, ...right) {
+  for (const words of wordings) {
+    const got = values(words)[key];
+    assert.ok(got === undefined || right.includes(got), `${key} = ${got} from "${said(words)}"`);
+  }
+}
+/** Absent, and says why. */
+function refused(key, ...wordings) {
+  for (const words of wordings) {
+    const { facts, notRead } = readFacts(words);
+    assert.equal(facts[key], undefined, `${key} from "${said(words)}"`);
+    assert.ok(typeof notRead[key] === "string" && notRead[key].trim(), `no reason for ${key} from "${said(words)}"`);
+    assert.ok(!notRead[key].includes(EM_DASH), "no em dash in a text a person may read");
+  }
+}
+
+// ---------------------------------------------------------------- the drawn sheets
+
+const drawn = new Map();
+async function sheet(id) {
+  const s = SHEETS.find((q) => q.id === id);
+  if (!drawn.has(id)) {
+    const { words, truth } = await draw(s);
+    drawn.set(id, { words: words.map((w) => ({ ...w, confidence: 93 })), truth });
+  }
+  return { ...drawn.get(id), want: s.expected.facts, rooms: s.expected.rooms };
+}
+const within = (w, [x0, y0, x1, y1]) => { const x = (w.box[0] + w.box[2]) / 2, y = (w.box[1] + w.box[3]) / 2; return x >= x0 && x <= x1 && y >= y0 && y <= y1; };
+const move = (w, dx, dy) => ({ ...w, box: [w.box[0] + dx, w.box[1] + dy, w.box[2] + dx, w.box[3] + dy] });
+/** The words with one printed word read as something else. */
+function misread(words, from, to) {
+  assert.ok(words.some((w) => w.text === from), `the sheet prints no "${from}"`);
+  return words.map((w) => (w.text === from ? { ...w, text: to } : w));
+}
+
+// BH-006
+for (const s of SHEETS) {
+  test(`the true words of ${s.id} give exactly the facts that are printed on it`, async () => {
+    const { words, want } = await sheet(s.id);
+    assert.deepEqual(values(words), want);
+  });
+
+  test(`${s.id}: every fact read is sure, has a box on its own words, and every other one has a reason`, async () => {
+    const { words, want } = await sheet(s.id), { facts, notRead } = readFacts(words);
+    for (const key of KEYS) {
+      if (want[key] === undefined) refused(key, words);
+      else {
+        assert.equal(facts[key]?.sure, true, key);
+        const [x0, y0, x1, y1] = facts[key].box;
+        assert.ok(words.some((w) => within(w, facts[key].box)), `${key}: no word in its box`);
+        assert.ok(y1 - y0 < 90 && x1 - x0 < 700, `${key}: the box ${[x0, y0, x1, y1]} is no cut-out of one fact`);
+        assert.equal(notRead[key], undefined, key);
+      }
+    }
+    assert.equal(facts.heating, undefined, "no sheet prints heating");
+  });
+
+  test(`${s.id}: the printed room names come back as named boxes, each on its word`, async () => {
+    const { words, rooms } = await sheet(s.id), got = readFacts(words).names;
+    // a balcony is no room, its printed name is still a name the room lanes need
+    const want = [...rooms.flatMap((r) => r.names), ...(words.some((w) => w.text === "Balkon") ? ["Balkon"] : [])];
+    assert.deepEqual(got.map((n) => n.name).sort(), want.sort());
+    for (const { name, box } of got) assert.ok(words.some((w) => w.text === name && within(w, box)), `${name}: its box is not on its word`);
+  });
+}
+
+// ---------------------------------------------------------------- never by position
+
+// where the table of a sheet may stand, seen from the flat
+const PLACES = {
+  left: (t, f) => [f[0] - 60 - t[2], f[1] - t[1]],
+  right: (t, f) => [f[2] + 60 - t[0], f[1] - t[1]],
+  above: (t, f) => [f[0] - t[0], f[1] - 60 - t[3]],
+  below: (t, f) => [f[0] - t[0], f[3] + 60 - t[1]],
+};
+// BH-006
+for (const s of SHEETS.filter((q) => q.table && !q.photo)) {
+  test(`${s.id}: a table left, right, above or below the flat gives the same facts`, async () => {
+    const { words, truth, want } = await sheet(s.id), { table: t, flat } = truth.frames;
+    for (const [where, by] of Object.entries(PLACES)) {
+      const [dx, dy] = by(t, flat);
+      // without the heading line, so that the table alone has to say it, and nothing left of or above the page
+      const moved = words.filter((w) => w.box[1] > 90).map((w) => (within(w, t) ? move(w, dx, dy) : w));
+      const down = -Math.min(0, ...moved.map((w) => w.box[1])), over = -Math.min(0, ...moved.map((w) => w.box[0]));
+      assert.deepEqual(values(moved.map((w) => move(w, over, down))), want, where);
+    }
+  });
+}
+
+test("a sheet without a table gives the same facts with its heading lines at the foot of the page", async () => {
+  for (const id of ["s3-no-floor", "s4-turned-north", "s9-coloured"]) {
+    const { words, want } = await sheet(id);
+    assert.deepEqual(values(words.map((w) => (w.box[1] < 110 ? move(w, 300, 1010) : w))), want, id);
+  }
+});
+
+test("the order of the words, the size of the picture and a box a pixel off change nothing", async () => {
+  for (const s of SHEETS) {
+    const { words, want } = await sheet(s.id);
+    assert.deepEqual(values([...words].reverse()), want, `${s.id}, last word first`);
+    for (const k of [0.6, 2.2]) assert.deepEqual(values(words.map((w) => ({ ...w, box: w.box.map((v) => Math.round(v * k)) }))), want, `${s.id} at ${k}`);
+    assert.deepEqual(values(words.map((w, i) => move(w, (i % 3) - 1, ((i * 2) % 3) - 1))), want, `${s.id}, boxes a pixel off`);
+  }
+});
+
+// ---------------------------------------------------------------- the words of the order: the facts
+
+test("the address is read with and without its label, and on two lines of one block", () => {
+  reads("address", "Nirgendwogasse 12, 10999 Berlin",
+    line("Nirgendwogasse 12, 10999 Berlin"),
+    table([["Adresse:", "Nirgendwogasse 12, 10999 Berlin"]]),
+    table([["Address:", "Nirgendwogasse 12, 10999 Berlin"]]),
+    line("Nirgendwogasse 12 · 10999 Berlin"),
+    [...line("Nirgendwogasse 12", 100, 100), ...line("10999 Berlin", 100, 122)]);
+  reads("address", "Erfundene Allee 3a, 10999 Berlin", line("Erfundene Allee 3a, 10999 Berlin"));
+  reads("address", "Beispielstr. 7, 10999 Berlin", line("Beispielstr. 7, 10999 Berlin"));
+});
+
+test("a street that carries a room word is an address, not a room", () => {
+  const words = line("Küchenweg 4, 10999 Berlin");
+  reads("address", "Küchenweg 4, 10999 Berlin", words);
+  assert.deepEqual(names(words), []);
+});
+
+test("a floor is read as OG, Obergeschoss, Etage or floor, in a line and in a table row", () => {
+  reads("floor", 4,
+    line("4. OG"), line("4.OG"), line("4. Obergeschoss"), line("4. Etage"),
+    table([["Etage:", "4"]]), table([["Lage:", "4. OG"]]), table([["Geschoss:", "4. OG"]]), table([["Etage:", "4 von 5"]]),
+    line("4th floor"), table([["Floor:", "4"]]), table([["Floor:", "4. OG"]]), line("Haus 2 · 4. OG"));
+  reads("floor", 1, line("1. OG"), line("1st floor"));
+  reads("floor", 3, line("3rd floor"), line("Wohnung 17, 3. OG"));
+});
+
+test("EG, Erdgeschoss and ground floor are floor 0", () => {
+  reads("floor", 0, line("EG"), line("Erdgeschoss"), line("Ground floor"), table([["Etage:", "EG"]]), table([["Lage:", "Erdgeschoss"]]));
+});
+
+test("DG is a floor word: it is read as DG or said to be the top floor, never made into a number", () => {
+  for (const words of [line("DG"), table([["Etage:", "DG"]]), line("Dachgeschoss")]) {
+    const { facts, notRead } = readFacts(words);
+    if (facts.floor) assert.equal(facts.floor.value, "DG");
+    else assert.match(notRead.floor ?? "", /DG|Dach|top/i, `from "${said(words)}"`);
+  }
+});
+
+test("a size is read after its label, German or English, with its unit", () => {
+  reads("size", 54,
+    line("Wohnfläche 54 m²"), line("Wohnfläche: ca. 54 m²"), line("Wohnfläche 54,00 m²"), line("54 m² Wohnfläche"),
+    table([["Wohnfläche:", "54 m²"]]), table([["Living area:", "54 m²"]]), table([["Living space:", "54 m²"]]), table([["Area:", "54 m²"]]),
+    table([["Wohnfläche / Area:", "54 m²"]]));
+  reads("size", 57.81, line("Wohnfläche 57,81 m²"), table([["Wohnfläche:", "57,81 m²"]]), table([["Living area:", "57.81 m²"]]));
+});
+
+test("the square metre sign as the engine gives it, m2 or m?, is still the unit", () => {
+  reads("size", 54, table([["Wohnfläche:", "54 m?"]]), table([["Wohnfläche:", "54 m2"]]), table([["Wohnfläche:", "54m²"]]), table([["Wohnfläche:", "54 qm"]]));
+});
+
+test("a room count is read beside its word, German or English, half rooms too", () => {
+  reads("rooms", 2, line("2 Zimmer"), table([["Zimmer:", "2"]]), table([["Anzahl Zimmer:", "2"]]), table([["Rooms:", "2"]]), line("2 rooms"), table([["Zimmer / Rooms:", "2"]]));
+  reads("rooms", 1.5, line("1,5 Zimmer"), table([["Zimmer:", "1,5"]]), table([["Rooms:", "1.5"]]));
+});
+
+test("a sheet with its labels and rooms in English gives the same facts", async () => {
+  const { words, want, truth } = await sheet("s1-everything");
+  const english = { Adresse: "Address", Lage: "Floor", "Wohnfläche": "Area", Zimmer: "Rooms", Wohnen: "Living", Schlafen: "Bedroom", "Küche": "Kitchen", Flur: "Hall", Bad: "Bath" };
+  // "4. OG" becomes "4th floor"
+  const en = words.map((w) => ({ ...w, text: within(w, truth.frames.table) && w.text === "4." ? "4th" : w.text === "OG" ? "floor" : english[w.text] ?? w.text }));
+  assert.deepEqual(values(en), want);
+  assert.deepEqual(names(en), ["Bath", "Bedroom", "Hall", "Kitchen", "Living"]);
+});
+
+// ---------------------------------------------------------------- the words of the order: the rooms
+
+test("every room word of the order is given back with its box, German and English", () => {
+  const list = ["Wohnen", "Wohnzimmer", "Schlafen", "Schlafzimmer", "Kochen", "Küche", "Flur", "Diele", "Bad", "WC", "Abstellraum", "Balkon", "Terrasse", "Loggia",
+    "Living", "Bedroom", "Kitchen", "Hall", "Bath", "Bathroom", "Storage", "Balcony", "Terrace"];
+  for (const word of list) {
+    const words = line(word, 300, 400), got = readFacts(words).names;
+    assert.deepEqual(got.map((n) => n.name), [word], word);
+    assert.ok(within(words[0], got[0].box), `${word}: its box`);
+  }
+});
+
+test("Living room is one name, and a name with its English line under it is one room, not two", () => {
+  assert.deepEqual(names(line("Living room", 300, 400)), ["Living room"]);
+  assert.deepEqual(names([...line("Schlafen", 300, 400), ...line("/ Bedroom", 304, 428)]), ["Schlafen"]);
+  assert.deepEqual(names(line("Wohnen / Living", 300, 400)), ["Wohnen"]);
+});
+
+test("two German names in one room stay two names", () => {
+  assert.deepEqual(names([...line("Wohnen", 300, 400), ...line("Essen", 306, 428)]), ["Essen", "Wohnen"]);
+});
+
+// ---------------------------------------------------------------- honest inputs: nothing is read today, and nothing wrong may be
+
+test("as today: a logo, a house, a flat number or a year is no room name and no fact", () => {
+  for (const words of [
+    lines("Grundriss", "Beispiel Immobilien", "Haus 2", "Wohnung 17", "Objekt: WE 17", "Stand: März 2026", "Baujahr: 1998"),
+    table([["Objekt:", "WE 4"], ["Haus:", "3"], ["Wohnung:", "2"]]),
+  ]) {
+    assert.deepEqual(values(words), {});
+    assert.deepEqual(names(words), []);
+  }
+});
+
+test("as today: room areas, a balcony area and other areas are never the size", () => {
+  never("size", [
+    [...line("Wohnen", 300, 400), ...line("18,4 m²", 300, 428)],
+    line("Wohnen 18,4 m²"),
+    table([["Wohnen:", "18,4 m²"], ["Schlafen:", "14,6 m²"]]),
+    table([["Balkon:", "6 m²"]]),
+    table([["Nutzfläche:", "70 m²"]]),
+    table([["Grundstücksfläche:", "540 m²"]]),
+    table([["Kellerfläche:", "8 m²"]]),
+  ]);
+});
+
+test("as today: a scale bar, dimensions, a date and room numbers are never a floor, size or count", () => {
+  const bar = ["0", "1", "2", "3", "4", "5", "m"].flatMap((t, i) => line(t, 60 + i * 80, 850));
+  for (const words of [bar, lines("4.70", "3.10", "3.80"), lines("Stand 4.06.2026"), [...bar, ...line("Zimmer", 224, 800)]]) assert.deepEqual(values(words), {}, said(words));
+  never("rooms", [[...line("Zimmer 1", 200, 300), ...line("Zimmer 2", 600, 300)]]);
+  never("rooms", [[...table([["Zimmer:", "3"]]), ...line("Zimmer 1", 600, 500), ...line("Zimmer 2", 900, 500)]], 3);
+});
+
+test("as today: the number of floors of the house and a basement are not the floor of the flat", () => {
+  never("floor", [table([["Etagen:", "5"]]), line("5 Etagen"), table([["Anzahl Etagen:", "5"]]), table([["Geschosse:", "5"]]), line("1. UG")]);
+});
+
+// ---------------------------------------------------------------- joined by the words themselves
+
+test("as today: an empty cell is never filled with the value of the next row or of another label", () => {
+  never("floor", [table([["Etage:", ""], ["Zimmer:", "2"]]), table([["Lage:", ""], ["Haus:", "3"]])]);
+  never("size", [table([["Wohnfläche:", ""], ["Balkon:", "6 m²"]]), [...table([["Wohnfläche:", ""]]), ...line("18,4 m²", 700, 500)]]);
+  never("rooms", [table([["Zimmer:", ""], ["Lage:", "4. OG"]]), table([["Zimmer:", ""], ["Haus:", "2"]])]);
+  never("address", [table([["Adresse:", "Nirgendwogasse 12"], ["Stand:", "10999"]])]);
+});
+
+test("as today: labels in one row and values under them are never crossed", () => {
+  const columns = [...line("Zimmer", 100, 200), ...line("Etage", 300, 200), ...line("Wohnfläche", 500, 200),
+    ...line("2", 100, 240), ...line("4", 300, 240), ...line("54 m²", 500, 240)];
+  never("rooms", [columns], 2);
+  never("floor", [columns], 4);
+  never("size", [columns], 54);
+});
+
+test("two values that disagree give no fact, with a reason", () => {
+  refused("floor", table([["Etage:", "3"], ["Lage:", "4. OG"]]), lines("3. OG", "4. OG"), line("3. OG und DG"));
+  refused("size", table([["Wohnfläche:", "54 m²"], ["Wohnfläche:", "45 m²"]]), lines("Wohnfläche 54 m²", "Living area 62 m²"));
+  refused("rooms", table([["Zimmer:", "2"], ["Rooms:", "3"]]), lines("2 Zimmer", "3 Zimmer"));
+});
+
+test("the same value printed twice is still that fact", () => {
+  reads("floor", 4, lines("4. OG", "4th floor"));
+  reads("size", 54, lines("Wohnfläche 54 m²", "Living area 54 m²"));
+  reads("address", "Nirgendwogasse 12, 10999 Berlin", lines("Nirgendwogasse 12, 10999 Berlin", "Nirgendwogasse 12, 10999 Berlin"));
+});
+
+test("as today: the letting firm's own address is never taken for the flat's", () => {
+  const flat = "Nirgendwogasse 12, 10999 Berlin", firm = "Beispiel Immobilien, Papierweg 99, 10117 Berlin";
+  never("address", [[...line(flat, 60, 40, 28), ...line(firm, 900, 1150)], [...line(firm, 60, 40), ...line(flat, 900, 1150)]], flat);
+});
+
+test("the address beside its label is read, with the firm's address also on the sheet", () => {
+  const flat = "Nirgendwogasse 12, 10999 Berlin";
+  reads("address", flat, [...table([["Adresse:", flat]]), ...line("Beispiel Immobilien, Papierweg 99, 10117 Berlin", 900, 1150)]);
+});
+
+// ---------------------------------------------------------------- the plain checks, and the recorded misreads
+
+test("a postcode outside Berlin's is not read, its bounds are", () => {
+  reads("address", "Papierweg 21, 10115 Berlin", line("Papierweg 21, 10115 Berlin"));
+  reads("address", "Papierweg 21, 14199 Berlin", line("Papierweg 21, 14199 Berlin"));
+  refused("address", ...["10114", "14200", "20999", "1099", "109999", "1O999"].map((plz) => line(`Papierweg 21, ${plz} Berlin`)));
+  refused("address", line("Papierweg, 10999 Berlin"), line("10999 Berlin"));
+});
+
+test("a floor must be a small whole number", () => {
+  reads("floor", 12, table([["Etage:", "12"]]));
+  refused("floor", table([["Etage:", "4.06"]]), table([["Etage:", "406"]]), line("44. OG"), table([["Etage:", "4,5"]]), table([["Lage:", "4.06"]]));
+});
+
+test("a size without a unit is not read", () => {
+  refused("size", table([["Wohnfläche:", "54"]]), table([["Wohnfläche:", "541"]]), table([["Wohnfläche:", "7,21"]]), line("Wohnfläche 54"), table([["Wohnfläche:", "0 m²"]]));
+  never("size", [table([["Wohnfläche:", "5 4 m²"]])], 54);
+});
+
+test("a room count must be a small number beside its word", () => {
+  reads("rooms", 6, table([["Zimmer:", "6"]]));
+  refused("rooms", table([["Zimmer:", "22"]]), table([["Zimmer:", "0"]]), table([["Zimmer:", "Z"]]), table([["Zimmer:", "2,7"]]), line("Zimmer"));
+});
+
+test("recorded misread: 4. OG read as 4.06 gives no floor, and leaves the other facts", async () => {
+  for (const id of ["s1-everything", "s8-photo"]) {
+    const { words, want } = await sheet(id);
+    const bad = words.filter((w) => w.text !== "OG").map((w) => (w.text === "4." ? { ...w, text: "4.06", confidence: 88 } : w));
+    const { floor, ...rest } = want;
+    assert.deepEqual(values(bad), rest, id);
+    refused("floor", bad);
+  }
+});
+
+test("recorded misread: 10999 read as 20999 gives no address, and leaves the other facts", async () => {
+  const { words, want } = await sheet("s8-photo"), bad = misread(words, "10999", "20999"), { address, ...rest } = want;
+  assert.deepEqual(values(bad), rest);
+  refused("address", bad);
+});
+
+test("recorded misread: one of the two printed addresses wrong never makes the wrong one sure", async () => {
+  const { words, want } = await sheet("s1-everything"), first = words.findIndex((w) => w.text === "10999");
+  never("address", [words.map((w, i) => (i === first ? { ...w, text: "20999" } : w))], want.address);
+});
+
+test("recorded misread: m? for the square metre sign changes no fact", async () => {
+  for (const s of SHEETS) {
+    const { words, want } = await sheet(s.id);
+    assert.deepEqual(values(words.map((w) => (w.text === "m²" ? { ...w, text: "m?", confidence: 91 } : w))), want, s.id);
+  }
+});
+
+test("recorded misread: the listed size read as 7,21 without its unit gives no size", async () => {
+  const { words } = await sheet("s8-photo"), n = words.find((w) => w.text === "54");
+  // its own "m²" is the one just right of it
+  const bad = words.filter((w) => !(w.text === "m²" && Math.abs(w.box[1] - n.box[1]) < 8 && Math.abs(w.box[0] - n.box[2]) < 30))
+    .map((w) => (w === n ? { ...w, text: "7,21" } : w));
+  assert.equal(bad.length, words.length - 1);
+  refused("size", bad);
+});
+
+test("stray strokes read as words change nothing", async () => {
+  for (const id of ["s1-everything", "s2-two-languages", "s6-big-table"]) {
+    const { words, want } = await sheet(id);
+    const strokes = ["-", "|", "m?", "l", "·"].map((text, i) => ({ text, box: [500 + i * 90, 990, 510 + i * 90, 1004], confidence: 86 }));
+    assert.deepEqual(values([...words, ...strokes]), want, id);
+  }
+});
+
+test("a high confidence does not make a fact, and no words make none", () => {
+  refused("floor", table([["Etage:", "4.06"]]).map((w) => ({ ...w, confidence: 100 })));
+  for (const key of KEYS) refused(key, []);
+  assert.deepEqual(readFacts([]).names, []);
+});
