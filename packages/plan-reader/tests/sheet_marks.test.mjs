@@ -251,6 +251,19 @@ test("a small map with an entrance in its outline is read right or not at all", 
   if (map) mapIs(map, MAPS[5], "map with a gap");
 });
 
+// BH-006
+test("a huge filled part beside a huge compass ring is no crash: the picture is a visitor's own", async () => {
+  const R = 400, c = createCanvas(3300, 2200), p = c.getContext("2d"), x = 2500, y = 1000, a = (135 * Math.PI) / 180;
+  const on = (r, turn = 0) => [x + r * Math.sin(a + turn), y - r * Math.cos(a + turn)];
+  p.fillStyle = "#fff"; p.fillRect(0, 0, 3300, 2200);
+  p.strokeStyle = p.fillStyle = "#000"; p.lineWidth = 4; p.beginPath(); p.arc(x, y, R, 0, 2 * Math.PI); p.stroke();
+  p.beginPath(); for (const [u, v] of [on(0.9 * R), on(0.4 * R, 2.5), [x, y], on(0.4 * R, -2.5)]) p.lineTo(u, v); p.fill();
+  const [u, v] = on(1.7 * R);
+  p.fillRect(u - 0.45 * R, v - 0.45 * R, 0.9 * R, 0.9 * R);
+  const image = { data: p.getImageData(0, 0, 3300, 2200).data, width: 3300, height: 2200 };
+  assert.equal((await marks(image, [50, 50, 1400, 2100])).north, null);
+});
+
 // ---------------------------------------------------------------- as today
 
 // BH-006

@@ -103,8 +103,10 @@ function smallMap(ink, tint, w, h, drawn, outside) {
 function isN(part, w, deg) {
   const r = (deg * Math.PI) / 180, cos = Math.cos(r), sin = Math.sin(r);
   const turned = part.map((p) => { const x = p % w, y = (p / w) | 0; return [x * cos + y * sin, y * cos - x * sin]; });
-  const xs = turned.map((t) => t[0]), ys = turned.map((t) => t[1]);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys), wide = Math.max(...xs) - x0, high = Math.max(...ys) - y0;
+  // a loop: a part can be the whole picture, too many pixels to spread into Math.min
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of turned) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const wide = x1 - x0, high = y1 - y0;
   if (wide < high * 0.55 || wide > high * 1.2 || high < 8) return false;
   const has = (x, y) => turned.some(([a, b]) => Math.hypot((a - x0) / wide - x, (b - y0) / high - y) < 0.08);
   return [0.1, 0.5, 0.9].every((y) => has(0.08, y) && has(0.92, y))
