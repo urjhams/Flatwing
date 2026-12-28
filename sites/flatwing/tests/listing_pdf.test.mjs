@@ -1097,10 +1097,12 @@ test("figures of a listing are no house numbers", async () => {
 
 // ---------------------------------------------------------------- repair: the flat's own line stays in the net
 
-const beside = async (lines, note) => {
+// The flat's line is in the net with exactly this suggestion, beside the other address, in the order they stand.
+const beside = async (lines, mine, note) => {
   for (const [where, other] of [["letterhead", LETTERHEAD()], ["footer", w(AMTSWEG, 60, 800, 8)]]) {
     const got = await read([sheet([other, TITLE(), ...lines, ...RENT()])]);
-    assert.deepEqual([got.place, got.from.address], [{}, undefined], `${note}, ${where}`);
+    const texts = where === "letterhead" ? [AMTSWEG, mine] : [mine, AMTSWEG];
+    assert.deepEqual(got.suggestedAddresses.map((a) => a.text), texts, `${note}, ${where}`);
   }
 };
 
@@ -1109,11 +1111,11 @@ test("a word behind the house number that is not its unit does not drop the flat
   for (const line of ["Objektadresse: Papierweg 8, Miete 890 €", "Papierweg 8, Zimmer: 2", "Papierweg 8 Zimmer: 2", "Papierweg 8 Zimmer 2",
     "Papierweg 8 Kaltmiete 890 €", "Papierweg 8, Mindestmietdauer 1 Jahr", "Papierweg 8 Mindestmietdauer 1 Jahr", "Papierweg 8 Minol",
     "Papierweg 8 Sekretariat", "Papierweg 8, m", "Papierweg 8, x", "Papierweg 8, km", "Papierweg 8, Jahreswagen", "Papierweg 8 Zimmerei"]) {
-    await beside([w(line, 60, 84)], line);
+    await beside([w(line, 60, 84)], "Papierweg 8", line);
     const got = await read([sheet([LETTERHEAD(), TITLE(), w(line, 60, 84), ...RENT()])]);
     assert.ok(askedStreets(got).includes("Papierweg") && askedStreets(got).includes("Amtsweg"), line);
   }
-  for (const column of ["Kaltmiete:", "Zimmer: 2", "Miete", "m", "Zimmer"]) await beside([w("Papierweg 8", 60, 84), w(column, 300, 84)], column);
+  for (const column of ["Kaltmiete:", "Zimmer: 2", "Miete", "m", "Zimmer"]) await beside([w("Papierweg 8", 60, 84), w(column, 300, 84)], "Papierweg 8", column);
   for (const line of ["Wohnung 2 Zimmer", "Nur 5 Minuten", "Nur 5 Gehminuten", "Haus 200 m", "Kaution 3 Nettokaltmieten", "Wohnung 2 Zimmer-Wohnung"]) {
     const got = await read([sheet([...head(), ...RENT(), w(line, 60, 260)])]);
     assert.deepEqual(suggestionOf(got), ADDRESS, line);
@@ -1121,18 +1123,18 @@ test("a word behind the house number that is not its unit does not drop the flat
 });
 
 // BH-070
-test("other spellings of the flat's address withhold the other one", async () => {
-  for (const [note, lines] of [
-    ["comma before the number", [w("Papierweg, 8", 60, 84)]],
-    ["plus range", [w("Papierweg 8+10", 60, 84)]],
-    ["and range", [w("Papierweg 8&10", 60, 84)]],
-    ["leading zero", [w("Papierweg 08", 60, 84)]],
-    ["a number set apart behind a label", [w("Adresse:", 60, 84), w("Papierweg", 200, 84), w("8", 300, 84)]],
-    ["a number set apart", [w("Papierweg", 60, 84), w("8", 300, 84)]],
-    ["on the line below", [w("Papierweg", 60, 84), w("8", 60, 98)]],
-    ["on the line below, behind a label", [w("Adresse:", 60, 84), w("Papierweg", 200, 84), w("8a", 200, 98)]],
-    ["on the line below with the postcode", [w("Papierweg", 60, 84), w("8, 10999 Berlin", 60, 98)]],
-  ]) await beside(lines, note);
+test("each spelling of the flat's address is suggested beside the other one", async () => {
+  for (const [note, mine, lines] of [
+    ["comma before the number", "Papierweg 8", [w("Papierweg, 8", 60, 84)]],
+    ["plus range", "Papierweg 8+10", [w("Papierweg 8+10", 60, 84)]],
+    ["and range", "Papierweg 8", [w("Papierweg 8&10", 60, 84)]],
+    ["leading zero", "Papierweg 08", [w("Papierweg 08", 60, 84)]],
+    ["a number set apart behind a label", "Papierweg 8", [w("Adresse:", 60, 84), w("Papierweg", 200, 84), w("8", 300, 84)]],
+    ["a number set apart", "Papierweg 8", [w("Papierweg", 60, 84), w("8", 300, 84)]],
+    ["on the line below", "Papierweg 8", [w("Papierweg", 60, 84), w("8", 60, 98)]],
+    ["on the line below, behind a label", "Papierweg 8a", [w("Adresse:", 60, 84), w("Papierweg", 200, 84), w("8a", 200, 98)]],
+    ["on the line below with the postcode", "Papierweg 8, 10999 Berlin", [w("Papierweg", 60, 84), w("8, 10999 Berlin", 60, 98)]],
+  ]) await beside(lines, mine, note);
 });
 
 // BH-070
@@ -1165,9 +1167,9 @@ test("with no register passed, the site's own is used, in its own spelling", asy
 
 // BH-070
 test("the flat's street, however its line goes on, is found beside another address", async () => {
-  for (const line of ["Objektadresse: Papierweg 8, Miete 890 €", "Papierweg 8 Kaltmiete 890 €", "Papierweg, 8", "Papierweg 8+10", "Papierweg 8 - 10",
-    "Papierweg 8&10", "Papierweg 08", "Papierweg Hausnr. 8", "Wo:Papierweg 8", "(Papierweg 8)"]) {
-    await beside([w(line, 60, 84)], line);
+  for (const [line, mine] of [["Objektadresse: Papierweg 8, Miete 890 €"], ["Papierweg 8 Kaltmiete 890 €"], ["Papierweg, 8"], ["Papierweg 8+10", "Papierweg 8+10"],
+    ["Papierweg 8 - 10"], ["Papierweg 8&10"], ["Papierweg 08", "Papierweg 08"], ["Papierweg Hausnr. 8"], ["Wo:Papierweg 8"], ["(Papierweg 8)"]]) {
+    await beside([w(line, 60, 84)], mine ?? "Papierweg 8", line);
     const got = await read([sheet(onTheLine([w(line, 60, 84)]))]);
     assert.deepEqual(askedStreets(got), ["Amtsweg", "Papierweg"], line);
   }
@@ -1456,5 +1458,23 @@ test("no run of characters holds the reader for long", async () => {
       const took = Math.round(performance.now() - start);
       assert.ok(took < 200, `${took} ms for ${text.slice(0, 12)}`);
     }
+  }
+});
+
+// BH-081
+test("a value or a label of another shape is not read", async () => {
+  for (const [key, label, value] of [
+    ...["3.000 m²", "52-60 m²", "64 m² + 8 m² Balkon", "12 €/m²", "8 m²", "64"].map((v) => ["size", "Wohnfläche:", v]),
+    ["rent", "Kaltmiete pro m²:", "14 €"], ["rent", "Kaltmiete Stellplatz:", "60 €"], ["rent", "bisherige Kaltmiete:", "700 €"],
+    ["heat", "Heizkostenvorauszahlung inkl. Warmwasser:", "90 €"], ["heat", "Baujahr Heizkosten:", "90 €"],
+    ...["2-3", "12", "2,25", "2 Bäder"].map((v) => ["rooms", "Zimmer:", v]),
+    ["rooms", "Schlafzimmer:", "1"], ["rooms", "Zimmer frei:", "1"],
+    ...["2016/2019", "2016, saniert 2020", "2016 (Erstbezug)", "16"].map((v) => ["year", "Baujahr:", v]),
+    ["year", "Baujahr Heizung:", "2016"],
+    ...["3-5", "3 Etagen", "im 3. OG links", "123"].map((v) => ["floor", "Etage:", v]),
+    ["floor", "Anzahl Etagen:", "5"],
+  ]) {
+    const got = await read([sheet([...head(), ...table([[label, value]])])]);
+    assert.equal(got.flat[key], undefined, `${label} ${value}`);
   }
 });
