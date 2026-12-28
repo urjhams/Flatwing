@@ -1030,3 +1030,59 @@ test("an image over the size limit says too large on its page", async () => {
   const pages = await pagesOf(file_({ text: "Zimmer: 2" }, { image: [7000, 7000, "DeviceGray", "FlateDecode", deflateSync(Buffer.alloc(7000 * 7000))] }), 2);
   assert.deepEqual(answers([pages[1]]), [[false, "too large"]]);
 });
+
+/** Every pixel of the picture is as dark as the scan under it. */
+const black = ({ data }) => data.every((v, i) => i % 4 === 3 || v < 30);
+
+// BH-006
+test("a stamp over a black scan stays out of the picture", async () => {
+  const [page] = await pagesOf(sample(IMAGE + " BT /F 300 Tf 1 g 20 300 Td (MMM) Tj ET"), 1);
+  assert.deepEqual([page.no, page.words.map((w) => w.text)], [null, ["MMM"]]);
+  assert.ok(black(page.image), "the stamp is in the picture");
+});
+
+// BH-006
+test("a Type3 glyph, which may hold any drawing, stays out of the picture of a black scan", async () => {
+  const bytes = onePage("/XObject << /P 5 0 R >> /Font << /T 6 0 R >>", ["", bytesOf(IMAGE + " BT /T 300 Tf 20 300 Td (AA) Tj ET")], grey(8, 8),
+    "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << /A 7 0 R >> /Encoding << /Differences [65 /A] >> /FirstChar 65 /LastChar 65 /Widths [1000] /Resources << >> >>",
+    ["", bytesOf("1000 0 d0 1 g 0 0 1000 1000 re f")]);
+  const [page] = await pagesOf(bytes, 1);
+  assert.deepEqual([page.no, page.words.map((w) => w.text)], [null, ["AA"]]);
+  assert.ok(black(page.image), "the glyph is in the picture");
+});
+
+/** The installed library, whose every page first takes `bytes` of a typed array. */
+const taking = (bytes) => installed("pdf.mjs",
+  'import * as real from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
+  "export function getDocument(source) { const task = real.getDocument(source); return { promise: task.promise.then((doc) => ({ numPages: doc.numPages, canvasFactory: doc.canvasFactory,\n" +
+  "  getPage: (n) => { try { new Uint8Array(" + bytes + "); } catch {} return doc.getPage(n); } })) }; }\n");
+
+// BH-006
+test("one page may take just under 900 MB, not more; the file just under 2.5 GB, not more", async () => {
+  const pages = (n) => rawPdf(Array.from({ length: n }, () => ({ text: [[60, 700, "Seite"]] })));
+  await pagesOf(pages(1), 1, { lib: taking(890e6) });
+  await refused(pages(1), "too large", { lib: taking(901e6) });
+  // three pages that are each under the page's limit
+  await pagesOf(pages(3), 3, { lib: taking(820e6) });
+  await refused(pages(3), "too large", { lib: taking(840e6) });
+});
+
+// BH-006
+test("a canvas may hold 160 MB and not more; canvases that are destroyed do not add up", async () => {
+  const bytes = await makePdf(listing), make = (w, h) => "new source.CanvasFactory().create(" + w + ", " + h + ")";
+  await pagesOf(bytes, 1, { lib: asking(make(6324, 6324)) });
+  await refused(bytes, "too large", { lib: asking(make(6325, 6325)) });
+  await pagesOf(bytes, 1, { lib: asking("const f = new source.CanvasFactory(); for (let i = 0; i < 10; i++) f.destroy(f.create(6000, 6000))") });
+  await refused(bytes, "too large", { lib: asking("const f = new source.CanvasFactory(); for (let i = 0; i < 7; i++) f.create(6000, 6000)") });
+});
+
+// BH-006
+test("under a stamp the picture is drawn from an image over half the sheet, not from a smaller one", async () => {
+  const stamp = " BT /F 11 Tf 60 20 Td (Scan) Tj ET", over = (h) => "q 595 0 0 " + h + " 0 0 cm /P Do Q";
+  assert.ok((await pagesOf(sample(over(421) + stamp), 1))[0].image, "half the sheet");
+  // 40 %, just under half, and a small image after a large transform that was restored
+  for (const content of [over(337), over(420), "q 2000 0 0 2000 0 0 cm Q q 50 0 0 50 0 0 cm /P Do Q"]) {
+    const [page] = await pagesOf(sample(content + stamp), 1);
+    assert.deepEqual([!!page.image, page.no], [false, null], content);
+  }
+});
