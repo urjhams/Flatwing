@@ -211,6 +211,17 @@ test("a visitor who sets the four corners on the photo of the full sheet gets th
   assert.equal(got.flat.rooms.length, truth.rooms.length, `rooms [${sizes(got.flat)}]`);
 });
 
+// The ruling "read, never sure": rooms and the frame come back as read, with how they were found: from the walls. A second
+// reading of the same picture is a filter, not a witness, so it is not named as one.
+// BH-006
+test("rooms are read, never sure, and the flat says it was found from the walls", async () => {
+  const { image, truth } = await drawSheet(sheet(3)), size = listed(sheet(3), truth);
+  for (const flat of [toFlat(image, size), toFlatTwice(image, size)]) {
+    assert.equal(flat.found, "walls");
+    assert.ok(flat.rooms.length && flat.rooms.every((r) => r.sure === false), "a room is marked sure, or not marked");
+  }
+});
+
 // ---------------------------------------------------------------- a full sheet is not refused, nor is a sharper copy
 
 // BH-006

@@ -31,9 +31,9 @@ function reading(image, size, names, fine) {
   const grown = own.slice(); for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) if (!own[y * gw + x]) for (const d of [-1, 1, -gw, gw]) if (own[y * gw + x + d]) { grown[y * gw + x] = own[y * gw + x + d]; break; }
   const cover = (id) => { const left = grown.map((v) => (v === id ? 1 : 0)), out = []; for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { if (!left[y * gw + x]) continue; let a = x; while (a + 1 < gw && left[y * gw + a + 1]) a++; let b = y; go: while (b + 1 < gh) { for (let k = x; k <= a; k++) if (!left[(b + 1) * gw + k]) break go; b++; } for (let j = y; j <= b; j++) for (let k = x; k <= a; k++) left[j * gw + k] = 0; out.push(M([x * G, y * G, (a + 1) * G - 1, (b + 1) * G - 1])); } return out; };
   const flat = {
-    size, scale, ...(read.levels && { levels: true }), w: +((bx[2] - bx[0] + 1) / ppm).toFixed(2), d: +((bx[3] - bx[1] + 1) / ppm).toFixed(2), ms: Math.round(performance.now() - t0), turn: read.turn, px: { ppm, cx, cy, w, h },
+    size, scale, found: "walls", ...(read.levels && { levels: true }), w: +((bx[2] - bx[0] + 1) / ppm).toFixed(2), d: +((bx[3] - bx[1] + 1) / ppm).toFixed(2), ms: Math.round(performance.now() - t0), turn: read.turn, px: { ppm, cx, cy, w, h },
     walls: read.rects.map(M),
-    rooms: list.map((r) => { const n = names.find(([, x, y]) => lab[Math.round(y * h) * w + Math.round(x * w)] === r.id); return { id: r.id, name: n?.[0] ?? null, m2: +r.m2.toFixed(1), at: [(r.at[0] - cx) / ppm, (r.at[1] - cy) / ppm].map((v) => +v.toFixed(2)), floor: cover(r.id), sides: [] }; }),
+    rooms: list.map((r) => { const n = names.find(([, x, y]) => lab[Math.round(y * h) * w + Math.round(x * w)] === r.id); return { id: r.id, name: n?.[0] ?? null, m2: +r.m2.toFixed(1), sure: false, at: [(r.at[0] - cx) / ppm, (r.at[1] - cy) / ppm].map((v) => +v.toFixed(2)), floor: cover(r.id), sides: [] }; }),
     open: open.filter((o) => !o.seam).map((o) => { const [p, q] = o.touch, inside = (v) => ids.has(v); let kind = "door", side = null; if (inside(p) !== inside(q) && o.out) { side = o.axis ? (inside(p) ? "right" : "left") : inside(p) ? "bottom" : "top"; if (o.lined) kind = "window"; else side = null; } return { r: M(o.r), axis: o.axis, kind, side, rooms: o.touch.filter(inside) }; }),
   };
   for (const o of flat.open) if (o.side) for (const id of o.rooms) { const r = flat.rooms.find((q) => q.id === id); if (r && !r.sides.includes(o.side)) r.sides.push(o.side); }
@@ -70,8 +70,7 @@ function agreedFlat(image, size, names, all) {
     if (all ? agreed <= SECONDS.indexOf(f) : agreed) break;
   }
   if (flat.levels) return flat;
-  if (agreed < (all ? SECONDS.length : 1)) return null;
-  // Very thin inner walls vanish at a small working size. A flat of one room is looked at once more, larger: where that finds
+  if (agreed < (all ? SECONDS.length : 1)) return null;  // Very thin inner walls vanish at a small working size. A flat of one room is looked at once more, larger: where that finds
   // more rooms, the one room is not to be trusted and there is no flat.
   const larger = Math.min(2, 2400 / Math.max(image.width, image.height));
   if (flat.rooms.length === 1 && larger > 1.4) {
