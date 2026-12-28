@@ -85,14 +85,16 @@ function dimensions(words, rooms) {
     if (unit || !alongWall(word, boxes, words)) { leftOut.push(metres); continue; }
     const upright = word.box[3] - word.box[1] > word.box[2] - word.box[0], a = upright ? 1 : 0;
     const side = Math.max(...boxes.map((b) => b[a + 2])) - Math.min(...boxes.map((b) => b[a]));
-    out.set(`${room} ${a} ${metres}`, { metres, ppm: side / metres });
+    out.set(`${room} ${a} ${metres}`, { side: `${room} ${a}`, metres, ppm: side / metres });
   }
   return { found: [...out.values()].sort((a, b) => a.ppm - b.ppm), leftOut };
 }
 
 /** The largest set of dimensions that agree, two at least. Two sets of the same size are a tie, and a tie is no scale. */
 function agreeing(found) {
-  const sets = found.map((low) => found.filter((d) => d.ppm >= low.ppm && d.ppm / low.ppm - 1 <= DIMENSION_TOLERANCE));
+  // one value for each room side: the same side read twice is one witness
+  const sets = found.map((low) => [...new Map(found.filter((d) => d.ppm >= low.ppm && d.ppm / low.ppm - 1 <= DIMENSION_TOLERANCE)
+    .map((d) => [d.side, d])).values()]);
   const best = sets.reduce((a, s) => (s.length > a.length ? s : a), []);
   const tie = sets.some((s) => s.length === best.length && !s.some((d) => best.includes(d)));
   return best.length > 1 && !tie ? best : null;

@@ -135,6 +135,17 @@ test("scale: one dimension alone is only a candidate", async () => {
   }
 });
 
+test("scale: one room side read twice with different text is one witness", async () => {
+  for (const words of [[wide(A, "4.70"), wide(A, "4.75")], [wide(A, "4.75"), wide(A, "4.70")]]) {
+    const got = await scale({ words });
+    assert.equal(got.from, null, words.map((w) => w.text).join(", "));
+  }
+  // another side still confirms either reading
+  const got = await scale({ words: [wide(A, "4.75"), wide(A, "4.70"), wide(B, "3.00")] });
+  assert.equal(got.from, "dimensions");
+  close(got.ppm, PPM, 0.01, "with the second side");
+});
+
 test("scale: dimensions that only disagree give no scale", async () => {
   for (const [what, words] of [
     ["two that disagree", [wide(A, "4.70"), wide(B, "2.50")]],
