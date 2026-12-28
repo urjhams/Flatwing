@@ -434,8 +434,8 @@ function shaped(warnings, reasons, reply, headless, { leads, whole } = {}) {
 }
 
 // ---- what of the inside of the page never stands in an answer ----
-// The names of the tools and agents of the page's network (flatwing.network.json), the partners' among them.
-const TOOL_NAMES = "(?:website_\\w+|get_comparison|check_listing|ask_owner|ask_all|address_facts|write_message|show_on_map|add_listing|note_reply|set_demand|rent_checker|listing_reader|market_rents|other_sites|ask_registration_guide|check_landlord_contact|get_landlord_facts|flatwing_guide|lindenhof_homes|registration_desk)";
+// The names of the tools and agents of the page's network (flatwing.network.json) and of the partners' own networks.
+const TOOL_NAMES = "(?:website_\\w+|get_comparison|check_listing|ask_owner|ask_all|address_facts|write_message|show_on_map|add_listing|note_reply|set_demand|rent_checker|listing_reader|market_rents|other_sites|ask_registration_guide|check_landlord_contact|get_landlord_facts|flatwing_guide|lindenhof_homes|registration_desk|lindenhof_assistant|landlords_desk_assistant|answers_assistant)";
 // A text that holds one of them and also a brace or a code fence; or one followed by a bracket, "=", a method or the next
 // field of a JSON call; or one inside a tag.
 const CALL_AS_TEXT = new RegExp([
@@ -799,9 +799,10 @@ const NEW_LINE = String.fromCharCode(0xe000);
 
 /**
  * A partner's words as plain lines, without the marks of emphasis, headings and lists. `more` where they are cut, at the
- * end of a sentence or a listed line, else of a word.
+ * end of a sentence or a listed line, else of a word. A tool call written as text is no answer: no words.
  */
 function quotedWords(text) {
+  if (CALL_AS_TEXT.test(unmarked(String(text ?? "")))) return { words: "", called: true };
   const lines = String(text ?? "").replaceAll(NEW_LINE, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n")
     .map((line) => line.replace(/^\s*(?:(?:[*+•-]|#{1,6}|>)\s+)+/, "").replace(/\*+/g, "").trim()).filter(Boolean);
   let plain = plainWords(lines.join(` ${NEW_LINE} `)) ?? "";
@@ -855,7 +856,7 @@ export function guardPartners(engine, told) {
         const limited = Object.assign(Object.create(llm), { chat: (call) => (over ? Promise.reject(new Error("the time for this partner is over")) : llm.chat(call)) });
         return (await Object.assign(Object.create(session), { llm: limited }).invoke(request, options)).result.text;
       };
-      const { words, more } = quotedWords(await Promise.race([work().catch(() => ""), late]));
+      const { words, more, called } = quotedWords(await Promise.race([work().catch(() => ""), late]));
       clearTimeout(timer);
       if (words) {
         Object.assign(exchange, { words, more, at: Date.now(), line: undefined });
@@ -864,7 +865,7 @@ export function guardPartners(engine, told) {
       }
       // Why the model call failed, where it did, stands here with the company's name, and nowhere else.
       const why = notes?.why ? `: ${notes.why}` : "";
-      exchange.line = over ? `${name} did not answer in time.` : left ? `${name} could not answer this question${why}.` : `${name} could not be reached, so the question did not get there.`;
+      exchange.line = called ? `${name} did not answer.` : over ? `${name} did not answer in time.` : left ? `${name} could not answer this question${why}.` : `${name} could not be reached, so the question did not get there.`;
       return { slyData: {}, result: `${exchange.line} Say so, and answer with what you know.` };
     },
   });

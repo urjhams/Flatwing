@@ -496,3 +496,21 @@ test("the next step of the page's own answer stays on its line, so no empty 'Thi
   answers.collect({ children: [list] }, { dataset: { turnActive: "true" } }, new Set());
   assert.equal(parts, null, "the row is not split into the mark and a heading");
 });
+
+// ---- repair round 2: what the checker found ----
+// BH-078
+for (const [what, raw] of [
+  ["its own tool", 'website_check_unit{ref:<|"|>WS-101<|"|>}'],
+  ["its own agent", 'lindenhof_assistant(request="Is there a bike room?")'],
+  ["the desk's agent", 'landlords_desk_assistant{"request": "Is there a bike room?"}'],
+]) {
+  test(`a partner whose reply is a tool call written as text did not answer: ${what}`, KIT, async (t) => {
+    const page = await flat(t, { asks: [call("other_sites", { request: BIKE }), BIKE_SAID], sites: passOn(LINDENHOF, BIKE), words: raw });
+    await page.ask(BIKE);
+    await page.answerCard("allow");
+    assert.ok(page.over());
+    const block = page.panel().querySelector(".ai-exchange").textContent;
+    assert.ok(block.includes(`${LINDENHOF.name} did not answer.`), block);
+    assert.doesNotMatch(page.said(), /website_|_assistant|<\|"\|>|[{}]/, page.said());
+  });
+}
