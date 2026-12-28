@@ -19,13 +19,16 @@
 //     image cannot be decoded has no picture and says "not a plain scan" too, one over MOST_IMAGE says "too large".
 //
 // The file is untrusted: an arbitrary page is never drawn, and it is read in a worker of this module's own, which is
-// ended at the deadline. Typed arrays (all that are made) and canvases (those not yet destroyed) may take MOST_TAKEN
-// bytes together for one page and MOST_ALL for the file, and a page may list MOST_OPERATORS operators; past one of
+// ended at the deadline. Typed arrays made with new and canvases (those not yet destroyed) may take MOST_TAKEN
+// bytes together for one page and MOST_ALL for the file (not counted: the copies that slice, map and the other methods
+// of an array make, arrays made from something without a length, and plain ArrayBuffers), and a page may list MOST_OPERATORS operators; past one of
 // these, or for a canvas over MOST_ONE_CANVAS, the reading ends as "too large" (see above for what is kept).
-// Accepted risk: before it is known what a page paints, pdf.js has to list it, which decodes its images and fonts. For
-// up to 8 s a hostile PDF that the visitor chose can use memory there that is not counted (strings and operator lists
-// inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and canvases that
-// pdf.js makes without the factory), which can end the visitor's own tab. Drawing a plain scan takes uncounted memory
+// Accepted risk: before it is known what a page paints, pdf.js has to open the file, read its text and list the page,
+// which decodes its images and fonts. For up to 8 s a hostile PDF that the visitor chose can use memory that is not
+// counted while it opens, reads and lists the file (strings and operator lists inside pdf.js, what a canvas holds besides
+// its pixels, and in a browser the decoded image bitmaps and canvases that pdf.js makes without the factory), which can
+// end the visitor's own tab. With one very long piece of text a file of under 1 KB can make the reading use about 3.7 GB
+// for up to 8 s (measured in Node) and so end the visitor's own tab. Drawing a plain scan takes uncounted memory
 // too: drawing one image of up to 40 million pixels can take about 900 MB that is not counted (an A4 page at 600 dpi
 // about 570 MB, about 1.1 GB from a cold start at the worst; measured in Node only). Nothing leaks and nothing is
 // stored. The page that calls this has to offer "Stop" and show the reason of a refusal.

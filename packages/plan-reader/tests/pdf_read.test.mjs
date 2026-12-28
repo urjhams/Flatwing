@@ -1086,3 +1086,24 @@ test("under a stamp the picture is drawn from an image over half the sheet, not 
     assert.deepEqual([!!page.image, page.no], [false, null], content);
   }
 });
+
+// BH-006
+test("the module and the README say what is counted and what a small hostile file can take", () => {
+  for (const file of [MODULE, new URL("../README.md", import.meta.url)]) {
+    const said = readFileSync(file, "utf8").replace(/\n\/\/ /g, " ");
+    assert.match(said, /while it opens, reads and lists the file/i);
+    assert.match(said, /a file of under 1 KB can make the reading use about 3\.7 GB for up to 8 s \(measured in Node\)/i);
+    assert.match(said, /typed arrays made with .?new/i);
+  }
+});
+
+// last, so that the memory it takes is not in another test's measure. No memory bound: the lead accepts it (stated risk)
+test("one string of 100 MB in a file under 1 KB ends within the deadline as too large or too slow; its memory has no bound", async () => {
+  const parts = [bytesOf("BT /F 11 Tf 60 700 Td ("), ...Array(100).fill(Buffer.alloc(1e6, "a")), bytesOf(") Tj ET")], out = [];
+  for await (const part of Readable.from(parts).pipe(createDeflate({ level: 9 })).pipe(createDeflate({ level: 9 }))) out.push(part);
+  const bytes = onePage("/Font << /F 5 0 R >>", ["/Filter [/FlateDecode /FlateDecode]", Buffer.concat(out)], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  assert.ok(bytes.length < 1024, bytes.length + " bytes");
+  const began = Date.now(), got = await read(bytes);
+  assert.ok(Date.now() - began < DEADLINE + 5000, "took " + (Date.now() - began) + " ms");
+  assert.ok(got.no === "took too long" || got.no === "too large", got.no);
+});
