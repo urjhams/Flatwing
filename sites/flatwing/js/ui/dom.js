@@ -1435,6 +1435,24 @@ function addFromForm(field) {
   add(box.value, field);
 }
 
+// Escape is the × of the open panel, the one that holds the keyboard or else the last on the screen. It does nothing
+// from the question box, from a field with words in it, or on a panel with a consent card.
+function shutPanel(target) {
+  const field = target.matches?.("input:not([type=file]), textarea");
+  if (field && (target.value || target.id === "q" || target.id === "all")) return;
+  const mine = target.closest?.(".pan");
+  const x = mine?.querySelector("header .x") ?? [...document.querySelectorAll(".pan header .x")].filter((one) => one.getClientRects().length).at(-1);
+  if (!x || target.closest?.("dialog") || (mine ?? x.closest(".pan")).querySelector('[data-action$="send"]')) return;
+  const { action } = x.dataset, { panel, card, all } = state;
+  x.click();
+  if (action === "answer-shut") return; // its press puts the keyboard on the open flat's tab
+  // Back to what opened it. Where that button is gone: the panel's place in the page.
+  const opener = action === "all-shut" ? controlOf("all", all.fact) : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
+  let back = action === "keep-shut" ? null : onSheet(opener);
+  if (!back && (back = onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
+  back?.focus(STILL);
+}
+
 function closeForm() {
   update(closeAdd(state));
   onSheet('[data-action="add-flat"]')?.focus?.(); // the X is gone
@@ -1652,7 +1670,7 @@ document.addEventListener("keydown", (event) => {
   answers.touched({ type: "keydown", key: event.key, target: event.target });
   // A list of street names that is open takes its own Escape first.
   if (suggest.key(event)) return consider($("q")?.value ?? "");
-  if (event.key === "Escape" && state.adding && !event.defaultPrevented) return closeForm();
+  if (event.key === "Escape" && !event.defaultPrevented) return state.adding ? closeForm() : shutPanel(event.target);
   if (event.key !== "Enter") return;
   // The box takes several lines, and Enter still sends it, as from a field of one line: Shift and Enter writes a new line.
   if (event.target.id === "q" && !event.shiftKey && !event.isComposing) {
