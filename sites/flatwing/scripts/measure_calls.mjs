@@ -171,7 +171,7 @@ const byPageSection = (ours) => {
   });
   return `### Where the page hands over itself
 
-The guide answers without other_sites and the page has no source for the question: the page starts other_sites itself (\`js/ui/turn.js\`). The guide is not asked again, so an exchange takes 5 model calls. Where other_sites then calls no partner, the question takes 2: the guide (${front.neurons} reserved) and other_sites (${sites.neurons} reserved).
+The guide answers without other_sites and the page has no source for the question: the page starts other_sites itself (\`js/ui/turn.js\`). The guide is not asked again, so an exchange takes 5 model calls. This is one trigger for any question with a question mark that the page has no line and no topic for: other_sites decides, so also a greeting or a question about the assistant itself now costs one more call, a short one, and shows no card. Where other_sites calls no partner, the question takes 2: the guide (${front.neurons} reserved) and other_sites (${sites.neurons} reserved).
 
 | Our call | Characters | Neurons reserved |
 |---|---|---|

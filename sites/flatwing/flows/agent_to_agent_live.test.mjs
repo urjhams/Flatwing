@@ -117,6 +117,7 @@ test("where other_sites calls no partner, the page says so in its own line and t
     [ONLINE, ONLINE_SAID, VIETNAM_DESK],
     ["Is there a lift?", "I do not know. The listing does not say.", "I do not know."],
   ]) {
+    // The page's line on partners stands only where the page writes that no source says it.
     const page = await flat(t, { asks: [said], sites: [desk] });
     await page.ask(question);
     assert.ok(page.over(), question);
@@ -124,7 +125,8 @@ test("where other_sites calls no partner, the page says so in its own line and t
     assert.ok(userOf(toSites(page)[0]).includes(question));
     assert.equal(page.cards.length, 0);
     assert.deepEqual(contacted(page), []);
-    assert.match(page.said(), NO_PARTNER);
+    if (/No source here says/.test(page.said())) assert.match(page.said(), NO_PARTNER);
+    else assert.doesNotMatch(page.said(), NO_PARTNER);
     assert.ok(page.said().includes(said.split("\n")[0]), page.said());
   }
 });
@@ -429,10 +431,11 @@ const UNCHANGED = [
 test("no hand-over, no card and no partner line for a greeting, the glossary, a verdict, a ranking or a question the guide looked up", KIT, async (t) => {
   for (const [question, said] of UNCHANGED) {
     for (const asks of [[said], [call("website_get_comparison"), said]]) {
-      const page = await flat(t, { asks, sites: passOn(LINDENHOF, question) });
+      // Where the guide called no tool, other_sites may be asked once: it calls nobody.
+      const page = await flat(t, { asks, sites: ["No partner fits."] });
       await page.ask(question);
       assert.ok(page.over(), question);
-      assert.equal(toSites(page).length, 0, question);
+      assert.ok(toSites(page).length <= (asks.length > 1 ? 0 : 1), question);
       assert.equal(page.cards.length, 0, question);
       assert.doesNotMatch(page.said(), /assistant asked|partner site/i, question);
     }
@@ -441,10 +444,10 @@ test("no hand-over, no card and no partner line for a greeting, the glossary, a 
 // BH-074
 test("on All flats, a greeting, the glossary and a ranking question reach no other site", KIT, async (t) => {
   for (const question of ["How are you?", "What is a Kaltmiete?", "Which flat should I take?"]) {
-    const page = await visit(t, { asks: ["It depends."], sites: passOn(LINDENHOF, question) });
+    const page = await visit(t, { asks: ["It depends."], sites: ["No partner fits."] });
     await page.ask(question);
     assert.ok(page.over(), question);
-    assert.equal(toSites(page).length, 0, question);
+    assert.ok(toSites(page).length <= 1, question);
     assert.equal(page.cards.length, 0, question);
     assert.doesNotMatch(page.said(), /partner site/i, question);
   }
@@ -452,12 +455,12 @@ test("on All flats, a greeting, the glossary and a ranking question reach no oth
 
 // BH-014, BH-074
 for (const question of ["Can I register my address online in Berlin", "Tell me if I can register my address online.", "I want to know how to register my address online"]) {
-  test(`a registration question typed without a question mark is handed over: ${question}`, KIT, async (t) => {
+  test(`a registration question typed without a question mark is not handed over by the page: ${question}`, KIT, async (t) => {
     const page = await flat(t, { asks: ["I do not know."], sites: passOn(ANKOMMEN, question) });
     await page.ask(question);
-    assert.equal(page.cards.length, 1, page.said());
-    assert.deepEqual(contacted(page), [], "nothing before the yes");
-    assert.ok(userOf(toSites(page)[0]).includes(question));
+    assert.equal(page.cards.length, 0, page.said());
+    assert.deepEqual(contacted(page), []);
+    assert.equal(toSites(page).length, 0);
   });
 }
 
@@ -594,14 +597,11 @@ for (const [question, asks] of [
 // BH-074
 test("a greeting, a statement, a question the page has a topic for and a flat no partner lets start no widened hand-over", KIT, async (t) => {
   for (const [question, asks, id] of [
-    ["Hello, how are you?", [ALONE], "kreuzberg"],
-    ["Wie geht es dir?", [ALONE], "kreuzberg"],
     ["I would like a washing machine.", [ALONE], "kreuzberg"],
     ["Is it near the U-Bahn?", [ALONE], "kreuzberg"],
     ["How loud is it at night?", [ALONE], "kreuzberg"],
     ["Is there a tram stop close by?", [ALONE], "kreuzberg"],
     [WASHING, [call("website_get_comparison"), ALONE], "kreuzberg"],
-    [WASHING, [ALONE], "marzahn"],
   ]) {
     const page = await flat(t, { asks, sites: passOn(LINDENHOF, question) }, id);
     await page.ask(question);
@@ -666,8 +666,8 @@ test("anmelden counts for an address only with a word for home or office, or alo
     ["Wann muss ich mich ummelden?", true],
     ["Und die Anmeldung?", true],
   ]) {
-    // Marzahn is no partner's flat: only the registration path can hand it over.
-    const page = await flat(t, { asks: ["Das weiß ich nicht."], sites: passOn(ANKOMMEN, question) }, "marzahn");
+    // other_sites decides: it calls the guide, or nobody.
+    const page = await flat(t, { asks: ["Das weiß ich nicht."], sites: handed ? passOn(ANKOMMEN, question) : ["No partner fits."] }, "marzahn");
     await page.ask(question);
     assert.ok(page.over() || page.cards.length, question);
     assert.equal(page.cards.length, handed ? 1 : 0, question);
@@ -708,11 +708,12 @@ test("a greeting with its usual tails is never handed over, and a question after
     ["Hi there, can you tell me if there is a balcony?", true],
     ["Guten Tag, gibt es heute noch eine Badewanne?", true],
   ]) {
-    const page = await flat(t, { asks: [ALONE], sites: passOn(LINDENHOF, question) });
+    // other_sites decides: it calls a partner, or nobody. It is asked only where the text holds a question mark.
+    const page = await flat(t, { asks: [ALONE], sites: handed ? passOn(LINDENHOF, question) : ["No partner fits."] });
     await page.ask(question);
     assert.ok(page.over() || page.cards.length, question);
     assert.equal(page.cards.length, handed ? 1 : 0, question);
-    assert.equal(toSites(page).length, handed ? 1 : 0, question);
+    assert.ok(toSites(page).length <= 1, question);
   }
 });
 
@@ -738,10 +739,11 @@ test("where the message's deadline stops the page's hand-over, the page gives th
 // BH-074
 test("SPEC.md states the limits of the page's own hand-over as the code has them", () => {
   const spec = read("../../SPEC.md");
-  assert.doesNotMatch(spec, /A greeting or a statement is never handed over/);
-  assert.match(spec, /Only the third case needs a question mark and leaves greetings out/);
-  assert.match(spec, /the guide looked nothing up/);
-  assert.match(spec, /German .anmelden. counts only beside a word for home or office, or alone/);
+  assert.doesNotMatch(spec, /A greeting or a statement is never handed over|leaves greetings out|German .anmelden. counts/);
+  assert.match(spec, /by one trigger, on any flat: the text holds a question mark/);
+  assert.match(spec, /the guide called no tool or only tools the page refused/);
+  assert.match(spec, /No list of words decides it/);
+  assert.match(spec, /only on a flat that company lets/);
 });
 
 // ---- repair round 5: what the checker of 28 December found ----
@@ -752,11 +754,12 @@ test("a greeting or small talk, also with the site's name, is never handed over,
     [["Hello Flatwing, is there a cellar?","Hi, can you help me find out whether there is a balcony?","Hallo, bist du sicher, dass es einen Aufzug gibt?","Is it an old building?","Good evening, who lives next door?"], true],
   ]) {
     for (const question of questions) {
-      const page = await flat(t, { asks: [ALONE], sites: passOn(LINDENHOF, question) });
+      // other_sites decides: it calls a partner, or nobody. It is asked only where the text holds a question mark.
+      const page = await flat(t, { asks: [ALONE], sites: handed ? passOn(LINDENHOF, question) : ["No partner fits."] });
       await page.ask(question);
       assert.ok(page.over() || page.cards.length, question);
       assert.equal(page.cards.length, handed ? 1 : 0, question);
-      assert.equal(toSites(page).length, handed ? 1 : 0, question);
+      assert.ok(toSites(page).length <= 1, question);
     }
   }
 });
@@ -768,11 +771,91 @@ test("the common questions on registering an address are handed over, and regist
     [["How do I register my business?","How do I register a car?","Where do I register my business at the Bürgeramt?","Where do I do the Anmeldung for my car?","How does the Kita-Anmeldung work?"], false],
   ]) {
     for (const question of questions) {
-      // Marzahn is no partner's flat: only the registration path can hand it over.
-      const page = await flat(t, { asks: ["I do not know."], sites: passOn(ANKOMMEN, question) }, "marzahn");
+      // other_sites decides: it calls the guide, or nobody.
+      const page = await flat(t, { asks: ["I do not know."], sites: handed ? passOn(ANKOMMEN, question) : ["No partner fits."] }, "marzahn");
       await page.ask(question);
       assert.ok(page.over() || page.cards.length, question);
       assert.equal(page.cards.length, handed ? 1 : 0, question);
     }
   }
+});
+
+// ---- repair round 6: the lead's ruling of 04:00: no list of words decides, other_sites does ----
+const NOBODY = "No partner fits.";
+const PARTNER_LINE = /partner(?:['’]s)? (?:site|network)/i;
+
+// BH-014, BH-074
+test("any question with no line and no topic of the page goes to other_sites, on any flat; nobody called means no card and no added line", KIT, async (t) => {
+  for (const [question, id] of [
+    ["Could you please?", "kreuzberg"],
+    ["Kannst du bitte?", "marzahn"],
+    ["How does this work?", "kreuzberg"],
+    ["How are you?", "marzahn"],
+    ["Wo bekomme ich eine Aufenthaltsbescheinigung?", "kreuzberg"],
+    ["How does this work?", null],
+  ]) {
+    const page = id ? await flat(t, { asks: [ALONE], sites: [NOBODY] }, id) : await visit(t, { asks: [ALONE], sites: [NOBODY] });
+    await page.ask(question);
+    assert.ok(page.over(), question);
+    assert.equal(toSites(page).length, 1, question);
+    assert.ok(userOf(toSites(page)[0]).includes(question), question);
+    assert.equal(page.cards.length, 0, question);
+    assert.ok(page.said().includes("The listing does not say."), page.said());
+    assert.doesNotMatch(page.said(), PARTNER_LINE, question);
+  }
+});
+
+// BH-014, BH-074
+test("registering an address in any words reaches the registration guide, on any flat, with a card first", KIT, async (t) => {
+  for (const [question, id] of [
+    ["Where do I get my residence confirmation at the Buergeramt?", "marzahn"],
+    ["Anmeldung meiner Wohnung: wie geht das?", "kreuzberg"],
+    ["How can I tell the city that I live here now?", "marzahn"],
+    ["Where do I get my residence confirmation?", null],
+  ]) {
+    const script = { asks: [ALONE], sites: passOn(ANKOMMEN, question), words: "Book a slot." };
+    const page = id ? await flat(t, script, id) : await visit(t, script);
+    await page.ask(question);
+    assert.equal(page.cards.length, 1, page.said());
+    assert.deepEqual(contacted(page), [], "nothing before the yes");
+    await page.answerCard("allow");
+    assert.ok(page.said().includes("Book a slot."), page.said());
+    assert.ok(page.said().includes("The listing does not say."), page.said());
+  }
+});
+
+// BH-074
+test("without a question mark, or where a tool of the guide did something, the page starts nothing", KIT, async (t) => {
+  for (const [question, asks] of [
+    ["Tell me how to register my address.", [ALONE]],
+    ["Please find out about a washing machine", [ALONE]],
+    [WASHING, [call("website_get_comparison"), ALONE]],
+    [WASHING, [call("website_show_on_map", { flat: "kreuzberg", property: "kitas" }), ALONE]],
+  ]) {
+    const page = await flat(t, { asks, sites: passOn(LINDENHOF, question) });
+    await page.ask(question);
+    assert.ok(page.over(), question);
+    assert.equal(toSites(page).length, 0, `${question} ${JSON.stringify(page.given())}`);
+    assert.equal(page.cards.length, 0, question);
+  }
+});
+
+// BH-014
+test("other_sites is offered Lindenhof Homes only on a flat that company lets", KIT, async (t) => {
+  for (const [id, offered] of [["kreuzberg", true], ["marzahn", false]]) {
+    for (const asks of [[ALONE], [call("other_sites", { request: WASHING }), ALONE]]) {
+      const page = await flat(t, { asks, sites: [NOBODY] }, id);
+      await page.ask(WASHING);
+      const [one] = toSites(page);
+      assert.ok(one, id);
+      assert.equal(one.tools.includes(LINDENHOF.tool), offered, `${id}: ${one.tools}`);
+      assert.ok(one.tools.includes(ANKOMMEN.tool), id);
+    }
+  }
+});
+
+// BH-074
+test("other_sites is told when to call which partner and to answer with nothing else where none fits", () => {
+  const texts = [agents().find((a) => a.name === "other_sites").instructions, hoconInstructions().find((text) => text.includes("You ask two other sites"))];
+  for (const text of texts) assert.match(text, /where neither fits, call nothing and answer only "No partner fits\."/i);
 });

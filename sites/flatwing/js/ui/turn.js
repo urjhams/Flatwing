@@ -34,46 +34,30 @@ function withFacts(request) {
 
 // ---- the hand-over to a partner's network, a rule of the page's code (the lead's ruling of 28 December 2026) ----
 // The free model did not choose the tool in the live test, so it does not depend on the model's choice.
-// The visitor's own text asks about registering an address: no line of the page is a source for that. A register or a
-// registration of something else ("the noise register") is not meant.
-const REGISTERS = /\b(?:regist(?:er|ering)\s+(?:(?:(?:my|an?|the|our|your)\s+(?:new\s+)?)?(?:address|flat|apartment|home|wohnung)|(?:(?:myself|me)\s+)?(?:in|at|with)\s+(?:berlin|(?:the\s+)?bürgeramt))|(?:address|flat|apartment|wohnung)\s+registration|registration\s+(?:at|with)\s+(?:the\s+)?bürgeramt|registration\s+of\s+(?:my|an?|the|our)\s+(?:new\s+)?(?:address|flat|apartment)|meldebescheinigung)\b|bürgeramt[^.?!]*\bto\s+register\s*(?:\?|$|there\b)/i;
-// English speakers say "the Anmeldung" for registering an address: it counts in an English question, unless it is one for
-// something else ("for my car") or a part of a longer word ("Kita-Anmeldung").
-const ENGLISH = /\b(?:the|my|do|does|is|are|where|what|how|can|i)\b/i;
-const ANMELDUNG = /(?<![\p{L}-])anmeldung(?![\p{L}-])(?!\s+(?:for|of)\s+(?!(?:(?:my|a|the|our)\s+)?(?:new\s+)?(?:flat|apartment|address|home|wohnung|myself|me)\b))/iu;
-// German "anmelden" also means the internet, a car or a club: it counts with a word for home or office in the question,
-// or alone, where every other word of it is one of these.
-const MELDEN = /(?:an|um)meld(?:e|en|ung)|\bmelden?\s+(?:ich|mich|wir|uns)\b[^.?!]*\b(?:an|um)\b/i;
-const HOME = /wohnung|wohnsitz|adresse|anschrift|bürgeramt/i;
-const FILLER = new Set(("ab am an auch bei beim berlin bis bitte brauche braucht das dem den der die ein eine einen einzug er es für geht hier ich ist kann man mein meine " +
-  "melde melden mich mir mit muss müssen nach neu noch online persönlich sich sie sofort soll termin um und uns was wie wir wo wann zum zur").split(" "));
-const registers = (question) => REGISTERS.test(question) || (ENGLISH.test(question) && ANMELDUNG.test(question)) || (MELDEN.test(question)
-  && (HOME.test(question) || question.toLowerCase().match(/\p{L}+/gu).every((word) => FILLER.has(word) || /(?:an|um)meld/.test(word))));
-// A greeting or talk to the assistant and nothing else: no word of it is left once the words of greeting, of address, of
-// how somebody is and of what the assistant is or can do are taken away. The site's own name is one of them.
-const SMALL_TALK = new Set(("flatwing hi hello hey hallo moin servus na good great fine morning afternoon evening night day weekend how what who s up re m i ve ll d " +
-  "a an the and or on this that is are was were be been have has had do does can could will would you your u me my we doing going it things everything all " +
-  "today tonight there here friend dear everyone zusammen to nice meet hear help speak english german real human person bot robot assistant ai for ok okay well thanks thank " +
-  "guten gute schönen schöne morgen tag abend nacht wochenende grüß dich gott wie geht gehts läuft es dir dein mir mich du sie ich bei ihnen euch heute denn noch und " +
-  "so alles gut klar fit ordnung in war bist sind seid da hier wer was kannst können hören helfen sprichst sprechen deutsch englisch ein eine mensch ki").split(" "));
-const greets = (question) => (question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => SMALL_TALK.has(word));
 // What the page has a tile or a check for beyond the topics its lines are written for.
 const PAGE_HAS = /\b(?:u-?bahn|s-?bahn|tram|bus|public transport|afford\w*|\p{L}*miete|nebenkosten)(?!\p{L})/iu;
 /** True where the page has a topic of its own for the question, so it is not a free one. */
-const ownTopic = (question, open, flats) => Boolean(topicsOf(question).length || ASKS_SAFETY.test(question) || PAGE_HAS.test(question) || choosesBetween(question, open, flats));
+// On All flats a question is the ranking's only where it asks to choose.
+const ownTopic = (question, open, flats) => Boolean(topicsOf(question).length || ASKS_SAFETY.test(question) || PAGE_HAS.test(question)
+  || (open ? choosesBetween(question, open, flats) : chooses(question, flats)));
 const PARTNER_TOOLS = ["lindenhof_homes", "registration_desk"];
 const toolsOf = (request) => request.tools?.map((tool) => tool.function?.name) ?? [];
 const asksSites = (request) => toolsOf(request).some((name) => PARTNER_TOOLS.includes(name));
 const lastAsked = (messages) => messages.findLastIndex((message) => message.role === "user");
 
-/** The request to other_sites with the visitor's own question in it, whatever the guide wrote; its words stand beside. */
-function withQuestion(request) {
+/**
+ * The request of other_sites: the visitor's own question in it, whatever the guide wrote (its words stand beside), and
+ * Lindenhof Homes among its tools only where the flat is one that company lets.
+ */
+async function forSites(request) {
   const question = turnNotes()?.question;
   if (!question || !asksSites(request)) return request;
+  const lets = !page || (await letBy(asAsked(page.get()), (line) => line.page));
+  const tools = request.tools.filter((tool) => lets || tool.function?.name !== "lindenhof_homes");
   const at = lastAsked(request.messages), wrote = String(request.messages[at]?.content);
-  if (wrote.includes(question)) return request;
+  if (wrote.includes(question)) return { ...request, tools };
   const content = `The visitor's question, word for word:\n${question}\n\nThe guide's request:\n${wrote}`;
-  return { ...request, messages: request.messages.map((message, i) => (i === at ? { ...message, content } : message)) };
+  return { ...request, tools, messages: request.messages.map((message, i) => (i === at ? { ...message, content } : message)) };
 }
 
 // The tools that make something the visitor can see, each with the line for when it did not.
@@ -96,28 +80,28 @@ function calledSince(messages) {
     const tried = calls.filter((call) => call.function.name === name);
     return tried.length && !tried.some((call) => done.has(call.id));
   });
-  return { names: calls.map((call) => call.function.name), idle: !calls.some((call) => done.has(call.id)), failed: failed.map((name) => `This page: ${ACTS[name]}`) };
+  // Idle: no tool was called, or the page refused each one. A sub-agent's answer is plain words and no refusal.
+  const idle = since.every((message) => message.role !== "tool" || /^Error\b/.test(message.content) || (message.content.startsWith("{") && !succeeded(message.content)));
+  return { names: calls.map((call) => call.function.name), idle, failed: failed.map((name) => `This page: ${ACTS[name]}`) };
 }
 
 /**
- * True where the page has no source for the question: a line of its own says so about a flat of a partner company; or the
- * visitor asks about registering, no line of the page holds a figure and the guide looked nothing up but the comparison;
- * or a free question about an open flat of a partner with a network has no line and no topic of the page, and no tool of
- * the guide did anything.
+ * The one trigger of the page's own hand-over, read from the turn's structure: a question mark in the visitor's text, no
+ * line and no topic of the page for it, and no tool of the guide that did anything. Who is asked, if anybody, is for
+ * other_sites to say. A "No source here says" line is no source; about a partner company's flat it is enough by itself.
  */
-async function unsourced(state, question, { names, idle }) {
-  const open = state.flats.find((f) => f.id === state.at);
+async function unsourced(notes, state, idle) {
+  const { question } = notes, open = state.flats.find((f) => f.id === state.at);
   const found = pageFinds(state, question, open);
-  if (found.some((line) => line.includes(NO_SOURCE)) && (await letBy(state, () => true))) return true;
-  if (registers(question) && !found.some((line) => /\d/.test(line)) && names.every((name) => name === "website_get_comparison")) return true;
-  if (!open || !idle || found.length || !question.includes("?") || greets(question) || ownTopic(question, open, listed(state))) return false;
-  return letBy(state, (line) => line.page);
+  notes.noSource = found.some((line) => line.includes(NO_SOURCE));
+  if (notes.noSource && (await letBy(state, () => true))) return true;
+  return idle && question.includes("?") && (notes.noSource || (!found.length && !ownTopic(question, open, listed(state))));
 }
 
 /**
  * The guide's step. Where it ends its turn without other_sites and the page has no source for the question, the page
  * calls other_sites itself, with the visitor's question, and holds the guide's answer until that call is over. The card
- * before a partner is the kit's, as on any call.
+ * before a partner is the kit's, as on any call: other_sites that calls nobody shows none.
  */
 async function guideStep(llm, request) {
   const notes = turnNotes();
@@ -130,7 +114,7 @@ async function guideStep(llm, request) {
   }
   const reply = await llm.chat(withoutAsking(withFacts(request)));
   if (!page || !notes || reply.toolCalls?.length || !toolsOf(request).includes("other_sites")) return reply;
-  if (notes.refused || notes.card || called.names.includes("other_sites") || !(await unsourced(asAsked(page.get()), notes.question, called))) return reply;
+  if (notes.refused || notes.card || called.names.includes("other_sites") || !(await unsourced(notes, asAsked(page.get()), called.idle))) return reply;
   Object.assign(notes, { answer: reply, handed: true });
   const call = { id: "page-hand-over", type: "function", function: { name: "other_sites", arguments: JSON.stringify({ request: notes.question }) } };
   return { ...reply, content: "", toolCalls: [call], finishReason: "tool_calls" };
@@ -138,15 +122,15 @@ async function guideStep(llm, request) {
 
 export function turnLlm(llm) {
   const wrapped = Object.create(llm);
-  wrapped.chat = (request) => (isGuide(request) ? guideStep(llm, request) : llm.chat(withoutAsking(withQuestion(request))));
+  wrapped.chat = (request) => (isGuide(request) ? guideStep(llm, request) : forSites(request).then((one) => llm.chat(withoutAsking(one))));
   return wrapped;
 }
 
 const NO_PARTNER = "This page: No partner site was asked.";
 /** The page's own lines on what did not happen in a turn: an act that failed, a hand-over that reached no partner. */
-const notDone = ({ failed = [], handed, sought, card, held, why, heard, refused: no } = {}) => {
+const notDone = ({ failed = [], handed, noSource, sought, card, held, why, heard, refused: no } = {}) => {
   if (why && !heard && !no && !held) return [...failed, `This page: The partner's site could not ${sought ? "answer" : "be asked"}: ${why}.`];
-  return [...failed, ...(handed && !sought && !card && !held ? [NO_PARTNER] : [])];
+  return [...failed, ...(handed && noSource && !sought && !card && !held ? [NO_PARTNER] : [])];
 };
 
 /** Why a model call of the page's own hand-over failed, in the page's words. */
