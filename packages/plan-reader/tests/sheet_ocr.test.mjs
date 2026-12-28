@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";
+import { createCanvas } from "@napi-rs/canvas";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const OCR_URL = new URL("../sheet/ocr.js", import.meta.url);
@@ -402,4 +403,30 @@ test("a coloured plan is also read from a mask of near-black ink, enlarged, and 
   assert.deepEqual(read.map((w) => w.text).sort(), ["6.20", "Bad"], "each word once");
   assert.ok(near(read.find((w) => w.text === "Bad").box, A), "Bad is out of place");
   assert.ok(near(read.find((w) => w.text === "6.20").box, up), "the upright number is out of place");
+});
+
+// ---------------------------------------------------------------- a white sheet with coloured print on it
+
+/** A 900x600 white sheet; the colour of a 220x70 logo (or a band) covers more than 2 % of it. */
+function colouredPrint({ ink, band }) {
+  const ctx = createCanvas(900, 600).getContext("2d");
+  const fill = (color, ...box) => { ctx.fillStyle = color; ctx.fillRect(...box); };
+  fill("white", 0, 0, 900, 600);
+  fill("#c81e1e", ...(band ? [0, 30, 900, 70] : [620, 30, 220, 70]));
+  ctx.font = '26px "Sheet Sans"';
+  const lines = ["Nirgendwogasse 12, 10999 Berlin", "Etage 4. OG", "Wohnfläche 54 m²", "Zimmer 2"];
+  lines.forEach((line, i) => { ctx.fillStyle = band && !i ? "white" : ink; ctx.fillText(line, 60, i ? 180 + i * 60 : 75); });
+  const { data } = ctx.getImageData(0, 0, 900, 600);
+  return { data, width: 900, height: 600 };
+}
+const PRINT = {
+  "navy text beside a red logo": { ink: "#14306e" },
+  "grey text beside a red logo": { ink: "#777777" },
+  "a white address on a red band": { ink: "#141414", band: true },
+};
+for (const [what, style] of Object.entries(PRINT)) test(`a white sheet with ${what} is read: ink that is not near-black is not erased`, SLOW, async () => {
+  const reader = await real();
+  const read = await reader.ocr(colouredPrint(style)), texts = read.map((w) => w.text);
+  for (const text of ["Nirgendwogasse", "10999", "Berlin", "Wohnfläche", "54", "Zimmer"])
+    assert.equal(texts.filter((t) => t === text).length, 1, `${text} is not read once: ${texts.join(" ")}`);
 });

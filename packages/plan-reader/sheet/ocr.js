@@ -66,26 +66,35 @@ async function sheetWords(reader, image, [left, top, right, bottom] = [0, 0, ima
   const x = Math.max(0, Math.floor(left)), y = Math.max(0, Math.floor(top));
   const part = crop(image, [x, y, Math.min(image.width, Math.ceil(right)), Math.min(image.height, Math.ceil(bottom))]);
   const coloured = isColoured(part);
-  const clean = withoutLines(coloured ? inkMask(part) : part);
 
-  let words;
+  // the plain picture always: a coloured logo does not make navy or grey print disappear
+  // on a coloured sheet only neutral lines go: wiping a coloured band would wipe the white print on it
+  const plain = withoutLines(part, coloured ? 40 : 256);
+  let words = (await read(reader, plain, (box) => box, part)).map((w) => ({ ...w, from: plain }));
   if (coloured) {
-    const big = enlarge(clean, 2);
-    words = await read(reader, big, ([x0, y0, x1, y1]) => [x0 / 2, y0 / 2, x1 / 2, y1 / 2], clean);
+    const mask = withoutLines(inkMask(part)), big = enlarge(mask, 2);
+    const flat = await read(reader, big, ([x0, y0, x1, y1]) => [x0 / 2, y0 / 2, x1 / 2, y1 / 2], part);
+    words = merge(words, flat.map((w) => ({ ...w, from: mask })));
     // turned clockwise, a number written from the bottom to the top lies flat
-    const turned = await read(reader, turn(big), ([x0, y0, x1, y1]) => [y0 / 2, (big.height - x1) / 2, y1 / 2, (big.height - x0) / 2], clean);
-    for (const w of turned) {
-      if (w.confidence < WEAK || !NUMBER.test(w.text)) continue;
-      const there = words.filter((o) => overlap(o.box, w.box));
-      if (there.every((o) => o.confidence < w.confidence)) words = [...words.filter((o) => !there.includes(o)), w];
-    }
-  } else {
-    words = await read(reader, clean, (box) => box, clean);
+    const turned = await read(reader, turn(big), ([x0, y0, x1, y1]) => [y0 / 2, (big.height - x1) / 2, y1 / 2, (big.height - x0) / 2], part);
+    words = merge(words, turned.filter((w) => w.confidence >= WEAK && NUMBER.test(w.text)).map((w) => ({ ...w, from: mask })));
   }
 
   const out = [];
-  for (const w of words) out.push(...(w.confidence < WEAK || MISREAD_FLOOR.test(w.text) ? await again(reader, clean, w) : [w]));
+  for (const { from, ...w } of words) out.push(...(w.confidence < WEAK || MISREAD_FLOOR.test(w.text) ? await again(reader, from, w) : [w]));
   return out.map((w) => ({ ...w, box: [w.box[0] + x, w.box[1] + y, w.box[2] + x, w.box[3] + y] }));
+}
+
+/** A word of a later pass comes in where it is surer than all that was read at its place. */
+function merge(words, more) {
+  const gone = new Set(), added = [];
+  for (const w of more) {
+    const there = words.filter((o) => overlap(o.box, w.box));
+    if (!there.every((o) => o.confidence < w.confidence)) continue;
+    for (const o of there) gone.add(o);
+    added.push(w);
+  }
+  return [...words.filter((o) => !gone.has(o)), ...added];
 }
 
 /** Reads a picture and puts the boxes back into the pixels of `frame`, whole and inside it. */
@@ -141,10 +150,13 @@ function inkMask({ data, width, height }) {
 }
 
 /** A copy without long dark runs: with the lines of a table around them its words are hardly read at all. */
-function withoutLines({ data, width, height }) {
+function withoutLines({ data, width, height }, chroma = 256) {
   const out = { data: new Uint8ClampedArray(data), width, height };
   const longest = Math.max(60, Math.round(width / 25)); // longer than any stroke of a letter
-  const dark = (i) => data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2] < 300;
+  const dark = (i) => {
+    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    return r + g + b < 300 && Math.max(r, g, b) - Math.min(r, g, b) < chroma;
+  };
   const sweep = (lines, length, at) => {
     for (let line = 0; line < lines; line++) {
       for (let p = 0, from = 0; p <= length; p++) {
