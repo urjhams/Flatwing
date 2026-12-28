@@ -22,6 +22,10 @@ const ROOM = [...GERMAN, ...ENGLISH].join("|");
 const NAMED = new RegExp(`^((?:${ROOM})(?:\\s*/\\s*(?:${ROOM}))*)(?:\\s+(?:ca\\.\\s*)?\\d{1,3}(?:[.,]\\d{1,2})?\\s*(?:m²|m2|m\\?|qm))?$`, "iu");
 const isEnglish = (name) => ENGLISH.some((e) => e.toLowerCase() === name.toLowerCase());
 
+// any cell that names one room, also numbered or not on the list: "Bedroom 1", "Gästezimmer", "Master bedroom"
+const ONE = `(?:\\p{L}+[\\s-]+)?(?:${ROOM}|\\p{L}*zimmer|\\p{L}*room|Ankleide|Kammer|Gäste)(?:\\s*\\d{1,2})?`;
+export const A_ROOM = new RegExp(`^${ONE}(?:\\s*/\\s*${ONE})*\\s*:?$`, "iu");
+
 /** The names of a printed room. A German name's second language behind the slash is left out. */
 export function roomNames(text) {
   const all = NAMED.exec(text)?.[1].split("/").map((s) => s.trim()) ?? [];

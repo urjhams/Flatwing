@@ -529,3 +529,16 @@ test("Wfl., Fläche, size and Zi. are labels too", () => {
   reads("size", 54, table([["Wfl.:", "54 m²"]]), line("Wfl. 54 m²"), line("Fläche: 54 m²"), line("Size: 54 m²"), line("54 m² Wfl."));
   reads("rooms", 2, table([["Zi.:", "2"]]), line("2 Zi."));
 });
+
+// BH-006
+test("one room's area is never the flat's size, whatever the room is called and however far up its name stands", () => {
+  for (const name of ["Bedroom 1", "Schlafen 2", "Zimmer 1", "Zimmer", "Gästezimmer", "Master bedroom", "Ankleide", "Kind 1", "Dining room", "Gäste WC", "Arbeitszimmer 2:", "Schlafen / Bedroom"]) {
+    refused("size", stack(name, "Area: 14.6 m²"), stack(name, "Wohnfläche: 14,6 m²"), stack(name, "3.10 x 4.70", "Area: 14.6 m²"));
+  }
+  refused("size", stack("Bedroom", "3.10 x 4.70", "Area: 14.6 m²"), stack("Balkon", "50 %", "Wohnfläche: 6 m²"), stack("Zimmer 3", "Parkett", "Fenster", "Wfl. 12 m²"));
+  refused("rooms", stack("Schlafen", "1 Zimmer"));
+  // a count in a table is no room name, and a list of rooms with areas does not take the total
+  reads("size", 54, stack("Zimmer: 2", "Wohnfläche: 54 m²"), stack("Anzahl Zimmer: 2", "Wohnfläche: 54 m²"), stack("2 Zimmer", "Wohnfläche: 54 m²"),
+    [...line("Zimmer:", 500, 1200), ...line("2", 640, 1200), ...line("Wohnfläche: 54 m²", 500, 1222)],
+    stack("Schlafen 2 14,6 m²", "Wohnfläche: 54 m²"), [...table([["Zimmer 1", "14 m²"]]), ...line("Wohnfläche: 54 m²", 100, 222)]);
+});

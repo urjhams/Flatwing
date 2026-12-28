@@ -3,7 +3,7 @@
 // not read, with the reason and the values found (candidates). The confidence of the engine is no proof. The floor against the house and the size against
 // the measured rooms are checked elsewhere.
 import { parts, toLines, union, cell } from "./lines.js";
-import { FIRM, LABELS, roomNames } from "./words.js";
+import { A_ROOM, FIRM, LABELS, roomNames } from "./words.js";
 
 const UNIT = "(?:m²|m2|m\\?|qm)";
 const NUMBER = "(\\d{1,3}(?:[.,]\\d{1,2})?)";
@@ -69,13 +69,16 @@ export function readFacts(words) {
   // "Fahrradkeller im" over "EG" is one phrase: every cell stacked over a floor must be about the flat
   const headed = (low) => cells.some((c) => c !== low && c.box[1] < low.box[1] - 0.5 * low.h && touches(low, c)
     && (!parts(c).every((p) => about(p.text) || p.text.split(",").every((s) => about(s.trim()))) || headed(c)));
-  // a room's own stamp: its bare name stands over the size or beside it. A name with its area in the same row is a list.
-  const bare = (c) => !/\d/.test(c.text) && roomNames(c.text.replace(/:$/, "")).length > 0;
+  // a room's own stamp: a room is named beside the value or higher up in its text block. A name with its area in the
+  // same row is a list, and "Zimmer:" or "Zimmer" with a number beside it is a count.
+  const room = (c, line) => A_ROOM.test(c.text) && !(LABELS.rooms.test(c.text) && ROOMS.test(line[line.indexOf(c) + 1]?.text));
   const stamp = (at, line) => {
     const i = line.indexOf(at);
-    if ([line[i - 1], line[i + 1]].some((c) => c && bare(c) && Math.max(c.box[0] - at.box[2], at.box[0] - c.box[2]) < 4 * at.h)) return true;
-    return cells.some((c) => c.box[1] < at.box[1] - 0.5 * at.h && touches(at, c) && bare(c)
-      && !lines.find((l) => l.includes(c)).some((v) => SIZE.test(v.text)));
+    if ([line[i - 1], line[i + 1]].some((c) => c && room(c, line) && Math.max(c.box[0] - at.box[2], at.box[0] - c.box[2]) < 4 * at.h)) return true;
+    return block([at]).some((c) => {
+      const row = lines.find((l) => l.includes(c));
+      return c.box[1] < at.box[1] - 0.5 * at.h && room(c, row) && !row.some((v) => SIZE.test(v.text));
+    });
   };
 
   const address = (at, labelled) => {
@@ -125,7 +128,7 @@ export function readFacts(words) {
         if (TOP.test(text)) top = true;
         const first = SIZE_FIRST.exec(text), count = ROOMS_FIRST.exec(text);
         if (first) add("size", size(first[1]), box, LIVING.test(first[2]) || stamp(whole, line));
-        if (count) add("rooms", rooms(count[1]), box);
+        if (count) add("rooms", rooms(count[1]), box, stamp(whole, line));
 
         for (const [key, re] of Object.entries(LABELS)) {
           const m = re.exec(text);
