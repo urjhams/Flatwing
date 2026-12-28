@@ -305,7 +305,7 @@ const watchedLib = (brokenPage = 0) => installed("pdf.mjs",
   "const wrap = (o, over) => new Proxy(o, { get: (t, k) => { if (k in over) return over[k]; const v = Reflect.get(t, k); return typeof v === 'function' ? v.bind(t) : v; }, set: (t, k, v) => Reflect.set(t, k, v) });\n" +
   "const broken = () => ({ promise: Promise.reject(new Error('cannot draw')) });\n" +
   "export function getDocument(source) {\n" +
-  "  tell.postMessage({ document: true, wasmUrl: source.wasmUrl, ownWorker: globalThis.givenWorker === true });\n" +
+  "  tell.postMessage({ document: true, wasmUrl: source.wasmUrl, canvasMax: source.canvasMaxAreaInBytes, ownWorker: globalThis.givenWorker === true });\n" +
   "  const task = real.getDocument(source);\n" +
   "  const page = (p, n) => n === " + brokenPage + " ? wrap(p, { render: broken }) : p;\n" +
   "  return wrap(task, { promise: task.promise.then((doc) => wrap(doc, { getPage: (n) => { tell.postMessage({ page: n }); return doc.getPage(n).then((p) => page(p, n)); } })) });\n" +
@@ -491,9 +491,9 @@ test("20000 pieces of text are read and one more is too much", async () => {
 });
 
 test("200000 characters are read and one more is too much", async () => {
-  const long = (n) => rawPdf([{ text: [[1, 700, "i".repeat(n / 2), 0.001]] }, { text: [[1, 700, "i".repeat(n - n / 2), 0.001]] }]);
+  const long = (n) => rawPdf([{ text: [[1, 700, "i".repeat(Math.floor(n / 2)), 0.001]] }, { text: [[1, 700, "i".repeat(Math.ceil(n / 2)), 0.001]] }]);
   await pagesOf(long(200000), 2);
-  await refused(long(200002), "too much text");
+  await refused(long(200001), "too much text");
 });
 
 // ---------------------------------------------------------------- pictures
@@ -584,8 +584,16 @@ test("text beside the page, on any side, is not on the sheet", async () => {
   const beside = [[-300, 400, "links"], [700, 400, "rechts"], [60, 900, "oben"], [60, -60, "unten"]];
   const [page] = await pagesOf(rawPdf([{ text: [...beside, [60, 700, "Zimmer: 2"]] }]), 1);
   assert.deepEqual(page.words.map((w) => w.text), ["Zimmer: 2"]);
+  // pdf.js itself leaves out what starts off the page; these reach in a little and stand mostly outside
+  const barely = [[-8, 400, "W"], [592, 400, "M"], [60, 841, "hoch", 40]];
+  assert.deepEqual((await pagesOf(rawPdf([{ text: [...barely, [60, 700, "Zimmer: 2"]] }]), 1))[0].words.map((w) => w.text), ["Zimmer: 2"]);
   const [only] = await pagesOf(rawPdf([{ text: beside }]), 1);
   picture(only);
+});
+
+test("no image is held finer than the picture needs", async () => {
+  const { documents } = await counted(await makePdf(listing));
+  assert.equal(documents[0].canvasMax, 2200 * 2200 * 4);
 });
 
 test("pdf.js is given the folder of its image decoders", async () => {
