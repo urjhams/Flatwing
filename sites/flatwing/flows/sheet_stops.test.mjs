@@ -823,3 +823,18 @@ test("at the tour's last step nothing of the page shows between the bar and the 
     }), 0, size([width, height]) + ": rows of the page under the bar");
   }
 });
+
+test("a sheet drawn down while the add form is typed in stays down at a redraw", LIMIT, async (t) => {
+  const page = await visit(t, { at: "list" });
+  if (!page) return;
+  const middle = await page.sheet();
+  await page.press('[data-action="add-flat"]', { wait: 900 });
+  await page.run(() => window.view.find("#add-text").focus());
+  await settle();
+  isFull(await page.sheet(), "premise");
+  await tap(page);
+  isAt(await page.sheet(), middle, "drawn down");
+  await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
+  await settle();
+  isAt(await page.sheet(), middle, "after a redraw");
+});
