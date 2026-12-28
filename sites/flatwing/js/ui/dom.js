@@ -1405,7 +1405,7 @@ async function askEveryFlat(fixed, typed = fixed ? "" : $("all").value.trim(), f
   const id = ++questionsAsked;
   const asked = round;
   const { cards } = known ? await forAll(fact) : { cards: [] };
-  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null, declined: [], shut: false }));
+  if (id === questionsAsked && asked === round) update(onAll(state, { id, fact, fixed: Boolean(fixed || known), typed: !fixed, cards, notes: offline() ? [...changed, NEEDS_CONNECTION] : changed, sending: null, flight: null, declined: [], shut: false }));
 }
 
 /** The one press that agrees to every card shown: one call for each partner, each answer as it comes. */
@@ -1543,9 +1543,9 @@ function shutPanel(target) {
   if (!x || target.closest?.("dialog") || (mine ?? x.closest(".pan")).querySelector('[data-action$="send"], .ns-consent-actions, .ns-linker-form .ghost')) return;
   const { action } = x.dataset, { panel, card, all } = state;
   x.click();
-  if (action === "answer-shut") return; // its press puts the keyboard on the question box, which opened it
+  if (action === "answer-shut") return; // a click without a pointer puts the keyboard on the question box, which opened it
   // Back to what opened it. Where that button is gone: the panel's place in the page.
-  const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? controlOf("all", all.fact) : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
+  const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? (!all.typed && onSheet(controlOf("all", all.fact)) ? controlOf("all", all.fact) : '[data-action="all"]:not([data-id])') : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
   let back = moonOpened && panel === "night" ? document.querySelector('[data-action="sky"]') : onSheet(opener); // the moon is outside the sheet
   if (!back && (back = onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
   back?.focus(STILL);
@@ -1937,7 +1937,10 @@ function clicked(event) {
   else if (action === "sky") switchSky();
   else if (action === "answer-shut") {
     answers.shut();
-    $("q")?.focus?.(STILL); // the X is gone. A question sent from the box opened the panel, so the box gets the keyboard
+    // The X is gone. By keyboard (no pointer press: detail 0) the box that opened the panel gets the focus. A tap stays
+    // on the open tab: focus in the box would raise a phone's keyboard.
+    if (event.detail) onSheet(OPEN_TAB)?.focus?.();
+    else $("q")?.focus?.(STILL);
   } else if (action === "panel") {
     moonOpened = false;
     answers.shut();

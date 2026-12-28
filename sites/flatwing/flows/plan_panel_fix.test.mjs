@@ -380,6 +380,32 @@ describe("Escape closes the open panel and the focus goes back to the button tha
     assert.equal(await page.run(() => Boolean(window.view.find("#asked"))), false, "Escape closes the panel");
     assert.ok(await holds(page, act("all", "pets")), `the focus is on the question's button, not on ${await held(page)}`);
   });
+  // A typed question is opened by "Ask all flats", also when its words are one of the offered questions.
+  for (const [kind, words] of [["its own words", "is there a lift?"], ["the words of an offered question", "Are pets allowed?"]]) {
+    for (const send of ["press", "Enter"]) {
+      // BH-026
+      test(`the answers to a typed question, ${kind}, sent by ${send}: "Ask all flats" has the focus`, LIMIT, async () => {
+        const page = await visit(390);
+        await sample(page);
+        await page.click(act("list"), { scroll: null });
+        await focus(page, "#all");
+        await page.send("Input.insertText", { text: words });
+        if (send === "press") await page.click('[data-action="all"]:not([data-id])');
+        else {
+          await page.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+          await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+        }
+        await page.until(() => Boolean(window.view.find("#asked")));
+        await sleep(700);
+        // An offered question brings its consent card, where Escape does nothing: the card is refused first.
+        while (await page.run(() => Boolean(window.view.find('#asked [data-action="all-decline"]')))) await page.click('#asked [data-action="all-decline"]');
+        await focus(page, "#asked header .x");
+        await escape(page);
+        assert.equal(await page.run(() => Boolean(window.view.find("#asked"))), false, "Escape closes the panel");
+        assert.ok(await holds(page, '[data-action="all"]:not([data-id])'), `the focus is on "Ask all flats", not on ${await held(page)}`);
+      });
+    }
+  }
   test("the assistant's panel", LIMIT, async () => {
     const page = await visit(390, { model: [{ text: "Sample words." }] });
     await sample(page);
@@ -428,7 +454,6 @@ describe("the assistant's panel gives the focus back to the question box", () =>
   const shuts = {
     "Escape from its ×": async (page) => { assert.ok(await focus(page, "#assistant header .x")); await escape(page); },
     "Escape with the keyboard nowhere": async (page) => { await page.run(() => document.activeElement.blur()); await escape(page); },
-    "a press on its ×": (page) => page.click("#assistant header .x", { scroll: null }),
   };
   // BH-014
   for (const [how, shut] of Object.entries(shuts)) {
@@ -442,6 +467,43 @@ describe("the assistant's panel gives the focus back to the question box", () =>
         assert.ok(await holds(page, "#q"), `the focus is on the question box, not on ${await held(page)}`);
       });
     }
+  }
+  // A pointer press keeps the keyboard down on a touch phone: the focus goes to the open tab, as before, not into the box.
+  const presses = {
+    "a press on its ×": (page) => page.click("#assistant header .x", { scroll: null }),
+    "a tap on its ×": async (page) => {
+      await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+      const { x, y } = await page.run(() => { const r = window.view.find("#assistant header .x").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await sleep(700);
+    },
+  };
+  // BH-014
+  for (const [how, shut] of Object.entries(presses)) {
+    for (const [from, words, start] of [["asked at a flat", OWN, "flat"], ["asked on the start screen", OWN, "land"], ["answered by the page", PAGES, "flat"]]) {
+      test(`${how}, the question ${from}: the open tab has the focus, not the box`, LIMIT, async () => {
+        const page = await visit(390, { model: [{ text: "Sample words." }] });
+        if (start === "flat") await sample(page);
+        await ask(page, words, "press");
+        await shut(page);
+        assert.equal(await page.run(() => Boolean(window.view.find("#assistant"))), false, "the panel closes");
+        assert.ok(await holds(page, '.tabs [aria-current="true"]'), `the focus is on the open tab, not on ${await held(page)}`);
+      });
+    }
+  }
+  for (const [key, code, text] of [["Enter", 13, "\r"], [" ", 32, " "]]) {
+    // BH-014
+    test(`${key === " " ? "Space" : key} on its ×: the question box has the focus`, LIMIT, async () => {
+      const page = await visit(390, { model: [{ text: "Sample words." }] });
+      await sample(page);
+      await ask(page, OWN, "press");
+      assert.ok(await focus(page, "#assistant header .x"));
+      await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key === " " ? "Space" : key, windowsVirtualKeyCode: code, text });
+      await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key === " " ? "Space" : key, windowsVirtualKeyCode: code });
+      await sleep(700);
+      assert.ok(await holds(page, "#q"), `the focus is on the question box, not on ${await held(page)}`);
+    });
   }
 });
 
