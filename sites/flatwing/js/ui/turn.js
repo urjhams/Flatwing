@@ -437,12 +437,14 @@ const TOOL_NAMES = "(?:website_\\w+|get_comparison|check_listing|ask_owner|ask_a
 // A text that holds one of them followed in the same line by an opening bracket of any kind or by an argument word; or
 // also a brace or a code fence anywhere; or one followed by "=", a method or the next field of a JSON call; or one inside
 // a tag. An honest sentence that this hides is accepted (ruling of 28 December 2026).
+// A name is bounded by no letter or digit: an underscore, a star or a backtick beside it is emphasis, not part of it.
+const NAMED_TOOL = `(?<![\\p{L}\\p{N}])${TOOL_NAMES}(?![\\p{L}\\p{N}])`;
 const CALL_AS_TEXT = new RegExp([
-  `\\b${TOOL_NAMES}\\b[^\\n]*(?:[\\p{Ps}<]|\\b(?:arguments?|parameters?|params|args|request)\\b)`,
-  `\\b${TOOL_NAMES}\\b(?=[^]*(?:[{}]|\`\`\`))`,
-  `(?:[{}]|\`\`\`)[^]*\\b${TOOL_NAMES}\\b`,
-  `\\b${TOOL_NAMES}\\b(?:[\`*"'\\s:]*(?:[([<=]|,\\s*["']?(?:arguments|parameters|args)\\b)|\\.\\w+\\s*\\()`,
-  `<[^<>\\n]*\\b${TOOL_NAMES}\\b[^<>\\n]*>`,
+  `${NAMED_TOOL}[^\\n]*(?:[\\p{Ps}<]|\\b(?:arguments?|parameters?|params|args|request)\\b)`,
+  `${NAMED_TOOL}(?=[^]*(?:[{}]|\`\`\`))`,
+  `(?:[{}]|\`\`\`)[^]*${NAMED_TOOL}`,
+  `${NAMED_TOOL}(?:[\`*"'\\s:]*(?:[([<=]|,\\s*["']?(?:arguments|parameters|args)\\b)|\\.\\w+\\s*\\()`,
+  `<[^<>\\n]*${NAMED_TOOL}[^<>\\n]*>`,
 ].join("|"), "iu");
 const TOOL = `[\`*]*\\b${TOOL_NAMES}\\b[\`*]*(?:\\s+(?:tool|action|function|sub-?agent|agent)\\b)?`;
 const TOOLS = `(?:the\\s+)?${TOOL}(?:\\s*,?\\s*(?:and\\s+)?(?:the\\s+)?${TOOL})*`;

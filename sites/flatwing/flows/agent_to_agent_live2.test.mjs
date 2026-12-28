@@ -736,3 +736,34 @@ for (const [question, id] of [["Can I paint the walls", "kreuzberg"], ["Can I pa
     assert.doesNotMatch(got, /This page:\s*Next:/, got);
   });
 }
+
+// ---- the lane's last check: underscore emphasis is no part of a name ----
+// BH-078
+for (const [what, raw] of [
+  ["underscores around, a brace", "__lindenhof_homes__{request: bikes}"],
+  ["underscores around, a bracket", '_check_unit_(flat="WS-101")'],
+  ["stars around", '*lindenhof_homes*(request="bikes")'],
+  ["backticks around", "`lindenhof_homes`{request: bikes}"],
+]) {
+  test(`a call with a name in Markdown emphasis is not shown, in the guide's answer: ${what}`, () => {
+    const text = answered("Could you help us with this?", raw);
+    assert.doesNotMatch(text, /lindenhof|check_unit|bikes|WS-101/, text);
+    assert.match(text, NO_OWN_ANSWER, text);
+  });
+
+  test(`a call with a name in Markdown emphasis is not quoted from a partner: ${what}`, KIT, async (t) => {
+    const page = await flat(t, { asks: [call("other_sites", { request: BIKE }), BIKE_SAID], sites: passOn(LINDENHOF, BIKE), words: raw });
+    await page.ask(BIKE);
+    await page.answerCard("allow");
+    const block = page.panel().querySelector(".ai-exchange").textContent;
+    assert.match(block, /gave no answer in words/, block);
+    assert.doesNotMatch(page.said(), /check_unit|lindenhof_homes|[{}]|flat=|request[:=]/, page.said());
+  });
+}
+
+// BH-078
+test("an honest sentence in underscore emphasis that names no tool is still shown", () => {
+  const reply = "It is the _cold_ rent (without running costs).";
+  const text = answered("What is a Kaltmiete?", reply);
+  assert.ok(text.includes("rent (without running costs)."), text);
+});
