@@ -629,6 +629,27 @@ test("an action of the guide that returned ok keeps the page's hand-over away, a
   }
 });
 
+// BH-031
+test("where the page hands over and other_sites calls no partner, its reply stands after the guide's answer", KIT, async (t) => {
+  const page = await flat(t, { asks: [ALONE], sites: [VIETNAM_DESK] });
+  await page.ask(VIETNAM);
+  assert.ok(page.over());
+  assert.equal(page.cards.length, 0, page.said());
+  const text = page.said();
+  assert.ok(text.includes("I need to know your citizenship"), text);
+  assert.ok(text.indexOf("The listing does not say.") < text.indexOf("I need to know your citizenship"), text);
+  assert.doesNotMatch(text, /This page:[^.]*citizenship/, "the model's words, not a line of the page");
+});
+// BH-031
+test("an empty reply of other_sites adds nothing to the guide's answer", KIT, async (t) => {
+  const page = await flat(t, { asks: [ALONE], sites: [""] });
+  await page.ask("Could you please?");
+  assert.ok(page.over());
+  assert.equal(toSites(page).length, 1);
+  assert.equal(page.answer().split("The listing does not say.").length, 2, page.said());
+  assert.doesNotMatch(page.said(), /No partner fits|no answer of its own/i);
+});
+
 // ---- the page's own hand-over that cannot run ----
 /** From here on the relay refuses the calls that `of` picks. */
 function refusing(of, status) {
@@ -755,7 +776,7 @@ test("the common questions on registering an address are handed over", KIT, asyn
 });
 
 // ---- repair round 6: the lead's ruling of 04:00: no list of words decides, other_sites does ----
-const NOBODY = "No partner fits.";
+const NOBODY = ""; // other_sites is told to answer with nothing where no partner fits
 const PARTNER_LINE = /partner(?:['’]s)? (?:site|network)/i;
 
 // BH-014, BH-074
@@ -828,9 +849,9 @@ test("other_sites is offered Lindenhof Homes only on a flat that company lets", 
 });
 
 // BH-074
-test("other_sites is told when to call which partner and to answer with nothing else where none fits", () => {
+test("other_sites is told when to call which partner, what to ask where a fact is missing and to say nothing where none fits", () => {
   const texts = [agents().find((a) => a.name === "other_sites").instructions, hoconInstructions().find((text) => text.includes("You ask two other sites"))];
-  for (const text of texts) assert.match(text, /where neither fits, call nothing and answer only "No partner fits\."/i);
+  for (const text of texts) assert.match(text, /where neither fits, call nothing and answer with nothing at all\. Where one fits and a fact it needs is missing, call nothing and ask for that fact in one sentence\./i);
 });
 
 // ---- repair round 7: what the checker of 28 December found ----

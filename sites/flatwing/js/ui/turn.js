@@ -127,7 +127,8 @@ async function guideStep(llm, request) {
   if (notes?.answer) {
     const { answer } = notes;
     notes.answer = null;
-    return answer; // no further model call: the guide has answered
+    // No further model call: the guide has answered. Where other_sites called nothing, its words stand after that answer.
+    return { ...answer, content: [answer.content, notes.said].filter(Boolean).join("\n\n") };
   }
   const reply = await llm.chat(withoutAsking(withFacts(request)));
   if (!page || !notes || reply.toolCalls?.length || !toolsOf(request).includes("other_sites")) return reply;
@@ -137,9 +138,17 @@ async function guideStep(llm, request) {
   return { ...reply, content: "", toolCalls: [call], finishReason: "tool_calls" };
 }
 
+/** A step of other_sites. In the page's own hand-over, a reply with no call before it or in it is kept for the visitor. */
+async function sitesStep(llm, request) {
+  const sent = await forSites(request), reply = await llm.chat(withoutAsking(sent));
+  const notes = turnNotes();
+  if (notes?.answer && asksSites(request) && !reply.toolCalls?.length && !calledSince(request.messages).names.length) notes.said = reply.content?.trim();
+  return reply;
+}
+
 export function turnLlm(llm) {
   const wrapped = Object.create(llm);
-  wrapped.chat = (request) => (isGuide(request) ? guideStep(llm, request) : forSites(request).then((one) => llm.chat(withoutAsking(one))));
+  wrapped.chat = (request) => (isGuide(request) ? guideStep(llm, request) : sitesStep(llm, request));
   return wrapped;
 }
 
