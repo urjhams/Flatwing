@@ -485,6 +485,10 @@ test("the approved packages are declared here at exactly these versions, and no 
 
 // ---------------------------------------------------------------- as today
 
+test("no install script of a package runs, here or in CI", () => {
+  assert.match(readFileSync(join(ROOT, ".npmrc"), "utf8"), /^ignore-scripts=true$/m);
+});
+
 test("as today: jpeg-js stays a test package, and npm test runs the test files", () => {
   const p = json("../package.json");
   assert.equal(p.devDependencies["jpeg-js"], "0.4.4");
