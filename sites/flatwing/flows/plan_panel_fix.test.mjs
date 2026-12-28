@@ -712,3 +712,49 @@ describe("Escape on a card of the kit that waits in the assistant's panel", () =
     });
   }
 });
+
+/* ---- 4. the findings of review round 1 ---- */
+/** An added flat with one open question put to the owner, so that "Check now?" opens the open questions. */
+async function openQuestions(page) {
+  await added(page);
+  await page.click(act("keep-yes"));
+  await page.run(() => {
+    const key = Object.keys(localStorage).find((k) => JSON.parse(localStorage[k])?.flats), entry = JSON.parse(localStorage[key]);
+    entry.put = [{ flat: entry.flats[0].id, fact: "pets", to: { kind: "message" }, date: new Date().toISOString().slice(0, 10) }];
+    entry.at = "list";
+    localStorage[key] = JSON.stringify(entry);
+  });
+  await page.load();
+  await page.until(() => Boolean(window.view.find('[data-action="keep-check"]')));
+  await page.click(act("keep-check"));
+}
+async function assistant(page) {
+  await sample(page);
+  await page.run(() => { const box = document.querySelector("#q"); box.value = "Would you say this street suits a light sleeper?"; box.dispatchEvent(new Event("input", { bubbles: true })); });
+  await page.click("#go", { scroll: null });
+  if (await page.run(() => Boolean(document.querySelector("#go.say")))) await page.click("#go", { scroll: null });
+  await page.until(() => Boolean(window.view.find("#assistant") && /Sample words/.test(document.querySelector("#assistant").textContent)), 60_000);
+}
+
+describe("the form that adds a flat, the assistant's panel and the open questions have the panel's gap", () => {
+  for (const size of [390, 320, 1280]) {
+    test(`at ${size}: the form that adds a flat`, LIMIT, async () => {
+      const page = await visit(size);
+      await sample(page);
+      await page.click(act("add-flat"), { scroll: null });
+      none(await apart(page, "the form that adds a flat", "#pages .add"));
+    });
+    // Guards: these two pass without a change.
+    test(`at ${size}: the assistant's panel`, LIMIT, async () => {
+      const page = await visit(size, { model: [{ text: "Sample words." }] });
+      await assistant(page);
+      none(await apart(page, "the assistant's panel", "#assistant"));
+    });
+    test(`at ${size}: the open questions`, LIMIT, async () => {
+      const page = await visit(size);
+      await openQuestions(page);
+      none(await apart(page, "your open questions", "#check"));
+    });
+  }
+});
+
