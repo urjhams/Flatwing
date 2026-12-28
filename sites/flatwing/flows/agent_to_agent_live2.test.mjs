@@ -463,3 +463,20 @@ for (const question of [
     assert.ok(page.modelCalls.some((one) => one.who === "guide"), page.said());
   });
 }
+
+// BH-078
+for (const [what, raw] of [
+  ["a function tag", '<function=lindenhof_homes>{"request": "Is there a bike room?"}</function>'],
+  ["arguments before the name", '{"arguments":{"request":"Is there a bike room?"},"name":"lindenhof_homes"}'],
+  ["a code fence after the name", 'lindenhof_homes\n```json\n{"request": "Is there a bike room?"}\n```'],
+  ["an equals sign", 'lindenhof_homes={"request": "Is there a bike room?"}'],
+  ["a markdown link", '[lindenhof_homes]({"request": "Is there a bike room?"})'],
+  ["a tool tag", '<tool name="lindenhof_homes"><request>Is there a bike room?</request></tool>'],
+  ["a method", 'lindenhof_homes.request("Is there a bike room?")'],
+]) {
+  test(`a call written as text in another form is not shown at all: ${what}`, () => {
+    const text = answered("Could you help us with this?", raw);
+    assert.doesNotMatch(text, /lindenhof|bike room\?|request|arguments|[{}<>]/, text);
+    assert.match(text, NO_OWN_ANSWER, text);
+  });
+}

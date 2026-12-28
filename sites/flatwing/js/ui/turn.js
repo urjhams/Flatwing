@@ -436,8 +436,14 @@ function shaped(warnings, reasons, reply, headless, { leads, whole } = {}) {
 // ---- what of the inside of the page never stands in an answer ----
 // The names of the tools and agents of the page's network (flatwing.network.json), the partners' among them.
 const TOOL_NAMES = "(?:website_\\w+|get_comparison|check_listing|ask_owner|ask_all|address_facts|write_message|show_on_map|add_listing|note_reply|set_demand|rent_checker|listing_reader|market_rents|other_sites|ask_registration_guide|check_landlord_contact|get_landlord_facts|flatwing_guide|lindenhof_homes|registration_desk)";
-// One of them followed by an argument block: in brackets, braces or angle brackets, or as the next field of a JSON call.
-const CALL_AS_TEXT = new RegExp(`\\b${TOOL_NAMES}\\b[\`*"'\\s:]*(?:[([{<]|,\\s*["']?(?:arguments|parameters|args)\\b)`, "i");
+// A text that holds one of them and also a brace or a code fence; or one followed by a bracket, "=", a method or the next
+// field of a JSON call; or one inside a tag.
+const CALL_AS_TEXT = new RegExp([
+  `\\b${TOOL_NAMES}\\b(?=[^]*(?:[{}]|\`\`\`))`,
+  `(?:[{}]|\`\`\`)[^]*\\b${TOOL_NAMES}\\b`,
+  `\\b${TOOL_NAMES}\\b(?:[\`*"'\\s:]*(?:[([<=]|,\\s*["']?(?:arguments|parameters|args)\\b)|\\.\\w+\\s*\\()`,
+  `<[^<>\\n]*\\b${TOOL_NAMES}\\b[^<>\\n]*>`,
+].join("|"), "i");
 const TOOL = `[\`*]*\\b${TOOL_NAMES}\\b[\`*]*(?:\\s+(?:tool|action|function|sub-?agent|agent)\\b)?`;
 const TOOLS = `(?:the\\s+)?${TOOL}(?:\\s*,?\\s*(?:and\\s+)?(?:the\\s+)?${TOOL})*`;
 const GONE = "\x01"; // where a phrase was taken out: the sentence may need its capital back
