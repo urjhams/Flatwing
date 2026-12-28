@@ -1057,3 +1057,24 @@ test("a school bus is asked of the school line, not of the stops or the way", KI
     assert.doesNotMatch(page.said(), /Way to the centre:|Nearest [\w-]* ?stop/, question);
   }
 });
+
+// ---- review round 4 of pull request 52: what other_sites says is unwrapped on its own ----
+const YARD = "The house rules of the company name a room in the yard.";
+const AS_TEXT = `<tool_call>${JSON.stringify({ name: LINDENHOF.tool, arguments: { request: BIKE } })}</tool_call>`;
+for (const [what, reply, shown] of [
+  ["an envelope of the kit", JSON.stringify({ Name: "other_sites", Mode: "Fulfill", Response: YARD }), YARD],
+  ["a tool call written as text", AS_TEXT, null],
+  ["plain words", YARD, YARD],
+]) {
+  // BH-014
+  test(`other_sites calls nobody and replies with ${what}: the guide's answer stays and only its words stand under it`, KIT, async (t) => {
+    const page = await flat(t, { asks: [BIKE_SAID], sites: [reply] });
+    await page.ask(BIKE);
+    assert.ok(page.over());
+    assert.equal(toSites(page).length, 1, "the page asked other_sites once");
+    const got = page.said();
+    assert.equal(times(got, "No information about a bike room was found in the listing."), 1, got);
+    if (shown) assert.equal(times(got, shown), 1, got);
+    assert.doesNotMatch(got, /[{}]|tool_call|"arguments"|lindenhof_homes|"Mode"/, got);
+  });
+}

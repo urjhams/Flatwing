@@ -127,8 +127,10 @@ async function guideStep(llm, request) {
   if (notes?.answer) {
     const { answer } = notes;
     notes.answer = null;
-    // No further model call: the guide has answered. Where other_sites called nothing, its words stand after that answer.
-    return { ...answer, content: [answer.content, notes.said].filter(Boolean).join("\n\n") };
+    // No further model call: the guide has answered. Where other_sites called nothing, its words stand after that answer,
+    // unwrapped on their own (an envelope would else replace the answer), and without a tool call written as text.
+    const words = asShown((notes.said ?? "").replace(/<tool_call>[\s\S]*?(?:<\/tool_call>|$)/gi, "")).trim();
+    return { ...answer, content: [answer.content, words].filter(Boolean).join("\n\n") };
   }
   const reply = await llm.chat(withoutAsking(withFacts(request)));
   if (!page || !notes || reply.toolCalls?.length || !toolsOf(request).includes("other_sites")) return reply;
