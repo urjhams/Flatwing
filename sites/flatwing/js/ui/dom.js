@@ -1544,7 +1544,7 @@ function shutPanel(target) {
   x.click();
   if (action === "answer-shut") return; // a click without a pointer puts the keyboard on the question box, which opened it
   // Back to what opened it. Where that button is gone: the panel's place in the page.
-  const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? (!all.typed && onSheet(controlOf("all", all.fact)) ? controlOf("all", all.fact) : '[data-action="all"]:not([data-id])') : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
+  const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? (!all.typed && onSheet(controlOf("all", all.fact)) ? controlOf("all", all.fact) : '[data-action="all"]:not([data-id])') : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel === "rent" ? "money" : panel); // the rent row goes with the Cost panel
   let back = onSheet(opener);
   if (!back && (back = onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
   back?.focus(STILL);
