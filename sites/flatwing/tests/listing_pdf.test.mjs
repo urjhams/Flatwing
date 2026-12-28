@@ -554,10 +554,12 @@ for (const [name, extra] of [
 }
 
 // BH-070
-test("further down, a sidebar or the word office in a sentence does not take the address either", async () => {
+// Ruling of 28 December 09:15: an unlabelled address below the facts is not settled by the page; it is asked.
+test("further down, an unlabelled address is not read, and it is the candidate", async () => {
   for (const extra of [w("Muster Immobilien GmbH", 420, 200), w("Ideal auch mit Büro", 60, 186)]) {
     const got = await read([sheet([...DISTRICT_ONLY, w("Papierweg 8, 10999 Berlin", 60, 200), extra])]);
-    assert.deepEqual(addressOf(got), ADDRESS, extra.text);
+    assert.equal(got.place.address, undefined, extra.text);
+    assert.deepEqual(got.both.address, [{ ...ADDRESS, suffix: null }], extra.text);
   }
 });
 
@@ -565,4 +567,79 @@ test("further down, a sidebar or the word office in a sentence does not take the
 test("an address under a line labelled Büro: is the provider's", async () => {
   const got = await read([sheet([...DISTRICT_ONLY, w("Büro:", 60, 200), w("Amtsweg 5, 10623 Berlin", 60, 216)])]);
   assert.equal(got.place.address, undefined);
+});
+
+// ---------------------------------------------------------------- ruling of 28 December 09:15: the page settles it, or it is not read
+
+const AMT = { street: "Amtsweg", number: 5, suffix: null, plz: "10623" };
+const AMTSWEG = "Amtsweg 5, 10623 Berlin";
+const RENT = () => table([["Kaltmiete:", "890 €"], ["Zimmer:", "2"]]);
+const TITLE = () => w("Helle Wohnung mit zwei Zimmern", 60, 50, 18);
+const unsettled = async (words, note) => {
+  const got = await read([sheet(words)]);
+  assert.equal(got.place.address, undefined, note);
+  assert.equal(got.place.plz, undefined, note);
+  assert.equal(got.from.address, undefined, note);
+  assert.deepEqual(got.both.address, [AMT], `${note}: the candidate, cut to the address`);
+  assert.equal(got.flat.rent, 890, note);
+  for (const word of ["Muster", "Anbieter", "Büro", "GmbH"]) assert.ok(!JSON.stringify(got).includes(word), `${note}: ${word}`);
+};
+
+// BH-070
+for (const line of [`Anbieter: Muster Immobilien GmbH, ${AMTSWEG}`, `Muster Immobilien GmbH, ${AMTSWEG}`, `Anbieter: Muster, ${AMTSWEG}`,
+  `Kontakt: ${AMTSWEG}`, `Muster e.K. | ${AMTSWEG}`]) {
+  test(`"${line}" under the title is not settled as the flat's address`, async () => {
+    await unsettled([TITLE(), w(line, 60, 84), ...RENT()], line);
+  });
+}
+
+// BH-070
+for (const name of ["Immobilienbüro Muster", "Maklerbüro Muster e.K.", "Büroanschrift:", "Unser Büro", "Büro Mitte", "Muster & Partner"]) {
+  test(`an address further down under "${name}" is not settled as the flat's`, async () => {
+    await unsettled([TITLE(), w("Kreuzberg, Berlin", 60, 84), ...RENT(), w(name, 60, 200), w(AMTSWEG, 60, 216)], name);
+  });
+}
+
+// BH-070
+test("two addresses and no address label: neither is read, both are given", async () => {
+  const got = await read([sheet([...head(), ...RENT(), w("Muster Immobilien GmbH", 60, 200), w(AMTSWEG, 60, 216)])]);
+  assert.equal(got.place.address, undefined);
+  assert.deepEqual(got.both.address.map((a) => a.street), ["Papierweg", "Amtsweg"]);
+  assert.equal(got.flat.rent, 890);
+});
+
+// BH-070
+for (const [name, words] of [
+  ["left of it", [w("Objektadresse:", 60, 200), w("Papierweg 8, 10999 Berlin", 300, 200)]],
+  ["over it", [w("Lage", 60, 200), w("Papierweg 8, 10999 Berlin", 60, 214)]],
+  ["in the same words", [w("Anschrift der Wohnung: Papierweg 8, 10999 Berlin", 60, 200)]],
+  ["in English", [w("Location:", 60, 200), w("Papierweg 8, 10999 Berlin", 300, 200)]],
+]) {
+  test(`an address joined to an address label ${name} is the flat's, beside another`, async () => {
+    const got = await read([sheet([TITLE(), ...RENT(), ...words, w("Muster Immobilien GmbH", 60, 300), w(AMTSWEG, 60, 316)])]);
+    assert.deepEqual(addressOf(got), ADDRESS);
+    assert.equal(got.from.address.text, "Papierweg 8, 10999 Berlin");
+    assert.equal(got.both.address, undefined);
+  });
+}
+
+// BH-070
+test("a column whose values stand over their labels, with an unread top value, gives no other fact's value", async () => {
+  for (const words of [
+    ["1.190 € / Monat", "Warmmiete", "890 €", "Kaltmiete", "3.000 €", "Kaution"],
+    ["890 € *", "Kaltmiete", "210 €", "Nebenkosten", "3.000 €", "Kaution"],
+    ["auf Anfrage", "Warmmiete", "890 €", "Kaltmiete", "3.000 €", "Kaution"],
+    ["ab 890", "Kaltmiete", "3.000 €", "Kaution"],
+  ]) {
+    const got = await read([sheet([...head(), ...stack(words)])]);
+    assert.deepEqual(got.flat, {}, words.join(" / "));
+  }
+  const under = await read([sheet([...head(), ...stack(["Kosten", "Kaltmiete", "890 €", "Heizkosten", "90 €"])])]);
+  facts(under, { rent: 890, heat: 90 }, "a plain heading over the column");
+});
+
+// BH-070
+test("a row of values left of their labels gives no other fact's value", async () => {
+  const got = await read([sheet([...head(), w("890 €", 60, 130), w("Kaltmiete", 100, 130), w("210 €", 165, 130), w("Nebenkosten", 205, 130)])]);
+  assert.deepEqual(got.flat, {});
 });
