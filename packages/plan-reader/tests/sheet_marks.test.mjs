@@ -290,6 +290,62 @@ for (const word of ["Nord", "North"]) test(`a compass labelled ${word}, which th
   northIs((await marks(image, truth.frames.flat, [{ text: word, box }])).north, 135, word);
 });
 
+/** Copies the pixels of a box to (left, top). */
+const copy = (image, [x0, y0, x1, y1], left, top) => {
+  const from = image.data.slice(), w = image.width;
+  for (let y = 0; y < y1 - y0; y++) image.data.set(from.subarray(((y0 + y) * w + x0) * 4, ((y0 + y) * w + x1) * 4), ((top + y) * w + left) * 4);
+};
+const path = (p, points) => { p.beginPath(); for (const [x, y] of points) p.lineTo(x, y); p.closePath(); p.fill(); };
+
+// BH-006
+test("a triangle on the small map is no marked flat", async () => {
+  const s = sheet(5), [x0, y0, x1, y1] = inMap(s.map, [0, 0, 0.45, 0.9]);
+  const { map } = await read({ ...s, map: { ...s.map, part: [0, 0, 0, 0] } }, (i) => paint(i, (p) => { p.fillStyle = "rgb(90,90,90)"; path(p, [[x0, y0], [x1, y1], [x0, y1]]); }));
+  assert.equal(map, null);
+});
+
+// BH-006
+test("two small maps give no place: which one is meant is not known", async () => {
+  assert.equal((await read(sheet(5), (i, { frames }) => copy(i, frames.map, 1230, 700))).map, null);
+});
+
+// BH-006
+test("two compasses give no north", async () => {
+  assert.equal((await read(sheet(4), (i, { frames }) => copy(i, frames.north, 1218, 850))).north, null);
+});
+
+// BH-006
+test("a broken ring is no compass", async () => {
+  assert.equal((await read(sheet(4), (i) => fill(i, [1251, 591, 1281, 621], 255))).north, null);
+});
+
+// BH-006
+test("a needle that leans to neither end gives no north", async () => {
+  // a little longer towards the N, far less than a needle that points
+  const { north } = await read(sheet(4), (i) => paint(i, (p) => {
+    p.fillStyle = "#fff"; p.beginPath(); p.arc(1300, 640, 45, 0, 2 * Math.PI); p.fill();
+    p.fillStyle = "#000"; path(p, [N4(44), N4(10, 225), N4(40, 315), N4(10, 45)]);
+  }));
+  assert.equal(north, null);
+});
+
+// BH-006
+test("an N where the needle does not point is no north", async () => {
+  const { image, truth } = await draw(sheet(4));
+  paint(image, (p) => {
+    noN(p); const [x, y] = N4(68, 0); p.fillStyle = "#000"; p.font = 'bold 26px "Sheet Sans"'; p.textAlign = "center"; p.fillText("N", x, y + 9);
+  });
+  // no words: the drawn sheet's word box still sits where the old N was
+  assert.equal((await marks(image, truth.frames.flat, [])).north, null);
+});
+
+// BH-006
+test("a needle pointing at a solid block is no north", async () => {
+  const { image, truth } = await draw(sheet(4));
+  paint(image, (p) => { noN(p); const [x, y] = N4(68); p.fillStyle = "#000"; p.fillRect(x - 9, y - 9, 18, 18); });
+  assert.equal((await marks(image, truth.frames.flat, [])).north, null);
+});
+
 // ---------------------------------------------------------------- as today
 
 // BH-006
