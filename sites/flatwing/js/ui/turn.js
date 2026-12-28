@@ -435,16 +435,14 @@ function shaped(warnings, reasons, reply, headless, { leads, whole } = {}) {
 // The names of the tools and agents of the page's network (flatwing.network.json) and of the partners' own networks.
 const TOOL_NAMES = "(?:website_\\w+|get_comparison|check_listing|ask_owner|ask_all|address_facts|write_message|show_on_map|add_listing|note_reply|set_demand|rent_checker|listing_reader|market_rents|other_sites|ask_registration_guide|check_landlord_contact|get_landlord_facts|check_unit|get_requirements|registration_guide|ask_city_facts|book_viewing|check_contact|flatwing_guide|lindenhof_homes|registration_desk|lindenhof_assistant|landlords_desk_assistant|answers_assistant)";
 // A text that holds one of them followed in the same line by an opening bracket of any kind or by an argument word; or
-// also a brace or a code fence anywhere; or one followed by "=", a method or the next field of a JSON call; or one inside
-// a tag. An honest sentence that this hides is accepted (ruling of 28 December 2026).
+// also a brace or a code fence anywhere after it; or one followed by "=", a method or the next field of a JSON call.
+// An honest sentence that this hides is accepted (ruling of 28 December 2026).
 // A name is bounded by no letter or digit: an underscore, a star or a backtick beside it is emphasis, not part of it.
 const NAMED_TOOL = `(?<![\\p{L}\\p{N}])${TOOL_NAMES}(?![\\p{L}\\p{N}])`;
 const CALL_AS_TEXT = new RegExp([
   `${NAMED_TOOL}[^\\n]*(?:[\\p{Ps}<]|\\b(?:arguments?|parameters?|params|args|request)\\b)`,
   `${NAMED_TOOL}(?=[^]*(?:[{}]|\`\`\`))`,
-  `(?:[{}]|\`\`\`)[^]*${NAMED_TOOL}`,
   `${NAMED_TOOL}(?:[\`*"'\\s:]*(?:[([<=]|,\\s*["']?(?:arguments|parameters|args)\\b)|\\.\\w+\\s*\\()`,
-  `<[^<>\\n]*${NAMED_TOOL}[^<>\\n]*>`,
 ].join("|"), "iu");
 const TOOL = `[\`*]*\\b${TOOL_NAMES}\\b[\`*]*(?:\\s+(?:tool|action|function|sub-?agent|agent)\\b)?`;
 const TOOLS = `(?:the\\s+)?${TOOL}(?:\\s*,?\\s*(?:and\\s+)?(?:the\\s+)?${TOOL})*`;
@@ -811,7 +809,7 @@ function plainLine(line) {
 function quotedWords(text) {
   const given = String(text ?? ""), read = given.slice(0, 8000); // the bound plainWords sets (js/peer.js)
   if (isCall(unmarked(read))) return { words: "", called: true };
-  const all = read.replace(/[\u{e000}\u{e001}]/gu, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n").map(plainLine).filter(Boolean).join("\n");
+  const all = read.replace(/[\u{e000}\u{e001}]/gu, "").split("\n").map(plainLine).filter(Boolean).join("\n");
   if (all.length <= QUOTE_MOST) return { words: all, more: read !== given };
   const head = all.slice(0, QUOTE_MOST + 1), end = [...head.matchAll(SENTENCE_END)].at(-1);
   const at = end?.index > 100 ? end.index + end[0].length : Math.max(head.lastIndexOf(" "), head.lastIndexOf("\n"));
