@@ -649,6 +649,13 @@ test("a headline or a tall stroke beside the rows does not merge them", () => {
   }
 });
 
+test("stacked lines that almost touch are read at once, not after minutes", { timeout: 60000 }, () => {
+  const words = Array.from({ length: 36 }, (_, i) => line("12,5 m²", 500, 100 + i * 17)).flat();
+  const start = performance.now();
+  readFacts(words);
+  assert.ok(performance.now() - start < 2000, `took ${Math.round(performance.now() - start)} ms`);
+});
+
 // ---------------------------------------------------------------- repair round 7: every round's counterexamples
 
 // BH-006

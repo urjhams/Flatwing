@@ -79,8 +79,14 @@ export function readFacts(words) {
   };
 
   // "Fahrradkeller im" over "EG" is one phrase: every cell stacked over a floor must be about the flat
-  const headed = (low) => cells.some((c) => c !== low && c.box[1] < low.box[1] - 0.5 * low.h && touches(low, c)
-    && (!aboutCell(c) || headed(c)));
+  // each cell is judged once: stacked lines that all touch would otherwise be walked in every order
+  const heads = new Map();
+  const headed = (low) => {
+    if (!heads.has(low)) {
+      heads.set(low, cells.some((c) => c !== low && c.box[1] < low.box[1] - 0.5 * low.h && touches(low, c) && (!aboutCell(c) || headed(c))));
+    }
+    return heads.get(low);
+  };
   // a room's own stamp: a room is named beside the value or higher up in its text block. A name with its area in the
   // same row is a list, and "Zimmer:" or "Zimmer" with a number beside it is a count.
   const room = (c, line) => A_ROOM.test(c.text) && !(LABELS.rooms.test(c.text) && ROOMS.test(line[line.indexOf(c) + 1]?.text));
