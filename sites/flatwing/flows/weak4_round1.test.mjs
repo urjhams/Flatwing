@@ -204,10 +204,12 @@ test("the quoted line of the listing is at least 17 px, the explaining rest at l
 });
 
 // BH-024
-test("on a wide screen the flat map fills the area beside the panel", () => {
-  const wide = /@media\(min-width:860px\)\{#sky svg\{([^}]*)\}/.exec(css)?.[1] ?? "";
+// Order of 27 December, part 7: "wider than high" is what puts the map beside the panel, not 860 px of width. Where it
+// stands then, at every size, is measured in sheet_stops.test.mjs.
+test("the flat map stands beside the panel by the shape of the screen, not by 860 px of width", () => {
   assert.match(css, /#sky svg\{display:block;width:100%;height:46dvh;padding-top:64px\}/, "on a phone the map stands under the top bar, not behind it");
-  for (const part of [/padding-top:0/, /position:absolute/, /left:450px/, /width:calc\(100% - 470px\)/, /height:calc\(100% - 104px\)/]) assert.match(wide, part);
+  assert.match(css, /#sky svg\{[^}]*position:absolute/, "beside the panel it has its own place");
+  assert.doesNotMatch(css, /@media\(min-width:860px\)\{#sky svg\{/);
   assert.doesNotMatch(css, /#sky text/, "the captions are page text under the map, so they do not grow with it");
 });
 

@@ -123,6 +123,20 @@ test("the whole house stands below the switch and its name, and above the edge o
 
 // BH-003
 test("on a very low screen the controls do not take the room of the house", () => {
-  const house = houseFrom({ ...slabWith(13).ground, id: "s" }), [, , top, bottom] = onScreen(house, screenOf({ width: 844, height: 390, sheet: 210 }));
+  const house = houseFrom({ ...slabWith(13).ground, id: "s" }), [, , top, bottom] = onScreen(house, screenOf({ width: 360, height: 390, sheet: 210 }));
   assert.ok(top >= 0 && bottom <= 180 && bottom - top > 55, `${top} to ${bottom}`);
+});
+
+// Order of 27 December, part 7: "Wider than high: sheet left, picture right. Higher than wide: picture on top, sheet below."
+// BH-003
+test("on a screen wider than high the house stands at the right, on a taller one above the sheet, however broad", () => {
+  const house = houseFrom({ ...slabWith(13).ground, id: "s" });
+  for (const [width, height] of [[844, 390], [640, 400]]) {
+    const [left, right, top, bottom] = onScreen(house, screenOf({ width, height })), what = `${width} x ${height}: ${[left, right, top, bottom].map(Math.round)}`;
+    assert.ok((left + right) / 2 > width * 0.58 && right <= width, what);
+    assert.ok(top >= 0 && bottom <= height && bottom - top > 55, what);
+  }
+  const [left, right, top, bottom] = onScreen(house, screenOf({ width: 1024, height: 1366, sheet: 700 })), what = `1024 x 1366: ${[left, right, top, bottom].map(Math.round)}`;
+  assert.ok(Math.abs((left + right) / 2 - 512) < 150, what);
+  assert.ok(top >= 0 && bottom <= 666, what);
 });

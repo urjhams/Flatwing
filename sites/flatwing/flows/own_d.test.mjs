@@ -175,7 +175,9 @@ test("a flat that opens is read from the question about remembering, so no tab c
 const taskBlock = () => readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").split("26 December, task D")[1] ?? "";
 
 test("on the laptop the wishes wrap so that all six are seen, on the phone the one row shows that it scrolls", LIMIT, () => {
-  const [wide, narrow] = [/@media\(min-width:860px\)\{(.*)\}/.exec(taskBlock())?.[1] ?? "", /@media\(max-width:859px\)\{(.*)\}/.exec(taskBlock())?.[1] ?? ""];
+  // The order of 27 December replaces "860 px wide" by the shape of the screen: the two rules are found by what they style.
+  const blocks = [...taskBlock().matchAll(/@media[^{]*\{(.*)\}/g)].map(([, body]) => body);
+  const [wide, narrow] = [blocks.find((body) => body.includes(".chips[role=group].chips.wishes")) ?? "", blocks.find((body) => body.includes('content:"›"')) ?? ""];
   assert.match(wide, /\.chips\[role=group\]\.chips\.wishes\{[^}]*flex-wrap:wrap[^}]*mask-image:none/);
   assert.match(narrow, /\.chips\.wishes::after\{[^}]*content:"›"[^}]*position:sticky/);
   assert.doesNotMatch(narrow, /flex-wrap:wrap/);

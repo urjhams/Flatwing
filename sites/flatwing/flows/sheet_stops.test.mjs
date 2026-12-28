@@ -1,0 +1,520 @@
+// Part 1 (the sheet) and part 7 (screen sizes) of the builder's order of 27 December 2026 (D-040, D-046), lane "L-sheet".
+//   "Phone, portrait: the sheet behaves like an iOS sheet with three stops." "Middle: the default. It must work
+//   completely on its own." "Full: for reading." "A visible handle works by drag, tap and keyboard. It is never closed
+//   completely." "Under about 600 px high: the question box becomes a round button, and the row of questions scrolls with
+//   the content but stays reachable. At least 290 px of reading space at 844 x 390 and 640 x 400." "Wider than high:
+//   sheet left, picture right. Higher than wide: picture on top, sheet below." "Check 1280x800, 390x844, 320x568,
+//   844x390, 640x400, iPad 1180x820 and 820x1180. No sideways scrolling."
+// The low stop (the capsule) is switched on by the capsule lane: until then a sheet drawn down rests at the middle.
+// Tests named "as today" hold before and after. Measured in headless Chrome on the real page (the harness of
+// scripts/check_view.mjs; no port, nothing leaves the machine). Chrome must be able to start, so run this file outside a
+// sandbox: without it every test is skipped and says why.
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const LIMIT = { timeout: 180_000 };
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const PORTRAIT = [[390, 844], [320, 568], [820, 1180]];
+const TALL = [...PORTRAIT, [1024, 1366]];
+const WIDE = [[844, 390], [640, 400], [1180, 820], [1280, 800]];
+const SEVEN = [[1280, 800], [390, 844], [320, 568], [844, 390], [640, 400], [1180, 820], [820, 1180]];
+const size = ([w, h]) => w + " x " + h;
+
+/* ---- what is measured in the page ---- */
+
+const SHOW = (at, panel) => import("/agents/page_link.js").then(({ page }) => {
+  const state = page.get();
+  page.update({ ...state, at, panel, card: null, notice: null, all: null, after: undefined, desk: null, keep: { ...state.keep, later: true } });
+});
+
+const TOOLS = () => {
+  const $ = (selector) => document.querySelector(selector);
+  const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; };
+  const shown = (e) => {
+    if (!e) return false;
+    for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.display === "none" || s.visibility === "hidden" || +s.opacity === 0) return false; }
+    const r = e.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+  };
+  const page = () => window.view.find("#pages .page");
+  const hit = (e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
+  /** What of the sheet is on the screen: a sheet that is only moved down is not taller for it. */
+  const sheet = () => {
+    const r = box($("#sheet")), bottom = Math.min(r.bottom, innerHeight);
+    return { ...r, bottom, height: bottom - Math.max(r.top, 0), W: innerWidth, H: innerHeight, sideways: document.documentElement.scrollWidth - innerWidth, inside: page() ? page().scrollWidth - page().clientWidth : 0 };
+  };
+  /** The handle: #grab, or the button in it. */
+  const grab = () => { const g = $("#grab"); return !g || g.matches("button, [role=button], [role=slider]") ? g : g.querySelector("button, [role=button], [role=slider]") ?? g; };
+  const handle = () => {
+    const h = grab();
+    if (!shown(h)) return { seen: false };
+    const r = h.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const at = (py) => h.contains(document.elementFromPoint(x, py));
+    let up = y, down = y;
+    while (up > 0 && at(up - 1)) up--;
+    while (down < innerHeight && at(down + 1)) down++;
+    return {
+      seen: at(y), x, y, press: Math.round(down - up) + 1,
+      button: h.matches("button, [role=button], [role=slider]"), tab: h.tabIndex >= 0,
+      hidden: Boolean(h.closest("[aria-hidden=true]")),
+      name: (h.getAttribute("aria-label") ?? h.getAttribute("title") ?? h.textContent ?? "").trim(),
+      bar: [...h.querySelectorAll("*"), h].some((e) => { const s = getComputedStyle(e), b = e.getBoundingClientRect(); return b.width >= 24 && b.height >= 3 && b.height <= 8 && s.backgroundColor !== "rgba(0, 0, 0, 0)" && +s.opacity > 0.2; }),
+    };
+  };
+  /** How many rows of pixels down the middle of the sheet's page show that page, with nothing over it. */
+  const reading = () => {
+    const p = page(), r = p.getBoundingClientRect(), x = r.left + r.width / 2;
+    let rows = 0;
+    for (let y = 0.5; y < innerHeight; y++) if (p.contains(document.elementFromPoint(x, y))) rows++;
+    return rows;
+  };
+  /** The round button that asks: seen, as wide as it is high, and named for asking. */
+  const askButtons = () => [...document.querySelectorAll("button, [role=button]")].filter((b) => shown(b) && !b.closest("#pages, #strip, #land, #q"))
+    .filter((b) => /\bask\b|question/i.test(b.getAttribute("aria-label") ?? b.getAttribute("title") ?? b.textContent))
+    .map((b) => ({ ...box(b), radius: parseFloat(getComputedStyle(b).borderTopLeftRadius), pressable: hit(b) }))
+    .filter((b) => Math.abs(b.width - b.height) <= 1);
+  window.s = { $, box, shown, page, hit, sheet, grab, handle, reading, askButtons };
+};
+
+let chrome, cannot = "Chrome is not on this machine";
+before(async () => {
+  if (!chromePath()) return;
+  chrome = await startChrome().catch((error) => { cannot = "Chrome cannot start here: " + error.message; });
+}, { timeout: 60_000 });
+after(async () => { await chrome?.stop(); });
+
+/** A fresh page at this size on a flat or on All flats ("list"), or null and the test is skipped. flat2d: without WebGL, so the flat map is drawn. */
+async function visit(t, { width = 390, height = 844, at = "kreuzberg", less = true, flat2d = false } = {}) {
+  if (!chrome) return void t.skip(cannot);
+  const page = await openPage(chrome, ROOT, { size: "390", less });
+  t.after(() => page.close());
+  const touches = width < 1100;
+  page.resize = async (width, height) => {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: touches });
+    await sleep(700);
+  };
+  await page.send("Emulation.setTouchEmulationEnabled", { enabled: touches });
+  if (flat2d) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: "const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest); };" });
+  await page.resize(width, height);
+  await page.load();
+  await page.run(TOOLS);
+  page.open = async (at, panel = null) => { await page.run(SHOW, at, panel); await sleep(800); };
+  page.sheet = () => page.run(() => window.s.sheet());
+  page.handle = () => page.run(() => window.s.handle());
+  if (at) await page.open(at);
+  return page;
+}
+
+/* ---- the gestures ---- */
+
+const settle = () => sleep(800);
+async function touch(page, type, x, y) {
+  await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+}
+async function mouse(page, type, x, y, buttons = 1) {
+  await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
+}
+/** A drag by dy pixels from the handle. Slow: it comes to rest before it is let go. Fast: let go while moving. */
+async function drag(page, dy, { fast = false, by = "touch", during } = {}) {
+  const h = await page.handle();
+  assert.ok(h.seen, "there is a handle to take hold of");
+  const send = by === "touch" ? (type, y) => touch(page, { down: "touchStart", move: "touchMove", up: "touchEnd" }[type], h.x, y)
+    : (type, y) => mouse(page, { down: "mousePressed", move: "mouseMoved", up: "mouseReleased" }[type], h.x, y, type === "up" ? 0 : 1);
+  const { H } = await page.sheet(), to = (y) => Math.max(1, Math.min(H - 2, y)), steps = fast ? 4 : 16;
+  await send("down", h.y);
+  for (let i = 1; i <= steps; i++) {
+    await send("move", to(h.y + (dy * i) / steps));
+    await sleep(fast ? 12 : 30);
+  }
+  if (!fast) {
+    await sleep(250);
+    await send("move", to(h.y + dy));
+    await sleep(100);
+  }
+  await during?.();
+  await send("up", to(h.y + dy));
+  await settle();
+}
+async function tap(page, by = "touch") {
+  const h = await page.handle();
+  assert.ok(h.seen, "there is a handle to tap");
+  if (by === "touch") {
+    await touch(page, "touchStart", h.x, h.y);
+    await sleep(40);
+    await touch(page, "touchEnd", h.x, h.y);
+  } else {
+    await mouse(page, "mousePressed", h.x, h.y);
+    await mouse(page, "mouseReleased", h.x, h.y, 0);
+  }
+  await settle();
+}
+const KEYS = { Enter: [13, "\r"], " ": [32, " "], ArrowUp: [38], ArrowDown: [40], Escape: [27], Tab: [9] };
+async function key(page, name, wait = 800) {
+  const [code, text] = KEYS[name];
+  const more = { key: name, code: name === " " ? "Space" : name, windowsVirtualKeyCode: code };
+  await page.send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...more, ...(text && { text }) });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...more });
+  await sleep(wait);
+}
+
+const isFull = (s, said) => assert.ok(s.height >= s.H * 0.85 && s.top >= 0 && s.bottom >= s.H - 2, said + ": the full stop, the sheet starts at " + Math.round(s.top) + " of " + s.H);
+const isAt = (s, middle, said) => assert.ok(Math.abs(s.top - middle.top) <= 3, said + ": the middle stop (" + Math.round(middle.top) + "), the sheet starts at " + Math.round(s.top));
+const isMiddle = (s, said) => assert.ok(s.top >= s.H * 0.25 && s.top <= s.H * 0.65, said + ": the middle leaves the picture above and the sheet below, it starts at " + Math.round(s.top) + " of " + s.H);
+
+/* ---- phone, portrait: the stops ---- */
+
+test("as today: a flat and All flats open with the picture on top and the sheet below, not full", LIMIT, async (t) => {
+  for (const [width, height] of PORTRAIT) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    isMiddle(await page.sheet(), size([width, height]) + ", a flat");
+    await page.open("list");
+    const list = await page.sheet();
+    assert.ok(list.top >= list.H * 0.2, size([width, height]) + ", All flats: the picture shows above, the sheet starts at " + list.top);
+  }
+});
+
+test("the middle stop is one height: a flat, another flat, an open question and All flats stand at it", LIMIT, async (t) => {
+  for (const [width, height] of PORTRAIT) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const middle = await page.sheet();
+    for (const [at, panel] of [["marzahn", null], ["kreuzberg", "night"], ["list", null]]) {
+      await page.open(at, panel);
+      isAt(await page.sheet(), middle, size([width, height]) + ", " + at + " " + (panel ?? ""));
+    }
+  }
+});
+
+// BH-022
+test("the handle is a visible button with a name, reached with Tab, and at least 44 px high to press", LIMIT, async (t) => {
+  for (const [width, height] of PORTRAIT) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const h = await page.handle(), said = size([width, height]) + ": ";
+    assert.ok(h.seen && h.bar, said + "a handle with its little bar is seen at the top of the sheet");
+    assert.ok(h.button && h.tab && !h.hidden, said + "it is a button the keyboard and a screen reader reach, " + JSON.stringify(h));
+    assert.ok(h.name && !h.name.includes(String.fromCharCode(8212)), said + "it has a name: " + h.name);
+    assert.ok(h.press >= 44, said + "44 px to press, it has " + h.press);
+    let reached = false;
+    for (let i = 0; i < 40 && !reached; i++) {
+      await key(page, "Tab", 20);
+      reached = await page.run(() => document.activeElement === window.s.grab());
+    }
+    assert.ok(reached, said + "Tab comes to it");
+  }
+});
+
+test("a tap on the handle goes to full for reading, and a second tap back to the middle; a mouse click does the same", LIMIT, async (t) => {
+  for (const [width, height] of PORTRAIT) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const middle = await page.sheet();
+    for (const by of ["touch", "mouse", "touch"]) {
+      await tap(page, by);
+      isFull(await page.sheet(), size([width, height]) + ", " + by);
+      await tap(page, by);
+      isAt(await page.sheet(), middle, size([width, height]) + ", " + by + " again");
+    }
+  }
+});
+
+// BH-022
+test("with the keyboard: Enter and Space go between middle and full, the arrows up and down too", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [820, 1180]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const middle = await page.sheet(), said = size([width, height]) + ": ";
+    await page.run(() => window.s.grab()?.focus());
+    for (const name of ["Enter", " "]) {
+      await key(page, name);
+      isFull(await page.sheet(), said + JSON.stringify(name));
+      await key(page, name);
+      isAt(await page.sheet(), middle, said + JSON.stringify(name) + " again");
+    }
+    await key(page, "ArrowUp");
+    isFull(await page.sheet(), said + "up");
+    await key(page, "ArrowUp");
+    isFull(await page.sheet(), said + "up at the top stays");
+    await key(page, "ArrowDown");
+    isAt(await page.sheet(), middle, said + "down");
+    assert.ok(await page.run(() => document.activeElement === window.s.grab()), said + "the focus stays on the handle");
+  }
+});
+
+test("a drag on the handle: the sheet follows the finger, goes to the nearer stop, and a flick goes the way it was flicked", LIMIT, async (t) => {
+  for (const [width, height] of PORTRAIT) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const middle = await page.sheet(), said = size([width, height]) + ": ", way = middle.top - 66;
+    await drag(page, -way * 0.8, {
+      during: async () => {
+        const now = await page.sheet();
+        assert.ok(Math.abs(now.top - (middle.top - way * 0.8)) <= 30, said + "while dragged it is under the finger, at " + Math.round(now.top));
+      },
+    });
+    const full = await page.sheet();
+    isFull(full, said + "dragged most of the way up");
+    await drag(page, 24);
+    isAt(await page.sheet(), full, said + "a short slow pull stays full");
+    await drag(page, way * 0.8);
+    isAt(await page.sheet(), middle, said + "dragged most of the way down");
+    await drag(page, -24);
+    isAt(await page.sheet(), middle, said + "a short slow push stays in the middle");
+    await drag(page, -90, { fast: true });
+    isFull(await page.sheet(), said + "a quick flick up");
+    await drag(page, 90, { fast: true });
+    isAt(await page.sheet(), middle, said + "a quick flick down");
+  }
+});
+
+test("the handle is dragged with a mouse too", LIMIT, async (t) => {
+  const page = await visit(t, { width: 820, height: 1180 });
+  if (!page) return;
+  const middle = await page.sheet();
+  await drag(page, -middle.top, { by: "mouse" });
+  isFull(await page.sheet(), "mouse up");
+  await drag(page, middle.top, { by: "mouse" });
+  isAt(await page.sheet(), middle, "mouse down");
+});
+
+test("the sheet is never closed: pulled or flicked to the bottom of the screen, or with the arrow and Escape keys, it rests at the middle", LIMIT, async (t) => {
+  for (const [width, height] of PORTRAIT) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const middle = await page.sheet(), said = size([width, height]) + ": ";
+    await tap(page);
+    isFull(await page.sheet(), said + "premise");
+    await drag(page, height);
+    isAt(await page.sheet(), middle, said + "pulled from full to the bottom");
+    for (const fast of [false, true]) {
+      await drag(page, height, { fast });
+      isAt(await page.sheet(), middle, said + (fast ? "flicked" : "pulled") + " down again");
+    }
+    await page.run(() => window.s.grab()?.focus());
+    for (const name of ["ArrowDown", "ArrowDown", "Escape"]) await key(page, name);
+    isAt(await page.sheet(), middle, said + "the keys");
+    assert.ok((await page.handle()).seen, said + "the handle is still there");
+  }
+});
+
+/** The last control of the sheet's page, scrolled to: [] when it can be pressed. */
+const LAST = async () => {
+  const last = [...window.s.page().querySelectorAll("button, a[href], summary")].filter((e) => e.getClientRects().length).at(-1);
+  last.scrollIntoView({ block: "end", behavior: "instant" });
+  await new Promise((done) => setTimeout(done, 200));
+  return window.s.hit(last) ? [] : ["the last control cannot be pressed: " + last.textContent.trim()];
+};
+
+test("at full the whole flat page is read to its end, and a redraw of the page leaves the sheet at full", LIMIT, async (t) => {
+  for (const [width, height] of PORTRAIT) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await tap(page);
+    isFull(await page.sheet(), size([width, height]));
+    await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
+    await sleep(600);
+    isFull(await page.sheet(), size([width, height]) + ", after a redraw");
+    assert.deepEqual(await page.run(LAST), [], size([width, height]));
+  }
+});
+
+test("as today: the middle works on its own, a swipe on the content scrolls it to the last control and leaves the sheet where it is", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const middle = await page.sheet();
+  for (let i = 0; i < 14; i++) {
+    const box = await page.run(() => window.s.box(window.s.page()));
+    const x = box.left + 8, from = Math.min(box.bottom, 844) - 30;
+    await touch(page, "touchStart", x, from);
+    for (let y = from - 30; y >= from - 240; y -= 30) { await touch(page, "touchMove", x, y); await sleep(16); }
+    await touch(page, "touchEnd", x, from - 240);
+    await sleep(350);
+  }
+  await settle();
+  const end = await page.run(() => { const p = window.s.page(); return { top: p.scrollTop, left: p.scrollHeight - p.clientHeight - p.scrollTop }; });
+  assert.ok(end.top > 100 && end.left <= 2, "the content is scrolled to its end, " + JSON.stringify(end));
+  isAt(await page.sheet(), middle, "after the swipes");
+});
+
+test("as today: a consent card for all flats and a field that is typed in have the whole height", LIMIT, async (t) => {
+  const page = await visit(t, { at: "list" });
+  if (!page) return;
+  await page.press('#pages [data-action="all"][data-id]', { wait: 1000 });
+  isFull(await page.sheet(), "the question for all flats");
+  assert.ok(await page.run(() => { const send = window.view.find('#pages [data-action="all-send"]'); return Boolean(send) && window.s.hit(send); }), "its button is on the first screen");
+  await page.open("list");
+  await page.press('[data-action="add-flat"]', { wait: 900 });
+  await page.run(() => window.view.find("#add-text").focus());
+  await settle();
+  isFull(await page.sheet(), "the field of a new flat");
+});
+
+// BH-023
+test("with reduced motion the sheet is at its stop at once; with motion it has arrived in under a second", LIMIT, async (t) => {
+  for (const less of [true, false]) {
+    const page = await visit(t, { less });
+    if (!page) return;
+    const h = await page.handle();
+    assert.ok(h.seen && h.button, "there is a handle button");
+    await touch(page, "touchStart", h.x, h.y);
+    await touch(page, "touchEnd", h.x, h.y);
+    await sleep(less ? 80 : 900);
+    isFull(await page.sheet(), less ? "at once" : "after 0.9 s");
+  }
+});
+
+/* ---- under about 600 px of height ---- */
+
+const SHORT = [[844, 390], [640, 400], [568, 320], [320, 568]];
+
+test("on a low screen the question box is a round button, on a flat and on All flats", LIMIT, async (t) => {
+  for (const [width, height] of SHORT) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    for (const at of ["kreuzberg", "list"]) {
+      await page.open(at);
+      const said = size([width, height]) + ", " + at + ": ";
+      assert.equal(await page.run(() => window.s.shown(document.querySelector("#q"))), false, said + "the box itself is put away");
+      const round = await page.run(() => window.s.askButtons());
+      assert.equal(round.length, 1, said + "one round button to ask with");
+      assert.ok(round[0].width >= 44 && round[0].radius >= round[0].width / 2 - 1 && round[0].pressable, said + "round, 44 px or more, not covered: " + JSON.stringify(round[0]));
+      assert.ok(round[0].left >= 0 && round[0].right <= width && round[0].bottom <= height, said + "on the screen");
+    }
+  }
+});
+
+// BH-022
+test("the round button opens the question box, ready to type, by a press and by the keyboard", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [320, 568]]) {
+    for (const by of ["press", "Enter"]) {
+      const page = await visit(t, { width, height });
+      if (!page) return;
+      const [round] = await page.run(() => window.s.askButtons());
+      assert.ok(round, size([width, height]) + ": a round button to ask with");
+      const x = round.left + round.width / 2, y = round.top + round.height / 2;
+      if (by === "press") {
+        await mouse(page, "mousePressed", x, y);
+        await mouse(page, "mouseReleased", x, y, 0);
+        await settle();
+      } else {
+        await page.run((x, y) => document.elementFromPoint(x, y).closest("button, [role=button]").focus(), x, y);
+        await key(page, "Enter");
+      }
+      assert.deepEqual(await page.run(() => { const q = document.querySelector("#q"); return { seen: window.s.shown(q) && window.s.hit(q), focus: document.activeElement === q }; }), { seen: true, focus: true }, size([width, height]) + ", " + by);
+      await page.send("Input.insertText", { text: "Can I bring my cat?" });
+      await sleep(300);
+      assert.deepEqual(await page.run(() => ({ words: document.querySelector("#q").value, go: window.s.shown(document.querySelector("#go")) && window.s.hit(document.querySelector("#go")) })), { words: "Can I bring my cat?", go: true }, size([width, height]) + ", " + by + ": it can be typed and sent");
+    }
+  }
+});
+
+test("as today: on a screen 600 px high or more the question box stands open, and there is no round ask button", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [375, 667], [820, 1180], [1180, 820], [1280, 800], [1280, 700]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    assert.ok(await page.run(() => { const q = document.querySelector("#q"); return window.s.shown(q) && window.s.hit(q); }), size([width, height]) + ": the box");
+    assert.deepEqual(await page.run(() => window.s.askButtons()), [], size([width, height]));
+  }
+});
+
+test("at least 290 px of reading space at 844 x 390 and 640 x 400: a flat, a flat with a question open, and All flats", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [640, 400]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    for (const [at, panel] of [["kreuzberg", null], ["kreuzberg", "night"], ["marzahn", null], ["list", null]]) {
+      await page.open(at, panel);
+      const rows = await page.run(() => window.s.reading());
+      assert.ok(rows >= 290, size([width, height]) + ", " + at + " " + (panel ?? "") + ": " + rows + " px to read");
+    }
+  }
+});
+
+test("as today: on a low screen the row of questions scrolls with the content and every question can still be pressed", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [640, 400], [320, 568]]) {
+    const page = await visit(t, { width, height, at: "list" });
+    if (!page) return;
+    const found = await page.run(async () => {
+      const chips = () => [...document.querySelectorAll('#pages [aria-label="Questions for all flats"] [data-id]')], p = window.s.page();
+      p.scrollTop = 0;
+      const from = chips()[0].getBoundingClientRect().top;
+      p.scrollTop = 40;
+      const scrolled = p.scrollTop, moved = Math.round(from - chips()[0].getBoundingClientRect().top), covered = [];
+      for (const chip of chips()) {
+        chip.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        await new Promise((done) => setTimeout(done, 60));
+        if (!window.s.hit(chip)) covered.push(chip.textContent);
+      }
+      return { count: chips().length, scrolled, moved, covered };
+    });
+    assert.ok(found.count > 1 && found.scrolled > 0, "premise: there are questions and the page scrolls");
+    assert.deepEqual([found.moved, found.covered], [Math.round(found.scrolled), []], size([width, height]));
+  }
+});
+
+/* ---- shape: left and right, or above and below ---- */
+
+test("wider than high: the sheet stands at the left over the whole height, and the picture has the right", LIMIT, async (t) => {
+  for (const [width, height] of WIDE) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    for (const at of ["kreuzberg", "list"]) {
+      await page.open(at);
+      const s = await page.sheet(), said = size([width, height]) + ", " + at + ": " + JSON.stringify([s.left, s.top, s.width, s.height].map(Math.round));
+      assert.ok(s.left >= 0 && s.left <= 24 && s.width <= width * 0.65 && s.height >= height * 0.85 && s.bottom <= height + 1, said);
+    }
+  }
+});
+
+test("higher than wide: the picture is on top and the sheet below, over the whole width", LIMIT, async (t) => {
+  for (const [width, height] of TALL) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const s = await page.sheet(), said = size([width, height]) + ": " + JSON.stringify([s.left, s.top, s.width, s.height].map(Math.round));
+    assert.ok(s.width >= width * 0.8 && s.bottom >= height - 24 && s.top >= height * 0.25, said);
+  }
+});
+
+// BH-024
+test("the flat map stands where the picture is: right of the sheet on a wide screen, above it on a tall one", LIMIT, async (t) => {
+  for (const [width, height] of [...WIDE, [390, 844], [820, 1180], [1024, 1366]]) {
+    const page = await visit(t, { width, height, flat2d: true });
+    if (!page) return;
+    await page.run(async () => { for (let i = 0; i < 100 && !document.querySelector("#sky svg .own"); i++) await new Promise((done) => setTimeout(done, 50)); });
+    const s = await page.sheet(), map = await page.run(() => window.s.box(document.querySelector("#sky svg")));
+    const said = size([width, height]) + ": map " + JSON.stringify([map.left, map.top, map.right, map.bottom].map(Math.round)) + ", sheet " + JSON.stringify([s.left, s.top, s.right].map(Math.round));
+    assert.ok(map.width > 100 && map.height > 80 && map.right <= width + 1 && map.bottom <= height + 1, said);
+    if (width > height) assert.ok(map.left >= s.right - 1, said);
+    else assert.ok(map.bottom <= s.top + 1, said);
+  }
+});
+
+test("turned on its side and back, the sheet follows the shape of the screen", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const middle = await page.sheet();
+  await tap(page);
+  isFull(await page.sheet(), "premise");
+  await page.resize(844, 390);
+  const side = await page.sheet();
+  assert.ok(side.left <= 24 && side.width <= 844 * 0.65 && side.top >= 0 && side.bottom <= 391 && side.height >= 390 * 0.85, "on its side: " + JSON.stringify(side));
+  await page.resize(390, 844);
+  const back = await page.sheet();
+  assert.ok(Math.abs(back.top - middle.top) <= 3 || back.height >= 844 * 0.85, "upright again it is at a stop: " + back.top);
+  assert.ok((await page.handle()).seen);
+});
+
+test("as today: no sideways scrolling at any of the seven sizes, at the start, on a flat and on All flats", LIMIT, async (t) => {
+  for (const [width, height] of SEVEN) {
+    const page = await visit(t, { width, height, at: null });
+    if (!page) return;
+    for (const at of [null, "kreuzberg", "list"]) {
+      if (at) await page.open(at);
+      const s = await page.sheet();
+      assert.deepEqual([s.sideways <= 0, at ? s.inside <= 0 : true], [true, true], size([width, height]) + ", " + (at ?? "start") + ": " + s.sideways + ", " + s.inside);
+    }
+  }
+});
