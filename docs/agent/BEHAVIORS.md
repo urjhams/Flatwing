@@ -748,6 +748,16 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: planned
 - Source: order of 28 December 2026, part A
 
+## BH-082 A listing PDF gives only this flat's facts
+
+- Given: a listing saved as PDF with a text layer
+- When: its words are read on the device
+- Then: a pair, tile row, address line or own-section heading is read line by line on the first page; reading stops at the first other line; a fact that two labels name is not read and the values that were read under that label's strict form are given as candidates; nothing else on the line or tile row that names it again is taken and reading stops there; a value with anything beside or under it that changes it is not read; an address is only suggested, from the register of streets; a line over 300 characters or a word over 60 is not read; nothing else of the page leaves the module
+- Observable: a pair, tile row, address line or own-section heading is read line by line on the first page; reading stops at the first other line; a fact that two labels name is not read and the values that were read under that label's strict form are given as candidates; nothing else on the line or tile row that names it again is taken and reading stops there; a value with anything beside or under it that changes it is not read; an address is only suggested, from the register of streets; a line over 300 characters or a word over 60 is not read; nothing else of the page leaves the module
+- Hero: no
+- Status: planned
+- Source: floor plan order of 27 December 2026, part 3; rulings of the lead of 28 December 2026
+
 ## BH-085 Between the flat and its building
 
 - Given: a flat with a floor plan, a sample or an added address
