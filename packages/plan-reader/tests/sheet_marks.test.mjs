@@ -88,6 +88,15 @@ test("the map is no part of the flat", async () => {
 });
 
 // BH-006
+for (const [what, outline, mark] of [
+  ["a dot too small to be a flat", [1100, 300, 300, 120], [1115, 308, 20, 20]],
+  ["an outline that is mostly filled", [1100, 300, 300, 120], [1115, 310, 270, 100]],
+  ["a square house, which has no long side", [1100, 300, 150, 150], [1110, 310, 60, 40]],
+]) test(`no place is read from ${what}`, async () => {
+  assert.equal((await marks(page(outline, mark), [50, 50, 900, 1000])).map, null);
+});
+
+// BH-006
 test("the small map is found wherever it stands on the page", async () => {
   const s = sheet(4);
   for (const at of [[1150, 840, 320, 260], [1000, 420, 320, 260]]) mapIs((await read({ ...s, map: { ...s.map, at } })).map, MAPS[4], `map at ${at}`);
