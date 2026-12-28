@@ -820,3 +820,11 @@ test("a blank reply after a failed tool keeps the failure line, the no-answer se
   assert.match(page.said(), /Nothing was shown on the map\./);
   stays(page.said());
 });
+
+// BH-078: the model's warning about paying stays also where it holds a figure of the page's line.
+test("on a rent question a warning about paying that holds the page line's figure stays beside the line", () => {
+  const warning = "Do not pay the 1318 € before a viewing.";
+  const text = answered("How much is it per month?", warning);
+  assert.match(text, /This page:[^]*1,318 €/, `premise: ${text}`);
+  assert.ok(text.includes(warning), text);
+});
