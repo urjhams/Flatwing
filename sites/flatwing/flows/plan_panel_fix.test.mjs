@@ -590,3 +590,63 @@ describe("Escape on a panel the moon button opened", () => {
     await closedTo(page, tile);
   });
 });
+
+// A card of the kit that waits stands in the assistant's panel, and the panel's × answers it with a no (Answers.close).
+// Escape must not give that no. The markup is the runtime's own (runtime/ui.js); each press on the card is written down.
+describe("Escape on a card of the kit that waits in the assistant's panel", () => {
+  const CARDS = {
+    "a partner's consent card": {
+      html: '<div class="ns-msg bot ns-consent"><div class="ns-consent-title" tabindex="-1">Contact <b>A partner</b> on your behalf?</div><div class="ns-consent-actions"><button data-d="allow">Allow</button><button data-d="always">Always allow</button><button data-d="decline" class="ghost">Decline</button></div></div>',
+      from: ["#assistant .ns-consent-title", '#assistant [data-d="allow"]', '#assistant [data-d="decline"]', "#assistant header .x", null],
+      answered: ".ns-consent-actions",
+    },
+    "the card for a partner's own window": {
+      html: '<div class="ns-msg bot ns-consent ns-action-window"><div class="ns-consent-title">A partner will open its own window.</div><div class="ns-consent-actions"><button data-d="open">Open A partner</button><button data-d="cancel" class="ghost">Cancel</button></div></div>',
+      from: ['#assistant [data-d="open"]', "#assistant header .x", null],
+      answered: ".ns-consent-actions",
+    },
+    "the card that asks for a missing link": {
+      html: '<div class="ns-msg bot ns-linker"><div class="ns-linker-title">Link a partner</div><form class="ns-linker-form"><input type="url" required aria-label="Target nsDeploy site URL"><button type="button">Link</button><button type="button" class="ghost">Cancel</button></form></div>',
+      from: ["#assistant .ns-linker input", "#assistant .ns-linker .ghost", "#assistant header .x", null],
+      answered: ".ns-linker-form", // the kit keeps the form and writes its last words into it
+    },
+  };
+  /** The assistant's panel is open with an answer, and the card stands in it. */
+  async function withCard(size, html) {
+    const page = await visit(size, { model: [{ text: "Sample words." }] });
+    await sample(page);
+    await page.run(() => { const box = document.querySelector("#q"); box.value = "Would you say this street suits a light sleeper?"; box.dispatchEvent(new Event("input", { bubbles: true })); });
+    await page.click("#go", { scroll: null });
+    if (await page.run(() => Boolean(document.querySelector("#go.say")))) await page.click("#go", { scroll: null });
+    await page.until(() => Boolean(window.view.find("#assistant") && /Sample words/.test(document.querySelector("#assistant").textContent)), 60_000);
+    await page.run((html) => {
+      document.querySelector("#ai-answer").insertAdjacentHTML("beforeend", html);
+      window.pressed = [];
+      document.querySelector("#assistant").addEventListener("click", (e) => { const b = e.target.closest(".ns-consent button, .ns-linker button"); if (b) window.pressed.push(b.textContent); });
+    }, html);
+    return page;
+  }
+  for (const [name, { html, from, answered }] of Object.entries(CARDS)) {
+    for (const size of [390, 1280]) {
+      // BH-014
+      test(`at ${size}, ${name}: it stays, nothing on it is pressed and the panel stays`, LIMIT, async () => {
+        const page = await withCard(size, html);
+        for (const where of from) {
+          if (where) assert.ok(await focus(page, where), where);
+          else await page.run(() => document.activeElement.blur());
+          await escape(page);
+          assert.deepEqual(await page.run(() => window.pressed), [], `pressed, from ${where}`);
+          assert.ok(await page.run(() => Boolean(window.view.find("#assistant"))), `the panel stays, from ${where}`);
+        }
+      });
+    }
+    test(`${name}, once it is answered: Escape closes the panel again`, LIMIT, async () => {
+      const page = await withCard(390, html);
+      await page.run((answered) => { document.querySelector(`#assistant ${answered}`).innerHTML = '<div class="ns-consent-done">Declined</div>'; }, answered);
+      if (answered === ".ns-consent-actions") await page.run(() => { const a = document.querySelector("#assistant .ns-consent-actions"); a.outerHTML = a.innerHTML; });
+      assert.ok(await focus(page, "#assistant header .x"));
+      await escape(page);
+      assert.equal(await page.run(() => Boolean(window.view.find("#assistant"))), false);
+    });
+  }
+});
