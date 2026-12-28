@@ -524,7 +524,8 @@ async function thePage(t) {
   const byId = (id) => (made[id] ||= element(id)), body = Object.assign(element("body"), { className: "night land", appendChild: (tag) => tags.push(tag) });
   const now = { width: 375, height: 812, sheet: 438 };
   const rect = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });
-  byId("sheet").getBoundingClientRect = () => rect(0, now.height - now.sheet, now.width, now.height);
+  // below the picture on a phone held upright; on its side at the left, 8 px from the edges (styles/sheet.css)
+  byId("sheet").getBoundingClientRect = () => (now.width > now.height ? rect(8, 8, 8 + Math.min(410, now.width / 2), now.height - 8) : rect(0, now.height - now.sheet, now.width, now.height));
   const controls = () => [rect(16, 12, 62, 58), rect(now.width / 2 - 72, 12, now.width / 2 + 72, 58), rect(now.width - 62, 12, now.width - 16, 58)].map((r) => ({ getBoundingClientRect: () => r }));
   const document = { baseURI: new URL("../", import.meta.url).href, body, head: element("head"), activeElement: body, getElementById: byId, querySelector: (s) => (/^#[\w-]+$/.test(s) ? byId(s.slice(1)) : element(s)), querySelectorAll: (s) => (s === "#views, #top .round" ? controls() : []), createElement: () => element(""), addEventListener: (type, listener) => (listeners[type] ??= []).push(listener) };
   const store = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
@@ -588,7 +589,7 @@ test("on a phone the page keeps Listing at the listed floor of Karlshorst too", 
 /* The checker's scenario, round 3: short phones, where the sheet leaves little room above the house */
 
 /** Short phones and a phone on its side: size, and the sheet, which is 54dvh there (styles/page.css). */
-const SHORT = [[375, 553, 299], [375, 568, 307], [375, 575, 311], [375, 580, 313], [375, 629, 340], [320, 568, 307], [640, 400, 216]];
+const SHORT = [[375, 553, 299], [375, 568, 307], [375, 575, 311], [375, 580, 313], [375, 629, 340], [320, 568, 307], [640, 400, 0]];
 /** Every short phone, in House and City view: Listing is above City, both are drawn, and nothing covers another name. */
 function shortPhones(send, taken) {
   const wrong = [];
