@@ -218,8 +218,8 @@ test("in the running page the tile Add plan opens the plan inside the flat page"
   elements.q.value = "Kaltmiete: 700 €\nWohnfläche: 50 m²"; // a flat without rooms: every sample comes with its rooms
   await listeners.submit({ target: {}, preventDefault() {} });
   await soon();
-  const tile = [...elements.pages.innerHTML.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].find(([, , inside]) => /Add plan/.test(words(inside)));
-  assert.ok(tile, "the flat page has a button Add plan");
+  const tile = [...elements.pages.innerHTML.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].find(([, , inside]) => words(inside) === "Rooms"); // the invitation is the Rooms question since D-040
+  assert.ok(tile, "the flat page has a button Rooms");
   assert.match(tile[1], /data-action="panel"/);
   assert.match(tile[1], /data-id="rooms"/);
 

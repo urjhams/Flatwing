@@ -182,7 +182,7 @@ const JOBS = {
   // Defect 8, second half: a reload, and the 3D is not there yet.
   async reload(p) {
     await p.open();
-    for (const address of [KARL, ORANIEN]) { await p.home(); await p.type(address); await p.until("!!document.querySelector('.tile') && !document.getElementById('c').hidden", "the 3D of " + address); await sleep(600); }
+    for (const address of [KARL, ORANIEN]) { await p.home(); await p.type(address); await p.until("!!document.querySelector('.qrow') && !document.getElementById('c').hidden", "the 3D of " + address); await sleep(600); }
     for (const where of ["flat", "list"]) {
       if (where === "list") await p.press("list");
       await sleep(500);
@@ -203,7 +203,7 @@ const JOBS = {
   async behind(p) {
     await p.open();
     await p.type(KARL);
-    await p.until("!!document.querySelector('.tile') && !document.getElementById('c').hidden", "the 3D");
+    await p.until("!!document.querySelector('.qrow') && !document.getElementById('c').hidden", "the 3D");
     await p.press("list");
     await sleep(400);
     const front = await p.cover();
@@ -220,7 +220,7 @@ const JOBS = {
   async lost(p) {
     await p.open();
     await p.type(KARL);
-    await p.until("!!document.querySelector('.tile') && !document.getElementById('c').hidden", "the 3D");
+    await p.until("!!document.querySelector('.qrow') && !document.getElementById('c').hidden", "the 3D");
     await sleep(3500);
     for (const where of ["flat", "list"]) {
       if (where === "list") { await p.press("list"); await sleep(1800); }
@@ -255,7 +255,7 @@ const JOBS = {
     await stands("Karlshorst");
     await p.press("home");
     await p.type(ORANIEN);
-    await p.until("!!document.querySelector('.tile') && !document.getElementById('c').hidden", "the 3D");
+    await p.until("!!document.querySelector('.qrow') && !document.getElementById('c').hidden", "the 3D");
     await p.press("list");
     await p.press("open", "samples");
     await stands("a flat of his own beside the samples");

@@ -7,7 +7,7 @@ import { heatingIn, span, sumOf, UNCLEAR } from "../js/cost.js";
 import { readInput } from "../js/read_input.js";
 import { addText, correct, createState, open, setWeight, unclearMonth } from "../js/ui/store.js";
 import { answerTo, askedOf } from "../js/ui/views/answers.js";
-import { cityPanel, cityView } from "../js/ui/views/city.js";
+import { cityPanel, tileWords } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 
@@ -17,7 +17,7 @@ const PLACE = "Karl-Marx-Allee 90, 10243 Berlin\nWohnfläche: 60 m²\n";
 const pasted = (lines) => addText(createState(), PLACE + lines);
 const month = (lines) => {
   const state = pasted(lines), flat = state.flats.at(-1);
-  return { state, flat, value: flat.facts.monthly_eur?.value, panel: words(cityPanel(flat, "money")), tile: words(cityView(flat, null, null, null).split('data-id="money"')[1].split("</button>")[0]) };
+  return { state, flat, value: flat.facts.monthly_eur?.value, panel: words(cityPanel(flat, "money")), tile: words(Object.values(tileWords(flat, "money")).join(" ")) };
 };
 async function comparison(t, state) {
   const actions = new Map(), given = [];

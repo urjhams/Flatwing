@@ -13,6 +13,7 @@ import { createBridge } from "../js/ui/world_bridge.js";
 import { climb } from "../js/ladder.js";
 import { askAll } from "../js/ask_all.js";
 import { readPlan } from "./plan_fixtures.mjs";
+import { capsuleView } from "../js/ui/views/capsule.js";
 
 const DAY = "2026-12-23";
 const ID = "added-1";
@@ -62,8 +63,13 @@ test("Add plan stands once on a flat's page, before what only the owner knows", 
   for (const id of [ID, "added-2"]) {
     const state = store.open(two, id);
     const html = withPlan(flatView(state), state);
-    assert.equal(html.split("Add plan").length, 2, id);
-    assert.ok(html.indexOf("What the city knows") < html.indexOf("Add plan") && html.indexOf("Add plan") < html.indexOf("What only the owner knows"), id);
+    // Since the order of 27 December 2026 (D-040) the invitation is the Rooms question; the capsule says "Add plan".
+    const rooms = 'data-action="panel" data-id="rooms"';
+    assert.equal(html.split(rooms).length, 2, id);
+    assert.ok(html.indexOf(rooms) < html.indexOf("What the city knows") && html.indexOf("What the city knows") < html.indexOf("What only the owner knows"), id);
+    assert.equal(capsuleView(state.flats.find((f) => f.id === id), "rooms").split("Add plan").length, 2, id);
+    const opened = store.openPanel(state, "rooms");
+    assert.equal(withPlan(flatView(opened), opened).split(">Floor plan<").length, 2, `${id}: its panel, once`);
   }
 });
 

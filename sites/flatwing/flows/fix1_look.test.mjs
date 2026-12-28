@@ -7,6 +7,7 @@ import { createState, open, openPanel } from "../js/ui/store.js";
 import { askForm } from "../js/ui/views/all.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { takeAllPlans } from "./plans_taken.mjs";
+import { tileWords } from "../js/ui/views/city.js";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
 
@@ -45,8 +46,10 @@ test("every city figure's whole source and date stand in its opened panel, at le
   assert.match(declared(".src"), /font-size:14px/);
 });
 
-test("the night tile gives both figures and one label under them", () => {
-  assert.match(view(null), /<b>39 or 60<\/b><em>dB at night<\/em>/);
+// The tiles went with the order of 27 December 2026 (D-040): the same words are the question's own answer.
+test("the night answer gives both figures and one label under them", () => {
+  const state = flat();
+  assert.deepEqual(tileWords(state.flats.find((f) => f.id === "kreuzberg"), "night"), { value: "39 or 60", label: "dB at night" });
 });
 
 // BH-003
