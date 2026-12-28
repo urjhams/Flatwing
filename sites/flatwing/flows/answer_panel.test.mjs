@@ -524,7 +524,8 @@ test("a form of the assistant that sends its own question opens a panel for it",
   assert.equal(page.answer(), "Here it is.");
 });
 
-test("on a flat the answer takes the headline's place, and on a phone the sheet grows for it", () => {
+// Order of 27 December, part 1: the sheet has three stops, and the answer adds no fourth height of its own.
+test("on a flat the answer takes the headline's place, and the sheet has no height of its own for it", () => {
   assert.match(CSS, /\.page:not\(:has\(\.flats\)\)>\.answers:has\(>#assistant:not\(\[hidden\]\)\)~\.lead\{display:none\}/);
-  assert.match(CSS, /@media\(max-width:859px\)\{body\.work #sheet:has\(\.answers>#assistant:not\(\[hidden\]\)\)\{height:66dvh\}\}/);
+  assert.doesNotMatch(CSS, /#sheet:has\(\.answers[^{}]*\{[^}]*height:\s*\d+[dsl]?vh/);
 });

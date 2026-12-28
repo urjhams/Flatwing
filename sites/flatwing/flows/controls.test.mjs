@@ -167,7 +167,7 @@ test("after the press the panel does not say again in a note what a row says", L
 
 // BH-022
 test("on a phone the sheet is full height while the All flats panel is open, so the consent and its button are on the first screen", () => {
-  assert.match(css, /@media\(max-width:859px\)\{body\.work #sheet:has\(#asked\)\{height:calc\(100dvh - env\(safe-area-inset-top,0px\) - 66px\)\}\}/);
+  // The sheet's stops are no longer a matter of one style rule: that the card has the full stop is measured in sheet_stops.test.mjs.
   const flats = [{ id: "a", name: "A", ref: "WS-101" }];
   assert.doesNotMatch(allView({ flats, all: { fact: "pets", fixed: true, cards: [], notes: [], shut: true } }), /id="asked"/, "closed, it gives the height back");
 });

@@ -3,7 +3,7 @@
 <meta name="description" content="A flat hunting companion for Berlin. Paste an address or a listing and see what the city knows about the house.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#050a1f">
 <link rel="stylesheet" href="styles/page.css">
-<link rel="stylesheet" href="styles/citymap.css"><link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles/citymap.css"><link rel="stylesheet" href="styles/sheet.css"><link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script type="importmap">{"imports":{"three":"./js/vendor/three.module.js"}}</script>
 <script type="module" src="js/ui/dom.js"></script></head><body class="night land">
 <div id="sky"></div><canvas id="c" hidden aria-label="3D view of the house and its neighbourhood."></canvas>
@@ -13,5 +13,5 @@
 <main id="land"></main>
 <div id="thread" hidden><div id="agent-app"></div></div>
 <section id="assistant" class="pan" aria-label="Answer of the assistant" data-nsdeploy-ignore hidden><header><b id="ai-question"></b><button class="x" data-action="answer-shut" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div id="ai-said"><div id="ai-answer" aria-live="polite"></div><p class="src" id="ai-source"></p><details id="ai-old"><summary id="ai-old-title">Earlier questions</summary><div id="ai-old-list"></div></details></div></section>
-<section id="sheet" aria-label="Your flats"><div id="grab" aria-hidden="true"><i></i></div><div id="strip"></div><div id="pages"></div><div id="dock"></div></section>
+<section id="sheet" aria-label="Your flats"><button id="grab" type="button" aria-label="Show more or less of this panel" aria-expanded="false"><i></i></button><div id="strip"></div><div id="pages"></div><div id="dock"></div><button id="askround" type="button" aria-label="Ask a question"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12 7.6L4 20l1.3-4.2A8.4 8.4 0 1 1 21 11.5z"/></svg></button></section>
 </body></html>

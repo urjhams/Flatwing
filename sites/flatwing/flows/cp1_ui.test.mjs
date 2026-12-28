@@ -56,8 +56,13 @@ function rulesOf(css, media = "", out = []) {
   return out;
 }
 const RULES = rulesOf(CSS.replace(/\/\*[\s\S]*?\*\//g, ""));
-const applies = (media, width) => !/prefers|hover|pointer|print/.test(media)
-  && [...media.matchAll(/(min|max)-width:\s*(\d+)px/g)].every(([, edge, px]) => (edge === "min" ? width >= +px : width <= +px));
+// The order of 27 December lays the page out by height and shape too: each width stands for a screen with its height.
+const applies = (media, width) => {
+  const height = width < 600 ? 844 : 800, wide = width > height;
+  return !/prefers|hover|pointer|print/.test(media)
+    && !(wide ? /orientation:\s*portrait/ : /orientation:\s*landscape|min-aspect-ratio/).test(media) && !(wide && /max-aspect-ratio/.test(media))
+    && [...media.matchAll(/(min|max)-(width|height):\s*(\d+)px/g)].every(([, edge, side, px]) => (edge === "min" ? (side === "width" ? width : height) >= +px : (side === "width" ? width : height) <= +px));
+};
 
 /** The last compound of a selector and what stands before it: [before, combinator, compound]. */
 function lastStep(selector) {

@@ -2,7 +2,7 @@
 
 For the Open Agentic Web Challenge. Final version of 23 December 2026. It replaces the Whichside starter completely.
 
-`prototype/index.html` is the design, already approved. Open it first. `.product-studio/reference/` holds its screens and `.product-studio/taste-board.md` holds what must stay true. Do not redesign.
+`prototype/index.html` is the design, already approved. Open it first. `.product-studio/reference/` holds its screens and `.product-studio/taste-board.md` holds what must stay true. Do not redesign, except where the builder's later order of 27 December 2026 decides the layout (D-040 to D-046): it wins over the prototype and the reference pictures. On a phone held upright the sheet has three stops with a handle that works by drag, tap and keyboard, and is never closed; the middle is the default and works on its own, the full stop is for reading, the low stop is a small capsule. A screen wider than high has the sheet at the left and the picture at the right, a taller one the picture on top. Under about 600 px of height the question box is a round button, with at least 290 px of reading space at 844 x 390 and 640 x 400.
 
 ## 1. The product
 

@@ -28,6 +28,7 @@ import { flatView, NO_3D, tabs } from "./views/flat.js";
 import { keepView } from "./views/keep.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
+import { mountSheet } from "./sheet.js";
 import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -128,7 +129,7 @@ function placeOf({ title, small = "", kind, left, top, first, edge }, boxes, tag
   // A place that is not in view has no name. The goal of a trip is named at the edge, wherever it is.
   if (!edge && (left < 0 || left > screen || top < 0 || top > tall || (panel && crosses([left, top, left, top], panel)))) return null;
   const pinned = edge && top < 118; // its place is above the screen: it stays at the top edge
-  const x = pinned ? clamp(left, screen >= 860 ? 540 : 86, screen - 86) : left;
+  const x = pinned ? clamp(left, panel?.width < screen ? panel.right + 110 : 86, screen - 86) : left; // right of a sheet at the left
   const width = tag.offsetWidth || (kind === "size" ? 60 : 24 + Math.max(title.length, small.length) * 7.6);
   const height = tag.offsetHeight || (small ? 42 : 28);
   const above = kind === "roof" || kind === "house";
@@ -540,7 +541,8 @@ function placeBox(land) {
     dock.innerHTML = DOCK_BOX;
   }
 }
-const tellSheet = () => world.sheet(state.at !== null && globalThis.innerWidth < 860 ? $("sheet")?.offsetHeight ?? 0 : 0);
+// Only a sheet below the picture covers any of it: on a screen wider than high it stands beside it (sheet.css).
+const tellSheet = () => world.sheet(state.at !== null && !(globalThis.innerWidth > globalThis.innerHeight) ? $("sheet")?.offsetHeight ?? 0 : 0);
 document.addEventListener("pointerdown", (event) => { world.tap(); answers.touched(event ?? {}); });
 // The floor plan step (plan.js): its style and code are fetched when it is first opened.
 const loadPlan = () => {
@@ -734,6 +736,9 @@ function render() {
   for (const [id, value] of picked) if (value && $(id)) $(id).value = value;
   const flat = state.flats.find((f) => f.id === state.at);
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
+  // The stop he chose stays until the start screen; a consent card that comes again is full again.
+  if (land) $("sheet")?.classList?.remove("tall", "short");
+  else if (!$("pages").querySelector?.("#asked") && !$("sheet")?.classList?.contains?.("typing")) $("sheet")?.classList?.remove("short");
   const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
   marked = pictured(state)?.id;
   const inRooms = state.panel === "rooms" && in3D(flat) && Boolean(planOf(state, flat.id)); // the world goes into the flat by itself
@@ -994,6 +999,7 @@ let cardShown = "", cardAt = null; // the card of the last redraw, and how far t
  */
 function noticeCard(moved) {
   const heading = cardHeading(), is = heading ? `${state.at} ${heading.textContent}` : "";
+  if (is && is !== cardShown) $("sheet")?.classList?.remove("short"); // a new card is full, also after one he drew down
   const waits = moved && Boolean(is && heading.parentElement.querySelector?.('[data-action="register-send"]'));
   const page = heading?.closest?.(".page");
   // It can grow a moment later, when the line on whose site it is has been read: then it is placed again, unless he scrolled.
@@ -1019,6 +1025,8 @@ function showOpened() {
   else if (heading) showCard(heading);
   else rest(first === answers.panel ? onSheet(OWN_PANEL) : first);
 }
+/** What came of the guide's card is seen: the wait or the sentence, which the middle stop of All flats can leave outside. */
+const showSaid = () => rest(onSheet(".pan :is(.asking, [role=status])")?.closest(".pan")); // counted from the layout: the panel may still rise
 /** After "Read it": the panel at its first line where what the reply changed fits in under it, else the quoted reply or the sentence about it (BH-011). */
 function showReply() {
   const panel = onSheet(OWN_PANEL), told = onSheet(`${OWN_PANEL} [data-reply]`), page = panel?.closest(".page");
@@ -1571,11 +1579,12 @@ globalThis.addEventListener?.("popstate", () => {
   pushed = false;
   closeForm();
 });
-// On a phone the sheet takes its full height once a field of the form is used, so that the keyboard does not cover it.
+// On a screen higher than wide the sheet takes its full height once a field of the form is used, so that the keyboard does not cover it.
 // It keeps it until the form closes: a sheet that shrank at once would move the button from under the finger.
 document.addEventListener("focusin", ({ target }) => {
   if (ADD_FIELDS.includes(target.id)) {
     $("sheet")?.classList.add("typing");
+    $("sheet")?.classList.remove("short");
     tellSheet();
   }
   if (takesAddress(target)) suggest.focus(target); // after the sheet has grown: the list is measured from the field
@@ -1962,8 +1971,8 @@ function clicked(event) {
   else if (action === "send") send();
   else if (action === "decline") update(onCard(state, { declined: true, said: "Nothing was sent." }));
   else if (action === "register") askGuide();
-  else if (action === "register-send") sendGuide();
-  else if (action === "register-decline") update(onAfter(state, { ...state.after, said: "Nothing was sent." }));
+  else if (action === "register-send") { sendGuide(); showSaid(); }
+  else if (action === "register-decline") { update(onAfter(state, { ...state.after, said: "Nothing was sent." })); showSaid(); }
   else if (action === "desk") openDesk(Number(id));
   else if (action === "desk-send") sendDesk();
   else if (action === "desk-decline") update(onDesk(state, { ...state.desk, said: "Nothing was sent." }));
@@ -2021,6 +2030,7 @@ state = keeping.start(state); // the flats of an earlier visit, before the first
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
 offerForget();
+mountSheet($, tellSheet);
 /** Back from there with #card=<code>: the sample flat opens with the consent card for that code. Nothing is sent. */
 function cardInAddress() {
   const { location, history } = globalThis;

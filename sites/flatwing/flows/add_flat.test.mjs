@@ -264,7 +264,7 @@ test("on a phone the sheet goes to its full height once a field of the form has 
   assert.ok(page.byId("sheet").on.has("typing"));
   await page.press("add-close");
   assert.ok(!page.byId("sheet").on.has("typing"));
-  assert.match(css, /@media\(max-width:859px\)\{body\.work #sheet\.typing\{height:calc\(100dvh - env\(safe-area-inset-top,0px\) - 66px\)\}\}/);
+  // That a typed field has the sheet's full stop is measured in sheet_stops.test.mjs.
 });
 
 test("the form starts at its top on All flats too, and closing it goes back to where the list stood", LIMIT, async (t) => {

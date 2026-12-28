@@ -34,9 +34,10 @@ test("All flats: the check list of the winner is folded in its line, and the reg
   before(html, "<summary", "See the flat and meet the owner");
   before(html, 'class="flats"', 'data-action="register"');
 });
-test("All flats: the styles keep the wishes in one row, the line small and the sheet high enough on a phone", () => {
+// Order of 27 December, part 1: All flats stands at one of the three stops, not at a height of its own.
+test("All flats: the styles keep the wishes in one row, the line small and the sheet at its stops", () => {
   assert.match(block, /\.chips\.wishes\{[^}]*flex-wrap:nowrap/);
-  assert.match(block, /@media\(max-width:859px\)\{body\.work #sheet:has\(\.flats\)\{height:\d+dvh/);
+  assert.doesNotMatch(block, /#sheet:has\(\.flats\)\{[^}]*height:\s*\d+[dsl]?vh/);
   assert.match(block, /\.note\{[^}]*grid-template-columns/);
 });
 

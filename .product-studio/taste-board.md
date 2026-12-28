@@ -15,7 +15,7 @@ The bar for every screen, as statements a reviewer can answer with yes or no. Th
 - [ ] The visitor never loses the flat: floor plan, night, safety and questions open inside the flat page
 - [ ] There is no back button. The tabs on top lead to all flats and to each one
 - [ ] Changing the street side changes the floor plan, the 3D flat and the ranking in place
-- [ ] On a phone, the map stays visible above the sheet, except when a message is being written
+- [ ] On a screen higher than wide, the map stays visible above the sheet at its middle stop, the default; only the full stop the visitor chooses for reading, a field being typed in or a consent card covers it. On a screen wider than high it stands at the right of the sheet
 
 ## Buttons
 
