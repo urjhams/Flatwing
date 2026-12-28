@@ -30,3 +30,16 @@ mountPlanStep(container, { size: 78, onFlat: (flat) => {} });
 ```
 
 Tests: `npm ci && npm test`. The packages are pinned and installed only here: tesseract.js 7.0.0 with its core and the German data, and pdfjs-dist 6.5.438. jpeg-js and @napi-rs/canvas are needed only by the tests.
+
+## Licences
+
+| Package | Licence |
+| --- | --- |
+| tesseract.js 7.0.0 | Apache-2.0 |
+| tesseract.js-core 7.0.0 | Apache-2.0 |
+| @tesseract.js-data/deu 1.0.0 | MIT (the package); the trained data comes from tessdata, Apache-2.0 |
+| pdfjs-dist 6.5.438 | Apache-2.0 |
+| jpeg-js 0.4.4 (tests only) | BSD-3-Clause |
+| @napi-rs/canvas 1.2.1 (tests only) | MIT |
+
+Whoever hosts the German data ships both of these notices.
