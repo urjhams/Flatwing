@@ -1003,6 +1003,13 @@ function showOpened() {
     else rest(part);
   }
 }
+/** The line of the company card that says what happened is seen, also from where its button was pressed. */
+function showLine() {
+  const line = onSheet(".pan :is(.asking, [role=status])"), page = line?.closest(".page");
+  if (!page) return;
+  const depth = depthOf(line, page); // counted from the layout: the panel may still rise
+  if (depth < page.scrollTop || depth + line.offsetHeight > page.scrollTop + page.clientHeight) rest(line);
+}
 /** What came of the guide's card is seen: the wait or the sentence, which the middle stop of All flats can leave outside. */
 const showSaid = () => rest(onSheet(".pan :is(.asking, [role=status])")?.closest(".pan")); // counted from the layout: the panel may still rise
 /** After "Read it": the panel at its first line where what the reply changed fits in under it, else the quoted reply or the sentence about it (BH-011). */
@@ -1959,8 +1966,8 @@ function clicked(event) {
   else if (action === "through") listenFrom(id);
   else if (action === "wall") update(setWall(state, state.at, id));
   else if (action === "floor") update(setFloor(state, state.at, Number(id)));
-  else if (action === "send") send();
-  else if (action === "decline") update(onCard(state, { declined: true, said: "Nothing was sent." }));
+  else if (action === "send") { send(); showLine(); }
+  else if (action === "decline") { update(onCard(state, { declined: true, said: "Nothing was sent." })); showLine(); }
   else if (action === "register") askGuide();
   else if (action === "register-send") { sendGuide(); showSaid(); }
   else if (action === "register-decline") { update(onAfter(state, { ...state.after, said: "Nothing was sent." })); showSaid(); }

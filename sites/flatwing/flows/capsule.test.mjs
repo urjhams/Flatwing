@@ -761,6 +761,19 @@ test("a headline that says what to do stays with a panel open; a plain summary m
 });
 
 // BH-089
+test("after the company card, Do not send and Send it leave the line that says what happened in view", LIMIT, async (t) => {
+  for (const [answer, line] of [["decline", /Nothing was sent/], ["send", /./]]) {
+    const page = await visit(t);
+    if (!page) return;
+    await page.show("kreuzberg", null);
+    await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
+    await page.press('#pages [data-action="' + answer + '"]', { wait: 100 });
+    const seen = await page.run(() => [...document.querySelectorAll("#pages .pan :is(.asking, [role=status])")].filter((e) => window.view.inside(window.view.line(e))).map((e) => e.textContent).join(" "));
+    assert.match(seen, line, answer);
+  }
+});
+
+// BH-089
 test("the question pressed last stays open, also when an owner's panel was open at the change of flat", LIMIT, async (t) => {
   for (const [before, asked, owner] of [["sun", "safety", '[data-action="ask"][data-id="side"]'], [null, "night", '[data-action="offer"][data-id="genuine"]'], ["night", "rooms", '[data-action="ask"][data-id="pets"]']]) {
     const page = await visit(t);

@@ -792,8 +792,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: no question is open yet, or one is
 - When: a flat is opened, another flat, a new one, or one after All flats
-- Then: the first flat opens on Cost, with the rent check as a row in it; an open question stays open at every flat after it; a scam warning is still seen first
-- Observable: the first flat opens on Cost, with the rent check as a row in it; an open question stays open at every flat after it; a scam warning is still seen first
+- Then: the first flat opens on Cost, with the rent check as a row in it; an open question stays open at every flat after it; a scam warning is still seen first; a question the visitor closed is not open, and an owner's panel in between changes nothing; a headline that warns or says what to do is never hidden, only a plain summary of good facts on a screen under 600 px high
+- Observable: the first flat opens on Cost, with the rent check as a row in it; an open question stays open at every flat after it; a scam warning is still seen first; a question the visitor closed is not open, and an owner's panel in between changes nothing; a headline that warns or says what to do is never hidden, only a plain summary of good facts on a screen under 600 px high
 - Hero: no
 - Status: planned
 - Source: the builder's order of 27 December 2026 (D-040) and the lead's ruling
