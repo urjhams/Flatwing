@@ -543,3 +543,29 @@ test("an added flat that Lindenhof Homes lets is handed over to it, with a card 
   assert.deepEqual(contacted(page), []);
 });
 
+// A register or a registration that is not of an address starts nothing.
+for (const question of [
+  "How many Kitas are in the Kita register?",
+  "Is that from the noise register?",
+  "How loud is it at night? I ask as I am already registered.",
+  "Is the landlord registered?",
+]) {
+  // BH-074
+  test(`a word like register without an address starts no hand-over: ${question}`, KIT, async (t) => {
+    const page = await flat(t, { asks: ["I do not know."], sites: passOn(ANKOMMEN, question) });
+    await page.ask(question);
+    assert.ok(page.over());
+    assert.equal(toSites(page).length, 0);
+    assert.equal(page.cards.length, 0, page.said());
+    assert.doesNotMatch(page.said(), /partner site/i);
+  });
+}
+// BH-074
+test("a question the page answers with a figure starts no registration hand-over", KIT, async (t) => {
+  const question = "How loud is it at night where I register my address?";
+  const page = await flat(t, { asks: ["It depends."], sites: passOn(ANKOMMEN, question) });
+  await page.ask(question);
+  assert.match(page.said(), /39 dB/, "premise: a figure of the page");
+  assert.equal(toSites(page).length, 0);
+  assert.equal(page.cards.length, 0, page.said());
+});
