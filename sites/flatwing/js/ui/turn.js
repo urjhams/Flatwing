@@ -761,19 +761,28 @@ const PARTS = /[?!.;,]+|\s(?:and|or|but|also|und|oder|aber)\s/i;
 const TO_DO = /(?<!\p{L})(?:map|karte|message|nachricht|owner|landlord|company|vermieter\p{L}*)(?!\p{L})/iu;
 
 // The only shapes the page answers alone: where, how far, how loud, how much, is there, followed by words that name the
-// thing and nothing else. A word more asks more than the page's line says ("that sells ...", "at night", "cheap").
+// thing and nothing else. A word more asks more than the page's line says ("that sells ...", "at night", "cheap"). How
+// much is only of the rent or the cost, how loud only of the flat, and two names side by side ("school bus") are another
+// thing than either, but for a kind of stop or shop.
 const OPENER = /^\s*(?:how (?:far|loud|much)|where|are there|is there|wie (?:weit|laut|viel|hoch)|wo|gibt es)(?!\p{L})/iu;
 const AT_NIGHT = /(?<!\p{L})(?:at|by) night(?!\p{L})|(?<!\p{L})(?:nachts|in der nacht)(?!\p{L})/giu;
 const PLAIN = new Set(("is are do does it be the a an this that to from of in on per month near nearby close closest nearest next here there away "
   + "flat apartment supermarket supermarkets shop shops grocery store u-bahn s-bahn tram bus stop stops station kita kitas school schools park parks "
   + "rent cost costs alexanderplatz centre center ist sind es die der das den dem ein eine einen zu zum zur bis in von im pro nähe hier "
   + "nächste nächsten nächster supermarkt laden haltestelle schule schulen wohnung miete monat kostet").split(" "));
+const THING = /^(?:u-bahn|s-bahn|tram|bus|stop|stops|station|haltestelle|supermarkets?|supermarkt|shops?|grocery|store|laden|kitas?|schools?|schule|schulen|parks?|alexanderplatz|cent(?:re|er))$/;
+const ONE_THING = /^(?:(?:u-bahn|s-bahn|tram|bus) (?:stops?|station|haltestelle)|grocery (?:store|shops?))$/;
+const OF_MONEY = /^(?:rent|costs?|miete|kostet)$/;
+const OF_FLAT = new Set("is it the this flat apartment in here ist es die der das wohnung hier".split(" "));
 function narrow(part) {
   const opener = OPENER.exec(part)?.[0];
   if (!opener) return false;
   let rest = part.slice(opener.length);
   if (/loud|laut/i.test(opener)) rest = rest.replace(AT_NIGHT, " "); // only a question on noise is one on the night
-  return (rest.toLowerCase().match(/[\p{L}\p{N}-]+/gu) ?? []).every((word) => PLAIN.has(word));
+  const words = rest.toLowerCase().match(/[\p{L}\p{N}-]+/gu) ?? [];
+  if (/how much|wie (?:viel|hoch)/i.test(opener) && (words.some((word) => THING.test(word)) || !words.some((word) => OF_MONEY.test(word)))) return false;
+  if (/loud|laut/i.test(opener) && !words.every((word) => OF_FLAT.has(word))) return false;
+  return words.every((word, i) => PLAIN.has(word) && !(THING.test(word) && THING.test(words[i + 1]) && !ONE_THING.test(`${word} ${words[i + 1]}`)));
 }
 
 /**

@@ -514,3 +514,21 @@ for (const [what, raw] of [
     assert.doesNotMatch(page.said(), /website_|_assistant|<\|"\|>|[{}]/, page.said());
   });
 }
+
+// BH-078
+for (const question of [
+  "How much is the U-Bahn per month?",
+  "Wie viel kostet die U-Bahn im Monat?",
+  "Is there a school bus?",
+  "How much is the school per month?",
+  "How much is the supermarket?",
+  "How loud is the school?",
+]) {
+  test(`the page has no line for this pairing of words, so the model is asked: ${question}`, KIT, async (t) => {
+    const page = await flat(t, { asks: ["It depends."], sites: [""] });
+    await page.ask(question);
+    await soon(200);
+    assert.ok(page.over(), question);
+    assert.ok(page.modelCalls.some((one) => one.who === "guide"), page.said());
+  });
+}
