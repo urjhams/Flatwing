@@ -20,7 +20,7 @@ Rooms and the frame come back as read, never as sure: each room has `sure: false
 
 A scale bar counts only with stretches of equal length, and one stretch is taken as one metre. If the rooms then come out far from the listed size, the listed size is used.
 
-**Limits.** Walls drawn as thin lines and slanted walls can run two rooms together. A stairwell in the drawing counts as a room. Flats on two levels are refused. Photos need the four corners.
+**Limits.** Walls drawn as thin lines and slanted walls can run two rooms together. Where two room names stand in one found room, `sheet/thin_walls.js` looks for the thin wall between them and otherwise says "two rooms, wall not read"; the plan step does not call it yet. A stairwell in the drawing counts as a room. Flats on two levels are refused. Photos need the four corners.
 
 ## What the finder was measured on
 
