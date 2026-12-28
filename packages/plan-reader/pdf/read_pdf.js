@@ -7,8 +7,8 @@
 //   no: null, or "not a PDF", "password", "pages", "library", "too large", "too much text" or "took too long";
 //     then pages is [].
 //   pages: { width, height, text, words: [{ text, box, confidence }], image } in PDF points from the top left, as
-//     the page is shown. A page without text has its picture as image { data, width, height } (RGBA), else null; a
-//     picture that cannot be drawn is null too.
+//     the page is shown. image is { data, width, height } (RGBA) or null. It is drawn for a page without text, and for
+//     one with little text over a large image (a stamped scan); not for a page that cannot be drawn.
 //
 // The file is untrusted: it is read in a worker of this module's own, which is ended at the deadline.
 
@@ -20,6 +20,7 @@ const MOST_WORDS = 20000; // pieces of text in one file, ten dense pages
 const MOST_CHARS = 200000; // characters in one file, the same ten pages
 const MOST_IMAGE = 40e6; // pixels of one image: an A4 scan at 600 dpi has 35 million
 const MOST_CANVAS = LONG_SIDE * LONG_SIDE * 4; // bytes: no image needs to be finer than the picture
+const FEW_CHARS = 200; // less text than this over a large image may be only a stamp or a scanner's header
 const MOST_BUFFER = 4 * MOST_IMAGE; // bytes in one array: the largest image, so an unpacked stream cannot fill the memory
 
 const node = globalThis.process?.getBuiltinModule?.("node:worker_threads");
@@ -91,11 +92,11 @@ async function read({ data, lib, worker, wasm }) {
     let tooLarge = false;
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
-      const { width, height, words } = await readWords(page, count);
+      const { width, height, words, chars } = await readWords(page, count);
       if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return refused("too much text");
       let image = null;
       noted.leftOut = false;
-      if (!words.length) {
+      if (!words.length || (chars < FEW_CHARS && await mostlyImage(pdfjs, page))) {
         image = await draw(doc, page, LONG_SIDE / Math.max(width, height)).catch(() => null);
       }
       if (noted.tooLarge) return refused("too large");
@@ -137,6 +138,7 @@ async function readWords(page, count) {
   const view = page.getViewport({ scale: 1 });
   const { width, height } = view;
   const words = [];
+  let chars = 0;
   const reader = page.streamTextContent().getReader();
   for (let part; !(part = await reader.read()).done;) {
     for (const item of part.value.items) {
@@ -144,7 +146,7 @@ async function readWords(page, count) {
       // blanks count as characters: pdf.js gives them between the words
       count.chars += item.str?.length ?? 0;
       if (text) count.words++;
-      if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return { width, height, words };
+      if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return { width, height, words, chars };
       if (!text) continue;
       // from the start of the baseline: along it by the item's width, across it from 0.2 below to 0.8 above
       const [a, b, c, d, x, y] = item.transform;
@@ -156,10 +158,30 @@ async function readWords(page, count) {
       // text placed beside the page is not on the printed sheet
       const seen = box[0] + box[2] > 0 && box[0] + box[2] < 2 * width && box[1] + box[3] > 0 && box[1] + box[3] < 2 * height;
       if (!seen) continue;
+      chars += text.length;
       words.push({ text, box, confidence: 100 });
     }
   }
-  return { width, height, words };
+  return { width, height, words, chars };
+}
+
+// whether one image covers half of the page: the unit square it fills, under the transforms in force
+async function mostlyImage({ OPS, Util }, page) {
+  const { fnArray, argsArray } = await page.getOperatorList();
+  const [x0, y0, x1, y1] = page.view, stack = [];
+  let m = [1, 0, 0, 1, 0, 0];
+  return fnArray.some((fn, i) => {
+    if (fn === OPS.save) stack.push(m);
+    else if (fn === OPS.restore || fn === OPS.paintFormXObjectEnd) m = stack.pop() ?? m;
+    else if (fn === OPS.transform) m = Util.transform(m, argsArray[i]);
+    else if (fn === OPS.paintFormXObjectBegin) {
+      stack.push(m);
+      if (argsArray[i][0]) m = Util.transform(m, argsArray[i][0]);
+    } else if (fn === OPS.paintImageXObject || fn === OPS.paintImageMaskXObject) {
+      return Math.abs(m[0] * m[3] - m[1] * m[2]) >= (x1 - x0) * (y1 - y0) / 2;
+    }
+    return false;
+  });
 }
 
 async function draw(doc, page, scale) {

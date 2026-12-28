@@ -553,6 +553,18 @@ test("a page thinner than a pixel of the picture is drawn one pixel wide", async
   assert.equal(b.image.width, 1);
 });
 
+test("a stamped scan is drawn and keeps its words; a letter with a small picture, or with much text, is not", async () => {
+  const scanned = { picture: half, text: [[60, 20, "Scan 1 von 1"]] };
+  const [page] = await pagesOf(rawPdf([scanned]), 1);
+  assert.deepEqual([page.text, page.words.map((w) => w.text)], [true, ["Scan 1 von 1"]]);
+  assert.ok(page.image, "the sheet under the stamp is not drawn");
+  const logo = onePage("/Font << /F 6 0 R >> /XObject << /P 5 0 R >>", ["", bytesOf("BT /F 11 Tf 60 700 Td (Zimmer: 2) Tj ET q 100 0 0 50 0 0 cm /P Do Q")],
+    ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 8 /Width 2 /Height 2", Buffer.alloc(4)], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  assert.equal((await pagesOf(logo, 1))[0].image, null);
+  const full = { picture: half, text: Array.from({ length: 5 }, (_, i) => [60, 700 - i * 20, "Wohnung mit Balkon und Keller im zweiten Stock"]) };
+  assert.equal((await pagesOf(rawPdf([full]), 1))[0].image, null);
+});
+
 
 // ---------------------------------------------------------------- guards of the first build
 
