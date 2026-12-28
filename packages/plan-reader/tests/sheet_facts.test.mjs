@@ -601,6 +601,8 @@ test("a labelled size is still read over or under ordinary lines and plan headin
     reads("size", 54, stack("Wohnfläche: 54 m²", other), stack(other, "Wohnfläche: 54 m²"), lines(other, "Wohnfläche: 54 m²"),
       table([["Wohnfläche:", "54 m²"], ["Stand:", other]]));
   }
+  // a feature and its "ja" in two cells of one row
+  reads("size", 54, [...line("Keller:", 500, 1200), ...line("ja", 620, 1200), ...line("Wohnfläche: 54 m²", 500, 1222)]);
   reads("rooms", 2, stack("Grundriss", "2 Zimmer"), stack("Kaltmiete: 650 €", "2 Zimmer"));
 });
 
