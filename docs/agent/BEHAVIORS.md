@@ -738,7 +738,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: planned
 - Source: order of 27 December 2026, item A3 (D-030, D-037)
 
-## BH-081 A listing PDF gives only this flat's facts
+## BH-082 A listing PDF gives only this flat's facts
 
 - Given: a listing saved as PDF with a text layer
 - When: its words are read on the device
