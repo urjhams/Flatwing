@@ -504,3 +504,28 @@ test("second readings are capped per sheet: the first 150 weak words, the others
     assert.deepEqual(read.map((w) => w.text), words.map((w) => w.text));
   }
 });
+
+test("close() during a reading: ocr() settles with no words and nothing more is read; after close() it gives none", { timeout: 30000 }, async () => {
+  let calls = 0, begun;
+  const started = new Promise((resolve) => (begun = resolve));
+  const reader = await loadOcr({ engine: async () => ({ close: async () => {}, read: () => { calls++; begun(); return new Promise(() => {}); } }) });
+  const reading = reader.ocr(blank(200, 100));
+  await started;
+  await reader.close();
+  assert.deepEqual(await reading, []);
+  assert.deepEqual(await reader.ocr(blank(200, 100)), []);
+  assert.equal(calls, 1);
+  await reader.close();
+});
+
+// an unhandled rejection from tesseract.js fails the test by itself
+for (const [when, wait] of [["at once", null], ["100 ms into the reading", 100]]) test(`with the real tesseract.js, close() ${when} leaves nothing unhandled and nothing waiting`, SLOW, async () => {
+  const reader = await loadOcr();
+  assert.equal(reader.ok, true);
+  const image = (await sheet("s1-everything")).image, reading = reader.ocr(image);
+  if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+  await reader.close();
+  assert.deepEqual(await reading, []);
+  assert.deepEqual(await reader.ocr(image), []);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+});

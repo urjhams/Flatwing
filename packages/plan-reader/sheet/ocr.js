@@ -12,10 +12,18 @@ const LOAD_MS = 60000; // a worker script that does not arrive never answers
 
 export async function loadOcr({ paths, engine } = {}) {
   const reader = await (engine ? engine() : tesseract(paths)).catch(() => null);
+  // a terminated worker never answers, and asking it anything is an unhandled rejection in tesseract.js
+  let closed = false, give;
+  const noWords = new Promise((resolve) => (give = resolve));
+  const open = reader && { read: async (image) => (closed ? Promise.reject(new Error("closed")) : reader.read(image)) };
   return {
     ok: !!reader,
-    ocr: async (image, rect) => (reader ? sheetWords(reader, image, rect).catch(() => []) : []),
-    close: async () => reader?.close(),
+    ocr: async (image, rect) => (reader && !closed ? Promise.race([sheetWords(open, image, rect).catch(() => []), noWords]) : []),
+    close: async () => {
+      closed = true;
+      give([]);
+      await reader?.close();
+    },
   };
 }
 
@@ -45,7 +53,8 @@ async function tesseract(paths) {
     lib.createWorker("deu", 1, { ...options, cacheMethod: "none", errorHandler: reject }).then(resolve, reject);
   }).finally(() => clearTimeout(timer));
   return {
-    close: () => worker.terminate(),
+    // a turn later: a reading asked for just now has not reached the worker yet
+    close: () => new Promise((resolve) => setTimeout(resolve)).then(() => worker.terminate()),
     read: async (image) => {
       const { data } = await worker.recognize(pgm(image), {}, { blocks: true });
       return (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)))
