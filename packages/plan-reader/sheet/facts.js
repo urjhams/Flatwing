@@ -25,6 +25,9 @@ const HOUSE = "\\d{1,3}(?: ?[a-zA-Z](?!\\p{L}))?";
 const CITY = "Berlin(?:[- ]\\p{Lu}[\\p{L}-]+)?(?:, ?(?:Germany|Deutschland))?";
 const STREET = new RegExp(`^(\\p{Lu}[\\p{L} .'-]*?) ?(${HOUSE}(?: ?[-/] ?${HOUSE})?)(?: ?[,·|])? ?(\\d{5}) ${CITY}$`, "u");
 const TOWN = new RegExp(`^\\d{5} ${CITY}$`, "u");
+const ROAD = new RegExp(`^\\p{Lu}[\\p{L} .'-]*?(?:straße|str\\.|weg|allee|gasse|platz|damm|ufer) ?${HOUSE},?$`, "iu");
+// what may stand above a floor without a label: only words about the flat
+const ABOUT = [FLAT, SIZE, SIZE_FIRST, ROOMS_FIRST, ALONE, STREET, TOWN, ROAD];
 
 const number = (s) => Number(s.replace(",", "."));
 const size = (s) => (number(s) >= 5 && number(s) < 1000 ? number(s) : null);
@@ -34,6 +37,8 @@ const floor = (m) => {
   const n = m[3] ? 0 : Number(m[1] ?? m[2] ?? m[4]);
   return n <= 30 ? n : null;
 };
+const about = (text) => ABOUT.some((re) => re.test(text))
+  || [LABELS.address, LABELS.size, LABELS.rooms].some((re) => re.exec(text)?.[2]);
 // the floor in a part such as "Wohnung 17, 3. OG", or undefined: "Fahrradkeller im EG" and "1. bis 4. OG" say none
 const unlabelled = (text) => {
   const rest = text.split(",").map((s) => s.trim()).filter((s) => !FLAT.test(s));
@@ -56,6 +61,9 @@ export function readFacts(words) {
     return all;
   };
 
+  // "Fahrradkeller im" over "EG" is one phrase: every cell stacked over a floor must be about the flat
+  const headed = (low) => cells.some((c) => c !== low && c.box[1] < low.box[1] - 0.5 * low.h && touches(low, c)
+    && (!parts(c).every((p) => about(p.text) || p.text.split(",").every((s) => about(s.trim()))) || headed(c)));
   // a room's own stamp: its bare name stands over the size or beside it. A name with its area in the same row is a list.
   const bare = (c) => !/\d/.test(c.text) && roomNames(c.text.replace(/:$/, "")).length > 0;
   const stamp = (at, line) => {
@@ -100,7 +108,7 @@ export function readFacts(words) {
 
         // a cell close behind other words belongs to them, as in "Fahrradkeller:   EG"
         const prev = line[i - 1], after = prev && whole.box[0] - prev.box[2] < 20 * whole.h && !parts(prev).every((p) => FLAT.test(p.text));
-        const stated = !after && unlabelled(text);
+        const stated = !after && !headed(whole) && unlabelled(text);
         if (stated) add("floor", floor(stated), box);
         if (TOP.test(text)) top = true;
         const first = SIZE_FIRST.exec(text), count = ROOMS_FIRST.exec(text);

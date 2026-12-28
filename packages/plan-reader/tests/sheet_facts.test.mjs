@@ -475,3 +475,10 @@ test("the area stamp under or beside a room name is not the flat's size by itsel
   // a list of rooms with their areas does not take the total under it
   reads("size", 54, table([["Balkon", "6 m²"]]).concat(line("Wohnfläche: 54 m²", 100, 222)), stack("Wohnen 18,4 m²", "Wohnfläche: 54 m²"));
 });
+
+// BH-006
+test("a floor broken off a phrase on the line above is not the flat's floor", () => {
+  refused("floor", stack("Gewerbe", "EG"), stack("Fahrradkeller im", "EG"), stack("Aufzug bis", "5. OG"), stack("Fahrradkeller", "im", "EG"));
+  reads("floor", 3, stack("Wohnung 17", "3. OG"), stack("2 Zimmer", "3. OG"), stack("Wohnfläche 54 m²", "3. OG"),
+    stack("Nirgendwogasse 12", "10999 Berlin", "3. OG"), stack("Haus 2 · 54 m²", "3. OG"));
+});
