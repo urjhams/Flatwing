@@ -13,13 +13,14 @@
 // toFlat and { no: "plan" } from readPicture.
 //
 // A test named "as today: ..." passes before the change and has to keep passing.
-import test from "node:test";
+import nodeTest from "node:test";
 import assert from "node:assert/strict";
 import { SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";
-import { toFlat } from "../to_flat.js";
+import { toFlat, toFlatTwice } from "../to_flat.js";
 import { flatten } from "../flatten.js";
 import { readPicture } from "../ui/plan_math.js";
+import { SOFT, softCopy, resize } from "./sheets/soft.mjs";
 
 const sheet = (n) => SHEETS.find((s) => s.id.startsWith(`s${n}-`));
 const drawn = new Map();
@@ -27,6 +28,38 @@ async function drawSheet(s) {
   if (!drawn.has(s)) drawn.set(s, await draw(s));
   return drawn.get(s);
 }
+// These also pass on the product files as they were before this lane, so they guard today's behaviour and prove no change.
+const GUARDS = new Set([
+  "a flat with walls of 6 px on a page of 1600 px is read, not refused",
+  "a flat with walls of 8 px on a page of 1600 px is read, not refused",
+  "a flat with walls of 10 px on a page of 1600 px is read, not refused",
+  "a flat with walls of 8 px on a page of 2200 px is read, not refused",
+  "a flat with walls of 12 px on a page of 2200 px is read, not refused",
+  "a flat with walls of 14 px on a page of 2200 px is read, not refused",
+  "a flat with walls of 7 px on a page of 1100 px is read, not refused",
+  "a second level of 420 by 330 px with bare gaps and overlapping windows is not left out without a word",
+  "one room with a front door and a glass door of 300 px is read",
+  "two windows of three lines of 2 px in a wall of 10 px count as windows",
+  "two windows of 190 px in a wall of 12 px count as windows",
+  "a second level of 400 by 350 px with walls of 8 px is not left out, and the first is not scaled up",
+  "soft copies of sheet s2-two-languages give its rooms or no flat, never another result",
+  "soft copies of sheet s3-no-floor give its rooms or no flat, never another result",
+  "soft copies of sheet s7-balcony-counted give its rooms or no flat, never another result",
+  "sheet s2-two-languages, scale 0.55, box blur: the flat is found and only its rooms are read",
+  "sheet s7-balcony-counted, scale 0.7, box blur: the flat is found and only its rooms are read",
+  "sheet s10-coloured-bare, noise 14: the flat is found and only its rooms are read",
+  "sheet s10-coloured-bare, noise 15: the flat is found and only its rooms are read",
+  "sheet s10-coloured-bare, noise 16: the flat is found and only its rooms are read",
+  "sheet s10-coloured-bare, noise 20: the flat is found and only its rooms are read",
+  "a second level of 400 by 350 px with two bare gaps is answered with \"levels\"",
+  "a second level of 450 by 400 px with two bare gaps is answered with \"levels\"",
+  "a second level of 450 by 400 px with one window of a single middle line is answered with \"levels\"",
+  "a plan of one room with only a front door is read",
+  "a plan of one room with a front door and one bare gap is read",
+  "a plan of one room with only one window is read",
+]);
+const test = (name, fn) => nodeTest(GUARDS.has(name) ? `as today: ${name}` : name, fn);
+
 async function findFlat(image) {
   const m = await import("../sheet/find_flat.js").catch(() => assert.fail("sheet/find_flat.js is missing"));
   return m.findFlat(image);
@@ -365,8 +398,7 @@ const SECOND = [
 // BH-007
 for (const [what, upper, gaps] of SECOND) test(`a second level of ${what} is not left out without a word`, () => {
   const got = readPicture(levels(upper, gaps), { kind: "scan", size: 90 });
-  if (got.no) assert.equal(got.no, "levels");
-  else assert.equal(got.flat.rooms.length, 3, `rooms [${sizes(got.flat)}]`);
+  assert.deepEqual(got, { no: "levels" });
 });
 
 // BH-006
@@ -425,6 +457,105 @@ for (const [what, [a, b], t, gaps] of HIDDEN) test(`a second level of ${what} is
   fill(image, [960, 0, 1600, 900], WHITE);
   for (let i = 0; i < image.data.length; i++) image.data[i] = Math.min(image.data[i], above.data[i]);
   const got = readPicture(image, { kind: "scan", size: 90 });
-  if (got.no) assert.equal(got.no, "levels");
-  else assert.equal(got.flat.rooms.length, 3, `rooms [${sizes(got.flat)}]`);
+  assert.deepEqual(got, { no: "levels" });
+});
+
+// ---------------------------------------------------------------- soft copies: a scaled screenshot, a JPEG, a scan, grain
+
+// right, or not found, never wrong
+const rightOrNone = (flat, truth, f, n) => {
+  if (!flat) return;
+  onlyFlat(flat, truth, f);
+  // the thin walls of sheet 5 belong to another lane: its rooms may come out run together
+  if (n === 5) assert.ok(flat.rooms.length <= truth.rooms.length, `rooms [${sizes(flat)}]`);
+  else sameRooms(flat, truth, f);
+};
+const softFlat = async (n, name) => {
+  const s = sheet(n), { image, truth } = await drawSheet(s), soft = softCopy(image, name);
+  const picture = s.photo ? flatten(soft.image, truth.corners.map((c) => c.map((v) => v * soft.f)), 2200) : soft.image;
+  return { flat: (s.photo ? toFlat : toFlatTwice)(picture, listed(s, truth)), truth, f: soft.f, picture };
+};
+
+// BH-007
+for (const s of SHEETS) test(`soft copies of sheet ${s.id} give its rooms or no flat, never another result`, async () => {
+  const n = Number(s.id.slice(1).split("-")[0]), bad = [];
+  for (const name of SOFT) {
+    const { flat, truth, f } = await softFlat(n, name);
+    // the flattened photo has its own frame, so there only the rooms' sizes are compared
+    try {
+      if (!s.photo) rightOrNone(flat, truth, f, n);
+      else if (flat) flat.rooms.map((r) => r.m2).sort((a, b) => a - b).forEach((got, i, all) => {
+        const want = truth.rooms.map((r) => r.m2).sort((a, b) => a - b);
+        assert.ok(all.length === want.length && Math.abs(got - want[i]) <= Math.max(0.6, want[i] * 0.12), `rooms [${all}], drawn [${want}]`);
+      });
+    } catch (e) { bad.push(`${name}: ${e.message}`); }
+  }
+  assert.deepEqual(bad, []);
+});
+
+// Where the reader can do better than "not found", it has to.
+const FOUND = [[1, "scale 0.6, box blur"], [1, "scale 0.6, box blur, JPEG 80"], [1, "scale 0.7, box blur, JPEG 80"], [2, "scale 0.55, box blur"], [7, "scale 0.7, box blur"],
+  [9, "scale 0.55, box blur"], [9, "scale 0.6, box blur"], [9, "noise 14"], [9, "noise 15"], [9, "noise 16"],
+  [10, "scale 0.6, box blur"], [10, "scale 0.6, box blur, noise 6"], [10, "noise 14"], [10, "noise 15"], [10, "noise 16"], [10, "noise 20"]];
+// BH-006
+for (const [n, name] of FOUND) test(`sheet ${sheet(n).id}, ${name}: the flat is found and only its rooms are read`, async () => {
+  const { flat, truth, f } = await softFlat(n, name);
+  onlyFlat(flat, truth, f);
+  sameRooms(flat, truth, f);
+});
+
+// BH-006
+test("the full sheet at the 1100 px of the plan step, soft: the info table is no level", async () => {
+  const { image, truth } = await drawSheet(sheet(1)), f = 1100 / image.width;
+  for (const name of ["blur 0.6", "JPEG 60"]) {
+    const got = readPicture(softCopy(resize(image, f), name).image, { kind: "scan", size: listed(sheet(1), truth) });
+    assert.equal(got.no, undefined, `${name}: refused: ${got.no}`);
+    onlyFlat(got.flat, truth, f);
+    sameRooms(got.flat, truth, f);
+  }
+});
+
+// BH-007
+for (const [what, n, over, change] of NOTHING) test(`soft copies of a sheet with ${what}: still no flat`, async () => {
+  const { picture } = await read({ ...sheet(n), ...over }, change);
+  for (const name of ["blur 1.0", "JPEG 60", "scale 0.7, box blur", "noise 14"]) {
+    const soft = softCopy(picture, name).image;
+    assert.equal(toFlatTwice(soft, 60), null, name);
+  }
+});
+
+// BH-007
+test("findFlat on soft copies gives the flat's frame or none, never another frame", async () => {
+  for (const s of SHEETS.filter((q) => !q.photo)) for (const name of ["blur 1.5", "scale 0.6, box blur", "scale 0.7, box blur, JPEG 80", "noise 20"]) {
+    const { image, truth } = await drawSheet(s), soft = softCopy(image, name), { flat } = await findFlat(soft.image), near = 0.25 * truth.ppm * soft.f + 3;
+    if (flat) truth.frames.flat.forEach((v, i) => assert.ok(Math.abs(flat[i] - v * soft.f) <= near, `${s.id} ${name}: flat at ${flat.map(Math.round)}`));
+  }
+});
+
+// ---------------------------------------------------------------- a second level with openings, and a flat with one opening
+
+const MORE_LEVELS = [
+  ["400 by 350 px with two bare gaps", [400, 350], [["top", 1060, 130, []], ["left", 220, 90, []]]],
+  ["450 by 400 px with two bare gaps", [450, 400], [["top", 1060, 130, []], ["left", 220, 90, []]]],
+  ["450 by 400 px with one window of a single middle line", [450, 400], [["top", 1060, 130, [7]]]],
+];
+// BH-007
+for (const [what, upper, gaps] of MORE_LEVELS) test(`a second level of ${what} is answered with "levels"`, () => {
+  const image = levels(upper, gaps);
+  for (const picture of [image, softCopy(image, "JPEG 85").image]) assert.deepEqual(readPicture(picture, { kind: "scan", size: 90 }), { no: "levels" });
+});
+
+const ONE_OPENING = [
+  ["only a front door", [["bottom", 500, 100]]],
+  ["a front door and one bare gap", [["bottom", 500, 100], ["top", 300, 120, []]]],
+  ["only one window", [["top", 420, 180, three(14)]]],
+];
+// BH-006
+for (const [what, gaps] of ONE_OPENING) test(`a plan of one room with ${what} is read`, () => {
+  const image = drawn2(1200, 900, { box: [150, 150, 1050, 750], t: 14, gaps });
+  for (const picture of [image, softCopy(image, "blur 1.0").image]) {
+    const got = readPicture(picture, { kind: "scan", size: 60 });
+    assert.equal(got.no, undefined, `refused: ${got.no}`);
+    assert.equal(got.flat.rooms.length, 1, `rooms [${sizes(got.flat)}]`);
+  }
 });

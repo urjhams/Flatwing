@@ -67,6 +67,8 @@ export function readPlan(image) {
   const flat = flats(ink, faint, w, h);
   if (!flat.frames.length) return null;
   onlyFlats(flat, ink, lum, w);
+  // a further group of walls with openings that stands apart from the flat is a second level
+  const [[ax0, ay0, ax1, ay1], ...more] = flat.frames, levels = more.some(([x0, y0, x1, y1]) => x0 > ax1 || x1 < ax0 || y0 > ay1 || y1 < ay0);
   // the usual wall thickness: the width that most of the long strokes have
   const runs = (n, m, at) => { const out = new Uint16Array(N); for (let a = 0; a < n; a++) for (let b = 0; b < m;) { if (!ink[at(a, b)]) { b++; continue; } let e = b; while (e < m && ink[at(a, e)]) e++; for (let k = b; k < e; k++) out[at(a, k)] = e - b; b = e; } return out; };
   const across = runs(h, w, (y, x) => y * w + x), down = runs(w, h, (x, y) => y * w + x), share = new Array(120).fill(0), long = Math.min(w, h) * 0.08;
@@ -87,7 +89,7 @@ export function readPlan(image) {
     for (let i = rects.length - 1; i >= 0; i--) if (within(rects[i])) rects.splice(i, 1);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) wall[y * w + x] = 0;
   }
-  return { rects, wall, faint: lum.map((v) => (v < cut + (255 - cut) * 0.6 ? 1 : 0)), usual, k, cut, w, h, turn, bar: bar && { step: bar.step, steps: bar.steps } };
+  return { levels, rects, wall, faint: lum.map((v) => (v < cut + (255 - cut) * 0.6 ? 1 : 0)), usual, k, cut, w, h, turn, bar: bar && { step: bar.step, steps: bar.steps } };
 }
 
 /** Black and white stretches of equal length on one line, touching nothing: a scale bar. `step` is one stretch in pixels. */

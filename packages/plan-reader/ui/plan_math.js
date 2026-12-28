@@ -2,7 +2,7 @@
 import { flatten } from "../flatten.js";
 import { isSlanted } from "../slant.js";
 import { clearEdge, squareCorners } from "../square.js";
-import { toFlat } from "../to_flat.js";
+import { toFlat, toFlatTwice } from "../to_flat.js";
 import { pullIn, snap } from "./corner_math.js";
 
 export { isSlanted };
@@ -16,13 +16,14 @@ export function readPicture(image, { kind, corners, size }) {
   const paper = (c) => snap(image, c), exact = kind === "photo" && paper(corners), square = exact && paper(squareCorners(image, exact).corners);
   const flat0 = square && flatten(image, pullIn(square) ?? square), sheet = exact ? flat0 && clearEdge(flat0) : image, listed = size > 0 ? size : NaN;
   if (!sheet) return { no: "corners" };
-  const read = toFlat(sheet, listed), flat = read && joined(read, sheet);
-  const any = flat ?? (listed > 0 ? null : toFlat(sheet, 60)); // without a bar and a size there is no scale, but there can be rooms
+  const reader = kind === "scan" ? toFlatTwice : toFlat; // a photo is flattened and checked in its own way
+  const read = reader(sheet, listed), flat = read && joined(read, sheet);
+  const any = flat ?? (listed > 0 ? null : reader(sheet, 60)); // without a bar and a size there is no scale, but there can be rooms
   if (!any || !isPlan(any)) return { no: "plan" };
   if (kind === "photo" && isSlanted(sheet)) return { no: "slanted" }; // areas of a slanted sheet are wrong, so none are shown
   if (kind === "scan" && isShaded(sheet)) return { no: "photo" };
   if (!flat) return { no: "size" };
-  return twoLevels(flat, sheet) ? { no: "levels" } : { flat };
+  return read.levels || twoLevels(flat, sheet) ? { no: "levels" } : { flat };
 }
 
 /** True when a JPEG says that a camera took it: its EXIF part has an exposure time or an aperture. Give it the first 128 kB. */

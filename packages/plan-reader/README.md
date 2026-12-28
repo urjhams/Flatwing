@@ -14,7 +14,7 @@ const flat2 = toFlat(clearEdge(flatten(photo, squareCorners(photo, corners).corn
 
 `flat.rooms` has the area of each room, `flat.walls` and `flat.open` are boxes in metres, `flat.scale` is `"bar"` when a scale bar under the plan gave the size and `"size"` when the listed size did. The answer is `null` when no flat or no room is found.
 
-On a full sheet the flat is found first (`sheet/find_flat.js`): the group of thick connected walls with gaps for doors and windows. A logo, a table, a small map, a compass and a balcony are not read. On a coloured plan the walls are told from the floor by their own colour, and loose thin strokes are furniture.
+On a full sheet the flat is found first (`sheet/find_flat.js`): the group of thick connected walls with gaps for doors and windows. A logo, a table, a small map, a compass and a balcony are not read. On a coloured plan the walls are told from the floor by their own colour, and loose thin strokes are furniture. A scan or a screenshot is read twice, at two sizes; where the two readings differ there is no flat, not a guess. A second group of walls with openings is a second level, answered with "levels".
 
 A scale bar counts only with stretches of equal length, and one stretch is taken as one metre. If the rooms then come out far from the listed size, the listed size is used.
 
