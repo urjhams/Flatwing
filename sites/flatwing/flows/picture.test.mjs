@@ -420,7 +420,8 @@ test("pressed by hand: the light button darkens the flat and lights it again, an
   assert.equal((await page.seen()).night, false, "as today: the first flat is day");
   await page.light();
   assert.equal((await page.seen()).night, true, "dark");
-  assert.equal(await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.get().panel)), null, "and no panel came with it");
+  // Lead's ruling of 28 December: a flat with no open question opens on Cost.
+  assert.equal(await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.get().panel)), "money", "and no other panel came with it");
   await page.light();
   assert.equal((await page.seen()).night, false, "light");
   await page.press('#pages [data-action="panel"][data-id="night"]', { wait: 900 });

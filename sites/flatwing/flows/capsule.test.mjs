@@ -143,8 +143,19 @@ async function visit(t, { width = 390, height = 844 } = {}) {
   };
   const handle = () => page.run(() => { window.c.$("#grab").focus(); });
   /** Draws the sheet down to its low stop with the keyboard, and back to the middle. */
-  page.low = async () => { await handle(); await page.key("ArrowDown"); return page.capsule(); };
-  page.middle = async () => { await handle(); await page.key("ArrowUp"); };
+  // Lead's ruling of 28 December: a test reads the stop the sheet is at before it moves it.
+  const stop = () => page.run(() => { const c = window.c.$("#sheet").classList; return c.contains("low") ? "low" : c.contains("tall") ? "full" : "middle"; });
+  page.middle = async () => {
+    const at = await stop();
+    if (at === "middle") return;
+    await handle();
+    await page.key(at === "low" ? "ArrowUp" : "ArrowDown");
+  };
+  page.low = async () => {
+    await page.middle();
+    if ((await stop()) === "middle") { await handle(); await page.key("ArrowDown"); }
+    return page.capsule();
+  };
   /** Puts the page on a flat with this question, without a press. */
   page.show = async (at, panel) => {
     await page.run((at, panel) => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), at, panel, card: null, notice: null, all: null, keep: { ...page.get().keep, later: true } })), at, panel);
@@ -476,7 +487,7 @@ function shaped(cap, at) {
 test("Cost: a small donut and About with the month, while a part of it is an average", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
-  for (const [id, figure] of [["kreuzberg", "About 1,318 €"], ["karlshorst", "About 928 €"], ["marzahn", "About 700 €"]]) {
+  for (const [id, figure] of [["kreuzberg", "About 1,318 €"], ["marzahn", "About 700 €"]]) {
     await page.middle();
     const cap = await lowAt(page, id, "money");
     shaped(cap, id);
@@ -501,7 +512,7 @@ test("Cost from the listing's warm rent says no About, and without a figure ther
 test("Noise: a small scale, and the bedroom's figure with the word quiet", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
-  for (const [id, figure] of [["kreuzberg", "39 dB"], ["karlshorst", "36 dB"], ["marzahn", "37 dB"]]) {
+  for (const [id, figure] of [["kreuzberg", "39 dB"], ["marzahn", "37 dB"]]) {
     await page.middle();
     const cap = await lowAt(page, id, "night");
     shaped(cap, id);
@@ -568,7 +579,7 @@ test("Rooms: a storage room is not counted", LIMIT, async (t) => {
 test("Way: the line's badge and the minutes", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
-  for (const [id, minutes, line] of [["kreuzberg", "13 min", "U8"], ["karlshorst", "23 min", "S3"], ["marzahn", "28 min", "S7"]]) {
+  for (const [id, minutes, line] of [["kreuzberg", "13 min", "U8"], ["marzahn", "28 min", "S7"]]) {
     await page.middle();
     const cap = await lowAt(page, id, "work");
     assert.equal(cap.big, minutes, id);
@@ -582,7 +593,7 @@ test("Way: the line's badge and the minutes", LIMIT, async (t) => {
 test("Safety: a small bar and the times of Berlin's rate", LIMIT, async (t) => {
   const page = await visit(t);
   if (!page) return;
-  for (const [id, times] of [["kreuzberg", "6.3× Berlin"], ["karlshorst", "0.5× Berlin"], ["marzahn", "0.7× Berlin"]]) {
+  for (const [id, times] of [["kreuzberg", "6.3× Berlin"], ["marzahn", "0.7× Berlin"]]) {
     await page.middle();
     const cap = await lowAt(page, id, "safety");
     shaped(cap, id);
@@ -659,5 +670,37 @@ test("a flat with only a soft sign, or an honest one, keeps its figure and gets 
     const cap = await lowAt(page, id, "money");
     assert.equal(cap.big, "800 €", text);
     assert.doesNotMatch(cap.said, /don't pay|your ID/i);
+  }
+});
+
+// BH-087. Lead's ruling of 28 December: the sample with a hard sign is tested for the warning on every question.
+test("the Karlshorst sample's capsule says the warning at every question, and never a number", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  for (const panel of [null, ...IDS, "rent"]) {
+    const cap = await lowAt(page, "karlshorst", panel);
+    assert.ok(cap.said.replace(/’/g, "'").includes(SCAM), panel + ": " + cap.said);
+    assert.doesNotMatch(cap.said, /\d/, panel + ": " + cap.said);
+  }
+});
+
+// BH-086
+test("no capsule line is cut on a small phone, at any question of an honest sample or an address alone", LIMIT, async (t) => {
+  const page = await visit(t, { width: 320, height: 568 });
+  if (!page) return;
+  for (const id of ["kreuzberg", "marzahn", await page.run(ADDRESS)]) {
+    for (const panel of IDS) assert.deepEqual((await lowAt(page, id, panel)).cut, [], id + " " + panel);
+  }
+});
+
+// BH-089, BH-022. Lead's ruling of 28 December: with Cost open the headline is out of view, so the rent row says it.
+test("a rent above the official range is still said on the screen while Cost is open", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [320, 568], [1280, 800]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await page.first("kreuzberg");
+    assert.match(await page.run(() => window.c.$("#pages .lead h2").textContent), /above the official range/, "premise");
+    const row = await page.run(() => { const e = window.c.$('#pages .pan [data-id="rent"]'); e.scrollIntoView({ block: "center" }); return window.c.shown(e) && e.innerText.replace(/\s+/g, " "); });
+    assert.match(row || "", /€ above.*official range/i, width + " x " + height);
   }
 });
