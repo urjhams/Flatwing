@@ -26,7 +26,7 @@ const WHY = {
   sheet: "Read from the small map and the compass on your sheet.",
   visitor: "You placed it here.",
   between: "Your spot is halfway between two sides, or two places that look different ways, so each of them counts.",
-  outside: "Your spot is not inside the house, so it does not place your flat. The figures cover every place it could be.",
+  outside: "Your spot is not inside the house, so it was not used.",
 };
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
@@ -243,7 +243,9 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
 
   // The one place marked "Estimate": the one the map's mark is nearest to, else the one nearest to the middle of the house.
   const estimate = level !== "b" ? null : map || spot === "between" ? places[0] ?? null : [...places].sort((p, q) => Math.hypot(...p.at) - Math.hypot(...q.at))[0] ?? null;
-  const why = known === null ? WHY.floor : spot ? WHY[spot] : one ? WHY.sheet : !map ? WHY.open : sheet ? WHY[hidden ? "hidden" : "several"] : reading === "misread" ? WHY.misread : WHY.north;
+  const read = known === null ? WHY.floor : placed || spot === "between" ? WHY[spot] : one ? WHY.sheet : !map ? WHY.open : sheet ? WHY[hidden ? "hidden" : "several"] : reading === "misread" ? WHY.misread : WHY.north;
+  // a spot outside the house changes nothing but the reason
+  const why = spot === "outside" ? `${WHY.outside} ${read}` : read;
   // a wall the city gives no figure for: the range is not complete, and low equal to high is not the flat's figure
   const night = range(walls, (w) => nightOn(w, points), single((w) => nightOn(w, points), "db"));
   if (night) night.partial = walls.some((w) => nightOn(w, points) === null);

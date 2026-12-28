@@ -8,8 +8,8 @@
 //   floor   { value, sure } or null; 0 is the ground floor
 //   size    m2 or null
 //   map, north  as packages/plan-reader/sheet/shapes.js gives them, or null
-//   set     what the visitor set: { at: [east, north] } in metres from house.centre, or null. A spot outside the house, or
-//           one that names no side (midway between two), is level b and why says which
+//   set     what the visitor set: { at: [east, north] } in metres from house.centre, or null. A spot that names no side (midway
+//           between two) is level b. A spot outside the house is not used: all is as without it, and why says so
 //   at      the middle of the flat, inside the house, [east, north] in metres from house.centre; faces: the compass words (walls.js) of the outside walls the place has
 //   estimate  on level b the one place the page marks "Estimate" (one of places); else null
 //   compass   "fits" or "misread" for a compass read beside a small map; else null
@@ -597,4 +597,17 @@ test("b) between two sides with no map, the estimate is the place nearest the sp
   const far = (p) => Math.hypot(p.at[0] - at[0], p.at[1] - at[1]);
   assert.equal(got.level, "b");
   assert.equal(far(got.estimate), Math.min(...got.places.map(far)), JSON.stringify([got.estimate, got.places]));
+});
+
+// BH-003
+test("a place set outside the house is not used: the sheet's reading stands, and why says so", async () => {
+  const sheet = { house: DEEP, noise: undefined, map: mapOf(0.5, "right"), north: northIs(0) };
+  for (const more of [sheet, { ...sheet, north: northIs(0, false) }, { ...sheet, floor: null }]) {
+    const { why: without, ...expected } = await ask(more);
+    const { why, ...got } = await ask({ ...more, set: { at: [0, 200] } });
+    assert.deepEqual(got, expected);
+    assert.match(why, /not inside the house.*not used/);
+    assert.ok(why.endsWith(without), why);
+    words(why);
+  }
 });
