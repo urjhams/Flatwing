@@ -405,6 +405,31 @@ describe("Escape closes the open panel and the focus goes back to the button tha
   });
 });
 
+// "Check now?" goes while its panel is open and is drawn again once it is shut: it is what opened the panel.
+describe("Escape on \"Your open questions\" gives the focus back to \"Check now?\"", () => {
+  // BH-062
+  for (const size of [390, 1280]) {
+    test(`at ${size}`, LIMIT, async () => {
+      const page = await visit(size);
+      await added(page);
+      await page.click(act("keep-yes"));
+      await page.run(() => {
+        const key = Object.keys(localStorage).find((k) => JSON.parse(localStorage[k])?.flats), entry = JSON.parse(localStorage[key]);
+        entry.put = [{ flat: entry.flats[0].id, fact: "pets", to: { kind: "message" }, date: new Date().toISOString().slice(0, 10) }];
+        entry.at = "list";
+        localStorage[key] = JSON.stringify(entry);
+      });
+      await page.load();
+      await page.until(() => Boolean(window.view.find('[data-action="keep-check"]')));
+      await page.click(act("keep-check"));
+      assert.deepEqual(await panels(page), ["Your open questions"], "premise");
+      assert.ok(await focus(page, "#check header .x"));
+      await escape(page);
+      await closedTo(page, act("keep-check"));
+    });
+  }
+});
+
 /* ---- what Escape does today, and keeps doing ---- */
 describe("Escape keeps what it does today", () => {
   for (const typed of ["", "is there a lift?"]) {

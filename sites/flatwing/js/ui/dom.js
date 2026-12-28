@@ -1447,8 +1447,8 @@ function shutPanel(target) {
   x.click();
   if (action === "answer-shut") return; // its press puts the keyboard on the open flat's tab
   // Back to what opened it. Where that button is gone: the panel's place in the page.
-  const opener = action === "all-shut" ? controlOf("all", all.fact) : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
-  let back = action === "keep-shut" ? null : onSheet(opener);
+  const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? controlOf("all", all.fact) : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
+  let back = onSheet(opener);
   if (!back && (back = onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
   back?.focus(STILL);
 }
