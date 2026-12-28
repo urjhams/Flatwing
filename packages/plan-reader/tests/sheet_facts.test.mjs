@@ -151,13 +151,13 @@ test("the order of the words, the size of the picture and a box a pixel off chan
 
 // ---------------------------------------------------------------- the words of the order: the facts
 
-test("the address is read with and without its label, and on two lines of one block", () => {
+test("the address is read with and without its label, and on two unlabelled lines it is not sure", () => {
   reads("address", "Nirgendwogasse 12, 10999 Berlin",
     line("Nirgendwogasse 12, 10999 Berlin"),
     table([["Adresse:", "Nirgendwogasse 12, 10999 Berlin"]]),
     table([["Address:", "Nirgendwogasse 12, 10999 Berlin"]]),
-    line("Nirgendwogasse 12 · 10999 Berlin"),
-    [...line("Nirgendwogasse 12", 100, 100), ...line("10999 Berlin", 100, 122)]);
+    line("Nirgendwogasse 12 · 10999 Berlin"));
+  refused("address", [...line("Nirgendwogasse 12", 100, 100), ...line("10999 Berlin", 100, 122)]);
   reads("address", "Erfundene Allee 3a, 10999 Berlin", line("Erfundene Allee 3a, 10999 Berlin"));
   reads("address", "Beispielstr. 7, 10999 Berlin", line("Beispielstr. 7, 10999 Berlin"));
 });
@@ -169,16 +169,17 @@ test("a street that carries a room word is an address, not a room", () => {
 });
 
 test("a floor is read as OG, Obergeschoss, Etage or floor, in a line and in a table row", () => {
+  const titled = (text) => line(`${text} · 2 Zimmer`);
   reads("floor", 4,
-    line("4. OG"), line("4.OG"), line("4. Obergeschoss"), line("4. Etage"),
+    titled("4. OG"), titled("4.OG"), titled("4. Obergeschoss"), titled("4. Etage"),
     table([["Etage:", "4"]]), table([["Lage:", "4. OG"]]), table([["Geschoss:", "4. OG"]]), table([["Etage:", "4 von 5"]]),
-    line("4th floor"), table([["Floor:", "4"]]), table([["Floor:", "4. OG"]]), line("Haus 2 · 4. OG"));
-  reads("floor", 1, line("1. OG"), line("1st floor"));
-  reads("floor", 3, line("3rd floor"), line("Wohnung 17, 3. OG"));
+    titled("4th floor"), table([["Floor:", "4"]]), table([["Floor:", "4. OG"]]), line("Haus 2 · 4. OG · 2 Zimmer"));
+  reads("floor", 1, titled("1. OG"), titled("1st floor"));
+  reads("floor", 3, titled("3rd floor"), line("Wohnung 17, 3. OG · 2 Zimmer"));
 });
 
 test("EG, Erdgeschoss and ground floor are floor 0", () => {
-  reads("floor", 0, line("EG"), line("Erdgeschoss"), line("Ground floor"), table([["Etage:", "EG"]]), table([["Lage:", "Erdgeschoss"]]));
+  reads("floor", 0, line("EG · 2 Zimmer"), line("Erdgeschoss · 2 Zimmer"), line("Ground floor · 2 Zimmer"), table([["Etage:", "EG"]]), table([["Lage:", "Erdgeschoss"]]));
 });
 
 test("DG is a floor word: it is read as DG or said to be the top floor, never made into a number", () => {
@@ -296,7 +297,7 @@ test("two values that disagree give no fact, with a reason", () => {
 });
 
 test("the same value printed twice is still that fact", () => {
-  reads("floor", 4, lines("4. OG", "4th floor"));
+  reads("floor", 4, lines("4. OG · 2 Zimmer", "4th floor · 2 Zimmer"));
   reads("size", 54, lines("Wohnfläche 54 m²", "Living area 54 m²"));
   reads("address", "Nirgendwogasse 12, 10999 Berlin", lines("Nirgendwogasse 12, 10999 Berlin", "Nirgendwogasse 12, 10999 Berlin"));
 });
@@ -397,7 +398,7 @@ test("a floor word inside another phrase is not the flat's floor", async () => {
     refused("floor", [...words, ...line(text, 500, 1100)]);
   }
   never("floor", [table([["Fahrradkeller:", "EG"]])]);
-  reads("floor", 3, line("Wohnung 17, 3. OG"), line("3. OG links"), line("Haus 2 · 3. OG"));
+  reads("floor", 3, line("Wohnung 17, 3. OG · 2 Zimmer"), line("3. OG links · 2 Zimmer"), line("Haus 2 · 3. OG · 2 Zimmer"));
 });
 
 test("a floor after its label wins over another mention", async () => {
@@ -432,7 +433,7 @@ test("common Berlin forms of an address are read", () => {
     ["12", "Nirgendwogasse 12, 10999 Berlin-Kreuzberg"],
     ["12", "Nirgendwogasse 12, 10999 Berlin, Germany"],
   ]) reads("address", `Nirgendwogasse ${no}, 10999 Berlin`, line(text), table([["Adresse:", text]]));
-  reads("address", "Nirgendwogasse 12, 10999 Berlin", [...line("Nirgendwogasse 12", 100, 100), ...line("10999 Berlin-Kreuzberg", 100, 122)]);
+  refused("address", [...line("Nirgendwogasse 12", 100, 100), ...line("10999 Berlin-Kreuzberg", 100, 122)]);
 });
 
 test("Living area without a colon may be the living room's own stamp, so it is not the size alone", () => {
@@ -463,7 +464,7 @@ test("a firm's name in capitals or small letters still marks its address as the 
     refused("address", stack(firm, "Papierweg 99", "10117 Berlin"));
   }
   // "ag" and "kg" in small letters are no company form
-  reads("address", "Papierweg 99, 10117 Berlin", stack("5 kg", "Papierweg 99", "10117 Berlin"));
+  reads("address", "Papierweg 99, 10117 Berlin", stack("5 kg", "Papierweg 99, 10117 Berlin"));
 });
 
 // BH-006
@@ -479,6 +480,52 @@ test("the area stamp under or beside a room name is not the flat's size by itsel
 // BH-006
 test("a floor broken off a phrase on the line above is not the flat's floor", () => {
   refused("floor", stack("Gewerbe", "EG"), stack("Fahrradkeller im", "EG"), stack("Aufzug bis", "5. OG"), stack("Fahrradkeller", "im", "EG"));
-  reads("floor", 3, stack("Wohnung 17", "3. OG"), stack("2 Zimmer", "3. OG"), stack("Wohnfläche 54 m²", "3. OG"),
-    stack("Nirgendwogasse 12", "10999 Berlin", "3. OG"), stack("Haus 2 · 54 m²", "3. OG"));
+  reads("floor", 3, stack("Wohnung 17", "3. OG · 2 Zimmer"), stack("2 Zimmer", "3. OG · 2 Zimmer"), stack("Wohnfläche 54 m²", "3. OG · 2 Zimmer"),
+    stack("Nirgendwogasse 12, 10999 Berlin", "3. OG"), stack("Haus 2 · 54 m²", "3. OG · 2 Zimmer"));
+});
+
+// ---------------------------------------------------------------- repair round 3
+
+// BH-006
+test("a house, flat or unit line is never taken for the street", () => {
+  const flat = "Nirgendwogasse 12, 10999 Berlin";
+  for (const unit of ["Haus 2", "Wohnung 17", "WE 17", "Whg. 3", "Aufgang B 2", "Block 3", "Stand 3", "Objekt Nr. 5", "Stellplatz 4", "Gartenhaus 1", "Unit 7", "Neubau Haus 2"]) {
+    never("address", [
+      stack("Nirgendwogasse 12", unit, "10999 Berlin"), stack(unit, "10999 Berlin"), line(`${unit}, 10999 Berlin`),
+      [...table([["Adresse:", "Nirgendwogasse 12"]]), ...line(unit, 320, 222), ...line("10999 Berlin", 320, 244)],
+      table([["Adresse:", `${unit}, 10999 Berlin`]]),
+    ], flat);
+  }
+});
+
+// BH-006
+test("an address put together from two lines without a label is asked about, not sure", () => {
+  const flat = "Nirgendwogasse 12, 10999 Berlin";
+  for (const words of [stack("Nirgendwogasse 12", "10999 Berlin"), stack("Nirgendwogasse 12", "Haus 2", "10999 Berlin")]) {
+    refused("address", words);
+    const got = readFacts(words);
+    assert.equal(got.notRead.address, "two lines, no label");
+    assert.deepEqual(got.candidates.address, [flat]);
+  }
+});
+
+// BH-006
+test("two different addresses, one labelled and one in a line, give none and both candidates", () => {
+  const words = [...table([["Adresse:", "Nirgendwogasse 12, 10999 Berlin"]]), ...line("Papierweg 9, 10999 Berlin", 900, 900)];
+  refused("address", words);
+  assert.deepEqual(readFacts(words).candidates.address.sort(), ["Nirgendwogasse 12, 10999 Berlin", "Papierweg 9, 10999 Berlin"]);
+});
+
+// BH-006
+test("a floor without a label is sure only in a line that names size or rooms, or in the title block", () => {
+  reads("floor", 3, line("3. OG · 2 Zimmer"), line("Wohnfläche 54 m² · 3. OG"), stack("Nirgendwogasse 12, 10999 Berlin", "3. OG"));
+  refused("floor", line("4. OG"), line("EG"), line("4th floor"), line("Haus 2 · 4. OG"), line("Wohnung 17, 3. OG"),
+    stack("2 Zimmer", "3. OG"), stack("Nirgendwogasse 12", "10999 Berlin", "3. OG"), stack("Beispiel GmbH", "Papierweg 99, 10117 Berlin", "3. OG"));
+  assert.deepEqual(readFacts(line("4. OG")).candidates.floor, [4]);
+});
+
+// BH-006
+test("Wfl., Fläche, size and Zi. are labels too", () => {
+  reads("size", 54, table([["Wfl.:", "54 m²"]]), line("Wfl. 54 m²"), line("Fläche: 54 m²"), line("Size: 54 m²"), line("54 m² Wfl."));
+  reads("rooms", 2, table([["Zi.:", "2"]]), line("2 Zi."));
 });

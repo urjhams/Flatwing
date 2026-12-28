@@ -1,6 +1,6 @@
 // The printed facts of a sheet, from the words and their boxes alone. A fact is sure only when its label and value are
 // joined by the words themselves, its value has the form of that fact and it passes a plain check. Everything else is
-// not read, with the reason. The confidence of the engine is no proof. The floor against the house and the size against
+// not read, with the reason and the values found (candidates). The confidence of the engine is no proof. The floor against the house and the size against
 // the measured rooms are checked elsewhere.
 import { parts, toLines, union, cell } from "./lines.js";
 import { FIRM, LABELS, roomNames } from "./words.js";
@@ -8,11 +8,11 @@ import { FIRM, LABELS, roomNames } from "./words.js";
 const UNIT = "(?:m²|m2|m\\?|qm)";
 const NUMBER = "(\\d{1,3}(?:[.,]\\d{1,2})?)";
 const SIZE = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}$`, "i");
-const SIZE_FIRST = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}\\s*(Wohnfläche|living area|living space)$`, "i");
+const SIZE_FIRST = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}\\s*(Wohnfläche|Wfl\\.?|Fläche|living area|living space)$`, "i");
 // on an English plan this may be the living room's own stamp: without a colon it confirms or disputes, never states
 const LIVING = /^living (?:area|space)/i;
 const ROOMS = /^(\d{1,2}(?:[.,]\d+)?)$/;
-const ROOMS_FIRST = /^(\d{1,2}(?:[.,]\d+)?)(?:\s*(?:Zimmer|rooms)|-Zimmer-Wohnung)$/i;
+const ROOMS_FIRST = /^(\d{1,2}(?:[.,]\d+)?)(?:\s*(?:Zimmer|Zi\.?|rooms)|-Zimmer-Wohnung)$/i;
 // A floor phrase: "4. OG", "4th floor", "EG", or after a floor label the number alone, also "4 von 5". EG only in capitals.
 const SIDE = "(?:\\s+(?:links|rechts|[Mm]itte))?";
 const PHRASE = `(?:(\\d+)\\s*\\.\\s*(?:OG|Obergeschoss|Etage|Stock)|(\\d+)(?:st|nd|rd|th) [Ff]loor|(EG|[Ee]rdgeschoss|[Gg]round [Ff]loor))${SIDE}`;
@@ -25,6 +25,8 @@ const HOUSE = "\\d{1,3}(?: ?[a-zA-Z](?!\\p{L}))?";
 const CITY = "Berlin(?:[- ]\\p{Lu}[\\p{L}-]+)?(?:, ?(?:Germany|Deutschland))?";
 const STREET = new RegExp(`^(\\p{Lu}[\\p{L} .'-]*?) ?(${HOUSE}(?: ?[-/] ?${HOUSE})?)(?: ?[,·|])? ?(\\d{5}) ${CITY}$`, "u");
 const TOWN = new RegExp(`^\\d{5} ${CITY}$`, "u");
+// a part of a house with its number is no street
+const UNIT_LINE = /^Hof(?!\p{L})|(?<!\p{L})(?:Haus|Vorderhaus|Hinterhaus|Gartenhaus|Quergebäude|Seitenflügel|Gebäude|Bauteil|Eingang|Aufgang|Block|Stand|Wohnung|Whg|WE|Einheit|Objekt|Top|Nr|Stellplatz|Garage|Keller|Etage|Stock|Zimmer|Flat|Apartment|Apt|Unit|Building|Floor)(?!\p{L})/iu;
 const ROAD = new RegExp(`^\\p{Lu}[\\p{L} .'-]*?(?:straße|str\\.|weg|allee|gasse|platz|damm|ufer) ?${HOUSE},?$`, "iu");
 // what may stand above a floor without a label: only words about the flat
 const ABOUT = [FLAT, SIZE, SIZE_FIRST, ROOMS_FIRST, ALONE, STREET, TOWN, ROAD];
@@ -49,8 +51,11 @@ export function readFacts(words) {
   const lines = toLines(words), cells = lines.flat(), names = [];
   // per fact every value found, null for one that failed its check
   const found = { address: [], floor: [], size: [], rooms: [] };
-  const add = (key, value, box, labelled = false, weak = false) => found[key].push({ value, box, labelled, weak });
+  // weak: a value that may confirm or dispute but never states the fact; a text is its reason
+  const add = (key, value, box, weak = false) => found[key].push({ value, box, weak });
   let top = false;
+  // floors without a label, judged once the title block is known: the block around an address printed in one line
+  const unnamed = [], title = new Set();
 
   // the cells of a text block: each sits closely under or over another one of it
   const touches = (a, b) => a.box[0] < b.box[2] && a.box[2] > b.box[0]
@@ -77,18 +82,25 @@ export function readFacts(words) {
     let text = at.text, used = [at];
     const above = (low) => cells.find((c) => c !== low && low.box[1] - c.box[3] < 1.2 * low.h && low.box[1] - c.box[3] > -0.3 * low.h
       && Math.abs(c.box[0] - low.box[0]) < 2 * low.h);
+    let lone = false;
     if (TOWN.test(text)) {
-      const street = above(at);
+      let street = above(at), skipped = false;
+      while (street && UNIT_LINE.test(street.text.replace(LABELS.address, "$2"))) [street, skipped] = [above(street), true];
       if (!street) return add("address", null);
       used = [street, at];
       text = `${street.text.replace(LABELS.address, "$2").replace(/,$/, "")}, ${text}`;
+      // sure only under its own label, with no line between: otherwise the page has to ask
       labelled ||= LABELS.address.test(street.text);
+      lone = !labelled || skipped;
     }
     const m = STREET.exec(text);
+    if (m && UNIT_LINE.test(m[1])) return add("address", null);
     if (!m) return /\d{4,} Berlin|Berlin$/.test(text) ? add("address", null) : undefined;
-    if ([at, ...block(used)].some((c) => FIRM.some((re) => re.test(c.text)))) return;
+    const around = block(used);
+    if ([at, ...around].some((c) => FIRM.some((re) => re.test(c.text)))) return;
     const plz = Number(m[3]);
-    add("address", plz >= 10115 && plz <= 14199 ? `${m[1]} ${m[2]}, ${m[3]} Berlin` : null, union(used), labelled);
+    if (used.length === 1 && plz >= 10115 && plz <= 14199) around.forEach((c) => title.add(c));
+    add("address", plz >= 10115 && plz <= 14199 ? `${m[1]} ${m[2]}, ${m[3]} Berlin` : null, union(used), lone && "two lines, no label");
   };
 
   for (const line of lines) {
@@ -109,10 +121,10 @@ export function readFacts(words) {
         // a cell close behind other words belongs to them, as in "Fahrradkeller:   EG"
         const prev = line[i - 1], after = prev && whole.box[0] - prev.box[2] < 20 * whole.h && !parts(prev).every((p) => FLAT.test(p.text));
         const stated = !after && !headed(whole) && unlabelled(text);
-        if (stated) add("floor", floor(stated), box);
+        if (stated) unnamed.push({ value: floor(stated), box, whole, line });
         if (TOP.test(text)) top = true;
         const first = SIZE_FIRST.exec(text), count = ROOMS_FIRST.exec(text);
-        if (first) add("size", size(first[1]), box, false, LIVING.test(first[2]) || stamp(whole, line));
+        if (first) add("size", size(first[1]), box, LIVING.test(first[2]) || stamp(whole, line));
         if (count) add("rooms", rooms(count[1]), box);
 
         for (const [key, re] of Object.entries(LABELS)) {
@@ -126,22 +138,33 @@ export function readFacts(words) {
             taken.add(next);
           } else if (key === "rooms" && !colon) continue; // "Zimmer 1" is a room with a number, not a count
           if (key === "address") address(rest === value.text ? value : { ...value, text: rest }, true);
-          else if (key === "floor") add(key, floor(FLOOR.exec(rest)), value.box, true);
-          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, false, (!colon && LIVING.test(text)) || (key === "size" && stamp(whole, line))); }
+          else if (key === "floor") add(key, floor(FLOOR.exec(rest)), value.box);
+          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, (!colon && LIVING.test(text)) || (key === "size" && stamp(whole, line))); }
         }
       }
     });
   }
 
-  const facts = {}, notRead = {};
+  // a line that also says how large the flat is or how many rooms it has
+  const measures = (line) => line.some((c) => parts(c).flatMap((p) => p.text.split(",")).some((s) => {
+    const t = s.trim();
+    return SIZE_FIRST.test(t) || ROOMS_FIRST.test(t) || [LABELS.size, LABELS.rooms].some((re) => re.exec(t)?.[2]);
+  }));
+  // a floor merely somewhere on the sheet is only asked about: it does not dispute one that is stated
+  const stated = found.floor.some((f) => f.value !== null && !f.weak);
+  for (const f of unnamed) {
+    const sure = measures(f.line) || title.has(f.whole);
+    if (sure || !stated) add("floor", f.value, f.box, !sure && "not beside size or rooms, not in the title");
+  }
+
+  const facts = {}, notRead = {}, candidates = {};
   for (const [key, all] of Object.entries(found)) {
-    let good = all.filter((f) => f.value !== null);
-    if (good.some((f) => f.labelled)) good = good.filter((f) => f.labelled);
-    const values = new Set(good.map((f) => f.value));
-    good = good.filter((f) => !f.weak);
+    const read = all.filter((f) => f.value !== null), values = new Set(read.map((f) => f.value)), good = read.filter((f) => !f.weak);
     if (key === "floor" && top) notRead.floor = values.size ? "DG and a floor number are both printed" : "DG, the top floor, without a number";
     else if (values.size === 1 && good.length) facts[key] = { value: good[0].value, sure: true, box: good[0].box };
-    else notRead[key] = values.size > 1 ? "two different values are printed" : all.length ? "what is printed did not pass the check" : "not found on the sheet";
+    else notRead[key] = values.size > 1 ? "two different values are printed"
+      : read.find((f) => typeof f.weak === "string")?.weak ?? (all.length ? "what is printed did not pass the check" : "not found on the sheet");
+    if (!facts[key] && values.size) candidates[key] = [...values];
   }
-  return { facts, names, notRead };
+  return { facts, names, notRead, candidates };
 }

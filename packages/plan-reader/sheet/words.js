@@ -7,8 +7,8 @@ const label = (list) => new RegExp(`^(?:${list})(?!\\p{L})(?:\\s*/\\s*(?:${list}
 export const LABELS = {
   address: label("Adresse|Anschrift|Address"),
   floor: label("Etage|Lage|Geschoss|Stockwerk|Floor"),
-  size: label("Wohnfläche|Living area|Living space|Area"),
-  rooms: label("Anzahl Zimmer|Zimmer|Rooms"),
+  size: label("Wohnfläche|Wfl\\.?|Fläche|Living area|Living space|Area|Size"),
+  rooms: label("Anzahl Zimmer|Zimmer|Zi\\.?|Rooms"),
 };
 
 const GERMAN = [
