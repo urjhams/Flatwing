@@ -2,7 +2,7 @@
 
 Turns a picture of a floor plan into walls, doors, windows and rooms in metres. Plain JavaScript, no AI model, no network. Reading walls needs no package. It runs on the visitor's device. `pdf/read_pdf.js` reads the text layer of a PDF with its positions, using pdfjs-dist, and draws a page without text as a picture. Reading the words on a picture of a sheet is not built yet; for it tesseract.js is pinned here.
 
-A PDF is untrusted. It is read in a worker that is ended after 8 seconds, and it is refused as "too large" when its reading takes more than 300 MB of typed arrays or a page lists more than 500000 drawing operators. Accepted risk: for up to 8 s a hostile PDF that the visitor chose can use memory that is not counted (strings and operator lists inside pdf.js), which can end the visitor's own tab. Nothing leaks and nothing is stored. The page shows "Stop" and the reason of a refusal.
+A PDF is untrusted. It is read in a worker that is ended after 8 seconds, and it is refused as "too large" when its reading takes more than 300 MB of typed arrays or a page lists more than 500000 drawing operators. Accepted risk: for up to 8 s a hostile PDF that the visitor chose can use memory that is not counted (strings and operator lists inside pdf.js), which can end the visitor's own tab. Nothing leaks and nothing is stored. The page that uses this has to offer "Stop" and show the reason of a refusal.
 
 ```js
 import { toFlat } from "./to_flat.js";

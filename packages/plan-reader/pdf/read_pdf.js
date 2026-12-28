@@ -16,7 +16,7 @@
 // "too large".
 // Accepted risk: for up to 8 s a hostile PDF that the visitor chose can use memory that is not counted (strings and
 // operator lists inside pdf.js), which can end the visitor's own tab. Nothing leaks and nothing is stored. The page
-// that calls this offers "Stop" and shows the reason of a refusal.
+// that calls this has to offer "Stop" and show the reason of a refusal.
 
 const MOST_PAGES = 20; // a listing is a few pages
 const LONG_SIDE = 2200; // px, fine enough to read a scan's print
