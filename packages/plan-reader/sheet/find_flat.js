@@ -107,12 +107,12 @@ export function flats(ink, faint, w, h) {
     const { main } = found;
     if (!main) return found;
     for (const g of found.groups) if (isLevel(g, main)) found.frames.push(g.box);
-    const slim = k > 5 ? flatsOf(ink, faint, w, h, 5) : null;
+    const slim = k > 5 ? flatsOf(ink, faint, w, h, 5) : found;
     // in walls as thin as that a doorway is long for the wall: an outline with one gap is looked for with up to 20 widths too
-    const wide = slim ? flatsOf(ink, faint, w, h, 5, 20).groups.filter((g) => g.gaps === 1) : [];
-    for (const g of [...(slim?.groups ?? []), ...wide]) {
+    const wide = flatsOf(ink, faint, w, h, 5, 20).groups.filter((g) => g.gaps === 1);
+    for (const g of [...slim.groups, ...wide]) {
       // what the first look already has, or has turned down, is as large here: only walls too slim for it are new
-      if (!isLevel(g, main) || [...found.frames, ...found.groups.map((o) => o.box).filter((b) => g.gaps !== 1 || g.opening || area(b) >= area(g.box) * 0.9)].some((b) => overlaps(b, g.box))) continue;
+      if (!isLevel(g, main) || [...found.frames, ...found.groups.filter((o) => o.gaps || g.gaps !== 1 || g.opening).map((o) => o.box)].some((b) => overlaps(b, g.box))) continue;
       const [x0, y0, x1, y1] = g.box;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) found.shell[y * w + x] |= slim.shell[y * w + x];
       found.frames.push(g.box);

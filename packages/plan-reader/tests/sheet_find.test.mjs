@@ -786,6 +786,22 @@ for (const long of [900, 1100]) test(`the sheet with thin inner walls at ${long}
   assert.ok(got.no === "plan" || got.flat.rooms.length > 1, `read as ${sizes(got.flat)}`);
 });
 
+// ---------------------------------------------------------------- review round 1
+
+/** 800 by 450 px: a flat in walls of 8 px and beside it a second level in walls of t px whose only gap is bare and n walls long. */
+function smallWithLevel(t, n) {
+  const image = drawn2(800, 450, { box: [30, 40, 450, 390], t: 8, gaps: [["top", 90, 80, [0, 4, 7]], ["top", 300, 80, [0, 4, 7]], ["bottom", 120, 55]] });
+  fill(image, [250, 40, 258, 200]);
+  fill(image, [250, 255, 258, 390]);
+  outline(image, [520, 40, 740, 260], t);
+  fill(image, [520, 90, 520 + t, 90 + n * t], WHITE);
+  return image;
+}
+// BH-007
+for (const [t, n] of [[5, 16], [5, 19], [6, 16], [6, 19]]) test(`a small picture: a second level whose only gap is bare and ${n} walls of ${t} px long is answered with "levels"`, () => {
+  assert.equal(answer(smallWithLevel(t, n), 60), "levels");
+});
+
 // ---------------------------------------------------------------- the cases above on every other soft copy
 
 const REST = SOFT.filter((name) => !SOME.includes(name));
