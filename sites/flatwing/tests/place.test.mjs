@@ -442,3 +442,12 @@ test("b) a front that ends at a slant still has places: the sunniest wall of Son
     assert.ok(got.places.every((p) => inside(p, house)));
   }
 });
+
+// ---- review of pull request 54 -----------------------------------------------------------------------------------------
+
+// BH-003
+test("sun: the house's own courtyard walls shade like any wall", async () => {
+  const house = groundOf(box(-20, -20, 20, 20), { holes: [abs(box(-8, -8, 8, 8))] });
+  const got = await ask({ house, noise: undefined, floor: floorIs(0), set: { at: [0, 11] } });
+  assert.deepEqual(got.sun.figures, [{ faces: "S", hours: 0 }]);
+});

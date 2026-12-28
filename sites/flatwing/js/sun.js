@@ -47,8 +47,8 @@ function shadesOn(path, at, out, houses) {
 const hoursOn = (shades, n) => Math.round((shades.filter((shade) => shade <= windowOf(n)).length * STEP) / 6) / 10;
 
 /** For any point before a wall of this ground (place.js): (at, out, floor) gives its hours of sun on 21 March. */
-export function wallSun({ outline, floors, around }) {
-  const houses = shading([{ outline, floors }, ...around]), seen = new Map();
+export function wallSun({ outline, holes = [], floors, around }) {
+  const houses = shading([{ outline, floors }, ...holes.map((hole) => ({ outline: hole, floors })), ...around]), seen = new Map();
   return (at, out, n) => {
     const key = [...at, ...out].map((v) => v.toFixed(1)).join();
     if (!seen.has(key)) seen.set(key, shadesOn(PATHS[0][1], at, out, houses));
