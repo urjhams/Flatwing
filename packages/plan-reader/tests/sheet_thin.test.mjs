@@ -198,6 +198,7 @@ async function split(image, names, at, axis) {
     const edge = point[axis] < at ? high : low;
     assert.ok(Math.abs(edge - wall) * ppm < 15, `${name} ends at the drawn wall, not ${Math.round((edge - wall) * ppm)} px off`);
   }
+  return got;
 }
 
 // BH-044
@@ -217,7 +218,18 @@ test("a level wall of 4 px between two names is found", async () => {
 // BH-044
 test("a thin wall with a door in it, between two names, is found", async () => {
   const { image, names } = plan({ names: [["Wohnen", 300, 300], ["Schlafen", 800, 300]], lines: [{ from: [550, 124], to: [550, 676], width: 4 }], doors: [[550, 420]] });
-  await split(image, names, 550, 0);
+  const got = await split(image, names, 550, 0);
+  const { ppm, cx, cy } = got.flat.px;
+  /** The box [x0, y0, x1, y1] in metres of the flat is the box want in pixels of the image, give or take 6 px. */
+  const near = (box, want) => box.every((v, i) => Math.abs(v * ppm + (i % 2 ? cy : cx) - want[i]) < 6);
+  const [left, right] = ["Wohnen", "Schlafen"].map((name) => got.rooms.find((r) => r.names[0] === name).id);
+  assert.equal(got.flat.open.length, got.before.open.length + 1, "one door is added");
+  const doors = got.flat.open.filter((o) => o.rooms.length === 2);
+  assert.deepEqual(doors.map((o) => [o.kind, o.rooms]), [["door", [left, right]]]);
+  assert.ok(near(doors[0].r, [548, 420, 552, 500]), `the door is where it is drawn: ${doors[0].r}`);
+  const walls = got.flat.walls.slice(got.before.walls.length);
+  assert.equal(walls.length, 2, "a wall on each side of the door");
+  assert.ok(near(walls[0], [548, 124, 552, 420]) && near(walls[1], [548, 500, 552, 676]), `the walls are where they are drawn: ${JSON.stringify(walls)}`);
 });
 
 // BH-044
