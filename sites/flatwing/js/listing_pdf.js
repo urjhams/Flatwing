@@ -10,7 +10,9 @@
 //   - the block ends where a second, different address begins, a heading larger than the title, or a heading that
 //     announces other flats (OTHER_FLATS).
 // The flat's address is one joined to an address label of the flat, or the only address of the block where it stands on
-// its own above the facts. No word says whose an address is. Else it is not read, and the addresses are the candidates.
+// its own above the facts. A bare "Adresse" does not override another address that stands on its own there. No word says
+// whose an address is. Else it is not read, and the addresses are the candidates. An unlabelled street of more than two
+// words cannot be told from words before it: it is neither read nor a candidate.
 // In a column, values may stand over their labels: the column says so by what it starts with (see inColumn). Where the
 // page does not settle the side, nothing is read.
 import { amount } from "./cost_lines.js";
@@ -30,6 +32,10 @@ const SPACE = "(?:(?:tief)?garage(?:n-?stellplatz)?|(?:außen|pkw-?|kfz-?|tg-?)?
 const PARKING = new RegExp(`^(?:(?:miete (?:für (?:den |die )?)?)?${SPACE}(?: ?\\/ ?${SPACE})?(?:n?-?miete)?|(?:garage|parking(?: space)?)(?: rent| fee)?)$`, "i");
 // The labels that say an address is the flat's.
 const ADDRESS_LABEL = /^(?:(?:objekt)?adresse|lage|anschrift der wohnung|address|location)\s*:?$/i;
+// The one a provider's address carries too.
+const BARE_LABEL = /^(?:adresse|address)\s*:?$/i;
+// A plain heading may stand over a column: one capitalised word. Anything else there may be the first value, unread.
+const HEADING = /^\p{Lu}[\p{L}-]*:?$/u;
 
 // [the label, what its value says: { fact: value }]. A value of another shape says nothing.
 const LABELS = [
@@ -74,7 +80,11 @@ function cut(text) {
   const starts = [0, ...[...whole.matchAll(/[,;|·•:]\s*|\s[–—-]\s+/g)].map((m) => m.index + m[0].length)];
   for (const start of starts.reverse()) {
     const { place } = readInput(whole.slice(start));
-    if (place.address?.plz) return { place: { address: place.address, plz: place.address.plz }, text: whole.slice(start), before: whole.slice(0, start).trim() };
+    if (place.address?.plz) {
+      const count = (s) => s.trim().split(/\s+/).length, street = count(place.address.street);
+      const lead = count(whole.slice(start).split(/\d/)[0]); // what the line says before the number; more than the street if words were dropped
+      return { place: { address: place.address, plz: place.address.plz }, text: whole.slice(start), before: whole.slice(0, start).trim(), long: street > 2 || lead > street };
+    }
   }
 }
 
@@ -86,7 +96,7 @@ function addresses(lines) {
     for (const [words, how] of [[line, "one line"], ...(under ? [[[...line, ...under], "two lines, one under the other"]] : [])]) {
       const from = joined(words, how);
       const found = cut(under && words !== line ? `${joined(line).text}, ${joined(under).text}` : from.text);
-      if (found) return [{ place: found.place, before: found.before, from: { ...from, text: found.text } }];
+      if (found) return [{ place: found.place, before: found.before, long: found.long, from: { ...from, text: found.text } }];
     }
     return [];
   });
@@ -96,14 +106,17 @@ const sameHouse = ({ place: { address: a } }, { place: { address: b } }) => a.st
 const isLabel = (w) => /:$/.test(w.text.trim()) || Boolean(reader(w.text));
 
 /** What an address is joined to by position: what stands before it on its line, else the label left of it or over it.
- *  "flat" for an address label, "other" for another one, "" for none. */
+ *  "flat" for an address label of the flat, "bare" for a bare "Adresse", "other" for another label, "" for none. */
 function joinedTo({ before, from: { page, box: [x0, y0, , y1] } }, words) {
-  if (before) return ADDRESS_LABEL.test(before) ? "flat" : "other";
+  const says = (text) => (BARE_LABEL.test(text) ? "bare" : ADDRESS_LABEL.test(text) ? "flat" : "");
+  if (before) return says(before) || "other";
   const near = words.filter((w) => w.page === page), high = Math.min(y1 - y0, 20);
   const left = near.filter((w) => w.box[2] <= x0 + 1 && w.box[1] < y0 + high / 2 && w.box[3] > y0).sort((a, b) => b.box[2] - a.box[2])[0];
   const over = near.filter((w) => Math.abs(w.box[0] - x0) <= high && w.box[3] <= y0 + 1 && y0 - w.box[3] <= 1.5 * high).sort((a, b) => b.box[1] - a.box[1])[0];
   const labels = [left, over && !beside(over, near) && over].filter(Boolean).map((w) => w.text.trim());
-  if (labels.some((text) => ADDRESS_LABEL.test(text))) return "flat";
+  const said = labels.map(says);
+  if (said.includes("flat")) return "flat";
+  if (said.includes("bare")) return "bare";
   return labels.some((text) => text.endsWith(":")) ? "other" : "";
 }
 
@@ -111,14 +124,19 @@ function joinedTo({ before, from: { page, box: [x0, y0, , y1] } }, words) {
 function flatAddress(found, words) {
   if (!found.length) return {};
   const told = found.map((a) => [a, joinedTo(a, words)]);
-  const labelled = told.filter(([, to]) => to === "flat").map(([a]) => a);
-  const pool = labelled.length ? labelled : found;
-  const distinct = pool.filter((a, i) => pool.findIndex((b) => sameHouse(a, b)) === i);
+  const joined = told.filter(([, to]) => to === "flat" || to === "bare"), labelled = joined.map(([a]) => a);
   // Without a label: the only one, with nothing before it on its line, and above the facts.
   const facts = words.filter((w) => reader(w.text.split(":")[0]));
   const alone = ([a, to]) => !to && !facts.some((w) => w.page < a.from.page || (w.page === a.from.page && w.box[1] < a.from.box[1]));
+  const rivals = joined.some(([, to]) => to === "flat") || !labelled.length ? [] : told.filter((t) => alone(t) && !sameHouse(t[0], labelled[0])).map(([a]) => a);
+  const pool = !labelled.length ? found : found.filter((a) => labelled.includes(a) || rivals.includes(a));
+  const distinct = pool.filter((a, i) => pool.findIndex((b) => sameHouse(a, b)) === i);
+  // A long street without a label may be words and a street: it counts as an address, but is never given.
+  const sure = (a) => !a.long || labelled.includes(a);
   const own = labelled[0] ?? told.find(alone)?.[0];
-  return distinct.length === 1 && own ? { own } : { choices: distinct.map((a) => a.place.address) };
+  if (distinct.length === 1 && own && sure(own)) return { own };
+  const choices = distinct.filter(sure).map((a) => a.place.address);
+  return choices.length ? { choices } : {};
 }
 
 /** The words of this flat's block and its address (see the head of this file). */
@@ -165,14 +183,16 @@ function inColumn(label, words) {
   // The end of the run of labels and values that the label stands in.
   const end = (up) => { let at = label; for (let w; (w = next(at, up)) && (isLabel(w) || isValue(w));) at = w; return at; };
   const top = end(true), bottom = end(false), labelFirst = isLabel(top), labelLast = isLabel(bottom);
-  // A word over the run that is neither may be its first value, unread (it holds a figure, or a word under the run may
-  // be the last value's label), or the label of the first value.
+  // A word over the run that is neither may be its first value, unread, or the label of the first value. Only a heading
+  // over a run that ends in a value, with nothing under it, is passed over.
   const over = next(top, true);
-  if (labelFirst && !labelLast) return over && (/[\d€]/.test(over.text) || next(bottom)) ? {} : { word: next(label), how: "under the label, in its column" };
-  if (over) return {};
+  if (over && !(labelFirst && !labelLast && HEADING.test(over.text) && !next(bottom))) return {};
   if (labelFirst) return { word: next(label), how: "under the label, in its column" };
   return labelLast ? { word: next(label, true), how: "over the label, in its column" } : {};
 }
+
+/** A label and its value in one word. */
+const isPair = ({ text }) => /:\s*\S/.test(text) && Boolean(reader(text.split(":")[0]));
 
 /** What one label says, with the word it was read from: its own word, else the nearest on its line, else the one in its column. */
 function valueOf(label, words, width) {
@@ -192,10 +212,14 @@ function valueOf(label, words, width) {
     const shared = peers.filter((v) => Math.abs(v.box[0] - right.box[0]) <= size(label) || Math.abs(v.box[2] - right.box[2]) <= size(label)).length;
     if (peers.length ? !shared || 2 * shared < peers.length : right.box[0] - x1 > width / 2) right = undefined;
   }
-  // A row that starts with a value left of its first label does not say on which side the values stand.
-  const first = near.filter((w) => w.box[1] < label.box[3] && w.box[3] > label.box[1] && (isLabel(w) || isValue(w))).sort((a, b) => a.box[0] - b.box[0])[0];
-  const onLine = right && !(first && first.box[0] < x0 && !isLabel(first)) && says(right, right.text, "on the label's line");
+  // A row shows that its values stand right of their labels only if it starts with a label, read or not what stands
+  // there, and does not end in a label without a value.
+  const row = words.filter((w) => w.page === label.page && w.box[1] < label.box[3] && w.box[3] > label.box[1]).sort((a, b) => a.box[0] - b.box[0]);
+  const onLine = right && (isLabel(row[0]) || isPair(row[0])) && !isLabel(row.at(-1)) && says(right, right.text, "on the label's line");
   if (onLine) return onLine;
+  // An unread word beside the label is its own value: the column's is another fact's.
+  const unread = (w) => w && !isLabel(w) && !isValue(w) && !isPair(w);
+  if (unread(right) || unread(row[row.indexOf(label) - 1])) return null;
   const { word, how } = inColumn(label, near.filter((w) => w !== label));
   return word ? says(word, word.text, how) : null;
 }
