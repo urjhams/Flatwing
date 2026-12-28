@@ -110,12 +110,22 @@ function marked(places, { along, side }, degrees, outline) {
   const u = towards(degrees), left = [-u[1], u[0]], ends = outline.map((p) => dot(p, u)), from = Math.min(...ends), long = Math.max(...ends) - from;
   const faces = (p, way) => p.sides.some((s) => dot(s.out, way) > 0.7), right = [u[1], -u[0]];
   const [mine, other] = side === "right" ? [right, left] : [left, right];
-  // one side is also a half of the house: a courtyard wall of the other wing looks the same way (1 m for a flat right through)
-  const wide = outline.map((p) => dot(p, mine)), middle = (Math.min(...wide) + Math.max(...wide)) / 2;
-  const here = (p) => faces(p, mine) && dot(p.at, mine) > middle - 1;
+  // one side is also a half of the house: a courtyard wall of the other wing looks the same way (1 m for a flat right through).
+  // The half is that of the house where the place is, across it: in an L the other wing's end does not count.
+  const middle = (p) => {
+    const x = dot(p.at, u);
+    const wide = edges(outline).flatMap(([a, b]) => {
+      const i = dot(a, u), j = dot(b, u);
+      return (i > x) !== (j > x) ? [dot(a, mine) + ((dot(b, mine) - dot(a, mine)) * (x - i)) / (j - i)] : [];
+    });
+    return (Math.min(...wide) + Math.max(...wide)) / 2;
+  };
+  const here = (p) => faces(p, mine) && dot(p.at, mine) > middle(p) - 1;
   const tests = side === "both" ? [(p) => faces(p, left) && faces(p, right)] : [(p) => here(p) && !faces(p, other), here];
-  const hit = tests.map((test) => places.filter(test)).find((list) => list.length), across = hit ?? places;
-  const off = (p) => Math.abs((dot(p.at, u) - from) / long - along), least = Math.min(...across.map(off));
+  // a side is read only where one of its places is at the mark: never one far along the house
+  const off = (p) => Math.abs((dot(p.at, u) - from) / long - along);
+  const hit = tests.map((test) => places.filter(test)).find((list) => list.some((p) => off(p) <= NEAR)), across = hit ?? places;
+  const least = Math.min(...across.map(off));
   return { matched: Boolean(hit), near: across.filter((p) => off(p) <= Math.max(NEAR, least + 0.02)).sort((p, q) => off(p) - off(q)) };
 }
 

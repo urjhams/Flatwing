@@ -403,3 +403,32 @@ test("a front of short pieces with small jogs counts as one front", async () => 
   assert.ok(south.places.every((p) => p.faces.join() === "S"), JSON.stringify(south.places));
   assert.ok(south.sun.low >= 8 && south.sun.high >= 8, JSON.stringify([south.sun.low, south.sun.high]));
 });
+
+// ---- repair round 2: a mark far from every place, and slanted ends ----------------------------------------------------
+
+/** A mark that no place near it shows on the marked side is not read: level b, or a flat really at the mark. */
+const atTheMark = (got, x, say) => {
+  if (got.level !== "c") return noSingle(got);
+  assert.ok(got.places.every((p) => Math.abs(p.at[0] - x) <= 8), `${say}: read from the sheet, but far from the mark at ${x}: ${easts(got.places)}`);
+};
+
+// BH-003
+test("an L-shaped house: the mark on the bar's south wall is never read as the end of the other wing", async () => {
+  const house = groundOf([[-30, -20], [-18, -20], [-18, 8], [30, 8], [30, 20], [-30, 20], [-30, -20]]);
+  for (const along of [0.5, 0.8]) {
+    const got = await ask({ house, noise: undefined, map: mapOf(along, "right"), north: northIs(0) });
+    atTheMark(got, -30 + 60 * along, `along ${along}`);
+    assert.ok(got.places.every((p) => Math.abs(p.at[0] - (-30 + 60 * along)) <= 8), `along ${along}: ${easts(got.places)}`);
+  }
+});
+
+// BH-003
+test("a mark on a front built against a neighbour is not moved along the house to the open half", async () => {
+  const house = groundOf(box(-30, -6, 30, 6), { around: [{ outline: abs(box(-30, -20, 0, -6)), floors: 6 }] });
+  for (const along of [0.1, 0.2, 0.3]) {
+    const got = await ask({ house, noise: undefined, map: mapOf(along, "right"), north: northIs(0) });
+    assert.equal(got.level, "b", `along ${along}: ${easts(got.places)}`);
+    noSingle(got);
+  }
+});
+
