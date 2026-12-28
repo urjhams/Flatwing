@@ -747,3 +747,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: order of 28 December 2026, part A
+
+## BH-085 Between the flat and its building
+
+- Given: a flat with a floor plan, a sample or an added address
+- When: the picture goes from the building into the flat or back, by day or by night
+- Then: at every moment of the flight the storeys below the flat are drawn; walls and furniture throw no shadow until the picture is more than 0.6 of the way into the flat, so no room is seen on the wall of the next building; inside the flat the shadows stay; with less motion there is no flight
+- Observable: in the middle of the flight the building below the flat's floor is in the picture, and switching the shadows of the walls and furniture off would change no pixel
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026, afternoon, part A

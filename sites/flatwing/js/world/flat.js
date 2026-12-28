@@ -117,6 +117,8 @@ export function createRooms() {
         const { g, walls, furniture } = h.flat;
         g.visible = whole && Math.max(s.glass, night) > 0.01;
         walls.scale.y = Math.max(0.001, s.lift); furniture.scale.y = Math.max(0.001, smooth(s.lift * 1.6 - 0.6)); furniture.visible = s.lift > 0.4;
+        // Only deep on the way in: before that the rooms' shadow shows through the glass on the next house. Panes throw none.
+        for (const o of [...walls.children, ...furniture.children]) o.castShadow = s.flat > 0.6 && !o.material.transparent;
       }
       if (h.sign) { h.sign.g.visible = whole && s.flat < 0.98; for (const [material, opacity] of h.sign.looks) material.opacity = opacity * (1 - s.flat); }
     },
