@@ -238,13 +238,14 @@ test("rooms: living rooms and bedrooms count; kitchen, bath, hall, storage and b
     [2, named("Living room", "Bedroom", "Kitchen", "Hall", "Bathroom", "Bath", "Storage", "Balcony", "Terrace")],
     [3, named("Wohnen", "Schlafen", "Kind", "Küche", "Bad")],
     [3, named("Zimmer 1", "Zimmer 2", "Arbeitszimmer", "Küche", "Bad")],
-    [1, named(["Wohnen", "Küche"], "Bad")],
-    [2, named(["Wohnen", "Essen"], "Schlafen", "Flur", "Bad")],
   ]) {
     const got = checkRooms({ count, rooms }), what = `${count}: ${rooms.map((r) => r.names.join("/")).join(", ")}`;
     witness(got, AGREES, what);
     assert.deepEqual([got.printed, got.found], [count, count], what);
   }
+  // two kinds in one room, or a word outside the lists, make the room unknown
+  witness(checkRooms({ count: 1, rooms: named(["Wohnen", "Küche"], "Bad") }), CANNOT, "two kinds");
+  witness(checkRooms({ count: 2, rooms: named(["Wohnen", "Essen"], "Schlafen", "Flur", "Bad") }), CANNOT, "an unknown word");
 });
 
 test("rooms: another count differs, with both figures", async () => {
@@ -336,7 +337,7 @@ async function run(s, { bar, floors = 6 } = {}) {
 test("on every drawn sheet the right scale is used and no true fact is called wrong", async (t) => {
   const want = {
     s1: ["bar", AGREES, AGREES, AGREES], s2: ["bar", AGREES, AGREES, AGREES], s3: ["bar", AGREES, AGREES, CANNOT],
-    s4: ["bar", AGREES, AGREES, AGREES], s5: ["size", CANNOT, AGREES, AGREES], s6: ["size", CANNOT, AGREES, AGREES],
+    s4: ["bar", AGREES, AGREES, AGREES], s5: ["size", CANNOT, CANNOT, AGREES], s6: ["size", CANNOT, AGREES, AGREES],
     s7: ["size", CANNOT, AGREES, AGREES], s9: ["size", CANNOT, AGREES, AGREES], s10: ["dimensions", CANNOT, CANNOT, CANNOT],
   };
   assert.deepEqual(drawnSheets.map((s) => s.id.split("-")[0]), Object.keys(want), "every sheet has its expectation");
@@ -352,8 +353,9 @@ test("the sheet with printed dimensions is scaled by them, and its rooms can the
   const { checkSize } = await checks(), s = sheet("s10"), got = await run(s);
   assert.equal(got.scale.checksSize, true);
   const size = Math.round(indoorOf(s) + 0.25 * got.outdoor);
-  witness(checkSize({ size, rooms: got.rooms, outdoor: got.outdoor, from: got.scale.from }), AGREES, "s10, its own size");
-  witness(checkSize({ size: 12, rooms: got.rooms, outdoor: got.outdoor, from: got.scale.from }), DIFFERS, "s10, a cellar's area");
+  // its rooms have no names, so none is known as indoor or outdoor
+  witness(checkSize({ size, rooms: got.rooms, outdoor: got.outdoor, from: got.scale.from }), CANNOT, "s10, its own size");
+  witness(checkSize({ size: 12, rooms: got.rooms, outdoor: got.outdoor, from: got.scale.from }), CANNOT, "s10, a cellar's area");
 });
 
 test("the sheet whose balcony is counted agrees once its rooms are measured, and says how much is balcony", async () => {
@@ -367,7 +369,7 @@ test("a cellar's or a room's area printed as the flat's size differs on every sh
   for (const s of drawnSheets) {
     const got = await run(s, { bar: { stepPx: s.ppm } }), indoor = indoorOf(s);
     // 6, 12 and 14.6 m² are cellar and room areas the checkers found read as the flat's size
-    for (const size of [6, 12, 14.6, ...(indoor > 30 ? [18.4] : [])]) witness(checkSize({ size, rooms: got.rooms, outdoor: got.outdoor, from: "bar" }), DIFFERS, `${s.id}: ${size}`);
+    for (const size of [6, 12, 14.6, ...(indoor > 30 ? [18.4] : [])]) witness(checkSize({ size, rooms: got.rooms, outdoor: got.outdoor, from: "bar" }), /^s(5|10)-/.test(s.id) ? CANNOT : DIFFERS, `${s.id}: ${size}`);
   }
 });
 
@@ -406,12 +408,10 @@ test("scale: an area whose square metre sign was misread is no side of a room", 
   }
 });
 
-test("rooms: a combined name in one word counts if any part of it is a living room", async () => {
+test("rooms: a combined name of two kinds in one word can not be checked", async () => {
   const { checkRooms } = await checks();
   for (const name of ["Kochen/Wohnen", "Küche/Essen/Wohnen", "Kochen / Wohnen", "Kochen/Schlafen", "Küche,Wohnen", "Kochen & Wohnen", "Küche+Wohnen"]) {
-    const got = checkRooms({ count: 2, rooms: named(name, "Schlafen", "Bad") });
-    witness(got, AGREES, name);
-    assert.equal(got.found, 2, name);
+    witness(checkRooms({ count: 2, rooms: named(name, "Schlafen", "Bad") }), CANNOT, name);
   }
   const got = checkRooms({ count: 1, rooms: named("Wohnen", "Bad/WC", "Flur/Abstellraum") });
   witness(got, AGREES, "every part is another room");
@@ -428,27 +428,83 @@ test("size: a roof terrace, a south balcony and a Freisitz are not indoor area",
   }
   // a room that only has a balcony beside it stays indoors
   for (const name of ["Wohnen/Balkon", "Zimmer mit Balkon"]) {
-    const got = checkSize({ size: 50, rooms: [{ names: [name], m2: 50 }], from: "bar" });
-    witness(got, AGREES, name);
-    assert.deepEqual([got.low, got.high], [50, 50], name);
+    witness(checkSize({ size: 50, rooms: [{ names: [name], m2: 50 }], from: "bar" }), CANNOT, name);
   }
 });
 
 // BH-044
-test("rooms: a living room joined to the kitchen by a hyphen, a word, a bar or a space counts", async () => {
+test("rooms: a living room joined to the kitchen by a hyphen, a word, a bar or a space can not be checked", async () => {
   const { checkRooms } = await checks();
   for (const name of [
     "Kochen-Wohnen", "Kochen-Essen-Wohnen", "Küche - Wohnen", "Kochen – Wohnen", "Kochen und Wohnen", "Küche | Wohnen",
     "Küche|Wohnen", "Kochen Wohnen", "Küche mit Wohnbereich", "Bad-WC und Schlafen",
   ]) {
-    const got = checkRooms({ count: 2, rooms: named(name, "Schlafen", "Bad") });
-    witness(got, AGREES, name);
-    assert.equal(got.found, 2, name);
+    witness(checkRooms({ count: 2, rooms: named(name, "Schlafen", "Bad") }), CANNOT, name);
   }
   // still other rooms, whole or joined
-  for (const name of ["Gäste-WC", "Gäste WC", "Bath room", "Storage room", "Abstell-Raum", "Bad-WC", "Flur und Abstellraum", "Küche mit Balkon", "Bad 2", "Balkon Süd"]) {
+  for (const name of ["Gäste-WC", "Gäste WC", "Bath room", "Storage room", "Abstell-Raum", "Bad-WC", "Flur und Abstellraum", "Bad 2", "Balkon Süd"]) {
     const got = checkRooms({ count: 1, rooms: named("Wohnen", name) });
     witness(got, AGREES, name);
     assert.equal(got.found, 1, name);
   }
+  witness(checkRooms({ count: 1, rooms: named("Wohnen", "Küche mit Balkon") }), CANNOT, "Küche mit Balkon");
+});
+
+// ---------------------------------------------------------------- checker findings, repair round 3, and the closed lists
+
+test("rooms: a service room with 'room' or 'Zimmer' in its name is never counted as a living room", async () => {
+  const { checkRooms } = await checks();
+  const run = (name) => checkRooms({ count: 2, rooms: named("Wohnen", "Schlafen", name, "Bad") });
+  for (const name of ["Utility room", "Utility-Room", "Dressing room", "Storage room", "Bath room"]) witness(run(name), AGREES, name);
+  for (const name of [
+    "Shower room", "Laundry room", "Boiler room", "Powder room", "Cloak room", "Store room", "Wasch Zimmer", "Bade-Zimmer",
+    "Dining room", "Esszimmer", "Room with a view", "Wohnen Zimmer", "Kochen Zimmer", "Balkonzimmer", "Hobby",
+  ]) witness(run(name), CANNOT, name);
+  for (const name of ["Zimmer", "Zimmer 3", "Room 2", "2. Zimmer", "Living room", "Child's room", "Study"])
+    witness(checkRooms({ count: 3, rooms: named("Wohnen", "Schlafen", name, "Bad") }), AGREES, name);
+});
+
+test("size: an outdoor room with a qualifier before or after is not indoor area", async () => {
+  const { checkSize, checkRooms } = await checks();
+  const flat = (name) => [...FLAT, { names: [name], m2: 30 }];
+  for (const name of [
+    "Roof terrace", "Roof Terrace", "Süd Balkon", "Balkon Süd", "West Loggia", "Balcony south", "Dachgarten", "Garten",
+    "Dachterrassenanteil", "Terrasse 2",
+  ]) {
+    witness(checkSize({ size: 60, rooms: flat(name), from: "bar" }), AGREES, name);
+    witness(checkSize({ size: 80, rooms: flat(name), from: "bar" }), DIFFERS, name);
+    witness(checkRooms({ count: 2, rooms: named("Wohnen", "Schlafen", name) }), AGREES, name);
+  }
+  for (const name of ["Wintergarten", "Veranda", "Balkonzimmer", "Dachterrassenzimmer", "Süd", "Roof", "Wohnen Terrasse", null])
+    for (const size of [60, 80]) witness(checkSize({ size, rooms: flat(name).map((r) => ({ ...r, names: r.names.filter(Boolean) })), from: "bar" }), CANNOT, String(name));
+});
+
+// BH-044
+test("scale: a number with a glued or lost unit is no dimension, and the result says a figure was left out", async () => {
+  const mid = (room, text) => word(text, (room[0] + room[2]) / 2, (room[1] + room[3]) / 2, 44, 16);
+  const after = (room, text) => word(text, (room[0] + room[2]) / 2 + 40, room[1] + 24, 24, 16);
+  const under = (room, text) => word(text, (room[0] + room[2]) / 2, room[1] + 44, 44, 16);
+  for (const [what, words] of [
+    ["m glued", [wide(A, "14,57m"), wide(B, "9,30m")]],
+    ["m? glued", [wide(A, "14,57m?"), wide(B, "9,30m?")]],
+    ["m apart in the same word", [wide(A, "14,57 m"), wide(B, "9,30 m")]],
+    ["m as its own word", [wide(A, "14,57"), after(A, "m"), wide(B, "9,30"), after(B, "m")]],
+    ["no unit, in the middle of the room", [mid(A, "14,57"), mid(B, "9,30")]],
+    ["no unit, under the room's name", [wide(A, "Wohnen"), under(A, "14,57"), wide(B, "Schlafen"), under(B, "9,30")]],
+  ]) for (const size of [23.9, undefined]) {
+    const got = await scale({ words, size });
+    assert.equal(got.from, size ? "size" : null, what);
+    assert.equal(got.candidate ?? null, null, what);
+    assert.equal(got.leftOut.length, 2, what);
+    assert.match(got.reason, /left out/, what);
+  }
+});
+
+// BH-044
+test("scale: dimensions that put the rooms far from the listed size are no scale", async () => {
+  const words = [wide(A, "14,57"), wide(B, "9,30")];
+  const got = await scale({ words, size: 23.9 });
+  assert.equal(got.from, "size");
+  assert.equal(got.checksSize, false);
+  assert.deepEqual(got.dropped.sort(), [14.57, 9.3].sort());
 });
