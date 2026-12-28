@@ -127,6 +127,10 @@ async function again(reader, image, word) {
   const second = await read(reader, enlarge(crop(image, cut), k, white), back, image).catch(() => []);
   // the margin around the cut can show a neighbour: only what lies on the weak word counts
   const found = second.filter((w) => centredIn(w.box, word.box));
+  // a reading of a part of the word would lose the rest of it
+  const [a, , c] = word.box, spanned = Math.min(c, Math.max(...found.map((w) => w.box[2]))) - Math.max(a, Math.min(...found.map((w) => w.box[0])));
+  // a floor read as "4.06" comes back with letters, "4. OG": another number is only another guess
+  if (spanned < 0.7 * (c - a) || (word.confidence >= WEAK && NUMBER.test(found.map((w) => w.text).join(" ")))) return [word];
   // a misread floor came with a high confidence, so it does not set the bar
   const least = MISREAD_FLOOR.test(word.text) ? SURE_AGAIN : Math.max(SURE_AGAIN, word.confidence);
   return found.length && found.every((w) => w.confidence >= least) ? found : [word];

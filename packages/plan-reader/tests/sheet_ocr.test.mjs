@@ -529,3 +529,36 @@ for (const [when, wait] of [["at once", null], ["100 ms into the reading", 100]]
   assert.deepEqual(await reader.ocr(image), []);
   await new Promise((resolve) => setTimeout(resolve, 500));
 });
+
+const half = ([x0, y0, x1, y1]) => [x0, y0, x0 + (x1 - x0) * 0.45, y1];
+test("a second reading of only a part of the weak word does not replace the whole of it", async () => {
+  const r = await readWeak("57,81", (box) => [{ text: "57", box: half(box), confidence: 91 }]);
+  assert.deepEqual(r.atA.map((w) => [w.text, w.confidence]), [["57,81", 40]]);
+});
+
+async function readSure(first, confidence, second) {
+  const s = standIn((box, both) => {
+    if (!isA(box)) return [{ text: "Berlin", box, confidence: 96 }];
+    return [both ? { text: first, box, confidence } : { text: second[0], box, confidence: second[1] }];
+  });
+  const read = await (await loadOcr({ engine: s.engine })).ocr(twoWords());
+  return read.filter((w) => within(w.box, A)).map((w) => w.text);
+}
+
+test("a surely read \"3.06\" is not replaced by a different number", async () => {
+  assert.deepEqual(await readSure("3.06", 95, ["8.05", 61]), ["3.06"]);
+});
+
+test("a second reading replaces the first only with confidence 60 and no less than the first had", async () => {
+  assert.deepEqual(await readSure("5l", 40, ["51", 55]), ["5l"]);
+  assert.deepEqual(await readSure("5l", 68, ["51", 65]), ["5l"]);
+  assert.deepEqual(await readSure("5l", 40, ["51", 65]), ["51"]);
+});
+
+test("a neighbour in the margin of the cut is not added by the second reading", async () => {
+  const r = await readWeak("4.06", ([x0, y0, x1, y1]) => [
+    { text: "4.OG", box: [x0, y0, x1, y1], confidence: 95 },
+    { text: "next", box: [x1 + 4, y0, x1 + 24, y1], confidence: 95 },
+  ]);
+  assert.deepEqual(r.read.map((w) => w.text).sort(), ["4.OG", "Berlin"]);
+});
