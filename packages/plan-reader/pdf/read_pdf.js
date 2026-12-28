@@ -5,21 +5,22 @@
 //     (scanned pages need them). A browser passes them; Node leaves them out and takes the installed package.
 //   deadline: milliseconds, DEADLINE when left out.
 //   no: null, or "not a PDF", "password", "pages", "library", "too large", "too much text" or "took too long";
-//     then pages is [].
+//     then pages is []. The text of all pages is read first. A limit, the deadline or a failure after that keeps what
+//     was read, if any page has text or a picture: no is then null, and each page that was to be a picture and was not
+//     reached has no picture and says "too large", "took too long" or "library" (past MOST_PICTURES pictures
+//     "not a plain scan").
 //   pages: { width, height, text, words: [{ text, box, confidence }], image, no } in PDF points from the top left, as
 //     the page is shown. image is { data, width, height } (RGBA) or null. It is drawn for a page without text, and for
 //     one with little text over a large image (a stamped scan), and only if the page is a plain scan: it paints
 //     nothing but images (PAINT), with saves, restores, transforms and clips to one rectangle around them; under a
 //     stamp also text (STAMP), which is not drawn into the picture. no is "not a plain scan" for such a page that
 //     paints anything else or cannot be listed, else null. Every such page is checked; only the first MOST_PICTURES plain
-//     scans are drawn (the later ones have no picture and no reason), and not a page that cannot be drawn. The pages
-//     past that number are listed last: a limit reached there ends the checking and keeps what was read, and the
-//     pages not checked say "not a plain scan".
+//     scans are drawn (the later ones have no picture and no reason), and not a page that cannot be drawn.
 //
-// The file is untrusted: an arbitrary page is never drawn, and it is read in a worker of this module's own, which is ended at the deadline. One reading may
-// take MOST_TAKEN bytes of typed arrays (in all) and canvases (those not yet destroyed) together, and a page may list
-// MOST_OPERATORS operators; past either, or for a canvas over MOST_ONE_CANVAS, it is "too large" (but see above for
-// the pages past MOST_PICTURES).
+// The file is untrusted: an arbitrary page is never drawn, and it is read in a worker of this module's own, which is
+// ended at the deadline. Typed arrays (all that are made) and canvases (those not yet destroyed) may take MOST_TAKEN
+// bytes together for one page and MOST_ALL for the file, and a page may list MOST_OPERATORS operators; past one of
+// these, or for a canvas over MOST_ONE_CANVAS, the reading ends as "too large" (see above for what is kept).
 // Accepted risk: before it is known what a page paints, pdf.js has to list it, which decodes its images and fonts. For
 // up to 8 s a hostile PDF that the visitor chose can use memory there that is not counted (strings and operator lists
 // inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and canvases that
@@ -38,8 +39,12 @@ const MOST_IMAGE = 40e6; // pixels of one image: an A4 scan at 600 dpi has 35 mi
 const MOST_CANVAS = LONG_SIDE * LONG_SIDE * 4; // bytes: no image needs to be finer than the picture
 const MOST_ONE_CANVAS = MOST_IMAGE * 4; // bytes: pdf.js draws an image on a canvas of its full size before it scales it
 const MOST_PICTURES = 3; // each is up to 19 MB, more can end a phone's tab
+const NOT_PLAIN = "not a plain scan";
 const FEW_CHARS = 200; // less text than this over a large image may be only a stamp or a scanner's header
-const MOST_TAKEN = 300e6; // bytes of all typed arrays of one reading together, so that no file can fill the memory with them
+// bytes of typed arrays and canvases for one page: pdf.js's own JPEG decoder takes 630 MB for a colour A4 at 600 dpi, and
+// the canvas that image is drawn on another 140 MB
+const MOST_TAKEN = 900e6;
+const MOST_ALL = 2.5e9; // and for one whole file: three such pages and the listing of the others
 const MOST_OPERATORS = 500000; // in one page's list, far above a drawn floor plan
 
 // The closed lists of operators, by their names in pdf.js. A page is drawn only when it lists no other.
@@ -56,13 +61,12 @@ const STAMP = ["beginText", "endText", "setFont", "setTextMatrix", "moveText", "
 const node = globalThis.process?.getBuiltinModule?.("node:worker_threads");
 // Only a worker of our own reads: a window can be given any name and takes messages from any page.
 if (node) {
-  if (!node.isMainThread && node.workerData?.readPdf) read(node.workerData.readPdf).then((got) => node.parentPort.postMessage(got));
+  if (!node.isMainThread && node.workerData?.readPdf) read(node.workerData.readPdf, (m) => node.parentPort.postMessage(m));
 } else if (typeof WorkerGlobalScope !== "undefined" && globalThis instanceof WorkerGlobalScope && globalThis.name === "read-pdf") {
   // only its owner can write to a dedicated worker; it takes one job, so no later message can name a library
   globalThis.onmessage = async ({ data }) => {
     globalThis.onmessage = null;
-    const got = await read(data);
-    globalThis.postMessage(got, got.pages.flatMap((p) => p.image ? [p.image.data.buffer] : []));
+    await read(data, (m) => globalThis.postMessage(m, m.image ? [m.image.data.buffer] : []));
   };
 }
 
@@ -75,17 +79,34 @@ export async function readPdf(bytes, { lib, worker, wasm, deadline = DEADLINE } 
   // a worker has no page address to take a relative URL from
   if (!node) for (const k of ["lib", "worker", "wasm"]) if (job[k]) job[k] = new URL(job[k], globalThis.location.href).href;
   let thread, timer;
+  // what the worker has read so far: a limit reached later keeps it
+  let pages, pending = [];
   try {
     return await new Promise((done) => {
-      timer = setTimeout(() => done(refused("took too long")), deadline);
-      const failed = (e) => done(refused(e?.code === "ERR_WORKER_OUT_OF_MEMORY" ? "too large" : "library"));
+      // why: null when all is done, else what ended the reading
+      const end = (why) => {
+        if (why && !pages?.some((p) => p.text || p.image)) return done(refused(why));
+        // the pages that were to be a picture and were not reached: past the number that is drawn, none would have been
+        const drawn = pages.filter((p) => p.image).length;
+        for (const i of pending) pages[i].no = drawn >= MOST_PICTURES ? NOT_PLAIN : why;
+        done({ no: null, pages });
+      };
+      // pdf.js's worker file greets whoever started the thread it is loaded in; its message has none of these keys
+      const heard = (m) => {
+        if (m?.read) ({ read: pages, pending } = m);
+        else if (m && "at" in m) {
+          Object.assign(pages[m.at], { image: m.image, no: m.reason });
+          pending = pending.filter((i) => i !== m.at);
+        } else if (m?.done) end(m.no);
+      };
+      timer = setTimeout(() => end("took too long"), deadline);
+      const failed = (e) => end(e?.code === "ERR_WORKER_OUT_OF_MEMORY" ? "too large" : "library");
       if (node) {
         thread = new node.Worker(new URL(import.meta.url), { workerData: { readPdf: job }, execArgv: [] });
-        thread.on("message", done).on("error", failed).on("exit", () => failed());
+        thread.on("message", heard).on("error", failed).on("exit", () => failed());
       } else {
         thread = new Worker(import.meta.url, { type: "module", name: "read-pdf" });
-        // pdf.js's worker file greets whoever started the thread it is loaded in; only a result has pages
-        thread.onmessage = (e) => { if (e.data?.pages) done(e.data); };
+        thread.onmessage = (e) => heard(e.data);
         thread.onerror = failed;
         thread.postMessage(job, [job.data.buffer]);
       }
@@ -100,20 +121,21 @@ export async function readPdf(bytes, { lib, worker, wasm, deadline = DEADLINE } 
 
 // From here on everything runs in the worker.
 
-function read(job) {
+async function read(job, post) {
   const noted = guard();
   // the answer does not wait for pdf.js once a limit is passed: it may catch the refusal and go on
-  return Promise.race([noted.ended, readFile(job, noted)]);
+  post({ done: true, no: await Promise.race([noted.ended, readFile(job, noted, post)]) });
 }
 
-async function readFile({ data, lib, worker, wasm }, noted) {
+// posts what it reads as it goes, and gives back why it ended: null when it read all
+async function readFile({ data, lib, worker, wasm }, noted, post) {
   let pdfjs;
   try {
     pdfjs = await import(lib ?? "../node_modules/pdfjs-dist/legacy/build/pdf.mjs");
     // pdf.js then does its work on this thread, so that ending this thread ends all of it
     if (worker) globalThis.pdfjsWorker = await import(worker);
   } catch {
-    return refused("library");
+    return "library";
   }
   const open = () => pdfjs.getDocument({
     data: data.slice(), // pdf.js takes the buffer it is given away
@@ -127,11 +149,20 @@ async function readFile({ data, lib, worker, wasm }, noted) {
   }).promise;
   try {
     const doc = await open();
-    if (doc.numPages > MOST_PAGES) return refused("pages");
-    const pages = [], count = { words: 0, chars: 0 };
+    if (doc.numPages > MOST_PAGES) return "pages";
+    // the text of all pages first, so that no picture and no listing can lose it
+    const sheets = [], count = { words: 0, chars: 0 };
+    for (let n = 1; n <= doc.numPages; n++) {
+      noted.page();
+      const page = await doc.getPage(n);
+      capOperators(page, noted);
+      const { width, height, words, chars } = await readWords(page, count);
+      if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return "too much text";
+      sheets.push({ page, chars, read: { width, height, text: words.length > 0, words, image: null, no: null } });
+    }
+    const candidates = sheets.flatMap(({ read, chars }, i) => !read.text || chars < FEW_CHARS ? [i] : []);
+    post({ read: sheets.map((s) => s.read), pending: candidates });
     let pictures = 0, tooLarge = false;
-    const unchecked = []; // picture pages past MOST_PICTURES: listed last, so that what is read is not lost over them
-    const NOT_PLAIN = "not a plain scan";
     // read before anything is drawn: the same intent as the drawing, so annotations are listed too.
     // Gives [whether the page is to be a picture, why it is not]; what cannot be listed is not known to be a plain scan.
     const check = async (page, stamped) => {
@@ -140,58 +171,45 @@ async function readFile({ data, lib, worker, wasm }, noted) {
       if (stamped && !mostlyImage(pdfjs, page, list)) return [false, null];
       return plain(pdfjs, list, stamped) ? [true, null] : [false, NOT_PLAIN];
     };
-    for (let n = 1; n <= doc.numPages; n++) {
-      const page = await doc.getPage(n);
-      capOperators(page, noted);
-      const { width, height, words, chars } = await readWords(page, count);
-      if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return refused("too much text");
-      let image = null;
-      let no = null;
+    for (const i of candidates) {
+      const { page, read } = sheets[i];
+      noted.page();
       noted.leftOut = false;
-      const candidate = !words.length || chars < FEW_CHARS;
-      const late = candidate && pictures >= MOST_PICTURES;
-      if (candidate && !late) {
-        let toDraw;
-        [toDraw, no] = await check(page, words.length > 0);
-        if (toDraw) {
-          pictures++;
-          image = await draw(pdfjs, doc, page, LONG_SIDE / Math.max(width, height)).catch(() => null);
-        }
+      let [toDraw, no] = await check(page, read.text);
+      let image = null;
+      if (toDraw && pictures < MOST_PICTURES) {
+        pictures++;
+        image = await draw(pdfjs, doc, page, LONG_SIDE / Math.max(read.width, read.height)).catch(() => null);
       }
-      if (noted.tooLarge) return refused("too large");
+      // the refusal has ended the reading already
+      if (noted.tooLarge) return "too large";
       // pdf.js leaves an image over the limit out and draws blank paper, which is not this page's picture
       if (noted.leftOut) image = null;
       tooLarge ||= noted.leftOut;
-      pages.push({ width, height, text: words.length > 0, words, image, no });
-      if (late) unchecked.push({ page, read: pages.at(-1) });
+      read.image = image; // only to know below whether anything was read
+      post({ at: i, image, reason: no });
+      // gives the page's images back to the memory
+      page.cleanup?.();
     }
-    if (tooLarge && !pages.some((p) => p.text || p.image)) return refused("too large");
-    // from here a limit ends the listing, not the reading: a page that was not checked keeps its reason
-    for (const { read } of unchecked) read.no = NOT_PLAIN;
-    noted.soFar = { no: null, pages };
-    for (const { page, read } of unchecked) {
-      const [, no] = await check(page, read.text);
-      if (noted.tooLarge) break;
-      read.no = no;
-    }
-    return { no: null, pages };
+    return tooLarge && !sheets.some(({ read }) => read.text || read.image) ? "too large" : null;
   } catch (e) {
-    if (noted.tooLarge) return noted.soFar ?? refused("too large");
-    return refused(e?.name === "PasswordException" ? "password" : /worker/i.test(e?.message) ? "library" : "not a PDF");
+    if (noted.tooLarge) return "too large";
+    return e?.name === "PasswordException" ? "password" : /worker/i.test(e?.message) ? "library" : "not a PDF";
   }
 }
 
 // Only in our own worker, which ends with the reading: what pdf.js's thread may take, and what it says.
 function guard() {
-  let end, taken = 0;
+  let end, taken = 0, before = 0; // before: what was taken until the page at hand
   const noted = {
     tooLarge: false, leftOut: false, ended: new Promise((done) => { end = done; }),
-    refuse() { noted.tooLarge = true; end(noted.soFar ?? refused("too large")); },
+    refuse() { noted.tooLarge = true; end("too large"); },
+    page() { before = taken; },
     // bytes of a new array or canvas; a canvas that is destroyed gives its bytes back as a negative number
     take(bytes, back = 0) {
       taken += bytes - back;
       // a sum that is not a number would pass every comparison from then on, so it refuses too
-      if (!(finite(bytes) && Number.isFinite(taken) && taken <= MOST_TAKEN)) {
+      if (!(finite(bytes) && Number.isFinite(taken) && taken - before <= MOST_TAKEN && taken <= MOST_ALL)) {
         noted.refuse();
         throw new RangeError("too large");
       }

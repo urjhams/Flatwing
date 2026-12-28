@@ -857,3 +857,105 @@ test("the module and the README say what drawing a plain scan takes beyond the b
     assert.match(readFileSync(file, "utf8").replace(/\n\/\/ /g, " "), /drawing one image of up to 40 million pixels can take about 900 MB that is not counted/i);
   }
 });
+
+// ---------------------------------------------------------------- honest scans and photos, and what a limit keeps
+
+/** A file of one page for each entry: { text } alone, or { image: [w, h, space, filter, data], text } over the whole page,
+ *  or { content }, a content stream of its own. */
+function file_(...entries) {
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+  const add = (o) => objects.push(o), made = new Map();
+  const kids = entries.map(({ image, text, content }) => {
+    if (image && !made.has(image)) {
+      const [w, h, space, filter, data] = image;
+      made.set(image, add(["/Type /XObject /Subtype /Image /BitsPerComponent 8 /ColorSpace /" + space + " /Filter /" + filter + " /Width " + w + " /Height " + h, data]));
+    }
+    const stream = content ?? ["", bytesOf((image ? "q 595 0 0 842 0 0 cm /P Do Q " : "") + (text ? "BT /F 11 Tf 60 20 Td (" + text + ") Tj ET" : ""))];
+    const c = add(stream);
+    return add(pageOf(0, "/Font << /F 3 0 R >> " + (image ? "/XObject << /P " + made.get(image) + " 0 R >>" : ""), c));
+  });
+  objects[1] = "<< /Type /Pages /Kids [" + kids.map((n) => n + " 0 R").join(" ") + "] /Count " + kids.length + " >>";
+  return pdfOf(objects);
+}
+
+const jpeg = async (w, h) => {
+  const { default: codec } = await import("jpeg-js");
+  const data = Buffer.alloc(w * h * 4, 230);
+  for (let i = 0; i < data.length; i += 3988) data[i] = 30;
+  return [w, h, "DeviceRGB", "DCTDecode", codec.encode({ data, width: w, height: h }, 80).data];
+};
+
+/** A baseline JPEG of one channel, all of it the middle grey: each 8 by 8 block is two bits, "no difference" and "end". */
+function greyJpeg(w, h) {
+  const marker = (code, body) => [0xff, code, (body.length + 2) >> 8, (body.length + 2) & 255, ...body];
+  const table = (kind) => [kind, 1, ...Array(15).fill(0), 0];
+  const bits = Math.ceil(w / 8) * Math.ceil(h / 8) * 2, scan_ = Buffer.alloc(Math.ceil(bits / 8));
+  if (bits % 8) scan_[scan_.length - 1] = 0xff >> (bits % 8);
+  const data = Buffer.concat([Buffer.from([0xff, 0xd8, ...marker(0xdb, [0, ...Array(64).fill(1)]), ...marker(0xc0, [8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0]),
+    ...marker(0xc4, [...table(0), ...table(0x10)]), ...marker(0xda, [1, 1, 0, 0, 63, 0])]), scan_, Buffer.from([0xff, 0xd9])]);
+  return [w, h, "DeviceGray", "DCTDecode", data];
+}
+
+const drawnAll = (pages) => pages.filter((p) => p.image).length;
+
+// BH-006
+test("a text page and three captioned 12 megapixel photo pages are read and the photos drawn", async () => {
+  const photo = await jpeg(4032, 3024);
+  const pages = await pagesOf(file_({ text: "Kaltmiete: 890" }, ...[1, 2, 3].map((n) => ({ image: photo, text: "Bild " + n }))), 4);
+  assert.deepEqual(pages.map((p) => p.words[0].text), ["Kaltmiete: 890", "Bild 1", "Bild 2", "Bild 3"]);
+  assert.deepEqual(answers(pages.slice(1)), [PICTURE, PICTURE, PICTURE]);
+});
+
+// BH-006
+test("JPEG scans are drawn: three in colour at 300 dpi, one in colour at 600 dpi", async () => {
+  const at300 = await jpeg(2480, 3508);
+  // one picture object for each page, as three scans are
+  assert.equal(drawnAll(await pagesOf(file_({ image: at300 }, { image: [...at300] }, { image: [...at300] }), 3)), 3);
+  assert.equal(drawnAll(await pagesOf(file_({ image: await jpeg(4960, 7016) }), 1)), 1);
+});
+
+// BH-006
+test("grey scans at 300 dpi are drawn, as JPEG and as plain pixels, with a text page in front too", async () => {
+  const flate = [2480, 3508, "DeviceGray", "FlateDecode", deflateSync(Buffer.alloc(2480 * 3508, 90))];
+  for (const image of [greyJpeg(2480, 3508), flate]) {
+    assert.equal(drawnAll(await pagesOf(file_(...Array(3).fill({ image })), 3)), 3);
+    assert.equal(drawnAll(await pagesOf(file_({ text: "Zimmer: 2" }, ...Array(3).fill({ image })), 4)), 3);
+  }
+});
+
+// BH-006
+test("a page over the budget never loses the text of the other pages, before it or after it", async () => {
+  // its text is nothing, its list of operators is over the cap
+  const bomb = { content: ["/Filter /FlateDecode", deflateSync(bytesOf("0 0 m 9 9 l S\n".repeat(600000)))] };
+  for (const order of [[{ text: "Zimmer: 2" }, bomb, { text: "Seite 3" }], [bomb, { text: "Zimmer: 2" }, { text: "Seite 3" }]]) {
+    const pages = await pagesOf(file_(...order), 3);
+    assert.deepEqual(pages.flatMap((p) => p.words.map((w) => w.text)), ["Zimmer: 2", "Seite 3"]);
+    assert.deepEqual(answers([pages[order.indexOf(bomb)]]), [[false, "too large"]]);
+  }
+});
+
+/** The installed library, whose page `n` never finishes what `method` gives. */
+const stalls = (n, method) => installed("pdf.mjs",
+  'import * as real from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
+  "export function getDocument(source) { const task = real.getDocument(source); return { promise: task.promise.then((doc) => ({ numPages: doc.numPages, canvasFactory: doc.canvasFactory,\n" +
+  "  getPage: async (n) => { const page = await doc.getPage(n); if (n === " + n + ") page." + method + " = () => " +
+  (method === "render" ? "({ promise: new Promise(() => setInterval(() => {}, 1000)) })" : "new Promise(() => setInterval(() => {}, 1000))") + "; return page; } })) }; }\n");
+
+// BH-006
+test("a deadline in the pages after the third picture keeps the text and the pictures", async () => {
+  const bytes = sheets(IMAGE, IMAGE, IMAGE, DRAWN, STAMPED);
+  const pages = await pagesOf(bytes, 5, { lib: stalls(4, "getOperatorList"), deadline: 4000 });
+  assert.deepEqual(answers(pages), [PICTURE, PICTURE, PICTURE, NOT_PLAIN, NOT_PLAIN]);
+  assert.deepEqual(pages[4].words.map((w) => w.text), ["Scan"]);
+});
+
+// BH-006
+test("a deadline while a picture is made keeps the text and the pictures before it", async () => {
+  for (const method of ["getOperatorList", "render"]) {
+    const pages = await pagesOf(sheets(IMAGE, IMAGE, "BT /F 11 Tf 60 20 Td (Zimmer) Tj ET " + DRAWN), 3, { lib: stalls(2, method), deadline: 4000 });
+    assert.deepEqual(answers(pages.slice(0, 2)), [PICTURE, [false, "took too long"]], method);
+    assert.deepEqual(pages[2].words.map((w) => w.text), ["Zimmer"]);
+  }
+  // with nothing read and nothing drawn the file is refused as before
+  await refused(sheets(IMAGE), "took too long", { lib: stalls(1, "getOperatorList"), deadline: 4000 });
+});
