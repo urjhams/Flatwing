@@ -565,6 +565,10 @@ test("a stamped scan is drawn and keeps its words; a letter with a small picture
   assert.equal((await pagesOf(rawPdf([full]), 1))[0].image, null);
 });
 
+test("only the first three picture pages are drawn", async () => {
+  const pages = await pagesOf(rawPdf([{}, { text: [[60, 700, "Zimmer: 2"]] }, {}, {}, {}]), 5);
+  assert.deepEqual(pages.map((p) => !!p.image), [true, false, true, true, false]);
+});
 
 // ---------------------------------------------------------------- guards of the first build
 

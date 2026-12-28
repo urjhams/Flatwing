@@ -8,7 +8,8 @@
 //     then pages is [].
 //   pages: { width, height, text, words: [{ text, box, confidence }], image } in PDF points from the top left, as
 //     the page is shown. image is { data, width, height } (RGBA) or null. It is drawn for a page without text, and for
-//     one with little text over a large image (a stamped scan); not for a page that cannot be drawn.
+//     one with little text over a large image (a stamped scan); only for the first MOST_PICTURES such pages, and not
+//     for a page that cannot be drawn.
 //
 // The file is untrusted: it is read in a worker of this module's own, which is ended at the deadline.
 
@@ -20,6 +21,7 @@ const MOST_WORDS = 20000; // pieces of text in one file, ten dense pages
 const MOST_CHARS = 200000; // characters in one file, the same ten pages
 const MOST_IMAGE = 40e6; // pixels of one image: an A4 scan at 600 dpi has 35 million
 const MOST_CANVAS = LONG_SIDE * LONG_SIDE * 4; // bytes: no image needs to be finer than the picture
+const MOST_PICTURES = 3; // each is up to 19 MB, more can end a phone's tab
 const FEW_CHARS = 200; // less text than this over a large image may be only a stamp or a scanner's header
 const MOST_BUFFER = 4 * MOST_IMAGE; // bytes in one array: the largest image, so an unpacked stream cannot fill the memory
 
@@ -89,14 +91,15 @@ async function read({ data, lib, worker, wasm }) {
     const doc = await open();
     if (doc.numPages > MOST_PAGES) return refused("pages");
     const pages = [], count = { words: 0, chars: 0 };
-    let tooLarge = false;
+    let pictures = 0, tooLarge = false;
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
       const { width, height, words, chars } = await readWords(page, count);
       if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return refused("too much text");
       let image = null;
       noted.leftOut = false;
-      if (!words.length || (chars < FEW_CHARS && await mostlyImage(pdfjs, page))) {
+      if (pictures < MOST_PICTURES && (!words.length || (chars < FEW_CHARS && await mostlyImage(pdfjs, page)))) {
+        pictures++;
         image = await draw(doc, page, LONG_SIDE / Math.max(width, height)).catch(() => null);
       }
       if (noted.tooLarge) return refused("too large");
