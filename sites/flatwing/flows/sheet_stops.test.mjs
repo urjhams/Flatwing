@@ -807,3 +807,19 @@ test("Escape in the question box gives the focus back to the round button, and w
     assert.ok(await page.run(BOX), slot + " holds text");
   }
 });
+
+test("at the tour's last step nothing of the page shows between the bar and the foot of a low sheet at the left", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [640, 400]]) {
+    const page = await visit(t, { width, height, at: null });
+    if (!page) return;
+    await page.press('#land [data-action="tour"]', { wait: 500 });
+    await page.until(() => window.s.shown(document.querySelector("#tour-start")), 90_000);
+    await sleep(800);
+    assert.equal(await page.run(() => {
+      const bar = document.querySelector("#tour").getBoundingClientRect(), p = window.s.page();
+      let rows = 0;
+      for (let y = Math.ceil(bar.bottom) + 0.5; y < innerHeight; y++) if (p.contains(document.elementFromPoint(bar.left + bar.width / 2, y))) rows++;
+      return rows;
+    }), 0, size([width, height]) + ": rows of the page under the bar");
+  }
+});
