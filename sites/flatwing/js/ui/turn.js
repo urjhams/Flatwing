@@ -664,29 +664,33 @@ function perFlat(flats, say) {
  * The page's own answer, where the model gave none: nothing of a reply is left, or it held a widget alone, or the turn
  * broke off, or no free question is left. A warning first, then that the model gave no answer, then three lines of the
  * page at most and one next step (D-037). No yes or no is worked out from the words of the question.
+ * `blank`: the model wrote nothing and nothing was refused or failed. Lines that answer the question then stand alone.
  */
-export function ownAnswer(state, question, declined) {
+export function ownAnswer(state, question, declined, blank) {
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
   const noThing = topicsOf(question).every((topic) => JUDGED.includes(topic));
   const about = () => {
     const hard = hardSign(open);
     let lines = flatLines(open, question);
+    const answers = lines.length > 0;
     // No thing is asked for: what the page shows first for this flat, which on a flat with a hard sign is its signs.
     if (!lines.length && noThing) lines = hard ? signReasons(open) : facts(open);
     if (!lines.length) lines = [hard ? "It gives no figure for a flat with a warning: only a visit can tell." : "It does not know this about this flat: ask the owner, or check at the viewing."];
-    return { warnings: hard ? [warning(open)] : [], lines, next: hard ? "Next: see the flat before you pay anything." : nextStep(question) };
+    return { answers, warnings: hard ? [warning(open)] : [], lines, next: hard ? "Next: see the flat before you pay anything." : nextStep(question) };
   };
   const all = () => {
     if (!flats.length) return { warnings: [], lines: ["It has no flat to answer about yet."], next: "Next: add a flat." };
     const wish = wishIn(question), good = flats.filter((f) => !hardSign(f));
     let lines = [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)];
     if (!lines.length) lines = perFlat(good, (f) => flatLines(f, question));
+    const answers = lines.length > 0;
     if (!lines.length && noThing) lines = perFlat(good, facts);
     if (!lines.length) lines = ["It does not know this about your flats: the owners or a viewing can tell."];
-    return { warnings: flats.filter(hardSign).map(warning), lines: everyFlat(lines), next: "Next: open a flat to see its figures and their sources." };
+    return { answers, warnings: flats.filter(hardSign).map(warning), lines: everyFlat(lines), next: "Next: open a flat to see its figures and their sources." };
   };
-  const { warnings, lines, next } = open ? about() : all();
-  return ownRows([...warnings, ...(declined ? ["Nothing was sent."] : []), NO_ANSWER, ...atMostThree(lines), next]);
+  const { answers, warnings, lines, next } = open ? about() : all();
+  const alone = blank && answers;
+  return ownRows([...warnings, ...(declined ? ["Nothing was sent."] : []), ...(alone ? [] : [NO_ANSWER]), ...atMostThree(lines), ...(alone ? [] : [next])]);
 }
 
 // The free relay refused (its limit, or it is down): the page has its own line for that, with "Try again".
@@ -932,7 +936,9 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     const turn = { visit, whole: handed };
     // No word of the model: the page's own answer, with its shape, not its lines alone.
     let text = asShown(result.text).trim() ? checkedReply(result.text, String(question), page.get(), turn) : "";
-    if (!text.trim()) (text = ownAnswer(page.get(), String(question), declined)), (turn.replaced = true);
+    // A model that wrote nothing, with nothing refused or failed: the page's lines that answer the question stand alone.
+    const blank = !result.text.trim() && !result.presentation && !declined && !relayRefused && unmade.every((line) => line === NO_PARTNER);
+    if (!text.trim()) (text = ownAnswer(page.get(), String(question), declined, blank)), (turn.replaced = true);
     text = stillWarns(wordsOf(result.presentation), text); // the widget is dropped, its warning about paying is not
     text = [text, ...unmade].join("\n\n");
     told(ownLines(text)); // none where the model's words stand alone

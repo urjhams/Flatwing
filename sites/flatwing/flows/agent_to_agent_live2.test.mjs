@@ -630,6 +630,34 @@ test("the unit 'm' at a sentence's end is no abbreviation: the next sentence sta
 
 // ---- repair round 4: what the checker found ----
 // BH-078
+for (const [question, line] of [
+  [UBAHN, /311 m/],
+  [SHOP, /151 m/],
+  ["How loud is it at night?", /39 dB/],
+  ["How many Kitas are near?", /19 Kitas/],
+]) {
+  test(`a model that writes nothing under lines that answer leaves those lines alone: ${question}`, KIT, async (t) => {
+    for (const nothing of [" ", "", "\n\n"]) {
+      const page = await flat(t, { asks: [nothing], sites: [""] });
+      await page.ask(question);
+      assert.ok(page.over(), question);
+      const got = page.said();
+      assert.match(got, line, got);
+      assert.doesNotMatch(got, NO_OWN_ANSWER, got);
+      assert.doesNotMatch(got, /This page:\s*Next:/, got);
+    }
+  });
+}
+
+// BH-078
+test("a model that writes nothing under no line of the page keeps the form that says it gave no answer", KIT, async (t) => {
+  const page = await flat(t, { asks: [" "], sites: [""] });
+  await page.ask("Could you help us with this?");
+  assert.ok(page.over());
+  assert.match(page.said(), NO_OWN_ANSWER, page.said());
+});
+
+// BH-078
 for (const [what, question, said] of [
   ["a hyphen before minutes", "How long is the way to the centre?", "It is a 13-minute ride."],
   ["a hyphen before metres", SHOP, "It is a 151-metre walk."],

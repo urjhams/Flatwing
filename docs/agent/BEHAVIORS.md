@@ -730,10 +730,10 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 ## BH-080 An answer without the model
 
-- Given: no model answer: the free amount is used up, or an error
+- Given: no model answer: the free amount is used up, an error, or a model that writes nothing
 - When: the visitor asks a question
-- Then: the page works out no yes, no or "it depends" from the words of the question: after the warning about paying (a flat with a hard sign), one sentence says that the AI model gave no answer and that what follows is what this page knows; then at most three lines of the page for the topics asked, or with no topic what the page shows first; then one next step. Where the page has no line, one sentence says what it does not know and who can tell
-- Observable: the page works out no yes, no or "it depends" from the words of the question: after the warning about paying (a flat with a hard sign), one sentence says that the AI model gave no answer and that what follows is what this page knows; then at most three lines of the page for the topics asked, or with no topic what the page shows first; then one next step. Where the page has no line, one sentence says what it does not know and who can tell
+- Then: the page works out no yes, no or "it depends" from the words of the question: after the warning about paying (a flat with a hard sign), one sentence says that the AI model gave no answer and that what follows is what this page knows; then at most three lines of the page for the topics asked, or with no topic what the page shows first; then one next step. Where the page has no line, one sentence says what it does not know and who can tell. Where the model writes nothing, nothing was refused or failed, and the page has lines that answer the question, the warnings and those lines stand alone, with no sentence about the model and no next step
+- Observable: the page works out no yes, no or "it depends" from the words of the question: after the warning about paying (a flat with a hard sign), one sentence says that the AI model gave no answer and that what follows is what this page knows; then at most three lines of the page for the topics asked, or with no topic what the page shows first; then one next step. Where the page has no line, one sentence says what it does not know and who can tell. Where the model writes nothing, nothing was refused or failed, and the page has lines that answer the question, the warnings and those lines stand alone, with no sentence about the model and no next step
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A3 (D-030, D-037)
