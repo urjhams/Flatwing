@@ -868,11 +868,34 @@ neverShown("an invoke tag with its parameters on the next lines", '<invoke name=
 neverShown("a function tag with nothing after it", "<function=check_unit>");
 neverShown("a self-closing tag", "<check_unit/>");
 
-// BH-014: a partner's fenced block is dropped before its text is split into lines.
-test("a partner's fenced cruse-ui block is not quoted, only the words around it", KIT, async (t) => {
-  const { lines } = await quoted(t, 'Here is the form.\n```cruse-ui\n{"title": "Book",\n"fields": [{"name": "email"}]}\n```\nThanks.');
-  assert.equal(lines.join(" "), "Here is the form. Thanks.");
-});
+// BH-014: a partner's fenced block is dropped before its text is split into lines. The kit itself cuts a cruse-ui block
+// before the page's check sees it, so only a fence of another kind tests the check.
+for (const kind of ["cruse-ui", "json"]) {
+  test(`a partner's fenced ${kind} block is not quoted, only the words around it`, KIT, async (t) => {
+    const { lines } = await quoted(t, `Here is the form.\n\`\`\`${kind}\n{"title": "Book",\n"fields": [{"name": "email"}]}\n\`\`\`\nThanks.`);
+    assert.equal(lines.join(" "), "Here is the form. Thanks.");
+  });
+}
 
 // BH-078
 neverShown("arguments written before the name, on the line above", '{"arguments":{"ref":"WS-101"}}\ncheck_unit');
+
+// BH-080: a reply whose words are blank but that held a widget is not "the model wrote nothing".
+test("a blank reply with a presentation keeps the no-answer sentence and the next step", async () => {
+  const state = open(createState(), "kreuzberg");
+  const engine = { history: [], _makeCtx: () => ({}), runTurn: async () => ({ text: "", presentation: { title: "Shops" } }) };
+  connect({ get: () => state });
+  try {
+    assert.ok(guardReplies(engine));
+    stays((await engine.runTurn(SHOP)).text);
+  } finally {
+    connect(null);
+  }
+});
+
+// BH-014: what the bound of 8,000 characters leaves unread is said to go on, also where the rest is short.
+test("a partner's text over 8,000 characters that cleans to under 600 is marked as going on", KIT, async (t) => {
+  const { lines, around } = await quoted(t, `Yes, there is one in the yard.${"\n".repeat(9_000)}More.`);
+  assert.equal(lines.join(" "), "Yes, there is one in the yard.");
+  assert.match(around, GOES_ON);
+});
