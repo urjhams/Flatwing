@@ -495,6 +495,15 @@ test("size: an outdoor room with a qualifier before or after is not indoor area"
 });
 
 // BH-044
+test("scale: a number beside a room's name is an area, however near the wall it stands", async () => {
+  const at = (room, text, down) => word(text, (room[0] + room[2]) / 2, room[1] + down, 44, 16);
+  const words = [at(A, "Wohnen", 24), at(A, "14,57", 40), at(B, "Schlafen", 24), at(B, "9,30", 40)];
+  const got = await scale({ words });
+  assert.equal(got.from, null);
+  assert.deepEqual(got.leftOut, [14.57, 9.3]);
+});
+
+// BH-044
 test("scale: a number with a glued or lost unit is no dimension, and the result says a figure was left out", async () => {
   const mid = (room, text) => word(text, (room[0] + room[2]) / 2, (room[1] + room[3]) / 2, 44, 16);
   const after = (room, text) => word(text, (room[0] + room[2]) / 2 + 40, room[1] + 24, 24, 16);
