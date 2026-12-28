@@ -14,6 +14,7 @@ const FITS = 20; // degrees between the compass, turned with the sheet, and the 
 const NEAR = 0.1; // of the house's length, around the place the small map marks
 const JOG = 4; // metres: a step this small does not end a front
 const SAME = { hours: 1, db: 2 }; // places further apart than this are not one answer
+const TIE = 1; // metres: a spot the visitor set that is this nearly as close to another side names none
 
 const WHY = {
   floor: "Your floor is not known, so every floor of the house counts.",
@@ -23,6 +24,8 @@ const WHY = {
   misread: "The compass on the sheet does not fit the house, so it counts as not read. Both ends and both sides count.",
   sheet: "Read from the small map and the compass on your sheet.",
   visitor: "You placed it here.",
+  between: "Your spot is halfway between two sides, or two places that look different ways, so each of them counts.",
+  outside: "Your spot is not inside the house, so it does not place your flat. The figures cover every place it could be.",
 };
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
@@ -177,6 +180,7 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
     inside: (p) => inRing(p, rings[0]) && !rings.slice(1).some((hole) => inRing(p, hole)),
     built: (p) => others.some((ring) => inRing(p, ring)),
   };
+  const outside = rings.flatMap((ring, r) => wallsOf(ring).map((w) => ({ ...w, out: r ? [-w.out[0], -w.out[1]] : w.out })));
   const known = floor?.sure && Number.isInteger(floor.value) && floor.value >= 0 && floor.value < floors ? floor.value : null;
 
   // The compass only decides between the ends and sides the outline has.
@@ -185,7 +189,6 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
   const reading = map && north ? (fit === undefined ? "misread" : "fits") : null;
   const sheet = fit !== undefined && north.sure;
 
-  const outside = rings.flatMap((ring, r) => wallsOf(ring).map((w) => ({ ...w, out: r ? [-w.out[0], -w.out[1]] : w.out })));
   const points = (noise ?? []).map(([e, n, db]) => ({ at: [e, n], db, out: outside.reduce((best, w) => (off([e, n], w.a, w.b) < off([e, n], best.a, best.b) ? w : best)).out }));
   const hours = wallSun(house), sunOn = (w, n) => hours(add(add(w.mid, w.out, 0.5), centre), w.out, n);
   const levels = known === null ? [0, floors - 1] : [known]; // a higher floor never has less sun: these two hold every floor between
@@ -196,15 +199,28 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
     ].every(([got, most]) => !got || got.high - got.low <= most));
 
   let found = placesIn(shape, size > 0 ? size : SMALL), one = false;
-  if (set) {
-    const near = [...found].sort((p, q) => apart(p.at, set.at) - apart(q.at, set.at))[0];
-    found = near ? [{ at: [...set.at], sides: near.sides }] : [];
+  // The visitor's spot places the flat only if it is in the house and names a side.
+  let spot = null; // "visitor", "between" or "outside"
+  const near = set ? outside.map((w) => ({ out: w.out, far: off(set.at, w.a, w.b) })).sort((p, q) => p.far - q.far) : [];
+  if (set) spot = !shape.inside(set.at) && near[0].far > 0.5 ? "outside" : "visitor";
+  if (spot === "visitor") {
+    const byFar = [...found].sort((p, q) => apart(p.at, set.at) - apart(q.at, set.at));
+    // as near to the wall across the house as to this one, or as near to a place that looks other ways
+    const across = near.find((w) => dot(w.out, near[0].out) < -0.7 && w.far - near[0].far < TIE);
+    const looks = (p) => [...new Set(p.sides.map((s) => compass(s.out)))].sort().join();
+    const ties = byFar.filter((p) => apart(p.at, set.at) - apart(byFar[0].at, set.at) < TIE);
+    if (across || new Set(ties.map(looks)).size > 1 || !byFar.length) {
+      spot = "between";
+      const sides = across ? [near[0], across].map((w) => byFar.find((p) => p.sides.some((s) => dot(s.out, w.out) > 0.7))) : [];
+      found = [...new Set([...ties, ...sides.filter(Boolean)])];
+    } else found = [{ at: [...set.at], sides: byFar[0].sides }];
   } else if (map) {
     const each = (sheet ? [fit] : axes).map((degrees) => marked(found, map, degrees, rings[0]));
     one = sheet && each[0].matched && alike(each[0].near);
     found = one ? each[0].near.slice(0, 1) : [...new Set(each.flatMap((m) => m.near))];
   }
-  const level = known === null ? "a" : set || one ? "c" : "b";
+  const placed = spot === "visitor";
+  const level = known === null ? "a" : placed || one ? "c" : "b";
   const places = found.map(({ at, sides }) => ({ at, faces: [...new Set(sides.map((s) => compass(s.out)))] }));
   const walls = found.flatMap(({ sides }, i) => sides.map((side) => ({ ...side, place: places[i] })));
 
@@ -219,13 +235,13 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
   const onFloors = walls.flatMap((w) => levels.map((n) => ({ ...w, n })));
 
   // The one place marked "Estimate": the one the map's mark is nearest to, else the one nearest to the middle of the house.
-  const estimate = level !== "b" ? null : map ? places[0] ?? null : [...places].sort((p, q) => Math.hypot(...p.at) - Math.hypot(...q.at))[0] ?? null;
-  const why = known === null ? WHY.floor : set ? WHY.visitor : one ? WHY.sheet : !map ? WHY.open : sheet ? WHY.several : reading === "misread" ? WHY.misread : WHY.north;
+  const estimate = level !== "b" ? null : map || spot === "between" ? places[0] ?? null : [...places].sort((p, q) => Math.hypot(...p.at) - Math.hypot(...q.at))[0] ?? null;
+  const why = known === null ? WHY.floor : spot ? WHY[spot] : one ? WHY.sheet : !map ? WHY.open : sheet ? WHY.several : reading === "misread" ? WHY.misread : WHY.north;
   // a wall the city gives no figure for: the range is not complete, and low equal to high is not the flat's figure
   const night = range(walls, (w) => nightOn(w, points), single((w) => nightOn(w, points), "db"));
   if (night) night.partial = walls.some((w) => nightOn(w, points) === null);
   return {
-    level, why, from: set ? "visitor" : level === "c" ? "sheet" : null, places, estimate, compass: reading,
+    level, why, from: placed ? "visitor" : level === "c" ? "sheet" : null, places, estimate, compass: reading,
     sun: range(onFloors, (w) => sunOn(w, w.n), single((w) => sunOn(w, known), "hours")),
     night,
   };

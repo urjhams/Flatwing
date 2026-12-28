@@ -8,7 +8,8 @@
 //   floor   { value, sure } or null; 0 is the ground floor
 //   size    m2 or null
 //   map, north  as packages/plan-reader/sheet/shapes.js gives them, or null
-//   set     what the visitor set: { at: [east, north] } in metres from house.centre, or null
+//   set     what the visitor set: { at: [east, north] } in metres from house.centre, or null. A spot outside the house, or
+//           one that names no side (midway between two), is level b and why says which
 //   at      the middle of the flat, inside the house, [east, north] in metres from house.centre; faces: the compass words (walls.js) of the outside walls the place has
 //   estimate  on level b the one place the page marks "Estimate" (one of places); else null
 //   compass   "fits" or "misread" for a compass read beside a small map; else null
@@ -459,4 +460,51 @@ test("b) night: a possible wall without a city figure marks the range as incompl
   assert.deepEqual([street.level, street.night.low, street.night.high, street.night.partial], ["b", 60, 60, true]);
   assert.equal((await ask({})).night.partial, false);
   assert.equal((await ask({ floor: null, noise: NOISE.filter((p) => p[3] === "street") })).night.partial, true);
+});
+
+// A house 20 m deep: a flat there is on one side.
+const DEEP = groundOf(box(-30, -10, 30, 10));
+
+// BH-003
+test("a place set midway between two sides names none: level b with both, and why", async () => {
+  for (const set of [{ at: [0, 0] }, { at: [0, 0.01] }, { at: [0, -0.3] }]) {
+    const got = await ask({ house: DEEP, noise: undefined, set });
+    const say = JSON.stringify(set);
+    assert.deepEqual([got.level, got.from], ["b", null], say);
+    assert.match(got.why, /halfway|two sides/i);
+    words(got.why);
+    assert.ok(facesOf(got.places).has("N") && facesOf(got.places).has("S"), say);
+    assert.ok(got.places.every((p) => Math.abs(p.at[0]) <= 4), `only near the spot: ${easts(got.places)}`);
+    assert.deepEqual([got.sun.low, got.sun.high >= 11.5], [0, true], say);
+    assert.ok(got.places.includes(got.estimate));
+    noSingle(got);
+  }
+  const named = await ask({ house: DEEP, noise: undefined, set: { at: [0, -4] } });
+  assert.deepEqual([named.level, named.from, named.sun.figures.map((f) => f.faces)], ["c", "visitor", ["S"]]);
+});
+
+// BH-003
+test("a place set outside the house is not level c: every place stays, and why", async () => {
+  const every = await ask({ house: DEEP, noise: undefined });
+  const court = groundOf(box(-20, -20, 20, 20), { holes: [abs(box(-8, -8, 8, 8))] });
+  for (const [house, at] of [[DEEP, [0, 200]], [DEEP, [0, -14]], [court, [0, 0]]]) {
+    const got = await ask({ house, noise: undefined, set: { at } });
+    assert.deepEqual([got.level, got.from], ["b", null], String(at));
+    assert.match(got.why, /not inside the house/);
+    words(got.why);
+    noSingle(got);
+    if (house === DEEP) assert.deepEqual(got.places, every.places);
+  }
+});
+
+// BH-003
+test("a place set between two places that look different ways is not level c", async () => {
+  const open = await ask({ noise: undefined, size: 40 });
+  // the last place that looks one way only and the corner place beside it: the spot halfway between them
+  const corner = open.places.find((p) => p.faces.length === 2 && p.faces.includes("S") && p.faces.includes("E"));
+  const beside = open.places.filter((p) => p.faces.join() === "S" && Math.abs(p.at[1] - corner.at[1]) < 0.1).reduce((a, b) => (b.at[0] > a.at[0] ? b : a));
+  const got = await ask({ noise: undefined, size: 40, set: { at: [(corner.at[0] + beside.at[0]) / 2, corner.at[1]] } });
+  assert.deepEqual([got.level, got.from], ["b", null]);
+  assert.ok(facesOf(got.places).has("E") && got.places.length >= 2, JSON.stringify(got.places));
+  noSingle(got);
 });
