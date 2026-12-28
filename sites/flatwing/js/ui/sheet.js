@@ -2,20 +2,43 @@
 // for reading. It is never closed. styles/sheet.css holds their heights: min-height is the middle, max-height the full one.
 // The low stop, the capsule, is not built yet. A wide screen has the sheet at the left and no handle.
 
-/** Full (true) or middle for a sheet let go at this height, moving up at "speed" px per ms (down is negative). */
-export const nearestStop = (height, speed, { middle, full }) => (Math.abs(speed) > 0.4 ? speed > 0 : height > (middle + full) / 2);
+/**
+ * The stops, lowest first. height: from the sheet's computed style. mark: the class of a sheet the visitor put there.
+ * The capsule lane adds its low stop here, in front; the handle works on whatever stands in this list.
+ */
+export const STOPS = [
+  { name: "middle", mark: "short", height: (style) => parseFloat(style.minHeight) },
+  { name: "full", mark: "tall", height: (style) => parseFloat(style.maxHeight) },
+];
+const MIDDLE = STOPS.findIndex((stop) => stop.name === "middle");
+
+/**
+ * Which of these heights (lowest first) a sheet goes to that is let go at this height, moving up at "speed" px per ms (down
+ * is negative): the nearest one, or after a flick the next one that way. Never below the lowest: it is never closed.
+ */
+export function nearestStop(height, speed, heights) {
+  const last = heights.length - 1;
+  if (Math.abs(speed) <= 0.4) return heights.reduce((best, stop, i) => (Math.abs(stop - height) < Math.abs(heights[best] - height) ? i : best), 0);
+  if (speed < 0) return Math.max(0, heights.findLastIndex((stop) => stop < height));
+  const above = heights.findIndex((stop) => stop > height);
+  return above < 0 ? last : above;
+}
 
 /** Wires the handle (drag, tap, keys) and the round button that asks on a low screen. moved: the sheet has a new height. */
 export function mountSheet($, moved) {
   const sheet = $("sheet"), grab = $("grab"), ask = $("askround");
   if (!grab?.setPointerCapture) return; // the tests' stand-in page has no handle to take hold of
-  // "short": he drew it down although a consent card or a typed field would hold it full
-  const tall = () => sheet.classList.contains("tall") || (!sheet.classList.contains("short") && (sheet.classList.contains("typing") || Boolean(sheet.querySelector("#asked"))));
-  const set = (full) => {
-    sheet.classList.toggle("tall", full);
-    sheet.classList.toggle("short", !full);
-    grab.setAttribute("aria-expanded", String(full));
+  /** The stop it stands at: the one he chose, else full under a consent card or a typed field, else the middle. */
+  const stopNow = () => {
+    const chosen = STOPS.findIndex((stop) => sheet.classList.contains(stop.mark));
+    if (chosen >= 0) return chosen;
+    return sheet.classList.contains("typing") || sheet.querySelector("#asked") ? STOPS.length - 1 : MIDDLE;
   };
+  const set = (at) => STOPS.forEach((stop, i) => sheet.classList.toggle(stop.mark, i === at));
+  // The page moves the sheet too (a card, a typed field, the start screen): the handle says what is, whoever did it.
+  const say = () => grab.setAttribute("aria-expanded", String(STOPS[stopNow()].name === "full"));
+  new MutationObserver(say).observe(sheet, { attributeFilter: ["class"], childList: true, subtree: true });
+  say();
   let held = null, dragged = false;
   const letGo = () => {
     held = null;
@@ -37,20 +60,20 @@ export function mountSheet($, moved) {
   grab.addEventListener("pointerup", (event) => {
     if (!held || !dragged) return void (held = null);
     const [when, y] = held.seen.find(([at]) => at >= event.timeStamp - 100) ?? [event.timeStamp, event.clientY];
-    const style = getComputedStyle(sheet), limits = { middle: parseFloat(style.minHeight), full: parseFloat(style.maxHeight) };
-    const full = nearestStop(sheet.offsetHeight, (y - event.clientY) / Math.max(1, event.timeStamp - when), limits);
+    const style = getComputedStyle(sheet);
+    const at = nearestStop(sheet.offsetHeight, (y - event.clientY) / Math.max(1, event.timeStamp - when), STOPS.map((stop) => stop.height(style)));
     letGo();
-    set(full);
+    set(at);
   });
   grab.addEventListener("pointercancel", letGo);
   grab.addEventListener("click", (event) => {
     if (event.detail && dragged) return; // the end of a drag, not a tap
-    set(!tall());
+    set(stopNow() === STOPS.length - 1 ? MIDDLE : STOPS.length - 1); // a tap: full, and back to the middle
   });
   grab.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     event.preventDefault();
-    set(event.key === "ArrowUp");
+    set(Math.max(0, Math.min(STOPS.length - 1, stopNow() + (event.key === "ArrowUp" ? 1 : -1))));
   });
   sheet.addEventListener("transitionend", (event) => { if (event.target === sheet) moved(); });
   ask.addEventListener("click", () => $("q").focus()); // the box shows itself while it has the keyboard (sheet.css)

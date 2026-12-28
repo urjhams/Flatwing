@@ -586,3 +586,77 @@ test("in the narrow left panel of a low wide screen no name of a flat is cut, an
     })), { cut: [], long: false }, size([width, height]));
   }
 });
+
+/* ---- the checker's scenarios, repair round 2 ---- */
+
+// BH-022
+test("the handle's aria-expanded says where the sheet stands, also when something else moved it", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const said = () => page.run(() => window.s.grab().getAttribute("aria-expanded"));
+  const agrees = async (where) => {
+    const s = await page.sheet(), full = s.height >= s.H * 0.85;
+    assert.equal(await said(), String(full), where + ": the sheet is " + Math.round(s.height) + " of " + s.H);
+  };
+  await tap(page);
+  await agrees("tapped");
+  await page.open(null); // the start screen
+  await page.open("kreuzberg");
+  await agrees("a flat, after the start screen");
+  await page.open("list");
+  await page.press('#pages [data-action="all"][data-id]', { wait: 1000 });
+  isFull(await page.sheet(), "premise");
+  await agrees("a consent card");
+  await page.press('#pages [data-action="all-decline"]', { wait: 900 });
+  await agrees("the card declined");
+  await page.press('[data-action="add-flat"]', { wait: 900 });
+  await page.run(() => window.view.find("#add-text").focus());
+  await settle();
+  await agrees("a field is typed in");
+});
+
+test("the stops of the sheet are one list, and a sheet let go finds its stop among any number of them", async () => {
+  const { STOPS, nearestStop } = await import("../js/ui/sheet.js");
+  assert.deepEqual(STOPS.map((stop) => stop.name), ["middle", "full"]);
+  const two = [400, 800], three = [72, 400, 800]; // the third is the capsule lane's low stop
+  assert.equal(nearestStop(590, 0, two), 0);
+  assert.equal(nearestStop(610, 0, two), 1);
+  assert.equal(nearestStop(420, 1, two), 1);
+  assert.equal(nearestStop(780, -1, two), 0);
+  assert.equal(nearestStop(400, -1, two), 0, "never closed: below the lowest it rests on the lowest");
+  assert.equal(nearestStop(800, 1, two), 1);
+  assert.equal(nearestStop(200, 0, three), 0);
+  assert.equal(nearestStop(300, 0, three), 1);
+  assert.equal(nearestStop(700, -1, three), 1, "a flick down from high goes to the next stop below");
+  assert.equal(nearestStop(390, -1, three), 0);
+  assert.equal(nearestStop(410, 1, three), 2);
+});
+
+test("whether a label of the row of flats is short follows the width of the sheet, not of the screen", LIMIT, async (t) => {
+  // In a tall window the sheet is as wide as the screen; a sheet at the left of a low wide one is narrow.
+  for (const [width, height, short] of [[390, 844, true], [820, 1180, false], [640, 400, true], [568, 320, true], [1280, 800, false]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const found = await page.run(async () => {
+      const long = () => window.s.shown(document.querySelector("#strip .add-tab span")), before = long();
+      document.querySelector("#sheet").style.width = "320px";
+      await new Promise((done) => setTimeout(done, 100));
+      return { before, narrowed: long() };
+    });
+    assert.deepEqual(found, { before: !short, narrowed: false }, size([width, height]));
+  }
+});
+
+test("while the tour plays on a short phone, its bar does not cover the card it shows", LIMIT, async (t) => {
+  for (const [width, height] of [[320, 568], [375, 667]]) {
+    const page = await visit(t, { width, height, at: null });
+    if (!page) return;
+    await page.press('#land [data-action="tour"]', { wait: 500 });
+    await page.until(() => Boolean(window.view.find('#pages [data-action="send"]')), 40_000);
+    await sleep(1500);
+    assert.deepEqual(await page.run(() => {
+      const send = window.view.find('#pages [data-action="send"]'), bar = document.querySelector("#tour").getBoundingClientRect();
+      return { covered: !window.s.hit(send), under: send.getBoundingClientRect().bottom > bar.top + 1 };
+    }), { covered: false, under: false }, size([width, height]));
+  }
+});

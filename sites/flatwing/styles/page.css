@@ -176,11 +176,7 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 /* add a flat */
 .tabs .add-tab{flex:none;min-width:120px;justify-content:center;gap:5px;padding:0 8px;background:none;border:2px dashed var(--ink2)}
 .tabs .add-tab::before{content:"";width:13px;height:13px;background:linear-gradient(currentColor,currentColor) center/13px 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 13px no-repeat}
-.tabs .add-tab em{font-style:normal}
-@media(max-width:599px),(orientation:landscape) and (max-width:859px){.tabs .add-tab{min-width:72px}.tabs .add-tab span{display:none}}
-/* a low wide screen has a narrow panel at the left: the row scrolls, and no name is squeezed */
-@media(orientation:landscape) and (max-width:859px){.tabs button[data-action=open]{flex:none;max-width:230px}}
-.add header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:10px 0 0 4px}.add h2{font-size:24px;text-wrap:balance}.add .x{width:44px;height:44px;flex:none;display:grid;place-items:center;margin:-8px -6px 0 0;color:var(--ink2)}
+.tabs .add-tab em{font-style:normal}.add header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:10px 0 0 4px}.add h2{font-size:24px;text-wrap:balance}.add .x{width:44px;height:44px;flex:none;display:grid;place-items:center;margin:-8px -6px 0 0;color:var(--ink2)}
 .add label{display:block;font-size:15px;font-weight:600;margin:16px 4px 6px}.add .line{display:flex;gap:8px}.add input{flex:1;height:48px;border:0;border-radius:17px;background:var(--fill);font-size:17px;padding:0 15px}.add .go{height:48px;border-radius:17px}
 .add .src{margin:9px 4px 0}.add .wait{margin:10px 4px 0;font-size:16px;font-weight:600;line-height:1.35}.add .wait+.big{margin-top:8px}.add .wait .lnk{display:block;margin:0;text-decoration:underline}.add textarea+.big{margin-top:9px}
 
