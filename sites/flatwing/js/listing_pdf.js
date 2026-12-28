@@ -7,8 +7,7 @@
 //   - a tile row: a line of two or more known labels and, directly under or over it, a line of as many values, each
 //     overlapping exactly one label, with nothing else close above or below the two lines.
 // An address is never read as a fact: the registered streets with a house number are suggested (see placesIn).
-// Only the first flat's block is read: from the top to the first line that has a label a second time, or that announces
-// other flats (OTHER_FLATS). Past that end no fact is read and no address suggested.
+// Only this flat's block is read, on the first page: see firstBlock. Past its end no fact is read and no address suggested.
 import { amount } from "./cost_lines.js";
 import { OTHER_FLATS, readInput } from "./read_input.js";
 import { listedYear } from "./rent_agent.js";
@@ -31,7 +30,7 @@ const PARKING = new RegExp(`^(?:(?:miete (?:für (?:den |die )?)?)?${SPACE}(?: ?
 // [the label, what its value says: { fact: value }]. A value of another shape says nothing.
 const LABELS = [
   [/^(?:netto-?\s?)?(?:kalt|grund)miete$|^(?:cold|base) rent$/i, (v) => ({ rent: money(v) })],
-  [/^(?:warm|gesamt|brutto)miete$|^(?:warm|total) rent$/i, (v) => ({ warm: money(v) })],
+  [/^(?:warm|gesamt)miete$|^(?:warm|total) rent$/i, (v) => ({ warm: money(v) })],
   [/^(?:neben|betriebs)kosten$|^service charges?$/i, (v) => ({ service: money(v) })],
   [/^heizkosten$|^heating(?: costs?| charges?)?$/i, (v) => (INCLUDED.test(v) ? { heatingIn: "inside" } : APART.test(v) ? { heatingIn: "apart" } : { heat: money(v) })],
   // Garage or parking is a cost of its own.
@@ -62,20 +61,53 @@ function linesOf(words) {
   return lines.map((line) => line.sort((a, b) => a.box[0] - b.box[0]));
 }
 
-/** The pairs of a line, as [word of the value, its facts, how]. A line is one of pairs only if it starts with a label and
- *  does not end in one: else its values may stand left of their labels. */
+// The families of words a label can mention, by the fact. A fact mentioned by two labels, in any spelling, is not read.
+const FAMILIES = {
+  rent: /kalt|netto|grundmiete|base rent|cold rent/i,
+  warm: /warm(?!wasser)|brutto|gesamtmiete|total rent/i,
+  service: /(?:neben|betriebs)kosten|service charge|additional (?:charges|costs)/i,
+  heat: /heiz|heating/i,
+  parking: /garage|stellplatz|parking/i,
+  size: /wohnfläche|fläche|wfl|living (?:space|area)|size/i,
+  rooms: /zimmer|rooms/i,
+  floor: /etage|geschoss|floor/i,
+  year: /baujahr|year built/i,
+  deposit: /kaution|deposit/i,
+};
+const familiesIn = (name) => Object.keys(FAMILIES).filter((key) => FAMILIES[key].test(name));
+const FAMILY_OF = { heatingIn: "heat", floors: "floor" };
+
+/** Whether a word is a label: a known one, or a short one without a figure that starts with a family's word or names one
+ *  before a colon. A value that says "in Nebenkosten enthalten" is none. */
+function isLabel({ text }) {
+  const name = bare(text);
+  if (reader(text)) return true;
+  if (/\d/.test(name) || INCLUDED.test(name) || APART.test(name) || name.split(/\s+/).length > 4) return false;
+  return Object.values(FAMILIES).some((family) => { const at = family.exec(name)?.index; return at === 0 || (at > 0 && /:\s*$/.test(text)); });
+}
+
+/** A line as pairs, each value alone right of its label: { labels, found: [[word of the value, its facts, how]] }.
+ *  Null where the line is anything else. */
 function pairs(line, words, width) {
   const row = line.filter((w) => w.text.trim() !== ":");
-  const isLabel = (w) => Boolean(reader(w.text)) || /:\s*$/.test(w.text);
-  if (!row.length || !(isLabel(row[0]) || inOne(row[0].text)) || isLabel(row.at(-1))) return [];
-  return row.flatMap((label, i) => {
-    const one = inOne(label.text), read = reader(one ? one[1] : label.text);
-    if (!read) return [];
-    if (one) return [[label, factsOf(read, one[2]), "label and value in one word"]];
+  const labels = [], found = [];
+  for (let i = 0; i < row.length; i++) {
+    const label = row[i], one = inOne(label.text), name = one ? one[1] : label.text;
+    if (!(one ? isLabel({ text: `${name}:` }) : isLabel(label))) return null;
+    labels.push(bare(name));
+    const read = reader(name);
+    if (one) { if (read) found.push([label, factsOf(read, one[2]), "label and value in one word"]); continue; }
     const value = row[i + 1];
-    if (!value || (value.box[0] - label.box[2] > 4 * size(label) && !inValueColumn(label, value, words, width))) return [];
-    return [[value, factsOf(read, value.text), "on the label's line"]];
-  });
+    // An empty field. A line that ends in a label may hold values left of their labels: it is none of pairs.
+    if (!value || isLabel(value)) {
+      if (!/:\s*$/.test(label.text) || (i && !value)) return null;
+      continue;
+    }
+    if (value.box[0] - label.box[2] > 4 * size(label) && !inValueColumn(label, value, words, width)) return null;
+    if (read) found.push([value, factsOf(read, value.text), "on the label's line"]);
+    i++;
+  }
+  return labels.length ? { labels, found } : null;
 }
 
 /** Whether a value far to the right is the label's: it stands in the value column of the labels that stand with it. An
@@ -165,7 +197,7 @@ function houseAt(pieces, n, index) {
 const housesOn = (pieces, index) => pieces.map((_, n) => houseAt(pieces, n, index)).filter(Boolean);
 
 /** Whether `under` stands directly below `above`, in its column. */
-const below = (above, under) => under.page === above.page && Math.abs(under.box[0] - above.box[0]) < 2 * size(under) && under.box[1] - above.box[3] < size(under);
+const below = (above, under) => under.page === above.page && Math.abs(under.box[0] - above.box[0]) < 2 * size(under) && under.box[1] > above.box[1] && under.box[1] - above.box[3] < size(under);
 
 /** The places of one line, or of a street and the number directly under it: { pieces, houses }. */
 function rowsOf(lines, index) {
@@ -210,37 +242,87 @@ function suggested(places) {
   return [...houses.values()].slice(0, 3);
 }
 
-const announcesOthers = (line) => OTHER_FLATS.test(line.map((w) => w.text).join(" "));
+// The headings of this flat's own sections: a closed list.
+const HEADING = /^(?:kosten|mietkosten|ausstattung|objektbeschreibung|beschreibung|lage|sonstiges|details|weitere daten|bausubstanz|energie|energieausweis|costs|features|description|location|energy)$/i;
+const ADDRESS_LABEL = /^(?:(?:objekt)?adresse|anschrift|address) ?:?$/i;
+const TOWN = /^(?:[,;|] ?)?(?:(?:D-)?\d{5})?,?(?: ?Berlin(?:[ -]\p{L}+)?)?[.,;]?$/u;
+const HEAD_LINES = 3; // lines of a title or the like above the first fact
+const PER_AREA = /m²|\bm2\b|\bqm\b|sqm/i;
 
-/** The first flat's lines: up to the first that has a label a second time, or that announces other flats. */
-function firstBlock(lines) {
-  const seen = new Set();
-  const end = lines.findIndex((line) => announcesOthers(line)
-    || line.map(labelOn).some((name) => name && (seen.has(name) || !seen.add(name))));
-  return end < 0 ? lines : lines.slice(0, end);
+const textOf = (line) => line.map((w) => w.text).join(" ");
+
+/** Whether the line is, as a whole, a registered street with its number, or the postcode line of one. */
+function isPlace(line, index) {
+  const pieces = piecesOf(line), text = (of) => of.map((p) => p.t).join(" ");
+  if (/^(?:D-)?\d{5}/.test(text(pieces))) return TOWN.test(text(pieces));
+  const [house, more] = housesOn(pieces, index);
+  if (!house || more) return false;
+  const before = text(pieces.slice(0, house.start));
+  return (!before || ADDRESS_LABEL.test(before)) && TOWN.test(text(pieces.slice(house.end + 1)));
+}
+
+/** This flat's lines and what they say. Reading goes down the first page and stops for good at the first line that is
+ *  no pair, tile row, address place or heading of this flat. Above the first fact a few other lines may stand. */
+function firstBlock(lines, index, width) {
+  const tiled = new Map();
+  lines.forEach((_, i) => {
+    const row = tiles(lines, i);
+    if (!row.length) return;
+    tiled.set(lines[i], { labels: lines[i].map((w) => bare(w.text)), found: row });
+    tiled.set(lines.find((line) => line.includes(row[0][0])), { labels: [], found: [] });
+  });
+  const labels = [], found = [], block = [];
+  const repeated = (families) => new Set(families).size < families.length;
+  // The words a value's column is judged by: those above the first line that may start another flat.
+  const mentioned = [];
+  const end = lines.findIndex((line) => OTHER_FLATS.test(textOf(line))
+    || (mentioned.push(...line.filter(isLabel).flatMap((w) => familiesIn(bare(w.text)))), repeated(mentioned)));
+  const words = (end < 0 ? lines : lines.slice(0, end)).flat();
+  let started = false, others = 0, last = [];
+  for (const line of lines) {
+    if (OTHER_FLATS.test(textOf(line))) break;
+    const read = tiled.get(line) ?? pairs(line, words, width);
+    if (read) {
+      started = true;
+      labels.push(...read.labels);
+      found.push(...read.found);
+      last = read.found;
+    } else if (HEADING.test(bare(textOf(line)))) started = true;
+    else if (!isPlace(line, index) && (started || ++others > HEAD_LINES)) {
+      // A note directly under a value changes what it says.
+      for (const pair of last) if (line.some((w) => below(pair[0], w))) pair[1] = [];
+      break;
+    }
+    block.push(line);
+    // A second label of one fact may start another flat: the line is read for its candidates, nothing below it.
+    if (repeated(labels.flatMap(familiesIn))) break;
+  }
+  // A column headed by an area: its figures are per square metre.
+  for (const pair of found) {
+    if (words.some((w) => PER_AREA.test(w.text) && !isValue(w) && below(w, pair[0]))) pair[1] = [];
+  }
+  return { block, labels, found };
 }
 
 /** The pages of readPdf, to { place, flat, from, both, suggestedAddresses }. place is always {}: no address is a fact.
- *  A fact with two values is not read: both holds them.
+ *  A fact that two labels mention is not read: both holds the values.
  *  `register` is the register of streets as data/baked/streets.json holds it. */
 export function readListing(pages, register = SITE_STREETS) {
-  const words = pages.flatMap((p, i) => p.words.map((w) => ({ ...w, page: i + 1 })));
-  const found = {}, out = { place: {}, flat: {}, from: {}, both: {} };
-  const all = linesOf(words), lines = firstBlock(all), block = lines.flat();
-  for (const [i, line] of lines.entries()) {
-    const width = pages[line[0].page - 1].width;
-    for (const [word, facts, how] of [...pairs(line, block, width), ...tiles(lines, i)]) {
-      for (const [key, value] of facts) {
-        found[key] ??= new Map();
-        if (!found[key].has(value)) found[key].set(value, { page: word.page, text: word.text, box: word.box, how });
-      }
-    }
+  const words = (pages[0]?.words ?? []).map((w) => ({ ...w, page: 1 }));
+  const index = streetsOf(register);
+  const { block, labels, found } = firstBlock(linesOf(words), index, pages[0]?.width);
+  const out = { place: {}, flat: {}, from: {}, both: {} };
+  const values = {};
+  for (const [word, facts, how] of found) {
+    for (const [key, value] of facts) (values[key] ??= []).push([value, { page: word.page, text: word.text, box: word.box, how }]);
+  }
+  const mentions = labels.flatMap(familiesIn);
+  for (const [key, all] of Object.entries(values)) {
+    const family = FAMILY_OF[key] ?? key;
+    if (all.length > 1 || mentions.filter((m) => m === family).length > 1) out.both[key] = all.map(([value]) => value);
+    else [[out.flat[key], out.from[key]]] = all;
   }
   // Of the first flat's block and the page's head only.
-  out.suggestedAddresses = suggested(placesIn(lines, streetsOf(register)));
-  for (const [key, values] of Object.entries(found)) {
-    if (values.size > 1) out.both[key] = [...values.keys()];
-    else [[out.flat[key], out.from[key]]] = values;
-  }
+  out.suggestedAddresses = suggested(placesIn(block, index));
   return out;
 }
