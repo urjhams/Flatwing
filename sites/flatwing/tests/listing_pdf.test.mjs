@@ -423,3 +423,77 @@ test("as today: a pasted page is cut at its other flats, and the year of the hea
   assert.equal(listedYear(text), undefined);
   assert.equal(listedYear("Baujahr: 1912\nBaujahr Heizung: 2019"), 1912);
 });
+
+// ---------------------------------------------------------------- a larger heading further down
+
+const OWN = [...head(), ...table([["Kaltmiete:", "890 €"], ["Wohnfläche:", "52 m²"], ["Zimmer:", "2"]])];
+const ownOnly = async (words, note) => {
+  const got = await read([sheet(words)]);
+  facts(got, { rent: 890, size: 52, rooms: 2 }, note);
+  assert.deepEqual(addressOf(got), ADDRESS, note);
+  assert.equal(got.flat.year, undefined, note);
+  assert.deepEqual(got.both, {}, note);
+};
+
+test("a larger heading further down does not take the title's place", async () => {
+  await ownOnly([...OWN, w("Noch mehr für dich", 60, 300, 22), w("Musterhofstieg 1, 10999 Berlin", 60, 340),
+    ...table([["Kaltmiete:", "1.420 €"], ["Wohnfläche:", "81,5 m²"], ["Baujahr:", "2022"]], 370)], "another flat below");
+  await ownOnly([...OWN, w("Jetzt Umzug planen", 60, 300, 22), w("Kartons günstig mieten", 60, 340)], "an advert below");
+  await ownOnly([...OWN, w("Lage und Umgebung", 60, 300, 20), w("Ruhig und nah am Park", 60, 340)], "a section heading below");
+});
+
+test("a large teaser above the title is not the title", async () => {
+  await ownOnly([w("Jetzt Umzug planen", 60, 10, 22), ...OWN], "teaser above");
+});
+
+// ---------------------------------------------------------------- only a parking label gives a parking figure
+
+for (const [label, value] of [
+  ["Stellplatz Kaufpreis:", "25.000 €"], ["Kaufpreis Stellplatz:", "18.000 €"], ["Warmmiete mit Garage:", "1.200 €"],
+  ["Miete inkl Stellplatz:", "990 €"], ["Miete ohne Garage:", "800 €"],
+]) {
+  test(`"${label}" is not the parking's figure`, async () => {
+    const got = await read([sheet([...head(), ...table([[label, value], ["Zimmer:", "2"]])])]);
+    assert.equal(got.flat.parking, undefined);
+    assert.equal(got.flat.rent, undefined);
+  });
+}
+
+for (const label of ["Garage:", "Tiefgarage:", "Stellplatzmiete:", "Tiefgaragenmiete:", "Miete Stellplatz:"]) {
+  test(`"${label}" is a parking label`, async () => {
+    const got = await read([sheet([...head(), ...table([[label, "60 €"]])])]);
+    assert.equal(got.flat.parking, 60);
+  });
+}
+
+// ---------------------------------------------------------------- an empty field takes nothing from across the page
+
+test("an empty field does not take an amount far across the page", async () => {
+  for (const words of [
+    [...head(), ...table([["Kaltmiete:", "700 €"], ["Heizkosten:"]]), w("1.150 €", 500, 142)],
+    [...head(), w("Heizkosten:", 60, 142), w("1.150 €", 500, 142)],
+    [...head(), ...table([["Kaltmiete:", "700 €"], ["Heizkosten:"]]), w("1.150 €", 400, 142)],
+    [...head(), ...table([["Kaltmiete:", "700 €"], ["Zimmer:", "2"], ["Heizkosten:"], ["Nebenkosten:"]]), w("1.150 €", 500, 164), w("990 €", 500, 186)],
+  ]) {
+    const got = await read([sheet(words)]);
+    assert.equal(got.flat.heat, undefined);
+    assert.equal(got.flat.service, undefined);
+  }
+});
+
+// ---------------------------------------------------------------- the provider's address is not the flat's
+
+const DISTRICT_ONLY = [w("Helle Wohnung mit zwei Zimmern", 60, 50, 18), w("Kreuzberg, Berlin", 60, 84), ...table([["Kaltmiete:", "890 €"], ["Zimmer:", "2"]])];
+for (const [name, words] of [
+  ["under the provider", [w("Anbieter: Muster Immobilien GmbH", 60, 200), w("Amtsweg 5, 10623 Berlin", 60, 216)]],
+  ["under the contact and the manager", [w("Ihr Ansprechpartner", 60, 200), w("Muster Hausverwaltung GmbH", 60, 216), w("Amtsweg 5, 10623 Berlin", 60, 232)]],
+  ["beside the provider", [w("Muster Wohnen AG", 60, 200), w("Amtsweg 5, 10623 Berlin", 300, 200)]],
+  ["far below the facts", [w("Amtsweg 5, 10623 Berlin", 60, 500)]],
+]) {
+  test(`an address ${name} is not read as the flat's`, async () => {
+    const got = await read([sheet([...DISTRICT_ONLY, ...words])]);
+    assert.equal(got.place.address, undefined);
+    assert.equal(got.place.plz, undefined);
+    assert.equal(got.flat.rent, 890);
+  });
+}

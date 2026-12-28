@@ -3,11 +3,13 @@
 // Nothing but those facts and the words they were read from leaves this module. No DOM, no network, no AI.
 //
 // The main block, this flat's, is found from positions and type size:
-//   - the title is the largest line of words on the first page, if it is clearly larger than the rest; what stands above
-//     it is left out (a browser's header, the person who is logged in, a teaser);
+//   - the title is the first clearly large line of words on the first page with an address or a label under it, before the
+//     next large line; what stands above it is left out (a browser's header, the person who is logged in, a teaser);
 //   - the body's type size is that of the first words under the title; clearly smaller type is left out (other flats in
 //     cards, footers, adverts);
-//   - the block ends where a second, different address begins, or a heading that announces other flats (OTHER_FLATS).
+//   - the block ends where a second, different address begins, a heading larger than the title, or a heading that
+//     announces other flats (OTHER_FLATS).
+// The flat's address is not one under or beside a provider's line, nor one far below the facts.
 import { amount } from "./cost_lines.js";
 import { OTHER_FLATS, readInput } from "./read_input.js";
 import { listedYear } from "./rent_agent.js";
@@ -20,6 +22,12 @@ const IN_CHARGES = "in (?:den )?(?:neben|betriebs)kosten enthalten|included in (
 const INCLUDED = new RegExp(`^(?:(?:ist|sind|are|is) )?(?:${IN_CHARGES})$`, "i");
 const APART = new RegExp(`^(?:(?:ist|sind|are|is) )?(?:nicht|not) (?:${IN_CHARGES})$`, "i");
 
+// Known labels only: a price, or a rent that includes the space, names a garage too.
+const SPACE = "(?:(?:tief)?garage(?:n-?stellplatz)?|(?:außen|pkw-?|kfz-?|tg-?)?stellplatz)";
+const PARKING = new RegExp(`^(?:(?:miete (?:für (?:den |die )?)?)?${SPACE}(?: ?\\/ ?${SPACE})?(?:n?-?miete)?|(?:garage|parking(?: space)?)(?: rent| fee)?)$`, "i");
+// A line that names who offers the flat: the address by it is theirs.
+const PROVIDER = /gmbh|anbieter|ansprechpartner|hausverwaltung|büro/i, PROVIDER_AG = /(?<!\p{L})AG(?!\p{L})/u;
+
 // [the label, what its value says: { fact: value }]. A value of another shape says nothing.
 const LABELS = [
   [/^(?:netto-?\s?)?(?:kalt|grund)miete$|^(?:cold|base) rent$/i, (v) => ({ rent: money(v) })],
@@ -27,7 +35,7 @@ const LABELS = [
   [/^(?:neben|betriebs)kosten$|^service charges?$/i, (v) => ({ service: money(v) })],
   [/^heizkosten$|^heating(?: costs?| charges?)?$/i, (v) => (INCLUDED.test(v) ? { heatingIn: "inside" } : APART.test(v) ? { heatingIn: "apart" } : { heat: money(v) })],
   // Garage or parking is a cost of its own.
-  [/^[\p{L}/ -]{0,20}(?:garage|stellplatz|parking)[\p{L}/ -]{0,20}$/iu, (v) => ({ parking: money(v) })],
+  [PARKING, (v) => ({ parking: money(v) })],
   [/^(?:wohnfläche|living (?:space|area))$/i, (v) => ({ size: /^(?:ca\.\s*)?\d{2,3}(?:[.,]\d{1,2})?\s*(?:m²|m2|qm|sqm)$/i.test(v) ? amount(v.replace(/m2$/i, "")) : undefined })],
   [/^(?:(?:anzahl (?:der )?)?zimmer|rooms)$/i, (v) => ({ rooms: /^\d(?:[.,]5)?$/.test(v) ? amount(v) : undefined })],
   [/^(?:etage|geschoss|floor)$/i, (v) => { const { floor, floors } = floorOf(v); return { floor, floors }; }],
@@ -71,26 +79,47 @@ function addresses(lines) {
 }
 const sameHouse = ({ place: { address: a } }, { place: { address: b } }) => a.street === b.street && a.number === b.number && a.plz === b.plz;
 
-/** The words of this flat's block (see the head of this file). */
+const isLabel = (w) => /:$/.test(w.text.trim()) || Boolean(reader(w.text));
+
+/** Whether an address is the flat's: not by a provider's line, and not far below the facts. */
+function ownAddress({ from }, lines, words, title) {
+  const [, top, , bottom] = from.box, high = size(from) / (from.how === "one line" ? 1 : 2);
+  const facts = words.filter((w) => w.page === from.page && reader(w.text.split(":")[0])).map((w) => w.box[3]);
+  if (facts.length && top - Math.max(...facts) > 8 * high) return false;
+  return !lines.map((l) => joined(l)).some((l) => l.page === from.page && l.text !== title?.text && (PROVIDER.test(l.text) || PROVIDER_AG.test(l.text))
+    && l.box[1] < bottom && (l.box[3] > top || (top - l.box[3] < 5 * high && l.box[0] < from.box[2] && l.box[2] > from.box[0])));
+}
+
+/** The words of this flat's block and its address (see the head of this file). */
 function mainBlock(pages) {
   const all = pages.flatMap((p, i) => p.words.map((w) => ({ ...w, page: i + 1 })));
-  if (!all.length) return all;
+  if (!all.length) return { words: all };
   const sizes = all.map(size).sort((a, b) => a - b), usual = sizes[sizes.length >> 1];
-  const title = all.filter((w) => w.page === 1 && size(w) > 1.2 * usual && /\p{L}{2,}\s+\S*\p{L}{2,}/u.test(w.text))
-    .sort((a, b) => size(b) - size(a) || byPlace(a, b))[0];
+  const large = all.filter((w) => w.page === 1 && size(w) > 1.2 * usual && /\p{L}{2,}\s+\S*\p{L}{2,}/u.test(w.text)).sort(byPlace);
+  const title = large.find((w) => {
+    const next = large.find((l) => l.box[1] >= w.box[3]);
+    const under = all.filter((u) => u.page === 1 && u.box[1] >= w.box[3] && !(next && u.box[1] >= next.box[1]));
+    return under.some(isLabel) || addresses(segments(under)).length > 0;
+  });
   const under = title && all.filter((w) => w.page === 1 && w.box[1] >= title.box[3] && w.box[0] < title.box[2] && w.box[2] > title.box[0]).sort(byPlace)[0];
   const body = under ? size(under) : usual;
   const block = all.filter((w) => size(w) >= 0.8 * body && !(title && w.page === 1 && w.box[1] < title.box[1]));
-  const lines = segments(block), [first, ...more] = addresses(lines);
+  const lines = segments(block), found = addresses(lines);
+  const own = found.find((a) => ownAddress(a, lines, block, title)), first = own ?? found[0];
   const ends = [
-    ...more.filter((other) => !sameHouse(first, other)).map((other) => other.from),
+    ...found.filter((other) => byPlace(first.from, other.from) < 0 && !sameHouse(first, other)).map((other) => other.from),
     ...lines.map((l) => joined(l)).filter((l) => OTHER_FLATS.test(l.text)),
+    ...(title ? block.filter((w) => w.box[1] >= title.box[3] || w.page > 1).filter((w) => size(w) > 1.05 * size(title) && /\p{L}{2,}\s+\S*\p{L}{2,}/u.test(w.text)) : []),
   ].sort(byPlace)[0];
-  return ends ? block.filter((w) => w.page < ends.page || (w.page === ends.page && w.box[1] < ends.box[1])) : block;
+  const words = ends ? block.filter((w) => w.page < ends.page || (w.page === ends.page && w.box[1] < ends.box[1])) : block;
+  return { words, address: own && (!ends || byPlace(own.from, ends) < 0) ? own : undefined };
 }
 
+/** The nearest word on a word's line, to its right. */
+const beside = ({ page, box: [, y0, x1, y1] }, words) => words.filter((w) => w.page === page && w.box[0] >= x1 - 1 && w.box[1] < y1 && w.box[3] > y0).sort((a, b) => a.box[0] - b.box[0])[0];
+
 /** What one label says, with the word it was read from: its own word, else the nearest on its line, else the one under it. */
-function valueOf(label, words) {
+function valueOf(label, words, width) {
   const colon = /^([^:]+):\s*(\S.*)$/.exec(label.text);
   const read = reader(colon ? colon[1] : label.text);
   if (!read) return null;
@@ -100,18 +129,23 @@ function valueOf(label, words) {
   };
   if (colon) return says(label, colon[2], "label and value in one word");
   const [x0, y0, x1, y1] = label.box, near = words.filter((w) => w !== label && w.page === label.page);
-  const right = near.filter((w) => w.box[0] >= x1 - 1 && w.box[1] < y1 && w.box[3] > y0).sort((a, b) => a.box[0] - b.box[0])[0];
+  let right = beside(label, near);
+  // A value far to the right is this label's only in the value column of the labels that stand with it.
+  if (right && right.box[0] - x1 > 4 * size(label)) {
+    const peers = near.filter((w) => isLabel(w) && Math.abs(w.box[0] - x0) <= size(label)).map((w) => beside(w, words)).filter((v) => v && !isLabel(v));
+    const shared = peers.filter((v) => Math.abs(v.box[0] - right.box[0]) <= size(label) || Math.abs(v.box[2] - right.box[2]) <= size(label)).length;
+    if (peers.length ? !shared || 2 * shared < peers.length : right.box[0] - x1 > width / 2) right = undefined;
+  }
   const below = near.filter((w) => w.box[1] >= y1 - 1 && w.box[1] - y1 <= 1.5 * size(label) && Math.abs(w.box[0] - x0) <= size(label)).sort((a, b) => a.box[1] - b.box[1])[0];
   return (right && says(right, right.text, "on the label's line")) || (below && says(below, below.text, "under the label, in its column"));
 }
 
 /** The pages of readPdf, to { place, flat, from, both }. A fact with two values is not read: both holds them. */
 export function readListing(pages) {
-  const words = mainBlock(pages), found = {}, out = { place: {}, flat: {}, from: {}, both: {} };
-  const address = addresses(segments(words))[0];
+  const { words, address } = mainBlock(pages), found = {}, out = { place: {}, flat: {}, from: {}, both: {} };
   if (address) { out.place = address.place; out.from.address = address.from; }
   for (const label of words) {
-    const value = valueOf(label, words);
+    const value = valueOf(label, words, pages[label.page - 1].width);
     for (const [key, v] of value?.facts ?? []) {
       found[key] ??= new Map();
       if (!found[key].has(v)) found[key].set(v, value.from);
