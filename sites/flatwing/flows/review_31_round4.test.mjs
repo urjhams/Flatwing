@@ -32,7 +32,8 @@ test("with another flat open, a reply that names a flat with a hard sign never s
 
 test("with a flat open, a reply about that flat alone is left as it is", () => {
   for (const [question, reply] of [
-    ["Is this flat quiet?", "Kreuzberg has 39 dB at the bedroom wall."],
+    // not the page's own 39 dB: a sentence that only repeats a figure of a page line goes (ruling of 28 December 2026)
+    ["Is this flat quiet?", "Kreuzberg has 45 dB at the bedroom wall."],
     ["What should I ask first?", "Ask when viewings are possible."],
     ["How is the rent?", "The rent is inside the official range."],
   ]) {

@@ -5,17 +5,23 @@ import { flatLines, topicsOf } from "./answer_first.js";
 import { floorOf, listed, listedSide } from "./store.js";
 import { saidLine } from "../who_said.js";
 import { listedSays, rentMissing, rentOf } from "../rent_agent.js";
+import { climb } from "../ladder.js";
+import { directory } from "../directory.js";
 
 // The tools whose card asks or records something. After a card the model is not offered them again in that turn.
 const ASKING = /^website_(?:ask_|rent_ask|rent_note|note_reply|check_landlord_contact|get_landlord_facts)/;
 
-let turn = null; // { question, card, refused, heard, held }
+let turn = null; // { question, card, refused, heard, held, and what js/ui/turn.js notes of the guide's turn }
 
 export function beginTurn(question, at) {
   turn = { question, at, card: null, steps: new Set(), refused: false, heard: false, held: "" };
 }
 export const endTurn = () => void (turn = null);
+/** The turn that runs, or null: its question, and the notes of js/ui/turn.js and of the card of a partner. */
+export const turnNotes = () => turn;
 export const refused = () => Boolean(turn?.refused);
+/** The guide has answered and the page's own hand-over runs: its answer is not to be thrown away (js/ui/turn.js). */
+export const handingOver = () => Boolean(turn?.answer);
 /** A partner's network answered in this turn: from here on no action of ours changes or sends anything (js/ui/turn.js). */
 export const heardPartner = () => void (turn && (turn.heard = true));
 export const partnerHeard = () => Boolean(turn?.heard);
@@ -48,6 +54,21 @@ export function withoutAsking(request) {
   const spent = turn.refused || turn.card === true || turn.steps.has("call");
   const asks = (name) => ASKING.test(name) || (spent && name?.startsWith("mcp_"));
   return { ...request, tools: request.tools?.filter((tool) => !asks(tool.function?.name)) };
+}
+
+// ---- whose flat a partner's network may be asked about ----
+/**
+ * True where the open flat, or on All flats one of the flats, is let by the company of the checked list that `which`
+ * picks, as the ladder names a flat's company (js/ladder.js). Its network gets the question alone and cannot know this.
+ */
+export async function letBy(state, which) {
+  const flats = state?.flats ?? [], open = flats.find((flat) => flat.id === state.at), owners = await directory.list();
+  for (const flat of open ? [open] : listed({ flats })) {
+    if (flat.company?.knows === false) continue;
+    const { consent } = await climb({ ref: flat.ref || "?" }, "pets", { owners, listing: flat.text });
+    if (owners.some((line) => line.domain === consent?.domain && which(line))) return true;
+  }
+  return false;
 }
 
 // ---- what may leave in a free question to a partner's network ----
