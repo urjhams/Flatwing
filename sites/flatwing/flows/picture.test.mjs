@@ -320,6 +320,20 @@ test("what the light button chose lasts until the question changes", LIMIT, asyn
   assert.equal(page.dark(), true, "asked again, night noise is night again");
 });
 
+// BH-088
+test("the light button is shown in a flat only, and not on Sun", LIMIT, async (t) => {
+  const page = await visit(t);
+  assert.equal(page.light(), "none", "the start page");
+  await page.press("list");
+  assert.equal(page.light(), "none", "All flats");
+  await page.press("open", "kreuzberg");
+  assert.equal(page.light(), "", "a flat");
+  await page.ask("sun");
+  assert.equal(page.light(), "none", "sun");
+  await page.ask("food");
+  assert.equal(page.light(), "", "another question");
+});
+
 /* ---------- the real page in Chrome, without WebGL ---------- */
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
