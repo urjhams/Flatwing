@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { connect } from "../agents/page_link.js";
 import { checkedReply } from "../js/ui/turn.js";
-import { createState, open } from "../js/ui/store.js";
+import { addText, createState, open } from "../js/ui/store.js";
 import { findKit, unfitKit } from "../tests/conversations/harness.mjs";
 import { ANKOMMEN, call, FINAL, LINDENHOF, soon, visit } from "./a2a_stand_in.mjs";
 
@@ -505,3 +505,41 @@ test("after a no to the page's own card on a question with no source, the page s
   assert.equal(page.cards.length, 0, page.said());
   assert.deepEqual(contacted(page), []);
 });
+
+// ---- repair round 2: what the checker of 28 December found ----
+// Lindenhof Homes answers about its own flats only: a question about another flat reaches it on no path.
+const listingOf = (provider) => `Anbieter: ${provider}, Wohnung WS-201\nTurmstr. 21, 10559 Berlin\nKaltmiete: 700 €\nWohnfläche: 60 m²\nZimmer: 2`;
+const NOT_LINDENHOF = [
+  ["the Marzahn sample, let by a person", "marzahn", null],
+  ["an added flat of another landlord", "kreuzberg", "Frau Weber, privat"],
+];
+async function other(t, script, id, provider) {
+  const page = await flat(t, script, id);
+  if (provider) await page.update(addText(page.state(), listingOf(provider)));
+  return page;
+}
+for (const [what, id, provider] of NOT_LINDENHOF) {
+  for (const [path, question, asks] of [
+    ["the page's own hand-over", BIKE, [BIKE_SAID]],
+    ["the guide's own hand-over", BIKE, [call("other_sites", { request: BIKE }), BIKE_SAID]],
+    ["a registration question", ONLINE, [ONLINE_SAID]],
+  ]) {
+    // BH-014
+    test(`no card and no request to Lindenhof for ${what}, on ${path}`, KIT, async (t) => {
+      const page = await other(t, { asks, sites: passOn(LINDENHOF, question), words: "Yes, in the yard." }, id, provider);
+      await page.ask(question);
+      assert.equal(page.cards.length, 0, page.said());
+      assert.ok(page.over());
+      assert.deepEqual(page.contacted(LINDENHOF), []);
+      assert.doesNotMatch(page.said(), /assistant asked Lindenhof|in the yard/);
+    });
+  }
+}
+// As today: a flat that the visitor added and Lindenhof lets is Lindenhof's.
+test("an added flat that Lindenhof Homes lets is handed over to it, with a card first", KIT, async (t) => {
+  const page = await other(t, { asks: [BIKE_SAID], sites: passOn(LINDENHOF, BIKE) }, "marzahn", LINDENHOF.name);
+  await page.ask(BIKE);
+  assert.equal(page.cards.length, 1, page.said());
+  assert.deepEqual(contacted(page), []);
+});
+

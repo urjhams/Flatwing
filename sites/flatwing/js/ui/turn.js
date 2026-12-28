@@ -6,7 +6,7 @@ import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
 import { WARNS_PAYING, ASKS_SAFETY, NO_SOURCE, answersItself, askedLines, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, nextStep, oneSource, together, topicsOf, wishIn, wishLines, without } from "./answer_first.js";
 import { noteSent, wentOut } from "../went_out.js";
-import { beginTurn, carded, endTurn, heardPartner, partnerHeard, refused, turnNotes, withoutAsking } from "./turn_consent.js";
+import { asAsked, beginTurn, carded, endTurn, heardPartner, partnerHeard, letBy, refused, turnNotes, withoutAsking } from "./turn_consent.js";
 import { lineOf } from "../directory.js";
 import { plainWords } from "../peer.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
@@ -74,12 +74,12 @@ function calledSince(messages) {
 }
 
 /**
- * True where the page has no source for the question: a line of its own says so, or the visitor asks about registering
- * and the guide looked nothing up but the comparison.
+ * True where the page has no source for the question: a line of its own says so about a flat of a partner company, or the
+ * visitor asks about registering and the guide looked nothing up but the comparison.
  */
-function unsourced(state, question, names) {
+async function unsourced(state, question, names) {
   const open = state.flats.find((f) => f.id === state.at);
-  if (pageFinds(state, question, open).some((line) => line.includes(NO_SOURCE))) return true;
+  if (pageFinds(state, question, open).some((line) => line.includes(NO_SOURCE)) && (await letBy(state, () => true))) return true;
   return REGISTERS.test(question) && names.every((name) => name === "website_get_comparison");
 }
 
@@ -99,7 +99,7 @@ async function guideStep(llm, request) {
   }
   const reply = await llm.chat(withoutAsking(withFacts(request)));
   if (!page || !notes || reply.toolCalls?.length || !toolsOf(request).includes("other_sites")) return reply;
-  if (notes.refused || notes.card || called.names.includes("other_sites") || !unsourced(page.get(), notes.question, called.names)) return reply;
+  if (notes.refused || notes.card || called.names.includes("other_sites") || !(await unsourced(asAsked(page.get()), notes.question, called.names))) return reply;
   Object.assign(notes, { answer: reply, handed: true });
   const call = { id: "page-hand-over", type: "function", function: { name: "other_sites", arguments: JSON.stringify({ request: notes.question }) } };
   return { ...reply, content: "", toolCalls: [call], finishReason: "tool_calls" };

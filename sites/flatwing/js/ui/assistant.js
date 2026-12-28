@@ -19,7 +19,7 @@ import { BUILDERS } from "./views/start.js";
 import { guardPartners, guardReplies, ownAnswer } from "./turn.js";
 import { exchangeBlock } from "./views/exchange.js";
 import { esc } from "./views/html.js";
-import { asAsked, claimCard, heldBack, holdBack, keptBack, needless, onlyUnknown, refuse, releaseCard, turnNotes } from "./turn_consent.js";
+import { asAsked, claimCard, heldBack, holdBack, keptBack, letBy, needless, onlyUnknown, refuse, releaseCard, turnNotes } from "./turn_consent.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -1140,6 +1140,13 @@ export class AssistantMount {
     };
     if (partner) {
       const notes = turnNotes();
+      // A company is asked about its own flats only, whatever the model chose: no card, and nothing of it is fetched.
+      // The kit names a partner by its host.
+      const company = (await directory.list()).find((line) => line.kind === "landlord" && [line.page, line.local].some((at) => at && new URL(at).host === String(partner.peerOrigin).replace(/^https?:\/\//, "")));
+      if (company && !(await letBy(asAsked(page?.get()), (line) => line === company))) {
+        const said = `The page sent nothing to ${partner.peerOrigin}: ${company.name} does not let the open flat. The visitor was shown no card and did not decline.`;
+        throw Object.assign(new Error(said), { toolResult: said });
+      }
       if (notes) notes.sought = true; // a partner was to be asked (js/ui/turn.js)
       if (AssistantMount.partnersClosed) {
         unsent("this page could not guard its answer.");
