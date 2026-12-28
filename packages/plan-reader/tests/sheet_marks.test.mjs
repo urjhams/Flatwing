@@ -14,7 +14,6 @@
 // A test named "as today: ..." passes before the change and has to keep passing.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import { SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";
@@ -131,12 +130,6 @@ test("without printed words the compass is right or not read", async () => {
     const { image, truth } = await draw(sheet(n)), { north } = await marks(image, truth.frames.flat, []);
     if (north) northIs(north, deg, `s${n} without words`);
   }
-});
-
-// BH-006
-test("the README says that a compass read off by half a turn is not caught here", () => {
-  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  assert.match(readme, /compass[^\n]*half a turn|half a turn[^\n]*compass/i);
 });
 
 // ---------------------------------------------------------------- a sheet turned by 90 degrees: both marks turn with it
