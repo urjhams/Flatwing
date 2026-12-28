@@ -1496,3 +1496,28 @@ test("nothing on a pair line or tile row that repeats a label is a fact: only th
     assert.deepEqual([got.flat, got.both], [flat, both], note);
   }
 });
+
+// ---------------------------------------------------------------- review round 3: the limits, at their edges
+
+// BH-082
+test("a line is read at 300 characters and not at 301, a word at 60 and not at 61", async () => {
+  const [start, end] = ["Papierweg 8,", "10999 Berlin"];
+  for (const [line, read_] of [
+    [start + " ".repeat(300 - start.length - end.length) + end, true],
+    [start + " ".repeat(301 - start.length - end.length) + end, false],
+    [`${start} ${end}-${"a".repeat(60 - "Berlin-".length)}`, true],
+    [`${start} ${end}-${"a".repeat(61 - "Berlin-".length)}`, false],
+  ]) {
+    const got = await read([sheet([w(line, 60, 84, 1), ...table([["Kaltmiete:", "890 €"]])])]);
+    assert.deepEqual([got.flat.rent, got.suggestedAddresses.length], [890, read_ ? 1 : 0], `${line.length}: ${line.slice(-70)}`);
+  }
+});
+
+// BH-082
+test("three unknown lines may stand above the first fact, not four", async () => {
+  const above = ["Zeile eins", "Zeile zwei", "Zeile drei", "Zeile vier"].map((text, i) => w(text, 60, 20 + i * 20));
+  for (const [count, flat] of [[3, { rent: 890 }], [4, {}]]) {
+    const got = await read([sheet([...above.slice(0, count), ...table([["Kaltmiete:", "890 €"]])])]);
+    assert.deepEqual(got.flat, flat, `${count} lines`);
+  }
+});
