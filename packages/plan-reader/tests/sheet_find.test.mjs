@@ -385,3 +385,46 @@ for (const [what, t, len, lines] of WINDOWS) test(`two windows of ${what} count 
   assert.equal(got.no, undefined, `refused: ${got.no}`);
   assert.equal(got.flat.rooms.length, 1, `rooms [${sizes(got.flat)}]`);
 });
+
+// ---------------------------------------------------------------- one break makes no second level (checker's round 2)
+
+// a heavy outline with one break in its lower side
+function broken(image, box, w, gap = 90) {
+  const at = (box[0] + box[2] - gap) / 2;
+  outline(image, box, w);
+  fill(image, [at, box[3] - w, at + gap, box[3]], WHITE);
+}
+const BROKEN = [
+  ["a heavy U shaped house logo with a door gap", 3, (i) => broken(i, [800, 100, 1100, 350], 30)],
+  ["a page frame broken once", 3, (i) => broken(i, [10, 10, i.width - 10, i.height - 10], 14)],
+  ["a page frame broken once on the full sheet", 1, (i) => broken(i, [10, 10, i.width - 10, i.height - 10], 14)],
+  ["a thick small map with an entrance", 1, (i, t) => broken(i, t.frames.map, 16, 60)],
+  ["a framed info table with one gap", 1, (i, t) => broken(i, grow(t.frames.table, 16), 14)],
+];
+// BH-007
+for (const [what, n, change] of BROKEN) test(`not a room and no second level: ${what}`, async () => {
+  const { flat, truth, picture, size } = await read(sheet(n), change);
+  onlyFlat(flat, truth);
+  sameRooms(flat, truth);
+  const got = readPicture(picture, { kind: "scan", size });
+  assert.equal(got.no, undefined, `refused: ${got.no}`);
+});
+
+// ---------------------------------------------------------------- what is left out is never left out without a word
+
+const WINDOW_AND_DOOR = (x) => [["top", x + 40, 110, three(8)], ["left", 170, 90]];
+const HIDDEN = [
+  ["200 by 200 px", [200, 200], 14, WINDOW_AND_DOOR(1000)],
+  ["220 by 200 px", [220, 200], 14, WINDOW_AND_DOOR(1000)],
+  ["400 by 350 px with walls of 8 px", [400, 350], 8, WINDOW_AND_DOOR(1000)],
+  ["200 by 200 px with walls of 8 px", [200, 200], 8, WINDOW_AND_DOOR(1000)],
+];
+// BH-007
+for (const [what, [a, b], t, gaps] of HIDDEN) test(`a second level of ${what} is not left out, and the first is not scaled up`, () => {
+  const image = levels([200, 200], []), above = drawn2(1600, 900, { box: [1000, 100, 1000 + a, 100 + b], t, gaps });
+  fill(image, [960, 0, 1600, 900], WHITE);
+  for (let i = 0; i < image.data.length; i++) image.data[i] = Math.min(image.data[i], above.data[i]);
+  const got = readPicture(image, { kind: "scan", size: 90 });
+  if (got.no) assert.equal(got.no, "levels");
+  else assert.equal(got.flat.rooms.length, 3, `rooms [${sizes(got.flat)}]`);
+});

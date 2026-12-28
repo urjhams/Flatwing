@@ -27,15 +27,54 @@ export function plain(image) {
 }
 
 /**
- * The flats in the ink of a picture: `frames`, the largest first and more than one only where another also has room in it, such as a
- * second level, and the scale bar. `faint` also has the thin lines, `shell` the strokes as thick as a wall.
+ * The flats in the ink of a picture: `frames`, the flat first and more than one only where something else looks like a second
+ * level, which is then read with it and never left out without a word. Also the scale bar. `faint` also has the thin lines,
+ * `shell` the strokes as thick as a wall.
  */
 export function flats(ink, faint, w, h) {
   // A wall is first taken to be as thick as its share of the page. Where nothing qualifies so, the walls are slimmer than that.
   for (let k = Math.max(5, Math.round(Math.max(w, h) / 150)); ; k = Math.max(5, k - 3)) {
     const found = flatsOf(ink, faint, w, h, k);
-    if (found.frames.length || k === 5) return found;
+    if (!found.frames.length && k > 5) continue;
+    // a second level can be drawn in slimmer walls than the first, so what is left out is looked at once more with the slimmest
+    const [main] = found.frames;
+    if (!main) return found;
+    for (const g of found.groups) if (isLevel(g, main)) found.frames.push(g.box);
+    const slim = k > 5 ? flatsOf(ink, faint, w, h, 5) : null;
+    for (const g of slim?.groups ?? []) {
+      // what the first look already has, or has turned down, is as large here: only walls too slim for it are new
+      if (!isLevel(g, main) || [...found.frames, ...found.groups.map((o) => o.box)].some((b) => overlaps(b, g.box))) continue;
+      const [x0, y0, x1, y1] = g.box;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) found.shell[y * w + x] |= slim.shell[y * w + x];
+      found.frames.push(g.box);
+    }
+    return found;
   }
+}
+
+const area = ([x0, y0, x1, y1]) => (x1 - x0) * (y1 - y0);
+const overlaps = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+
+/**
+ * Beside the flat, with room in it, and with a window, a door or two gaps. One break alone is no sign: logos, frames and small maps
+ * have one. What reaches into the frame of the flat is a part of it that came apart, and there one gap is enough. What goes round
+ * the flat is a frame of the page.
+ */
+function isLevel({ box, gaps, opening }, main) {
+  if (area(box) < area(main) * 0.05 || (box[0] <= main[0] && box[1] <= main[1] && box[2] >= main[2] && box[3] >= main[3])) return false;
+  return overlaps(box, main) ? gaps >= 1 : !!opening || gaps >= 2;
+}
+
+/** True where the quarter circle of a door swing starts at one end of a gap, on either face of the wall. */
+function swings(faint, w, h, axis, p0, p1, faces) {
+  const r = p1 - p0 + 1, drawn = (p, m) => { const x = Math.round(axis ? m : p), y = Math.round(axis ? p : m); return x >= 0 && y >= 0 && x < w && y < h && faint[y * w + x]; };
+  return [[p0, 1], [p1, -1]].some(([hinge, along]) => faces.some((face, side) => {
+    for (let a = 20; a <= 70; a += 5) {
+      const u = along * Math.cos((a * Math.PI) / 180), v = (side ? 1 : -1) * Math.sin((a * Math.PI) / 180);
+      if (![-3, -2, -1, 0, 1, 2, 3].some((d) => drawn(hinge + u * (r + d), face + v * (r + d)))) return false;
+    }
+    return true;
+  }));
 }
 
 /** The flats whose outer walls survive a square of k pixels. */
@@ -66,6 +105,12 @@ function flatsOf(ink, faint, w, h, k) {
         for (let m = a[c]; m <= a[c + 2]; m++, n++) { const q = axis ? p * w + m : m * w + p; thickInk += shell[q]; anyInk += ink[q]; line |= faint[q]; }
         lined += line;
       }
+      // a window has a line along each face of the wall; a gap in a frame with one more line beside it has not
+      const faced = (r, p0, p1) => {
+        const along = (m) => { let have = 0; for (let p = p0; p <= p1; p++) have += faint[axis ? p * w + m : m * w + p]; return have >= (p1 - p0 + 1) * 0.9; };
+        const reach = Math.floor(thick(r) / 4), near = (from, step) => Array.from({ length: reach + 1 }, (_, n) => from + n * step).some(along);
+        return near(r[c], 1) && near(r[c + 2], -1);
+      };
       // the lines that run through the whole gap, such as those of a window, are no filling of it
       for (let m = a[c]; m <= a[c + 2]; m++) {
         let dark = 0;
@@ -81,7 +126,10 @@ function flatsOf(ink, faint, w, h, k) {
       const i = of[a[1] * w + a[0]], j = of[next.b[1] * w + next.b[0]];
       if ((i !== j && lined < next.gap * 0.5) || thickInk >= n * 0.25 || anyInk >= n * 0.6) continue;
       up[root(i)] = root(j);
-      gaps.push(i);
+      const p0 = a[axis + 2] + 1, p1 = next.b[axis] - 1;
+      // the same gap can be met again from a second rectangle of the same wall
+      if (!gaps.some((o) => o.axis === axis && o.p0 <= p1 && o.p1 >= p0 && o.c0 <= a[c + 2] && o.c1 >= a[c]))
+        gaps.push({ i, axis, p0, p1, c0: a[c], c1: a[c + 2], opening: (bridged && few && faced(a, p0, p1)) || swings(faint, w, h, axis, p0, p1, [a[c], a[c + 2]]) });
     }
   }
   const groups = new Map();
@@ -92,14 +140,11 @@ function flatsOf(ink, faint, w, h, k) {
     g.ink += p.ink;
     groups.set(id, g);
   }
-  for (const i of gaps) { const g = groups.get(root(i)); if (g) g.gaps++; }
+  for (const { i, opening } of gaps) { const g = groups.get(root(i)); if (g) { g.gaps++; g.opening ||= opening; } }
   // A picture that is mostly one dark thing has no gaps to show. It is read, and isPlan() says whether its rooms are any.
   const dark = ({ box: [x0, y0, x1, y1], ink: n }) => (x1 - x0) * (y1 - y0) > w * h * 0.25 && n > (x1 - x0) * (y1 - y0) * 0.5;
   const [main] = [...groups.values()].filter((g) => g.gaps >= 2 || dark(g)).sort((a, b) => b.ink - a.ink);
-  // Another group with a door or a window and space for a room in it, such as a second level, stays, however little ink it has.
-  const area = ({ box: [x0, y0, x1, y1] }) => (x1 - x0) * (y1 - y0);
-  const more = main ? [...groups.values()].filter((g) => g !== main && (g.gaps >= 1 || dark(g)) && area(g) >= area(main) * 0.1) : [];
-  return { frames: main ? [main, ...more].map((g) => g.box) : [], bar, shell, drawn };
+  return { frames: main ? [main.box] : [], groups: [...groups.values()].filter((g) => g !== main), bar, shell, drawn };
 }
 
 /** Leaves only the flats and the scale bar: what lies beside them goes, and loose thin strokes in them, which are furniture. */
