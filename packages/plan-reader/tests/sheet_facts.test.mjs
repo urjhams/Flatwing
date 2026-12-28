@@ -385,3 +385,23 @@ test("a high confidence does not make a fact, and no words make none", () => {
   for (const key of KEYS) refused(key, []);
   assert.deepEqual(readFacts([]).names, []);
 });
+
+// ---------------------------------------------------------------- repair round 1
+
+const tenth = () => sheet(SHEETS.find((q) => q.id.startsWith("s10")).id);
+
+// BH-006
+test("a floor word inside another phrase is not the flat's floor", async () => {
+  const { words } = await sheet("s3-no-floor");
+  for (const text of ["Fahrradkeller im EG", "Aufzug bis 5. OG", "1.-4. OG", "1. bis 4. OG", "Nicht im EG", "Gewerbe im EG, Wohnung im 3. Geschoss", "Gewerbe, EG"]) {
+    refused("floor", [...words, ...line(text, 500, 1100)]);
+  }
+  never("floor", [table([["Fahrradkeller:", "EG"]])]);
+  reads("floor", 3, line("Wohnung 17, 3. OG"), line("3. OG links"), line("Haus 2 · 3. OG"));
+});
+
+test("a floor after its label wins over another mention", async () => {
+  const { words, want } = await sheet("s1-everything");
+  assert.deepEqual(values([...words, ...line("Fahrradkeller im EG", 500, 1150)]), want);
+  reads("floor", 4, [...table([["Etage:", "4"]]), ...line("EG", 900, 900)], [...table([["Lage:", "4. OG"]]), ...line("EG", 900, 900)]);
+});

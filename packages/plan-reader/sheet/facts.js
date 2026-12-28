@@ -11,13 +11,13 @@ const SIZE = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}$`, "i");
 const SIZE_FIRST = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}\\s*(?:Wohnfläche|living area|living space)$`, "i");
 const ROOMS = /^(\d{1,2}(?:[.,]\d+)?)$/;
 const ROOMS_FIRST = /^(\d{1,2}(?:[.,]\d+)?)(?:\s*(?:Zimmer|rooms)|-Zimmer-Wohnung)$/i;
-const FLOOR = /^(\d{1,2})\.?(?:\s*(?:von|of|\/)\s*\d{1,2})?$/;
-// floor words that say it by themselves, wherever they stand. EG and DG only in capitals.
-const FLOORS = [
-  /(?<![\p{L}\d.,])(\d+)\s*\.\s*(?:OG|Obergeschoss|Etage|Stock)(?!\p{L})/gu,
-  /(?<![\p{L}\d.,])(\d+)(?:st|nd|rd|th) [Ff]loor(?!\p{L})/gu,
-];
-const GROUND = /(?<![\p{L}\d])(?:EG|[Ee]rdgeschoss|[Gg]round [Ff]loor)(?![\p{L}\d])/u;
+// A floor phrase: "4. OG", "4th floor", "EG", or after a floor label the number alone, also "4 von 5". EG only in capitals.
+const SIDE = "(?:\\s+(?:links|rechts|[Mm]itte))?";
+const PHRASE = `(?:(\\d+)\\s*\\.\\s*(?:OG|Obergeschoss|Etage|Stock)|(\\d+)(?:st|nd|rd|th) [Ff]loor|(EG|[Ee]rdgeschoss|[Gg]round [Ff]loor))${SIDE}`;
+const FLOOR = new RegExp(`^(?:${PHRASE}|(\\d{1,2})\\.?(?:\\s*(?:von|of|/)\\s*\\d{1,2})?)$`, "u");
+// without a label a floor counts only when nothing but words about the flat stands with it
+const ALONE = new RegExp(`^${PHRASE}$`, "u");
+const FLAT = /^(?:(?:Wohnung|Whg\.?|WE|Haus|Flat|Apartment)\s*\d{1,4}[a-z]?|\d{1,2}(?:[.,]5)?\s*(?:Zimmer|rooms))$/i;
 const TOP = /(?<![\p{L}\d])(?:DG|[Dd]achgeschoss)(?![\p{L}\d])/u;
 const STREET = /^(\p{Lu}[\p{L} .'-]*?) ?(\d{1,3}(?: ?[a-z](?!\p{L}))?)(?: ?[,·|])? ?(\d{5}) Berlin$/u;
 const TOWN = /^\d{5} Berlin$/;
@@ -25,7 +25,16 @@ const TOWN = /^\d{5} Berlin$/;
 const number = (s) => Number(s.replace(",", "."));
 const size = (s) => (number(s) >= 5 && number(s) < 1000 ? number(s) : null);
 const rooms = (s) => (number(s) >= 1 && number(s) <= 12 && number(s) % 0.5 === 0 ? number(s) : null);
-const floor = (s) => (Number(s) <= 30 ? Number(s) : null);
+const floor = (m) => {
+  if (!m) return null;
+  const n = m[3] ? 0 : Number(m[1] ?? m[2] ?? m[4]);
+  return n <= 30 ? n : null;
+};
+// the floor in a part such as "Wohnung 17, 3. OG", or undefined: "Fahrradkeller im EG" and "1. bis 4. OG" say none
+const unlabelled = (text) => {
+  const rest = text.split(",").map((s) => s.trim()).filter((s) => !FLAT.test(s));
+  return rest.length === 1 ? ALONE.exec(rest[0]) : null;
+};
 
 export function readFacts(words) {
   const lines = toLines(words), cells = lines.flat(), names = [];
@@ -64,8 +73,10 @@ export function readFacts(words) {
         const name = ROOM_NAME.exec(text)?.[1];
         if (name) names.push({ name, box: cell(part.words.slice(0, name.split(" ").length), part.h).box });
 
-        for (const re of FLOORS) for (const m of text.matchAll(re)) add("floor", floor(m[1]), box);
-        if (GROUND.test(text)) add("floor", 0, box);
+        // a cell close behind other words belongs to them, as in "Fahrradkeller:   EG"
+        const prev = line[i - 1], after = prev && whole.box[0] - prev.box[2] < 20 * whole.h && !parts(prev).every((p) => FLAT.test(p.text));
+        const stated = !after && unlabelled(text);
+        if (stated) add("floor", floor(stated), box);
         if (TOP.test(text)) top = true;
         const first = SIZE_FIRST.exec(text), count = ROOMS_FIRST.exec(text);
         if (first) add("size", size(first[1]), box);
@@ -82,7 +93,7 @@ export function readFacts(words) {
             taken.add(next);
           } else if (key === "rooms" && !colon) continue; // "Zimmer 1" is a room with a number, not a count
           if (key === "address") address(rest === value.text ? value : { ...value, text: rest }, true);
-          else if (key === "floor") { const f = FLOOR.exec(rest); add(key, f ? floor(f[1]) : null, value.box); }
+          else if (key === "floor") add(key, floor(FLOOR.exec(rest)), value.box, true);
           else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box); }
         }
       }
