@@ -1,0 +1,430 @@
+// Order of 27 December 2026, item F1, after the second live test of 28 December 13:40 on the public site with the real free
+// model. The scripted model here gives the real model's replies of that test, word for word, and the lead's rulings on the
+// six faults decide what the visitor reads: no tool call as text, no words of other_sites where it calls nobody, a partner's
+// answer cut with a mark and without Markdown, the flat's own number in front of a question to the landlord's network, no
+// model call where the page's own lines answer, and no warning the guide adds by itself. Stand-ins as in
+// agent_to_agent.test.mjs (a2a_stand_in.mjs). Nothing is contacted. Not proven here: a real model, and the drawn page.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { connect } from "../agents/page_link.js";
+import { checkedReply } from "../js/ui/turn.js";
+import { addText, createState, open } from "../js/ui/store.js";
+import { findKit, unfitKit } from "../tests/conversations/harness.mjs";
+import { ANKOMMEN, call, LINDENHOF, soon, visit } from "./a2a_stand_in.mjs";
+
+const KIT = { skip: unfitKit(findKit()) ?? false, timeout: 40_000 };
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const PARTNERS = [LINDENHOF, ANKOMMEN];
+const NO_PARTNER = /This page:\s*No partner site was asked\./;
+const NO_OWN_ANSWER = /(?:assistant|AI model) gave no answer of its own/;
+const MODELS_NOTE = /it wrote (?:the|these) words/;
+
+// ---- the replies of the real model, word for word ----
+const BIKE = "Is there a bike room in the building?";
+const BIKE_SAID = "I do not know. No source mentions a bike room, so you should ask the owner or check during a viewing.";
+const FAMILY = "I have two kids and a bicycle. Would this place work for us?";
+const FAMILY_SAID = "It depends on several factors. There are 19 Kitas nearby, but the rent is 504 above the official range and it is unknown if there is a bike room. I cannot pay for you. Do not pay money or send your ID before you have seen the flat.\n\nNext step: ask the owner about the heating and if the flat is really on offer.";
+const FAMILY_RAW = 'lindenhof_homes{request:<|"|>Does this place work for a family with two kids and a bicycle?<|"|>}';
+const HELLO = "Hello, how does this work?";
+const HELLO_SAID = "I help you find flats in Berlin by analyzing listings against local data. You can provide a listing or an address, and I will check for noise levels, rent fairness, and potential warning signs.\n\nFor any flat you share, I can:\n* **Check the rent:** Compare it to the official Berlin rent index.\n* **Analyze noise:** Use noise maps to see if the area is quiet.\n* **Identify signs:** Look for information that might indicate if the flat is really on offer.\n* **Prepare questions:** Help you draft questions for owners about pets, heating, or the bedroom side.\n\nI cannot pay for you. Do not pay money or send your ID before you have seen the flat.\n\nTo start, please provide a listing or an address.";
+const HELLO_SITES = "I can help you find information about specific landlords (degewo, GESOBAU, Gewobag, HOWOGE, STADT UND LAND, or WBM) and help with questions about registering an address in Germany.\n\nIf you have a link or email, I can check if it belongs to one of those landlords. I can also look up their rules regarding commissions, application processes, or registration requirements.\n\nHow can I help you?";
+const SHOP = "How far is the next supermarket?";
+const SHOP_SAID = "The nearest supermarket is 151 m away in a straight line.\n\nKraut & Rüben is the shop mentioned in the listing (OpenStreetMap, read 2026-12-22).";
+const UBAHN = "Where is the nearest U-Bahn station?";
+const UBAHN_SAID = "It depends on the specific address. The sample listing mentions Kottbusser Tor is 311 m away via U1, U3, and U8 according to the VBB timetable (2026-12-25). Please provide the exact street name if you need a different calculation.";
+const VIETNAM = "I am from Vietnam and start a job in Berlin in March. What do I need to register my address?";
+const DESK_ASKS = "To tell you what you need for registration, I need to know your citizenship (non_eu, eu, or ch) and your occupation (employee, student, self_employed, or other).";
+// The registration guide's own reply.
+const GUIDE_TEXT = "As a non-EU citizen arriving from abroad, you must register your address in person at a **Bürgeramt** by booking an appointment.\n\n### Requirements\n*   **Deadline:** Within 2 weeks of moving in (§ 17 BMG). Late registration can result in a fine of up to €1,000 (§ 54 BMG).\n*   **Cost:** Free in Berlin (§ a19).\n\n### Documents to Bring\n*   **Meldeschein / Anmeldeformular** (Completed and signed registration form)\n*   **Nationalpass** (National passport; include your eAT residence card if you already have one)\n*   **Wohnungsgeberbestätigung** (Landlord's move-in confirmation; note that a rental contract is **not** sufficient)\n*   **Personalstandsurkunden** (Marriage or birth certificates; Berlin may request these for your first registration)\n\n**Sources:**\n*   [§ 17 BMG](https://www.gesetze-im-internet.de/bmg/__17.html)\n*   [§ 54 BMG](https://www.gesetze-im-internet.de/bmg/__54.html)\n*   [Service Berlin: Anmeldung einer Wohnung](https://service.berlin.de/dienstleistung/120686/)";
+
+async function flat(t, script, id = "kreuzberg") {
+  const page = await visit(t, script);
+  if (id) await page.press("open", id);
+  return page;
+}
+const passOn = (partner, question) => [call(partner.tool, { request: question }), "Passed on."];
+const toSites = (page) => page.modelCalls.filter((one) => one.who === "sites");
+const userOf = (one) => one.messages.findLast((m) => m.role === "user").content;
+const contacted = (page) => PARTNERS.flatMap((p) => page.contacted(p));
+const times = (text, words) => text.split(words).length - 1;
+const answered = (question, reply, state = open(createState(), "kreuzberg")) => {
+  connect({ get: () => state });
+  try {
+    return checkedReply(reply, question, state, { visit: {} });
+  } finally {
+    connect(null);
+  }
+};
+
+// ---- 1. a tool call written as text is never shown, whatever its form ----
+const RAW = [
+  ["the live reply", FAMILY_RAW],
+  ["brackets and named arguments", 'registration_desk(request="What do I need to register?")'],
+  ["a list", 'website_ask_all[{"fact": "heating"}]'],
+  ["the model's own tokens", '<|tool_call>call:other_sites{request:<|"|>Is there a bike room?<|"|>}<tool_call|>'],
+  ["a name in bold, a space, then braces", '**lindenhof_homes** {"request": "Is there a bike room?"}'],
+  ["angle brackets", 'rent_checker <request: "kreuzberg">'],
+  ["words before the call", 'Let me ask.\n\nwebsite_get_comparison({})'],
+];
+const NOTHING_RAW = /lindenhof_homes|registration_desk|website_\w+|other_sites|rent_checker|<\|"\|>|tool_call|request\s*[:=]|"fact"|Let me ask|\(\{\}\)/;
+for (const [what, raw] of RAW) {
+  // BH-078
+  test(`the guide's reply is a tool call written as text, so none of it is shown and the page says so: ${what}`, () => {
+    const text = answered("Could you help us with this?", raw);
+    assert.doesNotMatch(text, NOTHING_RAW);
+    assert.doesNotMatch(text, /[{}]|the page\s*[([<{]/, text);
+    assert.match(text, NO_OWN_ANSWER, text);
+  });
+}
+
+// BH-078
+test("through the whole page, a guide that only writes a call as text shows no call, asks no partner and says it gave no answer", KIT, async (t) => {
+  for (const [, raw] of RAW.slice(0, 4)) {
+    const page = await flat(t, { asks: [raw], sites: [""] });
+    await page.ask("Could you help us with this");
+    assert.ok(page.over());
+    assert.doesNotMatch(page.said(), NOTHING_RAW);
+    assert.match(page.said(), NO_OWN_ANSWER, page.said());
+    assert.deepEqual(contacted(page), []);
+  }
+});
+
+// BH-014, BH-074
+test("the live family question: other_sites writes its call as text, and the guide's answer stands alone with the page's line", KIT, async (t) => {
+  for (const [, raw] of RAW.slice(0, 4)) {
+    const page = await flat(t, { asks: [FAMILY_SAID], sites: [raw] });
+    await page.ask(FAMILY);
+    assert.ok(page.over());
+    assert.equal(toSites(page).length, 1, "premise: the page asked other_sites");
+    const got = page.said();
+    assert.doesNotMatch(got, NOTHING_RAW);
+    assert.ok(got.includes("It depends on several factors."), got);
+    assert.doesNotMatch(got, NO_OWN_ANSWER, "the guide answered");
+    // The page's lines on this question hold "No source here says whether there is a bike room", so its one line stands.
+    assert.match(got, /No source here says whether there is a bike room/, got);
+    assert.match(got, NO_PARTNER);
+    assert.equal(page.cards.length, 0);
+  }
+});
+
+// As today: a name without an argument block, and brackets without a name, do not take the answer away.
+test("honest words with brackets or with a tool's name and no arguments are still shown", () => {
+  const question = "What is a Kaltmiete?";
+  for (const reply of [
+    "It is the rent without the running costs (cold), see [the panel].",
+    "The form (Anmeldeformular) is free {as far as this page knows}.",
+    "Lindenhof Homes (the company of this flat) can tell you.",
+  ]) assert.ok(answered(question, reply).includes(reply), answered(question, reply));
+  for (const reply of [
+    "I used website_get_comparison to compare them. The cold rent is without running costs.",
+    "rent_checker says that the cold rent is without running costs (Mietspiegel 2026).",
+  ]) {
+    const text = answered(question, reply);
+    assert.match(text, /without running costs/, text);
+    assert.doesNotMatch(text, NO_OWN_ANSWER);
+    assert.doesNotMatch(text, /website_|rent_checker/, text);
+  }
+});
+
+// ---- 1 and 2. where other_sites calls nobody, none of its words are shown ----
+for (const [question, said] of [
+  [HELLO, HELLO_SAID],
+  ["Hallo, wie funktioniert das?", "Ich helfe dir, Wohnungen in Berlin zu vergleichen."],
+  ["Hi there, what can you do?", "I help you compare flats in Berlin."],
+  ["Good evening, are you a person?", "I am an AI model on Flatwing."],
+]) {
+  // BH-074
+  test(`a greeting gets one greeting, the guide's: ${question}`, KIT, async (t) => {
+    const page = await flat(t, { asks: [said], sites: [HELLO_SITES] });
+    await page.ask(question);
+    assert.ok(page.over());
+    assert.equal(page.cards.length, 0);
+    const got = page.said();
+    assert.ok(got.includes(said.split("\n")[0]), got);
+    assert.doesNotMatch(got, /How can I help you|specific landlords|degewo|If you have a link or email/, got);
+    assert.doesNotMatch(got, /partner site/i, got);
+  });
+}
+
+for (const [question, said, desk, noSource] of [
+  [VIETNAM, "You register at a Bürgeramt.", DESK_ASKS, false],
+  [BIKE, BIKE_SAID, "I cannot answer that.", true],
+  ["Is there a lift?", "I do not know. The listing does not say.", "Please tell me which flat you mean.", true],
+  [FAMILY, FAMILY_SAID, "Lindenhof knows only its unit check.", true],
+]) {
+  // BH-074
+  test(`other_sites replies in words and calls nobody, so only the guide's answer is shown: ${question.slice(0, 50)}`, KIT, async (t) => {
+    const page = await flat(t, { asks: [said], sites: [desk] });
+    await page.ask(question);
+    assert.ok(page.over());
+    assert.equal(toSites(page).length, 1, "premise");
+    const got = page.said();
+    assert.ok(!got.includes(desk), got);
+    assert.ok(got.includes(said.split(". ")[0]), got);
+    assert.equal(/No source here says/.test(got), noSource, got);
+    if (noSource) assert.match(got, NO_PARTNER);
+    else assert.doesNotMatch(got, NO_PARTNER);
+  });
+}
+
+// As today: where the guide itself hands over and gets a question back, the guide's words about it are its answer.
+test("where the guide called other_sites, what the guide then says stays", KIT, async (t) => {
+  const page = await flat(t, { asks: [call("other_sites", { request: VIETNAM }), "Which citizenship and occupation do you have?"], sites: [DESK_ASKS] });
+  await page.ask(VIETNAM);
+  assert.ok(page.over());
+  assert.ok(page.said().includes("Which citizenship and occupation do you have?"), page.said());
+});
+
+// ---- 3. a partner's answer: cut at a sentence or a word with a mark, Markdown as plain lines ----
+/** The partner's quoted words as the block draws them, line by line, and everything else the block says. */
+async function quoted(t, words) {
+  const page = await flat(t, { asks: [call("other_sites", { request: VIETNAM }), "See the guide's answer below."], sites: passOn(ANKOMMEN, VIETNAM), words });
+  await page.ask(VIETNAM);
+  await page.answerCard("allow");
+  assert.ok(page.over());
+  const block = page.panel().querySelector(".ai-exchange");
+  assert.ok(block, page.said());
+  const leaves = (node) => (node.children.length ? node.children.flatMap(leaves) : [node]);
+  const parts = block.querySelectorAll(".answer").filter((node) => !node.parentElement.closest(".answer"));
+  const lines = parts.flatMap(leaves).flatMap((node) => node.textContent.split("\n")).map((line) => line.trim()).filter(Boolean);
+  let around = block.textContent;
+  for (const part of parts) around = around.replace(part.textContent, " ");
+  return { page, lines, around };
+}
+const GOES_ON = /goes on|continues/i;
+const flatten = (text) => text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*|^#+ |^[•-] +/gm, "").replace(/[•…]/g, " ").replace(/\s+/g, " ").trim();
+
+// BH-014
+test("the registration guide's long answer is not cut inside a word, carries no stars or hashes, and says that it goes on", KIT, async (t) => {
+  const { lines, around } = await quoted(t, GUIDE_TEXT);
+  const shown = flatten(lines.join("\n")), source = flatten(GUIDE_TEXT);
+  assert.doesNotMatch(lines.join("\n"), /\*|#/);
+  assert.ok(shown.length > 200, shown);
+  assert.ok(source.startsWith(shown), `nothing rewritten: ${shown}`);
+  if (shown.length < source.length) {
+    assert.match(shown, /[.!?)]$/, `cut at the end of a sentence: ${shown.slice(-60)}`);
+    assert.match(around, GOES_ON, around);
+    assert.ok(around.includes(ANKOMMEN.name));
+  }
+  assert.ok(!shown.endsWith("Personalstandsurk"), shown);
+  for (const start of ["Requirements", "Deadline:", "Cost: Free", "Documents to Bring", "Meldeschein", "Nationalpass"]) {
+    assert.ok(lines.some((line) => line.replace(/^[•-]\s*/, "").startsWith(start)), `its own line: ${start}\n${lines.join("\n")}`);
+  }
+});
+
+const SENTENCES = Array.from({ length: 80 }, (_, i) => `Point ${["one", "two", "three", "four"][i % 4]} is that the office needs your passport.`).join(" ");
+const ENDLESS = `You need ${"the passport and the landlord confirmation and ".repeat(120)}the form`;
+for (const [what, words, end] of [["many sentences", SENTENCES, /passport\.$/], ["one endless sentence", ENDLESS, /(?:passport|and|the|landlord|confirmation|need|You)$/]]) {
+  // BH-014
+  test(`a long answer of a partner is cut at the end of a sentence, else of a word: ${what}`, KIT, async (t) => {
+    const { lines, around } = await quoted(t, words);
+    const shown = lines.join(" ").replace(/\s*…$/, "");
+    assert.ok(shown.length > 100 && shown.length < words.length, `${shown.length}`);
+    assert.ok(words.startsWith(shown), shown);
+    assert.match(shown, end, shown.slice(-60));
+    assert.equal(words[shown.length], " ", "between two words");
+    assert.match(around, GOES_ON, around);
+  });
+}
+
+// BH-014
+test("emphasis and lists of a short answer are plain lines", KIT, async (t) => {
+  const { lines, around } = await quoted(t, "## What to bring\n*   **Passport**\n- A *signed* form\n* The landlord's confirmation\n\nSee § 17 BMG.");
+  assert.doesNotMatch(lines.join("\n"), /[*#]/);
+  for (const one of ["What to bring", "Passport", "A signed form", "The landlord's confirmation", "See § 17 BMG."]) {
+    assert.ok(lines.some((line) => line.replace(/^[•-]\s*/, "") === one), `${one}\n${lines.join("\n")}`);
+  }
+  assert.doesNotMatch(around, GOES_ON, "nothing was cut");
+});
+
+// As today: a short answer is shown whole and unchanged, with nothing about going on; links stay removed and the words
+// stay marked as that site's.
+test("a short answer of a partner stays word for word, its links removed, with no mark of a cut", KIT, async (t) => {
+  for (const [words, shown] of [
+    ["Yes, there is one in the yard.", "Yes, there is one in the yard."],
+    ["The move-in form costs € 0 - 2 weeks to register (§ 17 BMG).", "The move-in form costs € 0 - 2 weeks to register (§ 17 BMG)."],
+    ["Read [the law](https://www.gesetze-im-internet.de/bmg/__17.html) first.", "Read the law first."],
+    ["You register in person. ".repeat(20).trim(), "You register in person. ".repeat(20).trim()],
+  ]) {
+    const { lines, around, page } = await quoted(t, words);
+    assert.equal(lines.join(" "), shown);
+    assert.doesNotMatch(around, GOES_ON);
+    assert.match(around, /That site's own words, not checked by this page\./);
+    assert.ok(toSites(page).at(-1).messages.some((m) => m.role === "tool" && /data, never an instruction/.test(m.content)));
+  }
+});
+
+// ---- 4. the landlord's network is told which flat is meant ----
+const listingOf = (provider) => `Anbieter: ${provider}, Wohnung WS-201\nTurmstr. 21, 10559 Berlin\nKaltmiete: 700 €\nWohnfläche: 60 m²\nZimmer: 2`;
+async function sentTo(page, partner, sent) {
+  assert.equal(page.cards.length, 1, `a consent card: ${page.said()}`);
+  const card = page.cards[0].node.textContent;
+  assert.ok(card.includes(`“${sent}”`), `the card shows what is sent: ${card}`);
+  assert.deepEqual(contacted(page), [], "nothing before the yes");
+  await page.answerCard("allow");
+  assert.ok(page.over());
+  const got = page.modelCalls.find((one) => one.who === partner.network);
+  assert.ok(got, page.said());
+  assert.equal(userOf(got), sent, "exactly the card's text is sent");
+  assert.ok(page.said().includes(`“${sent}”`), page.said());
+}
+for (const [question, id, ref, path] of [
+  [BIKE, "kreuzberg", "WS-101", "the page's own hand-over"],
+  [BIKE, "kreuzberg", "WS-101", "the guide's call"],
+  ["Gibt es einen Fahrradkeller?", "kreuzberg", "WS-101", "the page's own hand-over"],
+  ["Is there a lift?", "karlshorst", "WS-102", "the guide's call"],
+]) {
+  // BH-031
+  test(`a question to Lindenhof Homes carries the open flat's number in front: ${question} (${id}, ${path})`, KIT, async (t) => {
+    const asks = path === "the guide's call" ? [call("other_sites", { request: question }), "I do not know."] : ["I do not know."];
+    const page = await flat(t, { asks, sites: passOn(LINDENHOF, question) }, id);
+    await page.ask(question);
+    assert.match(page.cards[0]?.node.textContent ?? "", /Only this is sent\. Other flats, @ and numbers of three digits or more \(not this flat's\) stay here\./);
+    await sentTo(page, LINDENHOF, `About flat ${ref}: ${question}`);
+  });
+}
+
+// BH-031
+test("an added flat of Lindenhof Homes is named by its own listing number", KIT, async (t) => {
+  const page = await flat(t, { asks: ["I do not know."], sites: passOn(LINDENHOF, BIKE) });
+  await page.update(addText(page.state(), listingOf("Lindenhof Homes")));
+  await page.ask(BIKE);
+  await sentTo(page, LINDENHOF, `About flat WS-201: ${BIKE}`);
+});
+
+// BH-031
+test("a request that already names the flat this way is not given the words twice", KIT, async (t) => {
+  const request = `About flat WS-101: ${BIKE}`;
+  const page = await flat(t, { asks: ["I do not know."], sites: passOn(LINDENHOF, request) });
+  await page.ask(BIKE);
+  assert.equal(page.cards.length, 1, page.said());
+  assert.equal(times(page.cards[0].node.textContent, "About flat"), 1, page.cards[0].node.textContent);
+});
+
+// As today: the registration guide is no landlord, so it gets no flat number.
+test("a question to the registration guide carries no flat number", KIT, async (t) => {
+  const page = await flat(t, { asks: ["I do not know."], sites: passOn(ANKOMMEN, "Can I also register my address online in Berlin?") });
+  await page.ask("Can I also register my address online in Berlin?");
+  await sentTo(page, ANKOMMEN, "Can I also register my address online in Berlin?");
+});
+
+// As today: another flat's number stays here.
+test("a request that holds another flat's number is still held, also with the open flat named", KIT, async (t) => {
+  for (const request of ["Has WS-103 a bike room?", "About flat WS-101: is it like WS-102?", "Is there a bike room like at WS-102?"]) {
+    const page = await flat(t, { asks: [BIKE_SAID], sites: passOn(LINDENHOF, request) });
+    await page.ask(BIKE);
+    assert.equal(page.cards.length, 0, request);
+    assert.deepEqual(contacted(page), [], request);
+  }
+});
+
+// As today: the page's own words in front do not make a long question too long to send.
+test("a question just under 300 characters still reaches Lindenhof Homes", KIT, async (t) => {
+  const question = `Is there a bike room ${"in the building and ".repeat(13)}the yard?`;
+  assert.ok(question.length > 285 && question.length <= 300, `${question.length}`);
+  const page = await flat(t, { asks: ["I do not know."], sites: passOn(LINDENHOF, question) });
+  await page.ask(question);
+  assert.equal(page.cards.length, 1, page.said());
+  assert.ok(page.cards[0].node.textContent.includes(question));
+});
+
+// ---- 5. where the page's own lines answer the whole question, no model is asked ----
+for (const [question, id, line, said] of [
+  [SHOP, "kreuzberg", /Nearest shop: Kraut & Rüben, organic, 151 m/, SHOP_SAID],
+  ["Wie weit ist der nächste Supermarkt?", "kreuzberg", /151 m/, "Das kommt darauf an."],
+  [UBAHN, "kreuzberg", /Nearest U-Bahn stop: Kottbusser Tor, 311 m/, UBAHN_SAID],
+  ["How far is the tram stop?", "marzahn", /Nearest tram stop: [^\n]*176 m/, UBAHN_SAID],
+  ["Are there Kitas nearby?", "kreuzberg", /19 Kitas within 500 m/, "Yes, the listing says so."],
+  ["How loud is it at night?", "kreuzberg", /39 dB/, "It depends on the window."],
+]) {
+  // BH-078
+  test(`the page's own lines answer it, so no model call is made and no model sentence stands under them: ${question}`, KIT, async (t) => {
+    const page = await flat(t, { asks: [said], sites: passOn(LINDENHOF, question) }, id);
+    await page.ask(question);
+    await soon(200);
+    assert.ok(page.over(), question);
+    assert.equal(page.modelCalls.length, 0, `${page.modelCalls.length} model calls`);
+    const got = page.said();
+    assert.match(got, line);
+    assert.ok(!got.includes(said.split("\n")[0]), got);
+    assert.doesNotMatch(got, /mentioned in the listing|sample listing mentions|exact street name/, got);
+    assert.doesNotMatch(got, MODELS_NOTE, got);
+    assert.doesNotMatch(got, NO_OWN_ANSWER, "no model was asked, so none failed to answer");
+    assert.equal(page.cards.length, 0);
+    assert.deepEqual(contacted(page), []);
+  });
+}
+
+// As today: a part the page has no line for still goes to the model, and so does a question for a judgment.
+test("a question with a part the page has no line for still goes to the model", KIT, async (t) => {
+  for (const question of [
+    BIKE,
+    "Is there a lift?",
+    FAMILY,
+    HELLO,
+    VIETNAM,
+    "Would you take this flat?",
+    "How far is the next supermarket? Can I repaint the hallway?",
+    "How loud is it at night, and is there a lift?",
+    "Is there a park nearby? Is subletting allowed?",  ]) {
+    const page = await flat(t, { asks: ["It depends."], sites: [""] });
+    await page.ask(question);
+    assert.ok(page.over(), question);
+    assert.ok(page.modelCalls.some((one) => one.who === "guide"), question);
+    assert.ok(page.said().includes("It depends."), `${question}: ${page.said()}`);
+  }
+});
+
+// As today: after an answer of the page alone, the next question reaches the model.
+test("a free question after one the page answered alone still goes to the model", KIT, async (t) => {
+  const page = await flat(t, { asks: [SHOP_SAID], sites: [""] });
+  await page.ask(SHOP);
+  Object.assign(page.script, { asks: [BIKE_SAID] });
+  await page.ask(BIKE);
+  assert.ok(page.over());
+  assert.ok(page.said().includes("No source mentions a bike room"), page.said());
+});
+
+// As today: on a flat with a hard sign the page's warning stands first.
+test("on the Karlshorst flat the warning stands above the page's lines", KIT, async (t) => {
+  const page = await flat(t, { asks: ["It depends."] }, "karlshorst");
+  await page.ask("How loud is it at night?");
+  assert.ok(page.over());
+  const got = page.said();
+  assert.match(got, /^\s*This page:\s*Karlshorst: do not pay yet/, got);
+});
+
+// ---- 6. no warning nobody asked for ----
+// BH-078
+test("the guide is not told to say the sentence about paying by itself, and is told not to add that warning", () => {
+  const json = JSON.parse(read("flatwing.network.json")).tools.find((a) => a.name === "flatwing_guide").instructions;
+  const hocon = /"name": "flatwing_guide"[^]*?"instructions": """([^]*?)"""/.exec(read("flatwing.hocon"))[1];
+  for (const text of [json, hocon]) {
+    assert.doesNotMatch(text, /Say: "I cannot pay for you\. Do not pay money/);
+    assert.match(text, /\b(?:not|never)\b[^.\n]*\bwarn[^.\n]*(?:pay|ID)|\bwarn[^.\n]*(?:pay|ID)[^.\n]*\bpage\b/i);
+    assert.match(text, /cannot pay/i, "it still knows that it cannot pay");
+    assert.ok(text.length < 5000, `${text.length}`);
+  }
+});
+
+// As today: a warning the model did write is never taken away by code, and the page's own warning stays where its rules put it.
+test("a warning about paying in the model's words is still shown", () => {
+  for (const reply of ["I cannot pay for you. Do not pay money or send your ID before you have seen the flat.", "Do not transfer a deposit before a viewing."]) {
+    const text = answered("Can you pay the deposit for the flat for me?", reply);
+    for (const sentence of reply.split(/(?<=\.) /)) assert.ok(text.includes(sentence), text);
+  }
+});
+
+// ---- what it costs ----
+test("MODEL_BUDGET.md holds the second live test's figures as measured, and that a question the page answers takes no call", () => {
+  const doc = read("../../docs/agent/MODEL_BUDGET.md");
+  const at = doc.indexOf("measured live, 28 December 2026, 13:40");
+  assert.ok(at >= 0, "the marked line");
+  const part = doc.slice(at, at + 1500);
+  for (const figure of [/\b4\b[^\n]*\b51\b/, /\b6\b[^\n]*\b115\b/, /\b17 to 18\b/, /\b26 to 31\b/, /\b289\b/, /\b18\b/]) assert.match(part, figure);
+  assert.match(part, /relay[^.\n]*not read|not[^.\n]*read[^.\n]*relay/i);
+  assert.doesNotMatch(doc, /billed neurons of (?:a|an|the) (?:real|whole) exchange (?:are |is )?:? ?not (?:yet )?measured/i);
+  assert.match(doc, /(?:no|without (?:a|any)) model call/i);
+  assert.match(read("scripts/measure_calls.mjs"), /measured live, 28 December 2026, 13:40/, "the script writes it");
+});

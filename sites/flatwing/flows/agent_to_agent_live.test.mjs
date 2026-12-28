@@ -107,7 +107,10 @@ test("on the path the page starts, the partner's words are not told to the model
   await page.answerCard("allow");
   assert.ok(page.said().includes(words), "premise");
   Object.assign(page.script, { asks: [FINAL] });
-  await page.ask("How loud is it at night?");
+  const before = page.modelCalls.length;
+  // No line of the page answers this, so the model is asked again.
+  await page.ask("Tell me more about that.");
+  assert.ok(page.modelCalls.length > before, "premise: the next turn reaches the model");
   assert.doesNotMatch(JSON.stringify(page.modelCalls.findLast((one) => one.who === "guide").messages), /set the bike demand/);
 });
 
@@ -377,7 +380,9 @@ test("for a judgement, a broad question, a room nobody names or no line at all t
 // ---- the order of the figures ----
 const figureRows = (page) => page.panel().querySelectorAll(".ai-figures p").map((row) => row.textContent).filter((row) => /^(?:Marzahn|Kreuzberg)\./.test(row));
 const NOISE_SAID = "Marzahn has 37 dB at the bedroom wall and Kreuzberg 39 dB.";
-for (const [question, reply] of [[FAMILY, "It depends.\n\nMarzahn has 37 dB at night and Kreuzberg 39 dB at night."], ["Is it quiet enough here?", NOISE_SAID]]) {
+// The second part has no line of the page: a question the page's lines answer whole takes no model call (28 December 2026).
+const QUIET = "Is it quiet enough here? May I repaint the hallway?";
+for (const [question, reply] of [[FAMILY, "It depends.\n\nMarzahn has 37 dB at night and Kreuzberg 39 dB at night."], [QUIET, NOISE_SAID]]) {
   // BH-078
   test(`in the list of figures the open flat comes first: ${question}`, KIT, async (t) => {
     const page = await flat(t, { asks: [call("website_get_comparison"), reply] });
@@ -392,7 +397,7 @@ for (const [question, reply] of [[FAMILY, "It depends.\n\nMarzahn has 37 dB at n
 // As today: with that flat open its figures already stand first, and every figure stays.
 test("with Marzahn open its figures come first and none of the other flat's is lost", KIT, async (t) => {
   const page = await flat(t, { asks: [call("website_get_comparison"), NOISE_SAID] }, "marzahn");
-  await page.ask("Is it quiet enough here?");
+  await page.ask(QUIET);
   const found = figureRows(page);
   assert.ok(found[0].startsWith("Marzahn."), found.join(" | "));
   assert.ok(found.some((row) => row.startsWith("Kreuzberg.")), found.join(" | "));
@@ -666,15 +671,14 @@ test("a note of a reply or of the rent that returned ok is by itself no reason t
 });
 
 // BH-031
-test("where the page hands over and other_sites calls no partner, its reply stands after the guide's answer", KIT, async (t) => {
+test("where the page hands over and other_sites calls no partner, none of its words are shown after the guide's answer", KIT, async (t) => {
   const page = await flat(t, { asks: [ALONE], sites: [VIETNAM_DESK] });
   await page.ask(VIETNAM);
   assert.ok(page.over());
   assert.equal(page.cards.length, 0, page.said());
   const text = page.said();
-  assert.ok(text.includes("I need to know your citizenship"), text);
-  assert.ok(text.indexOf("The listing does not say.") < text.indexOf("I need to know your citizenship"), text);
-  assert.doesNotMatch(text, /This page:[^.]*citizenship/, "the model's words, not a line of the page");
+  assert.ok(text.includes("The listing does not say."), text);
+  assert.doesNotMatch(text, /citizenship|occupation/, text);
 });
 // BH-012, BH-031
 test("in the page's hand-over that calls a partner, the closing words of other_sites are not shown", KIT, async (t) => {
@@ -1058,23 +1062,23 @@ test("a school bus is asked of the school line, not of the stops or the way", KI
   }
 });
 
-// ---- review round 4 of pull request 52: what other_sites says is unwrapped on its own ----
+// ---- review round 4 of pull request 52: what other_sites says where it calls nobody ----
 const YARD = "The house rules of the company name a room in the yard.";
 const AS_TEXT = `<tool_call>${JSON.stringify({ name: LINDENHOF.tool, arguments: { request: BIKE } })}</tool_call>`;
-for (const [what, reply, shown] of [
-  ["an envelope of the kit", JSON.stringify({ Name: "other_sites", Mode: "Fulfill", Response: YARD }), YARD],
-  ["a tool call written as text", AS_TEXT, null],
-  ["plain words", YARD, YARD],
+// F1, second live test of 28 December 2026: where other_sites calls nobody, none of its words are shown.
+for (const [what, reply] of [
+  ["an envelope of the kit", JSON.stringify({ Name: "other_sites", Mode: "Fulfill", Response: YARD })],
+  ["a tool call written as text", AS_TEXT],
+  ["plain words", YARD],
 ]) {
   // BH-014
-  test(`other_sites calls nobody and replies with ${what}: the guide's answer stays and only its words stand under it`, KIT, async (t) => {
+  test(`other_sites calls nobody and replies with ${what}: the guide's answer stands alone`, KIT, async (t) => {
     const page = await flat(t, { asks: [BIKE_SAID], sites: [reply] });
     await page.ask(BIKE);
     assert.ok(page.over());
     assert.equal(toSites(page).length, 1, "the page asked other_sites once");
     const got = page.said();
     assert.equal(times(got, "No information about a bike room was found in the listing."), 1, got);
-    if (shown) assert.equal(times(got, shown), 1, got);
-    assert.doesNotMatch(got, /[{}]|tool_call|"arguments"|lindenhof_homes|"Mode"/, got);
+    assert.doesNotMatch(got, /house rules|[{}]|tool_call|"arguments"|lindenhof_homes|"Mode"/, got);
   });
 }

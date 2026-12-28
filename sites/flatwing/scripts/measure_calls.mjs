@@ -34,7 +34,8 @@ export async function reserved(body) {
 
 /** Lindenhof's site as it answers about pets; the visitor presses "Send it". */
 const COMPANY = { confirm: "send", partner: ({ refs }) => refs.map((ref) => ({ ref, known: true, pets: "one cat is fine, ask us before you bring a dog", as_of: "2026-12-22" })) };
-const LOUD = "How loud is it at night in the Kreuzberg flat?";
+// The second sentence has no line of the page: a question the page's lines answer whole takes no model call.
+const LOUD = "How loud is it at night in the Kreuzberg flat? May I repaint the hallway?";
 export const FLOWS = [
   { id: "question", title: "One question about a flat, the first of a visit", turns: [LOUD], steps: [READ, { text: ANSWER }] },
   { id: "fifth", title: "The fifth question in a row", turns: Array(5).fill(LOUD), steps: Array(5).fill([READ, { text: ANSWER }]).flat() },
@@ -68,7 +69,7 @@ export const FLOWS = [
 ];
 // A question about the flat that is open: the page's facts go with it, so the scripted model answers at once. That a real
 // model does so is not measured. BEFORE.open is what it cost when the model read the ranking first.
-export const OPEN_FLOW = { id: "open", title: "One question about the open flat, answered from the page's facts", open: "kreuzberg", turns: ["Is this flat quiet enough for a light sleeper, and is the rent okay?"], steps: [{ text: ANSWER }] };
+export const OPEN_FLOW = { id: "open", title: "One question about the open flat, answered from the page's facts", open: "kreuzberg", turns: ["Is this flat quiet enough for a light sleeper, and is the rent okay? May I repaint the hallway?"], steps: [{ text: ANSWER }] };
 // What one call would send if rent_checker itself listed GUTHMANN's MCP server: the runtime offers all of its tools, 37
 // with about 59,000 characters (tools/list, read once on 25 December 2026).
 export const SERVER = { tools: 37, characters: 59_000 };
@@ -210,7 +211,19 @@ ${rows.join("\n")}
 
 One connection has ${n(LIMITS.connection.neurons)} neurons and ${LIMITS.connection.calls} calls a day, so the free amount carries an exchange.
 
-${byPageSection(byPage)}Measured on 28 December 2026 with the real free model on the public site: ${LIVE.calls} model calls, ${n(LIVE.neurons)} neurons, about ${Math.round(LIVE.neurons / LIVE.calls)} neurons a call. The figures are taken from the usage numbers in the model's responses, not from the relay's own count, which was not read. No partner was asked in that test, so the billed neurons of a whole exchange are not measured.
+${byPageSection(byPage)}Measured on 28 December 2026 with the real free model on the public site: ${LIVE.calls} model calls, ${n(LIVE.neurons)} neurons, about ${Math.round(LIVE.neurons / LIVE.calls)} neurons a call. The figures are taken from the usage numbers in the model's responses, not from the relay's own count, which was not read. No partner was asked in that test.
+
+The second test, measured live, 28 December 2026, 13:40, from the responses' own usage figures; the relay's own count was not read:
+
+| Question | Model calls and neurons |
+|---|---|
+| An exchange with Lindenhof Homes | 4 model calls, 51 neurons |
+| An exchange with the registration guide | 6 model calls, 115 neurons |
+| A tile-fact question | 1 call, 17 to 18 neurons |
+| A free question with no partner | 2 calls, 26 to 31 neurons |
+| The whole walk of seven questions | 289 neurons in 18 calls |
+
+Since then a question that the page's own fact lines answer whole, such as a tile-fact question about the open flat, takes no model call.
 
 `;
 };
