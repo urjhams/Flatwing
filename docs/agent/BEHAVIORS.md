@@ -442,8 +442,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a phone photo leaning up to 30 degrees
 - When: the four corners are set
-- Then: walls and rooms, and a line that says if the bar or the listed size gave the scale
-- Observable: walls and rooms, and a line that says if the bar or the listed size gave the scale
+- Then: walls and rooms, and a line that says if the bar, printed dimensions that agree with each other or the listed size gave the scale, in this order of trust
+- Observable: walls and rooms, and a line that says if the bar, printed dimensions that agree with each other or the listed size gave the scale, in this order of trust
 - Hero: no
 - Status: planned
 - Source: completion bar
