@@ -846,3 +846,24 @@ test("a yes in front of a sentence with the page line's number stays", () => {
   assert.match(text, /^Yes\.$/m, text);
   assert.doesNotMatch(text, /close by/, text);
 });
+
+// ---- review round 3 of pull request 60 ----
+// BH-078: a call written as tags or with its arguments in front of the name is not shown, from the guide or a partner.
+function neverShown(what, raw) {
+  test(`the guide's reply is a call written as text, so none of it is shown: ${what}`, () => {
+    const got = answered("Could you help us with this?", raw);
+    assert.match(got, NO_OWN_ANSWER, got);
+    assert.doesNotMatch(got, /invoke|parameter|function|arguments|WS-101|[{}<>]/, got);
+  });
+  test(`a partner's reply is a call written as text, so it is not quoted: ${what}`, KIT, async (t) => {
+    const page = await flat(t, { asks: [call("other_sites", { request: BIKE }), BIKE_SAID], sites: passOn(LINDENHOF, BIKE), words: raw });
+    await page.ask(BIKE);
+    await page.answerCard("allow");
+    const block = page.panel().querySelector(".ai-exchange").textContent;
+    assert.match(block, /gave no answer in words/, block);
+    assert.doesNotMatch(page.said(), /invoke|parameter|check_unit|arguments|[{}]/, page.said());
+  });
+}
+neverShown("an invoke tag with its parameters on the next lines", '<invoke name="check_unit">\n<parameter name="ref">WS-101</parameter>\n</invoke>');
+neverShown("a function tag with nothing after it", "<function=check_unit>");
+neverShown("a self-closing tag", "<check_unit/>");
