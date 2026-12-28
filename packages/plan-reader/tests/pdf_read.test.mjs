@@ -1,0 +1,375 @@
+// The floor plan order, part 3: the text layer of a listing PDF, read on the device. Every flat here is invented.
+//
+// What pdf/read_pdf.js has to export:
+//   readPdf(bytes, { lib, worker } = {}) -> Promise<{ no, pages }>
+//     bytes   a Uint8Array with the file. It is left as it was.
+//     lib     the URL of the pdf.js library on our own host, worker that of its worker. A browser passes both.
+//             Left out (Node), the installed legacy build is used.
+//     no      null, or why nothing was read: "not a PDF", "password", "pages" (too many), "library" (it cannot load).
+//             With a reason pages is [], and nothing throws.
+//     pages   in the file's order: { width, height, text, words, image }
+//             width, height: the page as it is shown, in PDF points. Boxes are in the same unit, top left origin.
+//             text: whether the page has a text layer. words: [{ text, box: [x0, y0, x1, y1], confidence }].
+//             image: for a page without text, { data, width, height } (RGBA) of the drawn page; else null or absent.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { deflateSync } from "node:zlib";
+import { PDFS, SHEETS } from "./sheets/list.mjs";
+import { makePdf } from "./sheets/pdf.mjs";
+import { draw } from "./sheets/draw.mjs";
+
+const MODULE = new URL("../pdf/read_pdf.js", import.meta.url);
+const LEGACY = new URL("../node_modules/pdfjs-dist/legacy/build/", import.meta.url);
+const [listing, others, scan] = ["listing", "others", "scan"].map((kind) => PDFS.find((p) => p.kind === kind));
+
+// Nothing may leave the device or be kept: every way out is shut and noted, for every test of this file.
+const outside = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = (url, ...rest) => {
+  if (/^(data|file|blob):/i.test(String(url?.url ?? url))) return realFetch(url, ...rest);
+  outside.push("fetch " + String(url?.url ?? url));
+  return Promise.reject(new Error("no network in this test"));
+};
+for (const name of ["XMLHttpRequest", "WebSocket", "EventSource"]) globalThis[name] = class { constructor() { outside.push(name); throw new Error(name); } };
+for (const name of ["localStorage", "sessionStorage", "indexedDB", "caches"]) Object.defineProperty(globalThis, name, { configurable: true, get() { outside.push(name); return undefined; } });
+
+async function module_() {
+  assert.ok(existsSync(MODULE), "pdf/read_pdf.js is missing: the text layer of a PDF cannot be read");
+  return import(MODULE);
+}
+const read = async (bytes, options) => (await module_()).readPdf(bytes, options);
+async function pagesOf(bytes, count, options) {
+  const got = await read(bytes, options);
+  assert.equal(got.no, null, "nothing was read: " + got.no);
+  assert.equal(got.pages.length, count);
+  return got.pages;
+}
+const refused = async (bytes, why, options) => assert.deepEqual(await read(bytes, options), { no: why, pages: [] });
+
+// ---------------------------------------------------------------- small PDFs that tests/sheets does not write
+
+const bytesOf = (s) => Buffer.from(s, "latin1");
+const md5 = (...parts) => createHash("md5").update(Buffer.concat(parts)).digest();
+function rc4(key, data) {
+  const s = Array.from({ length: 256 }, (_, i) => i), out = Buffer.alloc(data.length);
+  for (let i = 0, j = 0; i < 256; i++) { j = (j + s[i] + key[i % key.length]) & 255; [s[i], s[j]] = [s[j], s[i]]; }
+  for (let n = 0, i = 0, j = 0; n < data.length; n++) {
+    i = (i + 1) & 255; j = (j + s[i]) & 255; [s[i], s[j]] = [s[j], s[i]];
+    out[n] = data[n] ^ s[(s[i] + s[j]) & 255];
+  }
+  return out;
+}
+
+/** pages: [{ box, rotate, text: [[x, y, line, size?]], picture: { width, height, rgb } }]. lock: "open" (only printing is
+ *  restricted, no password to open it) or "password". */
+function rawPdf(pages, { lock } = {}) {
+  const PAD = Buffer.from("28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a", "hex");
+  const id = md5(bytesOf("a test file")), owner = md5(bytesOf("owner")), O = Buffer.concat([owner, owner]), P = Buffer.from([0xc0, 0xff, 0xff, 0xff]);
+  const key = md5(PAD, O, P, id).subarray(0, 5);
+  const U = lock === "password" ? Buffer.concat([md5(bytesOf("another")), md5(bytesOf("word"))]) : rc4(key, PAD);
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"];
+  const add = (body) => objects.push(body);
+  const stream = (data, more = "") => {
+    const n = objects.length + 1, body = lock ? rc4(md5(key, Buffer.from([n & 255, n >> 8, 0, 0, 0])).subarray(0, 10), data) : data;
+    return add("<< /Length " + body.length + more + " >>\nstream\n" + body.toString("latin1") + "\nendstream");
+  };
+  const kids = pages.map(({ box = [0, 0, 595, 842], rotate = 0, text = [], picture }) => {
+    let resources = "/Font << /F1 3 0 R >>", content = text.map(([x, y, line, size = 11]) => "BT /F1 " + size + " Tf 1 0 0 1 " + x + " " + y + " Tm (" + line.replace(/€/g, "\x80").replace(/[\\()]/g, "\\$&") + ") Tj ET").join("\n");
+    if (picture) {
+      const n = stream(deflateSync(picture.rgb), " /Type /XObject /Subtype /Image /Width " + picture.width + " /Height " + picture.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode");
+      resources += " /XObject << /Pic " + n + " 0 R >>";
+      content += "\nq " + (box[2] - box[0]) + " 0 0 " + (box[3] - box[1]) + " " + box[0] + " " + box[1] + " cm /Pic Do Q";
+    }
+    const c = stream(bytesOf(content));
+    return add("<< /Type /Page /Parent 2 0 R /MediaBox [" + box.join(" ") + "] /Rotate " + rotate + " /Resources << " + resources + " >> /Contents " + c + " 0 R >>");
+  });
+  objects[1] = "<< /Type /Pages /Kids [" + kids.map((n) => n + " 0 R").join(" ") + "] /Count " + kids.length + " >>";
+  const enc = lock ? add("<< /Filter /Standard /V 1 /R 2 /O <" + O.toString("hex") + "> /U <" + U.toString("hex") + "> /P -64 >>") : 0;
+  let out = "%PDF-1.4\n";
+  const at = objects.map((body, i) => { const here = out.length; out += (i + 1) + " 0 obj\n" + body + "\nendobj\n"; return here; });
+  const xref = out.length;
+  out += "xref\n0 " + (at.length + 1) + "\n0000000000 65535 f \n" + at.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("");
+  out += "trailer\n<< /Size " + (at.length + 1) + " /Root 1 0 R" + (lock ? " /Encrypt " + enc + " 0 R /ID [<" + id.toString("hex") + "> <" + id.toString("hex") + ">]" : "") + " >>\nstartxref\n" + xref + "\n%%EOF\n";
+  return new Uint8Array(bytesOf(out));
+}
+
+// ---------------------------------------------------------------- what "a position" means
+
+const mid = ([x0, y0, x1, y1]) => [(x0 + x1) / 2, (y0 + y1) / 2];
+const shown = (words) => words.map((w) => w.text + " @ " + w.box.map(Math.round).join(",")).sort();
+
+/** The one word with this text. */
+function word(words, text) {
+  const hit = words.filter((w) => w.text === text);
+  assert.equal(hit.length, 1, '"' + text + '" is read ' + hit.length + " times");
+  return hit[0];
+}
+
+/** The word stands where the file prints it: baseline at (x, y) in PDF points from the lower left of a page. */
+function stands(words, { text, x, y, size = 11 }, pageHeight = 842) {
+  const w = word(words, text), [x0, y0, x1, y1] = w.box, base = pageHeight - y;
+  assert.ok(Math.abs(x0 - x) <= 1.5, text + ": starts at " + x0 + ", printed at " + x);
+  assert.ok(y0 >= base - 1.2 * size && y0 <= base - 0.55 * size, text + ": its top is " + y0 + " for a baseline at " + base);
+  assert.ok(y1 >= base - 1 && y1 <= base + 0.45 * size, text + ": its bottom is " + y1 + " for a baseline at " + base);
+  // Helvetica's signs are between 0.19 and 1.02 of the size wide
+  assert.ok(x1 - x0 >= 0.3 * size * text.length && x1 - x0 <= 0.75 * size * text.length, text + ": " + (x1 - x0) + " wide");
+  return w;
+}
+
+function shape(page) {
+  assert.ok(page.width > 0 && page.height > 0);
+  for (const w of page.words) {
+    assert.ok(typeof w.text === "string" && w.text.trim() === w.text && w.text, "a blank or padded word: " + JSON.stringify(w.text));
+    const [x0, y0, x1, y1] = w.box;
+    assert.ok(w.box.length === 4 && x0 < x1 && y0 < y1 && x0 >= -1 && y0 >= -1 && x1 <= page.width + 1 && y1 <= page.height + 1, w.text + " is not on the page: " + w.box);
+    assert.ok(w.confidence >= 0 && w.confidence <= 100, w.text + ": confidence " + w.confidence);
+    // a single reading is never sure
+    assert.ok(!("sure" in w), w.text);
+  }
+}
+
+// ---------------------------------------------------------------- "Read the text layer of the PDF on the device"
+
+for (const pdf of [listing, others]) for (const order of [undefined, "columns"]) {
+  const how = order ? ", written in the other reading order" : "";
+  // BH-006
+  test("every text of the " + pdf.kind + " PDF is read where it is printed" + how, async () => {
+    const pages = await pagesOf(await makePdf(pdf, { order }), 1);
+    const [page] = pages;
+    assert.deepEqual([page.width, page.height], [595, 842]);
+    assert.equal(page.text, true);
+    assert.ok(!page.image, "a page with text is not drawn");
+    shape(page);
+    for (const item of pdf.items) stands(page.words, item);
+    assert.equal(page.words.length, pdf.items.length, "nothing is made up and nothing is left out");
+  });
+
+  // BH-006
+  test("in the " + pdf.kind + " PDF each value is on its label's own line, right of it" + how, async () => {
+    const [{ words }] = await pagesOf(await makePdf(pdf, { order }), 1);
+    const labels = pdf.items.filter((i) => i.label).map((i) => word(words, i.label + ":"));
+    for (const item of pdf.items.filter((i) => i.label)) {
+      const value = word(words, item.text), label = word(words, item.label + ":");
+      const nearest = labels.toSorted((a, b) => Math.abs(mid(a.box)[1] - mid(value.box)[1]) - Math.abs(mid(b.box)[1] - mid(value.box)[1]))[0];
+      assert.equal(nearest.text, label.text, item.text + " is nearest to the line of " + nearest.text);
+      assert.ok(Math.abs(mid(label.box)[1] - mid(value.box)[1]) < 2, item.text + " is not level with " + label.text);
+      assert.ok(label.box[2] < value.box[0], label.text + " reaches into " + item.text);
+    }
+  });
+}
+
+// BH-006
+test("the order in which the file writes its texts changes no position", async () => {
+  const [a] = await pagesOf(await makePdf(listing), 1), [b] = await pagesOf(await makePdf(listing, { order: "columns" }), 1);
+  assert.deepEqual(shown(b.words), shown(a.words));
+});
+
+// BH-006
+test("a value printed under its label keeps its label's column", async () => {
+  const heads = ["Wohnfläche", "Kaltmiete", "Baujahr"], values = ["64,5 m²", "1.150 €", "2016"];
+  const text = [...heads.map((t, i) => [60 + i * 180, 700, t]), ...values.map((t, i) => [60 + i * 180, 680, t])];
+  const [{ words }] = await pagesOf(rawPdf([{ text }]), 1);
+  heads.forEach((head, i) => {
+    const h = stands(words, { text: head, x: 60 + i * 180, y: 700 }), v = stands(words, { text: values[i], x: 60 + i * 180, y: 680 });
+    assert.ok(Math.abs(h.box[0] - v.box[0]) < 1.5 && h.box[3] < v.box[1], values[i] + " is not under " + head);
+  });
+});
+
+// BH-006
+test("larger print, German letters and a page of another size keep their places", async () => {
+  const text = [[72, 720, "Gärtnerstraße, schöne Küche", 24], [72, 680, "Kaltmiete (netto): 1.150 €", 14], [400, 40, "Seite 1 von 1", 8]];
+  const [page] = await pagesOf(rawPdf([{ box: [0, 0, 612, 792], text }]), 1);
+  assert.deepEqual([page.width, page.height], [612, 792]);
+  shape(page);
+  for (const [x, y, line, size] of text) stands(page.words, { text: line, x, y, size }, 792);
+});
+
+// BH-006
+test("a page whose own corner is not at zero is still measured from its top left corner", async () => {
+  const [page] = await pagesOf(rawPdf([{ box: [100, 200, 695, 1042], text: [[160, 910, "Wohnfläche: 52 m²"]] }]), 1);
+  assert.deepEqual([page.width, page.height], [595, 842]);
+  stands(page.words, { text: "Wohnfläche: 52 m²", x: 60, y: 710 });
+});
+
+// BH-006
+test("a page that the file turns is given as it is shown", async () => {
+  const [page] = await pagesOf(rawPdf([{ rotate: 90, text: [[60, 700, "Zimmer: 2"]] }]), 1);
+  assert.deepEqual([page.width, page.height], [842, 595]);
+  shape(page);
+  // turned a quarter to the right, the line runs downwards, its baseline 700 from the left and its start 60 from the top
+  const [x0, y0, x1, y1] = word(page.words, "Zimmer: 2").box;
+  assert.ok(x0 >= 694 && x0 <= 701 && x1 >= 705 && x1 <= 714, "across: " + x0 + " to " + x1);
+  assert.ok(Math.abs(y0 - 60) <= 1.5 && y1 > 90 && y1 < 120, "down: " + y0 + " to " + y1);
+});
+
+// BH-006
+test("the pages keep their order and each has its own words", async () => {
+  const pages = await pagesOf(rawPdf(Array.from({ length: 12 }, (_, n) => ({ text: [[60, 700, "Blatt " + (n + 1)]] }))), 12);
+  pages.forEach((page, n) => { assert.equal(page.text, true); assert.deepEqual(page.words.map((w) => w.text), ["Blatt " + (n + 1)]); });
+});
+
+// BH-006
+test("a file that only restricts printing opens without a password and is read", async () => {
+  const [page] = await pagesOf(rawPdf([{ text: [[60, 700, "Kaltmiete: 890 €"]] }], { lock: "open" }), 1);
+  stands(page.words, { text: "Kaltmiete: 890 €", x: 60, y: 700 });
+});
+
+// BH-006
+test("the bytes stay as they were, so the same file can be read again", async () => {
+  const bytes = await makePdf(listing), copy = bytes.slice();
+  const first = await pagesOf(bytes, 1);
+  assert.deepEqual(bytes, copy);
+  assert.deepEqual(shown((await pagesOf(bytes, 1))[0].words), shown(first[0].words));
+});
+
+// ---------------------------------------------------------------- "A page without text is drawn as a picture"
+
+const lum = (d, i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+function picture(page) {
+  assert.equal(page.text, false);
+  assert.deepEqual(page.words, []);
+  const { data, width, height } = page.image ?? assert.fail("a page without text is not given back as a picture");
+  assert.equal(data.length, width * height * 4);
+  assert.ok(Math.abs(width / height - page.width / page.height) < 0.01, "the picture has the shape of the page");
+  return page.image;
+}
+const at = ({ data, width, height }, fx, fy) => lum(data, (Math.floor(fy * height) * width + Math.floor(fx * width)) * 4);
+
+// BH-006
+test("the page without text comes back as a picture of the sheet, at least as fine as the scan and at most 2200 px", async () => {
+  const [page] = await pagesOf(await makePdf(scan), 1);
+  const sheet = SHEETS.find((s) => s.id === scan.sheet), [w, h] = sheet.size;
+  assert.deepEqual([page.width, page.height], [w / 2, h / 2]);
+  const image = picture(page);
+  assert.ok(Math.max(image.width, image.height) >= Math.max(w, h), "finer print is lost at " + image.width + " px");
+  assert.ok(Math.max(image.width, image.height) <= 2200, image.width + " px");
+  const { image: drawn } = await draw(sheet);
+  let off = 0, n = 0;
+  for (let y = 2; y < h; y += 5) for (let x = 2; x < w; x += 5, n++) {
+    off += Math.abs(at(image, (x + 0.5) / w, (y + 0.5) / h) - lum(drawn.data, (y * w + x) * 4));
+  }
+  assert.ok(off / n < 8, "the picture is not that of the sheet: " + (off / n).toFixed(1) + " off on average");
+});
+
+const half = { width: 40, height: 20, rgb: Buffer.from(Array.from({ length: 40 * 20 * 3 }, (_, i) => ((Math.floor(i / 3) % 40) < 20 ? 0 : 255))) };
+
+// BH-006
+test("a file with a text page and a picture page says which is which", async () => {
+  const [a, b] = await pagesOf(rawPdf([{ text: [[60, 700, "Zimmer: 2"]] }, { box: [0, 0, 400, 200], picture: half }]), 2);
+  assert.equal(a.text, true);
+  assert.ok(!a.image);
+  stands(a.words, { text: "Zimmer: 2", x: 60, y: 700 });
+  const image = picture(b);
+  assert.deepEqual([b.width, b.height], [400, 200]);
+  assert.ok(at(image, 0.25, 0.5) < 30 && at(image, 0.75, 0.5) > 225, "black on the left, white on the right");
+});
+
+// BH-006
+test("an empty page and a page of blanks have no text layer", async () => {
+  for (const pages of [[{}], [{ text: [[60, 700, "   "]] }]]) {
+    const [page] = await pagesOf(rawPdf(pages), 1);
+    const image = picture(page);
+    assert.ok(at(image, 0.5, 0.5) > 250 && at(image, 0.1, 0.1) > 250, "white paper");
+    assert.equal(image.data[3], 255, "paper, not glass");
+  }
+});
+
+// BH-006
+test("a very large picture page is still drawn at most 2200 px long", async () => {
+  const [page] = await pagesOf(rawPdf([{ box: [0, 0, 3370, 2384], picture: half }]), 1);
+  const image = picture(page);
+  assert.ok(image.width <= 2200 && image.width >= 1600, image.width + " px");
+});
+
+// ---------------------------------------------------------------- what is not read, and nothing throws
+
+// BH-006
+test("a broken file gives not a PDF", async () => {
+  const png = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13];
+  for (const bytes of [new Uint8Array(), new Uint8Array(png), ...["hello", "<!doctype html><p>Kaltmiete 900</p>", "%PDF-1.4\n", "%PDF-1.7\n1 0 obj\n<< /Type /Cat"].map((s) => new Uint8Array(bytesOf(s)))])
+    await refused(bytes, "not a PDF");
+});
+
+/** A library that is the installed one, but notes what is asked of it. */
+const watched = "data:text/javascript," + encodeURIComponent(
+  'import * as real from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
+  'export * from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
+  "const seen = (globalThis.__seen ??= { documents: 0, pages: 0 });\n" +
+  "const wrap = (o, over) => new Proxy(o, { get: (t, k) => { if (k in over) return over[k]; const v = Reflect.get(t, k); return typeof v === 'function' ? v.bind(t) : v; }, set: (t, k, v) => Reflect.set(t, k, v) });\n" +
+  "export function getDocument(source) {\n" +
+  "  seen.documents++;\n" +
+  "  const task = real.getDocument(source);\n" +
+  "  return wrap(task, { promise: { then: (yes, no) => task.promise.then((doc) => wrap(doc, { getPage: (n) => { seen.pages++; return doc.getPage(n); } })).then(yes, no), catch(no) { return this.then(undefined, no); } } });\n" +
+  "}\n");
+const worker = new URL("pdf.worker.mjs", LEGACY).href;
+const counted = async (bytes) => {
+  globalThis.__seen && Object.assign(globalThis.__seen, { documents: 0, pages: 0 });
+  const got = await read(bytes, { lib: watched, worker });
+  return { got, seen: { ...globalThis.__seen } };
+};
+
+test("the library and the worker are taken from the paths that are given", async () => {
+  const { got, seen } = await counted(await makePdf(listing));
+  assert.equal(got.no, null);
+  assert.deepEqual(seen, { documents: 1, pages: 1 });
+  assert.equal((await import(new URL("pdf.mjs", LEGACY))).GlobalWorkerOptions.workerSrc, worker);
+});
+
+// BH-006
+test("a PDF with 300 pages is refused before any page is opened", async () => {
+  const { got, seen } = await counted(rawPdf(Array.from({ length: 300 }, () => ({ text: [[60, 700, "Seite"]] }))));
+  assert.deepEqual(got, { no: "pages", pages: [] });
+  assert.deepEqual(seen, { documents: 1, pages: 0 });
+});
+
+// BH-006
+test("a PDF with a password is refused, and says that it is the password", async () => {
+  await refused(rawPdf([{ text: [[60, 700, "Kaltmiete: 890 €"]] }], { lock: "password" }), "password");
+});
+
+// BH-006
+test("if the library cannot load the result says so, nothing throws, and a later try can work", async () => {
+  const bytes = await makePdf(listing);
+  for (const lib of ["file:///nowhere/pdf.mjs", "data:text/javascript,throw new Error('too old')"]) await refused(bytes, "library", { lib, worker });
+  await pagesOf(bytes, 1);
+});
+
+// BH-006
+test("if the worker cannot load the result says so, and does not blame the file", async () => {
+  await module_();
+  // its own process: pdf.js sets its worker up once
+  const code = [
+    'import { readPdf } from "' + MODULE.href + '";',
+    'import { makePdf } from "' + new URL("./sheets/pdf.mjs", import.meta.url).href + '";',
+    'import { PDFS } from "' + new URL("./sheets/list.mjs", import.meta.url).href + '";',
+    'const got = await readPdf(await makePdf(PDFS[0]), { lib: "' + new URL("pdf.mjs", LEGACY).href + '", worker: "file:///nowhere/pdf.worker.mjs" });',
+    'process.stdout.write("\\n=" + JSON.stringify(got));',
+  ].join("\n");
+  const out = execFileSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", timeout: 120000 });
+  assert.deepEqual(JSON.parse(out.slice(out.lastIndexOf("\n=") + 2)), { no: "library", pages: [] });
+});
+
+// ---------------------------------------------------------------- on the device, stored nowhere, given to no model
+
+test("reading sends nothing, keeps nothing and writes no text of the PDF to the console", async () => {
+  await module_();
+  const said = [], real = {};
+  for (const k of ["log", "info", "warn", "error", "debug"]) { real[k] = console[k]; console[k] = (...a) => said.push(a.join(" ")); }
+  try {
+    for (const pdf of [listing, others, scan]) assert.equal((await read(await makePdf(pdf))).no, null);
+  } finally {
+    Object.assign(console, real);
+  }
+  assert.deepEqual(outside, []);
+  for (const item of others.items) assert.ok(!said.join("\n").includes(item.text), "the console shows: " + item.text);
+});
+
+test("the module reaches no network, no store and no model, and loads the library only when called", async () => {
+  const api = await module_(), source = readFileSync(MODULE, "utf8");
+  assert.deepEqual(Object.keys(api), ["readPdf"]);
+  assert.doesNotMatch(source, /^\s*import\s+[\w{*"']/m, "a static import loads before anyone chose a PDF");
+  assert.doesNotMatch(source, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB|\bcaches\b|https?:\/\//);
+});

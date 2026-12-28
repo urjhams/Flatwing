@@ -1,6 +1,6 @@
 # Plan reader
 
-Turns a picture of a floor plan into walls, doors, windows and rooms in metres. Plain JavaScript, no AI model, no network. Reading walls needs no package. It runs on the visitor's device. Reading the words on a sheet and the text of a PDF is not built yet; for it tesseract.js and pdfjs-dist are pinned here.
+Turns a picture of a floor plan into walls, doors, windows and rooms in metres. Plain JavaScript, no AI model, no network. Reading walls needs no package. It runs on the visitor's device. `pdf/read_pdf.js` reads the text layer of a PDF with its positions, using pdfjs-dist, and draws a page without text as a picture. Reading the words on a picture of a sheet is not built yet; for it tesseract.js is pinned here.
 
 ```js
 import { toFlat } from "./to_flat.js";
