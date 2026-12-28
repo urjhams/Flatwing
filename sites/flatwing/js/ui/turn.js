@@ -34,11 +34,9 @@ function withFacts(request) {
 
 // ---- the hand-over to a partner's network, a rule of the page's code (the lead's ruling of 28 December 2026) ----
 // The free model did not choose the tool in the live test, so it does not depend on the model's choice.
-// What the page has a tile or a check for beyond the topics its lines are written for.
-const PAGE_HAS = /\b(?:u-?bahn|s-?bahn|tram|bus|public transport|afford\w*|\p{L}*miete|nebenkosten)(?!\p{L})/iu;
 /** True where the page has a topic of its own for the question, so it is not a free one. */
 // On All flats a question is the ranking's only where it asks to choose.
-const ownTopic = (question, open, flats) => Boolean(topicsOf(question).length || ASKS_SAFETY.test(question) || PAGE_HAS.test(question)
+const ownTopic = (question, open, flats) => Boolean(topicsOf(question).length || ASKS_SAFETY.test(question)
   || (open ? choosesBetween(question, open, flats) : chooses(question, flats)));
 const PARTNER_TOOLS = ["lindenhof_homes", "registration_desk"];
 const toolsOf = (request) => request.tools?.map((tool) => tool.function?.name) ?? [];
@@ -50,14 +48,31 @@ const lastAsked = (messages) => messages.findLastIndex((message) => message.role
  * Lindenhof Homes among its tools only where the flat is one that company lets.
  */
 async function forSites(request) {
-  const question = turnNotes()?.question;
+  const notes = turnNotes(), question = notes?.question;
   if (!question || !asksSites(request)) return request;
+  // A card was shown and not declined, so the visitor said yes: a read that failed then is said by the page.
+  if (notes.card && !notes.refused) notes.unread ??= unread(request.messages);
   const lets = !page || (await letBy(asAsked(page.get()), (line) => line.page));
   const tools = request.tools.filter((tool) => lets || tool.function?.name !== "lindenhof_homes");
   const at = lastAsked(request.messages), wrote = String(request.messages[at]?.content);
   if (wrote.includes(question)) return { ...request, tools };
   const content = `The visitor's question, word for word:\n${question}\n\nThe guide's request:\n${wrote}`;
   return { ...request, tools, messages: request.messages.map((message, i) => (i === at ? { ...message, content } : message)) };
+}
+
+// The page's own reads of another site, each behind the visitor's yes.
+const SITE_READS = ["website_ask_registration_guide", "website_check_landlord_contact", "website_get_landlord_facts"];
+/** The reason of the first of those reads that ran and got nothing, in the page's own words (agents/site-actions.js). */
+function unread(messages) {
+  const since = messages.slice(lastAsked(messages) + 1);
+  const reads = new Set(since.flatMap((message) => message.tool_calls ?? []).filter((call) => SITE_READS.includes(call.function.name)).map((call) => call.id));
+  for (const message of since) {
+    if (message.role !== "tool" || !reads.has(message.tool_call_id)) continue;
+    try {
+      const got = JSON.parse(message.content);
+      if (got.status === "succeeded" && got.result?.ok === false) return got.result.reason;
+    } catch {} // "Error from tool ...": nothing ran, so nothing was asked
+  }
 }
 
 // The tools that make something the visitor can see, each with the line for when it did not.
@@ -128,7 +143,8 @@ export function turnLlm(llm) {
 
 const NO_PARTNER = "This page: No partner site was asked.";
 /** The page's own lines on what did not happen in a turn: an act that failed, a hand-over that reached no partner. */
-const notDone = ({ failed = [], handed, noSource, sought, card, held, why, heard, refused: no } = {}) => {
+const notDone = ({ failed: acts = [], unread: reason, handed, noSource, sought, card, held, why, heard, refused: no } = {}) => {
+  const failed = reason ? [...acts, `This page: The partner's site could not be asked. ${reason}`] : acts;
   if (why && !heard && !no && !held) return [...failed, `This page: The partner's site could not ${sought ? "answer" : "be asked"}: ${why}.`];
   return [...failed, ...(handed && noSource && !sought && !card && !held ? [NO_PARTNER] : [])];
 };

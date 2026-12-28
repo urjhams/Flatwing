@@ -859,3 +859,71 @@ test("other_sites is told when to call which partner and to answer with nothing 
   const texts = [agents().find((a) => a.name === "other_sites").instructions, hoconInstructions().find((text) => text.includes("You ask two other sites"))];
   for (const text of texts) assert.match(text, /where neither fits, call nothing and answer only "No partner fits\."/i);
 });
+
+// ---- repair round 7: what the checker of 28 December found ----
+const NOT_ASKED = /This page:\s*The partner['’]s site could not be asked\b[^.]*\.[^.]*did not answer/i;
+const press = async (page, words) => {
+  assert.equal(page.dialogs().length, 1, `the page's own card: ${page.said()}`);
+  page.dialogs()[0].querySelectorAll("button").find((button) => button.textContent === words).click();
+  await soon();
+  await page.settle();
+};
+const GUIDE_CALL = [call("website_ask_registration_guide", { group: "non_eu", activity: "employee" }), "The guide could not be read."];
+const HANDS_OVER = [call("other_sites", { request: VIETNAM }), ALONE];
+
+// BH-014, BH-031
+test("where the registration guide's site does not answer after the yes, the page says so under the guide's answer", KIT, async (t) => {
+  for (const [question, id, asks] of [
+    [VIETNAM, "kreuzberg", [ALONE]],
+    ["Wie melde ich meine Wohnung an?", "marzahn", [ALONE]],
+    ["How can I tell the city that I live here now?", null, [ALONE]],
+    [VIETNAM, "kreuzberg", HANDS_OVER],
+  ]) {
+    const script = { asks, sites: GUIDE_CALL, down: ANKOMMEN.origin };
+    const page = id ? await flat(t, script, id) : await visit(t, script);
+    await page.ask(question);
+    await press(page, "Send it");
+    assert.ok(page.over(), question);
+    assert.ok(contacted(page).length, "premise: the guide's site was contacted");
+    assert.match(page.said(), NOT_ASKED, question);
+    assert.equal(times(page.said(), "could not be asked"), 1, page.said());
+    assert.ok(page.said().includes("The listing does not say."), page.said());
+  }
+});
+
+// BH-014
+test("after a no on the page's own card for the guide, no line says that its site could not be asked", KIT, async (t) => {
+  const page = await flat(t, { asks: [ALONE], sites: GUIDE_CALL, down: ANKOMMEN.origin });
+  await page.ask(VIETNAM);
+  await press(page, "Do not send");
+  assert.ok(page.over());
+  assert.deepEqual(contacted(page), []);
+  assert.doesNotMatch(page.said(), /could not be asked/);
+});
+
+// BH-074
+test("subletting and other words the page has no line for are handed over, in German and English", KIT, async (t) => {
+  for (const question of ["Is Untermiete allowed?", "Ist Untermiete erlaubt?", "Can I register my address if I live in Untermiete?", "Gibt es eine Staffelmiete?", "Is subletting allowed?"]) {
+    const page = await flat(t, { asks: [ALONE], sites: [NOBODY] });
+    await page.ask(question);
+    assert.ok(page.over(), question);
+    assert.equal(toSites(page).length, 1, question);
+  }
+});
+
+// BH-074
+test("a question on public transport gets the page's line on the way to the centre, and is not handed over", KIT, async (t) => {
+  for (const question of ["Is it near the U-Bahn?", "Is there a tram stop close by?", "Gibt es eine S-Bahn in der Nähe?", "Is there a bus?", "How is the public transport here?"]) {
+    const page = await flat(t, { asks: [ALONE], sites: passOn(LINDENHOF, question) });
+    await page.ask(question);
+    assert.ok(page.over(), question);
+    assert.equal(toSites(page).length, 0, question);
+    assert.match(page.said(), /This page:\s*Way to the centre: \d+ min/, question);
+  }
+});
+
+test("SPEC.md states which questions the page's ranking and pay words keep from the hand-over", () => {
+  const spec = read("../../SPEC.md");
+  assert.match(spec, /On All flats[^.]*"Which documents do I need to register my address\?"[^.]*not handed over/i);
+  assert.match(spec, /"Do I need to pay to register my address\?"/);
+});
