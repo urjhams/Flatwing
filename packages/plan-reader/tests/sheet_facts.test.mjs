@@ -661,6 +661,11 @@ test("stacked lines that almost touch are read at once, not after minutes", { ti
   assert.ok(performance.now() - start < 2000, `took ${Math.round(performance.now() - start)} ms`);
 });
 
+test("a floor above 30 and a value far across the sheet from its label are not read", () => {
+  refused("floor", line("40. OG · 2 Zimmer"), [...line("Etage:", 100, 200), ...line("4", 600, 200)]);
+  reads("floor", 4, [...line("Etage:", 100, 200), ...line("4", 320, 200)]);
+});
+
 // ---------------------------------------------------------------- repair round 7: every round's counterexamples
 
 // BH-006
