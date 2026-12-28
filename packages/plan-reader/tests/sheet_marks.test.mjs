@@ -1,0 +1,269 @@
+// Floor plan order, lane A6: the two marks of a sheet outside the flat, the small map and the compass.
+//   "Many sheets have a small map of the house with the flat marked. It gives the place along the house, but from which end
+//    depends on north."
+//   "If the compass, turned with the sheet, does not fit the direction of the outline, it was misread."
+//   "Logo, table, small map and scale bar are not rooms."  Not read is acceptable, wrong is not.
+//
+// The seam, sheet/marks.js:
+//   readMarks(image, { flat, others, words }) -> { map, north, frames: { map, north } }   (it may also return a promise)
+// image is { data, width, height } (RGBA). flat and others are what findFlat(image) gives (sheet/find_flat.js). words are
+// the printed words as ocr() gives them, [{ text, box }], or [] where OCR did not load.
+// map and north have the shape of sheet/shapes.js: map { along, side, houseAxis } | null, north { deg, sure: false } | null.
+// frames.map and frames.north are the boxes they were read from, or null.
+//
+// A test named "as today: ..." passes before the change and has to keep passing.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { SHEETS } from "./sheets/list.mjs";
+import { draw } from "./sheets/draw.mjs";
+import { softCopy } from "./sheets/soft.mjs";
+import { findFlat } from "../sheet/find_flat.js";
+import { flatten } from "../flatten.js";
+import { toFlatTwice } from "../to_flat.js";
+
+const sheet = (n) => SHEETS.find((s) => s.id.startsWith(`s${n}-`));
+
+// the frame of the flat is taken as drawn, so a case here does not fail for the finder's sake
+async function marks(image, flat, words = []) {
+  const { readMarks } = await import("../sheet/marks.js");
+  const { others } = await findFlat(image);
+  return readMarks(image, { flat, others, words });
+}
+async function read(s, change) {
+  const { image, truth, words } = await draw(s);
+  change?.(image, truth);
+  return { ...(await marks(image, truth.frames.flat, words)), image, truth, words };
+}
+
+const apart = (a, b, turn = 360) => Math.abs(((((a - b) % turn) + turn * 1.5) % turn) - turn / 2);
+
+function mapIs(got, want, what) {
+  assert.ok(got, `${what}: the small map was not read`);
+  assert.ok(apart(got.houseAxis, want.axis, 180) <= 5 && got.houseAxis >= 0 && got.houseAxis < 180, `${what}: houseAxis ${got.houseAxis}, drawn ${want.axis}`);
+  assert.ok(Math.abs(got.along - want.along) <= 0.07, `${what}: along ${got.along}, drawn ${want.along}`);
+  assert.ok([want.side].flat().includes(got.side), `${what}: side ${got.side}, drawn ${want.side}`);
+}
+function northIs(got, deg, what) {
+  assert.ok(got, `${what}: the compass was not read`);
+  assert.ok(apart(got.deg, deg) <= 5 && got.deg >= 0 && got.deg < 360, `${what}: north at ${got.deg}, drawn at ${deg}`);
+  assert.equal(got.sure, false, `${what}: one reading of a compass is never sure`);
+}
+
+// What list.mjs draws. s1: a long house, the flat on its left, right through. s4: an L shaped house, the flat in the upper
+// right, where the house is only as deep as the flat, so "both" is as true as "left". s5, s6: upper left, no compass.
+const MAPS = {
+  1: { axis: 90, along: 0.215, side: "both" },
+  4: { axis: 90, along: 0.75, side: ["left", "both"] },
+  5: { axis: 90, along: 0.25, side: "left" },
+  6: { axis: 90, along: 0.25, side: "left" },
+};
+const NORTHS = { 1: 0, 4: 135 };
+
+function overlap([a, b, c, d], [e, f, g, h]) { return Math.max(0, Math.min(c, g) - Math.max(a, e)) * Math.max(0, Math.min(d, h) - Math.max(b, f)); }
+const area = ([a, b, c, d]) => (c - a) * (d - b);
+
+// ---------------------------------------------------------------- the small map
+
+// BH-006
+for (const [n, want] of Object.entries(MAPS)) test(`s${n}: the small map says where the flat is in the house`, async () => {
+  const { map, frames, truth } = await read(sheet(n));
+  mapIs(map, want, `s${n}`);
+  assert.ok(frames.map && overlap(frames.map, truth.frames.map) >= 0.5 * area(truth.frames.map), `frame of the map: ${frames.map}`);
+  assert.equal(overlap(frames.map, truth.frames.flat), 0, "the map is no part of the flat");
+});
+
+// BH-006
+test("the small map is found wherever it stands on the page", async () => {
+  const s = sheet(4);
+  for (const at of [[1150, 840, 320, 260], [1000, 420, 320, 260]]) mapIs((await read({ ...s, map: { ...s.map, at } })).map, MAPS[4], `map at ${at}`);
+});
+
+const L = sheet(4).map;
+const TALL = [[0.2, 0], [0.7, 0], [0.7, 1], [0.2, 1]];
+const PLACES = [
+  ["the other wing of the L, below", { part: [0.05, 0.55, 0.5, 0.95] }, { axis: 90, along: 0.275, side: "right" }],
+  ["right through the house near its left end", { part: [0.04, 0.05, 0.26, 0.95] }, { axis: 90, along: 0.15, side: "both" }],
+  ["near the top of a house drawn from bottom to top", { at: [1150, 160, 260, 340], outline: TALL, part: [0.22, 0.08, 0.43, 0.36] }, { axis: 0, along: 0.78, side: "left" }],
+  ["at the bottom right of a house drawn from bottom to top", { at: [1150, 160, 260, 340], outline: TALL, part: [0.47, 0.64, 0.68, 0.92] }, { axis: 0, along: 0.22, side: "right" }],
+];
+// BH-006
+for (const [what, map, want] of PLACES) test(`the marked flat is placed: ${what}`, async () => {
+  mapIs((await read({ ...sheet(4), map: { ...L, ...map } })).map, want, what);
+});
+
+/** Every pixel of the marked part (drawn in grey 90) in another colour. */
+const recolour = (rgb) => (image, { frames: { map: [x0, y0, x1, y1] } }) => {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const o = (y * image.width + x) * 4;
+    if (Math.abs(image.data[o] - 90) < 4 && Math.abs(image.data[o + 1] - 90) < 4) image.data.set(rgb, o);
+  }
+};
+// BH-006
+for (const [what, rgb] of [["black", [20, 20, 20]], ["red", [200, 40, 40]], ["blue", [40, 90, 200]]]) test(`a flat marked in ${what} on the small map is read`, async () => {
+  mapIs((await read(sheet(5), recolour(rgb))).map, MAPS[5], what);
+});
+
+// BH-006
+test("the small map is read without any printed word: OCR did not load", async () => {
+  const { image, truth } = await draw(sheet(5));
+  mapIs((await marks(image, truth.frames.flat, [])).map, MAPS[5], "s5 without words");
+});
+
+// ---------------------------------------------------------------- the compass
+
+// BH-006
+for (const [n, deg] of Object.entries(NORTHS)) test(`s${n}: the compass gives north as an angle, never sure`, async () => {
+  const { north, frames, truth } = await read(sheet(n));
+  northIs(north, deg, `s${n}`);
+  assert.ok(frames.north && overlap(frames.north, truth.frames.north) >= 0.5 * area(truth.frames.north), `frame of the compass: ${frames.north}`);
+});
+
+// BH-006
+for (const [deg, at] of [[0, [1300, 640]], [90, [1300, 640]], [225, [1350, 1000]], [315, [1300, 640]]]) test(`a compass with north at ${deg} degrees is read as that`, async () => {
+  northIs((await read({ ...sheet(4), compass: { deg, at } })).north, deg, `${deg}`);
+});
+
+// BH-006
+test("without printed words the compass is right or not read", async () => {
+  for (const [n, deg] of Object.entries(NORTHS)) {
+    const { image, truth } = await draw(sheet(n)), { north } = await marks(image, truth.frames.flat, []);
+    if (north) northIs(north, deg, `s${n} without words`);
+  }
+});
+
+// BH-006
+test("the README says that a compass read off by half a turn is not caught here", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  assert.match(readme, /compass[^\n]*half a turn|half a turn[^\n]*compass/i);
+});
+
+// ---------------------------------------------------------------- a sheet turned by 90 degrees: both marks turn with it
+
+/** The picture, its words and boxes turned clockwise by a quarter. */
+function quarter({ image, words, flat }) {
+  const { data, width: w, height: h } = image, out = new Uint8ClampedArray(data.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out.set(data.subarray((y * w + x) * 4, (y * w + x) * 4 + 4), (x * h + h - 1 - y) * 4);
+  const box = ([x0, y0, x1, y1]) => [h - y1, x0, h - y0, x1];
+  return { image: { data: out, width: h, height: w }, words: words.map((o) => ({ ...o, box: box(o.box) })), flat: box(flat) };
+}
+const OTHER = { left: "right", right: "left", both: "both" };
+// clockwise by a quarter, half, three quarters: a house from left to right comes to run down, left or up
+const TURNED = {
+  1: ({ along, side }) => ({ axis: 0, along: 1 - along, side: [side].flat().map((s) => OTHER[s]) }),
+  2: ({ along, side }) => ({ axis: 90, along: 1 - along, side: [side].flat().map((s) => OTHER[s]) }),
+  3: ({ along, side }) => ({ axis: 0, along, side }),
+};
+// BH-006
+for (const quarters of [1, 2, 3]) test(`a sheet turned by ${quarters * 90} degrees: the small map and north turn with it`, async () => {
+  for (const n of [4, 5]) {
+    const d = await draw(sheet(n));
+    let t = { image: d.image, words: d.words, flat: d.truth.frames.flat };
+    for (let i = 0; i < quarters; i++) t = quarter(t);
+    const { map, north } = await marks(t.image, t.flat, t.words);
+    mapIs(map, TURNED[quarters](MAPS[n]), `s${n} turned`);
+    if (NORTHS[n] !== undefined) northIs(north, (NORTHS[n] + quarters * 90) % 360, `s${n} turned`);
+    else assert.equal(north, null, `s${n} has no compass`);
+  }
+});
+
+// ---------------------------------------------------------------- not read is acceptable, wrong is not
+
+const rightOrNot = ({ map, north }, n, what) => {
+  if (map) mapIs(map, MAPS[n], what);
+  if (north) northIs(north, NORTHS[n], what);
+};
+// BH-006
+for (const name of ["blur 1.0", "blur 1.5", "JPEG 60", "scale 0.5", "noise 20", "scale 0.6, box blur, noise 6"]) test(`soft copy (${name}): each mark is right or not read`, async () => {
+  for (const n of [1, 4]) {
+    const d = await draw(sheet(n)), { image, f } = softCopy(d.image, name), at = (box) => box.map((v) => v * f);
+    rightOrNot(await marks(image, at(d.truth.frames.flat), d.words.map((o) => ({ ...o, box: at(o.box) }))), n, `s${n} ${name}`);
+  }
+});
+
+// BH-044
+test("on the flattened photo of paper each mark is right or not read", async () => {
+  const d = await draw(sheet(8)), image = flatten(d.image, d.truth.corners, 2200), { flat, others } = await findFlat(image);
+  const { readMarks } = await import("../sheet/marks.js");
+  rightOrNot(await readMarks(image, { flat, others, words: [] }), 1, "s8");
+});
+
+// ---------------------------------------------------------------- honest sheets without these marks
+
+// BH-006
+for (const n of [2, 3, 7, 9, 10]) test(`s${n} has no small map and no compass: its table, logo, bar and rooms are neither`, async () => {
+  const { map, north, frames } = await read(sheet(n));
+  assert.deepEqual({ map, north, frames: { map: frames.map, north: frames.north } }, { map: null, north: null, frames: { map: null, north: null } });
+});
+
+// BH-006
+test("a sheet with a small map and no compass has no north", async () => {
+  for (const n of [5, 6]) assert.equal((await read(sheet(n))).north, null, `s${n}`);
+});
+
+// BH-006
+test("a sheet with a compass and no small map has no map", async () => {
+  const got = await read({ ...sheet(4), map: false });
+  assert.equal(got.map, null);
+  northIs(got.north, 135, "s4 without its map");
+});
+
+const fill = (image, [x0, y0, x1, y1], v) => { for (let y = Math.round(y0); y < y1; y++) for (let x = Math.round(x0); x < x1; x++) image.data.fill(v, (y * image.width + x) * 4, (y * image.width + x) * 4 + 3); };
+
+/** The drawn flat once more at (left, top), f times its size: a second level, with its rooms and doors. */
+const second = (left, top, f) => (image, { frames: { flat: [x0, y0, x1, y1] } }) => {
+  const from = image.data.slice(), w = image.width;
+  for (let y = 0; y < (y1 - y0) * f; y++) for (let x = 0; x < (x1 - x0) * f; x++) {
+    const o = ((y0 + Math.floor(y / f)) * w + x0 + Math.floor(x / f)) * 4;
+    image.data.set(from.subarray(o, o + 4), ((top + y) * w + left + x) * 4);
+  }
+};
+const LEVELS = [
+  ["of the same size beside the flat", { ...sheet(3), size: [1600, 900] }, second(850, 120, 1)],
+  ["at half the size under the table", sheet(2), second(150, 560, 0.5)],
+  ["that is a bare outline with a door gap", sheet(3), (i) => { fill(i, [800, 150, 1100, 450], 20); fill(i, [814, 164, 1086, 436], 255); fill(i, [900, 436, 990, 450], 255); }],
+];
+// BH-006
+for (const [what, s, change] of LEVELS) test(`a second level ${what} is never read as a small map`, async () => {
+  const { map, north } = await read(s, change);
+  assert.deepEqual({ map, north }, { map: null, north: null });
+});
+
+/** The pixel box of a part, given in shares of the house, inside the drawn map. */
+const inMap = ({ at: [x, y, w, h] }, [a, b, c, d]) => [x + 10 + a * (w - 20), y + 10 + b * (h - 20), x + 10 + c * (w - 20), y + 10 + d * (h - 20)];
+
+// BH-006
+test("a small map with no flat marked on it gives no place", async () => {
+  assert.equal((await read({ ...sheet(5), map: { ...sheet(5).map, part: [0, 0, 0, 0] } })).map, null);
+});
+
+// BH-006
+test("a small map with two parts marked alike gives no place: which one is the flat is not known", async () => {
+  const s = sheet(5);
+  assert.equal((await read(s, (i) => fill(i, inMap(s.map, [0.6, 0.05, 0.95, 0.4]), 90))).map, null);
+});
+
+// BH-006
+test("a small map with an entrance in its outline is read right or not at all", async () => {
+  const s = sheet(5), [x, y, w, h] = s.map.at;
+  const { map } = await read(s, (i) => fill(i, [x + w / 2 - 80, y + h - 22, x + w / 2 - 40, y + h - 4], 255));
+  if (map) mapIs(map, MAPS[5], "map with a gap");
+});
+
+// ---------------------------------------------------------------- as today
+
+// BH-006
+test("as today: the marks are no rooms and no second level, the flat keeps its rooms", async () => {
+  for (const n of [1, 4, 5]) {
+    const { image, truth } = await draw(sheet(n)), flat = toFlatTwice(image, truth.rooms.reduce((sum, r) => sum + r.m2, 0));
+    assert.ok(flat && !flat.levels, `s${n}: ${flat ? "levels" : "no flat"}`);
+    assert.equal(flat.rooms.length, truth.rooms.length, `s${n}`);
+  }
+});
+
+// BH-006
+test("reading the marks leaves the picture as it was", async () => {
+  const { image, truth, words } = await draw(sheet(1)), before = Buffer.from(image.data).toString("base64");
+  await marks(image, truth.frames.flat, words);
+  assert.ok(Buffer.from(image.data).toString("base64") === before, "the picture was changed");
+});
