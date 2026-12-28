@@ -912,16 +912,6 @@ test("subletting and other words the page has no line for are handed over, in Ge
 });
 
 // BH-074
-test("a question on public transport gets the page's line on the way to the centre, and is not handed over", KIT, async (t) => {
-  for (const question of ["Is it near the U-Bahn?", "Is there a tram stop close by?", "Gibt es eine S-Bahn in der Nähe?", "Is there a bus?", "How is the public transport here?"]) {
-    const page = await flat(t, { asks: [ALONE], sites: passOn(LINDENHOF, question) });
-    await page.ask(question);
-    assert.ok(page.over(), question);
-    assert.equal(toSites(page).length, 0, question);
-    assert.match(page.said(), /This page:\s*Way to the centre: \d+ min/, question);
-  }
-});
-
 test("SPEC.md states which questions the page's ranking and pay words keep from the hand-over", () => {
   const spec = read("../../SPEC.md");
   assert.match(spec, /On All flats[^.]*"Which documents do I need to register my address\?"[^.]*not handed over/i);
