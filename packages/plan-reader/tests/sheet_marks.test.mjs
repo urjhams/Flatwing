@@ -165,6 +165,8 @@ for (const quarters of [1, 2, 3]) test(`a sheet turned by ${quarters * 90} degre
     mapIs(map, TURNED[quarters](MAPS[n]), `s${n} turned`);
     if (NORTHS[n] !== undefined) northIs(north, (NORTHS[n] + quarters * 90) % 360, `s${n} turned`);
     else assert.equal(north, null, `s${n} has no compass`);
+    // without words the turned N is matched by its strokes
+    if (NORTHS[n] !== undefined) northIs((await marks(t.image, t.flat, [])).north, (NORTHS[n] + quarters * 90) % 360, `s${n} turned, no words`);
   }
 });
 
