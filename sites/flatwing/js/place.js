@@ -221,10 +221,13 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
   // The one place marked "Estimate": the one the map's mark is nearest to, else the one nearest to the middle of the house.
   const estimate = level !== "b" ? null : map ? places[0] ?? null : [...places].sort((p, q) => Math.hypot(...p.at) - Math.hypot(...q.at))[0] ?? null;
   const why = known === null ? WHY.floor : set ? WHY.visitor : one ? WHY.sheet : !map ? WHY.open : sheet ? WHY.several : reading === "misread" ? WHY.misread : WHY.north;
+  // a wall the city gives no figure for: the range is not complete, and low equal to high is not the flat's figure
+  const night = range(walls, (w) => nightOn(w, points), single((w) => nightOn(w, points), "db"));
+  if (night) night.partial = walls.some((w) => nightOn(w, points) === null);
   return {
     level, why, from: set ? "visitor" : level === "c" ? "sheet" : null, places, estimate, compass: reading,
     sun: range(onFloors, (w) => sunOn(w, w.n), single((w) => sunOn(w, known), "hours")),
-    night: range(walls, (w) => nightOn(w, points), single((w) => nightOn(w, points), "db")),
+    night,
   };
 }
 

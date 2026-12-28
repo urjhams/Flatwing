@@ -14,7 +14,8 @@
 //   compass   "fits" or "misread" for a compass read beside a small map; else null
 //   sun, night  { low, high, lowAt, highAt, figures }; lowAt and highAt are places; figures is null except on level c, where it
 //             holds one figure for each outside wall of the place: sun [{ faces, hours }] (21 March), night [{ faces, db }].
-//             night is null without noise places.
+//             night is null without noise places. night.partial: a possible wall has no city figure, so low and high do not
+//             hold every place and are never one figure.
 //   rangeOver(candidates, figureOf) gives { low, high, lowAt, highAt } or null
 //   disagree(fact, printed, typed) gives null or { ask: "once", printed, typed }
 // place.js is loaded inside each test, so that the "as today" tests stand on their own.
@@ -450,4 +451,12 @@ test("sun: the house's own courtyard walls shade like any wall", async () => {
   const house = groundOf(box(-20, -20, 20, 20), { holes: [abs(box(-8, -8, 8, 8))] });
   const got = await ask({ house, noise: undefined, floor: floorIs(0), set: { at: [0, 11] } });
   assert.deepEqual(got.sun.figures, [{ faces: "S", hours: 0 }]);
+});
+
+// BH-003
+test("b) night: a possible wall without a city figure marks the range as incomplete", async () => {
+  const street = await ask({ noise: NOISE.filter((p) => p[3] === "street") });
+  assert.deepEqual([street.level, street.night.low, street.night.high, street.night.partial], ["b", 60, 60, true]);
+  assert.equal((await ask({})).night.partial, false);
+  assert.equal((await ask({ floor: null, noise: NOISE.filter((p) => p[3] === "street") })).night.partial, true);
 });
