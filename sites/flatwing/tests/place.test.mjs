@@ -569,3 +569,32 @@ test("boundaries: a square house, the compass tolerance, floors that do not exis
   const off = (p) => Math.abs(Math.abs(p.at[0]) - 15);
   assert.equal(off(got.estimate), Math.min(...got.places.map(off)), "the estimate is nearest to the mark");
 });
+
+// BH-003
+test("a spot midway between two sides of an L house names none, though the places nearby look one way", async () => {
+  const house = groundOf([[-20, -20], [20, -20], [20, -8], [-8, -8], [-8, 20], [-20, 20], [-20, -20]]);
+  const got = await ask({ house, noise: undefined, size: 25, set: { at: [-14, -11] } });
+  assert.deepEqual([got.level, got.from], ["b", null]);
+  assert.match(got.why, /halfway/);
+  assert.ok(got.sun.low < 1 && got.sun.high >= 5.5, JSON.stringify([got.sun.low, got.sun.high]));
+  noSingle(got);
+});
+
+// BH-003
+test("c) night: a wall of the placed flat without a city figure marks the figures as incomplete", async () => {
+  const noise = NOISE.filter((p) => p[3] !== "end");
+  const corner = (await ask({ noise })).places.find((p) => p.faces.includes("S") && p.faces.includes("E"));
+  const got = await ask({ noise, set: { at: corner.at } });
+  assert.deepEqual([got.level, [...facesOf(got.places)].sort()], ["c", ["E", "S"]]);
+  assert.deepEqual(got.night.figures, [{ faces: "S", db: 60 }]);
+  assert.equal(got.night.partial, true);
+});
+
+// BH-003
+test("b) between two sides with no map, the estimate is the place nearest the spot", async () => {
+  const at = [19, 0.3];
+  const got = await ask({ house: DEEP, noise: undefined, set: { at } });
+  const far = (p) => Math.hypot(p.at[0] - at[0], p.at[1] - at[1]);
+  assert.equal(got.level, "b");
+  assert.equal(far(got.estimate), Math.min(...got.places.map(far)), JSON.stringify([got.estimate, got.places]));
+});
