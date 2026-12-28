@@ -332,8 +332,12 @@ const tileWall = (value, flat) => nightWalls(value, wallNames(flat), flat.sample
 /** Where that wall has no figure of its own: what is known near the house (night_hints.js), with where it is from. Never a dB. */
 function knownNear(city, flat) {
   if (bedroom(flat) !== undefined || !city.noise?.value || tileWall(city.noise.value, flat).known || !city.hints?.length) return null;
-  const from = city.hints.map(({ source, date }) => `${source.split(", layer")[0]}, ${date}.`);
-  return { what: city.hints.map((h) => h.text).join(", "), from: [...new Set(from)].join(" ") };
+  // Each source says what it is the source of: the bars are never read as the city's (D-037).
+  const osm = city.hints.filter((h) => /OpenStreetMap/.test(h.source)), road = city.hints.filter((h) => !osm.includes(h));
+  const named = (hints) => hints.map((h) => h.text.replace(/^\d+ /, "").replace(/ (?:within \d+ m|on this street|in front)$/, ""));
+  const line = (what, { source, date }) => `${what[0].toUpperCase()}${what.slice(1)}: ${source.split(", layer")[0].replace(/, noise map$/, "")}, ${date}.`;
+  const from = [...(osm.length ? [line(named(osm).join(", "), osm[0])] : []), line(["night noise not calculated", ...named(road)].join(", "), road[0] ?? city.noise)];
+  return { what: city.hints.map((h) => h.text).join(", "), from: from.join(" ") };
 }
 
 /** The night on the tile. Without a calculated street no figure stands there alone (D-018). */

@@ -41,7 +41,11 @@ const HINTS = [
 test("where the wall has no calculated figure the night tile says what is known there first, and not calculated second", LIMIT, () => {
   const state = listing("", NOISE(false), { hints: HINTS });
   const html = tileOf(state, "night");
-  assert.deepEqual(said(html), ["2 bars or pubs within 100 m, cobblestones on this street, tram tracks in front", "not calculated, North wall", "© OpenStreetMap contributors (ODbL), 2026-12-20. City of Berlin, 2022."]);
+  const [what, under, from] = said(html);
+  assert.deepEqual([what, under], ["2 bars or pubs within 100 m, cobblestones on this street, tram tracks in front", "not calculated, North wall"]);
+  // D-037: each source says what it is the source of.
+  assert.match(from, /[Bb]ars[^.]*© OpenStreetMap contributors \(ODbL\), 2026-12-20|© OpenStreetMap contributors \(ODbL\), 2026-12-20[^.]*[Bb]ars/);
+  assert.match(from, /(?:[Tt]ram|[Nn]oise)[^.]*City of Berlin, 2022|City of Berlin, 2022[^.]*(?:[Tt]ram|[Nn]oise)/);
   assert.doesNotMatch(html, /\bdB\b|quiet(?! nights)/);
   assert.match(html, /aria-label="Night noise: 2 bars[^"]*not calculated[^"]*ODbL/);
   assert.equal(state.flats.at(-1).facts.night_db, undefined, "a hint is no figure for Quiet nights (D-018)");

@@ -100,17 +100,18 @@ test("the ask action's sent card is in the page's line", { timeout: 8000 }, asyn
 });
 
 // ---- 4: a question the page has no line for ----
+// Order of 27 December, item A2 (D-030): a lift or a cellar the listing says nothing of has a line now, "nobody knows".
 test("ten questions without a line of the page keep the model's whole words", { timeout: 8000 }, () => {
   const questions = [
     ["How long is the lease?", "The lease has no end date. I do not know how long the notice is."],
-    ["Is there a lift?", "I do not know if there is a lift."],
+    ["Who pays the broker?", "I do not know who pays the broker."],
     ["How high is the deposit?", "I do not know how high the deposit is."],
     ["Is there a fitted kitchen?", "I do not know if there is a kitchen."],
     ["What are the neighbours like?", "I cannot tell what the neighbours are like."],
     ["How fast is the internet?", "The internet speed is not given."],
     ["Is there parking?", "I do not know about parking."],
     ["Is there a balcony?", "I do not know if there is a balcony."],
-    ["Is there storage in the basement?", "The storage is not known."],
+    ["Is there a washing machine?", "I do not know if there is a washing machine."],
     ["How long does the contract run?", "I do not know how long the contract runs."],
   ];
   for (const [question, reply] of questions) {
@@ -118,11 +119,22 @@ test("ten questions without a line of the page keep the model's whole words", { 
     assert.equal(said(open(createState(), "kreuzberg"), question, reply), reply, question);
   }
 });
-test("a sentence that does not know stays under the page's line (D-027)", LIMIT, () => {
+// BH-077
+test("a lift and a cellar the listing says nothing of each get one line of the page", LIMIT, () => {
+  const flat = open(createState(), "kreuzberg").flats.find((f) => f.id === "kreuzberg");
+  for (const [question, thing] of [["Is there a lift?", /lift|elevator/i], ["Is there storage in the basement?", /basement|cellar/i]]) {
+    const found = flatLines(flat, question);
+    assert.equal(found.length, 1, question);
+    assert.match(found[0], thing, question);
+    assert.match(found[0], /owner|landlord|company|manager|viewing/i, question);
+  }
+});
+test("a sentence that does not know stays beside the page's line (D-027, D-037)", LIMIT, () => {
   const state = open(createState(), "kreuzberg");
   const text = said(state, "Is it quiet?", "I do not know how noisy it is. I do not know if there is a lift.");
-  assert.match(text, /^This page: /);
-  assert.match(text, /I do not know how noisy it is\. I do not know if there is a lift\.$/);
+  assert.match(text, /^I do not know how noisy it is\./);
+  assert.match(text, /^This page: /m);
+  assert.match(text, /I do not know if there is a lift\./);
   for (const question of ["How long is the way to work?", "Wie lange brauche ich ins Zentrum?", "How do I get to Alexanderplatz?", "Wie ist die Fahrzeit?"]) {
     assert.match(said(state, question, "It depends."), /This page: Way to the centre/, question);
   }

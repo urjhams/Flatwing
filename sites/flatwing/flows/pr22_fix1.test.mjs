@@ -105,12 +105,13 @@ function cardStandIn(t) {
 }
 
 // BH-014
-test("a card for an MCP server offers no Always allow, and a press that says always counts for one call", LIMIT, async (t) => {
+test("a card for an MCP server or a partner site offers no Always allow, and a press that says always counts for one call", LIMIT, async (t) => {
   const shown = cardStandIn(t);
   assert.equal(await AssistantMount.consent({ kind: "mcp", phase: "call", peerOrigin: "mcp.guthmann.estate" }), "allow");
   assert.deepEqual([...shown[0].buttons], ["allow", "decline"]);
-  assert.equal(await AssistantMount.consent({ kind: "network", peerOrigin: "lindenhof.example" }), "always", "a partner site's card is as it was");
-  assert.deepEqual([...shown[1].buttons], ["allow", "always", "decline"]);
+  // changed by the order of 27 December 2026, item F1: a partner site's card offers no Always allow either.
+  assert.equal(await AssistantMount.consent({ kind: "network", peerLabel: "Lindenhof Homes", peerOrigin: "lindenhof.example", requestText: "Is there a lift?" }), "allow");
+  assert.deepEqual([...shown[1].buttons], ["allow", "decline"]);
 });
 
 registerHooks({

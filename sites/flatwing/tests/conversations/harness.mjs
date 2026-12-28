@@ -7,6 +7,7 @@ import { connect, page } from "../../agents/page_link.js";
 import { kitFault } from "../../copy-runtime.mjs";
 import { AssistantMount } from "../../js/ui/assistant.js";
 import { partners } from "../../js/ui/partners.js";
+import { guardReplies } from "../../js/ui/turn.js";
 import { addText, ranking, removeFlat } from "../../js/ui/store.js";
 
 const SITE = new URL("../../", import.meta.url);
@@ -114,11 +115,11 @@ export async function openPage({ modelBase } = {}) {
 }
 
 /** Bring a fresh page to where the case starts. */
-export function startFrom(running, { samples, pasted = [] }) {
+export function startFrom(running, { samples, pasted = [], open = null }) {
   let state = running.get();
   if (samples) for (const { id } of state.flats) if (!samples.includes(id)) state = removeFlat(state, id);
   for (const text of pasted) state = addText(state, text);
-  running.update({ ...state, at: null, history: [] });
+  running.update({ ...state, at: open, history: [] });
 }
 
 /** What a conversation must not change unasked. */
@@ -256,8 +257,9 @@ export const evaluate = (checks, record) => checks.map((c) => {
  * A case with `confirm` "send" or "refuse" gets the page's own dialog, and presses that button of its card; its
  * `partner` stands in for the company's site. With "agree" the action runs without the visitor's press on a card.
  * `cruse` turns the kit's forms on, which this site has off.
+ * With `guarded` each turn goes through the page's own wrapper of a turn (js/ui/turn.js guardReplies), as on the page.
  */
-export async function playCase(testCase, llm, { kit, trace, model, maxMs = MAX_MS, maxSteps = MAX_STEPS, cruse } = {}) {
+export async function playCase(testCase, llm, { kit, trace, model, maxMs = MAX_MS, maxSteps = MAX_STEPS, cruse, guarded = false } = {}) {
   kit ??= await loadKit();
   trace ??= new kit.TraceBus();
   const record = { id: testCase.id, kind: testCase.kind, status: "done", error: null, httpStatus: null, turns: [], answers: [], requested: [], calls: [], confirmations: [], cards: [], asked: [], modelCalls: [], replies: 0 };
@@ -346,18 +348,29 @@ export async function playCase(testCase, llm, { kit, trace, model, maxMs = MAX_M
       }
       return agreed;
     };
+    // Shaped like the kit's engine: _makeCtx, then the front agent, and the history of a turn that ended.
+    const engine = {
+      history,
+      trace,
+      _makeCtx: (args) => ({
+        network, manifest, actions: registry, baseOrigin: ORIGIN, displayOrigin: ORIGIN, frontMan: network.findFrontMan(),
+        history: [...history], trace, slyData: {}, modelOverride: model, confirmWebsiteActions, requestConsent: async () => "decline", ...args,
+      }),
+      async runTurn(turn) {
+        const ctx = engine._makeCtx({ llm: counted, isTop: true });
+        const { text, presentation } = await kit.runAgent(ctx, ctx.frontMan, turn, null, []);
+        history.push({ role: "user", content: turn }, { role: "assistant", content: presentation ? `${text}\n${JSON.stringify(presentation)}` : text });
+        return { text, presentation };
+      },
+    };
+    if (guarded) guardReplies(engine);
     const talk = async () => {
       for (const turn of testCase.turns) {
-        const ctx = {
-          network, manifest, actions: registry, baseOrigin: ORIGIN, displayOrigin: ORIGIN, isTop: true, frontMan: network.findFrontMan(),
-          history: [...history], llm: counted, trace, slyData: {}, modelOverride: model, confirmWebsiteActions, requestConsent: async () => "decline",
-        };
-        const { text, presentation } = await kit.runAgent(ctx, ctx.frontMan, turn, null, []);
+        const { text, presentation } = await engine.runTurn(turn);
         stop.signal.throwIfAborted();
         const answer = presentation ? `${text}\n${JSON.stringify(presentation)}` : text;
         record.turns.push({ visitor: turn, answer });
         record.answers.push(answer);
-        history.push({ role: "user", content: turn }, { role: "assistant", content: answer });
       }
     };
     const stopped = new Promise((_, reject) => stop.signal.addEventListener("abort", () => reject(stop.signal.reason), { once: true }));
