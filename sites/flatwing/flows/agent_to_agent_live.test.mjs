@@ -743,3 +743,36 @@ test("SPEC.md states the limits of the page's own hand-over as the code has them
   assert.match(spec, /the guide looked nothing up/);
   assert.match(spec, /German .anmelden. counts only beside a word for home or office, or alone/);
 });
+
+// ---- repair round 5: what the checker of 28 December found ----
+// BH-074
+test("a greeting or small talk, also with the site's name, is never handed over, and a question about the flat is", KIT, async (t) => {
+  for (const [questions, handed] of [
+    [["Hello Flatwing, how are you?","Hi, how are you doing this morning?","Good morning! How was your weekend?","Schönen guten Tag, wie geht es Ihnen?","Hallo, kannst du mich hören?","Hallo, bist du da?","Moin, alles fit?","Hello, how are you this evening?","Hi, how's everything?","Hi, who are you?","Hey Flatwing, I'm fine, and you?","Hi, can you help me?","Are you a real person or a bot?","What can you do for me?","Do you speak German?","Have a nice weekend!  And you?","Hallo, wer bist du?","Kannst du mir helfen?","Guten Abend, sind Sie ein Mensch?","Hallo Flatwing, sprichst du Deutsch?","Na, wie war dein Wochenende?","Schönen Abend noch, alles in Ordnung bei dir?"], false],
+    [["Hello Flatwing, is there a cellar?","Hi, can you help me find out whether there is a balcony?","Hallo, bist du sicher, dass es einen Aufzug gibt?","Is it an old building?","Good evening, who lives next door?"], true],
+  ]) {
+    for (const question of questions) {
+      const page = await flat(t, { asks: [ALONE], sites: passOn(LINDENHOF, question) });
+      await page.ask(question);
+      assert.ok(page.over() || page.cards.length, question);
+      assert.equal(page.cards.length, handed ? 1 : 0, question);
+      assert.equal(toSites(page).length, handed ? 1 : 0, question);
+    }
+  }
+});
+
+// BH-074
+test("the common questions on registering an address are handed over, and registering something else is not", KIT, async (t) => {
+  for (const [questions, handed] of [
+    [["How do I register at the Bürgeramt?","Where do I do my Anmeldung?","Do I need to register my flat?","How do I register my Wohnung?","Where can I register my new apartment?","Do I have to go to the Bürgeramt to register?","Is an appointment needed for flat registration?","How does the Anmeldung work?","Can I do the Anmeldung for my flat online?"], true],
+    [["How do I register my business?","How do I register a car?","Where do I register my business at the Bürgeramt?","Where do I do the Anmeldung for my car?","How does the Kita-Anmeldung work?"], false],
+  ]) {
+    for (const question of questions) {
+      // Marzahn is no partner's flat: only the registration path can hand it over.
+      const page = await flat(t, { asks: ["I do not know."], sites: passOn(ANKOMMEN, question) }, "marzahn");
+      await page.ask(question);
+      assert.ok(page.over() || page.cards.length, question);
+      assert.equal(page.cards.length, handed ? 1 : 0, question);
+    }
+  }
+});
