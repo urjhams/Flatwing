@@ -484,7 +484,7 @@ test("the area stamp under or beside a room name is not the flat's size by itsel
 
 // BH-006
 test("a floor broken off a phrase on the line above is not the flat's floor", () => {
-  refused("floor", stack("Gewerbe", "EG"), stack("Fahrradkeller im", "EG"), stack("Aufzug bis", "5. OG"), stack("Fahrradkeller", "im", "EG"));
+  refused("floor", stack("Fahrradkeller im", "EG · 2 Zimmer"), stack("Gewerbe", "EG"), stack("Fahrradkeller im", "EG"), stack("Aufzug bis", "5. OG"), stack("Fahrradkeller", "im", "EG"));
   reads("floor", 3, stack("Wohnung 17", "3. OG · 2 Zimmer"), stack("2 Zimmer", "3. OG · 2 Zimmer"), stack("Wohnfläche 54 m²", "3. OG · 2 Zimmer"),
     stack("Nirgendwogasse 12, 10999 Berlin", "3. OG"), stack("Haus 2 · 54 m²", "3. OG · 2 Zimmer"));
 });
