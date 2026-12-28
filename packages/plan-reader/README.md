@@ -53,6 +53,7 @@ The table is not the whole picture: other colours, glass doors and sizes of thes
 | A one-door plan with walls of 5 px on a page of 2000 px and more, the door 200 px wide | refused ("plan") |
 | A soft single flat (s3 at 1.25 times its size, blur 1.5) | refused ("levels") |
 | A logo, small map or framed table with one gap, apart from the flat | refused ("levels") |
+| The full sheet s1, sharp, at the 1100 px of the plan step (all five rooms read from 1200 px up) | refused ("levels") |
 | Some soft copies of a photo of a full sheet (s8), where the info table looks like a second outline | refused |
 | A picture with more than 5000 wall rectangles (a crafted or heavily textured one; the own sheets and their soft copies have 1035 at most) | refused ("plan"), not searched |
 | The same plan at another pixel size | can give another answer: no single working size is used |

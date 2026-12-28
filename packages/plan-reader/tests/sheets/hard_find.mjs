@@ -1,6 +1,6 @@
 // Soft copies and variants on which the finder still reads something that is not drawn, kept as data for the assembly's test
 // (lane A11): with the sheet's printed facts there, none of them may come out sure. "drawn" is what is on the sheet, the room
-// areas in m²; "read" is what the finder gave on 28 December 2026.
+// areas in m²; "read" is what the finder gave on 28 December 2026. One case is a sharp sheet that is refused, not misread.
 //
 // for (const c of HARD) { const { image, truth, size } = await c.picture(); ... }   size is the listed size in m².
 import { draw } from "./draw.mjs";
@@ -40,6 +40,8 @@ export const HARD = [
   ...[["3.8 m", glass(3.8, 0.9)], ["4.2 m", glass(4.2, 0.5, { from: 0.4, len: 4.4 })]].flatMap(([len, s]) =>
     [["scale 0.55, box blur", "30.7 7.5 9.7"], ["scale 0.6, box blur", "30.7 7.5 9.7"], ["scale 0.6, box blur, noise 6", "30.8 7.5 9.7"], ["scale 0.6, box blur, JPEG 80", "30.8 7.5 9.6"]]
       .map(([copy, read]) => soft(`s10 with a glass door of ${len}`, s, copy, S10, `${read}: two small rooms run together`))),
+  // review round 1: refused although sharp; from 1200 px up all five rooms read
+  one("s1, the full sheet", sheet(1), "sharp at 1100 px", (i) => resize(i, 1100 / i.width), [18.4, 14.6, 8.48, 7.16, 5.83], '"levels": refused'),
   // found by the last check of the lane
   one("s5 with thin inner walls", sheet(5), "at 0.8, blur sigma 1.0, JPEG 65", (i) => jpg(65)(gauss(1)(resize(i, 0.8))), S5, "45.9 5.1: rooms run together"),
   one("s9 with mustard walls", coloured(9, [190, 150, 40]), "at 1100 px with noise 18", (i) => noise(18)(resize(i, 1100 / i.width)), S9, "12.9 32.9 2.1 2.3 4.5 2.8: six rooms for five"),
