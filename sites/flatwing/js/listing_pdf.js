@@ -10,6 +10,7 @@
 //   - the block ends where a second, different address begins, a heading larger than the title, or a heading that
 //     announces other flats (OTHER_FLATS).
 // The flat's address is not one under or beside a provider's line, nor one far below the facts.
+// In a column, values may stand over their labels: the column says so by what it starts with (see inColumn).
 import { amount } from "./cost_lines.js";
 import { OTHER_FLATS, readInput } from "./read_input.js";
 import { listedYear } from "./rent_agent.js";
@@ -118,7 +119,26 @@ function mainBlock(pages) {
 /** The nearest word on a word's line, to its right. */
 const beside = ({ page, box: [, y0, x1, y1] }, words) => words.filter((w) => w.page === page && w.box[0] >= x1 - 1 && w.box[1] < y1 && w.box[3] > y0).sort((a, b) => a.box[0] - b.box[0])[0];
 
-/** What one label says, with the word it was read from: its own word, else the nearest on its line, else the one under it. */
+const isValue = (w) => LABELS.some(([, read]) => Object.values(read(w.text.trim())).some((v) => v !== undefined));
+
+/** The word a label takes in its column: under it, or over it where the column starts with a value and ends with a label.
+ *  Where the column does not tell which, none. */
+function inColumn(label, words) {
+  const gap = 1.5 * size(label);
+  const next = (word, up) => words.filter((w) => w.page === word.page && Math.abs(w.box[0] - word.box[0]) <= size(label)
+    && (up ? w.box[3] <= word.box[1] + 1 && word.box[1] - w.box[3] <= gap : w.box[1] >= word.box[3] - 1 && w.box[1] - word.box[3] <= gap))
+    .sort((a, b) => (up ? b.box[1] - a.box[1] : a.box[1] - b.box[1]))[0];
+  // The end of the run of labels and values that the label stands in.
+  const end = (up) => { let at = label; for (let w; (w = next(at, up)) && (isLabel(w) || isValue(w));) at = w; return at; };
+  const top = end(true), labelFirst = isLabel(top), labelLast = isLabel(end(false));
+  if (labelFirst && !labelLast) return { word: next(label), how: "under the label, in its column" };
+  // A word over the run that is neither may be the label of its first value.
+  if (next(top, true)) return {};
+  if (labelFirst) return { word: next(label), how: "under the label, in its column" };
+  return labelLast ? { word: next(label, true), how: "over the label, in its column" } : {};
+}
+
+/** What one label says, with the word it was read from: its own word, else the nearest on its line, else the one in its column. */
 function valueOf(label, words, width) {
   const colon = /^([^:]+):\s*(\S.*)$/.exec(label.text);
   const read = reader(colon ? colon[1] : label.text);
@@ -128,7 +148,7 @@ function valueOf(label, words, width) {
     return facts.length ? { facts, from: { page: word.page, text: word.text, box: word.box, how } } : null;
   };
   if (colon) return says(label, colon[2], "label and value in one word");
-  const [x0, y0, x1, y1] = label.box, near = words.filter((w) => w !== label && w.page === label.page);
+  const [x0, , x1] = label.box, near = words.filter((w) => w !== label && w.page === label.page);
   let right = beside(label, near);
   // A value far to the right is this label's only in the value column of the labels that stand with it.
   if (right && right.box[0] - x1 > 4 * size(label)) {
@@ -136,8 +156,10 @@ function valueOf(label, words, width) {
     const shared = peers.filter((v) => Math.abs(v.box[0] - right.box[0]) <= size(label) || Math.abs(v.box[2] - right.box[2]) <= size(label)).length;
     if (peers.length ? !shared || 2 * shared < peers.length : right.box[0] - x1 > width / 2) right = undefined;
   }
-  const below = near.filter((w) => w.box[1] >= y1 - 1 && w.box[1] - y1 <= 1.5 * size(label) && Math.abs(w.box[0] - x0) <= size(label)).sort((a, b) => a.box[1] - b.box[1])[0];
-  return (right && says(right, right.text, "on the label's line")) || (below && says(below, below.text, "under the label, in its column"));
+  const onLine = right && says(right, right.text, "on the label's line");
+  if (onLine) return onLine;
+  const { word, how } = inColumn(label, near.filter((w) => w !== label));
+  return word ? says(word, word.text, how) : null;
 }
 
 /** The pages of readPdf, to { place, flat, from, both }. A fact with two values is not read: both holds them. */

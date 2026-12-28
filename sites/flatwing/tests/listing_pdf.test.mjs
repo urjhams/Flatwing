@@ -497,3 +497,43 @@ for (const [name, words] of [
     assert.equal(got.flat.rent, 890);
   });
 }
+
+// ---------------------------------------------------------------- a value printed above its label
+
+const stack = (words) => words.map((text, i) => w(text, 60, 130 + i * 15));
+
+// BH-070
+test("a stack of values over their labels: each label takes the value above it", async () => {
+  const got = await read([sheet([...head(), ...stack(["890 €", "Kaltmiete", "90 €", "Heizkosten", "130 €", "Stellplatz", "2016", "Baujahr"])])]);
+  facts(got, { rent: 890, heat: 90, parking: 130, year: 2016 });
+  assert.deepEqual(got.both, {});
+});
+
+// BH-070
+test("a key-figure grid with the values over the labels", async () => {
+  const got = await read([sheet([...head(),
+    w("890 €", 60, 130), w("2", 220, 130), w("52 m²", 380, 130),
+    w("Kaltmiete", 60, 145), w("Zimmer", 220, 145), w("Wohnfläche", 380, 145),
+    w("1.100 €", 60, 185), w("210 €", 220, 185),
+    w("Warmmiete", 60, 200), w("Nebenkosten", 220, 200),
+  ])]);
+  facts(got, { rent: 890, rooms: 2, size: 52, warm: 1100, service: 210 });
+});
+
+// BH-070
+test("a column of values over labels: the total is never the heating, the service charge never the cold rent", async () => {
+  const got = await read([sheet([...head(), ...stack(["890 €", "Kaltmiete", "210 €", "Nebenkosten", "90 €", "Heizkosten", "1.190 €", "Gesamtmiete"])])]);
+  facts(got, { rent: 890, service: 210, heat: 90, warm: 1190 });
+});
+
+// BH-070
+test("where a column does not say if its values stand above or below, nothing is read", async () => {
+  for (const words of [
+    ["890 €", "Kaltmiete", "950 €"],
+    // the word above the first value may be that value's label
+    ["Kaution", "3.000 €", "Kaltmiete", "890 €", "Heizkosten"],
+  ]) {
+    const got = await read([sheet([...head(), ...stack(words)])]);
+    assert.equal(got.flat.rent, undefined, words.join(" / "));
+  }
+});
