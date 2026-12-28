@@ -2,9 +2,10 @@
 // and "There is no fixed layout for these sheets in Germany. Read by words and strokes, never by position on the page."
 //
 // The interface these tests ask for, in sheet/facts.js:
-//   readFacts(words) -> { facts, names, notRead }
+//   readFacts(words) -> { facts, names, notRead, candidates }
 //     words:   [{ text, box: [x0, y0, x1, y1], confidence }], as ocr() gives them (sheet/shapes.js), in any order.
-//     facts:   { address?, floor?, size?, rooms? }, each { value, sure: true, box }. A fact that was not read is absent.
+//     facts:   { address?, floor?, size?, rooms? }, each { value, reading: "read", join, sure: false, box }: join says
+//              how it was joined, "label" or "line". One reading is never sure. A fact that was not read is absent.
 //     names:   [{ name, box }], the printed names of rooms and outside spaces, for the lanes that find rooms.
 //     notRead: { address?, floor?, size?, rooms? }, a short reason for each of the four that is absent.
 // Not read is acceptable, wrong is not. Confidence is never proof: the words here come at a high confidence.
@@ -13,6 +14,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";
+import { HARD_WORDS } from "./sheets/hard_words.mjs";
 
 const KEYS = ["address", "floor", "size", "rooms"];
 const EM_DASH = String.fromCharCode(8212);
@@ -20,7 +22,7 @@ const FILE = new URL("../sheet/facts.js", import.meta.url);
 // Until the file is there the page reads nothing: the tests below then say what is not read.
 const readFacts = existsSync(FILE) ? (await import(FILE)).readFacts : () => ({ facts: {}, names: [], notRead: {} });
 
-const values = (words) => Object.fromEntries(Object.entries(readFacts(words).facts).filter(([, f]) => f.sure).map(([k, f]) => [k, f.value]));
+const values = (words) => Object.fromEntries(Object.entries(readFacts(words).facts).filter(([, f]) => f.reading === "read").map(([k, f]) => [k, f.value]));
 const names = (words) => readFacts(words).names.map((n) => n.name).sort();
 const said = (words) => words.map((w) => w.text).join(" ");
 
@@ -39,7 +41,7 @@ function line(text, x = 100, y = 100, h = 16) {
 const table = (rows, x = 100, y = 200) => rows.flatMap(([label, value], i) => [...line(label, x, y + i * 46), ...(value ? line(value, x + 220, y + i * 46) : [])]);
 const lines = (...texts) => texts.flatMap((t, i) => line(t, 100, 100 + i * 46));
 
-/** Each wording gives this value for this fact, sure. */
+/** Each wording gives this value for this fact, read. */
 function reads(key, value, ...wordings) {
   for (const words of wordings) assert.equal(values(words)[key], value, `${key} from "${said(words)}"`);
 }
@@ -87,12 +89,14 @@ for (const s of SHEETS) {
     assert.deepEqual(values(words), want);
   });
 
-  test(`${s.id}: every fact read is sure, has a box on its own words, and every other one has a reason`, async () => {
+  test(`${s.id}: every fact read says how it was joined and is not sure, has a box on its own words, and every other one has a reason`, async () => {
     const { words, want } = await sheet(s.id), { facts, notRead } = readFacts(words);
     for (const key of KEYS) {
       if (want[key] === undefined) refused(key, words);
       else {
-        assert.equal(facts[key]?.sure, true, key);
+        assert.equal(facts[key]?.reading, "read", key);
+        assert.ok(["label", "line"].includes(facts[key].join), `${key}: joined by ${facts[key].join}`);
+        assert.equal(facts[key].sure, false, key);
         const [x0, y0, x1, y1] = facts[key].box;
         assert.ok(words.some((w) => within(w, facts[key].box)), `${key}: no word in its box`);
         assert.ok(y1 - y0 < 90 && x1 - x0 < 700, `${key}: the box ${[x0, y0, x1, y1]} is no cut-out of one fact`);
@@ -152,7 +156,7 @@ test("the order of the words, the size of the picture and a box a pixel off chan
 
 // ---------------------------------------------------------------- the words of the order: the facts
 
-test("the address is read with and without its label, and on two unlabelled lines it is not sure", () => {
+test("the address is read with and without its label, and on two unlabelled lines it is not read", () => {
   reads("address", "Nirgendwogasse 12, 10999 Berlin",
     line("Nirgendwogasse 12, 10999 Berlin"),
     table([["Adresse:", "Nirgendwogasse 12, 10999 Berlin"]]),
@@ -353,7 +357,7 @@ test("recorded misread: 10999 read as 20999 gives no address, and leaves the oth
   refused("address", bad);
 });
 
-test("as today: recorded misread: one of the two printed addresses wrong never makes the wrong one sure", async () => {
+test("as today: recorded misread: one of the two printed addresses wrong never gives the wrong one", async () => {
   const { words, want } = await sheet("s1-everything"), first = words.findIndex((w) => w.text === "10999");
   never("address", [words.map((w, i) => (i === first ? { ...w, text: "20999" } : w))], want.address);
 });
@@ -500,7 +504,7 @@ test("as today: a house, flat or unit line is never taken for the street", () =>
 });
 
 // BH-006
-test("an address put together from two lines without a label is asked about, not sure", () => {
+test("an address put together from two lines without a label is asked about, not read", () => {
   const flat = "Nirgendwogasse 12, 10999 Berlin";
   for (const words of [stack("Nirgendwogasse 12", "10999 Berlin"), stack("Nirgendwogasse 12", "Haus 2", "10999 Berlin")]) {
     refused("address", words);
@@ -518,7 +522,7 @@ test("two different addresses, one labelled and one in a line, give none and bot
 });
 
 // BH-006
-test("a floor without a label is sure only in a line that names size or rooms, or in the title block", () => {
+test("a floor without a label is read only in a line that names size or rooms, or in the title block", () => {
   reads("floor", 3, line("3. OG · 2 Zimmer"), line("Wohnfläche 54 m² · 3. OG"), stack("Nirgendwogasse 12, 10999 Berlin", "3. OG"));
   refused("floor", line("4. OG"), line("EG"), line("4th floor"), line("Haus 2 · 4. OG"), line("Wohnung 17, 3. OG"),
     stack("2 Zimmer", "3. OG"), stack("Nirgendwogasse 12", "10999 Berlin", "3. OG"), stack("Beispiel GmbH", "Papierweg 99, 10117 Berlin", "3. OG"));
@@ -547,7 +551,7 @@ test("one room's area is never the flat's size, whatever the room is called and 
 // ---------------------------------------------------------------- repair round 4
 
 // BH-006
-test("an address is sure only when its street part has the form of a street", () => {
+test("an address is read only when its street part has the form of a street", () => {
   for (const unit of ["Appartement 12", "App. 12", "Wohneinheit 3", "Mieteinheit 7", "Penthouse 4", "Loft 3", "Studio 4", "Suite 5", "Townhouse 3",
     "Remise 2", "Tür 14", "Ref 12", "Zi. 3", "Wfl. 54", "Seite 2", "Plan 1", "Grundriss 3", "Exposé 4", "Platz 3", "Weg 2", "Tiefgaragenstellplatz 4", "Neuer Parkplatz 9"]) {
     refused("address", line(`${unit}, 10999 Berlin`), table([["Adresse:", `${unit}, 10999 Berlin`]]), table([["Adresse:", unit], ["", "10999 Berlin"]]),
@@ -588,11 +592,48 @@ test("an area or a count beside a room or cellar word is not the flat's, in one 
 });
 
 // BH-006
-test("a labelled size stays sure over or under ordinary lines and plan headings", () => {
+test("a labelled size is still read over or under ordinary lines and plan headings", () => {
   for (const other of ["Kaltmiete: 650 €", "Baujahr: 1998", "Heizung: Gas", "Stand: März 2026", "Maßstab 1:100", "Grundriss", "Exposé",
     "Objekt: WE 17", "Ihre neue Wohnung", "Keller: ja", "Balkon: nein"]) {
     reads("size", 54, stack("Wohnfläche: 54 m²", other), stack(other, "Wohnfläche: 54 m²"), lines(other, "Wohnfläche: 54 m²"),
       table([["Wohnfläche:", "54 m²"], ["Stand:", other]]));
   }
   reads("rooms", 2, stack("Grundriss", "2 Zimmer"), stack("Kaltmiete: 650 €", "2 Zimmer"));
+});
+
+// ---------------------------------------------------------------- repair round 6: two witnesses
+
+// BH-006
+test("one reading is never sure: a fact says it was read, how it was joined and from which box", () => {
+  const joined = (key, words) => readFacts(words).facts[key]?.join;
+  for (const [key, how, words] of [
+    ["address", "label", table([["Adresse:", "Nirgendwogasse 12, 10999 Berlin"]])],
+    ["address", "label", stack("Adresse: Nirgendwogasse 12", "10999 Berlin")],
+    ["address", "line", line("Nirgendwogasse 12, 10999 Berlin")],
+    ["floor", "label", table([["Etage:", "4"]])],
+    ["floor", "line", line("4. OG · 2 Zimmer")],
+    ["size", "label", table([["Wohnfläche:", "54 m²"]])],
+    ["size", "label", line("54 m² Wohnfläche")],
+    ["rooms", "label", table([["Zimmer:", "2"]])],
+    ["rooms", "line", line("2 Zimmer")],
+  ]) assert.equal(joined(key, words), how, `${key} from "${said(words)}"`);
+  // printed both ways, the label is the better join, whichever stands first
+  assert.equal(joined("rooms", [...line("2 Zimmer"), ...table([["Zimmer:", "2"]])]), "label");
+  assert.equal(joined("floor", [...line("4. OG · 2 Zimmer"), ...table([["Etage:", "4"]])]), "label");
+});
+
+// BH-006
+test("no counterexample of the checkers comes out sure, and a wrong value carries what refuses it", () => {
+  for (const { name, words, key, never: wrong } of HARD_WORDS) {
+    for (const [k, fact] of Object.entries(readFacts(words).facts)) assert.equal(fact.sure, false, `${name}: ${k}`);
+    const got = readFacts(words).facts[key];
+    if (got?.value !== wrong) continue;
+    assert.equal(got.reading, "read", name);
+    assert.ok(["label", "line"].includes(got.join) && got.box.length === 4, name);
+  }
+});
+
+test("the contract names the readings of a lane, and sure for the assembly", async () => {
+  const { READINGS } = await import("../sheet/shapes.js");
+  assert.deepEqual(READINGS, ["read", "not_read", "sure"]);
 });

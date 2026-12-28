@@ -1,7 +1,7 @@
-// The printed facts of a sheet, from the words and their boxes alone. A fact is sure only when its label and value are
-// joined by the words themselves, its value has the form of that fact and it passes a plain check. Everything else is
-// not read, with the reason and the values found (candidates). The confidence of the engine is no proof. The floor against the house and the size against
-// the measured rooms are checked elsewhere.
+// The printed facts of a sheet, from the words and their boxes alone. A fact is read only when its label and value are
+// joined by the words themselves or it stands whole in one line, its value has the form of that fact and it passes a
+// plain check. Everything else is not read, with the reason and the values found (candidates). The confidence of the
+// engine is no proof. One reading is never sure: the assembly makes a fact sure when a second witness agrees.
 import { parts, toLines, union, cell } from "./lines.js";
 import { A_ROOM, FIRM, LABELS, STORE, roomNames } from "./words.js";
 
@@ -63,7 +63,8 @@ export function readFacts(words) {
   // per fact every value found, null for one that failed its check
   const found = { address: [], floor: [], size: [], rooms: [] };
   // weak: a value that may confirm or dispute but never states the fact; a text is its reason
-  const add = (key, value, box, weak = false) => found[key].push({ value, box, weak });
+  // join: "label" when the value came under its label, "line" when it stands whole in one line
+  const add = (key, value, box, join, weak = false) => found[key].push({ value, box, join, weak });
   let top = false;
   // floors without a label, judged once the title block is known: the block around an address printed in one line
   const unnamed = [], title = new Set();
@@ -160,7 +161,7 @@ export function readFacts(words) {
     if ([at, ...around].some((c) => FIRM.some((re) => re.test(c.text)))) return;
     const plz = Number(m[3]), street = FORM.test(m[1]);
     if (used.length === 1 && street && plz >= 10115 && plz <= 14199) around.forEach((c) => title.add(c));
-    add("address", plz >= 10115 && plz <= 14199 ? `${m[1]} ${m[2]}, ${m[3]} Berlin` : null, union(used),
+    add("address", plz >= 10115 && plz <= 14199 ? `${m[1]} ${m[2]}, ${m[3]} Berlin` : null, union(used), labelled ? "label" : "line",
       (lone && "two lines, no label") || (!street && "not the form of a street"));
   };
 
@@ -185,8 +186,8 @@ export function readFacts(words) {
         if (stated) unnamed.push({ value: floor(stated), box, whole, line });
         if (TOP.test(text)) top = true;
         const first = SIZE_FIRST.exec(text), count = ROOMS_FIRST.exec(text);
-        if (first) add("size", size(first[1]), box, LIVING.test(first[2]) || doubtful(whole, whole, line, first[2]));
-        if (count) add("rooms", rooms(count[1]), box, stamp(whole, line) || owned(whole, whole, line, false));
+        if (first) add("size", size(first[1]), box, "label", LIVING.test(first[2]) || doubtful(whole, whole, line, first[2]));
+        if (count) add("rooms", rooms(count[1]), box, "line", stamp(whole, line) || owned(whole, whole, line, false));
 
         for (const [key, re] of Object.entries(LABELS)) {
           const m = re.exec(text);
@@ -199,8 +200,8 @@ export function readFacts(words) {
             taken.add(next);
           } else if (key === "rooms" && !colon) continue; // "Zimmer 1" is a room with a number, not a count
           if (key === "address") address(rest === value.text ? value : { ...value, text: rest }, true);
-          else if (key === "floor") add(key, floor(FLOOR.exec(rest)), value.box);
-          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, (!colon && LIVING.test(text)) || (key === "size" ? doubtful(whole, value === part ? whole : value, line, text) : owned(whole, value === part ? whole : value, line, false))); }
+          else if (key === "floor") add(key, floor(FLOOR.exec(rest)), value.box, "label");
+          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, "label", (!colon && LIVING.test(text)) || (key === "size" ? doubtful(whole, value === part ? whole : value, line, text) : owned(whole, value === part ? whole : value, line, false))); }
         }
       }
     });
@@ -215,14 +216,18 @@ export function readFacts(words) {
   const stated = found.floor.some((f) => f.value !== null && !f.weak);
   for (const f of unnamed) {
     const sure = measures(f.line) || title.has(f.whole);
-    if (sure || !stated) add("floor", f.value, f.box, !sure && "not beside size or rooms, not in the title");
+    if (sure || !stated) add("floor", f.value, f.box, "line", !sure && "not beside size or rooms, not in the title");
   }
 
   const facts = {}, notRead = {}, candidates = {};
   for (const [key, all] of Object.entries(found)) {
     const read = all.filter((f) => f.value !== null), values = new Set(read.map((f) => f.value)), good = read.filter((f) => !f.weak);
     if (key === "floor" && top) notRead.floor = values.size ? "DG and a floor number are both printed" : "DG, the top floor, without a number";
-    else if (values.size === 1 && good.length) facts[key] = { value: good[0].value, sure: true, box: good[0].box };
+    else if (values.size === 1 && good.length) {
+      // printed both ways, the label is the better join
+      const { value, join, box } = good.find((f) => f.join === "label") ?? good[0];
+      facts[key] = { value, reading: "read", join, sure: false, box };
+    }
     else notRead[key] = values.size > 1 ? "two different values are printed"
       : read.find((f) => typeof f.weak === "string")?.weak ?? (all.length ? "what is printed did not pass the check" : "not found on the sheet");
     if (!facts[key] && values.size) candidates[key] = [...values];
