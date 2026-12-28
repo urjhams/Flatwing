@@ -121,3 +121,80 @@ for (const width of [320, 390]) {
     assert.ok(line.top >= Math.max(...line.buttons.map((b) => b.bottom)), "under the buttons, over none");
   });
 }
+
+/* ---- the row near the top of the screen: the tooltip goes under it, never past an edge ---- */
+
+const own = (page) => page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), flats: [...page.get().flats, { ...page.get().flats[0], id: "own", name: "My own flat", sample: false }] })));
+// Scrolls the start screen until the sample row is this far under the top of the window, as far as the page goes.
+const rowAt = async (page, y) => {
+  const top = await page.run((y) => { const land = document.getElementById("land"), row = document.querySelector(".tryrow"); land.scrollTop += row.getBoundingClientRect().top - y; return row.getBoundingClientRect().top; }, y);
+  await sleep(150);
+  return top;
+};
+const inside = (tip, where) => {
+  assert.ok(tip.seen, where + ": shown");
+  assert.ok(tip.top >= 0 && tip.bottom <= tip.high && tip.left >= 0 && tip.right <= tip.wide, where + ": " + JSON.stringify([tip.top, tip.bottom, tip.high]));
+  assert.ok(tip.onTop && tip.whole, where + ": nothing over it, nothing cut");
+  assert.ok(tip.buttons.every((b) => !covers(tip, b)), where + ": it covers no sample button");
+};
+// The pointer travels in small steps, as a hand moves it.
+const glideTo = async (page, from, to) => {
+  for (let i = 1; i <= 12; i++) {
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from[0] + ((to[0] - from[0]) * i) / 12, y: from[1] + ((to[1] - from[1]) * i) / 12 });
+    await sleep(40);
+  }
+  await sleep(450);
+};
+
+for (const [width, height, mine] of [[320, 568, true], [320, 400, false], [390, 844, true], [1440, 500, true], [640, 400, false]]) {
+  test(width + "x" + height + ": wherever the sample row is scrolled to, the tooltip is whole on the screen and can be reached", LIMIT, async (t) => {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    if (mine) await own(page);
+    await sleep(300);
+    for (const y of [10, 60, 120, 180, height - 90]) {
+      const top = await rowAt(page, y);
+      const { buttons } = await page.run(TIP);
+      const { label } = buttons.at(-1);
+      if (label.top < 0 || label.bottom > height) continue;
+      await onto(page, label);
+      const tip = await page.run(TIP);
+      inside(tip, "row at " + Math.round(top));
+      const from = [(label.left + label.right) / 2, (label.top + label.bottom) / 2];
+      await glideTo(page, from, [from[0], tip.top > label.top ? tip.top + 10 : tip.bottom - 6]);
+      assert.ok((await page.run(TIP)).seen, "row at " + Math.round(top) + ": it stays under the pointer");
+      await mouse(page, 2, height - 2);
+    }
+  });
+}
+
+test("a tooltip that is showing changes sides when the start screen is scrolled under it", LIMIT, async (t) => {
+  const page = await visit(t, { width: 320, height: 568 });
+  if (!page) return;
+  await own(page);
+  await sleep(300);
+  await rowAt(page, 300);
+  await page.run(() => document.querySelector("#tries button").focus({ preventScroll: true, focusVisible: true }));
+  await sleep(300);
+  inside(await page.run(TIP), "before");
+  await rowAt(page, 12);
+  await sleep(300);
+  inside(await page.run(TIP), "scrolled up");
+  await rowAt(page, 300);
+  await sleep(300);
+  inside(await page.run(TIP), "and down again");
+});
+
+test("320 px: Shift+Tab back to a sample button near the top shows the whole tooltip", LIMIT, async (t) => {
+  const page = await visit(t, { width: 320, height: 568 });
+  if (!page) return;
+  await own(page);
+  await sleep(300);
+  await page.run(() => document.querySelector(".trial").focus());
+  await page.run(() => { const land = document.getElementById("land"); land.scrollTop = land.scrollHeight; });
+  await sleep(300);
+  for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });
+  await sleep(600);
+  assert.match(await page.run(() => document.activeElement.textContent), /Sample/, "premise: the keyboard is on a sample button");
+  inside(await page.run(TIP), "on focus");
+});

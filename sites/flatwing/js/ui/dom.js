@@ -1028,6 +1028,7 @@ document.addEventListener("scroll", (event) => {
   const { target } = event;
   answers.touched({ type: "scroll", target });
   if (target.classList?.contains("page")) moreBelow();
+  if (target.id === "land") placeTip();
   if (target.classList?.contains("run") || target.getAttribute?.("aria-label") === QUESTIONS) fadeEdges(target);
   suggest.place(); // the list of street names moves with its field
 }, true);
@@ -1743,9 +1744,21 @@ document.addEventListener("input", (event) => {
 });
 // Escape shuts the tooltip of the sample labels (page.css) until a label or a button is come to anew.
 const tries = () => $("land")?.querySelector?.(".tries");
+// The tooltip stands over the sample row. Where the row is too near the top of the screen for it, and there is more
+// room under the row, it stands under it. Measured when it is asked for, and again when the screen moves under it.
+function placeTip() {
+  const row = $("land")?.querySelector?.(".tryrow"), tip = row?.querySelector(".tip");
+  if (!tip?.getBoundingClientRect) return;
+  const screen = $("land").getBoundingClientRect(), { top, bottom } = row.getBoundingClientRect();
+  const over = top - screen.top;
+  row.classList.toggle("under", over < tip.offsetHeight + 9 && screen.bottom - bottom > over);
+}
 for (const type of ["focusin", "pointerover"]) $("land")?.addEventListener?.(type, (event) => {
-  if (event.target.closest?.("#tries button")) tries()?.classList.remove("shut");
+  if (!event.target.closest?.("#tries button")) return;
+  placeTip();
+  tries()?.classList.remove("shut");
 });
+globalThis.addEventListener?.("resize", placeTip);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") tries()?.classList.add("shut");
   answers.touched({ type: "keydown", key: event.key, target: event.target });
