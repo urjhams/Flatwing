@@ -8,7 +8,9 @@ import { FIRM, LABELS, ROOM_NAME } from "./words.js";
 const UNIT = "(?:m²|m2|m\\?|qm)";
 const NUMBER = "(\\d{1,3}(?:[.,]\\d{1,2})?)";
 const SIZE = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}$`, "i");
-const SIZE_FIRST = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}\\s*(?:Wohnfläche|living area|living space)$`, "i");
+const SIZE_FIRST = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}\\s*(Wohnfläche|living area|living space)$`, "i");
+// on an English plan this may be the living room's own stamp: without a colon it confirms or disputes, never states
+const LIVING = /^living (?:area|space)/i;
 const ROOMS = /^(\d{1,2}(?:[.,]\d+)?)$/;
 const ROOMS_FIRST = /^(\d{1,2}(?:[.,]\d+)?)(?:\s*(?:Zimmer|rooms)|-Zimmer-Wohnung)$/i;
 // A floor phrase: "4. OG", "4th floor", "EG", or after a floor label the number alone, also "4 von 5". EG only in capitals.
@@ -42,7 +44,7 @@ export function readFacts(words) {
   const lines = toLines(words), cells = lines.flat(), names = [];
   // per fact every value found, null for one that failed its check
   const found = { address: [], floor: [], size: [], rooms: [] };
-  const add = (key, value, box, labelled = false) => found[key].push({ value, box, labelled });
+  const add = (key, value, box, labelled = false, weak = false) => found[key].push({ value, box, labelled, weak });
   let top = false;
 
   // the cells of a text block: each sits closely under or over another one of it
@@ -89,7 +91,7 @@ export function readFacts(words) {
         if (stated) add("floor", floor(stated), box);
         if (TOP.test(text)) top = true;
         const first = SIZE_FIRST.exec(text), count = ROOMS_FIRST.exec(text);
-        if (first) add("size", size(first[1]), box);
+        if (first) add("size", size(first[1]), box, false, LIVING.test(first[2]));
         if (count) add("rooms", rooms(count[1]), box);
 
         for (const [key, re] of Object.entries(LABELS)) {
@@ -104,7 +106,7 @@ export function readFacts(words) {
           } else if (key === "rooms" && !colon) continue; // "Zimmer 1" is a room with a number, not a count
           if (key === "address") address(rest === value.text ? value : { ...value, text: rest }, true);
           else if (key === "floor") add(key, floor(FLOOR.exec(rest)), value.box, true);
-          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box); }
+          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, false, !colon && LIVING.test(text)); }
         }
       }
     });
@@ -115,9 +117,10 @@ export function readFacts(words) {
     let good = all.filter((f) => f.value !== null);
     if (good.some((f) => f.labelled)) good = good.filter((f) => f.labelled);
     const values = new Set(good.map((f) => f.value));
+    good = good.filter((f) => !f.weak);
     if (key === "floor" && top) notRead.floor = values.size ? "DG and a floor number are both printed" : "DG, the top floor, without a number";
-    else if (values.size === 1) facts[key] = { value: good[0].value, sure: true, box: good[0].box };
-    else notRead[key] = values.size ? "two different values are printed" : all.length ? "what is printed did not pass the check" : "not found on the sheet";
+    else if (values.size === 1 && good.length) facts[key] = { value: good[0].value, sure: true, box: good[0].box };
+    else notRead[key] = values.size > 1 ? "two different values are printed" : all.length ? "what is printed did not pass the check" : "not found on the sheet";
   }
   return { facts, names, notRead };
 }

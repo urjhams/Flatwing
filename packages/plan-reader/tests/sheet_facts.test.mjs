@@ -434,3 +434,8 @@ test("common Berlin forms of an address are read", () => {
   ]) reads("address", `Nirgendwogasse ${no}, 10999 Berlin`, line(text), table([["Adresse:", text]]));
   reads("address", "Nirgendwogasse 12, 10999 Berlin", [...line("Nirgendwogasse 12", 100, 100), ...line("10999 Berlin-Kreuzberg", 100, 122)]);
 });
+
+test("Living area without a colon may be the living room's own stamp, so it is not the size alone", () => {
+  refused("size", line("Living area 18,4 m²"), [...line("Living area", 300, 400), ...line("18.4 m²", 460, 400)], line("18,4 m² living area"), line("Living space 18,4 m²"));
+  reads("size", 54, table([["Living area:", "54 m²"]]), line("Living area: 54 m²"), lines("Wohnfläche 54 m²", "Living area 54 m²"));
+});
