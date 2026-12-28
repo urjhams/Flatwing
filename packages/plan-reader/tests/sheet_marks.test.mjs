@@ -93,7 +93,8 @@ for (const [what, outline, mark] of [
   ["an outline that is mostly filled", [1100, 300, 300, 120], [1115, 310, 270, 100]],
   ["a square house, which has no long side", [1100, 300, 150, 150], [1110, 310, 60, 40]],
 ]) test(`no place is read from ${what}`, async () => {
-  assert.equal((await marks(page(outline, mark), [50, 50, 900, 1000])).map, null);
+  const { map, frames } = await marks(page(outline, mark), [50, 50, 900, 1000]);
+  assert.deepEqual([map, frames.map], [null, null]);
 });
 
 // BH-006
@@ -386,6 +387,88 @@ test("a needle pointing at a solid block is no north", async () => {
 test("a compass inside the flat is not the sheet's compass", async () => {
   const { image } = await draw(sheet(4)), { north, frames } = await marks(image, [0, 0, image.width, image.height]);
   assert.deepEqual([north, frames.north], [null, null]);
+});
+
+// BH-006
+test("without the frame of the flat nothing is read", async () => {
+  const { image } = await draw(sheet(4));
+  assert.deepEqual(await marks(image, null), { map: null, north: null, frames: { map: null, north: null } });
+});
+
+/** A page with one outline through the points and one filled rectangle. */
+function shape(points, mark) {
+  const image = page([0, 0, 0, 0], mark);
+  paint(image, (p) => { p.strokeStyle = "#000"; p.lineWidth = 3; p.beginPath(); for (const q of points) p.lineTo(...q); p.closePath(); p.stroke(); });
+  return image;
+}
+const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+// BH-006
+for (const [what, points, mark] of [
+  ["a filled part in the notch of an L, outside the house", [[1100, 300], [1300, 300], [1300, 425], [1500, 425], [1500, 550], [1100, 550]], [1380, 320, 90, 60]],
+  ["an outline of thin arms that goes round little of its box", [[1100, 300], [1140, 300], [1140, 460], [1500, 460], [1500, 500], [1100, 500]], [1150, 468, 80, 24]],
+  ["an outline too thin to be a house", box(1100, 300, 300, 26), [1110, 302, 60, 14]],
+  ["a filled part in the middle of the house, on neither side", box(1100, 300, 300, 150), [1120, 355, 80, 40]],
+]) test(`no place is read from ${what}`, async () => {
+  assert.equal((await marks(shape(points, mark), [50, 50, 900, 1000])).map, null);
+});
+
+/** The N of s4 replaced by strokes through the points, given from the place of the N. */
+const letterOf = (points) => (p) => {
+  const [x, y] = N4(75);
+  noN(p); p.strokeStyle = "#000"; p.lineWidth = 4; p.beginPath();
+  for (const [u, v] of points) p.lineTo(x + u, y + v);
+  p.stroke();
+};
+// BH-006
+for (const [what, points] of [
+  ["a narrow N", [[-8, 18], [-8, -18], [8, 18], [8, -18]]],
+  ["an N with a bar over it", [[-11, 14], [-11, -14], [11, 14], [11, -14], [-11, -14]]],
+  ["an N with a bar under it", [[-11, 14], [-11, -14], [11, 14], [11, -14], [11, 14], [-11, 14]]],
+]) test(`${what} is not read as the compass's N`, async () => {
+  const { image, truth } = await draw(sheet(4));
+  paint(image, letterOf(points));
+  assert.equal((await marks(image, truth.frames.flat, [])).north, null);
+});
+
+// BH-006
+for (const text of ["WOHNEN", "Nordweg"]) test(`the word ${text} by the ring is no N`, async () => {
+  const { image, truth } = await draw(sheet(4)), [x, y] = N4(72);
+  paint(image, noN);
+  assert.equal((await marks(image, truth.frames.flat, [{ text, box: [x - 8, y - 10, x + 8, y + 10] }])).north, null);
+});
+
+/** A page with a ring of radii rx, ry at (1300, 640), a needle of length r pointing at deg, and the word box of an N at 1.5 r. */
+function ring(rx, ry, deg, r = rx, wide = 0.3, line = 2) {
+  const c = createCanvas(1600, 1100), p = c.getContext("2d"), a = (deg * Math.PI) / 180;
+  const on = (far, turn = 0) => [1300 + far * Math.sin(a + turn), 640 - far * Math.cos(a + turn)];
+  p.fillStyle = "#fff"; p.fillRect(0, 0, 1600, 1100);
+  p.strokeStyle = p.fillStyle = "#000"; p.lineWidth = line; p.beginPath(); p.ellipse(1300, 640, rx, ry, 0, 0, 2 * Math.PI); p.stroke();
+  // a stubby needle is a short one too: at this size a long one leans too little
+  if (r) path(p, [on((wide > 0.3 ? 0.6 : 0.85) * r), on(wide * r, Math.PI / 2), on(wide * r, -Math.PI / 2)]);
+  const [x, y] = on(1.5 * rx), words = [{ text: "N", box: [x - 4, y - 5, x + 4, y + 5] }];
+  return [{ data: p.getImageData(0, 0, 1600, 1100).data, width: 1600, height: 1100 }, words];
+}
+// BH-006
+for (const [what, ...shapeOf] of [
+  ["too small to be a compass", 9, 9, 135, 9, 0.45, 1.5],
+  ["that is an oval", 54, 47, 135],
+  // nothing to lean: the angle of no needle would be straight down, where the N stands
+  ["with nothing in it", 45, 45, 180, 0],
+]) test(`a ring ${what} gives no north`, async () => {
+  const [image, words] = ring(...shapeOf);
+  assert.equal((await marks(image, [50, 50, 900, 1000], words)).north, null);
+});
+
+// BH-006
+test("an N lower than 8 pixels is too small to tell from a blot", async () => {
+  const [image] = ring(45, 45, 50, 45, 0.25, 4);
+  paint(image, (p) => {
+    p.translate(1300, 640); p.rotate((50 * Math.PI) / 180); p.translate(0, -70);
+    p.strokeStyle = "#000"; p.lineWidth = 1; p.beginPath();
+    for (const q of [[-3.5, 3.5], [-3.5, -3.5], [3.5, 3.5], [3.5, -3.5]]) p.lineTo(...q);
+    p.stroke();
+  });
+  assert.equal((await marks(image, [50, 50, 900, 1000], [])).north, null);
 });
 
 // ---------------------------------------------------------------- as today
