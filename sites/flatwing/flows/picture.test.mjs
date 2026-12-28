@@ -98,6 +98,9 @@ async function visit(t, { webgl = true } = {}) {
     stand,
     html: () => get("pages").innerHTML,
     panel: () => link.get().panel,
+    light: () => get("light").style.display,
+    /** The same screen and question are drawn once more. */
+    async redraw() { link.update({ ...link.get() }); await soon(); },
     /** What the visitor sees behind the sheet is dark: the 3D's sky, or the flat map's where the 3D is not shown. */
     dark: () => (elements.c.hidden ? get("sky").on.has("night") : stand.night),
     async press(action, id) { listeners.click({ target: { closest: () => ({ dataset: { action, id } }) } }); await soon(); },
@@ -302,12 +305,16 @@ test("what the light button chose lasts until the question changes", LIMIT, asyn
   await page.ask("food");
   await page.press("sky");
   assert.deepEqual([page.dark(), page.panel()], [true, "food"], "dark on the same question");
+  await page.redraw();
+  assert.equal(page.dark(), true, "a redraw keeps the dark");
   await page.ask("safety");
   assert.equal(page.dark(), false, "the next question brings its own sky");
   await page.ask("night");
   assert.equal(page.dark(), true);
   await page.press("sky");
   assert.deepEqual([page.dark(), page.panel()], [false, "night"], "light on the night noise, which stays open");
+  await page.redraw();
+  assert.equal(page.dark(), false, "a redraw keeps the light");
   await page.ask("food");
   await page.ask("night");
   assert.equal(page.dark(), true, "asked again, night noise is night again");
