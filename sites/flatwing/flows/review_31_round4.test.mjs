@@ -7,6 +7,12 @@ import { createState, open } from "../js/ui/store.js";
 
 const at = (id) => open(createState(), id);
 const TAG = "(not compared: do not pay yet)";
+const oneLine = (text) => text.replace(/\s+/g, " ").trim();
+const modelSaid = (text) => oneLine(text.split("\n").filter((line) => !line.startsWith("This page: ")).join("\n"));
+// Order of 27 December (D-037): where the page replaces the model's pick of a flat with a hard sign, the answer has the
+// shape of any answer: the warning, "No, ..." and the page's reasons, every line under the page's mark.
+const REPLACED = /^This page: (?:Not compared: |Karlshorst: do not pay yet: )[^\n]*\n(?:This page: Not compared: [^\n]*\n)*This page: No, /;
+
 
 test("with another flat open, a reply that names a flat with a hard sign never stands alone", () => {
   for (const [question, reply] of [
@@ -17,7 +23,7 @@ test("with another flat open, a reply that names a flat with a hard sign never s
     ["Any better idea?", "Have a look at Karlshorst instead."],
   ]) {
     const text = checkedReply(reply, question, at("kreuzberg"));
-    const replaced = /^The page replaced the assistant's answer/.test(text);
+    const replaced = REPLACED.test(text);
     const guarded = /^This page: /.test(text) && text.includes("Not compared: Karlshorst (do not pay yet:") && text.includes(`Karlshorst ${TAG}`);
     assert.ok(replaced || guarded, `${question} | ${reply} | ${text}`);
     assert.notEqual(text, reply);
@@ -32,8 +38,9 @@ test("with a flat open, a reply about that flat alone is left as it is", () => {
   ]) {
     // Since the page answers first (own_e.test.mjs), its own line may stand above: the model's words stay whole, and nothing is replaced.
     const text = checkedReply(reply, question, at("kreuzberg"));
-    assert.ok(text === reply || (text.startsWith("This page: ") && text.endsWith(reply)), `${reply} | ${text}`);
-    assert.doesNotMatch(text, /The page replaced|not compared/, reply);
+    assert.equal(modelSaid(text), oneLine(reply), `${reply} | ${text}`);
+    assert.doesNotMatch(text, /not compared|do not pay yet/i, reply);
+    assert.doesNotMatch(text, REPLACED, reply);
   }
 });
 
@@ -49,7 +56,7 @@ test("advice about the flat with a hard sign is no pick of it: the reply keeps i
     "I would choose to ask Lindenhof about Karlshorst before paying.",
   ]) {
     const text = checkedReply(reply, QUESTION, all);
-    assert.doesNotMatch(text, /^The page replaced the assistant's answer/, reply);
+    assert.doesNotMatch(text, REPLACED, reply);
     assert.ok(text.includes(reply.replaceAll("Karlshorst", `Karlshorst ${TAG}`)), `${reply} | ${text}`);
   }
 });
@@ -59,5 +66,5 @@ test("the flat as the object of the choosing is still a pick and is replaced", (
   for (const reply of [
     "I would pick Karlshorst.", "I suggest Karlshorst.", "I recommend the flat in Karlshorst.", "Take Karlshorst.",
     "I suggest you take Karlshorst.", "My pick is Karlshorst.", "Go with Karlshorst.",
-  ]) assert.match(checkedReply(reply, "Which of these flats would you pick, and why?", all), /^The page replaced the assistant's answer/, reply);
+  ]) assert.match(checkedReply(reply, "Which of these flats would you pick, and why?", all), REPLACED, reply);
 });

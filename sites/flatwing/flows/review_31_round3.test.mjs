@@ -50,9 +50,9 @@ test("a cautious sentence about the flat with a hard sign is no recommendation",
   for (const reply of [
     "You should view it only after the company confirms.", "You can view it, but not before the company has answered.",
     "You could rent it once the company confirms the offer.", "I would take it if the company confirms it is theirs.", "Yes, but only after the owner confirms.",
-  ]) assert.doesNotMatch(checkedReply(reply, "Should I view this one?", state), /^The page answered this/, reply);
+  ]) assert.doesNotMatch(checkedReply(reply, "Should I view this one?", state), REPLACED, reply);
   for (const reply of ["You should view it.", "Yes, take it.", "Only one thing: you should take it."]) {
-    assert.match(checkedReply(reply, "Should I view this one?", state), /^The page answered this/, reply);
+    assert.match(checkedReply(reply, "Should I view this one?", state), REPLACED, reply);
   }
 });
 
@@ -64,6 +64,10 @@ import { addText, openReply, startOver } from "../js/ui/store.js";
 import { ladderView } from "../js/ui/views/ladder.js";
 
 const LIMIT = { timeout: 8000 };
+// Order of 27 December (D-037): where the page replaces the model's pick of a flat with a hard sign, the answer has the
+// shape of any answer: the warning, "No, ..." and the page's reasons, every line under the page's mark.
+const REPLACED = /^This page: (?:Not compared: |Karlshorst: do not pay yet: )[^\n]*\n(?:This page: Not compared: [^\n]*\n)*This page: No, /;
+
 const CLEAR = "Haustiere sind erlaubt."; // code reads this one by itself
 const UNCLEAR = "Katzen gerne, aber bitte keine Hunde";
 const ANSWER = JSON.stringify({ question: "pets", value: "cat yes, dogs no", words: "keine Hunde" });

@@ -46,11 +46,12 @@ Answer for a sample flat as its owner would, then see your answer arrive in Flat
 
 ## Who asks whom
 
-Every question to another site or to GUTHMANN needs your yes on a card first. The card names the site and says what is sent. "Do not send" sends nothing.
+Every question to another site or to GUTHMANN needs your yes on a card first. The card names the site and says what is sent. "Do not send", or "Decline" on the card of a linked site, sends nothing.
 
 | Who asks | Whom | What is sent |
 |---|---|---|
 | Flatwing | Lindenhof Homes (demo) | flat numbers |
+| Flatwing's assistant | Lindenhof Homes (demo) or the Ankommen registration guide | the words of one free question, shown whole on the card |
 | Flatwing | Answer cards | the card's code and the listing number |
 | Flatwing | Landlords desk | a company name, and the address to check if there is one |
 | Flatwing | [Ankommen registration guide](https://ankommen-registration.pages.dev), by another team | the step, your kind of citizenship and what you do |
@@ -75,6 +76,22 @@ What each site lets any other agent site read, through its bridge:
 - **No card for the city's data:** when you look up an address, your browser asks the city's servers and the timetable service for it at once. A question to the free assistant goes to an AI model on Cloudflare through our relay, with the facts of your flats. The page says so at the box.
 
 How to call these reads from your own site: [docs/TOOLS.md](docs/TOOLS.md).
+
+## Linked sites
+
+For a free question that the fixed reads above cannot answer, the assistant of Flatwing can call the agent network of another site. The networks stand in the tools of the agent `other_sites` in [sites/flatwing/flatwing.hocon](sites/flatwing/flatwing.hocon), the way the challenge kit links sites.
+
+| Site | Its network | What it can know |
+|---|---|---|
+| Lindenhof Homes (demo, an invented company) | https://lindenhof-2zx.pages.dev/lindenhof_homes | what its read `check_unit` says about its flats |
+| Ankommen registration guide, by another team | https://ankommen-registration.pages.dev/registration_desk | the public requirements for registering an address |
+
+- **Your yes first.** A card names the site, shows the exact question and says what stays here. It has no "Always allow". Before your yes nothing of that site is fetched.
+- **What leaves:** only the question. The page's code holds it back where it is over 300 characters, or holds a number of three digits or more (the open flat's own reference, address and postcode pass), an "@", or the name, street or reference of another of your flats. It reads nothing else, so read the question on the card. After a held question no other site is tried for that message.
+- **Where it runs:** the other site's agent runs in your browser, on the same AI model as Flatwing's assistant.
+- **What comes back** is shown as that site's words, with the date and time they arrived. Flatwing's model reads them as a quote, nothing is changed or sent after them in that answer, and the ranking never moves because of them.
+- One question calls one site once. A site that does not answer within 45 seconds is named, and the answer goes on without it.
+- The buttons and the fixed questions do not use this: they ask by the shared reads, without an AI model.
 
 ## What is real, what is a public source, what is a demo
 

@@ -298,6 +298,14 @@ test("before each question the page cuts what the kit sends again to six message
 });
 
 // ---- the free amount is used up ----
+/** D-037, BH-080: the page's own answer stands above the sentence, every line of it under the page's name. */
+function underOwnAnswer(answer) {
+  assert.ok(answer.endsWith(usedUpView), answer);
+  const above = answer.slice(0, -usedUpView.length);
+  assert.match(above, /^(?:<p><b>This page:<\/b> [^<]*<\/p>)+$/);
+  assert.match(above, /The AI model gave no answer of its own/);
+  assert.equal(answer.split("Today's free questions are used up").length, 2, "the sentence stands once");
+}
 // BH-019
 test("used up: one sentence and the key field, where the answer would stand and not at the box", LIMIT, async (t) => {
   assert.equal(USED_UP, "Today's free questions are used up. Everything with a button still works, and you can use your own AI key.");
@@ -306,7 +314,9 @@ test("used up: one sentence and the key field, where the answer would stand and 
   const page = await visit(t);
   await page.ask(QUESTION);
   assert.deepEqual(page.sent, [QUESTION]);
-  assert.deepEqual(page.panel(), { question: QUESTION, answer: usedUpView, source: "" });
+  const { answer, ...panel } = page.panel();
+  assert.deepEqual(panel, { question: QUESTION, source: "" });
+  underOwnAnswer(answer);
   assert.equal(page.get("free-ask").innerHTML, "");
   await page.press("answer-shut");
   assert.equal(page.panel(), null, "X closes it");
@@ -319,13 +329,14 @@ test("used up: later questions show the sentence at once, once, and send nothing
   await page.type(LATER);
   assert.equal(page.get("free-ask").innerHTML, "", "nothing goes to a model, so the page does not say so");
   await page.submit(LATER);
-  assert.deepEqual([page.panel().question, page.panel().answer], [LATER, usedUpView]);
+  assert.equal(page.panel().question, LATER);
+  underOwnAnswer(page.panel().answer);
   assert.equal(page.older(), 0, "the sentence does not pile up under Earlier questions");
   assert.deepEqual(page.sent, [QUESTION]);
   assert.deepEqual([...page.kept.keys()], ["flatwing-free-used-up"], "one date is kept, and nothing that was typed");
   const again = await visit(t, { kept: page.kept });
   await again.ask(LATER);
-  assert.equal(again.panel().answer, usedUpView);
+  underOwnAnswer(again.panel().answer);
   assert.deepEqual(again.sent, []);
 });
 
@@ -355,7 +366,7 @@ test("used up: with the visitor's own key nothing of it applies, and a key given
   assert.deepEqual(own.sent, [QUESTION]);
   const page = await visit(t, { status: 0, kept: new Map([["flatwing-free-used-up", day]]) });
   await page.ask(QUESTION);
-  assert.equal(page.panel().answer, usedUpView);
+  underOwnAnswer(page.panel().answer);
   const form = new El("free-key-form");
   page.get("ai-answer").children[0].append(form); // the form stands in the page's own answer
   page.get("free-key").value = "a-key";

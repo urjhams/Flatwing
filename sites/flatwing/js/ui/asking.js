@@ -25,7 +25,7 @@ export function siteName(name) {
 const and = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`);
 export const aboutRefs = (refs = []) => (!refs.length ? "" : refs.length > 2 ? ` about ${refs.length} flats` : ` about ${and(refs)}`);
 /** After the visitor's yes. cards: { name, refs } of each site that is asked now. */
-export const askingSites = (cards) => `Asking ${and(cards.map((card) => siteName(card.name)))}${aboutRefs([...new Set(cards.flatMap((card) => card.refs ?? []))])}, after your yes`;
+export const askingSites = (cards) => `Asking ${and([...new Set(cards.map((card) => siteName(card.name)))])}${aboutRefs([...new Set(cards.flatMap((card) => card.refs ?? []))])}, after your yes`;
 export const ASKING_CARD = "Asking the answers site for this answer card, after your yes";
 export const ASKING_GUIDE = "Asking the Ankommen registration guide what you need to register, after your yes";
 export const ASKING_DESK = "Asking the landlords desk (unofficial) whose address this is, after your yes";

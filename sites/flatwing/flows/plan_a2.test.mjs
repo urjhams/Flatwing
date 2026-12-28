@@ -354,14 +354,18 @@ test("a question about a sample that was set aside asks with its own flat number
 });
 
 // ---- the guide ----
-test("the guide asks after the visitor agrees, says a warning first and offers the question for an unknown wish", () => {
+// changed by the order of 27 December 2026, item A1 (D-029): the guide no longer asks about pets or the bedroom side
+// whenever one is unknown; flows/consent_loop.test.mjs holds the limits in code.
+// BH-074, BH-075
+test("the guide asks after the visitor agrees, says a warning first and asks only what was asked and is not known", () => {
   const network = JSON.parse(readFileSync(new URL("../flatwing.network.json", import.meta.url), "utf8"));
   const guide = network.tools.find((a) => a.name === "flatwing_guide").instructions;
   for (const sentence of [
     "website_ask_owner and website_ask_all ask the company after the visitor agrees. Give each answer with its company and date. If nothing was sent, say so.",
     "A flat with a warning is never best or first for any wish: say its warning first.",
-    "If pets or the bedroom side is not known, do not stop at 'I do not know': call website_ask_all with that fact.",
   ]) assert.ok(guide.includes(sentence), sentence);
+  assert.doesNotMatch(guide, /If pets or the bedroom side is not known/);
+  for (const rule of [/children are not pets/i, /never ask[^.\n]*\bknown\b/i, /after a (no|"no")\b[^\n]*ask nothing more/i]) assert.match(guide, rule);
   assert.doesNotMatch(guide, /cannot contact a company/);
   assert.ok(!guide.includes(EM_DASH));
   assert.equal(network.cruse, undefined, "the kit's forms are off: they cost characters in each model call");

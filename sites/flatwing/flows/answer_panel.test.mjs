@@ -487,7 +487,8 @@ test("a turn that ends with nothing or with an error says so, and is not called 
   await page.press("open", "marzahn");
   await page.ask(FIRST);
   await page.kit.end();
-  assert.match(page.answer(), /^The free AI model did not answer\./);
+  // D-037, BH-080: the page's own answer stands above, under the page's name; the sentence still says the model gave none.
+  assert.match(page.answer(), /^This page: The AI model gave no answer of its own[^]*The free AI model did not answer\./);
   assert.equal(page.get("ai-source").hidden, true);
   await page.ask(SECOND);
   await page.kit.answer("⚠️ The model could not be reached.");

@@ -6,6 +6,10 @@ import { checkedReply } from "../js/ui/turn.js";
 import { addText, createState, open } from "../js/ui/store.js";
 
 const LIMIT = { timeout: 10000 };
+// Order of 27 December (D-037): where the page replaces the model's pick of a flat with a hard sign, the answer has the
+// shape of any answer: the warning, "No, ..." and the page's reasons, every line under the page's mark.
+const REPLACED = /^This page: (?:Not compared: |Karlshorst: do not pay yet: )[^\n]*\n(?:This page: Not compared: [^\n]*\n)*This page: No, /;
+
 const samples = () => open(createState(), "list");
 
 test("only a way to work or to the centre is about the commute", LIMIT, () => {
@@ -35,7 +39,7 @@ test("for the fairest rent the page gives each flat's rent check, not the lowest
   assert.doesNotMatch(text, /low monthly cost/);
   // Where the model puts a flat with a hard sign forward, the page's ranking has the rent checks too.
   const replaced = checkedReply("I would pick Karlshorst, its rent is the fairest.", question, state);
-  assert.match(replaced, /^The page replaced the assistant's answer/);
+  assert.match(replaced, REPLACED);
   assert.match(replaced, /Marzahn: The asked rent is inside the official range\./);
 });
 test("a flat whose rent is not checked yet says so, and names no source", LIMIT, () => {

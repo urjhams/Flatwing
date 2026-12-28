@@ -21,16 +21,29 @@ export const OUTPUT_RATE = 27273;
 export const TEMPLATE_TOKENS = 500;
 export const EVERYBODY = 'everybody'; // the key of the day's row for the whole relay; an address hash is 64 hex digits
 
-const neurons = (input, output) => Math.ceil((input * INPUT_RATE + output * OUTPUT_RATE) / 1e6);
+const price = (input, output) => (input * INPUT_RATE + output * OUTPUT_RATE) / 1e6;
+const neurons = (input, output) => Math.ceil(price(input, output));
 // The most a call can cost: a token holds at least one byte of text.
 export const worstNeurons = (bytes, maxOutput) => neurons(bytes + TEMPLATE_TOKENS, maxOutput);
 
-// What Workers AI's usage record says a call cost, or null when it does not say.
-export function usedNeurons(usage) {
+// What a call cost by the usage records of the chunks of its answer, rounded up once, or null when none says.
+// A record counts by its neurons, else by its tokens; one with neither adds nothing.
+// Workers AI gives each chunk its own part (prompt_tokens above 0 in the first one only), so the parts are added.
+// Only when every record that says something repeats one prompt_tokens above 0 and no figure falls, each holds
+// the total so far: then the last one is the total. In doubt the parts are added, the larger reading.
+export function usedNeurons(records) {
   const figure = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0;
-  if (figure(usage?.neurons) && usage.neurons > 0) return Math.ceil(usage.neurons);
-  const { prompt_tokens: input, completion_tokens: output } = usage ?? {};
-  return figure(input) && figure(output) && input + output > 0 ? neurons(input, output) : null;
+  const said = [];
+  for (const record of records) {
+    const { neurons: given, prompt_tokens: input, completion_tokens: output } = record ?? {};
+    const cost = figure(given) && given > 0 ? given : figure(input) && figure(output) ? price(input, output) : 0;
+    if (cost > 0) said.push({ cost, input });
+  }
+  if (!said.length) return null;
+  const first = said[0].input;
+  const running = said.length > 1 && figure(first) && first > 0
+    && said.every(({ cost, input }, i) => input === first && (i === 0 || cost >= said[i - 1].cost));
+  return Math.ceil(running ? said.at(-1).cost : said.reduce((sum, { cost }) => sum + cost, 0));
 }
 
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');

@@ -106,7 +106,7 @@ test("a reply without a claim gets no line about what was sent", LIMIT, () => {
   wentOut.length = 0;
   noteSent("Lindenhof Homes", "a company's site");
   for (const state of [all(), open(createState(), "kreuzberg")]) {
-    assert.deepEqual(lineOf(said(state, "Is there a lift?", "There is a lift.")), []);
+    assert.deepEqual(lineOf(said(state, "Is there a balcony?", "There is a balcony.")), []);
   }
 });
 test("the question to GUTHMANN, from the panel or the model's tool, is recorded as a public source", { timeout: 8000 }, async () => {
@@ -156,7 +156,7 @@ test("a question about winter and summer sun gets both days", LIMIT, () => {
 test("on All flats a reply that is only the paragraph already shown stands as the model wrote it", LIMIT, () => {
   const state = all(), visit = { boiler: true }, reply = "No sign was found. That proves nothing.";
   connect({ get: () => state });
-  assert.equal(checkedReply(reply, "Is there a lift?", state, { visit }), reply);
+  assert.equal(checkedReply(reply, "Is there a balcony?", state, { visit }), reply);
 });
 
 // ---- review round 3 ----

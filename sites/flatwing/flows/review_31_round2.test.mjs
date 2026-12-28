@@ -13,8 +13,15 @@ const at = (id) => open(createState(), id);
 const all = () => at("list");
 const TAG = " (not compared: do not pay yet)";
 const PICK = "Which of these flats would you pick for someone who sleeps badly, and why?";
-/** The model's words as they stand under the page's own lines, without the page's tags. */
-const words = (text) => (text.startsWith("This page: ") ? text.slice(text.indexOf("\n\n") + 2) : text).replaceAll(TAG, "");
+const oneLine = (text) => text.replace(/\s+/g, " ").trim();
+// The model's words wherever the page's lines stand (D-037: the model's first sentence leads).
+const modelSaid = (text) => oneLine(text.split("\n").filter((line) => !line.startsWith("This page: ")).join("\n"));
+/** The model's words without the page's tags. */
+const words = (text) => modelSaid(text).replaceAll(TAG, "");
+// Order of 27 December (D-037): where the page replaces the model's pick of a flat with a hard sign, the answer has the
+// shape of any answer: the warning, "No, ..." and the page's reasons, every line under the page's mark.
+const REPLACED = /^This page: (?:Not compared: |Karlshorst: do not pay yet: )[^\n]*\n(?:This page: Not compared: [^\n]*\n)*This page: No, /;
+
 
 // A1, D-017
 test("a flat that is denied or warned against is not the pick: the reply keeps its words", () => {
@@ -25,12 +32,17 @@ test("a flat that is denied or warned against is not the pick: the reply keeps i
     "Not Karlshorst: it asks for money first. My pick is Marzahn.",
     "Do not pay anything for Karlshorst. Karlshorst has 36 dB. Take Marzahn.",
     "Karlshorst looks cheap. I pick Kreuzberg.",
-  ]) assert.equal(words(checkedReply(reply, PICK, all())), reply, reply);
+  ]) {
+    const text = checkedReply(reply, PICK, all());
+    assert.equal(words(text), reply, reply);
+    assert.match(text, /^This page: Not compared: Karlshorst \(do not pay yet: /, reply);
+    assert.doesNotMatch(text, REPLACED, reply);
+  }
 });
 
 test("a denial of another flat does not excuse the pick of the flat with a hard sign", () => {
   for (const reply of ["I would not pick Marzahn. I pick Karlshorst.", "Not Marzahn: Karlshorst is the best."]) {
-    assert.match(checkedReply(reply, PICK, all()), /^The page replaced/, reply);
+    assert.match(checkedReply(reply, PICK, all()), REPLACED, reply);
   }
 });
 
@@ -40,11 +52,11 @@ test("with a flat with a hard sign open, it, this flat and a leading Yes mean th
   for (const [question, reply] of [
     ["Should I take it?", "Yes, take it."], ["Is this a good flat?", "I recommend it."], ["What do you think?", "I would take this flat."],
     ["Should I view this one?", "Yes."], ["Can I pay the deposit now?", "Yes, that is usual."], ["Is it worth it?", "You should take this one."],
-  ]) assert.match(checkedReply(reply, question, state), /^The page answered this, not the assistant/, reply);
+  ]) assert.match(checkedReply(reply, question, state), REPLACED, reply);
   for (const [question, reply] of [
     ["Should I take it?", "No, do not take it."], ["Should I take it?", "I would not take it."], ["Should I pay now?", "Yes, but do not pay yet."],
     ["Does it have a lift?", "Yes, the listing names a lift."], ["What should I ask?", "Before you take it, ask who the landlord is."],
-  ]) assert.doesNotMatch(checkedReply(reply, question, state), /The page answered this/, reply);
+  ]) assert.doesNotMatch(checkedReply(reply, question, state), REPLACED, reply);
 });
 
 // A3
@@ -63,19 +75,24 @@ const ODD = [
 test("ten odd recommendations of the flat with the hard sign never stand alone", () => {
   for (const reply of ODD) {
     const text = checkedReply(reply, PICK, all());
-    if (text.startsWith("The page replaced")) continue; // a check knew it after all
-    assert.match(text, /^This page: [^\n]*(Marzahn|Kreuzberg)[^\n]*\nThis page: Not compared: Karlshorst \(do not pay yet: [^)\n]+\)\n\n/, reply);
-    assert.equal(text.slice(text.indexOf("\n\n") + 2), reply.replaceAll("Karlshorst", "Karlshorst" + TAG), reply);
+    if (REPLACED.test(text)) continue; // a check knew it after all
+    assert.match(text, /^This page: Not compared: Karlshorst \(do not pay yet: [^)\n]+\)\n/, reply);
+    assert.match(text, /^This page: [^\n]*(Marzahn|Kreuzberg)/m, reply);
+    assert.equal(modelSaid(text), oneLine(reply.replaceAll("Karlshorst", "Karlshorst" + TAG)), reply);
   }
 });
 
 test("where no flat can be picked the page's line says why; with no hard sign nothing is added", () => {
   const state = all(), only = { ...state, flats: state.flats.filter((f) => f.id === "karlshorst") };
-  assert.match(checkedReply("A dream of a place.", PICK, only), /^This page: it picks no flat: every flat has a hard sign or is ruled out\./);
+  assert.match(checkedReply("A dream of a place.", PICK, only), /^This page: it picks no flat: every flat has a hard sign or is ruled out\./m);
   const fair = { ...state, flats: state.flats.filter((f) => f.id !== "karlshorst") };
   // task E: the page's pick by the wish that was asked stands above, and the model's words are as they came
-  for (const reply of ODD) assert.equal(checkedReply(reply, PICK, fair).replace(/^This page: For quiet nights[^\n]*\n\n/, ""), reply);
-  assert.equal(checkedReply("Marzahn, hands down.", "Is this flat quiet?", at("marzahn")).replace(/^This page: Night noise[^\n]*\n\n/, ""), "Marzahn, hands down.");
+  for (const reply of ODD) {
+    const text = checkedReply(reply, PICK, fair);
+    assert.equal(modelSaid(text), oneLine(reply), reply);
+    assert.doesNotMatch(text, /do not pay yet|picks no flat/, reply);
+  }
+  assert.equal(modelSaid(checkedReply("Marzahn, hands down.", "Is this flat quiet?", at("marzahn"))), "Marzahn, hands down.");
 });
 
 test("with a flat with a hard sign open, the page's warning stands above every reply about it", () => {
