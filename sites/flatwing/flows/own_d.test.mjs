@@ -100,10 +100,10 @@ const element = () => {
 };
 let visits = 0;
 /** The real js/ui/dom.js on a stand-in document. `fetch` is what the city and the timetable answer. */
-async function visit(t, fetch, { storage, views = [] } = {}) {
+async function visit(t, fetch, { storage } = {}) {
   const elements = { land: element(), pages: element(), isle: element(), q: element(), go: element() };
   const listeners = {};
-  const document = { body: { className: "night land" }, querySelectorAll: (selector) => (selector === "#views button" ? views : []), getElementById: (id) => elements[id], querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) };
+  const document = { body: { className: "night land" }, querySelectorAll: () => [], getElementById: (id) => elements[id], querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) };
   const kept = new Map();
   const store = { get length() { return kept.size; }, key: (i) => [...kept.keys()][i] ?? null, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
   for (const [name, value] of Object.entries({ document, fetch, ...(storage && { localStorage: store, sessionStorage: { ...store, getItem: () => null, setItem() {} } }) })) {
@@ -250,20 +250,6 @@ test("What matters to you brings the wishes into view", { timeout: 15000 }, asyn
   page.land.innerHTML += '<button data-action="list" data-id="wants"></button>';
   await page.press(/data-action="list" data-id="wants"/);
   assert.equal(sheet.scrollTop, 300 - 12);
-});
-
-// ---- 6: the view switch ----
-
-test("opening the floor plan presses Flat in the view switch, and another panel presses House", { timeout: 15000 }, async (t) => {
-  const views = ["flat", "house", "city"].map((id) => ({ dataset: { id }, hidden: false, pressed: null, setAttribute(name, value) { if (name === "aria-pressed") this.pressed = value; }, getBoundingClientRect: () => ({ height: 0 }) }));
-  const pressed = () => views.filter((b) => b.pressed === "true").map((b) => b.dataset.id);
-  const page = await visit(t, async () => ({ ok: false, status: 503 }), { views });
-  await page.press(/data-id="kreuzberg"/);
-  assert.deepEqual(pressed(), ["house"]);
-  await page.press(/data-action="panel" data-id="rooms"/);
-  assert.deepEqual(pressed(), ["flat"]);
-  await page.press(/data-action="panel" data-id="night"/);
-  assert.deepEqual(pressed(), ["house"]);
 });
 
 // ---- 7: small words ----

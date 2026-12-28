@@ -22,8 +22,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the start page
 - When: a sample or an address is chosen
-- Then: one movement to the house, no cut, then the grid. A tap makes it faster
-- Observable: one movement to the house, no cut, then the grid. A tap makes it faster
+- Then: one movement to the house of at most 0.8 s, no cut, then the grid. A tap makes it faster (D-040)
+- Observable: one movement to the house of at most 0.8 s, no cut, then the grid. A tap makes it faster (D-040)
 - Hero: yes
 - Status: planned
 - Source: completion bar
@@ -232,8 +232,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: reduced motion is on
 - When: any flight would start
-- Then: the picture changes at once
-- Observable: the picture changes at once
+- Then: the picture changes at once. Without reduced motion a change of screen takes about 0.4 s, and a long camera flight up to 0.8 s (D-040)
+- Observable: the picture changes at once. Without reduced motion a change of screen takes about 0.4 s, and a long camera flight up to 0.8 s (D-040)
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -737,3 +737,23 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A3 (D-030, D-037)
+
+## BH-081 The question decides the picture
+
+- Given: a flat is open
+- When: a question is opened
+- Then: night noise turns the picture to night, the sun and every other question show it by day, rooms opens the flat model, way to centre shows the map. There is no Flat, House, City switch
+- Observable: night noise turns the picture to night, the sun and every other question show it by day, rooms opens the flat model, way to centre shows the map. There is no Flat, House, City switch
+- Hero: no
+- Status: planned
+- Source: the builder's order of 27 December 2026 (D-040)
+
+## BH-082 Light and dark
+
+- Given: the start page, All flats or a flat
+- When: the page is looked at
+- Then: the start page and All flats are always night. A flat has one floating button that switches light and dark and opens nothing; what it chose lasts until the question changes, and on the sun question it is hidden
+- Observable: the start page and All flats are always night. A flat has one floating button that switches light and dark and opens nothing; what it chose lasts until the question changes, and on the sun question it is hidden
+- Hero: no
+- Status: planned
+- Source: the builder's order of 27 December 2026 (D-040)

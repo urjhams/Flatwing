@@ -234,7 +234,8 @@ const JOBS = {
       await p.fades();
       await sleep(3200);
       p.check(Boolean(await p.js("(() => { const c = document.getElementById('c'), s = document.createElement('canvas'); return new Promise((done) => requestAnimationFrame(() => { s.width = 60; s.height = 60; dispatchEvent(new Event('resize')); requestAnimationFrame(() => { const g = s.getContext('2d'); g.drawImage(c, 0, 0, 60, 60); done(new Set(g.getImageData(0, 0, 60, 60).data).size > 12); }); })); })()")), "the 3D that came back is empty, at " + where);
-      p.check(await p.js("document.querySelector('#views [aria-pressed=true]')?.textContent") === (where === "list" ? "City" : "House"), "the switch does not say what the picture shows, at " + where);
+      // changed by the order of 27 December 2026, D-040: the view switch is gone
+      p.check(await p.js("!document.querySelector('#views')"), "a view switch is back, at " + where);
       await p.shot("back-" + where);
     }
   },

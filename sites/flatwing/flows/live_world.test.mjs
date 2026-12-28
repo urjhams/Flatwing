@@ -230,7 +230,8 @@ async function visit(t, { register = () => ANSWERS.kreuzberg, webgl = true } = {
 }
 
 // BH-003
-test("in the running page a typed address has House and City, its name in the picture and its source, from one request", LIMIT, async (t) => {
+// changed by the order of 27 December 2026, D-040: there is no view switch.
+test("in the running page a typed address has its house in the 3D, its name in the picture and its source, from one request", LIMIT, async (t) => {
   const page = await visit(t);
   await page.add();
   assert.deepEqual(page.asked.map((url) => url.match(/%2C(\d+)%2Cmeters/)[1]), ["150", "300"], "the floors and the neighbours come with one answer, the houses further out with a second");
@@ -240,14 +241,12 @@ test("in the running page a typed address has House and City, its name in the pi
   assert.equal(page.get("c").hidden, false);
   assert.match(page.shown(), /The houses in the 3D: Berlin city register of buildings \(ALKIS\), read \d{1,2} \w+ 20\d\d\./);
   assert.match(page.shown(), /Add plan see it in 3D/, "a plan read here is stood up in 3D");
-  await page.press("look", "city");
-  assert.deepEqual(page.of("look").at(-1), ["city"]);
   assert.equal(page.said(), "", "nothing says that this is for the samples only");
   const label = { id: "house", title: "Oranienstraße 25", kind: "house", left: 200, top: 300, front: true };
   page.live.labels([label]);
   assert.deepEqual([page.get("name").textContent, page.get("name").style.opacity], ["Oranienstraße 25", "1"]);
   await page.press("list");
-  assert.equal(page.get("views").hidden, false);
+  assert.deepEqual(page.of("look").at(-1), ["city"], "All flats shows the city");
 });
 
 // BH-024
@@ -260,8 +259,6 @@ test("the flat map of an added address has the houses around it, with the source
   assert.ok(map.lastIndexOf('class="near"') < map.indexOf('class="own"'), "the house lies on top");
   assert.match(words(map), /Oranienstraße 25 With the houses around it, north is up\. Berlin city register of buildings \(ALKIS\), read \d{1,2} \w+ 20\d\d$/);
   assert.ok(page.shown().includes(NO_3D.webgl));
-  await page.press("look", "city");
-  assert.equal(page.said(), NO_3D.webgl);
 });
 
 // BH-024
