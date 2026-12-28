@@ -8,13 +8,24 @@ export const DIMENSION_TOLERANCE = 0.02;
 // right rooms, today's measuring is off by up to 2.2 %; the rest is room for wall thickness and rounding on real sheets.
 export const SIZE_TOLERANCE = 0.04;
 
-const OUTDOOR = /^(balkon|loggia|terrasse|balcony|terrace)\b/i;
+// The word may end a compound: Dachterrasse, Südbalkon.
+const OUTDOOR = /^\S*?(balkon|loggia|terrasse|freisitz|balcony|terrace)\b/i;
 const LIVING = /^(wohnen|wohnzimmer|wohnraum|schlafen|schlafzimmer|kind|kinderzimmer|zimmer|arbeiten|arbeitszimmer|gästezimmer|esszimmer|living|bedroom|study|office|dining room|room)\b/i;
-const OTHER = /^(küche|kueche|kochen|kitchen|bad|badezimmer|wc|gäste-?wc|bath|bathroom|flur|diele|hall|abstellraum|abstellkammer|abstell|storage|balkon|loggia|terrasse|balcony|terrace)\b/i;
+const OTHER = /^(küche|kueche|kochen|kitchen|bad|badezimmer|wc|gäste-?wc|bath|bathroom|flur|diele|hall|abstellraum|abstellkammer|abstell|storage)\b/i;
 const DIMENSION = /^(\d{1,2}[.,]\d{2})( ?m)?$/;
-const AREA_UNIT = /^(m²|m2|qm)$/i;
+// The OCR mostly reads "m²" as "m?", also as "m", "m*" or "mz". A plain metre split from its number looks the same as "m",
+// so that number is dropped too: not read is acceptable, wrong is not.
+const AREA_UNIT = /^(m(z|[^a-zäöü].*)?|qm)$/i;
 
-const outdoorRoom = (r) => r.names.length > 0 && r.names.every((n) => OUTDOOR.test(n));
+// "Kochen/Wohnen" is one word on a sheet and names two uses.
+const partsOf = (r) => r.names.flatMap((n) => n.split(/[\/,&+]/)).map((p) => p.trim()).filter(Boolean);
+const outdoorRoom = (r) => partsOf(r).length > 0 && partsOf(r).every((p) => OUTDOOR.test(p));
+/** true: a living room or bedroom. false: every part is another room. null: unknown. */
+const livingRoom = (r) => {
+  const parts = partsOf(r);
+  if (parts.some((p) => LIVING.test(p))) return true;
+  return parts.length && parts.every((p) => OTHER.test(p) || OUTDOOR.test(p)) ? false : null;
+};
 const sum = (list, f) => list.reduce((a, v) => a + f(v), 0);
 const middle = ([x0, y0, x1, y1]) => [(x0 + x1) / 2, (y0 + y1) / 2];
 const holds = ([x0, y0, x1, y1], [x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
@@ -81,7 +92,7 @@ export function checkSize({ size, rooms, outdoor = 0, from }) {
 /** The printed count of rooms against the living rooms and bedrooms found, told apart by their names. */
 export function checkRooms({ count, rooms }) {
   if (!(count > 0)) return witness(CANNOT, "no printed count", { printed: count });
-  const kinds = rooms.map((r) => (r.names.some((n) => LIVING.test(n)) ? true : r.names.length && r.names.every((n) => OTHER.test(n)) ? false : null));
+  const kinds = rooms.map(livingRoom);
   if (!kinds.length || kinds.includes(null)) return witness(CANNOT, "not every room has a known name", { printed: count });
   const found = kinds.filter(Boolean).length, figures = { printed: count, found };
   if (found === count) return witness("agrees", "as many rooms found", figures);

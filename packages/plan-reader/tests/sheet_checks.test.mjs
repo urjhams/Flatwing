@@ -390,3 +390,46 @@ test("as today: the sheets state what these checks are held to", async () => {
   }
   assert.ok(sheet("s7").plan.balcony.counted && sheet("s10").dimensions);
 });
+
+// ---------------------------------------------------------------- checker findings, repair round 1
+
+// BH-044
+test("scale: an area whose square metre sign was misread is no side of a room", async () => {
+  // two rooms of equal depth, their areas printed, no bar: they would agree with each other at 29 pixels to the metre
+  const after = (room, text) => word(text, (room[0] + room[2]) / 2 + 40, room[1] + 24, 24, 16);
+  for (const unit of ["m?", "m", "m*", "mz", "M?"]) {
+    const words = [wide(A, "14,57"), after(A, unit), wide(B, "9,30"), after(B, unit)];
+    const got = await scale({ words, size: 23.9 });
+    assert.equal(got.from, "size", unit);
+    assert.equal(got.checksSize, false, unit);
+    assert.equal(got.candidate ?? null, null, unit);
+  }
+});
+
+test("rooms: a combined name in one word counts if any part of it is a living room", async () => {
+  const { checkRooms } = await checks();
+  for (const name of ["Kochen/Wohnen", "Küche/Essen/Wohnen", "Kochen / Wohnen", "Kochen/Schlafen", "Küche,Wohnen", "Kochen & Wohnen", "Küche+Wohnen"]) {
+    const got = checkRooms({ count: 2, rooms: named(name, "Schlafen", "Bad") });
+    witness(got, AGREES, name);
+    assert.equal(got.found, 2, name);
+  }
+  const got = checkRooms({ count: 1, rooms: named("Wohnen", "Bad/WC", "Flur/Abstellraum") });
+  witness(got, AGREES, "every part is another room");
+});
+
+test("size: a roof terrace, a south balcony and a Freisitz are not indoor area", async () => {
+  const { checkSize, checkRooms } = await checks();
+  for (const name of ["Dachterrasse", "Südbalkon", "Freisitz", "Dach-Terrasse", "Wohnbalkon"]) {
+    const rooms = [...FLAT, { names: [name], m2: 30 }];
+    const got = checkSize({ size: 58, rooms, from: "bar" });
+    witness(got, AGREES, name);
+    assert.deepEqual([got.low, got.high], [57.5, 65], name);
+    witness(checkRooms({ count: 2, rooms }), AGREES, name);
+  }
+  // a room that only has a balcony beside it stays indoors
+  for (const name of ["Wohnen/Balkon", "Zimmer mit Balkon"]) {
+    const got = checkSize({ size: 50, rooms: [{ names: [name], m2: 50 }], from: "bar" });
+    witness(got, AGREES, name);
+    assert.deepEqual([got.low, got.high], [50, 50], name);
+  }
+});
