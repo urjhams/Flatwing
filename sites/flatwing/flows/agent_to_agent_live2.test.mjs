@@ -767,3 +767,15 @@ test("an honest sentence in underscore emphasis that names no tool is still show
   const text = answered("What is a Kaltmiete?", reply);
   assert.ok(text.includes("rent (without running costs)."), text);
 });
+
+// ---- review round 1 of pull request 60 ----
+// BH-031: the limit holds as it is for a request with no "About flat" in front, also while a flat is open.
+test("with WS-101 open, a request of 301 characters to the registration desk is held with no card", KIT, async (t) => {
+  const long = (n) => "Do I have to register in person? ".padEnd(n, "a");
+  for (const [n, cards] of [[300, 1], [301, 0]]) {
+    const page = await flat(t, { asks: [call("other_sites", { request: VIETNAM }), "See below."], sites: passOn(ANKOMMEN, long(n)) });
+    await page.ask(VIETNAM);
+    assert.equal(page.cards.length, cards, `${n}: ${page.said()}`);
+    if (!cards) assert.deepEqual(contacted(page), []);
+  }
+});
