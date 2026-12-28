@@ -790,3 +790,63 @@ test("a size or byte count that is not a finite number of zero or more is refuse
   for (const ask of asks) assert.deepEqual(await read(bytes, { lib: asking(ask) }), { no: "too large", pages: [] }, ask);
   await pagesOf(bytes, 1, { lib: asking("new source.CanvasFactory().create(10, 10)") });
 });
+
+// ---------------------------------------------------------------- the reason does not stop with the pictures
+
+/** A file with one page for each content, every page with the image /P and the font /F. */
+function sheets(...contents) {
+  const first = 5;
+  return pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [" + contents.map((_, i) => first + 2 * i + " 0 R").join(" ") + "] /Count " + contents.length + " >>",
+    grey(8, 8), "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ...contents.flatMap((content, i) => [pageOf(i, "/XObject << /P 3 0 R >> /Font << /F 4 0 R >>", first + 2 * i + 1), ["", bytesOf(content)]])]);
+}
+const DRAWN = "0 0 m 500 500 l S", STAMPED = IMAGE + " BT /F 11 Tf 60 20 Td (Scan) Tj ET";
+const answers = (pages) => pages.map((p) => [!!p.image, p.no]);
+const PICTURE = [true, null], NOT_PLAIN = [false, REASON], LEFT = [false, null];
+
+// BH-006
+test("a page after three pictures that is not a plain scan still says why", async () => {
+  const drawn = [PICTURE, PICTURE, PICTURE];
+  const four = await pagesOf(sheets(IMAGE, IMAGE, IMAGE, DRAWN), 4);
+  assert.deepEqual(answers(four), [...drawn, NOT_PLAIN]);
+  // a plain scan over the number is left out without a reason, and what follows it is still checked
+  const more = await pagesOf(sheets(STAMPED, IMAGE, IMAGE, IMAGE, "", STAMPED + " 9 9 90 90 re S", STAMPED, DRAWN), 8);
+  assert.deepEqual(answers(more), [...drawn, LEFT, LEFT, NOT_PLAIN, LEFT, NOT_PLAIN]);
+});
+
+// BH-006
+test("a page whose operators cannot be listed is not a plain scan", async () => {
+  // page 2 and page 5: before and after the pictures are used up
+  const lib = installed("pdf.mjs",
+    'import * as real from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
+    "export function getDocument(source) { const task = real.getDocument(source); return { promise: task.promise.then((doc) => ({ numPages: doc.numPages, canvasFactory: doc.canvasFactory,\n" +
+    "  getPage: async (n) => { const page = await doc.getPage(n); if (n === 2 || n === 5) page.getOperatorList = () => Promise.reject(new Error('cannot list')); return page; } })) }; }\n");
+  const pages = await pagesOf(sheets(IMAGE, IMAGE, IMAGE, IMAGE, STAMPED), 5, { lib });
+  assert.deepEqual(answers(pages), [PICTURE, NOT_PLAIN, PICTURE, PICTURE, NOT_PLAIN]);
+  assert.deepEqual(pages[4].words.map((w) => w.text), ["Scan"]);
+});
+
+// BH-006
+test("listing the pages after the third picture never costs what was already read", async () => {
+  const side = "/Width 2480 /Height 3508 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode", count = 12;
+  const data = deflateSync(Buffer.alloc(2480 * 3508 * 3));
+  const bytes = pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [" + Array.from({ length: count }, (_, i) => 3 + 3 * i + " 0 R").join(" ") + "] /Count " + count + " >>",
+    ...Array.from({ length: count }, (_, i) => [pageOf(i, "/XObject << /P " + (5 + 3 * i) + " 0 R >>", 4 + 3 * i),
+      ["", bytesOf(i === count - 1 ? DRAWN : IMAGE)], ["/Type /XObject /Subtype /Image " + side, data]]).flat()]);
+  const pages = await pagesOf(bytes, count);
+  assert.deepEqual(answers(pages.slice(0, 3)), [PICTURE, PICTURE, PICTURE]);
+  // no picture after the third; the drawn page at the end says why, also when the listing ran into a limit before it
+  assert.ok(pages.slice(3).every((p) => !p.image && (p.no === null || p.no === REASON)));
+  assert.equal(pages.at(-1).no, REASON);
+});
+
+// BH-006
+test("a page after three pictures that lists too many operators keeps the file and says why", async () => {
+  const first = 5, contents = [IMAGE, IMAGE, IMAGE, "0 0 m 9 9 l S\n".repeat(600000), IMAGE];
+  const bytes = pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [" + contents.map((_, i) => first + 2 * i + " 0 R").join(" ") + "] /Count 5 >>",
+    grey(8, 8), "<< >>",
+    ...contents.flatMap((content, i) => [pageOf(i, "/XObject << /P 3 0 R >>", first + 2 * i + 1), ["/Filter /FlateDecode", deflateSync(bytesOf(content))]])]);
+  const got = await bounded(bytes);
+  assert.equal(got.no, null, got.no);
+  assert.deepEqual(answers(got.pages), [PICTURE, PICTURE, PICTURE, NOT_PLAIN, NOT_PLAIN]);
+});

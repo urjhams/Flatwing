@@ -11,12 +11,15 @@
 //     one with little text over a large image (a stamped scan), and only if the page is a plain scan: it paints
 //     nothing but images (PAINT), with saves, restores, transforms and clips to one rectangle around them; under a
 //     stamp also text (STAMP), which is not drawn into the picture. no is "not a plain scan" for such a page that
-//     paints anything else, else null. Only the first MOST_PICTURES plain scans are drawn, and not a page that cannot
-//     be drawn.
+//     paints anything else or cannot be listed, else null. Every such page is checked; only the first MOST_PICTURES plain
+//     scans are drawn (the later ones have no picture and no reason), and not a page that cannot be drawn. The pages
+//     past that number are listed last: a limit reached there ends the checking and keeps what was read, and the
+//     pages not checked say "not a plain scan".
 //
 // The file is untrusted: an arbitrary page is never drawn, and it is read in a worker of this module's own, which is ended at the deadline. One reading may
 // take MOST_TAKEN bytes of typed arrays (in all) and canvases (those not yet destroyed) together, and a page may list
-// MOST_OPERATORS operators; past either, or for a canvas over MOST_ONE_CANVAS, it is "too large".
+// MOST_OPERATORS operators; past either, or for a canvas over MOST_ONE_CANVAS, it is "too large" (but see above for
+// the pages past MOST_PICTURES).
 // Accepted risk: before it is known what a page paints, pdf.js has to list it, which decodes its images and fonts. For
 // up to 8 s a hostile PDF that the visitor chose can use memory there that is not counted (strings and operator lists
 // inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and canvases that
@@ -124,6 +127,16 @@ async function readFile({ data, lib, worker, wasm }, noted) {
     if (doc.numPages > MOST_PAGES) return refused("pages");
     const pages = [], count = { words: 0, chars: 0 };
     let pictures = 0, tooLarge = false;
+    const unchecked = []; // picture pages past MOST_PICTURES: listed last, so that what is read is not lost over them
+    const NOT_PLAIN = "not a plain scan";
+    // read before anything is drawn: the same intent as the drawing, so annotations are listed too.
+    // Gives [whether the page is to be a picture, why it is not]; what cannot be listed is not known to be a plain scan.
+    const check = async (page, stamped) => {
+      const list = await page.getOperatorList({ intent: "print" }).catch(() => null);
+      if (!list) return [false, NOT_PLAIN];
+      if (stamped && !mostlyImage(pdfjs, page, list)) return [false, null];
+      return plain(pdfjs, list, stamped) ? [true, null] : [false, NOT_PLAIN];
+    };
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
       capOperators(page, noted);
@@ -132,14 +145,14 @@ async function readFile({ data, lib, worker, wasm }, noted) {
       let image = null;
       let no = null;
       noted.leftOut = false;
-      if (pictures < MOST_PICTURES && (!words.length || chars < FEW_CHARS)) {
-        // read before anything is drawn: the same intent as the drawing, so annotations are listed too
-        const list = await page.getOperatorList({ intent: "print" }).catch(() => null);
-        if (list && (!words.length || mostlyImage(pdfjs, page, list))) {
-          if (plain(pdfjs, list, words.length > 0)) {
-            pictures++;
-            image = await draw(pdfjs, doc, page, LONG_SIDE / Math.max(width, height)).catch(() => null);
-          } else no = "not a plain scan";
+      const candidate = !words.length || chars < FEW_CHARS;
+      const late = candidate && pictures >= MOST_PICTURES;
+      if (candidate && !late) {
+        let toDraw;
+        [toDraw, no] = await check(page, words.length > 0);
+        if (toDraw) {
+          pictures++;
+          image = await draw(pdfjs, doc, page, LONG_SIDE / Math.max(width, height)).catch(() => null);
         }
       }
       if (noted.tooLarge) return refused("too large");
@@ -147,11 +160,20 @@ async function readFile({ data, lib, worker, wasm }, noted) {
       if (noted.leftOut) image = null;
       tooLarge ||= noted.leftOut;
       pages.push({ width, height, text: words.length > 0, words, image, no });
+      if (late) unchecked.push({ page, read: pages.at(-1) });
     }
     if (tooLarge && !pages.some((p) => p.text || p.image)) return refused("too large");
+    // from here a limit ends the listing, not the reading: a page that was not checked keeps its reason
+    for (const { read } of unchecked) read.no = NOT_PLAIN;
+    noted.soFar = { no: null, pages };
+    for (const { page, read } of unchecked) {
+      const [, no] = await check(page, read.text);
+      if (noted.tooLarge) break;
+      read.no = no;
+    }
     return { no: null, pages };
   } catch (e) {
-    if (noted.tooLarge) return refused("too large");
+    if (noted.tooLarge) return noted.soFar ?? refused("too large");
     return refused(e?.name === "PasswordException" ? "password" : /worker/i.test(e?.message) ? "library" : "not a PDF");
   }
 }
@@ -161,7 +183,7 @@ function guard() {
   let end, taken = 0;
   const noted = {
     tooLarge: false, leftOut: false, ended: new Promise((done) => { end = done; }),
-    refuse() { noted.tooLarge = true; end(refused("too large")); },
+    refuse() { noted.tooLarge = true; end(noted.soFar ?? refused("too large")); },
     // bytes of a new array or canvas; a canvas that is destroyed gives its bytes back as a negative number
     take(bytes, back = 0) {
       taken += bytes - back;
