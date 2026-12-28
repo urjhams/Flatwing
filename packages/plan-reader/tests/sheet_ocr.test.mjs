@@ -492,3 +492,15 @@ test("a worker script that never arrives: after 60 seconds the result says so", 
   assert.ok(reader, "loadOcr has not settled");
   await assertQuietlyOff(reader);
 });
+
+test("second readings are capped per sheet: the first 150 weak words, the others keep their first reading", async () => {
+  const words = Array.from({ length: 200 }, (_, i) => ({ text: `w${i}`, confidence: 40, box: [(i % 20) * 30, Math.floor(i / 20) * 30, (i % 20) * 30 + 20, Math.floor(i / 20) * 30 + 10] }));
+  let calls = 0;
+  const reader = await loadOcr({ engine: async () => ({ close: async () => {}, read: async () => (calls++ ? [] : words) }) });
+  for (const sheetNumber of [1, 2]) {
+    calls = 0;
+    const read = await reader.ocr(blank(640, 400));
+    assert.equal(calls, 151, `sheet ${sheetNumber}: one reading of the sheet and 150 second readings`);
+    assert.deepEqual(read.map((w) => w.text), words.map((w) => w.text));
+  }
+});

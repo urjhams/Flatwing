@@ -4,6 +4,7 @@
 
 const WEAK = 70; // under this a word is read a second time
 const SURE_AGAIN = 60; // the least a second reading needs to replace the first
+const AGAINS = 150; // second readings per sheet: a sheet of noise has hundreds of weak words
 const NOISE = 10; // under this it is a speck or the end of a line, not a word
 const MISREAD_FLOOR = /^\d\.0[6G]$/; // "4. OG" comes back as "4.06", and surely so
 const NUMBER = /\d[.,]?\d/; // the only thing the turned reading is for
@@ -83,7 +84,8 @@ async function sheetWords(reader, image, [left, top, right, bottom] = [0, 0, ima
   }
 
   const out = [];
-  for (const { from, ...w } of words) out.push(...(from && (w.confidence < WEAK || MISREAD_FLOOR.test(w.text)) ? await again(reader, from, w) : [w]));
+  let agains = AGAINS;
+  for (const { from, ...w } of words) out.push(...(from && (w.confidence < WEAK || MISREAD_FLOOR.test(w.text)) && agains-- > 0 ? await again(reader, from, w) : [w]));
   return out.map((w) => ({ ...w, box: [w.box[0] + x, w.box[1] + y, w.box[2] + x, w.box[3] + y] }));
 }
 
