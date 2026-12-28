@@ -229,11 +229,14 @@ test("between flats a repeated line goes too", LIMIT, () => {
   const text = said(all(), question, `Marzahn is the quietest.\n\n${bare(line)}\n\nNext: see it at night.`);
   assert.equal(times(text, "For quiet nights by this page's figures"), 1, text);
 });
-test("a sentence that says more than the page's line, or something else, stays", LIMIT, () => {
+// Ruling of 28 December 2026: a sentence that holds a figure with its unit, or a name, of a line of the page is not shown.
+test("a sentence with no figure and no name of the page's line stays, one with them goes", LIMIT, () => {
   for (const [question, sentence] of [
     ["Is there a park nearby?", "Probepark is 243 m away, so a walk with a pram takes a few minutes."],
-    ["Is it loud at night?", "With the window tilted the street side would be loud at 62 dB."],
     ["How many Kitas are nearby?", "7 Kitas do not mean that one of them has a free place."],
+  ]) assert.ok(!said(yard(), question, `It depends.\n\n${sentence}`).includes(sentence), `${question}: ${sentence}`);
+  for (const [question, sentence] of [
+    ["Is it loud at night?", "With the window tilted the street side would be loud."],
     ["Is there a park nearby?", "Yes."],
     ["Is the rent fair?", "This is up to 443 € above the official range."],
   ]) {
@@ -360,6 +363,20 @@ async function shaped(question, state) {
   return { text, warnings, lines };
 }
 const said_ = async (question, state) => (await shaped(question, state)).lines.join("\n");
+// Repair round 4: where the page has lines that answer the question, a blank reply leaves them alone.
+async function alone(question, state) {
+  const text = await standIn(question, state), found = rows(text);
+  const warnings = found.filter((line) => /do not pay yet/i.test(line)), lines = found.slice(warnings.length);
+  assert.deepEqual(found.slice(0, warnings.length), warnings, `${question}: the warnings stand first: ${text}`);
+  assert.ok(lines.length >= 1 && lines.length <= 3, `${question}: one to three lines of the page: ${text}`);
+  assert.doesNotMatch(text, /gave no answer of its own|This page: Next:/, `${question}: ${text}`);
+  assert.equal(found.length, pageRows(text).length, `every line is the page's own: ${text}`);
+  assert.deepEqual(ownLines(text), pageRows(text));
+  assert.doesNotMatch(text, INSIDE, question);
+  assert.doesNotMatch(text, VERDICT, `${question}: ${text}`);
+  return { text, warnings, lines };
+}
+const alone_ = async (question, state) => (await alone(question, state)).lines.join("\n");
 
 // BH-080
 test("without a model answer the page shows its line for the thing asked, and no yes of its own", LIMIT, async () => {
@@ -367,25 +384,25 @@ test("without a model answer the page shows its line for the thing asked, and no
     ["Is there a park nearby?", /243 m/], ["Gibt es einen Park in der Nähe?", /243 m/], ["Are there shops close by?", /137 m/], ["Is there a Kita nearby?", /7 Kitas/],
     ["Is it far to the park?", /243 m/], ["Are there no shops nearby?", /137 m/], ["Is there a supermarket within 100 m?", /137 m/], ["Is it hard to get a Kita place here?", /7 Kitas/],
     ["Is there a park within 2 minutes?", /243 m/], ["How far is it to work?", /min to Alexanderplatz|Way to the centre/],
-  ]) assert.match(await said_(question, home()), figure, question);
+  ]) assert.match(await alone_(question, home()), figure, question);
 });
 // BH-080
 test("without a model answer a night question shows the night figures and picks no side", LIMIT, async () => {
   for (const question of ["Is it quiet?", "Is it loud at night?", "Ist es nachts ruhig?", "Does the bedroom face the street?"]) {
-    assert.match(await said_(question, home()), /40[^]*62|62[^]*40/, question);
+    assert.match(await alone_(question, home()), /40[^]*62|62[^]*40/, question);
   }
-  assert.match(await said_("Does the bedroom face a loud street?", yard()), /yard/);
+  assert.match(await alone_("Does the bedroom face a loud street?", yard()), /yard/);
 });
 // BH-080
 test("without a model answer what nobody knows is said by the page's line, with who can tell", LIMIT, async () => {
   for (const question of ["Is there a bike room?", "Gibt es einen Fahrradkeller?", "Is there a lift?"]) {
-    assert.match(await said_(question, home()), /No source here says whether there is[^]*ask the owner/i, question);
+    assert.match(await alone_(question, home()), /No source here says whether there is[^]*ask the owner/i, question);
   }
 });
 // BH-080
 test("without a model answer and with no topic the page shows the facts it shows first, three at most", LIMIT, async () => {
   for (const [question, state] of [["Would my grandmother like it?", home()], ["Würde es meiner Oma gefallen?", yard()], ["Is there a gym?", sample("kreuzberg")]]) {
-    const text = await said_(question, state);
+    const text = await alone_(question, state);
     assert.match(text, /Night noise/, question);
     assert.match(text, /Rent/, question);
   }
@@ -400,15 +417,16 @@ test("where the page has no line at all, one sentence says what it does not know
 });
 // BH-080
 test("without a model answer a question about many things gets at most three lines", LIMIT, async () => {
-  for (const question of MANY) await shaped(question, yard());
+  for (const question of MANY) await alone(question, yard());
 });
 test("without a model answer a flat with a hard sign has its warning first and no figure", LIMIT, async () => {
   for (const question of ["Is there a park nearby?", "Is it quiet?", "Should I take it?", "Should I pay the deposit?", "What is the rent?"]) {
-    const { text, warnings } = await shaped(question, sample("karlshorst"));
+    // Its signs' reasons are facts of the page: with them the lines stand alone (ruling of 28 December 2026, 15:40).
+    const { text, warnings } = await (/^Should I (?:take it|pay the deposit)/.test(question) ? alone : shaped)(question, sample("karlshorst"));
     assert.match(warnings[0], /^This page: Karlshorst: do not pay yet: /, question);
     assert.doesNotMatch(text, /\b\d+ m\b|\d dB/, question);
   }
-  assert.match(await said_("Should I take it?", sample("karlshorst")), /Money is asked before you have seen the flat/);
+  assert.match(await alone_("Should I take it?", sample("karlshorst")), /Money is asked before you have seen the flat/);
 });
 
 // The answer panel where the model gave nothing: what stands in it, read through.
@@ -539,10 +557,10 @@ test("the instructions keep their rules about safety and paying", LIMIT, () => {
 test("without a model answer a question about bars shows what OpenStreetMap has, and the model gets the bars", LIMIT, async () => {
   const state = () => home({ hints: [BARS] });
   for (const question of ["Are there bars nearby?", "Gibt es Kneipen in der Nähe?"]) {
-    apart(await said_(question, state()), question);
+    apart(await alone_(question, state()), question);
     apart(sent(question, state()).split("[Page data]")[1], question);
   }
-  assert.match(await said_("Is there much nightlife here?", home()), /No source here says whether there are bars/);
+  assert.match(await alone_("Is there much nightlife here?", home()), /No source here says whether there are bars/);
   assert.doesNotMatch(said(state(), "Soll ich die Kaution bar zahlen?", "Nein."), /bars or pubs/);
 });
 
@@ -552,7 +570,7 @@ test("the point of an abbreviation does not end the model's first sentence", LIM
   for (const sentence of [
     "It depends on how far you walk: approx. five minutes is fine.", "It depends on the pace: it is about 5 min. walk.",
     "It depends on your pace: approx. 5 minutes.", "Es kommt darauf an, was Sie suchen, ein Park bzw. Grünfläche ist nah.",
-    "It depends on the way, max. 5 minutes.", "It depends, e.g. vs. Probepark it is inkl. a playground.",
+    "It depends on the way, max. 5 minutes.", "It depends, e.g. vs. Testpark it is inkl. a playground.",
   ]) {
     const text = said(home(), "Is there a park nearby?", `${sentence}\n\nNext: walk there.`);
     assert.match(rows(text)[0], /^This page: /, text);
@@ -602,19 +620,20 @@ test("where the page replaces the model on a scam flat the answer has the shape 
   scamShape(said(all(), "Which flat should I take?", "I would take Karlshorst."));
 });
 // BH-078
-test("a reply that is only the page's line still gives an answer and a next step", LIMIT, () => {
+test("a reply that is only the page's line leaves the page's line alone", LIMIT, () => {
   const [line] = lines("Is there a park nearby?", home());
   const text = said(home(), "Is there a park nearby?", line);
-  assert.equal(rows(text)[0], NO_ANSWER, text);
-  assert.match(rows(text).at(-1), /^This page: Next: /, text);
-  assert.equal(times(text, "243 m"), 1, text);
+  // Ruling of 28 December 2026: where nothing of the model's words is left, the page's lines stand alone.
+  assert.deepEqual(rows(text), [`This page: ${line}`], text);
 });
 const figureRows = (text) => pageRows(text).filter((line) => /\d/.test(line) && !/do not pay yet/i.test(line));
 // BH-080
 test("without a model answer which flat gets the warning, the page's facts and no pick", LIMIT, async () => {
   for (const question of ["Which flat should I take?", "Welche Wohnung soll ich nehmen?", "Which would you pick of these flats?", "Are there bars near these flats?",
     "Is there a gym near these flats?", "Do any of these flats allow cats?", "Is there a lift in any of them?", "Is the rent fair?", "Is it quiet in these flats?"]) {
-    const { warnings } = await shaped(question, all());
+    // With no line that answers, the form that says the model gave none stays.
+    const own = (await standIn(question, all())).includes(NO_ANSWER);
+    const { warnings } = await (own ? shaped : alone)(question, all());
     assert.match(warnings[0] ?? "", /Karlshorst: do not pay yet/, question);
   }
 });
@@ -632,12 +651,12 @@ test("between flats at most three reasons stand, each about one thing", LIMIT, a
 // ---- repair round 3: the checker's scenarios ----
 // BH-080
 test("without a model answer the rent question shows the rent check and no yes or no", LIMIT, async () => {
-  for (const question of ["Is the rent fair?", "Is the rent too high?", "Ist die Miete zu teuer?"]) assert.match(await said_(question, sample("kreuzberg")), /above the (?:top of the )?official range/, question);
-  assert.match(await said_("Which flat has the fairest rent?", all()), /Marzahn: The asked rent is inside[^]*Mietspiegel/);
+  for (const question of ["Is the rent fair?", "Is the rent too high?", "Ist die Miete zu teuer?"]) assert.match(await alone_(question, sample("kreuzberg")), /above the (?:top of the )?official range/, question);
+  assert.match(await alone_("Which flat has the fairest rent?", all()), /Marzahn: The asked rent is inside[^]*Mietspiegel/);
 });
 // BH-080
 test("lines cut to three keep the source of their figures", LIMIT, async () => {
-  const text = await said_("Which flat is the quietest?", all());
+  const text = await alone_("Which flat is the quietest?", all());
   assert.match(text, /dB[^]*noise map[^]*2022/);
 });
 

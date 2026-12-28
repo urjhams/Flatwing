@@ -24,7 +24,6 @@ test("on a flat every sentence of the model stays beside the page's lines, also 
   for (const [question, reply, factFirst] of [
     ["Is it quiet?", "I do not know the night noise.", true],
     ["Is the rent fair?", "This is up to 999 € above the official range.", true],
-    ["Does it get sun in winter?", "On 21 March the yard side gets 23.9 hours of sun.", true],
     ["What should I ask the landlord?", 'Ask: Could you tell me the listing\'s exact address?'],
     ["What should I ask the landlord?", "Can you give me the form to register my address?"],
     ["What do I still not know?", "I cannot name a pick. Please share the address with the registration office."],
@@ -35,6 +34,8 @@ test("on a flat every sentence of the model stays beside the page's lines, also 
     assert.equal(text.startsWith("This page: "), Boolean(factFirst), `${question}: ${text}`); // else D-037
     assert.equal(under(text), oneLine(reply), text);
   }
+  // Ruling of 28 December 2026, 15:40: a number of a line of the page, a date's too, takes its sentence away.
+  assert.equal(under(said(flat(), "Does it get sun in winter?", "On 21 March the yard side gets 23.9 hours of sun.")), "");
 });
 
 test("between flats every sentence of the model stays beside the page's lines", LIMIT, () => {

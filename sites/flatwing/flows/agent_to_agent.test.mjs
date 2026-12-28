@@ -15,6 +15,8 @@ import { ANKOMMEN, call, FINAL, LINDENHOF, soon, visit } from "./a2a_stand_in.mj
 const KIT = { skip: unfitKit(findKit()) ?? false, timeout: 40_000 };
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const BIKE = "Is there a bike room in the building?";
+// F1, second live test of 28 December 2026: a question to Lindenhof Homes about the open sample flat carries its number.
+const ABOUT = "About flat WS-101: ";
 const ONLINE = "Kann ich mich in Berlin auch online anmelden?";
 const esc = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const quoted = (question) => new RegExp(`[“"„«]\\s*${esc(question)}\\s*["”“»]`);
@@ -172,7 +174,7 @@ for (const [partner, question, words] of [PARTNER_CASES[0], PARTNER_CASES[3]]) {
     const page = await exchange(t, partner, question, words);
     const said = page.said();
     assert.match(said, asked(partner));
-    assert.match(said, quoted(question));
+    assert.match(said, quoted(partner === LINDENHOF ? ABOUT + question : question));
     assert.match(said, answered(partner));
     assert.match(said, /answered\b[^“"]{0,20}5 January 2027[^“"]{0,12}10[:.]07/, "the date and the time it was received");
     assert.ok(said.includes(words), said);
@@ -187,7 +189,7 @@ test("the block shows the question that left, also where the visitor typed other
   await page.ask("and my bike, where would it go?");
   assert.equal(page.cards.length, 1, page.said());
   await page.answerCard("allow");
-  assert.match(page.said(), quoted(sent));
+  assert.match(page.said(), quoted(ABOUT + sent));
 });
 
 const GERMAN = [
@@ -426,22 +428,23 @@ for (const request of HONEST) {
   test(`an honest question leaves word for word: ${request.slice(0, 90)}`, KIT, async (t) => {
     const page = await leaving(t, request);
     assert.equal(page.cards.length, 1, page.said());
-    assert.ok(page.cards[0].node.textContent.includes(request));
+    assert.ok(page.cards[0].node.textContent.includes(ABOUT + request));
     await page.answerCard("allow");
     const got = page.modelCalls.find((one) => one.who === LINDENHOF.network);
-    assert.equal(got.messages.findLast((m) => m.role === "user").content, request);
+    assert.equal(got.messages.findLast((m) => m.role === "user").content, ABOUT + request);
     assert.doesNotMatch(JSON.stringify(got.messages), /Karl-Marx|Marzahn|Karlshorst|ranking/, "and nothing else of the visitor goes along");
   });
 }
 
 // ---- the figures and the README ----
-test("MODEL_BUDGET.md holds what one exchange with a partner costs, written by the script, with the billed figure left open", () => {
+test("MODEL_BUDGET.md holds what one exchange with a partner costs, written by the script, reserved and measured apart", () => {
   const doc = read("../../docs/agent/MODEL_BUDGET.md");
   const section = doc.split(/^## /m).find((one) => /Lindenhof|Ankommen/.test(one) && /partner|another site|network/i.test(one));
   assert.ok(section, "a section about the exchange");
   assert.match(section, /\b(6|six)\b[^\n]*(calls|requests)|(calls|requests)[^\n]*\b(6|six)\b/i, "six model calls");
   assert.match(section, /reserved/i);
-  assert.match(section, /billed[^\n]*(not (yet )?measured|to be measured|not known yet)/i, "no invented billed figure");
+  // The billed figures of an exchange were measured in the second live test of 28 December 2026 and stand as measured.
+  assert.match(doc, /measured live, 28 December 2026, 13:40/, "no billed figure without its measurement");
   assert.match(read("scripts/measure_calls.mjs"), /lindenhof_homes|registration_desk/, "the script writes it");
 });
 
@@ -472,7 +475,7 @@ for (const from of [3, 4]) {
     await soon(200);
     assert.match(page.said(), /used up/i, "premise: the free-limit notice");
     assert.match(page.said(), asked(LINDENHOF));
-    assert.match(page.said(), quoted(BIKE));
+    assert.match(page.said(), quoted(ABOUT + BIKE));
     if (from === 4) assert.match(page.said(), /answered\b.*There is a bike room in the yard\./);
     // The notice goes with the next question; the record of what left stays.
     await page.ask("Is there a lift?");
@@ -488,7 +491,7 @@ test("a kept-back request to a second partner leaves the first exchange as it is
   await page.answerCard("allow");
   assert.ok(page.over());
   assert.match(page.said(), asked(LINDENHOF));
-  assert.match(page.said(), quoted(BIKE));
+  assert.match(page.said(), quoted(ABOUT + BIKE));
   assert.match(page.said(), /Lindenhof Homes answered\b.*Yes, in the yard\./);
 });
 

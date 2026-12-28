@@ -364,8 +364,9 @@ const BROAD = words("\\b(?:is|would|will|could|might|does)\\b[^.?!]{0,30}?\\b(?:
 function needs(flat) {
   const city = cityOf(flat), side = flat.got?.side ?? listedSide(flat);
   return [
-    // The night's figure without the words about the tile; where there is none, the side that is known.
-    ["night", flat.facts.night_db?.value !== undefined || city.noise?.value ? () => night(flat)[0].replace(/the tile says "([^"]*)"/, "$1") : side && (() => `Bedroom side: ${side.value} (${saidLine(side)}).`)],
+    // The night's figure without the words about the tile; where there is none, the side that is known. A figure at the
+    // bedroom wall is its first sentence alone: nobody asked for the room behind it or the scale.
+    ["night", flat.facts.night_db?.value !== undefined || city.noise?.value ? () => (flat.facts.night_db?.value !== undefined ? night(flat)[0].split(/(?<=\)\.) /)[0] : night(flat)[0]).replace(/the tile says "([^"]*)"/, "$1") : side && (() => `Bedroom side: ${side.value} (${saidLine(side)}).`)],
     ["cost", (city.money || unclearMonth(flat)) && (() => cost(flat)[0])],
     ["commute", city.commute?.value && (() => commute(flat)[0])],
   ];
@@ -568,8 +569,8 @@ export const isBoilerplate = (sentence) => PARAGRAPH.test(bare(sentence));
 /** The reply without the sentences that `drop` takes, line by line. */
 export function without(reply, drop) {
   const blocks = reply.split(/\n\s*\n/).map((block) => block.split("\n").flatMap((line) => {
-    // The point after "Mr." or "Dr." ends no sentence.
-    const parts = line.split(/(?<=[.!?])(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof)\.)\s+/iu), left = parts.filter((s) => !drop(s));
+    // The point after "Mr.", "bzw." or "e.g." ends no sentence: a part of a sentence is never taken alone.
+    const parts = line.split(/(?<=[.!?])(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof|nr|ca|str|approx|circa|bzw|inkl|incl|exkl|vs|ggf|evtl|sog|zzgl|(?<!\d\s?)\p{L})\.)(?<!str\.(?=\s+\p{Ll}))\s+/iu), left = parts.filter((s) => !drop(s));
     if (left.length === parts.length) return [line];
     // "2. I have asked the owner." without its sentence is not left as a bare "2."
     return left.length && !/^\s*(?:[-*+•>#]+|\d+[.)])\s*$/.test(left.join(" ")) ? [left.join(" ")] : [];
