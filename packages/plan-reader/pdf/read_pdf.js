@@ -17,7 +17,9 @@ const DEADLINE = 15000; // ms, far above what a listing takes, short enough to w
 const MOST_BYTES = 20e6; // a listing with its photos is a few MB
 const MOST_WORDS = 20000; // pieces of text in one file, ten dense pages
 const MOST_CHARS = 200000; // characters in one file, the same ten pages
-const MOST_BUFFER = 160e6; // bytes in one array, so that an unpacked stream cannot fill the memory
+const MOST_IMAGE = 40e6; // pixels of one image: an A4 scan at 600 dpi has 35 million
+const MOST_CANVAS = LONG_SIDE * LONG_SIDE * 4; // bytes: no image needs to be finer than the picture
+const MOST_BUFFER = 4 * MOST_IMAGE; // bytes in one array: the largest image, so an unpacked stream cannot fill the memory
 
 const node = globalThis.process?.getBuiltinModule?.("node:worker_threads");
 if (node?.workerData?.readPdf) read(node.workerData.readPdf).then((got) => node.parentPort.postMessage(got));
@@ -75,7 +77,9 @@ async function read({ data, lib, worker, wasm }) {
   const open = () => pdfjs.getDocument({
     data: data.slice(), // pdf.js takes the buffer it is given away
     wasmUrl: wasm ?? (lib ? undefined : decodeURIComponent(new URL("../node_modules/pdfjs-dist/wasm/", import.meta.url).pathname)),
-    verbosity: 0, // its warnings can quote the file
+    verbosity: 1, // warnings only, and guard() keeps them from the console: they can quote the file
+    maxImageSize: MOST_IMAGE,
+    canvasMaxAreaInBytes: MOST_CANVAS,
     // a browser's worker has no document to make canvases or load fonts with
     ...(node ? {} : { disableFontFace: true, ownerDocument: { createElement: () => new OffscreenCanvas(1, 1) } }),
   }).promise;
@@ -83,17 +87,23 @@ async function read({ data, lib, worker, wasm }) {
     const doc = await open();
     if (doc.numPages > MOST_PAGES) return refused("pages");
     const pages = [], count = { words: 0, chars: 0 };
-        for (let n = 1; n <= doc.numPages; n++) {
+    let tooLarge = false;
+    for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
       const { width, height, words } = await readWords(page, count);
       if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return refused("too much text");
       let image = null;
+      noted.leftOut = false;
       if (!words.length) {
         image = await draw(doc, page, LONG_SIDE / Math.max(width, height));
       }
       if (noted.tooLarge) return refused("too large");
+      // pdf.js leaves an image over the limit out and draws blank paper, which is not this page's picture
+      if (noted.leftOut) image = null;
+      tooLarge ||= noted.leftOut;
       pages.push({ width, height, text: words.length > 0, words, image });
     }
+    if (tooLarge && !pages.some((p) => p.text || p.image)) return refused("too large");
     return { no: null, pages };
   } catch (e) {
     if (noted.tooLarge) return refused("too large");
@@ -101,9 +111,12 @@ async function read({ data, lib, worker, wasm }) {
   }
 }
 
-// Only in our own worker, which ends with the reading: what pdf.js's thread may take.
+// Only in our own worker, which ends with the reading: what pdf.js's thread may take, and what it says.
 function guard() {
-  const noted = { tooLarge: false };
+  const noted = { tooLarge: false, leftOut: false };
+  console.log = console.warn = (line) => { if (/exceeded maximum allowed size/.test(line)) noted.leftOut = true; };
+  // without it pdf.js unpacks into its own arrays, which are bounded below, and not into the browser's chunks
+  globalThis.DecompressionStream = undefined;
   for (const name of ["Uint8Array", "Uint8ClampedArray"]) {
     globalThis[name] = new Proxy(globalThis[name], {
       construct(Array_, args, target) {

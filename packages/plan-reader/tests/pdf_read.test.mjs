@@ -495,3 +495,48 @@ test("200000 characters are read and one more is too much", async () => {
   await pagesOf(long(200000), 2);
   await refused(long(200002), "too much text");
 });
+
+// ---------------------------------------------------------------- pictures
+
+const WIDE = "/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /FlateDecode /Width ";
+/** A one-bit image of side by side pixels, all black, over the whole page. */
+const onebit = (side) => ["/XObject << /P 5 0 R >>", ["", bytesOf("q 595 0 0 842 0 0 cm /P Do Q")], [WIDE + side + " /Height " + side, deflateSync(Buffer.alloc(Math.ceil(side / 8) * side))]];
+
+test("a one-bit image of 30000 by 30000 pixels is refused and not unpacked", async () => {
+  assert.deepEqual(await bounded(onePage(...onebit(30000))), { no: "too large", pages: [] });
+});
+
+test("an image of that size behind a small one is refused too", async () => {
+  const [resources, content, [entries, data]] = onebit(30000);
+  const bytes = onePage(resources, content, ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 8 /Width 8 /Height 8 /SMask 6 0 R", Buffer.alloc(64)], [entries, data]);
+  assert.deepEqual(await bounded(bytes), { no: "too large", pages: [] });
+});
+
+test("a small image that unpacks to 1 GB does not fill the memory", async () => {
+  const data = [];
+  for await (const part of Readable.from(Array(1024).fill(Buffer.alloc(1 << 20))).pipe(createDeflate({ level: 9 })).pipe(createDeflate({ level: 9 }))) data.push(part);
+  const bytes = onePage("/XObject << /P 5 0 R >>", ["", bytesOf("q 595 0 0 842 0 0 cm /P Do Q")],
+    ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 8 /Width 8 /Height 8 /Filter [/FlateDecode /FlateDecode]", Buffer.concat(data)]);
+  const before = process.memoryUsage.rss();
+  let peak = before;
+  const watch = setInterval(() => { peak = Math.max(peak, process.memoryUsage.rss()); }, 5);
+  await read(bytes).finally(() => clearInterval(watch));
+  assert.ok(peak - before < 0.7e9, "grew by " + Math.round((peak - before) / 1e6) + " MB");
+});
+
+test("an image that is left out costs its page the picture, not the file", async () => {
+  const bytes = pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /P 7 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F 6 0 R >> >> /Contents 8 0 R >>",
+    ["", bytesOf("q 595 0 0 842 0 0 cm /P Do Q")], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    [WIDE + "7000 /Height 7000", deflateSync(Buffer.alloc(875 * 7000))], ["", bytesOf("BT /F 11 Tf 60 700 Td (Zimmer: 2) Tj ET")]]);
+  const [big, textPage] = await pagesOf(bytes, 2);
+  assert.equal(big.image, null);
+  assert.equal(textPage.words[0].text, "Zimmer: 2");
+});
+
+test("a scan at 600 dpi is still drawn", async () => {
+  const [page] = await pagesOf(onePage("/XObject << /P 5 0 R >>", ["", bytesOf("q 595 0 0 842 0 0 cm /P Do Q")], [WIDE + "4960 /Height 7016", deflateSync(Buffer.alloc(620 * 7016))]), 1);
+  assert.ok(at(picture(page), 0.5, 0.5) < 30);
+});
+
