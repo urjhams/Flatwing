@@ -10,7 +10,11 @@ export function toFlat(image, size, names = []) {
   return fine && fine.rooms.length > 1 ? fine : flat;
 }
 
+/** Counts the passes over a picture, so that a test sees when a change adds one. */
+export const tally = { readings: 0 };
+
 function reading(image, size, names, fine) {
+  tally.readings++;
   const t0 = performance.now(), read = readPlan(image, fine);
   if (!read) return null;
   const { w, h } = read;
@@ -52,15 +56,17 @@ export function toFlatTwice(picture, size, names = []) {
   const smoothed = agreedFlat(image, size, names, true);
   if (!smoothed) return agreedFlat(picture, size, names, true);
   // smoothing can eat a thin wall: not to be trusted where the plan as it came reads, twice over, as more rooms
-  return agreedFlat(picture, size, names)?.rooms.length > smoothed.rooms.length ? null : smoothed;
+  return agreedFlat(picture, size, names, false, smoothed.rooms.length) ? null : smoothed;
 }
 
-function agreedFlat(image, size, names, all) {
+/** With `least`, only a flat of more rooms than that counts: the first reading tells, and no other is made where it has not. */
+function agreedFlat(image, size, names, all, least = 0) {
   const flat = toFlat(image, size, names);
-  if (!flat) return null;
+  if (!flat || flat.rooms.length <= least) return null;
   // two readings are two witnesses: the first, and any one of the others that gives the same, or with `all` every one
   let agreed = 0;
   for (const f of SECONDS) {
+    if (flat.levels) break; // that is the answer, whatever a further reading gives
     const second = toFlat(resized(image, f), size, names);
     if (second) {
       flat.ms += second.ms;

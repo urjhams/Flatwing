@@ -17,7 +17,7 @@ import nodeTest from "node:test";
 import assert from "node:assert/strict";
 import { SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";
-import { toFlat, toFlatTwice } from "../to_flat.js";
+import { tally, toFlat, toFlatTwice } from "../to_flat.js";
 import { flatten } from "../flatten.js";
 import { readPicture } from "../ui/plan_math.js";
 import { SOFT, softCopy, resize, noise } from "./sheets/soft.mjs";
@@ -800,6 +800,25 @@ function smallWithLevel(t, n) {
 // BH-007
 for (const [t, n] of [[5, 16], [5, 19], [6, 16], [6, 19]]) test(`a small picture: a second level whose only gap is bare and ${n} walls of ${t} px long is answered with "levels"`, () => {
   assert.equal(answer(smallWithLevel(t, n), 60), "levels");
+});
+
+// BH-006, the 2 seconds: no wall clock in the suite, the passes over the picture are counted. A scan is read at two sizes,
+// at a third where the second does not agree, and a flat of one room once more, larger: 4 sizes at most, each twice where it
+// comes out as one room, so 8 passes. A grainy coloured plan is read smoothed and as it came: 16.
+const passes = (picture, size) => { tally.readings = 0; toFlatTwice(picture, size); return tally.readings; };
+for (const [n, most] of [[1, 2], [2, 2], [3, 2], [4, 2], [5, 6], [6, 2], [7, 2], [9, 2], [10, 2]]) test(`sheet ${sheet(n).id}, sharp, is read in ${most} passes`, async () => {
+  const { image, truth } = await drawSheet(sheet(n));
+  assert.equal(passes(image, listed(sheet(n), truth)), most);
+});
+test("a flat of one room is read at two sizes and once larger, in 6 passes", () => {
+  assert.equal(passes(drawn2(1200, 900, { box: [150, 150, 1050, 750], t: 14, gaps: [["bottom", 500, 100]] }), 60), 6);
+});
+test("a second level that the first reading sees ends the reading: 1 pass", () => {
+  assert.equal(passes(levels([400, 350], [["left", 220, 90, []]]), 90), 1);
+});
+test("a grainy coloured plan is read smoothed at three sizes and as it came once: 4 passes", async () => {
+  const { image, truth } = await drawSheet(sheet(10));
+  assert.equal(passes(noise(10)(resize(image, 1100 / image.width)), listed(sheet(10), truth)), 4);
 });
 
 // ---------------------------------------------------------------- the cases above on every other soft copy
