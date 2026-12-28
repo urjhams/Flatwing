@@ -444,14 +444,14 @@ async function deflatedTwice(mb) {
 }
 
 /** Reads within the deadline, and the process does not grow past MOST_GROWTH meanwhile. */
-async function bounded(bytes) {
+async function bounded(bytes, most = MOST_GROWTH) {
   const before = process.memoryUsage.rss(), began = Date.now();
   let peak = before;
   const watch = setInterval(() => { peak = Math.max(peak, process.memoryUsage.rss()); }, 20);
   try {
     const got = await read(bytes);
     assert.ok(Date.now() - began < DEADLINE + 5000, "took " + (Date.now() - began) + " ms");
-    assert.ok(peak - before < MOST_GROWTH, "grew by " + Math.round((peak - before) / 1e6) + " MB");
+    assert.ok(peak - before < most, "grew by " + Math.round((peak - before) / 1e6) + " MB");
     return got;
   } finally {
     clearInterval(watch);
@@ -669,6 +669,20 @@ test("a page of 600000 painted paths is too much, one of 100000 is not", async (
   const paths = (n) => onePage("", ["/Filter /FlateDecode", deflateSync(bytesOf("0 0 m 9 9 l S\n".repeat(n)))]);
   await pagesOf(paths(100000), 1);
   assert.deepEqual(await bounded(paths(600000)), { no: "too large", pages: [] });
+});
+
+/** A page without text whose soft mask is drawn under a soft mask of its own, and so on `levels` deep. */
+function softMasks(levels) {
+  const gs = (n) => "/ExtGState << /G << /SMask << /S /Luminosity /G " + n + " 0 R >> >> >>";
+  const paint = bytesOf("/G gs 0 0 595 842 re f");
+  return onePage(gs(5), ["", paint], ...Array.from({ length: levels }, (_, i) =>
+    ["/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Group << /S /Transparency /CS /DeviceRGB >> /Resources << " + (i === levels - 1 ? "" : gs(6 + i)) + " >>",
+      i === levels - 1 ? bytesOf("0 0 595 842 re f") : paint]));
+}
+
+test("soft masks nested 100 deep count their canvases and are too large", async () => {
+  // 300 MB may be taken; twice that leaves room for what the engine holds besides
+  assert.deepEqual(await bounded(softMasks(100), 0.7e9), { no: "too large", pages: [] });
 });
 
 test("three colour scans at 300 dpi fit in what one reading may take", async () => {

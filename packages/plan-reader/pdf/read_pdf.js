@@ -12,11 +12,12 @@
 //     for a page that cannot be drawn.
 //
 // The file is untrusted: it is read in a worker of this module's own, which is ended at the deadline. One reading may
-// take MOST_TAKEN bytes of typed arrays in all, and a page may list MOST_OPERATORS operators; past either it is
-// "too large".
+// take MOST_TAKEN bytes of typed arrays (in all) and canvases (those not yet destroyed) together, and a page may list
+// MOST_OPERATORS operators; past either, or for a canvas over MOST_ONE_CANVAS, it is "too large".
 // Accepted risk: for up to 8 s a hostile PDF that the visitor chose can use memory that is not counted (strings and
-// operator lists inside pdf.js), which can end the visitor's own tab. Nothing leaks and nothing is stored. The page
-// that calls this has to offer "Stop" and show the reason of a refusal.
+// operator lists inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and
+// canvases that pdf.js makes without the factory), which can end the visitor's own tab. Nothing leaks and nothing is
+// stored. The page that calls this has to offer "Stop" and show the reason of a refusal.
 
 const MOST_PAGES = 20; // a listing is a few pages
 const LONG_SIDE = 2200; // px, fine enough to read a scan's print
@@ -26,6 +27,7 @@ const MOST_WORDS = 20000; // pieces of text in one file, ten dense pages
 const MOST_CHARS = 200000; // characters in one file, the same ten pages
 const MOST_IMAGE = 40e6; // pixels of one image: an A4 scan at 600 dpi has 35 million
 const MOST_CANVAS = LONG_SIDE * LONG_SIDE * 4; // bytes: no image needs to be finer than the picture
+const MOST_ONE_CANVAS = MOST_IMAGE * 4; // bytes: pdf.js draws an image on a canvas of its full size before it scales it
 const MOST_PICTURES = 3; // each is up to 19 MB, more can end a phone's tab
 const FEW_CHARS = 200; // less text than this over a large image may be only a stamp or a scanner's header
 const MOST_TAKEN = 300e6; // bytes of all typed arrays of one reading together, so that no file can fill the memory with them
@@ -99,7 +101,8 @@ async function readFile({ data, lib, worker, wasm }, noted) {
     verbosity: 1, // warnings only, and guard() keeps them from the console: they can quote the file
     maxImageSize: MOST_IMAGE,
     canvasMaxAreaInBytes: MOST_CANVAS,
-    // a browser's worker has no document to make canvases or load fonts with
+    CanvasFactory: counting(noted),
+    // a browser's worker has no document to make the other canvases or load fonts with
     ...(node ? {} : { disableFontFace: true, ownerDocument: { createElement: () => new OffscreenCanvas(1, 1) } }),
   }).promise;
   try {
@@ -138,6 +141,14 @@ function guard() {
   const noted = {
     tooLarge: false, leftOut: false, ended: new Promise((done) => { end = done; }),
     refuse() { noted.tooLarge = true; end(refused("too large")); },
+    // bytes of a new array or canvas; a canvas that is destroyed gives its bytes back as a negative number
+    take(bytes) {
+      taken += bytes;
+      if (taken > MOST_TAKEN) {
+        noted.refuse();
+        throw new RangeError("too large");
+      }
+    },
   };
   console.log = console.warn = (line) => { if (/exceeded maximum allowed size/.test(line)) noted.leftOut = true; };
   // without it pdf.js unpacks into its own arrays, which are counted below, and not into the browser's chunks
@@ -148,16 +159,45 @@ function guard() {
         const [from] = args;
         // a length, or an array to copy; a view on a buffer that is already there takes nothing
         const length = typeof from === "number" ? from : from instanceof ArrayBuffer ? 0 : from?.length;
-        if (length > 0) taken += length * Array_.BYTES_PER_ELEMENT;
-        if (taken > MOST_TAKEN) {
-          noted.refuse();
-          throw new RangeError("too large");
-        }
+        if (length > 0) noted.take(length * Array_.BYTES_PER_ELEMENT);
         return Reflect.construct(Array_, args, target);
       },
     });
   }
   return noted;
+}
+
+// pdf.js makes every canvas it draws on through this: the page, soft masks, patterns, groups and images
+function counting(noted) {
+  const resize = (canvas, width, height) => {
+    const bytes = width * height * 4;
+    if (bytes > MOST_ONE_CANVAS) {
+      noted.refuse();
+      throw new RangeError("too large");
+    }
+    noted.take(bytes - (canvas.counted ?? 0));
+    canvas.counted = bytes;
+    canvas.width = width;
+    canvas.height = height;
+  };
+  const napi = node && globalThis.process.getBuiltinModule("node:module").createRequire(import.meta.url);
+  return class {
+    create(width, height) {
+      const canvas = napi ? napi("@napi-rs/canvas").createCanvas(1, 1) : new OffscreenCanvas(1, 1);
+      resize(canvas, width, height);
+      return { canvas, context: canvas.getContext("2d", { willReadFrequently: true }) };
+    }
+    reset({ canvas }, width, height) {
+      resize(canvas, width, height);
+    }
+    getNoAlphaContext(canvas) {
+      return canvas.getContext("2d", { alpha: false, willReadFrequently: true });
+    }
+    destroy(entry) {
+      resize(entry.canvas, 0, 0);
+      entry.canvas = entry.context = null;
+    }
+  };
 }
 
 // pdf.js hands a page's operators over in parts, to this function of the page
