@@ -228,6 +228,12 @@ test("size: the printed size agrees within the reading's error and differs when 
   }
 });
 
+test("size: the edge of the tolerance, from both sides", async () => {
+  const { checkSize } = await checks();
+  for (const [size, verdict] of [[47, DIFFERS], [48, AGREES], [52, AGREES], [53, DIFFERS]])
+    witness(checkSize({ size, rooms: FLAT, from: "bar" }), verdict, `${size} against 50 measured`);
+});
+
 test("size: nothing given is changed", async () => {
   const { checkSize } = await checks();
   const rooms = [...FLAT, { names: ["Balkon"], m2: 4 }], before = structuredClone(rooms);
