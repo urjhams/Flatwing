@@ -31,8 +31,8 @@ body.work #sheet{--x:0px}
 #strip{padding-top:12px}
 .page{touch-action:auto}
 #top{left:var(--side);right:20px;top:var(--edge)}
-#isle{left:calc(50% + var(--side) / 2);top:20px}
-.land #isle,.fly #isle{left:50%;top:22px}
+#isle{left:calc(50% + var(--side) / 2);top:20px;max-width:calc(100vw - var(--side) - 16px)}
+.land #isle,.fly #isle{left:50%;top:22px;max-width:calc(100vw - 32px)}
 #tour{left:calc(var(--edge) + 12px);right:auto;width:calc(var(--panel) - 24px);bottom:calc(var(--edge) + 12px)}
 }
 @media(orientation:landscape) and (max-width:859px){#top{right:8px;gap:4px}.seg button{min-width:0;padding:0 9px}}

@@ -726,3 +726,23 @@ test("after the tour is closed, the page's foot is what it was before the tour",
     assert.equal(await page.run(foot), before, size([width, height]) + ", closed by " + by);
   }
 });
+
+/* ---- review round 1 of pull request 58 ---- */
+
+const NOTICE = "Nothing was sent. There is no question in the box, so write one first, or take one of the questions above the box.";
+
+test("the black notice takes its width from the picture beside the sheet: whole, and on the screen", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [640, 400]]) {
+    const page = await visit(t, { width, height, at: "list" });
+    if (!page) return;
+    const found = await page.run(async (words) => {
+      const isle = document.querySelector("#isle");
+      isle.textContent = words;
+      isle.classList.add("on");
+      await new Promise((done) => setTimeout(done, 800));
+      const r = isle.getBoundingClientRect(), sheet = document.querySelector("#sheet").getBoundingClientRect();
+      return { left: r.left - sheet.right, right: innerWidth - r.right, cut: isle.scrollWidth - isle.clientWidth };
+    }, NOTICE);
+    assert.ok(found.left >= 0 && found.right >= 0 && found.cut <= 0, size([width, height]) + ": " + JSON.stringify(found));
+  }
+});
