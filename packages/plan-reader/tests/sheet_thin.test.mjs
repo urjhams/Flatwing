@@ -38,16 +38,20 @@ const { thinWalls } = await import("../sheet/thin_walls.js").catch((e) => {
 // A flat of 900 by 600 px with walls of 24 px, two windows in the top wall and the front door in the bottom one.
 // The inside runs from x 124 to 976 and from y 124 to 676. Whatever else is drawn comes from the test.
 const INK = "#141414";
-function plan({ names, lines = [], frames = [], doors = [] }) {
+function plan({ names, lines = [], frames = [], doors = [], fills = [], turn = 0 }) {
   const ctx = createCanvas(1100, 800).getContext("2d");
   const rect = (x, y, w, h, color = INK) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
   const path = (points, w) => { ctx.strokeStyle = INK; ctx.lineWidth = w; ctx.beginPath(); points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
   const swing = (x, y, r, from, to) => { ctx.lineWidth = 1; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(x, y, r, from, to); ctx.stroke(); };
   rect(0, 0, 1100, 800, "#ffffff");
+  // the whole sheet turned by `turn` degrees around its middle, as a crooked scan is
+  const a = (turn * Math.PI) / 180;
+  ctx.translate(550, 400); ctx.rotate(a); ctx.translate(-550, -400);
   rect(100, 100, 900, 24); rect(100, 676, 900, 24); rect(100, 100, 24, 600); rect(976, 100, 24, 600);
   for (const x of [220, 700]) { rect(x, 100, 140, 24, "#ffffff"); for (const y of [101, 112, 123]) path([[x, y], [x + 140, y]], 2); }
   rect(200, 676, 80, 24, "#ffffff"); path([[200, 676], [200, 596]], 2); swing(200, 676, 80, -Math.PI / 2, 0);
   for (const { from, to, width, dash = [] } of lines) { ctx.setLineDash(dash); path([from, to], width); ctx.setLineDash([]); }
+  for (const [x, y, w, h, color] of fills) rect(x, y, w, h, color);
   for (const [x, y, w, h] of frames) { ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h); }
   // a door in an upright thin wall at x: the gap from y to y + 80, its leaf and its swing
   for (const [x, y] of doors) { rect(x - 8, y, 16, 80, "#ffffff"); path([[x, y], [x + 80, y]], 2); swing(x, y, 80, 0, Math.PI / 2); }
@@ -55,7 +59,9 @@ function plan({ names, lines = [], frames = [], doors = [] }) {
   const printed = names.map(([name, x, y]) => {
     ctx.fillText(name, x, y);
     const w = ctx.measureText(name).width;
-    return { name, box: [Math.round(x - w / 2), y - 17, Math.round(x + w / 2), y + 5] };
+    // the word's box on the turned sheet: its middle turns with the sheet
+    const u = x - 550, v = y - 6 - 400, mx = 550 + u * Math.cos(a) - v * Math.sin(a), my = 400 + u * Math.sin(a) + v * Math.cos(a);
+    return { name, box: [Math.round(mx - w / 2), Math.round(my) - 11, Math.round(mx + w / 2), Math.round(my) + 11] };
   });
   return { image: { data: ctx.getImageData(0, 0, 1100, 800).data, width: 1100, height: 800 }, names: printed };
 }
@@ -151,6 +157,14 @@ test("two thin walls from wall to wall between the names: none is chosen, one ro
 test("two names with only two short stubs and a wide gap between them: one room with both names", async () => {
   const { image, names } = plan({ names: TWO, lines: [[124, 200], [600, 676]].map(([y0, y1]) => ({ from: [550, y0], to: [550, y1], width: 4 })) });
   await oneRoom(image, names, ["Wohnen", "Schlafen"]);
+});
+
+// BH-044: with the names taken as unturned, each would stand on the other side of this wall
+test("on a turned sheet each name keeps its own side of the thin wall", async () => {
+  const { image, names } = plan({ names: [["Wohnen", 920, 386], ["Schlafen", 180, 426]], lines: [{ from: [124, 400], to: [976, 400], width: 4 }], turn: 4 });
+  const got = await run(image, names);
+  const fromTop = [...got.flat.rooms].sort((p, q) => p.at[1] - q.at[1]).map((r) => got.rooms.find((q) => q.id === r.id).names);
+  assert.deepEqual(fromTop, [["Wohnen"], ["Schlafen"]]);
 });
 
 // BH-044: a counter or peninsula is no wall with a doorway, however little room it leaves at its far end
