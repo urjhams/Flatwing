@@ -180,7 +180,7 @@ test("a rect reads only that part, and its boxes are still in pixels of the whol
 
 test("reading in Node asks no other host and leaves no language file behind", SLOW, async () => {
   await reading("s1-everything");
-  assert.ok(readFileSync(LOG, "utf8").split("\n").filter((l) => l === "guarded").length >= 1);
+  assert.ok(readFileSync(LOG, "utf8").split("\n").filter((l) => l === "guarded").length >= 2, "the worker thread is not guarded");
   assert.deepEqual(askedElsewhere(), []);
   for (const folder of [process.cwd(), ROOT, join(ROOT, "tests"), join(ROOT, "sheet")])
     assert.deepEqual(readdirSync(folder).filter((f) => /traineddata/.test(f)), [], folder);
@@ -561,4 +561,11 @@ test("a neighbour in the margin of the cut is not added by the second reading", 
     { text: "next", box: [x1 + 4, y0, x1 + 24, y1], confidence: 95 },
   ]);
   assert.deepEqual(r.read.map((w) => w.text).sort(), ["4.OG", "Berlin"]);
+});
+
+for (const [what, text, confidence] of [["no number", "Ba", 99], ["a weak number", "88", 69]]) test(`from the turned reading, ${what} does not come in`, async () => {
+  const image = colouredSheet(), up = [300, 200, 308, 248];
+  paint(image, up, [20, 20, 20]);
+  const reader = await loadOcr({ engine: async () => ({ close: async () => {}, read: async (picture) => blobs(picture).filter(lying).map((box) => ({ text, box, confidence })) }) });
+  assert.deepEqual(await reader.ocr(image), []);
 });
