@@ -2,7 +2,7 @@
 // A table, a frame or a small map has thick lines too, but no gaps. Where a thing stands on the page plays no part.
 //
 // The working form, one for sharp and soft pictures, in which everything is found: a coloured plan becomes black walls and
-// dark ink on white (plain(), its colours told apart on a smoothed copy), a grainy grey scan is smoothed (degrained()), then straighten() evens out the light and inkOf()
+// dark ink on white (plain(), its colours told apart on a smoothed copy), a grainy scan is smoothed (degrained()), then straighten() evens out the light and inkOf()
 // splits ink from paper where this picture's own greys part best. A scan or a screenshot
 // is read twice (toFlatTwice() in to_flat.js), at its own size and at others. Only what two readings give is a flat; else
 // there is none, which is better than a wrong one.
@@ -63,10 +63,10 @@ export function plain(image) {
 }
 
 /** Grain: most pixels differ from their neighbour. Paper and walls are even, so a clean or a soft picture has none. */
-function grainy({ data, width: w, height: h }) {
+function grainy({ data, width: w, height: h }, share = 0.5) {
   let even = 0, n = 0;
   for (let y = 0; y < h; y += 3) for (let x = 0; x < w - 1; x += 3, n++) { const o = (y * w + x) * 4; if (Math.abs(data[o + 1] - data[o + 5]) < 4) even++; }
-  return even < n / 2;
+  return even < n * share;
 }
 
 /** Each pixel mixed with its eight neighbours, the middle one counted most: grain goes, a thin line stays as a grey one. */
@@ -81,11 +81,14 @@ function smooth({ data, width: w, height: h }) {
 }
 
 /**
- * A grainy scan or screenshot without a floor colour is smoothed before anything is found. A photo goes through flatten()
- * and is not: smoothed, a photo without its corners set could pass for a scan.
+ * A grainy scan or screenshot is smoothed before anything is found, a coloured plan already at a little grain. A photo goes
+ * through flatten() and is not: smoothed, a photo without its corners set could pass for a scan.
  */
 export function degrained(image) {
-  return grainy(image) && plain(image) === image ? smooth(image) : image;
+  if (plain(image) === image) return grainy(image) ? smooth(image) : image;
+  // Grain that splits the wood floor or eats a thin wall starts much lower than what a grey scan needs, and it has to go
+  // before the colours are told apart: smoothed, then the middle of nine.
+  return grainy(image, 0.9) ? plain({ ...image, data: median(smooth(image)) }) : image;
 }
 
 /**
@@ -96,16 +99,18 @@ export function degrained(image) {
 export function flats(ink, faint, w, h) {
   // A wall is first taken to be as thick as its share of the page. Where nothing qualifies so, the walls are slimmer than that.
   for (let k = Math.max(5, Math.round(Math.max(w, h) / 150)); ; k = Math.max(5, k - 3)) {
-    const found = flatsOf(ink, faint, w, h, k);
+    let found = flatsOf(ink, faint, w, h, k);
     if (!found.frames.length && k > 5) continue;
+    // A page with only one drawing, its walls slim for the door or the gap in them: that gap may be longer than 15 of them.
+    if (!found.frames.length) { const wide = flatsOf(ink, faint, w, h, k, 30); if (wide.main && !wide.groups.length) found = wide; }
     // a second level can be drawn in slimmer walls than the first, so what is left out is looked at once more with the slimmest
     const { main } = found;
     if (!main) return found;
-    for (const g of found.groups) if (isLevel(g, main)) found.frames.push(g.box);
+    for (const g of found.groups) if (isLevel(g, main, ink, w)) found.frames.push(g.box);
     const slim = k > 5 ? flatsOf(ink, faint, w, h, 5) : null;
     for (const g of slim?.groups ?? []) {
       // what the first look already has, or has turned down, is as large here: only walls too slim for it are new
-      if (!isLevel(g, main) || [...found.frames, ...found.groups.map((o) => o.box)].some((b) => overlaps(b, g.box))) continue;
+      if (!isLevel(g, main, ink, w) || [...found.frames, ...found.groups.map((o) => o.box).filter((b) => g.gaps !== 1 || g.opening || area(b) >= area(g.box) * 0.9)].some((b) => overlaps(b, g.box))) continue;
       const [x0, y0, x1, y1] = g.box;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) found.shell[y * w + x] |= slim.shell[y * w + x];
       found.frames.push(g.box);
@@ -118,14 +123,22 @@ const area = ([x0, y0, x1, y1]) => (x1 - x0) * (y1 - y0);
 const overlaps = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
 /**
- * Beside the flat, with room in it, and with a window, a door, two gaps, or one gap in walls as thick as the flat's: logos, tables
- * and small maps have a break too, but lines of their own weight. What reaches into the frame of the flat is a part of it that came apart, and there one gap is enough. What goes round
- * the flat is a frame of the page.
+ * Beside the flat, with room in it, and with a window, a door or two gaps, or with one bare gap unless it is shown to be no
+ * level: a logo is drawn too heavily for a room (its line is more than 8.5 % of its shorter side), and a small map or a framed
+ * table is full of ink. What reaches into the frame of the flat is a part of it that came apart. What goes round the flat is a
+ * frame of the page. An empty outline with one gap can be a level, so it counts: a refusal is better than a level left out.
  */
-function isLevel({ box, gaps, opening, wall }, { box: main, wall: usual }) {
+function isLevel({ box, gaps, opening, wall }, { box: main }, ink, w) {
   if (area(box) < area(main) * 0.05 || (box[0] <= main[0] && box[1] <= main[1] && box[2] >= main[2] && box[3] >= main[3])) return false;
   if (overlaps(box, main)) return gaps >= 1;
-  return !!opening || gaps >= 2 || (gaps === 1 && Math.abs(wall - usual) <= usual * 0.1 + 1);
+  return !!opening || gaps >= 2 || (gaps === 1 && wall <= Math.min(box[2] - box[0], box[3] - box[1]) * 0.085 && inside(ink, w, box, wall) <= 0.1);
+}
+
+/** The share of ink within an outline of walls t thick. */
+function inside(ink, w, [x0, y0, x1, y1], t) {
+  let dark = 0, n = 0;
+  for (let y = y0 + t; y <= y1 - t; y++) for (let x = x0 + t; x <= x1 - t; x++, n++) dark += ink[y * w + x];
+  return n ? dark / n : 0;
 }
 
 /** True where the quarter circle of a door swing starts at one end of a gap, on either face of the wall. */
@@ -141,7 +154,7 @@ function swings(faint, w, h, axis, p0, p1, faces) {
 }
 
 /** The flats whose outer walls survive a square of k pixels. */
-function flatsOf(ink, faint, w, h, k) {
+function flatsOf(ink, faint, w, h, k, long = 15) {
   const shell = solid(ink, w, h, k);
   const pieces = parts(shell, w, h), bar = scaleBar(pieces), drawn = parts(faint, w, h);
   const of = new Int32Array(w * h).fill(-1);
@@ -187,7 +200,7 @@ function flatsOf(ink, faint, w, h, k) {
       }
       if (bridged && few) { anyInk -= lineInk; n -= lines * next.gap; }
       // a gap far longer than a door is one only where lines bridge it
-      if (next.gap > Math.min(thick(a), thick(next.b)) * 15 && !bridged) continue;
+      if (next.gap > Math.min(thick(a), thick(next.b)) * long && !bridged) continue;
       // A gap that is mostly ink is none: a thick stroke, or a thin line of a table that is only broken in places.
       if (thickInk >= n * 0.25 || anyInk >= n * 0.6) continue;
       // The two ends belong together when they are drawn in one go, or a line, also a broken one, or a door swing runs between them.
@@ -201,7 +214,7 @@ function flatsOf(ink, faint, w, h, k) {
       }
       up[root(i)] = root(j);
       // one broad line running on is a line that is only thinner there, as in a table of a soft picture: no gap
-      if (bridged && runs === 1 && widest >= thick(a) * 0.4) continue;
+      if (long === 15 && bridged && runs === 1 && widest >= thick(a) * 0.4) continue;
       // the same gap can be met again from a second rectangle of the same wall
       if (!gaps.some((o) => o.axis === axis && o.p0 <= p1 && o.p1 >= p0 && o.c0 <= a[c + 2] && o.c1 >= a[c]))
         gaps.push({ i, axis, p0, p1, c0: a[c], c1: a[c + 2], opening: (bridged && few && (runs >= 2 || (runs === 1 && middle))) || swings(faint, w, h, axis, p0, p1, [a[c], a[c + 2]]) });

@@ -1,5 +1,5 @@
 import { readPlan, openings, rooms } from "./read_plan.js";
-import { SECONDS, degrained, resized } from "./sheet/find_flat.js";
+import { SECONDS, degrained, plain, resized } from "./sheet/find_flat.js";
 /**
  * From a picture to a flat in metres. x runs right, y runs down, both from the middle of the drawing. A flat that comes out as
  * one room is read once more for very thin inner walls, and that reading stands where it finds more than one.
@@ -43,20 +43,43 @@ function reading(image, size, names, fine) {
 /**
  * The same, read twice: only what a second reading, at another working size, finds again is a flat, else null. A second level
  * that either reading sees is kept. This is what a scan or a screenshot goes through, because a soft copy can read wrong.
+ * Grain in a coloured plan can fool both sizes alike, so there every other size has to agree. Where the smoothed plan gives
+ * nothing, the plan as it came is read the same way.
  */
 export function toFlatTwice(picture, size, names = []) {
-  const image = degrained(picture), flat = toFlat(image, size, names);
+  const image = degrained(picture);
+  if (image === picture || plain(picture) === picture) return agreedFlat(image, size, names);
+  const smoothed = agreedFlat(image, size, names, true);
+  if (!smoothed) return agreedFlat(picture, size, names, true);
+  // smoothing can eat a thin wall: not to be trusted where the plan as it came reads, twice over, as more rooms
+  return agreedFlat(picture, size, names)?.rooms.length > smoothed.rooms.length ? null : smoothed;
+}
+
+function agreedFlat(image, size, names, all) {
+  const flat = toFlat(image, size, names);
   if (!flat) return null;
-  // two readings are two witnesses: the first, and any one of the others that gives the same
-  let agreed = false;
+  // two readings are two witnesses: the first, and any one of the others that gives the same, or with `all` every one
+  let agreed = 0;
   for (const f of SECONDS) {
     const second = toFlat(resized(image, f), size, names);
-    if (!second) continue;
-    flat.ms += second.ms;
-    if (second.levels) flat.levels = true;
-    if ((agreed = agree(flat, second, f))) break;
+    if (second) {
+      flat.ms += second.ms;
+      if (second.levels) flat.levels = true;
+      if (agree(flat, second, f)) agreed++;
+    }
+    if (all ? agreed <= SECONDS.indexOf(f) : agreed) break;
   }
-  return flat.levels || agreed ? flat : null;
+  if (flat.levels) return flat;
+  if (agreed < (all ? SECONDS.length : 1)) return null;
+  // Very thin inner walls vanish at a small working size. A flat of one room is looked at once more, larger: where that finds
+  // more rooms, the one room is not to be trusted and there is no flat.
+  const larger = Math.min(2, 2400 / Math.max(image.width, image.height));
+  if (flat.rooms.length === 1 && larger > 1.4) {
+    const third = toFlat(resized(image, larger), size, names);
+    if (third) flat.ms += third.ms;
+    if (third?.rooms.length > 1) return null;
+  }
+  return flat;
 }
 
 /**

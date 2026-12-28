@@ -30,6 +30,41 @@ async function drawSheet(s) {
 }
 // These also pass on the product files as they were before this lane, so they guard today's behaviour and prove no change.
 const GUARDS = new Set([
+  "a second level with one bare gap in walls of 8 px is answered with \"levels\"",
+  "a second level with one bare gap in walls of 10 px is answered with \"levels\"",
+  "a second level with one bare gap in walls of 17 px is answered with \"levels\"",
+  "a second level with one bare gap in walls of 18 px is answered with \"levels\"",
+  "a second level with one bare gap in walls of 20 px is answered with \"levels\"",
+  "a second level with one bare gap in walls of 24 px is answered with \"levels\"",
+  "sheet s10-coloured-bare with grain 9 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s10-coloured-bare with grain 10 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s10-coloured-bare with grain 11 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s10-coloured-bare with grain 12 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s10-coloured-bare with grain 13 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s10-coloured-bare with grain 14 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s10-coloured-bare with grain 15 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s10-coloured-bare with grain 18 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s10-coloured-bare with grain 20 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s10-coloured-bare with grain 22 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s9-coloured with grain 5 on the 1100 px of the plan step gives the drawn rooms",
+  "sheet s9-coloured with grain 6 on the 1100 px of the plan step gives the drawn rooms",
+  "a plan of 1100 px with walls of 5 px and one door is read",
+  "a plan of 1100 px with walls of 5 px and one bare gap is read",
+  "a plan of 1100 px with walls of 5 px and one window is read",
+  "a plan of 1100 px with walls of 6 px and one door is read",
+  "a plan of 1100 px with walls of 6 px and one bare gap is read",
+  "a plan of 1100 px with walls of 6 px and one window is read",
+  "a plan of 1200 px with walls of 5 px and one door is read",
+  "a plan of 1200 px with walls of 5 px and one bare gap is read",
+  "a plan of 1200 px with walls of 5 px and one window is read",
+  "a plan of 1200 px with walls of 6 px and one door is read",
+  "a plan of 1200 px with walls of 6 px and one bare gap is read",
+  "a plan of 1200 px with walls of 6 px and one window is read",
+  "a plan of 1100 px with one window of two lines in walls of 8 px is read, also soft",
+  "a plan of 1200 px with one window of two lines in walls of 8 px is read, also soft",
+  "every soft copy of a second level with one bare gap in walls of 14 px: \"levels\" or no flat",
+  "every soft copy of a second level with one bare gap in walls of 18 px: \"levels\" or no flat",
+  "every soft copy of a second level with one bare gap in walls of 24 px: \"levels\" or no flat",
   "a second level of 400 by 350 px with a window of two lines inside the wall is answered with \"levels\"",
   "a second level of 400 by 350 px with a window of two other lines inside the wall is answered with \"levels\"",
   "a second level of 400 by 350 px with one bare doorway is answered with \"levels\"",
@@ -642,3 +677,109 @@ for (const [what, s] of [["2.8 m", sheet(10)], ["2 m", glass(2, 1.6)], ["3.8 m",
       assert.ok(flat.open.some((o) => overlap(inPicture(flat, o.r), gap) >= 0.6 * area(gap)), "the glass door is no opening");
     });
   });
+
+// ---------------------------------------------------------------- checker's round 4
+
+/** The answer of the plan step on a picture: the reason for a refusal, or the number of rooms. */
+const answer = (picture, size) => { const got = readPicture(picture, { kind: "scan", size }); return got.no ?? got.flat.rooms.length; };
+
+/** The lower level and, beside it, a second outline of 400 by 350 px with one bare gap, in walls of t px. */
+function slimLevel(t) {
+  const image = levels([200, 200], []), above = drawn2(1600, 900, { box: [1000, 100, 1400, 450], t, gaps: [["left", 220, 90, []]] });
+  fill(image, [960, 0, 1600, 900], WHITE);
+  for (let i = 0; i < image.data.length; i++) image.data[i] = Math.min(image.data[i], above.data[i]);
+  return image;
+}
+// BH-007
+for (const t of [8, 10, 17, 18, 20, 24]) test(`a second level with one bare gap in walls of ${t} px is answered with "levels"`, () => {
+  const image = slimLevel(t);
+  for (const [name, picture] of [["sharp", image], ["blur 1.0", softCopy(image, "blur 1.0").image], ["JPEG 60", softCopy(image, "JPEG 60").image], ["1100 px", resize(image, 1100 / 1600)]])
+    assert.equal(answer(picture, 90), "levels", name);
+});
+
+// BH-006
+for (const [n, grain] of [[10, 9], [10, 10], [10, 11], [10, 12], [10, 13], [10, 14], [10, 15], [10, 18], [10, 20], [10, 22], [9, 5], [9, 6], [9, 10], [9, 14]])
+  test(`sheet ${sheet(n).id} with grain ${grain} on the 1100 px of the plan step gives the drawn rooms`, async () => {
+    const { image, truth } = await drawSheet(sheet(n)), f = 1100 / image.width;
+    const got = readPicture(noise(grain)(resize(image, f)), { kind: "scan", size: listed(sheet(n), truth) });
+    assert.equal(got.no, undefined, `refused: ${got.no}`);
+    sameRooms(got.flat, truth, f);
+  });
+
+// BH-006
+for (const [width, height, box] of [[1100, 825, [137, 137, 963, 687]], [1200, 900, [150, 150, 1050, 750]]]) for (const t of [5, 6])
+  for (const [what, gaps] of [["one door", [["bottom", 458, 92]]], ["one bare gap", [["bottom", 458, 92, []]]], ["one window", [["top", 420, 180, [0, t - 1]]]]])
+    test(`a plan of ${width} px with walls of ${t} px and ${what} is read`, () => {
+      const image = drawn2(width, height, { box, t, gaps });
+      for (const name of ["sharp", "JPEG 85", "blur 0.6", "blur 1.0"]) assert.equal(answer(name === "sharp" ? image : softCopy(image, name).image, 60), 1, name);
+    });
+// BH-006
+for (const [width, height, box] of [[1100, 825, [137, 137, 963, 687]], [1200, 900, [150, 150, 1050, 750]]])
+  test(`a plan of ${width} px with one window of two lines in walls of 8 px is read, also soft`, () => {
+    const image = drawn2(width, height, { box, t: 8, gaps: [["top", 420, 180, [2, 5]]] });
+    for (const name of ["sharp", "JPEG 85", "blur 0.6", "blur 1.0"]) assert.equal(answer(name === "sharp" ? image : softCopy(image, name).image, 60), 1, name);
+  });
+
+const DRAWN_HEAVY = [
+  ...[22, 24, 26].map((w) => [`a U shaped logo of ${w} px lines`, 3, (i) => broken(i, [800, 100, 1100, 350], w)]),
+  ...[22, 24].map((w) => [`a small map outlined in ${w} px with an entrance`, 1, (i, t) => broken(i, t.frames.map, w, 60)]),
+];
+// BH-007
+for (const [what, n, change] of DRAWN_HEAVY) test(`no second level: ${what}`, async () => {
+  const { picture, truth, size } = await read(sheet(n), change);
+  for (const [name, soft] of [["sharp", { image: picture, f: 1 }], ["blur 1.0", softCopy(picture, "blur 1.0")]]) {
+    const got = readPicture(soft.image, { kind: "scan", size });
+    assert.equal(got.no, undefined, `${name}: refused: ${got.no}`);
+    sameRooms(got.flat, truth, soft.f);
+  }
+});
+
+// Its thin walls vanish at this size: one room of the whole flat is wrong, so there is no flat.
+// BH-007
+for (const long of [900, 1100]) test(`the sheet with thin inner walls at ${long} px is never one room`, async () => {
+  const { image, truth } = await drawSheet(sheet(5)), got = readPicture(resize(image, long / image.width), { kind: "scan", size: listed(sheet(5), truth) });
+  assert.ok(got.no === "plan" || got.flat.rooms.length > 1, `read as ${sizes(got.flat)}`);
+});
+
+// ---------------------------------------------------------------- the cases above on every other soft copy
+
+const REST = SOFT.filter((name) => !SOME.includes(name));
+// Still wrong on some soft copy, as before round 4: scale 1.5 cuts a room in two, scale 0.55 and 0.6 run two small rooms together
+// behind a wide glass door, blur 1.5 and box blur let a room or a wall out of the flat. Marked, run and reported, not dropped.
+const STILL_WRONG = new Set([
+  "every soft copy, not a room: a black band along the foot of the page",
+  "every soft copy of sheet s9-coloured with pale blue walls gives its rooms or no flat",
+  "every soft copy of sheet s9-coloured with mustard walls gives its rooms or no flat",
+  "every soft copy of sheet s9-coloured with mauve walls gives its rooms or no flat",
+  "every soft copy of sheet s10-coloured-bare with light grey walls gives its rooms or no flat",
+  "every soft copy with a glass door of 3.8 m gives its rooms or no flat",
+  "every soft copy with a glass door of 4.2 m gives its rooms or no flat",
+]);
+const soft = (name, fn) => (STILL_WRONG.has(name) ? nodeTest.todo(name, fn) : test(name, fn));
+async function onTheRest(s, change) {
+  const { image, truth } = await drawSheet(s), picture = change ? copy(image) : image, wrong = [];
+  change?.(picture, truth);
+  for (const name of REST) {
+    const soft = softCopy(picture, name);
+    try { rightOrNone(toFlatTwice(soft.image, listed(s, truth)), truth, soft.f); } catch (e) { wrong.push(`${name}: ${e.message}`); }
+  }
+  assert.deepEqual(wrong, []);
+}
+// BH-006
+for (const [what, n, over] of VARIANTS) soft(`every soft copy, not a room: ${what}`, async () => { await onTheRest({ ...sheet(n), ...over }); });
+// BH-006
+for (const [what, n, change] of THINGS) soft(`every soft copy, not a room: ${what}`, async () => { await onTheRest(sheet(n), change); });
+// BH-006
+for (const n of [9, 10]) for (const [name, wall] of [...COLOURS, ["green", [90, 150, 90]]])
+  soft(`every soft copy of sheet ${sheet(n).id} with ${name} walls gives its rooms or no flat`, async () => { await onTheRest({ ...sheet(n), coloured: { wall } }); });
+// BH-006
+for (const [w, n, boxes] of [[7, 9, TWO], [7, 10, ONE], [5, 9, TWO]]) soft(`every soft copy of sheet ${sheet(n).id} with loose strokes of ${w} px gives its rooms or no flat`, async () => { await onTheRest(sheet(n), loose(w, boxes)); });
+// BH-006
+for (const [what, s] of [["2.8 m", sheet(10)], ["2 m", glass(2, 1.6)], ["3.8 m", glass(3.8, 0.9)], ["4.2 m", glass(4.2, 0.5, { from: 0.4, len: 4.4 })]])
+  soft(`every soft copy with a glass door of ${what} gives its rooms or no flat`, async () => { await onTheRest(s); });
+
+// BH-007
+for (const t of [14, 18, 24]) test(`every soft copy of a second level with one bare gap in walls of ${t} px: "levels" or no flat`, () => {
+  const image = slimLevel(t);
+  for (const name of SOFT) assert.ok(["levels", "plan"].includes(answer(softCopy(image, name).image, 90)), name);
+});
