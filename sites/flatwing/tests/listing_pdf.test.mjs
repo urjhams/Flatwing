@@ -250,16 +250,17 @@ test("the total above the cold rent is still the total", async () => {
 
 // ---------------------------------------------------------------- two values for one fact
 
+// Ruling of 28 December 09:22: a second of the same label starts another flat; the block ends there.
 for (const [key, label, first, second, expected] of [
   ["rent", "Kaltmiete:", "890 €", "950 €", [890, 950]],
   ["size", "Wohnfläche:", "52 m²", "58 m²", [52, 58]],
   ["year", "Baujahr:", "1912", "2016", [1912, 2016]],
   ["parking", "Stellplatz:", "60 €", "90 €", [60, 90]],
 ]) {
-  test(`two values of this flat for "${key}": it is not read, and both are given`, async () => {
+  test(`a second "${label}" starts another flat: the first "${key}" is this flat's`, async () => {
     const got = await read([sheet([...head(), ...table([[label, first], ["Zimmer:", "2"], [label, second]])])]);
-    assert.equal(got.flat[key], undefined);
-    assert.deepEqual([...got.both[key]].sort((a, b) => a - b), expected);
+    assert.equal(got.flat[key], expected[0]);
+    assert.deepEqual(got.both, {});
     assert.equal(got.flat.rooms, 2);
   });
 }
@@ -339,19 +340,33 @@ function onlyMine(got) {
   assert.deepEqual(got.both, {});
   nothingElse(got, ELSEWHERE);
 }
+// Ruling of 28 December 09:22: a second address inside the first block, and no label of the flat: it is asked.
+function mineButAsked(got) {
+  facts(got, { rent: 890, size: 52, rooms: 2 });
+  assert.equal(got.flat.year, undefined);
+  assert.equal(got.flat.parking, undefined);
+  assert.equal(got.place.address, undefined);
+  assert.deepEqual(got.both.address.map((a) => a.street).sort(), ["Musterhofstieg", "Papierweg"]);
+  assert.deepEqual(Object.keys(got.both), ["address"]);
+  nothingElse(got, ELSEWHERE.filter((x) => x !== "Musterhofstieg"));
+}
 
 test("other flats far below, under a heading no site list knows", async () => {
-  onlyMine(await read([sheet([...MINE, w("Noch mehr für dich", 60, 420, 13), w("Musterhofstieg 1, 10999 Berlin", 60, 450, 8), ...table(elsewhereRows, 470, 60, 200, 8)])]));
+  mineButAsked(await read([sheet([...MINE, w("Noch mehr für dich", 60, 420, 13), w("Musterhofstieg 1, 10999 Berlin", 60, 450, 8), ...table(elsewhereRows, 470, 60, 200, 8)])]));
 });
 
 test("other flats in small type beside this one, on the same lines", async () => {
   const side = [w("Musterhofstieg 1", 450, 98, 8), ...table(elsewhereRows, 120, 450, 525, 8)];
-  onlyMine(await read([sheet([...MINE, ...side])]));
-  onlyMine(await read([sheet([...side, ...MINE])]));
+  // Ruling of 28 December 09:22: the second "Kaltmiete" is on the first line of facts, so the block ends there.
+  for (const words of [[...MINE, ...side], [...side, ...MINE]]) {
+    const got = await read([sheet(words)]);
+    assert.deepEqual(got.flat, {});
+    nothingElse(got, ELSEWHERE);
+  }
 });
 
 test("another flat in small type above the title: the block under the large title is this flat's", async () => {
-  onlyMine(await read([sheet([
+  mineButAsked(await read([sheet([
     w("Angemeldet als Erika Beispiel", 420, 8, 8), w("Musterhofstieg 1, 10999 Berlin", 60, 14, 8), w("81,5 m² für 1.420 €", 60, 26, 8),
     w("Helle Wohnung mit zwei Zimmern", 60, 90, 18), w("Papierweg 8, 10999 Berlin", 60, 124),
     ...table([["Kaltmiete:", "890 €"], ["Wohnfläche:", "52 m²"], ["Zimmer:", "2"]], 160),
@@ -427,17 +442,17 @@ test("as today: a pasted page is cut at its other flats, and the year of the hea
 // ---------------------------------------------------------------- a larger heading further down
 
 const OWN = [...head(), ...table([["Kaltmiete:", "890 €"], ["Wohnfläche:", "52 m²"], ["Zimmer:", "2"]])];
-const ownOnly = async (words, note) => {
+const ownOnly = async (words, note, asked) => {
   const got = await read([sheet(words)]);
   facts(got, { rent: 890, size: 52, rooms: 2 }, note);
-  assert.deepEqual(addressOf(got), ADDRESS, note);
+  assert.deepEqual(addressOf(got), asked ? undefined : ADDRESS, note);
   assert.equal(got.flat.year, undefined, note);
-  assert.deepEqual(got.both, {}, note);
+  assert.deepEqual(Object.keys(got.both), asked ? ["address"] : [], note);
 };
 
 test("a larger heading further down does not take the title's place", async () => {
   await ownOnly([...OWN, w("Noch mehr für dich", 60, 300, 22), w("Musterhofstieg 1, 10999 Berlin", 60, 340),
-    ...table([["Kaltmiete:", "1.420 €"], ["Wohnfläche:", "81,5 m²"], ["Baujahr:", "2022"]], 370)], "another flat below");
+    ...table([["Kaltmiete:", "1.420 €"], ["Wohnfläche:", "81,5 m²"], ["Baujahr:", "2022"]], 370)], "another flat below", true);
   await ownOnly([...OWN, w("Jetzt Umzug planen", 60, 300, 22), w("Kartons günstig mieten", 60, 340)], "an advert below");
   await ownOnly([...OWN, w("Lage und Umgebung", 60, 300, 20), w("Ruhig und nah am Park", 60, 340)], "a section heading below");
 });
@@ -503,10 +518,9 @@ for (const [name, words] of [
 const stack = (words) => words.map((text, i) => w(text, 60, 130 + i * 15));
 
 // BH-070
-test("a stack of values over their labels: each label takes the value above it", async () => {
+test("a stack of values over their labels is not one of the three shapes: not read", async () => {
   const got = await read([sheet([...head(), ...stack(["890 €", "Kaltmiete", "90 €", "Heizkosten", "130 €", "Stellplatz", "2016", "Baujahr"])])]);
-  facts(got, { rent: 890, heat: 90, parking: 130, year: 2016 });
-  assert.deepEqual(got.both, {});
+  assert.deepEqual([got.flat, got.both], [{}, {}]);
 });
 
 // BH-070
@@ -521,9 +535,9 @@ test("a key-figure grid with the values over the labels", async () => {
 });
 
 // BH-070
-test("a column of values over labels: the total is never the heating, the service charge never the cold rent", async () => {
+test("a column of values over labels is not one of the three shapes: not read", async () => {
   const got = await read([sheet([...head(), ...stack(["890 €", "Kaltmiete", "210 €", "Nebenkosten", "90 €", "Heizkosten", "1.190 €", "Gesamtmiete"])])]);
-  facts(got, { rent: 890, service: 210, heat: 90, warm: 1190 });
+  assert.deepEqual(got.flat, {});
 });
 
 // BH-070
@@ -541,7 +555,6 @@ test("where a column does not say if its values stand above or below, nothing is
 // ---------------------------------------------------------------- the flat's own address stays
 
 for (const [name, extra] of [
-  ["a company in a sidebar on its row", w("Muster Immobilien GmbH", 420, 84)],
   ["a contact button in a sidebar", w("Anbieter kontaktieren", 420, 78)],
   ["a line of copy with an office just above it", w("Ideal auch mit Büro", 60, 70)],
 ]) {
@@ -554,9 +567,17 @@ for (const [name, extra] of [
 }
 
 // BH-070
+// Ruling of 28 December 09:22: a line with any other word on it is no address line.
+test("the address line with a company in a sidebar on its row is not read", async () => {
+  const got = await read([sheet([...head(), w("Muster Immobilien GmbH", 420, 84), ...table([["Kaltmiete:", "890 €"]])])]);
+  assert.equal(got.place.address, undefined);
+  assert.equal(got.both.address, undefined);
+});
+
+// BH-070
 // Ruling of 28 December 09:15: an unlabelled address below the facts is not settled by the page; it is asked.
 test("further down, an unlabelled address is not read, and it is the candidate", async () => {
-  for (const extra of [w("Muster Immobilien GmbH", 420, 200), w("Ideal auch mit Büro", 60, 186)]) {
+  for (const extra of [w("Ideal auch mit Büro", 60, 186)]) {
     const got = await read([sheet([...DISTRICT_ONLY, w("Papierweg 8, 10999 Berlin", 60, 200), extra])]);
     assert.equal(got.place.address, undefined, extra.text);
     assert.deepEqual(got.both.address, [{ ...ADDRESS, suffix: null }], extra.text);
@@ -589,7 +610,10 @@ const unsettled = async (words, note) => {
 for (const line of [`Anbieter: Muster Immobilien GmbH, ${AMTSWEG}`, `Muster Immobilien GmbH, ${AMTSWEG}`, `Anbieter: Muster, ${AMTSWEG}`,
   `Kontakt: ${AMTSWEG}`, `Muster e.K. | ${AMTSWEG}`]) {
   test(`"${line}" under the title is not settled as the flat's address`, async () => {
-    await unsettled([TITLE(), w(line, 60, 84), ...RENT()], line);
+    // Ruling of 28 December 09:22: the line has other words, so it is no address line and no candidate.
+    const got = await read([sheet([TITLE(), w(line, 60, 84), ...RENT()])]);
+    assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}], line);
+    assert.equal(got.flat.rent, 890, line);
   });
 }
 
@@ -611,7 +635,6 @@ test("two addresses and no address label: neither is read, both are given", asyn
 // BH-070
 for (const [name, words] of [
   ["left of it", [w("Objektadresse:", 60, 200), w("Papierweg 8, 10999 Berlin", 300, 200)]],
-  ["over it", [w("Lage", 60, 200), w("Papierweg 8, 10999 Berlin", 60, 214)]],
   ["in the same words", [w("Anschrift der Wohnung: Papierweg 8, 10999 Berlin", 60, 200)]],
   ["in English", [w("Location:", 60, 200), w("Papierweg 8, 10999 Berlin", 300, 200)]],
 ]) {
@@ -622,6 +645,14 @@ for (const [name, words] of [
     assert.equal(got.both.address, undefined);
   });
 }
+
+// BH-070
+// Ruling of 28 December 09:22: a label over an address does not join it.
+test("an address under its label is not joined to it: beside another, both are asked", async () => {
+  const got = await read([sheet([TITLE(), ...RENT(), w("Lage", 60, 200), w("Papierweg 8, 10999 Berlin", 60, 214), w(AMTSWEG, 60, 316)])]);
+  assert.equal(got.place.address, undefined);
+  assert.deepEqual(got.both.address.map((a) => a.street), ["Papierweg", "Amtsweg"]);
+});
 
 // BH-070
 test("a column whose values stand over their labels, with an unread top value, gives no other fact's value", async () => {
@@ -635,7 +666,7 @@ test("a column whose values stand over their labels, with an unread top value, g
     assert.deepEqual(got.flat, {}, words.join(" / "));
   }
   const under = await read([sheet([...head(), ...stack(["Kosten", "Kaltmiete", "890 €", "Heizkosten", "90 €"])])]);
-  facts(under, { rent: 890, heat: 90 }, "a plain heading over the column");
+  assert.deepEqual(under.flat, {}, "a column under a heading is a stack too");
 });
 
 // BH-070
@@ -709,9 +740,9 @@ test("an address with other words before the street on its line is not read and 
     }
     assert.equal(under.place.address, undefined, line);
     assert.equal(under.both.address, undefined, line);
-    // beside the flat's own unlabelled address, two stand on the page: asked, and only the clean one is offered
-    assert.equal(below.place.address, undefined, line);
-    assert.deepEqual(below.both.address?.map((a) => a.street), ["Papierweg"], line);
+    // Ruling of 28 December 09:22: that line is no address, so the flat's own is the only one.
+    assert.deepEqual(addressOf(below), ADDRESS, line);
+    assert.equal(below.both.address, undefined, line);
   }
 });
 
@@ -734,4 +765,66 @@ test("a bare 'Adresse:' further down does not override another address that stan
   }
   const same = await read([sheet([...head(), ...RENT(), w("Adresse:", 60, 200), w("Papierweg 8, 10999 Berlin", 300, 200)])]);
   assert.deepEqual(addressOf(same), ADDRESS, "the same address twice competes with nothing");
+});
+
+// ---------------------------------------------------------------- ruling of 28 December 09:22: three shapes, nothing else
+
+// BH-070
+test("a pair on one line may have a colon of its own between", async () => {
+  const got = await read([sheet([...head(), w("Kaltmiete", 60, 130), w(":", 120, 130), w("890 €", 160, 130)])]);
+  assert.equal(got.flat.rent, 890);
+});
+
+// BH-070
+test("a tile row is read whole or not at all", async () => {
+  const L = (...words) => words.map(([text, x]) => w(text, x, 130)), V = (...words) => words.map(([text, x]) => w(text, x, 145));
+  const labels = L(["Kaltmiete", 60], ["Nebenkosten", 220]), values = V(["890 €", 60], ["210 €", 220]);
+  facts(await read([sheet([...head(), ...labels, ...values])]), { rent: 890, service: 210 });
+  for (const [note, words] of [
+    ["a value too few", [...labels, ...V(["890 €", 60])]],
+    ["a value too many", [...labels, ...values, ...V(["90 €", 400])]],
+    ["an unknown label", [...L(["Kaltmiete", 60], ["Kaution", 220]), ...values]],
+    ["an unread value", [...labels, ...V(["890 €", 60], ["auf Anfrage", 220])]],
+    ["a value of another kind", [...labels, ...V(["890 €", 60], ["2016", 220])]],
+    ["no overlap", [...labels, ...V(["890 €", 60], ["210 €", 400])]],
+    ["one value under two labels", [...L(["Kaltmiete", 60], ["Nebenkosten", 112]), ...V(["1.150,00 Euro", 60], ["210 €", 300])]],
+    ["one label and one value", [w("Kaltmiete", 60, 130), w("890 €", 60, 145)]],
+    ["an unread line over it", [w("ab sofort", 60, 115), ...labels, ...values]],
+    ["values over and under the labels", [w("1.100 €", 60, 115), w("90 €", 220, 115), ...labels, ...values]],
+    ["two rows with no space between", [...labels, ...values, w("Zimmer", 60, 160), w("Baujahr", 220, 160), w("2", 60, 175), w("2016", 220, 175)]],
+  ]) {
+    const got = await read([sheet([...head(), ...words])]);
+    assert.equal(got.flat.rent, undefined, note);
+    assert.equal(got.flat.service, undefined, note);
+  }
+});
+
+// BH-070
+test("a second tile row of the same labels starts another flat", async () => {
+  const tiles = (top, rent, service) => [w("Kaltmiete", 60, top), w("Nebenkosten", 220, top), w(rent, 60, top + 15), w(service, 220, top + 15)];
+  const got = await read([sheet([...head(), ...tiles(130, "890 €", "210 €"), ...tiles(300, "1.420 €", "300 €"), ...table([["Baujahr:", "2022"]], 360)])]);
+  assert.deepEqual(got.flat, { rent: 890, service: 210 });
+  assert.deepEqual(got.both, {});
+});
+
+// BH-070
+test("two labels of one fact with two values: not read, both given", async () => {
+  const got = await read([sheet([...head(), ...table([["Kaltmiete:", "890 €"], ["Grundmiete:", "950 €"], ["Zimmer:", "2"]])])]);
+  assert.equal(got.flat.rent, undefined);
+  assert.deepEqual(got.both.rent, [890, 950]);
+  assert.equal(got.flat.rooms, 2);
+});
+
+// BH-070
+test("an address line may name its district, and nothing else", async () => {
+  for (const line of ["Papierweg 8, 10999 Berlin-Kreuzberg", "Papierweg 8, 10999 Berlin (Kreuzberg)", "Papierweg 8, Kreuzberg, 10999 Berlin"]) {
+    const got = await read([sheet([w(line, 60, 84), ...table([["Kaltmiete:", "890 €"]])])]);
+    assert.deepEqual(addressOf(got), ADDRESS, line);
+  }
+  for (const line of ["Papierweg 8, 10999 Berlin frei", "Erika Papierweg 8, 10999 Berlin, Muster", "Muster GmbH Papierweg 8, 10999 Berlin", "Papierweg 8", "10999 Berlin"]) {
+    for (const words of [[w(line, 60, 84)], [w("Adresse:", 60, 84), w(line, 300, 84)]]) {
+      const got = await read([sheet([...words, ...table([["Kaltmiete:", "890 €"]])])]);
+      assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}], line);
+    }
+  }
 });
