@@ -16,7 +16,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { deflateSync } from "node:zlib";
+import { createDeflate, deflateSync } from "node:zlib";
+import { Readable } from "node:stream";
 import { PDFS, SHEETS } from "./sheets/list.mjs";
 import { makePdf } from "./sheets/pdf.mjs";
 import { draw } from "./sheets/draw.mjs";
@@ -293,29 +294,46 @@ test("a broken file gives not a PDF", async () => {
     await refused(bytes, "not a PDF");
 });
 
-/** A library that is the installed one, but notes what is asked of it. */
-const watched = "data:text/javascript," + encodeURIComponent(
+/** A module that is the installed one, after `first`. */
+const installed = (name, first = "") => "data:text/javascript," + encodeURIComponent(
+  first + 'export * from "' + new URL(name, LEGACY).href + '";\n');
+/** A library that is the installed one, but tells what is asked of it. The reading has its own thread, so it tells over
+ *  a channel. brokenPage: the number of a page that fails to draw. */
+const watchedLib = (brokenPage = 0) => installed("pdf.mjs",
   'import * as real from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
-  'export * from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
-  "const seen = (globalThis.__seen ??= { documents: 0, pages: 0 });\n" +
+  'const tell = new BroadcastChannel("pdf-test");\n' +
   "const wrap = (o, over) => new Proxy(o, { get: (t, k) => { if (k in over) return over[k]; const v = Reflect.get(t, k); return typeof v === 'function' ? v.bind(t) : v; }, set: (t, k, v) => Reflect.set(t, k, v) });\n" +
+  "const broken = () => ({ promise: Promise.reject(new Error('cannot draw')) });\n" +
   "export function getDocument(source) {\n" +
-  "  seen.documents++;\n" +
+  "  tell.postMessage({ document: true, wasmUrl: source.wasmUrl, ownWorker: globalThis.givenWorker === true });\n" +
   "  const task = real.getDocument(source);\n" +
-  "  return wrap(task, { promise: { then: (yes, no) => task.promise.then((doc) => wrap(doc, { getPage: (n) => { seen.pages++; return doc.getPage(n); } })).then(yes, no), catch(no) { return this.then(undefined, no); } } });\n" +
+  "  const page = (p, n) => n === " + brokenPage + " ? wrap(p, { render: broken }) : p;\n" +
+  "  return wrap(task, { promise: task.promise.then((doc) => wrap(doc, { getPage: (n) => { tell.postMessage({ page: n }); return doc.getPage(n).then((p) => page(p, n)); } })) });\n" +
   "}\n");
-const worker = new URL("pdf.worker.mjs", LEGACY).href;
-const counted = async (bytes) => {
-  globalThis.__seen && Object.assign(globalThis.__seen, { documents: 0, pages: 0 });
-  const got = await read(bytes, { lib: watched, worker });
-  return { got, seen: { ...globalThis.__seen } };
+const watched = watchedLib();
+const worker = installed("pdf.worker.mjs", "globalThis.givenWorker = true;\n");
+async function heard(run) {
+  const channel = new BroadcastChannel("pdf-test"), messages = [];
+  channel.onmessage = (e) => messages.push(e.data);
+  try {
+    const got = await run();
+    await new Promise((later) => setTimeout(later, 100));
+    return { got, messages };
+  } finally {
+    channel.close();
+  }
+}
+const counted = async (bytes, options) => {
+  const { got, messages } = await heard(() => read(bytes, { lib: watched, worker, ...options }));
+  const documents = messages.filter((m) => m.document);
+  return { got, documents, seen: { documents: documents.length, pages: messages.filter((m) => m.page).length } };
 };
 
 test("the library and the worker are taken from the paths that are given", async () => {
-  const { got, seen } = await counted(await makePdf(listing));
+  const { got, documents, seen } = await counted(await makePdf(listing));
   assert.equal(got.no, null);
   assert.deepEqual(seen, { documents: 1, pages: 1 });
-  assert.equal((await import(new URL("pdf.mjs", LEGACY))).GlobalWorkerOptions.workerSrc, worker);
+  assert.equal(documents[0].ownWorker, true);
 });
 
 // BH-006
@@ -367,9 +385,113 @@ test("reading sends nothing, keeps nothing and writes no text of the PDF to the 
   for (const item of others.items) assert.ok(!said.join("\n").includes(item.text), "the console shows: " + item.text);
 });
 
+test("the reading's own thread reaches no network and no store either", async () => {
+  const shut = installed("pdf.mjs",
+    'const tell = new BroadcastChannel("pdf-test");\n' +
+    "const realFetch = globalThis.fetch;\n" +
+    "globalThis.fetch = (url, ...rest) => { if (/^(data|file|blob):/i.test(String(url?.url ?? url))) return realFetch(url, ...rest); tell.postMessage('fetch'); return Promise.reject(new Error('no network')); };\n" +
+    "for (const name of ['XMLHttpRequest', 'WebSocket', 'EventSource']) globalThis[name] = class { constructor() { tell.postMessage(name); throw new Error(name); } };\n" +
+    "for (const name of ['localStorage', 'sessionStorage', 'indexedDB', 'caches']) Object.defineProperty(globalThis, name, { configurable: true, get() { tell.postMessage(name); return undefined; } });\n");
+  for (const pdf of [listing, scan]) {
+    const { got, messages } = await heard(async () => read(await makePdf(pdf), { lib: shut }));
+    assert.equal(got.no, null);
+    assert.deepEqual(messages, []);
+  }
+});
+
 test("the module reaches no network, no store and no model, and loads the library only when called", async () => {
   const api = await module_(), source = readFileSync(MODULE, "utf8");
   assert.deepEqual(Object.keys(api), ["readPdf"]);
   assert.doesNotMatch(source, /^\s*import\s+[\w{*"']/m, "a static import loads before anyone chose a PDF");
   assert.doesNotMatch(source, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB|\bcaches\b|https?:\/\//);
+});
+
+// ---------------------------------------------------------------- the file is untrusted: nothing runs unbounded
+
+const DEADLINE = 15000, MOST_GROWTH = 2.5e9;
+
+/** A PDF of these objects, the first its catalog. An object is a dictionary, or [entries, bytes] for a stream. */
+function pdfOf(objects) {
+  const out = [bytesOf("%PDF-1.4\n")], at = [];
+  let length = out[0].length;
+  objects.forEach((o, i) => {
+    at.push(length);
+    const parts = Array.isArray(o)
+      ? [bytesOf(i + 1 + " 0 obj\n<< /Length " + o[1].length + " " + o[0] + " >>\nstream\n"), o[1], bytesOf("\nendstream\nendobj\n")]
+      : [bytesOf(i + 1 + " 0 obj\n" + o + "\nendobj\n")];
+    for (const part of parts) { out.push(part); length += part.length; }
+  });
+  out.push(bytesOf("xref\n0 " + (at.length + 1) + "\n0000000000 65535 f \n" + at.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("") +
+    "trailer\n<< /Size " + (at.length + 1) + " /Root 1 0 R >>\nstartxref\n" + length + "\n%%EOF\n"));
+  return new Uint8Array(Buffer.concat(out));
+}
+const onePage = (resources, content, ...more) => pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+  "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << " + resources + " >> /Contents 4 0 R >>", content, ...more]);
+
+/** Forms that each draw the next one ten times: 10 to the power of `levels` - 1 runs of `leaf`. */
+function nested(levels, leaf) {
+  const forms = Array.from({ length: levels }, (_, i) => i === levels - 1
+    ? ["/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << /Font << /F 5 0 R >> >>", bytesOf(leaf)]
+    : ["/Type /XObject /Subtype /Form /BBox [0 0 595 842] /Resources << /XObject << /X " + (7 + i) + " 0 R >> >>", bytesOf("/X Do ".repeat(10))]);
+  return onePage("/XObject << /X 6 0 R >>", ["", bytesOf("/X Do")], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>", ...forms);
+}
+
+/** A content stream of `mb` MB of blanks, deflated twice, made piece by piece so that the test never holds it. */
+async function deflatedTwice(mb) {
+  const out = [];
+  for await (const part of Readable.from(Array(mb).fill(Buffer.alloc(1 << 20, " "))).pipe(createDeflate({ level: 9 })).pipe(createDeflate({ level: 9 }))) out.push(part);
+  return onePage("", ["/Filter [/FlateDecode /FlateDecode]", Buffer.concat(out)]);
+}
+
+/** Reads within the deadline, and the process does not grow past MOST_GROWTH meanwhile. */
+async function bounded(bytes) {
+  const before = process.memoryUsage.rss(), began = Date.now();
+  let peak = before;
+  const watch = setInterval(() => { peak = Math.max(peak, process.memoryUsage.rss()); }, 20);
+  try {
+    const got = await read(bytes);
+    assert.ok(Date.now() - began < DEADLINE + 5000, "took " + (Date.now() - began) + " ms");
+    assert.ok(peak - before < MOST_GROWTH, "grew by " + Math.round((peak - before) / 1e6) + " MB");
+    return got;
+  } finally {
+    clearInterval(watch);
+  }
+}
+
+test("forms inside forms that would write millions of words stop at the cap", async () => {
+  assert.deepEqual(await bounded(nested(9, "BT /F 11 Tf 60 700 Td (word) Tj ET")), { no: "too much text", pages: [] });
+});
+
+test("forms inside forms that write nothing are ended", async () => {
+  const got = await bounded(nested(9, ""));
+  assert.ok(got.no === "too large" || got.no === "took too long", got.no);
+  assert.deepEqual(got.pages, []);
+});
+
+test("a content stream deflated twice, 1 GB unpacked, is refused", async () => {
+  assert.deepEqual(await bounded(await deflatedTwice(1024)), { no: "too large", pages: [] });
+});
+
+test("the reading ends at its deadline, and says so", async () => {
+  await refused(await makePdf(listing), "took too long", { deadline: 1 });
+});
+
+test("a file of more than 20 MB is refused before anything is parsed", async () => {
+  const { got, seen } = await counted(new Uint8Array(20e6 + 1));
+  assert.deepEqual(got, { no: "too large", pages: [] });
+  assert.equal(seen.documents, 0);
+  await refused(new Uint8Array(20e6), "not a PDF");
+});
+
+test("20000 pieces of text are read and one more is too much", async () => {
+  const lines = (n) => rawPdf([{ text: Array.from({ length: n }, (_, i) => [60 + (i % 100) * 4, 40 + Math.floor(i / 100) * 3, "a", 2]) }]);
+  const [page] = await pagesOf(lines(20000), 1);
+  assert.equal(page.words.length, 20000);
+  await refused(lines(20001), "too much text");
+});
+
+test("200000 characters are read and one more is too much", async () => {
+  const long = (n) => rawPdf([{ text: [[1, 700, "i".repeat(n / 2), 0.001]] }, { text: [[1, 700, "i".repeat(n - n / 2), 0.001]] }]);
+  await pagesOf(long(200000), 2);
+  await refused(long(200002), "too much text");
 });

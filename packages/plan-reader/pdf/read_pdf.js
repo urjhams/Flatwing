@@ -1,63 +1,151 @@
 // The text layer of a listing PDF, read on the device with pdf.js. Nothing is stored or sent.
 //
-// readPdf(bytes, { lib, worker, wasm }) resolves to { no, pages } and does not throw.
+// readPdf(bytes, { lib, worker, wasm, deadline }) resolves to { no, pages } and does not throw.
 //   lib, worker, wasm: URLs on our own host of the pdf.js library, its worker and the folder of its image decoders
 //     (scanned pages need them). A browser passes them; Node leaves them out and takes the installed package.
-//   no: null, or "not a PDF", "password", "pages" or "library"; then pages is [].
+//   deadline: milliseconds, DEADLINE when left out.
+//   no: null, or "not a PDF", "password", "pages", "library", "too large", "too much text" or "took too long";
+//     then pages is [].
 //   pages: { width, height, text, words: [{ text, box, confidence }], image } in PDF points from the top left, as
 //     the page is shown. A page without text has its picture as image { data, width, height } (RGBA), else null.
+//
+// The file is untrusted: it is read in a worker of this module's own, which is ended at the deadline.
 
-const MOST_PAGES = 20, LONG_SIDE = 2200;
+const MOST_PAGES = 20; // a listing is a few pages
+const LONG_SIDE = 2200; // px, fine enough to read a scan's print
+const DEADLINE = 15000; // ms, far above what a listing takes, short enough to wait for
+const MOST_BYTES = 20e6; // a listing with its photos is a few MB
+const MOST_WORDS = 20000; // pieces of text in one file, ten dense pages
+const MOST_CHARS = 200000; // characters in one file, the same ten pages
+const MOST_BUFFER = 160e6; // bytes in one array, so that an unpacked stream cannot fill the memory
 
-export async function readPdf(bytes, { lib, worker, wasm } = {}) {
-  const refused = (no) => ({ no, pages: [] });
-  let pdfjs;
+const node = globalThis.process?.getBuiltinModule?.("node:worker_threads");
+if (node?.workerData?.readPdf) read(node.workerData.readPdf).then((got) => node.parentPort.postMessage(got));
+else if (!node && globalThis.name === "read-pdf") {
+  globalThis.onmessage = async ({ data }) => {
+    const got = await read(data);
+    globalThis.postMessage(got, got.pages.flatMap((p) => p.image ? [p.image.data.buffer] : []));
+  };
+}
+
+const refused = (no) => ({ no, pages: [] });
+
+export async function readPdf(bytes, { lib, worker, wasm, deadline = DEADLINE } = {}) {
+  if (bytes.byteLength > MOST_BYTES) return refused("too large");
+  // a copy: the worker takes the buffer it is given away
+  const job = { data: new Uint8Array(bytes).slice(), lib, worker, wasm };
+  // a worker has no page address to take a relative URL from
+  if (!node) for (const k of ["lib", "worker", "wasm"]) if (job[k]) job[k] = new URL(job[k], globalThis.location.href).href;
+  let thread, timer;
   try {
-    pdfjs = await import(lib ?? "../node_modules/pdfjs-dist/legacy/build/pdf.mjs");
-    if (worker) pdfjs.GlobalWorkerOptions.workerSrc = worker;
+    return await new Promise((done) => {
+      timer = setTimeout(() => done(refused("took too long")), deadline);
+      const failed = (e) => done(refused(e?.code === "ERR_WORKER_OUT_OF_MEMORY" ? "too large" : "library"));
+      if (node) {
+        thread = new node.Worker(new URL(import.meta.url), { workerData: { readPdf: job }, execArgv: [] });
+        thread.on("message", done).on("error", failed).on("exit", () => failed());
+      } else {
+        thread = new Worker(import.meta.url, { type: "module", name: "read-pdf" });
+        // pdf.js's worker file greets whoever started the thread it is loaded in; only a result has pages
+        thread.onmessage = (e) => { if (e.data?.pages) done(e.data); };
+        thread.onerror = failed;
+        thread.postMessage(job, [job.data.buffer]);
+      }
+    });
   } catch {
     return refused("library");
-  }
-  let task;
-  try {
-    // a copy: pdf.js takes the buffer it is given away
-    task = pdfjs.getDocument({
-      data: new Uint8Array(bytes),
-      wasmUrl: wasm ?? (lib ? undefined : decodeURIComponent(new URL("../node_modules/pdfjs-dist/wasm/", import.meta.url).pathname)),
-      verbosity: 0, // its warnings can quote the file
-    });
-    const doc = await task.promise;
-    if (doc.numPages > MOST_PAGES) return refused("pages");
-    const pages = [];
-    for (let n = 1; n <= doc.numPages; n++) pages.push(await readPage(doc, await doc.getPage(n)));
-    return { no: null, pages };
-  } catch (e) {
-    if (e?.name === "PasswordException") return refused("password");
-    return refused(/worker/i.test(e?.message) ? "library" : "not a PDF");
   } finally {
-    await task?.destroy();
+    clearTimeout(timer);
+    thread?.terminate();
   }
 }
 
-async function readPage(doc, page) {
+// From here on everything runs in the worker.
+
+async function read({ data, lib, worker, wasm }) {
+  const noted = guard();
+  let pdfjs;
+  try {
+    pdfjs = await import(lib ?? "../node_modules/pdfjs-dist/legacy/build/pdf.mjs");
+    // pdf.js then does its work on this thread, so that ending this thread ends all of it
+    if (worker) globalThis.pdfjsWorker = await import(worker);
+  } catch {
+    return refused("library");
+  }
+  const open = () => pdfjs.getDocument({
+    data: data.slice(), // pdf.js takes the buffer it is given away
+    wasmUrl: wasm ?? (lib ? undefined : decodeURIComponent(new URL("../node_modules/pdfjs-dist/wasm/", import.meta.url).pathname)),
+    verbosity: 0, // its warnings can quote the file
+    // a browser's worker has no document to make canvases or load fonts with
+    ...(node ? {} : { disableFontFace: true, ownerDocument: { createElement: () => new OffscreenCanvas(1, 1) } }),
+  }).promise;
+  try {
+    const doc = await open();
+    if (doc.numPages > MOST_PAGES) return refused("pages");
+    const pages = [], count = { words: 0, chars: 0 };
+        for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const { width, height, words } = await readWords(page, count);
+      if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return refused("too much text");
+      let image = null;
+      if (!words.length) {
+        image = await draw(doc, page, LONG_SIDE / Math.max(width, height));
+      }
+      if (noted.tooLarge) return refused("too large");
+      pages.push({ width, height, text: words.length > 0, words, image });
+    }
+    return { no: null, pages };
+  } catch (e) {
+    if (noted.tooLarge) return refused("too large");
+    return refused(e?.name === "PasswordException" ? "password" : /worker/i.test(e?.message) ? "library" : "not a PDF");
+  }
+}
+
+// Only in our own worker, which ends with the reading: what pdf.js's thread may take.
+function guard() {
+  const noted = { tooLarge: false };
+  for (const name of ["Uint8Array", "Uint8ClampedArray"]) {
+    globalThis[name] = new Proxy(globalThis[name], {
+      construct(Array_, args, target) {
+        if (args[0] > MOST_BUFFER) {
+          noted.tooLarge = true;
+          throw new RangeError("too large");
+        }
+        return Reflect.construct(Array_, args, target);
+      },
+    });
+  }
+  return noted;
+}
+
+// read as a stream, so that a page of endless text stops at the cap and is never held whole
+async function readWords(page, count) {
   const view = page.getViewport({ scale: 1 });
   const { width, height } = view;
-  const words = (await page.getTextContent()).items.flatMap((item) => {
-    const text = item.str?.trim();
-    if (!text) return [];
-    // from the start of the baseline: along it by the item's width, across it from 0.2 below to 0.8 above
-    const [a, b, c, d, x, y] = item.transform;
-    const along = item.width / Math.hypot(a, b);
-    const corners = [[0, -0.2], [0, 0.8], [along, -0.2], [along, 0.8]].map(([s, t]) =>
-      view.convertToViewportPoint(x + s * a + t * c, y + s * b + t * d));
-    const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
-    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-    // text placed beside the page is not on the printed sheet
-    const seen = box[0] + box[2] > 0 && box[0] + box[2] < 2 * width && box[1] + box[3] > 0 && box[1] + box[3] < 2 * height;
-    return seen ? [{ text, box, confidence: 100 }] : [];
-  });
-  const text = words.length > 0;
-  return { width, height, text, words, image: text ? null : await draw(doc, page, LONG_SIDE / Math.max(width, height)) };
+  const words = [];
+  const reader = page.streamTextContent().getReader();
+  for (let part; !(part = await reader.read()).done;) {
+    for (const item of part.value.items) {
+      const text = item.str?.trim();
+      // blanks count as characters: pdf.js gives them between the words
+      count.chars += item.str?.length ?? 0;
+      if (text) count.words++;
+      if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return { width, height, words };
+      if (!text) continue;
+      // from the start of the baseline: along it by the item's width, across it from 0.2 below to 0.8 above
+      const [a, b, c, d, x, y] = item.transform;
+      const along = item.width / Math.hypot(a, b);
+      const corners = [[0, -0.2], [0, 0.8], [along, -0.2], [along, 0.8]].map(([s, t]) =>
+        view.convertToViewportPoint(x + s * a + t * c, y + s * b + t * d));
+      const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
+      const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      // text placed beside the page is not on the printed sheet
+      const seen = box[0] + box[2] > 0 && box[0] + box[2] < 2 * width && box[1] + box[3] > 0 && box[1] + box[3] < 2 * height;
+      if (!seen) continue;
+      words.push({ text, box, confidence: 100 });
+    }
+  }
+  return { width, height, words };
 }
 
 async function draw(doc, page, scale) {
