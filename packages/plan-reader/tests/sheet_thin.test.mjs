@@ -141,6 +141,12 @@ test("two names with only one 1 px line from wall to wall: one room with both na
   await oneRoom(image, names, ["Wohnen", "Schlafen"]);
 });
 
+// BH-044: which of the two is the missed one is not known
+test("two thin walls from wall to wall between the names: none is chosen, one room with both names", async () => {
+  const { image, names } = plan({ names: TWO, lines: [500, 600].map((x) => ({ from: [x, 124], to: [x, 676], width: 4 })) });
+  await oneRoom(image, names, ["Wohnen", "Schlafen"]);
+});
+
 // BH-044: a counter or peninsula is no wall with a doorway, however little room it leaves at its far end
 for (const short of [60, 80, 100, 130]) {
   for (const [side, from, to] of [["top", [550, 124], [550, 676 - short]], ["bottom", [550, 676], [550, 124 + short]]]) {
