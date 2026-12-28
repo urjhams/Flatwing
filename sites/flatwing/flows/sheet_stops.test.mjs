@@ -660,3 +660,45 @@ test("while the tour plays on a short phone, its bar does not cover the card it 
     }), { covered: false, under: false }, size([width, height]));
   }
 });
+
+/* ---- the checker's scenario, repair round 3 ---- */
+
+test("at the tour's last step the bar stays low and its words keep their width, also in a narrow panel", LIMIT, async (t) => {
+  for (const [width, height] of [[640, 400], [568, 320], [320, 568]]) {
+    const page = await visit(t, { width, height, at: null });
+    if (!page) return;
+    await page.press('#land [data-action="tour"]', { wait: 500 });
+    await page.until(() => window.s.shown(document.querySelector("#tour-start")), 90_000);
+    await sleep(800);
+    const found = await page.run(() => {
+      const box = (id) => window.s.box(document.querySelector(id)), says = box("#tour-says"), start = box("#tour-start"), words = document.querySelector("#tour-says");
+      return {
+        bar: Math.round(box("#tour").height), words: Math.round(says.width), spill: words.scrollWidth - words.clientWidth,
+        under: says.right > start.left + 1 && says.bottom > start.top + 1, pressable: window.s.hit(document.querySelector("#tour-start")),
+      };
+    });
+    const said = size([width, height]) + ": " + JSON.stringify(found);
+    assert.ok(found.bar <= 140 && found.words >= 200, said);
+    assert.ok(found.spill <= 0 && !found.under && found.pressable, said);
+    // and the sheet scrolls its last words out from under the bar
+    assert.ok(await page.run(() => {
+      const p = window.s.page();
+      p.scrollTop = p.scrollHeight;
+      return Math.max(...[...p.children].map((e) => e.getBoundingClientRect().bottom)) <= document.querySelector("#tour").getBoundingClientRect().top + 1;
+    }), said + ": the end of the page is above the bar");
+  }
+});
+
+test("while the tour plays on a low wide screen, its bar does not cover the Send it that it shows", LIMIT, async (t) => {
+  for (const [width, height] of [[640, 400], [568, 320]]) {
+    const page = await visit(t, { width, height, at: null });
+    if (!page) return;
+    await page.press('#land [data-action="tour"]', { wait: 500 });
+    await page.until(() => Boolean(window.view.find('#pages [data-action="send"]')), 40_000);
+    await sleep(1500);
+    assert.deepEqual(await page.run(() => {
+      const send = window.view.find('#pages [data-action="send"]'), bar = document.querySelector("#tour").getBoundingClientRect();
+      return { covered: !window.s.hit(send), under: send.getBoundingClientRect().bottom > bar.top + 1 };
+    }), { covered: false, under: false }, size([width, height]));
+  }
+});

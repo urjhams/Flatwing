@@ -50,3 +50,12 @@ body.night #dock{background:#111938}
 body.night #askround{color:#111a3c}
 #dock:is([hidden],:focus-within,:has(#q:not(:placeholder-shown)),:has(.meant:not(:empty),.free:not(:empty)))~#askround,#tour:not([hidden])~#sheet #askround{display:none}
 }
+
+/* the tour's last step in a narrow bar (a phone upright, or the panel at the left): the wide button under its words, not beside them */
+@media(orientation:landscape),(max-width:599px){
+#tour:has(#tour-start:not([hidden])){grid-template-columns:1fr}
+#tour:has(#tour-start:not([hidden])) #tour-start{grid-area:2/1}
+#tour:has(#tour-start:not([hidden]))~#sheet .page{padding-bottom:140px} /* the taller bar, 124 px and its 12 px from the foot */
+}
+/* a low panel at the left: the bar is up to 153 px high there, so "Send it" is shown above that */
+@media(orientation:landscape) and (max-height:599px){#tour:not([hidden])~#sheet [data-action=send]{scroll-margin-bottom:96px}} /* on top of the page's own 72 px */
