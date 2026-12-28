@@ -7,7 +7,8 @@
 //   no: null, or "not a PDF", "password", "pages", "library", "too large", "too much text" or "took too long";
 //     then pages is [].
 //   pages: { width, height, text, words: [{ text, box, confidence }], image } in PDF points from the top left, as
-//     the page is shown. A page without text has its picture as image { data, width, height } (RGBA), else null.
+//     the page is shown. A page without text has its picture as image { data, width, height } (RGBA), else null; a
+//     picture that cannot be drawn is null too.
 //
 // The file is untrusted: it is read in a worker of this module's own, which is ended at the deadline.
 
@@ -95,7 +96,7 @@ async function read({ data, lib, worker, wasm }) {
       let image = null;
       noted.leftOut = false;
       if (!words.length) {
-        image = await draw(doc, page, LONG_SIDE / Math.max(width, height));
+        image = await draw(doc, page, LONG_SIDE / Math.max(width, height)).catch(() => null);
       }
       if (noted.tooLarge) return refused("too large");
       // pdf.js leaves an image over the limit out and draws blank paper, which is not this page's picture
@@ -163,7 +164,7 @@ async function readWords(page, count) {
 
 async function draw(doc, page, scale) {
   const viewport = page.getViewport({ scale });
-  const sheet = doc.canvasFactory.create(Math.round(viewport.width), Math.round(viewport.height));
+  const sheet = doc.canvasFactory.create(Math.max(1, Math.round(viewport.width)), Math.max(1, Math.round(viewport.height)));
   const { width, height } = sheet.canvas;
   // "print" draws without waiting for animation frames, which a hidden tab does not give
   await page.render({ canvas: sheet.canvas, viewport, intent: "print" }).promise;

@@ -540,6 +540,19 @@ test("a scan at 600 dpi is still drawn", async () => {
   assert.ok(at(picture(page), 0.5, 0.5) < 30);
 });
 
+test("a page that cannot be drawn comes back without a picture", async () => {
+  const bytes = rawPdf([{ text: [[60, 700, "Zimmer: 2"]] }, {}, {}]);
+  const got = await read(bytes, { lib: watchedLib(2) });
+  assert.equal(got.no, null);
+  assert.deepEqual(got.pages.map((p) => !!p.image), [false, false, true]);
+});
+
+test("a page thinner than a pixel of the picture is drawn one pixel wide", async () => {
+  const [a, b] = await pagesOf(rawPdf([{ text: [[60, 700, "Zimmer: 2"]] }, { box: [0, 0, 3, 14400] }]), 2);
+  assert.equal(a.words.length, 1);
+  assert.equal(b.image.width, 1);
+});
+
 
 // ---------------------------------------------------------------- guards of the first build
 
