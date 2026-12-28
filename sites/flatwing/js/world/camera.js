@@ -282,7 +282,7 @@ export function towards(from, to) {
 /** The state as a camera in the scene: x is east, y is up, z is south. */
 export function eyeOf(s, house) {
   const x = house.at[0] + s.lx, z = -house.at[1] + s.lz;
-  const y = house.z + mix(house.top * 0.1 * (1 - s.glass), 0.4, s.flat), level = Math.cos(s.pitch) * s.dist;
+  const y = house.z + (s.up ?? 0) + mix(house.top * 0.1 * (1 - s.glass), 0.4, s.flat), level = Math.cos(s.pitch) * s.dist;
   return {
     target: [x, y, z],
     position: [x + Math.sin(s.yaw) * level, Math.max(3, y + Math.sin(s.pitch) * s.dist), z + Math.cos(s.yaw) * level],

@@ -109,14 +109,15 @@ async function started(pending) {
 
 // Workers AI's stream as OpenAI chunks. Chunks with choices pass. The older shape { response, tool_calls }
 // is converted. What holds neither (the closing usage chunk) is dropped. On an error event, or an end without
-// [DONE], the stream breaks. An answer that ended with [DONE] and said what it used gives onUsed the neurons.
+// [DONE], the stream breaks. An answer that ended with [DONE] and said what it used gives onUsed the neurons of
+// all its chunks.
 function openAiStream(stream, onUsed) {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   let rest = '';
   let older = false;
   let calls = 0;
-  let used = null;
+  const usage = [];
   let done = false;
   // Thrown into the stream, it breaks the answer: the visitor's chat then shows a failure, not a cut answer.
   const cut = () => new Error('the model did not finish its answer');
@@ -132,7 +133,7 @@ function openAiStream(stream, onUsed) {
     let chunk;
     try { chunk = JSON.parse(data); } catch { return; }
     if (chunk?.error || chunk?.errors?.length) throw cut();
-    if (chunk?.usage) used = usedNeurons(chunk.usage);
+    if (chunk?.usage) usage.push(chunk.usage);
     if (chunk?.choices) return send(out, data);
     const delta = {};
     if (typeof chunk?.response === 'string' && chunk.response) delta.content = chunk.response;
@@ -163,6 +164,7 @@ function openAiStream(stream, onUsed) {
       if (!done) throw cut();
       if (older) sendChoice(out, {}, calls ? 'tool_calls' : 'stop');
       send(out, '[DONE]');
+      const used = usedNeurons(usage);
       if (used !== null) onUsed(used);
     },
   }));

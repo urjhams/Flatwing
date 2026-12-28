@@ -5,3 +5,6 @@ export const day = (date) => (date ? new Date(date).toLocaleDateString("en-GB", 
 export const PART_LEFT_OUT = "Part of this answer was too long and is left out.";
 export const eur = (n) => `${Math.round(n).toLocaleString("en-US")} €`;
 export const WINGS = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><path class="wl" d="M3 13c9-1 14 3 17 10-5 3-14 1-17-10z" fill="#ffb52e"/><path class="wr" d="M37 13c-9-1-14 3-17 10 5 3 14 1 17-10z" fill="#ffb52e"/><path d="M20 23c-2 4-2 7 0 10 2-3 2-6 0-10z" fill="#f59a12"/></svg>`;
+
+// What the samples are: the note at the end of a screen (signs.js), and the tooltip of the start screen's "Sample" labels.
+export const SAMPLES_WORDS = "The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.";

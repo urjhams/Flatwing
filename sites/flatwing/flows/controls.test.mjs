@@ -179,8 +179,8 @@ test("the All flats control stays in view when a later flat is chosen, and has a
   const all = buttons(page.html()).find((b) => b.data.action === "list" && b.attrs.includes('class="all"'));
   assert.match(css, /\.tabs \.all::after\{content:"All"\}/, "the word beside the sign");
   assert.match(all.attrs, /aria-label="All flats"/);
-  assert.match(css, /\.tabs \.all\{[^}]*position:sticky;left:0;/);
-  assert.match(css, /\.tabs button\{scroll-margin-left:/, "an opened tab is not brought in under it");
+  // D-031: All is fixed beside the row of flats (switcher.test.mjs), and no arrow stands after it.
+  assert.doesNotMatch(page.html(), /data-action="tabs-(back|next)"/);
 });
 
 /* The code from the chat */

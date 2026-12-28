@@ -49,8 +49,10 @@ test("flats that do not differ keep the reason they share", () => {
 const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, "");
 
 // No behavior in BEHAVIORS.md fits: it is a look ("nothing overlaps or cuts off").
-test("All paints no cover over the sheet's glass: a tab that is not clear of it is hidden", () => {
-  const all = /\.tabs \.all\{(position:sticky;[^}]*)\}/.exec(css)[1];
+// D-031: the flats scroll between All and the plus and fade out at the edge (switcher.test.mjs). No tab is hidden.
+test("All paints no cover over the sheet's glass, and no tab is hidden for its sake", () => {
+  const all = [...css.matchAll(/\.tabs \.all\{([^}]*)\}/g)].map(([, body]) => body).join(";");
   assert.doesNotMatch(all, /background|box-shadow/);
   assert.doesNotMatch(css, /\.tabs \.all::before/);
+  assert.doesNotMatch(css, /\.tabs[^{}]*\{[^}]*visibility:hidden/);
 });
