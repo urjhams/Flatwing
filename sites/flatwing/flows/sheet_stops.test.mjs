@@ -836,8 +836,8 @@ test("Escape in the question box gives the focus back to the round button, and w
   }
 });
 
-test("at the tour's last step nothing of the page shows between the bar and the foot of a low sheet at the left", LIMIT, async (t) => {
-  for (const [width, height] of [[844, 390], [640, 400]]) {
+test("at the tour's last step nothing of the page shows between the bar and the foot of a low sheet", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [640, 400], [320, 568]]) {
     const page = await visit(t, { width, height, at: null });
     if (!page) return;
     await page.press('#land [data-action="tour"]', { wait: 500 });
