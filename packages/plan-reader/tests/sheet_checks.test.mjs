@@ -245,6 +245,13 @@ test("size: the edge of the tolerance, from both sides", async () => {
     witness(checkSize({ size, rooms: FLAT, from: "bar" }), verdict, `${size} against 50 measured`);
 });
 
+test("size: a balcony passed once counts the same as a found room or as outdoor", async () => {
+  const { checkSize } = await checks();
+  const asRoom = checkSize({ size: 52, rooms: [...FLAT, { names: ["Balkon"], m2: 7 }], from: "bar" });
+  assert.deepEqual(asRoom, checkSize({ size: 52, rooms: FLAT, outdoor: 7, from: "bar" }));
+  assert.deepEqual([asRoom.low, asRoom.high], [51.75, 53.5]);
+});
+
 test("size: nothing given is changed", async () => {
   const { checkSize } = await checks();
   const rooms = [...FLAT, { names: ["Balkon"], m2: 4 }], before = structuredClone(rooms);

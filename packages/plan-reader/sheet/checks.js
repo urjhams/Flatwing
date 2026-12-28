@@ -120,7 +120,8 @@ export function scaleOf({ bar, words, rooms, size }) {
 const witness = (verdict, reason, figures) => ({ verdict, reason, ...figures });
 const CANNOT = "cannot be checked";
 
-/** The printed size against the measured rooms. Balcony and terrace count a quarter, at most a half (WoFlV § 4). */
+/** The printed size against the measured rooms. Balcony and terrace count a quarter, at most a half (WoFlV § 4).
+ * The caller passes each one once: as a found room that names it, or in `outdoor`. In both it would count twice. */
 export function checkSize({ size, rooms, outdoor = 0, from }) {
   if (!(size > 0)) return witness(CANNOT, "no printed size", { printed: size });
   if (from !== "bar" && from !== "dimensions") return witness(CANNOT, "the rooms have no scale of their own", { printed: size });
