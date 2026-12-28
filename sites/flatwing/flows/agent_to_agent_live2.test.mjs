@@ -873,3 +873,6 @@ test("a partner's fenced cruse-ui block is not quoted, only the words around it"
   const { lines } = await quoted(t, 'Here is the form.\n```cruse-ui\n{"title": "Book",\n"fields": [{"name": "email"}]}\n```\nThanks.');
   assert.equal(lines.join(" "), "Here is the form. Thanks.");
 });
+
+// BH-078
+neverShown("arguments written before the name, on the line above", '{"arguments":{"ref":"WS-101"}}\ncheck_unit');
