@@ -595,7 +595,7 @@ function cleaned(reply, question, state, turn, found = []) {
   const first = plain.split(SENTENCE).find((s) => s.trim() && !WARNS_PAYING.test(bare(s)));
   if (first) {
     const lead = first.match(LEADING_YES_NO), after = lead ? first.slice(lead[0].length) : "";
-    if (after && !claimsAction(after) && repeats(after)) plain = plain.replace(first, () => `${lead[1][0].toUpperCase()}${lead[1].slice(1)}.`);
+    if (after && !claimsAction(after) && (repeats(after) || held(after))) plain = plain.replace(first, () => `${lead[1][0].toUpperCase()}${lead[1].slice(1)}.`);
     else headless = (once && isBoilerplate(first)) || claimsAction(first) || repeats(first) || held(first);
   }
   const text = without(plain, drop);

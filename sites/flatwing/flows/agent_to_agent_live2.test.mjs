@@ -838,3 +838,11 @@ test("a partner's text of 20,000 braces is read to 8,000 characters, soon, and s
   assert.ok(lines.join(" ").length <= 600);
   assert.match(around, GOES_ON);
 });
+
+// BH-078: the yes or no in front stays also where the rest goes for holding a number of the page's line.
+test("a yes in front of a sentence with the page line's number stays", () => {
+  const text = answered("How many Kitas are near?", "Yes, there are 19 Kitas close by. Ask each one for a place.");
+  assert.match(text, /This page:[^]*19 Kitas/, `premise: ${text}`);
+  assert.match(text, /^Yes\.$/m, text);
+  assert.doesNotMatch(text, /close by/, text);
+});
