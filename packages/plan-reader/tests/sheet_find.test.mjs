@@ -19,6 +19,8 @@ import { SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";
 import { tally, toFlat, toFlatTwice } from "../to_flat.js";
 import { flatten } from "../flatten.js";
+import { inkOf, straighten } from "../read_plan.js";
+import { flats } from "../sheet/find_flat.js";
 import { readPicture } from "../ui/plan_math.js";
 import { SOFT, softCopy, resize, noise } from "./sheets/soft.mjs";
 
@@ -819,6 +821,16 @@ test("a second level that the first reading sees ends the reading: 1 pass", () =
 test("a grainy coloured plan is read smoothed at three sizes and as it came once: 4 passes", async () => {
   const { image, truth } = await drawSheet(sheet(10));
   assert.equal(passes(noise(10)(resize(image, 1100 / image.width)), listed(sheet(10), truth)), 4);
+});
+
+// BH-007, a picture is untrusted input: what follows the wall pieces is quadratic in them, so there is a limit.
+test("a grid of small dark squares, far more wall pieces than a plan has, is no flat and is not searched", () => {
+  const image = { data: new Uint8ClampedArray(1100 * 825 * 4).fill(255), width: 1100, height: 825 };
+  for (let y = 20; y < 800; y += 10) for (let x = 20; x < 1075; x += 10) fill(image, [x, y, x + 7, y + 7]);
+  const { ink, faint, w, h } = inkOf(straighten(image)), found = flats(ink, faint, w, h);
+  assert.equal(found.crowded, true);
+  assert.deepEqual(found.frames, []);
+  assert.deepEqual(readPicture(image, { kind: "scan", size: 60 }), { no: "plan" });
 });
 
 // ---------------------------------------------------------------- the cases above on every other soft copy

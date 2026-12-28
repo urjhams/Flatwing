@@ -54,6 +54,7 @@ The table is not the whole picture: other colours, glass doors and sizes of thes
 | A soft single flat (s3 at 1.25 times its size, blur 1.5) | refused ("levels") |
 | A logo, small map or framed table with one gap, apart from the flat | refused ("levels") |
 | Some soft copies of a photo of a full sheet (s8), where the info table looks like a second outline | refused |
+| A picture with more than 5000 wall rectangles (a crafted or heavily textured one; the own sheets and their soft copies have 1035 at most) | refused ("plan"), not searched |
 | The same plan at another pixel size | can give another answer: no single working size is used |
 
 **What works best.** A scan or a screenshot of the plan. A photo of a flat sheet with four corners works in our tests. A curled sheet does not. When walls that should be parallel still lean towards each other by more than 1 degree after the correction, the plan step shows no areas and asks to move the corners (`isSlanted()` in `ui/plan_math.js`). That check does not judge curled paper, where each wall bends its own way. A window is a gap in an outer wall with thin lines across it, a gap without them is a door. The plan step also moves each corner to the edge of the paper where one is near, before and after the walls put them right.
