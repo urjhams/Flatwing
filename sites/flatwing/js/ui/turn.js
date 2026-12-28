@@ -522,13 +522,10 @@ function gist(sentence) {
   for (let before = null; before !== text;) [before, text] = [text, text.replace(/\([^()]*\)/g, "")];
   return text.replace(/this page:/gi, "").toLowerCase().replace(/\s+/g, " ").replace(/ (?=[.,;:!?])/g, "").replace(/^[\s\-•>#]+|[\s.!?:,;]+$/g, "");
 }
-const UNITS = { metre: "m", metres: "m", meter: "m", meters: "m", minute: "min", minutes: "min", minuten: "min", hour: "h", hours: "h", stunden: "h", mins: "min", decibel: "db", decibels: "db", dezibel: "db", euro: "€", euros: "€", eur: "€" };
-// A thousands mark goes, "1,318" or "1.318", and "€ 1318" or "EUR 1318" is read as "1318 €".
-const withoutSources = (words) => bare(words).replace(/\([^()]*\)/g, "").replace(/(?<=\d)(?:,(?=\d{3})|\.(?=\d{3}(?!\d)))/g, "")
-  .replace(/(?<!\d\s*)(?:€|\bEUR\b)\s*(\d+(?:[.,]\d+)*)/gi, "$1 €");
-/** Each number of the words with the unit or the word after it: "151 m", "19 kitas". */
-const figuresOf = (words) => [...withoutSources(words).matchAll(/(\d+(?:[.,]\d+)*)(?:[-‐‑]|\s*)([\p{L}€%]*)/gu)]
-  .map(([, number, unit]) => `${number} ${UNITS[unit.toLowerCase()] ?? unit.toLowerCase()}`);
+const withoutSources = (words) => bare(words).replace(/\([^()]*\)/g, "");
+// Each number of the words by its value: thousands marks taken out, a decimal comma read as a point.
+const figuresOf = (words) => (bare(words).replace(/(?<=\d)[,.'’\u{a0}\u{202f}](?=\d{3}(?!\d))/gu, "").match(/\d+(?:[.,]\d+)?/g) ?? [])
+  .map((number) => Number(number.replace(",", ".")));
 // The only words a repeat may add to the page's own: articles, "is" and the like. Any other new word says more (a "not",
 // a "than", another flat), unless it only names what the line is about ("Laden" at the line on the nearest shop).
 const FILLERS = new Set("a an the is are there it this in away der die das ein eine ist sind es gibt entfernt".split(" "));
@@ -536,16 +533,16 @@ const wordsIn = (text) => text.toLowerCase().match(/\p{L}+/gu) ?? [];
 
 /**
  * True for a sentence with a figure that a line of the page says already: in the line's own words, or where one sentence
- * of a line gives its every number with the same unit and it adds no word of its own. Also one that gives its bars to the city.
+ * of a line gives its every number and it adds no word of its own. Also one that gives its bars to the city.
  */
 function saidByPage(lines) {
   const said = new Set(lines.flatMap((line) => [line, ...line.split(/(?<=[.!?])\s+/)]).map(gist));
   const parts = lines.flatMap((line) => line.split(/(?<=[.!?])\s+/))
-    .map((part) => ({ figures: new Set(figuresOf(part)), words: new Set(wordsIn(part)), topics: topicsOf(part) }));
+    .map((part) => ({ figures: new Set(figuresOf(withoutSources(part))), words: new Set(wordsIn(part)), topics: topicsOf(part) }));
   const toCity = (s) => /\b(?:bars?|pubs?|kneipen?)\b/i.test(s) && /city of berlin|city['’]s|stadt berlin/i.test(s) && !/openstreetmap/i.test(s);
   const onlyFigures = (s) => {
-    const figures = figuresOf(s), words = wordsIn(withoutSources(s));
-    return figures.length > 0 && figures.every((one) => !one.endsWith(" ")) && parts.some((part) => figures.every((one) => part.figures.has(one))
+    const figures = figuresOf(withoutSources(s)), words = wordsIn(withoutSources(s));
+    return figures.length > 0 && parts.some((part) => figures.every((one) => part.figures.has(one))
       && words.every((word) => part.words.has(word) || FILLERS.has(word) || topicsOf(word).some((topic) => part.topics.includes(topic))));
   };
   return (sentence) => toCity(sentence) || (/\d/.test(sentence) && (said.has(gist(sentence)) || onlyFigures(sentence)));
@@ -567,11 +564,10 @@ function namesIn(flats, lines) {
     .filter((name) => lines.some((line) => name.test(line)));
 }
 
-// "21 March" is a date, no figure with a unit.
-const MONTHS = /^\d+ (?:january|february|march|april|may|june|july|august|september|october|november|december|januar|februar|märz|mai|juni|juli|oktober|dezember)$/;
-/** True for a sentence that holds a figure with its unit, or a name, that a line of the page holds. No warning is one. */
+/** True for a sentence that holds a number, or a name, that a line of the page holds. No warning is one. */
 function heldByPage(flats, lines) {
-  const figures = new Set(lines.flatMap(figuresOf).filter((figure) => !figure.endsWith(" ") && !MONTHS.test(figure))), names = namesIn(flats, lines);
+  // The year or day of a line's source in brackets is no figure of the line.
+  const figures = new Set(lines.map(withoutSources).flatMap(figuresOf)), names = namesIn(flats, lines);
   return (sentence) => !WARNS_PAYING.test(bare(sentence)) && (figuresOf(sentence).some((figure) => figures.has(figure)) || names.some((name) => name.test(sentence)));
 }
 
@@ -664,7 +660,7 @@ function perFlat(flats, say) {
  * The page's own answer, where the model gave none: nothing of a reply is left, or it held a widget alone, or the turn
  * broke off, or no free question is left. A warning first, then that the model gave no answer, then three lines of the
  * page at most and one next step (D-037). No yes or no is worked out from the words of the question.
- * `blank`: the model wrote nothing and nothing was refused or failed. Lines that answer the question then stand alone.
+ * `blank`: the model wrote nothing and nothing was refused or failed. Lines with a fact of the page (a topic's or not) then stand alone.
  */
 export function ownAnswer(state, question, declined, blank) {
   const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
@@ -672,9 +668,9 @@ export function ownAnswer(state, question, declined, blank) {
   const about = () => {
     const hard = hardSign(open);
     let lines = flatLines(open, question);
-    const answers = lines.length > 0;
     // No thing is asked for: what the page shows first for this flat, which on a flat with a hard sign is its signs.
     if (!lines.length && noThing) lines = hard ? signReasons(open) : facts(open);
+    const answers = lines.length > 0; // a fact line of the page, not only that it has none
     if (!lines.length) lines = [hard ? "It gives no figure for a flat with a warning: only a visit can tell." : "It does not know this about this flat: ask the owner, or check at the viewing."];
     return { answers, warnings: hard ? [warning(open)] : [], lines, next: hard ? "Next: see the flat before you pay anything." : nextStep(question) };
   };
@@ -683,8 +679,8 @@ export function ownAnswer(state, question, declined, blank) {
     const wish = wishIn(question), good = flats.filter((f) => !hardSign(f));
     let lines = [...(wish ? wishLines(state, wish) : []), ...betweenLines(state, question)];
     if (!lines.length) lines = perFlat(good, (f) => flatLines(f, question));
-    const answers = lines.length > 0;
     if (!lines.length && noThing) lines = perFlat(good, facts);
+    const answers = lines.length > 0;
     if (!lines.length) lines = ["It does not know this about your flats: the owners or a viewing can tell."];
     return { answers, warnings: flats.filter(hardSign).map(warning), lines: everyFlat(lines), next: "Next: open a flat to see its figures and their sources." };
   };
@@ -720,13 +716,16 @@ function tolerantParse(s) {
   try { return JSON.parse(s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/,\s*([}\]])/g, "$1")); } catch { return null; }
 }
 
+// A name is compared without backslashes: Markdown escapes its underscore ("lindenhof\_homes").
+const isCall = (text) => CALL_AS_TEXT.test(text.replace(/\\/g, ""));
+
 /** The model's words as the kit would show them, without the page's mark: what the check reads. */
 function asShown(words) {
   let text = unmarked(words);
   // Until the kit would change nothing more: a Response may hold another envelope. Each pass makes the text shorter.
   for (let next; (next = kitShows(text)) !== text.trim();) text = unmarked(next);
   // A tool call written as text, in whatever form: nothing of that text is shown.
-  return CALL_AS_TEXT.test(text) ? "" : text;
+  return isCall(text) ? "" : text;
 }
 
 // The page's lines and the model's words together: should the kit still read an envelope or a block in them, the signs
@@ -808,7 +807,7 @@ function plainLine(line) {
  * limit is cut (`more`), at the end of a sentence, else of a word. A tool call written as text is no answer: no words.
  */
 function quotedWords(text) {
-  if (CALL_AS_TEXT.test(unmarked(String(text ?? "")))) return { words: "", called: true };
+  if (isCall(unmarked(String(text ?? "")))) return { words: "", called: true };
   const all = String(text ?? "").replace(/[\u{e000}\u{e001}]/gu, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n").map(plainLine).filter(Boolean).join("\n");
   if (all.length <= QUOTE_MOST) return { words: all, more: false };
   const head = all.slice(0, QUOTE_MOST + 1), end = [...head.matchAll(SENTENCE_END)].at(-1);
@@ -936,7 +935,7 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     const turn = { visit, whole: handed };
     // No word of the model: the page's own answer, with its shape, not its lines alone.
     let text = asShown(result.text).trim() ? checkedReply(result.text, String(question), page.get(), turn) : "";
-    // A model that wrote nothing, with nothing refused or failed: the page's lines that answer the question stand alone.
+    // A model that wrote nothing, with nothing refused or failed: the page's lines stand alone.
     const blank = !result.text.trim() && !result.presentation && !declined && !relayRefused && unmade.every((line) => line === NO_PARTNER);
     if (!text.trim()) (text = ownAnswer(page.get(), String(question), declined, blank)), (turn.replaced = true);
     text = stillWarns(wordsOf(result.presentation), text); // the widget is dropped, its warning about paying is not

@@ -402,7 +402,7 @@ test("without a model answer what nobody knows is said by the page's line, with 
 // BH-080
 test("without a model answer and with no topic the page shows the facts it shows first, three at most", LIMIT, async () => {
   for (const [question, state] of [["Would my grandmother like it?", home()], ["Würde es meiner Oma gefallen?", yard()], ["Is there a gym?", sample("kreuzberg")]]) {
-    const text = await said_(question, state);
+    const text = await alone_(question, state);
     assert.match(text, /Night noise/, question);
     assert.match(text, /Rent/, question);
   }
@@ -421,11 +421,12 @@ test("without a model answer a question about many things gets at most three lin
 });
 test("without a model answer a flat with a hard sign has its warning first and no figure", LIMIT, async () => {
   for (const question of ["Is there a park nearby?", "Is it quiet?", "Should I take it?", "Should I pay the deposit?", "What is the rent?"]) {
-    const { text, warnings } = await shaped(question, sample("karlshorst"));
+    // Its signs' reasons are facts of the page: with them the lines stand alone (ruling of 28 December 2026, 15:40).
+    const { text, warnings } = await (/^Should I (?:take it|pay the deposit)/.test(question) ? alone : shaped)(question, sample("karlshorst"));
     assert.match(warnings[0], /^This page: Karlshorst: do not pay yet: /, question);
     assert.doesNotMatch(text, /\b\d+ m\b|\d dB/, question);
   }
-  assert.match(await said_("Should I take it?", sample("karlshorst")), /Money is asked before you have seen the flat/);
+  assert.match(await alone_("Should I take it?", sample("karlshorst")), /Money is asked before you have seen the flat/);
 });
 
 // The answer panel where the model gave nothing: what stands in it, read through.

@@ -327,12 +327,12 @@ test("a repeated figure in other words goes too", () => {
 });
 // As today: another unit, another number, or more than the figure.
 // Ruling of 28 December 2026: a sentence that holds a figure with its unit of a line of the page is not shown.
-test("a sentence with another number or another unit stays, one with the line's figure goes", () => {
+test("a sentence with another number stays, one with the line's number goes", () => {
   for (const [question, sentence] of [
     ["Are there Kitas nearby?", "There are 19 Kitas within 500 m, but that does not mean that one has a free place."],
+    [SHOP, "The next station is 151 minutes away on foot."],
   ]) assert.ok(!said(question, `It depends.\n\n${sentence}`).includes(sentence), sentence);
   for (const [question, sentence] of [
-    [SHOP, "The next station is 151 minutes away on foot."],
     [SHOP, "A second shop is 300 m away."],
     [FAMILY, "The rent is 504 € above the official range."], // no rent line stands on this question
   ]) {

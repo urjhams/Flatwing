@@ -614,9 +614,9 @@ test("only the marks of Markdown are taken off, never a star between digits or l
 });
 
 // BH-078
-test("a date is no figure, and a sentence that goes leaves no part of itself behind", () => {
+test("a date's number counts like any other, and a sentence that goes leaves no part of itself behind", () => {
   const sun = "The sun is low on 21 March in most yards.";
-  assert.ok(answered("Does it get sun in March?", sun).includes(sun), answered("Does it get sun in March?", sun));
+  assert.ok(!answered("Does it get sun in March?", sun).includes(sun), answered("Does it get sun in March?", sun));
   const text = answered(SHOP, "It may be, e.g. vs. Kraut & Rüben it is bzw. small. Ask there.");
   assert.doesNotMatch(text, /It may be|e\.g\.|small/, text);
   assert.ok(text.includes("Ask there."), text);
@@ -651,8 +651,8 @@ for (const [question, line] of [
 
 // BH-078
 test("a model that writes nothing under no line of the page keeps the form that says it gave no answer", KIT, async (t) => {
-  const page = await flat(t, { asks: [" "], sites: [""] });
-  await page.ask("Could you help us with this?");
+  const page = await flat(t, { asks: [" "], sites: [""] }, "karlshorst");
+  await page.ask("Is there a park nearby?");
   assert.ok(page.over());
   assert.match(page.said(), NO_OWN_ANSWER, page.said());
 });
@@ -677,5 +677,62 @@ for (const [what, question, said] of [
     assert.match(text, /This page:[^]*(?:13 min|151 m|39 dB|1,318 €)/, `premise: ${text}`);
     assert.ok(!text.includes(said), text);
     assert.ok(text.includes("Ask at the viewing."), text);
+  });
+}
+
+// ---- repair round 5: what the checker found ----
+// BH-078
+for (const [what, raw] of [
+  ["an escaped underscore", "lindenhof\\_homes{request: bikes}"],
+  ["two escaped underscores", 'website\\_check\\_unit(flat="WS-101")'],
+  ["a doubled backslash", "lindenhof\\\\_homes{request: bikes}"],
+  ["an escaped underscore and brace", "registration\\_desk\\{request: bikes\\}"],
+]) {
+  test(`a call with a Markdown escape in the name is not shown, in the guide's answer: ${what}`, () => {
+    const text = answered("Could you help us with this?", raw);
+    assert.doesNotMatch(text, /lindenhof|check\\?_|registration|bikes|WS-101/, text);
+    assert.match(text, NO_OWN_ANSWER, text);
+  });
+
+  test(`a call with a Markdown escape in the name is not quoted from a partner: ${what}`, KIT, async (t) => {
+    const page = await flat(t, { asks: [call("other_sites", { request: BIKE }), BIKE_SAID], sites: passOn(LINDENHOF, BIKE), words: raw });
+    await page.ask(BIKE);
+    await page.answerCard("allow");
+    const block = page.panel().querySelector(".ai-exchange").textContent;
+    assert.match(block, /gave no answer in words/, block);
+    assert.doesNotMatch(page.said(), /check\\?_|registration\\?_desk|bikes/, page.said());
+  });
+}
+
+// BH-078
+for (const [what, question, said] of [
+  ["no unit", SHOP, "It is only 151 away."],
+  ["an unknown unit", SHOP, "It is 151 mtrs away."],
+  ["a unit glued on", SHOP, "It is 151ish."],
+  ["a decimal comma of zeros", "How much is it per month?", "You pay 1.318,00 Euro."],
+  ["a dash for the cents", "How much is it per month?", "The rent is 1318,- per month."],
+  ["a space as thousands mark", "How much is it per month?", "The rent is 1 318 a month."],
+  ["the figure in brackets", "How much is it per month?", "The rent is high (1318) here."],
+]) {
+  test(`a sentence that holds the page line's number is not shown, whatever stands around it: ${what}`, () => {
+    const text = answered(question, `${said} Ask at the viewing.`);
+    assert.match(text, /This page:[^]*(?:151 m|1,318 €)/, `premise: ${text}`);
+    assert.ok(!text.includes(said), text);
+    assert.ok(text.includes("Ask at the viewing."), text);
+  });
+}
+
+// BH-078
+for (const [question, id] of [["Can I paint the walls", "kreuzberg"], ["Can I paint the walls", null], ["Which would you pick of these flats?", null], ["Could you help us with this?", "kreuzberg"]]) {
+  test(`a blank reply under any line of the page leaves the lines alone: ${question} (${id ?? "All flats"})`, KIT, async (t) => {
+    const page = await flat(t, { asks: [" "], sites: [""] }, id);
+    if (!id) await page.press("open", "list");
+    await page.ask(question);
+    await soon(200);
+    assert.ok(page.over(), question);
+    const got = page.said();
+    assert.match(got, /Night noise|Rent/, got);
+    assert.doesNotMatch(got, NO_OWN_ANSWER, got);
+    assert.doesNotMatch(got, /This page:\s*Next:/, got);
   });
 }
