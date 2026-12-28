@@ -804,3 +804,34 @@ describe("a closed text row of a question has its words in the middle of its hei
   }
 });
 
+// "Moving in?" has no × of its own. Escape from there used to press the × of another panel, and that answers a waiting card
+// of the kit with a no.
+describe("Escape in a panel without a ×", () => {
+  for (const size of [390, 1280]) {
+    test(`at ${size}, while a card waits in the assistant's panel: nothing is pressed`, LIMIT, async () => {
+      const page = await visit(size, { model: [{ text: "Sample words." }] });
+      await added(page);
+      await page.click(act("keep-yes"));
+      await page.run(() => {
+        const key = Object.keys(localStorage).find((k) => JSON.parse(localStorage[k])?.flats), entry = JSON.parse(localStorage[key]);
+        entry.flats[0].got = { pets: { value: "yes", source: "message", date: new Date().toISOString().slice(0, 10) } };
+        entry.at = "list";
+        localStorage[key] = JSON.stringify(entry);
+      });
+      await page.load();
+      await page.until(() => Boolean(window.view.find(".pan select")));
+      await page.run(() => {
+        const panel = document.querySelector("#assistant");
+        panel.hidden = false;
+        document.querySelector("#ai-answer").innerHTML = '<div class="ns-msg bot ns-consent"><div class="ns-consent-actions"><button data-d="allow">Allow</button><button data-d="decline">Decline</button></div></div>';
+        window.pressed = 0;
+        panel.querySelector("header .x").addEventListener("click", () => window.pressed++);
+      });
+      assert.ok(await page.run(() => Boolean(window.view.find("#assistant header .x"))), "premise: the card's panel is on the screen");
+      assert.ok(await focus(page, ".pan select"));
+      await escape(page);
+      assert.equal(await page.run(() => window.pressed), 0, "the × of the card's panel is not pressed");
+      assert.ok(await holds(page, "select"), "the focus stays");
+    });
+  }
+});

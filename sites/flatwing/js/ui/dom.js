@@ -1539,7 +1539,7 @@ function shutPanel(target) {
   const field = target.matches?.("input:not([type=file]), textarea");
   if (field && (target.value || target.id === "q" || target.id === "all")) return;
   const mine = target.closest?.(".pan");
-  const x = mine?.querySelector("header .x") ?? [...document.querySelectorAll(".pan header .x")].filter((one) => one.getClientRects().length).at(-1);
+  const x = mine ? mine.querySelector("header .x") : [...document.querySelectorAll(".pan header .x")].filter((one) => one.getClientRects().length).at(-1);
   if (!x || target.closest?.("dialog") || (mine ?? x.closest(".pan")).querySelector('[data-action$="send"], .ns-consent-actions, .ns-linker-form .ghost')) return;
   const { action } = x.dataset, { panel, card, all } = state;
   x.click();
