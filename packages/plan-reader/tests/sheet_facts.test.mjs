@@ -637,3 +637,30 @@ test("the contract names the readings of a lane, and sure for the assembly", asy
   const { READINGS } = await import("../sheet/shapes.js");
   assert.deepEqual(READINGS, ["read", "not_read", "sure"]);
 });
+
+// ---------------------------------------------------------------- repair round 7: every round's counterexamples
+
+// BH-006
+test("the counterexamples of every checker round are written down for the assembly", () => {
+  const town = "10999 Berlin", firm = "Papierweg 99, 10117 Berlin";
+  const written = (key, wrong, ...texts) => {
+    for (const text of texts) assert.ok(HARD_WORDS.some((c) => c.key === key && c.never === wrong && said(c.words) === text), `not written down: ${key} ${wrong} from "${text}"`);
+  };
+  for (const unit of ["Im Loft 3", "Im Dachgeschoss 2", "Unter Dach 4", "Auf Ebene 3", "Am Aufzug 2", "Garagenplatz 4", "TG-Platz 4", "Carport-Platz 3",
+    "Fahrradplatz 2", "Arbeitsplatz 3", "Fluchtweg 2", "Appartement 12", "App. 12", "Wohneinheit 3", "Penthouse 4", "Tür 14", "Seite 2", "Grundriss 3"]) {
+    written("address", `${unit}, ${town}`, `${unit}, ${town}`);
+  }
+  written("address", `Papierweg 9, ${town}`, `Vermieter A. Muster Papierweg 9, ${town}`);
+  written("address", firm, "Muster Wohnbau Papierweg 99 10117 Berlin", "BEISPIEL GMBH Papierweg 99 10117 Berlin", "MUSTER HAUSVERWALTUNG Papierweg 99 10117 Berlin");
+  written("address", `Büro ${firm}`, `Büro ${firm}`);
+  written("floor", 4, "1. bis 4. OG", "1.-4. OG");
+  written("floor", 0, "Nicht im EG", "Gewerbe im EG, Wohnung im 3. Geschoss", "Fahrradkeller im EG");
+  written("floor", 5, "Aufzug bis 5. OG");
+  written("size", 18.4, "Living area 18,4 m²", "Living area 18.4 m²", "Living room Living area: 18.4 m²");
+  written("size", 6, "Balcony Area: 6 m²", "Keller · Fläche: 6 m²", "Raum: Keller Fläche: 6 m²", "Bezeichnung: Balkon Fläche: 6 m²");
+  written("size", 14, "Raum: Schlafzimmer Fläche: 14 m²", "Zimmer Wohnfläche: 14 m²");
+  written("size", 14.6, "Wohnküche Wohnfläche: 14,6 m²", "HWR Wohnfläche: 14,6 m²", "Area: 14.6 m² Bedroom");
+  written("size", 120, "Garten Fläche: 120 m²");
+  written("size", 12, "Praxis Wohnfläche: 12 m²");
+  written("rooms", 1, "Keller 1 Zimmer");
+});
