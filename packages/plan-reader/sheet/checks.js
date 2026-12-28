@@ -10,8 +10,11 @@ export const SIZE_TOLERANCE = 0.04;
 
 // The word may end a compound: Dachterrasse, Südbalkon.
 const OUTDOOR = /^\S*?(balkon|loggia|terrasse|freisitz|balcony|terrace)\b/i;
-const LIVING = /^(wohnen|wohnzimmer|wohnraum|schlafen|schlafzimmer|kind|kinderzimmer|zimmer|arbeiten|arbeitszimmer|gästezimmer|esszimmer|living|bedroom|study|office|dining room|room)\b/i;
+const LIVING = /^(wohnen|wohnbereich|wohnzimmer|wohnraum|schlafen|schlafzimmer|kind|kinderzimmer|zimmer|arbeiten|arbeitszimmer|gästezimmer|esszimmer|living|bedroom|study|office|dining room|room)\b/i;
 const OTHER = /^(küche|kueche|kochen|kitchen|bad|badezimmer|wc|gäste-?wc|bath|bathroom|flur|diele|hall|abstellraum|abstellkammer|abstell|storage)\b/i;
+// "Kochen-Wohnen", "Küche | Wohnen" and "Kochen und Wohnen" join two uses too. These pairs are one room and stay whole.
+const ONE_ROOM = /(?:gäste[\s-]*(?=wc|bad))|\b(bad|bath|storage|abstell)[\s-]+(?:zimmer|raum|room)\b/gi;
+const wordsOf = (part) => part.replace(ONE_ROOM, "$1").split(/[\s|–-]+/).filter((w) => w && !/^(und|mit|\d+)$/i.test(w));
 const DIMENSION = /^(\d{1,2}[.,]\d{2})( ?m)?$/;
 // The OCR mostly reads "m²" as "m?", also as "m", "m*" or "mz". A plain metre split from its number looks the same as "m",
 // so that number is dropped too: not read is acceptable, wrong is not.
@@ -23,8 +26,9 @@ const outdoorRoom = (r) => partsOf(r).length > 0 && partsOf(r).every((p) => OUTD
 /** true: a living room or bedroom. false: every part is another room. null: unknown. */
 const livingRoom = (r) => {
   const parts = partsOf(r);
-  if (parts.some((p) => LIVING.test(p))) return true;
-  return parts.length && parts.every((p) => OTHER.test(p) || OUTDOOR.test(p)) ? false : null;
+  if (parts.some((p) => wordsOf(p).some((w) => LIVING.test(w)))) return true;
+  const other = (p) => OUTDOOR.test(p) || wordsOf(p).every((w) => OTHER.test(w) || OUTDOOR.test(w));
+  return parts.length && parts.every(other) ? false : null;
 };
 const sum = (list, f) => list.reduce((a, v) => a + f(v), 0);
 const middle = ([x0, y0, x1, y1]) => [(x0 + x1) / 2, (y0 + y1) / 2];

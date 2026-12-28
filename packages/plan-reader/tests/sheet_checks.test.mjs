@@ -433,3 +433,22 @@ test("size: a roof terrace, a south balcony and a Freisitz are not indoor area",
     assert.deepEqual([got.low, got.high], [50, 50], name);
   }
 });
+
+// BH-044
+test("rooms: a living room joined to the kitchen by a hyphen, a word, a bar or a space counts", async () => {
+  const { checkRooms } = await checks();
+  for (const name of [
+    "Kochen-Wohnen", "Kochen-Essen-Wohnen", "Küche - Wohnen", "Kochen – Wohnen", "Kochen und Wohnen", "Küche | Wohnen",
+    "Küche|Wohnen", "Kochen Wohnen", "Küche mit Wohnbereich", "Bad-WC und Schlafen",
+  ]) {
+    const got = checkRooms({ count: 2, rooms: named(name, "Schlafen", "Bad") });
+    witness(got, AGREES, name);
+    assert.equal(got.found, 2, name);
+  }
+  // still other rooms, whole or joined
+  for (const name of ["Gäste-WC", "Gäste WC", "Bath room", "Storage room", "Abstell-Raum", "Bad-WC", "Flur und Abstellraum", "Küche mit Balkon", "Bad 2", "Balkon Süd"]) {
+    const got = checkRooms({ count: 1, rooms: named("Wohnen", name) });
+    witness(got, AGREES, name);
+    assert.equal(got.found, 1, name);
+  }
+});
