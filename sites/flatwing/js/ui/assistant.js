@@ -19,7 +19,7 @@ import { BUILDERS } from "./views/start.js";
 import { guardPartners, guardReplies, ownAnswer } from "./turn.js";
 import { exchangeBlock } from "./views/exchange.js";
 import { esc } from "./views/html.js";
-import { asAsked, claimCard, heldBack, holdBack, keptBack, letBy, needless, onlyUnknown, refuse, releaseCard, turnNotes } from "./turn_consent.js";
+import { asAsked, claimCard, handingOver, heldBack, holdBack, keptBack, letBy, needless, onlyUnknown, refuse, releaseCard, turnNotes } from "./turn_consent.js";
 import { askingAfter, askingSites, FIRST, noModel, statusLine, tooLate, waiting } from "./asking.js";
 
 const SITE = new URL("../../", import.meta.url).href;
@@ -804,6 +804,7 @@ export class AssistantMount {
       if (running && kind === "model_call" && phase === "end" && tooLate(detail)) running.late = true;
       if (!engine.publisherFundedLLM || kind !== "model_call" || phase !== "end" || !httpStatus) return;
       if (httpStatus !== 429 && responseText !== undefined) return;
+      if (handingOver()) return; // the guide's answer stays, with the page's line under it
       AssistantMount.onRefused?.(error, httpStatus);
       AssistantMount.dropBubble(error);
     });

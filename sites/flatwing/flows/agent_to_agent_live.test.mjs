@@ -548,7 +548,6 @@ for (const question of [
   "How many Kitas are in the Kita register?",
   "Is that from the noise register?",
   "How loud is it at night? I ask as I am already registered.",
-  "Is the landlord registered?",
 ]) {
   // BH-074
   test(`a word like register without an address starts no hand-over: ${question}`, KIT, async (t) => {
@@ -568,6 +567,111 @@ test("a question the page answers with a figure starts no registration hand-over
   assert.match(page.said(), /39 dB/, "premise: a figure of the page");
   assert.equal(toSites(page).length, 0);
   assert.equal(page.cards.length, 0, page.said());
+});
+
+// ---- repair round 3: what the checker of 28 December found, and the lead's rulings of 03:13 ----
+const WASHING = "Is there a connection for a washing machine?";
+const ALONE = "I do not know. The listing does not say.";
+
+// The page's own hand-over, widened: a question the page has no line and no topic for, the guide called no tool or only
+// refused ones, and the open flat is let by a partner with a network.
+for (const [question, asks] of [
+  [WASHING, [ALONE]],
+  ["Is there a balcony?", [ALONE]],
+  ["Gibt es eine Badewanne?", ["Das weiß ich nicht."]],
+  ["Is the landlord registered?", [ALONE]],
+  [WASHING, [call("website_write_message", { flat: "Kreuzberg", question: "side" }), ALONE]],
+]) {
+  // BH-074
+  test(`a free question with no topic of the page is handed over, ${asks.length > 1 ? "after a refused tool" : "with no tool"}: ${question}`, KIT, async (t) => {
+    const page = await flat(t, { asks, sites: passOn(LINDENHOF, question) });
+    await page.ask(question);
+    assert.equal(page.cards.length, 1, page.said());
+    assert.deepEqual(contacted(page), [], "nothing before the yes");
+    assert.ok(userOf(toSites(page)[0]).includes(question));
+  });
+}
+// BH-074
+test("a greeting, a statement, a question the page has a topic for and a flat no partner lets start no widened hand-over", KIT, async (t) => {
+  for (const [question, asks, id] of [
+    ["Hello, how are you?", [ALONE], "kreuzberg"],
+    ["Wie geht es dir?", [ALONE], "kreuzberg"],
+    ["I would like a washing machine.", [ALONE], "kreuzberg"],
+    ["Is it near the U-Bahn?", [ALONE], "kreuzberg"],
+    ["How loud is it at night?", [ALONE], "kreuzberg"],
+    ["Is there a tram stop close by?", [ALONE], "kreuzberg"],
+    [WASHING, [call("website_get_comparison"), ALONE], "kreuzberg"],
+    [WASHING, [ALONE], "marzahn"],
+  ]) {
+    const page = await flat(t, { asks, sites: passOn(LINDENHOF, question) }, id);
+    await page.ask(question);
+    assert.ok(page.over(), question);
+    assert.equal(toSites(page).length, 0, question);
+    assert.equal(page.cards.length, 0, question);
+  }
+});
+
+// ---- the page's own hand-over that cannot run ----
+/** From here on the relay refuses the calls that `of` picks. */
+function refusing(of, status) {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) =>
+    String(url).endsWith("/chat/completions") && of(JSON.parse(options.body)) ? new Response("The limit for today is used up.", { status }) : real(url, options);
+}
+const ofSites = (body) => body.tools?.some((one) => one.function.name === LINDENHOF.tool);
+const ofPartner = (body) => /STAND-IN/.test(body.messages[0]?.content);
+const COULD_NOT = /This page: The partner['’]s site could not (?:be asked|answer): [^.]+\./;
+for (const [what, of, status] of [
+  ["other_sites meets the daily limit", ofSites, 429],
+  ["other_sites meets a time limit", ofSites, 504],
+  ["other_sites meets a failing relay", ofSites, 500],
+  ["the partner's agent meets the daily limit", ofPartner, 429],
+]) {
+  // BH-031, BH-080
+  test(`the guide's answer stays and the page says why, where ${what}`, KIT, async (t) => {
+    const page = await flat(t, { asks: [BIKE_SAID], sites: passOn(LINDENHOF, BIKE) });
+    refusing(of, status);
+    await page.ask(BIKE);
+    if (page.cards.length) await page.answerCard("allow");
+    await soon(200);
+    assert.ok(page.over());
+    assert.ok(page.said().includes("No information about a bike room was found in the listing."), page.said());
+    assert.doesNotMatch(page.said(), /gave no answer of its own/);
+    assert.match(page.said(), COULD_NOT);
+    if (status === 429) assert.match(page.said().match(COULD_NOT)[0], /limit/);
+  });
+}
+// BH-031
+test("the guide's answer stays and the page says why, where the partner's site is down", KIT, async (t) => {
+  const page = await flat(t, { asks: [BIKE_SAID], sites: passOn(LINDENHOF, BIKE), down: LINDENHOF.origin });
+  await page.ask(BIKE);
+  await page.answerCard("allow");
+  assert.ok(page.over());
+  assert.ok(page.said().includes("No information about a bike room was found in the listing."), page.said());
+  assert.match(page.said(), new RegExp(`${LINDENHOF.name} could not (?:be reached|answer)`));
+  assert.doesNotMatch(page.said(), /gave no answer of its own/);
+});
+
+// ---- registering in German ----
+// BH-074
+test("anmelden counts for an address only with a word for home or office, or alone", KIT, async (t) => {
+  for (const [question, handed] of [
+    ["Kann ich das Internet anmelden?", false],
+    ["Wie melde ich mein Auto an?", false],
+    ["Muss ich meinen Fernseher anmelden?", false],
+    ["Wo kann ich den Strom ummelden?", false],
+    ["Kann ich meine Wohnung online anmelden?", true],
+    ["Wie melde ich meinen Wohnsitz an?", true],
+    ["Brauche ich für die Anmeldung beim Bürgeramt einen Termin?", true],
+    ["Wann muss ich mich ummelden?", true],
+    ["Und die Anmeldung?", true],
+  ]) {
+    // Marzahn is no partner's flat: only the registration path can hand it over.
+    const page = await flat(t, { asks: ["Das weiß ich nicht."], sites: passOn(ANKOMMEN, question) }, "marzahn");
+    await page.ask(question);
+    assert.ok(page.over() || page.cards.length, question);
+    assert.equal(page.cards.length, handed ? 1 : 0, question);
+  }
 });
 
 // ---- the instructions ----

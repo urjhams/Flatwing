@@ -20,6 +20,8 @@ export const endTurn = () => void (turn = null);
 /** The turn that runs, or null: its question, and the notes of js/ui/turn.js and of the card of a partner. */
 export const turnNotes = () => turn;
 export const refused = () => Boolean(turn?.refused);
+/** The guide has answered and the page's own hand-over runs: its answer is not to be thrown away (js/ui/turn.js). */
+export const handingOver = () => Boolean(turn?.answer);
 /** A partner's network answered in this turn: from here on no action of ours changes or sends anything (js/ui/turn.js). */
 export const heardPartner = () => void (turn && (turn.heard = true));
 export const partnerHeard = () => Boolean(turn?.heard);
