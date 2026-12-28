@@ -336,6 +336,23 @@ test("floor: without a floor or without the house's floors it can not be checked
     witness(checkFloor(given), CANNOT, JSON.stringify(given));
 });
 
+// ---------------------------------------------------------------- guards, each with its own case
+
+// BH-044
+test("guards: outdoor rooms in the scale, an area with its sign, the balcony figure, impossible figures, a qualified room", async () => {
+  const { checkSize, checkRooms, checkFloor } = await checks();
+  // a balcony found as a room takes no share of the listed size
+  const balcony = { names: ["Balkon"], boxes: [box(100, 500, 3, 1.5)] };
+  close((await scale({ rooms: [...ROOMS, balcony], size: AREA })).ppm, PPM, 0.01, "the listed size over the indoor rooms");
+  // a number with its square metre sign is an area: nothing unclear was left out
+  for (const text of ["14,57 m²", "14,57m2", "14,57 qm"]) assert.deepEqual((await scale({ words: [wide(A, text)] })).leftOut, [], text);
+  // no more balcony counted than there is
+  assert.equal(checkSize({ size: 52.5, rooms: FLAT, outdoor: 2, from: "bar" }).included, 2);
+  for (const size of [0, -5]) witness(checkSize({ size, rooms: FLAT, from: "bar" }), CANNOT, `size ${size}`);
+  witness(checkFloor({ floor: 1.5, floors: 5 }), CANNOT, "floor 1.5");
+  for (const name of ["Dach Zimmer", "Dach Schlafzimmer", "Süd Wohnen"]) witness(checkRooms({ count: 1, rooms: named(name) }), CANNOT, name);
+});
+
 // ---------------------------------------------------------------- the drawn sheets' truth
 
 const drawnSheets = SHEETS.filter((s) => !s.photo);
