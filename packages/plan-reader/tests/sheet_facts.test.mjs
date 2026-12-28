@@ -439,3 +439,15 @@ test("Living area without a colon may be the living room's own stamp, so it is n
   refused("size", line("Living area 18,4 m²"), [...line("Living area", 300, 400), ...line("18.4 m²", 460, 400)], line("18,4 m² living area"), line("Living space 18,4 m²"));
   reads("size", 54, table([["Living area:", "54 m²"]]), line("Living area: 54 m²"), lines("Wohnfläche 54 m²", "Living area 54 m²"));
 });
+
+test("both German names of one room are kept, also with the area behind them", () => {
+  for (const [text, want] of [
+    ["Wohnen/Essen", ["Essen", "Wohnen"]], ["Wohnen / Kochen", ["Kochen", "Wohnen"]], ["Bad / WC", ["Bad", "WC"]],
+    ["Bad 5,8 m²", ["Bad"]], ["Wohnen 18,4 m²", ["Wohnen"]], ["Wohnen/Essen ca. 24 m²", ["Essen", "Wohnen"]],
+    ["Wohnen / Living 18,4 m²", ["Wohnen"]], ["Schlafen/Bedroom", ["Schlafen"]],
+  ]) {
+    const words = line(text, 300, 400), got = readFacts(words).names;
+    assert.deepEqual(names(words), want, text);
+    for (const { name, box } of got) assert.ok(words.some((w) => w.text.includes(name) && within(w, box)), `${text}: ${name} is not on its word`);
+  }
+});

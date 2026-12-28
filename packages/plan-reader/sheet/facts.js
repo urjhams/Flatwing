@@ -3,7 +3,7 @@
 // not read, with the reason. The confidence of the engine is no proof. The floor against the house and the size against
 // the measured rooms are checked elsewhere.
 import { parts, toLines, union, cell } from "./lines.js";
-import { FIRM, LABELS, ROOM_NAME } from "./words.js";
+import { FIRM, LABELS, roomNames } from "./words.js";
 
 const UNIT = "(?:m²|m2|m\\?|qm)";
 const NUMBER = "(\\d{1,3}(?:[.,]\\d{1,2})?)";
@@ -82,8 +82,12 @@ export function readFacts(words) {
       const next = line[i + 1], near = next && next.box[0] - whole.box[2] < 20 * whole.h;
       for (const part of parts(whole)) {
         const { text, box } = part;
-        const name = ROOM_NAME.exec(text)?.[1];
-        if (name) names.push({ name, box: cell(part.words.slice(0, name.split(" ").length), part.h).box });
+        let at = 0;
+        for (const name of roomNames(text)) {
+          const first = name.split(" ")[0];
+          at = part.words.findIndex((w, j) => j >= at && w.text.includes(first));
+          names.push({ name, box: cell(part.words.slice(at, at + name.split(" ").length), part.h).box });
+        }
 
         // a cell close behind other words belongs to them, as in "Fahrradkeller:   EG"
         const prev = line[i - 1], after = prev && whole.box[0] - prev.box[2] < 20 * whole.h && !parts(prev).every((p) => FLAT.test(p.text));

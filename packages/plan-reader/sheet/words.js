@@ -11,14 +11,22 @@ export const LABELS = {
   rooms: label("Anzahl Zimmer|Zimmer|Rooms"),
 };
 
-const ROOM = [
+const GERMAN = [
   "Wohnen", "Wohnzimmer", "Schlafen", "Schlafzimmer", "Kochen", "Küche", "Essen", "Esszimmer", "Kind", "Kinderzimmer",
   "Arbeiten", "Arbeitszimmer", "Flur", "Diele", "Bad", "WC", "Abstellraum", "Balkon", "Terrasse", "Loggia",
-  "Living room", "Living", "Bedroom", "Kitchen", "Dining", "Hall", "Bathroom", "Bath", "Storage", "Balcony", "Terrace",
-].join("|");
+];
+const ENGLISH = ["Living room", "Living", "Bedroom", "Kitchen", "Dining", "Hall", "Bathroom", "Bath", "Storage", "Balcony", "Terrace"];
+const ROOM = [...GERMAN, ...ENGLISH].join("|");
 
-/** A printed room name, alone or with its second language behind a slash. Group 1 is the name. */
-export const ROOM_NAME = new RegExp(`^(${ROOM})(?:\\s*/\\s*(?:${ROOM}))?$`, "iu");
+/** Printed room names with slashes between them, with or without an area behind. Group 1 is the names. */
+const NAMED = new RegExp(`^((?:${ROOM})(?:\\s*/\\s*(?:${ROOM}))*)(?:\\s+(?:ca\\.\\s*)?\\d{1,3}(?:[.,]\\d{1,2})?\\s*(?:m²|m2|m\\?|qm))?$`, "iu");
+const isEnglish = (name) => ENGLISH.some((e) => e.toLowerCase() === name.toLowerCase());
+
+/** The names of a printed room. A German name's second language behind the slash is left out. */
+export function roomNames(text) {
+  const all = NAMED.exec(text)?.[1].split("/").map((s) => s.trim()) ?? [];
+  return all.filter((name, i) => i === 0 || isEnglish(all[0]) || !isEnglish(name));
+}
 
 /** A cell that names or reaches the letting firm: an address in one block with it is the firm's, not the flat's. */
 export const FIRM = /Immobilien|Immo(?!\p{L})|[Vv]erwaltung|Makler|GmbH|Wohnbau|Real Estate|(?<!\p{L})(?:AG|KG|Büro|BÜRO|Tel|Telefon|Fax|Inh)(?!\p{L})|[Ww][Ww][Ww]\.|@/u;
