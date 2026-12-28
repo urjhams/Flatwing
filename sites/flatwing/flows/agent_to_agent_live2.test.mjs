@@ -532,3 +532,15 @@ for (const question of [
     assert.ok(page.modelCalls.some((one) => one.who === "guide"), page.said());
   });
 }
+
+// BH-078
+test("a broad question gets one short line for each reason, with no night noise detail nobody asked for", KIT, async (t) => {
+  const page = await flat(t, { asks: [FAMILY_SAID], sites: [""] });
+  await page.ask(FAMILY);
+  assert.ok(page.over());
+  const got = page.said();
+  assert.match(got, /Night noise at the bedroom wall: 39 dB outside[^\n]*Berlin noise map 2022/, got);
+  assert.doesNotMatch(got, /In the room under|On this page's scale/, got);
+  assert.match(got, /19 Kitas within 500 m/, got);
+  assert.match(got, /No source here says whether there is a bike room/, got);
+});

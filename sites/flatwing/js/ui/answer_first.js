@@ -364,8 +364,9 @@ const BROAD = words("\\b(?:is|would|will|could|might|does)\\b[^.?!]{0,30}?\\b(?:
 function needs(flat) {
   const city = cityOf(flat), side = flat.got?.side ?? listedSide(flat);
   return [
-    // The night's figure without the words about the tile; where there is none, the side that is known.
-    ["night", flat.facts.night_db?.value !== undefined || city.noise?.value ? () => night(flat)[0].replace(/the tile says "([^"]*)"/, "$1") : side && (() => `Bedroom side: ${side.value} (${saidLine(side)}).`)],
+    // The night's figure without the words about the tile; where there is none, the side that is known. A figure at the
+    // bedroom wall is its first sentence alone: nobody asked for the room behind it or the scale.
+    ["night", flat.facts.night_db?.value !== undefined || city.noise?.value ? () => (flat.facts.night_db?.value !== undefined ? night(flat)[0].split(/(?<=\)\.) /)[0] : night(flat)[0]).replace(/the tile says "([^"]*)"/, "$1") : side && (() => `Bedroom side: ${side.value} (${saidLine(side)}).`)],
     ["cost", (city.money || unclearMonth(flat)) && (() => cost(flat)[0])],
     ["commute", city.commute?.value && (() => commute(flat)[0])],
   ];
