@@ -474,20 +474,28 @@ function broken(image, box, w, gap = 90) {
   outline(image, box, w);
   fill(image, [at, box[3] - w, at + gap, box[3]], WHITE);
 }
-const BROKEN = [
-  ["a heavy U shaped house logo with a door gap", 3, (i) => broken(i, [800, 100, 1100, 350], 30)],
+// A frame that goes round the flat is read past. A heavy outline with a gap that stands apart cannot be told from a second level.
+const FRAMES = [
   ["a page frame broken once", 3, (i) => broken(i, [10, 10, i.width - 10, i.height - 10], 14)],
   ["a page frame broken once on the full sheet", 1, (i) => broken(i, [10, 10, i.width - 10, i.height - 10], 14)],
-  ["a thick small map with an entrance", 1, (i, t) => broken(i, t.frames.map, 16, 60)],
-  ["a framed info table with one gap", 1, (i, t) => broken(i, grow(t.frames.table, 16), 14)],
 ];
 // BH-007
-for (const [what, n, change] of BROKEN) test(`not a room and no second level: ${what}`, async () => {
+for (const [what, n, change] of FRAMES) test(`not a room and no second level: ${what}`, async () => {
   const { flat, truth, picture, size } = await read(sheet(n), change);
   onlyFlat(flat, truth);
   sameRooms(flat, truth);
   const got = readPicture(picture, { kind: "scan", size });
   assert.equal(got.no, undefined, `refused: ${got.no}`);
+});
+const BROKEN = [
+  ["a heavy U shaped house logo with a door gap", 3, (i) => broken(i, [800, 100, 1100, 350], 30)],
+  ["a thick small map with an entrance", 1, (i, t) => broken(i, t.frames.map, 16, 60)],
+  ["a framed info table with one gap", 1, (i, t) => broken(i, grow(t.frames.table, 16), 14)],
+];
+// BH-007
+for (const [what, n, change] of BROKEN) test(`refused as two levels, never read past: ${what}`, async () => {
+  const { picture, size } = await read(sheet(n), change);
+  assert.deepEqual(readPicture(picture, { kind: "scan", size }), { no: "levels" });
 });
 
 // ---------------------------------------------------------------- what is left out is never left out without a word
@@ -521,7 +529,9 @@ const rightOrNone = (flat, truth, f, n) => {
 const softFlat = async (n, name) => {
   const s = sheet(n), { image, truth } = await drawSheet(s), soft = softCopy(image, name);
   const picture = s.photo ? flatten(soft.image, truth.corners.map((c) => c.map((v) => v * soft.f)), 2200) : soft.image;
-  return { flat: (s.photo ? toFlat : toFlatTwice)(picture, listed(s, truth)), truth, f: soft.f, picture };
+  const flat = (s.photo ? toFlat : toFlatTwice)(picture, listed(s, truth));
+  // a reading with two levels is answered with "levels" and never shown: a refusal
+  return { flat: flat?.levels ? null : flat, truth, f: soft.f, picture };
 };
 
 // BH-007
@@ -697,6 +707,33 @@ for (const t of [8, 10, 17, 18, 20, 24]) test(`a second level with one bare gap 
     assert.equal(answer(picture, 90), "levels", name);
 });
 
+// The ruling "read, never sure": an outline apart from the flat with an opening is never left out without a word.
+/** The lower level and, beside it, a second outline of a by b px with one bare gap, in walls of t px, with more drawn in it. */
+function beside([a, b], t, more = () => {}, door = b > 220 ? 220 : 150) {
+  const image = levels([200, 200], []), above = drawn2(1600, 900, { box: [1000, 100, 1000 + a, 100 + b], t, gaps: [["left", door, 90, []]] });
+  more(above);
+  fill(image, [960, 0, 1600, 900], WHITE);
+  for (let i = 0; i < image.data.length; i++) image.data[i] = Math.min(image.data[i], above.data[i]);
+  return image;
+}
+const NEVER_DROPPED = [
+  ["400 by 350 px with treads that lie flat", [400, 350], 14, (i) => { for (let y = 114; y < 436; y += 14) fill(i, [1150, y, 1386, y + 3]); }],
+  ["400 by 350 px with treads that stand", [400, 350], 14, (i) => { for (let x = 1150; x < 1386; x += 14) fill(i, [x, 100, x + 3, 450]); }],
+  ["400 by 350 px with a dark block", [400, 350], 14, (i) => fill(i, [1150, 200, 1300, 300])],
+  ["400 by 350 px in walls of 5 px", [400, 350], 5],
+  ["400 by 350 px in walls of 5 px with a dark block", [400, 350], 5, (i) => fill(i, [1150, 200, 1300, 300])],
+  ["400 by 350 px in walls of 30 px", [400, 350], 30],
+  ["200 by 200 px in walls of 18 px", [200, 200], 18],
+  ["220 by 220 px in walls of 20 px", [220, 220], 20],
+  ["280 by 280 px in walls of 26 px", [280, 280], 26],
+  ["300 by 250 px in walls of 22 px", [300, 250], 22],
+  ["350 by 300 px in walls of 28 px", [350, 300], 28],
+];
+// BH-007
+for (const [what, upper, t, more] of NEVER_DROPPED) test(`a second level of ${what} and one bare gap is answered with "levels"`, () => {
+  assert.equal(answer(beside(upper, t, more), 90), "levels");
+});
+
 // BH-006
 for (const [n, grain] of [[10, 9], [10, 10], [10, 11], [10, 12], [10, 13], [10, 14], [10, 15], [10, 18], [10, 20], [10, 22], [9, 5], [9, 6], [9, 10], [9, 14]])
   test(`sheet ${sheet(n).id} with grain ${grain} on the 1100 px of the plan step gives the drawn rooms`, async () => {
@@ -725,13 +762,10 @@ const DRAWN_HEAVY = [
   ...[22, 24].map((w) => [`a small map outlined in ${w} px with an entrance`, 1, (i, t) => broken(i, t.frames.map, w, 60)]),
 ];
 // BH-007
-for (const [what, n, change] of DRAWN_HEAVY) test(`no second level: ${what}`, async () => {
-  const { picture, truth, size } = await read(sheet(n), change);
-  for (const [name, soft] of [["sharp", { image: picture, f: 1 }], ["blur 1.0", softCopy(picture, "blur 1.0")]]) {
-    const got = readPicture(soft.image, { kind: "scan", size });
-    assert.equal(got.no, undefined, `${name}: refused: ${got.no}`);
-    sameRooms(got.flat, truth, soft.f);
-  }
+for (const [what, n, change] of DRAWN_HEAVY) test(`refused as two levels, never read past: ${what}`, async () => {
+  const { picture, size } = await read(sheet(n), change);
+  for (const [name, image] of [["sharp", picture], ["blur 1.0", softCopy(picture, "blur 1.0").image]])
+    assert.deepEqual(readPicture(image, { kind: "scan", size }), { no: "levels" }, name);
 });
 
 // Its thin walls vanish at this size: one room of the whole flat is wrong, so there is no flat.

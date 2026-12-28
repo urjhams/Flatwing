@@ -106,11 +106,13 @@ export function flats(ink, faint, w, h) {
     // a second level can be drawn in slimmer walls than the first, so what is left out is looked at once more with the slimmest
     const { main } = found;
     if (!main) return found;
-    for (const g of found.groups) if (isLevel(g, main, ink, w)) found.frames.push(g.box);
+    for (const g of found.groups) if (isLevel(g, main)) found.frames.push(g.box);
     const slim = k > 5 ? flatsOf(ink, faint, w, h, 5) : null;
-    for (const g of slim?.groups ?? []) {
+    // in walls as thin as that a doorway is long for the wall: an outline with one gap is looked for with up to 20 widths too
+    const wide = slim ? flatsOf(ink, faint, w, h, 5, 20).groups.filter((g) => g.gaps === 1) : [];
+    for (const g of [...(slim?.groups ?? []), ...wide]) {
       // what the first look already has, or has turned down, is as large here: only walls too slim for it are new
-      if (!isLevel(g, main, ink, w) || [...found.frames, ...found.groups.map((o) => o.box).filter((b) => g.gaps !== 1 || g.opening || area(b) >= area(g.box) * 0.9)].some((b) => overlaps(b, g.box))) continue;
+      if (!isLevel(g, main) || [...found.frames, ...found.groups.map((o) => o.box).filter((b) => g.gaps !== 1 || g.opening || area(b) >= area(g.box) * 0.9)].some((b) => overlaps(b, g.box))) continue;
       const [x0, y0, x1, y1] = g.box;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) found.shell[y * w + x] |= slim.shell[y * w + x];
       found.frames.push(g.box);
@@ -123,22 +125,14 @@ const area = ([x0, y0, x1, y1]) => (x1 - x0) * (y1 - y0);
 const overlaps = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
 /**
- * Beside the flat, with room in it, and with a window, a door or two gaps, or with one bare gap unless it is shown to be no
- * level: a logo is drawn too heavily for a room (its line is more than 8.5 % of its shorter side), and a small map or a framed
- * table is full of ink. What reaches into the frame of the flat is a part of it that came apart. What goes round the flat is a
- * frame of the page. An empty outline with one gap can be a level, so it counts: a refusal is better than a level left out.
+ * Beside the flat, with room in it, and with a gap: it counts as a level. Nothing here can tell for sure that such an outline is
+ * a logo, a small map or a table, so none is left out for how it is drawn: a refusal is better than a level left out. What is
+ * far too small to hold a room is none. What reaches into the frame of the flat is a part of it that came apart. What goes
+ * round the flat is a frame of the page.
  */
-function isLevel({ box, gaps, opening, wall }, { box: main }, ink, w) {
+function isLevel({ box, gaps }, { box: main }) {
   if (area(box) < area(main) * 0.05 || (box[0] <= main[0] && box[1] <= main[1] && box[2] >= main[2] && box[3] >= main[3])) return false;
-  if (overlaps(box, main)) return gaps >= 1;
-  return !!opening || gaps >= 2 || (gaps === 1 && wall <= Math.min(box[2] - box[0], box[3] - box[1]) * 0.085 && inside(ink, w, box, wall) <= 0.1);
-}
-
-/** The share of ink within an outline of walls t thick. */
-function inside(ink, w, [x0, y0, x1, y1], t) {
-  let dark = 0, n = 0;
-  for (let y = y0 + t; y <= y1 - t; y++) for (let x = x0 + t; x <= x1 - t; x++, n++) dark += ink[y * w + x];
-  return n ? dark / n : 0;
+  return gaps >= 1;
 }
 
 /** True where the quarter circle of a door swing starts at one end of a gap, on either face of the wall. */
@@ -235,7 +229,7 @@ function flatsOf(ink, faint, w, h, k, long = 15) {
     g.ink += p.ink;
     groups.set(id, g);
   }
-  for (const { i, opening, c0, c1 } of gaps) { const g = groups.get(root(i)); if (g) { g.gaps++; g.opening ||= opening; g.wall = Math.max(g.wall ?? 0, c1 - c0 + 1); } }
+  for (const { i, opening } of gaps) { const g = groups.get(root(i)); if (g) { g.gaps++; g.opening ||= opening; } }
   // A picture that is mostly one dark thing has no gaps to show. It is read, and isPlan() says whether its rooms are any.
   const dark = ({ box: [x0, y0, x1, y1], ink: n }) => (x1 - x0) * (y1 - y0) > w * h * 0.25 && n > (x1 - x0) * (y1 - y0) * 0.5;
   // a flat has two gaps or more. Where nothing has, one window or door swing is enough, and after that one bare doorway in an
