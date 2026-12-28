@@ -138,27 +138,27 @@ async function guideStep(llm, request) {
   return { ...reply, content: "", toolCalls: [call], finishReason: "tool_calls" };
 }
 
-/** Lindenhof Homes is told which flat is meant, by the number its network knows, in front of the request. */
-function withFlat(reply) {
+/**
+ * A partner gets the visitor's own question, word for word: the model only chooses who is asked. Lindenhof Homes is told
+ * which flat is meant, by the number its network knows, in front of it. What may leave is checked at the card.
+ */
+function inVisitorsWords(reply) {
+  const question = turnNotes()?.question;
+  if (!question || !reply.toolCalls) return reply;
   const state = page && asAsked(page.get()), ref = state?.flats.find((f) => f.id === state.at)?.ref;
-  if (!ref || !reply.toolCalls) return reply;
-  const about = `About flat ${ref}: `;
+  const about = ref ? `About flat ${ref}: ` : "";
   const toolCalls = reply.toolCalls.map((call) => {
-    if (call.function.name !== "lindenhof_homes") return call;
-    try {
-      const args = JSON.parse(call.function.arguments);
-      if (typeof args.request !== "string" || args.request.startsWith(about)) return call;
-      return { ...call, function: { ...call.function, arguments: JSON.stringify({ ...args, request: about + args.request }) } };
-    } catch {
-      return call; // no arguments to read: the call goes as it is
-    }
+    const { name } = call.function;
+    if (!PARTNER_TOOLS.includes(name)) return call;
+    const request = name === "lindenhof_homes" && !question.startsWith(about) ? about + question : question;
+    return { ...call, function: { ...call.function, arguments: JSON.stringify({ request }) } };
   });
   return { ...reply, toolCalls };
 }
 
 export function turnLlm(llm) {
   const wrapped = Object.create(llm);
-  wrapped.chat = async (request) => (isGuide(request) ? guideStep(llm, request) : withFlat(await llm.chat(withoutAsking(await forSites(request)))));
+  wrapped.chat = async (request) => (isGuide(request) ? guideStep(llm, request) : inVisitorsWords(await llm.chat(withoutAsking(await forSites(request)))));
   return wrapped;
 }
 
@@ -804,17 +804,26 @@ function plainLine(line) {
   return parts.map((part) => plainWords(part) ?? "").join(" ").trim().replaceAll(KEPT["*"], "*").replaceAll(KEPT._, "_");
 }
 
+const LISTED = /^\s*(?:[*+•-]|\d{1,2}[.)])\s/;
+
 /**
  * A partner's words as plain lines, without the marks of emphasis, headings and lists. Only an answer longer than the
- * limit is cut (`more`), at the end of a sentence, else of a word. A tool call written as text is no answer: no words.
+ * limit is cut (`more`): at the last end of a line or of a sentence, whichever is later, else of a word. A listed line
+ * is kept whole or left out; only one that alone is over the limit is cut at a word. A tool call written as text is no
+ * answer: no words.
  */
 function quotedWords(text) {
   const given = String(text ?? ""), read = given.slice(0, 8000); // the bound plainWords sets (js/peer.js)
   if (isCall(unmarked(read))) return { words: "", called: true };
-  const all = read.replace(/[\u{e000}\u{e001}]/gu, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n").map(plainLine).filter(Boolean).join("\n");
+  const lines = read.replace(/[\u{e000}\u{e001}]/gu, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n")
+    .map((line) => ({ text: plainLine(line), listed: LISTED.test(line) })).filter((line) => line.text);
+  const all = lines.map((line) => line.text).join("\n");
   if (all.length <= QUOTE_MOST) return { words: all, more: read !== given };
-  const head = all.slice(0, QUOTE_MOST + 1), end = [...head.matchAll(SENTENCE_END)].at(-1);
-  const at = end?.index > 100 ? end.index + end[0].length : Math.max(head.lastIndexOf(" "), head.lastIndexOf("\n"));
+  const head = all.slice(0, QUOTE_MOST + 1);
+  // A sentence's end inside a listed line is no place to cut.
+  const ends = [...head.matchAll(SENTENCE_END)].map((end) => end.index + end[0].length).filter((end) => !lines[head.slice(0, end).split("\n").length - 1].listed);
+  let at = Math.max(head.lastIndexOf("\n"), ends.at(-1) ?? -1);
+  if (at <= 0) at = head.lastIndexOf(" ");
   return { words: all.slice(0, at > 0 ? at : QUOTE_MOST).trim(), more: true };
 }
 

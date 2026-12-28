@@ -1,6 +1,6 @@
 # What a question costs the free model
 
-Measured on 2026-12-28 at commit e0d1c7c with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
+Measured on 2026-12-28 at commit abdbdcf with `node sites/flatwing/scripts/measure_calls.mjs --write`, which writes this file.
 
 **These are reserved neurons, worked out from the size of each request.** The relay reserves the worst case of a call before it makes it, and afterwards counts what the call really used. No real model was asked for this table: the page's own code ran with a scripted model, the order of its calls is assumed, and so are answers of 500 characters. In the one real measurement, on 24 December 2026, the billed neurons were about 46 a call (18 calls, 837 neurons). A first request had 9,798 characters then and has 6,490 now, so a call should cost less today. That has not been measured.
 
@@ -26,10 +26,10 @@ Measured on 2026-12-28 at commit e0d1c7c with `node sites/flatwing/scripts/measu
 |  | 6 of 6 | 2,486 | 3,683 | 0 | 4,436 | **10,693** | 122 |  |  |
 | | together | | | | | **45,989** | **570** |  |  |
 | A question to the registration guide through the assistant, with the card and "Send it" | 1 of 4 | 2,486 | 3,683 | 0 | 272 | **6,529** | 85 |  |  |
-|  | 2 of 4 | 1,890 | 1,776 | 0 | 78 | **3,815** | 60 |  |  |
-|  | 3 of 4 | 1,890 | 1,776 | 0 | 926 | **4,663** | 68 |  |  |
+|  | 2 of 4 | 1,663 | 1,776 | 0 | 78 | **3,588** | 58 |  |  |
+|  | 3 of 4 | 1,663 | 1,776 | 0 | 926 | **4,436** | 65 |  |  |
 |  | 4 of 4 | 2,486 | 3,683 | 0 | 1,227 | **7,484** | 93 |  |  |
-| | together | | | | | **22,491** | **306** |  |  |
+| | together | | | | | **22,037** | **301** |  |  |
 | A question to a company from its button, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | 0 | 0 |
 | A question the page's own code answers | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
 | One rent check with a missing year from its tile and buttons, or in words the page knows, with the card and "Send it" | none | 0 | 0 | 0 | 0 | **0** | 0 | | |
@@ -56,31 +56,31 @@ A free question that the fixed reads cannot answer takes 6 model calls: the guid
 | Our call | Characters | Neurons reserved |
 |---|---|---|
 | The guide hands over | 7,168 | 90 |
-| other_sites calls the partner | 3,804 | 60 |
-| other_sites reads the quote | 3,574 | 58 |
+| other_sites calls the partner | 3,577 | 58 |
+| other_sites reads the quote | 3,347 | 56 |
 | The guide answers | 7,136 | 90 |
 
 | With | Characters, all 6 calls | Neurons reserved, all 6 calls |
 |---|---|---|
-| Lindenhof Homes | 37,513 | 493 |
-| Ankommen registration guide | 39,607 to 42,607 | 512 to 539 |
+| Lindenhof Homes | 37,059 | 489 |
+| Ankommen registration guide | 39,153 to 42,153 | 508 to 535 |
 
 One connection has 2,500 neurons and 60 calls a day, so the free amount carries an exchange.
 
 ### Where the page hands over itself
 
-The guide answers without other_sites and the page has no source for the question: the page starts other_sites itself (`js/ui/turn.js`). The guide is not asked again, so an exchange takes 5 model calls. This is one trigger for any question with a question mark that the page has no line and no topic for: other_sites decides, so also a greeting or a question about the assistant itself now costs one more call, a short one, and shows no card. Where other_sites calls no partner, the question takes 2: the guide (90 reserved) and other_sites (60 reserved).
+The guide answers without other_sites and the page has no source for the question: the page starts other_sites itself (`js/ui/turn.js`). The guide is not asked again, so an exchange takes 5 model calls. This is one trigger for any question with a question mark that the page has no line and no topic for: other_sites decides, so also a greeting or a question about the assistant itself now costs one more call, a short one, and shows no card. Where other_sites calls no partner, the question takes 2: the guide (90 reserved) and other_sites (58 reserved).
 
 | Our call | Characters | Neurons reserved |
 |---|---|---|
 | The guide answers alone | 7,168 | 90 |
-| other_sites calls the partner | 3,804 | 60 |
-| other_sites reads the quote | 3,574 | 58 |
+| other_sites calls the partner | 3,577 | 58 |
+| other_sites reads the quote | 3,347 | 56 |
 
 | With | Characters, all 5 calls | Neurons reserved, all 5 calls |
 |---|---|---|
-| Lindenhof Homes, started by the page | 30,377 | 403 |
-| Ankommen registration guide, started by the page | 32,471 to 35,471 | 422 to 449 |
+| Lindenhof Homes, started by the page | 29,923 | 399 |
+| Ankommen registration guide, started by the page | 32,017 to 35,017 | 418 to 445 |
 
 Measured on 28 December 2026 with the real free model on the public site: 13 model calls, 223 neurons, about 17 neurons a call. The figures are taken from the usage numbers in the model's responses, not from the relay's own count, which was not read. No partner was asked in that test.
 
@@ -93,6 +93,8 @@ The second test, measured live, 28 December 2026, 13:40, from the responses' own
 | A tile-fact question | 1 call, 17 to 18 neurons |
 | A free question with no partner | 2 calls, 26 to 31 neurons |
 | The whole walk of seven questions | 289 neurons in 18 calls |
+
+**Third test, measured live, 28 December 2026, 22:19:** the registration question took 8 model calls and 134 neurons, because other_sites asked back twice for a fact. That rule is gone since: with a scripted model the same case takes 6 calls (the guide, other_sites, two of the partner's agent, other_sites, the guide). Not measured live since.
 
 ## GUTHMANN's MCP server and the free model
 

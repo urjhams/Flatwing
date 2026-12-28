@@ -222,6 +222,8 @@ The second test, measured live, 28 December 2026, 13:40, from the responses' own
 | A free question with no partner | 2 calls, 26 to 31 neurons |
 | The whole walk of seven questions | 289 neurons in 18 calls |
 
+**Third test, measured live, 28 December 2026, 22:19:** the registration question took 8 model calls and 134 neurons, because other_sites asked back twice for a fact. That rule is gone since: with a scripted model the same case takes 6 calls (the guide, other_sites, two of the partner's agent, other_sites, the guide). Not measured live since.
+
 `;
 };
 

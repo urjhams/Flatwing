@@ -312,8 +312,8 @@ test("a question to the registration guide carries no flat number", KIT, async (
 // As today: another flat's number stays here.
 test("a request that holds another flat's number is still held, also with the open flat named", KIT, async (t) => {
   for (const request of ["Has WS-103 a bike room?", "About flat WS-101: is it like WS-102?", "Is there a bike room like at WS-102?"]) {
-    const page = await flat(t, { asks: [BIKE_SAID], sites: passOn(LINDENHOF, request) });
-    await page.ask(BIKE);
+    const page = await flat(t, { asks: [BIKE_SAID], sites: passOn(LINDENHOF, BIKE) });
+    await page.ask(request);
     assert.equal(page.cards.length, 0, request);
     assert.deepEqual(contacted(page), [], request);
   }
@@ -773,8 +773,8 @@ test("an honest sentence in underscore emphasis that names no tool is still show
 test("with WS-101 open, a request of 301 characters to the registration desk is held with no card", KIT, async (t) => {
   const long = (n) => "Do I have to register in person? ".padEnd(n, "a");
   for (const [n, cards] of [[300, 1], [301, 0]]) {
-    const page = await flat(t, { asks: [call("other_sites", { request: VIETNAM }), "See below."], sites: passOn(ANKOMMEN, long(n)) });
-    await page.ask(VIETNAM);
+    const page = await flat(t, { asks: [call("other_sites", { request: VIETNAM }), "See below."], sites: passOn(ANKOMMEN, VIETNAM) });
+    await page.ask(long(n));
     assert.equal(page.cards.length, cards, `${n}: ${page.said()}`);
     if (!cards) assert.deepEqual(contacted(page), []);
   }
@@ -899,3 +899,107 @@ test("a partner's text over 8,000 characters that cleans to under 600 is marked 
   assert.equal(lines.join(" "), "Yes, there is one in the yard.");
   assert.match(around, GOES_ON);
 });
+
+// ---- after the third live walk of 28 December 22:19 (real free model, live dev abdbdcf) ----
+const PARAPHRASE = "What do I need to register my address in Berlin?";
+async function allow(page) {
+  assert.equal(page.cards.length, 1, `a consent card: ${page.said()}`);
+  const card = page.cards[0].node.textContent;
+  await page.answerCard("allow");
+  assert.ok(page.over());
+  return card;
+}
+
+// BH-031
+for (const [what, wrote] of [
+  ["the live paraphrase", { request: PARAPHRASE }],
+  ["two keywords", { request: "citizenship Vietnam" }],
+  ["another language", { request: "Wie melde ich mich an?" }],
+  ["a paraphrase with a number the visitor never typed", { request: "Register 10965 Berlin address?" }],
+  ["no request at all", {}],
+]) {
+  test(`the registration guide gets the visitor's own question, not the helper's sentence: ${what}`, KIT, async (t) => {
+    const page = await flat(t, { asks: [call("other_sites", { request: "citizenship Vietnam" }), "See the guide's answer below."], sites: [call(ANKOMMEN.tool, wrote), "Passed on."] });
+    await page.ask(VIETNAM);
+    const card = await allow(page);
+    assert.ok(card.includes(`“${VIETNAM}”`) && /Vietnam/.test(card) && /start a job/.test(card), card);
+    assert.equal(userOf(page.modelCalls.find((one) => one.who === ANKOMMEN.network)), VIETNAM);
+  });
+}
+
+// BH-031
+test("Lindenhof Homes gets the visitor's own question with the flat's number in front, not the helper's sentence", KIT, async (t) => {
+  const page = await flat(t, { asks: ["I do not know."], sites: passOn(LINDENHOF, "Does the building provide bicycle storage?") });
+  await page.ask(BIKE);
+  await sentTo(page, LINDENHOF, `About flat WS-101: ${BIKE}`);
+});
+
+// BH-031
+for (const [what, question] of [
+  ["longer than 300 characters", `Is there a bike room ${"in the building and ".repeat(15)}the yard?`],
+  ["with a phone number", "Is there a bike room? Call me on 0170 1234567?"],
+  ["with an e-mail address", "Is there a bike room? Write to me at a@b.de?"],
+]) {
+  test(`a visitor's question ${what} is held, however the helper words it`, KIT, async (t) => {
+    const page = await flat(t, { asks: [call("other_sites", { request: "bike room" }), "I do not know."], sites: passOn(LINDENHOF, "Is there a bike room?") });
+    await page.ask(question);
+    assert.equal(page.cards.length, 0, page.said());
+    assert.deepEqual(contacted(page), []);
+  });
+}
+
+// BH-014
+test("the helper is told to call the registration guide on a registering question, and no rule makes it ask back for a fact", () => {
+  for (const text of [read("flatwing.hocon"), read("flatwing.network.json")]) {
+    assert.match(text, /Registering an address \(Anmeldung\): call registration_desk/);
+    assert.doesNotMatch(text, /one of the two is missing|which one the visitor has to tell|a fact it needs is missing/);
+    assert.match(text, /Call other_sites on registering/);
+  }
+});
+
+// BH-014
+test("the live registration case takes six model calls: guide, helper, the partner's agent twice, helper, guide", KIT, async (t) => {
+  const page = await flat(t, { asks: [call("other_sites", { request: "citizenship Vietnam" }), "See the guide's answer below."], sites: passOn(ANKOMMEN, PARAPHRASE), words: [call(ANKOMMEN.shared, { group: "non_eu", activity: "employee", step: "anmeldung" }), GUIDE_TEXT] });
+  await page.ask(VIETNAM);
+  await allow(page);
+  assert.deepEqual(page.modelCalls.map((one) => one.who), ["guide", "sites", ANKOMMEN.network, ANKOMMEN.network, "sites", "guide"]);
+});
+
+// The guide's own agent's reply of the third walk (model call 6), word for word in its wording and lines.
+const WALK_GUIDE = "To register your address (*Anmeldung*) in Berlin, you must appear in person at a *Bürgeramt* (unless you are an EU citizen moving within Germany) within **two weeks** of moving in.\n\n**Required Documents:**\n*   Completed and signed registration form (*Meldeschein / Anmeldeformular*) [Source: § 23 BMG]\n*   National passport or passport substitute, including your residence card (*eAT*) if applicable [Source: § 23 BMG; Service Berlin]\n*   Landlord's move-in confirmation (*Wohnungsgeberbestätigung*) note that a rental contract is **not** sufficient [Source: § 17 BMG; Service Berlin]\n*   Marriage or birth certificates (may be requested for first-time registration) [Source: Service Berlin]\n\n**Key Information:**\n*   **Cost:** The registration and the confirmation (*Meldebestätigung*) are free of charge [Source: § 24 BMG; Service Berlin].\n*   **Deadline:** You must register within 14 days. Late registration is an administrative offence and can result in a fine of up to €1,000 [Source: § 17 and § 54 BMG].";
+const bare = (line) => line.replace(/^\s*[*•-]\s+/, "").replace(/\*/g, "").trim();
+const FILL = "The office wants your passport. ".repeat(14).trim(); // 447 characters
+for (const [what, words] of [
+  ["the live list", WALK_GUIDE],
+  ["a list line with sentences inside it, over the limit", `${FILL}\n- Passport.\n- Form. It must be signed. ${"and stamped ".repeat(15)}\n- Fee`],
+  ["numbered lines without full stops", Array.from({ length: 40 }, (_, i) => `${i + 1}. Bring the paper number ${i + 1} along`).join("\n")],
+  ["bare lines without full stops", Array.from({ length: 40 }, () => "Bring the passport along").join("\n")],
+]) {
+  // BH-014
+  test(`a partner's long answer keeps its lines and cuts no list line: ${what}`, KIT, async (t) => {
+    const { lines, around } = await quoted(t, words);
+    const source = words.split("\n").map(bare).filter(Boolean);
+    assert.ok(lines.length > 1, lines.join("\n"));
+    lines.forEach((one, i) => {
+      const at = one.replace(/^[•-]\s*/, "");
+      if (i < lines.length - 1) assert.equal(at, source[i]);
+      else assert.ok(at === source[i] || (source[i].startsWith(at) && !/^\s*([*•-]|\d+\.)\s/.test(words.split("\n").filter((l) => bare(l))[i])), `the last line: ${at}`);
+    });
+    assert.ok(lines.join("\n").length <= 620, `${lines.join("\n").length}`);
+    assert.match(around, GOES_ON, around);
+    if (words === WALK_GUIDE) assert.ok(lines.some((one) => one.includes("National passport")), lines.join("\n"));
+  });
+}
+
+// BH-014
+const WALK_FAMILY = "it depends on the bedroom side and a bike room. There are 19 Kitas within 500 m (Berlin Kita register, read 2026-12-22), the bedroom is yard side, and bike theft is 1,149 per 100,000 residents in this police area (Berlin police, 2025). Ask the owner if they allow children and if there is a bike room.";
+for (const [what, said] of [["the live family answer", WALK_FAMILY], ["an answer that repeats the night figure", "Outside the bedroom the night noise is 39 dB."], ["an answer that names another flat", "Night noise at the bedroom is 39 dB; Marzahn has 37 dB."]]) {
+  test(`on a flat the figures under the answer are that flat's alone: ${what}`, KIT, async (t) => {
+    const page = await flat(t, { asks: [call("website_get_comparison"), said], sites: [""] });
+    await page.ask("How loud is it at night here, and would it work for us");
+    const block = page.panel().querySelector(".ai-figures");
+    assert.ok(block, page.said());
+    assert.match(block.textContent, /Kreuzberg\./);
+    assert.doesNotMatch(block.textContent, /Marzahn|Karlshorst/, block.textContent);
+  });
+}
