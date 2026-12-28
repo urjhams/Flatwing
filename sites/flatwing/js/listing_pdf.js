@@ -113,10 +113,10 @@ function tiles(lines, i) {
 // an address (a five-digit postcode, or a word with a house number) is a place, found wider than a full address on
 // purpose. One whole address and nothing else like it is read; in every other case the places of the first block are
 // the candidates. No label, type size or position, and no list of streets' kinds or of who else has an address.
-const NUMBER = /^([1-9]\d{0,2}[a-z]?)([-–/]\d{1,3}[a-z]?)?[,;:.)]?$/i;
+const NUMBER = /^(0[1-9]|[1-9]\d{0,2}[a-z]?)([-–/+&]\d{1,3}[a-z]?)?[,;:.)]?$/i;
 const PLZ = /^(?:D-)?(\d{5})[,;:.)]?$/;
-// What a number before these counts: no house.
-const UNIT = /^(?:m²|m2|qm|sqm|m|km|€|eur|euro|%|kwh.*|zi\b.*|zimmer.*|rooms?|min.*|sek.*|uhr|jahre?n?|monate?n?|mal|x|\p{L}*mieten?)[,.;:)]?$/iu;
+// What a number before these counts: no house. Whole words only, so "Minol" or "Mietdauer" is no unit.
+const UNIT = /^(?:m²|m2|qm|sqm|m|km|€|eur|euro|%|kwh\S*|zi\.?(?:-\p{L}+)?|zimmern?(?:-\p{L}+)?|zimmerwohnung|rooms?|min\.?|(?:geh|fahr)?minuten?|sek\.?|sekunden|uhr|jahr|jahren?|monate?n?|mal|x|(?:netto-?)?(?:kalt|monats|grund)?(?:kalt)?mieten)[,.;:)]?$/iu;
 const FLOOR_WORD = /^(?:OG|Ober|Stock|Etage|Geschoss)/;
 const LAST_WORD = /^(?:\p{Lu}[\p{L}'’.-]+|\p{L}{4,}[\p{L}'’.-]*)$/u;
 const SMALL_WORD = /^(?:am|an|auf|bei|dem|den|der|des|im|in|vor|von|zu|zum|zur)$/;
@@ -128,7 +128,16 @@ const DISTRICT_WORDS = new Set(DISTRICTS.flatMap((d) => d.split(" ")));
 const piecesOf = (line) => line.flatMap((word, j) => word.text.replace(/(\p{L}{4,}|\p{L}{2,}\.)(?=\d)|(?<=\d{5})(?=\p{L})/gu, "$1 ").trim().split(/\s+/)
   .map((t, k) => ({ t, word, apart: k === 0 && j > 0 && word.box[0] - line[j - 1].box[2] >= size(word) })));
 
-const postcodeAt = (pieces, i) => (UNIT.test(pieces[i + 1]?.t ?? "") ? undefined : PLZ.exec(pieces[i]?.t ?? "")?.[1]);
+/** Whether the word behind the figure at `i` belongs to it: nothing ends the figure, the word stands close and it is no
+ *  fact label ("Zimmer:", "Zimmer 2"). */
+function goesOn(pieces, i) {
+  const next = pieces[i + 1];
+  return Boolean(next) && !/[,;:)]$/.test(pieces[i].t) && !next.apart
+    && !next.t.includes(":") && !(reader(next.t) && /^\d/.test(pieces[i + 2]?.t ?? ""));
+}
+const counts = (pieces, i) => goesOn(pieces, i) && UNIT.test(pieces[i + 1].t);
+
+const postcodeAt = (pieces, i) => (counts(pieces, i) ? undefined : PLZ.exec(pieces[i]?.t ?? "")?.[1]);
 const districtWord = ({ t }) => DISTRICT_WORDS.has(t.replace(/^\(|[,;)]+$/g, "")) || /^[-–|·•,]$/.test(t);
 
 /** The postcode at or behind `i`, a district's name between, and whether "Berlin" follows it. */
@@ -140,15 +149,20 @@ function townAt(pieces, i) {
   return { plz, berlin, at: i, end: i + (berlin ? 1 : 0) };
 }
 
-/** The places of one line: { street, number, suffix, range, plz, berlin, start, end }. */
+/** The places of one line: { street, number, suffix, range, plz, berlin, weak, start, end }. A weak one (its number set
+ *  apart from the word, and no postcode) keeps another address from being read, but is no candidate. */
 function placesOn(pieces) {
   const places = [], taken = new Set();
   pieces.forEach(({ t, apart }, n) => {
-    const [, digits, range] = NUMBER.exec(t) ?? [], last = pieces[n - 1]?.t, next = pieces[n + 1]?.t ?? "";
+    const [, digits, range] = NUMBER.exec(t) ?? [], before = pieces[n - 1]?.t, last = before?.replace(/,$/, ""), next = pieces[n + 1]?.t ?? "";
     // A known label and its figure ("Etage 3") are a fact, not a street.
-    if (!digits || !last || !LAST_WORD.test(last) || UNIT.test(last) || reader(last) || UNIT.test(next) || (t.endsWith(".") && FLOOR_WORD.test(next))) return;
-    // Far from its word a number is a table's cell, unless it goes on as an address does.
-    if (apart && !t.endsWith(",") && !pieces.slice(n + 1).some((_, i) => postcodeAt(pieces, n + 1 + i))) return;
+    if (!digits || !last || !LAST_WORD.test(last) || UNIT.test(last) || reader(last) || counts(pieces, n) || (t.endsWith(".") && FLOOR_WORD.test(next))) return;
+    // Behind a comma a number is a street's only if it counts nothing: "Papierweg, 8", not "ruhig, 2 Balkone".
+    const comma = last !== before;
+    if (comma && (!/^\p{Lu}/u.test(last) || (goesOn(pieces, n) && /^\p{L}/u.test(next)))) return;
+    // Far from its word a number may be a table's cell, unless it goes on as an address does.
+    const far = apart && !t.endsWith(",");
+    if (far && (!/^\p{Lu}/u.test(last) || /zimmer$/i.test(last))) return; // "Schlafzimmer      2"
     // The street's words before the number, back to a comma, a wide gap or a word that is no name.
     let start = n - 1;
     while (start > 0 && !pieces[start].apart && !PART_END.test(pieces[start - 1].t)
@@ -158,8 +172,8 @@ function placesOn(pieces) {
     let end = letter ? n + 1 : n;
     const town = townAt(pieces, end + 1);
     if (town) { end = town.end; taken.add(town.at); }
-    const street = pieces.slice(start, n).map((p) => p.t).join(" ").replace(/ (?:Nr|No)\.?$/i, "");
-    places.push({ street, number: digits + letter, range, plz: town?.plz, berlin: town?.berlin, start, end });
+    const street = pieces.slice(start, n).map((p) => p.t).join(" ").replace(/,$/, "").replace(/ (?:Nr|No)\.?$/i, "");
+    places.push({ street, number: digits + letter, range, plz: town?.plz, berlin: town?.berlin, weak: far && !town, start, end });
   });
   pieces.forEach((_, i) => {
     const plz = !taken.has(i) && postcodeAt(pieces, i);
@@ -168,15 +182,39 @@ function placesOn(pieces) {
   return places.sort((a, b) => a.start - b.start);
 }
 
-/** Every place of the file, in the order they stand: { line, address, whole, from }. */
+/** A house number on the line below its street, in the same column: the places the two make, onto the upper line. */
+function joinNumbersBelow(lines, pieces, on) {
+  lines.slice(1).forEach((under, i) => pieces[i + 1].forEach((piece, j) => {
+    if (!NUMBER.test(piece.t) || pieces[i + 1][j - 1]?.word === piece.word) return;
+    const [x, top] = piece.word.box, h = size(piece.word);
+    const above = lines[i].find((w) => w.page === piece.word.page && Math.abs(w.box[0] - x) < 2 * h && top - w.box[3] < h);
+    if (!above) return;
+    const upper = pieces[i].slice(0, pieces[i].findLastIndex((p) => p.word === above) + 1);
+    const both = [...upper, { ...piece, apart: false }, ...pieces[i + 1].slice(j + 1)];
+    const place = placesOn(both).find((p) => p.street && p.start < upper.length && p.end >= upper.length);
+    if (!place) return;
+    const below = pieces[i + 1].slice(j, j + place.end - upper.length + 1);
+    on[i] = on[i].filter((p) => p.end < place.start);
+    on[i + 1] = on[i + 1].filter((p) => p.start < j || p.start >= j + below.length);
+    on[i].push({ ...place, weak: !place.plz, below });
+  }));
+}
+
+/** Every place of the file, in the order they stand: { line, address, whole, weak, from }. */
 function placesIn(lines) {
   const pieces = lines.map(piecesOf), on = pieces.map(placesOn);
+  joinNumbersBelow(lines, pieces, on);
   return on.flatMap((places, i) => places.map((place) => {
     let words = pieces[i].slice(place.start, place.end + 1), text = words.map((p) => p.t).join(" "), how = "one line";
-    let { street, number, range, plz, berlin } = place;
+    let { street, number, range, plz, berlin, weak } = place;
+    if (place.below) {
+      words = [...pieces[i].slice(place.start), ...place.below];
+      text = words.map((p) => p.t).join(" ");
+      how = "two lines, one under the other";
+    }
     // A street line and its postcode line directly under it are one place.
     const under = lines[i + 1], first = words[0].word, h = size(first);
-    const at = under && place === places.at(-1) && street && !plz ? on[i + 1].find((p) => !p.street) : undefined;
+    const at = under && place === places.at(-1) && street && !plz && !place.below ? on[i + 1].find((p) => !p.street) : undefined;
     const town = at && townAt(pieces[i + 1], 0);
     if (town && town.at === at.start) {
       const second = pieces[i + 1].slice(0, town.end + 1), [x, top] = second[0].word.box;
@@ -191,7 +229,7 @@ function placesIn(lines) {
     const parsed = street && parseAddress(`${street} ${number}`);
     const address = { street: parsed?.street ?? street ?? null, number: parsed?.number ?? null, suffix: parsed?.suffix ?? null, plz: plz ?? null };
     return {
-      line: i, address,
+      line: i, address, weak: weak && !plz,
       whole: Boolean(parsed) && !range && berlin === true && /^1[0-4]/.test(plz),
       from: { page: first.page, text: text.replace(/[,;:.)]+$/, ""), box: boxOf(words.map((p) => p.word)), how },
     };
@@ -202,7 +240,7 @@ function placesIn(lines) {
 function flatAddress(places, blockLines) {
   const key = ({ address: a }) => [a.street, a.number, a.suffix, a.plz].join("|").toLowerCase();
   const distinct = (list) => [...new Map(list.map((p) => [key(p), p])).values()];
-  const all = distinct(places), block = distinct(places.filter((p) => p.line < blockLines));
+  const all = distinct(places), block = distinct(places.filter((p) => p.line < blockLines && !p.weak));
   // The same address twice is one; past the block it is not this flat's to read.
   if (all.length === 1 && all[0].whole && block.length === 1) return { own: block[0] };
   return block.length ? { choices: block.map((p) => p.address) } : {};

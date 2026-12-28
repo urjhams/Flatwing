@@ -1062,3 +1062,57 @@ test("figures of a listing are no house numbers", async () => {
     w("Schöne 2 Zimmer im 3. OG, ca. 52 m², nur 5 Minuten zur U6, frei ab 01.03.2027", 60, 250), w("Miete EUR 890 und Kaution 3 Nettokaltmieten", 60, 270)])]);
   assert.deepEqual(addressOf(got), ADDRESS);
 });
+
+// ---------------------------------------------------------------- repair: the flat's own line stays in the net
+
+const beside = async (lines, note) => {
+  for (const [where, other] of [["letterhead", LETTERHEAD()], ["footer", w(AMTSWEG, 60, 800, 8)]]) {
+    const got = await read([sheet([other, TITLE(), ...lines, ...RENT()])]);
+    assert.deepEqual([got.place, got.from.address], [{}, undefined], `${note}, ${where}`);
+  }
+};
+
+// BH-070
+test("a word behind the house number that is not its unit does not drop the flat's address", async () => {
+  for (const line of ["Objektadresse: Papierweg 8, Miete 890 €", "Papierweg 8, Zimmer: 2", "Papierweg 8 Zimmer: 2", "Papierweg 8 Zimmer 2",
+    "Papierweg 8 Kaltmiete 890 €", "Papierweg 8, Mindestmietdauer 1 Jahr", "Papierweg 8 Mindestmietdauer 1 Jahr", "Papierweg 8 Minol",
+    "Papierweg 8 Sekretariat", "Papierweg 8, m", "Papierweg 8, x", "Papierweg 8, km", "Papierweg 8, Jahreswagen", "Papierweg 8 Zimmerei"]) {
+    await beside([w(line, 60, 84)], line);
+    const got = await read([sheet([LETTERHEAD(), TITLE(), w(line, 60, 84), ...RENT()])]);
+    assert.ok(askedStreets(got).includes("Papierweg") && askedStreets(got).includes("Amtsweg"), line);
+  }
+  for (const column of ["Kaltmiete:", "Zimmer: 2", "Miete", "m", "Zimmer"]) await beside([w("Papierweg 8", 60, 84), w(column, 300, 84)], column);
+  for (const line of ["Wohnung 2 Zimmer", "Nur 5 Minuten", "Nur 5 Gehminuten", "Haus 200 m", "Kaution 3 Nettokaltmieten", "Wohnung 2 Zimmer-Wohnung"]) {
+    const got = await read([sheet([...head(), ...RENT(), w(line, 60, 260)])]);
+    assert.deepEqual(addressOf(got), ADDRESS, line);
+  }
+});
+
+// BH-070
+test("other spellings of the flat's address withhold the other one", async () => {
+  for (const [note, lines] of [
+    ["comma before the number", [w("Papierweg, 8", 60, 84)]],
+    ["plus range", [w("Papierweg 8+10", 60, 84)]],
+    ["and range", [w("Papierweg 8&10", 60, 84)]],
+    ["leading zero", [w("Papierweg 08", 60, 84)]],
+    ["a number set apart behind a label", [w("Adresse:", 60, 84), w("Papierweg", 200, 84), w("8", 300, 84)]],
+    ["a number set apart", [w("Papierweg", 60, 84), w("8", 300, 84)]],
+    ["on the line below", [w("Papierweg", 60, 84), w("8", 60, 98)]],
+    ["on the line below, behind a label", [w("Adresse:", 60, 84), w("Papierweg", 200, 84), w("8a", 200, 98)]],
+    ["on the line below with the postcode", [w("Papierweg", 60, 84), w("8, 10999 Berlin", 60, 98)]],
+  ]) await beside(lines, note);
+});
+
+// BH-070
+test("a street over its number and postcode is one address", async () => {
+  const got = await read([sheet([TITLE(), w("Papierweg", 60, 84), w("8, 10999 Berlin", 60, 98), ...RENT()])]);
+  assert.deepEqual(addressOf(got), ADDRESS);
+});
+
+// BH-070
+test("a phone's area code and a comma before a figure are no house numbers", async () => {
+  for (const line of ["Tel. 030 1234567", "Frei ab sofort, 2 Zimmer", "Ruhig, 5 Minuten zur U6", "Schön, 2 Balkone"]) {
+    const got = await read([sheet([...head(), ...RENT(), w(line, 60, 260)])]);
+    assert.deepEqual(addressOf(got), ADDRESS, line);
+  }
+});
