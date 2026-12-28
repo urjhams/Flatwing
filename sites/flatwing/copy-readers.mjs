@@ -16,6 +16,8 @@ const FILES = [
   ["pdfjs-dist/legacy/build/pdf.worker.min.mjs", "pdf/pdf.worker.min.mjs"],
   // the image decoders of scanned pages
   ...["jbig2", "openjpeg", "qcms_bg"].map((name) => [`pdfjs-dist/wasm/${name}.wasm`, `pdf/wasm/${name}.wasm`]),
+  // and the same decoders as plain scripts: _headers lets no WebAssembly into the worker that opens a PDF
+  ...["jbig2", "openjpeg"].map((name) => [`pdfjs-dist/wasm/${name}_nowasm_fallback.js`, `pdf/wasm/${name}_nowasm_fallback.js`]),
 ];
 const LICENCES = [
   ["tesseract.js/LICENSE.md", "ocr/LICENSE.tesseract.js.md"],

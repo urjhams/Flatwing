@@ -382,3 +382,42 @@ test("in Chrome, with the real headers, pdf.js and its worker come from our own 
   assert.match(read, /Musterweg/);
   for (const name of ["pdf.min.mjs", "pdf.worker.min.mjs"]) assert.ok(page.asked.includes("/js/vendor/pdf/" + name), name);
 });
+
+// ---------------------------------------------------------------- the workers that open a visitor's PDF
+
+// BH-031
+test("each script of the PDF reading has one policy of its own, which lets no WebAssembly, eval or other site in", () => {
+  for (const path of ["/plan-reader/pdf/read_pdf.js", "/js/vendor/pdf/pdf.worker.min.mjs"]) {
+    const found = applying(HEADERS(), path).filter(([, h]) => h["Content-Security-Policy"]);
+    assert.equal(found.length, 1, `${path}: a worker takes the policy of its own response, so exactly one must apply`);
+    const csp = directives(found[0][1]["Content-Security-Policy"]);
+    assert.deepEqual(csp["default-src"], ["'none'"], path);
+    assert.deepEqual(csp["script-src"], ["'self'"], path);
+    assert.deepEqual(csp["connect-src"], ["'self'"], path);
+    if (csp["worker-src"]) assert.ok(["'self'", "'none'"].includes(csp["worker-src"].join(" ")), path);
+  }
+});
+
+/** A one page scan in the fax compression of scanners: a white 64 by 64 picture, one bit "1" for each line. */
+function pdfScan() {
+  const data = "FF".repeat(8) + ">", draw = "q 595 0 0 842 0 0 cm /I Do Q";
+  const objects = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</XObject<</I 5 0 R>>>>>>", `<</Length ${draw.length}>>stream\n${draw}\nendstream`,
+    `<</Type/XObject/Subtype/Image/Width 64/Height 64/ColorSpace/DeviceGray/BitsPerComponent 1/Filter[/ASCIIHexDecode/CCITTFaxDecode]/DecodeParms[null<</K -1/Columns 64/Rows 64>>]/Length ${data.length}>>stream\n${data}\nendstream`];
+  let text = "%PDF-1.4\n";
+  const at = objects.map((object, i) => { const here = text.length; text += `${i + 1} 0 obj\n${object}\nendobj\n`; return here; });
+  return text + `xref\n0 6\n0000000000 65535 f \n${at.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${text.length}\n%%EOF\n`;
+}
+
+// BH-006
+test("in Chrome, with the real headers, a scanned PDF page is still decoded, without WebAssembly", LIMIT, async (t) => {
+  const page = await browser(t);
+  if (!page) return;
+  const read = await page.call(`async () => {
+    const { readPdf } = await import("/plan-reader/pdf/read_pdf.js");
+    const at = "/js/vendor/pdf";
+    const { no, pages } = await readPdf(new TextEncoder().encode(${JSON.stringify(pdfScan())}), { lib: at + "/pdf.min.mjs", worker: at + "/pdf.worker.min.mjs", wasm: at + "/wasm/", deadline: 60000 });
+    return { no, page: pages[0]?.no, white: pages[0]?.image?.data.every((v) => v === 255) };
+  }`);
+  assert.deepEqual(read, { no: null, page: null, white: true });
+  assert.ok(page.asked.includes("/js/vendor/pdf/wasm/jbig2_nowasm_fallback.js"), "decoded by the script our site serves");
+});

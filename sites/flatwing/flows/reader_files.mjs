@@ -17,4 +17,6 @@ export const READERS = [
   pdf("wasm/jbig2.wasm", "wasm/jbig2.wasm"),
   pdf("wasm/openjpeg.wasm", "wasm/openjpeg.wasm"),
   pdf("wasm/qcms_bg.wasm", "wasm/qcms_bg.wasm"),
+  pdf("wasm/jbig2_nowasm_fallback.js", "wasm/jbig2_nowasm_fallback.js"),
+  pdf("wasm/openjpeg_nowasm_fallback.js", "wasm/openjpeg_nowasm_fallback.js"),
 ];
