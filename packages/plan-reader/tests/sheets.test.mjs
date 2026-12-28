@@ -331,6 +331,19 @@ test("on every sheet the front door opens into a hall, and no room lies behind t
   }
 });
 
+test("in the small map every windowed wall of the flat lies on the edge of the house", async () => {
+  const within = ([x, y], ring) => ring.reduce((odd, [ax, ay], i) => {
+    const [bx, by] = ring[(i + 1) % ring.length];
+    return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !odd : odd;
+  }, false);
+  for (const s of await sheetsWhere((q) => q.map, "with a small map")) {
+    const { outline, part: [x0, y0, x1, y1] } = s.map, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const out = { top: (d) => [cx, y0 - d], bottom: (d) => [cx, y1 + d], left: (d) => [x0 - d, cy], right: (d) => [x1 + d, cy] };
+    // from just past the gap the drawing leaves, to the edge of the map: no part of the house
+    for (const { side, kind } of s.plan.outer) if (kind !== "door") for (let d = 0.07; d < 1; d += 0.01) assert.ok(!within(out[side](d), outline), `${s.id}: the ${side} windows face the house`);
+  }
+});
+
 // ---------------------------------------------------------------- the two coloured, furnished plans
 
 test("two coloured plans: walls of one even colour that is not black, on a wood floor", async () => {

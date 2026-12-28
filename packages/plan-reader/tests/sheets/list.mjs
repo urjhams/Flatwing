@@ -41,6 +41,8 @@ function sheet({ level, rooms, floor, street, mustRead, sizeShown = true, ...s }
 }
 
 const HOUSE = [[0, 0], [1, 0], [1, 0.45], [0.55, 0.45], [0.55, 1], [0, 1]];
+// a long house: a flat with windows at the front, the back and one end takes its whole depth
+const LONG = [[0, 0.2], [1, 0.2], [1, 0.62], [0, 0.62]];
 
 const everything = sheet({
   id: "s1-everything", size: [1600, 1200], ppm: 80, origin: [60, 150], level: "c", floor: 4, rooms: 2,
@@ -51,7 +53,7 @@ const everything = sheet({
     outer: [window("top", 1.6, 1.8), window("top", 6.2), window("bottom", 1.2), window("left", 5.2, 1), front("bottom", 4.4)],
   },
   // heavy table lines, as thick as a thin wall: today's reader can take the cells for rooms
-  roomSizes: true, table: true, tableLine: 8, map: { at: [1010, 760, 280, 220], outline: HOUSE, part: [0.05, 0.6, 0.45, 0.95] },
+  roomSizes: true, table: true, tableLine: 8, map: { at: [1010, 760, 280, 220], outline: LONG, part: [0.03, 0.22, 0.4, 0.6] },
   compass: { deg: 0, at: [1440, 860] }, bar: { at: [60, 820], steps: 5 }, tableAt: [900, 150, 640],
 });
 
@@ -108,7 +110,7 @@ export const SHEETS = [
       outer: [window("top", 1.6, 1.8), front("bottom", 2.4)],
     },
     table: { bigger: true }, tableAt: [560, 150, 980], tableRow: 90,
-    map: { at: [90, 640, 240, 190], outline: HOUSE, part: [0.05, 0.6, 0.45, 0.95] },
+    map: { at: [90, 640, 240, 190], outline: HOUSE, part: [0.05, 0.05, 0.45, 0.4] },
   }),
   sheet({
     id: "s7-balcony-counted", size: [1600, 1200], ppm: 80, origin: [780, 160], level: "b", floor: 0, rooms: 2,
