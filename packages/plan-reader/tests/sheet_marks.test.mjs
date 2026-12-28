@@ -268,6 +268,28 @@ test("a huge filled part beside a huge compass ring is no crash: the picture is 
   assert.equal((await marks(image, [50, 50, 1400, 2100])).north, null);
 });
 
+/** draws on top of the picture */
+function paint(image, draw) {
+  const c = createCanvas(image.width, image.height), p = c.getContext("2d"), all = p.createImageData(image.width, image.height);
+  all.data.set(image.data); p.putImageData(all, 0, 0);
+  draw(p);
+  image.data.set(p.getImageData(0, 0, image.width, image.height).data);
+}
+// s4's compass stands at (1300, 640) with north at 135 degrees
+const N4 = (r, deg = 135) => [1300 + r * Math.sin((deg * Math.PI) / 180), 640 - r * Math.cos((deg * Math.PI) / 180)];
+const noN = (p) => { const [x, y] = N4(68); p.fillStyle = "#fff"; p.fillRect(x - 16, y - 16, 32, 32); };
+
+// BH-006
+for (const word of ["Nord", "North"]) test(`a compass labelled ${word}, which the strokes do not match, is read from the word`, async () => {
+  const { image, truth } = await draw(sheet(4)), [x, y] = N4(72), box = [x - 24, y - 10, x + 24, y + 12].map(Math.round);
+  paint(image, (p) => {
+    noN(p); p.fillStyle = "#000"; p.font = 'bold 20px "Sheet Sans"'; p.textAlign = "center"; p.fillText(word, x, y + 7);
+    p.fillRect(x - 24, y + 6, 48, 3); // the underline joins the letters: no part of it is an N
+  });
+  assert.equal((await marks(image, truth.frames.flat, [])).north, null);
+  northIs((await marks(image, truth.frames.flat, [{ text: word, box }])).north, 135, word);
+});
+
 // ---------------------------------------------------------------- as today
 
 // BH-006
