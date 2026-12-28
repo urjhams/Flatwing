@@ -53,7 +53,6 @@ async function visit(t, { hold = false } = {}) {
   const element = (more = {}) => ({ innerHTML: "", textContent: "", value: "", dataset: {}, style: { setProperty() {} }, classList: { add() {}, remove() {} }, focus() {}, append() {}, setAttribute() {}, appendChild() {}, querySelector: () => null, ...more });
   const elements = {}, listeners = {}, scrolled = [], made = [];
   const get = (id) => (elements[id] ||= element(id === "c" ? { hidden: true } : {}));
-  const views = ["flat", "house", "city"].map((id) => ({ dataset: { id }, pressed: null, setAttribute(name, value) { this.pressed = value; } }));
   // A redraw makes the page anew: the field of the rent is a new element that shows the figure the page knows.
   let sheet = "", field = null, page_ = null;
   Object.defineProperty(get("pages"), "innerHTML", {
@@ -75,7 +74,7 @@ async function visit(t, { hold = false } = {}) {
     if (selector === ".pan") return { scrollIntoView: (options) => { scrolled.push(options); if (options.block !== "nearest") page_.scrollTop += 500; } };
     return null;
   };
-  const document = { body: element({ appendChild: (e) => made.push(e) }), head: element(), activeElement: null, getElementById: get, querySelector: () => ({ content: "" }), querySelectorAll: (selector) => (selector === "#views button" ? views : []), createElement: () => element(), addEventListener: (type, listener) => (listeners[type] = listener) };
+  const document = { body: element({ appendChild: (e) => made.push(e) }), head: element(), activeElement: null, getElementById: get, querySelector: () => ({ content: "" }), querySelectorAll: () => [], createElement: () => element(), addEventListener: (type, listener) => (listeners[type] = listener) };
   let release;
   const gate = new Promise((done) => (release = done));
   const fetch = async (url) => {
@@ -93,7 +92,7 @@ async function visit(t, { hold = false } = {}) {
   await soon();
 
   const page = {
-    get, listeners, document, calls, scrolled, views, made, release,
+    get, listeners, document, calls, scrolled, made, release,
     html: () => sheet,
     field: () => field,
     scrollTop: () => page_.scrollTop,
@@ -185,12 +184,12 @@ test("a button inside the assistant's forms does not work the page", async (t) =
   assert.equal(page.html(), before);
 });
 
-test("All flats shows the view switch with City pressed and names the marked house", async (t) => {
+// changed by the order of 27 December 2026, D-040: there is no view switch.
+test("All flats shows the city and names the marked house", async (t) => {
   const page = await visit(t);
   await page.click("open", "kreuzberg");
   await page.click("list");
-  assert.equal(page.get("views").hidden, false);
-  assert.deepEqual(page.views.map((v) => v.pressed), ["false", "false", "true"]);
+  assert.deepEqual(page.calls.filter(([n]) => n === "look").at(-1), ["look", "city"]);
   const name = globalThis.worldOptions.flats[0].name;
   const label = (title) => ({ id: "house", title, small: "", kind: "house", left: 700, top: 300, first: true, front: true });
   page.get("name").style = { setProperty() {} };
@@ -201,14 +200,6 @@ test("All flats shows the view switch with City pressed and names the marked hou
   assert.equal(page.get("name").style.opacity, "1");
   globalThis.worldOptions.onLabels([label("A house that is in no list")]);
   assert.equal(page.get("name").style.opacity, "0");
-});
-
-test("on All flats the switch moves the camera and does not ask for a plan of no flat", async (t) => {
-  const page = await visit(t);
-  await page.click("list");
-  await page.click("look", "house");
-  assert.deepEqual(page.calls.filter(([n]) => n === "look").at(-1), ["look", "house"]);
-  assert.equal(page.views[1].pressed, "true");
 });
 
 // BH-022

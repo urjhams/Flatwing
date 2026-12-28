@@ -24,7 +24,7 @@ import { answerTo, askedOf, usedUpView } from "./views/answers.js";
 import { flatLines } from "./answer_first.js";
 import { deskLine, DESK, fitView, NOT_PUBLIC } from "./views/fit.js";
 import { GUIDE, withGuide } from "./views/after.js";
-import { flatView, NO_3D, tabs } from "./views/flat.js";
+import { flatView, tabs } from "./views/flat.js";
 import { keepView } from "./views/keep.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
@@ -36,7 +36,7 @@ import { hearWall, stopSound } from "./sound.js";
 import { rentFacts } from "../rent_agent.js";
 import { createRentDesk, rentLines } from "./rent_desk.js";
 import { createTour } from "./tour.js";
-import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, planOf, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
+import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
 const get = async (url) => {
@@ -106,11 +106,11 @@ const TAG_STYLE = { roof: "roof", house: "roof big1", street: "st", yard: "yd", 
 const tags = new Map(); // one element for each name; the house has its own in index.html
 
 /**
- * What a name must keep clear of: the switch and the round buttons, and the sheet (at the bottom of a phone, a panel
+ * What a name must keep clear of: the round buttons, and the sheet (at the bottom of a phone, a panel
  * on the left of a wide screen).
  */
 const controlsNow = () => ({
-  controls: [...(document.querySelectorAll?.("#views, #top .round") ?? [])].map((c) => c.getBoundingClientRect()).filter((r) => r.height), // a hidden switch has no box
+  controls: [...(document.querySelectorAll?.("#views, #top .round") ?? [])].map((c) => c.getBoundingClientRect()).filter((r) => r.height), // a hidden button has no box
   sheet: $("sheet")?.getBoundingClientRect?.(),
 });
 
@@ -358,50 +358,22 @@ function drawNames(labels) {
 }
 
 // The black pill says what is happening. With nothing to say it is not there: an empty one is a black shape over the
-// view switch.
+// picture.
 function say(text) {
   $("isle").textContent = text ?? "";
   $("isle").classList[text ? "add" : "remove"]("on");
 }
 
-/** The flat map has the sky of the moon button. */
+/** The flat map has the sky of the light button. */
 const paintNight = () => $("sky")?.classList?.toggle?.("night", world.night);
 
-let moonOpened = false; // the moon button, not a tile, opened the Night noise panel: Escape goes back to it
-
-/** The moon. Night at a flat with two night figures opens its night panel, where the bars of both walls stand (DS-02). */
+/** The light button: light and dark, and nothing else. What it chose lasts until the question changes (D-040). */
 function switchSky() {
-  const night = world.toggleNight(), flat = openFlat();
+  world.toggleNight();
   paintNight();
-  if (!night || !(flat?.sample ? flat.info?.night : flat?.city?.noise?.value)) return;
-  answers.shut();
-  if (state.panel !== "night") moonOpened = true; // already open: a tile's, or the moon's from before
-  update(openPanel(state, "night"));
-  showOpened();
 }
 
-// Flat, House, City: the camera height. A new flat or an opened layer starts from the house.
-let view = "house", viewOf = "", wentIn = false;
-let marked = null; // the flat the world is at, which All flats marks
-// The Flat tab is there only when the flat in view has rooms. A hidden button takes no focus and is not read out.
-function paintViews() {
-  const rooms = Boolean(planOf(state, state.at === "list" ? marked : state.at));
-  if (!rooms && view === "flat") view = "house"; // the world takes the flat out and goes to the house by itself
-  const buttons = [...(document.querySelectorAll?.("#views button") ?? [])];
-  for (const button of buttons) {
-    const gone = button.dataset.id === "flat" && !rooms;
-    button.hidden = gone;
-    button.setAttribute("aria-pressed", String(button.dataset.id === view));
-    if (gone && document.activeElement === button) buttons.find((b) => b.dataset.id === "house")?.focus();
-  }
-}
-function lookFrom(name) {
-  const open = state.flats.find((f) => f.id === state.at);
-  if (open && !in3D(open) && name !== "house") return say(NO_3D[world.why(open)]);
-  view = name;
-  world.look(name);
-  paintViews();
-}
+let viewOf = ""; // the screen and question the last redraw showed
 
 // Without a key, text goes to a model only when the visitor presses a control that says so (SPEC.md section 7): while
 // such a question is in the box, the line stands at it and the send control says "Ask the free assistant".
@@ -740,22 +712,21 @@ function render() {
   if (land) $("sheet")?.classList?.remove("tall", "short");
   else if (!$("pages").querySelector?.("#asked") && !$("sheet")?.classList?.contains?.("typing")) $("sheet")?.classList?.remove("short");
   const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
-  marked = pictured(state)?.id;
-  const inRooms = state.panel === "rooms" && in3D(flat) && Boolean(planOf(state, flat.id)); // the world goes into the flat by itself
-  if (viewOf !== `${state.at}/${state.panel}` || wentIn !== inRooms) {
+  const asked = viewOf !== `${state.at}/${state.panel}`; // another question, or another screen
+  if (asked) {
     viewOf = `${state.at}/${state.panel}`;
-    wentIn = inRooms;
-    view = state.at === "list" ? "city" : inRooms ? "flat" : "house"; // also while its 3D is still on its way
     hush(); // the panel was closed, or another screen is open
   }
-  paintViews();
   markHeard();
-  if ($("views")) $("views").hidden = !flat && !city;
+  const light = $("light")?.style; // .round sets display, so `hidden` would not hide it
+  if (light) light.display = flat && state.panel !== "sun" ? "" : "none";
   // A redraw of All flats keeps the names: the picture stands still and sends none again.
   if (!in3D(flat) && !(city && same)) drawNames([]);
   tellSheet();
   paintSky(); // behind the sheet, before the world looks where the map stands
   world.update(withSamplePlans(state)); // last: it puts the colour of the sky back into theme-color
+  // The question decides the sky (D-040): night for the start page, All flats and the night noise, else day.
+  if (asked) world.setNight(state.at === null || state.at === "list" || state.panel === "night");
   paintNight();
   turnToWall(flat);
   const host = state.panel === "rooms" && flat ? $("pages").querySelector("#planstep") : null;
@@ -763,7 +734,7 @@ function render() {
   if (held?.closest?.(".ps, #assistant, #dock, #strip") && held.isConnected) held.focus(STILL); // in the plan step, the answers, the strip or the box, which stay
   else if (held?.id === "ai-key") $("ai-key")?.focus(STILL);
   else if (held?.dataset?.card !== undefined) focusCard(cardHeading()); // a redraw while the card is read
-  else if ((held?.dataset?.action && held.dataset.action !== "look") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "look" is in the top bar, which stays
+  else if ((held?.dataset?.action && held.dataset.action !== "sky") || held?.dataset?.field || held?.id === "q" || held?.id === "go") refocus(held.dataset); // "sky" is in the top bar, which stays
   else if (held?.id === "all") $("all")?.focus(STILL);
   else if (same && FOLD_FIELDS.includes(held?.id)) $(held.id)?.focus(STILL);
   suggest.redrawn();
@@ -1554,7 +1525,7 @@ function shutPanel(target) {
   if (action === "answer-shut") return; // a click without a pointer puts the keyboard on the question box, which opened it
   // Back to what opened it. Where that button is gone: the panel's place in the page.
   const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? (!all.typed && onSheet(controlOf("all", all.fact)) ? controlOf("all", all.fact) : '[data-action="all"]:not([data-id])') : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
-  let back = moonOpened && panel === "night" ? document.querySelector('[data-action="sky"]') : onSheet(opener); // the moon is outside the sheet
+  let back = onSheet(opener);
   if (!back && (back = onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
   back?.focus(STILL);
 }
@@ -1661,7 +1632,6 @@ function makeRoom() {
   $("q").value = "";
   offer(null);
   if (state.at === null) update(open(state, "list"));
-  moonOpened = false; // what a question opens is not the moon's
   if (state.panel) update(openPanel(state, null)); // one panel at a time
   if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
 }
@@ -1942,7 +1912,6 @@ function clicked(event) {
     undos++;
     update(undo(state));
   }
-  else if (action === "look") lookFrom(id);
   else if (action === "sky") switchSky();
   else if (action === "answer-shut") {
     answers.shut();
@@ -1951,7 +1920,6 @@ function clicked(event) {
     if (event.detail) onSheet(OPEN_TAB)?.focus?.();
     else $("q")?.focus?.(STILL);
   } else if (action === "panel") {
-    moonOpened = false;
     answers.shut();
     update(openPanel({ ...state, picking: null }, id));
     showOpened();

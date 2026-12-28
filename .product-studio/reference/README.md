@@ -28,6 +28,8 @@ Differences that are wanted:
 - The product must read the code from the pasted listing. The prototype only pretends.
 - The prototype's note about invented data moves to a place that is always reachable.
 - The question box really understands the question.
+- No view switch (D-040): 03_night and 11_list still show the old one.
+- Night for Night noise and All flats (D-040), also where a picture shows day.
 
 # Approved screens of the built sites
 

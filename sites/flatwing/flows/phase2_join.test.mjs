@@ -235,27 +235,27 @@ function nightly() {
   return { calls, mountWorld, land: () => land() };
 }
 
-// BH-005
-test("the moon asks the world if it is night: a press while the first flight is still dark makes it day and opens nothing", LIMIT, async (t) => {
+// changed by the order of 27 December 2026, D-040: the button switches light only, the night noise is its own question.
+// BH-005, BH-088
+test("the light button asks the world if it is night: a press while the first flight is still dark is answered, and opens nothing", LIMIT, async (t) => {
   const sky = nightly(), page = await visit(t, { world: sky.mountWorld });
   await page.press("open", "kreuzberg");
   await page.press("sky");
-  assert.deepEqual(sky.calls, [false]);
-  assert.doesNotMatch(page.html(), /data-action="listen"/, "day opens no night panel");
   await page.press("sky");
-  assert.deepEqual(sky.calls, [false, true]);
-  assert.match(page.html(), /data-action="listen"/);
+  assert.deepEqual(sky.calls, [false, true], "each press switches");
+  assert.doesNotMatch(page.html(), /data-action="listen"/, "no night panel");
 });
 
-// BH-005
-test("after the landing the moon's first press is night, and again after the start page", LIMIT, async (t) => {
+// changed by the order of 27 December 2026, D-040
+// BH-005, BH-088
+test("after the landing the light button's first press is night, and again after the start page", LIMIT, async (t) => {
   const sky = nightly(), page = await visit(t, { world: sky.mountWorld });
   for (const id of ["kreuzberg", "marzahn"]) {
     await page.press("open", id);
     sky.land();
     await page.press("sky");
     assert.equal(sky.calls.at(-1), true, id);
-    assert.match(page.html(), /data-action="listen"/, id);
+    assert.doesNotMatch(page.html(), /data-action="listen"/, id);
     await page.press("home");
   }
 });

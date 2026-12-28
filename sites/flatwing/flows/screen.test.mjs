@@ -191,24 +191,12 @@ async function running() {
 }
 const dataOf = (attrs) => Object.fromEntries([...attrs.matchAll(/data-([a-z-]+)="([^"]*)"/g)].map(([, key, value]) => [key.replace(/-(\w)/g, (_, c) => c.toUpperCase()), value]));
 
-test("the top bar has the wings button, then Flat, House and City, then the moon, and each moves the camera", async () => {
-  const { press } = await running();
-  await press({ action: "open", id: "kreuzberg" });
+// changed by the order of 27 December 2026, D-040: the Flat, House, City switch goes.
+test("the top bar has the wings button and no view switch, and the page has its light button", async () => {
   const top = INDEX.match(/<header id="top">([\s\S]*?)<\/header>/)?.[1] ?? "";
-  const home = top.indexOf('data-action="home"'), moon = top.indexOf('data-action="sky"');
-  const seg = /<(\w+)\b([^>]*\bclass="(?:[^"]*\s)?seg(?:\s[^"]*)?"[^>]*)>([\s\S]*?)<\/\1>/.exec(top);
-  assert.ok(seg, 'the control (class "seg", as in the prototype) is in the top bar');
-  assert.ok(home >= 0 && home < seg.index && seg.index < moon, "wings button, control, moon button");
-  assert.ok(!/<button\b/.test(top.slice(top.indexOf("</button>", moon) + 9)), "the moon is the last button of the bar");
-  const id = attribute(seg[2], "id");
-  const views = buttons(seg[3] + (id ? byId(id).innerHTML : ""));
-  assert.deepEqual(views.map((b) => b.text), ["Flat", "House", "City"]);
-  assert.equal(attribute(views[1].attrs, "aria-pressed"), "true", "a flat opens at its house");
-  for (const [i, name] of [[2, "city"], [0, "flat"], [1, "house"]]) {
-    calls.length = 0;
-    await press(dataOf(views[i].attrs));
-    assert.deepEqual(calls.filter(([n]) => n === "look"), [["look", name]], `the button "${views[i].text}"`);
-  }
+  assert.match(top, /data-action="home"/);
+  assert.match(INDEX, /data-action="sky"/);
+  assert.doesNotMatch(INDEX, /class="(?:[^"]*\s)?seg(?:\s[^"]*)?"|data-action="look"/);
 });
 
 // The builder, 27 December: no "Samples" pill over the page; the note stands at the end of a screen.

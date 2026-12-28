@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { T, edges, hex, houseIn, mountWorld, openPage, openWorld } from "./stage.mjs";
-import { TIMES, eyeOf, heardFrom, screenOf, shot, turnTo } from "../camera.js";
+import { RUSH, TIMES, eyeOf, heardFrom, screenOf, shot, turnTo } from "../camera.js";
 import { HOMES, flatTurn, houseFrom } from "../houses.js";
 import { fogAt } from "../sky.js";
 import { SUN_RUN, solar } from "../shows.js";
@@ -80,14 +80,15 @@ test("a graphics card that never says it is ready gets 3 seconds, then the pictu
 });
 
 // BH-002
-test("the first flight: 5.2 s from the night city to the house by day, then a flight between two flats takes 3 s", async () => {
+// changed by the order of 27 December 2026, D-040: flights take at most 0.8 s.
+test("the first flight from the night city to the house by day, then a flight between two flats, each in its time", async () => {
   const { page, world, heard } = await openWorld(flats()); await page.play(3000);
   assert.deepEqual([heard.labels, world.busy], [[], false], "the start page has no names, and stands still");
   const landed = []; world.flyTo("a").then((yes) => landed.push(yes)); await page.frame(); assert.equal(world.busy, true);
-  await page.play(5050); assert.deepEqual([landed, heard.labels], [[], []]); await page.play(200); assert.deepEqual(landed, [true]);
+  await page.play(TIMES.arriveHere - 150); assert.deepEqual([landed, heard.labels], [[], []]); await page.play(200); assert.deepEqual(landed, [true]);
   standsAt(page, "house", A); assert.deepEqual(heard.sky.at(-1), DAY);
   assert.deepEqual(heard.labels.map((l) => [l.id, l.title]), [["house", "Flat A"]]);
-  world.flyTo("b").then((yes) => landed.push(yes)); await page.play(2900); assert.equal(landed.length, 1); await page.play(200); assert.deepEqual(landed, [true, true]);
+  world.flyTo("b").then((yes) => landed.push(yes)); await page.play(TIMES.between - 100); assert.equal(landed.length, 1); await page.play(200); assert.deepEqual(landed, [true, true]);
   standsAt(page, "house", B); assert.equal(heard.labels[0].title, "Flat B"); assert.equal(world.busy, false);
   assert.equal(page.scene.children.filter((o) => o.isGroup && o.visible).length, 1, "one house in the picture");
 });
@@ -106,8 +107,8 @@ test("the first picture comes out of the haze, and a flight goes through it", as
 });
 
 test("another flight takes over: the first one answers false", async () => {
-  const { page, world } = await atHouse(), first = world.flyTo("b"); await page.play(500);
-  const second = world.flyTo("a"); await page.play(3200);
+  const { page, world } = await atHouse(), first = world.flyTo("b"); await page.play(TIMES.between / 2, 10); // changed by the order of 27 December 2026, D-040
+  const second = world.flyTo("a"); await page.play(TIMES.between + 200);
   assert.deepEqual([await first, await second], [false, true]); standsAt(page, "house", A);
 });
 
@@ -144,13 +145,14 @@ test("the same flat again: the camera goes back to the house, without a flight",
   assert.equal(await world.flyTo("a"), true); await page.play(TIMES.settle + 100); standsAt(page, "house", A);
 });
 
-test("night and day: 1.5 s each way, every change is told once, and a later flight keeps the night", async () => {
+// changed by the order of 27 December 2026, D-040: about 0.4 s each way.
+test("night and day: about 0.4 s each way, every change is told once, and a later flight keeps the night", async () => {
   const { page, world, heard } = await atHouse(); heard.sky.length = 0;
-  world.setNight(true); await page.play(1400); assert.notDeepEqual(heard.sky.at(-1), NIGHT); await page.play(200); assert.deepEqual(heard.sky.at(-1), NIGHT);
+  world.setNight(true); await page.play(TIMES.sky - 100); assert.notDeepEqual(heard.sky.at(-1), NIGHT); await page.play(200); assert.deepEqual(heard.sky.at(-1), NIGHT);
   assert.equal(heard.sky.filter((s, i) => i && s.night !== heard.sky[i - 1].night).length, 1); assert.equal(houseIn(page.scene).glow.visible, true);
   const told = heard.sky.length; await page.play(1000); assert.equal(heard.sky.length, told, "no change, no call");
-  world.flyTo("b"); await page.play(3200); assert.equal(heard.sky.length, told); assert.ok(houseIn(page.scene).lamp.intensity > 200, "the lamp of the next flat is on");
-  world.setNight(false); await page.play(1600); assert.deepEqual(heard.sky.at(-1), DAY); assert.equal(houseIn(page.scene).glow.visible, false);
+  world.flyTo("b"); await page.play(TIMES.between + 200); assert.equal(heard.sky.length, told); assert.ok(houseIn(page.scene).lamp.intensity > 200, "the lamp of the next flat is on");
+  world.setNight(false); await page.play(TIMES.sky + 100); assert.deepEqual(heard.sky.at(-1), DAY); assert.equal(houseIn(page.scene).glow.visible, false);
 });
 
 // BH-023
@@ -188,8 +190,8 @@ test("a button for a flat without data shows the house, and data that comes late
 });
 
 test("a button pressed during a flight belongs to the flat it goes to, and shows after the landing", async () => {
-  const { page, world } = await atHouse(); world.flyTo("b"); assert.equal(world.showLayer("sun"), true); await page.play(1000); assert.equal(layerIn(page.scene).length, 0, "not on the house that is left");
-  await page.play(3700); standsAt(page, "sun", B); assert.equal(layerIn(page.scene).length, 2);
+  const { page, world } = await atHouse(); world.flyTo("b"); assert.equal(world.showLayer("sun"), true); await page.play(TIMES.between * 0.3, 10); assert.equal(layerIn(page.scene).length, 0, "not on the house that is left"); // changed by the order of 27 December 2026, D-040
+  await page.play(TIMES.between + TIMES.layer + 200); standsAt(page, "sun", B); assert.equal(layerIn(page.scene).length, 2);
 });
 
 test("a first press on a button finds its shaders ready", async () => {
@@ -231,17 +233,19 @@ test("the three buttons on top: city, house, and the flat once there is a plan",
 });
 
 // BH-006
-test("the plan comes while the visitor waits for the rooms: the camera goes in, and the walls rise after a second", async () => {
+// changed by the order of 27 December 2026, D-040: the walls stand within 0.8 s.
+test("the plan comes while the visitor waits for the rooms: the camera goes in, and the walls rise", async () => {
   const { page, world } = await atHouse(), lift = () => houseIn(page.scene).flat.children.at(-2).scale.y;
   assert.equal(world.showLayer("rooms"), false); await page.play(1600); standsAt(page, "house", A);
-  world.setFlat("a", KREUZBERG_FLAT); await page.play(500); assert.equal(lift(), 0.001); await page.play(2100); assert.equal(lift(), 1);
+  world.setFlat("a", KREUZBERG_FLAT); await page.play(100); assert.ok(lift() < 1, "they rise, they do not jump up"); await page.play(750); assert.equal(lift(), 1);
+  await page.play(1600);
   standsAt(page, "flat", A, { plan: kreuz, side: "bottom" }); assert.equal(world.showLayer("rooms"), true);
   assert.equal(houseIn(page.scene).flat.children.at(-1).children.length, KREUZBERG_FLAT.things.length, "with its furniture");
   world.setFlat("a", null); await page.play(1400); standsAt(page, "house", A); assert.equal(houseIn(page.scene).flat, null, "null takes it out"); assert.equal(houseIn(page.scene).band.visible, true, "and its storey glows again");
 });
 
 test("a plan that comes during a flight: inside after the landing, and the walls stand already", async () => {
-  const { page, world } = await atHouse(); world.flyTo("b"); world.showLayer("rooms"); await page.play(1000); world.setFlat("b", KREUZBERG_FLAT); await page.play(2100);
+  const { page, world } = await atHouse(); world.flyTo("b"); world.showLayer("rooms"); await page.play(TIMES.between * 0.3, 10); world.setFlat("b", KREUZBERG_FLAT); await page.play(TIMES.between); // changed by the order of 27 December 2026, D-040
   assert.equal(houseIn(page.scene).flat.children.at(-2).scale.y, 1); await page.play(TIMES.plan); standsAt(page, "flat", B, { plan: kreuz, side: "bottom" });
 });
 
@@ -302,7 +306,8 @@ test("another window: the picture has its size, twice the pixels at most, and th
 test("a tap makes a flight faster, on the canvas or beside it", async () => {
   for (const tap of [({ world }) => world.faster(), ({ page }) => page.fire("pointerdown", { pointerId: 1, clientX: 5, clientY: 5 })]) {
     const all = await atHouse(); let landed = null; all.world.flyTo("b").then((yes) => { landed = yes; });
-    await all.page.play(500); tap(all); await all.page.play(700); assert.equal(landed, null); await all.page.play(200); assert.equal(landed, true, "3.2 times as fast");
+    // changed by the order of 27 December 2026, D-040: the tap and the end are shares of the flight
+    await all.page.play(TIMES.between / 4, 10); tap(all); await all.page.play((TIMES.between * 0.75) / RUSH - 40, 10); assert.equal(landed, null); await all.page.play(100, 10); assert.equal(landed, true, "3.2 times as fast");
   }
 });
 
@@ -320,10 +325,10 @@ test("one finger turns the city, two fingers and the wheel zoom it, and the star
 });
 
 test("back to the start page: night over the first flat, and the next flight is a first one again", async () => {
-  const { page, world, heard } = await atHouse(); world.flyTo("b"); await page.play(3200); world.showLayer("sun"); await page.play(500);
+  const { page, world, heard } = await atHouse(); world.flyTo("b"); await page.play(TIMES.between + 200); world.showLayer("sun"); // changed by the order of 27 December 2026, D-040 await page.play(500);
   world.home(); await page.play(TIMES.land + 100); assert.deepEqual(heard.sky.at(-1), NIGHT); assert.deepEqual(heard.labels, []); assert.equal(layerIn(page.scene).length, 0);
-  standsAt(page, "land", A, {}, { gap: 8 }); let landed = null; world.flyTo("a").then((yes) => { landed = yes; }); await page.play(5100); assert.equal(landed, null); await page.play(200); assert.equal(landed, true); assert.deepEqual(heard.sky.at(-1), DAY);
-  const flight = world.flyTo("b"); await page.play(300); world.home(); assert.equal(await flight, false);
+  standsAt(page, "land", A, {}, { gap: 8 }); let landed = null; world.flyTo("a").then((yes) => { landed = yes; }); await page.play(TIMES.arriveHere - 100); assert.equal(landed, null); await page.play(200); assert.equal(landed, true); assert.deepEqual(heard.sky.at(-1), DAY);
+  const flight = world.flyTo("b"); await page.play(TIMES.between * 0.3, 10); world.home(); assert.equal(await flight, false);
 });
 
 test("the start page swings slowly, a still house is not drawn again, and its shadows are not made again", async () => {
