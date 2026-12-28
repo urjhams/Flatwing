@@ -135,7 +135,9 @@ test("BH-018: Undo of the added flat, removing it and Start over each bring the 
 test("with one flat of his own the card says that it is the first flat and offers to add another", () => {
   const byAddress = list(address());
   assert.equal(note(byAddress), "Oranienstraße 25 is your first flat. Add the listing text to see rent and checks, or add a second flat and I will rank them.");
-  assert.match(listView(byAddress), /<button class="addrow" data-action="add-flat">/);
+  // D-041: the offer to add another is the button of the row, not a second card.
+  assert.match(listView(byAddress), /<nav class="tabs"(?:(?!<\/nav>)[^])*data-action="add-flat"/);
+  assert.doesNotMatch(listView(byAddress), /class="addrow"/);
   assert.doesNotMatch(words(listView(byAddress)), /could change|in first place/);
   assert.match(note(list(addText(createState(), LISTING))), /is your first flat\. Add a second flat and I will rank them\.$/);
 });

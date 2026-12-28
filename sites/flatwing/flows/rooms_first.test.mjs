@@ -17,6 +17,7 @@ import { planOf, planView, takePlan, turnPlan, withSamplePlans } from "../js/ui/
 import { createState, open, openPanel } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
+import { startView } from "../js/ui/views/start.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -78,7 +79,7 @@ test("where the page says the samples are invented, it says so of their rooms to
   const state = createState();
   assert.match(flatView(open(state, "kreuzberg")), note);
   assert.match(listView(open(state, "list")), note);
-  assert.match(readFileSync(new URL("../index.html", import.meta.url), "utf8"), note);
+  assert.match(startView(state), note); // at the "Sample" labels of the start screen
 });
 
 // The running page.

@@ -251,7 +251,7 @@ export function collect(address, { fetch, near, limit = 60_000 }) {
     /** The list with the three samples beside the address, what the page answers there, and what an agent reads. */
     const compared = async () => {
       await press("list");
-      const list = between(html(), '<div class="flats">', '<button class="addrow"'), ids = [...list.matchAll(/data-action="open" data-id="([^"]+)"/g)].map((m) => m[1]);
+      const list = between(html(), '<div class="flats">', '</div>'), ids = [...list.matchAll(/data-action="open" data-id="([^"]+)"/g)].map((m) => m[1]);
       const rows = list.split("<button "), row = rows.find((part) => part.includes('data-id="' + id + '"')) ?? "";
       const comparison = await actions.get("get_comparison").execute({});
       return {

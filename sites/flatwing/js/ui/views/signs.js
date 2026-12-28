@@ -1,6 +1,6 @@
 // The signs and questions of checkListing as rows, for "Really on offer?" and for the ladder of a dashed button.
 import { fieldsOf } from "../store.js";
-import { esc } from "./html.js";
+import { esc, SAMPLES_WORDS } from "./html.js";
 import { whoWords } from "./who.js";
 
 const ICONS = { no: "M6 6l12 12M18 6L6 18", hm: "M4 8h16M4 16h16M9 5v6M15 13v6", ask: "M9 9a3 3 0 1 1 4 3c-1 .6-1 1-1 2M12 18h.01" };
@@ -50,7 +50,6 @@ export const signRow = (flat) => (s) => {
   return `<div class="${hard ? "no" : "hm"}">${icon(hard ? "no" : "hm")}<span><b>${esc(head)}</b>${rest ? `<small>${esc(rest)}</small>` : ""}${quoted(s.quote)}${figures || `<small>${whoWords({ source: from }, source)}</small>`}${hard ? button("dismiss", s.id, "That is not what it says") : ""}</span></div>`;
 };
 
-// The same note as #about in index.html, which a flat screen hides so that it does not cover the moon button.
-export const SAMPLES_NOTE = `<details class="samples"><summary class="lnk">Samples</summary><p class="src">The sample listings, their rents, their sizes and their rooms are invented, and so is the side each room faces: all of it is sample data. The city figures shown for them are real, from open data about real houses.</p></details>`;
+export const SAMPLES_NOTE = `<details class="samples"><summary class="lnk">Samples</summary><p class="src">${SAMPLES_WORDS}</p></details>`;
 
 export const askRow = (q) => `<div>${icon("ask")}<span>${quoted(q.quote)}<b>${esc(q.question)}</b>${button("confirm", q.id, "Yes")} ${button("dismiss", q.id, "No")}</span></div>`;
