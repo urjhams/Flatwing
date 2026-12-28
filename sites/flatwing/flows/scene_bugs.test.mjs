@@ -132,15 +132,17 @@ async function look(key, size, night, less) {
     await sleep(9000); // the first flight
     if (await page.run(() => document.body.classList.contains("night")) !== night) {
       await page.press('[data-action="sky"]', { scroll: null, wait: 2500 });
-      // By night an added address opens "Night noise" by itself: back to the building alone.
-      await page.press('[data-action="look"][data-id="house"]', { scroll: null, wait: 2500 });
     }
     await page.until(() => window.eye.ready() && window.eye.into() === 0 && !document.querySelector("#c").hidden);
     const shot = async (what) => { if (SHOTS && !less) await page.shot(join(SHOTS, [AS, key, size, night ? "night" : "day", what].join("-") + ".png")); };
     const got = {};
-    for (const [view, way, end] of [["flat", "in", 1], ["house", "out", 0]]) {
+    // The question decides the picture (D-040): Rooms goes into the flat, closing it goes back to the building.
+    const sky = () => page.run(() => document.querySelector("#c").style.background);
+    for (const [control, way, end] of [['#pages [data-action="panel"][data-id="rooms"]', "in", 1], ['#pages .pan button.x[data-action="open"]', "out", 0]]) {
       await page.run(() => window.__stop());
-      await page.run((to) => document.querySelector('#views [data-action="look"][data-id="' + to + '"]').click(), view);
+      const light = await sky();
+      // Another question brings the day, so by night the light button is pressed in the same moment, before any frame.
+      await page.run((to, dark) => { document.querySelector(to).click(); if (dark) document.querySelector('[data-action="sky"]').click(); }, control, night);
       const steps = [], middle = [];
       for (let i = 0; i < 60; i++) {
         await page.run(() => window.__step(50));
@@ -150,6 +152,7 @@ async function look(key, size, night, less) {
         for (const [mark, passed] of [["a", end ? now.into >= 0.25 : now.into <= 0.55], ["b", end ? now.into >= 0.45 : now.into <= 0.35]]) {
           if (less || !passed || middle.some((m) => m.mark === mark) || now.into < 0.1 || now.into > 0.6) continue;
           await shot(way + "-" + mark);
+          assert.equal(await sky(), light, way + ": the flight keeps its " + (night ? "night" : "day"));
           middle.push({ mark, into: now.into, below: await page.run(() => window.eye.below()), rooms: await page.run(() => window.eye.shadowOfTheRooms()) });
         }
         if (Math.abs(now.into - end) < 0.005 && i > 3) break;
