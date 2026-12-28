@@ -638,6 +638,17 @@ test("the contract names the readings of a lane, and sure for the assembly", asy
   assert.deepEqual(READINGS, ["read", "not_read", "sure"]);
 });
 
+// ---------------------------------------------------------------- review of pull request 50
+
+test("a headline or a tall stroke beside the rows does not merge them", () => {
+  const rows = [["Adresse:", "Nirgendwogasse 12, 10999 Berlin"], ["Etage:", "4"], ["Wohnfläche:", "57 m²"], ["Zimmer:", "2"]]
+    .flatMap(([label, value], i) => [...line(label, 100, 200 + i * 32, 20), ...line(value, 320, 200 + i * 32, 20)]);
+  const want = { address: "Nirgendwogasse 12, 10999 Berlin", floor: 4, size: 57, rooms: 2 };
+  for (const tall of [line("Grundriss", -260, 220, 60), line("Grundriss", -260, 250, 60), line("|", 40, 200, 200)]) {
+    assert.deepEqual(values([...tall, ...rows]), want, said(tall));
+  }
+});
+
 // ---------------------------------------------------------------- repair round 7: every round's counterexamples
 
 // BH-006

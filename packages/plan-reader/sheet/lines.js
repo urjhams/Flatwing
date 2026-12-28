@@ -12,14 +12,18 @@ export const union = (items) => items.map((i) => i.box).reduce((a, b) =>
  */
 export function toLines(words) {
   const rows = [];
+  // a row is as high as its typical word; a far taller word (headline, logo, a stroke) only joins words as tall
+  const typical = (heights) => [...heights].sort((a, b) => a - b)[heights.length >> 1];
+  const big = 1.8 * typical(words.map((w) => w.box[3] - w.box[1]));
   for (const w of [...words].sort((a, b) => a.box[0] - b.box[0])) {
     const h = w.box[3] - w.box[1];
     let best, off = Infinity;
     for (const row of rows) {
+      if ((h > big) !== (row.h > big)) continue;
       const last = row.words.at(-1), d = Math.abs(cy(w) - cy(last)), high = Math.max(h, row.h);
       if (d < off && d < 0.6 * high && w.box[0] - last.box[2] > -0.5 * high) [best, off] = [row, d];
     }
-    if (best) { best.words.push(w); best.h = Math.max(best.h, h); } else rows.push({ words: [w], h });
+    if (best) { best.words.push(w); best.h = typical(best.words.map((v) => v.box[3] - v.box[1])); } else rows.push({ words: [w], h });
   }
   return rows.map(({ words: row, h }) => {
     const cells = [[row[0]]];
