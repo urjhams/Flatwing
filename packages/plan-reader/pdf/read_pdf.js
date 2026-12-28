@@ -23,7 +23,10 @@
 // Accepted risk: before it is known what a page paints, pdf.js has to list it, which decodes its images and fonts. For
 // up to 8 s a hostile PDF that the visitor chose can use memory there that is not counted (strings and operator lists
 // inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and canvases that
-// pdf.js makes without the factory), which can end the visitor's own tab. Nothing leaks and nothing is stored. The page that calls this has to offer "Stop" and show the reason of a refusal.
+// pdf.js makes without the factory), which can end the visitor's own tab. Drawing a plain scan takes uncounted memory
+// too: drawing one image of up to 40 million pixels can take about 900 MB that is not counted (an A4 page at 600 dpi
+// about 570 MB, about 1.1 GB from a cold start at the worst; measured in Node only). Nothing leaks and nothing is
+// stored. The page that calls this has to offer "Stop" and show the reason of a refusal.
 
 const MOST_PAGES = 20; // a listing is a few pages
 const LONG_SIDE = 2200; // px, fine enough to read a scan's print

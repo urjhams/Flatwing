@@ -850,3 +850,10 @@ test("a page after three pictures that lists too many operators keeps the file a
   assert.equal(got.no, null, got.no);
   assert.deepEqual(answers(got.pages), [PICTURE, PICTURE, PICTURE, NOT_PLAIN, NOT_PLAIN]);
 });
+
+// BH-006
+test("the module and the README say what drawing a plain scan takes beyond the budget", () => {
+  for (const file of [MODULE, new URL("../README.md", import.meta.url)]) {
+    assert.match(readFileSync(file, "utf8").replace(/\n\/\/ /g, " "), /drawing one image of up to 40 million pixels can take about 900 MB that is not counted/i);
+  }
+});
