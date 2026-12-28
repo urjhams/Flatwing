@@ -959,3 +959,151 @@ test("a deadline while a picture is made keeps the text and the pictures before 
   // with nothing read and nothing drawn the file is refused as before
   await refused(sheets(IMAGE), "took too long", { lib: stalls(1, "getOperatorList"), deadline: 4000 });
 });
+
+// ---------------------------------------------------------------- the findings of review round 5 (lead's rulings, 28 December 12:40)
+
+// BH-006
+test("a one-image page as macOS writes it, with a rendering intent, is a plain scan", async () => {
+  const [page] = await pagesOf(sample("q Q q /Perceptual ri q 595 0 0 842 0 0 cm /P Do Q Q"), 1);
+  assert.equal(page.no, null);
+  assert.ok(at(picture(page), 0.5, 0.5) < 30);
+});
+
+// BH-006
+test("a clip that also fills or strokes is not a plain scan", async () => {
+  for (const paint of ["0 0 9 9 re W f ", "0 0 9 9 re W S ", "0 0 9 9 re W* B "]) {
+    const [page] = await pagesOf(sample(paint + IMAGE), 1);
+    assert.deepEqual([!!page.image, page.no], [false, REASON], paint);
+  }
+});
+
+// BH-006
+test("the filter that draws leaves out a filled clip that the checked list did not hold", async () => {
+  // the list that is checked has lost its colour, clip and fill; what is drawn from has them
+  const lib = installed("pdf.mjs",
+    'import * as real from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
+    "export function getDocument(source) { const task = real.getDocument(source); return { promise: task.promise.then((doc) => ({ numPages: doc.numPages, canvasFactory: doc.canvasFactory,\n" +
+    "  getPage: async (n) => { const page = await doc.getPage(n), list = page.getOperatorList.bind(page);\n" +
+    "    page.getOperatorList = async (o) => { const { fnArray, argsArray } = await list(o); const kept = ['save', 'restore', 'transform', 'dependency', 'paintImageXObject'].map((n) => real.OPS[n]), keep = (_, i) => kept.includes(fnArray[i]);\n" +
+    "      return { fnArray: fnArray.filter(keep), argsArray: argsArray.filter(keep) }; }; return page; } })) }; }\n");
+  // a white scan: a fill that got through would be black, as no colour operator is drawn
+  const bytes = onePage("/XObject << /P 5 0 R >>", ["", bytesOf(IMAGE + " 0 0 595 842 re W f")],
+    ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 8 /Width 8 /Height 8", Buffer.alloc(64, 255)]);
+  const [page] = await pagesOf(bytes, 1, { lib });
+  assert.ok(at(picture(page), 0.5, 0.5) > 225, "the fill is in the picture");
+});
+
+const junk = Buffer.from(Array.from({ length: 300 }, (_, i) => (i * 37 + 11) & 255));
+/** An image that pdf.js cannot decode, by what is wrong with it. */
+const broken = (entries, data = junk) => ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 8 /Width 64 /Height 64 " + entries, data];
+const BROKEN = {
+  jpeg: broken("/Filter /DCTDecode"), jpx: broken("/Filter /JPXDecode"), jbig2: broken("/Filter /JBIG2Decode /BitsPerComponent 1"),
+  flate: broken("/Filter /FlateDecode"), filter: broken("/Filter /FooDecode"), space: broken("/ColorSpace /Nope"),
+  size: broken("/Width 0"), "not a stream": "<< /Subtype /Image >>",
+};
+/** Pages that each paint the same image, object 3. */
+const same = (image, count) => pdfOf(["<< /Type /Catalog /Pages 2 0 R >>",
+  "<< /Type /Pages /Kids [" + Array.from({ length: count }, (_, i) => 4 + i + " 0 R").join(" ") + "] /Count " + count + " >>", image,
+  ...Array(count).fill(pageOf(0, "/XObject << /P 3 0 R >>", 4 + count)), ["", bytesOf(IMAGE)]]);
+
+// BH-006
+test("a scan whose image cannot be decoded has no picture and says why, never blank paper", async () => {
+  for (const [what, image] of Object.entries(BROKEN)) {
+    const [page] = await pagesOf(same(image, 1), 1);
+    assert.deepEqual([!!page.image, page.no], [false, REASON], what);
+  }
+});
+
+// BH-006
+test("pages that share an image which cannot be decoded each say why; a good page after them is drawn", async () => {
+  for (const what of ["jpeg", "flate", "space"]) {
+    const pages = await pagesOf(same(BROKEN[what], 3), 3);
+    assert.deepEqual(answers(pages), Array(3).fill(NOT_PLAIN), what);
+  }
+  const mixed = pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [5 0 R 6 0 R] /Count 2 >>", BROKEN.jpeg, grey(8, 8),
+    pageOf(0, "/XObject << /P 3 0 R >>", 7), pageOf(1, "/XObject << /P 4 0 R >>", 7), ["", bytesOf(IMAGE)]]);
+  assert.deepEqual(answers(await pagesOf(mixed, 2)), [NOT_PLAIN, PICTURE]);
+});
+
+// BH-006
+test("an image over the size limit says too large on its page", async () => {
+  const pages = await pagesOf(file_({ text: "Zimmer: 2" }, { image: [7000, 7000, "DeviceGray", "FlateDecode", deflateSync(Buffer.alloc(7000 * 7000))] }), 2);
+  assert.deepEqual(answers([pages[1]]), [[false, "too large"]]);
+});
+
+/** Every pixel of the picture is as dark as the scan under it. */
+const black = ({ data }) => data.every((v, i) => i % 4 === 3 || v < 30);
+
+// BH-006
+test("a stamp over a black scan stays out of the picture", async () => {
+  const [page] = await pagesOf(sample(IMAGE + " BT /F 300 Tf 1 g 20 300 Td (MMM) Tj ET"), 1);
+  assert.deepEqual([page.no, page.words.map((w) => w.text)], [null, ["MMM"]]);
+  assert.ok(black(page.image), "the stamp is in the picture");
+});
+
+// BH-006
+test("a Type3 glyph, which may hold any drawing, stays out of the picture of a black scan", async () => {
+  const bytes = onePage("/XObject << /P 5 0 R >> /Font << /T 6 0 R >>", ["", bytesOf(IMAGE + " BT /T 300 Tf 20 300 Td (AA) Tj ET")], grey(8, 8),
+    "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << /A 7 0 R >> /Encoding << /Differences [65 /A] >> /FirstChar 65 /LastChar 65 /Widths [1000] /Resources << >> >>",
+    ["", bytesOf("1000 0 d0 1 g 0 0 1000 1000 re f")]);
+  const [page] = await pagesOf(bytes, 1);
+  assert.deepEqual([page.no, page.words.map((w) => w.text)], [null, ["AA"]]);
+  assert.ok(black(page.image), "the glyph is in the picture");
+});
+
+/** The installed library, whose every page first takes `bytes` of a typed array. */
+const taking = (bytes) => installed("pdf.mjs",
+  'import * as real from "' + new URL("pdf.mjs", LEGACY).href + '";\n' +
+  "export function getDocument(source) { const task = real.getDocument(source); return { promise: task.promise.then((doc) => ({ numPages: doc.numPages, canvasFactory: doc.canvasFactory,\n" +
+  "  getPage: (n) => { try { new Uint8Array(" + bytes + "); } catch {} return doc.getPage(n); } })) }; }\n");
+
+// BH-006
+test("one page may take just under 900 MB, not more; the file just under 2.5 GB, not more", async () => {
+  const pages = (n) => rawPdf(Array.from({ length: n }, () => ({ text: [[60, 700, "Seite"]] })));
+  await pagesOf(pages(1), 1, { lib: taking(890e6) });
+  await refused(pages(1), "too large", { lib: taking(901e6) });
+  // three pages that are each under the page's limit
+  await pagesOf(pages(3), 3, { lib: taking(820e6) });
+  await refused(pages(3), "too large", { lib: taking(840e6) });
+});
+
+// BH-006
+test("a canvas may hold 160 MB and not more; canvases that are destroyed do not add up", async () => {
+  const bytes = await makePdf(listing), make = (w, h) => "new source.CanvasFactory().create(" + w + ", " + h + ")";
+  await pagesOf(bytes, 1, { lib: asking(make(6324, 6324)) });
+  await refused(bytes, "too large", { lib: asking(make(6325, 6325)) });
+  await pagesOf(bytes, 1, { lib: asking("const f = new source.CanvasFactory(); for (let i = 0; i < 10; i++) f.destroy(f.create(6000, 6000))") });
+  await refused(bytes, "too large", { lib: asking("const f = new source.CanvasFactory(); for (let i = 0; i < 7; i++) f.create(6000, 6000)") });
+});
+
+// BH-006
+test("under a stamp the picture is drawn from an image over half the sheet, not from a smaller one", async () => {
+  const stamp = " BT /F 11 Tf 60 20 Td (Scan) Tj ET", over = (h) => "q 595 0 0 " + h + " 0 0 cm /P Do Q";
+  assert.ok((await pagesOf(sample(over(421) + stamp), 1))[0].image, "half the sheet");
+  // 40 %, just under half, and a small image after a large transform that was restored
+  for (const content of [over(337), over(420), "q 2000 0 0 2000 0 0 cm Q q 50 0 0 50 0 0 cm /P Do Q"]) {
+    const [page] = await pagesOf(sample(content + stamp), 1);
+    assert.deepEqual([!!page.image, page.no], [false, null], content);
+  }
+});
+
+// BH-006
+test("the module and the README say what is counted and what a small hostile file can take", () => {
+  for (const file of [MODULE, new URL("../README.md", import.meta.url)]) {
+    const said = readFileSync(file, "utf8").replace(/\n\/\/ /g, " ");
+    assert.match(said, /while it opens, reads and lists the file/i);
+    assert.match(said, /a file of under 1 KB can make the reading use about 3\.7 GB for up to 8 s \(measured in Node\)/i);
+    assert.match(said, /typed arrays made with .?new/i);
+  }
+});
+
+// last, so that the memory it takes is not in another test's measure. No memory bound: the lead accepts it (stated risk)
+test("one string of 100 MB in a file under 1 KB ends within the deadline as too large or too slow; its memory has no bound", async () => {
+  const parts = [bytesOf("BT /F 11 Tf 60 700 Td ("), ...Array(100).fill(Buffer.alloc(1e6, "a")), bytesOf(") Tj ET")], out = [];
+  for await (const part of Readable.from(parts).pipe(createDeflate({ level: 9 })).pipe(createDeflate({ level: 9 }))) out.push(part);
+  const bytes = onePage("/Font << /F 5 0 R >>", ["/Filter [/FlateDecode /FlateDecode]", Buffer.concat(out)], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  assert.ok(bytes.length < 1024, bytes.length + " bytes");
+  const began = Date.now(), got = await read(bytes);
+  assert.ok(Date.now() - began < DEADLINE + 5000, "took " + (Date.now() - began) + " ms");
+  assert.ok(got.no === "took too long" || got.no === "too large", got.no);
+});

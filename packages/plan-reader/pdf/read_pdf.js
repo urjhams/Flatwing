@@ -15,16 +15,20 @@
 //     nothing but images (PAINT), with saves, restores, transforms and clips to one rectangle around them; under a
 //     stamp also text (STAMP), which is not drawn into the picture. no is "not a plain scan" for such a page that
 //     paints anything else or cannot be listed, else null. Every such page is checked; only the first MOST_PICTURES plain
-//     scans are drawn (the later ones have no picture and no reason), and not a page that cannot be drawn.
+//     scans are drawn (the later ones have no picture and no reason), and not a page that cannot be drawn. A scan whose
+//     image cannot be decoded has no picture and says "not a plain scan" too, one over MOST_IMAGE says "too large".
 //
 // The file is untrusted: an arbitrary page is never drawn, and it is read in a worker of this module's own, which is
-// ended at the deadline. Typed arrays (all that are made) and canvases (those not yet destroyed) may take MOST_TAKEN
-// bytes together for one page and MOST_ALL for the file, and a page may list MOST_OPERATORS operators; past one of
+// ended at the deadline. Typed arrays made with new and canvases (those not yet destroyed) may take MOST_TAKEN
+// bytes together for one page and MOST_ALL for the file (not counted: the copies that slice, map and the other methods
+// of an array make, arrays made from something without a length, and plain ArrayBuffers), and a page may list MOST_OPERATORS operators; past one of
 // these, or for a canvas over MOST_ONE_CANVAS, the reading ends as "too large" (see above for what is kept).
-// Accepted risk: before it is known what a page paints, pdf.js has to list it, which decodes its images and fonts. For
-// up to 8 s a hostile PDF that the visitor chose can use memory there that is not counted (strings and operator lists
-// inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and canvases that
-// pdf.js makes without the factory), which can end the visitor's own tab. Drawing a plain scan takes uncounted memory
+// Accepted risk: before it is known what a page paints, pdf.js has to open the file, read its text and list the page,
+// which decodes its images and fonts. For up to 8 s a hostile PDF that the visitor chose can use memory that is not
+// counted while it opens, reads and lists the file (strings and operator lists inside pdf.js, what a canvas holds besides
+// its pixels, and in a browser the decoded image bitmaps and canvases that pdf.js makes without the factory), which can
+// end the visitor's own tab. With one very long piece of text a file of under 1 KB can make the reading use about 3.7 GB
+// for up to 8 s (measured in Node) and so end the visitor's own tab. Drawing a plain scan takes uncounted memory
 // too: drawing one image of up to 40 million pixels can take about 900 MB that is not counted (an A4 page at 600 dpi
 // about 570 MB, about 1.1 GB from a cold start at the worst; measured in Node only). Nothing leaks and nothing is
 // stored. The page that calls this has to offer "Stop" and show the reason of a refusal.
@@ -40,6 +44,8 @@ const MOST_CANVAS = LONG_SIDE * LONG_SIDE * 4; // bytes: no image needs to be fi
 const MOST_ONE_CANVAS = MOST_IMAGE * 4; // bytes: pdf.js draws an image on a canvas of its full size before it scales it
 const MOST_PICTURES = 3; // each is up to 19 MB, more can end a phone's tab
 const NOT_PLAIN = "not a plain scan";
+// pdf.js only warns when it goes on without an image, and then draws blank or wrong paper
+const UNDECODED = /Unable to decode|Dependent image isn't ready|dimensions are missing|ignoring XObject|ignoring errors during|Invalid stream|Filter "[^"]*" is not supported|Unrecognized ColorSpace/;
 const FEW_CHARS = 200; // less text than this over a large image may be only a stamp or a scanner's header
 // bytes of typed arrays and canvases for one page: pdf.js's own JPEG decoder takes 630 MB for a colour A4 at 600 dpi, and
 // the canvas that image is drawn on another 140 MB
@@ -49,7 +55,7 @@ const MOST_OPERATORS = 500000; // in one page's list, far above a drawn floor pl
 
 // The closed lists of operators, by their names in pdf.js. A page is drawn only when it lists no other.
 // dependency only waits for an image or a font; the groups and repeats are pdf.js's own bundles of the single paints.
-const PAINT = ["dependency", "save", "restore", "transform", "paintImageXObject", "paintImageXObjectRepeat", "paintInlineImageXObject",
+const PAINT = ["dependency", "save", "restore", "transform", "setRenderingIntent", "paintImageXObject", "paintImageXObjectRepeat", "paintInlineImageXObject",
   "paintInlineImageXObjectGroup", "paintImageMaskXObject", "paintImageMaskXObjectGroup", "paintImageMaskXObjectRepeat", "paintSolidColorImageMask"];
 // a clip and its path, which has to be one rectangle
 const CLIP = ["clip", "eoClip", "constructPath"];
@@ -174,7 +180,7 @@ async function readFile({ data, lib, worker, wasm }, noted, post) {
     for (const i of candidates) {
       const { page, read } = sheets[i];
       noted.page();
-      noted.leftOut = false;
+      noted.leftOut = null;
       let [toDraw, no] = await check(page, read.text);
       let image = null;
       if (toDraw && pictures < MOST_PICTURES) {
@@ -183,13 +189,15 @@ async function readFile({ data, lib, worker, wasm }, noted, post) {
       }
       // the refusal has ended the reading already
       if (noted.tooLarge) return "too large";
-      // pdf.js leaves an image over the limit out and draws blank paper, which is not this page's picture
-      if (noted.leftOut) image = null;
-      tooLarge ||= noted.leftOut;
+      // what was drawn without its image is not this page's picture
+      if (toDraw && noted.leftOut) [image, no] = [null, noted.leftOut];
+      tooLarge ||= noted.leftOut === "too large";
       read.image = image; // only to know below whether anything was read
       post({ at: i, image, reason: no });
       // gives the page's images back to the memory
       page.cleanup?.();
+      // and forgets a broken image, so that the next page with it is warned of again
+      if (noted.leftOut) await doc.cleanup?.();
     }
     return tooLarge && !sheets.some(({ read }) => read.text || read.image) ? "too large" : null;
   } catch (e) {
@@ -202,7 +210,7 @@ async function readFile({ data, lib, worker, wasm }, noted, post) {
 function guard() {
   let end, taken = 0, before = 0; // before: what was taken until the page at hand
   const noted = {
-    tooLarge: false, leftOut: false, ended: new Promise((done) => { end = done; }),
+    tooLarge: false, leftOut: null, ended: new Promise((done) => { end = done; }),
     refuse() { noted.tooLarge = true; end("too large"); },
     page() { before = taken; },
     // bytes of a new array or canvas; a canvas that is destroyed gives its bytes back as a negative number
@@ -215,7 +223,10 @@ function guard() {
       }
     },
   };
-  console.log = console.warn = (line) => { if (/exceeded maximum allowed size/.test(line)) noted.leftOut = true; };
+  console.log = console.warn = (line) => {
+    if (/exceeded maximum allowed size/.test(line)) noted.leftOut = "too large";
+    else if (UNDECODED.test(line)) noted.leftOut ??= NOT_PLAIN;
+  };
   // without it pdf.js unpacks into its own arrays, which are counted below, and not into the browser's chunks
   globalThis.DecompressionStream = undefined;
   for (const name of ["Int8", "Uint8", "Uint8Clamped", "Int16", "Uint16", "Int32", "Uint32", "Float32", "Float64", "BigInt64", "BigUint64"].map((t) => t + "Array")) {
@@ -351,7 +362,8 @@ async function draw({ OPS }, doc, page, scale) {
   const { width, height } = sheet.canvas;
   // "print" draws without waiting for animation frames, which a hidden tab does not give
   // the filter leaves a stamp's text undrawn: a font can hold drawings of its own
-  await page.render({ canvas: sheet.canvas, viewport, intent: "print", operationsFilter: (i, list) => drawn.has(list.fnArray[i]) }).promise;
+  await page.render({ canvas: sheet.canvas, viewport, intent: "print", operationsFilter: (i, list) =>
+    drawn.has(list.fnArray[i]) && (list.fnArray[i] !== OPS.constructPath || list.argsArray[i][0] === OPS.endPath) }).promise;
   const { data } = sheet.context.getImageData(0, 0, width, height);
   doc.canvasFactory.destroy(sheet);
   return { data, width, height };
