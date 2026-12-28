@@ -542,8 +542,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the cold rent, the size, the location class, the year of building and the part of the city
 - When: the rent is held against the Berliner Mietspiegel 2026
-- Then: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict
-- Observable: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict
+- Then: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. For a year built of 2014 or later (listed, said by a person or the city's), also a listed one beside older block data, the answer itself says that the 10 percent rule probably does not apply (§ 556f BGB), because the page does not know the date of the first letting
+- Observable: the range of its rows, the distance to it and the figure 10 percent above, each with rows, page, source and date, and never a verdict. From 2014 on, "probably does not apply" with § 556f BGB and that reason stands in the answer, not only in a folded row, also where the table gives no range; before 2014 nothing changes
 - Hero: no
 - Status: planned
 - Source: docs/agent/CONTRACTS.md, "Rent check"

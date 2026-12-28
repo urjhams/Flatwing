@@ -7,6 +7,7 @@ import { createState, open, openAsk, openFit, openPanel } from "../js/ui/store.j
 import { cityPanel, cityView } from "../js/ui/views/city.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { startView } from "../js/ui/views/start.js";
 import { PLACES } from "../js/ui/sample_places.js";
 import { showOf } from "../js/world/shows.js";
 
@@ -36,10 +37,10 @@ test("Really on offer: the warning first, then the signs with the floor first, t
 });
 
 test("the note that the samples are invented is at the end of a flat and of Really on offer", () => {
+  const about = words(/<div id="samples-tip" role="tooltip"[^>]*>(.*?)<\/div>/s.exec(startView(createState()))[1]);
   for (const html of [flatView(at("kreuzberg")), flatView(openPanel(at("kreuzberg"), "food")), fitView(openFit(at("karlshorst")))]) {
     const note = /<details class="samples"><summary class="lnk">Samples<\/summary>(.*?)<\/details>/s.exec(html);
     assert.ok(note, "a Samples link");
-    const about = readFileSync(new URL("../index.html", import.meta.url), "utf8").match(/<details id="about">.*?<p>(.*?)<\/p>/s)[1];
     assert.equal(words(note[1]), about, "the same note as on the start screen");
   }
 });

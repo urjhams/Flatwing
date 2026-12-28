@@ -6,6 +6,7 @@ import { planOf, planView, takePlan, turnPlan } from "../js/ui/plan.js";
 import { createState, open, openPanel, openQuestions, ranking, startOver } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
+import { startView } from "../js/ui/views/start.js";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
 
@@ -120,5 +121,5 @@ test("where the page says the samples are invented, it says that their rooms and
   const state = createState();
   assert.match(page(state, "kreuzberg"), note);
   assert.match(listView(open(state, "list")), note);
-  assert.match(readFileSync(new URL("../index.html", import.meta.url), "utf8"), note);
+  assert.match(startView(state), note); // at the "Sample" labels of the start screen
 });
