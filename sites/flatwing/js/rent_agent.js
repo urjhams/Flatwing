@@ -103,7 +103,7 @@ export function rentOf(flat) {
   if (flat.looking || (flat.asking && !flat.sample && !(place && ages))) return { kind: "wait" };
   // Without a house there is no official range for "this address": the rent tile, its panel and "Really on offer?" all ask here.
   if (!flat.sample && !flat.address && !place) return { kind: "address" };
-  const check = rentCheck(input, MIETSPIEGEL);
+  const check = rentCheck(input, MIETSPIEGEL, listedBuilt(flat)?.year);
   return { kind: check.ok ? "ok" : "out", check };
 }
 
@@ -149,10 +149,12 @@ function reasons({ unknown, input }, flat) {
 
 const EXCEPTIONS = new Map(exceptions().map((one) => [one.id, one]));
 /** The exceptions that an answer names, or that the year built points to. `off`: the 10 percent rule may not apply at all. */
-function namedIn({ ten_percent, input }) {
+function namedIn({ ten_percent, input, first_use }) {
   return ten_percent.exceptions.map((id) => {
     const one = EXCEPTIONS.get(id), said = id === "furnished" || (input.exceptions ?? []).includes(id);
-    return { ...one, off: one.effect === "does not apply", words: `${id === "furnished" ? "" : said ? "This exception was named: " : "The year built points to an exception, so ask: "}${one.says}` };
+    // Only the first use can be pointed to by the year, and then the check has its sentence.
+    const words = id === "furnished" ? one.says : said ? `This exception was named: ${one.says}` : first_use.says;
+    return { ...one, off: one.effect === "does not apply", words };
   });
 }
 
@@ -184,7 +186,7 @@ export function noResult(flat, { kind, missing, check }) {
   if (kind === "missing") return `The ${missing.join(" and the ")} of this flat ${missing.length > 1 ? "are" : "is"} not known, so there is nothing to compare yet.`;
   if (kind === "wait") return "The city's figures for this address are still being looked up.";
   if (kind === "address") return NO_HOUSE;
-  return `${NOT_FOR} ${check.reason}`;
+  return [NOT_FOR, check.reason, check.first_use?.says].filter(Boolean).join(" ");
 }
 
 /** Every sentence of the check that the agent may repeat, the most important first. */
@@ -192,8 +194,11 @@ export function rentSays(flat) {
   const state = rentOf(flat), words = rentWords(flat), trial = trialLine(flat) ? [trialLine(flat)] : [];
   if (!words) return [noResult(flat, state), ...(state.kind === "out" && listedSays(flat) ? [listedSays(flat)] : []), ...trial, LAST_LINE];
   const off = words.named.some((one) => one.off);
+  // The first-use exception is part of the verdict: it stands right after where the rent stands, and only there.
+  const first = words.check.first_use?.says;
   return [
-    words.standing, words.range, ...trial, words.asked, words.middle, ...words.reasons.map((r) => r.says), ...words.named.map((one) => one.words),
+    words.standing, ...(first ? [first] : []), words.range, ...trial, words.asked, words.middle, ...words.reasons.map((r) => r.says),
+    ...words.named.map((one) => one.words).filter((said) => said !== first),
     `${off ? "Without that exception: " : ""}${words.rule}`, words.above, words.source, LAST_LINE,
   ];
 }

@@ -109,7 +109,8 @@ test("a listing's year that the city's block does not have: the panel says so, a
   assert.ok(said.includes(LINE), said);
   assert.match(said, /Of 33 houses there, 16 were built from 1951 to 1960\./);
   assert.match(said, /The asked rent can be inside the official range, or up to 502 € a month above its top\./);
-  assert.doesNotMatch(said, /points to an exception/);
+  assert.match(said, /10 percent rule[^.]*probably does not apply/i, "a listed year from 2014 on is told, beside older block data too");
+  assert.match(said, /§ 556f/);
   assert.match(said, /Year built: the listing says 2020 \(not checked\) An owner: the listing you pasted/);
   assert.match(said, /Year built: only the block's houses are known/);
   assert.match(panel, /id="rent-year"/);
