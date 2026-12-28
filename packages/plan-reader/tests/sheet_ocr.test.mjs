@@ -430,3 +430,50 @@ for (const [what, style] of Object.entries(PRINT)) test(`a white sheet with ${wh
   for (const text of ["Nirgendwogasse", "10999", "Berlin", "Wohnfläche", "54", "Zimmer"])
     assert.equal(texts.filter((t) => t === text).length, 1, `${text} is not read once: ${texts.join(" ")}`);
 });
+
+// ---------------------------------------------------------------- upright numbers on a coloured sheet
+
+const colouredSheet = () => {
+  const image = blank(640, 400, [208, 166, 112]);
+  paint(image, [0, 0, 640, 30], [150, 62, 48]);
+  return image;
+};
+
+test("upright numbers are not blocked by the junk the straight reading makes of them, and are not read again sideways", async () => {
+  const values = { 4: "2.60", 5: "3.06", 6: "6.06", 7: "3.85" }, image = colouredSheet();
+  Object.keys(values).forEach((n, i) => paint(image, [100 + i * 120, 100, 108 + i * 120, 100 + 8 * n], [20, 20, 20]));
+  const reader = await loadOcr({ engine: async () => ({
+    close: async () => {},
+    read: async (picture) => blobs(picture).map((box) => (lying(box)
+      ? { text: values[Math.round(long(box))], box, confidence: 90 }
+      : { text: "©", box, confidence: 95 })),
+  }) });
+  assert.deepEqual((await reader.ocr(image)).map((w) => w.text).sort(), ["2.60", "3.06", "3.85", "6.06"]);
+});
+
+test("a lying word is not replaced by a less sure number that the turned reading sees in it", async () => {
+  const image = colouredSheet();
+  paint(image, A, [20, 20, 20]);
+  const reader = await loadOcr({ engine: async () => ({
+    close: async () => {},
+    read: async (picture) => blobs(picture).map((box) => (lying(box)
+      ? { text: "Bad", box, confidence: 96 }
+      : { text: "88", box, confidence: 80 })),
+  }) });
+  assert.deepEqual((await reader.ocr(image)).map((w) => w.text), ["Bad"]);
+});
+
+test("small upright numbers on a drawn coloured plan are read", SLOW, async () => {
+  const values = ["5.20", "3.06", "6.06", "3.85", "4.12", "2.60"];
+  const ctx = createCanvas(900, 600).getContext("2d");
+  const fill = (color, ...box) => { ctx.fillStyle = color; ctx.fillRect(...box); };
+  fill("white", 0, 0, 900, 600);
+  fill("rgb(208,166,112)", 40, 40, 820, 520);
+  fill("rgb(150,62,48)", 40, 40, 820, 14);
+  ctx.font = '15px "Sheet Sans"';
+  ctx.fillStyle = "#141414";
+  values.forEach((text, i) => { ctx.save(); ctx.translate(80 + i * 140, i % 2 ? 520 : 380); ctx.rotate(-Math.PI / 2); ctx.fillText(text, 0, 0); ctx.restore(); });
+  const read = await (await real()).ocr({ data: ctx.getImageData(0, 0, 900, 600).data, width: 900, height: 600 });
+  const texts = read.map((w) => w.text.replace(",", "."));
+  for (const text of values) assert.ok(texts.includes(text), `${text} is lost: ${texts.join(" ")}`);
+});

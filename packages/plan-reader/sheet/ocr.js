@@ -77,20 +77,22 @@ async function sheetWords(reader, image, [left, top, right, bottom] = [0, 0, ima
     words = merge(words, flat.map((w) => ({ ...w, from: mask })));
     // turned clockwise, a number written from the bottom to the top lies flat
     const turned = await read(reader, turn(big), ([x0, y0, x1, y1]) => [y0 / 2, (big.height - x1) / 2, y1 / 2, (big.height - x0) / 2], part);
-    words = merge(words, turned.filter((w) => w.confidence >= WEAK && NUMBER.test(w.text)).map((w) => ({ ...w, from: mask })));
+    // what the straight readings made of a number that stands upright is junk, however sure: it does not block
+    // no `from`: cut out of the unturned mask it would be read sideways again
+    words = merge(words, turned.filter((w) => w.confidence >= WEAK && NUMBER.test(w.text)), (o, w) => upright(w.box) && !NUMBER.test(o.text) && centredIn(o.box, w.box));
   }
 
   const out = [];
-  for (const { from, ...w } of words) out.push(...(w.confidence < WEAK || MISREAD_FLOOR.test(w.text) ? await again(reader, from, w) : [w]));
+  for (const { from, ...w } of words) out.push(...(from && (w.confidence < WEAK || MISREAD_FLOOR.test(w.text)) ? await again(reader, from, w) : [w]));
   return out.map((w) => ({ ...w, box: [w.box[0] + x, w.box[1] + y, w.box[2] + x, w.box[3] + y] }));
 }
 
-/** A word of a later pass comes in where it is surer than all that was read at its place. */
-function merge(words, more) {
+/** A word of a later pass comes in where it is surer than all that was read at its place, or may go over it. */
+function merge(words, more, over = () => false) {
   const gone = new Set(), added = [];
   for (const w of more) {
     const there = words.filter((o) => overlap(o.box, w.box));
-    if (!there.every((o) => o.confidence < w.confidence)) continue;
+    if (!there.every((o) => o.confidence < w.confidence || over(o, w))) continue;
     for (const o of there) gone.add(o);
     added.push(w);
   }
@@ -120,6 +122,7 @@ async function again(reader, image, word) {
 }
 
 const centredIn = ([x0, y0, x1, y1], [a, b, c, d]) => x0 + x1 >= 2 * a && x0 + x1 <= 2 * c && y0 + y1 >= 2 * b && y0 + y1 <= 2 * d;
+const upright = ([x0, y0, x1, y1]) => y1 - y0 > x1 - x0;
 const overlap = (a, b) => Math.min(a[2], b[2]) > Math.max(a[0], b[0]) && Math.min(a[3], b[3]) > Math.max(a[1], b[1]);
 
 function blank(width, height) {
