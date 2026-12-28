@@ -136,25 +136,57 @@ const PARTNERS = [
   { name: "Ankommen registration guide", calls: [[[6784, 87]], [[11141, 127], [14141, 154]]] },
 ];
 
-/** Our own four calls of one exchange, on the real page with stand-ins for both sites: [{ total, neurons }]. */
-export async function exchange() {
+/**
+ * Our own calls of one exchange, on the real page with stand-ins for both sites: [{ total, neurons }]. Four where the
+ * guide hands over; three with `byPage`, where it answers alone and the page hands over (js/ui/turn.js).
+ */
+export async function exchange({ byPage = false } = {}) {
   // Loaded here: it stands in for the document and the runtime of this process.
   const { call, LINDENHOF, visit } = await import("../flows/a2a_stand_in.mjs");
   const question = "Is there a bike room in the building?", undo = [];
   try {
-    const shown = await visit({ after: (restore) => undo.push(restore) }, { asks: [call("other_sites", { request: question }), ANSWER], sites: [call(LINDENHOF.tool, { request: question }), ANSWER], words: ANSWER });
+    const asks = byPage ? [ANSWER] : [call("other_sites", { request: question }), ANSWER], count = byPage ? 3 : 4;
+    const shown = await visit({ after: (restore) => undo.push(restore) }, { asks, sites: [call(LINDENHOF.tool, { request: question }), ANSWER], words: ANSWER });
     await shown.press("open", "kreuzberg");
     await shown.ask(question);
     await shown.answerCard("allow");
     const ours = shown.modelCalls.filter((one) => one.who === "guide" || one.who === "sites");
-    if (ours.length !== 4) throw new Error(`the exchange took ${ours.length} calls of ours, not 4`);
+    if (ours.length !== count) throw new Error(`the exchange took ${ours.length} calls of ours, not ${count}`);
     return await Promise.all(ours.map(async ({ who, body }) => ({ who, total: chars({ messages: body.messages, tools: body.tools }), neurons: await reserved(body) })));
   } finally {
     for (const restore of undo) restore();
   }
 }
 
-const exchangeSection = (ours) => {
+// The live test of 28 December 2026 on the public site: what the responses of the real model themselves reported.
+const LIVE = { calls: 13, neurons: 223.42 };
+
+/** The path the page starts itself: three calls of ours, and two of the partner's where one is asked. */
+const byPageSection = (ours) => {
+  const [front, sites, again] = ours;
+  const rows = PARTNERS.map(({ name, calls }) => {
+    const span = (part) => [...new Set([0, -1].map((at) => sum(calls.map((one) => one.at(at)[part]))))];
+    const both = (part) => span(part).map((figure) => n(figure + sum(ours.map((r) => r[part === 0 ? "total" : "neurons"])))).join(" to ");
+    return `| ${name}, started by the page | ${both(0)} | ${both(1)} |`;
+  });
+  return `### Where the page hands over itself
+
+The guide answers without other_sites and the page has no source for the question: the page starts other_sites itself (\`js/ui/turn.js\`). The guide is not asked again, so an exchange takes 5 model calls. Where other_sites then calls no partner, the question takes 2: the guide (${front.neurons} reserved) and other_sites (${sites.neurons} reserved).
+
+| Our call | Characters | Neurons reserved |
+|---|---|---|
+| The guide answers alone | ${n(front.total)} | ${front.neurons} |
+| other_sites calls the partner | ${n(sites.total)} | ${sites.neurons} |
+| other_sites reads the quote | ${n(again.total)} | ${again.neurons} |
+
+| With | Characters, all 5 calls | Neurons reserved, all 5 calls |
+|---|---|---|
+${rows.join("\n")}
+
+`;
+};
+
+const exchangeSection = (ours, byPage) => {
   const [front, sites, again, last] = ours, mine = sum(ours.map((r) => r.neurons)), own = sum(ours.map((r) => r.total));
   const rows = PARTNERS.map(({ name, calls }) => {
     const span = (part) => [...new Set([0, -1].map((at) => sum(calls.map((one) => one.at(at)[part]))))];
@@ -178,7 +210,7 @@ ${rows.join("\n")}
 
 One connection has ${n(LIMITS.connection.neurons)} neurons and ${LIMITS.connection.calls} calls a day, so the free amount carries an exchange.
 
-Billed neurons of a real exchange: not yet measured. It needs the live test with the real free model, read from the relay's count before and after.
+${byPageSection(byPage)}Measured on 28 December 2026 with the real free model on the public site: ${LIVE.calls} model calls, ${n(LIVE.neurons)} neurons, about ${Math.round(LIVE.neurons / LIVE.calls)} neurons a call. The figures are taken from the usage numbers in the model's responses, not from the relay's own count, which was not read. No partner was asked in that test, so the billed neurons of a whole exchange are not measured.
 
 `;
 };
@@ -222,7 +254,7 @@ The number of requests is that of a scripted model: now it answers from the fact
 
 `;
 
-export function report({ flows, open, byCode, server, partner }, { date, commit }) {
+export function report({ flows, open, byCode, server, partner, partnerByPage }, { date, commit }) {
   const [now] = open?.at(-1) ?? [];
   const last = Object.fromEntries(flows.map(({ id, played }) => [id, played.at(-1)]));
   const perQuestion = last.fifth.length, reserve = Math.max(...last.fifth.map((r) => r.neurons));
@@ -258,7 +290,7 @@ The rent check through the assistant takes ${last.rent.length} calls: ${last.ren
 
 The question to the registration guide takes ${last.register.length} calls: ${last.register.filter((r) => r.tools > 3000).length} of the guide and ${last.register.filter((r) => r.tools <= 3000).length} of the agent other_sites. The site's answer is a stand-in here. The page's own button asks the same without a call.
 
-${now ? openSection(open, now) : ""}${partner ? exchangeSection(partner) : ""}## GUTHMANN's MCP server and the free model
+${now ? openSection(open, now) : ""}${partner ? exchangeSection(partner, partnerByPage) : ""}## GUTHMANN's MCP server and the free model
 
 The kit's runtime offers a model every tool of a referenced server, whatever the reference names. This server has ${SERVER.tools} tools with about ${n(SERVER.characters)} characters. If rent_checker listed it, one call would have about ${n(server.total)} characters and reserve ${n(server.neurons)} of the ${n(connection.neurons)} neurons of one connection. The relay takes 32,000 bytes and refuses it: "${server.refused.replace(/^The relay refused the request: /, "")}"
 
@@ -308,8 +340,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.table(measured.byCode);
   const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" }).trim();
   measured.partner = await exchange();
+  measured.partnerByPage = await exchange({ byPage: true });
   console.log("\nOne exchange with a partner, our own calls:");
   console.table(measured.partner);
+  console.table(measured.partnerByPage);
   const text = report(measured, { date: new Date().toISOString().slice(0, 10), commit });
   console.log(`\n${text}`);
   if (process.argv.includes("--write")) writeFileSync(new URL("../../../docs/agent/MODEL_BUDGET.md", import.meta.url), text);
