@@ -21,6 +21,7 @@ const WHY = {
   open: "Your floor is known, but not where on it the flat is. The figures cover every place it could be.",
   north: "The small map marks your flat, but north was not read for sure. Both ends and both sides count.",
   several: "The small map marks your flat, but more than one place fits the mark. The figures cover each of them.",
+  hidden: "The small map marks a side with no open wall near the mark, such as one built against a neighbour. The figures cover what is near it.",
   misread: "The compass on the sheet does not fit the house, so it counts as not read. Both ends and both sides count.",
   sheet: "Read from the small map and the compass on your sheet.",
   visitor: "You placed it here.",
@@ -198,7 +199,7 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
       ...levels.map((n) => [rangeOver(sides, (w) => sunOn(w, n)), SAME.hours]), [rangeOver(sides, (w) => nightOn(w, points)), SAME.db],
     ].every(([got, most]) => !got || got.high - got.low <= most));
 
-  let found = placesIn(shape, size > 0 ? size : SMALL), one = false;
+  let found = placesIn(shape, size > 0 ? size : SMALL), one = false, hidden = false;
   // The visitor's spot places the flat only if it is in the house and names a side.
   let spot = null; // "visitor", "between" or "outside"
   const near = set ? outside.map((w) => ({ out: w.out, far: off(set.at, w.a, w.b) })).sort((p, q) => p.far - q.far) : [];
@@ -216,6 +217,7 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
     } else found = [{ at: [...set.at], sides: byFar[0].sides }];
   } else if (map) {
     const each = (sheet ? [fit] : axes).map((degrees) => marked(found, map, degrees, rings[0]));
+    hidden = sheet && !each[0].matched;
     one = sheet && each[0].matched && alike(each[0].near);
     found = one ? each[0].near.slice(0, 1) : [...new Set(each.flatMap((m) => m.near))];
   }
@@ -236,7 +238,7 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
 
   // The one place marked "Estimate": the one the map's mark is nearest to, else the one nearest to the middle of the house.
   const estimate = level !== "b" ? null : map || spot === "between" ? places[0] ?? null : [...places].sort((p, q) => Math.hypot(...p.at) - Math.hypot(...q.at))[0] ?? null;
-  const why = known === null ? WHY.floor : spot ? WHY[spot] : one ? WHY.sheet : !map ? WHY.open : sheet ? WHY.several : reading === "misread" ? WHY.misread : WHY.north;
+  const why = known === null ? WHY.floor : spot ? WHY[spot] : one ? WHY.sheet : !map ? WHY.open : sheet ? WHY[hidden ? "hidden" : "several"] : reading === "misread" ? WHY.misread : WHY.north;
   // a wall the city gives no figure for: the range is not complete, and low equal to high is not the flat's figure
   const night = range(walls, (w) => nightOn(w, points), single((w) => nightOn(w, points), "db"));
   if (night) night.partial = walls.some((w) => nightOn(w, points) === null);

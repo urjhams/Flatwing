@@ -542,3 +542,11 @@ test("a size typed with a German decimal comma is the same number", async () => 
     assert.equal(disagree(fact, printed, typed), null, `${fact} ${printed} against ${typed}`);
   assert.deepEqual(disagree("size", 57.81, "51,5"), { ask: "once", printed: 57.81, typed: "51,5" });
 });
+
+// BH-003
+test("b) a mark on a side with no open wall says so, not that several places fit", async () => {
+  const house = groundOf(box(-25, -6, 25, 6), { around: [{ outline: abs(box(-25, -20, 25, -6)), floors: 6 }] });
+  const got = await ask({ house, noise: undefined, map: mapOf(0.5, "right"), north: northIs(0) });
+  assert.match(got.why, /no open wall/);
+  words(got.why);
+});
