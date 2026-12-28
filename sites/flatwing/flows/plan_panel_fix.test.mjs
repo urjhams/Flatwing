@@ -3,7 +3,7 @@
 // The real page in headless Chrome (scripts/check_view.mjs): sizes and the focus are the browser's, not a stand-in's.
 // Nothing leaves the machine; the city does not answer, and the model says the words of this file.
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { after, afterEach, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
 
@@ -20,6 +20,10 @@ before(async () => {
   chrome = await startChrome();
 });
 after(() => chrome?.stop());
+// openPage closes nothing: a tab for every visit of this file would pile up until Chrome stops answering.
+afterEach(async () => {
+  for (const browserContextId of (await chrome.send("Target.getBrowserContexts")).browserContextIds) await chrome.send("Target.disposeBrowserContext", { browserContextId });
+});
 
 /* ---- the visitor ---- */
 async function visit(size = 390, { model = [] } = {}) {
@@ -99,6 +103,7 @@ const aboveField = (page) => page.run(() => {
 describe("the field for the listed size does not touch what stands above it", () => {
   // BH-006
   for (const size of [390, 320, 1280]) {
+    // BH-081
     test(`at ${size}, under the street switch of a plan the visitor added`, LIMIT, async () => {
       const page = await visit(size);
       await added(page);
@@ -110,6 +115,7 @@ describe("the field for the listed size does not touch what stands above it", ()
   }
   // BH-006
   for (const size of [390, 320, 1280]) {
+    // BH-081
     test(`at ${size}, without a plan, where it follows the upload step`, LIMIT, async () => {
       const page = await visit(size);
       await added(page);
@@ -118,7 +124,7 @@ describe("the field for the listed size does not touch what stands above it", ()
       none(await apart(page, "floor plan, no plan"));
     });
   }
-  // BH-006
+  // BH-006, BH-081
   test("by night as by day", LIMIT, async () => {
     const page = await visit(390);
     await added(page);
@@ -131,6 +137,7 @@ describe("the field for the listed size does not touch what stands above it", ()
 describe("no two kinds of block of any panel can touch, and no gap is doubled", () => {
   // BH-006
   for (const size of [390, 1280]) {
+    // BH-081
     test(`at ${size}: the floor plan of a sample, with and without its credit, and with the step for another picture`, LIMIT, async () => {
       const wrong = [];
       for (const id of ["kreuzberg", "marzahn"]) {
@@ -146,6 +153,7 @@ describe("no two kinds of block of any panel can touch, and no gap is doubled", 
   }
   // BH-005
   for (const size of [390, 1280]) {
+    // BH-081
     test(`at ${size}: the panels of the city's figures and of the rent`, LIMIT, async () => {
       const page = await visit(size), wrong = [];
       await sample(page);
@@ -158,6 +166,7 @@ describe("no two kinds of block of any panel can touch, and no gap is doubled", 
   }
   // BH-022
   for (const size of [390, 1280]) {
+    // BH-081
     test(`at ${size}: the questions to the owner, before and after the yes is refused`, LIMIT, async () => {
       const page = await visit(size), wrong = [];
       await sample(page);
@@ -179,6 +188,7 @@ describe("no two kinds of block of any panel can touch, and no gap is doubled", 
 
   // As today, on the phone and on a wide screen.
   for (const [size, beside] of [[390, true], [320, true], [1280, false]]) {
+    // BH-081
     test(`at ${size}: "Send it" and "Do not send" stand ${beside ? "side by side" : "one under the other"}, as today`, LIMIT, async () => {
       const page = await visit(size);
       await sample(page);
@@ -192,6 +202,7 @@ describe("no two kinds of block of any panel can touch, and no gap is doubled", 
       }
     });
   }
+  // BH-081
   test("the upload step of a sample whose rooms are known stays hidden, as today", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
@@ -222,6 +233,7 @@ function isCross(found, where) {
 describe("the floor plan panel closes with the × of the other panels", () => {
   // BH-006
   for (const size of [390, 320, 1280]) {
+    // BH-081
     test(`at ${size}, of a sample`, LIMIT, async () => {
       const page = await visit(size);
       await sample(page);
@@ -231,7 +243,7 @@ describe("the floor plan panel closes with the × of the other panels", () => {
       assert.deepEqual(await panels(page), [], "it closes the panel, as the word did");
     });
   }
-  // BH-006
+  // BH-006, BH-081
   test("of an added flat without a plan, and with one, by day and by night", LIMIT, async () => {
     const page = await visit(390);
     await added(page);
@@ -247,6 +259,7 @@ describe("the floor plan panel closes with the × of the other panels", () => {
 });
 
 describe("there is one drawing of the ×", () => {
+  // BH-081
   test("the city's panels, the questions, the form that adds a flat and the assistant's panel draw the same cross, at one size", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
@@ -278,6 +291,7 @@ describe("there is one drawing of the ×", () => {
     const others = Object.entries(found).filter(([, one]) => one.svg !== svg || String(one.drawn) !== String(drawn)).map(([name]) => name);
     assert.deepEqual(others, [], "these draw another cross, or at another size, than the night noise panel");
   });
+  // BH-081
   test("the floor plan's × is that same drawing", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
@@ -312,6 +326,7 @@ const FROM = {
 
 describe("Escape closes the open panel and the focus goes back to the button that opened it", () => {
   for (const [from, put] of Object.entries(FROM)) {
+    // BH-081
     test(`the floor plan, a tile's panel and the rent check, the keyboard ${from}`, LIMIT, async () => {
       const page = await visit(390);
       await sample(page);
@@ -325,6 +340,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
       }
     });
   }
+  // BH-081
   test("on a wide screen too, and after another tile was pressed it goes to that one", LIMIT, async () => {
     const page = await visit(1280);
     await sample(page);
@@ -333,6 +349,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
     await escape(page);
     await closedTo(page, act("panel", "food"));
   });
+  // BH-081
   test("after a button inside the panel was pressed", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
@@ -341,6 +358,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
     await escape(page);
     await closedTo(page, act("panel", "rooms"));
   });
+  // BH-081
   test("the floor plan of an added flat: from the empty field for the listed size, and from the upload step", LIMIT, async () => {
     const page = await visit(390);
     await added(page);
@@ -351,6 +369,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
       await closedTo(page, act("panel", "rooms"));
     }
   });
+  // BH-081
   test("\"Really on offer?\", whose button comes back with the flat's page", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
@@ -358,6 +377,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
     await escape(page);
     await closedTo(page, act("offer"));
   });
+  // BH-081
   test("a question to the owner, once no consent card waits, also from its empty field for the reply", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
@@ -368,6 +388,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
     await escape(page);
     await closedTo(page, act("ask", "pets"));
   });
+  // BH-081
   test("the answers to one question for all flats, once it is refused", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
@@ -383,7 +404,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
   // A typed question is opened by "Ask all flats", also when its words are one of the offered questions.
   for (const [kind, words] of [["its own words", "is there a lift?"], ["the words of an offered question", "Are pets allowed?"]]) {
     for (const send of ["press", "Enter"]) {
-      // BH-026
+      // BH-026, BH-081
       test(`the answers to a typed question, ${kind}, sent by ${send}: "Ask all flats" has the focus`, LIMIT, async () => {
         const page = await visit(390);
         await sample(page);
@@ -406,6 +427,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
       });
     }
   }
+  // BH-081
   test("the assistant's panel", LIMIT, async () => {
     const page = await visit(390, { model: [{ text: "Sample words." }] });
     await sample(page);
@@ -418,6 +440,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
     assert.equal(await page.run(() => Boolean(window.view.find("#assistant"))), false, "Escape closes the assistant's panel");
     assert.ok(await page.run(() => Boolean(document.activeElement?.closest("#sheet"))), `the focus stays in the sheet, not on ${await held(page)}`);
   });
+  // BH-081
   test("a panel that no button opened (a card's address): the focus goes to the panel's place in the page", LIMIT, async () => {
     const page = await visit(390);
     await page.run(() => { location.hash = "#card=FW-7K2M"; });
@@ -458,6 +481,7 @@ describe("the assistant's panel gives the focus back to the question box", () =>
   // BH-014
   for (const [how, shut] of Object.entries(shuts)) {
     for (const [from, words, send, start] of [["sent by the button", OWN, "press", "flat"], ["sent by Enter", OWN, "Enter", "flat"], ["answered by the page", PAGES, "Enter", "flat"], ["asked on the start screen", OWN, "press", "land"]]) {
+      // BH-081
       test(`${how}, the question ${from}`, LIMIT, async () => {
         const page = await visit(390, { model: [{ text: "Sample words." }] });
         if (start === "flat") await sample(page);
@@ -482,6 +506,7 @@ describe("the assistant's panel gives the focus back to the question box", () =>
   // BH-014
   for (const [how, shut] of Object.entries(presses)) {
     for (const [from, words, start] of [["asked at a flat", OWN, "flat"], ["asked on the start screen", OWN, "land"], ["answered by the page", PAGES, "flat"]]) {
+      // BH-081
       test(`${how}, the question ${from}: the open tab has the focus, not the box`, LIMIT, async () => {
         const page = await visit(390, { model: [{ text: "Sample words." }] });
         if (start === "flat") await sample(page);
@@ -493,7 +518,7 @@ describe("the assistant's panel gives the focus back to the question box", () =>
     }
   }
   for (const [key, code, text] of [["Enter", 13, "\r"], [" ", 32, " "]]) {
-    // BH-014
+    // BH-014, BH-081
     test(`${key === " " ? "Space" : key} on its ×: the question box has the focus`, LIMIT, async () => {
       const page = await visit(390, { model: [{ text: "Sample words." }] });
       await sample(page);
@@ -511,6 +536,7 @@ describe("the assistant's panel gives the focus back to the question box", () =>
 describe("Escape on \"Your open questions\" gives the focus back to \"Check now?\"", () => {
   // BH-062
   for (const size of [390, 1280]) {
+    // BH-081
     test(`at ${size}`, LIMIT, async () => {
       const page = await visit(size);
       await added(page);
@@ -537,6 +563,7 @@ describe("Escape on \"Your open questions\" gives the focus back to \"Check now?
 // hidden upload step above. They hold what the change must not move.
 describe("Escape keeps what it does today", () => {
   for (const typed of ["", "is there a lift?"]) {
+    // BH-081
     test(`in the question box ${typed ? "with words in it" : "while it is empty"}: the panel stays, and so do the words`, LIMIT, async () => {
       const page = await visit(390);
       await sample(page);
@@ -550,6 +577,7 @@ describe("Escape keeps what it does today", () => {
     });
   }
   for (const typed of ["72", "7", "about 60"]) {
+    // BH-081
     test(`in the field for the listed size that holds "${typed}": the panel and the words stay`, LIMIT, async () => {
       const page = await visit(390);
       await added(page);
@@ -562,6 +590,7 @@ describe("Escape keeps what it does today", () => {
       assert.ok(await holds(page, "[data-plan-size]"));
     });
   }
+  // BH-081
   test("in the field for the owner's reply that holds words: the panel and the words stay", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
@@ -581,6 +610,7 @@ describe("Escape keeps what it does today", () => {
     "the × of its panel": ".pan header .x",
   };
   for (const [name, where] of Object.entries(CARDS)) {
+    // BH-081
     test(`on a consent card, the keyboard on ${name}: the card stays and nothing is sent`, LIMIT, async () => {
       const page = await visit(390);
       await sample(page);
@@ -593,6 +623,7 @@ describe("Escape keeps what it does today", () => {
       assert.equal(page.outside.length, sent, "nothing is asked");
     });
   }
+  // BH-081
   test("on the consent card of one question for all flats: it stays", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
@@ -602,6 +633,7 @@ describe("Escape keeps what it does today", () => {
     assert.ok(await page.run(() => Boolean(window.view.find('#asked [data-action="all-send"]'))));
   });
   for (const typed of ["", "Karl-Marx"]) {
+    // BH-081
     test(`in the form that adds a flat${typed ? ", with words in its field" : ""}: the form closes, the panel behind it stays and the focus is on the plus`, LIMIT, async () => {
       const page = await visit(390);
       await sample(page);
@@ -615,6 +647,7 @@ describe("Escape keeps what it does today", () => {
       assert.ok(await holds(page, act("add-flat")));
     });
   }
+  // BH-081
   test("with no panel open: the page and the focus stay", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
@@ -639,11 +672,13 @@ describe("Escape on a panel the moon button opened", () => {
     assert.deepEqual(await panels(page), ["Night noise"], "premise");
     return page;
   }
+  // BH-081
   test("gives the focus back to the moon button", LIMIT, async () => {
     const page = await moonNight();
     await escape(page);
     await closedTo(page, sky);
   });
+  // BH-081
   test("gives it to the tile, once a tile has opened the panel after that", LIMIT, async () => {
     const page = await moonNight();
     await page.click("#pages .pan header .x");
@@ -690,7 +725,7 @@ describe("Escape on a card of the kit that waits in the assistant's panel", () =
   }
   for (const [name, { html, from, answered }] of Object.entries(CARDS)) {
     for (const size of [390, 1280]) {
-      // BH-014
+      // BH-014, BH-081
       test(`at ${size}, ${name}: it stays, nothing on it is pressed and the panel stays`, LIMIT, async () => {
         const page = await withCard(size, html);
         for (const where of from) {
@@ -702,6 +737,7 @@ describe("Escape on a card of the kit that waits in the assistant's panel", () =
         }
       });
     }
+    // BH-081
     test(`${name}, once it is answered: Escape closes the panel again`, LIMIT, async () => {
       const page = await withCard(390, html);
       await page.run((answered) => { document.querySelector(`#assistant ${answered}`).innerHTML = '<div class="ns-consent-done">Declined</div>'; }, answered);
@@ -738,6 +774,7 @@ async function assistant(page) {
 
 describe("the form that adds a flat, the assistant's panel and the open questions have the panel's gap", () => {
   for (const size of [390, 320, 1280]) {
+    // BH-081
     test(`at ${size}: the form that adds a flat`, LIMIT, async () => {
       const page = await visit(size);
       await sample(page);
@@ -745,11 +782,13 @@ describe("the form that adds a flat, the assistant's panel and the open question
       none(await apart(page, "the form that adds a flat", "#pages .add"));
     });
     // Guards: these two pass without a change.
+    // BH-081
     test(`at ${size}: the assistant's panel`, LIMIT, async () => {
       const page = await visit(size, { model: [{ text: "Sample words." }] });
       await assistant(page);
       none(await apart(page, "the assistant's panel", "#assistant"));
     });
+    // BH-081
     test(`at ${size}: the open questions`, LIMIT, async () => {
       const page = await visit(size);
       await openQuestions(page);
@@ -760,6 +799,7 @@ describe("the form that adds a flat, the assistant's panel and the open question
 
 describe("the flats of one question for all flats add no space of their own at either end", () => {
   for (const size of [390, 320, 1280]) {
+    // BH-081
     test(`at ${size}`, LIMIT, async () => {
       const page = await visit(size);
       await sample(page);
@@ -784,6 +824,7 @@ describe("the flats of one question for all flats add no space of their own at e
 
 describe("a closed text row of a question has its words in the middle of its height", () => {
   for (const size of [390, 320, 1280]) {
+    // BH-081
     test(`at ${size}`, LIMIT, async () => {
       const page = await visit(size);
       await sample(page);
@@ -808,6 +849,7 @@ describe("a closed text row of a question has its words in the middle of its hei
 // of the kit with a no.
 describe("Escape in a panel without a ×", () => {
   for (const size of [390, 1280]) {
+    // BH-081
     test(`at ${size}, while a card waits in the assistant's panel: nothing is pressed`, LIMIT, async () => {
       const page = await visit(size, { model: [{ text: "Sample words." }] });
       await added(page);

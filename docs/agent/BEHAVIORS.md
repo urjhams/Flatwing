@@ -737,3 +737,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A3 (D-030, D-037)
+
+## BH-081 How a panel is spaced and closed
+
+- Given: an open panel, or the form that adds a flat
+- When: the visitor reads it and closes it
+- Then: its blocks stand one gap apart, from their container; it closes with the × or with Escape, and the focus goes back to the button that opened it; a card that waits for a yes or a no is not answered by Escape
+- Observable: its blocks stand one gap apart, from their container; it closes with the × or with Escape, and the focus goes back to the button that opened it; a card that waits for a yes or a no is not answered by Escape
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026, part A
