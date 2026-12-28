@@ -118,15 +118,27 @@ function tiles(lines, i) {
 // other case the places of the first block are the candidates.
 // The number, with a letter or a range ("8a-c", "8A/B"), and what footnote marks trail it.
 const NUMBER = /^(\d{1,4})([a-z])?([-/+&](?:\d{1,4}[a-z]?|[a-z]))?[,;:.)*†‡°¹²³⁴-⁹]*$/i;
-const JOINS_RANGE = /^(?:[-/+&]|bis|und|u\.)$/i;
+// "u" and "o" (und, oder) join two numbers as a dash does.
+const JOINS_RANGE = /^(?:[-/+&]|bis|und|oder|[uo]\.?)$/i;
 const FIGURE = /^[^\p{L}\d]*\d/u;
+// A roman figure before one of these is the floor, not the house's suffix: "8 I. OG".
+const FLOOR_WORD = /^(?:OG|Obergeschoss|Stock|Etage|DG)\b/i;
+// What may stand between a street's name and its figure: "Nr.", "#", a part of the house, "(", a block's letter.
+const NR_WORD = /^\(?(?:(?:haus|hs\.?)-?)?(?:nummer|h?nr|no|n°)[.:,]*$|^#$/i;
+const HOUSE_WORD = /^\(?(?:haus|hs\.?|eingang|aufgang|block|gebäude)[.:,)]*$|^\(?[A-Z][,)]?$|^[^\p{L}\d]*$/iu;
+// A number in words or in roman figures.
+const SPELLED = /^(?:eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|[IVX]{1,5})[,;.)]?$/i;
 const PLZ = /^(?:D-)?(\d{5})[,;:.)]?$/;
 const LONGEST_NAME = 10; // words
 
 /** A line's text in words, each with the printed word it came from: "Papierweg8" and "Wo:Papierweg" are two. */
-// Every hyphen, dash and minus of a text layer is "-", and a soft hyphen or a zero-width mark is nothing.
-const plain = (text) => text.replace(/[\u{2010}-\u{2015}\u{2212}\u{FE58}\u{FE63}\u{FF0D}]/gu, "-").replace(/[\u{AD}\u{200B}-\u{200D}\u{2060}]/gu, "")
-  .replace(/(\d)\s*(u\.)\s*(?=\d)/g, "$1 $2 ").replace(/\|/g, " | ");
+// Every hyphen, dash and minus of a text layer is "-", between letters a middle dot too, and a soft hyphen or a
+// zero-width mark is nothing. "Nr", "No", "N°" glued to the street or to its number stand alone.
+const plain = (text) => text.replace(/[\u{2010}-\u{2015}\u{2043}\u{2212}\u{FE58}\u{FE63}\u{FF0D}]/gu, "-").replace(/[\u{AD}\u{200B}-\u{200D}\u{2060}]/gu, "")
+  .replace(/(?<=\p{L})[\u{B7}\u{2027}\u{2219}](?=\p{L})/gu, "-").replace(/№/g, "Nr ").replace(/Nº/gi, "N°")
+  .replace(/(\p{L}{3,}?)(h?nr(?!\p{L})|n°)/giu, "$1 $2").replace(/(\p{Ll}{3})(No(?!\p{L}))/gu, "$1 $2")
+  .replace(/(?<!\p{L})((?:h?nr|no)\.?|n°)(?=\d)/giu, "$1 ")
+  .replace(/(\d)\s*([uo]\.?)\s*(?=\d{1,4}(?!\d))/gi, "$1 $2 ").replace(/\|/g, " | ");
 const piecesOf = (line) => line.flatMap((word) => plain(word.text)
   .replace(/(\p{L}{4,}|\p{L}{2,}\.)(?=\d)|(?<=\d{5})(?=\p{L})|([:;,|(])(?=\p{L})/gu, "$1$2 ").trim().split(/\s+/)
   .map((t) => ({ t, word })));
@@ -145,7 +157,7 @@ function streetsOf(register) {
   return indexes.get(register);
 }
 
-const nameIn = (pieces) => normalise(pieces.map((p) => p.t).join(" ").replace(/^\(|[\s,:;|]*(?:\b(?:(?:haus|hs\.?)[\s-]*)?(?:nummer|nr|no)\b\.?)?[\s,:;|]*$/gi, ""));
+const nameIn = (pieces) => normalise(pieces.map((p) => p.t).join(" ").replace(/^\(|[\s,:;|]*(?:\b(?:(?:haus|hs\.?)[\s-]*)?(?:(?:nummer|h?nr|no)\b|n°)\.?)?[\s,:;|]*$/gi, ""));
 
 /** The house whose number starts at `n`: { start, end, street, number, suffix, range, printed }, else null. */
 function houseAt(pieces, n, index) {
@@ -153,8 +165,9 @@ function houseAt(pieces, n, index) {
   if (!figure) return null;
   let [, digits, letter = "", range = ""] = figure, end = n;
   const ends = () => /[,;:.)]$/.test(pieces[end].t);
-  if (!letter && !range && !ends() && /^[a-z][,;.)]?$/i.test(pieces[end + 1]?.t ?? "")
-    && !(JOINS_RANGE.test(pieces[end + 1].t) && /^\d/.test(pieces[end + 2]?.t ?? ""))) letter = pieces[++end].t[0];
+  const next = pieces[end + 1]?.t ?? "", after = pieces[end + 2]?.t ?? "";
+  if (!letter && !range && !ends() && /^[a-z][,;.)]?$/i.test(next)
+    && !(JOINS_RANGE.test(next) && /^\d{1,4}(?!\d)/.test(after)) && !(/^[ivx]/i.test(next) && FLOOR_WORD.test(after))) letter = pieces[++end].t[0];
   if (!range && !ends() && JOINS_RANGE.test(pieces[end + 1]?.t ?? "") && /^(?:\d{1,4}[a-z]?|[a-z])(?![\p{L}\d])/iu.test(pieces[end + 2]?.t ?? "")) {
     range = `-${pieces[end + 2].t.replace(/[^\da-z]+$/i, "")}`;
     end += 2;
@@ -186,13 +199,25 @@ function namesOn(pieces, index) {
 const unclearAt = (pieces, [start, end], index) => ({ start, end, street: index.get(nameIn(pieces.slice(start, end + 1))), number: null, suffix: null, unclear: true });
 const isFigure = ({ t }) => FIGURE.test(t) && !PLZ.test(t);
 
+/** Whether a figure stands directly behind a name that ends before `from`: one further along a sentence is none. */
+function figureBehind(pieces, from) {
+  let numbered = false; // "Nr." was said: whatever follows is the number
+  for (const { t } of pieces.slice(from)) {
+    if (PLZ.test(t)) return false;
+    if (/\d/.test(t)) return true;
+    if (NR_WORD.test(t)) numbered = true;
+    else if (!HOUSE_WORD.test(t) || SPELLED.test(t)) return numbered || SPELLED.test(t);
+  }
+  return false;
+}
+
 function housesOn(pieces, index) {
   const houses = pieces.map((_, n) => houseAt(pieces, n, index)).filter(Boolean);
   const names = namesOn(pieces, index);
   names.forEach((name, i) => {
     const [start, end] = name, next = names[i + 1]?.[0] ?? pieces.length;
     if (houses.some((h) => h.start <= end && h.end >= start)) return;
-    if (pieces.slice(end + 1, next).some(isFigure)) houses.push(unclearAt(pieces, name, index));
+    if (figureBehind(pieces.slice(0, next), end + 1)) houses.push(unclearAt(pieces, name, index));
   });
   return houses.sort((a, b) => a.start - b.start);
 }
@@ -210,7 +235,7 @@ function rowsOf(lines, index) {
     const upper = pieces[i].slice(0, pieces[i].findLastIndex((p) => p.word === above) + 1);
     const both = [...upper, ...pieces[i + 1].slice(j)];
     const name = namesOn(upper, index).find(([, end]) => end === upper.length - 1);
-    const house = houseAt(both, upper.length, index) ?? (name && unclearAt(both, name, index));
+    const house = houseAt(both, upper.length, index) ?? (name && figureBehind(both, upper.length) && unclearAt(both, name, index));
     if (house) rows[i] = { pieces: both, houses: [...rows[i].houses.filter((h) => h.end < house.start), house], how: "two lines, one under the other" };
   }));
   return rows;

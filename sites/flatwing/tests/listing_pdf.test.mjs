@@ -1262,3 +1262,58 @@ test("a registered street with a figure that is no house number is a place that 
   const june = await read([sheet([TITLE(), w("Straße des 17. Juni 135, 10623 Berlin", 60, 84), ...RENT()])], KMA);
   assert.deepEqual([june.place.address?.number, june.both], [135, {}]);
 });
+
+// ---------------------------------------------------------------- repair: glued house words, sentences, joiners
+
+/** The line as one item per word, as a text layer may give it. */
+const inWords = (line, y) => line.split(" ").reduce((out, t) => [...out, w(t, out.length ? out.at(-1).box[2] + 4 : 60, y)], []);
+
+// BH-070
+test("a house number glued to a house word, or written in words, keeps the flat's own line in the net", async () => {
+  for (const [line, number] of [["Papierweg Nr8", 8], ["Papierweg NR8", 8], ["Papierweg nr8", 8], ["Papierweg N°8", 8], ["Papierweg Nº8", 8], ["Papierweg №8", 8], ["Papierweg No8", 8], ["Papierweg No.8", 8],
+    ["Papierweg Hnr8", 8], ["PapierwegNr. 8", 8], ["PapierwegNr.8", 8], ["PapierwegNr8", 8], ["PapierwegNo8", 8], ["PapierwegN°8", 8], ["PapierwegHnr. 8", 8], ["Papierwegnr. 8", 8],
+    ["Papierweg Nr. VIII", null], ["Papierweg VIII", null], ["Papierweg acht", null], ["Papierweg Nr. acht", null], ["Papierweg Hausnummer zwölf", null],
+    ["Karl·Marx·Allee 8", 8], ["Karl⁃Marx⁃Allee 8", 8], ["Karl‧Marx‧Allee 8", 8]]) {
+    for (const town of ["", line.startsWith("Karl") ? ", 10243 Berlin" : ", 10999 Berlin"]) {
+      const got = await flatLine(line + town);
+      assert.deepEqual([got.place, got.from.address], [{}, undefined], line + town);
+      assert.deepEqual([got.both.address?.length, got.both.address?.[0].number], [2, number], line + town);
+    }
+  }
+});
+
+// BH-070
+test("a figure further along a sentence is no house number: the flat's own address is read", async () => {
+  const streets = register([["Papierweg", 10999], ["Frankfurter Allee", 10247], ["Karl-Marx-Allee", 10243]]);
+  for (const line of ["Die Frankfurter Allee ist 5 Minuten entfernt.", "Zur Frankfurter Allee sind es nur 200 m.", "Der Papierweg liegt 5 Minuten vom Park.",
+    "Einkaufen an der Frankfurter Allee, Baujahr 1998", "Ruhige Seitenstraße der Karl-Marx-Allee mit 2 Balkonen", "2 Zimmer an der Frankfurter Allee mit 64 m²"]) {
+    for (const words of [[w(line, 60, 260)], inWords(line, 260)]) {
+      const got = await read([sheet([...head(), ...RENT(), ...words])], streets);
+      assert.deepEqual(addressOf(got), ADDRESS, line);
+    }
+  }
+  for (const [above, under] of [["Ruhig an der Frankfurter Allee", "Nur 5 Minuten zur U5"], ["Nahe der Frankfurter Allee", "Baujahr 1998"]]) {
+    for (const words of [[w(above, 60, 260), w(under, 60, 273)], [...inWords(above, 260), ...inWords(under, 273)]]) {
+      const got = await read([sheet([...head(), ...RENT(), ...words])], streets);
+      assert.deepEqual(addressOf(got), ADDRESS, above);
+    }
+  }
+});
+
+// BH-070
+test("a joiner or a floor after the number is no house suffix", async () => {
+  for (const line of ["Papierweg 8 u 10, 10999 Berlin", "Papierweg 8 o. 10, 10999 Berlin", "Papierweg 8 o 10, 10999 Berlin", "Papierweg 8u 10, 10999 Berlin",
+    "Papierweg 8o.10, 10999 Berlin", "Papierweg 8 oder 10, 10999 Berlin"]) {
+    const got = await read([sheet([TITLE(), w(line, 60, 84), ...RENT()])]);
+    assert.deepEqual([got.place, got.both.address?.[0].number, got.both.address?.[0].suffix], [{}, 8, null], line);
+  }
+  for (const line of ["Papierweg 8 I. OG, 10999 Berlin", "Papierweg 8 I OG, 10999 Berlin", "Papierweg 8 V. Etage, 10999 Berlin", "Papierweg 8 I. Stock, 10999 Berlin"]) {
+    const got = await read([sheet([TITLE(), w(line, 60, 84), ...RENT()])]);
+    const place = got.place.address ?? got.both.address?.[0];
+    assert.deepEqual([place?.number, place?.suffix], [8, null], line);
+  }
+  for (const [line, suffix] of [["Papierweg 8 u, 10999 Berlin", "U"], ["Papierweg 8u 10999 Berlin", "U"], ["Papierweg 8 I, 10999 Berlin", "I"]]) {
+    const got = await read([sheet([TITLE(), w(line, 60, 84), ...RENT()])]);
+    assert.equal(got.place.address?.suffix, suffix, line);
+  }
+});
