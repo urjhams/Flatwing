@@ -124,9 +124,9 @@ const WATCH = String.raw`(() => {
 })()`;
 
 /** What the visitor sees now: the words, the names in the picture, and whether 3D or map fill the part beside the panel. */
-const LOOK = String.raw`(() => {
+export const LOOK = String.raw`(() => {
   const c = document.getElementById("c"), sheet = document.getElementById("sheet")?.getBoundingClientRect(), land = document.body.classList.contains("land");
-  const wide = innerWidth >= 860, free = land || !sheet?.width ? [0, 0, innerWidth, innerHeight] : wide ? [sheet.right, 0, innerWidth, innerHeight] : [0, 0, innerWidth, sheet.top];
+  const wide = sheet?.right < innerWidth - 1, free = land || !sheet?.width ? [0, 0, innerWidth, innerHeight] : wide ? [sheet.right, 0, innerWidth, innerHeight] : [0, 0, innerWidth, sheet.top];
   const area = (r) => Math.max(0, Math.min(r.right, free[2]) - Math.max(r.left, free[0])) * Math.max(0, Math.min(r.bottom, free[3]) - Math.max(r.top, free[1]));
   const shapes = [...document.querySelectorAll("#sky svg :is(polygon,rect,circle,path)")].filter((s) => area(s.getBoundingClientRect()) > 20).length;
   const seen = (e) => { for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.display === "none" || s.visibility === "hidden" || +s.opacity === 0) return false; } const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0; };

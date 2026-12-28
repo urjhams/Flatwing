@@ -12,6 +12,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { LOOK } from "../scripts/check_scene.mjs";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -837,4 +838,22 @@ test("a sheet drawn down while the add form is typed in stays down at a redraw",
   await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.update({ ...p.get() })));
   await settle();
   isAt(await page.sheet(), middle, "after a redraw");
+});
+
+test("check_scene takes the picture to be beside a sheet at the left, also on a screen under 860 px wide", LIMIT, async (t) => {
+  for (const [width, height] of [[844, 390], [640, 400]]) {
+    const page = await visit(t, { width, height, flat2d: true });
+    if (!page) return;
+    await sleep(1500);
+    const seen = (await page.run((look) => (0, eval)(look), LOOK)).shapes;
+    const beside = await page.run(() => {
+      const left = document.querySelector("#sheet").getBoundingClientRect().right;
+      return [...document.querySelectorAll("#sky svg :is(polygon,rect,circle,path)")].filter((shape) => {
+        const r = shape.getBoundingClientRect();
+        return Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, left)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) > 20;
+      }).length;
+    });
+    assert.ok(beside > 0, size([width, height]) + ": premise: the flat map is drawn beside the sheet");
+    assert.equal(seen, beside, size([width, height]) + ": shapes that check_scene counts");
+  }
 });
