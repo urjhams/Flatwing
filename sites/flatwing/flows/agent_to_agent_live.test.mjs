@@ -676,6 +676,13 @@ for (const [what, of, status] of [
     assert.ok(page.over());
     assert.ok(page.said().includes("No information about a bike room was found in the listing."), page.said());
     assert.doesNotMatch(page.said(), /gave no answer of its own/);
+    if (of === ofPartner) {
+      // The reason stands once, in the exchange block, with the company's name.
+      assert.ok(page.said().includes(`${LINDENHOF.name} could not answer this question: the free AI model's daily limit is used up.`), page.said());
+      assert.doesNotMatch(page.said(), COULD_NOT);
+      assert.equal(page.said().split("daily limit is used up").length, 2, page.said());
+      return;
+    }
     assert.match(page.said(), COULD_NOT);
     if (status === 429) assert.match(page.said().match(COULD_NOT)[0], /limit/);
   });
@@ -690,6 +697,24 @@ test("the guide's answer stays and the page says why, where the partner's site i
   assert.match(page.said(), new RegExp(`${LINDENHOF.name} could not (?:be reached|answer)`));
   assert.doesNotMatch(page.said(), /gave no answer of its own/);
 });
+
+// The calls of other_sites after its first: it has a tool result already.
+const laterOfSites = (body) => body.messages.some((one) => one.role === "tool") && body.messages.some((one) => /You ask two other sites/.test(one.content));
+for (const [what, answer] of [["the partner answered", "allow"], ["the visitor declined the card", "decline"]]) {
+  // BH-014, BH-031
+  test(`no line says that a partner's site could not answer or be asked, where ${what} and the next call of other_sites meets the limit`, KIT, async (t) => {
+    const page = await flat(t, { asks: [BIKE_SAID], sites: passOn(LINDENHOF, BIKE), words: "Yes, in the yard." });
+    let refused = 0;
+    refusing((body) => laterOfSites(body) && ++refused, 429);
+    await page.ask(BIKE);
+    await page.answerCard(answer);
+    await soon(200);
+    assert.ok(page.over());
+    assert.ok(refused, "premise: that call was refused");
+    assert.doesNotMatch(page.said(), COULD_NOT);
+    assert.doesNotMatch(page.said(), /daily limit/);
+  });
+}
 
 // ---- registering in German ----
 // BH-074
@@ -742,7 +767,7 @@ test("where the message's deadline stops the page's hand-over, the page gives th
     if (page.cards.length) await page.answerCard("allow");
     await soon(200);
     assert.ok(page.over());
-    assert.match(page.said(), /This page: The partner['’]s site could not (?:be asked|answer): the AI model did not answer in time\./);
+    assert.match(page.said(), of === ofPartner ? /Lindenhof Homes could not answer this question: the AI model did not answer in time\./ : /This page: The partner['’]s site could not (?:be asked|answer): the AI model did not answer in time\./);
   }
 });
 
