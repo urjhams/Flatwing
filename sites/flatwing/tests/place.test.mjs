@@ -521,3 +521,16 @@ test("c) places near the mark that differ by more than 1 h of sun or 2 dB are no
     else assert.deepEqual([got.night.low, got.night.high], [55, 60]);
   }
 });
+
+// BH-003
+test("c) the sun figure is that of the known floor, not of another", async () => {
+  const hours = [];
+  for (const floor of [0, 5]) hours.push((await ask({ house: LOW, floor: floorIs(floor), map: mapOf(0.5, "right"), north: northIs(0) })).sun.figures[0].hours);
+  assert.ok(Math.abs(hours[0] - 0.7) <= 0.5 && Math.abs(hours[1] - 12) <= 0.5, JSON.stringify(hours));
+});
+
+// BH-003
+test("a) an unknown floor: the range reaches from the lowest floor to the highest", async () => {
+  const got = await ask({ house: LOW, floor: null, set: { at: [0, -3] } });
+  assert.ok(got.sun.low < 1 && got.sun.high >= 11.5, JSON.stringify([got.sun.low, got.sun.high]));
+});
