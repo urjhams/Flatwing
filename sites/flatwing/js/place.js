@@ -250,8 +250,10 @@ export function placeOf({ house, noise, floor, size, map, north, set }) {
 /** Printed on the plan against typed by the visitor: null when they agree, else ask once which one is right. */
 export function disagree(fact, printed, typed) {
   if ([printed, typed].some((v) => v == null || v === "")) return null;
-  const plain = (text) => String(text).trim().replace(/\s+/g, " ").toLowerCase();
+  // sizes and rooms may be typed with a German decimal comma
+  const figure = fact === "size" || fact === "rooms", dotted = (v) => (figure ? String(v).trim().replace(",", ".") : String(v));
+  const plain = (text) => dotted(text).trim().replace(/\s+/g, " ").toLowerCase();
   // a size counts as the same when the printed one, rounded to as many decimals as were typed, is what was typed
-  const same = fact === "size" ? Number(Number(printed).toFixed((String(typed).split(".")[1] ?? "").length)) === Number(typed) : plain(printed) === plain(typed);
+  const same = fact === "size" ? Number(Number(dotted(printed)).toFixed((dotted(typed).split(".")[1] ?? "").length)) === Number(dotted(typed)) : plain(printed) === plain(typed);
   return same ? null : { ask: "once", printed, typed };
 }

@@ -534,3 +534,11 @@ test("a) an unknown floor: the range reaches from the lowest floor to the highes
   const got = await ask({ house: LOW, floor: null, set: { at: [0, -3] } });
   assert.ok(got.sun.low < 1 && got.sun.high >= 11.5, JSON.stringify([got.sun.low, got.sun.high]));
 });
+
+// BH-012
+test("a size typed with a German decimal comma is the same number", async () => {
+  const { disagree } = await load();
+  for (const [fact, printed, typed] of [["size", 57.81, "57,81"], ["size", 57.81, "57,8"], ["size", "57,81", 57.81], ["rooms", 1.5, "1,5"]])
+    assert.equal(disagree(fact, printed, typed), null, `${fact} ${printed} against ${typed}`);
+  assert.deepEqual(disagree("size", 57.81, "51,5"), { ask: "once", printed: 57.81, typed: "51,5" });
+});
