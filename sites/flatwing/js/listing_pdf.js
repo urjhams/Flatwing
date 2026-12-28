@@ -7,10 +7,11 @@
 //   - a tile row: a line of two or more known labels and, directly under or over it, a line of as many values, each
 //     overlapping exactly one label, with nothing else close above or below the two lines;
 //   - an address: a whole line (or a street line and a postcode line under it), alone or joined to an address label of
-//     the flat on its line. No word says whose an address is: of several unlabelled ones none is read, and a single one
+//     the flat on its line. Words that stand apart are not one line, and a street of
+//     two words is one only if the second names its kind (STREET_KIND). No word says whose an address is: of several unlabelled ones none is read, and a single one
 //     only where it stands above the facts. Else they are the candidates.
 // Only the first flat's block is read: from the top to the first line that has a label a second time, or that announces
-// other flats (OTHER_FLATS).
+// other flats (OTHER_FLATS). Past that end nothing is read; a labelled address there only withholds an unlabelled one.
 import { DISTRICTS } from "./berlin.js";
 import { amount } from "./cost_lines.js";
 import { OTHER_FLATS, readInput } from "./read_input.js";
@@ -117,6 +118,7 @@ const BARE_LABEL = /^(?:adresse|address)$/i;
 const DISTRICT = `(?:${DISTRICTS.join("|")})`;
 // Two words of a street at most: more cannot be told from a name or a company in front of it.
 const STREET = "(\\p{Lu}[\\p{L}.'-]*(?: [\\p{L}.'-]+)?) ?(\\d{1,3}(?: ?[a-z])?)";
+const STREET_KIND = /^(?:straße|strasse|str\.|allee|weg|damm|platz|ufer|chaussee|ring)$/i;
 const STREET_LINE = new RegExp(`^${STREET},?$`, "u");
 const ADDRESS = new RegExp(`^${STREET},? (?:${DISTRICT},? )?(1[0-4]\\d{3}) Berlin(?:(?:-|, | | \\()${DISTRICT}\\)?)?$`, "u");
 
@@ -139,7 +141,11 @@ function addressAt(lines, i) {
       how = "two lines, one under the other";
     }
   }
+  // Words that stand apart are two things on one line, so something else is on it.
+  if (words.some((word, j) => j && word.box[0] - words[j - 1].box[2] >= size(word))) return null;
   const [, street, number, plz] = ADDRESS.exec(text) ?? [];
+  // Of two words the second names the kind of street, else the first may be anybody's: "Büro Amtsweg".
+  if (street?.includes(" ") && !STREET_KIND.test(street.split(" ")[1])) return null;
   // Without the district's name, which readInput is not asked about.
   const { address } = street ? readInput(`${street} ${number}, ${plz} Berlin`).place : {};
   // A word readInput leaves out of the street is another word on the line.
@@ -149,14 +155,16 @@ function addressAt(lines, i) {
 
 /** The flat's address among the block's: { own }, or { choices } where the page does not settle it. */
 function flatAddress(found) {
-  const flats = found.filter((a) => a.label && !BARE_LABEL.test(a.label));
-  const key = ({ place: { address: a } }) => `${a.street} ${a.number}${a.suffix} ${a.plz}`;
+  const flats = found.filter(flatLabelled);
   const distinct = [...new Map((flats.length ? flats : found).map((a) => [key(a), a])).values()];
   // Without a label: the only one, and above the facts.
   const own = distinct.length === 1 && (flats[0] ?? found.find((a) => a.label || a.above));
   if (own) return { own };
   return distinct.length ? { choices: distinct.map((a) => a.place.address) } : {};
 }
+
+const flatLabelled = ({ label }) => label && !BARE_LABEL.test(label);
+const key = ({ place: { address: a } }) => `${a.street} ${a.number}${a.suffix} ${a.plz}`;
 
 /** The first flat's lines: up to the first that has a label a second time, or that announces other flats. */
 function firstBlock(lines) {
@@ -170,7 +178,7 @@ function firstBlock(lines) {
 export function readListing(pages) {
   const words = pages.flatMap((p, i) => p.words.map((w) => ({ ...w, page: i + 1 })));
   const found = {}, addresses = [], seen = new Set(), out = { place: {}, flat: {}, from: {}, both: {} };
-  const lines = firstBlock(linesOf(words)), block = lines.flat();
+  const all = linesOf(words), lines = firstBlock(all), block = lines.flat();
   for (const [i, line] of lines.entries()) {
     const address = addressAt(lines, i);
     if (address) addresses.push({ ...address, above: !seen.size });
@@ -183,7 +191,13 @@ export function readListing(pages) {
       }
     }
   }
-  const { own, choices } = flatAddress(addresses);
+  let { own, choices } = flatAddress(addresses);
+  // Past the block's end, another address said to be the flat's: the one above without such a label may be a provider's.
+  // Nothing from past the end is given back.
+  if (own && !flatLabelled(own) && all.some((_, i) => {
+    const later = i >= lines.length && addressAt(all, i);
+    return later && flatLabelled(later) && key(later) !== key(own);
+  })) own = undefined;
   if (choices) out.both.address = choices;
   if (own) { out.place = own.place; out.from.address = own.from; }
   for (const [key, values] of Object.entries(found)) {

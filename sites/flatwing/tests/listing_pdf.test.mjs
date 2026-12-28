@@ -828,3 +828,67 @@ test("an address line may name its district, and nothing else", async () => {
     }
   }
 });
+
+// ---------------------------------------------------------------- repair: words that stand apart on the address line
+
+// BH-070
+test("an address line with a word standing apart from it is not read and is no candidate", async () => {
+  for (const word of ["Kontakt", "Büro", "Anbieter", "Exposé", "Erika", "Makler", "Wohnung", "Vermieter"]) {
+    for (const words of [
+      [w(word, 20, 84), w(AMTSWEG, 300, 84)],
+      [w(AMTSWEG, 60, 84), w(word, 400, 84)],
+      [w("Objektadresse:", 20, 84), w(word, 130, 84), w(AMTSWEG, 300, 84)],
+      [w(word, 20, 84), w("Amtsweg 5", 300, 84), w("10623 Berlin", 300, 97)],
+      [w("Amtsweg 5", 60, 84), w("10623 Berlin", 60, 97), w(word, 400, 97)],
+    ]) {
+      const got = await read([sheet([TITLE(), ...words, ...RENT()])]);
+      assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}], words.map((x) => x.text).join(" | "));
+      assert.equal(got.flat.rent, 890, word);
+      const beside = await read([sheet([...head(), ...RENT(), ...words.map((x) => ({ ...x, box: [x.box[0], x.box[1] + 160, x.box[2], x.box[3] + 160] }))])]);
+      assert.equal(beside.both.address, undefined, word);
+      assert.ok(!JSON.stringify(beside).includes(word), word);
+    }
+  }
+  const split = await read([sheet([TITLE(), w("Papierweg 8,", 60, 84), w("10999 Berlin", 130, 84), ...RENT()])]);
+  assert.deepEqual(addressOf(split), ADDRESS, "words a space apart are one line");
+});
+
+// BH-070
+test("a word in front of a one-word street, in the same text, is not part of the street", async () => {
+  for (const word of ["Kontakt", "Büro", "Anbieter", "Exposé", "Erika", "Makler", "Wohnung", "Vermieter"]) {
+    for (const words of [
+      [w(`${word} ${AMTSWEG}`, 60, 84)],
+      [w(word, 60, 84), w(AMTSWEG, 60 + word.length * 5.5 + 4, 84)],
+      [w("Objektadresse:", 60, 84), w(`${word} ${AMTSWEG}`, 300, 84)],
+      [w(`${word} Amtsweg 5`, 60, 84), w("10623 Berlin", 60, 97)],
+    ]) {
+      const got = await read([sheet([TITLE(), ...words, ...RENT()])]);
+      assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}], words.map((x) => x.text).join(" | "));
+      const beside = await read([sheet([...head(), ...RENT(), w(`${word} ${AMTSWEG}`, 60, 260)])]);
+      assert.ok(!JSON.stringify(beside).includes(word), word);
+    }
+  }
+  for (const street of ["Erfundene Allee", "Erfundene Straße", "Erfundene Str.", "Erfundener Damm"]) {
+    const got = await read([sheet([TITLE(), w(`${street} 17, 10999 Berlin`, 60, 84), ...RENT()])]);
+    assert.equal(got.place.address?.street.split(" ").length, 2, street);
+  }
+});
+
+// BH-070
+test("another labelled address after the block's end: the unlabelled one above is not read", async () => {
+  const tileRow = [w("Kaltmiete", 60, 130), w("Zimmer", 220, 130), w("890 €", 60, 145), w("2", 220, 145)];
+  const letterhead = [w("Muster Immobilien GmbH", 60, 14), w(AMTSWEG, 60, 30)];
+  for (const [note, after] of [
+    ["a repeated label", [w("Kosten", 60, 200), ...table([["Kaltmiete:", "890 €"], ["Objektadresse:", "Papierweg 8, 10999 Berlin"]], 220)]],
+    ["a heading for other flats", [w("Das könnte Sie interessieren", 60, 200), w("Objektadresse: Papierweg 8, 10999 Berlin", 60, 230)]],
+    ["a second page", [w("Kaltmiete:", 60, 200), w("890 €", 300, 200), w("Lage: Papierweg 8, 10999 Berlin", 60, 230)]],
+  ]) {
+    const got = await read([sheet([...letterhead, TITLE(), ...tileRow, ...after])]);
+    assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}], note);
+    assert.equal(got.flat.rent, 890, note);
+  }
+  const same = await read([sheet([...head(), ...tileRow, w("Kaltmiete:", 60, 200), w("890 €", 300, 200), w("Objektadresse: Papierweg 8, 10999 Berlin", 60, 230)])]);
+  assert.deepEqual(addressOf(same), ADDRESS, "the same address after the end competes with nothing");
+  const own = await read([sheet([TITLE(), w("Objektadresse: Papierweg 8, 10999 Berlin", 60, 84), ...tileRow, w("Kaltmiete:", 60, 200), w("890 €", 300, 200), w(`Objektadresse: ${AMTSWEG}`, 60, 230)])]);
+  assert.deepEqual(addressOf(own), ADDRESS, "a labelled address of the first block stays");
+});
