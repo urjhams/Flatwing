@@ -2,10 +2,10 @@
 // A table, a frame or a small map has thick lines too, but no gaps. Where a thing stands on the page plays no part.
 //
 // The working form, one for sharp and soft pictures, in which everything is found: a coloured plan becomes black walls and
-// dark ink on white (plain(), its colours told apart on a smoothed copy), then straighten() evens out the light and inkOf()
-// splits ink from paper where this picture's own greys part best. A scan or a screenshot is read twice (toFlatTwice() in
-// to_flat.js), at its own size and at another. Only what both readings give is a flat; else there is none, which is better
-// than a wrong one.
+// dark ink on white (plain(), its colours told apart on a smoothed copy), a grainy grey scan is smoothed (degrained()), then straighten() evens out the light and inkOf()
+// splits ink from paper where this picture's own greys part best. A scan or a screenshot
+// is read twice (toFlatTwice() in to_flat.js), at its own size and at others. Only what two readings give is a flat; else
+// there is none, which is better than a wrong one.
 import { cover, inkOf, parts, scaleBar, solid, straighten } from "../read_plan.js";
 import { toFlatTwice } from "../to_flat.js";
 
@@ -62,6 +62,32 @@ export function plain(image) {
   return { data: out, width: w, height: h };
 }
 
+/** Grain: most pixels differ from their neighbour. Paper and walls are even, so a clean or a soft picture has none. */
+function grainy({ data, width: w, height: h }) {
+  let even = 0, n = 0;
+  for (let y = 0; y < h; y += 3) for (let x = 0; x < w - 1; x += 3, n++) { const o = (y * w + x) * 4; if (Math.abs(data[o + 1] - data[o + 5]) < 4) even++; }
+  return even < n / 2;
+}
+
+/** Each pixel mixed with its eight neighbours, the middle one counted most: grain goes, a thin line stays as a grey one. */
+function smooth({ data, width: w, height: h }) {
+  const out = data.slice();
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) for (let c = 0, o = (y * w + x) * 4; c < 3; c++) {
+    let v = 0;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) v += data[o + (b * w + a) * 4 + c] * (2 - Math.abs(a)) * (2 - Math.abs(b));
+    out[o + c] = v / 16;
+  }
+  return { data: out, width: w, height: h };
+}
+
+/**
+ * A grainy scan or screenshot without a floor colour is smoothed before anything is found. A photo goes through flatten()
+ * and is not: smoothed, a photo without its corners set could pass for a scan.
+ */
+export function degrained(image) {
+  return grainy(image) && plain(image) === image ? smooth(image) : image;
+}
+
 /**
  * The flats in the ink of a picture: `frames`, the flat first and more than one only where something else looks like a second
  * level, which is then read with it and never left out without a word. Also the scale bar. `faint` also has the thin lines,
@@ -73,7 +99,7 @@ export function flats(ink, faint, w, h) {
     const found = flatsOf(ink, faint, w, h, k);
     if (!found.frames.length && k > 5) continue;
     // a second level can be drawn in slimmer walls than the first, so what is left out is looked at once more with the slimmest
-    const [main] = found.frames;
+    const { main } = found;
     if (!main) return found;
     for (const g of found.groups) if (isLevel(g, main)) found.frames.push(g.box);
     const slim = k > 5 ? flatsOf(ink, faint, w, h, 5) : null;
@@ -92,13 +118,14 @@ const area = ([x0, y0, x1, y1]) => (x1 - x0) * (y1 - y0);
 const overlaps = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
 /**
- * Beside the flat, with room in it, and with a window, a door or two gaps. One break alone is no sign: logos, frames and small maps
- * have one. What reaches into the frame of the flat is a part of it that came apart, and there one gap is enough. What goes round
+ * Beside the flat, with room in it, and with a window, a door, two gaps, or one gap in walls as thick as the flat's: logos, tables
+ * and small maps have a break too, but lines of their own weight. What reaches into the frame of the flat is a part of it that came apart, and there one gap is enough. What goes round
  * the flat is a frame of the page.
  */
-function isLevel({ box, gaps, opening }, main) {
+function isLevel({ box, gaps, opening, wall }, { box: main, wall: usual }) {
   if (area(box) < area(main) * 0.05 || (box[0] <= main[0] && box[1] <= main[1] && box[2] >= main[2] && box[3] >= main[3])) return false;
-  return overlaps(box, main) ? gaps >= 1 : !!opening || gaps >= 2;
+  if (overlaps(box, main)) return gaps >= 1;
+  return !!opening || gaps >= 2 || (gaps === 1 && Math.abs(wall - usual) <= usual * 0.1 + 1);
 }
 
 /** True where the quarter circle of a door swing starts at one end of a gap, on either face of the wall. */
@@ -141,12 +168,6 @@ function flatsOf(ink, faint, w, h, k) {
         for (let m = a[c]; m <= a[c + 2]; m++, n++) { const q = axis ? p * w + m : m * w + p; thickInk += shell[q]; anyInk += ink[q]; line |= faint[q]; }
         lined += line;
       }
-      // a window has a line along each face of the wall; a gap in a frame with one more line beside it has not
-      const faced = (r, p0, p1) => {
-        const along = (m) => { let have = 0; for (let p = p0; p <= p1; p++) have += faint[axis ? p * w + m : m * w + p]; return have >= (p1 - p0 + 1) * 0.9; };
-        const reach = Math.floor(thick(r) / 4), near = (from, step) => Array.from({ length: reach + 1 }, (_, n) => from + n * step).some(along);
-        return near(r[c], 1) && near(r[c + 2], -1);
-      };
       // the lines that run through the whole gap, such as those of a window, are no filling of it
       for (let m = a[c]; m <= a[c + 2]; m++) {
         let dark = 0;
@@ -183,7 +204,7 @@ function flatsOf(ink, faint, w, h, k) {
       if (bridged && runs === 1 && widest >= thick(a) * 0.4) continue;
       // the same gap can be met again from a second rectangle of the same wall
       if (!gaps.some((o) => o.axis === axis && o.p0 <= p1 && o.p1 >= p0 && o.c0 <= a[c + 2] && o.c1 >= a[c]))
-        gaps.push({ i, axis, p0, p1, c0: a[c], c1: a[c + 2], opening: (bridged && few && (faced(a, p0, p1) || (runs === 1 && middle))) || swings(faint, w, h, axis, p0, p1, [a[c], a[c + 2]]) });
+        gaps.push({ i, axis, p0, p1, c0: a[c], c1: a[c + 2], opening: (bridged && few && (runs >= 2 || (runs === 1 && middle))) || swings(faint, w, h, axis, p0, p1, [a[c], a[c + 2]]) });
     }
   }
   for (const { i, j, gap } of bare) {
@@ -201,13 +222,15 @@ function flatsOf(ink, faint, w, h, k) {
     g.ink += p.ink;
     groups.set(id, g);
   }
-  for (const { i, opening } of gaps) { const g = groups.get(root(i)); if (g) { g.gaps++; g.opening ||= opening; } }
+  for (const { i, opening, c0, c1 } of gaps) { const g = groups.get(root(i)); if (g) { g.gaps++; g.opening ||= opening; g.wall = Math.max(g.wall ?? 0, c1 - c0 + 1); } }
   // A picture that is mostly one dark thing has no gaps to show. It is read, and isPlan() says whether its rooms are any.
   const dark = ({ box: [x0, y0, x1, y1], ink: n }) => (x1 - x0) * (y1 - y0) > w * h * 0.25 && n > (x1 - x0) * (y1 - y0) * 0.5;
-  // a flat has two gaps or more. Where nothing has, one window or door swing is enough; one bare break is not.
+  // a flat has two gaps or more. Where nothing has, one window or door swing is enough, and after that one bare doorway in an
+  // outline that goes round no other thick drawing, as a frame of the page does.
+  const holds = ({ box: a }) => [...groups.values()].some(({ box: b }) => b !== a && b[0] >= a[0] && b[1] >= a[1] && b[2] <= a[2] && b[3] <= a[3]);
   const most = (test) => [...groups.values()].filter(test).sort((a, b) => b.ink - a.ink)[0];
-  const main = most((g) => g.gaps >= 2 || dark(g)) ?? most((g) => g.opening);
-  return { frames: main ? [main.box] : [], groups: [...groups.values()].filter((g) => g !== main), bar, shell, drawn };
+  const main = most((g) => g.gaps >= 2 || dark(g)) ?? most((g) => g.opening) ?? most((g) => g.gaps && !holds(g));
+  return { main, frames: main ? [main.box] : [], groups: [...groups.values()].filter((g) => g !== main), bar, shell, drawn };
 }
 
 /** Leaves only the flats and the scale bar: what lies beside them goes, and loose thin strokes in them, which are furniture. */
@@ -220,9 +243,8 @@ export function onlyFlats({ frames, bar, shell, drawn }, ink, lum, w) {
 }
 
 /**
- * The second reading of a picture is at the first of these shares of its size. What only one size shows is not there to stay.
- * A line of one pixel, such as the arc of a door, can be lost when made smaller: where the smaller picture shows no flat at
- * all, the second reading is taken at the larger share.
+ * The second reading of a picture is at one of these shares of its size, the first of them that agrees with the first
+ * reading. What only one size shows is not there to stay.
  */
 export const SECONDS = [0.8, 1.25];
 
@@ -241,7 +263,7 @@ export function resized({ data, width, height }, f) {
  * flat. There is no flat where toFlatTwice() finds none. The size only sets a scale, and any does for that.
  */
 export function findFlat(image) {
-  const { ink, faint, w, h } = inkOf(straighten(plain(image)));
+  const { ink, faint, w, h } = inkOf(straighten(plain(degrained(image))));
   const { frames: [first = null], drawn } = flats(ink, faint, w, h);
   const flat = first && toFlatTwice(image, 60) ? first : null;
   const apart = (b) => !flat || b[2] < flat[0] || b[0] > flat[2] || b[3] < flat[1] || b[1] > flat[3];

@@ -1,8 +1,17 @@
 import { readPlan, openings, rooms } from "./read_plan.js";
-import { SECONDS, resized } from "./sheet/find_flat.js";
-/** From a picture to a flat in metres. x runs right, y runs down, both from the middle of the drawing. */
+import { SECONDS, degrained, resized } from "./sheet/find_flat.js";
+/**
+ * From a picture to a flat in metres. x runs right, y runs down, both from the middle of the drawing. A flat that comes out as
+ * one room is read once more for very thin inner walls, and that reading stands where it finds more than one.
+ */
 export function toFlat(image, size, names = []) {
-  const t0 = performance.now(), read = readPlan(image);
+  const flat = reading(image, size, names);
+  const fine = flat?.rooms.length === 1 && reading(image, size, names, true);
+  return fine && fine.rooms.length > 1 ? fine : flat;
+}
+
+function reading(image, size, names, fine) {
+  const t0 = performance.now(), read = readPlan(image, fine);
   if (!read) return null;
   const { w, h } = read;
   const measure = (ppm) => { const open = openings(read, ppm * 3.3), found = rooms(read, open, ppm, 1.2); return { ppm, open, found, sum: found.list.reduce((a, r) => a + r.m2, 0) }; };
@@ -35,15 +44,19 @@ export function toFlat(image, size, names = []) {
  * The same, read twice: only what a second reading, at another working size, finds again is a flat, else null. A second level
  * that either reading sees is kept. This is what a scan or a screenshot goes through, because a soft copy can read wrong.
  */
-export function toFlatTwice(image, size, names = []) {
-  const flat = toFlat(image, size, names);
+export function toFlatTwice(picture, size, names = []) {
+  const image = degrained(picture), flat = toFlat(image, size, names);
   if (!flat) return null;
-  let second, f;
-  for (f of SECONDS) if ((second = toFlat(resized(image, f), size, names))) break;
-  if (second?.levels) flat.levels = true;
-  if (!flat.levels && !agree(flat, second, f)) return null;
-  if (second) flat.ms += second.ms;
-  return flat;
+  // two readings are two witnesses: the first, and any one of the others that gives the same
+  let agreed = false;
+  for (const f of SECONDS) {
+    const second = toFlat(resized(image, f), size, names);
+    if (!second) continue;
+    flat.ms += second.ms;
+    if (second.levels) flat.levels = true;
+    if ((agreed = agree(flat, second, f))) break;
+  }
+  return flat.levels || agreed ? flat : null;
 }
 
 /**
@@ -56,7 +69,7 @@ function agree(a, b, f) {
   const ppm = (r) => (r === b ? r.px.ppm / f : r.px.ppm);
   const frame = (r) => [r.w * ppm(r), r.d * ppm(r)];
   const rooms = (r) => r.rooms.map((q) => q.m2 * ppm(r) ** 2).sort((p, q) => p - q);
-  if (!b || a.rooms.length !== b.rooms.length || !frame(a).every((v, i) => near(v, frame(b)[i], v * 0.03 + 6))) return false;
+  if (a.rooms.length !== b.rooms.length || !frame(a).every((v, i) => near(v, frame(b)[i], v * 0.03 + 6))) return false;
   const other = rooms(b);
   return rooms(a).every((v, i) => near(v, other[i], v * 0.1 + 0.3 * a.px.ppm * a.px.ppm));
 }

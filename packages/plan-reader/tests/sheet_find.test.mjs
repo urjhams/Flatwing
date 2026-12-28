@@ -20,7 +20,7 @@ import { draw } from "./sheets/draw.mjs";
 import { toFlat, toFlatTwice } from "../to_flat.js";
 import { flatten } from "../flatten.js";
 import { readPicture } from "../ui/plan_math.js";
-import { SOFT, softCopy, resize } from "./sheets/soft.mjs";
+import { SOFT, softCopy, resize, noise } from "./sheets/soft.mjs";
 
 const sheet = (n) => SHEETS.find((s) => s.id.startsWith(`s${n}-`));
 const drawn = new Map();
@@ -30,6 +30,19 @@ async function drawSheet(s) {
 }
 // These also pass on the product files as they were before this lane, so they guard today's behaviour and prove no change.
 const GUARDS = new Set([
+  "a second level of 400 by 350 px with a window of two lines inside the wall is answered with \"levels\"",
+  "a second level of 400 by 350 px with a window of two other lines inside the wall is answered with \"levels\"",
+  "a second level of 400 by 350 px with one bare doorway is answered with \"levels\"",
+  "a second level of 400 by 350 px with one bare gap in its top wall is answered with \"levels\"",
+  "a plan of one room with one bare doorway is read",
+  "a plan of one room with one glass door of two inner lines is read",
+  "a plan of one room with one window of two inner lines is read",
+  "sheet s5-thin-walls with grain 10 gives the drawn rooms",
+  "sheet s5-thin-walls with grain 12 gives the drawn rooms",
+  "sheet s10-coloured-bare with grain 8 at 1100 px gives the drawn rooms",
+  "sheet s3-no-floor with grain 14 gives the drawn rooms",
+  "sheet s3-no-floor with grain 16 gives the drawn rooms",
+  "sheet s3-no-floor with grain 18 gives the drawn rooms",
   "a flat with walls of 6 px on a page of 1600 px is read, not refused",
   "a flat with walls of 8 px on a page of 1600 px is read, not refused",
   "a flat with walls of 10 px on a page of 1600 px is read, not refused",
@@ -559,3 +572,73 @@ for (const [what, gaps] of ONE_OPENING) test(`a plan of one room with ${what} is
     assert.equal(got.flat.rooms.length, 1, `rooms [${sizes(got.flat)}]`);
   }
 });
+
+// ---------------------------------------------------------------- checker's round 3
+
+const bothWays = (image) => [["sharp", image], ...["JPEG 85", "blur 1.0", "scale 0.7"].map((name) => [name, softCopy(image, name).image])];
+const answers = (image, size) => bothWays(image).map(([name, picture]) => { const got = readPicture(picture, { kind: "scan", size }); return [name, got.no ?? got.flat.rooms.length]; });
+const all = (image, want) => bothWays(image).map(([name]) => [name, want]);
+
+// BH-007
+for (const [what, gaps] of [
+  ["a window of two lines inside the wall", [["top", 1060, 200, [4, 9]]]],
+  ["a window of two other lines inside the wall", [["top", 1060, 200, [3, 10]]]],
+  ["one bare doorway", [["left", 220, 90, []]]],
+  ["one bare gap in its top wall", [["top", 1100, 110, []]]],
+]) test(`a second level of 400 by 350 px with ${what} is answered with "levels"`, () => {
+  const image = levels([400, 350], gaps);
+  assert.deepEqual(answers(image, 90), all(image, "levels"));
+});
+
+// BH-006
+for (const [what, gaps] of [
+  ["one bare doorway", [["bottom", 500, 100, []]]],
+  ["one glass door of two inner lines", [["bottom", 500, 300, [4, 9]]]],
+  ["one window of two inner lines", [["top", 420, 180, [4, 9]]]],
+]) test(`a plan of one room with ${what} is read`, () => {
+  const image = drawn2(1200, 900, { box: [150, 150, 1050, 750], t: 14, gaps });
+  assert.deepEqual(answers(image, 60), all(image, 1));
+});
+
+// BH-007
+for (const [n, width, grain] of [[5, 0, 8], [5, 0, 10], [5, 0, 12], [10, 1100, 8], [3, 0, 14], [3, 0, 16], [3, 0, 18]])
+  test(`sheet ${sheet(n).id} with grain ${grain}${width ? ` at ${width} px` : ""} gives the drawn rooms`, async () => {
+    const { image, truth } = await drawSheet(sheet(n)), f = width ? width / image.width : 1;
+    const got = readPicture(noise(grain)(f === 1 ? image : resize(image, f)), { kind: "scan", size: listed(sheet(n), truth) });
+    assert.equal(got.no, undefined, `refused: ${got.no}`);
+    sameRooms(got.flat, truth, f);
+  });
+
+// The variants, colours, furniture and glass doors above, on soft copies: right or not found.
+const SOME = ["blur 1.0", "JPEG 60", "scale 0.7, box blur"];
+async function softly(s, change, more = () => {}) {
+  const { image, truth } = await drawSheet(s);
+  let picture = image;
+  if (change) { picture = copy(image); change(picture, truth); }
+  for (const name of SOME) {
+    const soft = softCopy(picture, name), flat = toFlatTwice(soft.image, listed(s, truth));
+    rightOrNone(flat, truth, soft.f);
+    if (flat) more(flat, truth, soft.f);
+  }
+}
+// BH-006
+for (const [what, n, over] of VARIANTS) test(`soft copies, not a room: ${what}`, async () => { await softly({ ...sheet(n), ...over }); });
+// BH-006
+for (const [what, n, change] of THINGS) test(`soft copies, not a room: ${what}`, async () => { await softly(sheet(n), change); });
+// BH-006
+for (const n of [9, 10]) for (const [name, wall] of [...COLOURS, ["green", [90, 150, 90]]])
+  test(`soft copies of sheet ${sheet(n).id} with ${name} walls give its rooms or no flat`, async () => { await softly({ ...sheet(n), coloured: { wall } }); });
+// BH-006
+for (const [w, n, boxes] of [[7, 9, TWO], [7, 10, ONE], [5, 9, TWO]]) test(`soft copies of sheet ${sheet(n).id}: furniture in loose strokes of ${w} px is no wall`, async () => {
+  await softly(sheet(n), loose(w, boxes), (flat, truth, f) => {
+    for (const b of boxes(truth.rooms[0].boxes[0])) for (const wall of flat.walls) assert.equal(overlap(inPicture(flat, wall), grow(b, -1).map((v) => v * f)), 0, "furniture is drawn as a wall");
+  });
+});
+// BH-006
+for (const [what, s] of [["2.8 m", sheet(10)], ["2 m", glass(2, 1.6)], ["3.8 m", glass(3.8, 0.9)], ["4.2 m", glass(4.2, 0.5, { from: 0.4, len: 4.4 })]])
+  test(`soft copies with a glass door of ${what}: the door is an opening, or there is no flat`, async () => {
+    await softly(s, null, (flat, truth, f) => {
+      const gap = truth.openings.find((o) => o.kind === "glass").box.map((v) => v * f);
+      assert.ok(flat.open.some((o) => overlap(inPicture(flat, o.r), gap) >= 0.6 * area(gap)), "the glass door is no opening");
+    });
+  });

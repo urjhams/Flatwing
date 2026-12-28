@@ -60,22 +60,28 @@ export function cover(wall, w, h) {
 }
 
 /** The walls of the flat in a picture, or null when no flat is found on it. */
-export function readPlan(image) {
+export function readPlan(image, fine = false) {
   const read = straighten(plain(image)), { w, h, turn } = read, N = w * h;
   const { lum, ink, faint, cut } = inkOf(read);
   // the flat first: everything else on the sheet goes before the walls are measured
   const flat = flats(ink, faint, w, h);
   if (!flat.frames.length) return null;
+  const sheetInk = fine && ink.slice();
   onlyFlats(flat, ink, lum, w);
   // a further group of walls with openings that stands apart from the flat is a second level
   const [[ax0, ay0, ax1, ay1], ...more] = flat.frames, levels = more.some(([x0, y0, x1, y1]) => x0 > ax1 || x1 < ax0 || y0 > ay1 || y1 < ay0);
-  // the usual wall thickness: the width that most of the long strokes have
-  const runs = (n, m, at) => { const out = new Uint16Array(N); for (let a = 0; a < n; a++) for (let b = 0; b < m;) { if (!ink[at(a, b)]) { b++; continue; } let e = b; while (e < m && ink[at(a, e)]) e++; for (let k = b; k < e; k++) out[at(a, k)] = e - b; b = e; } return out; };
-  const across = runs(h, w, (y, x) => y * w + x), down = runs(w, h, (x, y) => y * w + x), share = new Array(120).fill(0), long = Math.min(w, h) * 0.08;
-  for (let i = 0; i < N; i++) if (ink[i]) { const a = Math.min(across[i], down[i]); if (a > 3 && a < 120 && Math.max(across[i], down[i]) > long) share[a]++; }
-  const total = share.reduce((p, q) => p + q, 0), near = (t) => (share[t - 1] ?? 0) + share[t] + (share[t + 1] ?? 0), usual = share.indexOf(Math.max(...share));
-  // inner walls can be much thinner than outer ones, so the square follows the thinnest width with a real share
-  let thin = usual; for (let t = 5; t <= usual; t++) if (near(t) > total * 0.07) { thin = t; break; }
+  // The usual wall thickness: the width that most of the long strokes have. Inner walls can be much thinner than outer ones,
+  // so the square follows the thinnest width with a real share.
+  const widths = (ink) => {
+    const runs = (n, m, at) => { const out = new Uint16Array(N); for (let a = 0; a < n; a++) for (let b = 0; b < m;) { if (!ink[at(a, b)]) { b++; continue; } let e = b; while (e < m && ink[at(a, e)]) e++; for (let k = b; k < e; k++) out[at(a, k)] = e - b; b = e; } return out; };
+    const across = runs(h, w, (y, x) => y * w + x), down = runs(w, h, (x, y) => y * w + x), share = new Array(120).fill(0), long = Math.min(w, h) * 0.08;
+    for (let i = 0; i < N; i++) if (ink[i]) { const a = Math.min(across[i], down[i]); if (a > 3 && a < 120 && Math.max(across[i], down[i]) > long) share[a]++; }
+    const total = share.reduce((p, q) => p + q, 0), near = (t) => (share[t - 1] ?? 0) + share[t] + (share[t + 1] ?? 0), usual = share.indexOf(Math.max(...share));
+    let thin = usual; for (let t = 5; t <= usual; t++) if (near(t) > total * 0.07) { thin = t; break; }
+    return { usual, thin };
+  };
+  // Very thin walls can have too small a share of the flat alone and a real one of the sheet as it came: `fine` takes that.
+  const alone = widths(ink), usual = alone.usual, thin = fine ? Math.min(alone.thin, widths(sheetInk).thin) : alone.thin;
   const k = Math.max(3, Math.round(thin * 0.45));
   const wall = solid(ink, w, h, k);
   // drop crumbs, such as the dashes of a balcony
