@@ -737,3 +737,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A3 (D-030, D-037)
+
+## BH-081 A listing PDF gives only this flat's facts
+
+- Given: a listing saved as PDF with a text layer
+- When: its words are read on the device
+- Then: a pair, tile row, address line or own-section heading is read line by line on the first page; reading stops at the first other line; a fact that two labels name is not read and both values are given; a value with anything beside or under it that changes it is not read; an address is only suggested, from the register of streets; a line over 300 characters or a word over 60 is not read; nothing else of the page leaves the module
+- Observable: a pair, tile row, address line or own-section heading is read line by line on the first page; reading stops at the first other line; a fact that two labels name is not read and both values are given; a value with anything beside or under it that changes it is not read; an address is only suggested, from the register of streets; a line over 300 characters or a word over 60 is not read; nothing else of the page leaves the module
+- Hero: no
+- Status: planned
+- Source: floor plan order of 27 December 2026, part 3; rulings of the lead of 28 December 2026

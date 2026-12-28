@@ -556,13 +556,13 @@ for (const [name, words] of [
 
 const stack = (words) => words.map((text, i) => w(text, 60, 130 + i * 15));
 
-// BH-070
+// BH-081
 test("a stack of values over their labels is not one of the three shapes: not read", async () => {
   const got = await read([sheet([...head(), ...stack(["890 €", "Kaltmiete", "90 €", "Heizkosten", "130 €", "Stellplatz", "2016", "Baujahr"])])]);
   assert.deepEqual([got.flat, got.both], [{}, {}]);
 });
 
-// BH-070
+// BH-081
 test("a key-figure grid with the values over the labels", async () => {
   const got = await read([sheet([...head(),
     w("890 €", 60, 130), w("2", 220, 130), w("52 m²", 380, 130),
@@ -573,13 +573,13 @@ test("a key-figure grid with the values over the labels", async () => {
   facts(got, { rent: 890, rooms: 2, size: 52, warm: 1100, service: 210 });
 });
 
-// BH-070
+// BH-081
 test("a column of values over labels is not one of the three shapes: not read", async () => {
   const got = await read([sheet([...head(), ...stack(["890 €", "Kaltmiete", "210 €", "Nebenkosten", "90 €", "Heizkosten", "1.190 €", "Gesamtmiete"])])]);
   assert.deepEqual(got.flat, {});
 });
 
-// BH-070
+// BH-081
 test("where a column does not say if its values stand above or below, nothing is read", async () => {
   for (const words of [
     ["890 €", "Kaltmiete", "950 €"],
@@ -597,14 +597,14 @@ for (const [name, extra] of [
   ["a contact button in a sidebar", w("Anbieter kontaktieren", 420, 78)],
   ["a line of copy with an office just above it", w("Ideal auch mit Büro", 60, 70)],
 ]) {
-  // BH-070
+  // BH-081
   test(`the address under the title is kept beside ${name}`, async () => {
     const got = await read([sheet([...head(), extra, ...table([["Kaltmiete:", "890 €"]])])]);
     assert.deepEqual(suggestionOf(got), ADDRESS);
   });
 }
 
-// BH-070
+// BH-081
 // Ruling of 28 December 09:22: a line with any other word on it is no address line.
 // Ruling of 28 December 09:36: it is the only address, so it is read, cut to the address.
 test("the address line with a company in a sidebar on its row is read, cut to the address", async () => {
@@ -614,7 +614,7 @@ test("the address line with a company in a sidebar on its row is read, cut to th
   assert.equal(got.suggestedAddresses.length, 1);
 });
 
-// BH-070
+// BH-081
 // Ruling of 28 December 09:36: the only address of the file is read, wherever it stands.
 test("further down, an address under a line of other words is not reached", async () => {
   for (const extra of [w("Ideal auch mit Büro", 60, 186)]) {
@@ -623,7 +623,7 @@ test("further down, an address under a line of other words is not reached", asyn
   }
 });
 
-// BH-070
+// BH-081
 // Ruling of 28 December 09:36: no label decides, and it is the only address.
 test("an address under a line labelled Büro: is not reached", async () => {
   const got = await read([sheet([...DISTRICT_ONLY, w("Büro:", 60, 200), w("Amtsweg 5, 10623 Berlin", 60, 216)])]);
@@ -645,7 +645,7 @@ const onlyOne = async (words, note) => {
   for (const word of ["Muster", "Anbieter", "Büro", "GmbH"]) assert.ok(!JSON.stringify(got).includes(word), `${note}: ${word}`);
 };
 
-// BH-070
+// BH-081
 for (const line of [`Anbieter: Muster Immobilien GmbH, ${AMTSWEG}`, `Muster Immobilien GmbH, ${AMTSWEG}`, `Anbieter: Muster, ${AMTSWEG}`,
   `Kontakt: ${AMTSWEG}`, `Muster e.K. | ${AMTSWEG}`]) {
   test(`"${line}" under the title, the only address, is read cut to the address`, async () => {
@@ -653,7 +653,7 @@ for (const line of [`Anbieter: Muster Immobilien GmbH, ${AMTSWEG}`, `Muster Immo
   });
 }
 
-// BH-070
+// BH-081
 for (const name of ["Immobilienbüro Muster", "Maklerbüro Muster e.K.", "Büroanschrift:", "Unser Büro", "Büro Mitte", "Muster & Partner"]) {
   test(`an address further down under "${name}" is not reached`, async () => {
     const got = await read([sheet([TITLE(), w("Kreuzberg, Berlin", 60, 84), ...RENT(), w(name, 60, 200), w(AMTSWEG, 60, 216)])]);
@@ -661,7 +661,7 @@ for (const name of ["Immobilienbüro Muster", "Maklerbüro Muster e.K.", "Büroa
   });
 }
 
-// BH-070
+// BH-081
 test("an address under a company's name is not reached", async () => {
   const got = await read([sheet([...head(), ...RENT(), w("Muster Immobilien GmbH", 60, 200), w(AMTSWEG, 60, 216)])]);
   assert.equal(got.place.address, undefined);
@@ -669,7 +669,7 @@ test("an address under a company's name is not reached", async () => {
   assert.equal(got.flat.rent, 890);
 });
 
-// BH-070
+// BH-081
 for (const [name, words, asked] of [
   ["left of it", [w("Objektadresse:", 60, 200), w("Papierweg 8, 10999 Berlin", 300, 200)], ["Papierweg"]],
   ["in the same words", [w("Anschrift der Wohnung: Papierweg 8, 10999 Berlin", 60, 200)], []],
@@ -684,7 +684,7 @@ for (const [name, words, asked] of [
   });
 }
 
-// BH-070
+// BH-081
 // Ruling of 28 December 09:22: a label over an address does not join it.
 test("an address under its label is not joined to it: beside another, both are asked", async () => {
   const got = await read([sheet([TITLE(), ...RENT(), w("Lage", 60, 200), w("Papierweg 8, 10999 Berlin", 60, 214), w(AMTSWEG, 60, 316)])]);
@@ -692,7 +692,7 @@ test("an address under its label is not joined to it: beside another, both are a
   assert.deepEqual(askedStreets(got), ["Papierweg", "Amtsweg"]);
 });
 
-// BH-070
+// BH-081
 test("a column whose values stand over their labels, with an unread top value, gives no other fact's value", async () => {
   for (const words of [
     ["1.190 € / Monat", "Warmmiete", "890 €", "Kaltmiete", "3.000 €", "Kaution"],
@@ -707,7 +707,7 @@ test("a column whose values stand over their labels, with an unread top value, g
   assert.deepEqual(under.flat, {}, "a column under a heading is a stack too");
 });
 
-// BH-070
+// BH-081
 test("a row of values left of their labels gives no other fact's value", async () => {
   const got = await read([sheet([...head(), w("890 €", 60, 130), w("Kaltmiete", 100, 130), w("210 €", 165, 130), w("Nebenkosten", 205, 130)])]);
   assert.deepEqual(got.flat, {});
@@ -717,7 +717,7 @@ test("a row of values left of their labels gives no other fact's value", async (
 
 const row = (...words) => { let x = 60; return words.map((text) => { const word = w(text, x, 130); x = word.box[2] + 12; return word; }); };
 
-// BH-070
+// BH-081
 test("a row whose first value stands left of its label and is unread gives no other fact's value", async () => {
   for (const first of ["ab 890 €", "890 €*", "1.190 €/Monat", "auf Anfrage"]) {
     for (const words of [
@@ -733,7 +733,7 @@ test("a row whose first value stands left of its label and is unread gives no ot
   assert.deepEqual(short.flat, {}, "a row that ends in a label without a value");
 });
 
-// BH-070
+// BH-081
 test("a label whose own value on its line is unread takes nothing from its column", async () => {
   for (const unread of ["auf Anfrage", "890 €*", "ab 890 €"]) {
     for (const [name, words] of [
@@ -746,7 +746,7 @@ test("a label whose own value on its line is unread takes nothing from its colum
   }
 });
 
-// BH-070
+// BH-081
 test("an unread word over a column that ends in a value: the column is not read", async () => {
   for (const words of [
     ["auf Anfrage", "Warmmiete", "890 €", "Kaltmiete", "3.000 €"],
@@ -762,7 +762,7 @@ test("an unread word over a column that ends in a value: the column is not read"
 
 // ---------------------------------------------------------------- repair: words before the street without a separator
 
-// BH-070
+// BH-081
 // Ruling of 28 December 09:36: such a line is a place. Alone it is read, beside another both are asked. Where the
 // words and the street are one run of text, no list says where the street starts.
 test("an address with other words before the street on its line is a place like any other", async () => {
@@ -784,7 +784,7 @@ test("an address with other words before the street on its line is a place like 
 
 // ---------------------------------------------------------------- repair: the generic label "Adresse"
 
-// BH-070
+// BH-081
 test("a bare 'Adresse:' further down does not override another address that stands alone above the facts", async () => {
   for (const label of ["Adresse:", "Adresse", "Address:"]) {
     for (const extra of [
@@ -806,13 +806,13 @@ test("a bare 'Adresse:' further down does not override another address that stan
 
 // ---------------------------------------------------------------- ruling of 28 December 09:22: three shapes, nothing else
 
-// BH-070
+// BH-081
 test("a pair on one line may have a colon of its own between", async () => {
   const got = await read([sheet([...head(), w("Kaltmiete", 60, 130), w(":", 120, 130), w("890 €", 160, 130)])]);
   assert.equal(got.flat.rent, 890);
 });
 
-// BH-070
+// BH-081
 test("a tile row is read whole or not at all", async () => {
   const L = (...words) => words.map(([text, x]) => w(text, x, 130)), V = (...words) => words.map(([text, x]) => w(text, x, 145));
   const labels = L(["Kaltmiete", 60], ["Nebenkosten", 220]), values = V(["890 €", 60], ["210 €", 220]);
@@ -836,14 +836,14 @@ test("a tile row is read whole or not at all", async () => {
   }
 });
 
-// BH-070
+// BH-081
 test("a second tile row of the same labels: those facts are not read, and nothing below", async () => {
   const tiles = (top, rent, service) => [w("Kaltmiete", 60, top), w("Nebenkosten", 220, top), w(rent, 60, top + 15), w(service, 220, top + 15)];
   const got = await read([sheet([...head(), ...tiles(130, "890 €", "210 €"), ...tiles(300, "1.420 €", "300 €"), ...table([["Baujahr:", "2022"]], 360)])]);
   assert.deepEqual([got.flat, got.both], [{}, { rent: [890, 1420], service: [210, 300] }]);
 });
 
-// BH-070
+// BH-081
 test("two labels of one fact with two values: not read, both given", async () => {
   const got = await read([sheet([...head(), ...table([["Zimmer:", "2"], ["Kaltmiete:", "890 €"], ["Grundmiete:", "950 €"]])])]);
   assert.equal(got.flat.rent, undefined);
@@ -851,7 +851,7 @@ test("two labels of one fact with two values: not read, both given", async () =>
   assert.equal(got.flat.rooms, 2);
 });
 
-// BH-070
+// BH-081
 test("an address line may name its district, and nothing else", async () => {
   for (const line of ["Papierweg 8, 10999 Berlin-Kreuzberg", "Papierweg 8, 10999 Berlin (Kreuzberg)", "Papierweg 8, Kreuzberg, 10999 Berlin"]) {
     const got = await read([sheet([w(line, 60, 84), ...table([["Kaltmiete:", "890 €"]])])]);
@@ -870,7 +870,7 @@ test("an address line may name its district, and nothing else", async () => {
 
 // ---------------------------------------------------------------- repair: words that stand apart on the address line
 
-// BH-070
+// BH-081
 test("an address line with a word standing apart from it is not read and is no candidate", async () => {
   for (const word of ["Kontakt", "Büro", "Anbieter", "Exposé", "Erika", "Makler", "Wohnung", "Vermieter"]) {
     for (const words of [
@@ -895,7 +895,7 @@ test("an address line with a word standing apart from it is not read and is no c
   assert.deepEqual(suggestionOf(split), ADDRESS, "words a space apart are one line");
 });
 
-// BH-070
+// BH-081
 // Ruling of 28 December 09:36: see "other words before the street" above. A word in the same run of text cannot be
 // told from the street.
 test("a word in front of a one-word street, in the same text, leaves the address a place", async () => {
@@ -920,7 +920,7 @@ test("a word in front of a one-word street, in the same text, leaves the address
   }
 });
 
-// BH-070
+// BH-081
 test("another labelled address after the block's end: the unlabelled one above is not read", async () => {
   const tileRow = [w("Kaltmiete", 60, 130), w("Zimmer", 220, 130), w("890 €", 60, 145), w("2", 220, 145)];
   const letterhead = [w("Muster Immobilien GmbH", 60, 14), w(AMTSWEG, 60, 30)];
@@ -964,7 +964,7 @@ const UNREAD = {
   "a bare label": [w("Adresse:", 60, 84), w("Am Friedrichshain 5, 10407 Berlin", 300, 84)],
 };
 
-// BH-070
+// BH-081
 for (const [name, lines] of Object.entries(UNREAD)) {
   test(`the flat's line is not read (${name}): no other unlabelled address is taken for it`, async () => {
     await none([LETTERHEAD(), TITLE(), ...lines, ...RENT()], "under the title");
@@ -974,7 +974,7 @@ for (const [name, lines] of Object.entries(UNREAD)) {
   });
 }
 
-// BH-070
+// BH-081
 // Ruling of 28 December 09:36: a label with no address behind it is no place, so the other address is the only one.
 test("a flat label whose value is no address withholds nothing; a street behind it does", async () => {
   for (const words of [[w("Objektadresse:", 60, 200), w("auf Anfrage", 300, 200)], [w("Zimmer:", 60, 200), w("2", 150, 200), w("Lage:", 300, 200), w("auf Anfrage", 360, 200)]]) {
@@ -987,7 +987,7 @@ test("a flat label whose value is no address withholds nothing; a street behind 
   ]) await none([LETTERHEAD(), TITLE(), ...RENT(), ...words], words.map((x) => x.text).join(" | "));
 });
 
-// BH-070
+// BH-081
 test("any other address past the block's end: the unlabelled one above is not read", async () => {
   const end = [w("Ähnliche Wohnungen in der Nähe", 60, 200)];
   for (const [note, after] of [
@@ -1000,7 +1000,7 @@ test("any other address past the block's end: the unlabelled one above is not re
   assert.deepEqual(suggestionOf(same), ADDRESS, "the same address again competes with nothing");
 });
 
-// BH-070
+// BH-081
 // Ruling of 28 December 09:36: two addresses in the file, so this flat's is asked; theirs is no candidate.
 test("under a heading for other flats an address is theirs, and no candidate", async () => {
   for (const after of [w("Musterhofstieg 1, 10999 Berlin", 60, 230), w("Musterhofstieg 1: 81,5 m², 10999 Berlin", 60, 230)]) {
@@ -1019,7 +1019,7 @@ const asks = async (words, expected, note) => {
   assert.equal(got.flat.rent, 890, note);
 };
 
-// BH-070
+// BH-081
 for (const line of ["Am Friedrichshain 5, 10407 Berlin", "Alt Moabit 8, 10555 Berlin", "An der Urania 4, 10787 Berlin", "Am Treptower Park 5, 12435 Berlin",
   "Unter den Linden 5, 10117 Berlin", "Straße des 17. Juni 135, 10623 Berlin", "Papierweg 8-10, 10999 Berlin", "Papierweg 8/10, 10999 Berlin", "Wo: Papierweg 8",
   "Papierweg 8, Kreuzberg", "Papierweg 8, Berlin", "Papierweg 8, 10999", "Papierweg 8", "Am Friedrichshain 5", "Papierweg Nr. 8", "Papierweg8", "Erfundene Str.8", "papierweg 8",
@@ -1041,7 +1041,7 @@ for (const line of ["Am Friedrichshain 5, 10407 Berlin", "Alt Moabit 8, 10555 Be
   });
 }
 
-// BH-070
+// BH-081
 test("a label, the type size or the place under the title does not choose", async () => {
   for (const words of [
     [TITLE(), w(AMTSWEG, 60, 84), ...RENT(), w("Objektadresse:", 60, 200), w("Papierweg 8, 10999 Berlin", 300, 200)],
@@ -1054,7 +1054,7 @@ test("a label, the type size or the place under the title does not choose", asyn
   }
 });
 
-// BH-070
+// BH-081
 test("the only address of the file is read, cut to the address, wherever it stands", async () => {
   for (const [line, street, number] of [
     ["Am Friedrichshain 5, 10407 Berlin", "Am Friedrichshain", 5], ["Alt-Moabit 8, 10555 Berlin", "Alt-Moabit", 8], ["Unter den Linden 5, 10117 Berlin", "Unter den Linden", 5],
@@ -1070,25 +1070,25 @@ test("the only address of the file is read, cut to the address, wherever it stan
   }
 });
 
-// BH-070
+// BH-081
 test("one address that is not whole is asked, not read", async () => {
   for (const [line, expected] of [["Papierweg 8", ["Papierweg 8"]], ["Papierweg 8, 80331 München", ["Papierweg 8"]], ["Papierweg 8-10, 10999 Berlin", ["Papierweg 8"]]]) {
     await asks([TITLE(), w(line, 60, 84), ...RENT()], expected, line);
   }
 });
 
-// BH-070
+// BH-081
 test("another flat's address past the block is no candidate, and keeps this flat's from being read", async () => {
   await asks([...head(), ...RENT(), w("Ähnliche Wohnungen in der Nähe", 60, 200), w("Musterhofstieg 1, 10999 Berlin", 60, 230)], ["Papierweg 8"], "under a heading");
 });
 
-// BH-070
+// BH-081
 test("a phone's area code is no house number", async () => {
   const got = await read([sheet([...head(), ...RENT(), w("Tel. 030 1234567", 60, 250)])]);
   assert.deepEqual(suggestionOf(got), ADDRESS);
 });
 
-// BH-070
+// BH-081
 test("figures of a listing are no house numbers", async () => {
   const got = await read([sheet([...head(), ...table([["Kaltmiete:", "890 €"], ["Schlafzimmer", "2"], ["Etage", "3 von 5"]]),
     w("Schöne 2 Zimmer im 3. OG, ca. 52 m², nur 5 Minuten zur U6, frei ab 01.03.2027", 60, 250), w("Miete EUR 890 und Kaution 3 Nettokaltmieten", 60, 270)])]);
@@ -1106,7 +1106,7 @@ const beside = async (lines, mine, note) => {
   }
 };
 
-// BH-070
+// BH-081
 test("a word behind the house number that is not its unit does not drop the flat's address", async () => {
   for (const line of ["Objektadresse: Papierweg 8, Miete 890 €", "Papierweg 8, Zimmer: 2", "Papierweg 8 Zimmer: 2", "Papierweg 8 Zimmer 2",
     "Papierweg 8 Kaltmiete 890 €", "Papierweg 8, Mindestmietdauer 1 Jahr", "Papierweg 8 Mindestmietdauer 1 Jahr", "Papierweg 8 Minol",
@@ -1122,7 +1122,7 @@ test("a word behind the house number that is not its unit does not drop the flat
   }
 });
 
-// BH-070
+// BH-081
 test("each spelling of the flat's address is suggested beside the other one", async () => {
   for (const [note, mine, lines] of [
     ["comma before the number", "Papierweg 8", [w("Papierweg, 8", 60, 84)]],
@@ -1137,13 +1137,13 @@ test("each spelling of the flat's address is suggested beside the other one", as
   ]) await beside(lines, mine, note);
 });
 
-// BH-070
+// BH-081
 test("a street over its number and postcode is one address", async () => {
   const got = await read([sheet([TITLE(), w("Papierweg", 60, 84), w("8, 10999 Berlin", 60, 98), ...RENT()])]);
   assert.deepEqual(suggestionOf(got), ADDRESS);
 });
 
-// BH-070
+// BH-081
 test("a phone's area code and a comma before a figure are no house numbers", async () => {
   for (const line of ["Tel. 030 1234567", "Frei ab sofort, 2 Zimmer", "Ruhig, 5 Minuten zur U6", "Schön, 2 Balkone"]) {
     const got = await read([sheet([...head(), ...RENT(), w(line, 60, 260)])]);
@@ -1156,7 +1156,7 @@ test("a phone's area code and a comma before a figure are no house numbers", asy
 const onTheLine = (words) => [LETTERHEAD(), TITLE(), ...words, ...RENT()];
 const PAPIER = { street: "Papierweg", number: 8, suffix: null, plz: "10999" };
 
-// BH-070
+// BH-081
 test("with no register passed, the site's own is used, in its own spelling", async () => {
   const { readListing } = await import(MODULE);
   for (const line of ["Alt Moabit 8, 10555 Berlin", "alt-moabit 8, 10555 Berlin"]) {
@@ -1165,7 +1165,7 @@ test("with no register passed, the site's own is used, in its own spelling", asy
   }
 });
 
-// BH-070
+// BH-081
 test("the flat's street, however its line goes on, is found beside another address", async () => {
   for (const [line, mine] of [["Objektadresse: Papierweg 8, Miete 890 €"], ["Papierweg 8 Kaltmiete 890 €"], ["Papierweg, 8"], ["Papierweg 8+10", "Papierweg 8+10"],
     ["Papierweg 8 - 10"], ["Papierweg 8&10"], ["Papierweg 08", "Papierweg 08"], ["Papierweg Hausnr. 8"], ["Wo:Papierweg 8"], ["(Papierweg 8)"]]) {
@@ -1175,7 +1175,7 @@ test("the flat's street, however its line goes on, is found beside another addre
   }
 });
 
-// BH-070
+// BH-081
 test("a name, a company or any other word is never in an address or a candidate", async () => {
   for (const line of ["Angemeldet als Erika Beispiel 3", "Hallo Erika 2", "Ansprechpartner: Max Mustermann 30", "Muster GmbH 12",
     "Erika Beispiel 3, 10999 Berlin", "Tannenfantasie 4, 10999 Berlin"]) {
@@ -1188,20 +1188,20 @@ test("a name, a company or any other word is never in an address or a candidate"
   assert.doesNotMatch(JSON.stringify(both), /Erika|Beispiel|Muster/);
 });
 
-// BH-070
+// BH-081
 test("a street that is not in the register gives no address and no candidate", async () => {
   const got = await read([sheet([TITLE(), w("Luftschlossgasse 3, 10999 Berlin", 60, 84), ...RENT()])]);
   assert.deepEqual([got.place, got.from.address, got.both], [{}, undefined, {}]);
 });
 
-// BH-070
+// BH-081
 test("a postcode alone, or another town's, is no place", async () => {
   for (const line of ["10999 Berlin", "Kreuzberg 10999", "D-10999 Berlin", "80331 München"]) {
     await onlyOne([w(AMTSWEG, 60, 20), TITLE(), w(line, 60, 84), ...RENT()], line);
   }
 });
 
-// BH-070
+// BH-081
 test("a postcode that is not the street's marks the candidate, and nothing is read", async () => {
   for (const words of [[w("Papierweg 8, 10623 Berlin", 60, 84)], [w("Papierweg 8, 80331 München", 60, 84)], [w("Papierweg 8", 60, 84), w("10623 Berlin", 60, 97)]]) {
     const got = await read([sheet([TITLE(), ...words, ...RENT()])]);
@@ -1210,7 +1210,7 @@ test("a postcode that is not the street's marks the candidate, and nothing is re
   }
 });
 
-// BH-070
+// BH-081
 test("a numbered street is read from the register's names", async () => {
   for (const [line, street, number] of [["Straße 12 Nr. 5, 13086 Berlin", "Straße 12", 5], ["Straße 178 Nr. 4, 13086 Berlin", "Straße 178", 4], ["Straße 178 4, 13086 Berlin", "Straße 178", 4]]) {
     const got = await read([sheet([TITLE(), w(line, 60, 84), ...RENT()])]);
@@ -1221,7 +1221,7 @@ test("a numbered street is read from the register's names", async () => {
   assert.deepEqual(suggestionOf(bare), ADDRESS, "a numbered street's own number is no house number");
 });
 
-// BH-070
+// BH-081
 test("what leaves is written from the register: its spelling, the number as printed, its postcode", async () => {
   const got = await read([sheet([TITLE(), w("Erika am treptower park 05a in 12435 Treptow", 60, 84), ...RENT()])]);
   assert.equal(got.suggestedAddresses[0].text, "Am Treptower Park 05a, 12435 Berlin");
@@ -1234,7 +1234,7 @@ const KMA = register([["Karl-Marx-Allee", 10243], ["Papierweg", 10999], ["Amtswe
 const FOOTER = () => w(AMTSWEG, 60, 800, 8);
 const flatLine = (line) => read([sheet([TITLE(), ...(Array.isArray(line) ? line : [w(line, 60, 84)]), ...RENT(), FOOTER()])], KMA);
 
-// BH-070
+// BH-081
 test("a registered street written with another hyphen character is found: the other address is not taken", async () => {
   for (const code of [0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2212, 0x00ad, 0xfe63, 0xff0d]) {
     const c = String.fromCodePoint(code), name = "U+" + code.toString(16);
@@ -1248,7 +1248,7 @@ test("a registered street written with another hyphen character is found: the ot
   }
 });
 
-// BH-070
+// BH-081
 test("a house number with a letter range, a joiner, a footnote mark or a word before it is a place", async () => {
   for (const line of ["Karl-Marx-Allee 8a-c, 10243 Berlin", "Karl-Marx-Allee 8 a - c, 10243 Berlin", "Papierweg 8A/B", "Papierweg 8u.10", "Papierweg 8 u. 10", "Papierweg 8 und 10", "Papierweg 8u. 10",
     "Karl-Marx-Allee Hausnummer 8", "Papierweg Nummer 8", "Papierweg Haus-Nr. 8", "Papierweg Hs.-Nr. 8", "Papierweg Hs.-Nr.8", "Papierweg Haus Nummer 8", "Karl-Marx-Allee 8*", "Karl-Marx-Allee 8*)",
@@ -1269,7 +1269,7 @@ test("a house number with a letter range, a joiner, a footnote mark or a word be
   }
 });
 
-// BH-070
+// BH-081
 test("a registered street with a figure that is no house number is a place that is not whole: nothing else is read", async () => {
   // Ruling of 28 December 10:02: the plain number rule. What follows the number is left off; a figure behind another word is none.
   for (const [line, numbers] of [["Papierweg 8.1, 10999 Berlin", [8]], ["Papierweg 8-10-12", [8]], ["Papierweg Haus 8", []], ["Papierweg # 8", []], ["Papierweg #8", []],
@@ -1295,7 +1295,7 @@ test("a registered street with a figure that is no house number is a place that 
 /** The line as one item per word, as a text layer may give it. */
 const inWords = (line, y) => line.split(" ").reduce((out, t) => [...out, w(t, out.length ? out.at(-1).box[2] + 4 : 60, y)], []);
 
-// BH-070
+// BH-081
 test("a house number glued to a house word, or written in words, keeps the flat's own line in the net", async () => {
   for (const [line, number] of [["Papierweg Nr8", 8], ["Papierweg NR8", 8], ["Papierweg nr8", 8], ["Papierweg N°8", 8], ["Papierweg Nº8", 8], ["Papierweg №8", 8], ["Papierweg No8", 8], ["Papierweg No.8", 8],
     ["Papierweg Hnr8", 8], ["PapierwegNr. 8", 8], ["PapierwegNr.8", 8], ["PapierwegNr8", 8], ["PapierwegNo8", 8], ["PapierwegN°8", 8], ["PapierwegHnr. 8", 8], ["Papierwegnr. 8", 8],
@@ -1310,7 +1310,7 @@ test("a house number glued to a house word, or written in words, keeps the flat'
   }
 });
 
-// BH-070
+// BH-081
 test("a figure further along a sentence is no house number: the flat's own address is read", async () => {
   const streets = register([["Papierweg", 10999], ["Frankfurter Allee", 10247], ["Karl-Marx-Allee", 10243]]);
   for (const line of ["Die Frankfurter Allee ist 5 Minuten entfernt.", "Zur Frankfurter Allee sind es nur 200 m.", "Der Papierweg liegt 5 Minuten vom Park.",
@@ -1328,7 +1328,7 @@ test("a figure further along a sentence is no house number: the flat's own addre
   }
 });
 
-// BH-070
+// BH-081
 test("a joiner or a floor after the number is no house suffix", async () => {
   for (const line of ["Papierweg 8 u 10, 10999 Berlin", "Papierweg 8 o. 10, 10999 Berlin", "Papierweg 8 o 10, 10999 Berlin", "Papierweg 8u 10, 10999 Berlin",
     "Papierweg 8o.10, 10999 Berlin", "Papierweg 8 oder 10, 10999 Berlin"]) {
@@ -1352,7 +1352,7 @@ test("a joiner or a floor after the number is no house suffix", async () => {
 const FA = register([["Frankfurter Allee", 10247], ["Am Friedrichshain", 10407], ["Papierweg", 10999], ["Amtsweg", 10623]]);
 const short = (got) => got.suggestedAddresses.map((a) => a.text);
 
-// BH-070
+// BH-081
 test("the only address of the file is a suggestion, not a fact", async () => {
   const got = await read([sheet([...head(), ...table([["Kaltmiete:", "890 €"]])])]);
   assert.deepEqual(got.suggestedAddresses, [{ street: "Papierweg", number: 8, suffix: null, plz: "10999", text: "Papierweg 8, 10999 Berlin" }]);
@@ -1366,7 +1366,7 @@ test("a letter apart from the house number is left off", async () => {
   }
 });
 
-// BH-070
+// BH-081
 test("another house word on the flat's line: no address is a fact, and the other one is only suggested", async () => {
   for (const word of ["AlleeHausnr.", "AlleeNummer", "AlleeHaus", "Allee Nro.", "Allee H.Nr.", "AlleeHsNr.", "AlleeHaus-Nr.", "AlleeNO."]) {
     const got = await read([sheet([...head(`Frankfurter ${word} 8, 10247 Berlin`), ...table([["Kaltmiete:", "890 €"]]),
@@ -1375,7 +1375,7 @@ test("another house word on the flat's line: no address is a fact, and the other
   }
 });
 
-// BH-070
+// BH-081
 test("the number is digits, a glued letter and a range written with - or +; the rest is left off", async () => {
   for (const [line, text] of [["Papierweg 8a", "Papierweg 8a"], ["Papierweg 8 a", "Papierweg 8"], ["Papierweg 8-10", "Papierweg 8-10"],
     ["Papierweg 8+10", "Papierweg 8+10"], ["Papierweg 8a-c", "Papierweg 8a"], ["Papierweg 8/10", "Papierweg 8"], ["Papierweg 8&10", "Papierweg 8"],
@@ -1385,7 +1385,7 @@ test("the number is digits, a glued letter and a range written with - or +; the 
   }
 });
 
-// BH-070
+// BH-081
 test("at most three suggestions, in the order they stand, each once", async () => {
   const lines = ["Papierweg 1", "Papierweg 2", "Papierweg 1, 10999 Berlin", "Papierweg 3", "Papierweg 4"];
   const got = await read([sheet([TITLE(), ...lines.map((line, i) => w(line, 60, 84 + i * 40)), ...table([["Kaltmiete:", "890 €"]], 320)])]);
