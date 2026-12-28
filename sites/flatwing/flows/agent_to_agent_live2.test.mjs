@@ -8,7 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { connect } from "../agents/page_link.js";
-import { checkedReply } from "../js/ui/turn.js";
+import { checkedReply, guardReplies } from "../js/ui/turn.js";
 import { addText, createState, open } from "../js/ui/store.js";
 import { findKit, unfitKit } from "../tests/conversations/harness.mjs";
 import { ANKOMMEN, call, LINDENHOF, soon, visit } from "./a2a_stand_in.mjs";
@@ -778,4 +778,45 @@ test("with WS-101 open, a request of 301 characters to the registration desk is 
     assert.equal(page.cards.length, cards, `${n}: ${page.said()}`);
     if (!cards) assert.deepEqual(contacted(page), []);
   }
+});
+
+// BH-080: a blank reply leaves the page's lines alone only where nothing was refused or failed.
+const stays = (got) => {
+  assert.match(got, /151 m/, got);
+  assert.match(got, NO_OWN_ANSWER, got);
+  assert.match(got, /This page:\s*Next:/, got);
+};
+const shopSites = { asks: [call("other_sites", { request: SHOP }), " "], sites: passOn(LINDENHOF, SHOP) };
+test("a blank reply after a declined card keeps the no-answer sentence and the next step", KIT, async (t) => {
+  const page = await flat(t, shopSites);
+  await page.ask(SHOP);
+  await page.answerCard("decline");
+  assert.ok(page.over());
+  assert.match(page.said(), /Nothing was sent\./);
+  stays(page.said());
+});
+
+// The relay's refusal replaces the panel (js/ui/assistant.js), so what the turn itself gives is read here, on a stand-in engine.
+test("a blank reply after a refused relay keeps the no-answer sentence and the next step", async () => {
+  const state = open(createState(), "kreuzberg"), trace = new EventTarget();
+  const run = async () => {
+    trace.dispatchEvent(Object.assign(new Event("event"), { detail: { kind: "model_call", httpStatus: 429 } }));
+    return { text: "" };
+  };
+  const engine = { trace, history: [], _makeCtx: () => ({}), runTurn: run };
+  connect({ get: () => state });
+  try {
+    assert.ok(guardReplies(engine));
+    stays((await engine.runTurn(SHOP)).text);
+  } finally {
+    connect(null);
+  }
+});
+
+test("a blank reply after a failed tool keeps the failure line, the no-answer sentence and the next step", KIT, async (t) => {
+  const page = await flat(t, { asks: [call("website_show_on_map", { flat: "no such flat" }), " "], sites: [""] });
+  await page.ask(SHOP);
+  assert.ok(page.over());
+  assert.match(page.said(), /Nothing was shown on the map\./);
+  stays(page.said());
 });
