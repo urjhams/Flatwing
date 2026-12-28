@@ -558,3 +558,14 @@ test("b) a place trimmed at a slanted end takes its sun from the real wall", asy
   // from 0.4 m inside the house the neighbour takes another 0.3 h
   assert.deepEqual([got.level, got.sun.low, got.sun.high], ["b", 2, 9.3]);
 });
+
+// BH-003
+test("boundaries: a square house, the compass tolerance, floors that do not exist, and the estimate beside a map", async () => {
+  const square = groundOf(box(-10, -10, 10, 10));
+  for (const deg of [0, 90, 180, 270]) assert.equal((await ask({ house: square, noise: undefined, map: mapOf(0.5, "right"), north: northIs(deg) })).compass, "fits", `square ${deg}`);
+  for (const [deg, compass] of [[15, "fits"], [25, "misread"]]) assert.equal((await ask({ map: mapOf(0.25, "left"), north: northIs(deg) })).compass, compass, `${deg} degrees`);
+  for (const floor of [-1, 2.5]) assert.equal((await ask({ floor: floorIs(floor) })).level, "a", `floor ${floor}`);
+  const got = await ask({ map: mapOf(0.25, "left"), north: null });
+  const off = (p) => Math.abs(Math.abs(p.at[0]) - 15);
+  assert.equal(off(got.estimate), Math.min(...got.places.map(off)), "the estimate is nearest to the mark");
+});
