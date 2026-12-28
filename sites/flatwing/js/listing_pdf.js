@@ -177,7 +177,10 @@ function streetsOf(register) {
   return indexes.get(register);
 }
 
-const nameIn = (pieces) => normalise(pieces.map((p) => p.t).join(" ").replace(/^\(|[\s,:;|]*(?:\b(?:(?:haus|hs\.?)[\s-]*)?(?:(?:nummer|h?nr|no)\b|n°)\.?)?[\s,:;|]*$/gi, ""));
+// Cut off by hand: a pattern anchored at the end of a long run of commas takes seconds.
+const trimEnd = (s) => { let i = s.length; while (i && /[\s,:;|]/.test(s[i - 1])) i--; return s.slice(0, i); };
+const HOUSE_WORD = /\b(?:(?:haus|hs\.?)[\s-]?)?(?:(?:nummer|h?nr|no)\b|n°)\.?$/i;
+const nameIn = (pieces) => normalise(trimEnd(trimEnd(pieces.map((p) => p.t).join(" ").replace(/^\(/, "")).replace(HOUSE_WORD, "")));
 
 /** The house whose number starts at `n`: { start, end, street, number, suffix, range, printed }, else null. */
 function houseAt(pieces, n, index) {
@@ -304,13 +307,16 @@ function firstBlock(lines, index, width) {
   return { block, labels, found };
 }
 
+/** A line too long to be a listing's, or with a word that is, is not read at all: it stands as a line of nothing. */
+const readable = (line) => (textOf(line).length > 300 || textOf(line).split(/\s+/).some((t) => t.length > 60) ? [{ ...line[0], text: "" }] : line);
+
 /** The pages of readPdf, to { place, flat, from, both, suggestedAddresses }. place is always {}: no address is a fact.
  *  A fact that two labels mention is not read: both holds the values.
  *  `register` is the register of streets as data/baked/streets.json holds it. */
 export function readListing(pages, register = SITE_STREETS) {
   const words = (pages[0]?.words ?? []).map((w) => ({ ...w, page: 1 }));
   const index = streetsOf(register);
-  const { block, labels, found } = firstBlock(linesOf(words), index, pages[0]?.width);
+  const { block, labels, found } = firstBlock(linesOf(words).map(readable), index, pages[0]?.width);
   const out = { place: {}, flat: {}, from: {}, both: {} };
   const values = {};
   for (const [word, facts, how] of found) {

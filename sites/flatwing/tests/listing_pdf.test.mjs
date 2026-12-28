@@ -1443,3 +1443,18 @@ test("a value with something beside or under it that changes it is not read", as
   const gross = await read([pairsOf([["Bruttomiete:", "900 €"]])]);
   assert.deepEqual([gross.flat.warm, gross.flat.rent], [undefined, undefined]);
 });
+
+// BH-081
+test("no run of characters holds the reader for long", async () => {
+  const { readListing } = await import(MODULE);
+  const long = [",".repeat(4000) + "a 1", "1".repeat(4000), "a-".repeat(2000) + "1", "Papierweg " + ", ".repeat(2000) + "8"];
+  for (const text of long) {
+    // As one word, and cut into one word per space.
+    for (const words of [[w(text, 60, 84, 0.1)], [...head(), w(text, 60, 130, 0.1)], text.split(" ").map((t, i) => w(t, 60 + i, 130, 0.1))]) {
+      const start = performance.now();
+      readListing([sheet(words)], REGISTER);
+      const took = Math.round(performance.now() - start);
+      assert.ok(took < 200, `${took} ms for ${text.slice(0, 12)}`);
+    }
+  }
+});
