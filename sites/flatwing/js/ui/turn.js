@@ -452,23 +452,24 @@ const withoutSources = (words) => bare(words).replace(/\([^()]*\)/g, "").replace
 /** Each number of the words with the unit or the word after it: "151 m", "19 kitas". */
 const figuresOf = (words) => [...withoutSources(words).matchAll(/(\d+(?:[.,]\d+)*)\s*([\p{L}€%]*)/gu)]
   .map(([, number, unit]) => `${number} ${UNITS[unit.toLowerCase()] ?? unit.toLowerCase()}`);
-// A sentence that goes on to say more: a second clause, by its mark or its conjunction.
-const MORE = /[,;:?]\s|\s[-–—]\s|(?<!\p{L})(?:and|but|so|because|which|though|if|und|aber|weil|denn)(?!\p{L})/iu;
-const NEW_WORDS = 4; // with more words that no line of the page holds, a sentence says more than its figure
+// The only words a repeat may add to the page's own: articles, "is" and the like. Any other new word says more (a "not",
+// a "than", another flat), unless it only names what the line is about ("Laden" at the line on the nearest shop).
+const FILLERS = new Set("a an the is are there it this in away der die das ein eine ist sind es gibt entfernt".split(" "));
 const wordsIn = (text) => text.toLowerCase().match(/\p{L}+/gu) ?? [];
 
 /**
- * True for a sentence with a figure that a line of the page says already: in the line's own words, or in a sentence of
- * one clause whose every number the page's lines give with the same unit and which adds few words of its own. Also one that gives its bars to the city.
+ * True for a sentence with a figure that a line of the page says already: in the line's own words, or where one sentence
+ * of a line gives its every number with the same unit and it adds no word of its own. Also one that gives its bars to the city.
  */
 function saidByPage(lines) {
   const said = new Set(lines.flatMap((line) => [line, ...line.split(/(?<=[.!?])\s+/)]).map(gist));
-  const given = new Set(lines.flatMap(figuresOf)), held = new Set(lines.flatMap(wordsIn));
+  const parts = lines.flatMap((line) => line.split(/(?<=[.!?])\s+/))
+    .map((part) => ({ figures: new Set(figuresOf(part)), words: new Set(wordsIn(part)), topics: topicsOf(part) }));
   const toCity = (s) => /\b(?:bars?|pubs?|kneipen?)\b/i.test(s) && /city of berlin|city['’]s|stadt berlin/i.test(s) && !/openstreetmap/i.test(s);
   const onlyFigures = (s) => {
-    const figures = figuresOf(s), plain = withoutSources(s);
-    return figures.length > 0 && figures.every((one) => !one.endsWith(" ") && given.has(one))
-      && !MORE.test(plain) && !WARNS_PAYING.test(plain) && wordsIn(plain).filter((word) => !held.has(word)).length <= NEW_WORDS;
+    const figures = figuresOf(s), words = wordsIn(withoutSources(s));
+    return figures.length > 0 && figures.every((one) => !one.endsWith(" ")) && parts.some((part) => figures.every((one) => part.figures.has(one))
+      && words.every((word) => part.words.has(word) || FILLERS.has(word) || topicsOf(word).some((topic) => part.topics.includes(topic))));
   };
   return (sentence) => toCity(sentence) || (/\d/.test(sentence) && (said.has(gist(sentence)) || onlyFigures(sentence)));
 }

@@ -461,6 +461,23 @@ for (const question of ["Can I register my address online in Berlin", "Tell me i
   });
 }
 
+// BH-078
+test("a sentence that shares a figure with a line of the page but says something else stays", () => {
+  for (const [question, sentence] of [
+    ["Are there Kitas nearby?", "Not all 19 Kitas take children."],
+    ["Are there Kitas nearby?", "Marzahn also has 19 Kitas."],
+    ["How loud is it at night?", "Marzahn is louder than 39 dB."],
+    ["How loud is it at night?", "With windows open it exceeds 39 dB."],
+    ["How loud is it at night?", "It is under 39 dB."],
+    ["Is the rent fair?", "The deposit is 504 €."],
+    ["Is the rent fair?", "You would save 504 € in Marzahn."],
+  ]) {
+    const text = said(question, `It depends.\n\n${sentence}`);
+    assert.match(text, /^This page: /m, `premise: a line of the page: ${text}`);
+    assert.ok(text.includes(sentence), `${sentence}\n${text}`);
+  }
+});
+
 // BH-014, BH-074
 test("after a no to the page's own card on a question with no source, the page starts no partner call", KIT, async (t) => {
   const question = "Is there a bike room, and can I bring a cat?";
