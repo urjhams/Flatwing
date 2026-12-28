@@ -130,6 +130,18 @@ const EXCEPTIONS = [
   { id: "furnished", effect: "surcharge on top", paragraph: "§ 556d Abs. 1, § 556g Abs. 3 BGB", links: [LAW("556d"), LAW("556g"), FURNITURE],
     says: "The rule applies to furnished flats too, and a surcharge for the furniture comes on top. The city has a guideline for the surcharge, which is not binding." },
 ];
+// A flat of 2014 or later is probably free of the rule: only the date of its first letting would tell, and no one gives it here.
+const FIRST_USE = "The year built points to an exception, so ask: the 10 percent rule probably does not apply to this flat (§ 556f BGB: it does not apply to one first used and let after 1 October 2014), and this page does not know the date of the first letting.";
+/** Every year that built can mean is 2014 or later. */
+const recent = (built) => !unknown(built) && spansOf(built).every((s) => s.from >= 2014);
+/** { year?, says, paragraph, link } when the house's year or the listed year is recent, else undefined. */
+function firstUse(built, listed) {
+  const year = [listed, built].find(recent);
+  if (year === undefined) return undefined;
+  const { paragraph, links: [link] } = EXCEPTIONS.find((e) => e.id === "first_use");
+  return { ...(typeof year === "number" && { year }), says: FIRST_USE, paragraph, link };
+}
+
 /** The cases in which the 10 percent rule does not apply, or allows more. owner_must_say: unasked, before the contract (§ 556g Abs. 1a BGB). */
 export const exceptions = () => copy(EXCEPTIONS);
 
@@ -174,12 +186,14 @@ const KEYS = ["cold_rent", "area", "wohnlage", "built", "part", "building", "pri
 
 /**
  * The whole check for one flat. { ok: true, settled, rows, asked, range, distance, ten_percent, deduction, unknown, missing,
- * notes, help, input }, or { ok: false, reason, out_of_scope, missing, help, input }. See docs/agent/CONTRACTS.md, "Rent check".
+ * notes, help, input }, or { ok: false, reason, out_of_scope, missing, help, input }. Both have first_use where a year says so;
+ * `listed` is a listing's year, which counts for that even beside older years in built. See docs/agent/CONTRACTS.md, "Rent check".
  */
-export function rentCheck(given, table) {
+export function rentCheck(given, table, listed) {
   const input = copy(Object.fromEntries(KEYS.filter((key) => !unknown(given[key])).map((key) => [key, given[key]])));
-  const no = (reason, more) => ({ ok: false, reason, out_of_scope: [], missing: [], help: { ...HELP }, input, ...more });
   const bad = refusals(given); // from the given values: JSON turns NaN into null
+  const first = bad.length ? undefined : firstUse(input.built, listed);
+  const no = (reason, more) => ({ ok: false, reason, out_of_scope: [], missing: [], help: { ...HELP }, input, ...(first && { first_use: first }), ...more });
   if (bad.length) return no(bad.join(" "));
   const scope = outOfScope(input);
   if (!scope.applies) return no(scope.reasons.map((r) => r.says).join(" "), { out_of_scope: scope.reasons });
@@ -198,16 +212,16 @@ export function rentCheck(given, table) {
       ...limit,
       over: asked && { from: apart(asked - limit.high.eur_month), to: apart(asked - limit.low.eur_month) },
       over_middle: asked && { from: Math.round(asked - limit.middle.to.eur_month), to: Math.round(asked - limit.middle.from.eur_month) },
-      exceptions: pointedTo(input), rule: copy(RULE),
+      exceptions: pointedTo(input, first), rule: copy(RULE),
     },
     deduction: scope.deduction && { ...scope.deduction, eur_month: monthly(scope.deduction.eur_m2, area, 100) },
-    unknown: open, missing: missing(input), notes: notesFor(input, table), help: { ...HELP }, input,
+    unknown: open, missing: missing(input), notes: notesFor(input, table), help: { ...HELP }, input, ...(first && { first_use: first }),
   };
 }
 
 /** The exceptions that the answers name or point to, in the list's order. */
-const pointedTo = ({ built, furnished, exceptions: named = [] }) => EXCEPTIONS.map((e) => e.id).filter((id) => named.includes(id)
-  || (id === "furnished" && furnished === true) || (id === "first_use" && !unknown(built) && spansOf(built).every((s) => s.from >= 2014)));
+const pointedTo = ({ furnished, exceptions: named = [] }, first) => EXCEPTIONS.map((e) => e.id).filter((id) => named.includes(id)
+  || (id === "furnished" && furnished === true) || (id === "first_use" && Boolean(first)));
 
 function notesFor({ built, part }, table) {
   const nineties = classesFor(built, part).some((c) => c.from === 1991);

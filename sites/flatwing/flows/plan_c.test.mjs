@@ -232,7 +232,7 @@ test("a named exception is said with its paragraph, and the 10 percent figures a
   assert.match(said, /What the 10 percent rule would allow, without that exception/);
   assert.match(said, /The rule applies to furnished flats too, and a surcharge/);
   assert.match(agent.rentSays(flat).join(" "), /Without that exception: The 10 percent rule would allow/);
-  assert.match(agent.rentSays(answered(flatOf(state), { built: 2016 })).join(" "), /The year built points to an exception, so ask: /);
+  assert.match(agent.rentSays(answered(flatOf(state), { built: 2016 })).join(" "), /10 percent rule[^.]*probably does not apply/i);
 });
 
 // BH-029
