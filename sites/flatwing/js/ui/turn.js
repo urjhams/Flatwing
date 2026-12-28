@@ -11,6 +11,7 @@ import { asAsked, beginTurn, carded, endTurn, heardPartner, partnerHeard, letBy,
 import { lineOf } from "../directory.js";
 import { plainWords } from "../peer.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
+import { cityOf } from "./views/city.js";
 
 // Only the guide reads the comparison: a sub-agent's request gets nothing about the visitor's page.
 const isGuide = (request) => request.tools?.some((tool) => tool.function?.name === "website_get_comparison");
@@ -27,7 +28,7 @@ function withFacts(request) {
   if (!data) return request;
   // The lines the page prints itself for this question: the model has them, and is told not to say them again (D-037).
   const own = pageFinds(state, question, state.flats.find((f) => f.id === state.at));
-  if (own.length) data = [data, "The page prints its own lines under your first sentence. Do not repeat them or their figures.", ...own.filter((line) => !data.includes(line))].join("\n");
+  if (own.length) data = [data, "The page prints its own lines above your words. Do not repeat or explain them or their figures.", ...own.filter((line) => !data.includes(line))].join("\n");
   const messages = request.messages.map((message, i) => (i === at ? { ...message, content: `${message.content}\n\n[Page data]\n${data}` } : message));
   return { ...request, messages, onContentDelta: undefined };
 }
@@ -129,9 +130,6 @@ async function guideStep(llm, request) {
     notes.answer = null;
     return answer; // no further model call: the guide has answered, and nothing other_sites said is added
   }
-  // Where the page's own lines answer the whole question, no model is asked: they are the reply of the first step.
-  const own = notes && page && !called.names.length && pageAlone(asAsked(page.get()), notes.question);
-  if (own) return { content: (notes.alone = own), toolCalls: [], finishReason: "stop" };
   const reply = await llm.chat(withoutAsking(withFacts(request)));
   if (!page || !notes || reply.toolCalls?.length || !toolsOf(request).includes("other_sites")) return reply;
   if (notes.refused || notes.card || called.acted || called.names.includes("other_sites") || !(await unsourced(notes, asAsked(page.get())))) return reply;
@@ -435,15 +433,17 @@ function shaped(warnings, reasons, reply, headless, { leads, whole } = {}) {
 
 // ---- what of the inside of the page never stands in an answer ----
 // The names of the tools and agents of the page's network (flatwing.network.json) and of the partners' own networks.
-const TOOL_NAMES = "(?:website_\\w+|get_comparison|check_listing|ask_owner|ask_all|address_facts|write_message|show_on_map|add_listing|note_reply|set_demand|rent_checker|listing_reader|market_rents|other_sites|ask_registration_guide|check_landlord_contact|get_landlord_facts|flatwing_guide|lindenhof_homes|registration_desk|lindenhof_assistant|landlords_desk_assistant|answers_assistant)";
-// A text that holds one of them and also a brace or a code fence; or one followed by a bracket, "=", a method or the next
-// field of a JSON call; or one inside a tag.
+const TOOL_NAMES = "(?:website_\\w+|get_comparison|check_listing|ask_owner|ask_all|address_facts|write_message|show_on_map|add_listing|note_reply|set_demand|rent_checker|listing_reader|market_rents|other_sites|ask_registration_guide|check_landlord_contact|get_landlord_facts|check_unit|get_requirements|registration_guide|ask_city_facts|book_viewing|check_contact|flatwing_guide|lindenhof_homes|registration_desk|lindenhof_assistant|landlords_desk_assistant|answers_assistant)";
+// A text that holds one of them followed in the same line by an opening bracket of any kind or by an argument word; or
+// also a brace or a code fence anywhere; or one followed by "=", a method or the next field of a JSON call; or one inside
+// a tag. An honest sentence that this hides is accepted (ruling of 28 December 2026).
 const CALL_AS_TEXT = new RegExp([
+  `\\b${TOOL_NAMES}\\b[^\\n]*(?:[\\p{Ps}<]|\\b(?:arguments?|parameters?|params|args|request)\\b)`,
   `\\b${TOOL_NAMES}\\b(?=[^]*(?:[{}]|\`\`\`))`,
   `(?:[{}]|\`\`\`)[^]*\\b${TOOL_NAMES}\\b`,
   `\\b${TOOL_NAMES}\\b(?:[\`*"'\\s:]*(?:[([<=]|,\\s*["']?(?:arguments|parameters|args)\\b)|\\.\\w+\\s*\\()`,
   `<[^<>\\n]*\\b${TOOL_NAMES}\\b[^<>\\n]*>`,
-].join("|"), "i");
+].join("|"), "iu");
 const TOOL = `[\`*]*\\b${TOOL_NAMES}\\b[\`*]*(?:\\s+(?:tool|action|function|sub-?agent|agent)\\b)?`;
 const TOOLS = `(?:the\\s+)?${TOOL}(?:\\s*,?\\s*(?:and\\s+)?(?:the\\s+)?${TOOL})*`;
 const GONE = "\x01"; // where a phrase was taken out: the sentence may need its capital back
@@ -522,7 +522,7 @@ function gist(sentence) {
   for (let before = null; before !== text;) [before, text] = [text, text.replace(/\([^()]*\)/g, "")];
   return text.replace(/this page:/gi, "").toLowerCase().replace(/\s+/g, " ").replace(/ (?=[.,;:!?])/g, "").replace(/^[\s\-•>#]+|[\s.!?:,;]+$/g, "");
 }
-const UNITS = { minute: "min", minutes: "min", minuten: "min", hour: "h", hours: "h", stunden: "h", euro: "€", euros: "€" };
+const UNITS = { metre: "m", metres: "m", meter: "m", meters: "m", minute: "min", minutes: "min", minuten: "min", hour: "h", hours: "h", stunden: "h", euro: "€", euros: "€" };
 const withoutSources = (words) => bare(words).replace(/\([^()]*\)/g, "").replace(/(?<=\d),(?=\d{3})/g, "");
 /** Each number of the words with the unit or the word after it: "151 m", "19 kitas". */
 const figuresOf = (words) => [...withoutSources(words).matchAll(/(\d+(?:[.,]\d+)*)\s*([\p{L}€%]*)/gu)]
@@ -549,6 +549,30 @@ function saidByPage(lines) {
   return (sentence) => toCity(sentence) || (/\d/.test(sentence) && (said.has(gist(sentence)) || onlyFigures(sentence)));
 }
 
+/** The names the page's data holds for places, stops, shops and streets, as far as one of these lines says them. */
+function namesIn(flats, lines) {
+  const names = new Set(["Alexanderplatz"]); // where the line on the way to the centre leads
+  const walk = (value) => {
+    if (!value || typeof value !== "object") return;
+    // A shop's kind stands behind its name ("Kraut & Rüben, organic"): the name alone is what a sentence repeats.
+    if (typeof value.name === "string") names.add(value.name.replace(/, [a-zäöüß ]+$/, ""));
+    Object.values(value).forEach(walk);
+  };
+  flats.forEach((flat) => walk(cityOf(flat)));
+  for (const flat of flats) names.delete(flat.name); // a flat's own name is no reason to take a sentence away
+  return [...names].filter((name) => name.length > 2)
+    .map((name) => new RegExp(`(?<![\\p{L}\\p{N}])${literal(name)}(?![\\p{L}\\p{N}])`, "iu"))
+    .filter((name) => lines.some((line) => name.test(line)));
+}
+
+// "21 March" is a date, no figure with a unit.
+const MONTHS = /^\d+ (?:january|february|march|april|may|june|july|august|september|october|november|december|januar|februar|märz|mai|juni|juli|oktober|dezember)$/;
+/** True for a sentence that holds a figure with its unit, or a name, that a line of the page holds. No warning is one. */
+function heldByPage(flats, lines) {
+  const figures = new Set(lines.flatMap(figuresOf).filter((figure) => !figure.endsWith(" ") && !MONTHS.test(figure))), names = namesIn(flats, lines);
+  return (sentence) => !WARNS_PAYING.test(bare(sentence)) && (figuresOf(sentence).some((figure) => figures.has(figure)) || names.some((name) => name.test(sentence)));
+}
+
 /**
  * The model's words without what may not stand (D-027): a claim of an action (the page's line says what was sent instead)
  * and the safety paragraph where it was not asked and the visit has had it. A flat with a hard sign keeps it. turn: { visit: { boiler } }.
@@ -559,10 +583,10 @@ function cleaned(reply, question, state, turn, found = []) {
   const open = state.flats.find((f) => f.id === state.at);
   const warned = open ? hardSign(open) : listed(state).some((f) => hardSign(f) && question.toLowerCase().includes(f.name.toLowerCase()));
   const once = !warned && !ASKS_SAFETY.test(question) && visit.boiler;
-  const repeats = saidByPage(found);
+  const repeats = saidByPage(found), held = heldByPage(listed(state), found);
   const drop = (s) => {
     if (claimsAction(s)) return (claimed = true);
-    return (once && isBoilerplate(s)) || repeats(s);
+    return (once && isBoilerplate(s)) || repeats(s) || held(s);
   };
   // The inner names go first: a sentence that names a tool is then read for what it says.
   let plain = inPlainWords(reply), headless = false;
@@ -572,7 +596,7 @@ function cleaned(reply, question, state, turn, found = []) {
   if (first) {
     const lead = first.match(LEADING_YES_NO), after = lead ? first.slice(lead[0].length) : "";
     if (after && !claimsAction(after) && repeats(after)) plain = plain.replace(first, () => `${lead[1][0].toUpperCase()}${lead[1].slice(1)}.`);
-    else headless = (once && isBoilerplate(first)) || claimsAction(first) || repeats(first);
+    else headless = (once && isBoilerplate(first)) || claimsAction(first) || repeats(first) || held(first);
   }
   const text = without(plain, drop);
   if (reply.split(/(?<=[.!?])\s+|\n+/).some(isBoilerplate)) visit.boiler = true;
@@ -739,8 +763,8 @@ function checked(words, question, state, turn) {
     // With a flat open only a question that compares gets the page's lines, also where the reply named another flat.
     const found = choosing || !open ? pageFinds(state, question, open) : [];
     const { text, lines, headless } = cleaned(reply, question, state, turn, found);
-    // Nothing of the model's words is left: the page's own answer, which has a direct answer and a next step.
-    if (!open && !text.trim() && !lines.length && found.length && reply.trim()) return replace(ownAnswer(state, question));
+    // Nothing of the model's words is left: the page's lines alone.
+    if (!open && !text.trim() && !lines.length && found.length && reply.trim()) turn.replaced = true;
     // A reply made only of what was already shown is not left empty.
     const { warnings, picks, words } = guarded(text || (found.length || lines.length ? "" : reply), question, state);
     return shaped(warnings, [...picks, ...found.map((l) => `This page: ${l}`), ...lines], words, headless, { whole: turn.whole });
@@ -749,78 +773,41 @@ function checked(words, question, state, turn) {
   if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return replace(opened());
   const found = flatLines(open, question);
   const { text, lines, claimed, headless } = cleaned(reply, question, state, turn, found);
-  if (!text.trim() && !claimed && found.length && reply.trim()) return replace(ownAnswer(state, question));
+  if (!text.trim() && !claimed && found.length && reply.trim()) turn.replaced = true; // the page's lines alone
   const leads = Boolean(open) && !hardSign(open) && answersItself(question, found);
   return shaped(hardSign(open) ? [`This page: ${warning(open)}`] : [], [...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply), headless, { leads, whole: turn.whole });
 }
 
-// ---- a question the page answers alone ----
-// Where a question's parts end: what stands between is one thing that is asked.
-const PARTS = /[?!.;,]+|\s(?:and|or|but|also|und|oder|aber)\s/i;
-// Something to be done or asked of somebody: no line of the page does it.
-const TO_DO = /(?<!\p{L})(?:map|karte|message|nachricht|owner|landlord|company|vermieter\p{L}*)(?!\p{L})/iu;
-
-// The only shapes the page answers alone: where, how far, how loud, how much, is there, followed by words that name the
-// thing and nothing else. A word more asks more than the page's line says ("that sells ...", "at night", "cheap"). How
-// much is only of the rent or the cost, how loud only of the flat, and two names side by side ("school bus") are another
-// thing than either, but for a kind of stop or shop.
-const OPENER = /^\s*(?:how (?:far|loud|much)|where|are there|is there|wie (?:weit|laut|viel|hoch)|wo|gibt es)(?!\p{L})/iu;
-const AT_NIGHT = /(?<!\p{L})(?:at|by) night(?!\p{L})|(?<!\p{L})(?:nachts|in der nacht)(?!\p{L})/giu;
-const PLAIN = new Set(("is are do does it be the a an this that to from of in on per month near nearby close closest nearest next here there away "
-  + "flat apartment supermarket supermarkets shop shops grocery store u-bahn s-bahn tram bus stop stops station kita kitas school schools park parks "
-  + "rent cost costs alexanderplatz centre center ist sind es die der das den dem ein eine einen zu zum zur bis in von im pro nähe hier "
-  + "nächste nächsten nächster supermarkt laden haltestelle schule schulen wohnung miete monat kostet").split(" "));
-const THING = /^(?:u-bahn|s-bahn|tram|bus|stop|stops|station|haltestelle|supermarkets?|supermarkt|shops?|grocery|store|laden|kitas?|schools?|schule|schulen|parks?|alexanderplatz|cent(?:re|er))$/;
-const ONE_THING = /^(?:(?:u-bahn|s-bahn|tram|bus) (?:stops?|station|haltestelle)|grocery (?:store|shops?))$/;
-const OF_MONEY = /^(?:rent|costs?|miete|kostet)$/;
-const OF_FLAT = new Set("is it the this flat apartment in here ist es die der das wohnung hier".split(" "));
-function narrow(part) {
-  const opener = OPENER.exec(part)?.[0];
-  if (!opener) return false;
-  let rest = part.slice(opener.length);
-  if (/loud|laut/i.test(opener)) rest = rest.replace(AT_NIGHT, " "); // only a question on noise is one on the night
-  const words = rest.toLowerCase().match(/[\p{L}\p{N}-]+/gu) ?? [];
-  if (/how much|wie (?:viel|hoch)/i.test(opener) && (words.some((word) => THING.test(word)) || !words.some((word) => OF_MONEY.test(word)))) return false;
-  if (/loud|laut/i.test(opener) && !words.every((word) => OF_FLAT.has(word))) return false;
-  return words.every((word, i) => PLAIN.has(word) && !(THING.test(word) && THING.test(words[i + 1]) && !ONE_THING.test(`${word} ${words[i + 1]}`)));
-}
-
-/**
- * The page's answer where its own fact lines answer the whole question, or "": every part of the question hits a topic
- * the page has a line for, in a narrow shape that leaves nothing over, and it asks for no choice, no judgment and nothing
- * to be done. Then no model is asked. On All flats the model is always asked.
- */
-function pageAlone(state, question) {
-  const open = state.flats.find((f) => f.id === state.at), flats = listed(state);
-  if (!open || !question.includes("?") || ASKS_SAFETY.test(question) || TO_DO.test(question) || choosesBetween(question, open, flats)) return "";
-  // A part is answered by a line with a figure: "the page read nothing about pets" is no answer.
-  const lined = (part) => answersItself(part, pageFinds(state, part, open));
-  const found = pageFinds(state, question, open);
-  // Three topics at most: of more, the three lines of an answer would leave one out.
-  if (!answersItself(question, found) || topicsOf(question).length > 3 || !question.split(PARTS).filter((part) => part.trim()).every((part) => narrow(part) && lined(part))) return "";
-  return ownRows([...(hardSign(open) ? [warning(open)] : []), ...found, nextStep(question)]);
-}
-
 // ---- another site's words ----
 const QUOTE_MOST = 600; // what plainWords keeps (js/peer.js)
-// Stands for a line break while the words are cleaned, which joins all lines: a character of private use.
-const NEW_LINE = String.fromCharCode(0xe000);
+// A sentence's end, not after a bare list number or a short abbreviation with its full stop; or a listed line that ends in ")".
+const SENTENCE_END = /(?<!(?<![\p{L}\p{N}])(?:\d{1,2}|\p{L}|mr|mrs|ms|dr|hr|fr|prof|nr|ca|str|st|no|abs|art|min|max|approx|circa|bzw|inkl|incl|exkl|vs|ggf|evtl|sog|zzgl|bspw)(?=\.))[.!?]["”')\]]*(?=\s)|\)(?=\n)/giu;
+// A star or an underscore between letters or digits is no mark: it is set aside while the marks are taken off.
+const INSIDE_WORD = /(?<=[\p{L}\p{N}])[*_]+(?=[\p{L}\p{N}])/gu;
+const KEPT = { "*": "\u{e000}", _: "\u{e001}" };
+const WRAPPED = /(?<![\p{L}\p{N}])(\*{1,3}|_{1,3})(?=[^\s*_])(.*?[^\s*_])\1(?![\p{L}\p{N}])/gu;
+
+/** One line without the marks, cleaned. A long one goes through the cleaning in parts, so that nothing of it is dropped. */
+function plainLine(line) {
+  let text = line.replace(/^\s*(?:(?:[*+•-]|#{1,6}|>)\s+)+/, "").replace(INSIDE_WORD, (marks) => [...marks].map((mark) => KEPT[mark]).join(""));
+  for (let before = null; before !== text;) [before, text] = [text, text.replace(WRAPPED, "$2")];
+  // Links and tags first: no cut into parts may fall inside one.
+  text = text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<\/?[a-z!][^<>]*>/gi, " ");
+  const parts = text.match(/(?=\S)[^]{1,500}(?=\s|$)|\S+/g) ?? [];
+  return parts.map((part) => plainWords(part) ?? "").join(" ").trim().replaceAll(KEPT["*"], "*").replaceAll(KEPT._, "_");
+}
 
 /**
- * A partner's words as plain lines, without the marks of emphasis, headings and lists. `more` where they are cut, at the
- * end of a sentence or a listed line, else of a word. A tool call written as text is no answer: no words.
+ * A partner's words as plain lines, without the marks of emphasis, headings and lists. Only an answer longer than the
+ * limit is cut (`more`), at the end of a sentence, else of a word. A tool call written as text is no answer: no words.
  */
 function quotedWords(text) {
   if (CALL_AS_TEXT.test(unmarked(String(text ?? "")))) return { words: "", called: true };
-  const lines = String(text ?? "").replaceAll(NEW_LINE, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n")
-    .map((line) => line.replace(/^\s*(?:(?:[*+•-]|#{1,6}|>)\s+)+/, "").replace(/\*+/g, "").trim()).filter(Boolean);
-  let plain = plainWords(lines.join(` ${NEW_LINE} `)) ?? "";
-  const more = plain.length >= QUOTE_MOST - 1;
-  if (more) {
-    const end = [...plain.matchAll(new RegExp(`[.!?]["”')\\]]*(?= )|\\)(?= ${NEW_LINE})`, "g"))].at(-1);
-    plain = plain.slice(0, end?.index > 100 ? end.index + end[0].length : plain.lastIndexOf(" "));
-  }
-  return { words: plain.split(NEW_LINE).map((line) => line.trim()).filter(Boolean).join("\n"), more };
+  const all = String(text ?? "").replace(/[\u{e000}\u{e001}]/gu, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n").map(plainLine).filter(Boolean).join("\n");
+  if (all.length <= QUOTE_MOST) return { words: all, more: false };
+  const head = all.slice(0, QUOTE_MOST + 1), end = [...head.matchAll(SENTENCE_END)].at(-1);
+  const at = end?.index > 100 ? end.index + end[0].length : Math.max(head.lastIndexOf(" "), head.lastIndexOf("\n"));
+  return { words: all.slice(0, at > 0 ? at : QUOTE_MOST).trim(), more: true };
 }
 
 // ---- another site's agent network ----
@@ -874,7 +861,7 @@ export function guardPartners(engine, told) {
       }
       // Why the model call failed, where it did, stands here with the company's name, and nowhere else.
       const why = notes?.why ? `: ${notes.why}` : "";
-      exchange.line = called ? `${name} did not answer.` : over ? `${name} did not answer in time.` : left ? `${name} could not answer this question${why}.` : `${name} could not be reached, so the question did not get there.`;
+      exchange.line = called ? `The site of ${name} gave no answer in words.` : over ? `${name} did not answer in time.` : left ? `${name} could not answer this question${why}.` : `${name} could not be reached, so the question did not get there.`;
       return { slyData: {}, result: `${exchange.line} Say so, and answer with what you know.` };
     },
   });
@@ -900,7 +887,7 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
   engine.runTurn = async (question, ...rest) => {
     if (page) page.inTurn = true; // the comparison the model reads in this turn sets the hard signs apart
     beginTurn(String(question), page?.get().at);
-    let relayRefused = false, result, declined = false, quoted = false, unmade = [], handed = false, alone;
+    let relayRefused = false, result, declined = false, quoted = false, unmade = [], handed = false;
     const heard = ({ detail }) => {
       if (detail?.kind !== "model_call") return;
       relayRefused ||= RELAY_REFUSES.includes(detail.httpStatus);
@@ -933,7 +920,6 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
       quoted = partnerHeard();
       unmade = notDone(turnNotes());
       handed = Boolean(turnNotes()?.handed);
-      alone = turnNotes()?.alone;
       endTurn();
       engine.trace?.removeEventListener?.("event", heard);
       if (page) page.inTurn = false;
@@ -941,13 +927,6 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     const last = engine.history?.at(-1);
     const forget = () => quoted && last?.role === "assistant" && (last.content = NOT_REPEATED);
     if (!page || typeof result?.text !== "string") return forget(), result;
-    if (alone) {
-      // The page's lines are the answer: nothing of them is a model's, so nothing is checked as one.
-      if (last?.role === "assistant") last.content = alone;
-      told(ownLines(alone));
-      replaced();
-      return { ...result, text: alone, presentation: undefined };
-    }
     const turn = { visit, whole: handed };
     // No word of the model: the page's own answer, with its shape, not its lines alone.
     let text = asShown(result.text).trim() ? checkedReply(result.text, String(question), page.get(), turn) : "";

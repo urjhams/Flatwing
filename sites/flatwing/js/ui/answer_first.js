@@ -569,8 +569,8 @@ export const isBoilerplate = (sentence) => PARAGRAPH.test(bare(sentence));
 /** The reply without the sentences that `drop` takes, line by line. */
 export function without(reply, drop) {
   const blocks = reply.split(/\n\s*\n/).map((block) => block.split("\n").flatMap((line) => {
-    // The point after "Mr." or "Dr." ends no sentence.
-    const parts = line.split(/(?<=[.!?])(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof)\.)\s+/iu), left = parts.filter((s) => !drop(s));
+    // The point after "Mr.", "bzw." or "e.g." ends no sentence: a part of a sentence is never taken alone.
+    const parts = line.split(/(?<=[.!?])(?<!(?<!\p{L})(?:mr|mrs|ms|dr|hr|fr|prof|nr|ca|str|approx|circa|bzw|inkl|incl|exkl|vs|ggf|evtl|sog|zzgl|(?<!\d\s?)\p{L})\.)(?<!str\.(?=\s+\p{Ll}))\s+/iu), left = parts.filter((s) => !drop(s));
     if (left.length === parts.length) return [line];
     // "2. I have asked the owner." without its sentence is not left as a bare "2."
     return left.length && !/^\s*(?:[-*+•>#]+|\d+[.)])\s*$/.test(left.join(" ")) ? [left.join(" ")] : [];

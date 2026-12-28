@@ -229,11 +229,14 @@ test("between flats a repeated line goes too", LIMIT, () => {
   const text = said(all(), question, `Marzahn is the quietest.\n\n${bare(line)}\n\nNext: see it at night.`);
   assert.equal(times(text, "For quiet nights by this page's figures"), 1, text);
 });
-test("a sentence that says more than the page's line, or something else, stays", LIMIT, () => {
+// Ruling of 28 December 2026: a sentence that holds a figure with its unit, or a name, of a line of the page is not shown.
+test("a sentence with no figure and no name of the page's line stays, one with them goes", LIMIT, () => {
   for (const [question, sentence] of [
     ["Is there a park nearby?", "Probepark is 243 m away, so a walk with a pram takes a few minutes."],
-    ["Is it loud at night?", "With the window tilted the street side would be loud at 62 dB."],
     ["How many Kitas are nearby?", "7 Kitas do not mean that one of them has a free place."],
+  ]) assert.ok(!said(yard(), question, `It depends.\n\n${sentence}`).includes(sentence), `${question}: ${sentence}`);
+  for (const [question, sentence] of [
+    ["Is it loud at night?", "With the window tilted the street side would be loud."],
     ["Is there a park nearby?", "Yes."],
     ["Is the rent fair?", "This is up to 443 € above the official range."],
   ]) {
@@ -552,7 +555,7 @@ test("the point of an abbreviation does not end the model's first sentence", LIM
   for (const sentence of [
     "It depends on how far you walk: approx. five minutes is fine.", "It depends on the pace: it is about 5 min. walk.",
     "It depends on your pace: approx. 5 minutes.", "Es kommt darauf an, was Sie suchen, ein Park bzw. Grünfläche ist nah.",
-    "It depends on the way, max. 5 minutes.", "It depends, e.g. vs. Probepark it is inkl. a playground.",
+    "It depends on the way, max. 5 minutes.", "It depends, e.g. vs. Testpark it is inkl. a playground.",
   ]) {
     const text = said(home(), "Is there a park nearby?", `${sentence}\n\nNext: walk there.`);
     assert.match(rows(text)[0], /^This page: /, text);
@@ -602,12 +605,11 @@ test("where the page replaces the model on a scam flat the answer has the shape 
   scamShape(said(all(), "Which flat should I take?", "I would take Karlshorst."));
 });
 // BH-078
-test("a reply that is only the page's line still gives an answer and a next step", LIMIT, () => {
+test("a reply that is only the page's line leaves the page's line alone", LIMIT, () => {
   const [line] = lines("Is there a park nearby?", home());
   const text = said(home(), "Is there a park nearby?", line);
-  assert.equal(rows(text)[0], NO_ANSWER, text);
-  assert.match(rows(text).at(-1), /^This page: Next: /, text);
-  assert.equal(times(text, "243 m"), 1, text);
+  // Ruling of 28 December 2026: where nothing of the model's words is left, the page's lines stand alone.
+  assert.deepEqual(rows(text), [`This page: ${line}`], text);
 });
 const figureRows = (text) => pageRows(text).filter((line) => /\d/.test(line) && !/do not pay yet/i.test(line));
 // BH-080

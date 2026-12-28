@@ -107,10 +107,7 @@ test("on the path the page starts, the partner's words are not told to the model
   await page.answerCard("allow");
   assert.ok(page.said().includes(words), "premise");
   Object.assign(page.script, { asks: [FINAL] });
-  const before = page.modelCalls.length;
-  // No line of the page answers this, so the model is asked again.
-  await page.ask("Tell me more about that.");
-  assert.ok(page.modelCalls.length > before, "premise: the next turn reaches the model");
+  await page.ask("How loud is it at night?");
   assert.doesNotMatch(JSON.stringify(page.modelCalls.findLast((one) => one.who === "guide").messages), /set the bike demand/);
 });
 
@@ -329,12 +326,15 @@ test("a repeated figure in other words goes too", () => {
   }
 });
 // As today: another unit, another number, or more than the figure.
-test("a sentence with another number, another unit or more to say stays", () => {
+// Ruling of 28 December 2026: a sentence that holds a figure with its unit of a line of the page is not shown.
+test("a sentence with another number or another unit stays, one with the line's figure goes", () => {
+  for (const [question, sentence] of [
+    ["Are there Kitas nearby?", "There are 19 Kitas within 500 m, but that does not mean that one has a free place."],
+  ]) assert.ok(!said(question, `It depends.\n\n${sentence}`).includes(sentence), sentence);
   for (const [question, sentence] of [
     [SHOP, "The next station is 151 minutes away on foot."],
     [SHOP, "A second shop is 300 m away."],
-    ["Are there Kitas nearby?", "There are 19 Kitas within 500 m, but that does not mean that one has a free place."],
-    [FAMILY, "The rent is 504 € above the official range."],
+    [FAMILY, "The rent is 504 € above the official range."], // no rent line stands on this question
   ]) {
     assert.ok(said(question, `It depends.\n\n${sentence}`).includes(sentence), sentence);
   }
@@ -380,9 +380,7 @@ test("for a judgement, a broad question, a room nobody names or no line at all t
 // ---- the order of the figures ----
 const figureRows = (page) => page.panel().querySelectorAll(".ai-figures p").map((row) => row.textContent).filter((row) => /^(?:Marzahn|Kreuzberg)\./.test(row));
 const NOISE_SAID = "Marzahn has 37 dB at the bedroom wall and Kreuzberg 39 dB.";
-// The second part has no line of the page: a question the page's lines answer whole takes no model call (28 December 2026).
-const QUIET = "Is it quiet enough here? May I repaint the hallway?";
-for (const [question, reply] of [[FAMILY, "It depends.\n\nMarzahn has 37 dB at night and Kreuzberg 39 dB at night."], [QUIET, NOISE_SAID]]) {
+for (const [question, reply] of [[FAMILY, "It depends.\n\nMarzahn has 37 dB at night and Kreuzberg 39 dB at night."], ["Is it quiet enough here?", NOISE_SAID]]) {
   // BH-078
   test(`in the list of figures the open flat comes first: ${question}`, KIT, async (t) => {
     const page = await flat(t, { asks: [call("website_get_comparison"), reply] });
@@ -397,7 +395,7 @@ for (const [question, reply] of [[FAMILY, "It depends.\n\nMarzahn has 37 dB at n
 // As today: with that flat open its figures already stand first, and every figure stays.
 test("with Marzahn open its figures come first and none of the other flat's is lost", KIT, async (t) => {
   const page = await flat(t, { asks: [call("website_get_comparison"), NOISE_SAID] }, "marzahn");
-  await page.ask(QUIET);
+  await page.ask("Is it quiet enough here?");
   const found = figureRows(page);
   assert.ok(found[0].startsWith("Marzahn."), found.join(" | "));
   assert.ok(found.some((row) => row.startsWith("Kreuzberg.")), found.join(" | "));
@@ -467,7 +465,7 @@ for (const question of ["Can I register my address online in Berlin", "Tell me i
 }
 
 // BH-078
-test("a sentence that shares a figure with a line of the page but says something else stays", () => {
+test("a sentence that shares a figure with a line of the page goes, also where it says something else", () => {
   for (const [question, sentence] of [
     ["Are there Kitas nearby?", "Not all 19 Kitas take children."],
     ["Are there Kitas nearby?", "Marzahn also has 19 Kitas."],
@@ -479,7 +477,7 @@ test("a sentence that shares a figure with a line of the page but says something
   ]) {
     const text = said(question, `It depends.\n\n${sentence}`);
     assert.match(text, /^This page: /m, `premise: a line of the page: ${text}`);
-    assert.ok(text.includes(sentence), `${sentence}\n${text}`);
+    assert.ok(!text.includes(sentence), `${sentence}\n${text}`);
   }
 });
 

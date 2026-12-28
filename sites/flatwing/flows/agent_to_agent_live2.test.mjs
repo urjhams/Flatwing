@@ -2,7 +2,7 @@
 // model. The scripted model here gives the real model's replies of that test, word for word, and the lead's rulings on the
 // six faults decide what the visitor reads: no tool call as text, no words of other_sites where it calls nobody, a partner's
 // answer cut with a mark and without Markdown, the flat's own number in front of a question to the landlord's network, no
-// model call where the page's own lines answer, and no warning the guide adds by itself. Stand-ins as in
+// sentence that repeats a figure or a name of a line of the page, and no warning the guide adds by itself. Stand-ins as in
 // agent_to_agent.test.mjs (a2a_stand_in.mjs). Nothing is contacted. Not proven here: a real model, and the drawn page.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -118,7 +118,7 @@ test("honest words with brackets or with a tool's name and no arguments are stil
   ]) assert.ok(answered(question, reply).includes(reply), answered(question, reply));
   for (const reply of [
     "I used website_get_comparison to compare them. The cold rent is without running costs.",
-    "rent_checker says that the cold rent is without running costs (Mietspiegel 2026).",
+    "rent_checker says that the cold rent is without running costs.",
   ]) {
     const text = answered(question, reply);
     assert.match(text, /without running costs/, text);
@@ -329,70 +329,71 @@ test("a question just under 300 characters still reaches Lindenhof Homes", KIT, 
   assert.ok(page.cards[0].node.textContent.includes(question));
 });
 
-// ---- 5. where the page's own lines answer the whole question, no model is asked ----
-for (const [question, id, line, said] of [
-  [SHOP, "kreuzberg", /Nearest shop: Kraut & Rüben, organic, 151 m/, SHOP_SAID],
-  ["Wie weit ist der nächste Supermarkt?", "kreuzberg", /151 m/, "Das kommt darauf an."],
-  [UBAHN, "kreuzberg", /Nearest U-Bahn stop: Kottbusser Tor, 311 m/, UBAHN_SAID],
-  ["How far is the tram stop?", "marzahn", /Nearest tram stop: [^\n]*176 m/, UBAHN_SAID],
-  ["Are there Kitas nearby?", "kreuzberg", /19 Kitas within 500 m/, "Yes, the listing says so."],
-  ["How loud is it at night?", "kreuzberg", /39 dB/, "It depends on the window."],
+// ---- 5. under a line of the page no sentence of the model repeats its figure or its name ----
+// Ruling of 28 December 2026, 14:53: the path where the page answered alone is taken back. The model is asked, and a
+// sentence of it that holds a figure with its unit, or a proper name, that a "This page:" line holds is not shown.
+const EMPTY_ROW = /This page:\s*$/;
+const rows = (page) => page.panel().querySelectorAll("p").map((p) => p.textContent.trim());
+for (const [question, id, line, said, gone, stays] of [
+  [SHOP, "kreuzberg", /Nearest shop: Kraut & Rüben, organic, 151 m/, SHOP_SAID, /151 m away|shop mentioned in the listing/, null],
+  ["Wie weit ist der nächste Supermarkt?", "kreuzberg", /151 m/, "Kraut & Rüben ist sehr nah. Das kommt darauf an.", /sehr nah/, "Das kommt darauf an."],
+  [UBAHN, "kreuzberg", /Nearest U-Bahn stop: Kottbusser Tor, 311 m/, UBAHN_SAID, /sample listing mentions|311 m away/, "It depends on the specific address."],
+  ["How far is the tram stop?", "marzahn", /Nearest tram stop: [^\n]*176 m/, "It is 176 metres. Trams run often there.", /176 metres/, "Trams run often there."],
+  ["Are there Kitas nearby?", "kreuzberg", /19 Kitas within 500 m/, "Yes, there are 19 Kitas close by. Ask each one for a place.", /close by/, "Ask each one for a place."],
+  ["Which primary school is it?", "kreuzberg", /Hunsrück/, "The school is called Hunsrück. Ask it to confirm the address.", /is called Hunsrück/, "Ask it to confirm the address."],
+  ["How loud is it at night?", "kreuzberg", /39 dB/, "Outside it is 39 dB. It depends on the window.", /Outside it is 39 dB/, "It depends on the window."],
 ]) {
   // BH-078
-  test(`the page's own lines answer it, so no model call is made and no model sentence stands under them: ${question}`, KIT, async (t) => {
+  test(`the model is asked, and no sentence of it repeats a figure or a name of the page's line: ${question}`, KIT, async (t) => {
     const page = await flat(t, { asks: [said], sites: passOn(LINDENHOF, question) }, id);
     await page.ask(question);
     await soon(200);
     assert.ok(page.over(), question);
-    assert.equal(page.modelCalls.length, 0, `${page.modelCalls.length} model calls`);
+    assert.ok(page.modelCalls.some((one) => one.who === "guide"), "the model is asked");
     const got = page.said();
     assert.match(got, line);
-    assert.ok(!got.includes(said.split("\n")[0]), got);
-    assert.doesNotMatch(got, /mentioned in the listing|sample listing mentions|exact street name/, got);
-    assert.doesNotMatch(got, MODELS_NOTE, got);
-    assert.doesNotMatch(got, NO_OWN_ANSWER, "no model was asked, so none failed to answer");
-    assert.equal(page.cards.length, 0);
-    assert.deepEqual(contacted(page), []);
+    assert.doesNotMatch(got, gone, got);
+    if (stays) assert.ok(got.includes(stays), got);
+    assert.doesNotMatch(got, NO_OWN_ANSWER, got);
+    assert.ok(!rows(page).includes("This page:"), rows(page).join(" | "));
+    assert.ok(times(got, "answered by its own code") <= 1, got);
   });
 }
 
-// As today: a part the page has no line for still goes to the model, and so does a question for a judgment.
-test("a question with a part the page has no line for still goes to the model", KIT, async (t) => {
-  for (const question of [
-    BIKE,
-    "Is there a lift?",
-    FAMILY,
-    HELLO,
-    VIETNAM,
-    "Would you take this flat?",
-    "How far is the next supermarket? Can I repaint the hallway?",
-    "How loud is it at night, and is there a lift?",
-    "Is there a park nearby? Is subletting allowed?",  ]) {
-    const page = await flat(t, { asks: ["It depends."], sites: [""] });
+// BH-078
+test("where every sentence of the model repeats the page, the page's lines stand alone", KIT, async (t) => {
+  for (const [question, said] of [[SHOP, SHOP_SAID], [UBAHN, "The nearest one is Kottbusser Tor."]]) {
+    const page = await flat(t, { asks: [said], sites: [""] });
     await page.ask(question);
+    await soon(200);
     assert.ok(page.over(), question);
-    assert.ok(page.modelCalls.some((one) => one.who === "guide"), question);
-    assert.ok(page.said().includes("It depends."), `${question}: ${page.said()}`);
+    const got = page.said();
+    assert.match(got, /This page:\s*Nearest (?:shop|U-Bahn stop)/, got);
+    assert.doesNotMatch(got, NO_OWN_ANSWER, got);
+    assert.doesNotMatch(got, MODELS_NOTE, got);
+    assert.doesNotMatch(got.trim(), EMPTY_ROW, got);
+    assert.ok(!rows(page).includes("This page:"), rows(page).join(" | "));
+    assert.ok(times(got, "answered by its own code") <= 1, got);
   }
 });
 
-// As today: after an answer of the page alone, the next question reaches the model.
-test("a free question after one the page answered alone still goes to the model", KIT, async (t) => {
-  const page = await flat(t, { asks: [SHOP_SAID], sites: [""] });
-  await page.ask(SHOP);
-  Object.assign(page.script, { asks: [BIKE_SAID] });
-  await page.ask(BIKE);
-  assert.ok(page.over());
-  assert.ok(page.said().includes("No source mentions a bike room"), page.said());
+// As today: a name or a figure that no line of the page holds takes nothing away, and a flat's own name is no reason.
+test("a sentence with another name or another figure stays under the page's lines", () => {
+  for (const sentence of ["Kreuzberg is a lively part of the city.", "The market on Friday is 900 m further.", "Ask the shop about its 24 hours."]) {
+    const text = answered(SHOP, sentence);
+    assert.ok(text.includes(sentence), text);
+    assert.match(text, /151 m/, text);
+  }
 });
 
-// As today: on a flat with a hard sign the page's warning stands first.
-test("on the Karlshorst flat the warning stands above the page's lines", KIT, async (t) => {
-  const page = await flat(t, { asks: ["It depends."] }, "karlshorst");
-  await page.ask("How loud is it at night?");
-  assert.ok(page.over());
-  const got = page.said();
-  assert.match(got, /^\s*This page:\s*Karlshorst: do not pay yet/, got);
+// BH-078
+test("the guide is told that the page's lines stand above its words", () => {
+  const json = JSON.parse(read("flatwing.network.json")).tools.find((a) => a.name === "flatwing_guide").instructions;
+  const hocon = /"name": "flatwing_guide"[^]*?"instructions": """([^]*?)"""/.exec(read("flatwing.hocon"))[1];
+  for (const text of [json, hocon]) {
+    assert.match(text, /page's lines stand above your words[^\n]*not repeat or explain[^\n]*write nothing more/i);
+    assert.ok(text.length < 5000, `${text.length}`);
+  }
 });
 
 // ---- 6. no warning nobody asked for ----
@@ -417,7 +418,7 @@ test("a warning about paying in the model's words is still shown", () => {
 });
 
 // ---- what it costs ----
-test("MODEL_BUDGET.md holds the second live test's figures as measured, and that a question the page answers takes no call", () => {
+test("MODEL_BUDGET.md holds the second live test's figures as measured", () => {
   const doc = read("../../docs/agent/MODEL_BUDGET.md");
   const at = doc.indexOf("measured live, 28 December 2026, 13:40");
   assert.ok(at >= 0, "the marked line");
@@ -425,7 +426,7 @@ test("MODEL_BUDGET.md holds the second live test's figures as measured, and that
   for (const figure of [/\b4\b[^\n]*\b51\b/, /\b6\b[^\n]*\b115\b/, /\b17 to 18\b/, /\b26 to 31\b/, /\b289\b/, /\b18\b/]) assert.match(part, figure);
   assert.match(part, /relay[^.\n]*not read|not[^.\n]*read[^.\n]*relay/i);
   assert.doesNotMatch(doc, /billed neurons of (?:a|an|the) (?:real|whole) exchange (?:are |is )?:? ?not (?:yet )?measured/i);
-  assert.match(doc, /(?:no|without (?:a|any)) model call/i);
+  assert.doesNotMatch(doc, /question that the page's own fact lines answer whole/i, "the path without a model is taken back");
   assert.match(read("scripts/measure_calls.mjs"), /measured live, 28 December 2026, 13:40/, "the script writes it");
 });
 
@@ -510,7 +511,8 @@ for (const [what, raw] of [
     await page.answerCard("allow");
     assert.ok(page.over());
     const block = page.panel().querySelector(".ai-exchange").textContent;
-    assert.ok(block.includes(`${LINDENHOF.name} did not answer.`), block);
+    assert.match(block, /gave no answer in words/, block);
+    assert.ok(block.includes(LINDENHOF.name), block);
     assert.doesNotMatch(page.said(), /website_|_assistant|<\|"\|>|[{}]/, page.said());
   });
 }
@@ -543,4 +545,85 @@ test("a broad question gets one short line for each reason, with no night noise 
   assert.doesNotMatch(got, /In the room under|On this page's scale/, got);
   assert.match(got, /19 Kitas within 500 m/, got);
   assert.match(got, /No source here says whether there is a bike room/, got);
+});
+
+// ---- repair round 3: the rulings of 28 December 14:53 ----
+// BH-078
+for (const [what, raw] of [
+  ["a bracket further in the line", "lindenhof_homes: the unit check [WS-101]"],
+  ["an argument word", "lindenhof_homes request Is there a bike room?"],
+  ["the word arguments", "registration_desk, with these arguments: bike room"],
+  ["another kind of bracket", "website_check_unit ⟨WS-101⟩"],
+  ["a partner's own action", "check_unit WS-101 (bike room)"],
+  ["the desk's front agent", "registration_guide <WS-101>"],
+  ["an honest sentence, accepted", "rent_checker says that the cold rent is without running costs (Mietspiegel 2026)."],
+]) {
+  test(`a name of the network with a bracket or an argument word in its line is not shown: ${what}`, () => {
+    const text = answered("Could you help us with this?", raw);
+    assert.match(text, NO_OWN_ANSWER, text);
+    assert.doesNotMatch(text, /WS-101|bike room|running costs|[⟨⟩<[]/, text);
+  });
+}
+
+// BH-078
+test("a bracket on another line than the tool's name takes nothing away", () => {
+  const text = answered("What is a Kaltmiete?", "I used rent_checker for this.\nIt is the rent without running costs (cold).");
+  assert.ok(text.includes("It is the rent without running costs (cold)."), text);
+});
+
+// BH-014
+test("a partner's reply with a name and an argument word gives no words, and the block says so", KIT, async (t) => {
+  const page = await flat(t, { asks: [call("other_sites", { request: VIETNAM }), "See below."], sites: passOn(ANKOMMEN, VIETNAM), words: "get_requirements arguments citizenship non_eu" });
+  await page.ask(VIETNAM);
+  await page.answerCard("allow");
+  const block = page.panel().querySelector(".ai-exchange").textContent;
+  assert.match(block, /gave no answer in words/, block);
+  assert.doesNotMatch(page.said(), /get_requirements|non_eu/, page.said());
+});
+
+// BH-014
+test("an answer of the limit or shorter is never cut or marked, and one past it is", KIT, async (t) => {
+  const exact = (n) => `${"You register in person. ".repeat(30).slice(0, n - 1).trimEnd()}`.padEnd(n - 1, "a") + ".";
+  for (const n of [598, 599, 600]) {
+    const words = exact(n);
+    assert.equal(words.length, n);
+    const { lines, around } = await quoted(t, words);
+    assert.equal(lines.join(" "), words, `${n}`);
+    assert.doesNotMatch(around, GOES_ON, `${n}`);
+  }
+  const { lines, around } = await quoted(t, exact(601));
+  assert.ok(lines.join(" ").length < 600);
+  assert.match(around, GOES_ON);
+});
+
+// BH-014
+for (const [what, tail] of [["a list number", "Bring these: 1. your passport and 2"], ["a short abbreviation", "Bring papers, z. B. your passport and"], ["another one", "Bring papers, e.g. your passport and"], ["an article", "See Art. 17 and Nr. 3 of the law and"]]) {
+  test(`the cut does not fall after ${what}`, KIT, async (t) => {
+    const head = "You register at the office in person. ".repeat(12);
+    const words = `${head}${tail} ${"the landlord confirmation and ".repeat(12)}more.`;
+    const { lines, around } = await quoted(t, words);
+    assert.equal(lines.join(" "), head.trim(), lines.join(" "));
+    assert.match(around, GOES_ON);
+  });
+}
+
+// BH-014
+test("only the marks of Markdown are taken off, never a star between digits or letters", KIT, async (t) => {
+  const { lines } = await quoted(t, "# Sizes\n* The room is 3*4 m and 2**3 is eight.\n**Mieter*innen** pay _no_ fee, __really__.\nThe file_name_here stays.");
+  assert.deepEqual(lines, ["Sizes", "The room is 3*4 m and 2**3 is eight.", "Mieter*innen pay no fee, really.", "The file_name_here stays."]);
+});
+
+// BH-078
+test("a date is no figure, and a sentence that goes leaves no part of itself behind", () => {
+  const sun = "The sun is low on 21 March in most yards.";
+  assert.ok(answered("Does it get sun in March?", sun).includes(sun), answered("Does it get sun in March?", sun));
+  const text = answered(SHOP, "It may be, e.g. vs. Kraut & Rüben it is bzw. small. Ask there.");
+  assert.doesNotMatch(text, /It may be|e\.g\.|small/, text);
+  assert.ok(text.includes("Ask there."), text);
+});
+
+// BH-078
+test("the unit 'm' at a sentence's end is no abbreviation: the next sentence stays", () => {
+  const text = answered(SHOP, "It is 151 m. Walk there first.");
+  assert.ok(text.includes("Walk there first.") && !/It is 151 m/.test(text), text);
 });

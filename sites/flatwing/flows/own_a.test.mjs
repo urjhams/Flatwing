@@ -111,11 +111,9 @@ async function turn(state, question, reply, { tools = FRONT, isTop = true } = {}
 
 const all = () => open(createState(), "list");
 const at = (id) => open(createState(), id);
-// The sentence on the hallway has no line of the page, so the model is still asked (28 December 2026: a question that the
-// page's lines answer whole takes no model call).
-const LIGHT = "Is this flat quiet enough for a light sleeper, and is the rent okay? May I repaint the hallway?";
+const LIGHT = "Is this flat quiet enough for a light sleeper, and is the rent okay?";
 const WORRY = "What should I worry about with this flat?";
-const WINDOW = "Is this flat too loud to sleep with the window open? May I repaint the hallway?";
+const WINDOW = "Is this flat too loud to sleep with the window open?";
 
 test("every question carries the open flat and its short facts with who said each", LIMIT, async () => {
   for (const question of [LIGHT, WORRY, WINDOW]) {
