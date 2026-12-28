@@ -239,7 +239,7 @@ test("the OCR worker's own response has one policy that lets WebAssembly run and
 });
 
 // BH-031
-test("no policy anywhere allows 'unsafe-eval', and 'wasm-unsafe-eval' stands only where the readers are", () => {
+test("as today: no policy anywhere allows 'unsafe-eval', and 'wasm-unsafe-eval' stands only where the readers are", () => {
   for (const [path, csp] of policies(HEADERS())) {
     const all = Object.values(csp).flat();
     assert.ok(!all.includes("'unsafe-eval'"), `${path} allows 'unsafe-eval'`);

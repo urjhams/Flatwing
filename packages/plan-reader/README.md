@@ -133,7 +133,7 @@ A weak word is cut out, enlarged and read again. A coloured plan is read from it
 
 A browser takes one of the three engine builds, by what its processor can do. All three are LSTM only, as the engine is run that way; the builds with the old engine are left out, and so are the `.wasm` files beside them, because each `.wasm.js` holds its own. Reading a sheet so takes about 2.84 MB with gzip. A PDF takes about 0.55 MB, and a scanned one up to 0.28 MB more for its image decoders. The worker that opens a PDF has no WebAssembly (`_headers`): pdf.js asks for a `.wasm` decoder, is refused and takes the `_nowasm_fallback.js` script. Colour profiles (`qcms_bg.wasm`) have no such script, so pdf.js goes on without them.
 
-The whole staged site is 209 files and 21,576,535 bytes. No file is over the 25 MiB that Cloudflare Pages takes: the largest has 3,905,767 bytes.
+The whole staged site is 223 files and 21,694,903 bytes. No file is over the 25 MiB that Cloudflare Pages takes: the largest has 3,905,767 bytes.
 
 ## The plan step for a page
 
