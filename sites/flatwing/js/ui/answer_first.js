@@ -108,13 +108,14 @@ const TOPICS = {
   bike: words("\\b(?:bikes?|bicycles?|cycling|cyclists?|rad|räder|radkeller)\\b|fahrr[aä]d"),
   lift: words("\\blifts?\\b|\\belevators?\\b|aufzug|fahrstuhl"),
   cellar: words("\\bcellars?\\b|\\bbasement|\\bkeller(?:raum|abteil)?\\b"),
+  concierge: words("\\b(?:concierge|doorman|porter|pförtner\\w*|portier)\\b"),
   // "bar" alone is also German for cash
   bars: words("\\bbars\\b|\\b(?:a|any|the|eine|die) bar\\b(?!\\s+(?:zahl|bezahl))|\\bpubs?\\b|night ?life|kneipen?|nachtleben"),
 };
 export const topicsOf = (question) => Object.keys(TOPICS).filter((topic) => TOPICS[topic].test(question));
 
 // The topics whose figure or word only the tiles and their panels hold.
-const TILE_TOPICS = ["kitas", "school", "shops", "park", "safety", "bike", "lift", "cellar", "bars"];
+const TILE_TOPICS = ["kitas", "school", "shops", "park", "safety", "bike", "lift", "cellar", "concierge", "bars"];
 
 const ASKS_PARAGRAPH = words("safe|sicher|on offer|genuine|real\\b|scam|fraud|suspicious|betrug|angebot|worr|sorgen|concern|(?:should|shall|would) (?:i|we|you) (?:take|rent|pay)|would you (?:take|rent)|nehmen|good deal|\\bpay\\b|deposit|kaution");
 /** The questions under which the safety paragraph of the instructions belongs on every answer. The area's safety is another question. */
@@ -298,6 +299,7 @@ const ROOMS = {
   bike: ["a bike room", /fahrrad(?:keller|raum|abstell|stellpl|st[aä]nd)|abstellraum für (?:fahr)?räder|(?:bike|bicycle) (?:room|storage|cellar|shed|parking|rack)/i],
   lift: ["a lift", /aufzug|fahrstuhl|\blift\b|elevator/i],
   cellar: ["a cellar", /(?<!fahrrad|rad)keller|cellar|basement/i],
+  concierge: ["a concierge", /concierge|doorman|porter|pförtner|portier/i],
 };
 const room = (id) => (flat) => {
   const [what, named] = ROOMS[id];
@@ -322,7 +324,7 @@ function bike(flat, question) {
 
 const BY_TOPIC = {
   night, rent, cost, commute, sun, pets: ownerQuestion("pets"), viewings: ownerQuestion("viewings"), heating: ownerQuestion("heating"), open: openLines,
-  kitas, school, shops, park, safety, bike, lift: room("lift"), cellar: room("cellar"), bars,
+  kitas, school, shops, park, safety, bike, lift: room("lift"), cellar: room("cellar"), concierge: room("concierge"), bars,
 };
 
 // The topics a flat with a hard sign is still answered on: none of them is a figure that could win.

@@ -33,6 +33,8 @@ function withFacts(request) {
 
 // ---- the hand-over to a partner's network, a rule of the page's code (the lead's ruling of 28 December 2026) ----
 // The free model did not choose the tool in the live test, so it does not depend on the model's choice.
+// The visitor's own text asks about registering an address: no line of the page is a source for that.
+const REGISTERS = /\b(?:regist(?:er|ers|ered|ering|ration)|anmeld\w*|angemeldet|ummeld\w*|meldebescheinigung|melde\w*\s+(?:ich|mich)\b[^.?!]*\ban)\b/i;
 const PARTNER_TOOLS = ["lindenhof_homes", "registration_desk"];
 const toolsOf = (request) => request.tools?.map((tool) => tool.function?.name) ?? [];
 const asksSites = (request) => toolsOf(request).some((name) => PARTNER_TOOLS.includes(name));
@@ -72,14 +74,13 @@ function calledSince(messages) {
 }
 
 /**
- * True where the page has no source for the question: a line of its own says so, or it has no line at all for a
- * question (it holds a "?") under which the guide looked nothing up but the comparison. A flat with a hard sign has its
- * warning.
+ * True where the page has no source for the question: a line of its own says so, or the visitor asks about registering
+ * and the guide looked nothing up but the comparison.
  */
 function unsourced(state, question, names) {
-  const open = state.flats.find((f) => f.id === state.at), found = pageFinds(state, question, open);
-  if (found.some((line) => line.includes(NO_SOURCE))) return true;
-  return !found.length && !(open && hardSign(open)) && question.includes("?") && names.every((name) => name === "website_get_comparison");
+  const open = state.flats.find((f) => f.id === state.at);
+  if (pageFinds(state, question, open).some((line) => line.includes(NO_SOURCE))) return true;
+  return REGISTERS.test(question) && names.every((name) => name === "website_get_comparison");
 }
 
 /**

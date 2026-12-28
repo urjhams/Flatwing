@@ -412,3 +412,67 @@ test("the reserved neurons of one exchange fit four times into one connection's 
   assert.ok(rows_.length >= 2);
   for (const [, cell] of rows_) for (const figure of cell.match(/\d[\d,]*/g)) assert.ok(Number(figure.replace(/,/g, "")) * 4 <= 2500, cell);
 });
+
+// ---- repair round 1: what the checker of 28 December found ----
+// The page hands over on two states only: its own "No source here says" line, or a question about registering.
+const UNCHANGED = [
+  ["How are you?", "I am fine, thank you."],
+  ["Can you pay the deposit for the flat for me?", "I cannot pay for you."],
+  ["Is this flat safe?", "I cannot say whether this flat is safe."],
+  ["Why is Karlshorst last?", "It has a hard sign."],
+  ["Can I afford it?", "It depends on your income."],
+  ["Is it near the U-Bahn?", "I do not know."],
+  ["What is a Kaltmiete?", "It is the rent without the running costs."],
+  ["Would you take this flat?", "I cannot give a verdict."],
+];
+// BH-074
+test("no hand-over, no card and no partner line for a greeting, the glossary, a verdict, a ranking or a question the guide looked up", KIT, async (t) => {
+  for (const [question, said] of UNCHANGED) {
+    for (const asks of [[said], [call("website_get_comparison"), said]]) {
+      const page = await flat(t, { asks, sites: passOn(LINDENHOF, question) });
+      await page.ask(question);
+      assert.ok(page.over(), question);
+      assert.equal(toSites(page).length, 0, question);
+      assert.equal(page.cards.length, 0, question);
+      assert.doesNotMatch(page.said(), /assistant asked|partner site/i, question);
+    }
+  }
+});
+// BH-074
+test("on All flats, a greeting, the glossary and a ranking question reach no other site", KIT, async (t) => {
+  for (const question of ["How are you?", "What is a Kaltmiete?", "Which flat should I take?"]) {
+    const page = await visit(t, { asks: ["It depends."], sites: passOn(LINDENHOF, question) });
+    await page.ask(question);
+    assert.ok(page.over(), question);
+    assert.equal(toSites(page).length, 0, question);
+    assert.equal(page.cards.length, 0, question);
+    assert.doesNotMatch(page.said(), /partner site/i, question);
+  }
+});
+
+// BH-014, BH-074
+for (const question of ["Can I register my address online in Berlin", "Tell me if I can register my address online.", "I want to know how to register my address online"]) {
+  test(`a registration question typed without a question mark is handed over: ${question}`, KIT, async (t) => {
+    const page = await flat(t, { asks: ["I do not know."], sites: passOn(ANKOMMEN, question) });
+    await page.ask(question);
+    assert.equal(page.cards.length, 1, page.said());
+    assert.deepEqual(contacted(page), [], "nothing before the yes");
+    assert.ok(userOf(toSites(page)[0]).includes(question));
+  });
+}
+
+// BH-014, BH-074
+test("after a no to the page's own card on a question with no source, the page starts no partner call", KIT, async (t) => {
+  const question = "Is there a bike room, and can I bring a cat?";
+  const page = await flat(t, { asks: [call("website_ask_owner", { flat: "kreuzberg", fact: "pets" }), BIKE_SAID], sites: passOn(LINDENHOF, question) });
+  await page.ask(question);
+  assert.equal(page.dialogs().length, 1, "premise: the page's own card");
+  page.dialogs()[0].querySelectorAll("button").find((button) => button.textContent === "Do not send").click();
+  await soon(200);
+  await page.settle();
+  assert.ok(page.over());
+  assert.match(page.said(), /No source here says whether there is a bike room/, "premise: no source");
+  assert.equal(toSites(page).length, 0, page.said());
+  assert.equal(page.cards.length, 0, page.said());
+  assert.deepEqual(contacted(page), []);
+});
