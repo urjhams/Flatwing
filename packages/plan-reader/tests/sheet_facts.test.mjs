@@ -562,3 +562,13 @@ test("an address is sure only when its street part has the form of a street", ()
   assert.deepEqual(readFacts(line("Nirgendwo Tor 1, 10999 Berlin")).candidates.address, ["Nirgendwo Tor 1, 10999 Berlin"]);
 });
 
+// BH-006
+test("a size stacked or beside words that are not about the flat is not the flat's size", () => {
+  for (const name of ["Wohnküche", "Speisekammer", "Zi. 1", "HWR", "WZ", "SZ", "Schlafzi.", "Study", "Essdiele", "Büro", "Galerie", "Zimmer A", "Keller", "Stellplatz", "Garten", "Hobbyraum", "Wintergarten", "Atelier"]) {
+    refused("size", stack(name, "Wohnfläche: 14,6 m²"), stack(name, "Area: 14.6 m²"), stack(name, "Fläche: 6 m²"), stack(name, "14,6 m² Wfl."),
+      stack("Area: 14.6 m²", name), stack(name, "3.10 x 4.70", "Wohnfläche: 14,6 m²"), [...line(name, 300, 400), ...line("Area: 6 m²", 420, 400)],
+      [...line(name, 100, 178), ...table([["Wohnfläche:", "14,6 m²"]])]);
+  }
+  reads("size", 54, table([["Lage:", "4. OG"], ["Wohnfläche:", "54 m²"]]).map((w) => ({ ...w, box: [w.box[0], w.box[1] > 220 ? w.box[1] - 24 : w.box[1], w.box[2], w.box[1] > 220 ? w.box[3] - 24 : w.box[3]] })),
+    stack("Nirgendwogasse 12, 10999 Berlin", "Wohnfläche: 54 m²", "2 Zimmer"));
+});

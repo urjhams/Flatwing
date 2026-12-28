@@ -11,6 +11,8 @@ const SIZE = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}$`, "i");
 const SIZE_FIRST = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}\\s*(Wohnfläche|Wfl\\.?|Fläche|living area|living space)$`, "i");
 // on an English plan this may be the living room's own stamp: without a colon it confirms or disputes, never states
 const LIVING = /^living (?:area|space)/i;
+// a line of a list: a name and its area, as in "Wohnen 18,4 m²"
+const LISTED = new RegExp(`\\s${NUMBER}\\s*${UNIT}$`, "i");
 const ROOMS = /^(\d{1,2}(?:[.,]\d+)?)$/;
 const ROOMS_FIRST = /^(\d{1,2}(?:[.,]\d+)?)(?:\s*(?:Zimmer|Zi\.?|rooms)|-Zimmer-Wohnung)$/i;
 // A floor phrase: "4. OG", "4th floor", "EG", or after a floor label the number alone, also "4 von 5". EG only in capitals.
@@ -42,7 +44,10 @@ const floor = (m) => {
   return n <= 30 ? n : null;
 };
 const about = (text) => ABOUT.some((re) => re.test(text))
-  || [LABELS.address, LABELS.size, LABELS.rooms].some((re) => re.exec(text)?.[2]);
+  || [LABELS.address, LABELS.size].some((re) => re.exec(text)?.[2])
+  // "Zimmer 1" and "Zi. 3" are rooms: only with its colon is it a count
+  || Boolean(LABELS.rooms.exec(text)?.[1] && LABELS.rooms.exec(text)[2]);
+const aboutCell = (c) => parts(c).every((p) => about(p.text) || p.text.split(",").every((s) => about(s.trim())));
 // the floor in a part such as "Wohnung 17, 3. OG", or undefined: "Fahrradkeller im EG" and "1. bis 4. OG" say none
 const unlabelled = (text) => {
   const rest = text.split(",").map((s) => s.trim()).filter((s) => !FLAT.test(s));
@@ -70,7 +75,7 @@ export function readFacts(words) {
 
   // "Fahrradkeller im" over "EG" is one phrase: every cell stacked over a floor must be about the flat
   const headed = (low) => cells.some((c) => c !== low && c.box[1] < low.box[1] - 0.5 * low.h && touches(low, c)
-    && (!parts(c).every((p) => about(p.text) || p.text.split(",").every((s) => about(s.trim()))) || headed(c)));
+    && (!aboutCell(c) || headed(c)));
   // a room's own stamp: a room is named beside the value or higher up in its text block. A name with its area in the
   // same row is a list, and "Zimmer:" or "Zimmer" with a number beside it is a count.
   const room = (c, line) => A_ROOM.test(c.text) && !(LABELS.rooms.test(c.text) && ROOMS.test(line[line.indexOf(c) + 1]?.text));
@@ -80,6 +85,21 @@ export function readFacts(words) {
     return block([at]).some((c) => {
       const row = lines.find((l) => l.includes(c));
       return c.box[1] < at.box[1] - 0.5 * at.h && room(c, row) && !row.some((v) => SIZE.test(v.text));
+    });
+  };
+
+  // the label of a table row: a value stands to its right
+  const key = (c, row) => Boolean(c && row[row.indexOf(c) + 1])
+    && (c.text.endsWith(":") || Object.values(LABELS).some((re) => re.exec(c.text)?.[2] === ""));
+  // other words over, under or close beside a size may name a room or a cellar, whatever they are called. A row
+  // of a table and a list of rooms with their areas may stand there.
+  const foreign = (at, line) => {
+    const i = line.indexOf(at);
+    if ([line[i - 1], line[i + 1]].some((c) => c && Math.max(c.box[0] - at.box[2], at.box[0] - c.box[2]) < 8 * at.h && !aboutCell(c))) return true;
+    return block(key(at, line) ? [at, line[i + 1]] : [at]).some((c) => {
+      const row = lines.find((l) => l.includes(c)), floorRow = LABELS.floor.exec(c.text);
+      return !aboutCell(c) && !key(c, row) && !key(row[row.indexOf(c) - 1], row) && !(floorRow?.[1] && floorRow[2])
+        && !row.some((v) => SIZE.test(v.text) || LISTED.test(v.text));
     });
   };
 
@@ -130,7 +150,7 @@ export function readFacts(words) {
         if (stated) unnamed.push({ value: floor(stated), box, whole, line });
         if (TOP.test(text)) top = true;
         const first = SIZE_FIRST.exec(text), count = ROOMS_FIRST.exec(text);
-        if (first) add("size", size(first[1]), box, LIVING.test(first[2]) || stamp(whole, line));
+        if (first) add("size", size(first[1]), box, LIVING.test(first[2]) || stamp(whole, line) || foreign(whole, line));
         if (count) add("rooms", rooms(count[1]), box, stamp(whole, line));
 
         for (const [key, re] of Object.entries(LABELS)) {
@@ -145,7 +165,7 @@ export function readFacts(words) {
           } else if (key === "rooms" && !colon) continue; // "Zimmer 1" is a room with a number, not a count
           if (key === "address") address(rest === value.text ? value : { ...value, text: rest }, true);
           else if (key === "floor") add(key, floor(FLOOR.exec(rest)), value.box);
-          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, (!colon && LIVING.test(text)) || (key === "size" && stamp(whole, line))); }
+          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, (!colon && LIVING.test(text)) || (key === "size" && (stamp(whole, line) || foreign(whole, line)))); }
         }
       }
     });
