@@ -1201,3 +1201,64 @@ test("what leaves is written from the register: its spelling, the number as prin
   assert.equal(got.from.address.text, "Am Treptower Park 05a, 12435 Berlin");
   assert.deepEqual(got.place.address, { street: "Am Treptower Park", number: 5, suffix: "A", plz: "12435" });
 });
+
+// ---------------------------------------------------------------- repair: other hyphens and other house-number forms
+
+const KMA = register([["Karl-Marx-Allee", 10243], ["Papierweg", 10999], ["Amtsweg", 10623], ["Straße des 17. Juni", 10623]]);
+const FOOTER = () => w(AMTSWEG, 60, 800, 8);
+const flatLine = (line) => read([sheet([TITLE(), ...(Array.isArray(line) ? line : [w(line, 60, 84)]), ...RENT(), FOOTER()])], KMA);
+
+// BH-070
+test("a registered street written with another hyphen character is found: the other address is not taken", async () => {
+  for (const code of [0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2212, 0x00ad, 0xfe63, 0xff0d]) {
+    const c = String.fromCodePoint(code), name = "U+" + code.toString(16);
+    for (const line of [`Karl${c}Marx${c}Allee 8, 10243 Berlin`, `Papier${c}weg 8`, `Papierweg 8${code === 0xad ? c : ""}, 10999 Berlin`]) {
+      const got = await flatLine(line);
+      assert.deepEqual([got.place, got.from.address], [{}, undefined], name);
+      assert.equal(got.both.address?.length, 2, `${name} ${line}`);
+    }
+    const alone = await read([sheet([TITLE(), w(`Karl${c}Marx${c}Allee 8, 10243 Berlin`, 60, 84), ...RENT()])], KMA);
+    assert.deepEqual(alone.place.address, { street: "Karl-Marx-Allee", number: 8, suffix: null, plz: "10243" }, name);
+  }
+});
+
+// BH-070
+test("a house number with a letter range, a joiner, a footnote mark or a word before it is a place", async () => {
+  for (const line of ["Karl-Marx-Allee 8a-c, 10243 Berlin", "Karl-Marx-Allee 8 a - c, 10243 Berlin", "Papierweg 8A/B", "Papierweg 8u.10", "Papierweg 8 u. 10", "Papierweg 8 und 10", "Papierweg 8u. 10",
+    "Karl-Marx-Allee Hausnummer 8", "Papierweg Nummer 8", "Papierweg Haus-Nr. 8", "Papierweg Hs.-Nr. 8", "Papierweg Hs.-Nr.8", "Papierweg Haus Nummer 8", "Karl-Marx-Allee 8*", "Karl-Marx-Allee 8*)",
+    "Karl-Marx-Allee 8¹", "Karl-Marx-Allee 8†", "Karl-Marx-Allee | 8", "Karl-Marx-Allee|8"]) {
+    const got = await flatLine(line);
+    assert.deepEqual([got.place, got.from.address], [{}, undefined], line);
+    assert.equal(got.both.address?.length, 2, line);
+    assert.equal(got.both.address[0].number, 8, line);
+  }
+  for (const [line, plz] of [["Karl-Marx-Allee 8*, 10243 Berlin", "10243"], ["Papierweg Hausnummer 8, 10999 Berlin", "10999"]]) {
+    const got = await read([sheet([TITLE(), w(line, 60, 84), ...RENT()])], KMA);
+    assert.equal(got.place.address?.plz, plz, line);
+    assert.equal(got.place.address.number, 8, line);
+  }
+  for (const line of ["Papierweg 8a-c, 10999 Berlin", "Papierweg 8u.10, 10999 Berlin"]) {
+    const got = await read([sheet([TITLE(), w(line, 60, 84), ...RENT()])], KMA);
+    assert.deepEqual([got.place, got.both.address?.length], [{}, 1], line);
+  }
+});
+
+// BH-070
+test("a registered street with a figure that is no house number is a place that is not whole: nothing else is read", async () => {
+  for (const line of ["Papierweg 8.1, 10999 Berlin", "Papierweg 8-10-12", "Papierweg Haus 8", "Papierweg # 8", "Papierweg #8", "Papierweg (Eingang 2), 10999 Berlin", "Karl-Marx-Allee, Block C, 8",
+    [w("Papierweg", 60, 84), w("8.1", 60, 98)]]) {
+    const note = typeof line === "string" ? line : "number below";
+    const got = await flatLine(line);
+    assert.deepEqual([got.place, got.from.address], [{}, undefined], note);
+    assert.equal(got.both.address?.length, 2, note);
+    const alone = await read([sheet([TITLE(), ...(Array.isArray(line) ? line : [w(line, 60, 84)]), ...RENT()])], KMA);
+    assert.deepEqual([alone.place, alone.both.address?.length, alone.both.address?.[0].number], [{}, 1, null], note);
+  }
+  // A postcode is no house number, and a figure inside a street's name is none.
+  for (const line of ["Papierweg, 10999 Berlin", "Nahe Papierweg"]) {
+    const got = await flatLine(line);
+    assert.equal(got.place.address?.street, "Amtsweg", line);
+  }
+  const june = await read([sheet([TITLE(), w("Straße des 17. Juni 135, 10623 Berlin", 60, 84), ...RENT()])], KMA);
+  assert.deepEqual([june.place.address?.number, june.both], [135, {}]);
+});

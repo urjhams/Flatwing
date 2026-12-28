@@ -116,13 +116,18 @@ function tiles(lines, i) {
 // nothing else is. What leaves is written from the register and the number, with the postcode only where it is that
 // street's: no other word of the page can be in an address. One place in the whole file that is whole is read; in every
 // other case the places of the first block are the candidates.
-const NUMBER = /^(\d{1,4})([a-z])?([-–/+&]\d{1,4}[a-z]?)?[,;:.)]?$/i;
-const JOINS_RANGE = /^(?:[-–/+&]|bis)$/i;
+// The number, with a letter or a range ("8a-c", "8A/B"), and what footnote marks trail it.
+const NUMBER = /^(\d{1,4})([a-z])?([-/+&](?:\d{1,4}[a-z]?|[a-z]))?[,;:.)*†‡°¹²³⁴-⁹]*$/i;
+const JOINS_RANGE = /^(?:[-/+&]|bis|und|u\.)$/i;
+const FIGURE = /^[^\p{L}\d]*\d/u;
 const PLZ = /^(?:D-)?(\d{5})[,;:.)]?$/;
 const LONGEST_NAME = 10; // words
 
 /** A line's text in words, each with the printed word it came from: "Papierweg8" and "Wo:Papierweg" are two. */
-const piecesOf = (line) => line.flatMap((word) => word.text
+// Every hyphen, dash and minus of a text layer is "-", and a soft hyphen or a zero-width mark is nothing.
+const plain = (text) => text.replace(/[\u{2010}-\u{2015}\u{2212}\u{FE58}\u{FE63}\u{FF0D}]/gu, "-").replace(/[\u{AD}\u{200B}-\u{200D}\u{2060}]/gu, "")
+  .replace(/(\d)\s*(u\.)\s*(?=\d)/g, "$1 $2 ").replace(/\|/g, " | ");
+const piecesOf = (line) => line.flatMap((word) => plain(word.text)
   .replace(/(\p{L}{4,}|\p{L}{2,}\.)(?=\d)|(?<=\d{5})(?=\p{L})|([:;,|(])(?=\p{L})/gu, "$1$2 ").trim().split(/\s+/)
   .map((t) => ({ t, word })));
 
@@ -140,7 +145,7 @@ function streetsOf(register) {
   return indexes.get(register);
 }
 
-const nameIn = (pieces) => normalise(pieces.map((p) => p.t).join(" ").replace(/^\(|[\s,:;]*(?:\b(?:haus)?(?:nr|no)\.?)?[\s,:;]*$/gi, ""));
+const nameIn = (pieces) => normalise(pieces.map((p) => p.t).join(" ").replace(/^\(|[\s,:;|]*(?:\b(?:(?:haus|hs\.?)[\s-]*)?(?:nummer|nr|no)\b\.?)?[\s,:;|]*$/gi, ""));
 
 /** The house whose number starts at `n`: { start, end, street, number, suffix, range, printed }, else null. */
 function houseAt(pieces, n, index) {
@@ -148,9 +153,10 @@ function houseAt(pieces, n, index) {
   if (!figure) return null;
   let [, digits, letter = "", range = ""] = figure, end = n;
   const ends = () => /[,;:.)]$/.test(pieces[end].t);
-  if (!letter && !range && !ends() && /^[a-z][,;.)]?$/i.test(pieces[end + 1]?.t ?? "")) letter = pieces[++end].t[0];
-  if (!range && !ends() && JOINS_RANGE.test(pieces[end + 1]?.t ?? "") && NUMBER.test(pieces[end + 2]?.t ?? "")) {
-    range = `-${pieces[end + 2].t.replace(/[,;:.)]+$/, "")}`;
+  if (!letter && !range && !ends() && /^[a-z][,;.)]?$/i.test(pieces[end + 1]?.t ?? "")
+    && !(JOINS_RANGE.test(pieces[end + 1].t) && /^\d/.test(pieces[end + 2]?.t ?? ""))) letter = pieces[++end].t[0];
+  if (!range && !ends() && JOINS_RANGE.test(pieces[end + 1]?.t ?? "") && /^(?:\d{1,4}[a-z]?|[a-z])(?![\p{L}\d])/iu.test(pieces[end + 2]?.t ?? "")) {
+    range = `-${pieces[end + 2].t.replace(/[^\da-z]+$/i, "")}`;
     end += 2;
   }
   for (let start = Math.max(0, n - LONGEST_NAME); start < n; start++) {
@@ -158,13 +164,38 @@ function houseAt(pieces, n, index) {
     if (!street) continue;
     // "Straße 178" is a name, not house 178 of "Straße".
     if (index.has(nameIn(pieces.slice(start, n + 1)))) return null;
-    const printed = `${digits}${letter}${range.replace(/[,;:.)]+$/, "")}`;
-    return { start, end, street, number: +digits, suffix: letter.toUpperCase() || null, range: range.replace(/[,;:.)]+$/, ""), printed };
+    return { start, end, street, number: +digits, suffix: letter.toUpperCase() || null, range, printed: `${digits}${letter}${range}` };
   }
   return null;
 }
 
-const housesOn = (pieces, index) => pieces.map((_, n) => houseAt(pieces, n, index)).filter(Boolean);
+/** The registered names on a line, as [start, end] of their pieces: the longest ones only. */
+function namesOn(pieces, index) {
+  const spans = [];
+  for (let start = 0; start < pieces.length; start++) {
+    for (let end = Math.min(pieces.length, start + LONGEST_NAME) - 1; end >= start; end--) {
+      if (!index.has(nameIn(pieces.slice(start, end + 1)))) continue;
+      if (!(spans.at(-1)?.[1] >= end)) spans.push([start, end]);
+      break;
+    }
+  }
+  return spans;
+}
+
+/** A street with a figure behind it that is no house number as read here: a place all the same, and never a whole one. */
+const unclearAt = (pieces, [start, end], index) => ({ start, end, street: index.get(nameIn(pieces.slice(start, end + 1))), number: null, suffix: null, unclear: true });
+const isFigure = ({ t }) => FIGURE.test(t) && !PLZ.test(t);
+
+function housesOn(pieces, index) {
+  const houses = pieces.map((_, n) => houseAt(pieces, n, index)).filter(Boolean);
+  const names = namesOn(pieces, index);
+  names.forEach((name, i) => {
+    const [start, end] = name, next = names[i + 1]?.[0] ?? pieces.length;
+    if (houses.some((h) => h.start <= end && h.end >= start)) return;
+    if (pieces.slice(end + 1, next).some(isFigure)) houses.push(unclearAt(pieces, name, index));
+  });
+  return houses.sort((a, b) => a.start - b.start);
+}
 
 /** Whether `under` stands directly below `above`, in its column. */
 const below = (above, under) => under.page === above.page && Math.abs(under.box[0] - above.box[0]) < 2 * size(under) && under.box[1] - above.box[3] < size(under);
@@ -173,12 +204,13 @@ const below = (above, under) => under.page === above.page && Math.abs(under.box[
 function rowsOf(lines, index) {
   const pieces = lines.map(piecesOf), rows = pieces.map((of) => ({ pieces: of, houses: housesOn(of, index), how: "one line" }));
   lines.slice(1).forEach((under, i) => pieces[i + 1].forEach((piece, j) => {
-    if (!NUMBER.test(piece.t) || pieces[i + 1][j - 1]?.word === piece.word) return;
+    if (!isFigure(piece) || pieces[i + 1][j - 1]?.word === piece.word) return;
     const above = lines[i].find((w) => below(w, piece.word));
     if (!above) return;
     const upper = pieces[i].slice(0, pieces[i].findLastIndex((p) => p.word === above) + 1);
     const both = [...upper, ...pieces[i + 1].slice(j)];
-    const house = houseAt(both, upper.length, index);
+    const name = namesOn(upper, index).find(([, end]) => end === upper.length - 1);
+    const house = houseAt(both, upper.length, index) ?? (name && unclearAt(both, name, index));
     if (house) rows[i] = { pieces: both, houses: [...rows[i].houses.filter((h) => h.end < house.start), house], how: "two lines, one under the other" };
   }));
   return rows;
@@ -200,10 +232,10 @@ function placesIn(lines, index) {
     }
     const plz = town && house.street.postcodes.includes(town.plz) ? town.plz : null;
     const address = { street: house.street.name, number: house.number, suffix: house.suffix, plz,
-      ...(house.range && { range: house.range }), ...(town && !plz && { note: "postcode differs" }) };
+      ...(house.range && { range: house.range }), ...(house.unclear && { note: "number unclear" }), ...(town && !plz && { note: "postcode differs" }) };
     const first = words[0];
     return {
-      line: i, address, whole: Boolean(plz) && !house.range,
+      line: i, address, whole: Boolean(plz) && !house.range && !house.unclear,
       from: { page: first.page, text: `${house.street.name} ${house.printed}, ${plz} Berlin`, box: boxOf(plz ? [...words, town.word] : words), how: where },
     };
   }));
