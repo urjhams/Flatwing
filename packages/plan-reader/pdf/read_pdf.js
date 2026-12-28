@@ -11,11 +11,16 @@
 //     one with little text over a large image (a stamped scan); only for the first MOST_PICTURES such pages, and not
 //     for a page that cannot be drawn.
 //
-// The file is untrusted: it is read in a worker of this module's own, which is ended at the deadline.
+// The file is untrusted: it is read in a worker of this module's own, which is ended at the deadline. One reading may
+// take MOST_TAKEN bytes of typed arrays in all, and a page may list MOST_OPERATORS operators; past either it is
+// "too large".
+// Accepted risk: for up to 8 s a hostile PDF that the visitor chose can use memory that is not counted (strings and
+// operator lists inside pdf.js), which can end the visitor's own tab. Nothing leaks and nothing is stored. The page
+// that calls this offers "Stop" and shows the reason of a refusal.
 
 const MOST_PAGES = 20; // a listing is a few pages
 const LONG_SIDE = 2200; // px, fine enough to read a scan's print
-const DEADLINE = 15000; // ms, far above what a listing takes, short enough to wait for
+const DEADLINE = 8000; // ms, far above what a listing takes, short enough to wait for
 const MOST_BYTES = 20e6; // a listing with its photos is a few MB
 const MOST_WORDS = 20000; // pieces of text in one file, ten dense pages
 const MOST_CHARS = 200000; // characters in one file, the same ten pages
@@ -23,7 +28,8 @@ const MOST_IMAGE = 40e6; // pixels of one image: an A4 scan at 600 dpi has 35 mi
 const MOST_CANVAS = LONG_SIDE * LONG_SIDE * 4; // bytes: no image needs to be finer than the picture
 const MOST_PICTURES = 3; // each is up to 19 MB, more can end a phone's tab
 const FEW_CHARS = 200; // less text than this over a large image may be only a stamp or a scanner's header
-const MOST_BUFFER = 4 * MOST_IMAGE; // bytes in one array: the largest image, so an unpacked stream cannot fill the memory
+const MOST_TAKEN = 300e6; // bytes of all typed arrays of one reading together, so that no file can fill the memory with them
+const MOST_OPERATORS = 500000; // in one page's list, far above a drawn floor plan
 
 const node = globalThis.process?.getBuiltinModule?.("node:worker_threads");
 // Only a worker of our own reads: a window can be given any name and takes messages from any page.
@@ -72,8 +78,13 @@ export async function readPdf(bytes, { lib, worker, wasm, deadline = DEADLINE } 
 
 // From here on everything runs in the worker.
 
-async function read({ data, lib, worker, wasm }) {
+function read(job) {
   const noted = guard();
+  // the answer does not wait for pdf.js once a limit is passed: it may catch the refusal and go on
+  return Promise.race([noted.ended, readFile(job, noted)]);
+}
+
+async function readFile({ data, lib, worker, wasm }, noted) {
   let pdfjs;
   try {
     pdfjs = await import(lib ?? "../node_modules/pdfjs-dist/legacy/build/pdf.mjs");
@@ -98,6 +109,7 @@ async function read({ data, lib, worker, wasm }) {
     let pictures = 0, tooLarge = false;
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
+      capOperators(page, noted);
       const { width, height, words, chars } = await readWords(page, count);
       if (count.words > MOST_WORDS || count.chars > MOST_CHARS) return refused("too much text");
       let image = null;
@@ -122,15 +134,23 @@ async function read({ data, lib, worker, wasm }) {
 
 // Only in our own worker, which ends with the reading: what pdf.js's thread may take, and what it says.
 function guard() {
-  const noted = { tooLarge: false, leftOut: false };
+  let end, taken = 0;
+  const noted = {
+    tooLarge: false, leftOut: false, ended: new Promise((done) => { end = done; }),
+    refuse() { noted.tooLarge = true; end(refused("too large")); },
+  };
   console.log = console.warn = (line) => { if (/exceeded maximum allowed size/.test(line)) noted.leftOut = true; };
-  // without it pdf.js unpacks into its own arrays, which are bounded below, and not into the browser's chunks
+  // without it pdf.js unpacks into its own arrays, which are counted below, and not into the browser's chunks
   globalThis.DecompressionStream = undefined;
-  for (const name of ["Uint8Array", "Uint8ClampedArray"]) {
+  for (const name of ["Int8", "Uint8", "Uint8Clamped", "Int16", "Uint16", "Int32", "Uint32", "Float32", "Float64", "BigInt64", "BigUint64"].map((t) => t + "Array")) {
     globalThis[name] = new Proxy(globalThis[name], {
       construct(Array_, args, target) {
-        if (args[0] > MOST_BUFFER) {
-          noted.tooLarge = true;
+        const [from] = args;
+        // a length, or an array to copy; a view on a buffer that is already there takes nothing
+        const length = typeof from === "number" ? from : from instanceof ArrayBuffer ? 0 : from?.length;
+        if (length > 0) taken += length * Array_.BYTES_PER_ELEMENT;
+        if (taken > MOST_TAKEN) {
+          noted.refuse();
           throw new RangeError("too large");
         }
         return Reflect.construct(Array_, args, target);
@@ -138,6 +158,15 @@ function guard() {
     });
   }
   return noted;
+}
+
+// pdf.js hands a page's operators over in parts, to this function of the page
+function capOperators(page, noted) {
+  const add = page._renderPageChunk.bind(page);
+  page._renderPageChunk = (chunk, state) => {
+    if (state.operatorList.fnArray.length + chunk.length > MOST_OPERATORS) noted.refuse();
+    else add(chunk, state);
+  };
 }
 
 // read as a stream, so that a page of endless text stops at the cap and is never held whole

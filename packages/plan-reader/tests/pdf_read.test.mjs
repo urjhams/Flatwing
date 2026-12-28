@@ -408,7 +408,7 @@ test("the module reaches no network, no store and no model, and loads the librar
 
 // ---------------------------------------------------------------- the file is untrusted: nothing runs unbounded
 
-const DEADLINE = 15000, MOST_GROWTH = 2.5e9;
+const DEADLINE = 8000, MOST_GROWTH = 1.5e9;
 
 /** A PDF of these objects, the first its catalog. An object is a dictionary, or [entries, bytes] for a stream. */
 function pdfOf(objects) {
@@ -638,4 +638,44 @@ test("our own worker takes one job, and no library from a later message", () => 
     "await globalThis.onmessage?.(job('data:text/javascript,globalThis.second = true'));",
     "process.stdout.write(JSON.stringify([said, !!globalThis.second]));"].join("\n"));
   assert.deepEqual(JSON.parse(out), [["library"], false]);
+});
+
+// ---------------------------------------------------------------- the sum of what one reading takes
+
+test("a reading ends after 8 seconds unless told otherwise", async () => {
+  const bytes = await makePdf(listing), real = globalThis.setTimeout, waits = [];
+  globalThis.setTimeout = (run, ms, ...rest) => { waits.push(ms); return real(run, ms, ...rest); };
+  try { await pagesOf(bytes, 1); } finally { globalThis.setTimeout = real; }
+  assert.ok(waits.includes(8000) && !waits.includes(15000), waits.join(" "));
+});
+
+/** A page of `count` images of side by side grey pixels, each its own object. */
+function images(count, side) {
+  const data = deflateSync(deflateSync(Buffer.alloc(side * side)));
+  const image = ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 8 /Width " + side + " /Height " + side + " /Filter [/FlateDecode /FlateDecode]", data];
+  return onePage("/XObject << " + Array.from({ length: count }, (_, i) => "/P" + i + " " + (5 + i) + " 0 R").join(" ") + " >>",
+    ["", bytesOf(Array.from({ length: count }, (_, i) => "q 595 0 0 842 0 0 cm /P" + i + " Do Q").join("\n"))], ...Array(count).fill(image));
+}
+
+test("300 images that each pass the limit of one image are too much together", async () => {
+  assert.deepEqual(await bounded(images(300, 3000)), { no: "too large", pages: [] });
+});
+
+test("forms inside forms that draw millions of paths stop at the cap of operators", async () => {
+  assert.deepEqual(await bounded(nested(9, "0 0 m 9 9 l S ".repeat(20))), { no: "too large", pages: [] });
+});
+
+test("a page of 600000 painted paths is too much, one of 100000 is not", async () => {
+  const paths = (n) => onePage("", ["/Filter /FlateDecode", deflateSync(bytesOf("0 0 m 9 9 l S\n".repeat(n)))]);
+  await pagesOf(paths(100000), 1);
+  assert.deepEqual(await bounded(paths(600000)), { no: "too large", pages: [] });
+});
+
+test("three colour scans at 300 dpi fit in what one reading may take", async () => {
+  const side = "/Width 2480 /Height 3508 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode";
+  const data = deflateSync(Buffer.alloc(2480 * 3508 * 3));
+  const page = (n) => "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /P " + (7 + n) + " 0 R >> >> /Contents 6 0 R >>";
+  const bytes = pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>", page(0), page(1), page(2),
+    ["", bytesOf("q 595 0 0 842 0 0 cm /P Do Q")], ...Array(3).fill(["/Type /XObject /Subtype /Image " + side, data])]);
+  for (const p of await pagesOf(bytes, 3)) assert.ok(at(picture(p), 0.5, 0.5) < 30);
 });
