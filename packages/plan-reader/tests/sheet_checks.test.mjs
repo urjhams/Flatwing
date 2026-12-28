@@ -508,3 +508,22 @@ test("scale: dimensions that put the rooms far from the listed size are no scale
   assert.equal(got.checksSize, false);
   assert.deepEqual(got.dropped.sort(), [14.57, 9.3].sort());
 });
+
+// ---------------------------------------------------------------- checker finding, repair round 4: two names, one room
+
+// BH-044
+test("rooms: one found room with two living room names cannot be counted", async () => {
+  const { checkRooms, checkSize } = await checks();
+  for (const names of [
+    ["Schlafen", "Kind"], ["Zimmer 1", "Zimmer 2"], ["Schlafen/Kind"], ["Wohnen und Schlafen"], ["Living / Bedroom"],
+    ["Schlafen Kind"], ["Kind 1 + Kind 2"], ["Arbeiten, Gästezimmer"], ["Child's room", "Study room"],
+  ]) for (const count of [1, 2, 3, 4]) {
+    const got = checkRooms({ count, rooms: named("Wohnen", names, "Bad") });
+    witness(got, CANNOT, `${count}: ${names.join(" | ")}`);
+    assert.match(got.reason, /two room names/);
+  }
+  for (const name of ["Living room", "Living-Room", "Child's room", "Study room", "Zimmer 2"])
+    witness(checkRooms({ count: 2, rooms: named("Wohnen", name, "Bad") }), AGREES, name);
+  // two names indoors leave the size as checkable as one
+  witness(checkSize({ size: 60, rooms: [...FLAT, { names: ["Schlafen", "Kind"], m2: 30 }], from: "bar" }), DIFFERS, "indoor still");
+});

@@ -29,7 +29,8 @@ const QUALIFIER = /^(dach|roof|süd|nord|ost|west|south|north|east)$/;
 // Two words that name one use: "Gäste-WC", "Storage room", "Living room".
 const ONE_USE = /gäste[ -]*(?=wc|bad)|(?<=(?<!\p{L})(?:bad|bath|abstell|storage|utility|dressing|cellar|keller|technik|technical|living|child['’]s|bed|study))[ -]+(?:zimmer|raum|room)(?!\p{L})/gu;
 
-/** The kinds of use in a room's names. null: no name, or a word outside the lists. Two kinds are an unknown room. */
+/** The kinds of use in a room's names. null: no name, or a word outside the lists. Two kinds are an unknown room. A
+ * second living room name is marked too: a thin wall was missed, so such a room cannot be counted. */
 function kindsOf(names) {
   const kinds = new Set();
   let qualified = false;
@@ -37,7 +38,7 @@ function kindsOf(names) {
     const words = name.toLowerCase().replace(ONE_USE, "").split(/[^\p{L}\p{N}'’]+/u).filter((w) => w && !/^(und|mit|and|with|\d+)$/.test(w));
     for (const w of words) {
       // a bare "Zimmer" or "room" counts only with nothing but a number beside it
-      if (HABITABLE.test(w) || (words.length === 1 && /^(zimmer|room)$/.test(w))) kinds.add("living");
+      if (HABITABLE.test(w) || (words.length === 1 && /^(zimmer|room)$/.test(w))) kinds.add(kinds.has("living") ? "second living" : "living");
       else if (SERVICE.test(w)) kinds.add("service");
       else if (outdoorWord(w)) kinds.add("outdoor");
       else if (QUALIFIER.test(w)) qualified = true;
@@ -138,6 +139,7 @@ export function checkSize({ size, rooms, outdoor = 0, from }) {
 export function checkRooms({ count, rooms }) {
   if (!(count > 0)) return witness(CANNOT, "no printed count", { printed: count });
   const kinds = rooms.map((r) => kindsOf(r.names));
+  if (kinds.some((k) => k?.has("second living"))) return witness(CANNOT, "two room names in one found room", { printed: count });
   if (!kinds.length || kinds.some((k) => k?.size !== 1)) return witness(CANNOT, "not every room has a known name", { printed: count });
   const found = kinds.filter((k) => k.has("living")).length, figures = { printed: count, found };
   if (found === count) return witness("agrees", "as many rooms found", figures);
