@@ -927,3 +927,47 @@ test("SPEC.md states which questions the page's ranking and pay words keep from 
   assert.match(spec, /On All flats[^.]*"Which documents do I need to register my address\?"[^.]*not handed over/i);
   assert.match(spec, /"Do I need to pay to register my address\?"/);
 });
+
+// ---- repair round 8: a question on a stop or on its noise is not answered with the way to the centre ----
+const WAY = /Way to the centre:/;
+const NIGHT_LINE = /This page:\s*Night noise/;
+// BH-074
+test("a question on a stop gets the page's stops line with metres, lines, source and date, and no way to the centre", KIT, async (t) => {
+  for (const [question, id, line] of [
+    ["Where is the nearest U-Bahn station?", "kreuzberg", /This page:\s*Nearest U-Bahn stop: Kottbusser Tor, 311 m \([^)]*U1, U3, U8[^)]*\)[^\n]*\(VBB timetable, 2026-12-25\)/],
+    ["How far is the tram stop?", "marzahn", /This page:\s*Nearest tram stop: Marzahn, Tram Bus Marzahner Promenade, 176 m/],
+    ["Gibt es eine S-Bahn in der Nähe?", "marzahn", /This page:\s*Nearest S-Bahn stop: Marzahn, 273 m \([^)]*\)/],
+    ["Is there a bus?", "kreuzberg", /This page:\s*Nearest bus stop: Adalbertstr\.\/Oranienstr\., 114 m/],
+    ["How is the public transport here?", "kreuzberg", /This page:\s*Nearest stop: Adalbertstr\.\/Oranienstr\., 114 m/],
+    ["Is there a tram stop close by?", "kreuzberg", /This page:\s*No tram stop is among the nearest stops this page has\./],
+    ["Is it quiet and near the U-Bahn?", "kreuzberg", /Nearest U-Bahn stop: Kottbusser Tor/],
+  ]) {
+    const page = await flat(t, { asks: [ALONE], sites: passOn(LINDENHOF, question) }, id);
+    await page.ask(question);
+    assert.ok(page.over(), question);
+    assert.equal(toSites(page).length, 0, question);
+    assert.match(page.said(), line, question);
+    assert.doesNotMatch(page.said(), WAY, question);
+  }
+});
+
+// BH-074
+test("a noise question that names a tram or a bus stays on the night line, with no stop and no way line", KIT, async (t) => {
+  for (const question of ["Can I hear the tram from the bedroom?", "Is the tram loud at night?", "Hört man die S-Bahn im Schlafzimmer?", "Does the bus disturb sleep?"]) {
+    const page = await flat(t, { asks: [ALONE], sites: passOn(LINDENHOF, question) });
+    await page.ask(question);
+    assert.ok(page.over(), question);
+    assert.match(page.said(), NIGHT_LINE, question);
+    assert.doesNotMatch(page.said(), /Way to the centre:|Nearest [\w-]* ?stop/, question);
+  }
+});
+
+// BH-074
+test("a school bus is asked of the school line, not of the stops or the way", KIT, async (t) => {
+  for (const question of ["Is there a school bus?", "Gibt es einen Schulbus?"]) {
+    const page = await flat(t, { asks: [ALONE], sites: [NOBODY] });
+    await page.ask(question);
+    assert.ok(page.over(), question);
+    assert.doesNotMatch(page.said(), /Way to the centre:|Nearest [\w-]* ?stop/, question);
+  }
+});
