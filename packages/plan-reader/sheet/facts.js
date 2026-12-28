@@ -43,6 +43,15 @@ export function readFacts(words) {
   const add = (key, value, box, labelled = false) => found[key].push({ value, box, labelled });
   let top = false;
 
+  // the cells of a text block: each sits closely under or over another one of it
+  const touches = (a, b) => a.box[0] < b.box[2] && a.box[2] > b.box[0]
+    && Math.max(a.box[1], b.box[1]) - Math.min(a.box[3], b.box[3]) < 1.2 * Math.min(a.h, b.h);
+  const block = (start) => {
+    const all = [...start];
+    for (const a of all) for (const c of cells) if (!all.includes(c) && touches(a, c)) all.push(c);
+    return all;
+  };
+
   const address = (at, labelled) => {
     let text = at.text, used = [at];
     const above = (low) => cells.find((c) => c !== low && low.box[1] - c.box[3] < 1.2 * low.h && low.box[1] - c.box[3] > -0.3 * low.h
@@ -56,8 +65,7 @@ export function readFacts(words) {
     }
     const m = STREET.exec(text);
     if (!m) return /\d{4,} Berlin|Berlin$/.test(text) ? add("address", null) : undefined;
-    const firm = above(used[0]);
-    if (firm && FIRM.test(firm.text)) return;
+    if ([at, ...block(used)].some((c) => FIRM.test(c.text))) return;
     const plz = Number(m[3]);
     add("address", plz >= 10115 && plz <= 14199 ? `${m[1]} ${m[2]}, ${m[3]} Berlin` : null, union(used), labelled);
   };

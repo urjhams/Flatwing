@@ -20,5 +20,5 @@ const ROOM = [
 /** A printed room name, alone or with its second language behind a slash. Group 1 is the name. */
 export const ROOM_NAME = new RegExp(`^(${ROOM})(?:\\s*/\\s*(?:${ROOM}))?$`, "iu");
 
-/** A cell that names the letting firm: an address beside it is the firm's, not the flat's. */
-export const FIRM = /Immobilien|Hausverwaltung|Makler|GmbH/i;
+/** A cell that names or reaches the letting firm: an address in one block with it is the firm's, not the flat's. */
+export const FIRM = /Immobilien|Immo(?!\p{L})|[Vv]erwaltung|Makler|GmbH|Wohnbau|Real Estate|(?<!\p{L})(?:AG|KG|Büro|BÜRO|Tel|Telefon|Fax|Inh)(?!\p{L})|[Ww][Ww][Ww]\.|@/u;

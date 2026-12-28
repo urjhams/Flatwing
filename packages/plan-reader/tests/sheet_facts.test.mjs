@@ -405,3 +405,21 @@ test("a floor after its label wins over another mention", async () => {
   assert.deepEqual(values([...words, ...line("Fahrradkeller im EG", 500, 1150)]), want);
   reads("floor", 4, [...table([["Etage:", "4"]]), ...line("EG", 900, 900)], [...table([["Lage:", "4. OG"]]), ...line("EG", 900, 900)]);
 });
+
+test("an address with anything of a firm in its block is not the flat's", async () => {
+  const { words } = await tenth();
+  const block = (...texts) => texts.flatMap((t, i) => line(t, 500, 1200 + i * 22));
+  const stamps = [
+    ["Beispiel Immobilien", "Inh. A. Muster", "Papierweg 99", "10117 Berlin"],
+    ["Muster Wohnbau", "Inh. A. Muster", "Papierweg 99", "10117 Berlin"],
+    ["Papierweg 99", "10117 Berlin", "Beispiel Immobilien"],
+    ["Papierweg 99, 10117 Berlin", "A. Muster", "www.beispiel.example"],
+    ["Muster Real Estate", "Papierweg 99, 10117 Berlin"],
+    ["Papierweg 99, 10117 Berlin", "info@beispiel.example"],
+    ["Papierweg 99, 10117 Berlin", "Tel. 000"],
+    ["Beispiel AG", "Papierweg 99, 10117 Berlin"],
+    ["Beispiel GmbH Papierweg 99, 10117 Berlin"],
+    ["Büro Papierweg 99, 10117 Berlin"],
+  ];
+  for (const stamp of stamps) refused("address", [...words, ...block(...stamp)]);
+});
