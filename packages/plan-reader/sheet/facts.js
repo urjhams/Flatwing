@@ -25,8 +25,10 @@ const HOUSE = "\\d{1,3}(?: ?[a-zA-Z](?!\\p{L}))?";
 const CITY = "Berlin(?:[- ]\\p{Lu}[\\p{L}-]+)?(?:, ?(?:Germany|Deutschland))?";
 const STREET = new RegExp(`^(\\p{Lu}[\\p{L} .'-]*?) ?(${HOUSE}(?: ?[-/] ?${HOUSE})?)(?: ?[,·|])? ?(\\d{5}) ${CITY}$`, "u");
 const TOWN = new RegExp(`^\\d{5} ${CITY}$`, "u");
+// only a street part in the form of a street is sure: by its ending, or by how it begins ("Am", "Zur", "Unter den")
+const FORM = /(?:\p{L}{2}|\p{L}[ -])(?:straße|strasse|str\.|weg|allee|gasse|platz|damm|ufer|ring|chaussee|pfad|steig|stieg|zeile|promenade|markt)$|^(?:Am|An|Zum|Zur|Unter|Auf|Im|In der|In den|Hinter|Straße (?:der|des|am)) \p{L}/iu;
 // a part of a house with its number is no street
-const UNIT_LINE = /^Hof(?!\p{L})|(?<!\p{L})(?:Haus|Vorderhaus|Hinterhaus|Gartenhaus|Quergebäude|Seitenflügel|Gebäude|Bauteil|Eingang|Aufgang|Block|Stand|Wohnung|Whg|WE|Einheit|Objekt|Top|Nr|Stellplatz|Garage|Keller|Etage|Stock|Zimmer|Flat|Apartment|Apt|Unit|Building|Floor)(?!\p{L})/iu;
+const UNIT_LINE = /^Hof(?!\p{L})|(?:stell|park)platz(?!\p{L})|(?<!\p{L})(?:Haus|Vorderhaus|Hinterhaus|Gartenhaus|Quergebäude|Seitenflügel|Gebäude|Bauteil|Eingang|Aufgang|Block|Stand|Wohnung|Whg|WE|Einheit|Objekt|Top|Nr|Stellplatz|Garage|Keller|Etage|Stock|Zimmer|Flat|Apartment|Apt|Unit|Building|Floor)(?!\p{L})/iu;
 const ROAD = new RegExp(`^\\p{Lu}[\\p{L} .'-]*?(?:straße|str\\.|weg|allee|gasse|platz|damm|ufer) ?${HOUSE},?$`, "iu");
 // what may stand above a floor without a label: only words about the flat
 const ABOUT = [FLAT, SIZE, SIZE_FIRST, ROOMS_FIRST, ALONE, STREET, TOWN, ROAD];
@@ -101,9 +103,10 @@ export function readFacts(words) {
     if (!m) return /\d{4,} Berlin|Berlin$/.test(text) ? add("address", null) : undefined;
     const around = block(used);
     if ([at, ...around].some((c) => FIRM.some((re) => re.test(c.text)))) return;
-    const plz = Number(m[3]);
-    if (used.length === 1 && plz >= 10115 && plz <= 14199) around.forEach((c) => title.add(c));
-    add("address", plz >= 10115 && plz <= 14199 ? `${m[1]} ${m[2]}, ${m[3]} Berlin` : null, union(used), lone && "two lines, no label");
+    const plz = Number(m[3]), street = FORM.test(m[1]);
+    if (used.length === 1 && street && plz >= 10115 && plz <= 14199) around.forEach((c) => title.add(c));
+    add("address", plz >= 10115 && plz <= 14199 ? `${m[1]} ${m[2]}, ${m[3]} Berlin` : null, union(used),
+      (lone && "two lines, no label") || (!street && "not the form of a street"));
   };
 
   for (const line of lines) {

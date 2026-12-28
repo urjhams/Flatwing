@@ -543,3 +543,22 @@ test("one room's area is never the flat's size, whatever the room is called and 
     [...line("Zimmer:", 500, 1200), ...line("2", 640, 1200), ...line("Wohnfläche: 54 m²", 500, 1222)],
     stack("Schlafen 2 14,6 m²", "Wohnfläche: 54 m²"), [...table([["Zimmer 1", "14 m²"]]), ...line("Wohnfläche: 54 m²", 100, 222)]);
 });
+
+// ---------------------------------------------------------------- repair round 4
+
+// BH-006
+test("an address is sure only when its street part has the form of a street", () => {
+  for (const unit of ["Appartement 12", "App. 12", "Wohneinheit 3", "Mieteinheit 7", "Penthouse 4", "Loft 3", "Studio 4", "Suite 5", "Townhouse 3",
+    "Remise 2", "Tür 14", "Ref 12", "Zi. 3", "Wfl. 54", "Seite 2", "Plan 1", "Grundriss 3", "Exposé 4", "Platz 3", "Weg 2", "Tiefgaragenstellplatz 4", "Neuer Parkplatz 9"]) {
+    refused("address", line(`${unit}, 10999 Berlin`), table([["Adresse:", `${unit}, 10999 Berlin`]]), table([["Adresse:", unit], ["", "10999 Berlin"]]),
+      stack(`Adresse: ${unit}`, "10999 Berlin"), stack(unit, "10999 Berlin"));
+  }
+  for (const street of ["Erfundene Straße 1", "Erfundenestrasse 1", "Erfundene-Str. 1", "Nirgendwoweg 1", "Nirgendwo Allee 1", "Nirgendwoplatz 1", "Nirgendwodamm 1",
+    "Nirgendwoufer 1", "Nirgendworing 1", "Nirgendwo Chaussee 1", "Nirgendwopfad 1", "Am Nirgendwo 1", "An der Nirgendwo 1", "Zur Nirgendwo 1", "Unter den Nirgendwos 1", "Straße der Erfindung 1"]) {
+    const want = `${street}, 10999 Berlin`;
+    reads("address", want, line(want), table([["Adresse:", want]]));
+  }
+  // any other form is only asked about
+  assert.deepEqual(readFacts(line("Nirgendwo Tor 1, 10999 Berlin")).candidates.address, ["Nirgendwo Tor 1, 10999 Berlin"]);
+});
+
