@@ -211,26 +211,12 @@ test("the top bar has the wings button, then Flat, House and City, then the moon
   }
 });
 
-/** Is #about ("Samples") taken off the screen as the page stands now? */
-function samplesHidden() {
-  const classes = document.body.className.split(/\s+/);
-  const byCss = RULES.some((r) => /display:\s*none/.test(r.body) && r.selectors.some((s) => {
-    const body = /^body((?:\.[\w-]+|:not\(\.[\w-]+\))+)(?:\s*[~>]\s*|\s+)#about$/.exec(s);
-    return body && [...body[1].matchAll(/(:not\()?\.([\w-]+)/g)].every(([, not, name]) => classes.includes(name) !== Boolean(not));
-  }));
-  // The stylesheet gives #about a display of its own, so "hidden" needs a rule too.
-  const byAttribute = byId("about").hidden && declared((s) => s === "#about[hidden]").includes("display:none");
-  return byCss || byAttribute;
-}
-
-test("on a flat screen Samples does not cover the moon button, and it stays reachable from the list", async () => {
+// The builder, 27 December: no "Samples" pill over the page; the note stands at the end of a screen.
+test("no Samples pill covers the moon button, and the note stays reachable from the list", async () => {
+  assert.doesNotMatch(INDEX, /id="about"/);
   const { press } = await running();
-  await press({ action: "open", id: "kreuzberg" });
-  if (/<details id="about"/.test(INDEX)) assert.ok(samplesHidden(), '"Samples" is not on the flat screen');
   await press({ action: "list" });
-  const note = /sample[^.]*\binvented\b/i;
-  const onList = (/<details id="about"/.test(INDEX) && !samplesHidden()) || note.test(words(byId("pages").innerHTML));
-  assert.ok(onList, "the list still leads to the note about the samples");
+  assert.match(words(byId("pages").innerHTML), /sample[^.]*\binvented\b/i, "the list still leads to the note about the samples");
 });
 
 // BH-005

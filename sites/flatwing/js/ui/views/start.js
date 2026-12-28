@@ -1,7 +1,6 @@
 // The start screen: (state) -> HTML. The behaviour is in ../../../flows/start.test.mjs.
-import { esc, eur, WINGS } from "./html.js";
-import { icon } from "./icons.js";
-import { deviceView } from "./device.js";
+import { esc, eur, SAMPLES_WORDS, WINGS } from "./html.js";
+import { icon } from "./icons.js";import { deviceView } from "./device.js";
 import { DAYS } from "../../world/kept.js";
 import { addressOf, lineOf } from "../../directory.js";
 import { askingLine, LOOKING_UP } from "../asking.js";
@@ -72,7 +71,7 @@ export const BUILDERS = { url: "https://github.com/urjhams/Flatwing/blob/main/do
 const BUILDERS_LINK = `<a class="builders" href="${BUILDERS.url}" target="_blank" rel="noopener noreferrer">${BUILDERS.words}</a>`;
 
 export function startView(state) {
-  const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}">${f.name}<small>${eur(f.rent)} cold</small><em>Sample</em></button>`).join("");
+  const tries = state.flats.filter((f) => f.sample).map((f) => `<button data-action="open" data-id="${f.id}" aria-describedby="samples-tip">${f.name}<small>${eur(f.rent)} cold</small><em>Sample</em></button>`).join("");
   // The flats the visitor added or changed are still there after coming back here.
   const back = state.flats.some((f) => !f.sample && f.id !== state.waiting) ? `<button class="lnk" data-action="list">Your flats</button>` : "";
   // kept: the browser still holds looked-up houses, for example after a reload. talked: there are questions to forget.
@@ -92,5 +91,5 @@ ${status(state)}${state.notice && !state.waiting ? "" : `<p class="enough" id="e
 <div class="ways">${TOUR}<details id="key-line"><summary>Use your own AI key<span class="vh">, settings</span></summary>
 <form id="key-form" autocomplete="off"><label class="vh" for="ai-key">Your AI key</label><input id="ai-key" name="ai-key" type="password" autocomplete="off" placeholder="Paste your key" data-agent-check="key"><label class="vh" for="ai-model">Model name, optional</label><input id="ai-model" type="text" autocomplete="off" spellcheck="false" placeholder="Model name (optional)"><button class="pill" data-agent-check="key-save">Save</button></form>
 <p>The key stays in this browser tab. With it, your questions and the facts of your flats go to the company the key is from. With no key, they go to a free AI model on Cloudflare through Flatwing's relay, where nothing is stored except ${KEPT}.</p></details></div>
-<div class="tries"><span>Or visit one of ours</span><div id="tries">${tries}</div>${TRIAL}${BUILDERS_LINK}${yours}</div>`;
+<div class="tries"><span>Or visit one of ours</span><div class="tryrow"><div id="tries">${tries}</div><div id="samples-tip" role="tooltip" class="tip">${SAMPLES_WORDS}</div></div>${TRIAL}${BUILDERS_LINK}${yours}</div>`;
 }
