@@ -70,7 +70,21 @@ for (const [n, want] of Object.entries(MAPS)) test(`s${n}: the small map says wh
   const { map, frames, truth } = await read(sheet(n));
   mapIs(map, want, `s${n}`);
   assert.ok(frames.map && overlap(frames.map, truth.frames.map) >= 0.5 * area(truth.frames.map), `frame of the map: ${frames.map}`);
-  assert.equal(overlap(frames.map, truth.frames.flat), 0, "the map is no part of the flat");
+});
+
+/** A page with a flat box and one drawn outline at [x, y, w, h] with one filled rectangle in it. */
+function page(outline, mark) {
+  const c = createCanvas(1600, 1100), p = c.getContext("2d");
+  p.fillStyle = "#fff"; p.fillRect(0, 0, 1600, 1100);
+  p.strokeStyle = "#000"; p.lineWidth = 3; p.strokeRect(...outline);
+  p.fillStyle = "rgb(90,90,90)"; p.fillRect(...mark);
+  return { data: p.getImageData(0, 0, 1600, 1100).data, width: 1600, height: 1100 };
+}
+
+// BH-006
+test("the map is no part of the flat", async () => {
+  const image = page([300, 300, 240, 140], [315, 315, 90, 60]);
+  assert.equal((await marks(image, [95, 95, 1005, 905])).map, null);
 });
 
 // BH-006
