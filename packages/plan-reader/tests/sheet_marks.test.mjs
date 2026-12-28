@@ -306,6 +306,24 @@ for (const word of ["Nord", "North"]) test(`a compass labelled ${word}, which th
   northIs((await marks(image, truth.frames.flat, [{ text: word, box }])).north, 135, word);
 });
 
+// BH-006
+for (const [what, r] of [["inside the ring", 20], ["too far out", 120]]) test(`an N ${what} is not the compass's N`, async () => {
+  const { image, truth } = await draw(sheet(4)), [x, y] = N4(r);
+  paint(image, noN);
+  assert.equal((await marks(image, truth.frames.flat, [{ text: "N", box: [x - 8, y - 10, x + 8, y + 10] }])).north, null);
+});
+
+// BH-006
+test("an N far larger than a compass letter is no north", async () => {
+  const { image, truth } = await draw(sheet(4)), [x, y] = N4(90); // clear of the ring
+  paint(image, (p) => {
+    noN(p); p.strokeStyle = "#000"; p.lineWidth = 5; p.beginPath();
+    for (const [u, v] of [[-20, 28], [-20, -28], [20, 28], [20, -28]]) p.lineTo(x + u, y + v);
+    p.stroke();
+  });
+  assert.equal((await marks(image, truth.frames.flat, [])).north, null);
+});
+
 /** Copies the pixels of a box to (left, top). */
 const copy = (image, [x0, y0, x1, y1], left, top) => {
   const from = image.data.slice(), w = image.width;
