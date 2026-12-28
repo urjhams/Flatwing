@@ -559,3 +559,20 @@ test("text beside the page, on any side, is not on the sheet", async () => {
   picture(only);
 });
 
+test("pdf.js is given the folder of its image decoders", async () => {
+  const given = await counted(await makePdf(listing), { wasm: "/own/wasm/" });
+  assert.equal(given.documents[0].wasmUrl, "/own/wasm/");
+  const { got, messages } = await heard(async () => read(await makePdf(listing), { lib: watched }));
+  assert.equal(got.no, null);
+  // a browser names its own folder; with its own library and no folder, none is taken from here
+  assert.equal(messages.find((m) => m.document).wasmUrl, undefined);
+});
+
+// a fax picture (CCITT group 4) of 8 by 8 black pixels, which pdf.js decodes with a file of its decoder folder
+const fax = () => onePage("/XObject << /P 5 0 R >>", ["", bytesOf("q 595 0 0 842 0 0 cm /P Do Q")],
+  ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 1 /Width 8 /Height 8 /Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns 8 /Rows 8 >>", Buffer.from("26a2fffe", "hex")]);
+
+test("a fax picture is drawn with the installed decoders when no library is given", async () => {
+  const [page] = await pagesOf(fax(), 1);
+  assert.ok(at(picture(page), 0.5, 0.5) < 30, "the scan came back blank");
+});
