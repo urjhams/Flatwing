@@ -26,6 +26,9 @@ const isEnglish = (name) => ENGLISH.some((e) => e.toLowerCase() === name.toLower
 const ONE = `(?:\\p{L}+[\\s-]+)?(?:${ROOM}|\\p{L}*zimmer|\\p{L}*room|Ankleide|Kammer|Gäste)(?:\\s*\\d{1,2})?`;
 export const A_ROOM = new RegExp(`^${ONE}(?:\\s*/\\s*${ONE})*\\s*:?$`, "iu");
 
+// a cellar, a store or another room that is no name the room lanes look for, also as a short form
+export const STORE = /^(?:\p{L}+[\s-]+)?(?:\p{L}*keller(?:abteil)?|\p{L}*raum|\p{L}*kammer|\p{L}*garten|\p{L}*(?<!einbau)küche|\p{L}*diele|\p{L}*stellplatz|\p{L}*garage|\p{L}*zimmer|Dachboden|Speicher|Schuppen|Lager|HWR|WZ|SZ|KZ|Schlafzi\.?|Zi\.(?=\s*\d)|Study|Büro|Galerie|Atelier)(?:\s*(?:\d{1,2}|\p{Lu}))?\s*:?$/iu;
+
 /** The names of a printed room. A German name's second language behind the slash is left out. */
 export function roomNames(text) {
   const all = NAMED.exec(text)?.[1].split("/").map((s) => s.trim()) ?? [];

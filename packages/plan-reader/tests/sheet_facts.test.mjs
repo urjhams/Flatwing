@@ -572,3 +572,27 @@ test("a size stacked or beside words that are not about the flat is not the flat
   reads("size", 54, table([["Lage:", "4. OG"], ["Wohnfläche:", "54 m²"]]).map((w) => ({ ...w, box: [w.box[0], w.box[1] > 220 ? w.box[1] - 24 : w.box[1], w.box[2], w.box[1] > 220 ? w.box[3] - 24 : w.box[3]] })),
     stack("Nirgendwogasse 12, 10999 Berlin", "Wohnfläche: 54 m²", "2 Zimmer"));
 });
+
+// ---------------------------------------------------------------- repair round 5
+
+// BH-006
+test("an area or a count beside a room or cellar word is not the flat's, in one line, in a table or under a heading", () => {
+  refused("size",
+    line("Keller · Fläche: 6 m²"), line("Fläche: 6 m² · Keller"), line("Balkon | Wohnfläche: 6 m²"), line("HWR · Size: 6 m²"),
+    table([["Raum:", "Keller"], ["Fläche:", "6 m²"]]), table([["Raum:", "Schlafzimmer"], ["Fläche:", "14 m²"]]),
+    table([["Bezeichnung:", "Balkon"], ["Fläche:", "6 m²"]]), table([["Raum:", "Keller"], ["Wohnfläche:", "6 m²"]]),
+    table([["Fläche:", "6 m²"], ["Raum:", "Keller"]]), table([["Raum:", "Keller"], ["Nr.:", "3"], ["Fläche:", "6 m²"]]),
+    lines("Keller", "Fläche: 6 m²"), lines("Zimmer 3", "Fläche: 12 m²"), lines("Keller", "Wohnfläche: 6 m²"),
+    [...line("Bedroom", 100, 100), ...line("Area: 14.6 m²", 100, 140)], lines("Wohnen 18,4 m²", "Fläche: 14 m²"));
+  refused("rooms", stack("Keller", "1 Zimmer"), lines("Keller", "1 Zimmer"), line("Keller · 1 Zimmer"), table([["Raum:", "Hobbyraum"], ["Zimmer:", "1"]]));
+});
+
+// BH-006
+test("a labelled size stays sure over or under ordinary lines and plan headings", () => {
+  for (const other of ["Kaltmiete: 650 €", "Baujahr: 1998", "Heizung: Gas", "Stand: März 2026", "Maßstab 1:100", "Grundriss", "Exposé",
+    "Objekt: WE 17", "Ihre neue Wohnung", "Keller: ja", "Balkon: nein"]) {
+    reads("size", 54, stack("Wohnfläche: 54 m²", other), stack(other, "Wohnfläche: 54 m²"), lines(other, "Wohnfläche: 54 m²"),
+      table([["Wohnfläche:", "54 m²"], ["Stand:", other]]));
+  }
+  reads("rooms", 2, stack("Grundriss", "2 Zimmer"), stack("Kaltmiete: 650 €", "2 Zimmer"));
+});

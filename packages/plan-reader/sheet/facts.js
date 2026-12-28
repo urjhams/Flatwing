@@ -3,7 +3,7 @@
 // not read, with the reason and the values found (candidates). The confidence of the engine is no proof. The floor against the house and the size against
 // the measured rooms are checked elsewhere.
 import { parts, toLines, union, cell } from "./lines.js";
-import { A_ROOM, FIRM, LABELS, roomNames } from "./words.js";
+import { A_ROOM, FIRM, LABELS, STORE, roomNames } from "./words.js";
 
 const UNIT = "(?:m²|m2|m\\?|qm)";
 const NUMBER = "(\\d{1,3}(?:[.,]\\d{1,2})?)";
@@ -11,6 +11,10 @@ const SIZE = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}$`, "i");
 const SIZE_FIRST = new RegExp(`^(?:ca\\.\\s*)?${NUMBER}\\s*${UNIT}\\s*(Wohnfläche|Wfl\\.?|Fläche|living area|living space)$`, "i");
 // on an English plan this may be the living room's own stamp: without a colon it confirms or disputes, never states
 const LIVING = /^living (?:area|space)/i;
+// these labels also head a room's or a cellar's stamp, so any other words close by put them in doubt
+const BARE = /^(?:Fläche|Area|Size)/i;
+// "Keller: ja" names a feature of the flat, not the room a value belongs to
+const HAS = /^(?:ja|nein|vorhanden|yes|no)$/i;
 // a line of a list: a name and its area, as in "Wohnen 18,4 m²"
 const LISTED = new RegExp(`\\s${NUMBER}\\s*${UNIT}$`, "i");
 const ROOMS = /^(\d{1,2}(?:[.,]\d+)?)$/;
@@ -103,6 +107,37 @@ export function readFacts(words) {
     });
   };
 
+  // a room or cellar word in a cell, alone, between dots or behind "Raum:"
+  const roomy = (c, row) => {
+    const next = row[row.indexOf(c) + 1]?.text;
+    if (HAS.test(next) || (LABELS.rooms.test(c.text) && ROOMS.test(next))) return false;
+    return parts(c).some(({ text }) => {
+      const value = text.replace(/^[^:]*:\s*/, "").replace(LISTED, "");
+      return !HAS.test(value) && [text, value].some((s) => A_ROOM.test(s) || STORE.test(s));
+    });
+  };
+  // the next cell over (-1) or under (1) one, also across a wider gap than a text block has
+  const nextTo = (low, way) => cells.filter((c) => c.box[0] < low.box[2] && c.box[2] > low.box[0]
+    && way * (c.box[1] - low.box[1]) > 0.5 * low.h && Math.max(c.box[1], low.box[1]) - Math.min(c.box[3], low.box[3]) < 2.4 * low.h)
+    .sort((a, b) => way * (a.box[1] - b.box[1]))[0];
+  // does a room or a cellar own this value? Its cell, its row, its text block and the cell over it are asked, under a
+  // bare label the whole column over and under it.
+  // A list of rooms with their areas may stand by the total, but not by a bare label.
+  const owned = (at, value, line, bare) => {
+    const near = new Set(block([at, value]));
+    for (const way of bare ? [-1, 1] : [-1]) {
+      for (const start of [at, value]) for (let c = nextTo(start, way); c; c = bare && nextTo(c, way)) near.add(c);
+    }
+    near.add(at).add(value);
+    return [...near].some((c) => {
+      const row = lines.find((l) => l.includes(c)), close = row.filter((o) => Math.max(o.box[0] - c.box[2], c.box[0] - o.box[2]) < 8 * c.h);
+      return (bare || c === at || !row.some((v) => SIZE.test(v.text) || LISTED.test(v.text))) && close.some((o) => roomy(o, row));
+    });
+  };
+  // the words that put a size in doubt
+  const doubtful = (at, value, line, label) =>
+    stamp(at, line) || owned(at, value, line, BARE.test(label)) || (BARE.test(label) && foreign(at, line));
+
   const address = (at, labelled) => {
     let text = at.text, used = [at];
     const above = (low) => cells.find((c) => c !== low && low.box[1] - c.box[3] < 1.2 * low.h && low.box[1] - c.box[3] > -0.3 * low.h
@@ -150,8 +185,8 @@ export function readFacts(words) {
         if (stated) unnamed.push({ value: floor(stated), box, whole, line });
         if (TOP.test(text)) top = true;
         const first = SIZE_FIRST.exec(text), count = ROOMS_FIRST.exec(text);
-        if (first) add("size", size(first[1]), box, LIVING.test(first[2]) || stamp(whole, line) || foreign(whole, line));
-        if (count) add("rooms", rooms(count[1]), box, stamp(whole, line));
+        if (first) add("size", size(first[1]), box, LIVING.test(first[2]) || doubtful(whole, whole, line, first[2]));
+        if (count) add("rooms", rooms(count[1]), box, stamp(whole, line) || owned(whole, whole, line, false));
 
         for (const [key, re] of Object.entries(LABELS)) {
           const m = re.exec(text);
@@ -165,7 +200,7 @@ export function readFacts(words) {
           } else if (key === "rooms" && !colon) continue; // "Zimmer 1" is a room with a number, not a count
           if (key === "address") address(rest === value.text ? value : { ...value, text: rest }, true);
           else if (key === "floor") add(key, floor(FLOOR.exec(rest)), value.box);
-          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, (!colon && LIVING.test(text)) || (key === "size" && (stamp(whole, line) || foreign(whole, line)))); }
+          else { const v = (key === "size" ? SIZE : ROOMS).exec(rest); add(key, v ? (key === "size" ? size : rooms)(v[1]) : null, value.box, (!colon && LIVING.test(text)) || (key === "size" ? doubtful(whole, value === part ? whole : value, line, text) : owned(whole, value === part ? whole : value, line, false))); }
         }
       }
     });
