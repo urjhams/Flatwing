@@ -120,7 +120,7 @@ export function flatView(state) {
   const table = over ? `<p class="sub">Rent check: ${esc(rentSource())}. A reason to ask, never a verdict.</p>` : "";
   const guess = flat.rough && flat.address ? `<p class="say">This link showed an area, not a pin. This is the house nearest to the middle of it. Check that it is yours.</p>` : "";
   return `${tabs(state)}${state.notice ? `<p class="say" role="status">${esc(state.notice)}</p>` : ""}${flat.offline ? `<p class="say">${esc(OFFLINE)}</p>` : ""}${placeAsk(flat)}
-${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${summary ? "<i hidden data-plain></i>" : ""}${state.panel === "rooms" && summary ? "" : `<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${table}</div>`}${guess}${noPicture(flat, state.no3d)}${choice(state)}
+${hardSign(flat) ? "<i hidden data-warn></i>" : ""}${summary ? "<i hidden data-plain></i>" : ""}<div class="lead"><h2>${esc(head)}</h2>${flat.address ? `<p class="sub">${esc(flat.address.label)}</p>` : ""}${sub ? `<p class="sub">${sub}</p>` : ""}${table}</div>${guess}${noPicture(flat, state.no3d)}${choice(state)}
 ${flat.matches ? "" : questionRow(state.panel)}
 ${state.panel === "rooms" ? PLAN_PANEL : cityPanel(flat, state.panel) || ladderView(state, flat) || rentPanel(state, flat) || ""}
 <h3>What the city knows</h3>${!flat.sample && state.no3d === "soon" && flat.address ? DRAWING : ""}${flat.matches ? `<p class="src">The city's figures are read once you say which house.</p>` : ""}

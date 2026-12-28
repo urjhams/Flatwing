@@ -760,6 +760,25 @@ test("a headline that says what to do stays with a panel open; a plain summary m
   }
 });
 
+// BH-089, BH-022. The same ruling for every question of the row: Rooms, too, keeps the headline, the address and the facts in the
+// page. A plain summary is hidden from view only on a low screen.
+test("every question's panel, Rooms too, keeps a plain summary on a screen with room and in the page on a low one", LIMIT, async (t) => {
+  for (const [width, height, low] of [[320, 568, true], [390, 844, false], [1280, 800, false]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await page.show("marzahn", null);
+    const lead = () => page.run(() => [...document.querySelectorAll("#pages .lead :is(h2, .sub)")].map((e) => e.textContent));
+    const all = await lead();
+    assert.match(all[0], /^Sleep in the quiet/, "premise");
+    assert.ok(all.length >= 2, "premise: the headline and a line under it");
+    for (const panel of [...IDS, "rent"]) {
+      await page.show("marzahn", panel);
+      assert.deepEqual(await lead(), all, width + " x " + height + " " + panel);
+      assert.equal(await headline(page), low ? "" : all[0], width + " x " + height + " " + panel);
+    }
+  }
+});
+
 // BH-089
 test("after the company card, Do not send and Send it leave the line that says what happened in view", LIMIT, async (t) => {
   for (const [answer, line] of [["decline", /Nothing was sent/], ["send", /./]]) {
