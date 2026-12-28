@@ -613,3 +613,29 @@ test("a fax picture is drawn with the installed decoders when no library is give
   const [page] = await pagesOf(fax(), 1);
   assert.ok(at(picture(page), 0.5, 0.5) < 30, "the scan came back blank");
 });
+
+// ---------------------------------------------------------------- only our own worker reads and guards
+
+/** Imports the module in its own process, on a global that is made to look like a browser's. */
+function inBrowser(before, after) {
+  const code = ["process.getBuiltinModule = undefined; globalThis.name = 'read-pdf';", before, "const own = Uint8Array;",
+    "await import(" + JSON.stringify(MODULE.href) + ");", after].join("\n");
+  return execFileSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", timeout: 120000 });
+}
+
+test("a window or a frame named read-pdf gets no message handler", () => {
+  const out = inBrowser("globalThis.window = globalThis;", "process.stdout.write(typeof globalThis.onmessage + ' ' + (Uint8Array === own));");
+  assert.equal(out, "undefined true");
+  // a page that defines the scope's name is still not a worker
+  assert.equal(inBrowser("globalThis.WorkerGlobalScope = class {};", "process.stdout.write(typeof globalThis.onmessage);"), "undefined");
+});
+
+test("our own worker takes one job, and no library from a later message", () => {
+  const out = inBrowser("globalThis.WorkerGlobalScope = class { static [Symbol.hasInstance](o) { return o === globalThis; } };\n" +
+    "const said = []; globalThis.postMessage = (got) => said.push(got.no);", [
+    "const take = globalThis.onmessage, job = (lib) => ({ data: { data: new own(1), lib } });",
+    "await take(job('data:text/javascript,throw 1'));",
+    "await globalThis.onmessage?.(job('data:text/javascript,globalThis.second = true'));",
+    "process.stdout.write(JSON.stringify([said, !!globalThis.second]));"].join("\n"));
+  assert.deepEqual(JSON.parse(out), [["library"], false]);
+});

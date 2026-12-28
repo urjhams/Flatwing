@@ -26,9 +26,13 @@ const FEW_CHARS = 200; // less text than this over a large image may be only a s
 const MOST_BUFFER = 4 * MOST_IMAGE; // bytes in one array: the largest image, so an unpacked stream cannot fill the memory
 
 const node = globalThis.process?.getBuiltinModule?.("node:worker_threads");
-if (node?.workerData?.readPdf) read(node.workerData.readPdf).then((got) => node.parentPort.postMessage(got));
-else if (!node && globalThis.name === "read-pdf") {
+// Only a worker of our own reads: a window can be given any name and takes messages from any page.
+if (node) {
+  if (!node.isMainThread && node.workerData?.readPdf) read(node.workerData.readPdf).then((got) => node.parentPort.postMessage(got));
+} else if (typeof WorkerGlobalScope !== "undefined" && globalThis instanceof WorkerGlobalScope && globalThis.name === "read-pdf") {
+  // only its owner can write to a dedicated worker; it takes one job, so no later message can name a library
   globalThis.onmessage = async ({ data }) => {
+    globalThis.onmessage = null;
     const got = await read(data);
     globalThis.postMessage(got, got.pages.flatMap((p) => p.image ? [p.image.data.buffer] : []));
   };
