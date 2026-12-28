@@ -52,7 +52,7 @@ export function createCity(scene) {
 
   const flatOnGround = (radius, parts, material) => { const m = new T.Mesh(new T.CircleGeometry(radius, parts), material); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m); return m; };
   const ground = flatOnGround(14000, 64, new T.MeshStandardMaterial({ roughness: 1 }));
-  const pad = flatOnGround(900, 48, new T.MeshStandardMaterial({ roughness: 1, transparent: true })); // the calm floor around a flat
+  const pad = flatOnGround(900, 48, new T.MeshStandardMaterial({ roughness: 1, transparent: true, depthWrite: false })); // the calm floor around a flat: it hides nothing below
   pad.visible = false;
 
   // Solid pixels and light that is only added: see glowPixels. This is AdditiveBlending for the colour. The alpha of the
