@@ -22,6 +22,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { inRing, sunHours } from "../js/sun.js";
 import { houseFrom, onFloor } from "../js/world/houses.js";
+import { readCase, registerOf } from "./noise_sun.mjs";
 
 const load = () => import("../js/place.js");
 const C = [390000, 5815000];
@@ -432,3 +433,12 @@ test("a mark on a front built against a neighbour is not moved along the house t
   }
 });
 
+// BH-003
+test("b) a front that ends at a slant still has places: the sunniest wall of Sonnenallee 100 is in the range", async () => {
+  const house = registerOf(readCase("sonnenallee_100")).house.value.ground;
+  for (const size of [57.8, 72, 100]) {
+    const got = await ask({ house, noise: undefined, floor: floorIs(3), size });
+    assert.ok(got.sun.high >= 5, `${size} m2: ${got.sun.low} to ${got.sun.high}`);
+    assert.ok(got.places.every((p) => inside(p, house)));
+  }
+});

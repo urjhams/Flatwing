@@ -77,12 +77,22 @@ function placesIn({ rings, inside, built }, size) {
         if (!(deep >= 3 && deep < Infinity)) continue;
         for (const d of deep <= 8 ? [deep] : deep <= THROUGH ? [deep / 2, deep] : [SINGLE]) {
           if (!squeeze && size / d > front + 0.1) continue;
-          const wide = Math.min(size / d, long); // wider than this piece: it runs on along the front
+          const full = Math.min(size / d, long); // wider than this piece: it runs on along the front
           // the first and the last place of a wall stand against its ends
-          const from = s - STEP < STEP / 2 ? wide / 2 : s + STEP >= long ? long - wide / 2 : Math.max(wide / 2, Math.min(long - wide / 2, s));
+          const start = s - STEP < STEP / 2 ? full / 2 : s + STEP >= long ? long - full / 2 : Math.max(full / 2, Math.min(long - full / 2, s));
           const point = (x, y) => add(add(a, along, x), into, y);
-          const at = point(from, d / 2), left = from - wide / 2, right = from + wide / 2, x = Math.min(0.5, wide / 4);
-          if (![at, point(left + x, 0.3), point(right - x, 0.3), point(left + x, d - 0.3), point(right - x, d - 0.3)].every(inside)) continue;
+          const fits = ([from, wide]) => {
+            const left = from - wide / 2, right = from + wide / 2, x = Math.min(0.5, wide / 4);
+            return left > -0.01 && right < long + 0.01 &&
+              [point(from, d / 2), point(left + x, 0.3), point(right - x, 0.3), point(left + x, d - 0.3), point(right - x, d - 0.3)].every(inside);
+          };
+          // Where a front ends at a slant, a corner falls outside: the place is shifted inwards, or trimmed, not left out.
+          let got = [start, full];
+          for (let cut = 0.5; !fits(got) && cut <= full / 2; cut += 0.5) {
+            got = [[start + cut, full], [start - cut, full], [start + cut / 2, full - cut], [start - cut / 2, full - cut]].find(fits) ?? got;
+          }
+          if (!fits(got)) continue;
+          const [from, wide] = got, at = point(from, d / 2), left = from - wide / 2, right = from + wide / 2;
           const sides = [[point(left, 0), point(right, 0), [-into[0], -into[1]]], [point(left, d), point(right, d), into],
             [point(left, 0), point(left, d), [-along[0], -along[1]]], [point(right, 0), point(right, d), along]]
             .map(([p, q, way]) => ({ a: p, b: q, out: way, mid: add(p, q).map((v) => v / 2) }))
