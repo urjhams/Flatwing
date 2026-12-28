@@ -1,0 +1,425 @@
+// The floor plan order, part 3: a listing as PDF. js/listing_pdf.js joins each label of the text layer with its own value
+// by the positions of the words, and keeps the facts of this flat only. Every flat, street and name here is invented.
+//
+// What js/listing_pdf.js has to export, and nothing else:
+//   readListing(pages) -> { place, flat, from, both }
+//     pages   what readPdf of packages/plan-reader/pdf/read_pdf.js gives as `pages`, plain data:
+//             { width, height, text, words: [{ text, box: [x0, y0, x1, y1], confidence }], image }, boxes from the top left.
+//     place   as readInput gives it: { address: { street, number, suffix, plz }, plz }, {} where nothing was read.
+//     flat    as readInput gives it (rent, service, heat, warm, size, rooms, floor, floors), and:
+//             year       the year built, by listedYear
+//             parking    euros a month for a garage or a parking space, a cost of its own
+//             heatingIn  "inside" where the heating is in the service charges, as heatingIn() of js/cost.js says it
+//             A fact that was not read is absent.
+//     from    for each fact read, under its key (the address under "address"): { page, text, box, how }:
+//             the page (from 1) and the word the value was read from, as it was given, and how label and value were joined.
+//     both    { key: [the values] } where two values of this flat compete for one fact; the fact is then not in flat.
+//     `kind` and `level` of readInput may be there too. Nothing else is: no other word of the page leaves the module.
+//
+// The words of the own PDFs (tests/sheets/list.mjs of the plan reader) are held below as plain data, printed once by
+// tests/fixtures/make_listing_pdf_items.mjs. p3 is a scanned page: it has no words.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { readInput } from "../js/read_input.js";
+import { listedYear } from "../js/rent_agent.js";
+import { rentCheck } from "../js/rent.js";
+import { MIETSPIEGEL } from "../data/baked/mietspiegel2026.js";
+
+const MODULE = new URL("../js/listing_pdf.js", import.meta.url);
+async function read(pages) {
+  assert.ok(existsSync(MODULE), "js/listing_pdf.js is missing: a listing PDF cannot be read");
+  return (await import(MODULE)).readListing(pages);
+}
+
+// ---------------------------------------------------------------- pages as plain data
+
+const sheet = (words, { width = 595, height = 842 } = {}) => ({ width, height, text: words.length > 0, words, image: null });
+const held = (rows) => rows.map(([text, ...box]) => ({ text, box, confidence: 100 }));
+/** A word at x with its top at y; its height is the type size. */
+const w = (text, x, y, size = 11) => ({ text, box: [x, y, x + Math.round(text.length * size * 0.5), y + size], confidence: 100 });
+/** Label and value on one line each: [label, value]. */
+const table = (rows, top = 120, x = 60, valueX = 300, size = 11) => rows.flatMap(([label, value], i) => [
+  w(label, x, top + i * 22, size), ...(value === undefined ? [] : [w(value, valueX, top + i * 22, size)]),
+]);
+/** The title in large type and the address under it: the start of this flat's block. */
+const head = (address = "Papierweg 8, 10999 Berlin") => [w("Helle Wohnung mit zwei Zimmern", 60, 50, 18), w(address, 60, 84)];
+
+const LISTING = held([
+  ["Helle Wohnung mit zwei Zimmern", 60, 53.2, 224.4, 64.2], ["Papierweg 8, 10999 Berlin", 60, 81.2, 189, 92.2],
+  ["Kaltmiete:", 60, 123.2, 108.9, 134.2], ["1.150 €", 300, 123.2, 336.7, 134.2],
+  ["Nebenkosten:", 60, 145.2, 127.9, 156.2], ["210 €", 300, 145.2, 327.5, 156.2],
+  ["Gesamtmiete:", 60, 167.2, 128.5, 178.2], ["1.360 €", 300, 167.2, 336.7, 178.2],
+  ["Heizkosten:", 60, 189.2, 117.5, 200.2], ["in Nebenkosten enthalten", 300, 189.2, 424.7, 200.2],
+  ["Garage/Stellplatz:", 60, 211.2, 147.4, 222.2], ["95 €", 300, 211.2, 321.4, 222.2],
+  ["Wohnfläche:", 60, 233.2, 121.1, 244.2], ["64,5 m²", 300, 233.2, 337.3, 244.2],
+  ["Zimmer:", 60, 255.2, 100.3, 266.2], ["2", 300, 255.2, 306.1, 266.2],
+  ["Etage:", 60, 277.2, 91.8, 288.2], ["3 von 5", 300, 277.2, 336.1, 288.2],
+  ["Baujahr:", 60, 299.2, 101, 310.2], ["2016", 300, 299.2, 324.5, 310.2],
+]);
+const OTHERS = held([
+  ["Angemeldet als Erika Beispiel", 60, 23.2, 205.5, 34.2], ["Erfundene Allee 17, 10999 Berlin", 60, 63.2, 221.4, 74.2],
+  ["Kaltmiete:", 60, 103.2, 108.9, 114.2], ["890 €", 300, 103.2, 327.5, 114.2],
+  ["Wohnfläche:", 60, 125.2, 121.1, 136.2], ["52 m²", 300, 125.2, 328.1, 136.2],
+  ["Zimmer:", 60, 147.2, 100.3, 158.2], ["2", 300, 147.2, 306.1, 158.2],
+  ["Anzeige: Umzugskartons jetzt günstig mieten", 60, 213.2, 280.1, 224.2],
+  ["Ähnliche Wohnungen in der Nähe", 60, 273.2, 224.5, 284.2],
+  ["Musterhofstieg 1: 81,5 m² für 1.420 €", 60, 303.2, 240.4, 314.2],
+  ["Beispielzeile 30: 33 m² für 640 €", 60, 328.2, 217.1, 339.2],
+]);
+
+const labels = (words) => words.filter((x) => x.text.endsWith(":"));
+const values = (words) => words.filter((x) => !x.text.endsWith(":"));
+const swap = (words, a, b) => words.map((x) => (x.text === a ? words.find((y) => y.text === b) : x.text === b ? words.find((y) => y.text === a) : x));
+/** The same words at the same places, listed in another order: what differs between two PDF writers. */
+const ORDERS = {
+  "line by line": (words) => words,
+  "all labels, then all values": (words) => [...labels(words), ...values(words)],
+  "all values, then all labels": (words) => [...values(words), ...labels(words)],
+  "from the last word to the first": (words) => [...words].reverse(),
+  "every seventh word": (words) => words.map((_, i) => words[(i * 7) % words.length]),
+  "the total's figure listed where the cold rent's belongs": (words) => swap(words, "1.150 €", "1.360 €"),
+  "the garage's figure listed right after the heating label": (words) => {
+    const garage = words.find((x) => x.text === "95 €"), rest = words.filter((x) => x !== garage);
+    const at = rest.findIndex((x) => x.text === "Heizkosten:") + 1;
+    return [...rest.slice(0, at), garage, ...rest.slice(at)];
+  },
+};
+
+const ADDRESS = { street: "Papierweg", number: 8, plz: "10999" };
+const addressOf = ({ place }) => place.address && { street: place.address.street, number: place.address.number, plz: place.address.plz };
+const FACTS = { rent: 1150, service: 210, warm: 1360, size: 64.5, rooms: 2, floor: 3, floors: 5, year: 2016, parking: 95, heatingIn: "inside" };
+const facts = (got, expected, note) => {
+  for (const [key, value] of Object.entries(expected)) assert.equal(got.flat[key], value, `${note ?? ""} ${key}`);
+};
+
+// ---------------------------------------------------------------- the own listing, in every reading order
+
+// The order: "One order took the total rent for the cold rent and lost the address. The other took the garage rent
+// for the heating cost and lost the year built. Use the positions of the words to join a label with its own value."
+for (const [name, order] of Object.entries(ORDERS)) {
+  test(`own listing PDF, ${name}: every fact is this flat's, joined by position`, async () => {
+    const got = await read([sheet(order(LISTING))]);
+    facts(got, FACTS, name);
+    assert.deepEqual(addressOf(got), ADDRESS, `${name}: address`);
+    assert.equal(got.flat.heat, undefined, "no figure for heating: it is in the service charges");
+    assert.deepEqual(got.both, {}, "nothing competes");
+  });
+}
+
+test("each fact comes with the word it was read from, and how it was joined", async () => {
+  const got = await read([sheet(ORDERS["all labels, then all values"](LISTING))]);
+  const word = (text) => LISTING.find((x) => x.text === text);
+  for (const [key, text] of [["rent", "1.150 €"], ["service", "210 €"], ["warm", "1.360 €"], ["size", "64,5 m²"], ["rooms", "2"],
+    ["floor", "3 von 5"], ["year", "2016"], ["parking", "95 €"], ["heatingIn", "in Nebenkosten enthalten"], ["address", "Papierweg 8, 10999 Berlin"]]) {
+    const from = got.from[key];
+    assert.ok(from, `${key}: no word named`);
+    assert.equal(from.page, 1, key);
+    assert.equal(from.text, text, key);
+    assert.deepEqual(from.box, word(text).box, key);
+    assert.ok(typeof from.how === "string" && from.how.length > 0, `${key}: how it was joined is not said`);
+  }
+});
+
+// The value in the label's column: a row of labels with the values under them.
+const COLUMNS = [
+  ...head(),
+  w("Kaltmiete", 60, 130), w("Nebenkosten", 220, 130), w("Gesamtmiete", 380, 130),
+  w("1.150 €", 60, 148), w("210 €", 220, 148), w("1.360 €", 380, 148),
+  w("Wohnfläche", 60, 190), w("Zimmer", 220, 190), w("Baujahr", 380, 190),
+  w("64,5 m²", 60, 208), w("2", 220, 208), w("2016", 380, 208),
+];
+for (const [name, order] of Object.entries({
+  "row by row": (x) => x,
+  "column by column": (x) => [...x].sort((a, b) => a.box[0] - b.box[0] || a.box[1] - b.box[1]),
+  "from the last word to the first": (x) => [...x].reverse(),
+})) {
+  test(`values under their labels, listed ${name}`, async () => {
+    const got = await read([sheet(order(COLUMNS))]);
+    facts(got, { rent: 1150, service: 210, warm: 1360, size: 64.5, rooms: 2, year: 2016 }, name);
+    assert.deepEqual(addressOf(got), ADDRESS);
+    const line = await read([sheet(LISTING)]);
+    assert.notEqual(got.from.rent.how, line.from.rent.how, "a column join and a line join are told apart");
+  });
+}
+
+test("the nearest value on the line is the label's, not one that stands further on", async () => {
+  const got = await read([sheet([...head(),
+    w("Kaltmiete:", 60, 130), w("1.150 €", 150, 130), w("Kaution:", 320, 130), w("3.450 €", 420, 130),
+    w("Wohnfläche:", 60, 152), w("64,5 m²", 150, 152), w("Grundstück:", 320, 152), w("480 m²", 420, 152),
+  ])]);
+  facts(got, { rent: 1150, size: 64.5 });
+  assert.equal(got.flat.warm, undefined);
+});
+
+test("a label without a value of its own takes no number that only comes next in the reading order", async () => {
+  for (const words of [
+    // empty field, then the parking label and its figure on the same line
+    [...head(), ...table([["Kaltmiete:", "700 €"]]), w("Heizkosten:", 60, 160), w("Stellplatz:", 200, 160), w("130 €", 300, 160)],
+    // empty field, the next line's figure belongs to the next label
+    [...head(), ...table([["Kaltmiete:", "700 €"], ["Heizkosten:"], ["Stellplatz:", "130 €"]])],
+    // empty field, a figure far down the page in another column
+    [...head(), ...table([["Kaltmiete:", "700 €"], ["Heizkosten:"]]), w("130 €", 450, 600)],
+  ]) {
+    const got = await read([sheet(words)]);
+    assert.equal(got.flat.rent, 700);
+    assert.equal(got.flat.heat, undefined, "130 € is not the heating's");
+  }
+});
+
+// "lost the address": a PDF cuts one printed line into several words, in any order.
+for (const [name, words] of [
+  ["one line cut into three words", [w("Papierweg", 60, 84), w("8,", 112, 84), w("10999 Berlin", 126, 84)]],
+  ["the same three words listed from the right", [w("10999 Berlin", 126, 84), w("8,", 112, 84), w("Papierweg", 60, 84)]],
+  ["street and city on two lines", [w("Papierweg 8", 60, 84), w("10999 Berlin", 60, 98)]],
+  ["a labelled address", [w("Adresse:", 60, 98), w("Papierweg 8, 10999 Berlin", 300, 98)]],
+]) {
+  test(`the address is kept: ${name}`, async () => {
+    const [first, ...rest] = words;
+    const got = await read([sheet([w("Helle Wohnung mit zwei Zimmern", 60, 50, 18), first, ...table([["Kaltmiete:", "1.150 €"]]), ...rest])]);
+    assert.deepEqual(addressOf(got), ADDRESS);
+    assert.equal(got.flat.rent, 1150);
+  });
+}
+
+// ---------------------------------------------------------------- "in Nebenkosten enthalten": included, not a figure
+
+for (const [label, value] of [
+  ["Heizkosten:", "in Nebenkosten enthalten"], ["Heizkosten:", "in den Nebenkosten enthalten"],
+  ["Heizkosten:", "sind in den Nebenkosten enthalten"], ["Heating costs:", "included in service charges"],
+]) {
+  test(`"${label} ${value}": the heating is included and has no figure`, async () => {
+    const got = await read([sheet([...head(), ...table([["Kaltmiete:", "1.150 €"], ["Nebenkosten:", "210 €"], [label, value], ["Stellplatz:", "130 €"]])])]);
+    facts(got, { rent: 1150, service: 210, parking: 130, heatingIn: "inside" });
+    assert.equal(got.flat.heat, undefined);
+  });
+}
+
+test("heating with a figure of its own, or said to be apart, is not included", async () => {
+  const paid = await read([sheet([...head(), ...table([["Kaltmiete:", "1.150 €"], ["Nebenkosten:", "210 €"], ["Heizkosten:", "90 €"]])])]);
+  facts(paid, { rent: 1150, service: 210, heat: 90 });
+  assert.notEqual(paid.flat.heatingIn, "inside");
+  const apart = await read([sheet([...head(), ...table([["Kaltmiete:", "1.150 €"], ["Heizkosten:", "nicht in den Nebenkosten enthalten"]])])]);
+  assert.equal(apart.flat.heatingIn, "apart");
+  assert.equal(apart.flat.heat, undefined);
+  const silent = await read([sheet([...head(), ...table([["Kaltmiete:", "1.150 €"]])])]);
+  assert.equal(silent.flat.heatingIn, undefined);
+});
+
+// ---------------------------------------------------------------- garage or parking: its own cost
+
+for (const label of ["Garage/Stellplatz:", "Stellplatz:", "Tiefgaragenstellplatz:", "Garagenmiete:", "Parking space:"]) {
+  test(`"${label}" is a cost of its own: not the heating, not the cold rent`, async () => {
+    const got = await read([sheet([...head(), ...table([["Kaltmiete:", "1.150 €"], ["Gesamtmiete:", "1.360 €"], ["Heizkosten:", "in Nebenkosten enthalten"], [label, "130 €"], ["Baujahr:", "2016"]])])]);
+    facts(got, { rent: 1150, warm: 1360, parking: 130, year: 2016 });
+    assert.equal(got.flat.heat, undefined);
+    assert.equal(got.flat.service, undefined);
+  });
+}
+
+test("a garage figure alone on the page is never the rent", async () => {
+  const got = await read([sheet([...head(), ...table([["Stellplatz:", "130 €"], ["Wohnfläche:", "64,5 m²"]])])]);
+  assert.equal(got.flat.rent, undefined);
+  assert.equal(got.flat.price, undefined);
+  assert.equal(got.flat.parking, 130);
+});
+
+test("real heating beside a garage stays the heating, and a space without a figure costs no figure", async () => {
+  const both = await read([sheet([...head(), ...table([["Kaltmiete:", "700 €"], ["Heizkosten:", "130 €"], ["Garage:", "60 €"]])])]);
+  facts(both, { rent: 700, heat: 130, parking: 60 });
+  const none = await read([sheet([...head(), ...table([["Kaltmiete:", "700 €"], ["Stellplatz:", "vorhanden"], ["Heizkosten:", "90 €"]])])]);
+  facts(none, { rent: 700, heat: 90 });
+  assert.equal(none.flat.parking, undefined);
+});
+
+// ---------------------------------------------------------------- a total or warm rent is never the cold rent
+
+for (const label of ["Gesamtmiete:", "Warmmiete:", "Total rent:"]) {
+  test(`"${label}" without a cold rent: no cold rent is made of it`, async () => {
+    const got = await read([sheet([...head(), ...table([[label, "1.360 €"], ["Wohnfläche:", "64,5 m²"]])])]);
+    assert.equal(got.flat.warm, 1360);
+    assert.equal(got.flat.rent, undefined);
+    assert.equal(got.flat.price, undefined);
+  });
+}
+
+test("the total above the cold rent is still the total", async () => {
+  const got = await read([sheet([...head(), ...table([["Gesamtmiete:", "1.360 €"], ["Kaltmiete:", "1.150 €"]])])]);
+  facts(got, { rent: 1150, warm: 1360 });
+});
+
+// ---------------------------------------------------------------- two values for one fact
+
+for (const [key, label, first, second, expected] of [
+  ["rent", "Kaltmiete:", "890 €", "950 €", [890, 950]],
+  ["size", "Wohnfläche:", "52 m²", "58 m²", [52, 58]],
+  ["year", "Baujahr:", "1912", "2016", [1912, 2016]],
+  ["parking", "Stellplatz:", "60 €", "90 €", [60, 90]],
+]) {
+  test(`two values of this flat for "${key}": it is not read, and both are given`, async () => {
+    const got = await read([sheet([...head(), ...table([[label, first], ["Zimmer:", "2"], [label, second]])])]);
+    assert.equal(got.flat[key], undefined);
+    assert.deepEqual([...got.both[key]].sort((a, b) => a - b), expected);
+    assert.equal(got.flat.rooms, 2);
+  });
+}
+
+test("the same value printed twice competes with nothing", async () => {
+  const got = await read([sheet([...head(), ...table([["Kaltmiete:", "890 €"], ["Baujahr:", "1912"], ["Kaltmiete:", "890 €"]])])]);
+  facts(got, { rent: 890, year: 1912 });
+  assert.deepEqual(got.both, {});
+});
+
+// ---------------------------------------------------------------- year built, by listedYear
+
+// BH-075
+for (const year of [2014, 2016, 2024]) {
+  test(`a year built of ${year} reaches the rent check's first-use sentence`, async () => {
+    const got = await read([sheet([...head(), ...table([["Kaltmiete:", "1.150 €"], ["Wohnfläche:", "64,5 m²"], ["Baujahr:", String(year)]])])]);
+    assert.equal(got.flat.year, year);
+    const check = rentCheck({ cold_rent: got.flat.rent, area: got.flat.size }, MIETSPIEGEL, got.flat.year);
+    assert.equal(check.first_use?.year, year);
+    assert.match(check.first_use.says, /probably does not apply/);
+  });
+}
+
+// BH-075
+test("an old house gets no first-use sentence, and the year of the heating is not the house's", async () => {
+  const old = await read([sheet([...head(), ...table([["Kaltmiete:", "1.150 €"], ["Baujahr:", "1912"], ["Baujahr Heizung:", "2019"]])])]);
+  assert.equal(old.flat.year, 1912);
+  assert.equal(rentCheck({ cold_rent: 1150, area: 64.5 }, MIETSPIEGEL, old.flat.year).first_use, undefined);
+  const heating = await read([sheet([...head(), ...table([["Kaltmiete:", "1.150 €"], ["Baujahr Heizung:", "2019"]])])]);
+  assert.equal(heating.flat.year, undefined);
+});
+
+// ---------------------------------------------------------------- a listing in English labels
+
+const ENGLISH = [
+  w("Bright two-room flat", 60, 50, 18), w("Papierweg 8, 10999 Berlin", 60, 84),
+  ...table([["Cold rent:", "€1,150"], ["Service charges:", "€210"], ["Total rent:", "€1,360"], ["Heating:", "included in service charges"],
+    ["Parking space:", "€130"], ["Living space:", "64.5 m²"], ["Rooms:", "2"], ["Year built:", "2016"]]),
+];
+for (const name of ["line by line", "all labels, then all values", "from the last word to the first"]) {
+  test(`English labels, ${name}: the same facts`, async () => {
+    const got = await read([sheet(ORDERS[name](ENGLISH))]);
+    facts(got, { rent: 1150, service: 210, warm: 1360, size: 64.5, rooms: 2, year: 2016, parking: 130, heatingIn: "inside" }, name);
+    assert.equal(got.flat.heat, undefined);
+    assert.deepEqual(addressOf(got), ADDRESS);
+  });
+}
+
+// ---------------------------------------------------------------- "A printed page also holds other flats..."
+
+/** No word of another flat, of an advert or of the person, anywhere in what the module gives back. */
+function nothingElse(got, words) {
+  const all = JSON.stringify(got);
+  for (const no of words) assert.ok(!all.includes(no), `given back: ${no}`);
+  for (const key of Object.keys(got)) assert.ok(["place", "flat", "from", "both", "kind", "level"].includes(key), `given back: ${key}`);
+}
+const FOREIGN = ["Erika", "Beispiel", "Anzeige", "Umzugskartons", "Ähnliche", "Musterhofstieg", "Beispielzeile", "1420", "1.420", "640", "81.5", "81,5"];
+
+for (const name of ["line by line", "all labels, then all values", "from the last word to the first"]) {
+  test(`page with other flats below, ${name}: this flat's facts and nothing of the rest`, async () => {
+    const got = await read([sheet(ORDERS[name](OTHERS))]);
+    facts(got, { rent: 890, size: 52, rooms: 2 }, name);
+    assert.deepEqual(addressOf(got), { street: "Erfundene Allee", number: 17, plz: "10999" });
+    assert.deepEqual(got.both, {}, "another flat's figure does not compete");
+    nothingElse(got, FOREIGN);
+  });
+}
+
+const MINE = [...head(), ...table([["Kaltmiete:", "890 €"], ["Wohnfläche:", "52 m²"], ["Zimmer:", "2"]])];
+const elsewhereRows = [["Kaltmiete:", "1.420 €"], ["Wohnfläche:", "81,5 m²"], ["Baujahr:", "2022"], ["Stellplatz:", "75 €"]];
+const ELSEWHERE = ["1420", "1.420", "81.5", "81,5", "2022", "Musterhofstieg", "Erika"];
+function onlyMine(got) {
+  facts(got, { rent: 890, size: 52, rooms: 2 });
+  assert.equal(got.flat.year, undefined);
+  assert.equal(got.flat.parking, undefined);
+  assert.equal(addressOf(got)?.street, "Papierweg");
+  assert.deepEqual(got.both, {});
+  nothingElse(got, ELSEWHERE);
+}
+
+test("other flats far below, under a heading no site list knows", async () => {
+  onlyMine(await read([sheet([...MINE, w("Noch mehr für dich", 60, 420, 13), w("Musterhofstieg 1, 10999 Berlin", 60, 450, 8), ...table(elsewhereRows, 470, 60, 200, 8)])]));
+});
+
+test("other flats in small type beside this one, on the same lines", async () => {
+  const side = [w("Musterhofstieg 1", 450, 98, 8), ...table(elsewhereRows, 120, 450, 525, 8)];
+  onlyMine(await read([sheet([...MINE, ...side])]));
+  onlyMine(await read([sheet([...side, ...MINE])]));
+});
+
+test("another flat in small type above the title: the block under the large title is this flat's", async () => {
+  onlyMine(await read([sheet([
+    w("Angemeldet als Erika Beispiel", 420, 8, 8), w("Musterhofstieg 1, 10999 Berlin", 60, 14, 8), w("81,5 m² für 1.420 €", 60, 26, 8),
+    w("Helle Wohnung mit zwei Zimmern", 60, 90, 18), w("Papierweg 8, 10999 Berlin", 60, 124),
+    ...table([["Kaltmiete:", "890 €"], ["Wohnfläche:", "52 m²"], ["Zimmer:", "2"]], 160),
+  ])]));
+});
+
+test("other flats on a second page", async () => {
+  onlyMine(await read([sheet(MINE), sheet([w("Weitere Angebote", 60, 40, 13), w("Musterhofstieg 1, 10999 Berlin", 60, 70, 8), ...table(elsewhereRows, 90, 60, 200, 8)])]));
+});
+
+test("this flat's own table may go on to a second page", async () => {
+  const got = await read([sheet([...head(), ...table([["Kaltmiete:", "890 €"], ["Wohnfläche:", "52 m²"]], 790)]), sheet(table([["Zimmer:", "2"], ["Baujahr:", "2016"]], 40))]);
+  facts(got, { rent: 890, size: 52, rooms: 2, year: 2016 });
+  assert.equal(got.from.year.page, 2);
+});
+
+test("the person who is logged in stays out, wherever the name is printed", async () => {
+  const got = await read([sheet([w("Erika Beispiel", 500, 20, 9), ...MINE, w("Hallo Erika Beispiel, schreib jetzt dem Anbieter", 60, 220)])]);
+  facts(got, { rent: 890, size: 52, rooms: 2 });
+  nothingElse(got, ["Erika", "Beispiel", "Anbieter", "Hallo", "Helle Wohnung"]);
+});
+
+test("a page without words, a scan, gives no fact", async () => {
+  const got = await read([{ width: 800, height: 600, text: false, words: [], image: null }]);
+  assert.deepEqual([got.place, got.flat, got.from, got.both], [{}, {}, {}, {}]);
+});
+
+// "Never show, store or send the rest, and never give the text of the PDF to a model."
+test("one argument, one export, and nothing is sent, stored or printed", async (t) => {
+  assert.ok(existsSync(MODULE), "js/listing_pdf.js is missing: a listing PDF cannot be read");
+  const module_ = await import(MODULE);
+  assert.deepEqual(Object.keys(module_), ["readListing"]);
+  assert.equal(module_.readListing.length, 1, "the pages are all it takes: no model, no sink, no callback");
+  const source = readFileSync(MODULE, "utf8");
+  assert.doesNotMatch(source, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB|\bimport\s*\(|console\./);
+  const out = [];
+  t.mock.method(globalThis, "fetch", async (...a) => { out.push(a); throw new Error("no network"); });
+  for (const name of ["log", "info", "warn", "error", "debug"]) t.mock.method(console, name, (...a) => out.push(a));
+  const before = JSON.stringify([sheet(OTHERS)]), pages = JSON.parse(before);
+  module_.readListing(pages);
+  assert.deepEqual(out, []);
+  assert.equal(JSON.stringify(pages), before, "the pages are left as they were");
+});
+
+// ---------------------------------------------------------------- as today: pasted text through readInput and listedYear
+
+const PASTED = ["Papierweg 8, 10999 Berlin", "Kaltmiete: 1.150 €", "Nebenkosten: 210 €", "Gesamtmiete: 1.360 €",
+  "Heizkosten: in Nebenkosten enthalten", "Garage/Stellplatz: 130 €", "Wohnfläche: 64,5 m²", "Zimmer: 2", "Etage: 3 von 5", "Baujahr: 2016"].join("\n");
+
+test("as today: a pasted listing with garage and included heating reads as it did", () => {
+  const { place, flat } = readInput(PASTED);
+  assert.deepEqual(addressOf({ place }), ADDRESS);
+  assert.deepEqual(flat, { rent: 1150, service: 210, warm: 1360, size: 64.5, rooms: 2, floor: 3, floors: 5 });
+  assert.equal(listedYear(PASTED), 2016);
+});
+
+test("as today: pasted garage, total, heating and price lines", () => {
+  const flat = (text) => readInput(text).flat;
+  assert.deepEqual(flat("Kaltmiete 700 €\nHeizkosten 90 €\nGarage 60 €"), { rent: 700, heat: 90 });
+  assert.deepEqual(flat("Warmmiete: 1.360 €\nHeizkosten in den Nebenkosten enthalten\nStellplatz: 130 €"), { warm: 1360 });
+  assert.deepEqual(flat("Cold rent: €1,150\nTotal rent: €1,360\nHeating: included in service charges\nParking space: €130"), { rent: 1150, warm: 1360 });
+  assert.deepEqual(flat("Gesamtmiete\n1.360 €\nKaltmiete\n1.150 €"), { rent: 1150, warm: 1360 });
+  assert.equal(flat("Schöne Wohnung\n890 €").price, 890);
+});
+
+test("as today: a pasted page is cut at its other flats, and the year of the heating is not the house's", () => {
+  const text = "Kaltmiete: 890 €\nWohnfläche: 52 m²\nÄhnliche Wohnungen in der Nähe\nKaltmiete: 1.420 €\nBaujahr: 2022";
+  assert.deepEqual(readInput(text).flat, { rent: 890, size: 52 });
+  assert.equal(listedYear(text), undefined);
+  assert.equal(listedYear("Baujahr: 1912\nBaujahr Heizung: 2019"), 1912);
+});
