@@ -290,6 +290,9 @@ function safety(flat) {
   return flat.facts.street_robbery?.value == null ? noFigure(flat, "crime", "Safety", area) : [`Safety: ${safetyFigure(flat)}${police(flat)}.`];
 }
 
+/** How a line of the page begins where nothing it reads says the thing asked. */
+export const NO_SOURCE = "No source here says";
+
 // What only a listing can name. Its words are matched here, never repeated, and a mention is no yes: "Kein Aufzug".
 const ROOMS = {
   bike: ["a bike room", /fahrrad(?:keller|raum|abstell|stellpl|st[aä]nd)|abstellraum für (?:fahr)?räder|(?:bike|bicycle) (?:room|storage|cellar|shed|parking|rack)/i],
@@ -299,12 +302,12 @@ const ROOMS = {
 const room = (id) => (flat) => {
   const [what, named] = ROOMS[id];
   return [named.test(flat.text ?? "") ? `The listing mentions ${what}. Read what it says there: this page has not checked it.`
-    : `No source here says whether there is ${what}: ask the owner, or look at the viewing.`];
+    : `${NO_SOURCE} whether there is ${what}: ask the owner, or look at the viewing.`];
 };
 /** What OpenStreetMap has of bars, pubs and clubs near the door: the night tile's hint, with its date. */
 function bars(flat) {
   const found = (cityOf(flat).hints ?? []).filter((h) => /\b(?:bar|pub|club)s?\b/i.test(h.text) && /OpenStreetMap/.test(h.source));
-  return found.length ? nearby(found) : ["No source here says whether there are bars or pubs near the door: look in the evening."];
+  return found.length ? nearby(found) : [`${NO_SOURCE} whether there are bars or pubs near the door: look in the evening.`];
 }
 const count = (n) => n.toLocaleString("en-US");
 const THEFT = /theft|stolen|steal|thie(?:f|ves)|diebst(?:a|ä)hl|gestohlen|geklaut|klauen/i;
@@ -358,6 +361,13 @@ export function flatLines(flat, question, opened) {
   }
   return threeReasons([...new Set(lines)]);
 }
+
+/**
+ * True where those lines answer the question with a figure of the page's own, so that they stand before the model's
+ * words: not for a judgement, a broad question, what is still open, or where a line has no source.
+ */
+export const answersItself = (question, lines) => !topicsOf(question).some((topic) => ["verdict", "worry", "open"].includes(topic))
+  && !BROAD.test(question) && !lines.some((line) => line.includes(NO_SOURCE)) && lines.some((line) => /\d/.test(line));
 
 /** The lines of the asked topics that hold a tile's figure, for the model (agents/site-actions.js). */
 export const figureLines = (flat, question) => (hardSign(flat) ? [] : topicsOf(question)

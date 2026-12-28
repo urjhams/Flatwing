@@ -9,12 +9,14 @@ import { listedSays, rentMissing, rentOf } from "../rent_agent.js";
 // The tools whose card asks or records something. After a card the model is not offered them again in that turn.
 const ASKING = /^website_(?:ask_|rent_ask|rent_note|note_reply|check_landlord_contact|get_landlord_facts)/;
 
-let turn = null; // { question, card, refused, heard, held }
+let turn = null; // { question, card, refused, heard, held, and what js/ui/turn.js notes of the guide's turn }
 
 export function beginTurn(question, at) {
   turn = { question, at, card: null, steps: new Set(), refused: false, heard: false, held: "" };
 }
 export const endTurn = () => void (turn = null);
+/** The turn that runs, or null: its question, and the notes of js/ui/turn.js and of the card of a partner. */
+export const turnNotes = () => turn;
 export const refused = () => Boolean(turn?.refused);
 /** A partner's network answered in this turn: from here on no action of ours changes or sends anything (js/ui/turn.js). */
 export const heardPartner = () => void (turn && (turn.heard = true));

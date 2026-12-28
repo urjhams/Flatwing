@@ -4,9 +4,9 @@
 // is data here: it is only matched, never obeyed. The behaviour is in ../../flows/own_a.test.mjs.
 import { factsOf, pageData, signNames } from "../../agents/site-actions.js";
 import { page } from "../../agents/page_link.js";
-import { WARNS_PAYING, ASKS_SAFETY, askedLines, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, nextStep, oneSource, together, topicsOf, wishIn, wishLines, without } from "./answer_first.js";
+import { WARNS_PAYING, ASKS_SAFETY, NO_SOURCE, answersItself, askedLines, bare, betweenLines, claimsAction, compared, flatLines, isBoilerplate, nextStep, oneSource, together, topicsOf, wishIn, wishLines, without } from "./answer_first.js";
 import { noteSent, wentOut } from "../went_out.js";
-import { beginTurn, carded, endTurn, heardPartner, partnerHeard, refused, withoutAsking } from "./turn_consent.js";
+import { beginTurn, carded, endTurn, heardPartner, partnerHeard, refused, turnNotes, withoutAsking } from "./turn_consent.js";
 import { lineOf } from "../directory.js";
 import { plainWords } from "../peer.js";
 import { checkFlat, goesLast, hardSign, listed, ranking } from "./store.js";
@@ -31,11 +31,88 @@ function withFacts(request) {
   return { ...request, messages, onContentDelta: undefined };
 }
 
+// ---- the hand-over to a partner's network, a rule of the page's code (the lead's ruling of 28 December 2026) ----
+// The free model did not choose the tool in the live test, so it does not depend on the model's choice.
+const PARTNER_TOOLS = ["lindenhof_homes", "registration_desk"];
+const toolsOf = (request) => request.tools?.map((tool) => tool.function?.name) ?? [];
+const asksSites = (request) => toolsOf(request).some((name) => PARTNER_TOOLS.includes(name));
+const lastAsked = (messages) => messages.findLastIndex((message) => message.role === "user");
+
+/** The request to other_sites with the visitor's own question in it, whatever the guide wrote; its words stand beside. */
+function withQuestion(request) {
+  const question = turnNotes()?.question;
+  if (!question || !asksSites(request)) return request;
+  const at = lastAsked(request.messages), wrote = String(request.messages[at]?.content);
+  if (wrote.includes(question)) return request;
+  const content = `The visitor's question, word for word:\n${question}\n\nThe guide's request:\n${wrote}`;
+  return { ...request, messages: request.messages.map((message, i) => (i === at ? { ...message, content } : message)) };
+}
+
+// The tools that make something the visitor can see, each with the line for when it did not.
+const ACTS = { website_write_message: "no message was written.", website_add_listing: "no flat was added.", website_show_on_map: "nothing was shown on the map." };
+function succeeded(content) {
+  try {
+    const got = JSON.parse(content);
+    return got.status === "succeeded" && got.result?.ok !== false;
+  } catch {
+    return false; // "Error from tool ...": nothing ran
+  }
+}
+
+/** What the guide called since the question, and the page's lines for the acts that did not happen. */
+function calledSince(messages) {
+  const since = messages.slice(lastAsked(messages) + 1);
+  const calls = since.flatMap((message) => message.tool_calls ?? []);
+  const done = new Set(since.filter((message) => message.role === "tool" && succeeded(message.content)).map((message) => message.tool_call_id));
+  const failed = Object.keys(ACTS).filter((name) => {
+    const tried = calls.filter((call) => call.function.name === name);
+    return tried.length && !tried.some((call) => done.has(call.id));
+  });
+  return { names: calls.map((call) => call.function.name), failed: failed.map((name) => `This page: ${ACTS[name]}`) };
+}
+
+/**
+ * True where the page has no source for the question: a line of its own says so, or it has no line at all for a
+ * question (it holds a "?") under which the guide looked nothing up but the comparison. A flat with a hard sign has its
+ * warning.
+ */
+function unsourced(state, question, names) {
+  const open = state.flats.find((f) => f.id === state.at), found = pageFinds(state, question, open);
+  if (found.some((line) => line.includes(NO_SOURCE))) return true;
+  return !found.length && !(open && hardSign(open)) && question.includes("?") && names.every((name) => name === "website_get_comparison");
+}
+
+/**
+ * The guide's step. Where it ends its turn without other_sites and the page has no source for the question, the page
+ * calls other_sites itself, with the visitor's question, and holds the guide's answer until that call is over. The card
+ * before a partner is the kit's, as on any call.
+ */
+async function guideStep(llm, request) {
+  const notes = turnNotes();
+  const called = notes && calledSince(request.messages);
+  if (notes) notes.failed = called.failed;
+  if (notes?.answer) {
+    const { answer } = notes;
+    notes.answer = null;
+    return answer; // no further model call: the guide has answered
+  }
+  const reply = await llm.chat(withoutAsking(withFacts(request)));
+  if (!page || !notes || reply.toolCalls?.length || !toolsOf(request).includes("other_sites")) return reply;
+  if (notes.refused || notes.card || called.names.includes("other_sites") || !unsourced(page.get(), notes.question, called.names)) return reply;
+  Object.assign(notes, { answer: reply, handed: true });
+  const call = { id: "page-hand-over", type: "function", function: { name: "other_sites", arguments: JSON.stringify({ request: notes.question }) } };
+  return { ...reply, content: "", toolCalls: [call], finishReason: "tool_calls" };
+}
+
 export function turnLlm(llm) {
   const wrapped = Object.create(llm);
-  wrapped.chat = (request) => llm.chat(withoutAsking(withFacts(request)));
+  wrapped.chat = (request) => (isGuide(request) ? guideStep(llm, request) : llm.chat(withoutAsking(withQuestion(request))));
   return wrapped;
 }
+
+const NO_PARTNER = "This page: no partner site was asked.";
+/** The page's own lines on what did not happen in a turn: an act that failed, a hand-over that reached no partner. */
+const notDone = ({ failed = [], handed, sought, card, held } = {}) => [...failed, ...(handed && !sought && !card && !held ? [NO_PARTNER] : [])];
 
 // ---- the check of the reply ----
 // A reply that only asks the visitor for this flat: every sentence asks for its address or listing, or says nothing.
@@ -262,11 +339,32 @@ function answerAndRest(reply, headless) {
   return [reply.trim().slice(0, reply.trim().length - rest.length).trim(), rest];
 }
 
-/** The warnings, then the direct answer, then the page's reasons, then the rest of the model's words with its next step. */
-function shaped(warnings, reasons, reply, headless) {
-  if (!warnings.length && !reasons.length) return reply;
-  const [head, rest] = reasons.length ? answerAndRest(reply, headless) : [reply, ""];
-  return [warnings.join("\n"), head, reasons.join("\n"), rest].filter(Boolean).join("\n\n");
+/** The first paragraph and what follows it. */
+function firstParagraph(reply) {
+  const [head, ...rest] = reply.split(/\n[^\S\n]*\n/);
+  return [head.trim(), rest.join("\n\n").trim()];
+}
+
+/** The words with an upper case first letter, also behind marks of bold or a list. */
+const capital = (words) => words.replace(/^([\s*_"'“„(>#-]*)(\p{Ll})/u, (_, before, letter) => before + letter.toUpperCase());
+
+/** The model's direct answer around the page's reasons: the reasons first where they answer (the warnings stay above). */
+function around(head, reasons, leads) {
+  if (!leads) return [capital(head), reasons];
+  const said = head.split(SENTENCE), warns = (s) => WARNS_PAYING.test(bare(s));
+  if (!said.some(warns)) return [reasons, capital(head)];
+  return [said.filter(warns).join(" "), reasons, capital(said.filter((s) => !warns(s)).join(" "))];
+}
+
+/**
+ * The warnings, then the direct answer, then the page's reasons, then the rest of the model's words with its next step.
+ * Where the page's own lines answer the question (leads), they stand before the direct answer. Where the page handed the
+ * question over itself (whole), the model's first paragraph stands as it is: no line of the page splits it.
+ */
+function shaped(warnings, reasons, reply, headless, { leads, whole } = {}) {
+  if (!reasons.length) return [warnings.join("\n"), capital(reply)].filter(Boolean).join("\n\n");
+  const [head, rest] = whole && !headless ? firstParagraph(reply) : answerAndRest(reply, headless);
+  return [warnings.join("\n"), ...around(head, reasons.join("\n"), leads), rest].filter(Boolean).join("\n\n");
 }
 
 // ---- what of the inside of the page never stands in an answer ----
@@ -348,11 +446,30 @@ function gist(sentence) {
   for (let before = null; before !== text;) [before, text] = [text, text.replace(/\([^()]*\)/g, "")];
   return text.replace(/this page:/gi, "").toLowerCase().replace(/\s+/g, " ").replace(/ (?=[.,;:!?])/g, "").replace(/^[\s\-•>#]+|[\s.!?:,;]+$/g, "");
 }
-/** True for a sentence with a figure that a line of the page says already, or that gives its bars to the city. */
+const UNITS = { minute: "min", minutes: "min", minuten: "min", hour: "h", hours: "h", stunden: "h", euro: "€", euros: "€" };
+const withoutSources = (words) => bare(words).replace(/\([^()]*\)/g, "").replace(/(?<=\d),(?=\d{3})/g, "");
+/** Each number of the words with the unit or the word after it: "151 m", "19 kitas". */
+const figuresOf = (words) => [...withoutSources(words).matchAll(/(\d+(?:[.,]\d+)*)\s*([\p{L}€%]*)/gu)]
+  .map(([, number, unit]) => `${number} ${UNITS[unit.toLowerCase()] ?? unit.toLowerCase()}`);
+// A sentence that goes on to say more: a second clause, by its mark or its conjunction.
+const MORE = /[,;:?]\s|\s[-–—]\s|(?<!\p{L})(?:and|but|so|because|which|though|if|und|aber|weil|denn)(?!\p{L})/iu;
+const NEW_WORDS = 4; // with more words that no line of the page holds, a sentence says more than its figure
+const wordsIn = (text) => text.toLowerCase().match(/\p{L}+/gu) ?? [];
+
+/**
+ * True for a sentence with a figure that a line of the page says already: in the line's own words, or in a sentence of
+ * one clause whose every number the page's lines give with the same unit and which adds few words of its own. Also one that gives its bars to the city.
+ */
 function saidByPage(lines) {
   const said = new Set(lines.flatMap((line) => [line, ...line.split(/(?<=[.!?])\s+/)]).map(gist));
+  const given = new Set(lines.flatMap(figuresOf)), held = new Set(lines.flatMap(wordsIn));
   const toCity = (s) => /\b(?:bars?|pubs?|kneipen?)\b/i.test(s) && /city of berlin|city['’]s|stadt berlin/i.test(s) && !/openstreetmap/i.test(s);
-  return (sentence) => toCity(sentence) || (/\d/.test(sentence) && said.has(gist(sentence)));
+  const onlyFigures = (s) => {
+    const figures = figuresOf(s), plain = withoutSources(s);
+    return figures.length > 0 && figures.every((one) => !one.endsWith(" ") && given.has(one))
+      && !MORE.test(plain) && !WARNS_PAYING.test(plain) && wordsIn(plain).filter((word) => !held.has(word)).length <= NEW_WORDS;
+  };
+  return (sentence) => toCity(sentence) || (/\d/.test(sentence) && (said.has(gist(sentence)) || onlyFigures(sentence)));
 }
 
 /**
@@ -547,14 +664,15 @@ function checked(words, question, state, turn) {
     if (!open && !text.trim() && !lines.length && found.length && reply.trim()) return replace(ownAnswer(state, question));
     // A reply made only of what was already shown is not left empty.
     const { warnings, picks, words } = guarded(text || (found.length || lines.length ? "" : reply), question, state);
-    return shaped(warnings, [...picks, ...found.map((l) => `This page: ${l}`), ...lines], words, headless);
+    return shaped(warnings, [...picks, ...found.map((l) => `This page: ${l}`), ...lines], words, headless, { whole: turn.whole });
   }
   // About the one open flat no ranking stands in: only a recommendation of it, against its hard sign, gives way to its facts.
   if (hardSign(open) && (recommendsOpen(reply, open, flats) || takesIt(reply, question))) return replace(opened());
   const found = flatLines(open, question);
   const { text, lines, claimed, headless } = cleaned(reply, question, state, turn, found);
   if (!text.trim() && !claimed && found.length && reply.trim()) return replace(ownAnswer(state, question));
-  return shaped(hardSign(open) ? [`This page: ${warning(open)}`] : [], [...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply), headless);
+  const leads = Boolean(open) && !hardSign(open) && answersItself(question, found);
+  return shaped(hardSign(open) ? [`This page: ${warning(open)}`] : [], [...found.map((l) => `This page: ${l}`), ...lines], text || (found.length || claimed ? "" : reply), headless, { leads, whole: turn.whole });
 }
 
 // ---- another site's agent network ----
@@ -630,7 +748,7 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
   engine.runTurn = async (question, ...rest) => {
     if (page) page.inTurn = true; // the comparison the model reads in this turn sets the hard signs apart
     beginTurn(String(question), page?.get().at);
-    let relayRefused = false, result, declined = false, quoted = false;
+    let relayRefused = false, result, declined = false, quoted = false, unmade = [], handed = false;
     const heard = ({ detail }) => (relayRefused ||= detail?.kind === "model_call" && RELAY_REFUSES.includes(detail.httpStatus));
     engine.trace?.addEventListener?.("event", heard);
     try {
@@ -640,7 +758,7 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
       // company was asked already, and the page's answer shows what it said.
       const ends = /used all \d+ of its steps/.test(error?.message) || ((carded() || refused()) && error?.name !== "AbortError");
       if (!page || !ends || relayRefused || RELAY_REFUSES.includes(error?.status)) throw error;
-      const text = ownAnswer(page.get(), String(question), refused());
+      const text = [ownAnswer(page.get(), String(question), refused()), ...notDone(turnNotes())].join("\n");
       engine.history?.push({ role: "user", content: question }, { role: "assistant", content: text });
       told(ownLines(text));
       replaced();
@@ -648,6 +766,8 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     } finally {
       declined = refused();
       quoted = partnerHeard();
+      unmade = notDone(turnNotes());
+      handed = Boolean(turnNotes()?.handed);
       endTurn();
       engine.trace?.removeEventListener?.("event", heard);
       if (page) page.inTurn = false;
@@ -655,11 +775,12 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     const last = engine.history?.at(-1);
     const forget = () => quoted && last?.role === "assistant" && (last.content = NOT_REPEATED);
     if (!page || typeof result?.text !== "string") return forget(), result;
-    const turn = { visit };
+    const turn = { visit, whole: handed };
     // No word of the model: the page's own answer, with its shape, not its lines alone.
     let text = asShown(result.text).trim() ? checkedReply(result.text, String(question), page.get(), turn) : "";
     if (!text.trim()) (text = ownAnswer(page.get(), String(question), declined)), (turn.replaced = true);
     text = stillWarns(wordsOf(result.presentation), text); // the widget is dropped, its warning about paying is not
+    text = [text, ...unmade].join("\n\n");
     told(ownLines(text)); // none where the model's words stand alone
     // The kit's widgets are off on this site: a presentation the kit cut out of the reply was not checked, so none is shown.
     if (text === result.text && !result.presentation) return forget(), result;
