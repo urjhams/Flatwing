@@ -758,3 +758,27 @@ describe("the form that adds a flat, the assistant's panel and the open question
   }
 });
 
+describe("the flats of one question for all flats add no space of their own at either end", () => {
+  for (const size of [390, 320, 1280]) {
+    test(`at ${size}`, LIMIT, async () => {
+      const page = await visit(size);
+      await sample(page);
+      await page.click(act("list"), { scroll: null });
+      await page.click(act("all", "pets"));
+      const space = () => page.run(() => {
+        const all = window.view.find("#asked .all3"), lanes = all.querySelectorAll(".lane");
+        const inside = (lane) => [...lane.children].map((e) => e.getBoundingClientRect()).filter((box) => box.height);
+        return [
+          Math.min(...inside(lanes[0]).map((box) => box.top)) - all.previousElementSibling.getBoundingClientRect().bottom,
+          all.nextElementSibling.getBoundingClientRect().top - Math.max(...inside(lanes[lanes.length - 1]).map((box) => box.bottom)),
+        ].map(Math.round);
+      });
+      for (const when of ["asked", "refused"]) {
+        if (when === "refused") await page.click(`#asked ${act("all-decline")}`);
+        const [over, under] = await space();
+        assert.ok(over >= 11 && over <= 13 && under >= 11 && under <= 13, `${when}: ${over} px over the first flat, ${under} px under the last`);
+      }
+    });
+  }
+});
+
