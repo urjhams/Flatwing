@@ -223,6 +223,8 @@ const LEVELS = [
   ["of the same size beside the flat", { ...sheet(3), size: [1600, 900] }, second(850, 120, 1)],
   ["at half the size under the table", sheet(2), second(150, 560, 0.5)],
   ["that is a bare outline with a door gap", sheet(3), (i) => { fill(i, [800, 150, 1100, 450], 20); fill(i, [814, 164, 1086, 436], 255); fill(i, [900, 436, 990, 450], 255); }],
+  // three quarters of the flat's size and drawn like a small map: only its size tells them apart
+  ["nearly the flat's size, a bare outline with one filled block", { ...sheet(3), size: [1600, 900] }, (i) => { fill(i, [800, 100, 1550, 600], 255); fill(i, [850, 150, 1450, 500], 20); fill(i, [854, 154, 1446, 496], 255); fill(i, [880, 180, 1030, 300], 90); }],
 ];
 // BH-006
 for (const [what, s, change] of LEVELS) test(`a second level ${what} is never read as a small map`, async () => {
