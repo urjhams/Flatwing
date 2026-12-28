@@ -537,3 +537,32 @@ test("where a column does not say if its values stand above or below, nothing is
     assert.equal(got.flat.rent, undefined, words.join(" / "));
   }
 });
+
+// ---------------------------------------------------------------- the flat's own address stays
+
+for (const [name, extra] of [
+  ["a company in a sidebar on its row", w("Muster Immobilien GmbH", 420, 84)],
+  ["a contact button in a sidebar", w("Anbieter kontaktieren", 420, 78)],
+  ["a line of copy with an office just above it", w("Ideal auch mit Büro", 60, 70)],
+]) {
+  // BH-070
+  test(`the address under the title is kept beside ${name}`, async () => {
+    const got = await read([sheet([...head(), extra, ...table([["Kaltmiete:", "890 €"]])])]);
+    assert.deepEqual(addressOf(got), ADDRESS);
+    assert.equal(got.place.plz, "10999");
+  });
+}
+
+// BH-070
+test("further down, a sidebar or the word office in a sentence does not take the address either", async () => {
+  for (const extra of [w("Muster Immobilien GmbH", 420, 200), w("Ideal auch mit Büro", 60, 186)]) {
+    const got = await read([sheet([...DISTRICT_ONLY, w("Papierweg 8, 10999 Berlin", 60, 200), extra])]);
+    assert.deepEqual(addressOf(got), ADDRESS, extra.text);
+  }
+});
+
+// BH-070
+test("an address under a line labelled Büro: is the provider's", async () => {
+  const got = await read([sheet([...DISTRICT_ONLY, w("Büro:", 60, 200), w("Amtsweg 5, 10623 Berlin", 60, 216)])]);
+  assert.equal(got.place.address, undefined);
+});

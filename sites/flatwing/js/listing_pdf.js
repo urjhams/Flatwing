@@ -9,7 +9,8 @@
 //     cards, footers, adverts);
 //   - the block ends where a second, different address begins, a heading larger than the title, or a heading that
 //     announces other flats (OTHER_FLATS).
-// The flat's address is not one under or beside a provider's line, nor one far below the facts.
+// The flat's address is not one under or beside a provider's line (unless it stands directly under the title), nor one far
+// below the facts.
 // In a column, values may stand over their labels: the column says so by what it starts with (see inColumn).
 import { amount } from "./cost_lines.js";
 import { OTHER_FLATS, readInput } from "./read_input.js";
@@ -27,7 +28,7 @@ const APART = new RegExp(`^(?:(?:ist|sind|are|is) )?(?:nicht|not) (?:${IN_CHARGE
 const SPACE = "(?:(?:tief)?garage(?:n-?stellplatz)?|(?:außen|pkw-?|kfz-?|tg-?)?stellplatz)";
 const PARKING = new RegExp(`^(?:(?:miete (?:für (?:den |die )?)?)?${SPACE}(?: ?\\/ ?${SPACE})?(?:n?-?miete)?|(?:garage|parking(?: space)?)(?: rent| fee)?)$`, "i");
 // A line that names who offers the flat: the address by it is theirs.
-const PROVIDER = /gmbh|anbieter|ansprechpartner|hausverwaltung|büro/i, PROVIDER_AG = /(?<!\p{L})AG(?!\p{L})/u;
+const PROVIDER = /gmbh|anbieter|ansprechpartner|hausverwaltung|büro\s*:|^büro$/i, PROVIDER_AG = /(?<!\p{L})AG(?!\p{L})/u;
 
 // [the label, what its value says: { fact: value }]. A value of another shape says nothing.
 const LABELS = [
@@ -87,8 +88,14 @@ function ownAddress({ from }, lines, words, title) {
   const [, top, , bottom] = from.box, high = size(from) / (from.how === "one line" ? 1 : 2);
   const facts = words.filter((w) => w.page === from.page && reader(w.text.split(":")[0])).map((w) => w.box[3]);
   if (facts.length && top - Math.max(...facts) > 8 * high) return false;
-  return !lines.map((l) => joined(l)).some((l) => l.page === from.page && l.text !== title?.text && (PROVIDER.test(l.text) || PROVIDER_AG.test(l.text))
-    && l.box[1] < bottom && (l.box[3] > top || (top - l.box[3] < 5 * high && l.box[0] < from.box[2] && l.box[2] > from.box[0])));
+  const over = (l) => l.box[0] < from.box[2] && l.box[2] > from.box[0];
+  const others = lines.map((l) => joined(l)).filter((l) => l.page === from.page && l.text !== title?.text);
+  // Directly under the title, with nothing between them, stands the flat's own address.
+  if (title && from.page === 1 && over(title) && top >= title.box[3] && top - title.box[3] <= 2 * high
+    && !others.some((l) => over(l) && l.box[1] >= title.box[3] && l.box[3] <= top)) return true;
+  // A provider's line counts beside the address only when it is near it, not in a sidebar.
+  return !others.some((l) => (PROVIDER.test(l.text) || PROVIDER_AG.test(l.text)) && l.box[1] < bottom
+    && (l.box[3] > top ? Math.max(l.box[0] - from.box[2], from.box[0] - l.box[2]) <= 16 * high : top - l.box[3] < 5 * high && over(l)));
 }
 
 /** The words of this flat's block and its address (see the head of this file). */
