@@ -86,6 +86,9 @@ function succeeded(content) {
   }
 }
 
+// What the visitor asked the page to do. One of them that returned ok keeps the page's own hand-over away; a read does not.
+const ACTIONS_DONE = [...Object.keys(ACTS), "website_set_demand", "website_note_reply", "website_rent_note"];
+
 /** What the guide called since the question, and the page's lines for the acts that did not happen. */
 function calledSince(messages) {
   const since = messages.slice(lastAsked(messages) + 1);
@@ -95,22 +98,21 @@ function calledSince(messages) {
     const tried = calls.filter((call) => call.function.name === name);
     return tried.length && !tried.some((call) => done.has(call.id));
   });
-  // Idle: no tool was called, or the page refused each one. A sub-agent's answer is plain words and no refusal.
-  const idle = since.every((message) => message.role !== "tool" || /^Error\b/.test(message.content) || (message.content.startsWith("{") && !succeeded(message.content)));
-  return { names: calls.map((call) => call.function.name), idle, failed: failed.map((name) => `This page: ${ACTS[name]}`) };
+  const acted = calls.some((call) => ACTIONS_DONE.includes(call.function.name) && done.has(call.id));
+  return { names: calls.map((call) => call.function.name), acted, failed: failed.map((name) => `This page: ${ACTS[name]}`) };
 }
 
 /**
  * The one trigger of the page's own hand-over, read from the turn's structure: a question mark in the visitor's text, no
- * line and no topic of the page for it, and no tool of the guide that did anything. Who is asked, if anybody, is for
+ * line and no topic of the page for it, and no action of the guide that returned ok (ACTIONS_DONE). Who is asked, if anybody, is for
  * other_sites to say. A "No source here says" line is no source; about a partner company's flat it is enough by itself.
  */
-async function unsourced(notes, state, idle) {
+async function unsourced(notes, state) {
   const { question } = notes, open = state.flats.find((f) => f.id === state.at);
   const found = pageFinds(state, question, open);
   notes.noSource = found.some((line) => line.includes(NO_SOURCE));
   if (notes.noSource && (await letBy(state, () => true))) return true;
-  return idle && question.includes("?") && (notes.noSource || (!found.length && !ownTopic(question, open, listed(state))));
+  return question.includes("?") && (notes.noSource || (!found.length && !ownTopic(question, open, listed(state))));
 }
 
 /**
@@ -129,7 +131,7 @@ async function guideStep(llm, request) {
   }
   const reply = await llm.chat(withoutAsking(withFacts(request)));
   if (!page || !notes || reply.toolCalls?.length || !toolsOf(request).includes("other_sites")) return reply;
-  if (notes.refused || notes.card || called.names.includes("other_sites") || !(await unsourced(notes, asAsked(page.get()), called.idle))) return reply;
+  if (notes.refused || notes.card || called.acted || called.names.includes("other_sites") || !(await unsourced(notes, asAsked(page.get())))) return reply;
   Object.assign(notes, { answer: reply, handed: true });
   const call = { id: "page-hand-over", type: "function", function: { name: "other_sites", arguments: JSON.stringify({ request: notes.question }) } };
   return { ...reply, content: "", toolCalls: [call], finishReason: "tool_calls" };
