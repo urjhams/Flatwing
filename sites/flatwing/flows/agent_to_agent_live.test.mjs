@@ -689,3 +689,57 @@ test("no instruction, description or tool result names website_write_message", (
   for (const text of hoconInstructions()) assert.doesNotMatch(text, /website_write_message/);
   assert.doesNotMatch(read("agents/site-actions.js"), /website_write_message/);
 });
+
+// ---- repair round 4: what the checker of 28 December found ----
+// BH-074
+test("a greeting with its usual tails is never handed over, and a question after a greeting is", KIT, async (t) => {
+  for (const [question, handed] of [
+    ["Hi there, how are you?", false],
+    ["Hey, how's your day?", false],
+    ["Hello! Can you hear me?", false],
+    ["How are you today my friend?", false],
+    ["Guten Tag, wie geht es Ihnen heute?", false],
+    ["Na, alles gut?", false],
+    ["Good evening to you all, how is it going?", false],
+    ["Hallo zusammen, wie läuft's bei dir?", false],
+    ["Hi, what's up? How have you been?", false],
+    ["Are you there?", false],
+    ["Hello, is there a cellar?", true],
+    ["Hi there, can you tell me if there is a balcony?", true],
+    ["Guten Tag, gibt es heute noch eine Badewanne?", true],
+  ]) {
+    const page = await flat(t, { asks: [ALONE], sites: passOn(LINDENHOF, question) });
+    await page.ask(question);
+    assert.ok(page.over() || page.cards.length, question);
+    assert.equal(page.cards.length, handed ? 1 : 0, question);
+    assert.equal(toSites(page).length, handed ? 1 : 0, question);
+  }
+});
+
+// The runtime's own words where a message's time is up (runtime/runner.js, OUT_OF_TIME).
+// BH-031
+test("where the message's deadline stops the page's hand-over, the page gives the time limit as the reason", KIT, async (t) => {
+  const { OUT_OF_TIME } = await import("../runtime/runner.js");
+  for (const of of [ofSites, ofPartner]) {
+    const page = await flat(t, { asks: [BIKE_SAID], sites: passOn(LINDENHOF, BIKE) });
+    const real = globalThis.fetch;
+    globalThis.fetch = async (url, options = {}) => {
+      if (String(url).endsWith("/chat/completions") && of(JSON.parse(options.body))) throw new Error(OUT_OF_TIME);
+      return real(url, options);
+    };
+    await page.ask(BIKE);
+    if (page.cards.length) await page.answerCard("allow");
+    await soon(200);
+    assert.ok(page.over());
+    assert.match(page.said(), /This page: The partner['’]s site could not (?:be asked|answer): the AI model did not answer in time\./);
+  }
+});
+
+// BH-074
+test("SPEC.md states the limits of the page's own hand-over as the code has them", () => {
+  const spec = read("../../SPEC.md");
+  assert.doesNotMatch(spec, /A greeting or a statement is never handed over/);
+  assert.match(spec, /Only the third case needs a question mark and leaves greetings out/);
+  assert.match(spec, /the guide looked nothing up/);
+  assert.match(spec, /German .anmelden. counts only beside a word for home or office, or alone/);
+});

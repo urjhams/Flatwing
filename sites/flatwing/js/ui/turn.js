@@ -45,8 +45,12 @@ const FILLER = new Set(("ab am an auch bei beim berlin bis bitte brauche braucht
   "melde melden mich mir mit muss müssen nach neu noch online persönlich sich sie sofort soll termin um und uns was wie wir wo wann zum zur").split(" "));
 const registers = (question) => REGISTERS.test(question) || (MELDEN.test(question)
   && (HOME.test(question) || question.toLowerCase().match(/\p{L}+/gu).every((word) => FILLER.has(word) || /(?:an|um)meld/.test(word))));
-// A greeting and nothing else, and what the page has a tile or a check for beyond the topics its lines are written for.
-const GREETING = /^\W*(?:(?:hi|hello|hey|hallo|moin|good (?:morning|afternoon|evening)|guten (?:morgen|tag|abend)|how are you(?: doing| today)?|how['’]s it going|wie geht(?:['’]?s| es)(?: dir| ihnen| euch)?)[\s,.!?]*)+$/i;
+// A greeting and nothing else: no word of it is left once the words of greeting and address are taken away.
+const SMALL_TALK = new Set(("hi hello hey hallo moin servus na good morning afternoon evening day how what s up are is have been you your u doing going it things today tonight there " +
+  "my friend dear all everyone zusammen to nice meet can hear me ok okay well thanks thank " +
+  "guten gute morgen tag abend grüß dich gott wie geht gehts läuft es dir bei ihnen euch heute denn so alles gut klar").split(" "));
+const greets = (question) => (question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => SMALL_TALK.has(word));
+// What the page has a tile or a check for beyond the topics its lines are written for.
 const PAGE_HAS = /\b(?:u-?bahn|s-?bahn|tram|bus|public transport|afford\w*|\p{L}*miete|nebenkosten)(?!\p{L})/iu;
 /** True where the page has a topic of its own for the question, so it is not a free one. */
 const ownTopic = (question, open, flats) => Boolean(topicsOf(question).length || ASKS_SAFETY.test(question) || PAGE_HAS.test(question) || choosesBetween(question, open, flats));
@@ -99,7 +103,7 @@ async function unsourced(state, question, { names, idle }) {
   const found = pageFinds(state, question, open);
   if (found.some((line) => line.includes(NO_SOURCE)) && (await letBy(state, () => true))) return true;
   if (registers(question) && !found.some((line) => /\d/.test(line)) && names.every((name) => name === "website_get_comparison")) return true;
-  if (!open || !idle || found.length || !question.includes("?") || GREETING.test(question) || ownTopic(question, open, listed(state))) return false;
+  if (!open || !idle || found.length || !question.includes("?") || greets(question) || ownTopic(question, open, listed(state))) return false;
   return letBy(state, (line) => line.page);
 }
 
@@ -141,7 +145,8 @@ const notDone = ({ failed = [], handed, sought, card, held, why, heard, refused:
 /** Why a model call of the page's own hand-over failed, in the page's words. */
 function whyFailed({ httpStatus, ...detail }, free) {
   if (httpStatus === 429) return free ? "the free AI model's daily limit is used up" : "the AI model's limit is reached";
-  return httpStatus === 504 || tooLate({ httpStatus, ...detail }) ? "the AI model did not answer in time" : "the call to the AI model failed";
+  // The runtime's own deadline says "within the 90 seconds"; tooLate() knows the relay's words only.
+  return httpStatus === 504 || tooLate({ httpStatus, ...detail }) || /within the \d+ seconds/.test(detail.error) ? "the AI model did not answer in time" : "the call to the AI model failed";
 }
 
 // ---- the check of the reply ----
