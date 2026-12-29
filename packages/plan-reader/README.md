@@ -24,6 +24,31 @@ A scale bar counts only with stretches of equal length, and one stretch is taken
 
 **Limits.** Walls drawn as thin lines and slanted walls can run two rooms together. Where two room names stand in one found room, `sheet/thin_walls.js` looks for the thin wall between them and otherwise says "two rooms, wall not read"; the plan step does not call it yet. A stairwell in the drawing counts as a room. Flats on two levels are refused. Photos need the four corners.
 
+## The whole sheet in one call
+
+```js
+import { readSheet } from "./sheet/read_sheet.js";
+const reading = await readSheet(imageData, { ocr: reader.ocr, listedSize, signal, onStep }); // the shape in sheet/shapes.js
+```
+
+No AI model: OCR, the finder, the thin walls, the facts and the marks. `no` says why there is no flat. It runs in one go and takes seconds, so a page calls it in a worker; `onStep` gives the facts first, then the flat.
+
+**What is sure, and why.** A value is sure only where two independent witnesses agree. All else is read and not checked: show it as a row to confirm, never with a tick.
+
+| Value | Sure when |
+| --- | --- |
+| Size | the printed size agrees with the rooms measured by the scale bar or by printed room sides, and reads the same when its box is read again |
+| Count of rooms | the printed count is the number of rooms found with a living room or bedroom name |
+| Rooms | size and count are sure, every room has one name, and every room's own printed area is within 5 % of the measured one. A sheet without an area per room gets no sure rooms |
+| Floor, address | never here: the house's floors and the city's address lookup are the page's witnesses |
+| North, small map | never here: the city outline is the second witness. So level c is never claimed from the sheet alone |
+
+A printed size that is far from the measured rooms is left out. Without a listed or printed size, a bar or printed room sides there is no flat ("size"). Not read: the heating, and the frame of the table (`frames.table` is null). A balcony outside the walls is not measured.
+
+**Run time.** Node 25 on an Apple M1 Pro, 29 December 2026: 1 to 7 s for a sharp drawn sheet, up to 14 s for a soft copy of a coloured one. `node --test tests/sure.test.mjs` takes about 3.5 minutes, 1.5 of them in the OCR words handed in by hand (`hard words`).
+
+**How to plant a wrong value.** Before the last `return out` in `sheet/read_sheet.js`, put `out.facts.floor = { value: 9, reading: "sure", sure: true };`. `tests/sure.test.mjs` must then fail.
+
 ## What the finder was measured on
 
 The ten own sheets of `tests/sheets/list.mjs`, each sharp and on the 18 soft copies of `tests/sheets/soft.mjs`, on 28 December 2026. "Right" is every drawn room, in its place and about its size. "Refused" is no flat or "levels". "Wrong" is anything else. The time is the median of one soft copy in Node 25 on an Apple M1 Pro (8 cores), one process, on 29 December with a load average of 6 to 9 from other work; a phone is slower. s8 is a photo: flattened with the drawn corners, read once, and only the room sizes compared. The other sheets are read with `toFlatTwice`.
