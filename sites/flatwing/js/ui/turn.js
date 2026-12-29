@@ -786,7 +786,7 @@ function checked(words, question, state, turn) {
 }
 
 // ---- another site's words ----
-const QUOTE_MOST = 600; // what plainWords keeps (js/peer.js)
+const QUOTE_MOST = 1500; // long enough for a list of documents; our model reads exactly what is quoted
 // A sentence's end, not after a bare list number or a short abbreviation with its full stop; or a listed line that ends in ")".
 const SENTENCE_END = /(?<!(?<![\p{L}\p{N}])(?:\d{1,2}|\p{L}|mr|mrs|ms|dr|hr|fr|prof|nr|ca|str|st|no|abs|art|min|max|approx|circa|bzw|inkl|incl|exkl|vs|ggf|evtl|sog|zzgl|bspw)(?=\.))[.!?]["”')\]]*(?=\s)|\)(?=\n)/giu;
 // A star or an underscore between letters or digits is no mark: it is set aside while the marks are taken off.
