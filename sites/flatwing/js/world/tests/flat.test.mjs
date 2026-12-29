@@ -52,7 +52,9 @@ test("rooms to the street are orange, rooms to the yard green, and another stree
   const { rooms, h } = open("bottom");
   assert.deepEqual(colours(h.flat), wanted("bottom", "top")); near(h.spot.rotation.y, flatTurn(HOMES.kreuzberg, "bottom"), "turn");
   for (const [street, yard] of [["left", "right"], ["top", "bottom"], ["right", "left"]]) {
-    rooms.turn(h, street); assert.deepEqual(colours(h.flat), wanted(street, yard), street); near(h.spot.rotation.y, flatTurn(HOMES.kreuzberg, street), street);
+    const floor = h.flat.floors[0].mesh.instanceColor, sent = floor.version;
+    rooms.turn(h, street); assert.ok(floor.version > sent, street + ": the new colours go to the graphics card");
+    assert.deepEqual(colours(h.flat), wanted(street, yard), street); near(h.spot.rotation.y, flatTurn(HOMES.kreuzberg, street), street);
   }
   const empty = houseOf(); rooms.turn(empty, "top"); near(empty.spot.rotation.y, flatTurn(HOMES.kreuzberg, "top"), "without a flat only the house's middle turns");
 });
