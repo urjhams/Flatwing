@@ -312,6 +312,15 @@ test("the next flat starts with everything again", async (t) => {
 });
 
 // BH-093
+test("one stall between fast frames gives nothing up, also when it happens again", async (t) => {
+  stepOn(t);
+  const { page, world } = await stand("kreuzberg", undefined, KREUZ);
+  for (let i = 0; i < 3; i++) { await watch(page, 1000, 1000); await watch(page, 2000); }
+  for (const trip of await roundTrip(page, world, 50)) assert.ok(trip.pictures.every((p) => p.ratio === 2), trip.pictures.map((p) => p.ratio).join(" "));
+  world.dispose();
+});
+
+// BH-093
 for (const search of [null, "", "?ratio", "?ratio=1.5", "?ratio=off", "?flight", "?xratio=flight"]) test("without ratio=flight in the address (" + (search ?? "no address at all") + ") the pixel ratio never changes in a flight, however slow the frames", async (t) => {
   if (search !== null) address(t, search);
   const { page, world } = await stand("kreuzberg", undefined, KREUZ);
