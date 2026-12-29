@@ -260,6 +260,10 @@ for (const [name, id, house, plan] of FLATS) for (const night of [false, true]) 
 
 const SLOW = 150; // ms a frame
 const OTHER = { id: "marzahn", name: "M" };
+/** The page's address carries this until the test is over. The world reads it when it is mounted. */
+function address(t, search) { globalThis.location = { search }; t.after(() => { delete globalThis.location; }); }
+/** The pixel ratio step is off by default (ruling of 29 December 2026): only this address switches it on. */
+const stepOn = (t) => address(t, "?ratio=flight");
 const roundTrip = async (page, world, step, far = "flat") => [await flight(page, () => world.look(far), step), await flight(page, () => world.look("house"), step)];
 /** Slow long enough that nobody can doubt it: standing, and three times into the flat and back. */
 async function getSlow(page, world) {
@@ -269,7 +273,8 @@ async function getSlow(page, world) {
 const inFlight = ({ pictures }) => pictures.filter((p) => p.into > 0.05 && p.into < 0.95).map((p) => p.ratio);
 
 // BH-093
-test("when frames get slow, a flight is drawn at pixel ratio 1.5, and the picture that stands is back at 2", async () => {
+test("when frames get slow, a flight is drawn at pixel ratio 1.5, and the picture that stands is back at 2", async (t) => {
+  stepOn(t);
   const { page, world } = await stand("kreuzberg", undefined, KREUZ);
   await getSlow(page, world);
   for (const trip of await roundTrip(page, world, 50)) {
@@ -280,7 +285,8 @@ test("when frames get slow, a flight is drawn at pixel ratio 1.5, and the pictur
 });
 
 // BH-093
-test("what was given up stays given up for this flat, also when the frames are fast again, and nothing switches back and forth", async () => {
+test("what was given up stays given up for this flat, also when the frames are fast again, and nothing switches back and forth", async (t) => {
+  stepOn(t);
   const { page, world } = await stand("kreuzberg", undefined, KREUZ);
   await getSlow(page, world);
   await watch(page, 3000);
@@ -293,7 +299,8 @@ test("what was given up stays given up for this flat, also when the frames are f
 });
 
 // BH-093
-test("the next flat starts with everything again", async () => {
+test("the next flat starts with everything again", async (t) => {
+  stepOn(t);
   const { page, world } = await stand("kreuzberg", undefined, KREUZ, { more: [OTHER] });
   await getSlow(page, world);
   const [slow] = await roundTrip(page, world, 50);
@@ -301,6 +308,25 @@ test("the next flat starts with everything again", async () => {
   const landed = world.flyTo("marzahn"); await page.play(9000); assert.equal(await landed, true);
   world.setFlat("marzahn", MARZAHN_FLAT); await page.play(3000);
   for (const trip of await roundTrip(page, world, 50)) assert.ok(trip.pictures.every((p) => p.ratio === 2), "the next flat: " + trip.pictures.map((p) => p.ratio).join(" "));
+  world.dispose();
+});
+
+// BH-093
+for (const search of [null, "", "?ratio", "?ratio=1.5", "?ratio=off", "?flight", "?xratio=flight"]) test("without ratio=flight in the address (" + (search ?? "no address at all") + ") the pixel ratio never changes in a flight, however slow the frames", async (t) => {
+  if (search !== null) address(t, search);
+  const { page, world } = await stand("kreuzberg", undefined, KREUZ);
+  await getSlow(page, world);
+  for (const step of [50, SLOW, 1000]) for (const trip of await roundTrip(page, world, step)) assert.ok(trip.pictures.every((p) => p.ratio === 2), trip.pictures.map((p) => p.ratio).join(" "));
+  world.dispose();
+});
+
+// BH-093
+test("ratio=flight counts among other parameters of the address too", async (t) => {
+  address(t, "?demo=1&ratio=flight");
+  const { page, world } = await stand("kreuzberg", undefined, KREUZ);
+  await getSlow(page, world);
+  const [trip] = await roundTrip(page, world, 50);
+  assert.ok(inFlight(trip).length && inFlight(trip).every((r) => r === 1.5), inFlight(trip).join(" "));
   world.dispose();
 });
 

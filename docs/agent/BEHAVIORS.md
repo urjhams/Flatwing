@@ -812,8 +812,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: frames have been slow
 - When: the camera flies
-- Then: trees go first, then streets, then the pixel ratio drops from 2 to 1.5 during a flight only; never the building, the flat or an answer; what was given up stays away until the next flat; with less motion nothing changes because there is no flight
-- Observable: the standing picture is at pixel ratio 2, a flight on a slow machine at 1.5, also after the frames got fast again, and the next flat starts at 2
+- Then: trees go first, then streets; the pixel ratio step, from 2 to 1.5 during a flight only, comes after them and only when the page's address carries ratio=flight (off by default, ruling of 29 December 2026); never the building, the flat or an answer; what was given up stays away until the next flat; with less motion nothing changes because there is no flight
+- Observable: without ratio=flight the pixel ratio never changes in a flight, however slow the frames; with it the standing picture is at 2, a flight on a slow machine at 1.5, also after the frames got fast again, and the next flat starts at 2
 - Hero: no
 - Status: planned
 - Source: order of 28 December 2026, afternoon, part B (D-055)

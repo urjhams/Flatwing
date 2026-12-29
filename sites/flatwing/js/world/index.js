@@ -20,9 +20,6 @@ const RISE = { after: 200, takes: 500 }; // the walls of a flat that was just re
 const SPREAD = { from: 110, to: 420, takes: 1600 }; // the houses further out grow in a ring that runs outward, metres and ms
 const KEPT = 3; // added houses that stay on the graphics card, about 2 MB each (analysis-rendering, 24 December 2026)
 const PACE = 100; // ms a frame: slower than this, a flight would stand in the haze for seconds
-// What a machine whose frames stay above PACE gives up, one after the other, until the next flat. Never the building,
-// the flat or an answer. Trees and then streets go in front of "ratio" when they are drawn. "ratio": flights at 1.5.
-const GIVE_UP = ["ratio"];
 const SLOW_FRAMES = 10; // that many in a row: one stall (a tab that comes back) is not a slow machine
 const FLIGHT_RATIO = 1.5;
 const CROSS = 400; // ms the old picture takes to go: it fades as a still layer over the new one
@@ -49,6 +46,10 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     console.info(`No 3D city in this browser: ${error.message}`);
     return null;
   }
+  // What a machine whose frames stay above PACE gives up, one after the other, until the next flat. Never the building,
+  // the flat or an answer. Trees and then streets go in front of "ratio" when they are drawn. "ratio": flights at 1.5,
+  // only with ?ratio=flight in the address: changing the canvas's size twice about doubles a flight's worst frame.
+  const giveUp = new URLSearchParams(globalThis.location?.search).get("ratio") === "flight" ? ["ratio"] : [];
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.debug.checkShaderErrors = false; renderer.toneMapping = T.NoToneMapping; renderer.setClearColor(0, 0);
 
@@ -204,7 +205,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     if (at && !arriving) { // not while it builds behind the map
       pace += (Math.min(1000, passed) - pace) * 0.2;
       slow = pace > PACE ? slow + 1 : 0;
-      const next = GIVE_UP[given.size];
+      const next = giveUp[given.size];
       if (slow >= SLOW_FRAMES && next) { given.add(next); slow = 0; }
     }
     clock += Math.min(250, passed); last = time; // a pause of the browser is no jump in a flight
