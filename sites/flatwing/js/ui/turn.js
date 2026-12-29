@@ -786,7 +786,7 @@ function checked(words, question, state, turn) {
 }
 
 // ---- another site's words ----
-const QUOTE_MOST = 600; // what plainWords keeps (js/peer.js)
+const QUOTE_MOST = 1500; // long enough for a list of documents; our model reads exactly what is quoted
 // A sentence's end, not after a bare list number or a short abbreviation with its full stop; or a listed line that ends in ")".
 const SENTENCE_END = /(?<!(?<![\p{L}\p{N}])(?:\d{1,2}|\p{L}|mr|mrs|ms|dr|hr|fr|prof|nr|ca|str|st|no|abs|art|min|max|approx|circa|bzw|inkl|incl|exkl|vs|ggf|evtl|sog|zzgl|bspw)(?=\.))[.!?]["”')\]]*(?=\s)|\)(?=\n)/giu;
 // A star or an underscore between letters or digits is no mark: it is set aside while the marks are taken off.
@@ -805,6 +805,17 @@ function plainLine(line) {
 }
 
 const LISTED = /^\s*(?:[*+•-]|\d{1,2}[.)])\s/;
+// A Markdown table: its separator row, and a row between pipes. A table written without the outer pipes stays as it is.
+const RULE_ROW = /^(?=.*\|)(?=.*-)[\s|:-]+$/;
+const TABLE_ROW = /^\s*\|(.*)\|\s*$/;
+
+/** A table as lines a person reads: no separator row and no header above one, "first: second" for two cells, else commas. */
+const untabled = (lines) => lines.flatMap((line, i) => {
+  if (RULE_ROW.test(line)) return [];
+  const cells = TABLE_ROW.exec(line)?.[1].split("|").map((cell) => cell.trim()).filter(Boolean);
+  if (!cells) return [line];
+  return RULE_ROW.test(lines[i + 1] ?? "") ? [] : [cells.join(cells.length === 2 ? ": " : ", ")];
+});
 
 /**
  * A partner's words as plain lines, without the marks of emphasis, headings and lists. Only an answer longer than the
@@ -815,7 +826,7 @@ const LISTED = /^\s*(?:[*+•-]|\d{1,2}[.)])\s/;
 function quotedWords(text) {
   const given = String(text ?? ""), read = given.slice(0, 8000); // the bound plainWords sets (js/peer.js)
   if (isCall(unmarked(read))) return { words: "", called: true };
-  const lines = read.replace(/[\u{e000}\u{e001}]/gu, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n")
+  const lines = untabled(read.replace(/[\u{e000}\u{e001}]/gu, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n"))
     .map((line) => ({ text: plainLine(line), listed: LISTED.test(line) })).filter((line) => line.text);
   const all = lines.map((line) => line.text).join("\n");
   if (all.length <= QUOTE_MOST) return { words: all, more: read !== given };
@@ -894,7 +905,7 @@ export const ownLines = (text) => text.split("\n").filter((line) => line.startsW
 
 /**
  * Put the facts and the check around each turn of the runtime's engine. `replaced` is called when the page's words stand
- * in place of the model's. False where the runtime has no such turn.
+ * in place of the model's, with true where no word of the model stands at all. False where the runtime has no such turn.
  */
 export function guardReplies(engine, replaced = () => {}, told = () => {}) {
   if (typeof engine.runTurn !== "function" || typeof engine._makeCtx !== "function") return false;
@@ -946,14 +957,19 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     if (!page || typeof result?.text !== "string") return forget(), result;
     const turn = { visit, whole: handed };
     // No word of the model: the page's own answer, with its shape, not its lines alone.
-    let text = asShown(result.text).trim() ? checkedReply(result.text, String(question), page.get(), turn) : "";
+    // The page's own hand-over ended in a partner's answer: what the guide wrote before it is not shown, and it is not
+    // asked again. The page's own lines stay, and the exchange block is the answer.
+    const over = handed && quoted;
+    let text = over || asShown(result.text).trim() ? checkedReply(over ? "" : result.text, String(question), page.get(), turn) : "";
     // A model that wrote nothing, with nothing refused or failed: the page's lines stand alone.
     const blank = !result.text.trim() && !result.presentation && !declined && !relayRefused && unmade.every((line) => line === NO_PARTNER);
-    if (!text.trim()) (text = ownAnswer(page.get(), String(question), declined, blank)), (turn.replaced = true);
-    text = stillWarns(wordsOf(result.presentation), text); // the widget is dropped, its warning about paying is not
-    text = [text, ...unmade].join("\n\n");
+    if (!text.trim() && !over) (text = ownAnswer(page.get(), String(question), declined, blank)), (turn.replaced = true);
+    // The widget is dropped, its warning about paying is not; nor is that of words that are not shown.
+    text = stillWarns([over ? result.text : "", wordsOf(result.presentation)].join("\n"), text);
+    text = [text, ...unmade].filter(Boolean).join("\n\n");
     told(ownLines(text)); // none where the model's words stand alone
     // The kit's widgets are off on this site: a presentation the kit cut out of the reply was not checked, so none is shown.
+    if (over) replaced(true); // no word of the model is shown, also where it wrote none: no label says it wrote them
     if (text === result.text && !result.presentation) return forget(), result;
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text;
     forget();

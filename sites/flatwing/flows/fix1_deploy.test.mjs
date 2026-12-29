@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const SITE = fileURLToPath(new URL("..", import.meta.url));
 const PACKAGE = fileURLToPath(new URL("../../../packages/plan-reader", import.meta.url));
 const CHECK = join(SITE, "scripts/check_deploy.mjs");
-const REACHED = ["flatten.js", "read_plan.js", "slant.js", "square.js", "to_flat.js", "ui/corner_math.js", "ui/corners.js", "ui/plan_math.js", "ui/plan_step.css", "ui/plan_step.js"];
+const REACHED = ["flatten.js", "read_plan.js", "sheet/find_flat.js", "slant.js", "square.js", "to_flat.js", "ui/corner_math.js", "ui/corners.js", "ui/plan_math.js", "ui/plan_step.css", "ui/plan_step.js"];
 const VENDOR = ["js/vendor/three.module.js", "js/vendor/three.core.js"];
 
 function temporary(t) {

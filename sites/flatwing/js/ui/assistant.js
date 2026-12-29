@@ -287,14 +287,16 @@ function heardBlock({ title, lines, says, from, sources }) {
 
 const SCROLLS = ["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " ", "Tab"];
 /** A node of the kit that is the answer itself: not its status line, a card that asks, or its private note. */
-/** A consent card's buttons are whole above the question box: where they are not, the sheet takes its whole height (sheet.css, .carded). */
+/**
+ * A consent card's buttons are whole above the question box: where they are not, the sheet takes its whole height (sheet.css,
+ * .carded). A card taller than its page stands at its title, and its buttons stick at the foot (capsule.css).
+ */
 function wholeButtons(card) {
   const buttons = card?.querySelector?.(".ns-consent-actions"), page = card?.closest?.(".page");
-  const below = () => buttons.getBoundingClientRect().bottom > page.getBoundingClientRect().bottom;
-  if (!buttons || !page || !below()) return;
+  // the card's end, not its buttons': these stick at the foot and would seem whole on any card
+  if (!buttons || !page || card.getBoundingClientRect().bottom <= page.getBoundingClientRect().bottom) return;
   document.querySelector("#sheet")?.classList.add("carded");
-  card.scrollIntoView({ block: "nearest" });
-  if (below()) buttons.scrollIntoView({ block: "nearest" });
+  card.scrollIntoView({ block: card.offsetHeight > page.clientHeight - parseFloat(getComputedStyle(page).scrollPaddingTop || 0) ? "start" : "nearest" });
 }
 const isWords = (node) => !["ns-turn-status", "ns-consent", "ns-linker", "ns-private-note"].some((name) => node.classList.contains(name));
 
@@ -617,7 +619,8 @@ export class Answers {
     ];
     // Whose words they are stands right under the words: above the cards, which carry their own sources.
     one.placed = (Boolean(apart) || cards.length > 0) && !one.failed;
-    one.host.append(...(one.placed && !apart ? [whoNode(...wordsOf(one))] : []), ...cards);
+    // With no words of the model (a partner's block is the answer) there is nobody to name.
+    one.host.append(...(one.placed && !apart && !one.wordless ? [whoNode(...wordsOf(one))] : []), ...cards);
     if (this.forgetting) this.forget();
   }
 
@@ -884,7 +887,7 @@ export class AssistantMount {
       AssistantMount.mcpClosed = !(figures && reads);
       AssistantMount.partnersClosed = !guardPartners(engine, (exchange) => { if (AssistantMount.answers?.running) AssistantMount.answers.running.exchange = exchange; });
       // Last, so that it is outermost: the page's facts go with each question, and the reply is checked after the rent's figures.
-      guardReplies(engine, () => { if (AssistantMount.answers?.running) AssistantMount.answers.running.byPage = true; },
+      guardReplies(engine, (wordless) => { if (AssistantMount.answers?.running) AssistantMount.answers.running[wordless ? "wordless" : "byPage"] = true; },
         (lines) => { if (AssistantMount.answers?.running) AssistantMount.answers.running.pageLines = lines; });
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
@@ -1250,7 +1253,7 @@ export class AssistantMount {
     // tabIndex -1 lets the title take focus. Enter cannot activate a title, so a stray
     // Enter answers nothing.
     title.tabIndex = -1;
-    title.focus();
+    title.focus({ preventScroll: true }); // a scroll to the title took the buttons below the foot
   }
 
   /**

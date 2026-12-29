@@ -23,13 +23,18 @@ body.night [data-says]~.lead>h2{background:#111938}
 .page:has([data-says]){scroll-padding-top:64px} /* a focused control is not scrolled under it. 64: a headline of two lines */
 /* a consent card has an opaque ground of the sheet's colour, and goes over the headline where its buttons have no room under it */
 .pan.over{position:relative;z-index:3}
+.pan.over>:is(.sent,.src,.big){margin-top:6px!important} /* and closer set: at 640 x 400 its buttons were 8 px short of the foot */
 .pan:has([data-action$="send"]){background:#f3f5f8}
 body.night .pan:has([data-action$="send"]){background:#111938}
+/* and no fade at the page's foot while it waits: it greyed the buttons, and the card needs those 44 px */
+.page.more:has(:is([data-action$="send"],.ns-consent-actions):not([hidden] *)){-webkit-mask-image:none;mask-image:none}
+/* a card that asks, taller than its page: its buttons stay whole at the foot while the rest is scrolled */
+.ai-one .ns-consent-actions{position:sticky;bottom:0;background:inherit;padding-block:4px}
 /* no ask button while a consent card waits for its answer: it lay on "Do not send", and it is no moment to ask something else */
 #sheet:has(#pages :is([data-action$="send"],.ns-consent-actions):not([hidden] *))>#askround{display:none!important}
 /* and no room is kept for it under a scroll (sheet.css, 72 px on a low screen): it pushed a long card's title under the headline.
    Not while the tour plays: its bar stands there */
-@media(max-height:599px){body:not(:has(#tour:not([hidden]))) #sheet:has(#pages :is([data-action$="send"],.ns-consent-actions):not([hidden] *)) .page{scroll-padding-bottom:0}}
+@media(max-height:599px){body:not(:has(#tour:not([hidden]))) #sheet:has(#pages :is([data-action$="send"],.ns-consent-actions):not([hidden] *)) .page{padding-bottom:0;scroll-padding-bottom:0}}
 /* a heading with nothing under it is none */
 .page h3:has(+h3){display:none}
 

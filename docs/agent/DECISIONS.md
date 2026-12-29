@@ -299,3 +299,14 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Quân's order of 28 December 2026 (verbatim in .claude/worktrees/_preview-keep/round2/ORDER-FLIGHT.md): he likes the flight because it shows that you go to another place; the old one took 3 s with about 0.7 s of empty haze, and the cross-fade took the movement away.
 - Commit: b87dcde
 - Status: active
+
+## D-059 · 2026-12-29 · Headless Chrome is closed after every run: an agent that starts headless Chrome for a test, a probe or pictures ends it when the run is over, checks with ps, and says so in its reply; every brief for such an agent carries the rule (AGENTS.md, standard S-01); the lead checks after each agent ends and ends leftovers by process id, never the builder's own Chrome.
+- Why: Quân, 29 December 2026, 13:08: "make sure for any runs on chrome, terminate it when finished", and 14:45: "the chrome rule should be stated in the project workflow".
+- Commit: 9407d33
+- Status: active
+
+## A-002 · 2026-12-29 · "A drawing is read within 2 seconds" (BH-006) holds for a clean plan picture only; a full sheet may take longer (measured up to 4.5 s), is read off the main thread with a visible state, and a test counts the readings instead of the time.
+- Why: Lead's ruling of 28 December 2026, 21:37, on pull request 62: the finder reads a full sheet two to four times. Quân may overrule it.
+- Revisit when: the plan page measures a full sheet on a slow phone (part 6 of the floor plan order)
+- Commit: 9407d33
+- Status: active

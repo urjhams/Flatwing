@@ -187,12 +187,14 @@ for (const size of ["390", "1280"]) test("from the building to Safety and back a
 // again before each, so the day comes in the flight. The limits are what is reached (29 December 2026), the most of the
 // three widths. Over the order's 40: the way (Commute) of the three samples and the Kitas of Kreuzberg. The lead's ruling of
 // 29 December 2026, 06:36, accepts Commute by night up to 43 and Kitas on Kreuzberg 68 as regression limits. Their pins,
-// dots and lines are not merged yet: the panel lanes do that. The added address is at 40.
+// dots and lines are not merged yet: the panel lanes do that. The added address is at 40. A flat opens on Cost by
+// itself (BH-089), so Cost is closed first and each question starts at the building. The rent check is a row under the cost
+// donut: it is pressed from the open Cost panel.
 const REACHED = {
   marzahn: { night: 17, sun: 20, rooms: 19, work: 41, food: 26, kids: 22, safety: 20, green: 21, money: 29, rent: 15 },
   kreuzberg: { night: 17, sun: 20, rooms: 19, work: 42, food: 32, kids: 68, safety: 20, green: 32, money: 23, rent: 15 },
   karlshorst: { night: 17, sun: 20, rooms: 19, work: 43, food: 30, kids: 32, safety: 20, green: 21, money: 17, rent: 15 },
-  added: { night: 21, sun: 23, rooms: 22, work: 40, food: 30, kids: 40, safety: 18, green: 31, money: 18, rent: 18 },
+  added: { night: 21, sun: 23, rooms: 22, work: 40, food: 30, kids: 40, safety: 18, green: 31, money: 18 }, // an address alone has no rent: no row, no rent limit
 };
 const NAMES = { ...FLATS, karlshorst: "Karlshorst" };
 for (const size of ["390", "1280", "1440"]) for (const [flat, most] of Object.entries(REACHED)) test("by night from the building of " + NAMES[flat] + " at " + size + " to each question and back, no picture takes more draw calls than reached", { timeout: 400_000 }, (t) => run(t, async () => {
@@ -204,12 +206,16 @@ for (const size of ["390", "1280", "1440"]) for (const [flat, most] of Object.en
     if (flat === "added") await page.run(ADD);
     else await page.press('#land [data-action="open"][data-id="' + flat + '"]', { wait: 500 });
     await sleep(9000);
+    const row = (id) => '#pages [data-action="panel"][data-id="' + id + '"]', shut = '#pages .pan button.x[data-action="open"]';
+    if (await page.run((x) => Boolean(document.querySelector(x)), shut)) await page.press(shut, { wait: 1500 });
     const offered = await page.run(() => [...new Set([...document.querySelectorAll('#pages [data-action="panel"]')].map((b) => b.dataset.id))]);
-    assert.deepEqual([...offered].sort(), Object.keys(most).sort(), "every question has a limit");
+    const asked = "rent" in most ? [...offered, "rent"] : offered;
+    assert.deepEqual([...asked].sort(), Object.keys(most).sort(), "every question has a limit");
     const over = [];
-    for (const id of offered) {
+    for (const id of asked) {
+      if (id === "rent") await page.press(row("money"), { wait: 1500 });
       if (!(await page.run(() => document.body.classList.contains("night")))) await page.press('[data-action="sky"]', { scroll: null, wait: 1500 });
-      for (const [way, control] of [["there", '#pages [data-action="panel"][data-id="' + id + '"]'], ["back", '#pages .pan button.x[data-action="open"]']]) {
+      for (const [way, control] of [["there", row(id)], ["back", shut]]) {
         await page.run(() => window.__stop());
         await page.run((to) => document.querySelector(to).click(), control);
         let high = 0;
