@@ -29,6 +29,9 @@ import { keepView } from "./views/keep.js";
 import { day, esc } from "./views/html.js";
 import { listView } from "./views/list.js";
 import { mountSheet } from "./sheet.js";
+import { bring, fadeEdges } from "./fade_row.js";
+import { questionOf } from "./views/questions.js";
+import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
@@ -36,7 +39,7 @@ import { hearWall, stopSound } from "./sound.js";
 import { rentFacts } from "../rent_agent.js";
 import { createRentDesk, rentLines } from "./rent_desk.js";
 import { createTour } from "./tour.js";
-import { catchUp, createStep, listedSize, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
+import { catchUp, createStep, listedSize, planOf, PLAN_CSS, PLAN_READER, sleepIn, takePlan, turnPlan, withPlan, withSamplePlans } from "./plan.js";
 
 // Every call has a time limit: a source that never answers fails like one that is down.
 const get = async (url) => {
@@ -525,7 +528,7 @@ const makeStep = () => createStep({ load: loadPlan, box: () => document.createEl
 let planStep = makeStep();
 // The assistant's answers (assistant.js, D-013). Their panel is one element for the whole visit: each redraw puts it back
 // where the tiles open. The start screen has no place for it.
-const answers = AssistantMount.answers = new Answers($, () => state.at, () => { tellSheet(); moreBelow(); });
+const answers = AssistantMount.answers = new Answers($, () => state.at, () => { uncard(); tellSheet(); moreBelow(); });
 // A turn that failed (assistant.js lose): its question stands in the box again, unless the visitor typed something else there.
 answers.kept = ({ question, at }) => {
   if (at === state.at && !$("q").value.trim()) fill($("q"), question);
@@ -556,7 +559,7 @@ function moveAnswers() {
   else answers.follow(from, state.at);
 }
 globalThis.addEventListener?.("resize", tellSheet);
-globalThis.addEventListener?.("resize", () => (placeStrip(null), fadeEdges(theQuestions())));
+globalThis.addEventListener?.("resize", () => (placeStrip(null), fadeAsks(), fadeAbout()));
 
 // Without the 3D, a flat map of the house stands where it would be (BH-024), north up, with the houses around it. A sample
 // has its roofs, an added address the outlines of the city's register. Without either, a quiet drawing.
@@ -681,13 +684,14 @@ function render() {
   }
   const open3d = openFlat();
   const across = theQuestions()?.scrollLeft; // where the visitor left the row of ready questions
+  const along = theAbout()?.scrollLeft; // and the row of questions about the flat
   if (form && form === drawnForm) {
     const drawnAnew = document.createElement?.("div");
     if (drawnAnew) drawnAnew.innerHTML = tabs(state);
     putStrip(drawnAnew?.querySelector?.("nav"));
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
-    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state)}${state.at === "list" ? withGuide(listView(state), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* Cost is how a flat opens: what stands above a flat stays */}${state.at === "list" ? withGuide(listView(state), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
     putStrip($("pages").querySelector?.(".tabs"));
     slide(move);
     for (const [id, value] of kept) if (value) $(id).value = value;
@@ -700,7 +704,8 @@ function render() {
   keepBack();
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
   for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
-  if (!land) document.querySelector("#pages .answers")?.append?.(answers.panel);
+  // A headline that warns or says what to do sticks over the answer (capsule.css): the answer stands under it, in its .lead.
+  if (!land) (document.querySelector("#pages [data-says] ~ .lead h2")?.parentElement ?? document.querySelector("#pages .answers"))?.append?.(answers.panel);
   answers.paint();
   if (question && $("all")) $("all").value = question;
   paintFree(); // the start screen's box is new
@@ -709,14 +714,17 @@ function render() {
   const flat = state.flats.find((f) => f.id === state.at);
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   // The stop he chose stays until the start screen; a consent card that comes again is full again.
-  if (land) $("sheet")?.classList?.remove("tall", "short");
-  else if (!$("pages").querySelector?.("#asked") && !$("sheet")?.classList?.contains?.("typing")) $("sheet")?.classList?.remove("short");
+  if (land || shownBefore === null) $("sheet")?.classList?.remove("tall", "short", "low"); // nor one set while it was out of sight
+  else if (!$("pages").querySelector?.("#asked") && !["typing", "carded"].some((c) => $("sheet")?.classList?.contains?.(c))) $("sheet")?.classList?.remove("short");
   const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
   const asked = viewOf !== `${state.at}/${state.panel}`; // another question, or another screen
   if (asked) {
     viewOf = `${state.at}/${state.panel}`;
     hush(); // the panel was closed, or another screen is open
+    $("sheet")?.classList?.remove("low"); // what has just been opened is seen
   }
+  const capsule = $("capsule");
+  if (capsule) capsule.innerHTML = land ? "" : flat ? capsuleView(flat, state.panel, planOf(state, flat.id), world.why(flat)) : allCapsule(listed(state).length);
   markHeard();
   const light = $("light")?.style; // .round sets display, so `hidden` would not hide it
   if (light) light.display = flat && state.panel !== "sun" ? "" : "none";
@@ -742,7 +750,13 @@ function render() {
   placeStrip(state.at);
   const asks = theQuestions();
   if (asks && across) asks.scrollLeft = across;
-  fadeEdges(asks);
+  fadeAsks();
+  const about = theAbout();
+  if (about && along) about.scrollLeft = along;
+  // Another question or another flat: the selected button is seen. A figure that arrives leaves the row where it was put.
+  const chosen = asked && about?.querySelector?.('[aria-pressed="true"]');
+  if (chosen && about.scrollTo) bring(about, chosen, "instant", [...about.children]);
+  fadeAbout();
   if (scrolled) $("pages").querySelector(".page").scrollTop = scrolled;
   // Whom the page asks now is seen where he pressed, also where the card that went was longer than this one line.
   const asksNow = ($("pages").innerHTML ?? "").includes('class="asking"');
@@ -786,10 +800,14 @@ function newFirst(was) {
 // first in their HTML, and each redraw brings the row that is there up to date from it: the same element, the same tabs,
 // scrolled to where it was. All and the plus stand fixed at its ends, the flats between them scroll (.run, page.css).
 const OPEN_TAB = '.tabs [aria-current="true"]';
-const FADE = 24; // px at an edge of the row that fade out while there is more behind it (page.css)
 const QUESTIONS = "Questions for all flats"; // the row of ready questions (views/all.js) scrolls and fades as the flats do
-const ROWS = `.tabs .run, [aria-label="${QUESTIONS}"]`;
+const ROWS = `.tabs .run, .qrow, [aria-label="${QUESTIONS}"]`;
 const theQuestions = () => $("pages").querySelector?.(`[aria-label="${QUESTIONS}"]`);
+const theAbout = () => $("pages").querySelector?.(".qrow"); // the questions about the open flat
+// Each row's own room at its ends (page.css, capsule.css).
+const fadeAsks = () => fadeEdges(theQuestions(), 16);
+const fadeAbout = () => fadeEdges(theAbout(), 16);
+const fadeRun = () => fadeEdges(theRun(), 8);
 const flatTabs = (run) => [...run.querySelectorAll('[data-action="open"]')];
 const theRun = () => $("strip")?.querySelector?.(".run");
 const lessMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -812,22 +830,6 @@ function putStrip(nav) {
   for (const gone of kept.values()) gone.remove();
   nav.remove?.();
 }
-/** Scrolls the row no further than needed for this tab to stand clear of both edges. It rests where a tab begins, where the row snaps. */
-function bring(run, tab, behavior) {
-  const from = tab.offsetLeft - FADE, to = tab.offsetLeft + tab.offsetWidth + FADE - run.clientWidth;
-  let left = run.scrollLeft;
-  if (left > from) left = from;
-  else if (left < to) left = Math.min(from, flatTabs(run).map((one) => one.offsetLeft - FADE).find((start) => start >= to) ?? to);
-  // Also where the tab already stands clear: a glide from the press before may still run, and would carry it out of view.
-  else behavior = "instant";
-  run.scrollTo({ left, behavior });
-}
-function fadeEdges(run) {
-  if (!run?.style?.setProperty) return; // no row on this screen
-  const room = run.getAttribute?.("aria-label") === QUESTIONS ? 16 : 8; // the row's own room at its ends (page.css): under it, nothing is hidden
-  run.style.setProperty("--l", run.scrollLeft > room ? FADE + "px" : "0px");
-  run.style.setProperty("--r", run.scrollLeft < run.scrollWidth - run.clientWidth - room ? FADE + "px" : "0px");
-}
 let broughtTo = null; // the flat the row was last scrolled to
 /** After a redraw, or a change of the window (at null): the highlight under the open tab, one tab stop, and a newly opened flat in view. */
 function placeStrip(at) {
@@ -847,9 +849,9 @@ function placeStrip(at) {
   }
   run.classList.toggle("lit", Boolean(open));
   // Smoothly from a flat that was in the row to another. The first look at the row, and a changed window, are there at once.
-  if (open && (at === null || at !== broughtTo)) bring(run, open, at === null || broughtTo === null || lessMotion() ? "instant" : "smooth");
+  if (open && (at === null || at !== broughtTo)) bring(run, open, at === null || broughtTo === null || lessMotion() ? "instant" : "smooth", tabs);
   if (at !== null) broughtTo = at;
-  fadeEdges(run);
+  fadeRun();
 }
 // A mouse wheel turns up and down. Over the flats it scrolls their row while that can go on, and then the page: the row
 // stands above the scrolling page, so the browser would take the wheel nowhere. Over the ready questions, which are part
@@ -871,7 +873,7 @@ for (const id of ["strip", "pages"]) $(id)?.addEventListener?.("wheel", (event) 
 // A ready question that the keyboard reaches comes whole into view, clear of the fades (the row's scroll padding).
 $("pages")?.addEventListener?.("focusin", (event) => {
   const chip = event.target;
-  if (chip.parentElement?.getAttribute?.("aria-label") === QUESTIONS && chip.matches(":focus-visible")) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if ((chip.parentElement?.getAttribute?.("aria-label") === QUESTIONS || chip.parentElement?.classList?.contains("qrow")) && chip.matches(":focus-visible")) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
 });
 /** The flats are one tab stop: the arrow keys go from flat to flat, Home and End to the ends. Enter opens, as on any button. */
 function stripKey(event) {
@@ -885,7 +887,7 @@ function stripKey(event) {
     for (const tab of tabs) tab.tabIndex = tab === next ? 0 : -1;
     next.focus(STILL);
     // Home and End may cross the whole row: there at once. A smooth scroll that long leaves the focused tab out of sight.
-    bring(run, next, lessMotion() || event.key === "Home" || event.key === "End" ? "instant" : "smooth");
+    bring(run, next, lessMotion() || event.key === "Home" || event.key === "End" ? "instant" : "smooth", tabs);
   }
   return true;
 }
@@ -917,11 +919,18 @@ function depthOf(part, page) {
   return depth;
 }
 let brought = 0; // counts what was brought to the top
+const STUCK = "[data-says]~.lead>h2"; // a headline that sticks (capsule.css); flat.js marks it by headline()'s own flag
 /** Bring the first line of a part to the top of what is visible, at once. */
-function rest(part, gap = GAP) {
+function rest(part, gap = GAP, over = false) {
   brought++;
   const page = part?.closest?.(".page");
-  if (page?.clientHeight) page.scrollTop = depthOf(part, page) - gap;
+  if (page?.clientHeight) {
+    // A headline that sticks (capsule.css) is measured from the top of the page, and what follows it comes to rest under it.
+    const stuck = page.querySelector?.(STUCK);
+    if (stuck && part === stuck) page.scrollTop = 0;
+    else if (!over && stuck && stuck.compareDocumentPosition(part) & 4) gap += stuck.offsetHeight; // 4: part follows it
+    page.scrollTop = depthOf(part, page) - gap;
+  }
   else part?.scrollIntoView?.({ block: "nearest" });
 }
 /**
@@ -953,8 +962,21 @@ function cardHeading() {
  */
 function showCard(heading, focuses = true) {
   const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"]')].at(-1);
-  if (no && depthOf(no, page) + no.offsetHeight + GAP - depthOf(panel, page) > page.clientHeight) rest(heading, 6); // closer: the line above it stays hidden
-  else rest(panel);
+  const end = no ? depthOf(no, page) + no.offsetHeight + GAP : 0;
+  const place = (over) => {
+    const [part, gap] = no && end - depthOf(panel, page) > page.clientHeight ? [heading, 6] : [panel]; // closer: the line above it stays hidden
+    panel?.classList?.toggle("over", Boolean(over)); // capsule.css: above the headline only while the card needs its room
+    rest(part, gap, over);
+  };
+  const below = () => no && end - page.scrollTop > page.clientHeight;
+  place();
+  // Buttons that would not be whole above the question box: the sheet takes its whole height (sheet.css, .carded).
+  if (below()) {
+    $("sheet")?.classList?.add("carded");
+    place();
+  }
+  // Under a headline that sticks they can still fall below the foot. Then the card goes over it (capsule.css): it is read first.
+  if (below() && page.querySelector?.(STUCK)) place(true);
   if (!focuses || tour.playing || document.activeElement?.value) return;
   focusCard(heading);
 }
@@ -964,13 +986,18 @@ function focusCard(heading) {
   heading.focus(STILL);
 }
 let cardShown = "", cardAt = null; // the card of the last redraw, and how far the page was scrolled for it
+/** No card waits for a press: the sheet is at its own stop again. */
+function uncard() {
+  if (!$("pages").querySelector?.('[data-action$="send"], .ns-consent-actions')) $("sheet")?.classList?.remove("carded");
+}
 /**
  * A card that has just come is brought into view, whoever opened it. Not under an answer that is read, and not the guide's when
  * another screen is opened on which it still waits: it is an errand for later.
  */
 function noticeCard(moved) {
   const heading = cardHeading(), is = heading ? `${state.at} ${heading.textContent}` : "";
-  if (is && is !== cardShown) $("sheet")?.classList?.remove("short"); // a new card is full, also after one he drew down
+  uncard();
+  if (is && is !== cardShown) $("sheet")?.classList?.remove("short", "low"); // a new card is full, also after one he drew down
   const waits = moved && Boolean(is && heading.parentElement.querySelector?.('[data-action="register-send"]'));
   const page = heading?.closest?.(".page");
   // It can grow a moment later, when the line on whose site it is has been read: then it is placed again, unless he scrolled.
@@ -988,13 +1015,25 @@ function showFold(fold) {
 }
 /** A flat that has just come or got its listing is read from its headline, once: where the visitor scrolls after that is his. */
 // The question about remembering stands above the headline: it is read with it, never left half under the tabs.
-const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.(".lead"));
+const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.(STUCK) ?? $("pages").querySelector?.(".lead"));
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
   const first = onSheet(".pan"), heading = cardHeading();
   if (first && first === answers.panel && !first.hidden) reveal(".pan", { block: "nearest" });
   else if (heading) showCard(heading);
-  else rest(first === answers.panel ? onSheet(OWN_PANEL) : first);
+  else {
+    const part = first === answers.panel ? onSheet(OWN_PANEL) : first;
+    // A question's panel comes with the row above it: the other questions stay within reach.
+    if (part?.previousElementSibling?.classList?.contains("qrow")) rest(part.previousElementSibling, 8); // 8: the row's own margin, so nothing above peeks in
+    else rest(part);
+  }
+}
+/** The line of the company card that says what happened is seen, also from where its button was pressed. */
+function showLine() {
+  const line = onSheet(".pan :is(.asking, [role=status])"), page = line?.closest(".page");
+  if (!page) return;
+  const depth = depthOf(line, page); // counted from the layout: the panel may still rise
+  if (depth < page.scrollTop || depth + line.offsetHeight > page.scrollTop + page.clientHeight) rest(line);
 }
 /** What came of the guide's card is seen: the wait or the sentence, which the middle stop of All flats can leave outside. */
 const showSaid = () => rest(onSheet(".pan :is(.asking, [role=status])")?.closest(".pan")); // counted from the layout: the panel may still rise
@@ -1011,12 +1050,27 @@ document.addEventListener("scroll", (event) => {
   answers.touched({ type: "scroll", target });
   if (target.classList?.contains("page")) moreBelow();
   if (target.id === "land") placeTip();
-  if (target.classList?.contains("run") || target.getAttribute?.("aria-label") === QUESTIONS) fadeEdges(target);
+  if (target.classList?.contains("run")) fadeRun();
+  if (target.classList?.contains("qrow")) fadeAbout();
+  if (target.getAttribute?.("aria-label") === QUESTIONS) fadeAsks();
   suggest.place(); // the list of street names moves with its field
 }, true);
 
+// The question that stays open from flat to flat (D-040). Null: none, and a flat opens on Cost.
+let question = null;
+/** A flat that is opened shows the open question. A warning stands above the row, so it is seen first. */
+function onQuestion(next) {
+  const left = openFlat(), come = next.flats.find((f) => f.id === next.at);
+  // Recorded when a question is opened or closed; an owner's panel in between changes nothing.
+  if (questionOf(next.panel)) question = questionOf(next.panel);
+  else if (next.panel === null && next.at === state.at && questionOf(state.panel)) question = null;
+  if (next.at === state.at && !left?.matches) return next; // not another flat, and no choice of house just settled
+  return come && next.panel === null && !come.matches ? { ...next, panel: question ?? "money" } : next;
+}
+
 const update = (next) => {
   if (next === state) return;
+  next = onQuestion(next);
   const was = state;
   // catchUp: a floor plan that waited for the city's noise figure. follow: what an answer did to the rent check. Then it is kept.
   state = keeping.save(rentDesk.follow(was, catchUp(next)));
@@ -1524,9 +1578,9 @@ function shutPanel(target) {
   x.click();
   if (action === "answer-shut") return; // a click without a pointer puts the keyboard on the question box, which opened it
   // Back to what opened it. Where that button is gone: the panel's place in the page.
-  const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? (!all.typed && onSheet(controlOf("all", all.fact)) ? controlOf("all", all.fact) : '[data-action="all"]:not([data-id])') : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel);
+  const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? (!all.typed && onSheet(controlOf("all", all.fact)) ? controlOf("all", all.fact) : '[data-action="all"]:not([data-id])') : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel === "rent" ? "money" : panel); // the rent row goes with the Cost panel
   let back = onSheet(opener);
-  if (!back && (back = onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
+  if (!back && (back = onSheet(STUCK) ?? onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
   back?.focus(STILL);
 }
 
@@ -1632,7 +1686,9 @@ function makeRoom() {
   $("q").value = "";
   offer(null);
   if (state.at === null) update(open(state, "list"));
+  const kept = question;
   if (state.panel) update(openPanel(state, null)); // one panel at a time
+  question = kept; // that close is not the visitor's: the question stays open for the next flat (D-040)
   if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
 }
 
@@ -1793,6 +1849,7 @@ document.addEventListener("click", (event) => {
 /** Nothing of the visit goes on: no answer that is on its way, no plan step and no conversation. */
 function leaveAll() {
   round++;
+  question = null;
   planStep = makeStep();
   answers.clear();
   offer(null);
@@ -1936,8 +1993,8 @@ function clicked(event) {
   else if (action === "through") listenFrom(id);
   else if (action === "wall") update(setWall(state, state.at, id));
   else if (action === "floor") update(setFloor(state, state.at, Number(id)));
-  else if (action === "send") send();
-  else if (action === "decline") update(onCard(state, { declined: true, said: "Nothing was sent." }));
+  else if (action === "send") { send(); showLine(); }
+  else if (action === "decline") { update(onCard(state, { declined: true, said: "Nothing was sent." })); showLine(); }
   else if (action === "register") askGuide();
   else if (action === "register-send") { sendGuide(); showSaid(); }
   else if (action === "register-decline") { update(onAfter(state, { ...state.after, said: "Nothing was sent." })); showSaid(); }
@@ -1994,7 +2051,7 @@ connect(tour.guard({
   read: replies.read,
   get keyed() { return AssistantMount.keyed; },
 }));
-state = keeping.start(state); // the flats of an earlier visit, before the first picture. Nothing is asked for them
+state = onQuestion(keeping.start(state)); // the flats of an earlier visit, before the first picture, open as any flat. Nothing is asked for them
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
 offerForget();

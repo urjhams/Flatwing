@@ -6,14 +6,14 @@ import { connect } from "../agents/page_link.js";
 import { heatingIn, sumOf, UNCLEAR } from "../js/cost.js";
 import { addText, createState, setWeight } from "../js/ui/store.js";
 import { answerTo, askedOf } from "../js/ui/views/answers.js";
-import { cityPanel, cityView } from "../js/ui/views/city.js";
+import { cityPanel, tileWords } from "../js/ui/views/city.js";
 
 const LIMIT = { timeout: 8_000 };
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 const PLACE = "Karl-Marx-Allee 90, 10243 Berlin\nWohnfläche: 60 m²\n";
 const month = (lines) => {
   const state = addText(createState(), PLACE + lines), flat = state.flats.at(-1);
-  return { state, flat, value: flat.facts.monthly_eur?.value, panel: words(cityPanel(flat, "money")), tile: words(cityView(flat, null, null, null).split('data-id="money"')[1].split("</button>")[0]) };
+  return { state, flat, value: flat.facts.monthly_eur?.value, panel: words(cityPanel(flat, "money")), tile: words(Object.values(tileWords(flat, "money")).join(" ")) };
 };
 
 for (const phrase of ["inkl. aller Kosten bis auf Heizung", "inkl. Heizkosten: nein"]) {

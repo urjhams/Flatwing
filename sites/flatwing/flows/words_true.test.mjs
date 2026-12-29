@@ -8,10 +8,11 @@ import { test } from "node:test";
 import { registerActions } from "../agents/site-actions.js";
 import { connect } from "../agents/page_link.js";
 import { noPlaceholders } from "../js/ui/assistant.js";
-import { addText, createState, onDesk, openFit } from "../js/ui/store.js";
+import { addText, createState, onDesk, openFit, open } from "../js/ui/store.js";
 import { directory } from "../js/directory.js";
 import { fitView } from "../js/ui/views/fit.js";
-import { cityPanel, cityView } from "../js/ui/views/city.js";
+import { cityPanel } from "../js/ui/views/city.js";
+import { flatView } from "../js/ui/views/flat.js";
 import { readInput } from "../js/read_input.js";
 import { read_reply } from "../js/reply.js";
 import { replied } from "../js/ui/store.js";
@@ -180,16 +181,19 @@ test("a ruled-out row gives its reason, in the panel's words and with who said i
   assert.match(rowOf(answeredNo("genuine", "Die Wohnung ist nicht mehr frei"), "Marzahn"), /Ruled out\. Not on offer\. An owner: .*25 Dec 2026/);
 });
 
-// ---- 5. tiles that say what their figure is ----
-const TILES = [["night", "Night noise"], ["sun", "Sun"], ["rooms", "Floor plan"], ["work", "Commute"], ["food", "Groceries"], ["kids", "Kitas"], ["safety", "Street robbery"], ["green", "Park"], ["money", "Monthly cost"]];
+// ---- 5. every question says what it asks ----
+// changed by the order of 27 December 2026, D-040: the named tiles are now the named buttons of the row of questions.
+const NAMES = [["money", /^(Monthly )?Cost$/i], ["night", /^Night noise$/i], ["sun", /^Sun$/i], ["rooms", /^Rooms$/i], ["work", /^Way( to (the )?centre)?$/i], ["safety", /^Safety$/i], ["food", /^Groceries$/i], ["kids", /^Kitas$/i], ["green", /^Park$/i]];
 
-test("every tile of the city names what its figure is, in at most three words, and the style draws the name", LIMIT, () => {
+// BH-084
+test("every question of the row is named in words on its button", () => {
   for (const id of ["kreuzberg", "marzahn"]) {
-    const html = cityView(createState().flats.find((f) => f.id === id), null, null, null);
-    for (const [tile, name] of TILES) assert.match(html, new RegExp(`<button class="tile[^"]*" data-action="panel" data-id="${tile}"[^>]* data-head="${name}">`), `${id} ${tile}`);
-    assert.match(html, /aria-label="Safety, street robbery: [\d.]+×, Berlin&#39;s rate"/);
+    const html = flatView(open(createState(), id));
+    for (const [question, name] of NAMES) {
+      const inside = new RegExp(`<button[^>]*data-action="panel" data-id="${question}"[^>]*>([\\s\\S]*?)</button>`).exec(html)?.[1] ?? "";
+      assert.match(inside.replace(/<svg[^]*?<\/svg>/g, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(), name, `${id} ${question}`);
+    }
   }
-  assert.match(read("styles/page.css"), /\.tile\[data-head\]::before\{content:attr\(data-head\)/);
 });
 
 // ---- 6 and 7. one request in the technical details, and the link for builders ----

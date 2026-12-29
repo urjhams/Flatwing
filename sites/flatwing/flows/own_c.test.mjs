@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import * as store from "../js/ui/store.js";
 import { addText, createState, found, listed, undo } from "../js/ui/store.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { startView } from "../js/ui/views/start.js";
 import { addView } from "../js/ui/views/add.js";
@@ -21,15 +22,14 @@ const listing = (says, noise, more = {}) => {
   const { id } = state.flats.at(-1);
   return store.learned(found(state, id, [MATCH]), id, { noise, house: HOUSE_READ, ...more });
 };
-const tileOf = (state, id) => new RegExp(`<button class="tile[^"]*" data-action="panel" data-id="${id}"[^>]*>[^]*?</button>`).exec(flatView(state))[0];
-const said = (html) => html.replace(/^<button[^>]*>/, "").replace(/<svg[^]*?<\/svg>/, "").replace(/<[^>]*>/g, "|").split("|").filter(Boolean);
+const night = (state) => { const said = tileWords(state.flats.at(-1), "night"); return [said.value, said.label]; };
 const YARD = "Das Schlafzimmer geht zum Hof raus.";
 
 test("the night tile names the bedroom's wall as the sun tile does, not the entrance wall", LIMIT, () => {
   const state = listing(YARD, NOISE(false), { ring: { value: [], ...SOURCE } });
-  assert.deepEqual(said(tileOf(state, "night")), ["not calculated", "South wall"]);
+  assert.deepEqual(night(state), ["not calculated", "South wall"]);
   assert.match(flatView(state), /The listing says the bedroom faces the yard/);
-  assert.deepEqual(said(tileOf(listing("", NOISE(false)), "night")), ["not calculated", "North wall"], "no side known: the wall at the entrance, as before");
+  assert.deepEqual(night(listing("", NOISE(false))), ["not calculated", "North wall"], "no side known: the wall at the entrance, as before");
 });
 
 const HINTS = [
@@ -40,17 +40,16 @@ const HINTS = [
 
 test("where the wall has no calculated figure the night tile says what is known there first, and not calculated second", LIMIT, () => {
   const state = listing("", NOISE(false), { hints: HINTS });
-  const html = tileOf(state, "night");
-  const [what, under, from] = said(html);
+  const [what, under] = night(state);
+  // the sources stand in the night noise panel (D-040: the tile goes)
+  const html = flatView(store.openPanel(state, "night")), from = html.slice(html.indexOf('class="pan"')).replace(/<[^>]*>/g, " ");
   assert.deepEqual([what, under], ["2 bars or pubs within 100 m, cobblestones on this street, tram tracks in front", "not calculated, North wall"]);
   // D-037: each source says what it is the source of.
   assert.match(from, /[Bb]ars[^.]*© OpenStreetMap contributors \(ODbL\), 2026-12-20|© OpenStreetMap contributors \(ODbL\), 2026-12-20[^.]*[Bb]ars/);
   assert.match(from, /(?:[Tt]ram|[Nn]oise)[^.]*City of Berlin, 2022|City of Berlin, 2022[^.]*(?:[Tt]ram|[Nn]oise)/);
-  assert.doesNotMatch(html, /\bdB\b|quiet(?! nights)/);
-  assert.match(html, /aria-label="Night noise: 2 bars[^"]*not calculated[^"]*ODbL/);
   assert.equal(state.flats.at(-1).facts.night_db, undefined, "a hint is no figure for Quiet nights (D-018)");
-  assert.deepEqual(said(tileOf(listing("", NOISE(false), { hints: [] }), "night")), ["not calculated", "North wall"], "no hint: as before");
-  assert.doesNotMatch(tileOf(listing("", NOISE(true), { hints: HINTS }), "night"), /bars/, "a calculated wall keeps its figure");
+  assert.deepEqual(night(listing("", NOISE(false), { hints: [] })), ["not calculated", "North wall"], "no hint: as before");
+  assert.doesNotMatch(night(listing("", NOISE(true), { hints: HINTS })).join(" "), /bars/, "a calculated wall keeps its figure");
 });
 
 const LABEL = "Karl-Marx-Allee 90, 10243 Friedrichshain";

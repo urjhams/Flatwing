@@ -99,6 +99,9 @@ const aboveField = (page) => page.run(() => {
   return top - Math.max(...above.map((e) => e.getBoundingClientRect().bottom));
 });
 
+/** The button of a question in the row (D-040); the rent check is a row of the Cost panel. */
+const inRow = (id) => `${id === "rent" ? "#pages .pan" : "#pages .qrow"} ${act("panel", id)}`;
+
 /* ---- 1. one gap between the blocks of a panel ---- */
 describe("the field for the listed size does not touch what stands above it", () => {
   // BH-006
@@ -158,7 +161,7 @@ describe("no two kinds of block of any panel can touch, and no gap is doubled", 
       const page = await visit(size), wrong = [];
       await sample(page);
       for (const id of ["night", "sun", "work", "food", "kids", "safety", "green", "money", "rent"]) {
-        await page.click(`#pages .tiles ${act("panel", id)}`);
+        await page.click(`${inRow(id)}`);
         wrong.push(...(await apart(page, id)));
       }
       none(wrong);
@@ -268,7 +271,7 @@ describe("there is one drawing of the ×", () => {
       found[name] = await cross(page, selector);      isCross(found[name], name);
     };
     for (const id of ["night", "money", "rent"]) {
-      await page.click(`#pages .tiles ${act("panel", id)}`);
+      await page.click(`${inRow(id)}`);
       await look(id);
     }
     await page.click(act("offer"));
@@ -297,7 +300,7 @@ describe("there is one drawing of the ×", () => {
     await sample(page);
     await page.click(act("panel", "night"));
     const night = await cross(page, "#pages .pan");
-    await page.click(`#pages .tiles ${act("panel", "rooms")}`);
+    await page.click(`#pages .qrow ${act("panel", "rooms")}`);
     const plan = await cross(page, "#pages .pan");
     isCross(plan, "floor plan");
     assert.deepEqual([plan.svg, plan.drawn], [night.svg, night.drawn]);
@@ -331,12 +334,13 @@ describe("Escape closes the open panel and the focus goes back to the button tha
       const page = await visit(390);
       await sample(page);
       for (const id of ["rooms", "night", "money", "rent"]) {
-        const tile = `.tiles ${act("panel", id)}`;
+        const tile = inRow(id);
+        if (id === "rent") await page.click(inRow("money"));
         await page.click(tile);
         assert.equal((await panels(page)).length, 1, id);
         await put(page);
         await escape(page);
-        await closedTo(page, tile);
+        await closedTo(page, id === "rent" ? inRow("money") : tile); // the rent row went with the Cost panel
       }
     });
   }
@@ -344,8 +348,8 @@ describe("Escape closes the open panel and the focus goes back to the button tha
   test("on a wide screen too, and after another tile was pressed it goes to that one", LIMIT, async () => {
     const page = await visit(1280);
     await sample(page);
-    await page.click(`.tiles ${act("panel", "night")}`);
-    await page.click(`.tiles ${act("panel", "food")}`);
+    await page.click(`.qrow ${act("panel", "night")}`);
+    await page.click(`.qrow ${act("panel", "food")}`);
     await escape(page);
     await closedTo(page, act("panel", "food"));
   });
@@ -353,7 +357,7 @@ describe("Escape closes the open panel and the focus goes back to the button tha
   test("after a button inside the panel was pressed", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
-    await page.click(`.tiles ${act("panel", "rooms")}`);
+    await page.click(`.qrow ${act("panel", "rooms")}`);
     await page.click(act("street", "top"));
     await escape(page);
     await closedTo(page, act("panel", "rooms"));
@@ -567,7 +571,7 @@ describe("Escape keeps what it does today", () => {
     test(`in the question box ${typed ? "with words in it" : "while it is empty"}: the panel stays, and so do the words`, LIMIT, async () => {
       const page = await visit(390);
       await sample(page);
-      await page.click(`.tiles ${act("panel", "money")}`);
+      await page.click(`.qrow ${act("panel", "money")}`);
       await focus(page, "#q");
       await page.run((typed) => { document.querySelector("#q").value = typed; }, typed);
       await escape(page);
@@ -637,7 +641,7 @@ describe("Escape keeps what it does today", () => {
     test(`in the form that adds a flat${typed ? ", with words in its field" : ""}: the form closes, the panel behind it stays and the focus is on the plus`, LIMIT, async () => {
       const page = await visit(390);
       await sample(page);
-      await page.click(`.tiles ${act("panel", "money")}`);
+      await page.click(`.qrow ${act("panel", "money")}`);
       await page.click(act("add-flat"), { scroll: null });
       await focus(page, "#add-text");
       if (typed) await page.send("Input.insertText", { text: typed });
@@ -651,7 +655,8 @@ describe("Escape keeps what it does today", () => {
   test("with no panel open: the page and the focus stay", LIMIT, async () => {
     const page = await visit(390);
     await sample(page);
-    const tile = `.tiles ${act("panel", "night")}`;
+    await page.click("#pages .pan header .x"); // a flat opens on Cost (D-040): closed, for no panel
+    const tile = `.qrow ${act("panel", "night")}`;
     await focus(page, tile);
     const before = await page.run(() => document.querySelector("#pages").innerHTML);
     await escape(page);

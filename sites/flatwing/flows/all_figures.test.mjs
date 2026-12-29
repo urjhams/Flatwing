@@ -6,6 +6,7 @@ import { registerHooks } from "node:module";
 import * as berlin from "../js/berlin.js";
 import { cityOf, readCase } from "../tests/noise_sun.mjs";
 import { addText, createState, found, learned, openPanel } from "../js/ui/store.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { connect, page } from "../agents/page_link.js";
 import { registerActions } from "../agents/site-actions.js";
@@ -21,7 +22,7 @@ const panel = (state, id) => {
   const html = flatView(openPanel(state, id));
   return words(html.slice(html.indexOf('<div class="pan">'), html.indexOf("<h3>What the city knows")));
 };
-const tile = (state, id) => words(new RegExp(`<button class="tile[^"]*" data-action="panel" data-id="${id}"[^>]*>([\\s\\S]*?)</button>`).exec(flatView(state))[1].replace(/<svg[^]*?<\/svg>/, ""));
+const figure = (state, id) => { const said = tileWords(state.flats.find((f) => f.id === state.at), id); return `${said.value} ${said.label}`.replace(/&#39;|&amp;#39;/g, "'"); };
 const lead = (state) => words(/<div class="lead">([\s\S]*?)<\/div>/.exec(flatView(state))[1]);
 
 const RING = [[392795, 5817930], [392805, 5817930], [392805, 5817940], [392795, 5817940], [392795, 5817930]];
@@ -34,7 +35,7 @@ test("a house with no noise figure of its own gets the figures of the house next
   assert.deepEqual(house, { quiet: 39, loud: 60, points: 10, next: 9 });
   // changed by the plan of 2026-12-25, parts N and S (D-018, D-019): the tile gives the middle of each side, and only with the road data
   const state = flatWith({ noise: await berlin.nightNoise(MATCH.at, cityOf(readCase("no_points_next_door"))) });
-  assert.equal(tile(state, "night"), "No figure for this house. Next door: 39 dB at the back, 59 dB at the street");
+  assert.equal(figure(state, "night"), "No figure for this house. Next door: 39 dB at the back, 59 dB at the street");
   assert.match(panel(state, "night"), /no night noise for the walls of the house at this address.*house next door, 9 m from the address/);
 });
 
@@ -57,12 +58,12 @@ test("without a figure near the house the panel says why, and the headline does 
 test("the sun of an added address is worked out from the register's house, and waits for it", () => {
   const state = flatWith({ house: HOUSE });
   // changed by the check of 2026-12-25 (D-021): a single figure while the floor is not known says that it is the same on every floor
-  assert.match(tile(state, "sun"), /^1[12](\.\d)? h on every floor street side$/);
+  assert.match(figure(state, "sun"), /^1[12](\.\d)? h on every floor street side$/);
   const text = panel(state, "sun");
   // changed by the plan of 2026-12-25, parts N and S (D-021): three dates, and the walls in two columns
   assert.match(text, /Street wall Yard wall 21 March 1[12](\.\d)? h on every floor 0(\.\d)? h on every floor/);
   assert.match(text, /our own calculation from the city of Berlin's building model, clear sky, 21 March, 21 June and 21 December, 2026-12-24/);
-  assert.equal(tile(flatWith({}, true), "sun"), "looking it up street side");
+  assert.equal(figure(flatWith({}, true), "sun"), "looking it up street side");
 });
 
 test("a register that failed, or has no floors, gives the reason in the sun panel", () => {
@@ -79,7 +80,7 @@ test("the next parks come from the city's green spaces of at least 3,000 m², to
   assert.match(parks.source, /gruenanlagen:gruenanlagen, https:\/\/gdi\.berlin\.de/);
   assert.match(parks.date, /^20\d\d-\d\d-\d\d$/);
   const state = flatWith({ parks });
-  assert.equal(tile(state, "green"), "202 m Skalitzer Str. 121");
+  assert.equal(figure(state, "green"), "202 m Skalitzer Str. 121");
   assert.match(panel(state, "green"), /Bethanien: 235 m.*gruenanlagen.*date it was read, 20\d\d/);
   const none = await berlin.parks(MATCH.at, stand({}));
   assert.equal(none.value, null);
@@ -94,7 +95,7 @@ test("the next shops come from the baked OpenStreetMap list, with its date and c
   assert.equal(shops.date, "2026-12-24");
   assert.match(shops.source, /© OpenStreetMap contributors/);
   const state = flatWith({ shops });
-  assert.equal(tile(state, "food"), "30 m Near");
+  assert.equal(figure(state, "food"), "30 m Near");
   assert.match(panel(state, "food"), /Grocery shop 50 m.*straight line.*© OpenStreetMap contributors.*2026-12-24/);
   assert.equal(state.flats.at(-1).facts.supermarket_m.value, 30);
   const failed = await berlin.shops(MATCH.at, async () => { throw new Error("down"); });
