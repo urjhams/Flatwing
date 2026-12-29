@@ -1062,6 +1062,22 @@ test("while a consent card waits there is no ask button and no low stop; both co
 });
 
 // BH-089
+test("a consent card's sheet that was drawn down to the middle stays there at a redraw", LIMIT, async (t) => {
+  const page = await visit(t, { width: 320, height: 568 });
+  if (!page) return;
+  await page.show("kreuzberg", null);
+  await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
+  const short = () => page.run(() => window.c.$("#sheet").classList.contains("short"));
+  assert.equal(await page.run(() => window.c.$("#sheet").classList.contains("carded")), true, "premise: full for the card");
+  await page.run(() => { window.c.$("#grab").focus(); });
+  await page.key("ArrowDown");
+  assert.equal(await short(), true, "premise: drawn down");
+  await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get() })));
+  await sleep(900);
+  assert.equal(await short(), true);
+});
+
+// BH-089
 test("the sticking headline does not cover the line after it", LIMIT, async (t) => {
   for (const [width, height] of [[320, 568], [390, 844], [1280, 800]]) {
     const page = await visit(t, { width, height });

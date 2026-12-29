@@ -715,7 +715,7 @@ function render() {
   markQuestionBox(document); // a new box comes with the start screen and with the sheet
   // The stop he chose stays until the start screen; a consent card that comes again is full again.
   if (land || shownBefore === null) $("sheet")?.classList?.remove("tall", "short", "low"); // nor one set while it was out of sight
-  else if (!$("pages").querySelector?.("#asked") && !$("sheet")?.classList?.contains?.("typing")) $("sheet")?.classList?.remove("short");
+  else if (!$("pages").querySelector?.("#asked") && !["typing", "carded"].some((c) => $("sheet")?.classList?.contains?.(c))) $("sheet")?.classList?.remove("short");
   const city = state.at === "list" && in3D(pictured(state)); // All flats shows it with a flat marked
   const asked = viewOf !== `${state.at}/${state.panel}`; // another question, or another screen
   if (asked) {
