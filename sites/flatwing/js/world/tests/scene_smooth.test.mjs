@@ -236,6 +236,26 @@ test("as today, reading the plan again and again leaves nothing behind on the gr
   world.dispose();
 });
 
+/* ---------- the wider view ---------- */
+
+/** A police area with this many corners around the flat, its last point the first again as in the city's data. */
+const around = (corners) => Array.from({ length: corners + 1 }, (_, i) => [Math.round(400 * Math.cos((i % corners) / corners * 2 * Math.PI)), Math.round(300 * Math.sin((i % corners) / corners * 2 * Math.PI))]);
+
+// The police area layer is drawn from shared meshes (ruling of 29 December 2026): its corners cost no call.
+for (const [name, id, house, plan] of FLATS) for (const night of [false, true]) for (const corners of [3, 40, 200]) {
+  test(name + " by " + (night ? "night" : "day") + ": from the building to a police area of " + corners + " corners and back no picture takes more than " + MOST_A_FRAME + " draw calls", async () => {
+    const { page, world } = await stand(id, house, plan, { night });
+    const shaders = page.card.shaders.length;
+    for (const layer of ["safety", null]) {
+      const { pictures } = await flight(page, () => world.showLayer(layer, { area: around(corners) }));
+      const most = Math.max(...pictures.map((p) => p.calls));
+      assert.ok(most <= MOST_A_FRAME, (layer ?? "back") + ": " + most + " calls in one picture");
+    }
+    assert.equal(page.card.shaders.length, shaders, "the shared mesh needs no new shader in the flight");
+    world.dispose();
+  });
+}
+
 /* ---------- a machine that gets slow ---------- */
 
 const SLOW = 150; // ms a frame

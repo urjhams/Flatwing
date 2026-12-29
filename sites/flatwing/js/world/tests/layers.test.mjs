@@ -11,6 +11,16 @@ const place = (mesh, i) => new T.Vector3().fromArray(mesh.instanceMatrix.array, 
 const size = (mesh, i) => [0, 5, 10].map((k) => mesh.instanceMatrix.array[i * 16 + k]);
 const flatColour = (o, colour, opacity) => { const m = o.material; assert.deepEqual([hex(m.color), m.opacity, m.transparent, m.depthTest, m.fog], [colour, opacity, true, false, false], "seen through every house and the haze"); };
 
+/** The police area's outline is one InstancedMesh (ruling of 29 December 2026): one plain mesh for each of its instances, to be checked. */
+function oneByOne(shared) {
+  assert.ok(shared.isInstancedMesh, "the outline is one mesh");
+  return Array.from({ length: shared.count }, (_, i) => {
+    const m = new T.Mesh(shared.geometry, shared.material), at = new T.Matrix4();
+    shared.getMatrixAt(i, at); at.decompose(m.position, m.quaternion, m.scale); m.renderOrder = shared.renderOrder;
+    return m;
+  });
+}
+
 /** Each kind of thing takes its meshes from the list, in the order they were put in. */
 const CHECK = {
   pins(list, next) {
@@ -76,6 +86,7 @@ const CHECK = {
 for (const id in HOMES) for (const [name, { what }] of Object.entries(CITY.layers[id])) {
   test(`"${name}" stands in the city as in the prototype: ${id}`, () => {
     const { h, layer, parts } = put(id, what), next = () => parts.shift();
+    if (what.area) parts.splice(1, 1, ...oneByOne(parts[1]));
     for (const [kind, data] of Object.entries(what)) CHECK[kind](data, next, { house: HOMES[id], layer }, id);
     assert.equal(parts.length, 0, "and nothing else");
     assert.equal(h.g.children.length, 1);

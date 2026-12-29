@@ -170,7 +170,7 @@ test("reduced motion: the flight, the night and a view are there at once", async
 test("each button: its view, its things in the city, and true only when there is something to show", async () => {
   const { page, world } = await atHouse(), reach = { food: 150, green: 225, kids: 161 };
   const VIEW = { night: ["house"], sun: ["sun"], food: ["near", { reach: reach.food }], green: ["near", { reach: reach.green }], kids: ["near", { reach: reach.kids }], work: ["work", { stop: [100, 0], end: [2000, 0] }], safety: ["area", { area: HERE.area }], money: ["stack"] };
-  const THINGS = { night: 1, sun: 2, food: 3, green: 3, kids: 5, work: 6, safety: 3, money: 2 };
+  const THINGS = { night: 1, sun: 2, food: 3, green: 3, kids: 5, work: 6, safety: 2, money: 2 };
   for (const [name, [view, more]] of Object.entries(VIEW)) {
     assert.equal(world.showLayer(name), true, name); await page.play(TIMES.layer + 100);
     standsAt(page, view, A, more); assert.equal(layerIn(page.scene).length, THINGS[name], name);

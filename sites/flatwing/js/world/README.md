@@ -100,7 +100,7 @@ Measured with `node scripts/measure_scene.mjs` on 29 December 2026: headless Chr
 | 390 | Marzahn | first flight | 175 to 16 | 11 to 4 | 3533 to 1367 | 36 to 30 |
 | 390 | Marzahn | building to flat | 275 to 19 | 6 to 3 | 167 to 450 | 7 to 4 |
 | 390 | Marzahn | flat to building | 275 to 15 | 6 to 3 | 183 to 400 | 7 to 4 |
-| 390 | Marzahn | building to wider view | 236 to 67 | 6 to 2 | 150 to 517 | 7 to 4 |
+| 390 | Marzahn | building to wider view | 236 to 17 | 6 to 2 | 150 to 200 | 7 to 6 |
 | 390 | Marzahn | wider view to building | 176 to 17 | 6 to 3 | 150 to 350 | 7 to 4 |
 | 390 | added address | adding it | 179 to 20 | 20 to 17 | 1300 to 1183 | 60 to 53 |
 | 390 | added address | building to flat | 278 to 22 | 6 to 3 | 267 to 533 | 6 to 4 |
@@ -110,7 +110,7 @@ Measured with `node scripts/measure_scene.mjs` on 29 December 2026: headless Chr
 | 1280 | Marzahn | first flight | 175 to 16 | 10 to 5 | 3467 to 750 | 35 to 33 |
 | 1280 | Marzahn | building to flat | 275 to 19 | 6 to 3 | 200 to 217 | 7 to 7 |
 | 1280 | Marzahn | flat to building | 275 to 15 | 6 to 3 | 200 to 183 | 6 to 7 |
-| 1280 | Marzahn | building to wider view | 217 to 67 | 6 to 3 | 167 to 167 | 7 to 7 |
+| 1280 | Marzahn | building to wider view | 217 to 17 | 6 to 3 | 167 to 183 | 7 to 8 |
 | 1280 | Marzahn | wider view to building | 176 to 17 | 6 to 3 | 150 to 150 | 6 to 6 |
 | 1280 | added address | adding it | 179 to 20 | 18 to 15 | 3816 to 3767 | 59 to 55 |
 | 1280 | added address | building to flat | 278 to 22 | 6 to 3 | 200 to 233 | 6 to 7 |
@@ -118,7 +118,9 @@ Measured with `node scripts/measure_scene.mjs` on 29 December 2026: headless Chr
 | 1280 | added address | building to wider view | 174 to 15 | 1 to 1 | 167 to 167 | 7 to 7 |
 | 1280 | added address | wider view to building | 174 to 15 | 1 to 1 | 167 to 167 | 6 to 6 |
 
-The frame times are those of software rendering on a busy machine, where filling the pixels costs most: they say little about a phone. The step to 1.5 makes the canvas change its size at the start and the end of a flight, and on this machine that makes the worst frame about twice as long. A checker's run at 390, longest frame in ms for Marzahn in, Marzahn out, added in, added out: 150, 250, 217, 200 before; 450, 400, 500, 467 with the step; 200, 217, 367, 200 with the step turned off. The number of pictures in a flight did not rise with it. A real phone is not measured: check it on an iPhone before trusting the step. The wider view does not reach the goal of 40: that is the police area layer (`layers.js`), not the flat. It takes up to 67 calls in the table's run and up to 75 when every frame is stepped (`flows/scene_smooth.test.mjs` holds it at 75).
+The frame times are those of software rendering on a busy machine, where filling the pixels costs most: they say little about a phone. The other "after" times of the table were taken with the pixel ratio step on, which is now off unless the address asks for it: the step makes the canvas change its size at the start and the end of a flight, and on this machine that makes the worst frame about twice as long. A checker's run at 390, longest frame in ms for Marzahn in, Marzahn out, added in, added out: 150, 250, 217, 200 before the lane; 450, 400, 500, 467 with the step; 200, 217, 367, 200 without it. The number of pictures in a flight did not rise with it. A real phone is not measured.
+
+The two rows "building to wider view" of Marzahn were measured again after the police area's outline became one mesh (load average 6): 67 calls became 17, also when every frame is stepped (`flows/scene_smooth.test.mjs` holds it at 17). The question that shows the way is not part of that: it takes up to 29 calls at 390 and 39 at 1280.
 
 By night, Rooms brings the day during the flight. The shadow map is not drawn for each step of it: it is drawn at the start, where the walls begin to cast, and at the end. In pictures taken every 50 ms the long shadows under the flat stay longer than a map drawn in every frame would have them, and shorten in one step on arrival. Building the meshes of a flat takes under 1 ms here, so it is not sliced.
 

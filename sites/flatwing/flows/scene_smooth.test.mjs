@@ -157,8 +157,8 @@ for (const size of ["390", "1280"]) test("by night at " + size + ", Rooms alone 
   assert.ok(drawn >= 1 && drawn <= 3, "drawn in " + drawn + " of " + pictures.length + " pictures");
 }));
 
-// The wider view is not at the goal of 40: the police area layer (layers.js) draws one call a part. A limit at what is reached.
-const MOST_WIDE = 75;
+// The police area's outline is one InstancedMesh (layers.js, ruling of 29 December 2026). The limit is what is reached.
+const MOST_WIDE = 17;
 for (const size of ["390", "1280"]) test("from the building to Safety and back at " + size + " no picture takes more than " + MOST_WIDE + " draw calls", LIMIT, (t) => run(t, async () => {
   const page = await openPage(chrome, ROOT, { size });
   try {
