@@ -35,7 +35,7 @@ async function mount(t, { search = "", reduced = false } = {}) {
   page.canvas.after = (still) => stills.unshift(still);
   page.canvas.ownerDocument = { createElement: () => {
     const still = { style: {}, className: "", setAttribute() {}, remove() { stills.splice(stills.indexOf(still), 1); } };
-    still.getContext = () => ({ drawImage: () => { still.of = inCanvas(); } });
+    still.getContext = () => ({ drawImage: () => { still.of = inCanvas(); still.eye = page.last.lens.position.toArray(); } });
     return still;
   } };
   const all = await openWorld(FLATS, { page, cross: true });
@@ -68,7 +68,7 @@ function see({ page, stills, inCanvas, heard }, t) {
   return {
     t, id, shares, clear: 1 - k * k * (3 - 2 * k), eye: eye.toArray(), target: lens.getWorldDirection(new T.Vector3()).multiplyScalar(dist).add(eye).toArray(), dist,
     height: id ? eye.y - HOUSE[id].z : null, inPicture: !!spot && Math.abs(spot.x) <= 1 && Math.abs(spot.y) <= 1,
-    sky: page.canvas.style.background, stills: stills.map((s) => s.style.background), names: heard.labels.map((l) => l.title), shadows,
+    sky: page.canvas.style.background, stills: stills.map((s) => s.style.background), eyes: stills.map((s) => s.eye), names: heard.labels.map((l) => l.title), shadows,
   };
 }
 /** Frames for this long, the first one the screen at the tap. */
@@ -186,6 +186,15 @@ for (const [from, to] of PAIRS) test(from + " to " + to + ": the camera never ju
     if (now.id === before.id) steps["look-at point, share of the distance"] = [apart(now.target, before.target) / a.dist, 0.02];
     for (const [name, [step, most]] of Object.entries(steps)) assert.ok(step <= most, `at ${now.t} ms a jump: ${name} ${step.toFixed(3)} in one frame`);
   }
+});
+
+// BH-094
+for (const [from, to] of PAIRS) test(from + " to " + to + ": the old picture that dissolves is the one on the screen, not the one from before the flight", async (t) => {
+  const stage = await at(t, from), { seen } = await fly(stage, to);
+  const swap = seen.findIndex((s) => s.id === to), shown = seen[swap - 1];
+  assert.ok(apart(seen[0].eye, shown.eye) > 10, "premise: the camera has left");
+  const off = apart(seen[swap].eyes[0], shown.eye), step = apart(shown.eye, seen[swap - 2].eye);
+  assert.ok(off <= 2 * step + 0.5, `the still is taken ${off.toFixed(1)} m from the last picture, a frame takes ${step.toFixed(1)} m`);
 });
 
 /* ---------- the length, from the page's address ---------- */
