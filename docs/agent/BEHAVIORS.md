@@ -827,3 +827,33 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: floor plan order of 28 December 2026, part 1
+
+## BH-100 Nothing wrong is shown as sure
+
+- Given: a picture of a floor plan sheet
+- When: the reader reads it on the device
+- Then: a floor, size, count or room that it marks sure is the one on the sheet; a value with one witness only is read and not checked, and what it cannot read is absent
+- Observable: a floor, size, count or room that it marks sure is the one on the sheet; a value with one witness only is read and not checked, and what it cannot read is absent
+- Hero: no
+- Status: planned
+- Source: floor plan order of 28 December 2026, part 1 and part 6
+
+## BH-101 One call reads the sheet
+
+- Given: a picture of a floor plan sheet
+- When: readSheet is called with an OCR reader
+- Then: it gives the flat, its rooms, the printed facts, the small map and the compass with no AI model, or no flat and the reason
+- Observable: it gives the flat, its rooms, the printed facts, the small map and the compass with no AI model, or no flat and the reason
+- Hero: no
+- Status: planned
+- Source: floor plan order of 28 December 2026, part 1 and part 6
+
+## BH-102 A printed size far from the rooms is not a fact
+
+- Given: a sheet with a scale bar or printed room sides
+- When: the printed size does not fit the measured rooms and no unmeasured balcony explains it
+- Then: the size is left out of the reading
+- Observable: the size is left out of the reading
+- Hero: no
+- Status: planned
+- Source: floor plan order of 28 December 2026, part 1 and part 6
