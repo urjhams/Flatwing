@@ -43,3 +43,39 @@ test("a partner's answer is cut only over 1,500 characters", KIT, async (t) => {
   assert.match(block.textContent, /goes on at/);
 });
 
+// ---- 2. no words from before the hand-over above a partner's answer ----
+const REGISTER = "How do I register my address?";
+const CANNOT = "I cannot help with registering your address. For information regarding your registration, please use other services.";
+const DESK = "I can help you with that, but I need to know a few details to give you the correct requirements for your specific situation.\n\nPlease tell me:\n1. **Your citizenship/group:** Are you an EU citizen, a Swiss citizen, or from a non-EU country?\n2. **Your main activity:** Are you coming to Germany as an employee, a student, self-employed, or for another reason?\n\nOnce you provide this, I can tell you who must register, the deadlines, the required documents, costs, and how the process works in Berlin.";
+
+// BH-074
+test("where the page's own hand-over ends in a partner's answer, the guide's words from before it are not shown", KIT, async (t) => {
+  const { page, block } = await ask(t, REGISTER, { asks: [CANNOT], sites: passOn(ANKOMMEN, REGISTER), words: DESK });
+  assert.match(block.textContent, /I can help you with that/);
+  assert.doesNotMatch(page.said(), /I cannot help|other services|it wrote (?:the|these) words|gave no answer of its own|answered by its own code/, page.said());
+  assert.equal(page.said().replace(block.textContent, "").includes("This page:"), false, page.said());
+  assert.deepEqual(page.modelCalls.map((one) => one.who), ["guide", "sites", ANKOMMEN.network, "sites"], "no further call");
+});
+
+// BH-074
+test("a warning about paying in the withheld words stays, as the page's line", KIT, async (t) => {
+  const { page } = await ask(t, REGISTER, { asks: ["Do not pay money or send your ID before you have seen the flat."], sites: passOn(ANKOMMEN, REGISTER), words: DESK });
+  assert.match(page.said(), /This page: Pay nothing and don't send your ID/, page.said());
+});
+
+// BH-074
+test("the page's own line on what no source says stays, the guide's words do not", KIT, async (t) => {
+  const bike = "Is there a bike room in the building?";
+  const { page } = await ask(t, bike, { asks: ["I do not know, so ask at the viewing."], sites: passOn(LINDENHOF, bike), words: "Yes, in the yard." });
+  assert.match(page.said(), /This page:\s*No source here says whether there is a bike room/, page.said());
+  assert.doesNotMatch(page.said(), /ask at the viewing\./, page.said());
+});
+
+// As before: where no partner was asked, the guide's words are the answer.
+test("after a no, and where the partner gives no words, the guide's answer stays", KIT, async (t) => {
+  const no = await ask(t, REGISTER, { asks: [CANNOT], sites: passOn(ANKOMMEN, REGISTER), words: DESK }, "decline");
+  assert.ok(no.page.said().includes(CANNOT), no.page.said());
+  const mute = await ask(t, REGISTER, { asks: [CANNOT], sites: passOn(ANKOMMEN, REGISTER), words: new Error("down") });
+  assert.ok(mute.page.said().includes(CANNOT), mute.page.said());
+});
+

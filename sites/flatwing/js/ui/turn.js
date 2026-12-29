@@ -894,7 +894,7 @@ export const ownLines = (text) => text.split("\n").filter((line) => line.startsW
 
 /**
  * Put the facts and the check around each turn of the runtime's engine. `replaced` is called when the page's words stand
- * in place of the model's. False where the runtime has no such turn.
+ * in place of the model's, with true where no word of the model stands at all. False where the runtime has no such turn.
  */
 export function guardReplies(engine, replaced = () => {}, told = () => {}) {
   if (typeof engine.runTurn !== "function" || typeof engine._makeCtx !== "function") return false;
@@ -946,12 +946,16 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     if (!page || typeof result?.text !== "string") return forget(), result;
     const turn = { visit, whole: handed };
     // No word of the model: the page's own answer, with its shape, not its lines alone.
-    let text = asShown(result.text).trim() ? checkedReply(result.text, String(question), page.get(), turn) : "";
+    // The page's own hand-over ended in a partner's answer: what the guide wrote before it is not shown, and it is not
+    // asked again. The page's own lines stay, and the exchange block is the answer.
+    const over = handed && quoted;
+    let text = over || asShown(result.text).trim() ? checkedReply(over ? "" : result.text, String(question), page.get(), turn) : "";
     // A model that wrote nothing, with nothing refused or failed: the page's lines stand alone.
     const blank = !result.text.trim() && !result.presentation && !declined && !relayRefused && unmade.every((line) => line === NO_PARTNER);
-    if (!text.trim()) (text = ownAnswer(page.get(), String(question), declined, blank)), (turn.replaced = true);
-    text = stillWarns(wordsOf(result.presentation), text); // the widget is dropped, its warning about paying is not
-    text = [text, ...unmade].join("\n\n");
+    if (!text.trim() && !over) (text = ownAnswer(page.get(), String(question), declined, blank)), (turn.replaced = true);
+    // The widget is dropped, its warning about paying is not; nor is that of words that are not shown.
+    text = stillWarns([over ? result.text : "", wordsOf(result.presentation)].join("\n"), text);
+    text = [text, ...unmade].filter(Boolean).join("\n\n");
     told(ownLines(text)); // none where the model's words stand alone
     // The kit's widgets are off on this site: a presentation the kit cut out of the reply was not checked, so none is shown.
     if (text === result.text && !result.presentation) return forget(), result;
@@ -959,6 +963,7 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     forget();
     // Where the model's words still stand, under the page's lines or cut, the answer is not said to be the page's own.
     if (turn.replaced) replaced();
+    if (over) replaced(true);
     return { ...result, text, presentation: undefined };
   };
   return true;
