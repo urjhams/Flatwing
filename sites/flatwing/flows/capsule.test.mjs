@@ -911,6 +911,22 @@ test("a question to the assistant keeps the open question: the next flat shows i
   assert.deepEqual(open(await page.row()), ["night"]);
 });
 
+// BH-089, BH-084
+test("after a reload a kept flat opens on Cost, its button pressed and its answer there", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const id = await page.run(ADDRESS);
+  await page.show(id, "money");
+  await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), keep: { on: true } })));
+  await sleep(500);
+  await page.load();
+  await page.run(TOOLS, IDS);
+  await sleep(1200);
+  assert.deepEqual(open(await page.row()), ["money"]);
+  // A kept flat is its address alone, without a listing's rent: the panel is there, the rent check has nothing to check.
+  assert.match((await panelShown(page)) ?? "", /Monthly cost/);
+});
+
 // BH-089
 test("an assistant's answer does not hide a headline that warns or says what to do", LIMIT, async (t) => {
   for (const [knows, words] of [[undefined, /Already taken/], [false, /Not theirs/]]) {

@@ -2051,7 +2051,7 @@ connect(tour.guard({
   read: replies.read,
   get keyed() { return AssistantMount.keyed; },
 }));
-state = keeping.start(state); // the flats of an earlier visit, before the first picture. Nothing is asked for them
+state = onQuestion(keeping.start(state)); // the flats of an earlier visit, before the first picture, open as any flat. Nothing is asked for them
 render();
 world.start(withSamplePlans(state)); // after the box and the samples are on the screen (BH-001)
 offerForget();
