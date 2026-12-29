@@ -6,7 +6,7 @@ The review lenses read this file on every review. `AGENTS.md` holds pointers onl
 
 | Id | Standard | Why (the failure it answers) | Check |
 |---|---|---|---|
-| <S-01> | <one rule, one sentence> | <the incident or the review finding, with its date> | <review, or the script or lint rule that enforces it> |
+| S-01 | A run that starts headless Chrome ends it: no `Google Chrome --headless` process of the run is left when it is over, whether it passed, failed or was stopped. | 29 December 2026: the builder asked for it while two lanes ran browser tests on his machine. | review; the lead lists the processes with `ps` after each agent ends |
 
 ## Moving a rule into a check
 

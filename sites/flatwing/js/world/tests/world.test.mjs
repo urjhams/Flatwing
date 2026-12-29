@@ -1,7 +1,7 @@
 // What each call of mountWorld() does to the picture, and what the page is told. Two invented houses keep it quick.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { T, edges, hex, houseIn, mountWorld, openPage, openWorld } from "./stage.mjs";
+import { T, edges, hex, houseIn, mountWorld, openPage, openWorld, partsIn } from "./stage.mjs";
 import { RUSH, TIMES, eyeOf, heardFrom, screenOf, shot, turnTo } from "../camera.js";
 import { HOMES, flatTurn, houseFrom } from "../houses.js";
 import { fogAt } from "../sky.js";
@@ -170,7 +170,7 @@ test("reduced motion: the flight, the night and a view are there at once", async
 test("each button: its view, its things in the city, and true only when there is something to show", async () => {
   const { page, world } = await atHouse(), reach = { food: 150, green: 225, kids: 161 };
   const VIEW = { night: ["house"], sun: ["sun"], food: ["near", { reach: reach.food }], green: ["near", { reach: reach.green }], kids: ["near", { reach: reach.kids }], work: ["work", { stop: [100, 0], end: [2000, 0] }], safety: ["area", { area: HERE.area }], money: ["stack"] };
-  const THINGS = { night: 1, sun: 2, food: 3, green: 3, kids: 5, work: 6, safety: 3, money: 2 };
+  const THINGS = { night: 1, sun: 2, food: 3, green: 3, kids: 5, work: 6, safety: 2, money: 2 };
   for (const [name, [view, more]] of Object.entries(VIEW)) {
     assert.equal(world.showLayer(name), true, name); await page.play(TIMES.layer + 100);
     standsAt(page, view, A, more); assert.equal(layerIn(page.scene).length, THINGS[name], name);
@@ -240,7 +240,7 @@ test("the plan comes while the visitor waits for the rooms: the camera goes in, 
   world.setFlat("a", KREUZBERG_FLAT); await page.play(100); assert.ok(lift() < 1, "they rise, they do not jump up"); await page.play(750); assert.equal(lift(), 1);
   await page.play(1600);
   standsAt(page, "flat", A, { plan: kreuz, side: "bottom" }); assert.equal(world.showLayer("rooms"), true);
-  assert.equal(houseIn(page.scene).flat.children.at(-1).children.length, KREUZBERG_FLAT.things.length, "with its furniture");
+  assert.equal(partsIn(houseIn(page.scene).flat.children.at(-1)).length, KREUZBERG_FLAT.things.length, "with its furniture");
   world.setFlat("a", null); await page.play(1400); standsAt(page, "house", A); assert.equal(houseIn(page.scene).flat, null, "null takes it out"); assert.equal(houseIn(page.scene).band.visible, true, "and its storey glows again");
 });
 
@@ -251,7 +251,7 @@ test("a plan that comes during a flight: inside after the landing, and the walls
 
 test("a plan for a flat that is not in the picture stands in its house when the visitor comes", async () => {
   const { page, world } = await atHouse(); world.setFlat({ id: "b" }, { ...kreuz }); await page.play(300); standsAt(page, "house", A); assert.equal(houseIn(page.scene).flat, null);
-  world.flyTo("b"); await page.play(3200); assert.equal(houseIn(page.scene).flat.children.length > 10, true); near(houseIn(page.scene).spot.rotation.y, flatTurn(B, "top"), "the largest room looks at the street");
+  world.flyTo("b"); await page.play(3200); assert.equal(partsIn(houseIn(page.scene).flat).length > 10, true); near(houseIn(page.scene).spot.rotation.y, flatTurn(B, "top"), "the largest room looks at the street");
 });
 
 // BH-008

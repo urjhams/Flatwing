@@ -75,7 +75,7 @@ for (const [partner, question, said, kept] of UNSOURCED) {
     assert.ok(page.modelCalls.some((one) => one.who === partner.network), "the partner's own agent ran");
     assert.match(page.said(), new RegExp(`Flatwing['’]s assistant asked ${partner.name}`));
     assert.ok(page.said().includes("Yes, there is one in the yard."), page.said());
-    assert.ok(page.said().includes(kept), `the guide's answer stays: ${page.said()}`);
+    assert.ok(!page.said().includes(kept), `the guide's words from before the hand-over are not shown: ${page.said()}`);
     assert.doesNotMatch(page.said(), NO_PARTNER);
     assert.ok(page.modelCalls.length <= 6, `${page.modelCalls.length} model calls`);
     assert.equal(page.cards.length, 1, "one card for one question");
@@ -686,7 +686,8 @@ test("in the page's hand-over that calls a partner, the closing words of other_s
     await soon(200);
     assert.ok(page.over(), answer);
     assert.ok(toSites(page).length >= 2, `premise, ${answer}: other_sites wrote its closing reply`);
-    assert.ok(page.said().includes("The listing does not say."), page.said());
+    // After a yes the partner answered, so the guide's words from before the hand-over are not shown.
+    assert.equal(page.said().includes("The listing does not say."), answer === "decline", page.said());
     assert.doesNotMatch(page.said(), new RegExp(closing), answer);
   }
 });
@@ -916,7 +917,7 @@ test("registering an address in any words reaches the registration guide, on any
     assert.deepEqual(contacted(page), [], "nothing before the yes");
     await page.answerCard("allow");
     assert.ok(page.said().includes("Book a slot."), page.said());
-    assert.ok(page.said().includes("The listing does not say."), page.said());
+    assert.ok(!page.said().includes("The listing does not say."), page.said());
   }
 });
 

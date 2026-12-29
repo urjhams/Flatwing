@@ -2,7 +2,7 @@
 // The fake stage (stage.mjs). The same promises with pictures of the real page: ../../../flows/scene_bugs.test.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { T, createCity, createRooms, houseIn, openWorld } from "./stage.mjs";
+import { T, createCity, createRooms, houseIn, openWorld, partsIn } from "./stage.mjs";
 import { HOMES, houseFrom } from "../houses.js";
 import { skyAt } from "../sky.js";
 import { KREUZBERG_FLAT } from "../sample_flat.js";
@@ -50,7 +50,9 @@ for (const [name, house] of [["Marzahn", HOMES.marzahn], ["Kreuzberg", HOMES.kre
 /** The parts of a flat that stands in a house: what may cast (walls, sills, furniture), and what never does. */
 function parts(flat) {
   const solid = [...flat.walls.children, ...flat.furniture.children].filter((o) => !o.material.transparent);
-  return { solid, never: [...flat.walls.children.filter((o) => o.material.transparent), ...flat.g.children.filter((o) => o.isMesh)] };
+  const all = [];
+  flat.g.traverse((o) => { if (o.isMesh) all.push(o); });
+  return { solid, never: all.filter((o) => !solid.includes(o)) }; // panes, floors, openings
 }
 const FLATS = [["Marzahn", HOMES.marzahn, MARZAHN_FLAT, MARZAHN_FLAT.things], ["Kreuzberg", HOMES.kreuzberg, plans.kreuz, KREUZBERG_FLAT.things], ["an added address", ADDED, plans.kreuz, KREUZBERG_FLAT.things]];
 
@@ -60,7 +62,7 @@ for (const [name, house, plan, things] of FLATS) {
   // BH-085
   test(name + ": walls and furniture throw no shadow until the picture is more than 0.6 of the way into the flat", () => {
     const { rooms, h, solid } = open();
-    assert.ok(solid.length > 4 && h.flat.furniture.children.length, "walls and furniture");
+    assert.ok(solid.reduce((n, o) => n + partsIn(o).length, 0) > 4 && h.flat.furniture.children.length, "walls and furniture");
     for (const day of [1, 0]) for (const flat of [0, 0.3, 0.5, 0.6, 1, 0.5, 0.3, 0]) { // in, and out again
       rooms.update(state(flat, day), h);
       assert.equal(solid.filter((o) => o.castShadow).length, flat > 0.6 ? solid.length : 0, "at " + flat + ", day " + day);

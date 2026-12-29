@@ -224,6 +224,21 @@ The second test, measured live, 28 December 2026, 13:40, from the responses' own
 
 **Third test, measured live, 28 December 2026, 22:19:** the registration question took 8 model calls and 134 neurons, because other_sites asked back twice for a fact. That rule is gone since: with a scripted model the same case takes 6 calls (the guide, other_sites, two of the partner's agent, other_sites, the guide). Not measured live since.
 
+**Fourth test, measured live, 29 December 2026, real free model**, from the responses' own usage figures:
+
+| Question | Model calls and neurons |
+|---|---|
+| Registration with the visitor's facts | 6 calls, 112 neurons |
+| Registration without them | 4 calls, 52 neurons |
+| The landlord's site | 5 calls, 70 neurons |
+| A question that is not handed over | 3 calls, 35 neurons |
+| A page-fact question | 1 call, 17 neurons |
+| The family question | 7 calls, 124 neurons |
+
+The relay's day carried 26 calls and about 410 neurons of this walk; its own count was not read. The walk before stopped at its 23rd accepted call of the day (429).
+
+**The partner's quote is at most 1,500 characters** (600 until the fourth walk), and other_sites reads exactly what the visitor reads. With the registration guide's answer of that walk, the request in which it reads the quote grows from 3,596 to 3,878 bytes (computed from the measured request; the quote itself from 702 to 984 bytes). A longer answer adds at most 900 characters to each request that holds it. The bound of 8,000 characters before the text is read stays.
+
 `;
 };
 

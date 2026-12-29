@@ -617,7 +617,8 @@ export class Answers {
     ];
     // Whose words they are stands right under the words: above the cards, which carry their own sources.
     one.placed = (Boolean(apart) || cards.length > 0) && !one.failed;
-    one.host.append(...(one.placed && !apart ? [whoNode(...wordsOf(one))] : []), ...cards);
+    // With no words of the model (a partner's block is the answer) there is nobody to name.
+    one.host.append(...(one.placed && !apart && !one.wordless ? [whoNode(...wordsOf(one))] : []), ...cards);
     if (this.forgetting) this.forget();
   }
 
@@ -884,7 +885,7 @@ export class AssistantMount {
       AssistantMount.mcpClosed = !(figures && reads);
       AssistantMount.partnersClosed = !guardPartners(engine, (exchange) => { if (AssistantMount.answers?.running) AssistantMount.answers.running.exchange = exchange; });
       // Last, so that it is outermost: the page's facts go with each question, and the reply is checked after the rent's figures.
-      guardReplies(engine, () => { if (AssistantMount.answers?.running) AssistantMount.answers.running.byPage = true; },
+      guardReplies(engine, (wordless) => { if (AssistantMount.answers?.running) AssistantMount.answers.running[wordless ? "wordless" : "byPage"] = true; },
         (lines) => { if (AssistantMount.answers?.running) AssistantMount.answers.running.pageLines = lines; });
       AssistantMount.defaultReview = engine.onActionConfirm;
       engine.onActionConfirm = AssistantMount.review;
