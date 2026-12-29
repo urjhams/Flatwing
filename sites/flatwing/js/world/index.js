@@ -95,24 +95,26 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     lens.setViewOffset(size[0], size[1], s.offx, s.offy, size[0], size[1]); // also puts near and far to work
     lens.updateMatrixWorld();
   }
-  function pose(s, h) { // everything for one picture except drawing it
+  function pose(s, h, turning = false) { // everything for one picture except drawing it. turning: the camera goes into or out of the flat
     const now = skyAt(s.day), sunAt = h.layer?.sunAt ?? null;
     city.update(s, h, now); rooms.update(s, h);
     const span = light.update(s, h.spot.position, now, sunAt);
     aim(s, h.house);
     // key: all that a shadow depends on. cast: of that, what a flight does not change bit by bit: what throws a shadow
     // (walls and furniture from 0.6 into the flat on, see flat.js), how far the shadows reach, where the sun stands.
-    const cast = [sunAt?.join(), h.house.id, s.wave, s.day, s.lift, span, s.flat > 0.6, h.flat?.g.id, h.flat?.g.visible, h.layer?.g.id].join();
+    // Into or out of the flat the day is left out: by night the flat brings it, and it would draw the map in every frame.
+    const cast = [sunAt?.join(), h.house.id, s.wave, turning || s.day, s.lift, span, s.flat > 0.6, h.flat?.g.id, h.flat?.g.visible, h.layer?.g.id].join();
     return { cast, key: [cast, s.clear, s.flat, h.solid.visible, span > 95 && h.far?.wave].join() };
   }
   function draw() {
     dirty = false;
     at.layer?.tick?.(clock / 1000, hearing ?? wall, !!hearing);
     const s = camera.state, flying = camera.flying || (camera.busy && ["flat", "dist", "clear"].some((k) => s[k] !== was[k]));
+    const turning = camera.busy && s.flat !== was.flat;
     was = { ...s };
     const full = Math.min(devicePixelRatio || 1, 2), ratio = flying && given.has("ratio") ? Math.min(full, FLIGHT_RATIO) : full;
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-    const now = pose(s, at);
+    const now = pose(s, at, turning);
     // Shadows only when something moved, and while the camera is on its way only when what throws them changes: the
     // map is drawn at the start and at the end of a flight, not in each of its frames.
     const moved = camera.busy ? now.cast !== shadows?.cast : now.key !== shadows?.key;

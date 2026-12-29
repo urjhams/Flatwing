@@ -62,7 +62,7 @@ const visits = new Map();
 const visit = (...of) => { if (!visits.has(of.join())) visits.set(of.join(), look(...of)); return visits.get(of.join()); };
 
 /** Opens the flat, waits, then Rooms and its close button, each flight frame by frame. */
-async function look(key, size, night) {
+async function look(key, size, night, only = false) { // only: by night nothing but Rooms is pressed, so the day comes
   const page = await openPage(chrome, ROOT, { size });
   try {
     await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
@@ -79,7 +79,7 @@ async function look(key, size, night) {
       // what stands on the screen: the last picture's casters are those of the shadow map in use
       const before = await page.run(() => window.eye.last);
       // Another question brings the day, so by night the light button is pressed in the same moment, before any frame.
-      await page.run((to, dark) => { document.querySelector(to).click(); if (dark) document.querySelector('[data-action="sky"]').click(); }, control, night);
+      await page.run((to, dark) => { document.querySelector(to).click(); if (dark) document.querySelector('[data-action="sky"]').click(); }, control, night && !only);
       const pictures = [];
       for (let i = 0; i < 60; i++) {
         const now = await page.run(async () => {
@@ -148,3 +148,37 @@ for (const [key, name] of Object.entries(FLATS)) for (const size of ["390", "128
     }
   }));
 }
+
+// BH-092
+for (const size of ["390", "1280"]) test("by night at " + size + ", Rooms alone brings the day, and the shadow map is still drawn at most 3 times on the way", LIMIT, (t) => run(t, async () => {
+  const [{ pictures }] = flights(await visit("marzahn", size, true, true));
+  const drawn = pictures.filter((p) => p.drawn).length;
+  t.diagnostic("drawn in " + drawn + " of " + pictures.length);
+  assert.ok(drawn >= 1 && drawn <= 3, "drawn in " + drawn + " of " + pictures.length + " pictures");
+}));
+
+// The wider view is not at the goal of 40: the police area layer (layers.js) draws one call a part. A limit at what is reached.
+const MOST_WIDE = 75;
+for (const size of ["390", "1280"]) test("from the building to Safety and back at " + size + " no picture takes more than " + MOST_WIDE + " draw calls", LIMIT, (t) => run(t, async () => {
+  const page = await openPage(chrome, ROOT, { size });
+  try {
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
+    await page.load();
+    await page.press('#land [data-action="open"][data-id="marzahn"]', { wait: 500 });
+    await sleep(9000);
+    for (const control of ['#pages [data-action="panel"][data-id="safety"]', '#pages .pan button.x[data-action="open"]']) {
+      await page.run(() => window.__stop());
+      await page.run((to) => document.querySelector(to).click(), control);
+      const calls = [];
+      for (let i = 0; i < 24; i++) calls.push(await page.run(async () => { window.__calls = 0; await window.__step(50); return window.__calls; }));
+      await page.run(() => window.__go());
+      await sleep(1500);
+      t.diagnostic(calls.filter(Boolean).join(" "));
+      assert.ok(Math.max(...calls) > 3, "the calls are counted");
+      assert.ok(Math.max(...calls) <= MOST_WIDE, Math.max(...calls) + " calls in one picture");
+    }
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.close();
+  }
+}));

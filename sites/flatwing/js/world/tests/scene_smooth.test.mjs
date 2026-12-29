@@ -172,6 +172,16 @@ for (const [name, id, house, plan] of FLATS) for (const night of [false, true]) 
   });
 }
 
+// BH-092
+test("a night visitor who opens the flat brings the day, and the map is still drawn at most 3 times on the way", async () => {
+  for (const [name, id, house, plan] of FLATS) {
+    const { page, world } = await stand(id, house, plan, { night: true });
+    fewShadows(await flight(page, () => { world.setNight(false); world.look("flat"); }), name);
+    assert.ok(!(await watch(page, 500)).some((p) => p.drawn), name + ": the standing picture draws none");
+    world.dispose();
+  }
+});
+
 test("as today, the sun slider stays live: every hour that is set draws the shadows again", async () => {
   const { page, world } = await stand("kreuzberg", undefined, KREUZ);
   world.showLayer("sun"); await page.play(9000);
