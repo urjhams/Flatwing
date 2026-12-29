@@ -16,7 +16,7 @@ const flat2 = toFlat(clearEdge(flatten(photo, squareCorners(photo, corners).corn
 
 `flat.rooms` has the area of each room, `flat.walls` and `flat.open` are boxes in metres, `flat.scale` is `"bar"` when a scale bar under the plan gave the size and `"size"` when the listed size did. The answer is `null` when no flat or no room is found.
 
-On a full sheet the flat is found first (`sheet/find_flat.js`): the group of thick connected walls with gaps for doors and windows. A logo, a table, a small map, a compass and a balcony are not read. On a coloured plan the walls are told from the floor by their own colour, and loose thin strokes are furniture. A grainy picture is smoothed first. A scan or a screenshot is read at two or three sizes; where no two readings agree there is no flat, not a guess. A flat of one room is read once more, larger, and is no flat where that finds more rooms. A second group of walls with a gap, apart from the flat, is a second level, answered with "levels". Its line weight and what is in it do not matter: a logo, a small map or a table drawn like that is refused too; the page is then to ask the visitor to draw a frame around the flat.
+On a full sheet the flat is found first (`sheet/find_flat.js`): the group of thick connected walls with gaps for doors and windows. A logo, a table and a balcony are not read. The small map and the compass are no rooms; `sheet/marks.js` reads them on their own (below). On a coloured plan the walls are told from the floor by their own colour, and loose thin strokes are furniture. A grainy picture is smoothed first. A scan or a screenshot is read at two or three sizes; where no two readings agree there is no flat, not a guess. A flat of one room is read once more, larger, and is no flat where that finds more rooms. A second group of walls with a gap, apart from the flat, is a second level, answered with "levels". Its line weight and what is in it do not matter: a logo, a small map or a table drawn like that is refused too; the page is then to ask the visitor to draw a frame around the flat.
 
 Rooms and the frame come back as read, never as sure: each room has `sure: false`, and `flat.found` is "walls": they are found from the drawn walls, not from any printed word. The second reading of `toFlatTwice` is a filter, not a witness. What can confirm them is printed on the sheet (count of rooms, size) and is checked outside the reader. Without it, show the frames over the picture for the visitor to check.
 
@@ -64,6 +64,12 @@ The table is not the whole picture: other colours, glass doors and sizes of thes
 The veto of a second outline is by size and openings only; inputs where a second level is still read past are listed in `tests/sheets/hard_find.mjs`.
 
 **What works best.** A scan or a screenshot of the plan. A photo of a flat sheet with four corners works in our tests. A curled sheet does not. When walls that should be parallel still lean towards each other by more than 1 degree after the correction, the plan step shows no areas and asks to move the corners (`isSlanted()` in `ui/plan_math.js`). That check does not judge curled paper, where each wall bends its own way. A window is a gap in an outer wall with thin lines across it, a gap without them is a door. The plan step also moves each corner to the edge of the paper where one is near, before and after the walls put them right.
+
+## The small map and the compass
+
+`readMarks(image, { flat, words })` in `sheet/marks.js` reads them outside the flat's frame. A small map is one closed outline, far smaller than the flat, with one filled part and nothing else inside; it gives the place along the house and the side. A compass is a ring with a needle and an N beyond its tip, read by OCR or by its strokes (upright, turned by quarters or turned with the needle; a thin or ornate letter may match neither). Anything less clear is not read, also a map whose outline has an entrance, a second filled patch in any colour or a filled ground, or a very long house drawn at a slant. A flat highlighted in a light colour is not read.
+
+North is as read, never sure. A compass read off by half a turn is not caught here: the house outline gives only its axis, so only the assembly or the visitor's side of the street can confirm it.
 
 ## The words on a sheet
 
