@@ -210,6 +210,14 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     canvas.setAttribute("aria-label", drawn ? `${view} ${words.floorWords(floor).join(". ")}.` : view);
   }
 
+  /** Night or day from here on: what the 3D or the flat map shows next. */
+  function turn(to) {
+    night = to; dawn = early = false;
+    if (at === null && state.at !== null) wanted = night;
+    world?.setNight(night); paint();
+    return night;
+  }
+
   /** joined: the 3D stands where the map looks already, so nothing brings it there. */
   function apply(joined = false) {
     if (!world) return;
@@ -317,12 +325,9 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
     /** Turns the picture to one wall of the open flat while its night panel is open: "street", "yard", a compass word, or null to end it. True when the house has that wall. */
     showWall(name) { return world?.showWall?.(name) ?? false; },
     /** Night to day and back, from what is on the screen: the 3D's own sky, or the flat map's. True when it is night now: the page keeps no night of its own. */
-    toggleNight() {
-      night = !(night && !(dawn && onMap())); dawn = early = false;
-      if (at === null && state.at !== null) wanted = night;
-      world?.setNight(night); paint();
-      return night;
-    },
+    toggleNight() { return turn(!(night && !(dawn && onMap()))); },
+    /** The sky a screen asks for. The day of the first flat may still be on its way: that counts as day. */
+    setNight(want) { if (want !== (night && !dawn)) turn(want); },
     tap() { world?.faster(); },
     sheet(pixels) {
       if (pixels === sheet) return;

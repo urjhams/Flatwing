@@ -23,7 +23,7 @@ In the contract (`docs/agent/CONTRACTS.md`, "World"):
 | `flyTo(flat)` | A promise, true on arrival. The first flight from the start page ends the night, whatever was shown before. Another flight takes over. False when the flat has no house |
 | `flyTo(flat, { map, onHouse })` | The same, but the 3D takes over from the page's flat map, see below |
 | `flies(flat)` | True when a flight there shows no long haze: the house is built and the machine keeps up. Else the page shows the flat map first |
-| `setNight(night)` | From day to night or back in 1.5 s |
+| `setNight(night)` | From day to night or back in 0.4 s |
 | `showLayer(name, places)` | `night, sun, rooms, work, food, kids, green, safety, money, ghost`, or null for the house. False when there is no data for it: the picture is the house then. `places` is optional, for data that came later |
 | `setFlat(flat, plan)` | `plan` is what the plan reader returns, with `street` and `things` if known. Same rooms and another street: the flat turns in place. If "rooms" is open, the picture goes in and the walls rise. During a flight it goes in after the landing, and the walls stand already. Null takes it out |
 | `setFloorSign(flat, { listed, register, colour })` | `listed` counts from 0, the ground floor. The sign is there only if the house has no such floor. One block for each missing floor, outlined at its lower edge; pale grey, or red for `colour: "red"`; the listed one is outlined more heavily. Null takes it away. `showLayer("ghost")` moves the camera to it |
@@ -31,11 +31,11 @@ In the contract (`docs/agent/CONTRACTS.md`, "World"):
 
 Not in the contract yet: `widen(flat, houses)` for the houses further out around an added address, which come later. They grow in a ring that runs outward, and the camera does not move.
 
-Not in the contract yet, but the approved screens need them: `look("house" | "flat" | "city")` for the three buttons on top, `setSheet(pixels)` for the panel on a phone, `faster()` for a tap beside the canvas, `setHour(hour)` and `onHour` for the slider of the sun, `hear("street" | "yard" | null)` for the noise bars (with "night" open the camera goes to that side of the house), `showWall("street" | "yard" | "N" | "NE" | ... | null)` for the wall buttons (the same without a sound, and the wall is lit; false when the house has no wall that looks there), `busy` (false when the picture stands still), `shows(flat)` (its house is in the picture and out of the haze: the page shows the flat map when that takes too long), `home()` for the start page, and `onLabels(list)` for the names in the picture (`labels.js` says what is in the list; the page draws them and decides which ones fit).
+Not in the contract yet, but the approved screens need them: `look("house" | "flat" | "city")` for the views the page asks for (no switch of its own since D-040), `setSheet(pixels)` for the panel on a phone, `faster()` for a tap beside the canvas, `setHour(hour)` and `onHour` for the slider of the sun, `hear("street" | "yard" | null)` for the noise bars (with "night" open the camera goes to that side of the house), `showWall("street" | "yard" | "N" | "NE" | ... | null)` for the wall buttons (the same without a sound, and the wall is lit; false when the house has no wall that looks there), `busy` (false when the picture stands still), `shows(flat)` (its house is in the picture and out of the haze: the page shows the flat map when that takes too long), `home()` for the start page, and `onLabels(list)` for the names in the picture (`labels.js` says what is in the list; the page draws them and decides which ones fit).
 
 `onSky({ night, themeColor })` comes on every change: put `themeColor` into `<meta name="theme-color">`, and also into the `background-color` of `html` and `body`. Newer Safari versions are said to take the colour of their bars from the page and not from the tag. We found no document from Apple about it, so look at it on the iPhone. `demo.html` sets all three.
 
-`flyTo(flat, { map, onHouse })` takes over from the page's flat map (`flat_map.js`) instead of flying through the haze. Nothing is drawn until the house is built. Then the picture begins where the map looks (`map()` gives `{ at, scale, x, y }`: the place `at` on the pixel `x, y`, `scale` pixels a metre), `onHouse()` tells the page to show the canvas, the camera stands still for 0.4 s, or as long as the fade of the canvas still runs, while the map goes, and then goes down in 2.6 s. With reduced motion the picture is the house at once.
+`flyTo(flat, { map, onHouse })` takes over from the page's flat map (`flat_map.js`) instead of flying through the haze. Nothing is drawn until the house is built. Then the picture begins where the map looks (`map()` gives `{ at, scale, x, y }`: the place `at` on the pixel `x, y`, `scale` pixels a metre), `onHouse()` tells the page to show the canvas, the camera stands still for 0.4 s, or as long as the fade of the canvas still runs, while the map goes, and then goes down in 0.8 s. With reduced motion the picture is the house at once.
 
 `rejoin(map)` does the same for a house that stands already, when the canvas was away for a while and the flat map stood there: the graphics card was gone, or a flight took too long. `onFail()`, an option beside `onReady`, comes instead of it when the first house could not be built.
 
@@ -88,6 +88,52 @@ New numbers: the grey of a floor sign without a hard sign (`#d9dde5` with edges 
 3. **Dark bars by day.** `onSky` gives the colour of the top of the sky, `#050a1f` at night and `#b4d0ec` by day.
 
 **Not proved yet:** all three on a real iPhone, and how it looks in a browser. Open `demo.html` for that.
+
+## What a switch costs
+
+Each flat is drawn from one instanced mesh per material (walls, panes, furniture, floors, openings), every instance with a colour, so that its shadow's shader is one the layers have warmed already. While the camera moves, the shadow map is drawn only when what throws a shadow or the reach changes: at the start, at 0.6 of the way into the flat, and at the end. The drawing at 0.6 stays because without it the rooms have no shadow until the landing, and then it jumps in (pictures of 29 December 2026). The sun and its slider stay live. The pixel ratio step is off by default. With `?ratio=flight` in the page's address a machine whose frames stay over 100 ms flies at pixel ratio 1.5 until the next flat; trees and streets go in front of that in `giveUp` (`index.js`) when they are drawn. The police area's outline is one instanced mesh.
+
+To try the step on an iPhone: open the preview address with `?ratio=flight` added, open a flat, then open and close Rooms several times; then the same without the addition. The step only acts when frames are slower than 100 ms, so a fast phone shows no difference. Look for: a short stop at the start and at the end of a flight, and how soft the picture is while it moves. By night, also watch the long shadows under the flat in the flight into Rooms: they stay longer than they should and shorten in one step on arrival.
+
+Measured with `node scripts/measure_scene.mjs` on 29 December 2026: headless Chrome, software rendering (SwiftShader), processor slowed 4 times, on the same machine one run after the other: before (commit 9407d33), then after (the scene as it ships, so with the pixel ratio step off). Load average 8 to 12 before and 10 to 12 after. Each cell is "before to after".
+
+| screen | flat | move | calls, most | shadow map drawn | longest frame ms | frames over 50 ms |
+|---|---|---|---|---|---|---|
+| 390 | Marzahn | first flight | 175 to 16 | 7 to 4 | 3017 to 7033 | 33 to 32 |
+| 390 | Marzahn | building to flat | 275 to 19 | 5 to 3 | 500 to 433 | 6 to 7 |
+| 390 | Marzahn | flat to building | 174 to 15 | 5 to 3 | 417 to 517 | 6 to 6 |
+| 390 | Marzahn | building to wider view | 236 to 17 | 5 to 2 | 317 to 483 | 6 to 6 |
+| 390 | Marzahn | wider view to building | 176 to 17 | 5 to 3 | 233 to 350 | 5 to 5 |
+| 390 | added address | adding it | 179 to 20 | 17 to 14 | 1933 to 5467 | 59 to 55 |
+| 390 | added address | building to flat | 275 to 19 | 6 to 3 | 367 to 317 | 6 to 7 |
+| 390 | added address | flat to building | 278 to 18 | 6 to 3 | 467 to 383 | 6 to 6 |
+| 390 | added address | building to wider view | 174 to 15 | 1 to 1 | 317 to 317 | 5 to 5 |
+| 390 | added address | wider view to building | 174 to 17 | 1 to 1 | 400 to 367 | 5 to 5 |
+| 1280 | Marzahn | first flight | 175 to 16 | 8 to 4 | 1800 to 2967 | 34 to 31 |
+| 1280 | Marzahn | building to flat | 275 to 19 | 5 to 3 | 400 to 300 | 7 to 7 |
+| 1280 | Marzahn | flat to building | 272 to 15 | 5 to 3 | 267 to 350 | 5 to 6 |
+| 1280 | Marzahn | building to wider view | 228 to 17 | 5 to 2 | 283 to 283 | 6 to 7 |
+| 1280 | Marzahn | wider view to building | 176 to 17 | 5 to 3 | 317 to 317 | 5 to 5 |
+| 1280 | added address | adding it | 179 to 20 | 16 to 14 | 9333 to 5550 | 57 to 52 |
+| 1280 | added address | building to flat | 275 to 22 | 6 to 3 | 417 to 317 | 7 to 6 |
+| 1280 | added address | flat to building | 278 to 18 | 6 to 3 | 467 to 333 | 6 to 6 |
+| 1280 | added address | building to wider view | 174 to 15 | 1 to 1 | 350 to 283 | 5 to 6 |
+| 1280 | added address | wider view to building | 174 to 15 | 1 to 1 | 533 to 233 | 5 to 4 |
+
+The frame times are those of software rendering on a busy machine, where filling the pixels costs most. The longest frame of a first flight and of adding an address differs by seconds from run to run (the first flight at 1280 after the change: 6050 ms in one run, 2967 ms in the next), and a switch here has only 4 to 6 pictures, so these times say little about a phone. A real phone is not measured.
+
+With the pixel ratio step on (`?ratio=flight`) the canvas changes its size at the start and the end of a flight. A checker's run at 390, longest frame in ms for Marzahn in, Marzahn out, added in, added out: 150, 250, 217, 200 before the lane; 450, 400, 500, 467 with the step; 200, 217, 367, 200 without it.
+
+**The other questions.** The script above measures Rooms and Safety. Every question from the building and back is also counted at 390, 1280 and 1440 wide, by night, on the Marzahn, Kreuzberg and Karlshorst samples and on an added address. All stay at or under 40 draw calls except two:
+
+| question | most draw calls in one picture |
+|---|---|
+| Commute (the way) | 43 (Karlshorst at 1440; Kreuzberg 42, Marzahn 41; an added address: 40) |
+| Kitas, Kreuzberg | 68 by night, 56 by day (Marzahn: 22, Karlshorst: 32, an added address: 40) |
+
+The way back takes at most 17. `flows/scene_smooth.test.mjs` holds these numbers as limits. The lead's ruling of 29 December 2026, 06:36, accepts Commute by night up to 43 and Kitas on Kreuzberg 68 as regression limits; their pins, dots and lines are not merged yet: the panel lanes do that. To bring the two under 40, the pins, dots and lines of those two views would have to share meshes in `layers.js`, as the police area's outline does: one for the poles, one for the balls, one for each kind of dot, with a colour for each instance, and their shaders warmed in `samples()`. The numbered heads would stay one sprite each. This was not built or measured: the ruling of 29 December 2026 lets `layers.js` change for the police area only.
+
+By night, Rooms brings the day during the flight. The shadow map is not drawn for each step of it: it is drawn at the start, where the walls begin to cast, and at the end. In pictures taken every 50 ms the long shadows under the flat stay longer than a map drawn in every frame would have them, and shorten in one step on arrival. Building the meshes of a flat takes under 1 ms here, so it is not sliced.
 
 ## How to look at it
 

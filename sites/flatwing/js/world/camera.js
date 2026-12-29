@@ -20,15 +20,16 @@ export const soft = (k) => k * k * k * (k * (k * 6 - 15) + 10);
 export const turnTo = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** Milliseconds. */
+// D-040: a change of screen takes about 0.4 s, a long camera flight up to 0.8 s.
 export const TIMES = {
-  arriveHere: 5200, // first flight, to the house the start page shows
-  arriveThere: 7400, // first flight, to another house
-  between: 3000, // from one flat to another
-  look: 1300, layer: 1500, city: 1500, close: 1000, settle: 900, land: 1800, plan: 1700, sheet: 550,
-  sky: 1500,
+  arriveHere: 800, // first flight, to the house the start page shows
+  arriveThere: 800, // first flight, to another house
+  between: 800, // from one flat to another
+  look: 400, layer: 400, city: 400, close: 400, settle: 400, land: 800, plan: 400, sheet: 400,
+  sky: 400,
 };
 /** From the page's flat map down to the house. */
-export const DOWN = 2600;
+export const DOWN = 800;
 /** In the first flight the night ends after this share of the time, and takes this share. */
 export const DAWN = { after: 0.44, takes: 0.5 };
 /** How much faster everything moves after a tap. */
@@ -44,21 +45,23 @@ export const LAYER_VIEW = {
   safety: "area", money: "stack", ghost: "stack",
 };
 
-/** Pixels an added house leaves free: at the top for the House/City switch (to 66, on a phone to 58) and the name below it, and at the bottom. */
+/** Pixels an added house leaves free: at the top for the round buttons (to 66, on a phone to 58) and the name below them, and at the bottom. */
 const CONTROLS = { wide: 116, phone: 108, foot: 20 };
 
 /**
- * The part of the page that is free for the picture. `sheet` is the height of the panel on a phone, in pixels.
+ * The part of the page that is free for the picture. `sheet` is the height of a sheet below it, in pixels.
  * whole: how high the free part is for an added house, which stays clear of the controls, and where its middle is.
  */
 export function screenOf({ width, height, sheet = 0 }) {
-  const wide = width >= 860, covered = wide ? 0 : Math.min(sheet, height * 0.6);
+  const wide = width > height, covered = wide ? 0 : Math.min(sheet, height * 0.6);
+  // the panel at the left of a wide screen, with its margin: where it ends, and what it takes of the width (styles/sheet.css)
+  const end = Math.min(410, width / 2) + (height < 600 ? 8 : 20), taken = wide ? end + 40 : 0;
   const top = Math.min(wide ? CONTROLS.wide : CONTROLS.phone, (height - covered) * 0.4); // on a very low screen the house needs the room more
   return {
-    width, height, wide,
+    width, height, wide, end, taken,
     whole: { up: (height - covered - top - CONTROLS.foot) / height, offy: (covered + CONTROLS.foot - top) / 2 },
-    free: [(wide ? width - 470 : width) / height, (height - covered - (wide ? 40 : 90)) / height],
-    offx: wide ? -215 : 0, offy: wide ? 0 : covered / 2 - 26,
+    free: [(width - taken) / height, (height - covered - (wide ? 40 : 90)) / height],
+    offx: wide ? -end / 2 : 0, offy: wide ? 0 : covered / 2 - 26,
   };
 }
 
@@ -129,11 +132,11 @@ const NAME = 190; // pixels left of the house for "Listing: 14th floor" and "Cit
 
 /**
  * Missing floors stand on the house, `stack` metres high. The camera leaves room left of it for the city's name, so that
- * the name covers neither the red floors nor the front (the panel of a wide screen ends at 470), and when the floors would
+ * the name covers neither the red floors nor the front (screen.taken: the panel of a wide screen), and when the floors would
  * reach up under the controls or the house does not fit beside that room, it steps back, also for a sample.
  */
 function holdStack(pose, house, screen, stack) {
-  const outline = house.outline ?? roofsOf(house).flat(), start = (screen.wide ? 470 : 0) + NAME, free = screen.width - start - 10;
+  const outline = house.outline ?? roofsOf(house).flat(), start = screen.taken + NAME, free = screen.width - start - 10;
   const seen = (held) => outline.flatMap(([east, north]) => [0, stack].map((up) => screenAt(held, house, screen, [east, north, up])));
   const across = seen(pose).map(([x]) => x), high = Math.min(...seen(pose).map(([, y]) => y));
   const cramped = high < (screen.wide ? CONTROLS.wide : CONTROLS.phone) || Math.max(...across) - Math.min(...across) > free;
@@ -143,11 +146,11 @@ function holdStack(pose, house, screen, stack) {
 }
 
 /**
- * The picture moved down and, on a phone, to the right, when it has to be: this place, as [east, north, up], is then `y`
+ * The picture moved down and to the right, when it has to be: this place, as [east, north, up], is then `y`
  * pixels or more from the top, and a name left of it has its room (175 px for "Listing: 14th floor", arrow and margin).
  */
 export function moved(pose, house, screen, place, y) {
-  const [x0, y0] = screenAt(pose, house, screen, place), right = screen.wide ? 0 : Math.max(0, 175 - x0);
+  const [x0, y0] = screenAt(pose, house, screen, place), right = Math.max(0, (screen.wide ? screen.end : 0) + 175 - x0); // a sheet at the left takes its own width too
   return { ...pose, offx: pose.offx - right, offy: pose.offy - Math.max(0, y - y0) };
 }
 
@@ -161,11 +164,11 @@ export function screenAt(pose, house, screen, [east, north, up]) {
 }
 
 /**
- * What is free for a trip on a wide screen, in pixels. `panel` is where the panel ends, `side` the margin beside it and at
- * the right edge. The switch ends at 66: `high` is below it, and `top` leaves room for the goal's marker and name. A goal
+ * What is free for a trip on a wide screen, in pixels. screen.end is where the panel ends, `side` the margin beside it and at
+ * the right edge. The top bar ends at 66: `high` is below it, and `top` leaves room for the goal's marker and name. A goal
  * above `off` is out of the picture. `foot` is kept under the lowest listed place.
  */
-const GOAL = { panel: 430, side: 20, high: 80, top: 140, off: -40, foot: 70 };
+const GOAL = { side: 20, high: 80, top: 140, off: -40, foot: 70 };
 
 /**
  * The frame of a trip, so that the house, the stop where one boards with its ring, every listed stop's pin head and the
@@ -190,7 +193,7 @@ export function goalClear(pose, house, screen, marks = [], ring = null) {
       const rim = ring ? ringOn(framed, house, screen, ring) : [], own = at([...house.at, house.top]);
       const across = [own[0], ...heads.flatMap(([x]) => [x - 14, x + 14]), ...rim.filter((_, i) => i % 2 === 0), ...(far ? [] : [end])];
       const down = [own[1], ...heads.flatMap(([, y]) => [y, y + 28]), ...rim.filter((_, i) => i % 2)];
-      const west = GOAL.panel + GOAL.side - Math.min(...across), east = screen.width - GOAL.side - Math.max(...across);
+      const west = screen.end + GOAL.side - Math.min(...across), east = screen.width - GOAL.side - Math.max(...across);
       const north = Math.max(GOAL.high - Math.min(...down), far ? -Infinity : GOAL.top - high), south = screen.height - GOAL.foot - Math.max(...down);
       const right = clamp(0, west, east), lower = clamp(0, north, south); // as little as it takes
       if (west > east || north > south || high + lower > lowest) continue;
@@ -200,7 +203,7 @@ export function goalClear(pose, house, screen, marks = [], ring = null) {
   };
   let best = holding(listed);
   if (!best) return pose;
-  // A goal that is far above is not pulled down under the switch for a stop on the way.
+  // A goal that is far above is not pulled down under the top bar for a stop on the way.
   const lowest = far ? Math.max(GOAL.off, screenAt(best, house, screen, [goal.x, goal.y, goal.z])[1]) : Infinity;
   const most = best.dist * 1.15, held = [...listed];
   for (const stop of marks.filter((m) => !m.edge && !listed.includes(m))) { // the stops on the way

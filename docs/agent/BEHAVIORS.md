@@ -22,8 +22,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: the start page
 - When: a sample or an address is chosen
-- Then: one movement to the house, no cut, then the grid. A tap makes it faster
-- Observable: one movement to the house, no cut, then the grid. A tap makes it faster
+- Then: one movement to the house of at most 0.8 s, no cut, then the grid. A tap makes it faster (D-040)
+- Observable: one movement to the house of at most 0.8 s, no cut, then the grid. A tap makes it faster (D-040)
 - Hero: yes
 - Status: planned
 - Source: completion bar
@@ -62,8 +62,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a drawing is given
 - When: it is read
-- Then: walls, rooms and areas within 2 seconds, on the device; the picture is sent nowhere and no other host is asked; the files that read the printed words come from our own site, loaded only once a file is chosen, and without them the walls and rooms are still read
-- Observable: walls, rooms and areas within 2 seconds, on the device; the picture is sent nowhere and no other host is asked; the files that read the printed words come from our own site, loaded only once a file is chosen, and without them the walls and rooms are still read
+- Then: walls, rooms and areas of a clean plan picture within 2 seconds (a full sheet, which the finder reads more than once, may take longer; the page reads it off the main thread with a visible state), on the device; the picture is sent nowhere and no other host is asked; the files that read the printed words come from our own site, loaded only once a file is chosen, and without them the walls and rooms are still read
+- Observable: walls, rooms and areas of a clean plan picture within 2 seconds (a full sheet, which the finder reads more than once, may take longer; the page reads it off the main thread with a visible state), on the device; the picture is sent nowhere and no other host is asked; the files that read the printed words come from our own site, loaded only once a file is chosen, and without them the walls and rooms are still read
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -232,8 +232,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: reduced motion is on
 - When: any flight would start
-- Then: the picture changes at once
-- Observable: the picture changes at once
+- Then: the picture changes at once. Without reduced motion a change of screen takes about 0.4 s, and a long camera flight up to 0.8 s (D-040)
+- Observable: the picture changes at once. Without reduced motion a change of screen takes about 0.4 s, and a long camera flight up to 0.8 s (D-040)
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -312,8 +312,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: demands, a budget and three flats are set
 - When: any question leaves
-- Then: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, shown whole on the card; code holds a request that is longer than 300 characters, holds a run of three or more digits (also joined by a dot, a comma, a space, a slash or a hyphen) that is not the open flat's own reference, address or postcode, holds an "@", or holds the name, street or reference of any other flat of the visitor. A held request shows no card, stops partner calls for that turn and names the page's own reason
-- Observable: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, shown whole on the card; code holds a request that is longer than 300 characters, holds a run of three or more digits (also joined by a dot, a comma, a space, a slash or a hyphen) that is not the open flat's own reference, address or postcode, holds an "@", or holds the name, street or reference of any other flat of the visitor. A held request shows no card, stops partner calls for that turn and names the page's own reason
+- Then: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, and to Lindenhof Homes the open flat's own number in front, shown whole on the card; code holds a request whose question is longer than 300 characters, holds a run of three or more digits (also joined by a dot, a comma, a space, a slash or a hyphen) that is not the open flat's own reference, address or postcode, holds an "@", or holds the name, street or reference of any other flat of the visitor. A held request shows no card, stops partner calls for that turn and names the page's own reason
+- Observable: a fixed question holds the flat number and the question, and none of the rest. A free question to a partner's network holds only the question's words, and to Lindenhof Homes the open flat's own number in front, shown whole on the card; code holds a request whose question is longer than 300 characters, holds a run of three or more digits (also joined by a dot, a comma, a space, a slash or a hyphen) that is not the open flat's own reference, address or postcode, holds an "@", or holds the name, street or reference of any other flat of the visitor. A held request shows no card, stops partner calls for that turn and names the page's own reason
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -672,8 +672,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a question of the visitor to the assistant
 - When: the model wants to ask a company or another site, once or again and again
-- Then: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; every request to other_sites holds the visitor's question word for word; where the guide did not call other_sites, the page calls it itself when, on any flat, the text holds a question mark, the page has no line and no topic for it and no action of the guide returned ok, a read keeping nothing back (or when the page writes "No source here says ..." about a flat of a partner company, on All flats when one flat is such a company's, and here too no action of the guide returned ok); no list of words decides it; other_sites calls a partner or nobody, and a card shows only for a partner; after the page's own call, a reply of other_sites that called nothing and is not empty stands after the guide's answer as the model's words; where that call cannot run the guide's answer is shown with a line of the page that says why, no line of the page then splits the first paragraph of the guide's answer, and where no partner is then asked a line of the page says so only if the page wrote "No source here says ..."; a company's network gets no card and no request while the open flat is not one the company lets; where the question has topics, no card for a fact outside them unless the question names that fact itself (a viewing or coming to see it, whether it is still free, heating or gas, an animal, the bedroom or the yard, furniture), so a question about children and a bicycle raises no pets and no bedroom card; a question with no topic leaves the one card to the model; the verbs and words of asking are never read; every question ends with an answer, on All flats with what each flat's tiles show for the asked topics
-- Observable: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; every request to other_sites holds the visitor's question word for word; where the guide did not call other_sites, the page calls it itself when, on any flat, the text holds a question mark, the page has no line and no topic for it and no action of the guide returned ok, a read keeping nothing back (or when the page writes "No source here says ..." about a flat of a partner company, on All flats when one flat is such a company's, and here too no action of the guide returned ok); no list of words decides it; other_sites calls a partner or nobody, and a card shows only for a partner; after the page's own call, a reply of other_sites that called nothing and is not empty stands after the guide's answer as the model's words; where that call cannot run the guide's answer is shown with a line of the page that says why, no line of the page then splits the first paragraph of the guide's answer, and where no partner is then asked a line of the page says so only if the page wrote "No source here says ..."; a company's network gets no card and no request while the open flat is not one the company lets; where the question has topics, no card for a fact outside them unless the question names that fact itself (a viewing or coming to see it, whether it is still free, heating or gas, an animal, the bedroom or the yard, furniture), so a question about children and a bicycle raises no pets and no bedroom card; a question with no topic leaves the one card to the model; the verbs and words of asking are never read; every question ends with an answer, on All flats with what each flat's tiles show for the asked topics
+- Then: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; every request to other_sites holds the visitor's question word for word; a question to Lindenhof Homes about the open flat carries that flat's own number in front ("About flat WS-101: ..."); what a partner's network gets is the visitor's own question word for word, whatever the model wrote; a partner's answer over 1,500 characters is cut at the end of a line or of a sentence and a list line is kept whole or left out; a table in it is shown as plain lines without pipes; on a flat the figures under the answer are that flat's alone; where the guide did not call other_sites, the page calls it itself when, on any flat, the text holds a question mark, the page has no line and no topic for it and no action of the guide returned ok, a read keeping nothing back (or when the page writes "No source here says ..." about a flat of a partner company, on All flats when one flat is such a company's, and here too no action of the guide returned ok); no list of words decides it; other_sites calls a partner or nobody, and a card shows only for a partner; a partner's reply that is a tool call written as text is no answer, and the block says that the partner's site gave no answer in words; where other_sites calls nobody, none of its words are shown and the guide's answer stands alone; where a hand-over the page started ends in a partner's answer, the guide's words from before it are not shown; where that call cannot run the guide's answer is shown with a line of the page that says why, no line of the page then splits the first paragraph of the guide's answer, and where no partner is then asked a line of the page says so only if the page wrote "No source here says ..."; a company's network gets no card and no request while the open flat is not one the company lets; where the question has topics, no card for a fact outside them unless the question names that fact itself (a viewing or coming to see it, whether it is still free, heating or gas, an animal, the bedroom or the yard, furniture), so a question about children and a bicycle raises no pets and no bedroom card; a question with no topic leaves the one card to the model; the verbs and words of asking are never read; every question ends with an answer, on All flats with what each flat's tiles show for the asked topics
+- Observable: at most one consent card, which names every company it would ask, and no card where nothing can be sent; after a no nothing more is asked for that question; every request to other_sites holds the visitor's question word for word; a question to Lindenhof Homes about the open flat carries that flat's own number in front ("About flat WS-101: ..."); what a partner's network gets is the visitor's own question word for word, whatever the model wrote; a partner's answer over 1,500 characters is cut at the end of a line or of a sentence and a list line is kept whole or left out; a table in it is shown as plain lines without pipes; on a flat the figures under the answer are that flat's alone; where the guide did not call other_sites, the page calls it itself when, on any flat, the text holds a question mark, the page has no line and no topic for it and no action of the guide returned ok, a read keeping nothing back (or when the page writes "No source here says ..." about a flat of a partner company, on All flats when one flat is such a company's, and here too no action of the guide returned ok); no list of words decides it; other_sites calls a partner or nobody, and a card shows only for a partner; a partner's reply that is a tool call written as text is no answer, and the block says that the partner's site gave no answer in words; where other_sites calls nobody, none of its words are shown and the guide's answer stands alone; where a hand-over the page started ends in a partner's answer, the guide's words from before it are not shown; where that call cannot run the guide's answer is shown with a line of the page that says why, no line of the page then splits the first paragraph of the guide's answer, and where no partner is then asked a line of the page says so only if the page wrote "No source here says ..."; a company's network gets no card and no request while the open flat is not one the company lets; where the question has topics, no card for a fact outside them unless the question names that fact itself (a viewing or coming to see it, whether it is still free, heating or gas, an animal, the bedroom or the yard, furniture), so a question about children and a bicycle raises no pets and no bedroom card; a question with no topic leaves the one card to the model; the verbs and words of asking are never read; every question ends with an answer, on All flats with what each flat's tiles show for the asked topics
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A1 (D-029)
@@ -712,8 +712,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a question to the assistant
 - When: the answer is shown
-- Then: a warning about paying or sending an ID stands above everything; where the page answers the question with its own fact line that line comes first, else the first sentence is the direct answer; then at most three reasons with figures, the page's own lines where it knows the fact; then one next step; no line of the page is said twice, and a sentence that only repeats a figure of such a line (same number, same unit, no word of its own) is left out; the first letter is upper case; in the list of figures the open flat comes first; where a tool that would write a message, set a pin or add a listing failed, the page says that it was not done; no tool, layer or web address and no "the tile says", while the panel and the figures card keep the full source
-- Observable: a warning about paying or sending an ID stands above everything; where the page answers the question with its own fact line that line comes first, else the first sentence is the direct answer; then at most three reasons with figures, the page's own lines where it knows the fact; then one next step; no line of the page is said twice, and a sentence that only repeats a figure of such a line (same number, same unit, no word of its own) is left out; the first letter is upper case; in the list of figures the open flat comes first; where a tool that would write a message, set a pin or add a listing failed, the page says that it was not done; no tool, layer or web address and no "the tile says", while the panel and the figures card keep the full source
+- Then: a warning about paying or sending an ID stands above everything; where the page answers the question with its own fact line that line comes first, else the first sentence is the direct answer; then at most three reasons with figures, the page's own lines where it knows the fact; then one next step; no line of the page is said twice, the first letter is upper case; a sentence of the model that holds a number (thousands marks taken out, a decimal comma read as a point), whatever stands around it, or a name of a place, stop, shop or street from the page's data, that a line of the page holds is not shown, and where nothing of its words is left the page's lines stand alone; a model text with a tool or agent name (compared without backslashes) followed in the same line by an opening bracket or an argument word, or in another form of a call (braces, a tag, a code fence, "=" or a method), is not shown at all, and where nothing else is left the page says that the assistant gave no answer of its own; the guide adds no warning about paying by itself; on a question about the flat as a whole, a night figure nobody asked for is one sentence; in the list of figures the open flat comes first; where a tool that would write a message, set a pin or add a listing failed, the page says that it was not done; no tool, layer or web address and no "the tile says", while the panel and the figures card keep the full source
+- Observable: a warning about paying or sending an ID stands above everything; where the page answers the question with its own fact line that line comes first, else the first sentence is the direct answer; then at most three reasons with figures, the page's own lines where it knows the fact; then one next step; no line of the page is said twice, the first letter is upper case; a sentence of the model that holds a number (thousands marks taken out, a decimal comma read as a point), whatever stands around it, or a name of a place, stop, shop or street from the page's data, that a line of the page holds is not shown, and where nothing of its words is left the page's lines stand alone; a model text with a tool or agent name (compared without backslashes) followed in the same line by an opening bracket or an argument word, or in another form of a call (braces, a tag, a code fence, "=" or a method), is not shown at all, and where nothing else is left the page says that the assistant gave no answer of its own; the guide adds no warning about paying by itself; on a question about the flat as a whole, a night figure nobody asked for is one sentence; in the list of figures the open flat comes first; where a tool that would write a message, set a pin or add a listing failed, the page says that it was not done; no tool, layer or web address and no "the tile says", while the panel and the figures card keep the full source
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A3 (D-030, D-037)
@@ -730,10 +730,10 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 ## BH-080 An answer without the model
 
-- Given: no model answer: the free amount is used up, or an error
+- Given: no model answer: the free amount is used up, an error, or a model that writes nothing
 - When: the visitor asks a question
-- Then: the page works out no yes, no or "it depends" from the words of the question: after the warning about paying (a flat with a hard sign), one sentence says that the AI model gave no answer and that what follows is what this page knows; then at most three lines of the page for the topics asked, or with no topic what the page shows first; then one next step. Where the page has no line, one sentence says what it does not know and who can tell
-- Observable: the page works out no yes, no or "it depends" from the words of the question: after the warning about paying (a flat with a hard sign), one sentence says that the AI model gave no answer and that what follows is what this page knows; then at most three lines of the page for the topics asked, or with no topic what the page shows first; then one next step. Where the page has no line, one sentence says what it does not know and who can tell
+- Then: the page works out no yes, no or "it depends" from the words of the question: after the warning about paying (a flat with a hard sign), one sentence says that the AI model gave no answer and that what follows is what this page knows; then at most three lines of the page for the topics asked, or with no topic what the page shows first; then one next step. Where the page has no line, one sentence says what it does not know and who can tell. Where the model writes nothing, nothing was refused or failed, and the page has lines with a fact of the flat or the flats, of a topic asked or not, the warnings and those lines stand alone, with no sentence about the model and no next step
+- Observable: the page works out no yes, no or "it depends" from the words of the question: after the warning about paying (a flat with a hard sign), one sentence says that the AI model gave no answer and that what follows is what this page knows; then at most three lines of the page for the topics asked, or with no topic what the page shows first; then one next step. Where the page has no line, one sentence says what it does not know and who can tell. Where the model writes nothing, nothing was refused or failed, and the page has lines with a fact of the flat or the flats, of a topic asked or not, the warnings and those lines stand alone, with no sentence about the model and no next step
 - Hero: no
 - Status: planned
 - Source: order of 27 December 2026, item A3 (D-030, D-037)
@@ -747,6 +747,76 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: order of 28 December 2026, part A
+
+## BH-082 A listing PDF gives only this flat's facts
+
+- Given: a listing saved as PDF with a text layer
+- When: its words are read on the device
+- Then: a pair, tile row, address line or own-section heading is read line by line on the first page; reading stops at the first other line; a fact that two labels name is not read and the values that were read under that label's strict form are given as candidates; nothing else on the line or tile row that names it again is taken and reading stops there; a value with anything beside or under it that changes it is not read; an address is only suggested, from the register of streets; a line over 300 characters or a word over 60 is not read; nothing else of the page leaves the module
+- Observable: a pair, tile row, address line or own-section heading is read line by line on the first page; reading stops at the first other line; a fact that two labels name is not read and the values that were read under that label's strict form are given as candidates; nothing else on the line or tile row that names it again is taken and reading stops there; a value with anything beside or under it that changes it is not read; an address is only suggested, from the register of streets; a line over 300 characters or a word over 60 is not read; nothing else of the page leaves the module
+- Hero: no
+- Status: planned
+- Source: floor plan order of 27 December 2026, part 3; rulings of the lead of 28 December 2026
+
+## BH-085 Between the flat and its building
+
+- Given: a flat with a floor plan, a sample or an added address
+- When: the picture goes from the building into the flat or back, by day or by night
+- Then: at every moment of the flight the storeys below the flat are drawn; walls and furniture throw no shadow until the picture is more than 0.6 of the way into the flat, so no room is seen on the wall of the next building; inside the flat the shadows stay; with less motion there is no flight
+- Observable: in the middle of the flight the building below the flat's floor is in the picture, and switching the shadows of the walls and furniture off would change no pixel
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026, afternoon, part A
+
+## BH-083 The question decides the picture
+
+- Given: a flat is open
+- When: a question is opened
+- Then: night noise turns the picture to night, the sun and every other question show it by day, rooms opens the flat model, way to centre shows the map. There is no Flat, House, City switch
+- Observable: night noise turns the picture to night, the sun and every other question show it by day, rooms opens the flat model, way to centre shows the map. There is no Flat, House, City switch
+- Hero: no
+- Status: planned
+- Source: the builder's order of 27 December 2026 (D-040)
+
+## BH-088 Light and dark
+
+- Given: the start page, All flats or a flat
+- When: the page is looked at
+- Then: the start page and All flats are always night. A flat has one floating button that switches light and dark and opens nothing; what it chose lasts until the question changes, and on the sun question it is hidden
+- Observable: the start page and All flats are always night. A flat has one floating button that switches light and dark and opens nothing; what it chose lasts until the question changes, and on the sun question it is hidden
+- Hero: no
+- Status: planned
+- Source: the builder's order of 27 December 2026 (D-040)
+
+## BH-091 The flat is drawn from shared meshes
+
+- Given: a flat with a floor plan, a sample or an added address
+- When: the picture goes into the flat or back
+- Then: walls and furniture are one instanced mesh per material, in two groups that rise on their own, and floors and openings share meshes too; every part stands where it stood
+- Observable: no picture of the flight takes more than 40 draw calls at the graphics card, the shadow pass included
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026, afternoon, part B (D-055)
+
+## BH-092 No shadow drawing inside a flight
+
+- Given: the camera flies into the flat or back, or between the building and the city
+- When: the flight runs
+- Then: the shadow map is drawn at its start and at its end, and in between only in the picture where what throws a shadow or the reach of the shadows changes; the sun slider and the moving sun stay live, and no old shadow of the rooms stays on the screen
+- Observable: the shadow map is drawn in at most 3 pictures of a flight
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026, afternoon, part B (D-055)
+
+## BH-093 What a slow machine gives up
+
+- Given: frames have been slow
+- When: the camera flies
+- Then: trees go first, then streets; the pixel ratio step, from 2 to 1.5 during a flight only, comes after them and only when the page's address carries ratio=flight (off by default, ruling of 29 December 2026); never the building, the flat or an answer; what was given up stays away until the next flat; with less motion nothing changes because there is no flight
+- Observable: without ratio=flight the pixel ratio never changes in a flight, however slow the frames; with it the standing picture is at 2, a flight on a slow machine at 1.5, also after the frames got fast again, and the next flat starts at 2
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026, afternoon, part B (D-055)
 
 ## BH-090 Two room names in one found room
 

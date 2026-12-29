@@ -1,6 +1,8 @@
 # Plan reader
 
-Turns a picture of a floor plan into walls, doors, windows and rooms in metres. Plain JavaScript, no AI model, no network. Reading walls needs no package. It runs on the visitor's device. The words on a sheet are read by tesseract.js, on the device too (below). Reading the text of a PDF is not built yet; for it pdfjs-dist is pinned here.
+Turns a picture of a floor plan into walls, doors, windows and rooms in metres. Plain JavaScript, no AI model, no network. Reading walls needs no package. It runs on the visitor's device. The words on a sheet are read by tesseract.js, on the device too (below). `pdf/read_pdf.js` reads the text layer of a PDF with its positions, using pdfjs-dist, and draws a page without text as a picture when that page is a plain scan.
+
+A PDF is untrusted. An arbitrary page is never drawn: only one that paints nothing but images, with saves, restores, transforms and clips to one rectangle (and under a stamp text, which is left out of the picture); any other comes back without a picture, as "not a plain scan". So does a scan whose image cannot be decoded; one whose image is over 40 million pixels says "too large". Only the first three plain scans are drawn; later pages are still checked. The text of all pages is read first: a limit or the deadline after that keeps what was read, and each page not reached says why it has no picture. The file is read in a worker that is ended after 8 seconds, and its reading ends as "too large" when one page takes more than 900 MB of typed arrays made with `new` and canvases together, or the file more than 2.5 GB (or one canvas more than 160 MB; not counted are the copies that slice, map and the other methods of an array make, arrays made from something without a length, and plain ArrayBuffers) or a page lists more than 500000 drawing operators. Accepted risk: before it is known what a page paints, pdf.js has to open the file, read its text and list the page, which decodes its images and fonts; for up to 8 s a hostile PDF that the visitor chose can use memory that is not counted while it opens, reads and lists the file (strings and operator lists inside pdf.js, what a canvas holds besides its pixels, and in a browser the decoded image bitmaps and canvases that pdf.js makes without the factory), which can end the visitor's own tab. With one very long piece of text a file of under 1 KB can make the reading use about 3.7 GB for up to 8 s (measured in Node) and so end the visitor's own tab. Drawing a plain scan takes uncounted memory too: drawing one image of up to 40 million pixels can take about 900 MB that is not counted (an A4 page at 600 dpi about 570 MB, about 1.1 GB from a cold start at the worst; measured in Node only). Nothing leaks and nothing is stored. The page that uses this has to offer "Stop", show the reason of a refusal, and ask for a page that is "not a plain scan" as a picture.
 
 ```js
 import { toFlat } from "./to_flat.js";
@@ -14,7 +16,7 @@ const flat2 = toFlat(clearEdge(flatten(photo, squareCorners(photo, corners).corn
 
 `flat.rooms` has the area of each room, `flat.walls` and `flat.open` are boxes in metres, `flat.scale` is `"bar"` when a scale bar under the plan gave the size and `"size"` when the listed size did. The answer is `null` when no flat or no room is found.
 
-On a full sheet the flat is found first (`sheet/find_flat.js`): the group of thick connected walls with gaps for doors and windows. A logo, a table, a small map, a compass and a balcony are not read. On a coloured plan the walls are told from the floor by their own colour, and loose thin strokes are furniture. A grainy picture is smoothed first. A scan or a screenshot is read at two or three sizes; where no two readings agree there is no flat, not a guess. A flat of one room is read once more, larger, and is no flat where that finds more rooms. A second group of walls with a gap, apart from the flat, is a second level, answered with "levels". Its line weight and what is in it do not matter: a logo, a small map or a table drawn like that is refused too; the page is then to ask the visitor to draw a frame around the flat.
+On a full sheet the flat is found first (`sheet/find_flat.js`): the group of thick connected walls with gaps for doors and windows. A logo, a table and a balcony are not read. The small map and the compass are no rooms; `sheet/marks.js` reads them on their own (below). On a coloured plan the walls are told from the floor by their own colour, and loose thin strokes are furniture. A grainy picture is smoothed first. A scan or a screenshot is read at two or three sizes; where no two readings agree there is no flat, not a guess. A flat of one room is read once more, larger, and is no flat where that finds more rooms. A second group of walls with a gap, apart from the flat, is a second level, answered with "levels". Its line weight and what is in it do not matter: a logo, a small map or a table drawn like that is refused too; the page is then to ask the visitor to draw a frame around the flat.
 
 Rooms and the frame come back as read, never as sure: each room has `sure: false`, and `flat.found` is "walls": they are found from the drawn walls, not from any printed word. The second reading of `toFlatTwice` is a filter, not a witness. What can confirm them is printed on the sheet (count of rooms, size) and is checked outside the reader. Without it, show the frames over the picture for the visitor to check.
 
@@ -24,20 +26,20 @@ A scale bar counts only with stretches of equal length, and one stretch is taken
 
 ## What the finder was measured on
 
-The ten own sheets of `tests/sheets/list.mjs`, each sharp and on the 18 soft copies of `tests/sheets/soft.mjs`, on 28 December 2026. "Right" is every drawn room, in its place and about its size. "Refused" is no flat or "levels". "Wrong" is anything else. The time is the median of one soft copy in Node on the build machine. s8 is a photo: flattened with the drawn corners, read once, and only the room sizes compared. The other sheets are read with `toFlatTwice`.
+The ten own sheets of `tests/sheets/list.mjs`, each sharp and on the 18 soft copies of `tests/sheets/soft.mjs`, on 28 December 2026. "Right" is every drawn room, in its place and about its size. "Refused" is no flat or "levels". "Wrong" is anything else. The time is the median of one soft copy in Node 25 on an Apple M1 Pro (8 cores), one process, on 29 December with a load average of 6 to 9 from other work; a phone is slower. s8 is a photo: flattened with the drawn corners, read once, and only the room sizes compared. The other sheets are read with `toFlatTwice`.
 
 | Sheet | Sharp | Right | Refused | Wrong | Median ms |
 | --- | --- | --- | --- | --- | --- |
-| s1-everything | right | 18 | 0 | 0 | 1157 |
-| s2-two-languages | right | 18 | 0 | 0 | 969 |
-| s3-no-floor | right | 18 | 0 | 0 | 583 |
-| s4-turned-north | right | 18 | 0 | 0 | 850 |
-| s5-thin-walls | right | 10 | 8 | 0 | 3723 |
-| s6-big-table | right | 17 | 1 | 0 | 966 |
-| s7-balcony-counted | right | 18 | 0 | 0 | 915 |
-| s8-photo | right | 14 | 4 | 0 | 1306 |
-| s9-coloured | right | 13 | 5 | 0 | 1939 |
-| s10-coloured-bare | right | 17 | 1 | 0 | 1369 |
+| s1-everything | right | 18 | 0 | 0 | 1116 |
+| s2-two-languages | right | 18 | 0 | 0 | 1073 |
+| s3-no-floor | right | 18 | 0 | 0 | 540 |
+| s4-turned-north | right | 18 | 0 | 0 | 1113 |
+| s5-thin-walls | right | 10 | 8 | 0 | 4045 |
+| s6-big-table | right | 17 | 1 | 0 | 1103 |
+| s7-balcony-counted | right | 18 | 0 | 0 | 1115 |
+| s8-photo | right | 14 | 4 | 0 | 1426 |
+| s9-coloured | right | 13 | 5 | 0 | 1478 |
+| s10-coloured-bare | right | 17 | 1 | 0 | 1615 |
 
 The table is not the whole picture: other colours, glass doors and sizes of these sheets do read wrong, see below.
 
@@ -53,10 +55,21 @@ The table is not the whole picture: other colours, glass doors and sizes of thes
 | A one-door plan with walls of 5 px on a page of 2000 px and more, the door 200 px wide | refused ("plan") |
 | A soft single flat (s3 at 1.25 times its size, blur 1.5) | refused ("levels") |
 | A logo, small map or framed table with one gap, apart from the flat | refused ("levels") |
+| The full sheet s1, sharp, at the 1100 px of the plan step (all five rooms read from 1200 px up) | refused ("levels") |
 | Some soft copies of a photo of a full sheet (s8), where the info table looks like a second outline | refused |
+| A picture with more than 5000 wall rectangles (a crafted or heavily textured one; the own sheets and their soft copies have 1035 at most) | refused ("plan"), not searched |
+| A second level with a solid thick thing inside it (a chimney, a column, a thick wall stub), its walls slimmer than the flat's | not seen, left out without a word: the listed size is spread over the first level |
 | The same plan at another pixel size | can give another answer: no single working size is used |
 
+The veto of a second outline is by size and openings only; inputs where a second level is still read past are listed in `tests/sheets/hard_find.mjs`.
+
 **What works best.** A scan or a screenshot of the plan. A photo of a flat sheet with four corners works in our tests. A curled sheet does not. When walls that should be parallel still lean towards each other by more than 1 degree after the correction, the plan step shows no areas and asks to move the corners (`isSlanted()` in `ui/plan_math.js`). That check does not judge curled paper, where each wall bends its own way. A window is a gap in an outer wall with thin lines across it, a gap without them is a door. The plan step also moves each corner to the edge of the paper where one is near, before and after the walls put them right.
+
+## The small map and the compass
+
+`readMarks(image, { flat, words })` in `sheet/marks.js` reads them outside the flat's frame. A small map is one closed outline, far smaller than the flat, with one filled part and nothing else inside; it gives the place along the house and the side. A compass is a ring with a needle and an N beyond its tip, read by OCR or by its strokes (upright, turned by quarters or turned with the needle; a thin or ornate letter may match neither). Anything less clear is not read, also a map whose outline has an entrance, a second filled patch in any colour or a filled ground, or a very long house drawn at a slant. A flat highlighted in a light colour is not read.
+
+North is as read, never sure. A compass read off by half a turn is not caught here: the house outline gives only its axis, so only the assembly or the visitor's side of the street can confirm it.
 
 ## The words on a sheet
 

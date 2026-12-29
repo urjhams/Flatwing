@@ -141,14 +141,15 @@ async function visit(t, { mount = () => null } = {}) {
   };
 }
 
-// BH-005, BH-024
-test("on the page the moon stands over the flat map, turns it to night with the night panel, and back to day", LIMIT, async (t) => {
+// changed by the order of 27 December 2026, D-040: the button opens no panel.
+// BH-005, BH-024, BH-088
+test("on the page the light button stands over the flat map, turns it to night and back to day, and opens no question", LIMIT, async (t) => {
   assert.doesNotMatch(INDEX + CSS, /#c\[hidden\]~#top \[data-action="?sky"?\]\{display:none\}/, "it can be pressed there");
   const page = await visit(t);
   await page.press("open", "marzahn");
   assert.deepEqual([page.get("c").hidden, page.night(), page.meta.content], [true, false, PAGE], "premise");
   await page.press("sky");
-  assert.match(page.shown(), /Night noise/);
+  assert.doesNotMatch(page.html(), /data-action="listen"/);
   assert.deepEqual([page.night(), page.meta.content], [true, NIGHT]);
   await page.press("sky");
   assert.deepEqual([page.night(), page.meta.content], [false, PAGE]);

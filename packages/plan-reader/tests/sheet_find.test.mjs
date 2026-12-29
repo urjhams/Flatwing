@@ -17,8 +17,10 @@ import nodeTest from "node:test";
 import assert from "node:assert/strict";
 import { SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";
-import { toFlat, toFlatTwice } from "../to_flat.js";
+import { tally, toFlat, toFlatTwice } from "../to_flat.js";
 import { flatten } from "../flatten.js";
+import { inkOf, straighten } from "../read_plan.js";
+import { flats } from "../sheet/find_flat.js";
 import { readPicture } from "../ui/plan_math.js";
 import { SOFT, softCopy, resize, noise } from "./sheets/soft.mjs";
 
@@ -784,6 +786,69 @@ for (const [what, n, change] of DRAWN_HEAVY) test(`refused as two levels, never 
 for (const long of [900, 1100]) test(`the sheet with thin inner walls at ${long} px is never one room`, async () => {
   const { image, truth } = await drawSheet(sheet(5)), got = readPicture(resize(image, long / image.width), { kind: "scan", size: listed(sheet(5), truth) });
   assert.ok(got.no === "plan" || got.flat.rooms.length > 1, `read as ${sizes(got.flat)}`);
+});
+
+// ---------------------------------------------------------------- review round 1
+
+/** 800 by 450 px: a flat in walls of 8 px and beside it a second level in walls of t px whose only gap is bare and n walls long. */
+function smallWithLevel(t, n) {
+  const image = drawn2(800, 450, { box: [30, 40, 450, 390], t: 8, gaps: [["top", 90, 80, [0, 4, 7]], ["top", 300, 80, [0, 4, 7]], ["bottom", 120, 55]] });
+  fill(image, [250, 40, 258, 200]);
+  fill(image, [250, 255, 258, 390]);
+  outline(image, [520, 40, 740, 260], t);
+  fill(image, [520, 90, 520 + t, 90 + n * t], WHITE);
+  return image;
+}
+// BH-007
+for (const [t, n] of [[5, 16], [5, 19], [6, 16], [6, 19]]) test(`a small picture: a second level whose only gap is bare and ${n} walls of ${t} px long is answered with "levels"`, () => {
+  assert.equal(answer(smallWithLevel(t, n), 60), "levels");
+});
+
+/** A flat in walls of 16 px and a second level in walls of 6 px with one bare gap, a thick square of `side` px with its own gap in it. */
+function levelWithThing(side) {
+  const image = drawn2(1600, 1000, { box: [100, 100, 1000, 800], t: 16, gaps: [["top", 200, 120, [0, 8, 15]], ["top", 700, 120, [0, 8, 15]], ["bottom", 300, 100]] });
+  fill(image, [500, 100, 516, 400]);
+  fill(image, [500, 500, 516, 800]);
+  outline(image, [1100, 100, 1450, 400], 6);
+  fill(image, [1100, 180, 1106, 240], WHITE);
+  const [x, y, gap] = [1250, 220, (side - 24) / 2];
+  outline(image, [x, y, x + side, y + side], 12);
+  fill(image, [x + gap, y, x + gap + 24, y + 12], WHITE);
+  fill(image, [x + gap, y + 6, x + gap + 24, y + 7]);
+  return image;
+}
+// BH-007
+for (const side of [54, 60, 66]) test(`a thick square of ${side} px with a gap of its own inside a second level does not hide that level`, () => {
+  assert.equal(answer(levelWithThing(side), 60), "levels");
+});
+
+// BH-006, the 2 seconds: no wall clock in the suite, the passes over the picture are counted. A scan is read at two sizes,
+// at a third where the second does not agree, and a flat of one room once more, larger: 4 sizes at most, each twice where it
+// comes out as one room, so 8 passes. A grainy coloured plan is read smoothed and as it came: 16.
+const passes = (picture, size) => { tally.readings = 0; toFlatTwice(picture, size); return tally.readings; };
+for (const [n, most] of [[1, 2], [2, 2], [3, 2], [4, 2], [5, 6], [6, 2], [7, 2], [9, 2], [10, 2]]) test(`sheet ${sheet(n).id}, sharp, is read in ${most} passes`, async () => {
+  const { image, truth } = await drawSheet(sheet(n));
+  assert.equal(passes(image, listed(sheet(n), truth)), most);
+});
+test("a flat of one room is read at two sizes and once larger, in 6 passes", () => {
+  assert.equal(passes(drawn2(1200, 900, { box: [150, 150, 1050, 750], t: 14, gaps: [["bottom", 500, 100]] }), 60), 6);
+});
+test("a second level that the first reading sees ends the reading: 1 pass", () => {
+  assert.equal(passes(levels([400, 350], [["left", 220, 90, []]]), 90), 1);
+});
+test("a grainy coloured plan is read smoothed at three sizes and as it came once: 4 passes", async () => {
+  const { image, truth } = await drawSheet(sheet(10));
+  assert.equal(passes(noise(10)(resize(image, 1100 / image.width)), listed(sheet(10), truth)), 4);
+});
+
+// BH-007, a picture is untrusted input: what follows the wall pieces is quadratic in them, so there is a limit.
+test("a grid of small dark squares, far more wall pieces than a plan has, is no flat and is not searched", () => {
+  const image = { data: new Uint8ClampedArray(1100 * 825 * 4).fill(255), width: 1100, height: 825 };
+  for (let y = 20; y < 800; y += 10) for (let x = 20; x < 1075; x += 10) fill(image, [x, y, x + 7, y + 7]);
+  const { ink, faint, w, h } = inkOf(straighten(image)), found = flats(ink, faint, w, h);
+  assert.equal(found.crowded, true);
+  assert.deepEqual(found.frames, []);
+  assert.deepEqual(readPicture(image, { kind: "scan", size: 60 }), { no: "plan" });
 });
 
 // ---------------------------------------------------------------- the cases above on every other soft copy

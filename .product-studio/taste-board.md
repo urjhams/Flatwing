@@ -5,8 +5,8 @@ The bar for every screen, as statements a reviewer can answer with yes or no. Th
 ## Movement
 
 - [ ] The first flight from the search to the first flat is one movement with no cut and no jump
-- [ ] The city turns from night to day only in that flight and with the sun or moon button
-- [ ] A flight between two flats takes about 3 seconds, and a tap makes it faster
+- [ ] The picture follows the question: night for Night noise, the start page and All flats; one light button switches light and dark
+- [ ] A flight between two buildings takes about 1.2 s, a change of screen about 0.4 s, another long flight at most 0.8 s
 - [ ] Every change on the map starts where the last one ended
 - [ ] With reduced motion, the picture changes without flying and nothing is lost
 
@@ -15,7 +15,7 @@ The bar for every screen, as statements a reviewer can answer with yes or no. Th
 - [ ] The visitor never loses the flat: floor plan, night, safety and questions open inside the flat page
 - [ ] There is no back button. The tabs on top lead to all flats and to each one
 - [ ] Changing the street side changes the floor plan, the 3D flat and the ranking in place
-- [ ] On a phone, the map stays visible above the sheet, except when a message is being written
+- [ ] On a screen higher than wide, the map stays visible above the sheet at its middle stop, the default; only the full stop the visitor chooses for reading, a field being typed in or a consent card covers it. On a screen wider than high it stands at the right of the sheet
 
 ## Buttons
 

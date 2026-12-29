@@ -7,6 +7,7 @@ import { nightShare } from "./sky.js";
 
 const smooth = (k) => { const x = Math.max(0, Math.min(1, k)); return x * x * (3 - 2 * x); };
 const OPPOSITE = { left: "right", right: "left", top: "bottom", bottom: "top" };
+const WHITE = new T.Color(1, 1, 1);
 const CUT = 1.5; // the walls are cut at this height, metres
 // Surface and edges. Red needs a hard sign; a floor sign alone is grey (amber is for the main action and the first place).
 const SIGN = { grey: ["#d9dde5", "#4a5266"], red: ["#e2562b", "#b8371a"] };
@@ -42,25 +43,36 @@ export function createRooms() {
   const M = {
     wall: paint("#ffffff", 0.9), pane: paint("#a9d3f2", 0.1, { transparent: true, opacity: 0.55 }), bare: paint("#efe6d3", 0.95),
     soft: paint("#d8c9ab", 0.9), wood: paint("#b99b72", 0.8), linen: paint("#fbfaf6", 1),
+    floor: paint("#ffffff", 0.95, { emissive: "#ff9a2e", emissiveIntensity: 0 }), // each room's colour is on its instances
   };
-  const floor = (color) => paint(color, 0.95, { emissive: "#ff9a2e", emissiveIntensity: 0 });
-  const FLOOR = { street: floor("#ffc79c"), yard: floor("#b5dfcb"), inside: floor("#eae7e0") };
+  const FLOOR = { street: new T.Color("#ffc79c"), yard: new T.Color("#b5dfcb"), inside: new T.Color("#eae7e0") };
   const THING = { w: M.wood, l: M.linen, p: M.linen, s: M.soft };
   const cube = new T.BoxGeometry(1, 1, 1);
 
-  function box(to, [x0, z0, x1, z1], y0, y1, material, shadow = true) {
-    const m = new T.Mesh(cube, material);
-    m.scale.set(x1 - x0, y1 - y0, z1 - z0); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  /** One mesh for all boxes of one material, [[x0, z0, x1, z1], y0, y1] each: one draw call, however many they are. */
+  function merge(to, boxes, material, shadow = true) {
+    if (!boxes.length) return null;
+    const m = new T.InstancedMesh(cube, material, boxes.length), at = new T.Matrix4();
+    boxes.forEach(([[x0, z0, x1, z1], y0, y1], i) => {
+      m.setMatrixAt(i, at.makeScale(x1 - x0, y1 - y0, z1 - z0).setPosition((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+      // White, on every mesh: with a colour on each instance the shadow's shader is one the city's layers have warmed
+      // already (index.js, warmLayers), so no flight into a flat waits for one. The floors get their room's colour.
+      m.setColorAt(i, WHITE);
+    });
     m.castShadow = shadow; m.receiveShadow = true; to.add(m);
     return m;
   }
 
-  function remove(h) { if (h.flat) h.spot.remove(h.flat.g); h.flat = null; } // geometry and materials are shared
+  // Geometry and materials are shared, the instances are the flat's own.
+  function remove(h) { if (h.flat) { h.flat.g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); h.spot.remove(h.flat.g); } h.flat = null; }
 
   /** The street is at this edge of the drawing: turn the flat in its house and colour the rooms again. */
   function turn(h, side) {
     h.spot.rotation.y = flatTurn(h.house, side);
-    for (const { mesh, sides } of h.flat?.floors ?? []) mesh.material = sides.includes(side) ? FLOOR.street : sides.includes(OPPOSITE[side]) ? FLOOR.yard : FLOOR.inside;
+    h.flat?.floors.forEach(({ mesh, sides }, i) => {
+      mesh.setColorAt(i, sides.includes(side) ? FLOOR.street : sides.includes(OPPOSITE[side]) ? FLOOR.yard : FLOOR.inside);
+      mesh.instanceColor.needsUpdate = true;
+    });
   }
 
   return {
@@ -69,16 +81,25 @@ export function createRooms() {
     put(h, plan, side, things = []) {
       remove(h);
       const f = h.flat = { g: new T.Group(), walls: new T.Group(), furniture: new T.Group(), floors: [] };
-      for (const r of plan.walls) if (r[2] - r[0] > 0.03 && r[3] - r[1] > 0.03) box(f.walls, r, 0, CUT, M.wall);
-      for (const room of plan.rooms) for (const r of room.floor ?? []) f.floors.push({ mesh: box(f.g, r, -0.16, 0, FLOOR.inside, false), sides: room.sides ?? [] });
+      const walls = [], panes = [], floors = [], open = [], pieces = new Map();
+      for (const r of plan.walls) if (r[2] - r[0] > 0.03 && r[3] - r[1] > 0.03) walls.push([r, 0, CUT]);
+      for (const room of plan.rooms) for (const r of room.floor ?? []) { floors.push([r, -0.16, 0]); f.floors.push({ sides: room.sides ?? [] }); }
       for (const { r, kind, axis } of plan.open ?? []) {
-        box(f.g, r, -0.16, 0.002, M.bare, false);
+        open.push([r, -0.16, 0.002]);
         if (kind !== "window") continue;
         const x = (r[0] + r[2]) / 2, z = (r[1] + r[3]) / 2, thin = 0.05;
-        box(f.walls, r, 0, 0.72, M.wall);
-        box(f.walls, axis ? [x - thin, r[1], x + thin, r[3]] : [r[0], z - thin, r[2], z + thin], 0.72, CUT - 0.06, M.pane, false);
+        walls.push([r, 0, 0.72]);
+        panes.push([axis ? [x - thin, r[1], x + thin, r[3]] : [r[0], z - thin, r[2], z + thin], 0.72, CUT - 0.06]);
       }
-      for (const [kind, x, z, w, d, high = 0.5, from = 0] of things) box(f.furniture, [x, z, x + w, z + d], from, from + high, THING[kind] ?? M.soft);
+      for (const [kind, x, z, w, d, high = 0.5, from = 0] of things) {
+        const material = THING[kind] ?? M.soft;
+        if (!pieces.has(material)) pieces.set(material, []);
+        pieces.get(material).push([[x, z, x + w, z + d], from, from + high]);
+      }
+      merge(f.walls, walls, M.wall); merge(f.walls, panes, M.pane, false);
+      const floor = merge(f.g, floors, M.floor, false); merge(f.g, open, M.bare, false);
+      for (const room of f.floors) room.mesh = floor;
+      for (const [material, boxes] of pieces) merge(f.furniture, boxes, material);
       f.g.add(f.walls, f.furniture); h.spot.add(f.g);
       turn(h, side);
     },
@@ -112,14 +133,16 @@ export function createRooms() {
     },
     update(s, h) {
       const whole = !h.layer?.stack, night = nightShare(s.day);
-      for (const m of Object.values(FLOOR)) m.emissiveIntensity = 0.38 * night;
+      M.floor.emissiveIntensity = 0.38 * night;
       if (h.flat) {
         const { g, walls, furniture } = h.flat;
         g.visible = whole && Math.max(s.glass, night) > 0.01;
         walls.scale.y = Math.max(0.001, s.lift); furniture.scale.y = Math.max(0.001, smooth(s.lift * 1.6 - 0.6)); furniture.visible = s.lift > 0.4;
+        // Only deep on the way in: before that the rooms' shadow shows through the glass on the next house. Panes throw none.
+        for (const o of [...walls.children, ...furniture.children]) o.castShadow = s.flat > 0.6 && !o.material.transparent;
       }
       if (h.sign) { h.sign.g.visible = whole && s.flat < 0.98; for (const [material, opacity] of h.sign.looks) material.opacity = opacity * (1 - s.flat); }
     },
-    dispose() { cube.dispose(); for (const m of [...Object.values(M), ...Object.values(FLOOR)]) m.dispose(); },
+    dispose() { cube.dispose(); for (const m of Object.values(M)) m.dispose(); },
   };
 }

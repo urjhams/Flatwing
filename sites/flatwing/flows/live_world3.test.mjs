@@ -6,6 +6,7 @@
 //   js/ui/world_bridge.js   PATIENCE, and why(flat), which says "soon" again until the landing
 //   js/ui/dom.js            the sentence under the flat map
 import test from "node:test";
+import { TIMES } from "../js/world/camera.js";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { PATIENCE, createBridge } from "../js/ui/world_bridge.js";
@@ -93,7 +94,8 @@ test("the world says whose house can be seen: not in the haze, and not the one b
   assert.deepEqual([world.shows("kreuzberg"), world.shows("added-1")], [true, false]);
   const flat = { id: "added-1", name: "A", house: houseFrom({ ...FIGURE.value.ground, id: "added-1", later: true }) };
   const landed = world.flyTo(flat);
-  await page.play(2900); // the haze is closed, the old house still stands
+  // changed by the order of 27 December 2026, D-040: a flight takes at most 0.8 s, so the moment is a share of it
+  await page.play(TIMES.arriveThere * 0.4, 10); // the haze is closed, the old house still stands
   assert.deepEqual([world.shows("kreuzberg"), world.shows(flat)], [false, false]);
   await page.play(7000);
   assert.equal(await within(landed), true);

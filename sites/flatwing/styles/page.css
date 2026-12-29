@@ -22,8 +22,7 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;b
 .menu{position:absolute;left:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 178px);border-radius:22px;padding:6px;width:290px;animation:pop .32s var(--spring);transform-origin:20px 100%}.menu button{display:flex;align-items:center;gap:14px;width:100%;min-height:50px;padding:0 14px;border-radius:16px;font-weight:500;text-align:left}.menu button:hover{background:var(--fill)}@keyframes pop{from{transform:scale(.6);opacity:0}}
 .tries{margin-top:18px;font-size:15px;color:#dbe3fb}#tries{display:flex;gap:8px;margin-top:9px}#tries button{flex:1;border-radius:18px;background:rgba(255,255,255,.13);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.28);color:#fff;padding:10px 12px 11px;text-align:left;font-weight:600;font-size:16px;line-height:1.25;position:relative}#tries em{position:absolute;top:-9px;right:8px;border-radius:8px;padding:0 7px;background:#27335f;box-shadow:0 0 0 1px rgba(255,255,255,.28);color:#dbe3fb;font-style:normal;font-weight:600;font-size:14px;line-height:18px}#tries small{display:block;font-weight:400;font-size:14px;color:#dbe3fb}
 /* sheet */
-#sheet{--y:100%;position:fixed;z-index:5;left:0;right:0;bottom:0;height:calc(100dvh - env(safe-area-inset-top,0px) - 66px);border-radius:34px 34px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:inset 0 1px 0 var(--rim),0 -10px 44px rgba(10,16,44,.16);transform:translateY(var(--y));transition:transform .55s var(--spring);display:flex;flex-direction:column;overflow:hidden}#sheet.drag{transition:none}
-#grab{flex:none;height:22px;display:grid;place-items:center;touch-action:none}#grab i{width:38px;height:5px;border-radius:3px;background:var(--ink2);opacity:.45}
+#sheet{--y:100%;position:fixed;z-index:5;left:0;right:0;bottom:0;border-radius:34px 34px 0 0;background:var(--sheet);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:inset 0 1px 0 var(--rim),0 -10px 44px rgba(10,16,44,.16);transform:translateY(var(--y));transition:transform .4s var(--spring);display:flex;flex-direction:column;overflow:hidden}
 #pages{flex:1;position:relative;overflow:hidden}.page{position:absolute;inset:0;overflow:hidden;padding:0 16px calc(env(safe-area-inset-bottom,0px) + 40px);touch-action:none;transition:transform .45s var(--spring),opacity .3s}.full .page{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}.page.r{transform:translateX(100%)}.page.l{transform:translateX(-32%);opacity:0}.page.from-right,.page.from-left{animation:slide .26s var(--since,0ms) ease-out backwards}.page.from-left{--from:-28px}.page[class*=from-] .pan{animation:none}@keyframes slide{from{transform:translateX(var(--from,28px));opacity:.4}}
 .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:2px 4px 0;touch-action:none}h2{margin:0;font-size:30px;font-weight:700;letter-spacing:-.034em;line-height:1.1}.hd .r2{text-align:right;flex:none}.hd b{font-size:22px;letter-spacing:-.03em;font-weight:700;line-height:1.3}.sub{color:var(--ink2);font-size:15.500px;margin:2px 0 0}.back{display:inline-flex;align-items:center;gap:1px;height:40px;margin:-4px 0 0 -6px;color:var(--link);font-weight:500}
 .say{margin:12px 4px 14px;font-size:20px;line-height:1.28;font-weight:600;letter-spacing:-.022em;text-wrap:pretty}
@@ -40,8 +39,8 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;b
 .pic{position:relative;border-radius:22px;overflow:hidden;background:#fff;margin-top:12px}.pic img,.pic canvas{display:block;width:100%;height:auto}.pic canvas{position:absolute;inset:0;height:100%}.cr{font-size:14px;color:var(--ink2);margin:8px 4px 0}.cr a{color:var(--link)}.row{display:flex;gap:9px}.row .big{flex:1}
 .size{display:flex;align-items:center;justify-content:space-between}.size input{width:88px;height:44px;border-radius:14px;border:0;background:var(--fill);text-align:right;padding:0 12px;font-weight:600}.hint{color:var(--ink2);font-size:14px;margin:16px 4px 0;line-height:1.4}
 .tag{position:fixed;left:0;top:0;z-index:2;pointer-events:none;border-radius:14px;padding:4px 10px 5px;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap;color:#111318;background:rgba(255,255,255,.88);box-shadow:0 3px 12px rgba(10,16,44,.16);transition:opacity .25s;opacity:0;text-align:center}.tag small{display:block;font-weight:400;font-size:14px;color:#565b66}.tag.dim{background:none;box-shadow:none;font-size:15px}.tag.roof{border-radius:18px;padding:8px 14px 9px;background:#fff}.tag.roof::after{content:"";position:absolute;left:calc(50% + var(--a,0px));bottom:-6px;width:13px;height:13px;background:#fff;transform:translateX(-50%) rotate(45deg);border-radius:3px}
-/* wide screens: the sheet becomes a floating panel */
-@media(min-width:860px){#sheet{left:20px;right:auto;top:20px;bottom:20px;width:410px;height:auto;border-radius:36px;transform:translateX(var(--x,-470px))}body.work #sheet{--x:0px}#grab{height:16px;visibility:hidden}.page{overflow-y:auto;touch-action:auto}#top{left:450px;right:20px;top:20px}#isle{left:calc(50% + 215px);top:20px}.land #isle,.fly #isle{left:50%;top:22px}
+/* wide screens: the start screen. The sheet by the shape of the screen is in sheet.css */
+@media(min-width:860px){
 #land{padding:0 max(7vw,48px);background:linear-gradient(90deg,#050a1fe6,#050a1f8c 44%,#050a1f00 70%)}.brand{margin-top:34px;font-size:23px}.tries{margin-bottom:auto}h1{font-size:clamp(56px,5.6vw,84px);max-width:9.4em}#land p{font-size:21px;margin:18px 0 28px}.bar{width:min(560px,46vw);height:66px;border-radius:33px}.ib,.go{height:52px;min-width:52px;border-radius:26px}.menu{left:max(7vw,48px);bottom:auto;top:calc(50% + 150px)}#tries{width:min(560px,46vw)}}
 /* a status under the box lifts the start's text onto the lit house: on a phone the night comes up behind it, from above the
    heading down. A border image takes no room and adds no scroll */
@@ -95,13 +94,17 @@ button,input{font:inherit;color:inherit;letter-spacing:inherit}button{border:0;b
 /* what differs from the prototype */
 .note .lab,.pan .lab{margin:12px 4px 4px}.note select,.pan select{width:100%;height:48px;border:0;border-radius:17px;background:rgba(255,255,255,.6);color:inherit;font:inherit;font-size:17px;padding:0 12px}.pan select{background:var(--fill)}.pan a{color:var(--link);overflow-wrap:anywhere}
 #all{width:100%;height:50px;border:0;border-radius:17px;background:var(--fill);color:inherit;font:inherit;font-size:17px;padding:0 15px;margin-bottom:8px}
-#sky svg{display:block;width:100%;height:46dvh;padding-top:64px}@media(min-width:860px){#sky svg{position:absolute;padding-top:0;left:450px;top:84px;width:calc(100% - 470px);height:calc(100% - 104px)}}#sky{background:linear-gradient(#dfe6f2,#f4f5f8)}body.night #sky{background:linear-gradient(#050a1f,#24376f)}
+#sky svg{display:block;width:100%;height:46dvh;padding-top:64px}#sky{background:linear-gradient(#dfe6f2,#f4f5f8)}body.night #sky{background:linear-gradient(#050a1f,#24376f)}
 #sky figure{display:flex;flex-direction:column;margin:0;height:46dvh;padding-top:64px}#sky figure svg{flex:1;min-height:0;height:auto;padding:0}#sky figcaption{padding:0 16px 8px;text-align:center;font-size:14px;line-height:1.3;color:var(--ink2)}#sky figcaption b,#sky figcaption span{display:block}#sky figcaption b{font-size:16px;color:var(--ink)}
-@media(min-width:860px){#sky figure{position:absolute;padding-top:0;left:450px;top:84px;width:calc(100% - 470px);height:calc(100% - 104px)}#sky figure svg{position:static;width:100%;height:auto}}
+/* wider than high: the map stands right of the sheet (--side: sheet.css) */
+@media(orientation:landscape){
+#sky svg{position:absolute;padding-top:0;left:var(--side);top:84px;width:calc(100% - var(--side) - 20px);height:calc(100% - 104px)}
+#sky figure{position:absolute;padding-top:0;left:var(--side);top:84px;width:calc(100% - var(--side) - 20px);height:calc(100% - 104px)}
+#sky figure svg{position:static;width:100%;height:auto}
+}
 h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.page h3{display:flex;align-items:center;gap:7px}.page h3 svg{flex:none}
 .page{overflow-y:auto;touch-action:pan-y}
 .tile b{overflow-wrap:anywhere}.tile.wait b{font-size:15px;font-weight:600}
-@media(max-width:859px){body.work #sheet{--y:0px;height:54dvh}}
 /* "Really on offer?": the line of the listing is what a person decides on */
 .fit strong{display:block;margin-top:3px;font-size:18px;line-height:1.22;color:var(--ink)}.fit q{display:block;margin:3px 0;font-size:17px;color:var(--ink)}.fit small{display:block;font-size:14px}.fit .lnk{margin-right:14px}
 /* the verdict stands under the title and leaves room for two signs on a phone */
@@ -121,7 +124,7 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 #ai-old{margin-top:6px}#ai-old summary{min-height:44px;display:flex;align-items:center;color:var(--link);font-weight:500}#ai-old summary::-webkit-details-marker{display:none}#ai-old-list>div+div{margin-top:12px}#ai-old-list b{overflow-wrap:anywhere}
 /* on a flat an open answer takes the place of the headline, as a tile's panel does; on a phone the sheet grows for it */
 .page:not(:has(.flats))>.answers:has(>#assistant:not([hidden]))~.lead{display:none}
-@media(max-width:859px){body.work #sheet:has(.answers>#assistant:not([hidden])){height:66dvh}}
+
 .assistant-review{width:min(440px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border:0;border-radius:26px;padding:20px 18px 18px;background:#fff;color:#111318;--ink:#111318;--ink2:#565b66;--fill:rgba(112,116,130,.14);box-shadow:0 20px 70px rgba(0,0,0,.45)}.assistant-review::backdrop{background:rgba(8,12,30,.55)}
 .assistant-review h2{font-size:24px;outline:0}.assistant-review p{margin:9px 0 0}.assistant-review dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0}.assistant-review dt{color:var(--ink2)}.assistant-review dd{margin:0;font-weight:600;overflow-wrap:anywhere}.assistant-review summary{cursor:pointer;min-height:44px;line-height:44px;font-size:15px;color:var(--ink2)}.assistant-review pre{margin:0;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}.assistant-review .big.q{background:var(--fill)}
 @media(min-width:860px){#key-line,#land .free{width:min(560px,46vw)}}
@@ -171,16 +174,14 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 /* the row of flats scrolls and so cuts off what stands outside a tab: the focus ring is drawn inside, in the tab's own ink where the tab is filled */
 .tabs button:focus-visible{outline-offset:-3px}.tabs button:focus-visible[aria-current=true]{outline-color:currentColor;outline-offset:-5px}
 /* the panel of one question for all flats takes the whole height of a phone, as in the prototype (reference 12_ask_all) */
-@media(max-width:859px){body.work #sheet:has(#asked){height:calc(100dvh - env(safe-area-inset-top,0px) - 66px)}}
+
 /* add a flat */
 .tabs .add-tab{flex:none;min-width:120px;justify-content:center;gap:5px;padding:0 8px;background:none;border:2px dashed var(--ink2)}
 .tabs .add-tab::before{content:"";width:13px;height:13px;background:linear-gradient(currentColor,currentColor) center/13px 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 13px no-repeat}
-.tabs .add-tab em{font-style:normal}
-@media(max-width:599px){.tabs .add-tab{min-width:72px}.tabs .add-tab span{display:none}}
-.add header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:10px 0 0 4px}.add h2{font-size:24px;text-wrap:balance}.add .x{width:44px;height:44px;flex:none;display:grid;place-items:center;margin:-8px -6px 0 0;color:var(--ink2)}
+.tabs .add-tab em{font-style:normal}.add header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:10px 0 0 4px}.add h2{font-size:24px;text-wrap:balance}.add .x{width:44px;height:44px;flex:none;display:grid;place-items:center;margin:-8px -6px 0 0;color:var(--ink2)}
 .add label{display:block;font-size:15px;font-weight:600;margin:0 4px 6px}.add .line{display:flex;gap:8px}.add input{flex:1;height:48px;border:0;border-radius:17px;background:var(--fill);font-size:17px;padding:0 15px}.add .go{height:48px;border-radius:17px}
 .add .src{margin:9px 4px 0}.add .wait{margin:10px 4px 0;font-size:16px;font-weight:600;line-height:1.35}.add .wait+.big{margin-top:8px}.add .wait .lnk{display:block;margin:0;text-decoration:underline}.add textarea+.big{margin-top:9px}
-@media(max-width:859px){body.work #sheet.typing{height:calc(100dvh - env(safe-area-inset-top,0px) - 66px)}}
+
 /* stops and pins */
 .near .no{flex:none;width:24px;height:24px;margin:-1px 0;border-radius:12px;background:var(--pin);color:#111318;display:grid;place-items:center;font-size:14px;font-weight:700;font-style:normal;line-height:1}.near .no+span{flex:1;min-width:0;overflow-wrap:anywhere}
 .near .lns{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.pan h4{margin:16px 0 9px;font-size:16px;font-weight:600}.trip small{display:block;font-size:14px}.pan>header b{text-wrap:balance}
@@ -285,8 +286,7 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 #tour{--link:var(--amber);position:fixed;z-index:7;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 14px;min-height:76px;padding:12px 12px 14px 18px;border-radius:26px;overflow:hidden;background:#111318;color:#fff;box-shadow:0 10px 34px rgba(8,14,40,.34)}#tour[hidden],#tour [hidden]{display:none}#tour p{grid-area:1/1;margin:0;font-size:16px;line-height:1.32;font-weight:500;text-wrap:pretty}#tour button{grid-area:1/2;min-height:46px;border-radius:23px;padding:0 18px;font-weight:600;background:rgba(255,255,255,.16)}#tour #tour-start{background:var(--amber);color:#1c1300}
 #tour-line{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--amber);transform:scaleX(var(--done,0));transform-origin:0 0;transition:transform var(--takes,0s) linear}
 #tour:not([hidden])~#sheet #dock{visibility:hidden}#tour:not([hidden])~#sheet .page{padding-bottom:80px}#tour:not([hidden])~#sheet :is(.flats,[data-action=send]){scroll-margin-bottom:70px}
-@media(max-width:859px){body.work:has(#c:not([hidden])) #tour:not([hidden])~#sheet{height:62dvh}.land #isle{top:calc(env(safe-area-inset-top,0px) + 70px)}}
-@media(min-width:860px){#tour{left:32px;right:auto;width:386px;bottom:32px}}
+@media(max-width:859px){.land #isle{top:calc(env(safe-area-inset-top,0px) + 70px)}}
 /* who said it */
 /* one small source line for every answer and figure (js/who_said.js): a mark for its kind, whose word it is, then the source */
 .who{font-weight:600;color:var(--ink)}.who::before{content:"";display:inline-block;width:14px;height:14px;margin-right:5px;vertical-align:-2px;background:currentColor;-webkit-mask:var(--mark) center/contain no-repeat;mask:var(--mark) center/contain no-repeat}
@@ -349,7 +349,7 @@ h3{font-size:17px;margin:16px 4px 9px;font-weight:600;letter-spacing:-.02em}.pag
 .page:has(.flats)>.guide{margin-top:6px}.page:has(.flats)>.guide>:is(ul,.src){margin-left:16px;margin-right:16px}
 #pages .page:has(.flats)>.note{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:9px 10px 9px 14px;border-radius:20px;margin-top:8px}.page:has(.flats)>.note>:is(b,p,details){grid-column:1;min-width:0}.page:has(.flats)>.note>b{font-size:16px}.page:has(.flats)>.note>p{margin:2px 0 0;font-size:17px;line-height:1.25}.page:has(.flats)>.note>p:empty{display:none}.page:has(.flats)>.note>.big{grid-column:2;grid-row:1/span 3;width:auto;max-width:172px;margin:0;padding:6px 10px;font-size:14px;line-height:1.2;height:auto;min-height:44px}.page:has(.flats)>.note:not(:has(>.big)){display:block}.note summary{cursor:pointer;font-size:14px;text-decoration:underline;min-height:24px}.note:has(details[open])>details{grid-column:1/-1;grid-row:auto}
 .wants{padding-top:8px}.wants h2{font-size:17px}.chips.wishes{margin-top:6px}.chips[role=group].chips.wishes{flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.chips.wishes .pill{font-size:15px;padding:0 13px}.chips.wishes::after{content:"";flex:none;width:12px}h3.rank{margin:6px 4px 0}h3.rank+.flats{margin-top:0}
-@media(max-width:859px){body.work #sheet:has(.flats){height:70dvh}.page:has(.flats)>.note>p{display:none}.page:has(.flats)>.note>b{grid-row:1/span 3;align-self:center}}
+@media(max-width:859px){.page:has(.flats)>.note>p{display:none}.page:has(.flats)>.note>b{grid-row:1/span 3;align-self:center}}
 .keep-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;margin-top:6px;padding:2px 8px 2px 14px}.keep-ask>p{grid-area:1/1;align-self:end}.keep-ask>p b{display:block;font-size:14px;line-height:1.2}.keep-ask .row{grid-area:1/2/span 2/span 1;margin:0;display:flex;gap:6px}.keep-ask .pill{font-size:14px;padding:0 12px}.keep-ask details{grid-area:2/1;align-self:start}.keep-ask summary{list-style:none;cursor:pointer;font-size:14px;line-height:16px;color:var(--ink2);text-decoration:underline}.keep-ask summary::before{content:"What is kept?"}.keep-ask summary::-webkit-details-marker{display:none}.keep-ask details[open]{grid-area:3/1/auto/-1;padding-bottom:6px}
 
 /* judge 3, task A: a label of the assistant's answer is a small heading on its own line */

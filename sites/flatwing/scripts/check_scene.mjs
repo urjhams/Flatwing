@@ -124,9 +124,9 @@ const WATCH = String.raw`(() => {
 })()`;
 
 /** What the visitor sees now: the words, the names in the picture, and whether 3D or map fill the part beside the panel. */
-const LOOK = String.raw`(() => {
+export const LOOK = String.raw`(() => {
   const c = document.getElementById("c"), sheet = document.getElementById("sheet")?.getBoundingClientRect(), land = document.body.classList.contains("land");
-  const wide = innerWidth >= 860, free = land || !sheet?.width ? [0, 0, innerWidth, innerHeight] : wide ? [sheet.right, 0, innerWidth, innerHeight] : [0, 0, innerWidth, sheet.top];
+  const wide = sheet?.right < innerWidth - 1, free = land || !sheet?.width ? [0, 0, innerWidth, innerHeight] : wide ? [sheet.right, 0, innerWidth, innerHeight] : [0, 0, innerWidth, sheet.top];
   const area = (r) => Math.max(0, Math.min(r.right, free[2]) - Math.max(r.left, free[0])) * Math.max(0, Math.min(r.bottom, free[3]) - Math.max(r.top, free[1]));
   const shapes = [...document.querySelectorAll("#sky svg :is(polygon,rect,circle,path)")].filter((s) => area(s.getBoundingClientRect()) > 20).length;
   const seen = (e) => { for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.display === "none" || s.visibility === "hidden" || +s.opacity === 0) return false; } const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0; };
@@ -234,7 +234,8 @@ const JOBS = {
       await p.fades();
       await sleep(3200);
       p.check(Boolean(await p.js("(() => { const c = document.getElementById('c'), s = document.createElement('canvas'); return new Promise((done) => requestAnimationFrame(() => { s.width = 60; s.height = 60; dispatchEvent(new Event('resize')); requestAnimationFrame(() => { const g = s.getContext('2d'); g.drawImage(c, 0, 0, 60, 60); done(new Set(g.getImageData(0, 0, 60, 60).data).size > 12); }); })); })()")), "the 3D that came back is empty, at " + where);
-      p.check(await p.js("document.querySelector('#views [aria-pressed=true]')?.textContent") === (where === "list" ? "City" : "House"), "the switch does not say what the picture shows, at " + where);
+      // changed by the order of 27 December 2026, D-040: the view switch is gone
+      p.check(await p.js("!document.querySelector('#views')"), "a view switch is back, at " + where);
       await p.shot("back-" + where);
     }
   },

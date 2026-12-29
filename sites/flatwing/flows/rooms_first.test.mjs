@@ -121,15 +121,10 @@ async function running() {
   const get = (id) => (elements[id] ||= element());
   get("c").hidden = true;
   get("pages").querySelector = (selector) => (selector === "#planstep" && get("pages").innerHTML.includes('id="planstep"') ? element() : null);
-  const views = ["flat", "house", "city"].map((id) => ({
-    dataset: { action: "look", id }, hidden: false, pressed: null,
-    setAttribute(name, value) { this.pressed = value; },
-    focus() { document.activeElement = this; },
-  }));
   const listeners = {};
   const document = {
     baseURI: `${pathToFileURL(site)}/`, body: { className: "" }, head: element(), activeElement: null, getElementById: get, querySelector: () => ({ content: "" }),
-    querySelectorAll: (selector) => (selector === "#views button" ? views : []), createElement: element, addEventListener: (type, listener) => (listeners[type] = listener),
+    querySelectorAll: () => [], createElement: element, addEventListener: (type, listener) => (listeners[type] = listener),
   };
   globalThis.document = document;
   globalThis.innerWidth = 1280;
@@ -142,11 +137,8 @@ async function running() {
     await soon();
   };
   loaded = {
-    press, views, document, calls,
+    press, document, calls,
     said: () => get("isle").textContent,
-    switchHidden: () => get("views").hidden,
-    tabs: () => views.filter((v) => !v.hidden).map((v) => v.dataset.id),
-    pressed: () => views.find((v) => v.pressed === "true")?.dataset.id,
     /** Opens the plan of the open flat and gives its plan step's "told". */
     async plan() {
       const before = steps.length;
@@ -169,11 +161,11 @@ async function running() {
   await soon();
   return loaded.fresh();
 }
-const ALL = ["flat", "house", "city"], TWO = ["house", "city"];
 const setFlats = (calls) => new Map(calls.filter(([n]) => n === "setFlat").map(([, id, plan]) => [id, plan]));
 
-// BH-006
-test("the 3D gets the rooms of the three samples, and their Flat view is one press away", async () => {
+// BH-006, BH-083
+// changed by the order of 27 December 2026, D-040: there is no Flat tab, the Rooms question opens the model.
+test("the 3D gets the rooms of the three samples, and their model is one question away", async () => {
   const app = await running();
   const set = setFlats(app.calls);
   assert.equal(set.get("kreuzberg").street, "bottom");
@@ -181,77 +173,9 @@ test("the 3D gets the rooms of the three samples, and their Flat view is one pre
   assert.equal(set.get("marzahn").street, "left");
   for (const id of ["kreuzberg", "karlshorst", "marzahn"]) {
     await app.press("open", id);
-    assert.deepEqual(app.tabs(), ALL, id);
-    await app.press("look", "flat");
-    assert.equal(app.pressed(), "flat", id);
-    assert.deepEqual(app.calls.filter(([n]) => n === "look").at(-1), ["look", "flat"]);
+    await app.press("panel", "rooms");
+    assert.deepEqual(app.calls.filter(([n]) => n === "showLayer").at(-1)?.[1], "rooms", id);
     assert.equal(app.said(), "", "nothing asks for a plan");
   }
 });
 
-// BH-006
-test("a flat without rooms has two tabs until its plan is read, and loses the third when the reading is taken back", async () => {
-  const app = await running();
-  await app.add("Turmstraße 21, 10559 Berlin"); // every sample comes with its rooms
-  const added = page.get().at;
-  assert.deepEqual(app.tabs(), TWO);
-  assert.equal(app.switchHidden(), false);
-  const told = await app.plan();
-  await told(reading());
-  assert.deepEqual(app.tabs(), ALL);
-  await told(null);
-  assert.deepEqual(app.tabs(), TWO);
-
-  await app.press("open", "kreuzberg");
-  await app.press("look", "flat");
-  app.views[0].focus();
-  await app.press("open", added);
-  assert.deepEqual(app.tabs(), TWO, "a hidden button takes no focus and is not read out");
-  assert.equal(app.pressed(), "house", "the Flat view was open: the page goes to House");
-  assert.equal(app.document.activeElement, app.views[1], "the keyboard is on House, not on a button that is gone");
-});
-
-test("another flat without rooms, opened from the Flat view, is seen at its house with two tabs", async () => {
-  const app = await running();
-  await app.press("open", "kreuzberg");
-  await app.press("look", "flat");
-  await app.add("Turmstraße 21, 10559 Berlin");
-  assert.deepEqual(app.tabs(), TWO);
-  assert.equal(app.pressed(), "house");
-});
-
-test("All flats follows the sample it marks: every sample has rooms, so the Flat tab is there", async () => {
-  const app = await running();
-  await app.press("open", "marzahn");
-  await app.press("list");
-  assert.deepEqual(app.tabs(), ALL);
-  await app.press("open", "kreuzberg");
-  await app.press("list");
-  assert.deepEqual(app.tabs(), ALL);
-});
-
-test("Start over takes an added plan and its Flat tab away", async () => {
-  const app = await running();
-  await app.add("Turmstraße 21, 10559 Berlin");
-  await (await app.plan())(reading());
-  assert.deepEqual(app.tabs(), ALL);
-  await app.press("restart");
-  await app.add("Turmstraße 21, 10559 Berlin");
-  assert.deepEqual(app.tabs(), TWO);
-});
-
-test("an added address has House and City, and says that there is no city picture for it", async () => {
-  const app = await running();
-  await app.add("Turmstraße 21, 10559 Berlin");
-  assert.equal(app.switchHidden(), false);
-  assert.deepEqual(app.tabs(), TWO);
-  await app.press("look", "city");
-  assert.equal(app.said(), "The city's register has no building at this address, so there is no 3D view of it.");
-  assert.equal(app.pressed(), "house", "nothing moved, so nothing says it did");
-
-  await (await app.plan())(reading());
-  assert.deepEqual(app.tabs(), ALL);
-  await app.press("look", "flat");
-  assert.equal(app.said(), "The city's register has no building at this address, so there is no 3D view of it.");
-  assert.equal(app.pressed(), "house");
-});

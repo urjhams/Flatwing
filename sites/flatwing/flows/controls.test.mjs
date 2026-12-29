@@ -1,5 +1,5 @@
 // What a first-time visitor and the builder stumbled on in the page's controls: the black pill, the arrow, All flats,
-// the flat tabs, the code from the chat, the start cards, the moon and the favicon.
+// the flat tabs, the code from the chat, the start cards, the light button and the favicon.
 //
 // The document, the city and the partner are stand-ins: no browser and no network.
 import test from "node:test";
@@ -40,12 +40,11 @@ async function visit(t, { width = 390, hold = false, ask = () => [] } = {}) {
   };
   const elements = {};
   const get = (id) => (elements[id] ||= element());
-  const views = ["flat", "house", "city"].map((id) => ({ dataset: { id }, hidden: false, pressed: "false", setAttribute(name, value) { if (name === "aria-pressed") this.pressed = value; }, focus() {} }));
   const listeners = {};
   const meta = { content: "" };
   const document = {
     body: { className: "" }, activeElement: null, getElementById: get, querySelector: () => meta,
-    querySelectorAll: (selector) => (selector === "#views button" ? views : []), addEventListener: (type, listener) => (listeners[type] = listener),
+    querySelectorAll: () => [], addEventListener: (type, listener) => (listeners[type] = listener),
   };
   let release;
   const held = new Promise((done) => (release = done));
@@ -68,7 +67,7 @@ async function visit(t, { width = 390, hold = false, ask = () => [] } = {}) {
   await import(`../js/ui/dom.js?visit=controls-${++visits}`);
 
   const page = {
-    asked, sent, release, get, views,
+    asked, sent, release, get,
     html: () => get("pages").innerHTML,
     shown: () => words(get("pages").innerHTML),
     async click(action, id) {
@@ -80,16 +79,13 @@ async function visit(t, { width = 390, hold = false, ask = () => [] } = {}) {
       await listeners.submit({ preventDefault() {}, target: { id: "ask-bar" } });
       await soon();
     },
-    /** The visible views whose marker is drawn. */
-    marked: () => views.filter((v) => !v.hidden && v.pressed === "true").map((v) => v.dataset.id),
-    shownViews: () => views.filter((v) => !v.hidden).map((v) => v.dataset.id),
   };
   return page;
 }
 
-/* The view switch and the black pill */
+/* The black pill */
 
-test("the black pill goes when there is nothing left to say: no empty shape over the view switch", LIMIT, async (t) => {
+test("the black pill goes when there is nothing left to say: no empty shape over the picture", LIMIT, async (t) => {
   const page = await visit(t, { hold: true });
   await page.submit("Turmstraße 21, 10559 Berlin");
   page.get("adno").value = "x";
@@ -100,20 +96,6 @@ test("the black pill goes when there is nothing left to say: no empty shape over
   await soon();
   assert.equal(isle.textContent, "", "premise: nothing left to say");
   assert.ok(!isle.on.has("on"), "so the pill is not shown");
-});
-
-test("the view switch has one marker, under the chosen view, with two views and with three, on a phone and a desktop", LIMIT, async (t) => {
-  assert.match(css, /\.seg\[hidden\],\.seg button\[hidden\]\{display:none\}/);
-  for (const width of [390, 1180]) {
-    const page = await visit(t, { width });
-    await page.click("open", "kreuzberg");
-    assert.deepEqual([page.shownViews(), page.marked()], [["flat", "house", "city"], ["house"]], `${width}, a sample`);
-    await page.click("look", "city");
-    assert.deepEqual(page.marked(), ["city"]);
-    await page.click("list");
-    await page.submit("Turmstraße 21, 10559 Berlin");
-    assert.deepEqual([page.shownViews(), page.marked()], [["house", "city"], ["house"]], `${width}, an added address`);
-  }
 });
 
 /* The arrow */
@@ -167,7 +149,7 @@ test("after the press the panel does not say again in a note what a row says", L
 
 // BH-022
 test("on a phone the sheet is full height while the All flats panel is open, so the consent and its button are on the first screen", () => {
-  assert.match(css, /@media\(max-width:859px\)\{body\.work #sheet:has\(#asked\)\{height:calc\(100dvh - env\(safe-area-inset-top,0px\) - 66px\)\}\}/);
+  // The sheet's stops are no longer a matter of one style rule: that the card has the full stop is measured in sheet_stops.test.mjs.
   const flats = [{ id: "a", name: "A", ref: "WS-101" }];
   assert.doesNotMatch(allView({ flats, all: { fact: "pets", fixed: true, cards: [], notes: [], shut: true } }), /id="asked"/, "closed, it gives the height back");
 });
@@ -205,18 +187,18 @@ test("the start cards say that their rent is the cold rent", LIMIT, async (t) =>
   for (const said of ["Kreuzberg 1,080 € cold", "Karlshorst 690 € cold", "Marzahn 450 € cold"]) assert.ok(land.includes(said), land);
 });
 
-/* The moon (DS-02) */
+/* The light button */
 
-// BH-005
-test("night at a flat with two night figures opens its night panel, with a bar for each wall", LIMIT, async (t) => {
+// changed by the order of 27 December 2026, D-040: the light button switches light and dark, it opens no question.
+// BH-005, BH-088
+test("the light button at a flat with two night figures switches light only: the bars come with the night noise question", LIMIT, async (t) => {
   const page = await visit(t);
   await page.click("open", "kreuzberg");
   assert.doesNotMatch(page.html(), /data-action="listen"/, "premise");
   await page.click("sky");
+  assert.doesNotMatch(page.html(), /data-action="listen"/, "the button opens no panel");
+  await page.click("panel", "night");
   assert.equal(buttons(page.html()).filter((b) => b.data.action === "listen").length, 2);
-  await page.click("shut");
-  await page.click("sky"); // back to day
-  assert.doesNotMatch(page.html(), /data-action="listen"/, "day opens nothing");
 });
 
 test("night at a flat without two night figures opens nothing", LIMIT, async (t) => {
@@ -224,15 +206,8 @@ test("night at a flat without two night figures opens nothing", LIMIT, async (t)
   await page.submit("Turmstraße 21, 10559 Berlin");
   await page.click("sky");
   assert.doesNotMatch(page.html(), /class="pan"/);
-});
-
-test("the moon on All flats before any flight turns the start night to day, so the next moon press at a flat is night", LIMIT, async (t) => {
-  const page = await visit(t);
-  await page.click("list");
-  await page.click("sky"); // the start page's night goes
-  await page.click("open", "kreuzberg");
-  await page.click("sky");
-  assert.match(page.html(), /data-action="listen"/);
+  page.release(); // or the city's late answer comes after the stand-in document is gone
+  await soon();
 });
 
 /* The favicon */

@@ -100,6 +100,7 @@ export function flats(ink, faint, w, h) {
   // A wall is first taken to be as thick as its share of the page. Where nothing qualifies so, the walls are slimmer than that.
   for (let k = Math.max(5, Math.round(Math.max(w, h) / 150)); ; k = Math.max(5, k - 3)) {
     let found = flatsOf(ink, faint, w, h, k);
+    if (found.crowded) return found;
     if (!found.frames.length && k > 5) continue;
     // A page with only one drawing, its walls slim for the door or the gap in them: that gap may be longer than 15 of them.
     if (!found.frames.length) { const wide = flatsOf(ink, faint, w, h, k, 30); if (wide.main && !wide.groups.length) found = wide; }
@@ -107,12 +108,13 @@ export function flats(ink, faint, w, h) {
     const { main } = found;
     if (!main) return found;
     for (const g of found.groups) if (isLevel(g, main)) found.frames.push(g.box);
-    const slim = k > 5 ? flatsOf(ink, faint, w, h, 5) : null;
+    const slim = k > 5 ? flatsOf(ink, faint, w, h, 5) : found;
+    if (slim.crowded) return slim; // or a second level could be left out without a word
     // in walls as thin as that a doorway is long for the wall: an outline with one gap is looked for with up to 20 widths too
-    const wide = slim ? flatsOf(ink, faint, w, h, 5, 20).groups.filter((g) => g.gaps === 1) : [];
-    for (const g of [...(slim?.groups ?? []), ...wide]) {
+    const wide = flatsOf(ink, faint, w, h, 5, 20).groups.filter((g) => g.gaps === 1);
+    for (const g of [...slim.groups, ...wide]) {
       // what the first look already has, or has turned down, is as large here: only walls too slim for it are new
-      if (!isLevel(g, main) || [...found.frames, ...found.groups.map((o) => o.box).filter((b) => g.gaps !== 1 || g.opening || area(b) >= area(g.box) * 0.9)].some((b) => overlaps(b, g.box))) continue;
+      if (!isLevel(g, main) || [...found.frames, ...found.groups.filter((o) => g.gaps !== 1 || g.opening || (o.gaps && area(o.box) >= area(g.box) * 0.9)).map((o) => o.box)].some((b) => overlaps(b, g.box))) continue;
       const [x0, y0, x1, y1] = g.box;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) found.shell[y * w + x] |= slim.shell[y * w + x];
       found.frames.push(g.box);
@@ -147,6 +149,9 @@ function swings(faint, w, h, axis, p0, p1, faces) {
   }));
 }
 
+/** The most wall rectangles of a picture that is searched. The own sheets and their soft copies have 1035 at most. */
+const MOST_RECTS = 5000;
+
 /** The flats whose outer walls survive a square of k pixels. */
 function flatsOf(ink, faint, w, h, k, long = 15) {
   const shell = solid(ink, w, h, k);
@@ -157,6 +162,8 @@ function flatsOf(ink, faint, w, h, k, long = 15) {
   // what is drawn in one go belongs together, and so do two wall ends on one line with a door or a window between them
   const up = drawn.map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, gaps = [];
   const rects = cover(shell, w, h).filter((r) => !inBar(r)), bare = [];
+  // a crafted or heavily textured picture: what follows is quadratic in the rectangles, so it is not searched
+  if (rects.length > MOST_RECTS) return { frames: [], groups: [], crowded: true, bar, shell, drawn };
   for (const axis of [0, 1]) {
     const c = 1 - axis, thick = (r) => r[c + 2] - r[c] + 1;
     // as in openings(): a rectangle much wider across than it is long is a slice of a crossing wall, not the end of a wall
@@ -214,8 +221,10 @@ function flatsOf(ink, faint, w, h, k, long = 15) {
         gaps.push({ i, axis, p0, p1, c0: a[c], c1: a[c + 2], opening: (bridged && few && (runs >= 2 || (runs === 1 && middle))) || swings(faint, w, h, axis, p0, p1, [a[c], a[c + 2]]) });
     }
   }
+  const pairs = new Map(), pair = ({ i, j }) => (i < j ? `${i} ${j}` : `${j} ${i}`);
+  for (const o of bare) { const list = pairs.get(pair(o)); if (list) list.push(o); else pairs.set(pair(o), [o]); }
   for (const { i, j, gap } of bare) {
-    const same = bare.filter((o) => (o.i === i && o.j === j) || (o.i === j && o.j === i));
+    const same = pairs.get(pair({ i, j }));
     // the same gap can be met twice, so two that lie apart are wanted
     if (!same.some((o) => o.gap.axis !== gap.axis || o.gap.p0 > gap.p1 || o.gap.p1 < gap.p0 || o.gap.c0 > gap.c1 || o.gap.c1 < gap.c0)) continue;
     up[root(i)] = root(j);

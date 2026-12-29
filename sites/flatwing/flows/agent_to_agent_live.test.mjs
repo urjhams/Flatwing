@@ -75,7 +75,7 @@ for (const [partner, question, said, kept] of UNSOURCED) {
     assert.ok(page.modelCalls.some((one) => one.who === partner.network), "the partner's own agent ran");
     assert.match(page.said(), new RegExp(`Flatwing['’]s assistant asked ${partner.name}`));
     assert.ok(page.said().includes("Yes, there is one in the yard."), page.said());
-    assert.ok(page.said().includes(kept), `the guide's answer stays: ${page.said()}`);
+    assert.ok(!page.said().includes(kept), `the guide's words from before the hand-over are not shown: ${page.said()}`);
     assert.doesNotMatch(page.said(), NO_PARTNER);
     assert.ok(page.modelCalls.length <= 6, `${page.modelCalls.length} model calls`);
     assert.equal(page.cards.length, 1, "one card for one question");
@@ -326,12 +326,15 @@ test("a repeated figure in other words goes too", () => {
   }
 });
 // As today: another unit, another number, or more than the figure.
-test("a sentence with another number, another unit or more to say stays", () => {
+// Ruling of 28 December 2026: a sentence that holds a figure with its unit of a line of the page is not shown.
+test("a sentence with another number stays, one with the line's number goes", () => {
   for (const [question, sentence] of [
-    [SHOP, "The next station is 151 minutes away on foot."],
-    [SHOP, "A second shop is 300 m away."],
     ["Are there Kitas nearby?", "There are 19 Kitas within 500 m, but that does not mean that one has a free place."],
-    [FAMILY, "The rent is 504 € above the official range."],
+    [SHOP, "The next station is 151 minutes away on foot."],
+  ]) assert.ok(!said(question, `It depends.\n\n${sentence}`).includes(sentence), sentence);
+  for (const [question, sentence] of [
+    [SHOP, "A second shop is 300 m away."],
+    [FAMILY, "The rent is 504 € above the official range."], // no rent line stands on this question
   ]) {
     assert.ok(said(question, `It depends.\n\n${sentence}`).includes(sentence), sentence);
   }
@@ -379,23 +382,20 @@ const figureRows = (page) => page.panel().querySelectorAll(".ai-figures p").map(
 const NOISE_SAID = "Marzahn has 37 dB at the bedroom wall and Kreuzberg 39 dB.";
 for (const [question, reply] of [[FAMILY, "It depends.\n\nMarzahn has 37 dB at night and Kreuzberg 39 dB at night."], ["Is it quiet enough here?", NOISE_SAID]]) {
   // BH-078
-  test(`in the list of figures the open flat comes first: ${question}`, KIT, async (t) => {
+  test(`in the list of figures the open flat stands alone: ${question}`, KIT, async (t) => {
     const page = await flat(t, { asks: [call("website_get_comparison"), reply] });
     await page.ask(question);
     assert.ok(page.over());
     const found = figureRows(page);
-    assert.ok(found.some((row) => row.startsWith("Marzahn.")) && found.some((row) => row.startsWith("Kreuzberg.")), `premise: both flats: ${found.join(" | ")}`);
-    const open_ = found.map((row) => row.startsWith("Kreuzberg."));
-    assert.ok(open_.lastIndexOf(true) < open_.indexOf(false), found.join(" | "));
+    assert.ok(found.length && found.every((row) => row.startsWith("Kreuzberg.")), found.join(" | "));
   });
 }
-// As today: with that flat open its figures already stand first, and every figure stays.
-test("with Marzahn open its figures come first and none of the other flat's is lost", KIT, async (t) => {
+// The same with the other flat open.
+test("with Marzahn open only its figures stand under the answer", KIT, async (t) => {
   const page = await flat(t, { asks: [call("website_get_comparison"), NOISE_SAID] }, "marzahn");
   await page.ask("Is it quiet enough here?");
   const found = figureRows(page);
-  assert.ok(found[0].startsWith("Marzahn."), found.join(" | "));
-  assert.ok(found.some((row) => row.startsWith("Kreuzberg.")), found.join(" | "));
+  assert.ok(found.length && found.every((row) => row.startsWith("Marzahn.")), found.join(" | "));
 });
 
 // ---- what it costs ----
@@ -462,7 +462,7 @@ for (const question of ["Can I register my address online in Berlin", "Tell me i
 }
 
 // BH-078
-test("a sentence that shares a figure with a line of the page but says something else stays", () => {
+test("a sentence that shares a figure with a line of the page goes, also where it says something else", () => {
   for (const [question, sentence] of [
     ["Are there Kitas nearby?", "Not all 19 Kitas take children."],
     ["Are there Kitas nearby?", "Marzahn also has 19 Kitas."],
@@ -474,7 +474,7 @@ test("a sentence that shares a figure with a line of the page but says something
   ]) {
     const text = said(question, `It depends.\n\n${sentence}`);
     assert.match(text, /^This page: /m, `premise: a line of the page: ${text}`);
-    assert.ok(text.includes(sentence), `${sentence}\n${text}`);
+    assert.ok(!text.includes(sentence), `${sentence}\n${text}`);
   }
 });
 
@@ -666,15 +666,14 @@ test("a note of a reply or of the rent that returned ok is by itself no reason t
 });
 
 // BH-031
-test("where the page hands over and other_sites calls no partner, its reply stands after the guide's answer", KIT, async (t) => {
+test("where the page hands over and other_sites calls no partner, none of its words are shown after the guide's answer", KIT, async (t) => {
   const page = await flat(t, { asks: [ALONE], sites: [VIETNAM_DESK] });
   await page.ask(VIETNAM);
   assert.ok(page.over());
   assert.equal(page.cards.length, 0, page.said());
   const text = page.said();
-  assert.ok(text.includes("I need to know your citizenship"), text);
-  assert.ok(text.indexOf("The listing does not say.") < text.indexOf("I need to know your citizenship"), text);
-  assert.doesNotMatch(text, /This page:[^.]*citizenship/, "the model's words, not a line of the page");
+  assert.ok(text.includes("The listing does not say."), text);
+  assert.doesNotMatch(text, /citizenship|occupation/, text);
 });
 // BH-012, BH-031
 test("in the page's hand-over that calls a partner, the closing words of other_sites are not shown", KIT, async (t) => {
@@ -687,7 +686,8 @@ test("in the page's hand-over that calls a partner, the closing words of other_s
     await soon(200);
     assert.ok(page.over(), answer);
     assert.ok(toSites(page).length >= 2, `premise, ${answer}: other_sites wrote its closing reply`);
-    assert.ok(page.said().includes("The listing does not say."), page.said());
+    // After a yes the partner answered, so the guide's words from before the hand-over are not shown.
+    assert.equal(page.said().includes("The listing does not say."), answer === "decline", page.said());
     assert.doesNotMatch(page.said(), new RegExp(closing), answer);
   }
 });
@@ -917,7 +917,7 @@ test("registering an address in any words reaches the registration guide, on any
     assert.deepEqual(contacted(page), [], "nothing before the yes");
     await page.answerCard("allow");
     assert.ok(page.said().includes("Book a slot."), page.said());
-    assert.ok(page.said().includes("The listing does not say."), page.said());
+    assert.ok(!page.said().includes("The listing does not say."), page.said());
   }
 });
 
@@ -953,7 +953,7 @@ test("other_sites is offered Lindenhof Homes only on a flat that company lets", 
 // BH-074
 test("other_sites is told when to call which partner, what to ask where a fact is missing and to say nothing where none fits", () => {
   const texts = [agents().find((a) => a.name === "other_sites").instructions, hoconInstructions().find((text) => text.includes("You ask two other sites"))];
-  for (const text of texts) assert.match(text, /where neither fits, call nothing and answer with nothing at all\. Where one fits and a fact it needs is missing, call nothing and ask for that fact in one sentence\./i);
+  for (const text of texts) assert.match(text, /where neither fits, call nothing and answer with nothing at all\./i);
 });
 
 // ---- repair round 7: what the checker of 28 December found ----
@@ -1058,23 +1058,23 @@ test("a school bus is asked of the school line, not of the stops or the way", KI
   }
 });
 
-// ---- review round 4 of pull request 52: what other_sites says is unwrapped on its own ----
+// ---- review round 4 of pull request 52: what other_sites says where it calls nobody ----
 const YARD = "The house rules of the company name a room in the yard.";
 const AS_TEXT = `<tool_call>${JSON.stringify({ name: LINDENHOF.tool, arguments: { request: BIKE } })}</tool_call>`;
-for (const [what, reply, shown] of [
-  ["an envelope of the kit", JSON.stringify({ Name: "other_sites", Mode: "Fulfill", Response: YARD }), YARD],
-  ["a tool call written as text", AS_TEXT, null],
-  ["plain words", YARD, YARD],
+// F1, second live test of 28 December 2026: where other_sites calls nobody, none of its words are shown.
+for (const [what, reply] of [
+  ["an envelope of the kit", JSON.stringify({ Name: "other_sites", Mode: "Fulfill", Response: YARD })],
+  ["a tool call written as text", AS_TEXT],
+  ["plain words", YARD],
 ]) {
   // BH-014
-  test(`other_sites calls nobody and replies with ${what}: the guide's answer stays and only its words stand under it`, KIT, async (t) => {
+  test(`other_sites calls nobody and replies with ${what}: the guide's answer stands alone`, KIT, async (t) => {
     const page = await flat(t, { asks: [BIKE_SAID], sites: [reply] });
     await page.ask(BIKE);
     assert.ok(page.over());
     assert.equal(toSites(page).length, 1, "the page asked other_sites once");
     const got = page.said();
     assert.equal(times(got, "No information about a bike room was found in the listing."), 1, got);
-    if (shown) assert.equal(times(got, shown), 1, got);
-    assert.doesNotMatch(got, /[{}]|tool_call|"arguments"|lindenhof_homes|"Mode"/, got);
+    assert.doesNotMatch(got, /house rules|[{}]|tool_call|"arguments"|lindenhof_homes|"Mode"/, got);
   });
 }

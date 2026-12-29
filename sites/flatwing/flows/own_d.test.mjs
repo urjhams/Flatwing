@@ -100,10 +100,10 @@ const element = () => {
 };
 let visits = 0;
 /** The real js/ui/dom.js on a stand-in document. `fetch` is what the city and the timetable answer. */
-async function visit(t, fetch, { storage, views = [] } = {}) {
+async function visit(t, fetch, { storage } = {}) {
   const elements = { land: element(), pages: element(), isle: element(), q: element(), go: element() };
   const listeners = {};
-  const document = { body: { className: "night land" }, querySelectorAll: (selector) => (selector === "#views button" ? views : []), getElementById: (id) => elements[id], querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) };
+  const document = { body: { className: "night land" }, querySelectorAll: () => [], getElementById: (id) => elements[id], querySelector: () => ({ content: "" }), addEventListener: (type, listener) => (listeners[type] = listener) };
   const kept = new Map();
   const store = { get length() { return kept.size; }, key: (i) => [...kept.keys()][i] ?? null, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
   for (const [name, value] of Object.entries({ document, fetch, ...(storage && { localStorage: store, sessionStorage: { ...store, getItem: () => null, setItem() {} } }) })) {
@@ -175,7 +175,9 @@ test("a flat that opens is read from the question about remembering, so no tab c
 const taskBlock = () => readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").split("26 December, task D")[1] ?? "";
 
 test("on the laptop the wishes wrap so that all six are seen, on the phone the one row shows that it scrolls", LIMIT, () => {
-  const [wide, narrow] = [/@media\(min-width:860px\)\{(.*)\}/.exec(taskBlock())?.[1] ?? "", /@media\(max-width:859px\)\{(.*)\}/.exec(taskBlock())?.[1] ?? ""];
+  // The order of 27 December replaces "860 px wide" by the shape of the screen: the two rules are found by what they style.
+  const blocks = [...taskBlock().matchAll(/@media[^{]*\{(.*)\}/g)].map(([, body]) => body);
+  const [wide, narrow] = [blocks.find((body) => body.includes(".chips[role=group].chips.wishes")) ?? "", blocks.find((body) => body.includes('content:"›"')) ?? ""];
   assert.match(wide, /\.chips\[role=group\]\.chips\.wishes\{[^}]*flex-wrap:wrap[^}]*mask-image:none/);
   assert.match(narrow, /\.chips\.wishes::after\{[^}]*content:"›"[^}]*position:sticky/);
   assert.doesNotMatch(narrow, /flex-wrap:wrap/);
@@ -248,20 +250,6 @@ test("What matters to you brings the wishes into view", { timeout: 15000 }, asyn
   page.land.innerHTML += '<button data-action="list" data-id="wants"></button>';
   await page.press(/data-action="list" data-id="wants"/);
   assert.equal(sheet.scrollTop, 300 - 12);
-});
-
-// ---- 6: the view switch ----
-
-test("opening the floor plan presses Flat in the view switch, and another panel presses House", { timeout: 15000 }, async (t) => {
-  const views = ["flat", "house", "city"].map((id) => ({ dataset: { id }, hidden: false, pressed: null, setAttribute(name, value) { if (name === "aria-pressed") this.pressed = value; }, getBoundingClientRect: () => ({ height: 0 }) }));
-  const pressed = () => views.filter((b) => b.pressed === "true").map((b) => b.dataset.id);
-  const page = await visit(t, async () => ({ ok: false, status: 503 }), { views });
-  await page.press(/data-id="kreuzberg"/);
-  assert.deepEqual(pressed(), ["house"]);
-  await page.press(/data-action="panel" data-id="rooms"/);
-  assert.deepEqual(pressed(), ["flat"]);
-  await page.press(/data-action="panel" data-id="night"/);
-  assert.deepEqual(pressed(), ["house"]);
 });
 
 // ---- 7: small words ----

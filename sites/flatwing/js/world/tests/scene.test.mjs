@@ -1,5 +1,6 @@
 // What the scene holds: ground, houses, windows, the flat's own house, the glow, the lights and the haze, by night and by day.
 import test from "node:test";
+import { TIMES } from "../camera.js";
 import assert from "node:assert/strict";
 import { T, createCity, createLight, edges, hex, houseIn, openPage, openWorld } from "./stage.mjs";
 import { HOMES } from "../houses.js";
@@ -126,7 +127,8 @@ test("the first flight ends the night: light, colours, and the theme colour of t
   let landed = null;
   world.setSheet(APPROVED.screens.phone.sheet);
   world.flyTo({ id: "kreuzberg" }).then((yes) => { landed = yes; });
-  await page.play(5100); assert.equal(landed, null);
+  // changed by the order of 27 December 2026, D-040: the first flight takes at most 0.8 s
+  await page.play(TIMES.arriveHere - 100); assert.equal(landed, null);
   await page.play(300); assert.equal(landed, true);
   const { from } = lights(day, "day"), { solid, glass, lines, glow, lamp } = houseIn(page.scene);
   near(Math.atan2(from.x, from.z), -0.95, "the sun stands in front on the left");

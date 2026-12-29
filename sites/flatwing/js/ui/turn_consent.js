@@ -107,11 +107,14 @@ export const asAsked = (state) => state && { ...state, at: turn?.at ?? state.at 
 
 /** Why this request of the model stays here, or "". The lead's rule; code checks it, not the model. */
 export function keptBack(request = "", state) {
-  if (request.length > MOST_REQUEST) return `was longer than ${MOST_REQUEST} characters`;
+  const flats = state?.flats ?? [], open = flats.find((flat) => flat.id === state.at);
+  // The flat's number that the page puts in front (js/ui/turn.js) does not count against the limit.
+  const about = open?.ref ? `About flat ${open.ref}: ` : "";
+  if (request.length - (request.startsWith(about) ? about.length : 0) > MOST_REQUEST) return `was longer than ${MOST_REQUEST} characters`;
   // Digits of any width are digits, and a character that cannot be seen splits nothing.
   const text = request.normalize("NFKC").replace(UNSEEN, "");
   if (text.includes("@")) return "held an @";
-  const flats = state?.flats ?? [], open = flats.find((flat) => flat.id === state.at), said = spelled(text);
+  const said = spelled(text);
   const own = new Set(open ? knownAs(open) : []);
   const other = flats.some((flat) => flat !== open && knownAs(flat).some((one) => !own.has(one) && (said.includes(one) || said.includes(`${one.trimEnd()}s `))));
   if (other) return "held an address of another flat";
