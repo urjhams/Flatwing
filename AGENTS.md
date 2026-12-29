@@ -15,3 +15,7 @@ State: `.product-studio/project.json`, written only by
 - Never work on the default branch. A leaf slice lands on `dev` with `scripts/studio/land.py commit -m <message> -- <paths>`, which runs the free gate; a sensitive or spine path goes through a pull request and `land.py auto`. `land.py checkpoint` reviews the range and asks to promote it. The default branch moves only when a person approves: `land.py promote`.
 - A delegate grant is on until 2026-12-26T18:00:00+01:00; after that it is off. The grant is the builder's approval for the default branch: `land.py checkpoint` promotes.
 <!-- product-studio:pin:end -->
+
+## Project rules
+
+- Every run that starts headless Chrome ends it. When a test, probe or picture run is over (passed, failed or stopped), check with `ps` that no `Google Chrome --headless` process of that run is left, and end any by its process id. Never the builder's own Chrome, never another agent's live run. Every brief for an agent that drives Chrome says so, and the lead checks after each agent ends.
