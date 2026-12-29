@@ -478,7 +478,7 @@ test("House, pressed after City, shows the floors as the panel first did: the ca
 // The 3D, stood in for where dom.js asks for it: it keeps what the page gave it, so that a test can send it real names.
 registerHooks({
   resolve: (specifier, context, next) => (specifier === "../world/index.js" && context.parentURL.endsWith("/world_bridge.js")
-    ? { url: `data:text/javascript,${encodeURIComponent('export function mountWorld(canvas, options) { globalThis.worldOptions = options; queueMicrotask(() => options.onReady({})); return new Proxy({}, { get: (_, name) => (name === "then" ? undefined : () => true) }); }')}`, shortCircuit: true }
+    ? { url: `data:text/javascript,${encodeURIComponent('export function mountWorld(canvas, options) { globalThis.worldOptions = options; queueMicrotask(() => options.onReady({})); return new Proxy({}, { get: (_, name) => (name === "then" ? undefined : name === "setSheet" ? (px) => globalThis.sheetsTold?.push(px) : () => true) }); }')}`, shortCircuit: true }
     : next(specifier, context)),
 });
 
@@ -538,12 +538,13 @@ async function thePage(t) {
   const settle = async () => { for (let i = 0; i < 30; i++) await soon(); };
   await import(`../js/ui/dom.js?missing_floors=${++visits}`);
   await settle();
-  for (const [action, id] of [["open", "marzahn"], ["offer"]]) {
+  const click = async (action, id) => {
     const button = { dataset: { action, id }, closest: (s) => (s === "[data-action]" ? button : null) };
     for (const listener of listeners.click) listener({ target: button });
     await settle();
-  }
-  return ({ width, height, sheet, labels }) => {
+  };
+  for (const [action, id] of [["open", "marzahn"], ["offer"]]) await click(action, id);
+  const send = ({ width, height, sheet, labels }) => {
     Object.assign(now, { width, height, sheet });
     Object.assign(globalThis, { innerWidth: width, innerHeight: height });
     globalThis.worldOptions.onLabels(labels);
@@ -556,7 +557,16 @@ async function thePage(t) {
       return [label.id, [left, top, left + w, top + h]];
     }));
   };
+  /** What the world is told of the sheet's height, after a redraw on a screen of this size. */
+  send.told = async (width, height) => {
+    Object.assign(globalThis, { innerWidth: width, innerHeight: height, sheetsTold: [] });
+    await click("open", "kreuzberg");
+    await click("open", "marzahn");
+    return globalThis.sheetsTold.at(-1);
+  };
+  return send;
 }
+
 /** Listing stands at the listed floor: level with the red floors, beside them, clear of the real house and of the names. */
 function listingStands(send, shot) {
   const { city, sign, house } = send(shot), { what, width, walls, red: [left, top, right, bottom] } = shot;
@@ -613,4 +623,23 @@ test("on a short phone Listing stays above City at the Karl-Marx-Allee house", L
   const house = await karlMarx();
   const taken = await shots({ id: "k", name: "Karl-Marx-Allee 90", house }, house, 7, [7, 9, 14], SHORT);
   shortPhones(await thePage(t), taken);
+});
+
+/* A narrow panel at the left, and the sheet of a tall screen that is broad */
+
+test("the goal at the top edge is named right of a narrow panel at the left", LIMIT, async (t) => {
+  const send = await thePage(t);
+  for (const [width, height] of [[844, 390], [640, 400]]) {
+    const { goal } = send({ width, height, sheet: 0, labels: [{ id: "goal", title: "Goal", left: 240, top: -200, edge: true, first: true, front: true }] });
+    const panel = 8 + Math.min(410, width / 2); // where the stand-in's sheet ends
+    assert.ok(Math.abs((goal[0] + goal[2]) / 2 - (panel + 110)) < 1, `${width} x ${height}: the name's middle is at ${(goal[0] + goal[2]) / 2}, the panel ends at ${panel}`);
+  }
+});
+
+test("the world is told of a sheet only when it lies below the picture: not at 844x390, but at 1024x1366", LIMIT, async (t) => {
+  t.after(() => delete globalThis.sheetsTold);
+  const send = await thePage(t);
+  // the stand-in's sheet is as high as its other elements
+  assert.equal(await send.told(844, 390), 0, "at the left");
+  assert.ok((await send.told(1024, 1366)) > 0, "below the picture");
 });

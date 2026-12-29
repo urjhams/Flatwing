@@ -210,7 +210,19 @@ ${rows.join("\n")}
 
 One connection has ${n(LIMITS.connection.neurons)} neurons and ${LIMITS.connection.calls} calls a day, so the free amount carries an exchange.
 
-${byPageSection(byPage)}Measured on 28 December 2026 with the real free model on the public site: ${LIVE.calls} model calls, ${n(LIVE.neurons)} neurons, about ${Math.round(LIVE.neurons / LIVE.calls)} neurons a call. The figures are taken from the usage numbers in the model's responses, not from the relay's own count, which was not read. No partner was asked in that test, so the billed neurons of a whole exchange are not measured.
+${byPageSection(byPage)}Measured on 28 December 2026 with the real free model on the public site: ${LIVE.calls} model calls, ${n(LIVE.neurons)} neurons, about ${Math.round(LIVE.neurons / LIVE.calls)} neurons a call. The figures are taken from the usage numbers in the model's responses, not from the relay's own count, which was not read. No partner was asked in that test.
+
+The second test, measured live, 28 December 2026, 13:40, from the responses' own usage figures; the relay's own count was not read:
+
+| Question | Model calls and neurons |
+|---|---|
+| An exchange with Lindenhof Homes | 4 model calls, 51 neurons |
+| An exchange with the registration guide | 6 model calls, 115 neurons |
+| A tile-fact question | 1 call, 17 to 18 neurons |
+| A free question with no partner | 2 calls, 26 to 31 neurons |
+| The whole walk of seven questions | 289 neurons in 18 calls |
+
+**Third test, measured live, 28 December 2026, 22:19:** the registration question took 8 model calls and 134 neurons, because other_sites asked back twice for a fact. That rule is gone since: with a scripted model the same case takes 6 calls (the guide, other_sites, two of the partner's agent, other_sites, the guide). Not measured live since.
 
 `;
 };

@@ -244,7 +244,7 @@ test("the light button asks the world if it is night: a press while the first fl
   await page.press("open", "kreuzberg");
   await page.press("sky");
   await page.press("sky");
-  assert.notEqual(sky.calls.at(-1), sky.calls.at(-2), "each press switches");
+  assert.deepEqual(sky.calls, [false, true], "each press switches");
   assert.doesNotMatch(page.html(), /data-action="listen"/, "no night panel");
 });
 

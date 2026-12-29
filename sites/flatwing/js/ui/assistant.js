@@ -106,7 +106,8 @@ const SAYS_MORE = /\d|€|\bsource\b/i;
 export const noSelfTalk = (text) => text.split(/(?<=[.!?])(?=\s)|(?<=\n)/).map((one) =>
   (!SAYS_MORE.test(one) && (DUTY.test(one) || OPENED.test(one) || OWN_RULES.test(one)) ? /^\s*(:?)/.exec(one)[1] : one)).join("");
 // The safety answer's labels (flatwing.hocon) are shown as small headings (page.css .ai-label).
-const LABELS = /(Signs found|Compared|Still open|Next):\s*/;
+// Not in a row of the page: split there, "This page:" would stand alone above the heading.
+const LABELS = /(?<!This page:\s*)(Signs found|Compared|Still open|Next):\s*/;
 function headed(node) {
   const parts = node.data.split(LABELS);
   if (parts.length === 1 || !node.replaceWith) return;
@@ -591,9 +592,9 @@ export class Answers {
     if (one.failed || !one.host.children.length) this.lose(one);
     for (const node of [...one.host.children]) if (node.classList && isWords(node)) scrub(node); // words that came after the node did
     const said = oneLine(one.host.textContent);
-    // The open flat's figures stand first; the order within each flat stays.
-    const open = page?.get().flats.find((f) => f.id === page.get().at)?.name;
-    const figures = one.failed ? [] : figuresIn(said, one.figures ?? []).sort((a, b) => (b.flat === open) - (a.flat === open)), flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
+    // On a flat, the figures under the answer are that flat's alone.
+    const open = page?.get().flats.find((f) => f.id === one.at)?.name;
+    const figures = one.failed ? [] : figuresIn(said, (one.figures ?? []).filter((figure) => !open || figure.flat === open)), flat = one.rent && page?.get().flats.find((f) => f.id === one.rent.flat);
     // A mixed answer: the page's lines stand as the page's, and the line about the model goes with its words only.
     const bubble = !one.failed && !one.byPage && one.words?.classList.contains("ns-msg") ? one.words : null;
     const apart = bubble && one.pageLines?.length ? setApart(bubble, one.pageLines, wordsOf(one)[0]) : null;

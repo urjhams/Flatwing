@@ -32,8 +32,8 @@ body.work #sheet{--x:0px}
 #strip{padding-top:12px}
 .page{touch-action:auto}
 #top{left:var(--side);right:20px;top:var(--edge)}
-#isle{left:calc(50% + var(--side) / 2);top:20px}
-.land #isle,.fly #isle{left:50%;top:22px}
+#isle{left:calc(50% + var(--side) / 2);top:20px;max-width:calc(100vw - var(--side) - 16px)}
+.land #isle,.fly #isle{left:50%;top:22px;max-width:calc(100vw - 32px)}
 #tour{left:calc(var(--edge) + 12px);right:auto;width:calc(var(--panel) - 24px);bottom:calc(var(--edge) + 12px)}
 }
 @media(orientation:landscape) and (max-width:859px){#top{right:8px;gap:4px}.seg button{min-width:0;padding:0 9px}}
@@ -45,11 +45,11 @@ body.work #sheet{--x:0px}
 .page{padding-bottom:72px;scroll-padding-bottom:72px}
 #dock{position:absolute;left:0;right:0;bottom:0;z-index:2;opacity:0;pointer-events:none;padding-top:8px;background:#f3f5f8}
 body.night #dock{background:#111938}
-/* the box is there while it has the keyboard, holds words, or has something to say */
-#dock:is(:focus-within,:has(#q:not(:placeholder-shown)),:has(.meant:not(:empty),.free:not(:empty))){opacity:1;pointer-events:auto}
+/* the box is there while it is asked for (js/ui/sheet.js), holds words, or has something to say */
+#dock:is(.boxopen,:has(#q:not(:placeholder-shown)),:has(.meant:not(:empty),.free:not(:empty))){opacity:1;pointer-events:auto}
 #askround{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:2;width:52px;height:52px;border-radius:26px;display:grid;place-items:center;background:var(--ink);color:#fff;box-shadow:0 6px 18px rgba(8,14,40,.3)}
 body.night #askround{color:#111a3c}
-#dock:is([hidden],:focus-within,:has(#q:not(:placeholder-shown)),:has(.meant:not(:empty),.free:not(:empty)))~#askround,#tour:not([hidden])~#sheet #askround{display:none}
+#dock:is([hidden],.boxopen,:has(#q:not(:placeholder-shown)),:has(.meant:not(:empty),.free:not(:empty)))~#askround,#tour:not([hidden])~#sheet #askround{display:none}
 }
 
 /* the tour's last step in a narrow bar (a phone upright, or the panel at the left): the wide button under its words, not beside them */
@@ -59,4 +59,6 @@ body.night #askround{color:#111a3c}
 #tour:not([hidden]):has(#tour-start:not([hidden]))~#sheet .page{padding-bottom:140px} /* the taller bar, 124 px and its 12 px from the foot */
 }
 /* a low panel at the left: the bar is up to 153 px high there, so "Send it" is shown above that */
-@media(orientation:landscape) and (max-height:599px){#tour:not([hidden])~#sheet [data-action=send]{scroll-margin-bottom:96px}} /* on top of the page's own 72 px */
+/* and it ends at the sheet's foot: 12 px above it, a slice of the page showed under the bar */
+@media(orientation:landscape) and (max-height:599px){#tour{bottom:var(--edge)}#tour:not([hidden])~#sheet [data-action=send]{scroll-margin-bottom:96px}} /* on top of the page's own 72 px */
+@media(orientation:portrait) and (max-height:599px){#tour{bottom:0}} /* the low upright sheet reaches the screen's own foot */

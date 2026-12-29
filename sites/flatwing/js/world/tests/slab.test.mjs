@@ -2,7 +2,7 @@
 // picture. The slab is invented, with the sizes of a usual one: 70 m long, 11 floors, one stairwell part 2 floors higher.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eyeOf, screenOf, shot } from "../camera.js";
+import { eyeOf, goalClear, screenAt, screenOf, shot } from "../camera.js";
 import { houseFrom, neighbours, widen } from "../houses.js";
 import { sift } from "../near.js";
 import { sunHours } from "../../sun.js";
@@ -139,4 +139,36 @@ test("on a screen wider than high the house stands at the right, on a taller one
   const [left, right, top, bottom] = onScreen(house, screenOf({ width: 1024, height: 1366, sheet: 700 })), what = `1024 x 1366: ${[left, right, top, bottom].map(Math.round)}`;
   assert.ok(Math.abs((left + right) / 2 - 512) < 150, what);
   assert.ok(top >= 0 && bottom <= 666, what);
+});
+
+/* A narrow panel at the left: on a screen 844 or 640 px wide it ends before the 430 and 470 px of the old, fixed one */
+
+const NARROW = [[844, 390], [640, 400]];
+
+test("on a narrow screen the missing floors and the room for their names start right after the panel", () => {
+  const house = houseFrom({ ...slabWith(13).ground, id: "s" }), stack = house.top + 8.4;
+  for (const [width, height] of NARROW) {
+    const screen = screenOf({ width, height }), held = { lx: 0, lz: 0, ...shot("stack", house, screen, { stack }) };
+    const left = Math.min(...house.outline.flatMap(([e, n]) => [0, stack].map((up) => screenAt(held, house, screen, [e, n, up])[0])));
+    // 190: what the name left of the floors takes (NAME in ../camera.js)
+    assert.ok(Math.abs(left - (screen.taken + 190)) < 1, `${width} x ${height}: the house starts at ${Math.round(left)}, the panel takes ${screen.taken}`);
+  }
+});
+
+test("on a narrow screen a trip brings a stop behind the panel to just right of it, no further", () => {
+  const house = houseFrom({ ...slabWith(13).ground, id: "s" });
+  for (const [width, height] of NARROW) {
+    const screen = screenOf({ width, height }), pose = { lx: 0, lz: 0, ...shot("work", house, screen) };
+    const at = (framed, m) => screenAt(framed, house, screen, [m.x, m.y, m.z]);
+    // a listed stop on the ground, 100 px left of the panel's end as the camera stands
+    const places = [];
+    for (let x = -400; x <= 400; x += 10) for (let y = -400; y <= 400; y += 10) places.push({ x, y, z: 0, small: "100 m" });
+    const off = (m) => Math.hypot(at(pose, m)[0] - (screen.end - 100), at(pose, m)[1] - height / 2);
+    const stop = places.reduce((best, m) => (off(m) < off(best) ? m : best));
+    assert.ok(at(pose, stop)[0] < screen.end, "premise: the panel covers it");
+    const goal = { x: house.at[0], y: house.at[1], z: house.top, edge: true, small: "" };
+    const framed = goalClear(pose, house, screen, [goal, stop]);
+    const left = at(framed, stop)[0] - 14; // the pin's head, and 20 px beside the panel (GOAL in ../camera.js)
+    assert.ok(Math.abs(left - (screen.end + 20)) < 1, `${width} x ${height}: the pin starts at ${Math.round(left)}, the panel ends at ${screen.end}`);
+  }
 });

@@ -5,8 +5,8 @@ The bar for every screen, as statements a reviewer can answer with yes or no. Th
 ## Movement
 
 - [ ] The first flight from the search to the first flat is one movement with no cut and no jump
-- [ ] The city turns from night to day only in that flight and with the sun or moon button
-- [ ] A flight between two flats takes about 3 seconds, and a tap makes it faster
+- [ ] The picture follows the question: night for Night noise, the start page and All flats; one light button switches light and dark
+- [ ] A flight between two buildings takes about 1.2 s, a change of screen about 0.4 s, another long flight at most 0.8 s
 - [ ] Every change on the map starts where the last one ended
 - [ ] With reduced motion, the picture changes without flying and nothing is lost
 
