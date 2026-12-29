@@ -45,7 +45,7 @@ No AI model: OCR, the finder, the thin walls, the facts and the marks. `no` says
 
 A printed size that is far from the measured rooms is left out. Without a listed or printed size, a bar or printed room sides there is no flat ("size"). Not read: the heating, and the frame of the table (`frames.table` is null). A balcony outside the walls is not measured.
 
-**Run time.** Node 25 on an Apple M1 Pro, 29 December 2026: 1 to 7 s for a sharp drawn sheet, up to 14 s for a soft copy of a coloured one. `node --test tests/sure.test.mjs` takes about 3.5 minutes, 1.5 of them in the OCR words handed in by hand (`hard words`).
+**Run time.** Node 25 on an Apple M1 Pro, 29 December 2026: 1 to 7 s for a sharp drawn sheet, up to 14 s for a soft copy of a coloured one. `node --test tests/sure.test.mjs` takes about 3 minutes (30 December 2026), about 45 s of them in the OCR words handed in by hand (`hard words`).
 
 **How to plant a wrong value.** Before the last `return out` in `sheet/read_sheet.js`, put `out.facts.floor = { value: 9, reading: "sure", sure: true };`. `tests/sure.test.mjs` must then fail.
 

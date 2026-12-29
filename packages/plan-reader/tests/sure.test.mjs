@@ -257,16 +257,28 @@ for (const [name, fn] of [
     await read(paint((await draw(s4)).image, fn), truthOf(s4));
   });
 }
+/** A small sheet with a flat: without one readSheet ends before anything could be marked sure. */
+const small = (more) => draw({ ...SHEETS.find((s) => s.id === "s3-no-floor"), size: [700, 600], ppm: 60, origin: [60, 110], bar: { at: [60, 540], steps: 4 }, ...more });
+
 test("marks, a logo read as a small map: never level c", async () => {
-  for (const c of HARD_MARKS) await read(c.picture().image, { facts: {}, level: "a", rooms: [], sheet: undefined });
+  // a compass too: level c is a map with a sure north
+  const compass = { deg: 0, at: [600, 250] }, { image } = await small({ compass }), { facts, rooms } = SHEETS.find((s) => s.id === "s3-no-floor").expected;
+  for (const c of HARD_MARKS) {
+    // the logo's picture, with the flat drawn over its empty left part
+    const both = paint(c.picture().image, (ctx) => ctx.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0));
+    const { reading } = await read(both, { facts, level: "a", rooms, sheet: { compass } });
+    assert.ok(reading.flat && reading.map && reading.north, "no flat, map or north, so the case proves nothing");
+  }
 });
 
-// The words that fooled the checkers of the facts, handed to readSheet as what the OCR read.
+// The words that fooled the checkers of the facts, handed to readSheet as what the OCR read, beside a drawn flat.
 test("hard words: none comes out sure", async () => {
-  const image = { data: new Uint8ClampedArray(1600 * 1400 * 4).fill(255), width: 1600, height: 1400 }, out = [];
+  const { image } = await small(), out = [];
   for (const { name, words, key, never } of HARD_WORDS) {
     const said = async (_, rect) => words.filter(({ box: [x0, y0, x1, y1] }) => !rect || (x0 + x1 >= 2 * rect[0] && x0 + x1 <= 2 * rect[2] && y0 + y1 >= 2 * rect[1] && y0 + y1 <= 2 * rect[3]));
-    const fact = (await readSheet(image, { ocr: said })).facts[key];
+    const reading = await readSheet(image, { ocr: said });
+    assert.ok(reading.flat, `${name}: no flat, so the case proves nothing`);
+    const fact = reading.facts[key];
     if (isSure(fact) && fact.value === never) out.push(`${name}: sure ${key} ${never}`);
   }
   assert.deepEqual(out, []);
