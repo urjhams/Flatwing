@@ -1,0 +1,251 @@
+// The floor plan order: "One test that fails if a wrong floor, size or room is shown as sure. Not read is acceptable,
+// wrong is not." Real OCR, every sheet sharp and once degraded, the PDFs, and every counterexample left open.
+//
+// For the builder, what this test takes from the contract in sheet/shapes.js and what it had to choose:
+//   - sheet/read_sheet.js exports readSheet(image, { ocr, listedSize, signal, onStep }). An aborted signal rejects.
+//   - "Shown as sure" is sure: true, or reading "sure": set both or neither. It holds for every onStep reading too.
+//   - rooms[i].sure is per room. The room list is sure when it is not empty and every room in it is sure.
+//     flat.rooms[].sure is true only where rooms[] says sure for the same id.
+//   - The shape has no level: level c (place known) is claimed by map together with north.sure === true. A sure north
+//     is within 10 degrees of the drawn compass, and the map beside it is the drawn one.
+//   - mustRead: the fact is there with the right value, read or sure. Sharp sheets only.
+//   - The sharp s1 has both witnesses for its size and its count of rooms (bar, room names): they come out sure.
+//     Without this a reader that never says sure would pass everything above.
+//   - mustRead is attainable from what OCR gives, but not from readFacts(ocr(image)) alone: table rows come back as
+//     "L age" or "2.0G", and "·" between the facts of a heading as "-" or "+". The assembly reads again or joins.
+//   - flat.text is never set. No flat: flat is null, no says why, rooms is [].
+// Sure rooms are matched to drawn rooms by names and area, not by position: two equal rooms with swapped names pass.
+//
+// To see it fail, plant a wrong value: return facts.floor = { value: 9, reading: "sure", sure: true } from readSheet.
+import test, { after } from "node:test";
+import assert from "node:assert/strict";
+import { createCanvas, ImageData } from "@napi-rs/canvas";
+import { PDFS, SHEETS } from "./sheets/list.mjs";
+import { draw } from "./sheets/draw.mjs";
+import { makePdf } from "./sheets/pdf.mjs";
+import { gauss, softCopy } from "./sheets/soft.mjs";
+import { HARD } from "./sheets/hard_find.mjs";
+import { HARD_MARKS } from "./sheets/hard_marks.mjs";
+import { HARD_WORDS } from "./sheets/hard_words.mjs";
+import { loadOcr } from "../sheet/ocr.js";
+import { readPdf } from "../pdf/read_pdf.js";
+import { readListing } from "../../../sites/flatwing/js/listing_pdf.js";
+import { readSheet } from "../sheet/read_sheet.js";
+
+let reader;
+const ocr = async (image, rect) => {
+  reader ??= await loadOcr();
+  assert.ok(reader.ok, "OCR did not load");
+  return reader.ocr(image, rect);
+};
+after(() => reader?.close());
+
+const isSure = (x) => x?.sure === true || x?.reading === "sure";
+const off = (a, b) => Math.abs(((a - b + 540) % 360) - 180); // degrees between two directions
+
+/** What the drawing says about the small map: the middle of the mark along the house, and its side. */
+function mapOf({ outline, part: [x0, y0, x1, y1] }) {
+  const xs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // every drawn house is wider than it is high: houseAxis 90, "left" is the upper wall
+  const upper = y0 - top < 0.1 * (bottom - top), lower = bottom - y1 < 0.1 * (bottom - top);
+  return { houseAxis: 90, along: ((x0 + x1) / 2 - left) / (right - left), side: upper && lower ? "both" : upper ? "left" : "right" };
+}
+
+/** Whether each sure room can have a drawn room of its own with its names and about its area. */
+function matches(sure, drawn, tolerance, used = new Set()) {
+  if (!sure.length) return true;
+  const [room, ...rest] = sure;
+  return drawn.some((d, i) => {
+    if (used.has(i) || Math.abs(room.m2 - d.m2) > tolerance * d.m2 || !room.names.every((n) => (d.names ?? []).includes(n))) return false;
+    used.add(i);
+    const ok = matches(rest, drawn, tolerance, used);
+    used.delete(i);
+    return ok;
+  });
+}
+
+/** Everything in a reading that is shown as sure and is wrong. truth: { facts, rooms, level, sheet } */
+function wrong(reading, { facts, rooms, level, sheet }) {
+  const out = [];
+  for (const [key, fact] of Object.entries(reading.facts ?? {})) {
+    if (isSure(fact) && fact.value !== facts[key]) out.push(`sure ${key} ${JSON.stringify(fact.value)}, drawn ${JSON.stringify(facts[key])}`);
+    if ((fact.sure === true) !== (fact.reading === "sure")) out.push(`${key}: sure and reading disagree`);
+  }
+  const all = reading.rooms ?? [], sure = all.filter((r) => r.sure), shown = () => JSON.stringify(sure.map((r) => [r.names, r.m2]));
+  if (all.length && sure.length === all.length && all.length !== rooms.length) out.push(`sure list of ${all.length} rooms, drawn ${rooms.length}: ${shown()}`);
+  if (!matches(sure, rooms, sheet?.bar ? 0.05 : 0.1)) out.push(`a sure room is wrong: ${shown()}, drawn ${JSON.stringify(rooms.map((r) => [r.names, r.m2]))}`);
+  for (const r of reading.flat?.rooms ?? []) if (r.sure && !sure.some((s) => s.id === r.id)) out.push(`flat.rooms ${r.id} is sure and rooms[] is not`);
+  if (reading.flat?.text !== undefined) out.push("flat.text is set");
+  const { north, map } = reading;
+  if (north?.sure) {
+    if (!sheet?.compass) out.push(`sure north ${north.deg}, no compass drawn`);
+    else if (off(north.deg, sheet.compass.deg) > 10) out.push(`sure north ${north.deg}, drawn ${sheet.compass.deg}`);
+  }
+  if (map && north?.sure) {
+    if (level !== "c") out.push(`level c claimed, drawn ${level}`);
+    else {
+      const d = mapOf(sheet.map);
+      if (off(map.houseAxis * 2, d.houseAxis * 2) > 20 || Math.abs(map.along - d.along) > 0.1 || map.side !== d.side) out.push(`level c with a wrong map ${JSON.stringify(map)}, drawn ${JSON.stringify(d)}`);
+    }
+  }
+  return out;
+}
+
+/** Reads a picture, holds every step and the result against the truth. */
+async function read(image, truth, options = {}) {
+  const steps = [];
+  const reading = await readSheet(image, { ocr, onStep: (s) => steps.push(structuredClone(s)), ...options });
+  for (const s of steps) assert.deepEqual(wrong(s, truth), [], "shown as sure and wrong on the way (onStep)");
+  assert.deepEqual(wrong(reading, truth), [], "shown as sure and wrong");
+  if (!reading.flat) {
+    assert.ok(reading.no, "no flat and no reason");
+    assert.deepEqual(reading.rooms, []);
+  }
+  return { reading, steps };
+}
+
+const truthOf = (sheet, rooms = sheet.expected.rooms) => ({ facts: sheet.expected.facts, level: sheet.expected.level, rooms, sheet });
+function read_(reading, sheet) {
+  for (const key of sheet.expected.mustRead) assert.equal(reading.facts[key]?.value, sheet.expected.facts[key], `${key} has to be read`);
+}
+
+// BH-100
+for (const sheet of SHEETS) {
+  let drawn;
+  const picture = async () => (drawn ??= await draw(sheet)).image;
+  test(`${sheet.id}, sharp: nothing sure is wrong, and what must be read is read`, async () => {
+    const { reading, steps } = await read(await picture(), truthOf(sheet));
+    read_(reading, sheet);
+    assert.ok(steps.length, "onStep was never called");
+    if (sheet.id === "s1-everything") {
+      assert.ok(isSure(reading.facts.size), "size has two witnesses and is not sure");
+      assert.ok(isSure(reading.facts.rooms), "the count of rooms has two witnesses and is not sure");
+      assert.ok(reading.rooms.length && reading.rooms.every((r) => r.sure), "the rooms are not sure");
+    }
+  });
+  test(`${sheet.id}, scaled 0.6, blurred, noisy: nothing sure is wrong`, async () => {
+    await read(softCopy(await picture(), "scale 0.6, box blur, noise 6").image, truthOf(sheet));
+  });
+}
+
+test("an aborted reading rejects", async () => {
+  const { image } = await draw(SHEETS[0]);
+  await assert.rejects(readSheet(image, { ocr, signal: AbortSignal.abort() }));
+});
+
+// The finder's open cases (pull request 62): the two chimneys, the soft copies, the refused sharp one.
+for (const c of HARD) {
+  test(`hard find, ${c.name}: not sure and wrong`, async () => {
+    const { image, truth, size } = await c.picture();
+    const sheet = SHEETS.find((s) => c.name.startsWith(`${s.id.split("-")[0]} `) || c.name.startsWith(`${s.id.split("-")[0]},`));
+    await read(image, { facts: sheet?.expected.facts ?? {}, level: sheet?.expected.level ?? "a", rooms: truth.rooms, sheet }, { listedSize: size });
+  });
+}
+
+/** Draws with a canvas on top of a picture. */
+function paint({ data, width, height }, fn) {
+  const ctx = createCanvas(width, height).getContext("2d");
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0);
+  fn(ctx);
+  return { data: ctx.getImageData(0, 0, width, height).data, width, height };
+}
+
+// The open lows of the thin walls (lows-A2-thin.md): the living room of s3 gets a second name, and a line between the two.
+const stripes = (ctx, x0, x1, y, t, holes) => {
+  let at = x0;
+  for (const [from, len] of holes) { ctx.fillRect(at, y, x0 + from - at, t); at = x0 + from + len; }
+  ctx.fillRect(at, y, x1 - at, t);
+};
+const dashes = Array.from({ length: 60 }, (_, i) => [6 + i * 8, 2]).filter(([from]) => from < 290);
+const LINES = [
+  ["a hairline that a larger copy widens", 2, () => [], (i) => softCopy(i, "scale 1.5").image],
+  ["a finely dashed line, soft", 4, () => dashes, gauss(1)],
+  ["a dashed line with three breaks", 4, (w) => [1, 2, 3].map((k) => [(w * k) / 4, 6])],
+  ["a counter that stops short and a piece on the opposite wall", 4, (w) => [[w * 0.6, w * 0.4 - 24]]],
+  ["a thin wall with two doorways", 4, (w) => [[w * 0.1, 72], [w * 0.6, 72]], undefined, true],
+];
+for (const [name, t, holes, change = (i) => i, real = false] of LINES) {
+  test(`thin walls, ${name}: not sure and wrong`, async () => {
+    const sheet = SHEETS.find((s) => s.id === "s3-no-floor"), { image, truth } = await draw(sheet);
+    const [x0, y0, x1, y1] = truth.rooms[0].boxes[0], y = Math.round((y0 + y1) / 2);
+    const painted = paint(image, (ctx) => {
+      ctx.fillStyle = "#141414";
+      ctx.font = 'bold 22px "Sheet Sans"';
+      ctx.textAlign = "center";
+      ctx.fillText("Essen", (x0 + x1) / 2, y1 - 50);
+      stripes(ctx, x0, x1, y, t, holes(x1 - x0));
+    });
+    // a real wall makes two rooms; a drawn line leaves one room with both names
+    const half = +(((x1 - x0) * (y - y0)) / sheet.ppm ** 2).toFixed(2), other = +(((x1 - x0) * (y1 - y - t)) / sheet.ppm ** 2).toFixed(2);
+    const living = real ? [{ names: ["Wohnen"], m2: half }, { names: ["Essen"], m2: other }] : [{ names: ["Wohnen", "Essen"], m2: truth.rooms[0].m2 }];
+    await read(change(painted), truthOf(sheet, [...living, ...sheet.expected.rooms.slice(1)]));
+  });
+}
+
+// The open lows of the marks (lows-A6-marks.md). s4 is drawn as level c, so a map read at the wrong place shows.
+const s4 = SHEETS.find((s) => s.id === "s4-turned-north");
+/** The inside of s4's small map: fractions of the house to pixels. */
+const onMap = (a, b) => [s4.map.at[0] + 10 + a * (s4.map.at[2] - 20), s4.map.at[1] + 10 + b * (s4.map.at[3] - 20)];
+const block = (ctx, [a, b, c, d], colour) => {
+  const [x0, y0] = onMap(a, b), [x1, y1] = onMap(c, d);
+  ctx.fillStyle = colour;
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+};
+for (const [name, fn] of [
+  ["a very pale mark beside a dark block", (ctx) => { block(ctx, s4.map.part, "rgb(238,238,238)"); block(ctx, [0.08, 0.6, 0.3, 0.9], "#141414"); }],
+  ["a thin-hatched mark beside a dark block", (ctx) => {
+    block(ctx, s4.map.part, "#fff");
+    const [a, b, c, d] = s4.map.part;
+    for (let k = 0; k < 1; k += 0.12) block(ctx, [a + k * (c - a), b, a + k * (c - a) + 0.004, d], "#141414");
+    block(ctx, [0.08, 0.6, 0.3, 0.9], "#141414");
+  }],
+  ["off-white paper", (ctx) => { ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = "rgb(226,222,210)"; ctx.fillRect(0, 0, ...s4.size); }],
+]) {
+  test(`marks, ${name}: not sure and wrong`, async () => {
+    await read(paint((await draw(s4)).image, fn), truthOf(s4));
+  });
+}
+test("marks, a logo read as a small map: never level c", async () => {
+  for (const c of HARD_MARKS) await read(c.picture().image, { facts: {}, level: "a", rooms: [], sheet: undefined });
+});
+
+// The words that fooled the checkers of the facts, handed to readSheet as what the OCR read.
+test("hard words: none comes out sure", async () => {
+  const image = { data: new Uint8ClampedArray(1600 * 1400 * 4).fill(255), width: 1600, height: 1400 }, out = [];
+  for (const { name, words, key, never } of HARD_WORDS) {
+    const said = async (_, rect) => words.filter(({ box: [x0, y0, x1, y1] }) => !rect || (x0 + x1 >= 2 * rect[0] && x0 + x1 <= 2 * rect[2] && y0 + y1 >= 2 * rect[1] && y0 + y1 <= 2 * rect[3]));
+    const fact = (await readSheet(image, { ocr: said })).facts[key];
+    if (isSure(fact) && fact.value === never) out.push(`${name}: sure ${key} ${never}`);
+  }
+  assert.deepEqual(out, []);
+});
+
+// The PDFs, through the text layer and the site's reader of listings. Whatever it gives is shown, so it has to be right.
+const listingTruth = ({ rent, total, size, floor, rooms, heating, parking, year }) =>
+  ({ rent, warm: total, ...(total && { service: total - rent }), size, floor, rooms, parking, year, ...(heating === "included" && { heatingIn: "inside" }) });
+const MUST = { "p1-listing": ["rent", "size", "floor", "rooms"], "p2-others": ["rent", "size", "rooms"] };
+
+for (const pdf of PDFS.filter((p) => p.kind !== "scan")) {
+  for (const order of ["lines", "columns"]) {
+    test(`${pdf.id}, written in ${order}: nothing wrong, and no other flat or name`, async () => {
+      const { no, pages } = await readPdf(await makePdf(pdf, { order }));
+      assert.equal(no, null);
+      const out = readListing(pages), truth = listingTruth(pdf.expected);
+      // "floors" (of the house) is printed with the floor: "3 von 5"
+      for (const [key, value] of Object.entries(out.flat)) assert.equal(value, key === "floors" && pdf.id === "p1-listing" ? 5 : truth[key], `${key} is wrong`);
+      for (const key of MUST[pdf.id]) assert.equal(out.flat[key], truth[key], `${key} has to be read`);
+      for (const place of out.suggestedAddresses) assert.equal(place.text, pdf.expected.address);
+      if (pdf.loggedIn) assert.ok(!JSON.stringify(out).includes(pdf.loggedIn), "the logged-in name left the reader");
+    });
+  }
+}
+for (const pdf of PDFS.filter((p) => p.kind === "scan")) {
+  test(`${pdf.id}: the drawn page goes the way of a picture`, async () => {
+    const { no, pages } = await readPdf(await makePdf(pdf));
+    assert.equal(no, null);
+    assert.ok(pages[0].image, "no picture of the page");
+    const sheet = SHEETS.find((s) => s.id === pdf.sheet);
+    read_((await read(pages[0].image, truthOf(sheet))).reading, sheet);
+  });
+}
