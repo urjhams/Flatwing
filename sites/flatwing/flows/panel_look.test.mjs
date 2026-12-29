@@ -7,7 +7,8 @@ import { test } from "node:test";
 import { addText, answer, createState, dismiss, open, openPanel } from "../js/ui/store.js";
 import { settle } from "../js/settle.js";
 import { withPlan } from "../js/ui/plan.js";
-import { flatView } from "../js/ui/views/flat.js";
+import { capsuleView } from "../js/ui/views/capsule.js";
+import { flatView, NO_3D } from "../js/ui/views/flat.js";
 import { tileWords } from "../js/ui/views/city.js";
 import { takeAllPlans } from "./plans_taken.mjs";
 
@@ -67,9 +68,20 @@ test("as today: the night figure reads as the two figures over dB at night", () 
   assert.deepEqual(night(added({})), ["no figure", "at night"]);
 });
 
-// BH-006
-test("as today: a house without a plan promises no walk through it", () => {
-  assert.doesNotMatch(page(added(FOUND())), /walk in/);
+// BH-006, BH-024
+test("the capsule promises 3D only where the plan stands in 3D", () => {
+  const plan = { rooms: [{ name: "Bedroom" }, { name: "Bath" }] };
+  const said = (flat, given, no3d) => capsuleView(flat, "rooms", given, no3d).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const own = { facts: {}, city: {} };
+  for (const flat of [{ ...own, sample: true }, own]) {
+    assert.equal(said(flat, undefined, null), "Add plan see it in 3D");
+    assert.equal(said(flat, plan, null), "1 room walk in");
+  }
+  for (const why of Object.keys(NO_3D)) {
+    assert.equal(said(own, undefined, why), "Add plan see the rooms", why);
+    assert.equal(said(own, plan, why), "1 room in the plan", why);
+    assert.equal(said({ ...own, sample: true }, plan, why), "1 room walk in", why);
+  }
 });
 
 // BH-003

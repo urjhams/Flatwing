@@ -1019,3 +1019,46 @@ test("the sticking headline's ground follows the sheet: no white strip on the la
   assert.equal(await ground("night"), "rgb(198, 201, 218)"); // opaque: nothing that scrolls under it shows
 });
 
+// BH-086
+test("a press on the capsule raises the sheet to the middle, the same question open and the keyboard on the handle", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await lowAt(page, "marzahn", "sun");
+  await page.tapOn("#capsule");
+  assert.deepEqual(await page.run(() => { const s = window.c.$("#sheet").classList; return [s.contains("short"), s.contains("low"), document.activeElement?.id]; }), [true, false, "grab"]);
+  assert.deepEqual(open(await page.row()), ["sun"]);
+});
+
+const low = (page) => page.run(() => window.c.$("#sheet").classList.contains("low"));
+// BH-086
+test("a low sheet is raised by a panel that is opened", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await lowAt(page, "marzahn", "sun");
+  await page.show("marzahn", "night");
+  assert.equal(await low(page), false);
+  assert.ok(await panelShown(page), "the answer is seen");
+});
+// BH-086
+test("a low sheet is raised by a new consent card on the same panel", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.show("kreuzberg", null);
+  await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
+  await page.run(() => import("/agents/page_link.js").then(({ page }) => { window.saved = page.get(); page.update({ ...window.saved, card: null }); }));
+  await page.low();
+  assert.equal(await low(page), true, "premise");
+  await page.run(() => import("/agents/page_link.js").then(({ page }) => page.update({ ...page.get(), card: window.saved.card })));
+  await sleep(900);
+  assert.equal(await low(page), false);
+  await whole(page, "the card is seen");
+});
+
+// BH-086
+test("All flats at the low stop says how many flats there are", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.show("list", null);
+  const cap = await page.low();
+  assert.match(cap.said, /^3 flats all flats$/);
+});

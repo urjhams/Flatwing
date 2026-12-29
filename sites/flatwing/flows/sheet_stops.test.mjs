@@ -906,3 +906,15 @@ test("a flick whose events come late under load is still a flick, and a finger t
   await flick(page, -120, { gap: 120, rest: 600 });
   isAt(await page.sheet(), middle, "rested, then let go: the nearer stop");
 });
+
+// BH-086
+test("a flick after the finger has gone past a stop rests at that stop, not at the next one", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const middle = await page.sheet();
+  await flick(page, 600); // down to the low stop
+  const low = await page.sheet();
+  assert.ok(low.height < 200, "premise: the low stop");
+  await flick(page, -(low.top - middle.top + 40));
+  isAt(await page.sheet(), middle, "flicked on past the middle");
+});

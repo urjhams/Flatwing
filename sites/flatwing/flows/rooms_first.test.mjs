@@ -15,6 +15,7 @@ import { pathToFileURL } from "node:url";
 import { page } from "../agents/page_link.js";
 import { planOf, planView, takePlan, turnPlan, withSamplePlans } from "../js/ui/plan.js";
 import { createState, open, openPanel } from "../js/ui/store.js";
+import { roomCount } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { startView } from "../js/ui/views/start.js";
@@ -32,7 +33,7 @@ const reading = () => {
 test("all three samples open with their plan read", () => {
   const state = createState();
   // D-040: the rooms tile goes; what the capsule says of the rooms is capsule.test.mjs.
-  for (const id of ["kreuzberg", "karlshorst", "marzahn"]) assert.equal(planOf(state, id).rooms.filter((r) => !/kitchen|bath|hall|storage/i.test(r.name)).length >= 2, true, id);
+  for (const id of ["kreuzberg", "karlshorst", "marzahn"]) assert.equal(roomCount(planOf(state, id)), 4, id);
   assert.equal(planOf(state, "marzahn").street, "left");
   assert.equal(state.plans, undefined, "a sample's plan is not something the visitor did");
   const world = withSamplePlans(state).plans;
