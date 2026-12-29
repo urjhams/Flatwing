@@ -8,11 +8,13 @@ import { roofsOf } from "./fronts.js";
 
 const OPPOSITE = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
-export function labelsOf({ state, view, house, name, plan, side, marks = [], sign = null, high = 0, sheet = 0 }) {
+/** arrived: a flight from another building brought the camera here: its name is among the names whatever the view shows. */
+export function labelsOf({ state, view, house, name, plan, side, marks = [], sign = null, high = 0, sheet = 0, arrived = false }) {
   if (view === "land") return [];
   if (state.flat > 0.92 && plan && state.lift > 0.85) return ofFlat(plan, side);
   if (state.flat >= 0.05) return [];
-  const list = marks.map((m, i) => ({ id: `mark${i}`, title: m.title, small: m.small, kind: m.side ?? "roof", at: { x: m.x, y: m.y, z: m.z }, first: !!m.first, edge: !!m.edge }));
+  // Seen from far, "The flat" and the name point at the same spot: after a flight the name stands for both.
+  const list = (arrived && view === "area" ? [] : marks).map((m, i) => ({ id: `mark${i}`, title: m.title, small: m.small, kind: m.side ?? "roof", at: { x: m.x, y: m.y, z: m.z }, first: !!m.first, edge: !!m.edge }));
   let over = null; // the height of the house's name over missing floors: above both floor names
   if (sign && !marks.length) {
     // Both floor figures stand left of the roof's outermost corner, where the house's name cannot push them: the city's
@@ -25,7 +27,7 @@ export function labelsOf({ state, view, house, name, plan, side, marks = [], sig
     over = Math.max(sign.top + 3, above + apart / 2);
   }
   // Over missing floors on a very low screen the two floor names need the whole height: the panel says which flat it is.
-  if (name && !["flat", "area"].includes(view) && !marks.some((m) => m.side) && !(over && isLow(high, sheet))) list.push({ id: "house", title: name, small: "", kind: "house", at: { x: house.at[0], y: house.at[1], z: over ?? house.top + 3 }, first: !list.length, ...(sign && !marks.length && { edge: true }) });
+  if (name && (arrived || (!["flat", "area"].includes(view) && !marks.some((m) => m.side))) && !(over && isLow(high, sheet))) list.push({ id: "house", title: name, small: "", kind: "house", at: { x: house.at[0], y: house.at[1], z: over ?? house.top + 3 }, first: !list.length, ...(sign && !marks.length && { edge: true }) });
   return list;
 }
 

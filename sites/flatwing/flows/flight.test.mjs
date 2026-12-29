@@ -236,6 +236,29 @@ test("390: while a building is waited for, the old building moves on the screen 
   } finally { await page.close(); }
 }));
 
+// BH-094: the name appears at the end, whatever question is open
+for (const size of [390, 1280]) test(size + ": with Cost open the flight ends with the building's name in the picture, over no other name", LIMIT, (t) => run(t, async () => {
+  const page = await visit(size);
+  try {
+    await page.press('#pages [data-action="panel"][data-id="money"]', { wait: 2500 });
+    await page.run(() => window.__stop());
+    await page.run(OPEN, "marzahn");
+    for (let i = 0; i < 40; i++) await page.run(() => window.__step(99));
+    await sleep(1000); // the names fade in
+    const names = await page.run(() => [...document.querySelectorAll(".tag")].filter((tag) => tag.style.opacity === "1").map((tag) => {
+      const { left, top, right, bottom } = tag.getBoundingClientRect();
+      return { name: tag.id === "name", text: tag.textContent, box: [left, top, right, bottom] };
+    }));
+    if (SHOTS) await page.shot(join(SHOTS, "cost-landing-" + size + ".png"));
+    t.diagnostic(names.map((n) => n.text + " " + n.box.map(Math.round)).join("; "));
+    const own = names.find((n) => n.name), others = names.filter((n) => !n.name);
+    assert.equal(own?.text, "Marzahn", "the building's name is in the picture");
+    for (const word of ["Rent", "Heating", "Service charges"]) assert.ok(others.some((n) => n.text.startsWith(word)), "and " + word + " still");
+    const [l, t0, r, b] = own.box;
+    for (const { text, box } of others) assert.ok(box[0] >= r || box[2] <= l || box[1] >= b || box[3] <= t0, "it covers " + text);
+  } finally { await page.close(); }
+}));
+
 test("after the patience time the flat map takes over, as today", LIMIT, (t) => run(t, async () => {
   const page = await visit(390);
   try {

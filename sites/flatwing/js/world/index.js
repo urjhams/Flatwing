@@ -71,6 +71,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   let cross = null; // the flat that takes over in the next frame in which its house stands: { id, trip, job, hop, done }
   let stills = []; // old pictures that fade out over the canvas, the newest right above it: { el, from, k, free, ms }
   let under = false; // the canvas fades in below the newest still: the page had faded it half into its flat map
+  let arrived = false; // a flight from another building brought the camera to this one, and nothing else was asked for since
   let slow = 0, lagging = false, given = new Set(), was = {}; // slow frames in a row; were there SLOW_FRAMES for this flat; what was given up for it; the state of the last picture
   let ticks = 0, dragged = false; // frames so far; the last flight between two buildings was drawn too slowly: the next switch cross-fades
   let size = [1, 1], dirty = true, shadows = null, painted = null, trips = 0, dead = false, frame = 0, clock = 0, last = null;
@@ -136,7 +137,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const ring = view === "work" && ringOf(show);
     // With one wall lit the camera has turned to it: a name over a wall behind the house would stand on the lit one.
     const marks = open === "night" && (hearing ?? wall) ? show?.marks.filter(facesUs) : show?.marks;
-    return labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign, high: size[1], sheet: screen().wide ? 0 : sheet })
+    return labelsOf({ state: camera.state, view, house: at.house, name: known.get(chosen)?.name, plan: plan?.plan, side: plan?.side, marks, sign: at.sign, arrived, high: size[1], sheet: screen().wide ? 0 : sheet })
       .map((label) => { const v = label.at.flat ? at.spot.localToWorld(new T.Vector3(...label.at.flat)) : new T.Vector3(label.at.x, label.at.z, -label.at.y); return { ...label, ...onScreen(v), ...(ring && label.small.endsWith(" on foot") && { ring: ringOn(camera.state, at.house, screen(), ring) }) }; });
   }
   /** A wall's mark is on the camera's side of the middle of its house. North is -z in the picture. */
@@ -439,7 +440,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const before = at.house.id, job = ensure(id);
     cross?.done(false); cross = null; uncross(true);
     for (const h of built.values()) layers.clear(h);
-    camera.stop(); view = "house"; open = show = sunRun = wall = null; arriving = true;
+    camera.stop(); view = "house"; open = show = sunRun = wall = null; arriving = true; arrived = false;
     await job.done;
     // The old picture first fades out whole: the new house is not drawn into a half faded canvas.
     await Promise.all((canvas.getAnimations?.() ?? []).map((fading) => fading.finished?.catch(() => {})));
@@ -487,6 +488,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     const long = !same && !hop && !fades && !first; // the flight to another building leaves with what was open
     for (const h of built.values()) if (!long || h !== at) layers.clear(h);
     view = "house"; open = show = sunRun = wall = null; dirty = true;
+    arrived = long;
     if (same && !first && !camera.flying) { camera.look(() => target(), TIMES.settle); return true; }
     if (fades || hop) { // in the next frame: by then the page has said which layer it wants to see there
       if (first && !picked) dark = false; // the first flat brings the day
@@ -538,6 +540,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     whenReady(() => {
       if (dead || broken) return;
       if (name !== "night") wall = null;
+      if (name !== open && !camera.flying) arrived = false; // another question, asked at rest
       open = name; show = got; view = there() ? LAYER_VIEW[name] : "house"; sunRun = null;
       camera.sway(false);
       if (built.has(chosen)) dress(built.get(chosen));
@@ -550,7 +553,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   function look(name) {
     whenReady(() => {
       if (dead || broken) return;
-      open = show = sunRun = wall = null; view = name === "flat" && !plans.has(chosen) ? "house" : name;
+      arrived = false; open = show = sunRun = wall = null; view = name === "flat" && !plans.has(chosen) ? "house" : name;
       if (view === "house" && built.get(chosen)?.sign) view = "stack"; // the camera holds the missing floors
       camera.sway(false);
       if (built.has(chosen)) dress(built.get(chosen));
@@ -704,7 +707,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
         const fades = crossing && !calm && !!canvas.after;
         if (fades && !(cross && !cross.hop && stills.length)) freeze();
         cross?.done(false); cross = null;
-        trips++; arriving = away = picked = false; dark = true; camera.stop();
+        trips++; arriving = away = picked = arrived = false; dark = true; camera.stop();
         for (const h of built.values()) layers.clear(h);
         chosen = start; asleep = true; view = "land"; open = show = sunRun = wall = null; place(start);
         Object.assign(camera.state, { lift: 1, wave: GROWN, haze: calm ? 0 : 0.9, up: 0 }, fades && { ...target(), haze: 0, day: 0 });
