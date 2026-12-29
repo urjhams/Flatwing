@@ -96,6 +96,21 @@ const CHANGED = async (one, two) => {
   for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 70) changed++; // a shadow's edge, not the softening of a moving one
   return changed / (a.length / 4);
 };
+/** Keeps the camera of the 3D, from the next picture on. */
+const EYE = async () => {
+  const T = await import("/js/vendor/three.module.js");
+  T.Scene.prototype.onBeforeRender = (renderer, scene, camera) => { window.__eye = camera; };
+};
+/** Where the roof corners of a sample's house are on the screen, in CSS pixels. */
+const CORNERS = async (id) => {
+  const [T, { HOMES }, { roofsOf }] = await Promise.all([import("/js/vendor/three.module.js"), import("/js/world/houses.js"), import("/js/world/fronts.js")]);
+  const house = HOMES[id];
+  return roofsOf(house).flat().map(([east, north]) => {
+    const v = new T.Vector3(east, house.z + house.top, -north).project(window.__eye);
+    return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
+  });
+};
+
 /** Pictures every 0.1 s of virtual time, the first one before the tap. */
 async function movie(page, name, tap, tenths = 18, steps = [50, 50]) {
   await page.run(() => window.__stop());
@@ -199,6 +214,27 @@ for (const size of [390, 1280]) for (const night of [false, true]) {
     } finally { await page.close(); }
   }));
 }
+
+// BH-097: "never a frozen picture": the drift is seen on a phone, and the leave step runs into it without a near stop
+test("390: while a building is waited for, the old building moves on the screen all the time", LIMIT, (t) => run(t, async () => {
+  const page = await visit(390);
+  try {
+    await page.run(EYE);
+    await page.run(() => window.__stop());
+    await page.run(ADD, true);
+    const corners = [];
+    for (let i = 0; i < 40; i++) {
+      await page.run(() => window.__step(99));
+      if ((await page.run(STATE)).stills.length) break;
+      corners.push(await page.run(CORNERS, "kreuzberg"));
+    }
+    assert.ok(corners.length > 10, "premise: the building is waited for, " + corners.length / 10 + " s");
+    // three steps are 0.3 s: the slowest of them for the corner that does best, in CSS pixels a second
+    const slowest = corners[0].map((_, c) => Math.min(...corners.slice(3).map((now, i) => Math.hypot(now[c][0] - corners[i][c][0], now[c][1] - corners[i][c][1]) / 0.297)));
+    t.diagnostic("waited " + corners.length / 10 + " s, the slowest 0.3 s of the best corner: " + Math.max(...slowest).toFixed(1) + " px a second");
+    assert.ok(Math.max(...slowest) >= 4, "it reads as frozen: " + Math.max(...slowest).toFixed(1) + " px a second");
+  } finally { await page.close(); }
+}));
 
 test("after the patience time the flat map takes over, as today", LIMIT, (t) => run(t, async () => {
   const page = await visit(390);

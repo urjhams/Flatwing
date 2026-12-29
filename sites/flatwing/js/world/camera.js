@@ -37,7 +37,7 @@ export const DAWN = { after: 0.44, takes: 0.5 };
 export const RUSH = 3.2;
 /** At this share of a flight between two houses the next house takes the place, and the old picture dissolves for as long again. */
 export const SWAP = 0.32;
-const DRIFT = 0.006; // metres a ms: how the camera still moves while the next house is being built
+const DRIFT = 0.028; // share of its distance the camera covers in a second while the next house is being built
 export const GROWN = 900;
 const HELD = 5000; // ms: see fly()
 
@@ -288,6 +288,16 @@ export function towards(from, to) {
   return [east / length, north / length];
 }
 
+/**
+ * The camera goes on round the old house, the way the flight turns, so that the wait is never a frozen picture. It starts
+ * in the second half of the leave, `leaving` ms long, and is at full speed where the leave has slowed down to nothing.
+ * since: ms since the flight began.
+ */
+function goOn(s, f, b, since, leaving) {
+  const ramp = leaving / 2, t = Math.max(0, since - ramp), gone = t < ramp ? (t * t) / (2 * ramp) : t - ramp / 2;
+  s.yaw += (Math.sign(turnTo(f.a.yaw, b.yaw) - f.a.yaw) || 1) * (DRIFT / Math.cos(s.pitch)) * (gone / 1000);
+}
+
 /** The state as a camera in the scene: x is east, y is up, z is south. */
 export function eyeOf(s, house) {
   const x = house.at[0] + s.lx, z = -house.at[1] + s.lz;
@@ -416,14 +426,15 @@ export function createCamera({ calm = false, state = {} } = {}) {
         const f = flight, k = clamp((clock - f.start) / f.ms);
         if (!f.shown && k >= SWAP) {
           if (!f.same) { // the last picture of the old house is one frame further on: it becomes the still, never a picture twice
-            Object.assign(s, flightThere(SWAP - 1e-6, f.a, f.end(), f.toward));
-            s.dist += (f.drift + clock - f.start - SWAP * f.ms) * DRIFT;
+            const b = f.end();
+            Object.assign(s, flightThere(SWAP - 1e-6, f.a, b, f.toward));
+            goOn(s, f, b, f.drift + clock - f.start, SWAP * f.ms);
           }
           f.shown = true; s.lift = 1; f.onHouse(f.to);
         }
         const b = f.end();
         Object.assign(s, f.same ? flightHere(k, f.a, b) : flightThere(k, f.a, b, f.toward));
-        if (k < SWAP && !f.same) s.dist += f.drift * DRIFT;
+        if (k < SWAP && !f.same) goOn(s, f, b, f.drift + clock - f.start, SWAP * f.ms);
         fresh = true;
         if (k === 1) endFlight(true);
       }
