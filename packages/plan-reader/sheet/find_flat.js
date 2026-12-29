@@ -114,7 +114,7 @@ export function flats(ink, faint, w, h) {
     const wide = flatsOf(ink, faint, w, h, 5, 20).groups.filter((g) => g.gaps === 1);
     for (const g of [...slim.groups, ...wide]) {
       // what the first look already has, or has turned down, is as large here: only walls too slim for it are new
-      if (!isLevel(g, main) || [...found.frames, ...found.groups.filter((o) => o.gaps || g.gaps !== 1 || g.opening).map((o) => o.box)].some((b) => overlaps(b, g.box))) continue;
+      if (!isLevel(g, main) || [...found.frames, ...found.groups.filter((o) => g.gaps !== 1 || g.opening || (o.gaps && area(o.box) >= area(g.box) * 0.9)).map((o) => o.box)].some((b) => overlaps(b, g.box))) continue;
       const [x0, y0, x1, y1] = g.box;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) found.shell[y * w + x] |= slim.shell[y * w + x];
       found.frames.push(g.box);

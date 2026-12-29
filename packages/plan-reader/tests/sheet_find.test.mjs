@@ -804,6 +804,24 @@ for (const [t, n] of [[5, 16], [5, 19], [6, 16], [6, 19]]) test(`a small picture
   assert.equal(answer(smallWithLevel(t, n), 60), "levels");
 });
 
+/** A flat in walls of 16 px and a second level in walls of 6 px with one bare gap, a thick square of `side` px with its own gap in it. */
+function levelWithThing(side) {
+  const image = drawn2(1600, 1000, { box: [100, 100, 1000, 800], t: 16, gaps: [["top", 200, 120, [0, 8, 15]], ["top", 700, 120, [0, 8, 15]], ["bottom", 300, 100]] });
+  fill(image, [500, 100, 516, 400]);
+  fill(image, [500, 500, 516, 800]);
+  outline(image, [1100, 100, 1450, 400], 6);
+  fill(image, [1100, 180, 1106, 240], WHITE);
+  const [x, y, gap] = [1250, 220, (side - 24) / 2];
+  outline(image, [x, y, x + side, y + side], 12);
+  fill(image, [x + gap, y, x + gap + 24, y + 12], WHITE);
+  fill(image, [x + gap, y + 6, x + gap + 24, y + 7]);
+  return image;
+}
+// BH-007
+for (const side of [54, 60, 66]) test(`a thick square of ${side} px with a gap of its own inside a second level does not hide that level`, () => {
+  assert.equal(answer(levelWithThing(side), 60), "levels");
+});
+
 // BH-006, the 2 seconds: no wall clock in the suite, the passes over the picture are counted. A scan is read at two sizes,
 // at a third where the second does not agree, and a flat of one room once more, larger: 4 sizes at most, each twice where it
 // comes out as one room, so 8 passes. A grainy coloured plan is read smoothed and as it came: 16.
