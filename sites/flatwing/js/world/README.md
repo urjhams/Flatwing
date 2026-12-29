@@ -118,7 +118,9 @@ Measured with `node scripts/measure_scene.mjs` on 29 December 2026: headless Chr
 | 1280 | added address | building to wider view | 174 to 15 | 1 to 1 | 167 to 167 | 7 to 7 |
 | 1280 | added address | wider view to building | 174 to 15 | 1 to 1 | 167 to 167 | 6 to 6 |
 
-The frame times are those of software rendering on a busy machine, where filling the pixels costs most: they say little about a phone. At 390 (pixel ratio 2) the step to 1.5 costs one frame of 300 to 550 ms when the canvas changes its size at the start and the end of a flight; whether a real phone shows this is not measured. The wider view still takes up to 67 calls: that is the police area layer (`layers.js`), not the flat. Building the meshes of a flat takes under 1 ms here, so it is not sliced.
+The frame times are those of software rendering on a busy machine, where filling the pixels costs most: they say little about a phone. The step to 1.5 makes the canvas change its size at the start and the end of a flight, and on this machine that makes the worst frame about twice as long. A checker's run at 390, longest frame in ms for Marzahn in, Marzahn out, added in, added out: 150, 250, 217, 200 before; 450, 400, 500, 467 with the step; 200, 217, 367, 200 with the step turned off. The number of pictures in a flight did not rise with it. A real phone is not measured: check it on an iPhone before trusting the step. The wider view does not reach the goal of 40: that is the police area layer (`layers.js`), not the flat. It takes up to 67 calls in the table's run and up to 75 when every frame is stepped (`flows/scene_smooth.test.mjs` holds it at 75).
+
+By night, Rooms brings the day during the flight. The shadow map is not drawn for each step of it: it is drawn at the start, where the walls begin to cast, and at the end. In pictures taken every 50 ms the long shadows under the flat stay longer than a map drawn in every frame would have them, and shorten in one step on arrival. Building the meshes of a flat takes under 1 ms here, so it is not sliced.
 
 ## How to look at it
 
