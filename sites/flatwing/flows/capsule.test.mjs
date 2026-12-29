@@ -963,16 +963,26 @@ const LONG = "About flat WS-101: I have two kids, a cargo bicycle and a small ol
 const BUTTONS = () => [...document.querySelectorAll('#pages [data-action="send"], #pages [data-action="decline"], #pages .ns-consent-actions button')]
   .filter((b) => b.getClientRects().length).map((b) => {
     const r = b.getBoundingClientRect(), foot = b.closest(".page").getBoundingClientRect().bottom, dock = document.querySelector("#dock");
+    // Where the page's foot fades out, over its last 44 px (page.css, .page.more), a button does not rest in it.
+    const fade = getComputedStyle(b.closest(".page")).maskImage === "none" ? 0 : 44;
     const top = dock && +getComputedStyle(dock).opacity > 0 && getComputedStyle(dock).visibility === "visible" && getComputedStyle(dock).display !== "none" && dock.offsetHeight ? Math.min(foot, dock.getBoundingClientRect().top) : foot;
     // Its left end, its middle and its right end: a button of 72 px beside the box once lay on one end only.
     const points = [[r.left + 4, r.top + r.height / 2], [r.left + r.width / 2, r.top + 3], [r.left + r.width / 2, r.bottom - 3], [r.right - 4, r.top + r.height / 2]];
-    return { said: b.textContent, below: Math.round(r.bottom - Math.min(top, innerHeight)), hit: points.map(([x, y]) => b.contains(document.elementFromPoint(x, y))).join() === "true,true,true,true" };
+    return { said: b.textContent, below: Math.round(r.bottom - Math.min(top, foot - fade, innerHeight)), hit: points.map(([x, y]) => b.contains(document.elementFromPoint(x, y))).join() === "true,true,true,true" };
   });
 const whole = async (page, at) => {
   const buttons = await page.run(BUTTONS);
   assert.equal(buttons.length, 2, at + ": two buttons");
   for (const b of buttons) assert.ok(b.below <= 0 && b.hit, at + ": " + JSON.stringify(b));
+  assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card's title is read");
   assert.deepEqual(await page.run(OVER), [], at + ": printed over the card");
+};
+/** The card's title: not scrolled out above its page, and nothing over its first and its last line. */
+const TITLE = () => {
+  let title = document.querySelector("#pages .ns-consent-title");
+  if (!title) for (title = document.querySelector('#pages [data-action="send"]').previousElementSibling; !(title.firstElementChild?.tagName === "B" && title.textContent.trim().endsWith("?")); ) title = title.previousElementSibling;
+  const r = title.getBoundingClientRect(), view = title.closest(".page").getBoundingClientRect();
+  return { above: Math.max(0, Math.round(view.top - r.top)), hit: [r.top + 4, r.bottom - 4].every((y) => title.contains(document.elementFromPoint(r.left + 8, y))) };
 };
 /** What is hit instead of the card, on a grid over the part of it that its page shows: the headline, the ask button, the box. */
 const OVER = () => {
@@ -1015,6 +1025,10 @@ test("a consent card's buttons are whole above the question box on a phone, its 
   }
 });
 
+/** The kit's own style sheet, as the runtime puts it into the page when it mounts (runtime/ui.js). */
+const KIT = () => Promise.all([fetch("/runtime/ui.js").then((r) => r.text()), import("/runtime/cruse-render.js")]).then(([js, { PRESENTATION_CSS }]) => {
+  document.head.appendChild(document.createElement("style")).textContent = PRESENTATION_CSS + js.match(/const BASE_CSS = PRESENTATION_CSS \+ `([\s\S]*?)`;/)[1];
+});
 /** An assistant's consent card as it really arrives: into the unseen thread, then AssistantMount.focusConsentCard(). No rest(). */
 const ARRIVE = (question) => import("/js/ui/assistant.js").then(({ AssistantMount }) => {
   const thread = document.body.appendChild(Object.assign(document.createElement("div"), { id: "ns-msgs", hidden: true }));
@@ -1078,6 +1092,36 @@ test("while a consent card waits there is no ask button and no low stop; both co
         assert.equal(await asks(page), true, at);
       }
     }
+  }
+});
+
+// BH-086, BH-089
+test("a consent card that arrives while the focus is on the body rests with both buttons above the foot's fade, its title read", LIMIT, async (t) => {
+  for (const [width, height, id, stop, card] of [
+    [320, 568, "karlshorst", "middle", LONG], [320, 568, "karlshorst", "full", LONG],
+    [640, 400, "kreuzberg", "middle", LONG], [640, 400, "karlshorst", "middle", LONG],
+    [640, 400, "karlshorst", "middle", null], [390, 844, "karlshorst", "middle", LONG],
+  ]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const at = [width, id, stop, card === null ? "the page's card" : "the assistant's card"].join(" ");
+    await page.run(KIT);
+    await page.show(id, null);
+    if (stop === "full") {
+      await page.run(() => { window.c.$("#grab").focus(); });
+      await page.key("ArrowUp");
+      assert.equal(await page.run(() => window.c.$("#sheet").classList.contains("tall")), true, at + ": premise");
+    }
+    const ask = '#pages [data-action="ask"][data-id="genuine"]';
+    if (card === null) {
+      if (!(await page.run((s) => Boolean(document.querySelector(s)), ask))) await page.tapOn('#pages [data-action="offer"][data-id="genuine"]');
+      await page.tapOn(ask);
+    } else {
+      await page.run(() => document.activeElement?.blur());
+      await page.run(ARRIVE, card);
+    }
+    await sleep(900);
+    await whole(page, at);
   }
 });
 
