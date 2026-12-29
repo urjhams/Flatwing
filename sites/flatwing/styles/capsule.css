@@ -25,6 +25,8 @@ body.night [data-says]~.lead>h2{background:#111938}
 .pan.over{position:relative;z-index:3}
 .pan:has([data-action$="send"]){background:#f3f5f8}
 body.night .pan:has([data-action$="send"]){background:#111938}
+/* no ask button while a consent card waits for its answer: it lay on "Do not send", and it is no moment to ask something else */
+#sheet:has(#pages :is([data-action$="send"],.ns-consent-actions):not([hidden] *))>#askround{display:none!important}
 /* a heading with nothing under it is none */
 .page h3:has(+h3){display:none}
 

@@ -964,7 +964,9 @@ const BUTTONS = () => [...document.querySelectorAll('#pages [data-action="send"]
   .filter((b) => b.getClientRects().length).map((b) => {
     const r = b.getBoundingClientRect(), foot = b.closest(".page").getBoundingClientRect().bottom, dock = document.querySelector("#dock");
     const top = dock && +getComputedStyle(dock).opacity > 0 && getComputedStyle(dock).visibility === "visible" && getComputedStyle(dock).display !== "none" && dock.offsetHeight ? Math.min(foot, dock.getBoundingClientRect().top) : foot;
-    return { said: b.textContent, below: Math.round(r.bottom - Math.min(top, innerHeight)), hit: [r.top + 3, r.bottom - 3].every((y) => b.contains(document.elementFromPoint(r.left + r.width / 2, y))) };
+    // Its left end, its middle and its right end: a button of 72 px beside the box once lay on one end only.
+    const points = [[r.left + 4, r.top + r.height / 2], [r.left + r.width / 2, r.top + 3], [r.left + r.width / 2, r.bottom - 3], [r.right - 4, r.top + r.height / 2]];
+    return { said: b.textContent, below: Math.round(r.bottom - Math.min(top, innerHeight)), hit: points.map(([x, y]) => b.contains(document.elementFromPoint(x, y))).join() === "true,true,true,true" };
   });
 const whole = async (page, at) => {
   const buttons = await page.run(BUTTONS);
@@ -991,6 +993,69 @@ test("a consent card's buttons are whole above the question box on a phone, its 
         if (card !== null) continue;
         await page.tapOn('#pages [data-action="decline"]');
         assert.equal(await page.run(() => window.c.$("#sheet").classList.contains("carded")), false, at + ": the card is gone, the sheet is down");
+      }
+    }
+  }
+});
+
+/** An assistant's consent card as it really arrives: into the unseen thread, then AssistantMount.focusConsentCard(). No rest(). */
+const ARRIVE = (question) => import("/js/ui/assistant.js").then(({ AssistantMount }) => {
+  const thread = document.body.appendChild(Object.assign(document.createElement("div"), { id: "ns-msgs", hidden: true }));
+  AssistantMount.answers.watch(thread, null);
+  AssistantMount.answers.begin(question);
+  const card = document.createElement("div");
+  card.className = "ns-msg ns-consent";
+  card.innerHTML = '<div class="ns-consent-title">Contact Lindenhof Homes on your behalf?</div><div class="ns-consent-sub">lindenhof.example</div><div class="ns-consent-req">' + question + '</div><div class="ns-consent-stays">Only this is sent. Other flats, @ and numbers of three digits or more stay here.</div><div class="ns-consent-actions"><button data-d="allow">Allow</button><button class="ghost" data-d="decline">Cancel</button></div>';
+  thread.append(card);
+  AssistantMount.focusConsentCard();
+});
+const asks = (page) => page.run(() => getComputedStyle(window.c.$("#askround")).display !== "none");
+
+// BH-086, BH-089
+test("an assistant's card that arrives while the sheet is low raises it: both buttons whole, no ask button over them", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [320, 568]]) {
+    for (const id of ["kreuzberg", "karlshorst"]) {
+      for (const question of ["Is there a lift?", LONG]) {
+        const page = await visit(t, { width, height });
+        if (!page) return;
+        const at = [width, id, question.length].join(" ");
+        await page.show(id, null);
+        await page.low();
+        assert.equal(await low(page), true, at + ": premise");
+        await page.run(ARRIVE, question);
+        await sleep(900);
+        assert.equal(await low(page), false, at + ": raised");
+        await whole(page, at);
+        assert.equal(await asks(page), false, at + ": no ask button");
+      }
+    }
+  }
+});
+
+// BH-086, BH-089
+test("while a consent card waits there is no ask button and no low stop; both come back with its answer", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [320, 568]]) {
+    for (const id of ["kreuzberg", "karlshorst"]) {
+      for (const fact of ["genuine", "pets"]) {
+        const page = await visit(t, { width, height });
+        if (!page) return;
+        const at = [width, id, fact].join(" "), ask = '#pages [data-action="ask"][data-id="' + fact + '"]';
+        await page.show(id, null);
+        if (!(await page.run((s) => Boolean(document.querySelector(s)), ask))) await page.tapOn('#pages [data-action="offer"][data-id="' + fact + '"]');
+        await page.tapOn(ask);
+        await sleep(900);
+        await whole(page, at);
+        assert.equal(await asks(page), false, at + ": no ask button");
+        for (let i = 0; i < 2; i += 1) {
+          await page.run(() => { window.c.$("#grab").focus(); });
+          await page.key("ArrowDown");
+        }
+        assert.equal(await low(page), false, at + ": never low");
+        await page.tapOn('#pages [data-action="decline"]');
+        assert.equal(await asks(page), height < 600, at + ": the ask button is back on a low screen");
+        await page.low();
+        assert.equal(await low(page), true, at + ": and the low stop");
+        assert.equal(await asks(page), true, at);
       }
     }
   }

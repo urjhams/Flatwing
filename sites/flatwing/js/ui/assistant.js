@@ -1235,6 +1235,8 @@ export class AssistantMount {
     }
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", title.textContent);
+    // A sheet that is low, or drawn down, is raised for a new card: once, here, where it arrives.
+    if (card.closest?.("#pages") && !card.closest("[hidden]")) document.querySelector("#sheet")?.classList.remove("low", "short");
     // Its buttons are in view without a scroll of the visitor's: all of a card that fits, else its start. His own place stays.
     if (!AssistantMount.answers?.running?.his) {
       card.scrollIntoView?.({ block: "nearest" });

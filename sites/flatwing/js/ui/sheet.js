@@ -35,7 +35,11 @@ export function mountSheet($, moved) {
     if (chosen >= 0) return chosen;
     return sheet.classList.contains("typing") || sheet.classList.contains("carded") || sheet.querySelector("#asked") ? STOPS.length - 1 : MIDDLE;
   };
-  const set = (at) => STOPS.forEach((stop, i) => sheet.classList.toggle(stop.mark, i === at));
+  // While a consent card waits for its answer the sheet has no low stop: it would put the card out of sight.
+  const set = (to) => {
+    const at = STOPS[to].name === "low" && sheet.querySelector('#pages :is([data-action$="send"], .ns-consent-actions):not([hidden] *)') ? MIDDLE : to;
+    STOPS.forEach((stop, i) => sheet.classList.toggle(stop.mark, i === at));
+  };
   // The page moves the sheet too (a card, a typed field, the start screen): the handle says what is, whoever did it.
   const say = () => grab.setAttribute("aria-expanded", String(STOPS[stopNow()].name === "full"));
   new MutationObserver(say).observe(sheet, { attributeFilter: ["class"], childList: true, subtree: true });
