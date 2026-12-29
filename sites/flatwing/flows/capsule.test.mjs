@@ -887,3 +887,27 @@ test("as today: a plain summary does not stick, and the row still comes to the t
     }
   }
 });
+
+/* ---------- review round 1 of pull request 69 ---------- */
+
+/** Is the flat's headline whole on the screen, with nothing over it? */
+const headWhole = (page) => page.run(() => { const h = document.querySelector("#pages .lead h2"), r = h.getBoundingClientRect(); return [r.top + 3, r.bottom - 3].every((y) => h.contains(document.elementFromPoint(r.left + 20, y))) && window.c.shown(h); });
+
+// BH-089
+test("a question to the assistant keeps the open question: the next flat shows it again", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  await page.first("kreuzberg");
+  await page.ask("night");
+  await page.flat("marzahn");
+  const submit = () => page.run(() => { const box = document.querySelector("#q"); box.value = "Would my grandmother like living here, do you think?"; box.dispatchEvent(new Event("input", { bubbles: true })); box.form.requestSubmit(); });
+  await submit();
+  await sleep(900);
+  if (await page.run(() => document.querySelector("#assistant").hidden)) await submit(); // without a key the line about the model comes first
+  await sleep(900);
+  assert.equal(await page.run(() => document.querySelector("#assistant").hidden), false, "premise: the question was asked");
+  await page.flat("karlshorst");
+  await page.flat("kreuzberg");
+  assert.deepEqual(open(await page.row()), ["night"]);
+});
+

@@ -1670,7 +1670,9 @@ function makeRoom() {
   $("q").value = "";
   offer(null);
   if (state.at === null) update(open(state, "list"));
+  const kept = question;
   if (state.panel) update(openPanel(state, null)); // one panel at a time
+  question = kept; // that close is not the visitor's: the question stays open for the next flat (D-040)
   if (state.at === "list" && state.all && !state.all.shut) update(onAll(state, { shut: true }));
 }
 
