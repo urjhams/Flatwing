@@ -174,6 +174,20 @@ test("as today, the shadow map is drawn in at most 3 pictures of the way to anot
   }
 });
 
+// BH-094
+for (const [from, to] of PAIRS) test(from + " to " + to + ": the camera never jumps, also not where one house takes the other's place", async (t) => {
+  const stage = await at(t, from), { seen } = await fly(stage, to);
+  const look = ({ eye, target }) => { const d = target.map((n, i) => n - eye[i]), dist = Math.hypot(...d); return { dist, yaw: Math.atan2(d[0], -d[2]), pitch: Math.asin(-d[1] / dist) }; };
+  for (let i = 1; i < seen.length; i++) {
+    const before = seen[i - 1], now = seen[i], a = look(before), b = look(now), turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
+    // about twice what the smooth flight takes in its fastest frame
+    const steps = { "turn, rad": [Math.abs(turn), 0.07], "tilt, rad": [Math.abs(b.pitch - a.pitch), 0.05], "distance, share": [Math.abs(b.dist - a.dist) / a.dist, 0.15] };
+    // what it looks at belongs to a house: across the swap it is another one
+    if (now.id === before.id) steps["look-at point, share of the distance"] = [apart(now.target, before.target) / a.dist, 0.02];
+    for (const [name, [step, most]] of Object.entries(steps)) assert.ok(step <= most, `at ${now.t} ms a jump: ${name} ${step.toFixed(3)} in one frame`);
+  }
+});
+
 /* ---------- the length, from the page's address ---------- */
 
 // BH-095
