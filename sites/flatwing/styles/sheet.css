@@ -8,8 +8,8 @@
 #sheet:is(.tall,.short,.low){transition:transform .4s var(--spring),height .4s var(--spring)}
 body.work #sheet{--y:0px}
 /* a consent card for all flats and a typed field have the full height at once, unless he draws the sheet down */
-body.work #sheet:is(.typing,:has(#asked)):not(.short,.low){transition:transform .4s var(--spring)}
-#sheet.tall,body.work #sheet:is(.typing,:has(#asked)):not(.short,.low){height:100dvh}
+body.work #sheet:is(.typing,.carded,:has(#asked)):not(.short,.low){transition:transform .4s var(--spring)}
+#sheet.tall,body.work #sheet:is(.typing,.carded,:has(#asked)):not(.short,.low){height:100dvh}
 #sheet.drag{transition:none}
 /* while the tour plays it needs more of its page than the middle shows: its own bar covers the foot */
 body.work:has(#c:not([hidden])) #tour:not([hidden])~#sheet:not(.tall,.low){height:calc(62dvh + 22px)} /* 22: what the 44 px handle takes more than the old bar */

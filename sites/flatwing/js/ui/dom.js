@@ -528,7 +528,7 @@ const makeStep = () => createStep({ load: loadPlan, box: () => document.createEl
 let planStep = makeStep();
 // The assistant's answers (assistant.js, D-013). Their panel is one element for the whole visit: each redraw puts it back
 // where the tiles open. The start screen has no place for it.
-const answers = AssistantMount.answers = new Answers($, () => state.at, () => { tellSheet(); moreBelow(); });
+const answers = AssistantMount.answers = new Answers($, () => state.at, () => { uncard(); tellSheet(); moreBelow(); });
 // A turn that failed (assistant.js lose): its question stands in the box again, unless the visitor typed something else there.
 answers.kept = ({ question, at }) => {
   if (at === state.at && !$("q").value.trim()) fill($("q"), question);
@@ -963,10 +963,20 @@ function cardHeading() {
 function showCard(heading, focuses = true) {
   const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"]')].at(-1);
   const end = no ? depthOf(no, page) + no.offsetHeight + GAP : 0;
-  const [part, gap] = no && end - depthOf(panel, page) > page.clientHeight ? [heading, 6] : [panel]; // closer: the line above it stays hidden
-  rest(part, gap);
-  // Under a headline that sticks the buttons can fall below the foot. Then the card goes over it (capsule.css): it is read first.
-  if (no && end - page.scrollTop > page.clientHeight && page.querySelector?.(STUCK)) rest(part, gap, true);
+  const place = (over) => {
+    const [part, gap] = no && end - depthOf(panel, page) > page.clientHeight ? [heading, 6] : [panel]; // closer: the line above it stays hidden
+    panel?.classList?.toggle("over", Boolean(over)); // capsule.css: above the headline only while the card needs its room
+    rest(part, gap, over);
+  };
+  const below = () => no && end - page.scrollTop > page.clientHeight;
+  place();
+  // Buttons that would not be whole above the question box: the sheet takes its whole height (sheet.css, .carded).
+  if (below()) {
+    $("sheet")?.classList?.add("carded");
+    place();
+  }
+  // Under a headline that sticks they can still fall below the foot. Then the card goes over it (capsule.css): it is read first.
+  if (below() && page.querySelector?.(STUCK)) place(true);
   if (!focuses || tour.playing || document.activeElement?.value) return;
   focusCard(heading);
 }
@@ -976,12 +986,17 @@ function focusCard(heading) {
   heading.focus(STILL);
 }
 let cardShown = "", cardAt = null; // the card of the last redraw, and how far the page was scrolled for it
+/** No card waits for a press: the sheet is at its own stop again. */
+function uncard() {
+  if (!$("pages").querySelector?.('[data-action$="send"], .ns-consent-actions')) $("sheet")?.classList?.remove("carded");
+}
 /**
  * A card that has just come is brought into view, whoever opened it. Not under an answer that is read, and not the guide's when
  * another screen is opened on which it still waits: it is an errand for later.
  */
 function noticeCard(moved) {
   const heading = cardHeading(), is = heading ? `${state.at} ${heading.textContent}` : "";
+  uncard();
   if (is && is !== cardShown) $("sheet")?.classList?.remove("short", "low"); // a new card is full, also after one he drew down
   const waits = moved && Boolean(is && heading.parentElement.querySelector?.('[data-action="register-send"]'));
   const page = heading?.closest?.(".page");

@@ -33,7 +33,7 @@ export function mountSheet($, moved) {
   const stopNow = () => {
     const chosen = STOPS.findIndex((stop) => sheet.classList.contains(stop.mark));
     if (chosen >= 0) return chosen;
-    return sheet.classList.contains("typing") || sheet.querySelector("#asked") ? STOPS.length - 1 : MIDDLE;
+    return sheet.classList.contains("typing") || sheet.classList.contains("carded") || sheet.querySelector("#asked") ? STOPS.length - 1 : MIDDLE;
   };
   const set = (at) => STOPS.forEach((stop, i) => sheet.classList.toggle(stop.mark, i === at));
   // The page moves the sheet too (a card, a typed field, the start screen): the handle says what is, whoever did it.

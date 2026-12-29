@@ -956,3 +956,50 @@ const whole = async (page, at) => {
   for (const b of buttons) assert.ok(b.below <= 0 && b.hit, at + ": " + JSON.stringify(b));
 };
 
+// BH-089
+test("a consent card's buttons are whole above the question box on a phone, its ground opaque, the warning headline whole", LIMIT, async (t) => {
+  for (const [width, height] of [[390, 844], [320, 568]]) {
+    for (const id of ["kreuzberg", "karlshorst"]) {
+      for (const card of [null, "Is there a lift?", LONG]) {
+        const page = await visit(t, { width, height });
+        if (!page) return;
+        const at = [width, id, card === null ? "the page's card" : card.length].join(" ");
+        await page.show(id, null);
+        if (card === null) await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
+        else await page.run(ANSWER, card, card);
+        await sleep(900);
+        await whole(page, at);
+        const ground = await page.run(() => getComputedStyle(document.querySelector('#pages .ns-consent') ?? document.querySelector('#pages .pan:has([data-action="send"])')).backgroundColor);
+        assert.match(ground, /^rgb\(/, at + ": opaque " + ground);
+        if (id === "karlshorst") assert.ok(await headWhole(page), at + ": the headline");
+        if (card !== null) continue;
+        await page.tapOn('#pages [data-action="decline"]');
+        assert.equal(await page.run(() => window.c.$("#sheet").classList.contains("carded")), false, at + ": the card is gone, the sheet is down");
+      }
+    }
+  }
+});
+
+// BH-089
+test("the sticking headline does not cover the line after it", LIMIT, async (t) => {
+  for (const [width, height] of [[320, 568], [390, 844], [1280, 800]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    await page.first("karlshorst");
+    const [bottom, top] = await page.run(() => [window.c.$("#pages .lead h2").getBoundingClientRect().bottom, window.c.$("#pages .lead .sub").getBoundingClientRect().top]);
+    assert.ok(bottom <= top + 0.5, width + " x " + height + ": " + bottom + " over " + top);
+  }
+});
+
+// BH-089
+test("the sticking headline's ground follows the sheet: no white strip on the lavender sheet of Night noise", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const ground = async (panel) => {
+    await page.show("karlshorst", panel);
+    return page.run(() => getComputedStyle(window.c.$("#pages .lead h2")).backgroundColor);
+  };
+  assert.equal(await ground("money"), "rgb(243, 245, 248)");
+  assert.equal(await ground("night"), "rgb(198, 201, 218)"); // opaque: nothing that scrolls under it shows
+});
+

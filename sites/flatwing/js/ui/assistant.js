@@ -287,6 +287,15 @@ function heardBlock({ title, lines, says, from, sources }) {
 
 const SCROLLS = ["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " ", "Tab"];
 /** A node of the kit that is the answer itself: not its status line, a card that asks, or its private note. */
+/** A consent card's buttons are whole above the question box: where they are not, the sheet takes its whole height (sheet.css, .carded). */
+function wholeButtons(card) {
+  const buttons = card?.querySelector?.(".ns-consent-actions"), page = card?.closest?.(".page");
+  const below = () => buttons.getBoundingClientRect().bottom > page.getBoundingClientRect().bottom;
+  if (!buttons || !page || !below()) return;
+  document.querySelector("#sheet")?.classList.add("carded");
+  card.scrollIntoView({ block: "nearest" });
+  if (below()) buttons.scrollIntoView({ block: "nearest" });
+}
 const isWords = (node) => !["ns-turn-status", "ns-consent", "ns-linker", "ns-private-note"].some((name) => node.classList.contains(name));
 
 /** One refused own question stops other words while the answer of the page runs (agents/site-actions.js), not after it. */
@@ -572,6 +581,7 @@ export class Answers {
     const above = Array.from(one.host.children ?? []);
     const under = one.words && above.slice(0, above.indexOf(one.words)).some((node) => node.classList?.contains("ns-consent"));
     (under ? one.words : this.panel)?.scrollIntoView?.({ block: "start" });
+    wholeButtons(one.host.querySelector?.(".ns-consent"));
   }
 
   /** The visitor's hand on the page: a wheel, a finger, a key that scrolls or the scroll bar. The scroll that follows is his. */
@@ -1226,7 +1236,10 @@ export class AssistantMount {
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", title.textContent);
     // Its buttons are in view without a scroll of the visitor's: all of a card that fits, else its start. His own place stays.
-    if (!AssistantMount.answers?.running?.his) card.scrollIntoView?.({ block: "nearest" });
+    if (!AssistantMount.answers?.running?.his) {
+      card.scrollIntoView?.({ block: "nearest" });
+      wholeButtons(card);
+    }
     // A visitor typing in the page's own form keeps focus, and their keystrokes.
     const active = document.activeElement;
     if (active && active !== document.body && !active.closest("#agent-app")) {
