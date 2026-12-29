@@ -583,23 +583,23 @@ test("a partner's reply with a name and an argument word gives no words, and the
 
 // BH-014
 test("an answer of the limit or shorter is never cut or marked, and one past it is", KIT, async (t) => {
-  const exact = (n) => `${"You register in person. ".repeat(30).slice(0, n - 1).trimEnd()}`.padEnd(n - 1, "a") + ".";
-  for (const n of [598, 599, 600]) {
+  const exact = (n) => `${"You register in person. ".repeat(70).slice(0, n - 1).trimEnd()}`.padEnd(n - 1, "a") + ".";
+  for (const n of [1498, 1499, 1500]) {
     const words = exact(n);
     assert.equal(words.length, n);
     const { lines, around } = await quoted(t, words);
     assert.equal(lines.join(" "), words, `${n}`);
     assert.doesNotMatch(around, GOES_ON, `${n}`);
   }
-  const { lines, around } = await quoted(t, exact(601));
-  assert.ok(lines.join(" ").length < 600);
+  const { lines, around } = await quoted(t, exact(1501));
+  assert.ok(lines.join(" ").length < 1500);
   assert.match(around, GOES_ON);
 });
 
 // BH-014
 for (const [what, tail] of [["a list number", "Bring these: 1. your passport and 2"], ["a short abbreviation", "Bring papers, z. B. your passport and"], ["another one", "Bring papers, e.g. your passport and"], ["an article", "See Art. 17 and Nr. 3 of the law and"]]) {
   test(`the cut does not fall after ${what}`, KIT, async (t) => {
-    const head = "You register at the office in person. ".repeat(12);
+    const head = "You register at the office in person. ".repeat(36);
     const words = `${head}${tail} ${"the landlord confirmation and ".repeat(12)}more.`;
     const { lines, around } = await quoted(t, words);
     assert.equal(lines.join(" "), head.trim(), lines.join(" "));
@@ -835,7 +835,7 @@ test("a partner's text of 20,000 braces is read to 8,000 characters, soon, and s
   const { lines, around } = await quoted(t, `Yes, there is one in the yard. ${"{".repeat(20_000)} website_check_unit(1)`);
   assert.ok(Date.now() - start < 10_000);
   assert.ok(lines.join(" ").startsWith("Yes, there is one in the yard."), lines.join(" ").slice(0, 80));
-  assert.ok(lines.join(" ").length <= 600);
+  assert.ok(lines.join(" ").length <= 1500);
   assert.match(around, GOES_ON);
 });
 
@@ -894,7 +894,7 @@ test("a blank reply with a presentation keeps the no-answer sentence and the nex
 });
 
 // BH-014: what the bound of 8,000 characters leaves unread is said to go on, also where the rest is short.
-test("a partner's text over 8,000 characters that cleans to under 600 is marked as going on", KIT, async (t) => {
+test("a partner's text over 8,000 characters that cleans to under 1,500 is marked as going on", KIT, async (t) => {
   const { lines, around } = await quoted(t, `Yes, there is one in the yard.${"\n".repeat(9_000)}More.`);
   assert.equal(lines.join(" "), "Yes, there is one in the yard.");
   assert.match(around, GOES_ON);
@@ -968,12 +968,12 @@ test("the live registration case takes six model calls: guide, helper, the partn
 // The guide's own agent's reply of the third walk (model call 6), word for word in its wording and lines.
 const WALK_GUIDE = "To register your address (*Anmeldung*) in Berlin, you must appear in person at a *Bürgeramt* (unless you are an EU citizen moving within Germany) within **two weeks** of moving in.\n\n**Required Documents:**\n*   Completed and signed registration form (*Meldeschein / Anmeldeformular*) [Source: § 23 BMG]\n*   National passport or passport substitute, including your residence card (*eAT*) if applicable [Source: § 23 BMG; Service Berlin]\n*   Landlord's move-in confirmation (*Wohnungsgeberbestätigung*) note that a rental contract is **not** sufficient [Source: § 17 BMG; Service Berlin]\n*   Marriage or birth certificates (may be requested for first-time registration) [Source: Service Berlin]\n\n**Key Information:**\n*   **Cost:** The registration and the confirmation (*Meldebestätigung*) are free of charge [Source: § 24 BMG; Service Berlin].\n*   **Deadline:** You must register within 14 days. Late registration is an administrative offence and can result in a fine of up to €1,000 [Source: § 17 and § 54 BMG].";
 const bare = (line) => line.replace(/^\s*[*•-]\s+/, "").replace(/\*/g, "").trim();
-const FILL = "The office wants your passport. ".repeat(14).trim(); // 447 characters
+const FILL = "The office wants your passport. ".repeat(43).trim(); // 1,375 characters
 for (const [what, words] of [
   ["the live list", WALK_GUIDE],
   ["a list line with sentences inside it, over the limit", `${FILL}\n- Passport.\n- Form. It must be signed. ${"and stamped ".repeat(15)}\n- Fee`],
-  ["numbered lines without full stops", Array.from({ length: 40 }, (_, i) => `${i + 1}. Bring the paper number ${i + 1} along`).join("\n")],
-  ["bare lines without full stops", Array.from({ length: 40 }, () => "Bring the passport along").join("\n")],
+  ["numbered lines without full stops", Array.from({ length: 80 }, (_, i) => `${i + 1}. Bring the paper number ${i + 1} along`).join("\n")],
+  ["bare lines without full stops", Array.from({ length: 80 }, () => "Bring the passport along").join("\n")],
 ]) {
   // BH-014
   test(`a partner's long answer keeps its lines and cuts no list line: ${what}`, KIT, async (t) => {
@@ -985,9 +985,11 @@ for (const [what, words] of [
       if (i < lines.length - 1) assert.equal(at, source[i]);
       else assert.ok(at === source[i] || (source[i].startsWith(at) && !/^\s*([*•-]|\d+\.)\s/.test(words.split("\n").filter((l) => bare(l))[i])), `the last line: ${at}`);
     });
-    assert.ok(lines.join("\n").length <= 620, `${lines.join("\n").length}`);
-    assert.match(around, GOES_ON, around);
-    if (words === WALK_GUIDE) assert.ok(lines.some((one) => one.includes("National passport")), lines.join("\n"));
+    assert.ok(lines.join("\n").length <= 1500, `${lines.join("\n").length}`);
+    // The walk's list is under the limit: shown whole.
+    if (words !== WALK_GUIDE) return assert.match(around, GOES_ON, around);
+    assert.doesNotMatch(around, GOES_ON, around);
+    assert.ok(lines.some((one) => one.includes("Marriage or birth certificates")), lines.join("\n"));
   });
 }
 
