@@ -21,6 +21,25 @@ function band(image) {
   return { ...image, data };
 }
 
+/**
+ * A flat in walls of 16 px and beside it a second level in walls of 6 px with a window of two lines and a solid 50 px square in
+ * it, drawn here and not from a sheet. With `bare` the second level also has a bare gap.
+ */
+function chimney(bare) {
+  const image = { data: new Uint8ClampedArray(1600 * 1000 * 4).fill(255), width: 1600, height: 1000 };
+  const fill = (x0, y0, x1, y1, grey = 20) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) image.data.set([grey, grey, grey, 255], (y * image.width + x) * 4); };
+  const outline = (x0, y0, x1, y1, t) => { fill(x0, y0, x1, y1); fill(x0 + t, y0 + t, x1 - t, y1 - t, 255); };
+  outline(100, 100, 1000, 800, 16);
+  fill(500, 100, 516, 400); fill(500, 500, 516, 800); // the inner wall with its door
+  for (const x of [200, 700]) { fill(x, 100, x + 120, 116, 255); for (const y of [100, 108, 115]) fill(x, y, x + 120, y + 1); }
+  fill(300, 784, 400, 800, 255);
+  outline(1100, 100, 1450, 400, 6);
+  fill(1200, 100, 1300, 106, 255); for (const y of [100, 105]) fill(1200, y, 1300, y + 1);
+  if (bare) fill(1100, 180, 1106, 240, 255);
+  fill(1250, 220, 1300, 270);
+  return image;
+}
+
 async function picture(s, change) {
   const { image, truth } = await draw(s), rooms = truth.rooms.map((r) => r.m2);
   return { image: change(image), truth, size: s.expected.facts.size ?? Math.round(rooms.reduce((a, b) => a + b, 0)) };
@@ -31,6 +50,12 @@ const soft = (name, s, copy, drawn, read, change = (i) => i) => one(name, s, cop
 const S3 = [20.52, 6.84, 3.99, 3.71], S5 = [30.72, 10.08, 4.72, 5.04], S9 = [33, 12.96, 4.86, 4.56, 2.85], S10 = [29.14, 11.78, 2.92, 3.71];
 
 export const HARD = [
+  // review round 3: a solid thick thing inside a second level hides that level. drawn: the listed 60 m² over all three rooms
+  ...[["a window", false], ["a window and a bare gap", true]].map(([what, bare]) => ({
+    name: `a second level with ${what} and a solid thick square inside`,
+    picture: async () => ({ image: chimney(bare), truth: { rooms: [23.1, 28.1, 8.8].map((m2) => ({ m2 })) }, size: 60 }),
+    drawn: [23.1, 28.1, 8.8], read: "27 33: the second level left out without a word",
+  })),
   // the todo tests STILL_WRONG of sheet_find.test.mjs
   soft("s3 with a black band along the foot", sheet(3), "scale 0.55, box blur", S3, "the drawn rooms, but a wall outside the flat", band),
   soft("s9 with pale blue walls", coloured(9, [140, 175, 210]), "scale 1.5", S9, "32.9 13 3.3 1.5 4.5 2.8: a room cut in two"),
