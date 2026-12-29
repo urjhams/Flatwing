@@ -55,7 +55,7 @@ test("an added address lists the shops its own data holds, nearest first", () =>
 });
 
 // BH-006
-test("the floor plan panel stands where the headline is, above the tiles", () => {
+test("with Rooms open there is one panel, above the city's facts, and the headline stays in the page", () => {
   const s = state("rooms");
   const html = withPlan(flatView(s), s);
   assert.equal(html.match(/class="pan"/g).length, 1);
