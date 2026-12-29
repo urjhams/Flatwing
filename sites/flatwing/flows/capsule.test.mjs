@@ -1098,6 +1098,9 @@ test("the sticking headline's ground follows the sheet: no white strip on the la
   };
   assert.equal(await ground("money"), "rgb(243, 245, 248)");
   assert.equal(await ground("night"), "rgb(198, 201, 218)"); // opaque: nothing that scrolls under it shows
+  await ground("money");
+  await page.tapOn("#light"); // the round light button makes the night too
+  assert.equal(await page.run(() => getComputedStyle(window.c.$("#pages .lead h2")).backgroundColor), "rgb(198, 201, 218)");
 });
 
 // BH-086

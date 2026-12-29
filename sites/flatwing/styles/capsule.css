@@ -16,9 +16,9 @@ body.night .qrow [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--rim)}
    sticks as long as the page scrolls; dom.js leaves its room free when it brings something to the top. The ground is the sheet's, opaque */
 [data-says]~.lead{display:contents}
 [data-says]~.lead>h2{position:sticky;top:0;z-index:2;margin:0 -16px;padding:6px 16px;background:#f3f5f8}
-/* Night noise turns the picture to night, and the day's see-through sheet lavender with it: the ground follows. Opaque, as what
+/* A night picture (Night noise, or the light button) turns the day's see-through sheet lavender: the ground follows. Opaque, as what
    scrolls under it must not show (a blur of its own does nothing inside the sheet's) */
-body:not(.night) .page:has(.qrow [data-id="night"][aria-pressed=true]) [data-says]~.lead>h2{background:#c6c9da}
+body:not(.night):has(#sky.night) [data-says]~.lead>h2{background:#c6c9da}
 body.night [data-says]~.lead>h2{background:#111938}
 .page:has([data-says]){scroll-padding-top:64px} /* a focused control is not scrolled under it. 64: a headline of two lines */
 /* a consent card has an opaque ground of the sheet's colour, and goes over the headline where its buttons have no room under it */
