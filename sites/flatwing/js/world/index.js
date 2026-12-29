@@ -72,6 +72,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   let stills = []; // old pictures that fade out over the canvas, the newest right above it: { el, from, k, free, ms }
   let under = false; // the canvas fades in below the newest still: the page had faded it half into its flat map
   let slow = 0, lagging = false, given = new Set(), was = {}; // slow frames in a row; were there SLOW_FRAMES for this flat; what was given up for it; the state of the last picture
+  let ticks = 0, dragged = false; // frames so far; the last flight between two buildings was drawn too slowly: the next switch cross-fades
   let size = [1, 1], dirty = true, shadows = null, painted = null, trips = 0, dead = false, frame = 0, clock = 0, last = null;
 
   // ---------- the picture ----------
@@ -212,7 +213,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
       lagging ||= slow >= SLOW_FRAMES;
       if (slow >= SLOW_FRAMES && next) { given.add(next); slow = 0; }
     }
-    clock += Math.min(250, passed); last = time; // a pause of the browser is no jump in a flight
+    ticks++; clock += Math.min(250, passed); last = time; // a pause of the browser is no jump in a flight
     fadeStills(passed);
     if (cross) crossOver();
     const job = nextJob([...jobs.values()].filter((j) => j.next), { target: chosen, busy: !!at && !arriving && camera.busy });
@@ -477,7 +478,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     // flight below. Cross-faded are: out of the start page, a slow machine, and a picture the page had half faded into
     // its flat map.
     const hop = soft && !same && seen === 1 && String(from.km) === String(to.km);
-    const fades = soft && !same && !hop && (first || seen < 1 || lagging);
+    const fades = soft && !same && !hop && (first || seen < 1 || lagging || dragged);
+    if (fades) dragged = false;
     if (fades && !(waited && !waited.hop && stills.length)) freeze(seen); // else its still is what is seen already
     const long = !same && !hop && !fades && !first; // the flight to another building leaves with what was open
     for (const h of built.values()) if (!long || h !== at) layers.clear(h);
@@ -493,6 +495,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     let missing = false;
     asleep = false;
     if (dawn) dark = false;
+    const took = clock, drawn = ticks;
     const landed = await camera.fly({
       from, to, target: () => target(id, view === "flat" ? "house" : view), ms: first ? (same ? TIMES.arriveHere : TIMES.arriveThere) : between,
       dawn, ready: () => job.over,
@@ -502,6 +505,8 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
       },
     });
     if (missing && trip === trips) { chosen = from.id; asleep = first; view = "house"; open = show = null; camera.look(() => target(), TIMES.settle); return false; }
+    // A slow machine draws a flight in so few frames that lagging never counts enough of them: its mean frame tells.
+    if (long && landed) dragged = (clock - took) / (ticks - drawn) > PACE;
     if (calm && landed && view !== "house") camera.look(() => target());
     return landed;
   }

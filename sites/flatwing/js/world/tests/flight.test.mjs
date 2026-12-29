@@ -340,6 +340,18 @@ test("one stall is not a slow device: after a few slow frames it is still a flig
   flew((await fly(stage, "marzahn")).seen, "marzahn", "after a stall");
 });
 
+// BH-098
+for (const ms of [120, 150, 200]) test(`slow only while the flight is drawn (${ms} ms a frame): the next switch cross-fades, the one after flies again`, async (t) => {
+  const stage = await at(t, "kreuzberg");
+  let landed = false;
+  stage.world.flyTo("marzahn").then(() => { landed = true; });
+  for (let i = 0; i < 100 && !landed; i++) await stage.page.frame(ms);
+  await stage.page.play(3000, FRAME); // at rest the frames are fast again
+  crossFaded((await fly(stage, "karlshorst")).seen, "marzahn", "karlshorst", "after a slow flight");
+  await stage.page.play(3000);
+  flew((await fly(stage, "kreuzberg")).seen, "kreuzberg", "after the cross-fade");
+});
+
 /* ---------- what stays as it is ---------- */
 
 // BH-023

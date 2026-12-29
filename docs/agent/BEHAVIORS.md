@@ -902,7 +902,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: frames have been slow, by the measure of BH-093
 - When: another building is chosen
-- Then: the cross-fade is used instead of the flight, and stays the choice until the next flat; one stall does not count
+- Then: the cross-fade is used instead of the flight, and stays the choice until the next flat; one stall does not count. A flight whose mean frame was too slow makes the next switch to another building a cross-fade, and the one after flies again
 - Observable: the new camera stands at its end from its first picture while the old one fades
 - Hero: no
 - Status: planned
