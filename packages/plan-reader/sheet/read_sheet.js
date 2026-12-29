@@ -168,7 +168,7 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
     const own = stamps.filter((t) => t.id === id);
     return own.length && own.every((t) => Math.abs(t.m2 - m2) <= STAMP * t.m2);
   });
-  if (sizeSure && countSure && stamped && !lost && rooms.every((r) => r.names.length === 1 && !r.note)) {
+  if (sizeSure && countSure && stamped && !lost && rooms.every((r) => r.names.length === 1)) {
     for (const r of [...out.rooms, ...flat.rooms]) r.sure = true;
   }
   step();

@@ -118,6 +118,8 @@ for (const sheet of SHEETS) {
     const { reading, steps } = await read(await picture(), truthOf(sheet));
     read_(reading, sheet);
     assert.ok(steps.length, "onStep was never called");
+    // neither bar nor printed sides: the print is the only witness
+    if (sheet.id === "s7-balcony-counted") assert.ok(!isSure(reading.facts.size), "size is sure with one witness");
     if (sheet.id === "s1-everything") {
       assert.ok(isSure(reading.facts.size), "size has two witnesses and is not sure");
       assert.ok(isSure(reading.facts.rooms), "the count of rooms has two witnesses and is not sure");
@@ -144,6 +146,38 @@ test("a seventh room that the finder drops: no sure room list", async () => {
   const tree = { ...SHEETS[0].plan.tree, a: wohnen, b: x(3.2, 1.6, room("Küche"), x(2.7, 0.1, room("Flur"), { split: "y", at: 1.4, door: [], a: room("Bad"), b: store })) };
   const sheet = s1With({ tree, facts: { size: 54 } });
   await read((await draw(sheet)).image, truthOf(sheet));
+});
+
+// BH-100: each guard of the two witnesses, one case that fails without it
+const noRoomSure = (reading) => assert.ok(reading.rooms.length && reading.rooms.every((r) => !r.sure), "a room is sure");
+test("a count of 3 over 2 rooms: the count and the rooms are not sure", async () => {
+  const sheet = s1With({ facts: { rooms: 3 } });
+  const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+  assert.ok(reading.facts.rooms && !isSure(reading.facts.rooms), "the count is not there, or is sure");
+  noRoomSure(reading);
+});
+// BH-102
+test("a printed size far from the rooms is not a fact", async () => {
+  const sheet = s1With({ facts: { size: 90 } });
+  const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+  assert.equal(reading.facts.size, undefined);
+  noRoomSure(reading);
+});
+test("a room with two names: no sure room list", async () => {
+  // two names of one kind, so that the count of rooms still agrees
+  const { a, b } = SHEETS[0].plan.tree, tree = { ...SHEETS[0].plan.tree, a, b: { ...b, b: { ...b.b, b: { names: ["Bad", "WC"] } } } };
+  const sheet = s1With({ tree });
+  const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+  assert.ok(isSure(reading.facts.size) && isSure(reading.facts.rooms), "size and count have two witnesses");
+  noRoomSure(reading);
+});
+test("a size that does not read the same a second time is not sure", async () => {
+  const { image } = await draw(SHEETS[0]);
+  // the second look at one box of the same picture finds nothing
+  const once = async (picture, rect) => (rect && picture === image ? [] : ocr(picture, rect));
+  const { reading } = await read(image, truthOf(SHEETS[0]), { ocr: once });
+  assert.ok(reading.facts.size && !isSure(reading.facts.size), "the size is not there, or is sure");
+  noRoomSure(reading);
 });
 
 test("an aborted reading rejects", async () => {
