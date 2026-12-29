@@ -84,6 +84,18 @@ async function picture(page, name) {
   if (SHOTS && name) await page.shot(join(SHOTS, name + ".png"));
   return { ...state, ...seen, png };
 }
+/** The share of the pixels that differ between two pictures. */
+const CHANGED = async (one, two) => {
+  const [a, b] = await Promise.all([one, two].map(async (png) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: "image/png" }));
+    const pen = new OffscreenCanvas(image.width, image.height).getContext("2d", { willReadFrequently: true });
+    pen.drawImage(image, 0, 0);
+    return pen.getImageData(0, 0, image.width, image.height).data;
+  }));
+  let changed = 0;
+  for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 70) changed++; // a shadow's edge, not the softening of a moving one
+  return changed / (a.length / 4);
+};
 /** Pictures every 0.1 s of virtual time, the first one before the tap. */
 async function movie(page, name, tap, tenths = 18, steps = [50, 50]) {
   await page.run(() => window.__stop());
@@ -173,6 +185,16 @@ for (const size of [390, 1280]) for (const night of [false, true]) {
       for (const [i, p] of pictures.entries()) assert.ok(p.detail >= least && !p.hidden, `at ${i / 10} s the picture is empty (${p.detail.toFixed(4)})`);
       assert.deepEqual(pictures.at(-1).stills, [], "and it arrived");
       skyStays(pictures);
+      // by day, no step of the wait snaps something in: a shadow that is drawn late stands out from the steady drift
+      if (!night) {
+        const changed = [];
+        for (let i = 1; i <= swap; i++) changed[i] = await page.run(CHANGED, pictures[i - 1].png, pictures[i].png);
+        t.diagnostic("changed pixels, %: " + changed.slice(1).map((n) => (n * 100).toFixed(1)).join(" "));
+        for (let i = 5; i < swap - 1; i++) {
+          const most = 2 * Math.max(changed[i - 1], changed[i + 1], 0.002);
+          assert.ok(changed[i] <= most, `something snaps in from ${(i - 1) / 10} to ${i / 10} s: ${(changed[i] * 100).toFixed(1)} % of the pixels, its neighbours ${(changed[i - 1] * 100).toFixed(1)} and ${(changed[i + 1] * 100).toFixed(1)}`);
+        }
+      }
       assert.deepEqual(page.errors, []);
     } finally { await page.close(); }
   }));

@@ -108,7 +108,10 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     // key: all that a shadow depends on. cast: of that, what a flight does not change bit by bit: what throws a shadow
     // (walls and furniture from 0.6 into the flat on, see flat.js), how far the shadows reach, where the sun stands.
     // Into or out of the flat the day is left out: by night the flat brings it, and it would draw the map in every frame.
-    const cast = [sunAt?.join(), h.house.id, s.wave, turning || s.day, s.lift, span, s.flat > 0.6, h.flat?.g.id, h.flat?.g.visible, h.layer?.g.id].join();
+    // stood: on the way out of a building the houses in front of it stand again, and their shadows are drawn once there,
+    // while the camera is fast. Left to a later draw they snap in while the camera waits.
+    const stood = camera.flying && h.house.id !== chosen && s.clear < 0.05;
+    const cast = [sunAt?.join(), h.house.id, s.wave, turning || s.day, s.lift, span, s.flat > 0.6, h.flat?.g.id, h.flat?.g.visible, h.layer?.g.id, stood].join();
     return { cast, key: [cast, s.clear, s.flat, h.solid.visible, span > 95 && h.far?.wave].join() };
   }
   function draw() {
