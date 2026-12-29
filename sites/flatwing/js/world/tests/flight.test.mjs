@@ -300,6 +300,9 @@ for (const night of [false, true]) {
     }
     const speed = (a, b) => { const span = between(waiting, a, b); return apart(span[0].eye, span.at(-1).eye) / (span.at(-1).t - span[0].t); };
     assert.ok(speed(500, stood.t) < speed(0, 300) / 3, "very slowly once step 1 is over");
+    // and by the eye: in a second less than 3 % of the way to what it looks at
+    const most = 0.03 * waiting.at(-1).dist, second = speed(500, stood.t) * 1000;
+    assert.ok(second < most, `very slowly: ${second.toFixed(1)} m a second, at most ${most.toFixed(1)}`);
     assert.ok(seen.filter((s) => s.shares.kreuzberg > 0.01 && s.shares.late > 0.01).length >= 3, "then the dissolve");
     const next = seen.filter((s) => s.id === "late");
     assert.ok(next[0].height > next.at(-1).height + 20 && apart(next[0].eye, next[1].eye) > 0.3, "from high above, coming down");
