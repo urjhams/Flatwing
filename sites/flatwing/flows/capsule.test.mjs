@@ -829,3 +829,61 @@ test("an owner's panel, closed again, leaves the question that was open before i
   await page.flat("marzahn");
   assert.deepEqual(open(await page.row()), ["night"]);
 });
+
+// Lead's ruling of 28 December 20:52, order of 27 December F2: a warning, or what to do, stays on the screen through real presses.
+const SEEN = () => {
+  const page = document.querySelector("#pages .page"), h = page.querySelector(".lead h2"), row = page.querySelector(".qrow"), pan = page.querySelector(".pan:not(#assistant)");
+  const box = (e) => e.getBoundingClientRect(), view = box(page), sheet = box(document.querySelector("#sheet"));
+  const floor = Math.min(view.bottom, sheet.bottom, innerHeight);
+  const whole = (e) => { const r = box(e); return r.top >= view.top - 1 && r.bottom <= floor + 1; };
+  const hit = (e, y) => { const r = box(e); return e.contains(document.elementFromPoint(r.left + r.width / 2, y ?? r.top + r.height / 2)); };
+  const line = pan && box(pan).top + 24;
+  return { words: h.textContent, whole: whole(h), uncovered: whole(h) && hit(h), sticky: getComputedStyle(h).position === "sticky",
+    row: whole(row) && box(row).top >= box(h).bottom - 1, first: !!pan && line <= floor && hit(pan, line),
+    heights: { view: Math.round(floor - view.top), headline: Math.round(box(h).height), row: Math.round(box(row).height), rowTop: Math.round(box(row).top - view.top) } };
+};
+const WARNED = [["taken", "kreuzberg", undefined, /Already taken\. Leave this one\./], ["not theirs", "kreuzberg", false, /Not theirs\. Leave this one\./], ["hard signs", "karlshorst", null, /floor that isn't there/]];
+const OUT = (knows) => import("/agents/page_link.js").then(({ page }) => {
+  const state = page.get();
+  page.update({ ...state, flats: state.flats.map((f) => (f.id === "kreuzberg" ? { ...f, got: { ...f.got, genuine: { value: "no", date: "2026-12-28", by: "the owner" } }, ...(knows === false && { company: { ...f.company, knows } }) } : f)) });
+});
+
+// BH-089, BH-022
+test("real presses on the questions keep a warning headline whole and uncovered, with the row under it", LIMIT, async (t) => {
+  const wrong = [];
+  for (const [width, height] of [[320, 568], [390, 844], [1280, 800]]) {
+    for (const [name, id, knows, words] of WARNED) {
+      const page = await visit(t, { width, height });
+      if (!page) return;
+      if (knows !== null) await page.run(OUT, knows);
+      await page.show(id, null);
+      for (const panel of ["money", "night", "rooms"]) {
+        await page.ask(panel);
+        const seen = await page.run(SEEN), at = [width, height, name, panel].join(" ");
+        assert.match(seen.words, words, at);
+        // pressing the open question shuts it: then there is no panel to see
+        const shut = await page.run((panel) => document.querySelector('#pages [data-id="' + panel + '"]').getAttribute("aria-pressed") !== "true", panel);
+        if (!seen.uncovered || !seen.row || (!shut && !seen.first)) wrong.push(at + " " + JSON.stringify({ ...seen, words: undefined }));
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+// BH-089
+test("as today: a plain summary does not stick, and the row still comes to the top of the page", LIMIT, async (t) => {
+  for (const [width, height] of [[320, 568], [390, 844], [1280, 800]]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    // Kreuzberg's rent above the range stands before a plain summary: its Cost panel says it (the rent row)
+    for (const [id, panel] of ["marzahn", "kreuzberg"].flatMap((id) => ["money", "night", "rooms"].map((panel) => [id, panel]))) {
+      if (panel === "money") await page.show(id, null);
+      await page.ask(panel);
+      const seen = await page.run(SEEN), at = [width, height, id, panel].join(" ");
+      assert.match(seen.words, /Sleep in the quiet/, at);
+      assert.equal(seen.sticky, false, at);
+      const end = await page.run(() => { const p = document.querySelector("#pages .page"); return p.scrollTop >= p.scrollHeight - p.clientHeight - 1; });
+      if (!end) assert.ok(Math.abs(seen.heights.rowTop - 8) <= 1, at + ": " + seen.heights.rowTop);
+    }
+  }
+});

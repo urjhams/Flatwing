@@ -919,11 +919,18 @@ function depthOf(part, page) {
   return depth;
 }
 let brought = 0; // counts what was brought to the top
+const STUCK = "[data-says]~.lead>h2"; // a headline that sticks (capsule.css); flat.js marks it by headline()'s own flag
 /** Bring the first line of a part to the top of what is visible, at once. */
-function rest(part, gap = GAP) {
+function rest(part, gap = GAP, over = false) {
   brought++;
   const page = part?.closest?.(".page");
-  if (page?.clientHeight) page.scrollTop = depthOf(part, page) - gap;
+  if (page?.clientHeight) {
+    // A headline that sticks (capsule.css) is measured from the top of the page, and what follows it comes to rest under it.
+    const stuck = page.querySelector?.(STUCK);
+    if (stuck && part === stuck) page.scrollTop = 0;
+    else if (!over && stuck && stuck.compareDocumentPosition(part) & 4) gap += stuck.offsetHeight; // 4: part follows it
+    page.scrollTop = depthOf(part, page) - gap;
+  }
   else part?.scrollIntoView?.({ block: "nearest" });
 }
 /**
@@ -955,8 +962,11 @@ function cardHeading() {
  */
 function showCard(heading, focuses = true) {
   const page = heading.closest(".page"), panel = heading.closest(".pan"), no = [...heading.parentElement.querySelectorAll('[data-action$="decline"]')].at(-1);
-  if (no && depthOf(no, page) + no.offsetHeight + GAP - depthOf(panel, page) > page.clientHeight) rest(heading, 6); // closer: the line above it stays hidden
-  else rest(panel);
+  const end = no ? depthOf(no, page) + no.offsetHeight + GAP : 0;
+  const [part, gap] = no && end - depthOf(panel, page) > page.clientHeight ? [heading, 6] : [panel]; // closer: the line above it stays hidden
+  rest(part, gap);
+  // Under a headline that sticks the buttons can fall below the foot. Then the card goes over it (capsule.css): it is read first.
+  if (no && end - page.scrollTop > page.clientHeight && page.querySelector?.(STUCK)) rest(part, gap, true);
   if (!focuses || tour.playing || document.activeElement?.value) return;
   focusCard(heading);
 }
@@ -990,7 +1000,7 @@ function showFold(fold) {
 }
 /** A flat that has just come or got its listing is read from its headline, once: where the visitor scrolls after that is his. */
 // The question about remembering stands above the headline: it is read with it, never left half under the tabs.
-const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.(".lead"));
+const showHeadline = () => rest($("pages").querySelector?.(".keep-ask") ?? $("pages").querySelector?.(STUCK) ?? $("pages").querySelector?.(".lead"));
 /** The panel that a press opened stands at its first line. While an answer of the assistant is read, that one keeps its place. */
 function showOpened() {
   const first = onSheet(".pan"), heading = cardHeading();
@@ -1555,7 +1565,7 @@ function shutPanel(target) {
   // Back to what opened it. Where that button is gone: the panel's place in the page.
   const opener = action === "keep-shut" ? controlOf("keep-check") : action === "all-shut" ? (!all.typed && onSheet(controlOf("all", all.fact)) ? controlOf("all", all.fact) : '[data-action="all"]:not([data-id])') : panel === "offer" ? controlOf("offer") : panel === "ask" ? controlOf("ask", card.fact) : controlOf("panel", panel === "rent" ? "money" : panel); // the rent row goes with the Cost panel
   let back = onSheet(opener);
-  if (!back && (back = onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
+  if (!back && (back = onSheet(STUCK) ?? onSheet(".lead") ?? onSheet(".page"))) back.tabIndex = -1;
   back?.focus(STILL);
 }
 
