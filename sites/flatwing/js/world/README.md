@@ -89,6 +89,37 @@ New numbers: the grey of a floor sign without a hard sign (`#d9dde5` with edges 
 
 **Not proved yet:** all three on a real iPhone, and how it looks in a browser. Open `demo.html` for that.
 
+## What a switch costs
+
+Each flat is drawn from one instanced mesh per material (walls, panes, furniture, floors, openings), every instance with a colour, so that its shadow's shader is one the layers have warmed already. While the camera moves, the shadow map is drawn only when what throws a shadow or the reach changes: at the start, at 0.6 of the way into the flat, and at the end. The drawing at 0.6 stays because without it the rooms have no shadow until the landing, and then it jumps in (pictures of 29 December 2026). The sun and its slider stay live. A machine whose frames stay over 100 ms flies at pixel ratio 1.5 until the next flat; trees and streets go in front of that in `GIVE_UP` (`index.js`) when they are drawn.
+
+Measured with `node scripts/measure_scene.mjs` on 29 December 2026: headless Chrome, software rendering (SwiftShader), processor slowed 4 times, the same machine before (commit 9407d33) and after, load average 5 to 7 in both runs. Each cell is "before to after".
+
+| screen | flat | move | calls, most | shadow map drawn | longest frame ms | frames over 50 ms |
+|---|---|---|---|---|---|---|
+| 390 | Marzahn | first flight | 175 to 16 | 11 to 4 | 3533 to 1367 | 36 to 30 |
+| 390 | Marzahn | building to flat | 275 to 19 | 6 to 3 | 167 to 450 | 7 to 4 |
+| 390 | Marzahn | flat to building | 275 to 15 | 6 to 3 | 183 to 400 | 7 to 4 |
+| 390 | Marzahn | building to wider view | 236 to 67 | 6 to 2 | 150 to 517 | 7 to 4 |
+| 390 | Marzahn | wider view to building | 176 to 17 | 6 to 3 | 150 to 350 | 7 to 4 |
+| 390 | added address | adding it | 179 to 20 | 20 to 17 | 1300 to 1183 | 60 to 53 |
+| 390 | added address | building to flat | 278 to 22 | 6 to 3 | 267 to 533 | 6 to 4 |
+| 390 | added address | flat to building | 278 to 18 | 6 to 3 | 217 to 500 | 6 to 4 |
+| 390 | added address | building to wider view | 174 to 15 | 1 to 1 | 150 to 183 | 6 to 7 |
+| 390 | added address | wider view to building | 174 to 15 | 1 to 1 | 217 to 183 | 5 to 6 |
+| 1280 | Marzahn | first flight | 175 to 16 | 10 to 5 | 3467 to 750 | 35 to 33 |
+| 1280 | Marzahn | building to flat | 275 to 19 | 6 to 3 | 200 to 217 | 7 to 7 |
+| 1280 | Marzahn | flat to building | 275 to 15 | 6 to 3 | 200 to 183 | 6 to 7 |
+| 1280 | Marzahn | building to wider view | 217 to 67 | 6 to 3 | 167 to 167 | 7 to 7 |
+| 1280 | Marzahn | wider view to building | 176 to 17 | 6 to 3 | 150 to 150 | 6 to 6 |
+| 1280 | added address | adding it | 179 to 20 | 18 to 15 | 3816 to 3767 | 59 to 55 |
+| 1280 | added address | building to flat | 278 to 22 | 6 to 3 | 200 to 233 | 6 to 7 |
+| 1280 | added address | flat to building | 278 to 18 | 6 to 3 | 233 to 200 | 6 to 6 |
+| 1280 | added address | building to wider view | 174 to 15 | 1 to 1 | 167 to 167 | 7 to 7 |
+| 1280 | added address | wider view to building | 174 to 15 | 1 to 1 | 167 to 167 | 6 to 6 |
+
+The frame times are those of software rendering on a busy machine, where filling the pixels costs most: they say little about a phone. At 390 (pixel ratio 2) the step to 1.5 costs one frame of 300 to 550 ms when the canvas changes its size at the start and the end of a flight; whether a real phone shows this is not measured. The wider view still takes up to 67 calls: that is the police area layer (`layers.js`), not the flat. Building the meshes of a flat takes under 1 ms here, so it is not sliced.
+
 ## How to look at it
 
 From the root of the repository:
