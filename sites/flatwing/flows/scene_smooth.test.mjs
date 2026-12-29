@@ -182,3 +182,41 @@ for (const size of ["390", "1280"]) test("from the building to Safety and back a
     await page.close();
   }
 }));
+
+// Every question of the building view, there and back, by night (never fewer calls than by day) with the button pressed
+// again before each, so the day comes in the flight. The limits are what is reached (29 December 2026). Two are over the
+// order's 40: the way (Commute) and the Kitas of Kreuzberg, whose pins, dots and lines are one mesh each (layers.js).
+const REACHED = {
+  marzahn: { night: 17, sun: 20, rooms: 19, work: 41, food: 26, kids: 22, safety: 20, green: 21, money: 29, rent: 15 },
+  kreuzberg: { night: 17, sun: 20, rooms: 19, work: 42, food: 32, kids: 68, safety: 20, green: 32, money: 23, rent: 15 },
+};
+for (const size of ["390", "1280"]) for (const [flat, most] of Object.entries(REACHED)) test("by night from the building of " + FLATS[flat] + " at " + size + " to each question and back, no picture takes more draw calls than reached", { timeout: 400_000 }, (t) => run(t, async () => {
+  const page = await openPage(chrome, ROOT, { size });
+  try {
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
+    await page.load();
+    await page.press('#land [data-action="open"][data-id="' + flat + '"]', { wait: 500 });
+    await sleep(9000);
+    const offered = await page.run(() => [...new Set([...document.querySelectorAll('#pages [data-action="panel"]')].map((b) => b.dataset.id))]);
+    assert.deepEqual([...offered].sort(), Object.keys(most).sort(), "every question has a limit");
+    const over = [];
+    for (const id of offered) {
+      if (!(await page.run(() => document.body.classList.contains("night")))) await page.press('[data-action="sky"]', { scroll: null, wait: 1500 });
+      for (const [way, control] of [["there", '#pages [data-action="panel"][data-id="' + id + '"]'], ["back", '#pages .pan button.x[data-action="open"]']]) {
+        await page.run(() => window.__stop());
+        await page.run((to) => document.querySelector(to).click(), control);
+        let high = 0;
+        for (let i = 0; i < 24; i++) high = Math.max(high, await page.run(async () => { window.__calls = 0; await window.__step(50); return window.__calls; }));
+        await page.run(() => window.__go());
+        await sleep(700);
+        t.diagnostic(id + " " + way + ": " + high);
+        assert.ok(high > 3, id + " " + way + ": the calls are counted");
+        if (high > most[id]) over.push(id + " " + way + ": " + high + " calls, " + most[id] + " reached before");
+      }
+    }
+    assert.deepEqual(over, []);
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.close();
+  }
+}));
