@@ -256,7 +256,7 @@ export function createBridge({ canvas, meta, onLabels, onChange = () => {}, onNo
       if (!plan && id === at) inside = false; // the world went back to the house by itself
     }
     // After the sign: the camera can only look at a sign that is there.
-    const name = !flat || list ? null : checks ? floor && "ghost" : state.panel;
+    const name = !flat || list || coming === flat.id ? null : checks ? floor && "ghost" : state.panel;
     const places = name ? placesOf(flat) : undefined;
     const drawn = name && JSON.stringify([name, ...(DRAWN[name] ?? []).map((key) => places[key])]);
     if (drawn !== layer) {
