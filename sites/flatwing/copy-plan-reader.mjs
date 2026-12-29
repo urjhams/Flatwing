@@ -4,8 +4,8 @@ import { cpSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// What the page asks for by name: the step (js/ui/dom.js) and its style (js/ui/plan.js).
-const ENTRIES = ["ui/plan_step.js", "ui/plan_step.css"];
+// What the page asks for by name: the step (js/ui/dom.js), its style (js/ui/plan.js) and the reader of a whole sheet.
+const ENTRIES = ["ui/plan_step.js", "ui/plan_step.css", "sheet/read_sheet.js"];
 const IMPORT = /^\s*(?:import|export)\s(?:[^;'"]*?\sfrom\s*)?["'](\.[^"']+)["']/gm;
 
 /** Every file under `root` the page can reach, from the two entries along their imports. Throws when one is not there. */
