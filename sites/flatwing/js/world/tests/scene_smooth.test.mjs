@@ -182,6 +182,16 @@ test("a night visitor who opens the flat brings the day, and the map is still dr
   }
 });
 
+// BH-092
+test("from a building that stands further than 170 m the shadow's reach changes once inside the flight into the flat", async () => {
+  const { page, world } = await stand("marzahn", undefined, MARZAHN_FLAT);
+  const { before, pictures } = await flight(page, () => world.look("flat"));
+  assert.equal(before.reach, 260, "the building stands further than 170 m");
+  const reaches = pictures.map((p) => p.reach);
+  assert.deepEqual(reaches.filter((r, i) => r !== reaches[i - 1]), [95, 12], "already 95 in the first picture: " + reaches.join(" "));
+  world.dispose();
+});
+
 test("as today, the sun slider stays live: every hour that is set draws the shadows again", async () => {
   const { page, world } = await stand("kreuzberg", undefined, KREUZ);
   world.showLayer("sun"); await page.play(9000);
