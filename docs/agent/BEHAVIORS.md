@@ -817,3 +817,13 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: order of 28 December 2026, afternoon, part B (D-055)
+
+## BH-090 Two room names in one found room
+
+- Given: a floor plan in which two room names stand inside one found room
+- When: the page's reader looks again between the two names for a thin wall
+- Then: where exactly one thin line runs from wall to wall, with at most one doorway in it, the room is split there; otherwise it stays one room with both names and "two rooms, wall not read". No wall is guessed and nothing is sure
+- Observable: where exactly one thin line runs from wall to wall, with at most one doorway in it, the room is split there; otherwise it stays one room with both names and "two rooms, wall not read". No wall is guessed and nothing is sure
+- Hero: no
+- Status: planned
+- Source: floor plan order of 28 December 2026, part 1
