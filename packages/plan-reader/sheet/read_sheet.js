@@ -154,16 +154,21 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   // The rooms are sure with both (their sum is the printed size and their count the printed one), one name each, and only
   // where every room's own printed area agrees: the sum says nothing about a single small room.
   // ponytail: a sheet without an area per room never gets a sure room list, the visitor confirms it.
-  const stamps = toLines(words).flat().flatMap(({ text, box: [x0, y0, x1, y1] }) => {
-    const m = AREA.exec(text), x = (x0 + x1) / 2, y = (y0 + y1) / 2;
-    const room = m && flat.rooms.find((r) => boxes(r).some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d));
-    return room ? [{ id: room.id, m2: number(m[1]) }] : [];
+  const inside = ([a, b, c, d], [x0, y0, x1, y1]) => (x0 + x1) / 2 >= a && (x0 + x1) / 2 <= c && (y0 + y1) / 2 >= b && (y0 + y1) / 2 <= d;
+  const roomAt = (box) => flat.rooms.find((r) => boxes(r).some((b) => inside(b, box)));
+  const areas = toLines(words).flat().flatMap(({ text, box }) => {
+    const m = AREA.exec(text);
+    return m ? [{ box, id: roomAt(box)?.id, m2: number(m[1]) }] : [];
   });
+  const stamps = areas.filter((a) => a.id !== undefined);
+  // An area or a room name printed inside the flat and in no found room is a room the finder lost.
+  // ponytail: a lost room with nothing printed in it is not noticed.
+  const lost = [...areas, ...names].some(({ box }) => inside(frameOf(flat), box) && !roomAt(box));
   const stamped = out.rooms.every(({ id, m2 }) => {
     const own = stamps.filter((t) => t.id === id);
     return own.length && own.every((t) => Math.abs(t.m2 - m2) <= STAMP * t.m2);
   });
-  if (sizeSure && countSure && stamped && rooms.every((r) => r.names.length === 1 && !r.note)) {
+  if (sizeSure && countSure && stamped && !lost && rooms.every((r) => r.names.length === 1 && !r.note)) {
     for (const r of [...out.rooms, ...flat.rooms]) r.sure = true;
   }
   step();

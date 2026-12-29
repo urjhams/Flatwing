@@ -20,7 +20,7 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { createCanvas, ImageData } from "@napi-rs/canvas";
-import { PDFS, SHEETS } from "./sheets/list.mjs";
+import { areaOf, cut, PDFS, SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";
 import { makePdf } from "./sheets/pdf.mjs";
 import { gauss, softCopy } from "./sheets/soft.mjs";
@@ -128,6 +128,23 @@ for (const sheet of SHEETS) {
     await read(softCopy(await picture(), "scale 0.6, box blur, noise 6").image, truthOf(sheet));
   });
 }
+
+/** s1 with other rooms or other printed facts. */
+function s1With({ tree = SHEETS[0].plan.tree, facts } = {}) {
+  const [s1] = SHEETS, plan = { ...s1.plan, tree };
+  const rooms = cut(plan).rooms.map((r) => ({ names: r.names, m2: areaOf(r.box) }));
+  return { ...s1, plan, expected: { ...s1.expected, rooms, facts: { ...s1.expected.facts, ...facts } } };
+}
+
+// BH-101: a store under 1.2 m² is no room to the finder, but its printed area still stands in the flat
+test("a seventh room that the finder drops: no sure room list", async () => {
+  const room = (name) => ({ names: [name] }), x = (at, door, a, b) => ({ split: "x", at, door, a, b });
+  const [wohnen] = [SHEETS[0].plan.tree.a];
+  const store = x(1.2, [], room("WC"), room("Abst."));
+  const tree = { ...SHEETS[0].plan.tree, a: wohnen, b: x(3.2, 1.6, room("Küche"), x(2.7, 0.1, room("Flur"), { split: "y", at: 1.4, door: [], a: room("Bad"), b: store })) };
+  const sheet = s1With({ tree, facts: { size: 54 } });
+  await read((await draw(sheet)).image, truthOf(sheet));
+});
 
 test("an aborted reading rejects", async () => {
   const { image } = await draw(SHEETS[0]);
