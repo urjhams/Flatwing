@@ -124,12 +124,12 @@ The frame times are those of software rendering on a busy machine, where filling
 
 With the pixel ratio step on (`?ratio=flight`) the canvas changes its size at the start and the end of a flight. A checker's run at 390, longest frame in ms for Marzahn in, Marzahn out, added in, added out: 150, 250, 217, 200 before the lane; 450, 400, 500, 467 with the step; 200, 217, 367, 200 without it.
 
-**The other questions.** The script above measures Rooms and Safety. Every question from the building and back was also counted at 390 and 1280 wide, by day and by night, on the Marzahn and Kreuzberg samples. All stay at or under 40 draw calls except two:
+**The other questions.** The script above measures Rooms and Safety. Every question from the building and back is also counted at 390, 1280 and 1440 wide, by night, on the Marzahn, Kreuzberg and Karlshorst samples and on an added address. All stay at or under 40 draw calls except two:
 
 | question | most draw calls in one picture |
 |---|---|
-| Commute (the way) | 42 (Kreuzberg at 1280 by night; Marzahn 41) |
-| Kitas, Kreuzberg | 68 by night, 56 by day (Marzahn: 22) |
+| Commute (the way) | 43 (Karlshorst at 1440; Kreuzberg 42, Marzahn 41; an added address: 40) |
+| Kitas, Kreuzberg | 68 by night, 56 by day (Marzahn: 22, Karlshorst: 32, an added address: 40) |
 
 The way back takes at most 17. `flows/scene_smooth.test.mjs` holds these numbers as limits. To bring the two under 40, the pins, dots and lines of those two views would have to share meshes in `layers.js`, as the police area's outline does: one for the poles, one for the balls, one for each kind of dot, with a colour for each instance, and their shaders warmed in `samples()`. The numbered heads would stay one sprite each. This was not built or measured: the ruling of 29 December 2026 lets `layers.js` change for the police area only.
 

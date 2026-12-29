@@ -184,18 +184,24 @@ for (const size of ["390", "1280"]) test("from the building to Safety and back a
 }));
 
 // Every question of the building view, there and back, by night (never fewer calls than by day) with the button pressed
-// again before each, so the day comes in the flight. The limits are what is reached (29 December 2026). Two are over the
-// order's 40: the way (Commute) and the Kitas of Kreuzberg, whose pins, dots and lines are one mesh each (layers.js).
+// again before each, so the day comes in the flight. The limits are what is reached (29 December 2026), the most of the
+// three widths. Over the order's 40, and not accepted by anyone yet: the way (Commute) of the three samples and the Kitas
+// of Kreuzberg, whose pins, dots and lines are one mesh each (layers.js). The added address is at 40.
 const REACHED = {
   marzahn: { night: 17, sun: 20, rooms: 19, work: 41, food: 26, kids: 22, safety: 20, green: 21, money: 29, rent: 15 },
   kreuzberg: { night: 17, sun: 20, rooms: 19, work: 42, food: 32, kids: 68, safety: 20, green: 32, money: 23, rent: 15 },
+  karlshorst: { night: 17, sun: 20, rooms: 19, work: 43, food: 30, kids: 32, safety: 20, green: 21, money: 17, rent: 15 },
+  added: { night: 21, sun: 23, rooms: 22, work: 40, food: 30, kids: 40, safety: 18, green: 31, money: 18, rent: 18 },
 };
-for (const size of ["390", "1280"]) for (const [flat, most] of Object.entries(REACHED)) test("by night from the building of " + FLATS[flat] + " at " + size + " to each question and back, no picture takes more draw calls than reached", { timeout: 400_000 }, (t) => run(t, async () => {
-  const page = await openPage(chrome, ROOT, { size });
+const NAMES = { ...FLATS, karlshorst: "Karlshorst" };
+for (const size of ["390", "1280", "1440"]) for (const [flat, most] of Object.entries(REACHED)) test("by night from the building of " + NAMES[flat] + " at " + size + " to each question and back, no picture takes more draw calls than reached", { timeout: 400_000 }, (t) => run(t, async () => {
+  const page = await openPage(chrome, ROOT, { size: size === "390" ? size : "1280" });
   try {
+    if (size === "1440") await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
     await page.load();
-    await page.press('#land [data-action="open"][data-id="' + flat + '"]', { wait: 500 });
+    if (flat === "added") await page.run(ADD);
+    else await page.press('#land [data-action="open"][data-id="' + flat + '"]', { wait: 500 });
     await sleep(9000);
     const offered = await page.run(() => [...new Set([...document.querySelectorAll('#pages [data-action="panel"]')].map((b) => b.dataset.id))]);
     assert.deepEqual([...offered].sort(), Object.keys(most).sort(), "every question has a limit");
