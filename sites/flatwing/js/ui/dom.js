@@ -704,7 +704,8 @@ function render() {
   keepBack();
   for (const fold of foldsShown()) if (opened.includes(titleOf(fold))) fold.open = true;
   for (const [id, value] of filled) if (value && $(id)) $(id).value = value;
-  if (!land) document.querySelector("#pages .answers")?.append?.(answers.panel);
+  // A headline that warns or says what to do sticks over the answer (capsule.css): the answer stands under it, in its .lead.
+  if (!land) (document.querySelector("#pages [data-says] ~ .lead h2")?.parentElement ?? document.querySelector("#pages .answers"))?.append?.(answers.panel);
   answers.paint();
   if (question && $("all")) $("all").value = question;
   paintFree(); // the start screen's box is new

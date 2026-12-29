@@ -911,3 +911,48 @@ test("a question to the assistant keeps the open question: the next flat shows i
   assert.deepEqual(open(await page.row()), ["night"]);
 });
 
+// BH-089
+test("an assistant's answer does not hide a headline that warns or says what to do", LIMIT, async (t) => {
+  for (const [knows, words] of [[undefined, /Already taken/], [false, /Not theirs/]]) {
+    const page = await visit(t);
+    if (!page) return;
+    await page.run((knows) => import("/agents/page_link.js").then(({ page }) => {
+      const state = page.get();
+      page.update({ ...state, flats: state.flats.map((f) => (f.id === "kreuzberg" ? { ...f, got: { ...f.got, genuine: { value: "no", date: "2026-12-28", by: "the owner" } }, ...(knows === false && { company: { ...f.company, knows } }) } : f)) });
+    }), knows);
+    await page.show("kreuzberg", null);
+    await page.run(ANSWER, "Is there a lift?", null);
+    await sleep(600);
+    assert.match(await headline(page), words);
+    assert.ok(await headWhole(page), String(words) + ": nothing over it");
+    assert.equal(await page.run(() => document.querySelector("#assistant").hidden), false, "premise: the answer shows");
+  }
+});
+
+/** An answer of the assistant as the runtime leaves it in its panel: with a consent card where one is asked for. No model runs. */
+const ANSWER = (question, card) => import("/js/ui/assistant.js").then(({ AssistantMount }) => {
+  const one = AssistantMount.answers.begin(question), node = document.createElement("div");
+  node.className = card ? "ns-msg ns-consent" : "ns-msg";
+  node.innerHTML = card
+    ? '<div class="ns-consent-title">Contact Lindenhof Homes on your behalf?</div><div class="ns-consent-sub">lindenhof.example</div><div class="ns-consent-req">' + card + '</div><div class="ns-consent-stays">Only this is sent. Other flats, @ and numbers of three digits or more stay here.</div><div class="ns-consent-actions"><button data-d="allow">Allow</button><button class="ghost" data-d="decline">Cancel</button></div>'
+    : "<p>I do not know.</p>";
+  one.host.append(node);
+  one.words = card ? null : node;
+  AssistantMount.answers.paint();
+  AssistantMount.answers.rest();
+});
+const LONG = "About flat WS-101: I have two kids, a cargo bicycle and a small old dog that does not like stairs. Would this place work for us, and is there a room to keep the bicycle in at night?";
+
+/** The buttons of the consent card: whole in the page above the question box, and nothing over them. */
+const BUTTONS = () => [...document.querySelectorAll('#pages [data-action="send"], #pages [data-action="decline"], #pages .ns-consent-actions button')]
+  .filter((b) => b.getClientRects().length).map((b) => {
+    const r = b.getBoundingClientRect(), foot = b.closest(".page").getBoundingClientRect().bottom, dock = document.querySelector("#dock");
+    const top = dock && +getComputedStyle(dock).opacity > 0 && getComputedStyle(dock).visibility === "visible" && getComputedStyle(dock).display !== "none" && dock.offsetHeight ? Math.min(foot, dock.getBoundingClientRect().top) : foot;
+    return { said: b.textContent, below: Math.round(r.bottom - Math.min(top, innerHeight)), hit: [r.top + 3, r.bottom - 3].every((y) => b.contains(document.elementFromPoint(r.left + r.width / 2, y))) };
+  });
+const whole = async (page, at) => {
+  const buttons = await page.run(BUTTONS);
+  assert.equal(buttons.length, 2, at + ": two buttons");
+  for (const b of buttons) assert.ok(b.below <= 0 && b.hit, at + ": " + JSON.stringify(b));
+};
+
