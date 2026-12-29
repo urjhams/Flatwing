@@ -274,9 +274,11 @@ export function flightThere(k, a, b, toward) {
     };
   }
   const u = (k - SWAP) / (1 - SWAP), e = ease(u), back = b.dist * 0.15 * (1 - e);
+  // The next house arrives with its end glass, under the dissolving still: half way from solid to glass the faces of an
+  // added house fight for depth and show a checkerboard (city.js).
   return {
     ...now, up: 0, reach: b.dist, lx: b.lx - east * back, lz: b.lz + north * back, dist: mix(high, b.dist, e),
-    pitch: mix(steep, b.pitch, e), flat: 0, clear: b.clear * soft(clamp((u - 0.45) / 0.55)), glass: b.glass * soft(clamp((u - 0.4) / 0.6)),
+    pitch: mix(steep, b.pitch, e), flat: 0, clear: b.clear * soft(clamp((u - 0.45) / 0.55)), glass: b.glass,
   };
 }
 
