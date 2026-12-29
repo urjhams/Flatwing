@@ -525,7 +525,7 @@ async function watchFade(stage, ms, last = stage.weights()) {
     assert.ok(!now.map && !now.nothing, `at ${passed} ms the screen is not a full picture: ${JSON.stringify(now)}`);
     for (const of of new Set([...Object.keys(last), ...Object.keys(now)])) {
       const step = Math.abs((now[of] ?? 0) - (last[of] ?? 0));
-      assert.ok(step <= 0.12, `at ${passed} ms ${of} jumps by ${step.toFixed(2)}: ${JSON.stringify(last)} to ${JSON.stringify(now)}`);
+      assert.ok(step <= 0.08, `at ${passed} ms ${of} jumps by ${step.toFixed(2)}: ${JSON.stringify(last)} to ${JSON.stringify(now)}`);
     }
     seen.push({ at: passed, now, pose: stage.page.last.lens.position.toArray().join(), clear: showing(stage.page.last) });
     last = now;
