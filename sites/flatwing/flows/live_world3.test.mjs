@@ -95,8 +95,9 @@ test("the world says whose house can be seen: not in the haze, and not the one b
   const flat = { id: "added-1", name: "A", house: houseFrom({ ...FIGURE.value.ground, id: "added-1", later: true }) };
   const landed = world.flyTo(flat);
   // changed by the order of 27 December 2026, D-040: a flight takes at most 0.8 s, so the moment is a share of it
-  await page.play(TIMES.arriveThere * 0.4, 10); // the haze is closed, the old house still stands
-  assert.deepEqual([world.shows("kreuzberg"), world.shows(flat)], [false, false]);
+  await page.play(TIMES.arriveThere * 0.4, 10); // the camera leaves
+  // changed by the order of 28 December 2026, D-058: no haze, so the old house is still seen and the new one not yet
+  assert.deepEqual([world.shows("kreuzberg"), world.shows(flat)], [true, false]);
   await page.play(7000);
   assert.equal(await within(landed), true);
   assert.deepEqual([world.shows("kreuzberg"), world.shows(flat), world.shows("added-1")], [false, true, true]);
