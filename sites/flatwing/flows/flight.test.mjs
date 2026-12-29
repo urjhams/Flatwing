@@ -1,0 +1,229 @@
+// Quân's order of 28 December 2026 on the flight between two buildings (D-058), on the real page in headless Chrome: a
+// picture every 0.1 s of the whole movement, none empty. The same promises on the fake stage:
+// ../js/world/tests/flight.test.mjs. No port is opened and nothing leaves the machine: the city's data of the added
+// address is the recorded one of the tour (data/baked/tour.json). Run it outside a sandbox: without Chrome every test
+// is skipped and says why. SHOTS=<folder> keeps the pictures.
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url)), SHOTS = process.env.SHOTS;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const LIMIT = { timeout: 300_000 };
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const SIZES = { 390: [390, 844, 2, true], 1280: [1280, 800, 1, false] };
+let chrome = null, why = chromePath() ? "" : "Chrome is not on this machine";
+before(async () => { if (!why) chrome = await startChrome().catch((error) => { why = "Chrome cannot start here: " + error.message; return null; }); });
+after(() => chrome?.stop());
+const run = (t, work) => (why ? t.skip(why) : work());
+
+// Before the page's code: frames can be held and given one at a time.
+const CLOCK = String.raw`(() => {
+  const real = requestAnimationFrame.bind(globalThis);
+  let held = [], now = 0;
+  globalThis.__hold = false;
+  globalThis.requestAnimationFrame = (f) => real((time) => { if (globalThis.__hold) { held.push(f); return; } f(time); });
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.__stop = () => new Promise((done) => real((time) => { now = time; globalThis.__hold = true; real(() => real(done)); }));
+  globalThis.__step = (ms) => { now += ms; for (const f of held.splice(0)) f(now); return new Promise((done) => real(() => real(done))); };
+})()`;
+
+/** The tour's recorded address as a flat of the visitor's own. go: it is opened in the same moment, before it can be built. */
+const ADD = async (go) => {
+  const [{ page }, store, record] = await Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), fetch("/data/baked/tour.json").then((r) => r.json())]);
+  const was = page.get();
+  let state = store.addText(was, record.address.label.split(",")[0]);
+  const id = state.waiting;
+  state = store.learned(store.found(state, id, [record.address]), id, record.facts, false, new Date().toISOString().slice(0, 10));
+  page.update({ ...state, keep: { ...state.keep, later: true }, at: go ? id : was.at, panel: was.panel, card: null, notice: null });
+  return id;
+};
+const OPEN = (id) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js")]).then(([{ page }, store]) => { page.update(store.open(page.get(), id)); });
+
+/** What a picture shows in the middle of the free part of the screen, and what the page holds at that moment. */
+const LOOK = async (png) => {
+  const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: "image/png" }));
+  const board = new OffscreenCanvas(image.width, image.height), pen = board.getContext("2d", { willReadFrequently: true });
+  pen.drawImage(image, 0, 0);
+  const scale = image.width / innerWidth, sheet = document.querySelector("#pages .page")?.getBoundingClientRect(), wide = innerWidth > innerHeight;
+  const left = sheet && wide ? sheet.right : 0, bottom = sheet && !wide ? sheet.top : innerHeight;
+  const [x, y, w, h] = [left + (innerWidth - left) * 0.15, bottom * 0.15, (innerWidth - left) * 0.7, bottom * 0.7].map((n) => Math.round(n * scale));
+  const data = pen.getImageData(x, y, w, h).data, light = (i) => data[i] * 0.3 + data[i + 1] * 0.6 + data[i + 2] * 0.1;
+  let edges = 0, sum = 0;
+  for (let row = 0; row < h - 1; row++) for (let col = 0; col < w - 1; col++) {
+    const i = (row * w + col) * 4, own = light(i);
+    sum += own;
+    // sky and ground are plain or change softly: a building, its windows and its shadow have edges
+    if (Math.abs(own - light(i + 4)) > 6 || Math.abs(own - light(i + w * 4)) > 6) edges++;
+  }
+  return { detail: edges / ((w - 1) * (h - 1)), light: sum / ((w - 1) * (h - 1)) };
+};
+/** Only the picture: the canvas, its old pictures and the flat map. The sheet keeps its place. */
+const BARE = (on) => {
+  document.querySelector("#bare")?.remove();
+  if (!on) return;
+  const style = document.createElement("style");
+  style.id = "bare";
+  style.textContent = "* { visibility: hidden !important } #c:not([hidden]), .still, #sky, #sky * { visibility: visible !important }";
+  document.head.append(style);
+};
+const STATE = () => ({
+  stills: [...document.querySelectorAll(".still")].map((s) => Number(s.style.opacity || 1)),
+  hidden: document.querySelector("#c").hidden, sky: document.querySelector("#c").style.background,
+});
+
+async function picture(page, name) {
+  const state = await page.run(STATE);
+  await page.run(BARE, true);
+  const png = (await page.send("Page.captureScreenshot", { format: "png" })).data;
+  const seen = await page.run(LOOK, png);
+  await page.run(BARE, false);
+  if (SHOTS && name) await page.shot(join(SHOTS, name + ".png"));
+  return { ...state, ...seen, png };
+}
+/** Pictures every 0.1 s of virtual time, the first one before the tap. */
+async function movie(page, name, tap, tenths = 18, steps = [50, 50]) {
+  await page.run(() => window.__stop());
+  const pictures = [await picture(page, name && name + "-00")];
+  await tap();
+  for (let i = 1; i <= tenths; i++) {
+    for (const ms of steps) await page.run((by) => window.__step(by), ms);
+    pictures.push(await picture(page, name && name + "-" + String(i).padStart(2, "0")));
+  }
+  return pictures;
+}
+
+async function visit(size, { search = "", less = false } = {}) {
+  const page = await openPage(chrome, ROOT, { size: String(size), less });
+  const [width, height, deviceScaleFactor, mobile] = SIZES[size];
+  await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor, mobile });
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
+  await page.send("Page.navigate", { url: "https://flatwing.test/" + search });
+  await page.until(() => Boolean(document.querySelector("#q") && window.view && !document.querySelector("#c").hidden));
+  await page.press('#land [data-action="open"][data-id="kreuzberg"]', { wait: 500 });
+  await sleep(9000); // the first flight, and the houses of the other flats
+  return page;
+}
+
+/** Never an empty frame, and the movement: what every case has to show. until: the tenth at which it has landed. */
+function moves(t, pictures, what, until = 12) {
+  t.diagnostic(what + ", detail: " + pictures.map((p) => p.detail.toFixed(3)).join(" "));
+  const least = Math.max(0.002, Math.min(pictures[0].detail, pictures.at(-1).detail) * 0.25);
+  assert.ok(pictures[0].detail > 0.002, "premise: a building is seen where the picture stands");
+  for (const [i, p] of pictures.entries()) assert.ok(p.detail >= least, `${what}: at ${i / 10} s neither a building nor the flat's place is in the picture (${p.detail.toFixed(4)})`);
+  for (let i = 1; i <= until - 2; i++) assert.ok(pictures[i].png !== pictures[i - 1].png, `${what}: nothing moved from ${(i - 1) / 10} to ${i / 10} s`);
+  for (const i of [1, 2]) assert.deepEqual(pictures[i].stills, [], `${what}: at ${i / 10} s the old building is still drawn live, it has not been swapped yet`);
+  assert.ok(pictures.slice(3, 7).some((p) => p.stills.some((o) => o > 0 && o < 1)), what + ": between 0.3 and 0.6 s the old picture dissolves");
+  for (const p of pictures.slice(8)) assert.deepEqual(p.stills, [], what + ": the old picture is gone by 0.8 s");
+}
+
+for (const size of [390, 1280]) for (const night of [false, true]) {
+  const when = size + " by " + (night ? "night" : "day"), shot = (what) => `${what}-${size}-${night ? "night" : "day"}`;
+  /** At Kreuzberg, by night with "Night noise" open. */
+  const start = async () => {
+    const page = await visit(size);
+    if (night) {
+      await page.press('#pages [data-action="panel"][data-id="night"]', { wait: 2500 });
+      const { light } = await picture(page);
+      assert.ok(light < 100, "premise: night, the picture's mean light is " + Math.round(light));
+    }
+    return page;
+  };
+  const skyStays = (pictures) => { for (const [i, p] of pictures.entries()) assert.equal(p.sky, pictures[0].sky, `the sky changes at ${i / 10} s`); };
+
+  // BH-094
+  test(when + ": sample to sample, no picture of the movement is empty", LIMIT, (t) => run(t, async () => {
+    const page = await start();
+    try {
+      const pictures = await movie(page, shot("sample-sample"), () => page.run(OPEN, "marzahn"));
+      moves(t, pictures, "Kreuzberg to Marzahn");
+      skyStays(pictures);
+      assert.deepEqual(page.errors, []);
+    } finally { await page.close(); }
+  }));
+
+  // BH-094
+  test(when + ": sample to an added address, no picture of the movement is empty", LIMIT, (t) => run(t, async () => {
+    const page = await start();
+    try {
+      const id = await page.run(ADD, false);
+      await sleep(8000); // built while the camera stands
+      const pictures = await movie(page, shot("sample-added"), () => page.run(OPEN, id));
+      moves(t, pictures, "Kreuzberg to the added address");
+      skyStays(pictures);
+      assert.deepEqual(page.errors, []);
+    } finally { await page.close(); }
+  }));
+
+  // BH-097
+  test(when + ": a building that is still being built: the old picture moves on, then the flight, never empty", LIMIT, (t) => run(t, async () => {
+    const page = await start();
+    try {
+      // A house is built in a set number of frames (about 14), whatever its neighbours. With one frame for each picture
+      // the answer is held back for more than a second, well past step 1.
+      const pictures = await movie(page, shot("not-built"), () => page.run(ADD, true), 40, [99]);
+      const swap = pictures.findIndex((p) => p.stills.length);
+      t.diagnostic("the new picture takes over at " + swap / 10 + " s");
+      assert.ok(swap > 8, "premise and step 1: the old picture stays until the new building stands, it took over at " + swap / 10 + " s");
+      for (let i = 1; i <= swap + 6; i++) assert.ok(pictures[i].png !== pictures[i - 1].png, `a frozen picture from ${(i - 1) / 10} to ${i / 10} s`);
+      const least = Math.max(0.002, Math.min(pictures[0].detail, pictures.at(-1).detail) * 0.25);
+      for (const [i, p] of pictures.entries()) assert.ok(p.detail >= least && !p.hidden, `at ${i / 10} s the picture is empty (${p.detail.toFixed(4)})`);
+      assert.deepEqual(pictures.at(-1).stills, [], "and it arrived");
+      skyStays(pictures);
+      assert.deepEqual(page.errors, []);
+    } finally { await page.close(); }
+  }));
+}
+
+test("after the patience time the flat map takes over, as today", LIMIT, (t) => run(t, async () => {
+  const page = await visit(390);
+  try {
+    await page.run(() => window.__stop()); // no frame: the building is never built
+    await page.run(ADD, true);
+    await sleep(7500);
+    for (let i = 0; i < 6; i++) await page.run(() => window.__step(99)); // what fades gets its frames, too few to build
+    assert.deepEqual((await page.run(STATE)).stills, [], "no old picture stays over the map");
+    const seen = await picture(page, "patience-390");
+    assert.equal(seen.hidden, true, "the 3D has given way to the flat map");
+    assert.ok(seen.detail > 0.002, "and the flat's place is in the picture");
+  } finally { await page.close(); }
+}));
+
+// BH-099
+for (const size of [390, 1280]) test(size + ": the sheet shows the new flat in the frame after the tap, it does not wait for the flight", LIMIT, (t) => run(t, async () => {
+  const page = await visit(size);
+  try {
+    const words = () => page.run(() => document.querySelector("#pages .page").textContent.replace(/\s+/g, " "));
+    await page.run(() => window.__stop());
+    const old = await words();
+    await page.run(OPEN, "marzahn");
+    await page.run(() => window.__step(16));
+    const first = await words();
+    for (let i = 0; i < 40; i++) await page.run(() => window.__step(100));
+    assert.notEqual(first, old, "the new flat");
+    assert.equal(first, await words(), "whole at once");
+  } finally { await page.close(); }
+}));
+
+// BH-095
+for (const [search, tenths] of [["?flight=0.8", 8], ["", 12], ["?flight=1.6", 16]]) test("the preview address \"" + search + "\" moves for " + tenths / 10 + " s", LIMIT, (t) => run(t, async () => {
+  const page = await visit(390, { search });
+  try {
+    const pictures = await movie(page, null, () => page.run(OPEN, "marzahn"), 20);
+    const last = pictures.findLastIndex((p, i) => i && p.png !== pictures[i - 1].png);
+    t.diagnostic("moved until " + last / 10 + " s");
+    assert.ok(last >= tenths - 2 && last <= tenths + 2, "moved until " + last / 10 + " s");
+  } finally { await page.close(); }
+}));
+
+test("as today, with less motion the new flat is there at once, with no old picture over it", LIMIT, (t) => run(t, async () => {
+  const page = await visit(390, { less: true });
+  try {
+    const pictures = await movie(page, null, () => page.run(OPEN, "marzahn"), 8);
+    for (const p of pictures) assert.deepEqual([p.stills, p.hidden], [[], false]);
+    assert.equal(new Set(pictures.slice(2).map((p) => p.png)).size, 1, "nothing moves afterwards");
+  } finally { await page.close(); }
+}));
