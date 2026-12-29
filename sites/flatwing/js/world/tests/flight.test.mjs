@@ -239,6 +239,23 @@ for (const [from, to] of PAIRS) {
   });
 }
 
+// BH-094, BH-096
+for (const [step, after] of [["leave", 150], ["change", 450], ["land", 900]]) for (const last of ["karlshorst", "kreuzberg", "added"]) {
+  test(`a second tap by night, during step "${step}" on ${last}: not one frame of daylight`, async (t) => {
+    const stage = await at(t, "kreuzberg"), night = skyCss(0);
+    stage.world.setNight(true); stage.world.showLayer("night");
+    await stage.page.play(2000);
+    const told = stage.heard.sky.length;
+    stage.world.flyTo("marzahn"); stage.world.showLayer("night"); // the page: the open question stays
+    const seen = await watch(stage, after), landed = stage.world.flyTo(last);
+    stage.world.showLayer("night");
+    seen.push(...await watch(stage, 2000, after));
+    assert.equal(await landed, true);
+    for (const s of seen) assert.deepEqual([s.sky, ...s.stills], Array(1 + s.stills.length).fill(night), "day at " + s.t + " ms");
+    assert.ok(stage.heard.sky.slice(told).every((sky) => sky.night), "and the page hears of no day");
+  });
+}
+
 test("as today, by day the sky stays day on the way to another building", async (t) => {
   const stage = await at(t, "kreuzberg"), day = stage.page.canvas.style.background, { seen } = await fly(stage, "marzahn");
   for (const s of seen) assert.deepEqual([s.sky, ...s.stills], Array(1 + s.stills.length).fill(day), "at " + s.t + " ms");
