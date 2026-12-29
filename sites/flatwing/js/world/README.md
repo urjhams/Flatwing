@@ -122,16 +122,16 @@ Measured with `node scripts/measure_scene.mjs` on 29 December 2026: headless Chr
 | 1280 | added address | building to wider view | 174 to 15 | 1 to 1 | 350 to 283 | 5 to 6 |
 | 1280 | added address | wider view to building | 174 to 15 | 1 to 1 | 533 to 233 | 5 to 4 |
 
-The flight to another building (D-058), measured the same day with the same script: before is this branch without the flight (the cross-fade), after is the flight. Load average 7 to 14. The script switches away and back first, because the slow frames of a first flight choose the cross-fade for the next switch on this machine.
+The flight to another building (D-058): before is this branch without the flight (the cross-fade, load average 7 to 14, 29 December 2026), after is the flight, measured again on 29 December 2026 at load average 7.5 to 8.7. The script switches away and back first, because the slow frames of a first flight choose the cross-fade for the next switch on this machine.
 
 | screen | flat | move | calls, most | shadow map drawn | longest frame ms | frames over 50 ms |
 |---|---|---|---|---|---|---|
-| 390 | Marzahn | to another building | 13 to 20 | 2 to 4 | 567 to 617 | 3 to 10 |
-| 390 | added address | to another building | 15 to 23 | 2 to 4 | 650 to 633 | 3 to 10 |
-| 1280 | Marzahn | to another building | 13 to 20 | 2 to 4 | 650 to 567 | 3 to 8 |
-| 1280 | added address | to another building | 15 to 23 | 2 to 4 | 583 to 600 | 5 to 10 |
+| 390 | Marzahn | to another building | 13 to 40 | 2 to 3 | 567 to 633 | 3 to 12 |
+| 390 | added address | to another building | 15 to 29 | 2 to 3 | 650 to 633 | 3 to 12 |
+| 1280 | Marzahn | to another building | 13 to 40 | 2 to 3 | 650 to 633 | 3 to 12 |
+| 1280 | added address | to another building | 15 to 29 | 2 to 3 | 583 to 983 | 5 to 12 |
 
-The flight draws 7 or 8 pictures here and the cross-fade one, so more of its frames are slow.
+The flight draws 10 or 11 pictures here and the cross-fade one, so more of its frames are slow. While a building is waited for, the shadow map is drawn once more at the end of the leave, when the houses in front of the old one stand again; the script does not measure a wait.
 
 The frame times are those of software rendering on a busy machine, where filling the pixels costs most. The longest frame of a first flight and of adding an address differs by seconds from run to run (the first flight at 1280 after the change: 6050 ms in one run, 2967 ms in the next), and a switch here has only 4 to 6 pictures, so these times say little about a phone. A real phone is not measured.
 
