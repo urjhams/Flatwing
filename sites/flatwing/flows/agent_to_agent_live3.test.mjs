@@ -25,7 +25,7 @@ async function ask(t, question, script, press = "allow") {
 const VIETNAM = "I am from Vietnam and start a job in Berlin in March. What do I need to register my address?";
 const GUIDE = "Since you are arriving from abroad, you must register your address **in person** at a **Bürgeramt** by appointment. Online registration is not available for non-EU citizens arriving from abroad.\n\n### Requirements\n*   **Deadline:** You must register within **two weeks** of moving in (§ 17 BMG). Late registration can result in a fine of up to EUR 1,000 (§ 54 BMG).\n*   **Cost:** The registration is **free** in Berlin (§ 24 BMG).\n\n### Documents to Bring\n*   Completed and signed registration form (*Meldeschein / Anmeldeformular*).\n*   National passport (*Nationalpass*).\n*   Landlord's move-in confirmation (*Wohnungsgeberbestätigung*). Note: A rental contract is **not** a substitute for this document.\n*   Marriage or birth certificates (may be requested for your first registration in Berlin).\n\n**Sources:**\n*   [Service Berlin: Anmeldung einer Wohnung](https://service.berlin.de/dienstleistung/120686/)\n*   [§ 17 BMG](https://www.gesetze-im-internet.de/bmg/__17.html)\n*   [§ 54 BMG](https://www.gesetze-im-internet.de/bmg/__54.html)";
 
-// BH-014
+// BH-074
 test("the registration guide's answer of the walk is quoted with every document it lists", KIT, async (t) => {
   const { block, lines } = await ask(t, VIETNAM, { asks: [call("other_sites", { request: VIETNAM }), "See below."], sites: passOn(ANKOMMEN, VIETNAM), words: GUIDE });
   for (const start of ["Completed and signed registration form", "National passport", "Landlord's move-in confirmation (Wohnungsgeberbestätigung)", "Marriage or birth certificates"]) {
@@ -34,7 +34,7 @@ test("the registration guide's answer of the walk is quoted with every document 
   assert.doesNotMatch(block.textContent, /goes on at/);
 });
 
-// BH-014
+// BH-074
 test("a partner's answer is cut only over 1,500 characters", KIT, async (t) => {
   const words = Array.from({ length: 40 }, (_, i) => `Bring the paper number ${i + 10} along with you.`).join("\n");
   const { block, lines } = await ask(t, VIETNAM, { asks: [call("other_sites", { request: VIETNAM }), "See below."], sites: passOn(ANKOMMEN, VIETNAM), words });
@@ -70,6 +70,7 @@ test("where the guide wrote nothing before the hand-over, no label says the mode
 test("a warning about paying in the withheld words stays, as the page's line", KIT, async (t) => {
   const { page } = await ask(t, REGISTER, { asks: ["Do not pay money or send your ID before you have seen the flat."], sites: passOn(ANKOMMEN, REGISTER), words: DESK });
   assert.match(page.said(), /This page: Pay nothing and don't send your ID/, page.said());
+  assert.doesNotMatch(page.said(), /it wrote these words/, page.said());
 });
 
 // BH-074
@@ -78,6 +79,7 @@ test("the page's own line on what no source says stays, the guide's words do not
   const { page } = await ask(t, bike, { asks: ["I do not know, so ask at the viewing."], sites: passOn(LINDENHOF, bike), words: "Yes, in the yard." });
   assert.match(page.said(), /This page:\s*No source here says whether there is a bike room/, page.said());
   assert.doesNotMatch(page.said(), /ask at the viewing\./, page.said());
+  assert.doesNotMatch(page.said(), /it wrote these words/, page.said());
 });
 
 // As before: where no partner was asked, the guide's words are the answer.
@@ -92,7 +94,7 @@ test("after a no, and where the partner gives no words, the guide's answer stays
 const FAMILY = "I have two kids and a bicycle. Would this place work for us?";
 const UNITS = "I have checked the details for flat **WS-101**. Here is what I found regarding your family and your bicycle:\n\n### Flat WS-101 Details\n| Feature | Details |\n| :--- | :--- |\n| **Building** | LH-1 |\n| **Floor** | 2 |\n| **Bedroom Side** | Yard |\n| **Pet Policy** | One cat is fine; please ask before bringing a dog. |\n\n**Regarding your specific needs:**\n* **Kids:** The flat is on the 2nd floor and faces the yard side. I don't have specific information about the number of bedrooms or the total size, but I can help you book a viewing to see if the layout suits your family.\n* **Bicycle:** I do not have information regarding bicycle storage or parking availability in the building.\n\n**Would you like to book a viewing to check the space for yourself?**\nThe available viewing times are:\n* Thursday, 7 January at 17:30\n* Saturday, 9 January at 11:00";
 
-// BH-014
+// BH-074
 test("Lindenhof's table of the walk is quoted as plain lines, without pipes, and the bicycle sentence stays", KIT, async (t) => {
   const { lines } = await ask(t, FAMILY, { asks: [call("other_sites", { request: FAMILY }), "See below."], sites: passOn(LINDENHOF, FAMILY), words: UNITS });
   assert.doesNotMatch(lines.join("\n"), /\||:---|Feature|Details: /, lines.join("\n"));
@@ -101,7 +103,7 @@ test("Lindenhof's table of the walk is quoted as plain lines, without pipes, and
   assert.ok(lines.some((line) => line.startsWith("Bicycle: I do not have information")), lines.join("\n"));
 });
 
-// BH-014
+// BH-074
 test("a table of more cells is joined by commas, and a line with a pipe that is no table row stays", KIT, async (t) => {
   const words = "| Room | Size | Side |\n|---|:---:|---:|\n| Bedroom | 12 m² | yard |\n\nTake U1 | U3.\n---";
   const { lines } = await ask(t, FAMILY, { asks: [call("other_sites", { request: FAMILY }), "See below."], sites: passOn(LINDENHOF, FAMILY), words });
