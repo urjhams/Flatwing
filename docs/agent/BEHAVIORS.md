@@ -787,3 +787,33 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: the builder's order of 27 December 2026 (D-040)
+
+## BH-091 The flat is drawn from shared meshes
+
+- Given: a flat with a floor plan, a sample or an added address
+- When: the picture goes into the flat or back
+- Then: walls and furniture are one instanced mesh per material, in two groups that rise on their own, and floors and openings share meshes too; every part stands where it stood
+- Observable: no picture of the flight takes more than 40 draw calls at the graphics card, the shadow pass included
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026, afternoon, part B (D-055)
+
+## BH-092 No shadow drawing inside a flight
+
+- Given: the camera flies into the flat or back, or between the building and the city
+- When: the flight runs
+- Then: the shadow map is drawn at its start and at its end, and in between only in the picture where what throws a shadow or the reach of the shadows changes; the sun slider and the moving sun stay live, and no old shadow of the rooms stays on the screen
+- Observable: the shadow map is drawn in at most 3 pictures of a flight
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026, afternoon, part B (D-055)
+
+## BH-093 What a slow machine gives up
+
+- Given: frames have been slow
+- When: the camera flies
+- Then: trees go first, then streets; the pixel ratio step, from 2 to 1.5 during a flight only, comes after them and only when the page's address carries ratio=flight (off by default, ruling of 29 December 2026); never the building, the flat or an answer; what was given up stays away until the next flat; with less motion nothing changes because there is no flight
+- Observable: without ratio=flight the pixel ratio never changes in a flight, however slow the frames; with it the standing picture is at 2, a flight on a slow machine at 1.5, also after the frames got fast again, and the next flat starts at 2
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026, afternoon, part B (D-055)

@@ -1,7 +1,7 @@
 // A floor plan the visitor adds to an address that is not a sample: its rooms stand in that house, as in a sample's.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { houseIn, openWorld } from "./stage.mjs";
+import { houseIn, openWorld, partsIn } from "./stage.mjs";
 import { TIMES, eyeOf, screenOf, shot } from "../camera.js";
 import { houseFrom } from "../houses.js";
 import { sift } from "../near.js";
@@ -23,7 +23,7 @@ test("the plan of an added address is stood up in 3D in its own house, with and 
     world.setFlat("added-1", KREUZBERG_FLAT);
     world.look("flat");
     await page.play(3500);
-    assert.ok(houseIn(page.scene).flat.children.length > 10, `the rooms, floor ${floor}`);
+    assert.ok(partsIn(houseIn(page.scene).flat).length > 10, `the rooms, floor ${floor}`);
     const s = shot("flat", house, screenOf({ width: 390, height: 844 }), { plan: KREUZBERG_FLAT, side: "bottom" });
     sameNumbers(page.lens.position.toArray(), eyeOf(s, house).position, "the camera is inside", 1e-3);
     world.dispose();

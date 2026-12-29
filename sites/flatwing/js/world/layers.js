@@ -108,11 +108,17 @@ export function createLayers({ calm = false } = {}) {
         m.renderOrder = 7; g.add(m);
       }
     },
-    lines(list, { g }) {
-      for (const [points, colour, wide = 9] of list) for (let i = 1; i < points.length; i++) {
-        const [a, b] = [points[i - 1], points[i]], east = b[0] - a[0], north = b[1] - a[1];
-        const m = mesh(G.box, over(colour, 0.95), [(a[0] + b[0]) / 2, 2, -(a[1] + b[1]) / 2], [Math.hypot(east, north) + wide, 1, wide]);
-        m.rotation.y = Math.atan2(north, east); m.renderOrder = 6; g.add(m);
+    lines(list, { g, merge }) {
+      for (const [points, colour, wide = 9] of list) {
+        // merge: the police area's outline has a part for each corner, so its parts share one mesh. The trip's stay apart.
+        const shared = merge && many(G.box, over(colour, 0.95), points.length - 1);
+        for (let i = 1; i < points.length; i++) {
+          const [a, b] = [points[i - 1], points[i]], east = b[0] - a[0], north = b[1] - a[1];
+          const m = mesh(G.box, over(colour, 0.95), [(a[0] + b[0]) / 2, 2, -(a[1] + b[1]) / 2], [Math.hypot(east, north) + wide, 1, wide]);
+          m.rotation.y = Math.atan2(north, east); m.renderOrder = 6;
+          if (merge) { m.updateMatrix(); shared.setMatrixAt(i - 1, m.matrix); } else g.add(m);
+        }
+        if (merge) { shared.renderOrder = 6; g.add(shared); }
       }
     },
     dots(list, { g }) {
@@ -157,7 +163,7 @@ export function createLayers({ calm = false } = {}) {
       clear(h);
       if (!what) return;
       const layer = h.layer = { g: new T.Group(), own: [], stack: false, sunAt: null, tick: null, live: null, wall: null, glow: null };
-      for (const [name, data] of Object.entries(what)) DRAW[name](data, { g: layer.g, own: layer.own, layer, house: h.house });
+      for (const [name, data] of Object.entries(what)) DRAW[name](data, { g: layer.g, own: layer.own, layer, house: h.house, merge: !!what.area });
       h.g.add(layer.g);
     },
     /** One small thing of every look, to prepare the graphics card before a button is pressed. Those with a shadow have it here too. */
