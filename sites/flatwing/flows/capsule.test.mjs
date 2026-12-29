@@ -972,6 +972,23 @@ const whole = async (page, at) => {
   const buttons = await page.run(BUTTONS);
   assert.equal(buttons.length, 2, at + ": two buttons");
   for (const b of buttons) assert.ok(b.below <= 0 && b.hit, at + ": " + JSON.stringify(b));
+  assert.deepEqual(await page.run(OVER), [], at + ": printed over the card");
+};
+/** What is hit instead of the card, on a grid over the part of it that its page shows: the headline, the ask button, the box. */
+const OVER = () => {
+  let card = document.querySelector('#pages .ns-consent'), from = card;
+  if (!card) { // the page's card is the end of its panel: from its "Ask ...?" line on, what is above it has been read
+    const send = document.querySelector('#pages [data-action="send"]');
+    card = send.closest(".pan");
+    for (from = send.previousElementSibling; !(from.firstElementChild?.tagName === "B" && from.textContent.trim().endsWith("?")); ) from = from.previousElementSibling;
+  }
+  const r = card.getBoundingClientRect(), view = card.closest(".page").getBoundingClientRect(), found = new Set();
+  const top = Math.max(from.getBoundingClientRect().top, view.top) + 4, bottom = Math.min(r.bottom, view.bottom, innerHeight) - 2; // 4: its own top padding, no words; the longest card at 320x568 is 2 px taller than the room under the headline
+  for (let y = top; y <= bottom; y += 6) for (let x = r.left + 24; x <= r.right - 24; x += 16) { // 24: past the rounded corners
+    const hit = document.elementFromPoint(x, y);
+    if (hit && !card.contains(hit)) found.add((hit.id || hit.className || hit.tagName) + " " + hit.textContent.trim().slice(0, 30));
+  }
+  return [...found];
 };
 
 // BH-089
@@ -1015,7 +1032,7 @@ const asks = (page) => page.run(() => getComputedStyle(window.c.$("#askround")).
 test("an assistant's card that arrives while the sheet is low raises it: both buttons whole, no ask button over them", LIMIT, async (t) => {
   for (const [width, height] of [[390, 844], [320, 568]]) {
     for (const id of ["kreuzberg", "karlshorst"]) {
-      for (const question of ["Is there a lift?", LONG]) {
+      for (const question of ["Really on offer?", "Pets allowed?", LONG]) {
         const page = await visit(t, { width, height });
         if (!page) return;
         const at = [width, id, question.length].join(" ");
@@ -1027,6 +1044,9 @@ test("an assistant's card that arrives while the sheet is low raises it: both bu
         assert.equal(await low(page), false, at + ": raised");
         await whole(page, at);
         assert.equal(await asks(page), false, at + ": no ask button");
+        // Answered as the kit answers it (runtime/ui.js): the buttons give way to a line.
+        await page.run(() => { document.querySelector("#pages .ns-consent-actions").outerHTML = '<div class="ns-consent-done">Declined</div>'; });
+        assert.equal(await asks(page), height < 600, at + ": the ask button is back on a low screen");
       }
     }
   }
