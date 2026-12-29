@@ -805,6 +805,17 @@ function plainLine(line) {
 }
 
 const LISTED = /^\s*(?:[*+•-]|\d{1,2}[.)])\s/;
+// A Markdown table: its separator row, and a row between pipes. A table written without the outer pipes stays as it is.
+const RULE_ROW = /^(?=.*\|)(?=.*-)[\s|:-]+$/;
+const TABLE_ROW = /^\s*\|(.*)\|\s*$/;
+
+/** A table as lines a person reads: no separator row and no header above one, "first: second" for two cells, else commas. */
+const untabled = (lines) => lines.flatMap((line, i) => {
+  if (RULE_ROW.test(line)) return [];
+  const cells = TABLE_ROW.exec(line)?.[1].split("|").map((cell) => cell.trim()).filter(Boolean);
+  if (!cells) return [line];
+  return RULE_ROW.test(lines[i + 1] ?? "") ? [] : [cells.join(cells.length === 2 ? ": " : ", ")];
+});
 
 /**
  * A partner's words as plain lines, without the marks of emphasis, headings and lists. Only an answer longer than the
@@ -815,7 +826,7 @@ const LISTED = /^\s*(?:[*+•-]|\d{1,2}[.)])\s/;
 function quotedWords(text) {
   const given = String(text ?? ""), read = given.slice(0, 8000); // the bound plainWords sets (js/peer.js)
   if (isCall(unmarked(read))) return { words: "", called: true };
-  const lines = read.replace(/[\u{e000}\u{e001}]/gu, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n")
+  const lines = untabled(read.replace(/[\u{e000}\u{e001}]/gu, "").replace(/```[\s\S]*?(?:```|$)/g, " ").split("\n"))
     .map((line) => ({ text: plainLine(line), listed: LISTED.test(line) })).filter((line) => line.text);
   const all = lines.map((line) => line.text).join("\n");
   if (all.length <= QUOTE_MOST) return { words: all, more: read !== given };

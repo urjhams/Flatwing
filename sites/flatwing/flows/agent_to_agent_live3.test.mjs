@@ -79,3 +79,22 @@ test("after a no, and where the partner gives no words, the guide's answer stays
   assert.ok(mute.page.said().includes(CANNOT), mute.page.said());
 });
 
+// ---- 3. a table in a partner's quote is readable ----
+const FAMILY = "I have two kids and a bicycle. Would this place work for us?";
+const UNITS = "I have checked the details for flat **WS-101**. Here is what I found regarding your family and your bicycle:\n\n### Flat WS-101 Details\n| Feature | Details |\n| :--- | :--- |\n| **Building** | LH-1 |\n| **Floor** | 2 |\n| **Bedroom Side** | Yard |\n| **Pet Policy** | One cat is fine; please ask before bringing a dog. |\n\n**Regarding your specific needs:**\n* **Kids:** The flat is on the 2nd floor and faces the yard side. I don't have specific information about the number of bedrooms or the total size, but I can help you book a viewing to see if the layout suits your family.\n* **Bicycle:** I do not have information regarding bicycle storage or parking availability in the building.\n\n**Would you like to book a viewing to check the space for yourself?**\nThe available viewing times are:\n* Thursday, 7 January at 17:30\n* Saturday, 9 January at 11:00";
+
+// BH-014
+test("Lindenhof's table of the walk is quoted as plain lines, without pipes, and the bicycle sentence stays", KIT, async (t) => {
+  const { lines } = await ask(t, FAMILY, { asks: [call("other_sites", { request: FAMILY }), "See below."], sites: passOn(LINDENHOF, FAMILY), words: UNITS });
+  assert.doesNotMatch(lines.join("\n"), /\||:---|Feature|Details: /, lines.join("\n"));
+  const at = lines.indexOf("Flat WS-101 Details");
+  assert.deepEqual(lines.slice(at + 1, at + 5), ["Building: LH-1", "Floor: 2", "Bedroom Side: Yard", "Pet Policy: One cat is fine; please ask before bringing a dog."]);
+  assert.ok(lines.some((line) => line.startsWith("Bicycle: I do not have information")), lines.join("\n"));
+});
+
+// BH-014
+test("a table of more cells is joined by commas, and a line with a pipe that is no table row stays", KIT, async (t) => {
+  const words = "| Room | Size | Side |\n|---|:---:|---:|\n| Bedroom | 12 m² | yard |\n\nTake U1 | U3.\n---";
+  const { lines } = await ask(t, FAMILY, { asks: [call("other_sites", { request: FAMILY }), "See below."], sites: passOn(LINDENHOF, FAMILY), words });
+  assert.deepEqual(lines, ["Bedroom, 12 m², yard", "Take U1 | U3.", "---"]);
+});
