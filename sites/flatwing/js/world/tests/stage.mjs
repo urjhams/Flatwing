@@ -86,6 +86,26 @@ export function houseIn(scene) {
   const g = scene.children.find((o) => o.isGroup && o.visible), [around, windows, solid, glass, lines, band, spot, ...more] = g.children;
   return { g, around, windows, solid, glass, lines, band, spot, more, glow: spot.children.find((o) => o.isSprite), lamp: spot.children.find((o) => o.isPointLight), flat: spot.children.find((o) => o.isGroup) ?? null };
 }
+/**
+ * Every box a group draws, however many share one mesh (an InstancedMesh: one box for each instance). Each tells its
+ * edges, its colour and the flags of the mesh that draws it.
+ */
+export function partsIn(o) {
+  o.updateWorldMatrix(true, true);
+  const all = [];
+  o.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    mesh.geometry.computeBoundingBox();
+    for (let i = 0; i < (mesh.isInstancedMesh ? mesh.count : 1); i++) {
+      const at = mesh.matrixWorld.clone(), color = mesh.material.color.clone();
+      if (mesh.isInstancedMesh) { const own = new T.Matrix4(); mesh.getMatrixAt(i, own); at.multiply(own); }
+      if (mesh.instanceColor) { const own = new T.Color(); mesh.getColorAt(i, own); color.multiply(own); }
+      const { min, max } = mesh.geometry.boundingBox.clone().applyMatrix4(at);
+      all.push({ x: [min.x, max.x], y: [min.y, max.y], z: [min.z, max.z], color: `#${color.getHexString()}`, opacity: mesh.material.opacity, castShadow: mesh.castShadow, receiveShadow: mesh.receiveShadow, mesh, i });
+    }
+  });
+  return all;
+}
 /** The colour as it is written in the prototype. */
 export const hex = (color) => `#${color.getHexString()}`;
 /** Where a thing begins and ends in the city: x east, y up, z south. */

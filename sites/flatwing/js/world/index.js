@@ -20,6 +20,11 @@ const RISE = { after: 200, takes: 500 }; // the walls of a flat that was just re
 const SPREAD = { from: 110, to: 420, takes: 1600 }; // the houses further out grow in a ring that runs outward, metres and ms
 const KEPT = 3; // added houses that stay on the graphics card, about 2 MB each (analysis-rendering, 24 December 2026)
 const PACE = 100; // ms a frame: slower than this, a flight would stand in the haze for seconds
+// What a machine whose frames stay above PACE gives up, one after the other, until the next flat. Never the building,
+// the flat or an answer. Trees and then streets go in front of "ratio" when they are drawn. "ratio": flights at 1.5.
+const GIVE_UP = ["ratio"];
+const SLOW_FRAMES = 10; // that many in a row: one stall (a tab that comes back) is not a slow machine
+const FLIGHT_RATIO = 1.5;
 const CROSS = 400; // ms the old picture takes to go: it fades as a still layer over the new one
 const HOP = { least: 400, most: 800 }; // ms of a flight between two flats whose houses share the built scene
 const BEHIND = 9000; // the same behind the page's flat map, where asking the card too early would stop the page
@@ -62,6 +67,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   let cross = null; // the flat that takes over in the next frame in which its house stands: { id, trip, job, hop, done }
   let stills = []; // old pictures that fade out over the canvas, the newest right above it: { el, from, k, free }
   let under = false; // the canvas fades in below the newest still: the page had faded it half into its flat map
+  let slow = 0, given = new Set(), was = {}; // slow frames in a row; what was given up for this flat; the state of the last picture
   let size = [1, 1], dirty = true, shadows = null, painted = null, trips = 0, dead = false, frame = 0, clock = 0, last = null;
 
   // ---------- the picture ----------
@@ -94,13 +100,23 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     city.update(s, h, now); rooms.update(s, h);
     const span = light.update(s, h.spot.position, now, sunAt);
     aim(s, h.house);
-    return [sunAt?.join(), h.house.id, s.wave, s.clear, s.flat, s.day, s.lift, span, span > 95 && h.far?.wave, h.solid.visible, h.flat?.g.id, h.flat?.g.visible, h.layer?.g.id].join();
+    // key: all that a shadow depends on. cast: of that, what a flight does not change bit by bit: what throws a shadow
+    // (walls and furniture from 0.6 into the flat on, see flat.js), how far the shadows reach, where the sun stands.
+    const cast = [sunAt?.join(), h.house.id, s.wave, s.day, s.lift, span, s.flat > 0.6, h.flat?.g.id, h.flat?.g.visible, h.layer?.g.id].join();
+    return { cast, key: [cast, s.clear, s.flat, h.solid.visible, span > 95 && h.far?.wave].join() };
   }
   function draw() {
     dirty = false;
     at.layer?.tick?.(clock / 1000, hearing ?? wall, !!hearing);
-    const s = camera.state, key = pose(s, at);
-    if (key !== shadows || at.layer?.live?.(clock / 1000, hearing)) { shadows = key; renderer.shadowMap.needsUpdate = true; } // shadows only when something moved
+    const s = camera.state, flying = camera.flying || (camera.busy && ["flat", "dist", "clear"].some((k) => s[k] !== was[k]));
+    was = { ...s };
+    const full = Math.min(devicePixelRatio || 1, 2), ratio = flying && given.has("ratio") ? Math.min(full, FLIGHT_RATIO) : full;
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    const now = pose(s, at);
+    // Shadows only when something moved, and while the camera is on its way only when what throws them changes: the
+    // map is drawn at the start and at the end of a flight, not in each of its frames.
+    const moved = camera.busy ? now.cast !== shadows?.cast : now.key !== shadows?.key;
+    if (moved || at.layer?.live?.(clock / 1000, hearing)) { shadows = now; renderer.shadowMap.needsUpdate = true; }
     renderer.render(scene, lens);
     if (onLabels) onLabels(labels());
   }
@@ -183,7 +199,12 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
     if (dead) return;
     frame = requestAnimationFrame(loop);
     const passed = last === null ? 0 : Math.max(0, time - last);
-    if (at && !arriving) pace += (Math.min(1000, passed) - pace) * 0.2; // not while it builds behind the map
+    if (at && !arriving) { // not while it builds behind the map
+      pace += (Math.min(1000, passed) - pace) * 0.2;
+      slow = pace > PACE ? slow + 1 : 0;
+      const next = GIVE_UP[given.size];
+      if (slow >= SLOW_FRAMES && next) { given.add(next); slow = 0; }
+    }
     clock += Math.min(250, passed); last = time; // a pause of the browser is no jump in a flight
     fadeStills(passed);
     if (cross) crossOver();
@@ -350,6 +371,7 @@ export function mountWorld(canvas, { flats = [], onReady = () => {}, onFail = ()
   }
   function place(id) {
     if (!built.has(id)) return false;
+    if (at && at.house.id !== id) { given = new Set(); slow = 0; } // the next flat starts with everything again
     at = built.get(id);
     built.delete(id); built.set(id, at); // the last one seen is the last one in the list
     for (const h of built.values()) h.g.visible = h === at;

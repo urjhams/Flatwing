@@ -1,7 +1,7 @@
 // The flat in its house, and the floor that is not there.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { T, createRooms, edges, hex, sizeOf } from "./stage.mjs";
+import { T, createRooms, edges, hex, partsIn } from "./stage.mjs";
 import { HOMES, flatTurn } from "../houses.js";
 import { KREUZBERG_FLAT } from "../sample_flat.js";
 import plans from "../../../../../prototype/plans.json" with { type: "json" };
@@ -12,26 +12,40 @@ const houseOf = (id = "kreuzberg") => ({ house: HOMES[id], g: new T.Group(), spo
 const open = (side = "bottom", what = things) => { const rooms = createRooms(), h = houseOf(); rooms.put(h, plan, side, what); return { rooms, h, ...h.flat }; };
 /** Measured on the drawing, not in the city: the house is turned, the drawing is not. */
 function onPlan(o, measure) { let spot = o; while (spot.parent) spot = spot.parent; const turn = spot.rotation.y; spot.rotation.y = 0; const got = measure(o); spot.rotation.y = turn; return got; }
-const lies = (o, [x0, z0, x1, z1], y0, y1, what) => { const e = onPlan(o, edges); sameNumbers([...e.x, ...e.z, ...e.y], [x0, x1, z0, z1, y0, y1], what, 1e-6); };
+/** Takes the box that lies here out of the list: the walls, floors and furniture share meshes, so no order is promised. */
+function lies(list, [x0, z0, x1, z1], y0, y1, what) {
+  const want = [x0, x1, z0, z1, y0, y1], i = list.findIndex((p) => [...p.x, ...p.z, ...p.y].every((n, k) => Math.abs(n - want[k]) < 1e-5));
+  assert.ok(i >= 0, what + ": nothing lies at " + want.join(" "));
+  return list.splice(i, 1)[0];
+}
+/** One InstancedMesh for each material of a group (order of 28 December 2026, part B). */
+function merged(group, what) {
+  assert.ok(group.children.every((o) => o.isInstancedMesh), what + ": every part is an instance of a shared mesh");
+  assert.equal(new Set(group.children.map((o) => o.material)).size, group.children.length, what + ": one mesh per material");
+}
 const inside = { day: 1, glass: 1, flat: 1, lift: 1 };
 
-// BH-006
+// BH-006, BH-091
 test("the walls of the plan stand 1.5 m high, a window is a low wall with a pane on it, a door is open", () => {
   // Walls throw a shadow only deep on the way into the flat (order of 28 December, BH-085): looked at outside and inside.
-  const { rooms, h, walls } = open(), parts = [...walls.children], windows = plan.open.filter((o) => o.kind === "window"), solid = plan.walls.filter((r) => r[2] - r[0] > 0.03 && r[3] - r[1] > 0.03);
-  assert.equal(parts.length, solid.length + 2 * windows.length);
-  rooms.update({ ...inside, flat: 0 }, h); assert.ok(walls.children.every((o) => !o.castShadow), "outside the flat no wall throws a shadow");
+  const { rooms, h, walls } = open(), windows = plan.open.filter((o) => o.kind === "window"), solid = plan.walls.filter((r) => r[2] - r[0] > 0.03 && r[3] - r[1] > 0.03);
+  merged(walls, "walls");
+  rooms.update({ ...inside, flat: 0 }, h); assert.ok(partsIn(walls).every((o) => !o.castShadow), "outside the flat no wall throws a shadow");
   rooms.update(inside, h);
-  for (const r of solid) { const o = parts.shift(); lies(o, r, 0, 1.5, "wall"); assert.deepEqual([hex(o.material.color), o.castShadow, o.receiveShadow], ["#ffffff", true, true]); }
-  for (const { r, axis } of windows) {
-    const low = parts.shift(), pane = parts.shift(), size = onPlan(pane, sizeOf);
-    lies(low, r, 0, 0.72, "under the window"); sameNumbers(edges(pane).y, [0.72, 1.44], "pane", 1e-6);
-    near(size[axis ? 0 : 2], 0.1, "a thin pane"); near(size[axis ? 2 : 0], axis ? r[3] - r[1] : r[2] - r[0], "as wide as the window", 1e-6);
-    assert.deepEqual([hex(pane.material.color), pane.material.opacity, pane.castShadow], ["#a9d3f2", 0.55, false]);
-  }
+  onPlan(walls, () => {
+    const parts = partsIn(walls);
+    assert.equal(parts.length, solid.length + 2 * windows.length);
+    for (const r of solid) { const o = lies(parts, r, 0, 1.5, "wall"); assert.deepEqual([o.color, o.castShadow, o.receiveShadow], ["#ffffff", true, true]); }
+    for (const { r, axis } of windows) {
+      const x = (r[0] + r[2]) / 2, z = (r[1] + r[3]) / 2;
+      lies(parts, r, 0, 0.72, "under the window");
+      const pane = lies(parts, axis ? [x - 0.05, r[1], x + 0.05, r[3]] : [r[0], z - 0.05, r[2], z + 0.05], 0.72, 1.44, "a thin pane as wide as the window");
+      assert.deepEqual([pane.color, pane.opacity, pane.castShadow], ["#a9d3f2", 0.55, false]);
+    }
+  });
 });
 
-const colours = ({ g }) => { const parts = [...g.children]; return plan.rooms.map((room) => { const mine = room.floor.map((r) => { const o = parts.shift(); lies(o, r, -0.16, 0, room.name); return hex(o.material.color); }); assert.equal(new Set(mine).size, 1); return mine[0]; }); };
+const colours = ({ g }) => onPlan(g, () => { const parts = partsIn(g); return plan.rooms.map((room) => { const mine = room.floor.map((r) => lies(parts, r, -0.16, 0, room.name).color); assert.equal(new Set(mine).size, 1); return mine[0]; }); });
 const wanted = (street, yard) => plan.rooms.map(({ sides }) => (sides.includes(street) ? "#ffc79c" : sides.includes(yard) ? "#b5dfcb" : "#eae7e0"));
 // BH-008
 test("rooms to the street are orange, rooms to the yard green, and another street turns the flat and colours them again", () => {
@@ -43,12 +57,18 @@ test("rooms to the street are orange, rooms to the yard green, and another stree
   const empty = houseOf(); rooms.turn(empty, "top"); near(empty.spot.rotation.y, flatTurn(HOMES.kreuzberg, "top"), "without a flat only the house's middle turns");
 });
 
+// BH-091
 test("the furniture stands where the prototype puts it: beds, wood, cushions on the bed", () => {
   const { furniture } = open(), COLOUR = { w: "#b99b72", l: "#fbfaf6", p: "#fbfaf6", s: "#d8c9ab" };
-  assert.equal(furniture.children.length, things.length);
-  things.forEach(([kind, x, y, w, d, high, from = 0], i) => { lies(furniture.children[i], [x, y, x + w, y + d], from, from + high, kind); assert.equal(hex(furniture.children[i].material.color), COLOUR[kind]); });
-  const odd = open("bottom", [["?", 0, 0, 1, 1]]).furniture.children[0]; lies(odd, [0, 0, 1, 1], 0, 0.5, "a thing nobody knows"); assert.equal(hex(odd.material.color), COLOUR.s);
-  assert.equal(open("bottom", undefined).furniture.children.length, things.length);
+  merged(furniture, "furniture");
+  onPlan(furniture, () => {
+    const parts = partsIn(furniture);
+    assert.equal(parts.length, things.length);
+    for (const [kind, x, y, w, d, high, from = 0] of things) assert.equal(lies(parts, [x, y, x + w, y + d], from, from + high, kind).color, COLOUR[kind]);
+  });
+  const odd = open("bottom", [["?", 0, 0, 1, 1]]).furniture;
+  onPlan(odd, () => assert.equal(lies(partsIn(odd), [0, 0, 1, 1], 0, 0.5, "a thing nobody knows").color, COLOUR.s));
+  assert.equal(partsIn(open("bottom", undefined).furniture).length, things.length);
 });
 
 test("the walls rise first, then the furniture", () => {
@@ -66,7 +86,7 @@ test("the flat is seen when the house is glass or lit from inside, not when the 
 test("a new plan takes the place of the old one, and none leaves the house empty", () => {
   const { rooms, h, g } = open();
   rooms.put(h, { walls: [], rooms: [{ floor: [[0, 0, 2, 3]] }] }, "bottom");
-  assert.deepEqual([h.spot.children.includes(g), h.spot.children.length, h.flat.g.children.length], [false, 1, 3], "one floor, no walls, no things");
+  assert.deepEqual([h.spot.children.includes(g), h.spot.children.length, partsIn(h.flat.g).length], [false, 1, 1], "one floor, no walls, no things");
   rooms.remove(h); assert.deepEqual([h.spot.children.length, h.flat], [0, null]);
 });
 
