@@ -185,8 +185,9 @@ for (const size of ["390", "1280"]) test("from the building to Safety and back a
 
 // Every question of the building view, there and back, by night (never fewer calls than by day) with the button pressed
 // again before each, so the day comes in the flight. The limits are what is reached (29 December 2026), the most of the
-// three widths. Over the order's 40, and not accepted by anyone yet: the way (Commute) of the three samples and the Kitas
-// of Kreuzberg, whose pins, dots and lines are one mesh each (layers.js). The added address is at 40.
+// three widths. Over the order's 40: the way (Commute) of the three samples and the Kitas of Kreuzberg. The lead's ruling of
+// 29 December 2026, 06:36, accepts Commute by night up to 43 and Kitas on Kreuzberg 68 as regression limits. Their pins,
+// dots and lines are not merged yet: the panel lanes do that. The added address is at 40.
 const REACHED = {
   marzahn: { night: 17, sun: 20, rooms: 19, work: 41, food: 26, kids: 22, safety: 20, green: 21, money: 29, rent: 15 },
   kreuzberg: { night: 17, sun: 20, rooms: 19, work: 42, food: 32, kids: 68, safety: 20, green: 32, money: 23, rent: 15 },
