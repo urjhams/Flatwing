@@ -58,6 +58,15 @@ test("where the page's own hand-over ends in a partner's answer, the guide's wor
 });
 
 // BH-074
+test("where the guide wrote nothing before the hand-over, no label says the model wrote words", KIT, async (t) => {
+  for (const silent of ["", "   "]) {
+    const { page, block } = await ask(t, REGISTER, { asks: [silent], sites: passOn(ANKOMMEN, REGISTER), words: DESK });
+    assert.match(block.textContent, /I can help you with that/);
+    assert.doesNotMatch(page.said(), /it wrote (?:the|these) words/, page.said());
+  }
+});
+
+// BH-074
 test("a warning about paying in the withheld words stays, as the page's line", KIT, async (t) => {
   const { page } = await ask(t, REGISTER, { asks: ["Do not pay money or send your ID before you have seen the flat."], sites: passOn(ANKOMMEN, REGISTER), words: DESK });
   assert.match(page.said(), /This page: Pay nothing and don't send your ID/, page.said());

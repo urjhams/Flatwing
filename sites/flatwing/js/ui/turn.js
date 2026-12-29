@@ -969,12 +969,12 @@ export function guardReplies(engine, replaced = () => {}, told = () => {}) {
     text = [text, ...unmade].filter(Boolean).join("\n\n");
     told(ownLines(text)); // none where the model's words stand alone
     // The kit's widgets are off on this site: a presentation the kit cut out of the reply was not checked, so none is shown.
+    if (over) replaced(true); // no word of the model is shown, also where it wrote none: no label says it wrote them
     if (text === result.text && !result.presentation) return forget(), result;
     if (last?.role === "assistant" && last.content.startsWith(result.text)) last.content = text;
     forget();
     // Where the model's words still stand, under the page's lines or cut, the answer is not said to be the page's own.
     if (turn.replaced) replaced();
-    if (over) replaced(true);
     return { ...result, text, presentation: undefined };
   };
   return true;
