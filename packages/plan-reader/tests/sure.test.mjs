@@ -283,6 +283,16 @@ test("a printed size far from the rooms is not a fact", async () => {
   assert.equal(reading.facts.size, undefined);
   noRoomSure(reading);
 });
+// BH-102: the bar measures the rooms, so a wrong print may not scale them to itself
+for (const size of [150, 25]) {
+  test(`sheet 1 with a printed size of ${size}: the size is left out, the rooms are read by the bar`, async () => {
+    const sheet = s1With({ facts: { size } });
+    const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+    assert.equal(reading.facts.size, undefined);
+    assert.equal(reading.flat?.scale, "bar", `no flat read by the bar: ${reading.no}`);
+    assert.ok(reading.rooms.length === sheet.expected.rooms.length && matches(reading.rooms, sheet.expected.rooms, 0.05), JSON.stringify(reading.rooms));
+  });
+}
 test("a room with two names: no sure room", async () => {
   // two names of one kind, so that the count of rooms still agrees
   const { a, b } = SHEETS[0].plan.tree, tree = { ...SHEETS[0].plan.tree, a, b: { ...b, b: { ...b.b, b: { names: ["Bad", "WC"] } } } };
