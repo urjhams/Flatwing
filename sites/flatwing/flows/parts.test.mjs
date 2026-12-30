@@ -26,6 +26,7 @@ const STATES = [
   { name: "added flat, plan read", added: true, plan: true },
   { name: "sample, night", added: false, night: true },
   { name: "added flat, night", added: true, night: true },
+  { name: "sample with a hard sign", added: false, id: "karlshorst" },
 ];
 
 /** Puts the tour's address with its recorded figures and a listing into the page. Its id. */
@@ -100,7 +101,7 @@ const AUDIT = (where) => {
   }
 
   // a card in a panel has radius 20, a button half its height
-  for (const e of panel.querySelectorAll(".general, .side > div, .news, .born, .fresh")) if (seen(e) && getComputedStyle(e).borderTopLeftRadius !== "20px" && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)") wrong.push("a card with radius " + getComputedStyle(e).borderTopLeftRadius + ": " + name(e));
+  for (const e of panel.querySelectorAll(".general, .stop, .heard > p.whole, .side > div, .news, .born, .fresh")) if (seen(e) && getComputedStyle(e).borderTopLeftRadius !== "20px" && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)") wrong.push("a card with radius " + getComputedStyle(e).borderTopLeftRadius + ": " + name(e));
   for (const e of panel.querySelectorAll("button.big, button.pill, button.lnk, .ps-kinds button, .ps-big, .go")) if (seen(e) && parseFloat(getComputedStyle(e).borderTopLeftRadius) < box(e).height / 2 - 0.5) wrong.push("a button whose radius is not half its height (" + getComputedStyle(e).borderTopLeftRadius + " of " + Math.round(box(e).height) + "): " + name(e));
 
   // a label and its control: 8 px, past the line of help between them
@@ -203,7 +204,7 @@ for (const [width, height] of SIZES) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
       await page.load();
       await sleep(500);
-      const id = state.added ? await page.run(ADD, LISTING, Boolean(state.plan)) : "kreuzberg";
+      const id = state.added ? await page.run(ADD, LISTING, Boolean(state.plan)) : state.id ?? "kreuzberg";
       const faults = [];
       for (const panel of PANELS) {
         await page.run(SHOW, id, panel);
