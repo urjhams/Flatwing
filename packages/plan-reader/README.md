@@ -39,13 +39,14 @@ No AI model: OCR, the finder, the thin walls, the facts and the marks. `no` says
 | --- | --- |
 | Size | the printed size agrees with the rooms measured by the scale bar or by printed room sides, and reads the same when its box is read again |
 | Count of rooms | the printed count is the number of rooms found with a living room or bedroom name |
-| Rooms | size and count are sure, every room has one name, and every room measures at most 1.5 % more and at most 5 % less than its own printed area (a merged room is larger than its print; a closet under about 1.5 % of its neighbour can still merge into it unseen, and soft copies lose sure rooms sooner than under the 5 % both ways of before), no word printed inside the flat lies outside every found room, and the walls, read once more, hold no enclosed space under 1.2 m² that the finder left out (a space under 0.3 m² with nothing printed in it is taken for a shaft and not noticed). A sheet without an area per room gets no sure rooms |
+| A single room | size and count are sure, every room has one name, every room measures at most 1.5 % more and at most 5 % less than its own printed area, and no word printed inside the flat lies outside every found room. All rooms are sure or none, and a sheet without an area per room gets none |
+| The list of rooms | never complete (`roomsComplete: false`): a small room without a printed area can be missing, or merged into its neighbour (a merged room is larger than its print, but by under 1.5 % or behind a room measured small it goes unseen). Show the frames over the picture for the visitor to check, never a tick for "all rooms" |
 | Floor, address | never here: the house's floors and the city's address lookup are the page's witnesses |
 | North, small map | never here: the city outline is the second witness. So level c is never claimed from the sheet alone |
 
 A printed size that is far from the measured rooms is left out. Without a listed or printed size, a bar or printed room sides there is no flat ("size"). Not read: the heating, and the frame of the table (`frames.table` is null). A balcony outside the walls is not measured.
 
-**Run time.** Node 25 on an Apple M1 Pro, 29 December 2026: 1 to 7 s for a sharp drawn sheet, up to 14 s for a soft copy of a coloured one. `node --test tests/sure.test.mjs` takes about 3 minutes (30 December 2026), about 45 s of them in the OCR words handed in by hand (`hard words`).
+**Run time.** Node 25 on an Apple M1 Pro, 29 December 2026: 1 to 7 s for a sharp drawn sheet, up to 14 s for a soft copy of a coloured one. `node --test tests/sure.test.mjs` takes about 4 minutes (30 December 2026), about 45 s of them in the OCR words handed in by hand (`hard words`).
 
 **How to plant a wrong value.** Before the last `return out` in `sheet/read_sheet.js`, put `out.facts.floor = { value: 9, reading: "sure", sure: true };`. `tests/sure.test.mjs` must then fail.
 

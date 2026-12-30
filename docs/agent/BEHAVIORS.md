@@ -832,8 +832,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a picture of a floor plan sheet
 - When: the reader reads it on the device
-- Then: a floor, size, count or room that it marks sure is the one on the sheet; a value with one witness only is read and not checked, and what it cannot read is absent
-- Observable: a floor, size, count or room that it marks sure is the one on the sheet; a value with one witness only is read and not checked, and what it cannot read is absent
+- Then: a floor, size, count of rooms or single room that it marks sure is the one on the sheet; a sure room is one drawn room by its name and area; the list of rooms is never said to be complete, as a small room without a printed area can be missing or merged into its neighbour; a value with one witness only is read and not checked, and what it cannot read is absent
+- Observable: a floor, size, count of rooms or single room that it marks sure is the one on the sheet; a sure room is one drawn room by its name and area; the list of rooms is never said to be complete, as a small room without a printed area can be missing or merged into its neighbour; a value with one witness only is read and not checked, and what it cannot read is absent
 - Hero: no
 - Status: planned
 - Source: floor plan order of 28 December 2026, part 1 and part 6
