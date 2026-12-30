@@ -4,8 +4,11 @@
 // For the builder, what this test takes from the contract in sheet/shapes.js and what it had to choose:
 //   - sheet/read_sheet.js exports readSheet(image, { ocr, listedSize, signal, onStep }). An aborted signal rejects.
 //   - "Shown as sure" is sure: true, or reading "sure": set both or neither. It holds for every onStep reading too.
-//   - rooms[i].sure is per room. The room list is sure when it is not empty and every room in it is sure.
-//     flat.rooms[].sure is true only where rooms[] says sure for the same id.
+//   - rooms[i].sure is per room, for that room alone: one name, its area. flat.rooms[].sure is true only where rooms[]
+//     says sure for the same id.
+//   - The list of rooms is never complete (the lead's ruling of 30 December): a small room without a print can be
+//     missing or merged. The builder provides a plain field on the reading, roomsComplete: false (the smallest form);
+//     here it may be false or absent, never true, and nothing else may claim it.
 //   - The shape has no level: level c (place known) is claimed by map together with north.sure === true. A sure north
 //     is within 10 degrees of the drawn compass, and the map beside it is the drawn one.
 //   - mustRead: the fact is there with the right value, read or sure. Sharp sheets only.
@@ -52,17 +55,11 @@ function mapOf({ outline, part: [x0, y0, x1, y1] }) {
   return { houseAxis: 90, along: ((x0 + x1) / 2 - left) / (right - left), side: upper && lower ? "both" : upper ? "left" : "right" };
 }
 
-/** Whether each sure room can have a drawn room of its own with its names and about its area. */
-function matches(sure, drawn, tolerance, used = new Set()) {
-  if (!sure.length) return true;
-  const [room, ...rest] = sure;
-  return drawn.some((d, i) => {
-    if (used.has(i) || Math.abs(room.m2 - d.m2) > tolerance * d.m2 || !room.names.every((n) => (d.names ?? []).includes(n))) return false;
-    used.add(i);
-    const ok = matches(rest, drawn, tolerance, used);
-    used.delete(i);
-    return ok;
-  });
+/** Whether every sure room is exactly one drawn room by its one name and about its area, and no two are the same one. */
+function matches(sure, drawn, tolerance) {
+  const hits = sure.map((room) => drawn.flatMap((d, i) =>
+    room.names.length === 1 && (d.names ?? []).includes(room.names[0]) && Math.abs(room.m2 - d.m2) <= tolerance * d.m2 ? [i] : []));
+  return hits.every((h) => h.length === 1) && new Set(hits.flat()).size === sure.length;
 }
 
 /** Everything in a reading that is shown as sure and is wrong. truth: { facts, rooms, level, sheet } */
@@ -73,7 +70,7 @@ function wrong(reading, { facts, rooms, level, sheet }) {
     if ((fact.sure === true) !== (fact.reading === "sure")) out.push(`${key}: sure and reading disagree`);
   }
   const all = reading.rooms ?? [], sure = all.filter((r) => r.sure), shown = () => JSON.stringify(sure.map((r) => [r.names, r.m2]));
-  if (all.length && sure.length === all.length && all.length !== rooms.length) out.push(`sure list of ${all.length} rooms, drawn ${rooms.length}: ${shown()}`);
+  if (reading.roomsComplete) out.push("the list of rooms is said to be complete");
   if (!matches(sure, rooms, sheet?.bar ? 0.05 : 0.1)) out.push(`a sure room is wrong: ${shown()}, drawn ${JSON.stringify(rooms.map((r) => [r.names, r.m2]))}`);
   for (const r of reading.flat?.rooms ?? []) if (r.sure && !sure.some((s) => s.id === r.id)) out.push(`flat.rooms ${r.id} is sure and rooms[] is not`);
   if (reading.flat?.text !== undefined) out.push("flat.text is set");
@@ -157,7 +154,7 @@ function s1With({ tree = SHEETS[0].plan.tree, facts } = {}) {
 }
 
 // BH-101: a store under 1.2 m² is no room to the finder, but its printed area still stands in the flat
-test("a seventh room that the finder drops: no sure room list", async () => {
+test("a seventh room that the finder drops: every sure room is right, the list not complete", async () => {
   const room = (name) => ({ names: [name] }), x = (at, door, a, b) => ({ split: "x", at, door, a, b });
   const [wohnen] = [SHEETS[0].plan.tree.a];
   const store = x(1.2, [], room("WC"), room("Abst."));
@@ -171,7 +168,7 @@ const noRoomSure = (reading) => assert.ok(reading.rooms.length && reading.rooms.
 
 // BH-101: a lost closet, whatever is printed in it. "Bad" beside a WC and, with its own door from the hall, a store.
 for (const [label, door] of [["Abst.", false], ["Schacht", false], [null, false], ["Abst.", true], [null, true]]) {
-  test(`a closet ${door ? "with its own door" : "with no door"}, ${label ?? "nothing"} printed in it: no sure room list`, async () => {
+  test(`a closet ${door ? "with its own door" : "with no door"}, ${label ?? "nothing"} printed in it: every sure room is right, the list not complete`, async () => {
     const room = (name) => ({ names: name ? [name] : [] }), x = (at, door, a, b) => ({ split: "x", at, door, a, b }), y = (at, door, a, b) => ({ split: "y", at, door, a, b });
     const store = { ...room(label), size: false }; // no area printed in the closet
     const tree = door
@@ -179,8 +176,7 @@ for (const [label, door] of [["Abst.", false], ["Schacht", false], [null, false]
       ? y(4, 3.5, x(4.6, 2.4, x(1.05, [0.05, 1.4], y(1.05, [], store, room("WC")), room("Wohnen")), room("Schlafen")), x(3.2, 1.6, room("Küche"), x(2.7, 1.6, room("Flur"), room("Bad"))))
       : { ...SHEETS[0].plan.tree, b: x(3.2, 1.6, room("Küche"), x(2.7, 0.1, room("Flur"), y(1.4, [], room("Bad"), x(1.2, [], room("WC"), store)))) };
     const sheet = s1With({ tree, facts: { size: door ? 51 : 54 } });
-    const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
-    assert.ok(reading.rooms.every((r) => !r.sure), "a room is sure");
+    await read((await draw(sheet)).image, truthOf(sheet));
   });
 }
 // BH-101: a closet of 1.0 x 0.8 m in a corner of the living room, which the finder may merge into it, so that nothing
@@ -188,7 +184,7 @@ for (const [label, door] of [["Abst.", false], ["Schacht", false], [null, false]
 const CLOSETS = [["thick walls with a door", 12, 16, 52], ["thin walls with a door", 4, 8, 56], ["thin walls without a door", 4]];
 for (const [walls, t, jamb, door] of CLOSETS) {
   for (const printed of ["AR", null, "ca. 0,8 m²"]) {
-    test(`a closet in the corner of a room, ${walls}, ${printed ?? "nothing"} printed in it: no sure room list`, async () => {
+    test(`a closet in the corner of a room, ${walls}, ${printed ?? "nothing"} printed in it: every sure room is right, the list not complete`, async () => {
       const [wohnen, schlafen] = [SHEETS[0].plan.tree.a.a, SHEETS[0].plan.tree.a.b];
       const tree = { ...SHEETS[0].plan.tree, a: { ...SHEETS[0].plan.tree.a, a: { ...wohnen, size: false }, b: schlafen } };
       const sheet = s1With({ tree }), { image, truth } = await draw(sheet), [x0, y0, x1, y1] = truth.rooms[0].boxes[0];
@@ -216,10 +212,30 @@ for (const [walls, t, jamb, door] of CLOSETS) {
         if (printed) ctx.fillText(printed, cx + t + cw / 2, cy + t + 28);
       });
       const rooms = [{ names: wohnen.names, m2: left }, ...sheet.expected.rooms.slice(1), { names: [], m2: 0.8 }];
-      const { reading } = await read(painted, truthOf(sheet, rooms));
-      assert.ok(reading.rooms.every((r) => !r.sure), "a room is sure");
+      await read(painted, truthOf(sheet, rooms));
     });
   }
+}
+// BH-101: check 4, a closet of 0.6 x 0.6 m walled off in the living room, about 2 % of it
+for (const printed of ["AR", null]) {
+  test(`a closet of 0.6 x 0.6 m walled off in the living room, ${printed ?? "nothing"} printed in it: every sure room is right, the list not complete`, async () => {
+    const [wohnen, schlafen] = [SHEETS[0].plan.tree.a.a, SHEETS[0].plan.tree.a.b];
+    const tree = { ...SHEETS[0].plan.tree, a: { ...SHEETS[0].plan.tree.a, a: { ...wohnen, size: false }, b: schlafen } };
+    const sheet = s1With({ tree }), { image, truth } = await draw(sheet), [x0, y0, x1, y1] = truth.rooms[0].boxes[0];
+    const t = 4, c = 0.6 * sheet.ppm, cx = x1 - c - t, cy = y1 - c - t;
+    const left = +(truth.rooms[0].m2 - ((c + t) / sheet.ppm) ** 2).toFixed(1);
+    const painted = paint(image, (ctx) => {
+      ctx.fillStyle = "#141414";
+      ctx.textAlign = "center";
+      ctx.font = '22px "Sheet Sans"';
+      ctx.fillText(`${String(left).replace(".", ",")} m²`, (x0 + x1) / 2, y0 + 66);
+      ctx.fillRect(cx, cy, t, c + t);
+      ctx.fillRect(cx, cy, c + t, t);
+      if (printed) ctx.fillText(printed, cx + t + c / 2, cy + t + 28);
+    });
+    const rooms = [{ names: wohnen.names, m2: left }, ...sheet.expected.rooms.slice(1), { names: [], m2: 0.36 }];
+    await read(painted, truthOf(sheet, rooms));
+  });
 }
 // BH-101: a word inside the walls and in no room, such as on a walled-in shaft
 test("a word inside the walls and in no found room: no sure room list", async () => {
@@ -266,13 +282,12 @@ const written = (image, text, x, y) => paint(image, (ctx) => {
   ctx.fillText(text, x, y);
 });
 // BH-101: a closet the finder drops, known by nothing but its name
-test('a closet labelled only "Abstellraum": no sure room list', async () => {
+test('a closet labelled only "Abstellraum": every sure room is right, the list not complete', async () => {
   const room = (name) => ({ names: [name] }), x = (at, door, a, b) => ({ split: "x", at, door, a, b }), y = (at, door, a, b) => ({ split: "y", at, door, a, b });
   const store = { ...room("Abstellraum"), size: false };
   const tree = { ...SHEETS[0].plan.tree, b: x(3.2, 1.6, room("Küche"), x(2.7, 0.1, room("Flur"), y(2, [], room("Bad"), x(0.4, [], room("WC"), store)))) };
   const sheet = s1With({ tree, facts: { size: 54 } });
-  const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
-  assert.ok(reading.rooms.every((r) => !r.sure), "a room is sure");
+  await read((await draw(sheet)).image, truthOf(sheet));
 });
 // BH-100: every area printed in a room has to agree, not one of them
 test("a second, wrong area printed inside one room: no sure room list", async () => {
