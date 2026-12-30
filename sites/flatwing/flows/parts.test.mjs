@@ -105,6 +105,15 @@ const AUDIT = (where) => {
   for (const e of panel.querySelectorAll(".general, .stop, .heard > p.whole, .side > div, .news, .born, .fresh, .ns-consent")) if (seen(e) && getComputedStyle(e).borderTopLeftRadius !== "20px" && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)") wrong.push("a card with radius " + getComputedStyle(e).borderTopLeftRadius + ": " + name(e));
   for (const e of panel.querySelectorAll("button.big, button.pill, button.lnk, .ps-kinds button, .ps-big, .go, .ns-consent-actions button")) if (seen(e) && parseFloat(getComputedStyle(e).borderTopLeftRadius) < box(e).height / 2 - 0.5) wrong.push("a button whose radius is not half its height (" + getComputedStyle(e).borderTopLeftRadius + " of " + Math.round(box(e).height) + "): " + name(e));
 
+  // the words of "Listed size in m²" stand beside their field, 8 px or more from it
+  for (const field of panel.querySelectorAll("[data-plan-size]")) {
+    const label = field.closest("label"), range = document.createRange();
+    range.setStart(label, 0);
+    range.setEndBefore([...label.children].find((c) => c.contains(field)));
+    const said = range.getBoundingClientRect(), gap = Math.max(...apart(said, box(field)));
+    if (seen(field) && gap < 7.5) wrong.push("the words of the listed size stand " + gap.toFixed(1) + " px from the field");
+  }
+
   // a label and its control: 8 px, past the line of help between them
   for (const label of panel.querySelectorAll(".lab")) {
     let next = label.nextElementSibling;
