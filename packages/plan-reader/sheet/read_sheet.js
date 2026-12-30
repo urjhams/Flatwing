@@ -12,8 +12,10 @@ import { toLines } from "./lines.js";
 import { readMarks } from "./marks.js";
 import { thinWalls } from "./thin_walls.js";
 
-// how far a room's own printed area may lie from the measured one for the room list to be sure
-const STAMP = 0.05;
+// How far a room may lie under (STAMP) or over (MERGED) its own printed area for the room list to be sure. One-sided,
+// because a room that took in a lost closet is always larger than its print.
+// ponytail: a closet under about MERGED of its neighbour still merges unseen.
+const STAMP = 0.05, MERGED = 0.015;
 const LABEL = /^(lage|etage|floor|zimmer|rooms|adresse|wohnfläche|fläche):?$/i;
 const AREA = /^(\d{1,3}(?:[.,]\d{1,2})?) ?(?:m²|m2|m\?|qm)$/i;
 const number = (s) => Number(s.replace(",", "."));
@@ -173,7 +175,7 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   };
   const stamped = out.rooms.every(({ id, m2 }) => {
     const own = stamps.filter((t) => t.id === id);
-    return own.length && own.every((t) => Math.abs(t.m2 - m2) <= STAMP * t.m2);
+    return own.length && own.every((t) => m2 - t.m2 <= MERGED * t.m2 && t.m2 - m2 <= STAMP * t.m2);
   });
   if (sizeSure && countSure && stamped && rooms.every((r) => r.names.length === 1) && !stray() && !dropped()) {
     for (const r of [...out.rooms, ...flat.rooms]) r.sure = true;
