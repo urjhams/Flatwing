@@ -57,7 +57,7 @@ const AUDIT = (where) => {
   const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).join(".") : "") + " '" + (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30) + "'";
   const inline = (e) => e.tagName === "A" && getComputedStyle(e).display === "inline" && e.parentElement.textContent.trim() !== e.textContent.trim();
   const controls = [...panel.querySelectorAll("button, [role=button], input:not([type=hidden]), select, textarea, summary, a[href]")].filter((e) => seen(e) && !inline(e) && !e.matches(".pc-handle"));
-  const group = (e) => e.parentElement.closest("[role=group], [role=radiogroup], .sw, .seg");
+  const group = (e) => e.parentElement.closest("[role=group], [role=radiogroup], .sw, .seg, .bar"); // the question box carries its own buttons
   const box = (e) => e.getBoundingClientRect();
   const apart = (a, b) => [Math.max(a.left - b.right, b.left - a.right), Math.max(a.top - b.bottom, b.top - a.bottom)];
 
@@ -84,6 +84,7 @@ const AUDIT = (where) => {
   }
   if (!words.length || !controls.length) wrong.push("nothing of the panel was seen: " + words.length + " words, " + controls.length + " controls");
   const on = (a, b) => { const [dx, dy] = apart(a, b); return dx < -1.5 && dy < -3.5; };
+  if (where && where !== ".keep-ask") words.length = 0; // outside a panel only the controls: a clipped row's button may stand under an arrow
   words.forEach((a, i) => words.slice(i + 1).forEach((b) => { if (a.e !== b.e && on(a.r, b.r)) wrong.push("overlap: words '" + a.said + "' and '" + b.said + "'"); }));
   for (const c of controls) {
     const own = box(c), card = box(c.parentElement), covers = Math.abs(own.width - card.width) < 2 && Math.abs(own.height - card.height) < 2; // a button that is its whole card
@@ -97,6 +98,9 @@ const AUDIT = (where) => {
     const short = [[-21.5, 0], [21.5, 0], [0, -21.5], [0, 21.5]].filter(([dx, dy]) => { const hit = document.elementFromPoint(x + dx, y + dy); return !(hit && (e.contains(hit) || label?.contains(hit))); });
     if (short.length) wrong.push("less than 44 px to press (" + Math.round(r.width) + " x " + Math.round(r.height) + "): " + name(e));
   }
+
+  // outside a panel: apart and large enough to press
+  if (where && where !== ".keep-ask") return [...new Set(wrong)];
 
   // colours, as the browser paints them
   const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
@@ -222,6 +226,7 @@ function outside(title, where, set) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
       await page.load();
       await sleep(500);
+      if (where === "#land") await page.run(() => document.querySelectorAll("#land details").forEach((d) => { d.open = d.id === "key-line"; }));
       if (set) {
         await page.run(set, await page.run(ADD, LISTING, false));
         await sleep(600);
@@ -248,4 +253,16 @@ const KEEP_CARD = (id) => import("/agents/page_link.js").then(({ page }) => {
   page.update({ ...page.get(), at: id, panel: null, card: null, notice: null, keep: { ...page.get().keep, later: false, since: null } });
 });
 
+const OPEN = "#pages .page:not(.l,.r)";
+const SHEET = (at) => import("/agents/page_link.js").then(({ page }) => {
+  const state = { ...page.get(), at, panel: null, card: null, notice: null, all: null, after: undefined, desk: null };
+  state.keep = { ...state.keep, later: true };
+  page.update(state);
+});
+const FOOT = `(id) => (${SHEET})(id)`, SAMPLE = `() => (${SHEET})("kreuzberg")`, ALL = `() => (${SHEET})("list")`;
+
 outside("the card that asks to remember: one closed row", ".keep-ask", KEEP_CARD);
+outside("the start screen: controls apart and 44 px", "#land", null);
+outside("the page of a sample, to its foot: controls apart and 44 px", OPEN, SAMPLE);
+outside("the page of an added flat, to its foot: controls apart and 44 px", OPEN, FOOT);
+outside("All flats: controls apart and 44 px", OPEN, ALL);
