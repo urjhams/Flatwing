@@ -1125,6 +1125,47 @@ test("a consent card that arrives while the focus is on the body rests with both
   }
 });
 
+/** How the assistant's card rests: what of it is under its buttons, the fade that says so, and whether they stick. */
+const RESTS = () => {
+  const card = document.querySelector("#pages .ns-consent"), actions = card.querySelector(".ns-consent-actions"), page = card.closest(".page");
+  const top = actions.getBoundingClientRect().top, under = (part) => Math.max(0, Math.round(card.querySelector(part).getBoundingClientRect().bottom - top));
+  return { sticks: getComputedStyle(actions).position === "sticky", request: under(".ns-consent-req"), stays: under(".ns-consent-stays"),
+    fade: getComputedStyle(actions, "::before").content !== "none", foot: getComputedStyle(page).maskImage !== "none" };
+};
+const LONGEST = LONG + " The landlord also asks who else will live there, whether we smoke, which floor we would accept, and if the cellar is dry enough for the tools.";
+
+// BH-086, BH-089
+test("the exact sentence of an assistant's card is never under its buttons: they stick only where it fits above them, with a fade over what they hide", LIMIT, async (t) => {
+  for (const [width, height, id, question, sticks] of [
+    [640, 400, "karlshorst", LONG, true], [640, 400, "kreuzberg", LONG, true], [320, 568, "karlshorst", LONG, true],
+    [640, 400, "karlshorst", LONG.slice(0, 65), true], [320, 568, "karlshorst", LONGEST, false], [390, 844, "karlshorst", LONG, true],
+  ]) {
+    const page = await visit(t, { width, height });
+    if (!page) return;
+    const at = [width, id, question.length].join(" ");
+    await page.run(KIT);
+    await page.show(id, null);
+    await page.run(ARRIVE, question);
+    await sleep(900);
+    const rest = await page.run(RESTS);
+    assert.equal(rest.sticks, sticks, at + ": " + JSON.stringify(rest));
+    assert.equal(rest.request, 0, at + ": the sentence that is sent is under the buttons " + JSON.stringify(rest));
+    assert.ok(await page.run(() => { const c = document.querySelector("#pages .ns-consent"); return !c.classList.contains("over") || !/rgba\(.*,\s*0(\.\d+)?\)|transparent/.test(getComputedStyle(c.closest(".pan")).backgroundColor); }), at + ": the headline shows through around the card");
+    assert.equal(rest.fade, rest.stays > 0, at + ": a fade where something is hidden, and only there " + JSON.stringify(rest));
+    if (sticks) await whole(page, at);
+    else {
+      assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card stands at its title");
+      assert.equal(rest.foot, true, at + ": a fade at the foot says there is more");
+    }
+    // Scrolled to the card's end, nothing of it is hidden, the fade is gone and the buttons can be hit.
+    await page.run(() => { const card = document.querySelector("#pages .ns-consent"), p = card.closest(".page"); p.scrollTop += card.getBoundingClientRect().bottom - p.getBoundingClientRect().bottom + parseFloat(getComputedStyle(p).paddingBottom); });
+    await sleep(300);
+    const end = await page.run(RESTS);
+    assert.deepEqual([end.stays, end.fade, end.foot], [0, false, false], at + ": at the end " + JSON.stringify(end));
+    for (const b of await page.run(BUTTONS)) assert.ok(b.hit, at + ": at the end " + JSON.stringify(b));
+  }
+});
+
 // BH-089
 test("a consent card's sheet that was drawn down to the middle stays there at a redraw", LIMIT, async (t) => {
   const page = await visit(t, { width: 320, height: 568 });

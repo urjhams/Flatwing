@@ -27,9 +27,16 @@ body.night [data-says]~.lead>h2{background:#111938}
 .pan:has([data-action$="send"]){background:#f3f5f8}
 body.night .pan:has([data-action$="send"]){background:#111938}
 /* and no fade at the page's foot while it waits: it greyed the buttons, and the card needs those 44 px */
-.page.more:has(:is([data-action$="send"],.ns-consent-actions):not([hidden] *)){-webkit-mask-image:none;mask-image:none}
+.page.more:has(:is([data-action$="send"],.ns-consent-actions):not([hidden] *)):not(:has(.ns-consent.flows:not(.reached))){-webkit-mask-image:none;mask-image:none}
 /* a card that asks, taller than its page: its buttons stay whole at the foot while the rest is scrolled */
 .ai-one .ns-consent-actions{position:sticky;bottom:0;background:inherit;padding-block:4px}
+/* such a card goes over the sticking headline, as the page's own does (.over): it is read first */
+.pan:has(.ns-consent.over .ns-consent-actions){position:relative;z-index:3;background:#f3f5f8}
+body.night .pan:has(.ns-consent.over .ns-consent-actions){background:#111938}
+/* a fade in the card's own ground over the buttons, only while text runs under them */
+.ai-one .hides>.ns-consent-actions::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:16px;background:inherit;-webkit-mask-image:linear-gradient(transparent,#000);mask-image:linear-gradient(transparent,#000);pointer-events:none}
+/* no room for the exact sentence above them: they follow the text, and the page's foot fades as it does elsewhere. Reading wins */
+.ai-one .flows>.ns-consent-actions{position:static}
 /* no ask button while a consent card waits for its answer: it lay on "Do not send", and it is no moment to ask something else */
 #sheet:has(#pages :is([data-action$="send"],.ns-consent-actions):not([hidden] *))>#askround{display:none!important}
 /* and no room is kept for it under a scroll (sheet.css, 72 px on a low screen): it pushed a long card's title under the headline.
