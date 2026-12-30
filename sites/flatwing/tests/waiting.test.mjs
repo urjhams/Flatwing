@@ -19,13 +19,13 @@ test('the waiting list turns a listed test around and leaves every other test al
   const { NODE_TEST_CONTEXT, ...env } = process.env;
   const run = (name, body, options = '') => {
     writeFileSync(join(root, 'case.test.mjs'),
-      `import { test } from './scripts/waiting.mjs';\ntest(${JSON.stringify(name)}, ${options}async () => { ${body} });\n`);
+      `import { test } from './scripts/waiting.mjs';\ntest(${JSON.stringify(name)}, ${options}async (t) => { ${body} });\n`);
     const done = spawnSync(process.execPath, ['--test', 'case.test.mjs'], { cwd: root, env, encoding: 'utf8' });
     return { code: done.status, out: done.stdout + done.stderr };
   };
   const fails = "throw new Error('not built');";
 
-  for (const name of [`${id} listed`, `${id.replace('-', '')} listed, no hyphen`]) {
+  for (const name of [`${id} listed`, `${id.replace('-', '')} listed, no hyphen`, `${id.replace('-', '_')} listed, underscore`]) {
     assert.equal(run(name, fails).code, 0, name);
     const passes = run(name, '');
     assert.equal(passes.code, 1, name);
@@ -34,4 +34,11 @@ test('the waiting list turns a listed test around and leaves every other test al
   assert.equal(run(`${id} listed, with options`, '', '{ timeout: 5000 }, ').code, 1);
   assert.equal(run('not listed', fails).code, 1);
   assert.equal(run('not listed', '').code, 0);
+  // `todo` turns a failure into exit 0: it shows that both paths pass the options on to node:test.
+  assert.equal(run(`${id} listed, todo`, '', '{ todo: true }, ').code, 0);
+  assert.equal(run('not listed, todo', fails, '{ todo: true }, ').code, 0);
+  assert.equal(run(`BH-${998} and ${id}, only the second is listed`, '').code, 1);
+  assert.equal(run(`X${id} is another id`, '').code, 0);
+  assert.equal(run(`${id}0 is another id`, '').code, 0);
+  assert.equal(run(`${id} listed, gets t`, "t.diagnostic('t is here');").code, 1);
 });
