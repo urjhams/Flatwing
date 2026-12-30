@@ -2,7 +2,8 @@
 // does, measured in headless Chrome at 375 and 1440 px on the real page (the harness of scripts/check_view.mjs; no port,
 // nothing leaves the machine). Chrome must be able to start, so run this file outside a sandbox: without it the tests of
 // the running page are skipped and say why.
-import test, { after, before } from "node:test";
+import { after, before } from "node:test";
+import test from "./browser_part.mjs";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -40,7 +41,7 @@ test("as today: every flat has its tab with number and name, a red flat has no n
   assert.deepEqual(found.filter(([, , current]) => current === "true").map(([, id]) => id), ["kreuzberg"]);
   assert.deepEqual(found.map(([, , , no]) => no), ["1", "2", "-"]);
   assert.match(html, /^<nav class="tabs" aria-label="Your flats">(<[^>]+>)*?<button class="all" data-action="list" aria-label="All flats"/);
-  // D-041: the button at the end has words now; what it shows is measured in switcher_row.test.mjs.
+  // D-041: the button at the end has words now; what it shows is measured in switcher_row_cases.mjs.
   assert.match(html, /<button class="add-tab" data-action="add-flat"[^>]*>(?:(?!<button)[^])*<\/button>(<\/\w+>)*<\/nav>$/);
   const named = tabs({ ...state, flats: state.flats.map((flat) => ({ ...flat, name: '<b>"' + flat.id })) });
   assert.doesNotMatch(named, /<b>/, "a name is text");

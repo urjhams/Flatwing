@@ -40,7 +40,7 @@ async function visit(t) {
 }
 
 // No behavior in BEHAVIORS.md fits the tests of the strip: it is a look ("nothing overlaps or cuts off").
-// D-031: the flats scroll between All and the plus. What a visitor sees of that is measured in switcher.test.mjs.
+// D-031: the flats scroll between All and the plus. What a visitor sees of that is measured in switcher_cases.mjs.
 test("no rule hides a flat's tab, and the row of flats snaps softly as it scrolls", () => {
   assert.doesNotMatch(css, /\.tabs[^{}]*\{[^}]*visibility:hidden/);
   assert.match(css, /scroll-snap-type:(x|inline) (proximity|mandatory)/);

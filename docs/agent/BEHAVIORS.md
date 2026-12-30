@@ -962,7 +962,7 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Given: any panel of a flat, by day or by night, at 390x844, 320x568 or 1280x800
 - When: it is shown
 - Then: fields are 48 px high with a thin line, closed rows are at least 48 px with one arrow, actions are buttons with a fill and no blue text, what is chosen in a segmented control is black, two controls that are not one group keep 8 px, and the sheet shows at most one amber button
-- Observable: the same, measured in the running page (flows/parts.test.mjs) and in the style sheets (flows/parts_css.test.mjs)
+- Observable: the same, measured in the running page (flows/parts_cases.mjs) and in the style sheets (flows/parts_css.test.mjs)
 - Hero: no
 - Status: planned
 - Source: order of 28 December 2026, ORDER-PARTS.md parts B and C (D-054)

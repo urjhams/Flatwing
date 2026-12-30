@@ -4,7 +4,7 @@
 //
 // What a visitor sees is the canvas of the 3D over the flat map (#c over #sky). "A cut" is a canvas that goes while
 // nothing fades it. A house is built while the machine is idle. To a house elsewhere it is a flight of about 1.2 s in
-// which the old picture dissolves into the new one (the order of 28 December, D-058; see flight.test.mjs). Where
+// which the old picture dissolves into the new one (the order of 28 December, D-058; see flight_cases.mjs). Where
 // there is no house, or it takes too long, the canvas fades out over the new flat's map (canvas.animate, see
 // fading_canvas.mjs) and only then goes. The first tests use the real world on the stage, later ones a stand-in world.
 import test from "node:test";

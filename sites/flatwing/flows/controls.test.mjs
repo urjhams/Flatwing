@@ -149,7 +149,7 @@ test("after the press the panel does not say again in a note what a row says", L
 
 // BH-022
 test("on a phone the sheet is full height while the All flats panel is open, so the consent and its button are on the first screen", () => {
-  // The sheet's stops are no longer a matter of one style rule: that the card has the full stop is measured in sheet_stops.test.mjs.
+  // The sheet's stops are no longer a matter of one style rule: that the card has the full stop is measured in sheet_stops_cases.mjs.
   const flats = [{ id: "a", name: "A", ref: "WS-101" }];
   assert.doesNotMatch(allView({ flats, all: { fact: "pets", fixed: true, cards: [], notes: [], shut: true } }), /id="asked"/, "closed, it gives the height back");
 });
@@ -161,7 +161,7 @@ test("the All flats control stays in view when a later flat is chosen, and has a
   const all = buttons(page.html()).find((b) => b.data.action === "list" && b.attrs.includes('class="all"'));
   assert.match(css, /\.tabs \.all::after\{content:"All"\}/, "the word beside the sign");
   assert.match(all.attrs, /aria-label="All flats"/);
-  // D-031: All is fixed beside the row of flats (switcher.test.mjs), and no arrow stands after it.
+  // D-031: All is fixed beside the row of flats (switcher_cases.mjs), and no arrow stands after it.
   assert.doesNotMatch(page.html(), /data-action="tabs-(back|next)"/);
 });
 

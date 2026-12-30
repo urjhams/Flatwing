@@ -3,7 +3,8 @@
 // pass included), and whether the shadow map was drawn. The same promises on the stand-ins:
 // ../js/world/tests/scene_smooth.test.mjs. No port is opened and nothing leaves the machine. Run it outside a sandbox:
 // without Chrome every test is skipped and says why.
-import test, { after, before } from "node:test";
+import { after, before } from "node:test";
+import test, { together } from "./browser_part.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
@@ -113,6 +114,7 @@ const run = (t, work) => (why ? t.skip(why) : work());
 
 for (const [key, name] of Object.entries(FLATS)) for (const size of ["390", "1280"]) for (const night of [false, true]) {
   const when = name + " at " + size + " by " + (night ? "night" : "day");
+  together(() => { // the three cases look at one visit (visit() above), so they stay in one part
 
   // BH-091
   test(when + ": no picture of the flight into the flat or back takes more than " + MOST_A_FRAME + " draw calls, shadows included", LIMIT, (t) => run(t, async () => {
@@ -147,6 +149,7 @@ for (const [key, name] of Object.entries(FLATS)) for (const size of ["390", "128
       }
     }
   }));
+  });
 }
 
 // BH-092

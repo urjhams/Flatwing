@@ -8,7 +8,8 @@
 // Three stands: the running page (js/ui/dom.js) on a stand-in document with a 3D that writes down what it is asked; the
 // real page in headless Chrome without WebGL (run outside a sandbox, else those tests are skipped and say why); and the
 // real 3D world on the fake graphics card of js/world/tests/stage.mjs, for how long a change takes.
-import test, { after, before } from "node:test";
+import { after, before } from "node:test";
+import test from "./browser_part.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";

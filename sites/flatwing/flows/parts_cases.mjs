@@ -8,7 +8,8 @@
 // A screen added later (plan-page, furniture) joins PANELS or STATES.
 // RED until the style sheets and controls use the parts of styles/parts.css. Headless Chrome, so run it outside a
 // sandbox: without it every test is skipped and says why.
-import test, { after, before } from "node:test";
+import { after, before } from "node:test";
+import test from "./browser_part.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
@@ -345,7 +346,7 @@ const KEEP_CARD = (id) => import("/agents/page_link.js").then(({ page }) => {
 });
 
 const OPEN = "#pages .page:not(.l,.r)";
-/** A consent card as the assistant leaves it in its panel (capsule.test.mjs). No model runs. */
+/** A consent card as the assistant leaves it in its panel (capsule_cases.mjs). No model runs. */
 const CONSENT = (panel = null) => Promise.all([import("/agents/page_link.js"), import("/js/ui/assistant.js")]).then(async ([{ page }, { AssistantMount }]) => {
   page.update({ ...page.get(), at: "kreuzberg", panel });
   // the kit's own sheet, as the runtime puts it into the page when it mounts

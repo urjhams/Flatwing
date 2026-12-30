@@ -105,7 +105,7 @@ test("the list's box for all flats shows another example than the box at the bot
 
 test("the question box at the bottom takes the panel's width, and the sheet has its grab handle", () => {
   assert.match(declared("#dock .bar"), /width:auto/);
-  // Order of 27 December, part 1: the handle works by drag, tap and keyboard (sheet_stops.test.mjs), so it is not hidden.
+  // Order of 27 December, part 1: the handle works by drag, tap and keyboard (sheet_stops_cases.mjs), so it is not hidden.
   assert.match(read("../index.html"), /<section id="sheet"[^>]*><(div|button)\b[^>]*\bid="grab"[\s\S]*?<\/\1><div id="strip"><\/div><div id="pages">/);
   assert.doesNotMatch(/<[a-z]+\b[^>]*\bid="grab"[^>]*>/.exec(read("../index.html"))[0], /aria-hidden/, "a screen reader finds the handle");
 });
