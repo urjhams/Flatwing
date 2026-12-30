@@ -19,7 +19,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SHEETS, areaOf } from "./sheets/list.mjs";
-import { draw } from "./sheets/draw.mjs";
+import { drawOnce as draw } from "./sheets/once.mjs";
 import { toFlat } from "../to_flat.js";
 
 const checks = () => import("../sheet/checks.js");

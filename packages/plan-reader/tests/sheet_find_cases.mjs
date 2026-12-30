@@ -13,7 +13,7 @@
 // toFlat and { no: "plan" } from readPicture.
 //
 // A test named "as today: ..." passes before the change and has to keep passing.
-import nodeTest from "./part.mjs";
+import nodeTest, { full as nodeFull } from "./part.mjs";
 import assert from "node:assert/strict";
 import { SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";
@@ -25,10 +25,17 @@ import { readPicture } from "../ui/plan_math.js";
 import { SOFT, softCopy, resize, noise } from "./sheets/soft.mjs";
 
 const sheet = (n) => SHEETS.find((s) => s.id.startsWith(`s${n}-`));
-const drawn = new Map();
+// each sheet is drawn once per file, and each soft copy of a sheet as drawn is made once
+const drawn = new Map(), softened = new Map();
 async function drawSheet(s) {
-  if (!drawn.has(s)) drawn.set(s, await draw(s));
-  return drawn.get(s);
+  const key = JSON.stringify(s);
+  if (!drawn.has(key)) drawn.set(key, await draw(s));
+  return drawn.get(key);
+}
+function softOf(image, name) {
+  if (!softened.has(image)) softened.set(image, new Map());
+  if (!softened.get(image).has(name)) softened.get(image).set(name, softCopy(image, name));
+  return softened.get(image).get(name);
 }
 // These also pass on the product files as they were before this lane, so they guard today's behaviour and prove no change.
 const GUARDS = new Set([
@@ -108,7 +115,10 @@ const GUARDS = new Set([
   "a plan of one room with a front door and one bare gap is read",
   "a plan of one room with only one window is read",
 ]);
-const test = (name, fn) => nodeTest(GUARDS.has(name) ? `as today: ${name}` : name, fn);
+const named = (name) => (GUARDS.has(name) ? `as today: ${name}` : name);
+const test = (name, fn) => nodeTest(named(name), fn), full = (name, fn) => nodeFull(named(name), fn);
+/** A case of a grid: quick for one or two of its values, else in the full set. */
+const pick = (quick) => (quick ? test : full);
 
 async function findFlat(image) {
   const m = await import("../sheet/find_flat.js").catch(() => assert.fail("sheet/find_flat.js is missing"));
@@ -438,7 +448,7 @@ const three = (t) => [0, Math.floor(t / 2), t - 1];
 const slim = (width, height, t) => drawn2(width, height, { box: [150, 150, 1050, 750], t, inner: [600, 400], gaps: [["top", 280, 150, three(t)], ["top", 750, 150, three(t)], ["bottom", 300, 100]] });
 // BH-006
 for (const [width, height, t] of [[1600, 1100, 6], [1600, 1100, 8], [1600, 1100, 10], [2200, 1600, 8], [2200, 1600, 12], [2200, 1600, 14], [1100, 800, 7]])
-  test(`a flat with walls of ${t} px on a page of ${width} px is read, not refused`, () => {
+  pick(t === 6 || t === 14)(`a flat with walls of ${t} px on a page of ${width} px is read, not refused`, () => {
     const got = readPicture(slim(width, height, t), { kind: "scan", size: 60 });
     assert.equal(got.no, undefined, `refused: ${got.no}`);
     assert.equal(got.flat.rooms.length, 2, `rooms [${sizes(got.flat)}]`);
@@ -540,7 +550,7 @@ const rightOrNone = (flat, truth, f, n) => {
   else sameRooms(flat, truth, f);
 };
 const softFlat = async (n, name) => {
-  const s = sheet(n), { image, truth } = await drawSheet(s), soft = softCopy(image, name);
+  const s = sheet(n), { image, truth } = await drawSheet(s), soft = softOf(image, name);
   const picture = s.photo ? flatten(soft.image, truth.corners.map((c) => c.map((v) => v * soft.f)), 2200) : soft.image;
   const flat = (s.photo ? toFlat : toFlatTwice)(picture, listed(s, truth));
   // a reading with two levels is answered with "levels" and never shown: a refusal
@@ -548,7 +558,7 @@ const softFlat = async (n, name) => {
 };
 
 // BH-007
-for (const s of SHEETS) test(`soft copies of sheet ${s.id} give its rooms or no flat, never another result`, async () => {
+for (const s of SHEETS) pick(/^s[18]-/.test(s.id))(`soft copies of sheet ${s.id} give its rooms or no flat, never another result`, async () => {
   const n = Number(s.id.slice(1).split("-")[0]), bad = [];
   for (const name of SOFT) {
     const { flat, truth, f } = await softFlat(n, name);
@@ -569,7 +579,7 @@ const FOUND = [[1, "scale 0.6, box blur"], [1, "scale 0.6, box blur, JPEG 80"], 
   [9, "scale 0.55, box blur"], [9, "scale 0.6, box blur"], [9, "noise 14"], [9, "noise 15"], [9, "noise 16"],
   [10, "scale 0.6, box blur"], [10, "scale 0.6, box blur, noise 6"], [10, "noise 14"], [10, "noise 15"], [10, "noise 16"], [10, "noise 20"]];
 // BH-006
-for (const [n, name] of FOUND) test(`sheet ${sheet(n).id}, ${name}: the flat is found and only its rooms are read`, async () => {
+for (const [n, name] of FOUND) pick((n === 1 && name === "scale 0.6, box blur") || (n === 10 && name === "noise 14"))(`sheet ${sheet(n).id}, ${name}: the flat is found and only its rooms are read`, async () => {
   const { flat, truth, f } = await softFlat(n, name);
   onlyFlat(flat, truth, f);
   sameRooms(flat, truth, f);
@@ -587,7 +597,7 @@ test("the full sheet at the 1100 px of the plan step, soft: the info table is no
 });
 
 // BH-007
-for (const [what, n, over, change] of NOTHING) test(`soft copies of a sheet with ${what}: still no flat`, async () => {
+for (const [what, n, over, change] of NOTHING) pick(what === NOTHING[0][0])(`soft copies of a sheet with ${what}: still no flat`, async () => {
   const { picture } = await read({ ...sheet(n), ...over }, change);
   for (const name of ["blur 1.0", "JPEG 60", "scale 0.7, box blur", "noise 14"]) {
     const soft = softCopy(picture, name).image;
@@ -596,9 +606,9 @@ for (const [what, n, over, change] of NOTHING) test(`soft copies of a sheet with
 });
 
 // BH-007
-test("findFlat on soft copies gives the flat's frame or none, never another frame", async () => {
+full("findFlat on soft copies gives the flat's frame or none, never another frame", async () => {
   for (const s of SHEETS.filter((q) => !q.photo)) for (const name of ["blur 1.5", "scale 0.6, box blur", "scale 0.7, box blur, JPEG 80", "noise 20"]) {
-    const { image, truth } = await drawSheet(s), soft = softCopy(image, name), { flat } = await findFlat(soft.image), near = 0.25 * truth.ppm * soft.f + 3;
+    const { image, truth } = await drawSheet(s), soft = softOf(image, name), { flat } = await findFlat(soft.image), near = 0.25 * truth.ppm * soft.f + 3;
     if (flat) truth.frames.flat.forEach((v, i) => assert.ok(Math.abs(flat[i] - v * soft.f) <= near, `${s.id} ${name}: flat at ${flat.map(Math.round)}`));
   }
 });
@@ -660,7 +670,7 @@ for (const [what, gaps] of [
 
 // BH-007
 for (const [n, width, grain] of [[5, 0, 8], [5, 0, 10], [5, 0, 12], [10, 1100, 8], [3, 0, 14], [3, 0, 16], [3, 0, 18]])
-  test(`sheet ${sheet(n).id} with grain ${grain}${width ? ` at ${width} px` : ""} gives the drawn rooms`, async () => {
+  pick((n === 5 && grain === 10) || (n === 3 && grain === 16))(`sheet ${sheet(n).id} with grain ${grain}${width ? ` at ${width} px` : ""} gives the drawn rooms`, async () => {
     const { image, truth } = await drawSheet(sheet(n)), f = width ? width / image.width : 1;
     const got = readPicture(noise(grain)(f === 1 ? image : resize(image, f)), { kind: "scan", size: listed(sheet(n), truth) });
     assert.equal(got.no, undefined, `refused: ${got.no}`);
@@ -680,21 +690,21 @@ async function softly(s, change, more = () => {}) {
   }
 }
 // BH-006
-for (const [what, n, over] of VARIANTS) test(`soft copies, not a room: ${what}`, async () => { await softly({ ...sheet(n), ...over }); });
+for (const [what, n, over] of VARIANTS) pick(what === VARIANTS[0][0])(`soft copies, not a room: ${what}`, async () => { await softly({ ...sheet(n), ...over }); });
 // BH-006
-for (const [what, n, change] of THINGS) test(`soft copies, not a room: ${what}`, async () => { await softly(sheet(n), change); });
+for (const [what, n, change] of THINGS) pick(what === THINGS[0][0])(`soft copies, not a room: ${what}`, async () => { await softly(sheet(n), change); });
 // BH-006
 for (const n of [9, 10]) for (const [name, wall] of [...COLOURS, ["green", [90, 150, 90]]])
-  test(`soft copies of sheet ${sheet(n).id} with ${name} walls give its rooms or no flat`, async () => { await softly({ ...sheet(n), coloured: { wall } }); });
+  pick(n === 9 && name === "pale blue")(`soft copies of sheet ${sheet(n).id} with ${name} walls give its rooms or no flat`, async () => { await softly({ ...sheet(n), coloured: { wall } }); });
 // BH-006
-for (const [w, n, boxes] of [[7, 9, TWO], [7, 10, ONE], [5, 9, TWO]]) test(`soft copies of sheet ${sheet(n).id}: furniture in loose strokes of ${w} px is no wall`, async () => {
+for (const [w, n, boxes] of [[7, 9, TWO], [7, 10, ONE], [5, 9, TWO]]) pick(w === 7 && n === 9)(`soft copies of sheet ${sheet(n).id}: furniture in loose strokes of ${w} px is no wall`, async () => {
   await softly(sheet(n), loose(w, boxes), (flat, truth, f) => {
     for (const b of boxes(truth.rooms[0].boxes[0])) for (const wall of flat.walls) assert.equal(overlap(inPicture(flat, wall), grow(b, -1).map((v) => v * f)), 0, "furniture is drawn as a wall");
   });
 });
 // BH-006
 for (const [what, s] of [["2.8 m", sheet(10)], ["2 m", glass(2, 1.6)], ["3.8 m", glass(3.8, 0.9)], ["4.2 m", glass(4.2, 0.5, { from: 0.4, len: 4.4 })]])
-  test(`soft copies with a glass door of ${what}: the door is an opening, or there is no flat`, async () => {
+  pick(what === "2.8 m")(`soft copies with a glass door of ${what}: the door is an opening, or there is no flat`, async () => {
     await softly(s, null, (flat, truth, f) => {
       const gap = truth.openings.find((o) => o.kind === "glass").box.map((v) => v * f);
       assert.ok(flat.open.some((o) => overlap(inPicture(flat, o.r), gap) >= 0.6 * area(gap)), "the glass door is no opening");
@@ -714,7 +724,7 @@ function slimLevel(t) {
   return image;
 }
 // BH-007
-for (const t of [8, 10, 17, 18, 20, 24]) test(`a second level with one bare gap in walls of ${t} px is answered with "levels"`, () => {
+for (const t of [8, 10, 17, 18, 20, 24]) pick(t === 10 || t === 20)(`a second level with one bare gap in walls of ${t} px is answered with "levels"`, () => {
   const image = slimLevel(t);
   for (const [name, picture] of [["sharp", image], ["blur 1.0", softCopy(image, "blur 1.0").image], ["JPEG 60", softCopy(image, "JPEG 60").image], ["1100 px", resize(image, 1100 / 1600)]])
     assert.equal(answer(picture, 90), "levels", name);
@@ -743,13 +753,13 @@ const NEVER_DROPPED = [
   ["350 by 300 px in walls of 28 px", [350, 300], 28],
 ];
 // BH-007
-for (const [what, upper, t, more] of NEVER_DROPPED) test(`a second level of ${what} and one bare gap is answered with "levels"`, () => {
+for (const [what, upper, t, more] of NEVER_DROPPED) pick(NEVER_DROPPED.slice(0, 3).some(([w]) => w === what))(`a second level of ${what} and one bare gap is answered with "levels"`, () => {
   assert.equal(answer(beside(upper, t, more), 90), "levels");
 });
 
 // BH-006
 for (const [n, grain] of [[10, 9], [10, 10], [10, 11], [10, 12], [10, 13], [10, 14], [10, 15], [10, 18], [10, 20], [10, 22], [9, 5], [9, 6], [9, 10], [9, 14]])
-  test(`sheet ${sheet(n).id} with grain ${grain} on the 1100 px of the plan step gives the drawn rooms`, async () => {
+  pick((n === 10 && grain === 12) || (n === 9 && grain === 6))(`sheet ${sheet(n).id} with grain ${grain} on the 1100 px of the plan step gives the drawn rooms`, async () => {
     const { image, truth } = await drawSheet(sheet(n)), f = 1100 / image.width;
     const got = readPicture(noise(grain)(resize(image, f)), { kind: "scan", size: listed(sheet(n), truth) });
     assert.equal(got.no, undefined, `refused: ${got.no}`);
@@ -759,13 +769,13 @@ for (const [n, grain] of [[10, 9], [10, 10], [10, 11], [10, 12], [10, 13], [10, 
 // BH-006
 for (const [width, height, box] of [[1100, 825, [137, 137, 963, 687]], [1200, 900, [150, 150, 1050, 750]]]) for (const t of [5, 6])
   for (const [what, gaps] of [["one door", [["bottom", 458, 92]]], ["one bare gap", [["bottom", 458, 92, []]]], ["one window", [["top", 420, 180, [0, t - 1]]]]])
-    test(`a plan of ${width} px with walls of ${t} px and ${what} is read`, () => {
+    pick((width === 1100 && t === 5 && what === "one door") || (width === 1200 && t === 6 && what === "one window"))(`a plan of ${width} px with walls of ${t} px and ${what} is read`, () => {
       const image = drawn2(width, height, { box, t, gaps });
       for (const name of ["sharp", "JPEG 85", "blur 0.6", "blur 1.0"]) assert.equal(answer(name === "sharp" ? image : softCopy(image, name).image, 60), 1, name);
     });
 // BH-006
 for (const [width, height, box] of [[1100, 825, [137, 137, 963, 687]], [1200, 900, [150, 150, 1050, 750]]])
-  test(`a plan of ${width} px with one window of two lines in walls of 8 px is read, also soft`, () => {
+  pick(width === 1100)(`a plan of ${width} px with one window of two lines in walls of 8 px is read, also soft`, () => {
     const image = drawn2(width, height, { box, t: 8, gaps: [["top", 420, 180, [2, 5]]] });
     for (const name of ["sharp", "JPEG 85", "blur 0.6", "blur 1.0"]) assert.equal(answer(name === "sharp" ? image : softCopy(image, name).image, 60), 1, name);
   });
@@ -775,7 +785,7 @@ const DRAWN_HEAVY = [
   ...[22, 24].map((w) => [`a small map outlined in ${w} px with an entrance`, 1, (i, t) => broken(i, t.frames.map, w, 60)]),
 ];
 // BH-007
-for (const [what, n, change] of DRAWN_HEAVY) test(`refused as two levels, never read past: ${what}`, async () => {
+for (const [what, n, change] of DRAWN_HEAVY) pick(what === DRAWN_HEAVY[2][0] || what === DRAWN_HEAVY[3][0])(`refused as two levels, never read past: ${what}`, async () => {
   const { picture, size } = await read(sheet(n), change);
   for (const [name, image] of [["sharp", picture], ["blur 1.0", softCopy(picture, "blur 1.0").image]])
     assert.deepEqual(readPicture(image, { kind: "scan", size }), { no: "levels" }, name);
@@ -800,7 +810,7 @@ function smallWithLevel(t, n) {
   return image;
 }
 // BH-007
-for (const [t, n] of [[5, 16], [5, 19], [6, 16], [6, 19]]) test(`a small picture: a second level whose only gap is bare and ${n} walls of ${t} px long is answered with "levels"`, () => {
+for (const [t, n] of [[5, 16], [5, 19], [6, 16], [6, 19]]) pick((t === 5 && n === 16) || (t === 6 && n === 19))(`a small picture: a second level whose only gap is bare and ${n} walls of ${t} px long is answered with "levels"`, () => {
   assert.equal(answer(smallWithLevel(t, n), 60), "levels");
 });
 
@@ -818,7 +828,7 @@ function levelWithThing(side) {
   return image;
 }
 // BH-007
-for (const side of [54, 60, 66]) test(`a thick square of ${side} px with a gap of its own inside a second level does not hide that level`, () => {
+for (const side of [54, 60, 66]) pick(side === 60)(`a thick square of ${side} px with a gap of its own inside a second level does not hide that level`, () => {
   assert.equal(answer(levelWithThing(side), 60), "levels");
 });
 
@@ -865,7 +875,7 @@ const STILL_WRONG = new Set([
   "every soft copy with a glass door of 3.8 m gives its rooms or no flat",
   "every soft copy with a glass door of 4.2 m gives its rooms or no flat",
 ]);
-const soft = (name, fn) => (STILL_WRONG.has(name) ? nodeTest.todo(name, fn) : test(name, fn));
+const soft = (name, fn) => (STILL_WRONG.has(name) ? nodeTest.todo(name, fn) : full(name, fn));
 async function onTheRest(s, change) {
   const { image, truth } = await drawSheet(s), picture = change ? copy(image) : image, wrong = [];
   change?.(picture, truth);
@@ -889,7 +899,7 @@ for (const [what, s] of [["2.8 m", sheet(10)], ["2 m", glass(2, 1.6)], ["3.8 m",
   soft(`every soft copy with a glass door of ${what} gives its rooms or no flat`, async () => { await onTheRest(s); });
 
 // BH-007
-for (const t of [14, 18, 24]) test(`every soft copy of a second level with one bare gap in walls of ${t} px: "levels" or no flat`, () => {
+for (const t of [14, 18, 24]) pick(t === 18)(`every soft copy of a second level with one bare gap in walls of ${t} px: "levels" or no flat`, () => {
   const image = slimLevel(t);
   for (const name of SOFT) assert.ok(["levels", "plan"].includes(answer(softCopy(image, name).image, 90)), name);
 });

@@ -12,11 +12,11 @@
 // frames.map and frames.north are the boxes they were read from, or null.
 //
 // A test named "as today: ..." passes before the change and has to keep passing.
-import test from "node:test";
+import test, { full } from "./part.mjs";
 import assert from "node:assert/strict";
 import { createCanvas } from "@napi-rs/canvas";
 import { SHEETS } from "./sheets/list.mjs";
-import { draw } from "./sheets/draw.mjs";
+import { drawOnce as draw } from "./sheets/once.mjs";
 import { softCopy } from "./sheets/soft.mjs";
 import { findFlat } from "../sheet/find_flat.js";
 import { flatten } from "../flatten.js";
@@ -194,7 +194,7 @@ const rightOrNot = ({ map, north }, n, what) => {
   if (north) northIs(north, NORTHS[n], what);
 };
 // BH-006
-for (const name of ["blur 1.0", "blur 1.5", "JPEG 60", "scale 0.5", "noise 20", "scale 0.6, box blur, noise 6"]) test(`soft copy (${name}): each mark is right or not read`, async () => {
+for (const name of ["blur 1.0", "blur 1.5", "JPEG 60", "scale 0.5", "noise 20", "scale 0.6, box blur, noise 6"]) (name === "blur 1.0" || name.endsWith("noise 6") ? test : full)(`soft copy (${name}): each mark is right or not read`, async () => {
   for (const n of [1, 4]) {
     const d = await draw(sheet(n)), { image, f } = softCopy(d.image, name), at = (box) => box.map((v) => v * f);
     rightOrNot(await marks(image, at(d.truth.frames.flat), d.words.map((o) => ({ ...o, box: at(o.box) }))), n, `s${n} ${name}`);
