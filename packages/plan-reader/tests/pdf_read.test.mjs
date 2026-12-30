@@ -928,7 +928,8 @@ test("a page over the budget never loses the text of the other pages, before it 
   // its text is nothing, its list of operators is over the cap
   const bomb = { content: ["/Filter /FlateDecode", deflateSync(bytesOf("0 0 m 9 9 l S\n".repeat(600000)))] };
   for (const order of [[{ text: "Zimmer: 2" }, bomb, { text: "Seite 3" }], [bomb, { text: "Zimmer: 2" }, { text: "Seite 3" }]]) {
-    const pages = await pagesOf(file_(...order), 3);
+    // the deadline is far off: on a loaded machine the 8 s of the default came before the cap ("took too long")
+    const pages = await pagesOf(file_(...order), 3, { deadline: 120000 });
     assert.deepEqual(pages.flatMap((p) => p.words.map((w) => w.text)), ["Zimmer: 2", "Seite 3"]);
     assert.deepEqual(answers([pages[order.indexOf(bomb)]]), [[false, "too large"]]);
   }
