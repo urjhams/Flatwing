@@ -11,11 +11,30 @@ import { toFlatTwice } from "../to_flat.js";
 
 /** The middle of each pixel and its eight neighbours, colour by colour: grain and soft edges go, walls stay. */
 function median({ data, width: w, height: h }) {
-  const out = data.slice(), v = new Uint8Array(9);
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) for (let c = 0, o = (y * w + x) * 4; c < 3; c++) {
-    let n = 0;
-    for (let b = -w; b <= w; b += w) for (let a = -1; a <= 1; a++) { const q = data[o + (b + a) * 4 + c]; let i = n++; while (i && v[i - 1] > q) { v[i] = v[i - 1]; i--; } v[i] = q; }
-    out[o + c] = v[4];
+  const out = data.slice(), W = w * 4;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) for (let o = (y * w + x) * 4, e = o + 3; o < e; o++) {
+    let p0 = data[o - W - 4], p1 = data[o - W], p2 = data[o - W + 4], p3 = data[o - 4], p4 = data[o], p5 = data[o + 4], p6 = data[o + W - 4], p7 = data[o + W], p8 = data[o + W + 4], t;
+      // the fixed exchanges that leave the middle one of nine in p4 (Paeth), no array and no loop
+      if (p1 > p2) { t = p1; p1 = p2; p2 = t; }
+      if (p4 > p5) { t = p4; p4 = p5; p5 = t; }
+      if (p7 > p8) { t = p7; p7 = p8; p8 = t; }
+      if (p0 > p1) { t = p0; p0 = p1; p1 = t; }
+      if (p3 > p4) { t = p3; p3 = p4; p4 = t; }
+      if (p6 > p7) { t = p6; p6 = p7; p7 = t; }
+      if (p1 > p2) { t = p1; p1 = p2; p2 = t; }
+      if (p4 > p5) { t = p4; p4 = p5; p5 = t; }
+      if (p7 > p8) { t = p7; p7 = p8; p8 = t; }
+      if (p0 > p3) { t = p0; p0 = p3; p3 = t; }
+      if (p5 > p8) { t = p5; p5 = p8; p8 = t; }
+      if (p4 > p7) { t = p4; p4 = p7; p7 = t; }
+      if (p3 > p6) { t = p3; p3 = p6; p6 = t; }
+      if (p1 > p4) { t = p1; p1 = p4; p4 = t; }
+      if (p2 > p5) { t = p2; p2 = p5; p5 = t; }
+      if (p4 > p7) { t = p4; p4 = p7; p7 = t; }
+      if (p4 > p2) { t = p4; p4 = p2; p2 = t; }
+      if (p6 > p4) { t = p6; p6 = p4; p4 = t; }
+      if (p4 > p2) { t = p4; p4 = p2; p2 = t; }
+    out[o] = p4;
   }
   return out;
 }
