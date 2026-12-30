@@ -102,8 +102,8 @@ const AUDIT = (where) => {
   }
 
   // a card in a panel has radius 20, a button half its height
-  for (const e of panel.querySelectorAll(".general, .stop, .heard > p.whole, .side > div, .news, .born, .fresh")) if (seen(e) && getComputedStyle(e).borderTopLeftRadius !== "20px" && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)") wrong.push("a card with radius " + getComputedStyle(e).borderTopLeftRadius + ": " + name(e));
-  for (const e of panel.querySelectorAll("button.big, button.pill, button.lnk, .ps-kinds button, .ps-big, .go")) if (seen(e) && parseFloat(getComputedStyle(e).borderTopLeftRadius) < box(e).height / 2 - 0.5) wrong.push("a button whose radius is not half its height (" + getComputedStyle(e).borderTopLeftRadius + " of " + Math.round(box(e).height) + "): " + name(e));
+  for (const e of panel.querySelectorAll(".general, .stop, .heard > p.whole, .side > div, .news, .born, .fresh, .ns-consent")) if (seen(e) && getComputedStyle(e).borderTopLeftRadius !== "20px" && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)") wrong.push("a card with radius " + getComputedStyle(e).borderTopLeftRadius + ": " + name(e));
+  for (const e of panel.querySelectorAll("button.big, button.pill, button.lnk, .ps-kinds button, .ps-big, .go, .ns-consent-actions button")) if (seen(e) && parseFloat(getComputedStyle(e).borderTopLeftRadius) < box(e).height / 2 - 0.5) wrong.push("a button whose radius is not half its height (" + getComputedStyle(e).borderTopLeftRadius + " of " + Math.round(box(e).height) + "): " + name(e));
 
   // a label and its control: 8 px, past the line of help between them
   for (const label of panel.querySelectorAll(".lab")) {
