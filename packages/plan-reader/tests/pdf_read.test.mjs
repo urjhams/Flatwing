@@ -409,6 +409,8 @@ test("the module reaches no network, no store and no model, and loads the librar
 // ---------------------------------------------------------------- the file is untrusted: nothing runs unbounded
 
 const DEADLINE = 8000, MOST_GROWTH = 1.5e9;
+// for a case about a cap: on a loaded machine the 8 s of the default came before the cap ("took too long")
+const FAR = 120000;
 
 /** A PDF of these objects, the first its catalog. An object is a dictionary, or [entries, bytes] for a stream. */
 function pdfOf(objects) {
@@ -443,14 +445,14 @@ async function deflatedTwice(mb) {
   return onePage("", ["/Filter [/FlateDecode /FlateDecode]", Buffer.concat(out)]);
 }
 
-/** Reads within the deadline, and the process does not grow past MOST_GROWTH meanwhile. */
-async function bounded(bytes, most = MOST_GROWTH) {
+/** Reads within the deadline (the default one when left out), and the process does not grow past most meanwhile. */
+async function bounded(bytes, most = MOST_GROWTH, deadline) {
   const before = process.memoryUsage.rss(), began = Date.now();
   let peak = before;
   const watch = setInterval(() => { peak = Math.max(peak, process.memoryUsage.rss()); }, 20);
   try {
-    const got = await read(bytes);
-    assert.ok(Date.now() - began < DEADLINE + 5000, "took " + (Date.now() - began) + " ms");
+    const got = await read(bytes, { deadline });
+    assert.ok(Date.now() - began < (deadline ?? DEADLINE) + 5000, "took " + (Date.now() - began) + " ms");
     assert.ok(peak - before < most, "grew by " + Math.round((peak - before) / 1e6) + " MB");
     return got;
   } finally {
@@ -459,7 +461,7 @@ async function bounded(bytes, most = MOST_GROWTH) {
 }
 
 test("forms inside forms that would write millions of words stop at the cap", async () => {
-  assert.deepEqual(await bounded(nested(9, "BT /F 11 Tf 60 700 Td (word) Tj ET")), { no: "too much text", pages: [] });
+  assert.deepEqual(await bounded(nested(9, "BT /F 11 Tf 60 700 Td (word) Tj ET"), undefined, FAR), { no: "too much text", pages: [] });
 });
 
 test("forms inside forms that write nothing are ended", async () => {
@@ -469,7 +471,7 @@ test("forms inside forms that write nothing are ended", async () => {
 });
 
 test("a content stream deflated twice, 1 GB unpacked, is refused", async () => {
-  assert.deepEqual(await bounded(await deflatedTwice(1024)), { no: "too large", pages: [] });
+  assert.deepEqual(await bounded(await deflatedTwice(1024), undefined, FAR), { no: "too large", pages: [] });
 });
 
 test("the reading ends at its deadline, and says so", async () => {
@@ -658,17 +660,17 @@ function images(count, side) {
 }
 
 test("300 images that each pass the limit of one image are too much together", async () => {
-  assert.deepEqual(await bounded(images(300, 3000)), { no: "too large", pages: [] });
+  assert.deepEqual(await bounded(images(300, 3000), undefined, FAR), { no: "too large", pages: [] });
 });
 
 test("forms inside forms that draw millions of paths stop at the cap of operators", async () => {
-  assert.deepEqual(await bounded(nested(9, "0 0 m 9 9 l S ".repeat(20))), { no: "too large", pages: [] });
+  assert.deepEqual(await bounded(nested(9, "0 0 m 9 9 l S ".repeat(20)), undefined, FAR), { no: "too large", pages: [] });
 });
 
 test("a page of 600000 painted paths is too much, one of 100000 is not", async () => {
   const paths = (n) => onePage("", ["/Filter /FlateDecode", deflateSync(bytesOf("0 0 m 9 9 l S\n".repeat(n)))]);
   await pagesOf(paths(100000), 1);
-  assert.deepEqual(await bounded(paths(600000)), { no: "too large", pages: [] });
+  assert.deepEqual(await bounded(paths(600000), undefined, FAR), { no: "too large", pages: [] });
 });
 
 /** A page without text whose soft mask is drawn under a soft mask of its own, and so on `levels` deep. */
@@ -846,7 +848,7 @@ test("a page after three pictures that lists too many operators keeps the file a
   const bytes = pdfOf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [" + contents.map((_, i) => first + 2 * i + " 0 R").join(" ") + "] /Count 5 >>",
     grey(8, 8), "<< >>",
     ...contents.flatMap((content, i) => [pageOf(i, "/XObject << /P 3 0 R >>", first + 2 * i + 1), ["/Filter /FlateDecode", deflateSync(bytesOf(content))]])]);
-  const got = await bounded(bytes);
+  const got = await bounded(bytes, undefined, FAR);
   assert.equal(got.no, null, got.no);
   assert.deepEqual(answers(got.pages), [PICTURE, PICTURE, PICTURE, NOT_PLAIN, NOT_PLAIN]);
 });
@@ -928,7 +930,7 @@ test("a page over the budget never loses the text of the other pages, before it 
   // its text is nothing, its list of operators is over the cap
   const bomb = { content: ["/Filter /FlateDecode", deflateSync(bytesOf("0 0 m 9 9 l S\n".repeat(600000)))] };
   for (const order of [[{ text: "Zimmer: 2" }, bomb, { text: "Seite 3" }], [bomb, { text: "Zimmer: 2" }, { text: "Seite 3" }]]) {
-    const pages = await pagesOf(file_(...order), 3);
+    const pages = await pagesOf(file_(...order), 3, { deadline: FAR });
     assert.deepEqual(pages.flatMap((p) => p.words.map((w) => w.text)), ["Zimmer: 2", "Seite 3"]);
     assert.deepEqual(answers([pages[order.indexOf(bomb)]]), [[false, "too large"]]);
   }

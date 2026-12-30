@@ -3,7 +3,7 @@
   "project": {
     "name": "Flatwing",
     "created_at": "2026-12-23T13:00:13+00:00",
-    "updated_at": "2026-12-23T19:39:51+00:00"
+    "updated_at": "2026-12-30T18:50:58+00:00"
   },
   "state": "event",
   "audit": {
@@ -26,7 +26,7 @@
           "taste",
           "tests"
         ],
-        "fixer_rounds": 3
+        "fixer_rounds": 1
       },
       "merge": {
         "max_diff_lines": 800
@@ -94,7 +94,7 @@
         "taste",
         "tests"
       ],
-      "fixer_rounds": 3,
+      "fixer_rounds": 1,
       "timing": "checkpoint",
       "leaf_doubt": "next_slice",
       "mutation": "required",
@@ -104,11 +104,14 @@
     },
     "testing": {
       "fast_cmd": "node --test \"sites/**/*.test.mjs\" \"packages/plan-reader/tests/plan.test.mjs\"",
-      "e2e_trigger": []
+      "e2e_trigger": [],
+      "areas": [],
+      "fast_budget_s": 60,
+      "ci_budget_min": 10
     },
     "lead": {
       "model": "fable",
-      "effort": "high",
+      "effort": "medium",
       "ultracode": true
     },
     "gates": {
