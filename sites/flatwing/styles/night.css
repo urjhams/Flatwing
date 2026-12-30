@@ -4,6 +4,9 @@
 .side span{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600}
 .side b{font-size:29px;letter-spacing:-.045em;font-weight:700;line-height:1}
 .side b small{font-size:17px}
+/* a card and a button fade, nothing inside them. page.css gives every element a .01s transition under less motion, so the figure and its 'dB' would
+   follow the card's colour one step late, dark on black */
+.side>* *{transition:none}
 /* chosen is ink, as everywhere: amber stays with the button that sends */
 .side [aria-pressed=true]{background:var(--ink);color:#fff}
 .side em{font-style:normal;font-size:14px;color:var(--ink2);font-weight:400}
