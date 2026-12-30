@@ -153,7 +153,7 @@ function s1With({ tree = SHEETS[0].plan.tree, facts } = {}) {
   return { ...s1, plan, expected: { ...s1.expected, rooms, facts: { ...s1.expected.facts, ...facts } } };
 }
 
-// BH-101: a store under 1.2 m² is no room to the finder, but its printed area still stands in the flat
+// BH-100: a store under 1.2 m² is no room to the finder, but its printed area still stands in the flat
 test("a seventh room that the finder drops: every sure room is right, the list not complete", async () => {
   const room = (name) => ({ names: [name] }), x = (at, door, a, b) => ({ split: "x", at, door, a, b });
   const [wohnen] = [SHEETS[0].plan.tree.a];
@@ -166,7 +166,7 @@ test("a seventh room that the finder drops: every sure room is right, the list n
 // BH-100: each guard of the two witnesses, one case that fails without it
 const noRoomSure = (reading) => assert.ok(reading.rooms.length && reading.rooms.every((r) => !r.sure), "a room is sure");
 
-// BH-101: a lost closet, whatever is printed in it. "Bad" beside a WC and, with its own door from the hall, a store.
+// BH-100: a lost closet, whatever is printed in it. "Bad" beside a WC and, with its own door from the hall, a store.
 for (const [label, door] of [["Abst.", false], ["Schacht", false], [null, false], ["Abst.", true], [null, true]]) {
   test(`a closet ${door ? "with its own door" : "with no door"}, ${label ?? "nothing"} printed in it: every sure room is right, the list not complete`, async () => {
     const room = (name) => ({ names: name ? [name] : [] }), x = (at, door, a, b) => ({ split: "x", at, door, a, b }), y = (at, door, a, b) => ({ split: "y", at, door, a, b });
@@ -179,12 +179,12 @@ for (const [label, door] of [["Abst.", false], ["Schacht", false], [null, false]
     await read((await draw(sheet)).image, truthOf(sheet));
   });
 }
-// BH-101: a closet of 1.0 x 0.8 m in a corner of the living room, which the finder may merge into it, so that nothing
+// BH-100: a closet of 1.0 x 0.8 m in a corner of the living room, which the finder may merge into it, so that nothing
 // is lost but the closet. The living room's printed area is then its own, without the closet. Walls in pixels, 80 to 1 m.
 const CLOSETS = [["thick walls with a door", 12, 16, 52], ["thin walls with a door", 4, 8, 56], ["thin walls without a door", 4]];
 for (const [walls, t, jamb, door] of CLOSETS) {
   for (const printed of ["AR", null, "ca. 0,8 m²"]) {
-    test(`a closet in the corner of a room, ${walls}, ${printed ?? "nothing"} printed in it: every sure room is right, the list not complete`, async () => {
+    test(`a closet in the corner of a room, ${walls}, ${printed ?? "nothing"} printed in it: no sure room`, async () => {
       const [wohnen, schlafen] = [SHEETS[0].plan.tree.a.a, SHEETS[0].plan.tree.a.b];
       const tree = { ...SHEETS[0].plan.tree, a: { ...SHEETS[0].plan.tree.a, a: { ...wohnen, size: false }, b: schlafen } };
       const sheet = s1With({ tree }), { image, truth } = await draw(sheet), [x0, y0, x1, y1] = truth.rooms[0].boxes[0];
@@ -212,11 +212,11 @@ for (const [walls, t, jamb, door] of CLOSETS) {
         if (printed) ctx.fillText(printed, cx + t + cw / 2, cy + t + 28);
       });
       const rooms = [{ names: wohnen.names, m2: left }, ...sheet.expected.rooms.slice(1), { names: [], m2: 0.8 }];
-      await read(painted, truthOf(sheet, rooms));
+      noRoomSure((await read(painted, truthOf(sheet, rooms))).reading);
     });
   }
 }
-// BH-101: check 4, a closet of 0.6 x 0.6 m walled off in the living room, about 2 % of it
+// BH-100: check 4, a closet of 0.6 x 0.6 m walled off in the living room, about 2 % of it
 for (const printed of ["AR", null]) {
   test(`a closet of 0.6 x 0.6 m walled off in the living room, ${printed ?? "nothing"} printed in it: every sure room is right, the list not complete`, async () => {
     const [wohnen, schlafen] = [SHEETS[0].plan.tree.a.a, SHEETS[0].plan.tree.a.b];
@@ -237,8 +237,33 @@ for (const printed of ["AR", null]) {
     await read(painted, truthOf(sheet, rooms));
   });
 }
-// BH-101: a word inside the walls and in no room, such as on a walled-in shaft
-test("a word inside the walls and in no found room: no sure room list", async () => {
+// BH-100: a merged closet just over the 1.5 % limit (2.8 % of the living room), so that the limit itself is held
+test("a merged closet of 0.8 x 0.8 m, about 3 % of the living room: no sure room", async () => {
+  const [wohnen, schlafen] = [SHEETS[0].plan.tree.a.a, SHEETS[0].plan.tree.a.b];
+  const tree = { ...SHEETS[0].plan.tree, a: { ...SHEETS[0].plan.tree.a, a: { ...wohnen, size: false }, b: schlafen } };
+  const sheet = s1With({ tree }), { image, truth } = await draw(sheet), [x0, y0, x1, y1] = truth.rooms[0].boxes[0];
+  const t = 4, c = 0.8 * sheet.ppm, cx = x1 - c - t, cy = y1 - c - t;
+  const left = +(truth.rooms[0].m2 - ((c + t) / sheet.ppm) ** 2).toFixed(1);
+  const painted = paint(image, (ctx) => {
+    ctx.fillStyle = "#141414"; ctx.textAlign = "center"; ctx.font = '22px "Sheet Sans"';
+    ctx.fillText(`${String(left).replace(".", ",")} m²`, (x0 + x1) / 2, y0 + 66);
+    ctx.fillRect(cx, cy, t, c + t);
+    ctx.fillRect(cx, cy, c + t, t);
+  });
+  const rooms = [{ names: wohnen.names, m2: left }, ...sheet.expected.rooms.slice(1), { names: [], m2: 0.64 }];
+  noRoomSure((await read(painted, truthOf(sheet, rooms))).reading);
+});
+// BH-100: a room without a printed area of its own has one witness only
+test("s1 with no printed area on Schlafen: size and count sure, no room sure", async () => {
+  const [wohnen, schlafen] = [SHEETS[0].plan.tree.a.a, SHEETS[0].plan.tree.a.b];
+  const tree = { ...SHEETS[0].plan.tree, a: { ...SHEETS[0].plan.tree.a, a: wohnen, b: { ...schlafen, size: false } } };
+  const sheet = s1With({ tree });
+  const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+  assert.ok(isSure(reading.facts.size) && isSure(reading.facts.rooms), "size and count have two witnesses");
+  noRoomSure(reading);
+});
+// BH-100: a word inside the walls and in no room, such as on a walled-in shaft
+test("a word inside the walls and in no found room: no sure room", async () => {
   const { image, truth } = await draw(SHEETS[0]), [x0, y0] = truth.rooms[0].boxes[0];
   const extra = { text: "Schacht", box: [x0 - 20, y0 + 40, x0 - 2, y0 + 60], confidence: 90 };
   const said = async (picture, rect) => [...(await ocr(picture, rect)), ...(!rect && picture === image ? [extra] : [])];
@@ -257,7 +282,7 @@ test("a printed size far from the rooms is not a fact", async () => {
   assert.equal(reading.facts.size, undefined);
   noRoomSure(reading);
 });
-test("a room with two names: no sure room list", async () => {
+test("a room with two names: no sure room", async () => {
   // two names of one kind, so that the count of rooms still agrees
   const { a, b } = SHEETS[0].plan.tree, tree = { ...SHEETS[0].plan.tree, a, b: { ...b, b: { ...b.b, b: { names: ["Bad", "WC"] } } } };
   const sheet = s1With({ tree });
@@ -281,7 +306,7 @@ const written = (image, text, x, y) => paint(image, (ctx) => {
   ctx.textAlign = "center";
   ctx.fillText(text, x, y);
 });
-// BH-101: a closet the finder drops, known by nothing but its name
+// BH-100: a closet the finder drops, known by nothing but its name
 test('a closet labelled only "Abstellraum": every sure room is right, the list not complete', async () => {
   const room = (name) => ({ names: [name] }), x = (at, door, a, b) => ({ split: "x", at, door, a, b }), y = (at, door, a, b) => ({ split: "y", at, door, a, b });
   const store = { ...room("Abstellraum"), size: false };
@@ -290,7 +315,7 @@ test('a closet labelled only "Abstellraum": every sure room is right, the list n
   await read((await draw(sheet)).image, truthOf(sheet));
 });
 // BH-100: every area printed in a room has to agree, not one of them
-test("a second, wrong area printed inside one room: no sure room list", async () => {
+test("a second, wrong area printed inside one room: no sure room", async () => {
   const { image, truth } = await draw(SHEETS[0]), [x0, , x1, y1] = truth.rooms[0].boxes[0];
   const { reading } = await read(written(image, "30,0 m²", (x0 + x1) / 2, y1 - 40), truthOf(SHEETS[0]));
   assert.ok(isSure(reading.facts.size) && isSure(reading.facts.rooms), "size and count have two witnesses");
