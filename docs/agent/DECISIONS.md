@@ -16,7 +16,7 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 ## D-003 · 2026-12-23 · Seven lanes as in PLAN.md checkpoint 1 (core, data, plan-reader, world, page, partners, lead), one workflow per lane, review.lenses with tests, review.mutation required, merge.max_diff_lines 800
 - Why: PLAN.md, sections 'Checkpoint 1' and 'At every checkpoint'
 - Commit: fbdc656
-- Status: active
+- Status: superseded by D-060
 
 ## D-004 · 2026-12-23 · Delegate grant until 2026-12-26T18:00:00+01:00: paid cap 0 USD, packages three, wrangler, jpeg-js, domains registry.npmjs.org, api.cloudflare.com, dash.cloudflare.com, pages.dev, workers.dev, gdi.berlin.de, v6.bvg.transport.rest, www.berlin.de, download.geofabrik.de
 - Why: the builder ran studio.py delegate
@@ -309,4 +309,11 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Why: Lead's ruling of 28 December 2026, 21:37, on pull request 62: the finder reads a full sheet two to four times. Quân may overrule it.
 - Revisit when: the plan page measures a full sheet on a slow phone (part 6 of the floor plan order)
 - Commit: 9407d33
+- Status: active
+
+## D-060 · 2026-12-30 · Nine lanes replace the seven of D-003: read, check, owner, tasks, world, plan-reader, measure, integration, lead. Every file under sites/ and packages/ has exactly one owner. merge.max_diff_lines is 600 and six agents run at once. review.fixer_rounds stays 1.
+- Why: Quân's order of 30 December 2026 (make the repository fast to work in) and his correction of the same evening
+- Supersedes: D-003
+- Affected lanes: read,check,owner,tasks,world,plan-reader,measure,integration,lead
+- Commit: 00b17a97
 - Status: active

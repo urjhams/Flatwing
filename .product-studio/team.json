@@ -102,7 +102,8 @@
         "sites/flatwing/tests/rent.test.mjs",
         "sites/flatwing/tests/rent_first_use.test.mjs",
         "sites/flatwing/tests/rent_sources.test.mjs",
-        "sites/flatwing/tests/rent_table.test.mjs"
+        "sites/flatwing/tests/rent_table.test.mjs",
+        "sites/flatwing/tests/fit_speed.test.mjs"
       ]
     },
     {
@@ -220,11 +221,7 @@
       "paths": [
         "eval/**",
         "sites/flatwing/scripts/measure_calls.mjs",
-        "sites/flatwing/scripts/measure_scene.mjs",
-        "sites/flatwing/scripts/check_view.mjs",
-        "sites/flatwing/scripts/check_first.mjs",
         "sites/flatwing/scripts/check_night.mjs",
-        "sites/flatwing/scripts/check_scene.mjs",
         "sites/flatwing/scripts/check_words.mjs",
         "sites/flatwing/scripts/check_two_way.mjs",
         "sites/flatwing/scripts/two_way_city.json",
@@ -261,7 +258,11 @@
         "sites/flatwing/tests/fixtures/plans/own_drawing.png",
         "sites/flatwing/tests/fixtures/plans/p2.jpg",
         "sites/flatwing/tests/timing.mjs",
-        "sites/relay/**"
+        "sites/relay/**",
+        "sites/flatwing/scripts/check_view.mjs",
+        "sites/flatwing/scripts/check_scene.mjs",
+        "sites/flatwing/scripts/check_first.mjs",
+        "sites/flatwing/scripts/measure_scene.mjs"
       ]
     },
     {

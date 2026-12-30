@@ -95,6 +95,6 @@ Every agent and every workflow step names both.
 
 ## Parallelism
 
-- One worktree per lane, started from `dev`. One writer per file.
+- One worktree per lane, started from `dev`. One writer per file. Every agent gets a brief by the form `docs/agent/BRIEF.md`.
 - The number of agents at once comes from the plan profile (`budget.concurrency`).
 - At 80% of the usage window: stop starting new agents, finish inline, report.
