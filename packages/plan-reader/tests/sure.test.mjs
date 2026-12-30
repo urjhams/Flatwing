@@ -131,6 +131,8 @@ for (const sheet of SHEETS) {
     if (sheet.id === "s7-balcony-counted") {
       assert.equal(reading.flat?.scale, "size");
       assert.ok(!isSure(reading.facts.size), "size is sure with one witness");
+      const sum = reading.rooms.reduce((a, r) => a + r.m2, 0);
+      assert.ok(Math.abs(sum / sheet.expected.facts.size - 1) < 0.05, `${sum} m² read, ${sheet.expected.facts.size} printed`);
     }
     if (sheet.id === "s1-everything") {
       assert.ok(isSure(reading.facts.size), "size has two witnesses and is not sure");
@@ -281,6 +283,15 @@ test("a count of 3 over 2 rooms: the count and the rooms are not sure", async ()
   assert.ok(reading.facts.rooms && !isSure(reading.facts.rooms), "the count is not there, or is sure");
   noRoomSure(reading);
 });
+// BH-101: neither a printed size nor a bar nor printed sides: no scale, so no flat
+test("sheet 7 drawn without a printed size: no flat", async () => {
+  const s7 = SHEETS.find((s) => s.id === "s7-balcony-counted");
+  const sheet = { ...s7, expected: { ...s7.expected, facts: { ...s7.expected.facts, size: undefined } } };
+  const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+  assert.equal(reading.flat, null);
+  assert.equal(reading.no, "size");
+  assert.deepEqual(reading.rooms, []);
+});
 // BH-102
 test("a printed size far from the rooms is not a fact", async () => {
   const sheet = s1With({ facts: { size: 90 } });
@@ -298,6 +309,14 @@ for (const size of [150, 25]) {
     assert.ok(reading.rooms.length === sheet.expected.rooms.length && matches(reading.rooms, sheet.expected.rooms, 0.05), JSON.stringify(reading.rooms));
   });
 }
+// BH-102: a name outside the lists leaves the comparison unchecked, so only the limit of half the rooms drops the print
+test("sheet 1 with an unknown room name and a printed size of 25, under half of the rooms: left out", async () => {
+  const tree = { ...SHEETS[0].plan.tree, a: { ...SHEETS[0].plan.tree.a, a: { names: ["Galerie"] } } };
+  const sheet = s1With({ tree, facts: { size: 25 } });
+  const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+  assert.equal(reading.flat?.scale, "bar", `no flat read by the bar: ${reading.no}`);
+  assert.equal(reading.facts.size, undefined);
+});
 test("a room with two names: no sure room", async () => {
   // two names of one kind, so that the count of rooms still agrees
   const { a, b } = SHEETS[0].plan.tree, tree = { ...SHEETS[0].plan.tree, a, b: { ...b, b: { ...b.b, b: { names: ["Bad", "WC"] } } } };
