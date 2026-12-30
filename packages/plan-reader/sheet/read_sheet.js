@@ -101,8 +101,10 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   step();
 
   const printed = facts.size?.value, listed = listedSize > 0 ? listedSize : printed;
-  // any size does for finding the walls: without a real one the areas are only kept where a bar or dimensions scale them
-  const read = readPicture(image, { kind: "scan", size: listed ?? 60 });
+  let read = readPicture(image, { kind: "scan", size: listed });
+  // neither bar nor size: any size does for finding the walls, and the areas are only kept where printed dimensions scale them.
+  // Not tried first, as a bar that is far from the given size is refused.
+  if (read.no === "size" && !listed) read = readPicture(image, { kind: "scan", size: 60 });
   signal?.throwIfAborted();
   if (!read.flat) {
     out.no = read.no;

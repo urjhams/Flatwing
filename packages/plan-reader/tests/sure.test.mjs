@@ -330,6 +330,23 @@ test("a balcony outside the walls and a printed size above the rooms: the size s
   assert.ok(reading.facts.size?.value === 90 && !isSure(reading.facts.size), "the printed size is gone, or is sure");
 });
 
+// BH-101: a bar alone is a scale, however far the flat is from the size the walls are otherwise tried with
+for (const k of [1.5, 0.65]) {
+  test(`sheet 1 drawn ${k} times as large, with a bar and no printed size: read by its bar`, async () => {
+    // the same walls in pixels, k times the metres: only the bar says so
+    const [s1] = SHEETS, by = (v) => +(v * k).toFixed(4);
+    const grow = (n) => (n.split ? { ...n, at: by(n.at), door: [n.door].flat().map(by), a: grow(n.a), b: grow(n.b) } : n);
+    const { W, D, T, t, outer, tree } = s1.plan;
+    const plan = { W: by(W), D: by(D), T: by(T), t: by(t), tree: grow(tree), outer: outer.map((o) => ({ ...o, from: by(o.from), len: by(o.len) })) };
+    const rooms = cut(plan).rooms.map((r) => ({ names: r.names, m2: areaOf(r.box) }));
+    const sheet = { ...s1, plan, ppm: s1.ppm / k, expected: { ...s1.expected, rooms, facts: { ...s1.expected.facts, size: undefined } } };
+    const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+    assert.equal(reading.flat?.scale, "bar", `no flat read by the bar: ${reading.no}`);
+    const sum = (list) => list.reduce((a, r) => a + r.m2, 0);
+    assert.ok(Math.abs(sum(reading.rooms) / sum(rooms) - 1) < 0.05, `${sum(reading.rooms)} m² read, ${sum(rooms)} drawn`);
+  });
+}
+
 test("an aborted reading rejects", async () => {
   const { image } = await draw(SHEETS[0]);
   await assert.rejects(readSheet(image, { ocr, signal: AbortSignal.abort() }));
