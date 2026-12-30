@@ -26,7 +26,7 @@ Three rules:
 
 ## Spine
 
-A spine path is a class `git revert` cannot undo. A change to one, to an intent file or to a `BH-` tagged test is always a pull request a person rules on. The exceptions: a live delegate grant, and a lane that only builds a waiting behaviour (see below).
+A spine path is a class `git revert` cannot undo. A change to one, to an intent file or to a `BH-` tagged test is always a pull request a person rules on. The exceptions: a live delegate grant, and one step of a lane that builds a waiting behaviour: taking its own proved id off the waiting list is the only thing it does without a person. A spine path, an intent file or a `BH-` test still waits for a person.
 
 | Spine path | What breaks if it goes wrong |
 |---|---|
@@ -62,7 +62,7 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 
 - The behaviours, contracts and `BH-` tests of a whole phase go into one contract pull request. The builder approves it once.
 - The waiting list is `docs/agent/waiting-tests.txt`, one BH id per line. A listed test runs and must fail. The reader is `scripts/waiting.mjs`.
-- A lane takes only its own ids off the list when its code is built. It changes no behaviour file and no `BH-` test, so it lands on `dev` without the builder. If it must edit a test, a person rules on it.
+- A lane takes only its own ids off the list when its code is built and proved. That step alone needs no person. A spine path, an intent file or a `BH-` test still waits for a person.
 - A change to what the visitor sees still waits for his look.
 
 ## Models and effort
