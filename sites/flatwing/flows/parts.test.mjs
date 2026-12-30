@@ -107,6 +107,13 @@ const AUDIT = (where) => {
 
   // the quoted request in the consent card is a box in a card: radius 8 (ruling 3)
   for (const e of panel.querySelectorAll(".ns-consent-req")) if (seen(e) && getComputedStyle(e).borderTopLeftRadius !== "8px") wrong.push("a request box with radius " + getComputedStyle(e).borderTopLeftRadius + ": " + name(e));
+  // the lines of what the plan changes stand 12 px apart (ruling 5)
+  for (const e of panel.querySelectorAll(".edge p + p")) {
+    const gap = box(e).top - box(e.previousElementSibling).bottom;
+    if (seen(e) && Math.abs(gap - 12) > 0.5) wrong.push("two lines " + gap.toFixed(1) + " px apart, not 12: " + name(e));
+  }
+  // the key line is a closed row, not a link (ruling 5)
+  for (const e of panel.querySelectorAll("#key-line summary")) if (getComputedStyle(e).textDecorationLine !== "none") wrong.push("a closed row underlined like a link: " + name(e));
   // the words of "Listed size in m²" stand beside their field, 8 px or more from it
   for (const field of panel.querySelectorAll("[data-plan-size]")) {
     const label = field.closest("label"), range = document.createRange();
