@@ -1,19 +1,19 @@
-// Slice PG-19: the flat screen as in the reference (.product-studio/reference/02_flat-phone.jpg and
-// 02_flat-desktop.jpg): the top bar, the name over the house, the nine tiles and the question box.
+// Slice PG-19: the flat screen: the top bar, the name over the house, the row of questions (D-040; it replaced the
+// nine tiles of the reference pictures) and the question box.
 //
 // The figures of the sample are the page's own (js/flats.js, js/ui/sample_places.js). Where the reference
 // picture shows another figure, the page's figure is kept: no figure is taken from a picture.
 //
-// What only a browser shows (nothing overlaps, the tiles look equal, the box stays put) a person judges.
+// What only a browser shows (nothing overlaps, the box stays put) a person judges.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { addText, answer, createState, open, openPanel } from "../js/ui/store.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { takePlan, withPlan } from "../js/ui/plan.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
-import { icon } from "../../../prototype/icons.js"; // only the test reads the prototype
 import { takeAllPlans } from "./plans_taken.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
@@ -29,26 +29,12 @@ const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&amp;|&#0*38;/g, 
 const attribute = (attrs, name) => attrs.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`))?.[1];
 const buttons = (html) => [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map(([whole, attrs, inside]) => ({ whole, attrs, inside, text: words(inside) }));
 
-// ---------- the tiles ----------
+// ---------- the row of questions ----------
+// changed by the order of 27 December 2026, D-040: the nine tiles become one row of questions; a figure stands in the
+// capsule and in the panel (capsule.test.mjs). tileWords() is the figure the page and the assistant say for a question.
 
-/** The flat page as the running page builds it. */
 const page = (state) => withPlan(flatView(state), state);
-const citySection = (state) => page(state).split("What the city knows")[1].split("What only the owner knows")[0];
-const tilesOf = (state) => buttons(citySection(state)).filter((b) => (attribute(b.attrs, "class") ?? "").split(/\s+/).includes("tile"));
-const part = (tile, tag) => [...tile.inside.matchAll(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, "g"))].map((m) => words(m[1]));
-function tile(state, id) {
-  const hit = tilesOf(state).find((b) => attribute(b.attrs, "data-id") === id);
-  assert.ok(hit, `a tile "${id}" under What the city knows`);
-  return hit;
-}
-/** [the figure, the one label under it] */
-function says(state, id) {
-  const b = tile(state, id);
-  const figure = part(b, "b"), label = part(b, "em");
-  assert.equal(figure.length, 1, `${id}: one figure, in "${b.text}"`);
-  assert.equal(label.length, 1, `${id}: one label, in "${b.text}"`);
-  return [figure[0], label[0]];
-}
+const figure = (state, id) => { const said = tileWords(state.flats.find((f) => f.id === state.at), id); return [words(said.value), words(said.label)]; };
 
 const kreuzberg = () => open(createState(), "kreuzberg");
 const HOUSE = { id: "a1", label: "Turmstraße 21, 10559 Mitte", district: "Mitte", area: "023003", at: [389000, 5820000], lonLat: [13.34, 52.52] };
@@ -58,56 +44,49 @@ function bare() {
   const flats = state.flats.map((f) => (f.id === "added-1" ? { ...f, looking: false, address: HOUSE, city: {} } : f));
   return open({ ...state, flats }, "added-1");
 }
-const ORDER = ["night", "sun", "rooms", "work", "food", "kids", "safety", "green", "money", "rent"]; // plan C of 2026-12-25: the rent stands under the nine, as wide as the row
+const ORDER = ["money", "night", "sun", "rooms", "work", "safety", "food", "kids", "green"]; // the lead's ruling of 27 December
+const questions = (state) => [...new Set(buttons(page(state)).filter((b) => attribute(b.attrs, "data-action") === "panel").map((b) => attribute(b.attrs, "data-id")).filter((id) => ORDER.includes(id)))];
 
-// BH-005
-test("what the city knows is nine buttons in one grid, in the order of the reference, and the rent under them", () => {
+// BH-084
+test("a flat's questions are nine buttons in one row, Cost first, and no grid of tiles", () => {
   for (const state of [kreuzberg(), bare()]) {
-    assert.deepEqual(tilesOf(state).map((b) => attribute(b.attrs, "data-id")), ORDER);
-    assert.equal(citySection(state).match(/class="tiles"/g)?.length, 1, "one grid, so they stand three in a row");
-    for (const b of tilesOf(state)) assert.equal(attribute(b.attrs, "data-action"), "panel", b.text);
+    assert.deepEqual(questions(state), ORDER);
+    assert.doesNotMatch(page(state), /class="tiles"/, "the grid is gone");
   }
 });
 
-test("each tile is its icon, one figure and one short label", () => {
+test("as today: each question has its figure and the words for it", () => {
   const rows = [
-    ["night", "moon", "39 or 60", "dB at night"], // nobody has said which side the bedroom is on
-    ["sun", "sun", "6.8 h", "street side"],
-    ["work", "train", "13 min", "U8 to Alex"],
-    ["food", "cart", "151 m", "Kraut & Rüben, organic"],
-    ["kids", "child", "19 Kitas", "within 500 m"],
-    ["safety", "shield", "6.3×", "Berlin's rate"], // 464 against 74, SPEC section 6
-    ["green", "tree", "233 m", "Çetin-Mert-Park"],
-    ["money", "coins", "1,318 €", "a month, all in"],
+    ["night", "39 or 60", "dB at night"], // nobody has said which side the bedroom is on
+    ["sun", "6.8 h", "street side"],
+    ["work", "13 min", "U8 to Alex"],
+    ["food", "151 m", "Kraut & Rüben, organic"],
+    ["kids", "19 Kitas", "within 500 m"],
+    ["safety", "6.3×", "Berlin's rate"], // 464 against 74, SPEC section 6
+    ["green", "233 m", "Çetin-Mert-Park"],
+    ["money", "1,318 €", "a month, all in"],
   ];
-  for (const [id, glyph, figure, label] of rows) {
-    assert.deepEqual(says(kreuzberg(), id), [figure, label], id);
-    assert.ok(tile(kreuzberg(), id).inside.includes(icon(glyph).match(/ d="([^"]+)"/)[1]), `${id}: the icon "${glyph}"`);
-  }
+  for (const [id, value, label] of rows) assert.deepEqual(figure(kreuzberg(), id), [value, label], id);
 });
 
-test("the night tile says bedroom only when somebody has said which side it is on", () => {
+test("as today: the night figure is the bedroom's only when somebody has said which side it is on", () => {
   const yard = answer(kreuzberg(), "kreuzberg", { side: "yard" }, "Lindenhof Homes");
-  assert.deepEqual(says(yard, "night"), ["39 dB", "bedroom"]);
+  assert.deepEqual(figure(yard, "night"), ["39 dB", "bedroom"]);
 });
 
 // BH-006
-test("the rooms tile is Add plan with its icon until a plan is read, then it says how many rooms", () => {
-  const marzahn = () => open(createState(), "marzahn");
-  const before = tile(addText(createState(), "Kaltmiete: 700 €\nWohnfläche: 50 m²"), "rooms"); // every sample comes with its rooms
-  assert.deepEqual(part(before, "b"), ["Add plan"]);
-  assert.ok(before.inside.includes(icon("plan").match(/ d="([^"]+)"/)[1]), "the icon of the plan");
-  const planned = takePlan(openPanel(marzahn(), "rooms"), "marzahn", structuredClone(KREUZBERG_FLAT));
-  assert.deepEqual(says(planned, "rooms"), ["4 rooms", "walk in"]);
+test("as today: every flat has the rooms question, also before a plan is read", () => {
+  for (const state of [addText(createState(), "Kaltmiete: 700 €\nWohnfläche: 50 m²"), takePlan(openPanel(open(createState(), "marzahn"), "rooms"), "marzahn", structuredClone(KREUZBERG_FLAT))]) {
+    assert.ok(buttons(page(state)).some((b) => attribute(b.attrs, "data-action") === "panel" && attribute(b.attrs, "data-id") === "rooms"));
+  }
 });
 
 // BH-003
-test("a city tile has no source line, and its panel keeps the source and date in full", () => {
-  assert.deepEqual(part(tile(kreuzberg(), "green"), "small"), []);
+test("a question's panel keeps the source and date in full", () => {
   const panel = (id) => {
     const html = page(openPanel(kreuzberg(), id));
     const start = html.indexOf('class="pan"');
-    assert.ok(start >= 0, `the tile "${id}" opens a panel`);
+    assert.ok(start >= 0, `the question "${id}" opens a panel`);
     return words(html.slice(start).split("What only the owner knows")[0]);
   };
   const parks = panel("green");
@@ -120,22 +99,11 @@ test("a city tile has no source line, and its panel keeps the source and date in
   assert.match(money, /average/i, "what is only an average is said");
 });
 
-test("a figure nobody has is named on its tile, never guessed", () => {
+test("as today: a figure nobody has is named, never guessed", () => {
   for (const id of ["green", "money"]) {
-    assert.equal(says(bare(), id)[0], "no figure", id);
-    assert.doesNotMatch(tile(bare(), id).text, /\d+ m\b|€ \d|\d €|undefined|NaN/, id);
+    assert.equal(figure(bare(), id)[0], "no figure", id);
+    assert.doesNotMatch(figure(bare(), id).join(" "), /\d+ m\b|€ \d|\d €|undefined|NaN/, id);
   }
-});
-
-test("a label never wraps: it is cut with an ellipsis, and the tiles have one height", () => {
-  // The source line is not cut any more: source and date are shown whole (fix1_look.test.mjs).
-  for (const [what, matches] of [["label", (s) => /\.tile(?![.\w-])[^ ]* em$/.test(s)]]) {
-    const style = declared(matches);
-    for (const rule of ["white-space:nowrap", "overflow:hidden", "text-overflow:ellipsis"]) assert.ok(style.includes(rule), `the ${what} of a tile: ${rule}`);
-  }
-  const grid = declared((s) => s === ".tiles");
-  const one = declared((s) => s === ".tile");
-  assert.ok(/grid-auto-rows:/.test(grid) || /(^|;)height:/.test(one), "a height for every row of tiles, not only a least height");
 });
 
 // ---------- the running page, with a stand-in world ----------

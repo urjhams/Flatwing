@@ -7,7 +7,7 @@ import { registerHooks } from "node:module";
 import { commute, nearbyUrl, parks, primarySchool, shops, stopsAround, stopsNear, toMetres } from "../js/berlin.js";
 import { PLACES } from "../js/ui/sample_places.js";
 import { addText, createState, open, openPanel } from "../js/ui/store.js";
-import { cityPanel, cityView } from "../js/ui/views/city.js";
+import { cityPanel, tileWords } from "../js/ui/views/city.js";
 import { createBridge } from "../js/ui/world_bridge.js";
 import { eyeOf, screenOf, shot } from "../js/world/camera.js";
 import { HOMES } from "../js/world/houses.js";
@@ -353,5 +353,5 @@ test("at a typed address the name of the goal moves aside for the head of a stop
 test("the numbers are at least 14 px", () => {
   const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
   assert.match(css, /\/\* stops and pins \*\/[^/]*\.near \.no\{[^}]*font-size:14px/);
-  assert.match(cityView(sample("kreuzberg"), "work"), /U8 to Alex/);
+  assert.match(tileWords(sample("kreuzberg"), "work").label, /U8 to Alex/);
 });

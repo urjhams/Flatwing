@@ -131,7 +131,8 @@ async function visit(t, fetch, { storage } = {}) {
     },
   };
 }
-const commuteTile = (page) => /<button class="tile[^"]*"[^>]*data-head="Commute"[^>]*>[\s\S]*?<\/button>/.exec(page.pages.innerHTML)?.[0] ?? "";
+// D-040: the tiles go. The way to centre question says it, and Try again stands with it.
+const wayShown = (page) => page.pages.innerHTML;
 
 test("the commute tile says that the timetable did not answer, and Try again asks it once more", { timeout: 15000 }, async (t) => {
   let down = true, asked = 0;
@@ -144,14 +145,15 @@ test("the commute tile says that the timetable did not answer, and Try again ask
     return { ok: true, status: 200, json: async () => body };
   });
   await page.add("Karl-Marx-Allee 90");
-  await until(() => /Try again/.test(commuteTile(page)), "the tile offers to try again");
-  assert.match(words(commuteTile(page)), /Try again timetable did not answer/);
-  assert.doesNotMatch(commuteTile(page), /no figure/);
+  if (/data-action="panel" data-id="work"/.test(wayShown(page))) await page.press(/data-action="panel" data-id="work"/);
+  await until(() => /data-action="commute-again"/.test(wayShown(page)), "the question offers to try again");
+  assert.match(words(wayShown(page)), /timetable did not answer/);
+  assert.match(words(wayShown(page)), /Try again/);
 
   down = false;
   const before = asked;
   await page.press(/data-action="commute-again"/);
-  await until(() => /12 min/.test(commuteTile(page)), "the figure arrives");
+  await until(() => /12 min/.test(words(wayShown(page))), "the figure arrives");
   assert.ok(asked > before);
   assert.match(page.shown(), /U5/);
 });

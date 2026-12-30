@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createState, addText, found, setWeight, ranking } from "../js/ui/store.js";
 import { startView } from "../js/ui/views/start.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { tileWords } from "../js/ui/views/city.js";
 
 const SITE = new URL("../", import.meta.url);
 const EM_DASH = String.fromCharCode(8212);
@@ -92,7 +93,7 @@ test("the note that the samples are invented can be reached from every screen", 
 
 // BH-004
 // D-012: a bare address stays on the start screen until the register has answered; its flat is in the state already.
-test("a bare address that was just added waits on the start screen, and its flat's buttons say looking it up", () => {
+test("a bare address that was just added waits on the start screen, and its flat's questions say looking it up", () => {
   const state = addText(createState(), "Turmstr. 21, 10559 Berlin");
   const flat = state.flats.at(-1);
   assert.equal(state.at, null, "the start screen stays until the register has answered");
@@ -100,8 +101,13 @@ test("a bare address that was just added waits on the start screen, and its flat
 
   const html = flatView({ ...state, at: flat.id });
   assert.match(words(html), /Turmstr\. 21/);
-  const looking = buttons(html).filter((b) => b.text.includes("looking it up"));
-  assert.ok(looking.length >= 3, `the facts from the city are being looked up, on ${looking.length} buttons`);
+  // Since the order of 27 December 2026 (D-040) the buttons of the row carry names; each question's answer says it.
+  const asked = ["night", "sun", "work", "food", "kids", "safety", "green"];
+  const now = state.flats.at(-1);
+  const looking = asked.filter((id) => tileWords(now, id).value === "looking it up");
+  assert.ok(looking.length >= 3, `the facts from the city are being looked up, for ${looking.length} questions`);
+  for (const id of looking) assert.ok(buttons(html).some((b) => b.attrs.includes(`data-id="${id}"`)), id);
+  assert.match(words(flatView({ ...state, at: flat.id, panel: "night" })), /asking|looking/i, "an opened question says that it is asked");
   assert.ok(!html.includes(EM_DASH), "no em dash");
 });
 

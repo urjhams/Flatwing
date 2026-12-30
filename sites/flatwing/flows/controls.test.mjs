@@ -204,8 +204,11 @@ test("the light button at a flat with two night figures switches light only: the
 test("night at a flat without two night figures opens nothing", LIMIT, async (t) => {
   const page = await visit(t, { hold: true });
   await page.submit("Turmstraße 21, 10559 Berlin");
+  // changed by the order of 27 December 2026, D-040: a flat opens on Cost, and the light button leaves it so.
+  const before = page.html().split('class="pan"')[1];
   await page.click("sky");
-  assert.doesNotMatch(page.html(), /class="pan"/);
+  assert.equal(page.html().split('class="pan"')[1], before);
+  assert.doesNotMatch(page.html(), /data-action="listen"|noise map/i);
   page.release(); // or the city's late answer comes after the stand-in document is gone
   await soon();
 });

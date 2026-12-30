@@ -6,13 +6,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { grossOnly, GROSS_UNCLEAR } from "../js/cost.js";
 import { addText, createState, rawFields, unclearMonth } from "../js/ui/store.js";
-import { cityPanel, cityView } from "../js/ui/views/city.js";
+import { cityPanel, tileWords } from "../js/ui/views/city.js";
 
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 const PLACE = "Karl-Marx-Allee 90, 10243 Berlin\nWohnfläche: 60 m²\n";
 const month = (lines) => {
   const flat = addText(createState(), PLACE + lines).flats.at(-1);
-  return { flat, value: flat.facts.monthly_eur?.value, range: unclearMonth(flat)?.range, panel: words(cityPanel(flat, "money")), tile: words(cityView(flat, null, null, null).split('data-id="money"')[1].split("</button>")[0]) };
+  return { flat, value: flat.facts.monthly_eur?.value, range: unclearMonth(flat)?.range, panel: words(cityPanel(flat, "money")), tile: words(Object.values(tileWords(flat, "money")).join(" ")) };
 };
 
 test("rent with service charges and a heating figure beside it: both sums, never one, and not called a warm rent", () => {

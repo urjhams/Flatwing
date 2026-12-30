@@ -3,6 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as store from "../js/ui/store.js";
+import { page as link } from "../agents/page_link.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { fitView } from "../js/ui/views/fit.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
@@ -99,7 +101,8 @@ async function visit(t, { houses = [house()], status = 200, hold = false } = {})
   };
   return page;
 }
-const tile = (html, id) => words(new RegExp('<button[^>]*data-id="' + id + '"[^>]*>[\\s\\S]*?</button>', "g").exec(html.slice(html.indexOf('class="tiles"')))?.[0] ?? "");
+// D-040: the tiles go. The figure of a question of the open flat, as the page says it.
+const figureOf = (id) => { const state = link.get(), said = tileWords(state.flats.find((f) => f.id === state.at), id); return `${said.value} ${said.label}`; };
 const flatOf = (state) => state.flats.at(-1);
 const added = (text) => store.addText(store.createState(), text);
 
@@ -127,7 +130,7 @@ test("every tile opens its panel, and every figure stands with its source and da
   await page.press(/data-id="kreuzberg"/);
   // PG-19: the safety tile shows the rate against Berlin (464 against 74), as flat.test.mjs allows already.
   for (const [id, figure, date] of [["night", /39 or 60 dB/, /2022/], ["sun", /6\.8 h/, /2026-12-22|22 Dec 2026/], ["work", /13 min/, /2026-12-22|22 Dec 2026/], ["food", /151 m/, /2026-12-22|22 Dec 2026/], ["kids", /19/, /2026-12-22|22 Dec 2026/], ["safety", /464|6\.3/, /2025/]]) {
-    assert.match(tile(page.html(), id), figure, id);
+    assert.match(figureOf(id), figure, id);
     await page.press(new RegExp('data-id="' + id + '"'));
     const panel = words(page.html().slice(page.html().indexOf('class="pan"')));
     assert.match(page.html(), /class="pan"/, "a panel opens for " + id);
@@ -152,12 +155,12 @@ test("an added address is told what the city knows, with source and date", async
   const page = await visit(t);
   await page.add("Turmstr. 21, 10559 Berlin");
   assert.doesNotMatch(page.shown(), /looking it up/);
-  assert.match(tile(page.html(), "night"), /41 or 57 dB at night/);
+  assert.match(figureOf("night"), /41 or 57 dB at night/);
   await page.press(/data-id="night"/);
   assert.match(page.shown(), /41 dB.*2022/);
   await page.press(/aria-label="Close"/);
-  assert.match(tile(page.html(), "work"), /17 min/);
-  assert.match(tile(page.html(), "kids"), /7 Kitas/);
+  assert.match(figureOf("work"), /17 min/);
+  assert.match(figureOf("kids"), /7 Kitas/);
   await page.press(/data-id="kids"/);
   assert.match(page.shown(), /7 Kitas within 500 m.*date not known/);
   assert.match(page.shown(), /Sample School, 433 m.*2026\/27/);

@@ -15,6 +15,7 @@ import { addText, answer, createState, found, learned, open, ranking, replied, s
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { bySide, cityOf, readCase } from "../tests/noise_sun.mjs";
+import { tileWords } from "../js/ui/views/city.js";
 
 const LIMIT = { timeout: 20_000 };
 /** No await waits for ever: 5 s of the real clock. */
@@ -189,7 +190,7 @@ function noYard() {
 test("while the bedroom may be at the back without a point, the flat stands below a louder flat that has a figure", LIMIT, () => {
   const { state, id, louder } = noYard();
   assert.deepEqual(ranking(state).map((r) => [r.id, r.noNight]), [[louder, false], [id, true]]);
-  assert.match(words(flatView({ ...state, at: id })), /50 dB at night/, "premise: the tile shows the figure");
+  assert.equal(Object.values(tileWords(state.flats.find((f) => f.id === id), "night")).join(" "), "50 dB at night", "premise: the question's answer is the figure");
   assert.match(words(listView({ ...state, at: "list" })), /could not be compared for Oranienstraße 25: the city has no figure for the yard wall, and the bedroom side is open\./);
 });
 
