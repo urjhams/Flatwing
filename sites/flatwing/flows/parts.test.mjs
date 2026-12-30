@@ -384,3 +384,32 @@ for (const [width, height] of [[1280, 800], [820, 1180]]) {
   });
 }
 outside("All flats with the guide unfolded: a label 8 px from its select", OPEN, GUIDE);
+
+// The small "dB" takes its card's colour with its figure: under less motion it faded a step late, dark on black (BH-120).
+// BH-120
+test("1280 x 800, Night noise, the second wall card pressed: each dB has the colour of its figure", LIMIT, async (t) => {
+  if (!chrome) return void t.skip(cannot);
+  const page = await openPage(chrome, ROOT, { size: "1280", less: true });
+  t.after(() => page.close());
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+  await page.load();
+  await sleep(500);
+  await page.run(SHOW, "kreuzberg", "night");
+  await sleep(600);
+  const seen = await page.run(async () => {
+    const cards = document.querySelectorAll("#pages .pan .side .wall button"), off = [];
+    cards[1].click();
+    // every frame of the change, not only its end
+    for (let frame = 0; frame < 12; frame++) {
+      for (const small of document.querySelectorAll("#pages .pan .side b small")) {
+        const unit = getComputedStyle(small).color, figure = getComputedStyle(small.parentElement).color;
+        if (unit !== figure) off.push("frame " + frame + ": dB " + unit + ", figure " + figure);
+      }
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+    return { cards: cards.length, off };
+  });
+  assert.equal(seen.cards, 2, "two wall cards");
+  assert.deepEqual(page.errors, [], "no script errors");
+  assert.deepEqual(seen.off, []);
+});
