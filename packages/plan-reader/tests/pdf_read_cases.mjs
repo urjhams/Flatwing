@@ -21,6 +21,8 @@ import { Readable } from "node:stream";
 import { PDFS, SHEETS } from "./sheets/list.mjs";
 import { makePdf } from "./sheets/pdf.mjs";
 import { draw } from "./sheets/draw.mjs";
+// only for its check at load: without its sibling file a half of these cases would not run and nothing would fail
+import "./part.mjs";
 
 // Two files side by side: pdf_read.1of2 what a PDF gives, pdf_read.2of2 what a hostile one may take. In two blocks, not every
 // other case: the memory cases measure the growth after the cases before them.
