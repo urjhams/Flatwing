@@ -202,6 +202,38 @@ test("a size that does not read the same a second time is not sure", async () =>
   noRoomSure(reading);
 });
 
+/** Words as the OCR reads them, and one more drawn on the picture. */
+const written = (image, text, x, y) => paint(image, (ctx) => {
+  ctx.fillStyle = "#141414";
+  ctx.font = 'bold 22px "Sheet Sans"';
+  ctx.textAlign = "center";
+  ctx.fillText(text, x, y);
+});
+// BH-101: a closet the finder drops, known by nothing but its name
+test('a closet labelled only "Abstellraum": no sure room list', async () => {
+  const room = (name) => ({ names: [name] }), x = (at, door, a, b) => ({ split: "x", at, door, a, b }), y = (at, door, a, b) => ({ split: "y", at, door, a, b });
+  const store = { ...room("Abstellraum"), size: false };
+  const tree = { ...SHEETS[0].plan.tree, b: x(3.2, 1.6, room("Küche"), x(2.7, 0.1, room("Flur"), y(2, [], room("Bad"), x(0.4, [], room("WC"), store)))) };
+  const sheet = s1With({ tree, facts: { size: 54 } });
+  const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+  assert.ok(reading.rooms.every((r) => !r.sure), "a room is sure");
+});
+// BH-100: every area printed in a room has to agree, not one of them
+test("a second, wrong area printed inside one room: no sure room list", async () => {
+  const { image, truth } = await draw(SHEETS[0]), [x0, , x1, y1] = truth.rooms[0].boxes[0];
+  const { reading } = await read(written(image, "30,0 m²", (x0 + x1) / 2, y1 - 40), truthOf(SHEETS[0]));
+  assert.ok(isSure(reading.facts.size) && isSure(reading.facts.rooms), "size and count have two witnesses");
+  noRoomSure(reading);
+});
+// BH-102: a balcony outside the walls is not measured, so a size above the rooms proves nothing against the print
+test("a balcony outside the walls and a printed size above the rooms: the size stays, read", async () => {
+  const sheet = s1With({ facts: { size: 90 } }), { image, truth } = await draw(sheet);
+  const [x0, , x1] = truth.rooms[0].boxes[0];
+  // above the flat, between the address and the outer wall
+  const { reading } = await read(written(image, "Balkon", (x0 + x1) / 2, sheet.origin[1] - 25), truthOf(sheet));
+  assert.ok(reading.facts.size?.value === 90 && !isSure(reading.facts.size), "the printed size is gone, or is sure");
+});
+
 test("an aborted reading rejects", async () => {
   const { image } = await draw(SHEETS[0]);
   await assert.rejects(readSheet(image, { ocr, signal: AbortSignal.abort() }));
