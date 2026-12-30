@@ -416,6 +416,33 @@ for (const [width, height, line] of [[320, 568, "Kaltmiete: 1085,50 €"], [390,
   });
 }
 
+// The map's two labels lay on each other and under the round button after their side padding and the buttons grew.
+// BH-120
+test("390 x 844, Really on offer? on Karlshorst, the sheet full: the map's labels cross neither each other nor a round button", LIMIT, async (t) => {
+  if (!chrome) return void t.skip(cannot);
+  const page = await openPage(chrome, ROOT, { size: "390", less: true });
+  t.after(() => page.close());
+  await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await page.load();
+  await sleep(500);
+  await page.run(SHOW, "karlshorst", "offer");
+  await sleep(400);
+  await page.run(() => document.querySelector("#grab").focus());
+  for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
+  await sleep(2500); // the camera comes to rest and the labels with it
+  const seen = await page.run(() => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { said: e.textContent || e.getAttribute("aria-label"), left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+    const tags = [...document.querySelectorAll(".tag")].filter((e) => e.checkVisibility() && getComputedStyle(e).opacity > 0).map(box);
+    const rounds = [...document.querySelectorAll("#top .round")].filter((e) => e.checkVisibility()).map(box);
+    const cross = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return { tags, crossed: tags.flatMap((a, i) => [...tags.slice(i + 1), ...rounds].filter((b) => cross(a, b)).map((b) => [a, b])) };
+  });
+  assert.equal(seen.tags.length, 2, "two labels on the map: " + JSON.stringify(seen.tags));
+  assert.deepEqual(page.errors, [], "no script errors");
+  assert.deepEqual(seen.crossed, []);
+});
+
 // The small "dB" takes its card's colour with its figure: under less motion it faded a step late, dark on black (BH-120).
 // BH-120
 test("1280 x 800, Night noise, the second wall card pressed: each dB has the colour of its figure", LIMIT, async (t) => {
