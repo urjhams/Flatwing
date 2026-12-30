@@ -418,6 +418,7 @@
   ],
   "spine_paths": [
     "sites/answers/schema.sql",
-    "sites/flatwing/data/owners.json"
+    "sites/flatwing/data/owners.json",
+    "scripts/waiting.mjs"
   ]
 }
