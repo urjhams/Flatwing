@@ -39,7 +39,7 @@ No AI model: OCR, the finder, the thin walls, the facts and the marks. `no` says
 | --- | --- |
 | Size | the printed size agrees with the rooms measured by the scale bar or by printed room sides, and reads the same when its box is read again |
 | Count of rooms | the printed count is the number of rooms found with a living room or bedroom name |
-| Rooms | size and count are sure, every room has one name, and every room's own printed area is within 5 % of the measured one, no word printed inside the flat lies outside every found room, and the walls, read once more, hold no enclosed space under 1.2 m² that the finder left out (a space under 0.3 m² with nothing printed in it is taken for a shaft and not noticed). A sheet without an area per room gets no sure rooms |
+| Rooms | size and count are sure, every room has one name, and every room measures at most 1.5 % more and at most 5 % less than its own printed area (a merged room is larger than its print; a closet under about 1.5 % of its neighbour can still merge into it unseen, and soft copies lose sure rooms sooner than under the 5 % both ways of before), no word printed inside the flat lies outside every found room, and the walls, read once more, hold no enclosed space under 1.2 m² that the finder left out (a space under 0.3 m² with nothing printed in it is taken for a shaft and not noticed). A sheet without an area per room gets no sure rooms |
 | Floor, address | never here: the house's floors and the city's address lookup are the page's witnesses |
 | North, small map | never here: the city outline is the second witness. So level c is never claimed from the sheet alone |
 
