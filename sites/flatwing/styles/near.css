@@ -1,0 +1,18 @@
+/* Shops, Kitas, school, parks, and the floor choice of the sun. */
+.near{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.near div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:.5px solid var(--line);font-size:16.500px;line-height:1.25}
+.near div:first-child{border-top:0;padding-top:0}
+.near b{font-weight:600;white-space:nowrap;flex:none}
+.near small{color:var(--ink2);font-size:14px;display:block}
+/* the shops, one row each */
+.near div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:.5px solid var(--line);font-size:16.5px;line-height:1.25}
+.near div:first-child{border-top:0;padding-top:0}
+.near b{font-weight:600;white-space:nowrap;flex:none}
+/* a Kita or the school with its line under the name; the rank under a safety bar */
+.near small{display:block;font-size:14px;color:var(--ink2)}
+/* stops and pins */
+.near .no{flex:none;width:24px;height:24px;margin:-1px 0;border-radius:12px;background:var(--pin);color:#111318;display:grid;place-items:center;font-size:14px;font-weight:700;font-style:normal;line-height:1}
+.near .no+span{flex:1;min-width:0;overflow-wrap:anywhere}
+.near .lns{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.floors{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
+.floors button{height:44px;border-radius:15px;background:var(--fill);font-weight:600;font-variant-numeric:tabular-nums}
