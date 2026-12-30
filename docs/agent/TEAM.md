@@ -33,6 +33,11 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 | `sites/answers/schema.sql` | The table of the answer cards. A wrong change loses cards that owners made |
 | `sites/flatwing/data/owners.json` | The checked list of company sites. A wrong entry makes Flatwing trust a site. Only Quân edits it after the first version |
 
+## Task admission
+
+- Which step of the live demo (DS-01 to DS-08) or which row of the completion bar does this task improve? If none, it goes to the backlog.
+- Work the builder orders himself is admitted by his order: the lead records it with `studio.py decide`.
+
 ## How to wait
 
 - Never ask for a file again and again with Read, and no sleep loops. A command that needs under 10 minutes runs in the foreground with its timeout set. A longer one runs in the background: the agent hands over and ends, and the lead goes on when it is told that the command is done.

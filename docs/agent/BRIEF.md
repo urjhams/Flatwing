@@ -7,8 +7,8 @@ Copy this page, replace each example line, hand it to the agent.
 ## Goal
 Example: The reader takes "5th floor" from an English listing.
 
-## BH ids
-Example: BH-<nnn> (grep it in docs/agent/BEHAVIORS.md)
+## BH ids, or the demo step (DS-##) or the builder's order it serves
+Example: BH-<nnn> (grep it in docs/agent/BEHAVIORS.md), or DS-02, or the order of 30 December 2026 (D-060)
 
 ## Worktree and files to read (absolute paths)
 Example: /Users/quandinh/Documents/GitHub/Flatwing/.claude/worktrees/lane-read ; read /Users/quandinh/Documents/GitHub/Flatwing/.claude/worktrees/lane-read/sites/flatwing/js/read_input.js
