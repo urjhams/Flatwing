@@ -27,6 +27,7 @@ const STATES = [
   { name: "sample, night", added: false, night: true },
   { name: "added flat, night", added: true, night: true },
   { name: "sample with a hard sign", added: false, id: "karlshorst" },
+  { name: "added flat, only the address", added: true, bare: true },
 ];
 
 /** Puts the tour's address with its recorded figures and a listing into the page. Its id. */
@@ -34,7 +35,7 @@ const ADD = (listing, plan) => Promise.all([import("/agents/page_link.js"), impo
   let state = store.addText(page.get(), record.address.label.split(",")[0]);
   const id = state.waiting;
   state = store.learned(store.found(state, id, [record.address]), id, record.facts, false, new Date().toISOString().slice(0, 10));
-  state = store.addText(state, listing, { attach: id });
+  if (listing) state = store.addText(state, listing, { attach: id });
   if (plan) state = plans.takePlan(state, id, sample.KREUZBERG_FLAT);
   page.update({ ...state, keep: { ...state.keep, later: true } });
   return id;
@@ -111,6 +112,25 @@ const AUDIT = (where) => {
     if (!next?.matches("select, input, textarea, .sw, .floors") || !seen(label) || !seen(next)) continue;
     const gap = box(next).top - box(next.previousElementSibling).bottom;
     if (Math.abs(gap - 8) > 0.5) wrong.push("a label " + gap.toFixed(1) + " px from its control: " + name(label));
+  }
+
+  // 8 px above every segmented control and field, from the text that names it: .lab is above, this is a plain line or a label
+  for (const e of panel.querySelectorAll(".sw, .floors, input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea")) {
+    if (!seen(e)) continue;
+    const label = e.closest("label");
+    let words;
+    if (label) {
+      const range = document.createRange();
+      range.setStart(label, 0);
+      range.setEndBefore([...label.children].find((c) => c.contains(e)));
+      words = [...range.getClientRects()].filter((r) => r.width > 1 && r.bottom <= box(e).top + 2);
+    } else {
+      let before = e.previousElementSibling;
+      while (before?.matches(".src")) before = before.previousElementSibling;
+      words = before?.matches("p, label") && seen(before) ? [box(e.previousElementSibling)] : [];
+    }
+    const gap = box(e).top - Math.max(...words.map((r) => r.bottom));
+    if (words.length && gap < 7.5) wrong.push("the words above " + name(e) + " stand " + gap.toFixed(1) + " px from it");
   }
 
   // colours, as the browser paints them
@@ -204,12 +224,12 @@ for (const [width, height] of SIZES) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
       await page.load();
       await sleep(500);
-      const id = state.added ? await page.run(ADD, LISTING, Boolean(state.plan)) : state.id ?? "kreuzberg";
+      const id = state.added ? await page.run(ADD, state.bare ? null : LISTING, Boolean(state.plan)) : state.id ?? "kreuzberg";
       const faults = [];
       for (const panel of PANELS) {
         await page.run(SHOW, id, panel);
         await sleep(400);
-        if (panel === "ask") {
+        if (panel === "ask" && !state.bare) { // a bare address has nothing to ask by
           await page.press('#pages [data-action="ask"]', { wait: 500 }).catch((error) => faults.push("ask: " + error.message));
         }
         // the sheet at its full height, so that the whole panel can be pressed
