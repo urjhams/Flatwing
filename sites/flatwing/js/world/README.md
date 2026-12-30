@@ -22,7 +22,7 @@ In the contract (`docs/agent/CONTRACTS.md`, "World"):
 |---|---|
 | `flyTo(flat)` | A promise, true on arrival. The first flight from the start page ends the night, whatever was shown before. Another flight takes over. False when the flat has no house |
 | `flyTo(flat, { map, onHouse })` | The same, but the 3D takes over from the page's flat map, see below |
-| `flies(flat)` | True when a flight there shows no long haze: the house is built and the machine keeps up. Else the page shows the flat map first |
+| `flies(flat)` | True when a flight there has nothing to wait for: the house is built and the machine keeps up. Else, out of the start page, the page shows the flat map first |
 | `setNight(night)` | From day to night or back in 0.4 s |
 | `showLayer(name, places)` | `night, sun, rooms, work, food, kids, green, safety, money, ghost`, or null for the house. False when there is no data for it: the picture is the house then. `places` is optional, for data that came later |
 | `setFlat(flat, plan)` | `plan` is what the plan reader returns, with `street` and `things` if known. Same rooms and another street: the flat turns in place. If "rooms" is open, the picture goes in and the walls rise. During a flight it goes in after the landing, and the walls stand already. Null takes it out |
@@ -35,7 +35,9 @@ Not in the contract yet, but the approved screens need them: `look("house" | "fl
 
 `onSky({ night, themeColor })` comes on every change: put `themeColor` into `<meta name="theme-color">`, and also into the `background-color` of `html` and `body`. Newer Safari versions are said to take the colour of their bars from the page and not from the tag. We found no document from Apple about it, so look at it on the iPhone. `demo.html` sets all three.
 
-`flyTo(flat, { map, onHouse })` takes over from the page's flat map (`flat_map.js`) instead of flying through the haze. Nothing is drawn until the house is built. Then the picture begins where the map looks (`map()` gives `{ at, scale, x, y }`: the place `at` on the pixel `x, y`, `scale` pixels a metre), `onHouse()` tells the page to show the canvas, the camera stands still for 0.4 s, or as long as the fade of the canvas still runs, while the map goes, and then goes down in 0.8 s. With reduced motion the picture is the house at once.
+**Between two buildings** (`mountWorld(canvas, { cross: true })`, D-058) the flight takes 1.2 s; `?flight=0.8` or `?flight=1.6` in the page's address, read once when the world is mounted, makes it 0.8 or 1.6 s, to compare them on a phone. Up to 0.32 of it the camera pulls up and away from the old house towards the new one (`flightThere()` in `camera.js`), then the last picture of the old one stays as a still and dissolves in 0.25 of it, while the camera, high above the new house, comes down. No haze. A new tap starts from what is on the screen. Cross-faded instead, with the camera at its end under a still: out of the start page, out of a half faded canvas, and on a slow machine (ten frames over 100 ms, until the next flat; or the last flight's mean frame was over 100 ms, which makes the next switch a cross-fade). The page's flat map takes over after its own limit (`PATIENCE` in `js/ui/world_bridge.js`).
+
+`flyTo(flat, { map, onHouse })` takes over from the page's flat map (`flat_map.js`) instead of flying from another house. Nothing is drawn until the house is built. Then the picture begins where the map looks (`map()` gives `{ at, scale, x, y }`: the place `at` on the pixel `x, y`, `scale` pixels a metre), `onHouse()` tells the page to show the canvas, the camera stands still for 0.4 s, or as long as the fade of the canvas still runs, while the map goes, and then goes down in 0.8 s. With reduced motion the picture is the house at once.
 
 `rejoin(map)` does the same for a house that stands already, when the canvas was away for a while and the flat map stood there: the graphics card was gone, or a flight took too long. `onFail()`, an option beside `onReady`, comes instead of it when the first house could not be built.
 
@@ -84,7 +86,7 @@ New numbers: the grey of a floor sign without a hard sign (`#d9dde5` with edges 
 ## The three faults from the iPhone
 
 1. **Teal specks around the glowing house.** The glow was a canvas gradient with an alpha down to 0. Taking such an alpha out of 8-bit colours again can run over, and then red is 0. Now the pixels are computed (`glowPixels` in `sky.js`), all of them solid, and the colour itself ends in black. The light is only added: `CustomBlending` with the factors of `AdditiveBlending` for the colour, and the alpha of the canvas left alone. With `AdditiveBlending` itself, solid pixels would make a dark square where the sky shines through the canvas.
-2. **One frame of 1321 ms.** The neighbourhood is built one house at a time, 739 steps for the first picture. Then the graphics card makes its shaders on its own time, and each part is drawn once into a single pixel, one part per frame, so that no frame has to send all of it. The shaders of the shadows cannot be made ahead, so each kind of shadow has a step of its own. This puts the first picture about 30 frames after the houses are built. The looks of the buttons are prepared right after it, in the same way. The other flats are built when the camera stands still, and only the flat somebody flies to is built in the air. If somebody flies to a house that is not ready, the flight waits inside the haze.
+2. **One frame of 1321 ms.** The neighbourhood is built one house at a time, 739 steps for the first picture. Then the graphics card makes its shaders on its own time, and each part is drawn once into a single pixel, one part per frame, so that no frame has to send all of it. The shaders of the shadows cannot be made ahead, so each kind of shadow has a step of its own. This puts the first picture about 30 frames after the houses are built. The looks of the buttons are prepared right after it, in the same way. The other flats are built when the camera stands still, and only the flat somebody flies to is built in the air. If somebody flies to a house that is not ready, the camera moves on very slowly around the old one until the new one stands.
 3. **Dark bars by day.** `onSky` gives the colour of the top of the sky, `#050a1f` at night and `#b4d0ec` by day.
 
 **Not proved yet:** all three on a real iPhone, and how it looks in a browser. Open `demo.html` for that.
@@ -119,6 +121,17 @@ Measured with `node scripts/measure_scene.mjs` on 29 December 2026: headless Chr
 | 1280 | added address | flat to building | 278 to 18 | 6 to 3 | 467 to 333 | 6 to 6 |
 | 1280 | added address | building to wider view | 174 to 15 | 1 to 1 | 350 to 283 | 5 to 6 |
 | 1280 | added address | wider view to building | 174 to 15 | 1 to 1 | 533 to 233 | 5 to 4 |
+
+The flight to another building (D-058): before is this branch without the flight (the cross-fade, load average 7 to 14, 29 December 2026), after is the flight, measured again on 29 December 2026 at load average 7.5 to 8.7. The script switches away and back first, because the slow frames of a first flight choose the cross-fade for the next switch on this machine.
+
+| screen | flat | move | calls, most | shadow map drawn | longest frame ms | frames over 50 ms |
+|---|---|---|---|---|---|---|
+| 390 | Marzahn | to another building | 13 to 40 | 2 to 3 | 567 to 633 | 3 to 12 |
+| 390 | added address | to another building | 15 to 29 | 2 to 3 | 650 to 633 | 3 to 12 |
+| 1280 | Marzahn | to another building | 13 to 40 | 2 to 3 | 650 to 633 | 3 to 12 |
+| 1280 | added address | to another building | 15 to 29 | 2 to 3 | 583 to 983 | 5 to 12 |
+
+The flight draws 10 or 11 pictures here and the cross-fade one, so more of its frames are slow. While a building is waited for, the shadow map is drawn once more at the end of the leave, when the houses in front of the old one stand again; the script does not measure a wait.
 
 The frame times are those of software rendering on a busy machine, where filling the pixels costs most. The longest frame of a first flight and of adding an address differs by seconds from run to run (the first flight at 1280 after the change: 6050 ms in one run, 2967 ms in the next), and a switch here has only 4 to 6 pictures, so these times say little about a phone. A real phone is not measured.
 

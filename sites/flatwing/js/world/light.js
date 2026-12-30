@@ -28,7 +28,7 @@ export function createLight(scene) {
       sun.target.position.copy(spot);
       sun.position.set(Math.sin(around) * Math.cos(up), Math.sin(up), Math.cos(around) * Math.cos(up)).multiplyScalar(420).add(spot);
       // Already 95 on the way into or out of the flat: the reach then changes once inside a flight (at 0.6), not twice.
-      const wide = s.flat > 0.6 ? 12 : (s.dist < 170 || s.flat > 0) && !sunAt ? 95 : 260;
+      const wide = s.flat > 0.6 ? 12 : ((s.reach ?? s.dist) < 170 || s.flat > 0) && !sunAt ? 95 : 260;
       if (wide !== span) {
         span = wide;
         const c = sun.shadow.camera;

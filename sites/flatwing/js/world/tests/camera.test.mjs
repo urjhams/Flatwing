@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { HOMES } from "../houses.js";
-import { TIMES, DOWN, DAWN, RUSH, SWAP, GROWN, LAYER_VIEW, createCamera, eyeOf, flightHere, flightThere, heardFrom, shot, towards, turnTo } from "../camera.js";
+import { TIMES, DOWN, DAWN, RUSH, GROWN, LAYER_VIEW, createCamera, eyeOf, flightHere, heardFrom, shot, turnTo } from "../camera.js";
 import { PLACES } from "../../../../../prototype/places.js";
 import { APPROVED, SCREEN, near, play, sameNumbers } from "./helpers.mjs";
 import plans from "../../../../../prototype/plans.json" with { type: "json" };
@@ -41,19 +41,23 @@ test("every layer has its view", () => {
   assert.deepEqual(LAYER_VIEW, { night: "house", sun: "sun", rooms: "flat", work: "work", food: "near", kids: "near", green: "near", safety: "area", money: "stack", ghost: "stack" });
 });
 
-// changed by the order of 27 December 2026, D-040: a change of screen takes about 0.4 s, a long camera flight up to 0.8 s
-// BH-023
-test("a change of screen takes about 0.4 s, a long flight at most 0.8 s", () => {
-  for (const key of ["arriveHere", "arriveThere", "between", "land"]) assert.ok(TIMES[key] >= 300 && TIMES[key] <= 800, `${key}, a flight: ${TIMES[key]}`);
+// changed by the order of 28 December 2026 (D-058): the flight between two buildings takes about 1.2 s; all else as D-040.
+// BH-023, BH-095
+test("a change of screen takes about 0.4 s, a long flight at most 0.8 s, the flight between two buildings 1.2 s", () => {
+  for (const key of ["arriveHere", "arriveThere", "land"]) assert.ok(TIMES[key] >= 300 && TIMES[key] <= 800, `${key}, a flight: ${TIMES[key]}`);
+  assert.equal(TIMES.between, 1200);
   for (const key of ["look", "layer", "city", "close", "settle", "plan", "sheet", "sky"]) assert.ok(TIMES[key] >= 300 && TIMES[key] <= 500, `${key}: ${TIMES[key]}`);
   assert.ok(DOWN >= 300 && DOWN <= 800, `down from the flat map: ${DOWN}`);
-  assert.deepEqual([DAWN, RUSH, SWAP, GROWN], [{ after: 0.44, takes: 0.5 }, 3.2, 0.42, 900]);
+  assert.deepEqual([DAWN, RUSH, GROWN], [{ after: 0.44, takes: 0.5 }, 3.2, 900]);
 });
 
-test("a flight passes the same points as in the prototype", () => {
-  for (const [name, f] of Object.entries(APPROVED.flights)) {
+// changed by the order of 28 December 2026 (D-058): the prototype's haze flight to another house is gone.
+test("a flight inside one house passes the same points as in the prototype", () => {
+  const inside = Object.entries(APPROVED.flights).filter(([, f]) => f.from === f.to);
+  assert.ok(inside.length, "premise: the prototype has such a flight");
+  for (const [name, f] of inside) {
     const a = phone(f.view, f.from), b = phone("house", f.to);
-    for (const [k, want] of f.steps) sameNumbers(f.from === f.to ? flightHere(k, a, b) : flightThere(k, a, b, towards(HOMES[f.from], HOMES[f.to]), f.night), want, `${name} at ${k}`);
+    for (const [k, want] of f.steps) sameNumbers(flightHere(k, a, b), want, `${name} at ${k}`);
   }
 });
 
@@ -101,22 +105,21 @@ test("a tap makes the flight faster, together with the turn to day", async () =>
   assert.equal(end.day, 1);
 });
 
-// changed by the order of 27 December 2026, D-040: the time between two flats is TIMES.between, no longer 3 s.
-test("a flight between two flats takes its time, and the houses change only while the haze hides them", async () => {
+// changed by the order of 28 December 2026 (D-058): about 1.2 s and no haze, the next house comes while the camera moves.
+// BH-094
+test("a flight between two buildings takes 1.2 s, has no haze, and the next house comes early, while the camera moves", async () => {
   for (const [from, to] of [["kreuzberg", "marzahn"], ["marzahn", "karlshorst"], ["karlshorst", "kreuzberg"]]) {
     const start = phone("house", from), end = phone("house", to), camera = createCamera({ state: { ...start, day: 1 } }), swaps = [];
     camera.tick(0);
-    const landed = camera.fly({ from: HOMES[from], to: HOMES[to], target: end, onHouse: (h) => swaps.push([h.id, camera.state.haze]) });
-    let arrived = null;
-    const seen = play(camera, TIMES.between, { each: (t, c) => { if (!c.flying) arrived ??= t; } });
-    near(arrived, TIMES.between, "arrival", 20);
+    let now = 0, arrived = null;
+    const landed = camera.fly({ from: HOMES[from], to: HOMES[to], target: end, onHouse: (h) => swaps.push([h.id, now]) });
+    const seen = play(camera, 1200, { each: (t, c) => { now = t; if (!c.flying) arrived ??= t; } });
+    near(arrived, 1200, "arrival", 20);
     assert.equal(await landed, true);
     sameNumbers(seen[0], start, "start"); sameNumbers({ ...seen.at(-1), yaw: turnTo(end.yaw, seen.at(-1).yaw) }, end, "end");
-    assert.equal(swaps.length, 1);
-    assert.equal(swaps[0][0], to);
-    assert.ok(swaps[0][1] > 0.99, `haze at the change: ${swaps[0][1]}`);
-    const faster = 3000 / TIMES.between;
-    for (let i = 1; i < seen.length; i++) for (const [key, most] of [["yaw", 0.05], ["pitch", 0.02], ["dist", 15], ["offy", 3], ["haze", 0.09]]) assert.ok(gap(seen[i], seen[i - 1], key) < most * faster, `${from} to ${to}: ${key} jumps by ${gap(seen[i], seen[i - 1], key)}`);
+    assert.deepEqual(swaps.map(([id]) => id), [to]);
+    assert.ok(swaps[0][1] >= 200 && swaps[0][1] <= 450, `the change at ${swaps[0][1]} ms`);
+    assert.ok(seen.every((s) => s.haze === 0), `${from} to ${to}: haze`);
   }
 });
 
@@ -158,20 +161,25 @@ test("only the last view asked for counts, and a new flight forgets it", async (
   near(camera.state.dist, phone("house", "kreuzberg").dist, "the new flight's own end");
 });
 
-test("a house that is not built yet: the flight waits inside the haze, and goes on from there", async () => {
+// changed by the order of 28 December 2026 (D-058): it does not wait inside a haze any more, the old picture moves on.
+// BH-097
+test("a house that is not built yet: no haze, the camera moves on very slowly, and goes on when it stands", async () => {
   const start = phone("house", "kreuzberg"), end = phone("house", "marzahn"), camera = createCamera({ state: { ...start, day: 1 } }), shown = [];
   let built = false;
   camera.tick(0);
   const landed = camera.fly({ from: HOMES.kreuzberg, to: HOMES.marzahn, target: end, ready: () => built, onHouse: (h) => shown.push(h.id) });
   const wait = play(camera, 4000);
   assert.deepEqual([shown, camera.flying], [[], true]);
-  near(wait.at(-1).haze, 1, "haze while it waits", 0.01);
+  assert.ok(wait.every((s) => s.haze === 0), "haze while it waits");
+  const moved = (a, b) => ["dist", "lx", "lz", "yaw", "pitch"].reduce((sum, key) => sum + gap(a, b, key), 0);
+  const at = (ms) => wait.find((s) => s.t >= ms);
+  for (let ms = 500; ms < 3800; ms += 200) assert.ok(moved(at(ms), at(ms + 200)) > 0.001, `frozen at ${ms} ms`);
+  assert.ok(moved(at(1000), at(2000)) < moved(at(0), at(300)) / 3, "very slowly");
   built = true;
-  const rest = play(camera, 3000, { from: 4020 });
+  play(camera, 1200, { from: 4020 });
   assert.equal(await landed, true);
   assert.deepEqual(shown, ["marzahn"]);
-  assert.ok(gap(rest[0], wait.at(-1), "dist") < 15 && gap(rest[0], wait.at(-1), "haze") < 0.09, "no jump");
-  near(rest.at(-1).dist, end.dist, "end");
+  near(camera.state.dist, end.dist, "end");
 });
 
 test("the side that is heard is the side that is seen: prototype/app.js, hear()", () => {

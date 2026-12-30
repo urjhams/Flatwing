@@ -11,16 +11,42 @@ import { toFlatTwice } from "../to_flat.js";
 
 /** The middle of each pixel and its eight neighbours, colour by colour: grain and soft edges go, walls stay. */
 function median({ data, width: w, height: h }) {
-  const out = data.slice(), v = new Uint8Array(9);
-  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) for (let c = 0, o = (y * w + x) * 4; c < 3; c++) {
-    let n = 0;
-    for (let b = -w; b <= w; b += w) for (let a = -1; a <= 1; a++) { const q = data[o + (b + a) * 4 + c]; let i = n++; while (i && v[i - 1] > q) { v[i] = v[i - 1]; i--; } v[i] = q; }
-    out[o + c] = v[4];
+  const out = data.slice(), W = w * 4;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) for (let o = (y * w + x) * 4, e = o + 3; o < e; o++) {
+    let p0 = data[o - W - 4], p1 = data[o - W], p2 = data[o - W + 4], p3 = data[o - 4], p4 = data[o], p5 = data[o + 4], p6 = data[o + W - 4], p7 = data[o + W], p8 = data[o + W + 4], t;
+      // the fixed exchanges that leave the middle one of nine in p4 (Paeth), no array and no loop
+      if (p1 > p2) { t = p1; p1 = p2; p2 = t; }
+      if (p4 > p5) { t = p4; p4 = p5; p5 = t; }
+      if (p7 > p8) { t = p7; p7 = p8; p8 = t; }
+      if (p0 > p1) { t = p0; p0 = p1; p1 = t; }
+      if (p3 > p4) { t = p3; p3 = p4; p4 = t; }
+      if (p6 > p7) { t = p6; p6 = p7; p7 = t; }
+      if (p1 > p2) { t = p1; p1 = p2; p2 = t; }
+      if (p4 > p5) { t = p4; p4 = p5; p5 = t; }
+      if (p7 > p8) { t = p7; p7 = p8; p8 = t; }
+      if (p0 > p3) { t = p0; p0 = p3; p3 = t; }
+      if (p5 > p8) { t = p5; p5 = p8; p8 = t; }
+      if (p4 > p7) { t = p4; p4 = p7; p7 = t; }
+      if (p3 > p6) { t = p3; p3 = p6; p6 = t; }
+      if (p1 > p4) { t = p1; p1 = p4; p4 = t; }
+      if (p2 > p5) { t = p2; p2 = p5; p5 = t; }
+      if (p4 > p7) { t = p4; p4 = p7; p7 = t; }
+      if (p4 > p2) { t = p4; p4 = p2; p2 = t; }
+      if (p6 > p4) { t = p6; p6 = p4; p4 = t; }
+      if (p4 > p2) { t = p4; p4 = p2; p2 = t; }
+    out[o] = p4;
   }
   return out;
 }
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+const plained = new WeakMap();
+/** plainOnce(), once for a picture. Nothing may change image.data after the first call. */
+export function plain(image) {
+  const had = plained.get(image.data); if (had) return had === true ? image : had;
+  const out = plainOnce(image); plained.set(image.data, out === image ? true : out); return out;
+}
 
 /**
  * The working form of a picture, the same for a sharp and a soft one. A coloured plan has a floor that can be as dark as its
@@ -28,14 +54,17 @@ const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
  * smoothed copy and near shades count as one, so grain and blur do not split a colour. Walls become black, everything else
  * that is not ink becomes paper. A picture without such a floor stays as it is. No colour is fixed in advance.
  */
-export function plain(image) {
+function plainOnce(image) {
   const { data, width: w, height: h } = image, N = w * h;
-  const count = new Int32Array(4096), sum = new Float64Array(4096 * 3), bin = (d, i) => ((d[i * 4] >> 4) << 8) | ((d[i * 4 + 1] >> 4) << 4) | (d[i * 4 + 2] >> 4);
-  for (let i = 0; i < N; i++) { const b = bin(data, i); count[b]++; for (let c = 0; c < 3; c++) sum[b * 3 + c] += data[i * 4 + c]; }
   // a plan in grey and black has no floor colour, and needs none of what follows
   let coloured = 0;
-  for (let i = 0; i < N; i++) if (Math.max(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) - Math.min(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]) > 45) coloured++;
+  for (let i = 0, o = 0; i < N; i++, o += 4) {
+    const r = data[o], g = data[o + 1], b = data[o + 2];
+    if ((r > g ? (r > b ? r : b) : g > b ? g : b) - (r < g ? (r < b ? r : b) : g < b ? g : b) > 45) coloured++;
+  }
   if (coloured < N * 0.02) return image;
+  const count = new Int32Array(4096), sum = new Float64Array(4096 * 3), bin = (d, i) => ((d[i * 4] >> 4) << 8) | ((d[i * 4 + 1] >> 4) << 4) | (d[i * 4 + 2] >> 4);
+  for (let i = 0, o = 0; i < N; i++, o += 4) { const b = bin(data, i), s = b * 3; count[b]++; sum[s] += data[o]; sum[s + 1] += data[o + 1]; sum[s + 2] += data[o + 2]; }
   // the colours of the picture: the commonest bins first, each takes in its near shades
   const colours = [], of = new Int8Array(4096).fill(-1);
   for (const b of [...count.keys()].filter((b) => count[b]).sort((a, b) => count[b] - count[a])) {
@@ -53,11 +82,14 @@ export function plain(image) {
   const wall = floor && fills.find((f) => f.edge > f.n * 0.05 && far(f.rgb, floor.rgb) > 45);
   if (!wall) return image;
   const out = new Uint8ClampedArray(data.length).fill(255);
-  for (let i = 0; i < N; i++) {
-    const o = i * 4, v = far([soft[o], soft[o + 1], soft[o + 2]], wall.rgb) < 45 ? 0 : 0.3 * data[o] + 0.59 * data[o + 1] + 0.11 * data[o + 2];
+  const [wr, wg, wb] = wall.rgb;
+  for (let i = 0, o = 0; i < N; i++, o += 4) {
+    const r = data[o], g = data[o + 1], b = data[o + 2], x = soft[o] - wr, y = soft[o + 1] - wg, z = soft[o + 2] - wb;
+    // Math.hypot(x, y, z) < 45 to the last bit, asked only next to the limit: a square root rounds (20, 20, 35) to 45, and the
+    // wall's mean colour is not whole, so neither does "s === 2025" find every such pixel
+    const s = x * x + y * y + z * z, v = s < 2024.999 || (s < 2025.001 && Math.hypot(x, y, z) < 45) ? 0 : 0.3 * r + 0.59 * g + 0.11 * b;
     // dark ink, and the grey of a thin line on bare paper, which a soft copy leaves pale: window lines join the wall ends
-    const [r, g, b] = [data[o], data[o + 1], data[o + 2]];
-    if (v < 100 || (v < 200 && Math.max(r, g, b) - Math.min(r, g, b) < 30)) out[o] = out[o + 1] = out[o + 2] = v;
+    if (v < 100 || (v < 200 && (r > g ? (r > b ? r : b) : g > b ? g : b) - (r < g ? (r < b ? r : b) : g < b ? g : b) < 30)) out[o] = out[o + 1] = out[o + 2] = v;
   }
   return { data: out, width: w, height: h };
 }

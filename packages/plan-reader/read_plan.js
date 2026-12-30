@@ -9,7 +9,7 @@ export function straighten({ data, width: w, height: h }) {
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const v = []; for (let b = y * B; b < Math.min(h, (y + 1) * B); b += 2) for (let a = x * B; a < Math.min(w, (x + 1) * B); a += 2) v.push(g[b * w + a]); v.sort((p, q) => p - q); bg[y * bw + x] = v[(v.length * 0.88) | 0]; }
   // a block full of wall has no paper in it, so it takes the brightest neighbour
   const near = bg.map((_, i) => { const x = i % bw, y = (i / bw) | 0; let m = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (x + a >= 0 && x + a < bw && y + b >= 0 && y + b < bh) m = Math.max(m, bg[(y + b) * bw + x + a]); return m; });
-  const lum = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.max(0, Math.min(bw - 1.001, x / B - 0.5)), v = Math.max(0, Math.min(bh - 1.001, y / B - 0.5)), a = u | 0, b = v | 0, p = u - a, q = v - b, N = (i, j) => near[Math.min(bh - 1, j) * bw + Math.min(bw - 1, i)]; lum[y * w + x] = Math.min(255, (255 * g[y * w + x]) / Math.max(40, (N(a, b) * (1 - p) + N(a + 1, b) * p) * (1 - q) + (N(a, b + 1) * (1 - p) + N(a + 1, b + 1) * p) * q)); }
+  const lum = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.max(0, Math.min(bw - 1.001, x / B - 0.5)), v = Math.max(0, Math.min(bh - 1.001, y / B - 0.5)), a = u | 0, b = v | 0, p = u - a, q = v - b, j0 = Math.min(bh - 1, b) * bw, j1 = Math.min(bh - 1, b + 1) * bw, i0 = Math.min(bw - 1, a), i1 = Math.min(bw - 1, a + 1); lum[y * w + x] = Math.min(255, (255 * g[y * w + x]) / Math.max(40, (near[j0 + i0] * (1 - p) + near[j0 + i1] * p) * (1 - q) + (near[j1 + i0] * (1 - p) + near[j1 + i1] * p) * q)); }
   // the turn at which dark pixels line up best in rows and columns
   const pts = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (lum[y * w + x] < 170 && Math.imul(x * 73856093 ^ y * 19349663, 2654435761) >>> 30 === 0) pts.push(x - w / 2, y - h / 2);
   let best = -1, turn = 0; const R = Math.ceil(Math.hypot(w, h)); for (let d = -8; d <= 8; d += 0.25) { const c = Math.cos((d * Math.PI) / 180), n = Math.sin((d * Math.PI) / 180), X = new Float64Array(R), Y = new Float64Array(R); for (let i = 0; i < pts.length; i += 2) { X[(pts[i] * c + pts[i + 1] * n + R / 2) | 0]++; Y[(-pts[i] * n + pts[i + 1] * c + R / 2) | 0]++; } let e = 0; for (let i = 0; i < R; i++) e += X[i] * X[i] + Y[i] * Y[i]; if (e > best * 1.004) { best = e; turn = d; } }
@@ -21,7 +21,7 @@ export function straighten({ data, width: w, height: h }) {
 
 /** Which pixels of a straightened picture are ink. `faint` also has the thin and pale lines. */
 export function inkOf({ lum: soft, w, h }) {
-  const N = w * h, lum = Uint8Array.from(soft, (v) => Math.max(0, Math.min(255, v)));
+  const N = w * h, lum = new Uint8Array(N); for (let i = 0; i < N; i++) { const v = soft[i]; lum[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
   // the grey that best splits ink from paper (Otsu)
   const H = new Array(256).fill(0); for (const v of lum) H[v]++;
   let sum = 0; for (let i = 0; i < 256; i++) sum += i * H[i]; let sB = 0, wB = 0, best = 0, cut = 128;
@@ -32,29 +32,47 @@ export function inkOf({ lum: soft, w, h }) {
 
 /** The ink that fits a k by k square, so thinner strokes are gone. */
 export function solid(ink, w, h, k) {
-  const S = new Int32Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) for (let x = 0, r = 0; x < w; x++) { r += ink[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + r; }
-  const D = new Int32Array((w + 1) * (h + 1));
-  for (let y = 0; y + k <= h; y++) for (let x = 0; x + k <= w; x++) { const s = S[(y + k) * (w + 1) + x + k] - S[y * (w + 1) + x + k] - S[(y + k) * (w + 1) + x] + S[y * (w + 1) + x]; if (s === k * k) { D[y * (w + 1) + x]++; D[y * (w + 1) + x + k]--; D[(y + k) * (w + 1) + x]--; D[(y + k) * (w + 1) + x + k]++; } }
-  const wall = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * (w + 1) + x; D[i] += (x ? D[i - 1] : 0) + (y ? D[i - w - 1] : 0) - (x && y ? D[i - w - 2] : 0); wall[y * w + x] = D[i] > 0 ? 1 : 0; }
+  // rows: where a run of k starts; columns: where k such rows stand under each other; then the same two steps back
+  const N = w * h, wall = new Uint8Array(N), at = new Uint8Array(N), col = new Int32Array(w);
+  if (k > w || k > h) return wall;
+  for (let y = 0; y < h; y++) for (let x = w - 1, i = y * w + x, r = 0; x >= 0; x--, i--) { r = ink[i] ? r + 1 : 0; if (r >= k) at[i] = 1; }
+  const top = new Uint8Array(N);
+  for (let y = h - 1; y >= 0; y--) for (let x = 0, i = y * w; x < w; x++, i++) { col[x] = at[i] ? col[x] + 1 : 0; if (col[x] >= k) top[i] = 1; }
+  col.fill(0); at.fill(0);
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) { if (top[i]) col[x] = k; if (col[x] > 0) { at[i] = 1; col[x]--; } }
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w, r = 0; x < w; x++, i++) { if (at[i]) r = k; if (r > 0) { wall[i] = 1; r--; } }
   return wall;
 }
 
 /** The connected parts of a mask. */
 export function parts(mask, w, h) {
-  const seen = new Uint8Array(w * h), stack = [], out = [];
-  for (let i = 0; i < w * h; i++) { if (!mask[i] || seen[i]) continue; const part = []; stack.push(i); seen[i] = 1; let x0 = w, x1 = 0, y0 = h, y1 = 0; while (stack.length) { const p = stack.pop(), x = p % w, y = (p / w) | 0; part.push(p); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); for (const q of [x && p - 1, x < w - 1 && p + 1, y && p - w, y < h - 1 && p + w]) if (q !== false && q >= 0 && mask[q] && !seen[q]) { seen[q] = 1; stack.push(q); } } out.push({ box: [x0, y0, x1, y1], ink: part.length, part }); }
+  const N = w * h, seen = new Uint8Array(N), stack = new Int32Array(N), out = [];
+  for (let i = 0; i < N; i++) {
+    if (!mask[i] || seen[i]) continue;
+    const part = []; let top = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; stack[top++] = i; seen[i] = 1;
+    while (top) {
+      const p = stack[--top], x = p % w, y = (p / w) | 0; part.push(p); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x && mask[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack[top++] = p - 1; } if (x < w - 1 && mask[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack[top++] = p + 1; }
+      if (y && mask[p - w] && !seen[p - w]) { seen[p - w] = 1; stack[top++] = p - w; } if (y < h - 1 && mask[p + w] && !seen[p + w]) { seen[p + w] = 1; stack[top++] = p + w; }
+    }
+    out.push({ box: [x0, y0, x1, y1], ink: part.length, part });
+  }
   return out;
 }
 
 /** Covers a mask with rectangles, the largest one from each corner first. */
 export function cover(wall, w, h) {
-  const left = wall.slice(), rects = [], full = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!wall[y * w + x]) return false; return true; };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (!left[y * w + x]) continue;
-    const go = (wide) => { let a = x, b = y; if (wide) { while (a + 1 < w && wall[y * w + a + 1]) a++; while (b + 1 < h && full(x, b + 1, a, b + 1)) b++; } else { while (b + 1 < h && wall[(b + 1) * w + x]) b++; while (a + 1 < w && full(a + 1, y, a + 1, b)) a++; } return [x, y, a, b]; };
-    const r = [go(true), go(false)].sort((p, q) => (q[2] - q[0] + 1) * (q[3] - q[1] + 1) - (p[2] - p[0] + 1) * (p[3] - p[1] + 1))[0];
-    for (let b = r[1]; b <= r[3]; b++) for (let a = r[0]; a <= r[2]; a++) left[b * w + a] = 0;
-    if (Math.min(r[2] - r[0], r[3] - r[1]) >= 2) rects.push(r);
+  // how far the wall goes on to the right and down from each pixel, so that a side is checked in one step
+  const left = wall.slice(), rects = [], R = new Int32Array(w * h), D = new Int32Array(w * h);
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1, i = y * w + x; x >= 0; x--, i--) if (wall[i]) { R[i] = (x + 1 < w ? R[i + 1] : 0) + 1; D[i] = (y + 1 < h ? D[i + w] : 0) + 1; }
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    if (!left[i]) continue;
+    const across = R[i], down = D[i]; let tall = 1, broad = 1;
+    while (y + tall < h && R[i + tall * w] >= across) tall++;
+    while (x + broad < w && D[i + broad] >= down) broad++;
+    const [a, b] = broad * down > across * tall ? [broad, down] : [across, tall];
+    for (let q = 0; q < b; q++) left.fill(0, i + q * w, i + q * w + a);
+    if (Math.min(a, b) >= 3) rects.push([x, y, x + a - 1, y + b - 1]);
   }
   return rects;
 }
@@ -150,11 +168,24 @@ export function openings({ rects, usual, wall, faint, w, h }, maxGap, doorMax = 
   }
   return out;
 }
-export function rooms({ wall, w, h, usual }, open, ppm, least = 1.2) {
-  const lab = new Int16Array(w * h); for (let i = 0; i < w * h; i++) lab[i] = wall[i] ? -1 : 0;
+const flooded = new WeakMap();
+/** The fields of free floor, worked out once for a wall mask and its openings. Nothing may change the mask after the first call. */
+function flood(wall, w, h, open) {
+  const key = JSON.stringify(open.map((o) => o.r)), had = flooded.get(wall); if (had && had.key === key) return had;
+  const N = w * h, lab = new Int16Array(N); for (let i = 0; i < N; i++) lab[i] = wall[i] ? -1 : 0;
   for (const { r } of open) for (let y = Math.max(0, r[1]); y <= Math.min(h - 1, r[3]); y++) for (let x = Math.max(0, r[0]); x <= Math.min(w - 1, r[2]); x++) if (!lab[y * w + x]) lab[y * w + x] = -2;
-  const list = []; let id = 0;
-  for (let i = 0; i < w * h; i++) { if (lab[i]) continue; id++; const st = [i]; lab[i] = id; let n = 0, sx = 0, sy = 0, box = [w, h, 0, 0], edge = false; while (st.length) { const p = st.pop(), a = p % w, b = (p / w) | 0; n++; sx += a; sy += b; box = [Math.min(box[0], a), Math.min(box[1], b), Math.max(box[2], a), Math.max(box[3], b)]; if (!a || !b || a === w - 1 || b === h - 1) edge = true; for (const q of [a && p - 1, a < w - 1 && p + 1, b && p - w, b < h - 1 && p + w]) if (q !== false && q >= 0 && !lab[q]) { lab[q] = id; st.push(q); } } list.push({ id, px: n, m2: n / ppm / ppm, at: [sx / n, sy / n], box, edge }); }
+  const st = new Int32Array(N), list = []; let id = 0;
+  for (let i = 0; i < N; i++) {
+    if (lab[i]) continue; id++; let top = 0, n = 0, sx = 0, sy = 0, x0 = w, y0 = h, x1 = 0, y1 = 0; st[top++] = i; lab[i] = id;
+    while (top) { const p = st[--top], a = p % w, b = (p / w) | 0; n++; sx += a; sy += b; if (a < x0) x0 = a; if (b < y0) y0 = b; if (a > x1) x1 = a; if (b > y1) y1 = b;
+      if (a && !lab[p - 1]) { lab[p - 1] = id; st[top++] = p - 1; } if (a < w - 1 && !lab[p + 1]) { lab[p + 1] = id; st[top++] = p + 1; }
+      if (b && !lab[p - w]) { lab[p - w] = id; st[top++] = p - w; } if (b < h - 1 && !lab[p + w]) { lab[p + w] = id; st[top++] = p + w; } }
+    list.push({ id, px: n, at: [sx / n, sy / n], box: [x0, y0, x1, y1], edge: !x0 || !y0 || x1 === w - 1 || y1 === h - 1 });
+  }
+  const got = { key, lab, list }; flooded.set(wall, got); return got;
+}
+export function rooms({ wall, w, h, usual }, open, ppm, least = 1.2) {
+  const { lab, list: raw } = flood(wall, w, h, open), list = raw.map((r) => ({ id: r.id, px: r.px, m2: r.px / ppm / ppm, at: r.at, box: r.box, edge: r.edge }));
   const real = list.filter((r) => !r.edge && r.m2 >= least), outside = new Set(list.filter((r) => r.edge).map((r) => r.id));
   for (const o of open) { const c = 1 - o.axis, m = (o.r[o.axis] + o.r[o.axis + 2]) / 2 | 0; o.touch = [o.r[c] - 3, o.r[c + 2] + 3].map((v) => { const x = o.axis ? v : m, y = o.axis ? m : v; return x < 0 || y < 0 || x >= w || y >= h ? 0 : lab[y * w + x]; }); o.out = o.touch.some((t) => !t || outside.has(t)); }
   return { list: real, lab };

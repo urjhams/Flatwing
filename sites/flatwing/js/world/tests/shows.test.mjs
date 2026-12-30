@@ -45,6 +45,14 @@ test("the house has its name, and the start page has none", () => {
   assert.deepEqual(labelsOf({ ...base, view: "area", marks: showOf("safety", HOMES.karlshorst, PLACES.karlshorst).marks }).map((l) => l.title), ["The flat"]);
 });
 
+// BH-094
+test("after a flight from another building its name is there whatever the question, and stands for the flat's own name", () => {
+  const places = { ...PLACES.karlshorst, cost: [{ title: "Rent", value: 450, share: 0.7 }, { title: "Heating", value: 111, share: 0.3 }] }, show = (name) => showOf(name, HOMES.karlshorst, places).marks, titles = (view, marks, arrived) => labelsOf({ ...base, view, marks, arrived }).map((l) => l.title);
+  assert.deepEqual(titles("stack", show("money"), true), [...show("money").map((m) => m.title), "Karlshorst"]);
+  assert.deepEqual(titles("area", show("safety"), true), ["Karlshorst"]);
+  assert.ok(!titles("stack", show("money"), false).includes("Karlshorst"), "as today without a flight");
+});
+
 // BH-034
 // changed by the order of 27 December 2026, F3: two short labels in place of "5th floor?" and "The house ends below"
 // h.sign: { listed, register, low, top }, low: where the first missing floor begins, top: where the listed one ends
