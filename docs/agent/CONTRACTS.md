@@ -4,7 +4,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## check_unit (shared read)
 
-- Owner lane: partners
+- Owner lane: owner
 - Consumers: core (`settle()`), page, any other site
 - Shape: request `{ refs: ["WS-101", ...] }`, at most 8 refs. Lindenhof answers per ref `{ ref, known: true, building, bedroom: "street"|"yard", floor, pets, viewings, built, as_of }` or `{ ref, known: false }`. The answers site takes `{ code, ref }` and answers `{ ref, known: true, answers: {...codes}, as_of, by: "card" }`, `{ ref, known: false }`, or `{ ref, other_listing: true }`
 - Optional in both answers, for the rent check: `built` (the year as a whole number, 1850 to this year), `furnished` (`"yes"|"no"`) and `exception` (`"none"` or an id of `exceptions()` in `js/rent.js`). Any other value is dropped. Lindenhof gives `built` for its one sample flat, WS-101 (1895, demo data). The answers site gives none of them yet
@@ -14,7 +14,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## address_facts (shared read)
 
-- Owner lane: page
+- Owner lane: integration
 - Consumers: the page's guide, Lindenhof's caller, any other site
 - Shape: request `{ address: "<street with house number, postcode if known>" }`. Flatwing answers `{ ok: true, address: "<label>", noise, kitas, school, transport: { to: "Alexanderplatz, the city centre", ...<figure> }, safety: { counted: "<sentence>", area: <figure>, berlin: <figure> } }`. A figure is `{ value, source, date }`; an unknown date is `date: null` with a `reason`. A figure the city did not give is `{ value: null, source, reason }`, sometimes with `date`. A refusal is `{ ok: false, reason }`, and for several matching addresses `{ ok: false, reason, matches: [labels] }`. A named postcode is part of the question: when the register has the street and number only under another postcode, the answer is `{ ok: false, reason: "The register has this street and number under another postcode.", matches: [labels] }`, and the caller can ask again with the right one
 - Invariants: a read, `availability: "bridge"`, shared with `["*"]`. Only the address crosses. Every figure has its source, and its date or the reason
@@ -23,7 +23,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## building_status (shared read)
 
-- Owner lane: partners
+- Owner lane: owner
 - Consumers: core (`settle()`), page, any other site
 - Shape: request `{ building: "LH-1" }`, one code. Spree Heat answers `{ building, known: true, kind: "gas"|"district heating", heating: "running"|"fault", since, by: "Spree Heat", as_of }` (`since` is a date for a fault, else `null`), or `{ building, known: false }`. Input that is not a code (1 to 20 letters, digits or hyphens) gets `{ ok: false, reason }`
 - Invariants: read only, `availability: "bridge"`, shared with `["*"]`. Only the building code crosses and nothing else is read from the request. The code comes only from the property manager's answer, never from a listing
@@ -32,7 +32,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## settle(fact, answer)
 
-- Owner lane: core
+- Owner lane: tasks
 - Consumers: page (the button), the agent in checkpoint 2
 - Shape: `settle(state, { flat, fact, value, source: "site"|"card"|"message"|"listing", by, date }) -> state`
 - Invariants: the only way a fact enters the ranking. Works with no model. A free answer is stored as a quote and never changes the ranking. "Really on offer?" answered yes by message or card stays a claim
@@ -41,7 +41,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## checkListing(input)
 
-- Owner lane: core
+- Owner lane: check
 - Consumers: page
 - Shape: as in `sites/flatwing/js/fit.js`: `{ level, headline, last, compared, signs, ask, floor }`
 - Invariants: red only for a clear case, a question for the rest. A floor alone never turns red. City data gives a reason to ask, never a verdict. A sign stands next to its line
@@ -50,7 +50,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## City figure
 
-- Owner lane: data
+- Owner lane: read
 - Consumers: core, page, world
 - Shape: every call in `berlin.js` resolves to `{ value, source, date }`, or `{ value: null, source, reason }` when the source fails. A figure may also carry the optional field `places`: where its things stand, in metres east and north of the address, for the page's own picture. Shops, parks and Kitas give rows that begin `[name, east, north]`, the school gives one such row, the noise gives `[east, north, dB, side]`, side being `"street"`, `"yard"` or `"end"`. The trip (`commute`) gives an object: `places.legs`, its rides with their stops, and `places.stops`, a city figure of its own for the stops near the address (`value: [{ name, metres, lines: [[line, product]] }]`, with its own `places`). `places.legs` is missing when the rides are not known, `places.stops` when the stops could not be read
 - Shape of the night noise (`nightNoise`): `value: { quiet, loud, points, next?, street, yard }`. `quiet`, `loud` (lowest and highest point of the whole house), `points` and `next` are as before. `street` and `yard` are each `{ db, points, calculated, road, faces }`, or null when no facade point stands on that side. `db` is the middle value (median) of the points of that side, in whole dB. `calculated` is true when a road with calculated traffic runs in front of the walls of that side, false when none does, and null when the road data could not be read. `road` is `{ name, metres }` of that road, or null. `faces` is the compass word of the side: N, NE, E, SE, S, SW, W or NW. Street is the side of `streetOf` (`js/world/near.js`), yard the side opposite, the same two as in the sun figure. For the yard, `calculated: false` is the usual case
@@ -104,7 +104,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## Rent check
 
-- Owner lane: core (`sites/flatwing/js/rent.js`, `sites/flatwing/js/rent_sources.js`, `sites/flatwing/data/baked/mietspiegel2026.json`)
+- Owner lane: check (`sites/flatwing/js/rent.js`, `sites/flatwing/js/rent_sources.js`), read (`sites/flatwing/data/baked/mietspiegel2026.json`)
 - Consumers: page (`js/rent_agent.js`, `js/ui/rent_desk.js`, `js/ui/views/rent.js`), the agent `rent_checker` (`agents/rent-actions.js`), the bridge read `rent_check`
 - Shape of the input, every key optional: `{ cold_rent, area, wohnlage: "einfach"|"mittel"|"gut", part: "West"|"Ost", built, building: "one_or_two_flats"|"terraced", price_fixed, wc_outside, central_heating, bath, furnished, exceptions: [id] }`. `built` is a year, or `{ from, to }` for a span that somebody named, or a list of spans when only the mix of the street block is known. null in `from` or `to` is an open end. A list always leaves `built` missing
 - Shape of a rent figure: `{ eur_month, eur_m2, rows, pages, source, date, link }`. `eur_month` is in whole euros for this flat's size, `eur_m2` has two decimals, `pages` are printed pages of the brochure
@@ -124,7 +124,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## Monthly cost from a listing's lines
 
-- Owner lane: page (`sites/flatwing/js/cost.js`, the lines are read by `js/read_input.js` with `js/cost_lines.js`)
+- Owner lane: check (`sites/flatwing/js/cost.js`), read (the lines are read by `js/read_input.js` with `js/cost_lines.js`)
 - Consumers: the tile, the panel, the page's own answers, the assistant's figures, `get_comparison`
 - Code adds; the model never produces a figure. The source line is "This page: added from the listing you pasted (not checked)"
 - Rent or cost: a line whose label names a cost (Nebenkosten, Betriebskosten, NK, BK, Umlagen, Heizkosten, Heizung, Warmwasser, service charges, utilities, heating, hot water) gives a cost. "warm" and "kalt" there describe the cost and are never a rent. A warm rent comes from a rent's own words: Warmmiete, Gesamtmiete, Bruttomiete, Miete warm, Miete inkl. NK, warm rent, total rent, rent including, or "900 € warm" beside no cost
@@ -142,7 +142,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## rent_check (shared read)
 
-- Owner lane: page (`sites/flatwing/agents/rent_facts.js`)
+- Owner lane: integration (`sites/flatwing/agents/rent_facts.js`)
 - Consumers: any other site
 - Shape: request `{ address, area, cold_rent, built? }`: an address as for `address_facts`, the size in m², the cold rent in euros a month, the year built if known. Flatwing answers `{ ok: true, address, result, say, location: { wohnlage, part }|null, missing: [{ what, who, why }], exceptions: [{ id, paragraph, link }], sources: { table, location, block_ages }, last }`. `result` is `{ range, position, over_high, under_low, over_middle, ten_percent, settled }` in the shapes of "Rent check", a figure being `{ eur_month, eur_m2, rows, pages }`; it is null with a `reason` when the table is not for this flat. Each source is `{ source, date }`, with a `reason` when it gave nothing. A refusal is `{ ok: false, reason }` or `{ ok: false, reason, matches }`, in the same cases as `address_facts`, and for a size, a rent or a year that is none
 - Invariants: a read, `availability: "bridge"`, shared with `["*"]`. It reads no flat of a visitor and keeps nothing. Only the city is asked, never GUTHMANN. `last` is always "A reason to ask, never legal advice or a verdict." The page's own agent has an action of the same name with other input (`{ flat }`); it is local and never shared
@@ -151,7 +151,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 ## Directory and peer client
 
-- Owner lane: page (`sites/flatwing/data/directory.json`, `sites/flatwing/js/directory.js`, `sites/flatwing/js/peer.js`, `sites/flatwing/scripts/build_directory.mjs`). Quân approves every line of the directory (D-022)
+- Owner lane: tasks (`sites/flatwing/data/directory.json`, `sites/flatwing/js/directory.js`, `sites/flatwing/js/peer.js`, `sites/flatwing/scripts/build_directory.mjs`). Quân approves every line of the directory (D-022)
 - Consumers: page, the agent actions, the deploy check
 - Shape of a line: `{ name, kind: "landlord"|"answers"|"guide"|"desk", domain, page, source, checked_by, date, demo, local, public }`. `page`, `demo`, `local` and `public` are optional. `sites/flatwing/data/README.md` says what each means
 - Shape of `directory.list()`: the good lines, each with `agent`: whether the site can be asked. A wrong line is left out on the page and stops the build. `lineOf(test)` finds a line that was already read and loads nothing
@@ -167,7 +167,7 @@ This file lists the interfaces lanes build against. The source is `SPEC.md` sect
 
 What the page asks of three sites beyond a flat's company, each through `askPeer` and only after "Send it".
 
-- Owner lane: page (`js/ui/dom.js`, `js/ui/partners.js`, `js/ui/store.js`, `js/ui/assistant.js`, `js/ui/views/{start,after,fit}.js`, `agents/site-actions.js`)
+- Owner lane: integration (`js/ui/dom.js`, `js/ui/partners.js`, `js/ui/store.js`, `js/ui/assistant.js`, `js/ui/views/{start,after,fit}.js`, `agents/site-actions.js`)
 - Consumers: the answers site (the way back), the page's assistant
 - Way there: "Try it as the owner" on the start screen opens `/#trial=WS-103` at the origin of the directory's line of kind "answers". In the same tab while the visitor has done nothing in it, and in a new one once they have changed anything (a flat of their own, or an answer, wish or floor on a sample flat). The directory is read at the press
 - Way back: `/#card=<code>`, where the code is `FW-` and four of A to Z and 0 to 9 and nothing follows. The sample flat WS-103 opens with the consent card for that code, nothing is sent, and the fragment goes from the address. Any other fragment does nothing
@@ -184,7 +184,7 @@ What the page asks of three sites beyond a flat's company, each through `askPeer
 
 ## A partner's agent network (free questions)
 
-- Owner lane: assistant (`flatwing.hocon` other_sites and link_labels, `guardPartners` in `js/ui/turn.js`, `keptBack` in `js/ui/turn_consent.js`, `js/ui/views/exchange.js`)
+- Owner lane: integration (`flatwing.hocon` other_sites and link_labels, `guardPartners` in `js/ui/turn.js`, `keptBack` in `js/ui/turn_consent.js`, `js/ui/views/exchange.js`)
 - Consumers: the answer panel and our agent other_sites
 - Order: the kit's card (no "Always allow", the whole request), then the partner's files and bridge, then its agent in this browser. 45 seconds for all of it. One call for one question of the visitor
 - What leaves: the request text alone. `keptBack(request, state)` returns why one stays here: over 300 characters, a number (a run of three or more digits outside the open flat's own reference, address and postcode), an @, or the name, street or reference of another flat. Then no card is shown, `AssistantMount.consent` throws with a `toolResult` that gives the model that reason, and no partner is tried again in that turn. After a turn in which a partner answered, the kit's history keeps a fixed line in place of the answer
@@ -194,7 +194,7 @@ What the page asks of three sites beyond a flat's company, each through `askPeer
 
 ## What the page keeps on the device
 
-- Owner lane: page (`sites/flatwing/js/keep.js` the storage and the shapes, `js/ui/remember.js` what comes back and what is asked again, `js/ui/views/keep.js` and `js/ui/views/device.js` the words)
+- Owner lane: integration (`sites/flatwing/js/keep.js` the storage and the shapes, `js/ui/remember.js` what comes back and what is asked again, `js/ui/views/keep.js` and `js/ui/views/device.js` the words)
 - Consumers: page. Nothing of it leaves the browser: no cookie, no account, nothing on a server
 - Keys: `flatwing-tab` in sessionStorage while the visitor has not said yes, `flatwing-device` in localStorage after his yes. One of the two at a time, both with the same entry. `flatwing-free-used-up` in sessionStorage: the day on which the relay said that its free amount is used up. The houses around looked-up addresses stay in the Cache API (`flatwing-buildings-1`, 30 days, `js/world/kept.js`). `flatwing-forget` in localStorage: the time of the last "Forget everything", in milliseconds, and nothing else; it stays there. `flatwing-forget-seen` in sessionStorage: the last such time that this tab knows of
 - Several tabs (the rule stands in the head comment of `js/keep.js`): the yes belongs to the device. A tab without it never writes or removes `flatwing-device`; it takes over the yes and the flats at the storage event or at its next save. A tab with the yes reads the entry before it writes and joins the two flat by flat: each flat carries `born` (its own mark) and `changed` (a time), and the newer change of one flat wins whole. City figures that only one side has are kept, wishes merge one by one, waiting questions are put together. A removed flat is noted in `gone` (at most 500) and stays removed; only Undo in the tab that removed it brings it back. Forgetting is its own signal, the key `flatwing-forget`, written after the entry is gone: only that wipes other tabs, with their flats, open questions and the AI key of the tab. A tab that missed the storage event (frozen, discarded or in the back/forward cache) compares the time at load, at `pageshow` and before it saves: what it holds from before that time is wiped as for a forget, it says so, and it writes nothing of it back. A yes given after that time is kept as usual. An entry that is merely missing wipes nothing: the tab keeps what it shows until it is closed and says that it no longer remembers
@@ -219,7 +219,7 @@ What the page asks of three sites beyond a flat's company, each through `askPeer
 
 Two shared reads of `sites/landlords-desk` ("Berlin landlords desk (unofficial)").
 
-- Owner lane: landlords desk
+- Owner lane: owner
 - Consumers: its page and assistant, any other site
 - Invariants: reads only, `availability: "bridge"`, shared with `["*"]`. Nothing is written, kept, fetched or opened. Answers are plain strings and links from `data/landlords.json`, no HTML. A foreign domain is a reason to ask, never a verdict. The desk never says a flat exists
 - Fixture or mock: `sites/landlords-desk/data/landlords.json` with `tests/desk.test.mjs`
@@ -260,7 +260,7 @@ Shapes 3 and 4 hold no `@`, no `%40`, no backslash and no space. `unreadable` sa
 
 Between `sites/answers` and the Flatwing page: "Try it as the owner", and a page for every answer card.
 
-- Owner lane: partners (the answers site)
+- Owner lane: owner (the answers site)
 - Consumers: page, any other site or agent
 - Trial form: `/#trial=WS-103` on the answers site opens the trial form. The value is exactly `WS-101`, `WS-102` or `WS-103`; anything else is ignored and the normal form shows
 - Way back: the done screen of a trial links to the Flatwing page with `#card=<code>`, such as `#card=FW-7K2M`. A code is `FW-` and four of `23456789ABCDEFGHJKMNPQRSTUVWXYZ`. Flatwing's address is one of two constants in `sites/answers/public/flatwing.js`: `https://flatwing.pages.dev/`, or `http://localhost:8080/sites/flatwing/` when the answers site itself runs on this machine
