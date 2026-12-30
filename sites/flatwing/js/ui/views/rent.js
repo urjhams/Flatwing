@@ -6,7 +6,7 @@ import { MIETSPIEGEL } from "../../../data/baked/mietspiegel2026.js";
 import { exceptions } from "../../rent.js";
 import { isRentFact, RENT_TITLES } from "../../rent_questions.js";
 import { addressOnly } from "../store.js";
-import { esc as plain, eur } from "./html.js";
+import { esc as plain, eur, unitIn } from "./html.js";
 import { icon } from "./icons.js";
 import { askingFigure, askingLine, askingNear } from "../asking.js";
 import { whoLine, whoSmall, whoTag } from "./who.js";
@@ -126,7 +126,7 @@ function none(flat, state) {
   const say = line(`<b>${esc(noResult(flat, state))}</b>`, "say");
   if (state.kind === "missing") {
     if (addressOnly(flat)) return `${say}<button class="big a" data-action="add-listing">Add the listing text</button>`;
-    const field = (name, label) => (state.missing.includes(name) ? `<label class="size"><span>${label}</span><input data-field="${name === "size" ? "size" : "rent"}" inputmode="decimal"></label>` : "");
+    const field = (name, label) => (state.missing.includes(name) ? `<label class="size"><span>${label}</span>${unitIn(label, `<input data-field="${name === "size" ? "size" : "rent"}" inputmode="decimal">`)}</label>` : "");
     return say + field("size", "Size in m²") + field("cold rent", "Cold rent in €");
   }
   if (state.kind === "address") return say;

@@ -3,7 +3,7 @@ import { readInput, thisFlat } from "../../read_input.js";
 import { lineOf as siteOf } from "../../directory.js";
 import { checkFlat, deskOffers, fieldsOf, noData } from "../store.js";
 import { choice, tabs, undoButton } from "./flat.js";
-import { day, esc } from "./html.js";
+import { day, esc, unitIn } from "./html.js";
 import { aboutSite } from "./ladder.js";
 import { NO_HOUSE, officialRent, rentOf } from "../../rent_agent.js";
 import { noDataAnswer, offerLine } from "./owner.js";
@@ -57,7 +57,7 @@ function fieldRows(flat) {
     const where = line ? `In the listing: <span class="read">${esc(pieceOf(line, price ? read.price : read[field], price ? /€/ : names))}</span>` : "No line of the listing gives this.";
     const ask = price && unsaid ? `<p class="src">It does not say if this is cold or warm.</p>${button("price", "rent", "It is the cold rent")} ${button("price", "warm", "It is the warm rent")}` : "";
     const count = field === "floor" ? " Ground floor (Erdgeschoss) is 0, 1. OG is 1." : "";
-    return `<label class="size"><span>${label}<small class="hint">${from} ${where}${count}</small></span><input data-field="${field}" value="${esc(now[field] ?? "")}" inputmode="decimal"></label>${ask}`;
+    return `<label class="size"><span>${label}<small class="hint">${from} ${where}${count}</small></span>${unitIn(label, `<input data-field="${field}" value="${esc(now[field] ?? "")}" inputmode="decimal">`)}</label>${ask}`;
   }).join("");
 }
 

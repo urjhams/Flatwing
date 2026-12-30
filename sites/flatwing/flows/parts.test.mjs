@@ -171,6 +171,10 @@ const AUDIT = (where) => {
       const around = ground(e.parentElement), k = ring ? ratio(over(rgba(ring), around), around) : 1;
       if (k < 3) wrong.push("a field's edge at " + k.toFixed(2) + " to 1: " + name(e));
       if (e.matches("[type=number], [inputmode=numeric], [inputmode=decimal]") && !["right", "end"].includes(s.textAlign)) wrong.push("a number that is not right-aligned: " + name(e));
+      // "a number is right-aligned with its unit": where its label names one, the unit stands in the field
+      const unit = /€|m²/.exec(e.closest("label")?.textContent.replace(/In the listing:[\s\S]*/, "").split(/Taken|You corrected|No line/)[0] ?? "")?.[0];
+      if (unit && getComputedStyle(e.parentElement, "::after").content !== '"' + unit + '"') wrong.push("a number without its unit " + unit + ": " + name(e));
+      if (unit && box(e.parentElement).width - box(e).width > 1) wrong.push("a unit that stands outside its field: " + name(e));
     }
   }
 

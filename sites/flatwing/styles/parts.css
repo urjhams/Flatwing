@@ -6,6 +6,8 @@ body.night,#land{--field-line:#8e9ac4}.ph .in,.assistant-review{--field-line:#64
 input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea{height:var(--h-field);border:0;border-radius:var(--r-field);background-color:var(--fill);box-shadow:inset 0 0 0 1px var(--field-line);color:inherit;font:inherit;font-size:17px;padding:0 var(--s4)}
 textarea{height:auto;min-height:var(--h-field);line-height:1.32;padding-block:var(--s3);resize:none;display:block;width:100%}
 input[type=number],input[inputmode=numeric],input[inputmode=decimal]{text-align:right;font-variant-numeric:tabular-nums}
+.unit,.size>.unit{position:relative;flex:none;display:inline-block}.unit input{/* exception: room for the unit drawn after the number */padding-right:40px}
+.unit::after{content:attr(data-unit);position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--ink2);pointer-events:none}
 input::placeholder,textarea::placeholder{color:var(--ink2);opacity:1}
 /* one closed row: one arrow, at least 48 px */
 summary,summary.lnk{position:relative;display:flex;flex-wrap:wrap;align-items:center;min-height:var(--h-field);height:auto;padding-right:var(--s5);list-style:none;cursor:pointer;color:var(--ink)}
