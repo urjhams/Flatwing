@@ -44,14 +44,16 @@ const SHOW = (at, panel) => Promise.all([import("/agents/page_link.js"), import(
   page.update(panel === "offer" || panel === "ask" ? store.openFit(state) : store.openPanel(state, panel));
 });
 
-/** What is wrong with the open panel, one line for each fault. */
-const AUDIT = () => {
+/** What is wrong with the open panel, one line for each fault. With `where`, the same of another part of the page, without the
+ *  rules of a panel (its colours and its ×). */
+const AUDIT = (where) => {
   // a tab that draws no frame leaves the panel's entry at opacity 0, and then nothing of it would be checked
   for (const a of document.getAnimations()) if (a.effect.getComputedTiming().iterations !== Infinity) a.finish();
   const wrong = [];
   const panels = [...document.querySelectorAll("#pages .pan")].filter((p) => p.querySelector(":scope > header") && p.checkVisibility());
-  if (panels.length !== 1) return [panels.length + " panels with a header are open"];
-  const panel = panels[0], seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().height > 1;
+  if (!where && panels.length !== 1) return [panels.length + " panels with a header are open"];
+  if (where && !document.querySelector(where)) return ["nothing at " + where];
+  const panel = where ? document.querySelector(where) : panels[0], seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().height > 1;
   const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).join(".") : "") + " '" + (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30) + "'";
   const inline = (e) => e.tagName === "A" && getComputedStyle(e).display === "inline" && e.parentElement.textContent.trim() !== e.textContent.trim();
   const controls = [...panel.querySelectorAll("button, [role=button], input:not([type=hidden]), select, textarea, summary, a[href]")].filter((e) => seen(e) && !inline(e) && !e.matches(".pc-handle"));
@@ -110,7 +112,7 @@ const AUDIT = () => {
   };
   const light = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => { const v = c[i] / 255; return sum + k * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
   const ratio = (a, b) => { const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
-  for (const { e, said } of words) {
+  for (const { e, said } of where ? [] : words) {
     if (e.closest("[disabled], [style*='background']")) continue; // a line's badge has the line's own colour
     const bg = ground(e), k = ratio(over(rgba(getComputedStyle(e).color), bg), bg);
     if (k < 4.5) wrong.push("contrast " + k.toFixed(2) + ": '" + said + "' in " + name(e));
@@ -125,9 +127,11 @@ const AUDIT = () => {
       if (!night && e.getAttribute("aria-pressed") === "true" && group(e) && light(over(rgba(s.backgroundColor), ground(e.parentElement))) > 0.05) wrong.push("selected is not black: " + name(e));
     }
     if (e.matches("summary")) {
-      const arrows = ["::before", "::after"].filter((p) => !["none", "normal"].includes(getComputedStyle(e, p).content)).length + e.querySelectorAll("svg").length + (s.display === "list-item" && s.listStyleType !== "none" ? 1 : 0);
+      // words drawn by the sheet ("What is kept?") are no arrow
+      const arrows = ["::before", "::after"].filter((p) => !/^(none|normal|".*[A-Za-z].*")$/.test(getComputedStyle(e, p).content)).length + e.querySelectorAll("svg").length + (s.display === "list-item" && s.listStyleType !== "none" ? 1 : 0);
       if (r.height < 47.5) wrong.push("a closed row under 48 px (" + Math.round(r.height) + "): " + name(e));
       if (arrows !== 1) wrong.push("a closed row with " + arrows + " arrows: " + name(e));
+      if (e.closest(".keep-ask") && s.textDecorationLine !== "none") wrong.push("a closed row underlined like a link: " + name(e));
     }
     if (e.matches("input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea")) {
       if (!e.matches("textarea") && Math.abs(r.height - 48) > 0.5) wrong.push("a field " + Math.round(r.height) + " px high: " + name(e));
@@ -143,6 +147,8 @@ const AUDIT = () => {
   // an amber card that holds a button is an amber control too (the wall cards of Night noise)
   const amber = [...document.querySelectorAll("#sheet *, #top *")].filter((e) => (e.matches("button") || e.querySelector("button")) && seen(e) && rgba(getComputedStyle(e).backgroundColor).join() === "255,181,46,1");
   if (amber.length > 1) wrong.push(amber.length + " amber controls: " + amber.map(name).join(", "));
+
+  if (where) return [...new Set(wrong)];
 
   // closed by the × and by nothing else
   const x = [...panel.querySelectorAll(":scope > header > button.x")];
@@ -204,3 +210,42 @@ for (const [width, height] of SIZES) {
     });
   }
 }
+
+/** A page with one added flat, as `then` leaves it, and what AUDIT finds at `where`. */
+function outside(title, where, set) {
+  for (const [width, height] of SIZES) {
+    test(width + " x " + height + ", " + title, LIMIT, async (t) => {
+      if (!chrome) return void t.skip(cannot);
+      const page = await openPage(chrome, ROOT, { size: width < 860 ? "390" : "1280", less: true });
+      t.after(() => page.close());
+      await page.send("Emulation.setTouchEmulationEnabled", { enabled: width < 860 });
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
+      await page.load();
+      await sleep(500);
+      if (set) {
+        await page.run(set, await page.run(ADD, LISTING, false));
+        await sleep(600);
+      }
+      // the sheet at its full height, so that the whole page can be pressed
+      if (width < 860 && set) {
+        await page.run(() => document.querySelector("#grab").focus());
+        for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
+        await sleep(500);
+      }
+      const faults = await page.run(AUDIT, where);
+      assert.deepEqual(page.errors, [], "no script errors");
+      assert.equal(faults.length, 0, faults.length + " faults:\n" + faults.join("\n"));
+    });
+  }
+}
+/** The added flat's page, or All flats, with no panel; the keep card is asked where `later` is false. */
+const PAGE = (at, later) => import("/agents/page_link.js").then(({ page }) => {
+  const state = { ...page.get(), at, panel: null, card: null, notice: null, all: null, after: undefined, desk: null };
+  state.keep = { ...state.keep, later };
+  page.update(state);
+});
+const KEEP_CARD = (id) => import("/agents/page_link.js").then(({ page }) => {
+  page.update({ ...page.get(), at: id, panel: null, card: null, notice: null, keep: { ...page.get().keep, later: false, since: null } });
+});
+
+outside("the card that asks to remember: one closed row", ".keep-ask", KEEP_CARD);
