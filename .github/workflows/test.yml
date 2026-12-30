@@ -30,9 +30,14 @@ jobs:
       - name: sites/flatwing world and data
         run: node --test "sites/flatwing/js/world/tests/*.test.mjs" "sites/flatwing/data/tests/*.test.mjs"
   # The quick set of the floor plan reader's tests, on every push: every behaviour with one or two sheets.
+  # Two machines, each with half of the test files (node's own --test-shard), hold it under 8 minutes.
   plan-reader-quick:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -42,7 +47,7 @@ jobs:
           node-version: 22
       - name: packages/plan-reader, quick
         working-directory: packages/plan-reader
-        run: npm ci && node --test --test-concurrency=4 tests/*.test.mjs
+        run: npm ci --ignore-scripts && node --test --test-concurrency=4 --test-shard=${{ matrix.half }}/2 tests/*.test.mjs
   # The full set (tests/full/: the grids of sizes, noise, blur, JPEG and wall widths, the hard finds, the todos) runs
   # only when packages/plan-reader or this file differs from the base, once (the pictures come from a fixed series),
   # and a pass is remembered by content. Two machines, each with half of the test files (node's own --test-shard);
