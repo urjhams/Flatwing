@@ -10,8 +10,8 @@ input::placeholder,textarea::placeholder{color:var(--ink2);opacity:1}
 /* one closed row: one arrow, at least 48 px */
 summary,summary.lnk{position:relative;display:flex;flex-wrap:wrap;align-items:center;min-height:var(--h-field);height:auto;padding-right:var(--s5);list-style:none;cursor:pointer;color:var(--ink)}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"";position:absolute;right:var(--s2);top:50%;width:8px;height:8px;margin-top:-6px;border:solid var(--ink2);border-width:0 2px 2px 0;transform:rotate(45deg)}
-details[open]>summary::after{margin-top:-2px;transform:rotate(225deg)}
+summary::after{/* exception: the arrow is centred on its own size */content:"";position:absolute;right:var(--s2);top:50%;width:8px;height:8px;margin-top:-6px;border:solid var(--ink2);border-width:0 2px 2px 0;transform:rotate(45deg)}
+details[open]>summary::after{/* exception: the arrow is centred on its own size */margin-top:-2px;transform:rotate(225deg)}
 /* the quiet button: what is not the main action is never blue text */
 button.lnk{min-height:var(--h-tap);height:auto;border-radius:var(--r-pill);padding:var(--s2) var(--s4);margin:var(--s2) var(--s2) 0 0;background:var(--fill);color:var(--ink);font-weight:600;line-height:1.2;text-decoration:none}
 /* one fact: a picture, a bold line, a small line, and at the right a tick, a grey label or an arrow */

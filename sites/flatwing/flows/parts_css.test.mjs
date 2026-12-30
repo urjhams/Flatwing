@@ -74,6 +74,19 @@ test("every control height is 44, 48 or 72 px, or says why not", () => {
   assert.equal(found.length, 0, found.length + " control heights outside the list:\n" + list(found));
 });
 
+// "Space: 4, 8, 12, 16, 24 px." 32 px and more is not spacing: it is room kept for something that lies over the page.
+test("every padding, margin and gap is on the order's list, or says why not", () => {
+  const found = [];
+  for (const { file, selector, declarations, excused } of RULES) {
+    if (excused) continue;
+    for (const [name, value] of declarations.filter(([n]) => /^((padding|margin)(-[a-z-]+)?|(row-|column-)?gap)$/.test(n))) {
+      const off = (resolve(value).match(/[\d.]+px/g) ?? []).map(parseFloat).filter((v) => v < 32 && ![0, 4, 8, 12, 16, 24].includes(v));
+      if (off.length) found.push(file + " " + selector + " { " + name + ": " + value + " }");
+    }
+  }
+  assert.equal(found.length, 0, found.length + " spaces outside the list:\n" + list(found));
+});
+
 test("plan-reader alone still works: each variable it takes has a default there, the same as in parts.css", () => {
   const css = read(PLAN);
   for (const [, name, fallback] of css.matchAll(/var\(\s*(--[\w-]+)\s*(?:,\s*((?:[^()]|\([^()]*\))*))?\)/g)) {
