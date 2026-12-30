@@ -168,11 +168,24 @@ export function openings({ rects, usual, wall, faint, w, h }, maxGap, doorMax = 
   }
   return out;
 }
-export function rooms({ wall, w, h, usual }, open, ppm, least = 1.2) {
-  const lab = new Int16Array(w * h); for (let i = 0; i < w * h; i++) lab[i] = wall[i] ? -1 : 0;
+const flooded = new WeakMap();
+/** The fields of free floor, worked out once for a wall mask and its openings. Nothing may change the mask after the first call. */
+function flood(wall, w, h, open) {
+  const key = JSON.stringify(open.map((o) => o.r)), had = flooded.get(wall); if (had && had.key === key) return had;
+  const N = w * h, lab = new Int16Array(N); for (let i = 0; i < N; i++) lab[i] = wall[i] ? -1 : 0;
   for (const { r } of open) for (let y = Math.max(0, r[1]); y <= Math.min(h - 1, r[3]); y++) for (let x = Math.max(0, r[0]); x <= Math.min(w - 1, r[2]); x++) if (!lab[y * w + x]) lab[y * w + x] = -2;
-  const list = []; let id = 0;
-  for (let i = 0; i < w * h; i++) { if (lab[i]) continue; id++; const st = [i]; lab[i] = id; let n = 0, sx = 0, sy = 0, box = [w, h, 0, 0], edge = false; while (st.length) { const p = st.pop(), a = p % w, b = (p / w) | 0; n++; sx += a; sy += b; box = [Math.min(box[0], a), Math.min(box[1], b), Math.max(box[2], a), Math.max(box[3], b)]; if (!a || !b || a === w - 1 || b === h - 1) edge = true; for (const q of [a && p - 1, a < w - 1 && p + 1, b && p - w, b < h - 1 && p + w]) if (q !== false && q >= 0 && !lab[q]) { lab[q] = id; st.push(q); } } list.push({ id, px: n, m2: n / ppm / ppm, at: [sx / n, sy / n], box, edge }); }
+  const st = new Int32Array(N), list = []; let id = 0;
+  for (let i = 0; i < N; i++) {
+    if (lab[i]) continue; id++; let top = 0, n = 0, sx = 0, sy = 0, x0 = w, y0 = h, x1 = 0, y1 = 0; st[top++] = i; lab[i] = id;
+    while (top) { const p = st[--top], a = p % w, b = (p / w) | 0; n++; sx += a; sy += b; if (a < x0) x0 = a; if (b < y0) y0 = b; if (a > x1) x1 = a; if (b > y1) y1 = b;
+      if (a && !lab[p - 1]) { lab[p - 1] = id; st[top++] = p - 1; } if (a < w - 1 && !lab[p + 1]) { lab[p + 1] = id; st[top++] = p + 1; }
+      if (b && !lab[p - w]) { lab[p - w] = id; st[top++] = p - w; } if (b < h - 1 && !lab[p + w]) { lab[p + w] = id; st[top++] = p + w; } }
+    list.push({ id, px: n, at: [sx / n, sy / n], box: [x0, y0, x1, y1], edge: !x0 || !y0 || x1 === w - 1 || y1 === h - 1 });
+  }
+  const got = { key, lab, list }; flooded.set(wall, got); return got;
+}
+export function rooms({ wall, w, h, usual }, open, ppm, least = 1.2) {
+  const { lab, list: raw } = flood(wall, w, h, open), list = raw.map((r) => ({ id: r.id, px: r.px, m2: r.px / ppm / ppm, at: r.at, box: r.box, edge: r.edge }));
   const real = list.filter((r) => !r.edge && r.m2 >= least), outside = new Set(list.filter((r) => r.edge).map((r) => r.id));
   for (const o of open) { const c = 1 - o.axis, m = (o.r[o.axis] + o.r[o.axis + 2]) / 2 | 0; o.touch = [o.r[c] - 3, o.r[c + 2] + 3].map((v) => { const x = o.axis ? v : m, y = o.axis ? m : v; return x < 0 || y < 0 || x >= w || y >= h ? 0 : lab[y * w + x]; }); o.out = o.touch.some((t) => !t || outside.has(t)); }
   return { list: real, lab };
