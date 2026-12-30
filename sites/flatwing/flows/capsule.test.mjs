@@ -1015,7 +1015,16 @@ test("a consent card's buttons are whole above the question box on a phone, its 
         if (card === null) await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
         else await page.run(ANSWER, card, card);
         await sleep(900);
-        await whole(page, at);
+        // At 320 karlshorst the long card (349 px) is taller than its room (344 px): it is read first, its buttons are scrolled to.
+        if (at === "320 karlshorst 181") {
+          assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card's title is read");
+          assert.deepEqual(await page.run(OVER), [], at + ": printed over the card");
+          await page.run(TO_END);
+          await sleep(400);
+          const buttons = await page.run(BUTTONS);
+          assert.equal(buttons.length, 2, at + ": two buttons");
+          for (const b of buttons) assert.ok(b.below <= 0 && b.hit, at + ": after scrolling " + JSON.stringify(b));
+        } else await whole(page, at);
         const ground = await page.run(() => getComputedStyle(document.querySelector('#pages .ns-consent') ?? document.querySelector('#pages .pan:has([data-action="send"])')).backgroundColor);
         assert.match(ground, /^rgb\(/, at + ": opaque " + ground);
         if (id === "karlshorst") assert.ok(await headWhole(page), at + ": the headline");
