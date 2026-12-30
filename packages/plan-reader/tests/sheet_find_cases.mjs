@@ -606,8 +606,9 @@ for (const [what, n, over, change] of NOTHING) pick(what === NOTHING[0][0])(`sof
 });
 
 // BH-007
-full("findFlat on soft copies gives the flat's frame or none, never another frame", async () => {
-  for (const s of SHEETS.filter((q) => !q.photo)) for (const name of ["blur 1.5", "scale 0.6, box blur", "scale 0.7, box blur, JPEG 80", "noise 20"]) {
+const DRAWN = SHEETS.filter((q) => !q.photo);
+for (const [add, what, sheets] of [[test, " of two sheets", [DRAWN[0], DRAWN.at(-1)]], [full, "", DRAWN]]) add(`findFlat on soft copies${what} gives the flat's frame or none, never another frame`, async () => {
+  for (const s of sheets) for (const name of ["blur 1.5", "scale 0.6, box blur", "scale 0.7, box blur, JPEG 80", "noise 20"]) {
     const { image, truth } = await drawSheet(s), soft = softOf(image, name), { flat } = await findFlat(soft.image), near = 0.25 * truth.ppm * soft.f + 3;
     if (flat) truth.frames.flat.forEach((v, i) => assert.ok(Math.abs(flat[i] - v * soft.f) <= near, `${s.id} ${name}: flat at ${flat.map(Math.round)}`));
   }
