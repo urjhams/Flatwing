@@ -43,11 +43,8 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 
 ## Tests
 
-- The fast loop (`profile.testing.fast_cmd`, 60 seconds) holds no Chrome file.
-- Browser files end in `.browser.mjs`. They are the slow files of `profile.testing.areas`.
 - One run per commit. The builder or fixer runs `python3 scripts/studio/land.py verify` for its commit. Checkers and lenses read `land.py verify --show`. They may run single cases by name or a probe of their own, never a whole file again for the same commit.
 - The whole set runs once, after the last round and before the merge: `land.py verify --all`.
-- The plan reader's full set (`packages/plan-reader/tests/full/`) runs once when a change touches `packages/plan-reader`, and once before `main` moves.
 
 ## Review and size
 
