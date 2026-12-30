@@ -24,7 +24,7 @@ jobs:
       - name: sites/flatwing
         working-directory: sites/flatwing
         run: npm test && npm test
-  # The floor plan reader's tests take about 40 minutes. They run only when packages/plan-reader or this file
+  # The floor plan reader's tests are the long ones. They run only when packages/plan-reader or this file
   # differs from the base, once (their pictures come from a fixed series), and a pass is remembered by content.
   plan-reader:
     runs-on: ubuntu-latest

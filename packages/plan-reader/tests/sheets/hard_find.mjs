@@ -56,7 +56,7 @@ export const HARD = [
     picture: async () => ({ image: chimney(bare), truth: { rooms: [23.1, 28.1, 8.8].map((m2) => ({ m2 })) }, size: 60 }),
     drawn: [23.1, 28.1, 8.8], read: "27 33: the second level left out without a word",
   })),
-  // the todo tests STILL_WRONG of sheet_find.test.mjs
+  // the todo tests STILL_WRONG of sheet_find_cases.mjs
   soft("s3 with a black band along the foot", sheet(3), "scale 0.55, box blur", S3, "the drawn rooms, but a wall outside the flat", band),
   soft("s9 with pale blue walls", coloured(9, [140, 175, 210]), "scale 1.5", S9, "32.9 13 3.3 1.5 4.5 2.8: a room cut in two"),
   soft("s9 with mustard walls", coloured(9, [190, 150, 40]), "blur 1.5", S9, "toFlatTwice gives a room of 58 m² outside the flat; readPicture refuses with \"plan\""),
