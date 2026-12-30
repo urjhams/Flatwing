@@ -48,7 +48,7 @@ A printed size that is far from the measured rooms is left out. Without a listed
 
 **Run time.** Node 25 on an Apple M1 Pro, 29 December 2026: 1 to 7 s for a sharp drawn sheet, up to 14 s for a soft copy of a coloured one. `node --test tests/sure.test.mjs` takes about 4 minutes (30 December 2026), about 45 s of them in the OCR words handed in by hand (`hard words`).
 
-**How to plant a wrong value.** Before the last `return out` in `sheet/read_sheet.js`, put `out.facts.floor = { value: 9, reading: "sure", sure: true };`. `tests/sure.test.mjs` must then fail.
+**How to plant a wrong value.** Before the last `return out` in `sheet/read_sheet.js`, put `out.facts.floor = { value: 9, reading: "sure", sure: true };`. `tests/sure.test.mjs` must then fail. It matches sure rooms by name and area, not by place, so two rooms of the same area with swapped names pass it.
 
 ## What the finder was measured on
 
