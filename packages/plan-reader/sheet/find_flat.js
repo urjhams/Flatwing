@@ -39,7 +39,7 @@ function median({ data, width: w, height: h }) {
   return out;
 }
 
-const far = (a, b) => { const x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); };
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 const plained = new WeakMap();
 /** plainOnce(), once for a picture. Nothing may change image.data after the first call. */
@@ -85,7 +85,9 @@ function plainOnce(image) {
   const [wr, wg, wb] = wall.rgb;
   for (let i = 0, o = 0; i < N; i++, o += 4) {
     const r = data[o], g = data[o + 1], b = data[o + 2], x = soft[o] - wr, y = soft[o + 1] - wg, z = soft[o + 2] - wb;
-    const v = Math.sqrt(x * x + y * y + z * z) < 45 ? 0 : 0.3 * r + 0.59 * g + 0.11 * b;
+    // Math.hypot(x, y, z) < 45 to the last bit, asked only next to the limit: a square root rounds (20, 20, 35) to 45, and the
+    // wall's mean colour is not whole, so neither does "s === 2025" find every such pixel
+    const s = x * x + y * y + z * z, v = s < 2024.999 || (s < 2025.001 && Math.hypot(x, y, z) < 45) ? 0 : 0.3 * r + 0.59 * g + 0.11 * b;
     // dark ink, and the grey of a thin line on bare paper, which a soft copy leaves pale: window lines join the wall ends
     if (v < 100 || (v < 200 && (r > g ? (r > b ? r : b) : g > b ? g : b) - (r < g ? (r < b ? r : b) : g < b ? g : b) < 30)) out[o] = out[o + 1] = out[o + 2] = v;
   }
