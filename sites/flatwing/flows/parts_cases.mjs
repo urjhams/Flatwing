@@ -9,7 +9,7 @@
 // RED until the style sheets and controls use the parts of styles/parts.css. Headless Chrome, so run it outside a
 // sandbox: without it every test is skipped and says why.
 import { after, before } from "node:test";
-import test from "./browser_part.mjs";
+import test, { atSize } from "./browser_part.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
@@ -243,7 +243,8 @@ before(async () => {
 }, { timeout: 60_000 });
 after(async () => { await chrome?.stop(); });
 
-for (const [width, height] of SIZES) {
+// a review round walks two sizes; 320 x 568 runs with the whole set
+for (const [width, height] of SIZES) atSize(width === 320, () => {
   for (const state of STATES) {
     test(width + " x " + height + ", " + state.name + ": every panel holds the rules of the parts", LIMIT, async (t) => {
       if (!chrome) return void t.skip(cannot);
@@ -293,7 +294,7 @@ for (const [width, height] of SIZES) {
       assert.equal(faults.length, 0, faults.length + " faults:\n" + faults.join("\n"));
     });
   }
-}
+});
 
 /** A page with one added flat, as `then` leaves it, and what AUDIT finds at `where`. */
 function outside(title, where, set) {

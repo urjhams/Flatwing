@@ -4,7 +4,7 @@
 // ../js/world/tests/scene_smooth.test.mjs. No port is opened and nothing leaves the machine. Run it outside a sandbox:
 // without Chrome every test is skipped and says why.
 import { after, before } from "node:test";
-import test, { together } from "./browser_part.mjs";
+import test, { atSize, together } from "./browser_part.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
@@ -200,7 +200,8 @@ const REACHED = {
   added: { night: 21, sun: 23, rooms: 22, work: 40, food: 30, kids: 40, safety: 18, green: 31, money: 18 }, // an address alone has no rent: no row, no rent limit
 };
 const NAMES = { ...FLATS, karlshorst: "Karlshorst" };
-for (const size of ["390", "1280", "1440"]) for (const [flat, most] of Object.entries(REACHED)) test("by night from the building of " + NAMES[flat] + " at " + size + " to each question and back, no picture takes more draw calls than reached", { timeout: 400_000 }, (t) => run(t, async () => {
+// a review round walks two sizes; 1440 runs with the whole set
+for (const size of ["390", "1280", "1440"]) atSize(size === "1440", () => { for (const [flat, most] of Object.entries(REACHED)) test("by night from the building of " + NAMES[flat] + " at " + size + " to each question and back, no picture takes more draw calls than reached", { timeout: 400_000 }, (t) => run(t, async () => {
   const page = await openPage(chrome, ROOT, { size: size === "390" ? size : "1280" });
   try {
     if (size === "1440") await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -235,4 +236,4 @@ for (const size of ["390", "1280", "1440"]) for (const [flat, most] of Object.en
   } finally {
     await page.close();
   }
-}));
+})); });
