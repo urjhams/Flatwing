@@ -16,11 +16,12 @@ test('the waiting list turns a listed test around and leaves every other test al
   const id = `BH-${999}`;
   writeFileSync(join(root, 'docs/agent/waiting-tests.txt'), `${id}\n`);
   // Without this variable gone, the child reports to this run and exits 0 whatever it finds.
-  const { NODE_TEST_CONTEXT, ...env } = process.env;
-  const run = (name, body, options = '') => {
+  // The fast loop sets STUDIO_WAITING for this run too, so both variables are taken out and set per case.
+  const { NODE_TEST_CONTEXT, STUDIO_WAITING, STUDIO_PROOF, ...env } = process.env;
+  const run = (name, body, options = '', vars = {}) => {
     writeFileSync(join(root, 'case.test.mjs'),
       `import { test } from './scripts/waiting.mjs';\ntest(${JSON.stringify(name)}, ${options}async (t) => { ${body} });\n`);
-    const done = spawnSync(process.execPath, ['--test', 'case.test.mjs'], { cwd: root, env, encoding: 'utf8' });
+    const done = spawnSync(process.execPath, ['--test', 'case.test.mjs'], { cwd: root, env: { ...env, ...vars }, encoding: 'utf8' });
     return { code: done.status, out: done.stdout + done.stderr };
   };
   const fails = "throw new Error('not built');";
@@ -41,4 +42,8 @@ test('the waiting list turns a listed test around and leaves every other test al
   assert.equal(run(`X${id} is another id`, '').code, 0);
   assert.equal(run(`${id}0 is another id`, '').code, 0);
   assert.equal(run(`${id} listed, gets t`, "t.diagnostic('t is here');").code, 1);
+  const left = run(`${id} listed, left out`, '', '', { STUDIO_WAITING: 'skip' });
+  assert.equal(left.code, 0);
+  assert.match(left.out, /# (SKIP )?on the waiting list/);
+  assert.equal(run(`${id} listed, proof`, '', '', { STUDIO_WAITING: 'skip', STUDIO_PROOF: '1' }).code, 1);
 });

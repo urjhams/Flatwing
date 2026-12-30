@@ -9,6 +9,7 @@ export function test(name, options, fn) {
   if (typeof options === 'function') [options, fn] = [{}, options];
   const id = [...name.matchAll(/(?<![A-Z])BH[-_]?(\d{3})(?!\d)/g)].map((m) => `BH-${m[1]}`).find((i) => waiting.has(i));
   if (!id) return nodeTest(name, options, fn);
+  if (process.env.STUDIO_WAITING === 'skip' && process.env.STUDIO_PROOF === undefined) return nodeTest(name, { ...options, skip: 'on the waiting list' }, fn);
   return nodeTest(name, options, async (t) => {
     try { await fn(t); } catch { return; }
     throw new Error(`${id} passes and is still on the waiting list: take its line off docs/agent/waiting-tests.txt`);
