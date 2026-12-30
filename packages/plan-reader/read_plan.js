@@ -32,10 +32,15 @@ export function inkOf({ lum: soft, w, h }) {
 
 /** The ink that fits a k by k square, so thinner strokes are gone. */
 export function solid(ink, w, h, k) {
-  const S = new Int32Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) for (let x = 0, r = 0; x < w; x++) { r += ink[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + r; }
-  const D = new Int32Array((w + 1) * (h + 1));
-  for (let y = 0; y + k <= h; y++) for (let x = 0; x + k <= w; x++) { const s = S[(y + k) * (w + 1) + x + k] - S[y * (w + 1) + x + k] - S[(y + k) * (w + 1) + x] + S[y * (w + 1) + x]; if (s === k * k) { D[y * (w + 1) + x]++; D[y * (w + 1) + x + k]--; D[(y + k) * (w + 1) + x]--; D[(y + k) * (w + 1) + x + k]++; } }
-  const wall = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * (w + 1) + x; D[i] += (x ? D[i - 1] : 0) + (y ? D[i - w - 1] : 0) - (x && y ? D[i - w - 2] : 0); wall[y * w + x] = D[i] > 0 ? 1 : 0; }
+  // rows: where a run of k starts; columns: where k such rows stand under each other; then the same two steps back
+  const N = w * h, wall = new Uint8Array(N), at = new Uint8Array(N), col = new Int32Array(w);
+  if (k > w || k > h) return wall;
+  for (let y = 0; y < h; y++) for (let x = w - 1, i = y * w + x, r = 0; x >= 0; x--, i--) { r = ink[i] ? r + 1 : 0; if (r >= k) at[i] = 1; }
+  const top = new Uint8Array(N);
+  for (let y = h - 1; y >= 0; y--) for (let x = 0, i = y * w; x < w; x++, i++) { col[x] = at[i] ? col[x] + 1 : 0; if (col[x] >= k) top[i] = 1; }
+  col.fill(0); at.fill(0);
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) { if (top[i]) col[x] = k; if (col[x] > 0) { at[i] = 1; col[x]--; } }
+  for (let y = 0; y < h; y++) for (let x = 0, i = y * w, r = 0; x < w; x++, i++) { if (at[i]) r = k; if (r > 0) { wall[i] = 1; r--; } }
   return wall;
 }
 
