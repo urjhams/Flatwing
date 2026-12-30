@@ -328,8 +328,8 @@ const KEEP_CARD = (id) => import("/agents/page_link.js").then(({ page }) => {
 
 const OPEN = "#pages .page:not(.l,.r)";
 /** A consent card as the assistant leaves it in its panel (capsule.test.mjs). No model runs. */
-const CONSENT = () => Promise.all([import("/agents/page_link.js"), import("/js/ui/assistant.js")]).then(async ([{ page }, { AssistantMount }]) => {
-  page.update({ ...page.get(), at: "kreuzberg", panel: null });
+const CONSENT = (panel = null) => Promise.all([import("/agents/page_link.js"), import("/js/ui/assistant.js")]).then(async ([{ page }, { AssistantMount }]) => {
+  page.update({ ...page.get(), at: "kreuzberg", panel });
   // the kit's own sheet, as the runtime puts it into the page when it mounts
   const [js, { PRESENTATION_CSS }] = await Promise.all([fetch("/runtime/ui.js").then((r) => r.text()), import("/runtime/cruse-render.js")]);
   document.head.appendChild(document.createElement("style")).textContent = PRESENTATION_CSS + js.match(/const BASE_CSS = PRESENTATION_CSS \+ `([\s\S]*?)`;/)[1];
@@ -356,4 +356,22 @@ outside("the page of a sample, to its foot: controls apart and 44 px", OPEN, SAM
 outside("the page of an added flat, to its foot: controls apart and 44 px", OPEN, FOOT);
 outside("All flats: controls apart and 44 px", OPEN, ALL);
 outside("a consent card waits: one amber button, controls apart and 44 px", OPEN, `() => (${CONSENT})()`);
+// One amber per screen, and it is "Allow": a panel's main button steps back to black while the card waits
+for (const [width, height] of [[1280, 800], [820, 1180]]) {
+  test(width + " x " + height + ", a consent card waits with the Rent check open: one amber button", LIMIT, async (t) => {
+    if (!chrome) return void t.skip(cannot);
+    const page = await openPage(chrome, ROOT, { size: width < 860 ? "390" : "1280", less: true });
+    t.after(() => page.close());
+    await page.send("Emulation.setTouchEmulationEnabled", { enabled: width < 860 });
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
+    await page.load();
+    await sleep(500);
+    await page.run(CONSENT, "rent");
+    await sleep(600);
+    assert.equal(await page.run(() => Boolean(document.querySelector("#pages .pan .big.a") && document.querySelector('[data-d="allow"]')?.checkVisibility())), true, "the panel's main button and Allow are both there");
+    const faults = await page.run(AUDIT, OPEN);
+    assert.deepEqual(page.errors, [], "no script errors");
+    assert.deepEqual(faults.filter((f) => /amber/.test(f)), []);
+  });
+}
 outside("All flats with the guide unfolded: a label 8 px from its select", OPEN, GUIDE);

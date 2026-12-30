@@ -361,3 +361,6 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
 /* one amber button a screen (D-054): while the sheet shows one of its own, the question box's send button is a normal one */
 #sheet:has(#pages .page:not(.l,.r) :is(.big.a,.ps-big.a,[data-d=allow]):not([hidden] *)) #dock .go{background:var(--ink);color:#fff}
 body.night #sheet:has(#pages .page:not(.l,.r) :is(.big.a,.ps-big.a,[data-d=allow]):not([hidden] *)) #dock .go{color:#111a3c}
+/* and while a consent card waits, a panel's main button steps back to black as well: the one amber is "Allow" */
+#sheet:has(#pages .page:not(.l,.r) [data-d=allow]:not([hidden] *)) .pan .big.a{background:var(--ink);color:#fff!important}
+body.night #sheet:has(#pages .page:not(.l,.r) [data-d=allow]:not([hidden] *)) .pan .big.a{color:#111a3c!important}
