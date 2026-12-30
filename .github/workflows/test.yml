@@ -5,6 +5,11 @@ on:
     branches: [main, dev]
 permissions:
   contents: read
+# A new push to a pull request cancels the older run of that pull request. A run on dev or main has a group of
+# its own (its commit), so it is never cancelled.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -19,6 +24,69 @@ jobs:
       - name: sites/flatwing
         working-directory: sites/flatwing
         run: npm test && npm test
+  # The floor plan reader's tests take about 40 minutes. They run only when packages/plan-reader or this file
+  # differs from the base, once (their pictures come from a fixed series), and a pass is remembered by content.
+  plan-reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the base commit must be there to compare with
+      - name: Has the plan reader changed?
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # The base: for a pull request its base commit (the first parent of the merge that is checked out),
+          # for a push the commit before it. An unknown base (a new branch, a forced push) runs the tests.
+          if [ "$EVENT" = pull_request ]; then base=$(git rev-parse -q --verify 'HEAD^1^{commit}' || true)
+          else base=$(git rev-parse -q --verify "$BEFORE^{commit}" || true); fi
+          if [ -n "$base" ] && git diff --quiet "$base" HEAD -- packages/plan-reader .github/workflows/test.yml; then
+            echo "plan reader unchanged since ${base}" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "run=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "plan reader or this workflow differs from ${base:-an unknown base}"
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.changed.outputs.run == 'yes'
+        with:
+          node-version: 22
+      - name: The key of a pass
+        id: key
+        if: steps.changed.outputs.run == 'yes'
+        run: |
+          # Every tracked file of packages/plan-reader and this file (mode, content hash and path), and the Node version.
+          files=$(git ls-files -s -- packages/plan-reader .github/workflows/test.yml | git hash-object --stdin)
+          echo "key=plan-reader-pass-$(node --version)-$files" >> "$GITHUB_OUTPUT"
+      # An exact hit only: no restore-keys, a near hit is no pass.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: pass
+        if: steps.changed.outputs.run == 'yes'
+        with:
+          path: .plan-reader-pass
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - name: These files passed before
+        if: steps.changed.outputs.run == 'yes' && steps.pass.outputs.cache-hit == 'true'
+        env:
+          KEY: ${{ steps.key.outputs.key }}
+        run: echo "plan reader tests skipped, these files passed before, key $KEY" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: packages/plan-reader
+        if: steps.changed.outputs.run == 'yes' && steps.pass.outputs.cache-hit != 'true'
         working-directory: packages/plan-reader
-        run: npm ci && npm test && npm test
+        run: npm ci && npm test
+      - name: Note the pass
+        if: steps.changed.outputs.run == 'yes' && steps.pass.outputs.cache-hit != 'true'
+        env:
+          KEY: ${{ steps.key.outputs.key }}
+        run: mkdir -p .plan-reader-pass && echo "$KEY" > .plan-reader-pass/key
+      # Saved only here, after the tests passed.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.changed.outputs.run == 'yes' && steps.pass.outputs.cache-hit != 'true'
+        with:
+          path: .plan-reader-pass
+          key: ${{ steps.key.outputs.key }}
