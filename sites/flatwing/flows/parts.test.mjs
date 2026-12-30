@@ -226,6 +226,12 @@ for (const [width, height] of SIZES) {
         }
         if (state.night) assert.ok(await dark(), panel + ": the sky is at night");
         for (const fault of await page.run(AUDIT)) faults.push(panel + ": " + fault);
+        // and once more with its closed rows open
+        const opened = await page.run(() => [...document.querySelectorAll("#pages .pan details:not([open])")].map((d) => (d.open = true)).length);
+        if (opened) {
+          await sleep(300);
+          for (const fault of await page.run(AUDIT)) faults.push(panel + ", rows open: " + fault);
+        }
         const stays = await page.run(() => {
           const x = document.querySelector('.pan[data-audited] > header > button.x');
           x?.click();
@@ -314,6 +320,7 @@ const GUIDE = `async () => { await (${SHEET})("list"); await new Promise((done) 
 const FOOT = `(id) => (${SHEET})(id)`, SAMPLE = `() => (${SHEET})("kreuzberg")`, ALL = `() => (${SHEET})("list")`;
 
 outside("the card that asks to remember: one closed row", ".keep-ask", KEEP_CARD);
+outside("the card that asks to remember, its row open", ".keep-ask", `async (id) => { await (${KEEP_CARD})(id); await new Promise((done) => setTimeout(done, 600)); document.querySelector(".keep-ask details").open = true; }`);
 outside("the start screen: controls apart and 44 px", "#land", null);
 outside("the page of a sample, to its foot: controls apart and 44 px", OPEN, SAMPLE);
 outside("the page of an added flat, to its foot: controls apart and 44 px", OPEN, FOOT);

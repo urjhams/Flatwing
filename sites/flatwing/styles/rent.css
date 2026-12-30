@@ -23,3 +23,5 @@
 .ai-rent p{margin:8px 0 0;font-size:17px;line-height:1.38}
 .ai-rent .lab{display:block;margin:0 0 4px}
 .ai-rent .src{font-size:14px}
+/* the law links of an opened row take 44 px to press */
+.pan details li>.src>a{display:inline-flex;align-items:center;min-height:var(--h-tap);margin:var(--s1) 0}.pan details li>.src>a+a{margin-left:var(--s1)}
