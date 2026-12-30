@@ -394,6 +394,28 @@ for (const [width, height] of [[1280, 800], [820, 1180]]) {
 }
 outside("All flats with the guide unfolded: a label 8 px from its select", OPEN, GUIDE);
 
+// The quoted line of the listing was cut with an ellipsis, so the rent could not be checked against it.
+// BH-040
+for (const [width, height, line] of [[320, 568, "Kaltmiete: 1085,50 €"], [390, 844, "Kaltmiete (zzgl. NK): 1.085,50 €"]]) {
+  test(width + " x " + height + ", Really on offer?: each quoted line of the listing is whole", LIMIT, async (t) => {
+    if (!chrome) return void t.skip(cannot);
+    const page = await openPage(chrome, ROOT, { size: "390", less: true });
+    t.after(() => page.close());
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
+    await page.load();
+    await sleep(500);
+    await page.run(SHOW, await page.run(ADD, LISTING.replace("Kaltmiete: 900 €", line), false), "offer");
+    await sleep(600);
+    const read = await page.run(() => [...document.querySelectorAll("#pages .size .read")].map((e) => {
+      e.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = e.getBoundingClientRect();
+      return { said: e.textContent, width: r.width, cut: e.scrollWidth > e.clientWidth || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight };
+    }));
+    assert.ok(read.some((r) => r.said === line && r.width > 0), "the rent's line is quoted: " + JSON.stringify(read));
+    assert.deepEqual(read.filter((r) => r.cut), []);
+  });
+}
+
 // The small "dB" takes its card's colour with its figure: under less motion it faded a step late, dark on black (BH-120).
 // BH-120
 test("1280 x 800, Night noise, the second wall card pressed: each dB has the colour of its figure", LIMIT, async (t) => {
