@@ -49,10 +49,11 @@ test("a plus ends the tab strip on a flat and on All flats, also when only the s
 });
 
 // D-041: it is a labelled button, so it is as wide as its words and no longer a circle.
-test("the plus is a dashed button of 44 px height, as wide as its words, and no rule of an arrow is left beside it", () => {
+test("the plus is a quiet button of 44 px height, fill and no line, as wide as its words, and no rule of an arrow is left beside it", () => {
   const plus = declared(".tabs .add-tab");
   assert.doesNotMatch(plus, /(^|;)width:44px/);
-  assert.match(plus, /border:2px dashed var\(--ink2\)/);
+  // the lead's ruling after check 3, point 4: a quiet button, the tabs' own grey fill and no line
+  assert.doesNotMatch(plus, /(^|;)(border|background)[\w-]*:/);
   assert.match(declared(".tabs button"), /height:44px;border-radius:22px/);
   assert.equal(declared(".tabs .next"), "");
   assert.equal(declared(".tabs.after .next"), "");

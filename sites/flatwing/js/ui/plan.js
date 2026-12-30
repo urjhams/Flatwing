@@ -5,7 +5,7 @@ import { settle } from "../settle.js";
 import { sunOf } from "../sun.js";
 import { KREUZBERG_FLAT } from "../world/sample_flat.js";
 import { correct } from "./store.js";
-import { esc } from "./views/html.js";
+import { esc, unitIn } from "./views/html.js";
 import { icon } from "./views/icons.js";
 
 // Relative to the site root. The deploy copies packages/plan-reader to sites/flatwing/plan-reader/.
@@ -166,7 +166,7 @@ function numbers({ rooms, gone = [], scale }) {
 }
 
 // A flat without a listed size has no field anywhere else when it was added by address.
-const sizeField = (flat) => (flat.sample || (flat.text && flat.size) ? "" : `<p><label>Listed size in m² <input data-field="size" data-plan-size inputmode="decimal" value="${esc(flat.size ?? "")}"></label></p>`);
+const sizeField = (flat) => (flat.sample || (flat.text && flat.size) ? "" : `<p><label>Listed size in m² ${unitIn("m²", `<input data-field="size" data-plan-size inputmode="decimal" value="${esc(flat.size ?? "")}">`)}</label></p>`);
 
 /** What the plan does not change in the ranking, in words. */
 function unchanged(flat, plan, own) {

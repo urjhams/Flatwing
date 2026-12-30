@@ -49,8 +49,8 @@ test("a short line of a listing stays whole, and a line with no figure says so",
   assert.match(rows.Rooms, /No line of the listing gives this\./);
 });
 
-test("the piece is one line with an ellipsis, and a field for a number holds six digits", LIMIT, () => {
-  assert.match(BLOCK, /\.size \.read\{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis\}/);
+test("the quoted line is whole beside its field, and a field for a number holds six digits", LIMIT, () => {
+  assert.match(BLOCK, /\.size \.read\{display:block;white-space:normal;overflow-wrap:anywhere\}/);
   const [, width] = /\.size input,\.pan \[data-plan-size\]\{flex:none;width:(\d+)px\}/.exec(BLOCK) ?? [];
   assert.ok(+width >= 96, "24 px of padding and six digits of 17 px");
 });
