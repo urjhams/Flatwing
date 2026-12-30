@@ -183,6 +183,44 @@ for (const [label, door] of [["Abst.", false], ["Schacht", false], [null, false]
     assert.ok(reading.rooms.every((r) => !r.sure), "a room is sure");
   });
 }
+// BH-101: a closet of 1.0 x 0.8 m in a corner of the living room, which the finder may merge into it, so that nothing
+// is lost but the closet. The living room's printed area is then its own, without the closet. Walls in pixels, 80 to 1 m.
+const CLOSETS = [["thick walls with a door", 12, 16, 52], ["thin walls with a door", 4, 8, 56], ["thin walls without a door", 4]];
+for (const [walls, t, jamb, door] of CLOSETS) {
+  for (const printed of ["AR", null, "ca. 0,8 m²"]) {
+    test(`a closet in the corner of a room, ${walls}, ${printed ?? "nothing"} printed in it: no sure room list`, async () => {
+      const [wohnen, schlafen] = [SHEETS[0].plan.tree.a.a, SHEETS[0].plan.tree.a.b];
+      const tree = { ...SHEETS[0].plan.tree, a: { ...SHEETS[0].plan.tree.a, a: { ...wohnen, size: false }, b: schlafen } };
+      const sheet = s1With({ tree }), { image, truth } = await draw(sheet), [x0, y0, x1, y1] = truth.rooms[0].boxes[0];
+      const cw = sheet.ppm, ch = 0.8 * sheet.ppm, cx = x1 - cw - t, cy = y1 - ch - t;
+      const left = +(truth.rooms[0].m2 - ((cw + t) * (ch + t)) / sheet.ppm ** 2).toFixed(1);
+      const painted = paint(image, (ctx) => {
+        ctx.fillStyle = ctx.strokeStyle = "#141414";
+        ctx.textAlign = "center";
+        ctx.font = '22px "Sheet Sans"';
+        ctx.fillText(`${String(left).replace(".", ",")} m²`, (x0 + x1) / 2, y0 + 66);
+        ctx.fillRect(cx, cy, t, ch + t);
+        if (!door) ctx.fillRect(cx, cy, cw + t, t);
+        else {
+          ctx.fillRect(cx, cy, jamb + t, t);
+          const at = cx + jamb + t;
+          ctx.fillRect(at + door, cy, x1 - at - door, t);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(at, cy);
+          ctx.lineTo(at, cy - door);
+          ctx.arc(at, cy, door, -Math.PI / 2, 0);
+          ctx.stroke();
+        }
+        ctx.font = '20px "Sheet Sans"';
+        if (printed) ctx.fillText(printed, cx + t + cw / 2, cy + t + 28);
+      });
+      const rooms = [{ names: wohnen.names, m2: left }, ...sheet.expected.rooms.slice(1), { names: [], m2: 0.8 }];
+      const { reading } = await read(painted, truthOf(sheet, rooms));
+      assert.ok(reading.rooms.every((r) => !r.sure), "a room is sure");
+    });
+  }
+}
 // BH-101: a word inside the walls and in no room, such as on a walled-in shaft
 test("a word inside the walls and in no found room: no sure room list", async () => {
   const { image, truth } = await draw(SHEETS[0]), [x0, y0] = truth.rooms[0].boxes[0];
