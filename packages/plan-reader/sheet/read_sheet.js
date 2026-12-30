@@ -109,6 +109,12 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   // neither bar nor size: any size does for finding the walls, and the areas are only kept where printed dimensions scale them.
   // Not tried first, as a bar that is far from the given size is refused.
   if (read.no === "size" && !listed) read = readPicture(image, { kind: "scan", size: 60 });
+  // Walls found to the PRINTED size leave a bar unread when the print is far off, and the rooms would be scaled to the
+  // wrong print: read without it, and a bar or dimensions then stand against it. A size the visitor listed stays.
+  if (!(listedSize > 0) && printed && read.flat?.scale === "size") {
+    const bare = readPicture(image, { kind: "scan" });
+    if (bare.flat && bare.flat.scale !== "size") read = bare;
+  }
   signal?.throwIfAborted();
   if (!read.flat) {
     out.no = read.no;
