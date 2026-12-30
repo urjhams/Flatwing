@@ -30,6 +30,7 @@ import { gauss, softCopy } from "./sheets/soft.mjs";
 import { HARD } from "./sheets/hard_find.mjs";
 import { HARD_MARKS } from "./sheets/hard_marks.mjs";
 import { HARD_WORDS } from "./sheets/hard_words.mjs";
+import { readPng } from "./png.mjs";
 import { loadOcr } from "../sheet/ocr.js";
 import { readPdf } from "../pdf/read_pdf.js";
 import { readListing } from "../../../sites/flatwing/js/listing_pdf.js";
@@ -346,6 +347,22 @@ for (const k of [1.5, 0.65]) {
     assert.ok(Math.abs(sum(reading.rooms) / sum(rooms) - 1) < 0.05, `${sum(reading.rooms)} m² read, ${sum(rooms)} drawn`);
   });
 }
+
+// BH-101
+test("one call gives the flat, rooms, facts, map and north, or no flat and the reason", async () => {
+  const { reading } = await read((await draw(SHEETS[0])).image, truthOf(SHEETS[0]));
+  assert.ok(reading.no === null && reading.flat && reading.rooms.length && reading.map && reading.north, `something is missing: ${reading.no}`);
+  assert.deepEqual(Object.keys(reading.facts).sort(), ["address", "floor", "rooms", "size"]);
+  // the same drawing twice side by side is two levels, a white picture is no plan
+  const one = readPng(new URL("../fixtures/own_drawing.png", import.meta.url)), { width: w, height: h } = one;
+  const two = { width: 2 * w, height: h, data: new Uint8ClampedArray(w * h * 8) };
+  for (let y = 0; y < h; y++) for (let x = 0; x < 2 * w; x++) two.data.set(one.data.subarray((y * w + (x % w)) * 4, (y * w + (x % w)) * 4 + 4), (y * 2 * w + x) * 4);
+  const white = { width: 600, height: 400, data: new Uint8ClampedArray(600 * 400 * 4).fill(255) };
+  for (const [image, no, options] of [[two, "levels", { listedSize: 144 }], [white, "plan"]]) {
+    const got = await readSheet(image, { ocr, ...options });
+    assert.deepEqual([got.flat, got.no, got.rooms], [null, no, []]);
+  }
+});
 
 test("an aborted reading rejects", async () => {
   const { image } = await draw(SHEETS[0]);
