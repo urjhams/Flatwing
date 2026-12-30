@@ -289,11 +289,10 @@ const SCROLLS = ["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " 
 /** A node of the kit that is the answer itself: not its status line, a card that asks, or its private note. */
 /**
  * A consent card's buttons are whole above the question box: where they are not, the sheet takes its whole height (sheet.css,
- * .carded). A card taller than its page stands at its title, and its buttons stick at the foot (capsule.css).
+ * .carded). A card taller than the room under the sticking headline stands at its title, and its buttons follow the text.
  */
 function wholeButtons(card) {
   const buttons = card?.querySelector?.(".ns-consent-actions"), page = card?.closest?.(".page");
-  // the card's end, not its buttons': these stick at the foot and would seem whole on any card
   if (!buttons || !page || card.getBoundingClientRect().bottom <= page.getBoundingClientRect().bottom) return;
   document.querySelector("#sheet")?.classList.add("carded");
   card.scrollIntoView({ block: card.offsetHeight > page.clientHeight - parseFloat(getComputedStyle(page).scrollPaddingTop || 0) ? "start" : "nearest" });

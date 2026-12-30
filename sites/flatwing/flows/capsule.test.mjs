@@ -970,6 +970,8 @@ const BUTTONS = () => [...document.querySelectorAll('#pages [data-action="send"]
     const points = [[r.left + 4, r.top + r.height / 2], [r.left + r.width / 2, r.top + 3], [r.left + r.width / 2, r.bottom - 3], [r.right - 4, r.top + r.height / 2]];
     return { said: b.textContent, below: Math.round(r.bottom - Math.min(top, foot - fade, innerHeight)), hit: points.map(([x, y]) => b.contains(document.elementFromPoint(x, y))).join() === "true,true,true,true" };
   });
+/** Scrolls the sheet to the end of the assistant's card: what is scrolled to is at the foot, nothing of the card comes after it. */
+const TO_END = () => { const card = document.querySelector("#pages .ns-consent"), p = card.closest(".page"); p.scrollTop += card.getBoundingClientRect().bottom - p.getBoundingClientRect().bottom + parseFloat(getComputedStyle(p).paddingBottom); };
 const whole = async (page, at) => {
   const buttons = await page.run(BUTTONS);
   assert.equal(buttons.length, 2, at + ": two buttons");
@@ -1013,7 +1015,16 @@ test("a consent card's buttons are whole above the question box on a phone, its 
         if (card === null) await page.tapOn('#pages [data-action="ask"][data-id="pets"]');
         else await page.run(ANSWER, card, card);
         await sleep(900);
-        await whole(page, at);
+        // At 320 karlshorst the long card (349 px) is taller than its room (344 px): it is read first, its buttons are scrolled to.
+        if (at === "320 karlshorst 181") {
+          assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card's title is read");
+          assert.deepEqual(await page.run(OVER), [], at + ": printed over the card");
+          await page.run(TO_END);
+          await sleep(400);
+          const buttons = await page.run(BUTTONS);
+          assert.equal(buttons.length, 2, at + ": two buttons");
+          for (const b of buttons) assert.ok(b.below <= 0 && b.hit, at + ": after scrolling " + JSON.stringify(b));
+        } else await whole(page, at);
         const ground = await page.run(() => getComputedStyle(document.querySelector('#pages .ns-consent') ?? document.querySelector('#pages .pan:has([data-action="send"])')).backgroundColor);
         assert.match(ground, /^rgb\(/, at + ": opaque " + ground);
         if (id === "karlshorst") assert.ok(await headWhole(page), at + ": the headline");
@@ -1030,10 +1041,13 @@ const KIT = () => Promise.all([fetch("/runtime/ui.js").then((r) => r.text()), im
   document.head.appendChild(document.createElement("style")).textContent = PRESENTATION_CSS + js.match(/const BASE_CSS = PRESENTATION_CSS \+ `([\s\S]*?)`;/)[1];
 });
 /** An assistant's consent card as it really arrives: into the unseen thread, then AssistantMount.focusConsentCard(). No rest(). */
-const ARRIVE = (question) => import("/js/ui/assistant.js").then(({ AssistantMount }) => {
-  const thread = document.body.appendChild(Object.assign(document.createElement("div"), { id: "ns-msgs", hidden: true }));
-  AssistantMount.answers.watch(thread, null);
-  AssistantMount.answers.begin(question);
+const ARRIVE = (question, begun) => import("/js/ui/assistant.js").then(({ AssistantMount }) => {
+  let thread = document.querySelector("#ns-msgs");
+  if (!begun) {
+    thread = document.body.appendChild(Object.assign(document.createElement("div"), { id: "ns-msgs", hidden: true }));
+    AssistantMount.answers.watch(thread, null);
+    AssistantMount.answers.begin(question);
+  }
   const card = document.createElement("div");
   card.className = "ns-msg ns-consent";
   card.innerHTML = '<div class="ns-consent-title">Contact Lindenhof Homes on your behalf?</div><div class="ns-consent-sub">lindenhof.example</div><div class="ns-consent-req">' + question + '</div><div class="ns-consent-stays">Only this is sent. Other flats, @ and numbers of three digits or more stay here.</div><div class="ns-consent-actions"><button data-d="allow">Allow</button><button class="ghost" data-d="decline">Cancel</button></div>';
@@ -1056,7 +1070,13 @@ test("an assistant's card that arrives while the sheet is low raises it: both bu
         await page.run(ARRIVE, question);
         await sleep(900);
         assert.equal(await low(page), false, at + ": raised");
-        await whole(page, at);
+        // The one card here that is taller than its room is read first: its buttons are scrolled to.
+        if (at === "320 karlshorst 181") {
+          assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card's title is read");
+          await page.run(TO_END);
+          await sleep(400);
+          for (const b of await page.run(BUTTONS)) assert.ok(b.below <= 0 && b.hit, at + ": after scrolling " + JSON.stringify(b));
+        } else await whole(page, at);
         assert.equal(await asks(page), false, at + ": no ask button");
         // Answered as the kit answers it (runtime/ui.js): the buttons give way to a line.
         await page.run(() => { document.querySelector("#pages .ns-consent-actions").outerHTML = '<div class="ns-consent-done">Declined</div>'; });
@@ -1096,10 +1116,10 @@ test("while a consent card waits there is no ask button and no low stop; both co
 });
 
 // BH-086, BH-089
-test("a consent card that arrives while the focus is on the body rests with both buttons above the foot's fade, its title read", LIMIT, async (t) => {
-  for (const [width, height, id, stop, card] of [
-    [320, 568, "karlshorst", "middle", LONG], [320, 568, "karlshorst", "full", LONG],
-    [640, 400, "kreuzberg", "middle", LONG], [640, 400, "karlshorst", "middle", LONG],
+test("a consent card that arrives while the focus is on the body rests at its title; its buttons are whole at rest where it fits, else after a scroll", LIMIT, async (t) => {
+  for (const [width, height, id, stop, card, tall] of [
+    [320, 568, "karlshorst", "middle", LONG, true], [320, 568, "karlshorst", "full", LONG, true],
+    [640, 400, "kreuzberg", "middle", LONG, true], [640, 400, "karlshorst", "middle", LONG, true],
     [640, 400, "karlshorst", "middle", null], [390, 844, "karlshorst", "middle", LONG],
   ]) {
     const page = await visit(t, { width, height });
@@ -1121,7 +1141,73 @@ test("a consent card that arrives while the focus is on the body rests with both
       await page.run(ARRIVE, card);
     }
     await sleep(900);
-    await whole(page, at);
+    if (!tall) { await whole(page, at); continue; }
+    // A card taller than its room is read first: it stands at its title, and its buttons are scrolled to.
+    assert.deepEqual(await page.run(TITLE), { above: 0, hit: true }, at + ": the card's title is read");
+    await page.run(TO_END);
+    await sleep(400);
+    for (const b of await page.run(BUTTONS)) assert.ok(b.below <= 0 && b.hit, at + ": after scrolling " + JSON.stringify(b));
+  }
+});
+
+/** How the assistant's card stands: what sticks in it, whether its sentence and its line end above the buttons, the foot's fade. */
+const RESTS = () => {
+  const card = document.querySelector("#pages .ns-consent"), page = card.closest(".page");
+  const top = card.querySelector(".ns-consent-actions").getBoundingClientRect().top;
+  return { sticky: [card, ...card.querySelectorAll("*")].filter((e) => getComputedStyle(e).position === "sticky").map((e) => e.className),
+    under: [".ns-consent-req", ".ns-consent-stays"].filter((part) => card.querySelector(part).getBoundingClientRect().bottom > top + 0.5),
+    fits: card.offsetHeight <= page.clientHeight - (parseFloat(getComputedStyle(page).scrollPaddingTop) || 0),
+    fade: getComputedStyle(page).maskImage !== "none" };
+};
+const LONGEST = LONG + " The landlord also asks who else will live there, whether we smoke, which floor we would accept, and if the cellar is dry enough for the tools.";
+/** A question the assistant is answering: its card is still to come (ARRIVE, with begun). */
+const BEGIN = (question) => import("/js/ui/assistant.js").then(({ AssistantMount }) => {
+  const thread = document.body.appendChild(Object.assign(document.createElement("div"), { id: "ns-msgs", hidden: true }));
+  AssistantMount.answers.watch(thread, null);
+  AssistantMount.answers.begin(question);
+});
+
+// BH-086, BH-089
+test("the exact sentence of an assistant's card is never under its buttons: they follow the text, nothing sticks, and they are whole at rest or at the sheet's end", LIMIT, async (t) => {
+  for (const [width, height, id, question] of [
+    [640, 400, "karlshorst", LONG], [640, 400, "kreuzberg", LONG], [640, 400, "karlshorst", LONG.slice(0, 65)],
+    [320, 568, "karlshorst", LONG], [320, 568, "karlshorst", LONGEST], [390, 844, "karlshorst", LONG],
+  ]) {
+    for (const how of ["as it arrives", "after his own wheel", "drawn down to the middle"]) {
+      const page = await visit(t, { width, height });
+      if (!page) return;
+      const at = [width, id, question.length, how].join(" ");
+      await page.run(KIT);
+      await page.show(id, null);
+      const wheel = how === "after his own wheel";
+      if (wheel) {
+        await page.run(BEGIN, question);
+        await sleep(600);
+        const [x, y] = await page.run(() => { const r = window.c.$("#pages .page").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+        await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: 60 });
+        await sleep(400);
+        assert.equal(await page.run(() => import("/js/ui/assistant.js").then(({ AssistantMount }) => Boolean(AssistantMount.answers.running?.his))), true, at + ": premise: the page is his");
+      }
+      await page.run(ARRIVE, question, wheel);
+      await sleep(900);
+      if (how === "drawn down to the middle") {
+        await page.run(() => { window.c.$("#grab").focus(); });
+        await page.key("ArrowDown");
+        assert.equal(await page.run(() => window.c.$("#sheet").classList.contains("tall") || window.c.$("#sheet").classList.contains("low")), false, at + ": premise: the middle");
+      }
+      const rest = await page.run(RESTS);
+      assert.deepEqual([rest.sticky, rest.under], [[], []], at + ": " + JSON.stringify(rest));
+      // Where the card fits, nothing is left to do: unless he has put the page somewhere himself.
+      if (rest.fits && how === "as it arrives") await whole(page, at);
+      const below = (await page.run(BUTTONS)).some((b) => !b.hit);
+      if (below || (!rest.fits && how === "as it arrives")) assert.equal(rest.fade, true, at + ": the foot's fade says there is more");
+      await page.run(TO_END);
+      await sleep(400);
+      assert.equal((await page.run(RESTS)).fade, false, at + ": no fade at the end");
+      const buttons = await page.run(BUTTONS);
+      assert.equal(buttons.length, 2, at + ": two buttons");
+      for (const b of buttons) assert.ok(b.below <= 0 && b.hit, at + ": at the end " + JSON.stringify(b));
+    }
   }
 });
 
