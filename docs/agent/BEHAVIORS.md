@@ -232,8 +232,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: reduced motion is on
 - When: any flight would start
-- Then: the picture changes at once. Without reduced motion a change of screen takes about 0.4 s, and a long camera flight up to 0.8 s (D-040)
-- Observable: the picture changes at once. Without reduced motion a change of screen takes about 0.4 s, and a long camera flight up to 0.8 s (D-040)
+- Then: the picture changes at once. Without reduced motion a change of screen takes about 0.4 s, and a long camera flight up to 0.8 s (D-040); the one exception is the flight between two buildings, about 1.2 s (D-058, BH-094)
+- Observable: the picture changes at once. Without reduced motion a change of screen takes about 0.4 s, and a long camera flight up to 0.8 s (D-040); the one exception is the flight between two buildings, about 1.2 s (D-058, BH-094)
 - Hero: no
 - Status: planned
 - Source: completion bar
@@ -867,3 +867,63 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Hero: no
 - Status: planned
 - Source: floor plan order of 28 December 2026, part 1
+
+## BH-094 The flight between two buildings
+
+- Given: a flat is open and another building is chosen, without reduced motion
+- When: the picture goes there
+- Then: one movement of about 1.2 s in three steps, in place of the cross-fade: the camera pulls away from the old building towards the new one; the old picture dissolves into the new one while the new camera, high above the new building, comes down; it lands softly and the name appears at the end. No haze. With "Night noise" open it is a flight at night without a flash of daylight. Two flats in one building, the first flight from the start page and the flight down from the city map stay as they were
+- Observable: in pictures every 0.1 s, by day and night, on a phone and a laptop, none is empty
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026 on the flight (D-058)
+
+## BH-095 The length of the flight comes from the address
+
+- Given: the page is opened with flight=0.8, 1.2 or 1.6 in its address, or without
+- When: the camera flies to another building
+- Then: the flight takes that many seconds; without the parameter or with anything else 1.2; the address is read once, at the start
+- Observable: the picture stands after that time
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026 on the flight (D-058)
+
+## BH-096 The last tap wins
+
+- Given: a flight to another building is running
+- When: another flat is tapped
+- Then: the new flight starts from what is on the screen; nothing queues up
+- Observable: no jump and no cut at the tap, the flat tapped past is not waited for
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026 on the flight (D-058)
+
+## BH-097 A building that is not ready
+
+- Given: the new building is still being built
+- When: it is chosen
+- Then: step 1 finishes, the old picture stays and moves on very slowly, and step 2 starts when the building stands: never haze, never a picture without movement; after the patience time the flat map takes over
+- Observable: consecutive pictures differ while the building is waited for, and none is empty
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026 on the flight (D-058)
+
+## BH-098 A slow device cross-fades
+
+- Given: frames have been slow, by the measure of BH-093
+- When: another building is chosen
+- Then: the cross-fade is used instead of the flight, and stays the choice until the next flat; one stall does not count. A flight whose mean frame was too slow makes the next switch to another building a cross-fade, and the one after flies again
+- Observable: the new camera stands at its end from its first picture while the old one fades
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026 on the flight (D-058)
+
+## BH-099 The sheet does not wait for the flight
+
+- Given: a flat is open
+- When: another flat is chosen
+- Then: the sheet shows the new flat at once
+- Observable: the sheet holds the new flat in the frame after the tap
+- Hero: no
+- Status: planned
+- Source: order of 28 December 2026 on the flight (D-058)

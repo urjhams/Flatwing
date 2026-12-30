@@ -94,6 +94,17 @@ try {
       await move(name + " to building", click('#pages .pan [data-action="open"]'), 4000);
       await sleep(1500);
     }
+    // D-058: the flight to another building; on a commit before it, the cross-fade. One switch away first: slow frames on
+    // the way here choose the cross-fade for that switch (the slow-device rule), and the next flat starts afresh.
+    const open = (flatId) => page.run(async (id) => {
+      const [{ page }, store] = await Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js")]);
+      const was = page.get().at;
+      page.update(store.open(page.get(), id));
+      return was;
+    }, flatId);
+    const here = await open("kreuzberg");
+    await sleep(4000);
+    await move("to another building", () => open(here), 4000);
     if (page.errors.length) console.error(page.errors);
     await page.close();
   }

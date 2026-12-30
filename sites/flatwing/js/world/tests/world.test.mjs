@@ -80,15 +80,15 @@ test("a graphics card that never says it is ready gets 3 seconds, then the pictu
 });
 
 // BH-002
-// changed by the order of 27 December 2026, D-040: flights take at most 0.8 s.
+// changed by the order of 28 December 2026 (D-058): the first flight takes at most 0.8 s, the one between two buildings 1.2 s.
 test("the first flight from the night city to the house by day, then a flight between two flats, each in its time", async () => {
-  const { page, world, heard } = await openWorld(flats()); await page.play(3000);
+  const { page, world, heard } = await openWorld(flats(), { cross: true }); await page.play(3000);
   assert.deepEqual([heard.labels, world.busy], [[], false], "the start page has no names, and stands still");
   const landed = []; world.flyTo("a").then((yes) => landed.push(yes)); await page.frame(); assert.equal(world.busy, true);
   await page.play(TIMES.arriveHere - 150); assert.deepEqual([landed, heard.labels], [[], []]); await page.play(200); assert.deepEqual(landed, [true]);
   standsAt(page, "house", A); assert.deepEqual(heard.sky.at(-1), DAY);
   assert.deepEqual(heard.labels.map((l) => [l.id, l.title]), [["house", "Flat A"]]);
-  world.flyTo("b").then((yes) => landed.push(yes)); await page.play(TIMES.between - 100); assert.equal(landed.length, 1); await page.play(200); assert.deepEqual(landed, [true, true]);
+  world.flyTo("b").then((yes) => landed.push(yes)); await page.play(1100); assert.equal(landed.length, 1); await page.play(200); assert.deepEqual(landed, [true, true]);
   standsAt(page, "house", B); assert.equal(heard.labels[0].title, "Flat B"); assert.equal(world.busy, false);
   assert.equal(page.scene.children.filter((o) => o.isGroup && o.visible).length, 1, "one house in the picture");
 });
@@ -99,11 +99,16 @@ test("a name stands over its place on the screen", async () => {
   assert.ok(label.left > 100 && label.left < 290 && label.top > 0 && label.top < 422, "over the house, in the middle of the phone");
 });
 
-test("the first picture comes out of the haze, and a flight goes through it", async () => {
-  const { page, world } = await openWorld(flats()), far = () => page.scene.fog.far, dist = shot("land", A, screenOf({ width: 390, height: 844 })).dist;
+// changed by the order of 28 December 2026 (D-058): no haze on the way to another building.
+// BH-094
+test("the first picture comes out of the haze, and a flight to another building has none", async () => {
+  const { page, world } = await openWorld(flats(), { cross: true }), far = () => page.scene.fog.far, dist = shot("land", A, screenOf({ width: 390, height: 844 })).dist;
   near(far(), fogAt(0, dist, 1).far, "in the haze"); await page.play(2500); near(far(), fogAt(0, dist, 0).far, "out of it");
-  world.flyTo("b"); const haze = []; for (let i = 0; i < 75; i++) { await page.frame(100); haze.push(far()); }
-  assert.ok(Math.min(...haze) < 0.45 * 500 && haze.at(-1) > 600, "the next house takes the place inside the haze");
+  world.flyTo("a"); await page.play(3000);
+  const clear = () => (page.lens.far - 13000 - page.scene.fog.near) / (far() - page.scene.fog.near);
+  world.flyTo("b"); await page.play(150, 16);
+  assert.equal(world.shows("a"), true, "the old building first");
+  for (let i = 0; i < 100; i++) { await page.frame(16); assert.ok(clear() < 0.4, "haze"); }
 });
 
 test("another flight takes over: the first one answers false", async () => {

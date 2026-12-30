@@ -503,15 +503,19 @@ test("the first flight from the night city takes at most 0.8 s, to the house tha
   }
 });
 
-// BH-023
-test("from one flat to another the picture has changed after at most 0.8 s, with a flight and with the cross-fade", LIMIT, async (t) => {
-  for (const [name, id, cross] of [["a flight", "b", false], ["the page's cross-fade", "b", true], ["two flats that share the ground", "c", true]]) {
-    const { page, world } = await atHouse(t, { cross });
+// changed by the order of 28 December 2026 (D-058): to another building it is a flight of about 1.2 s, the one
+// exception to the 0.8 s. Two flats that share the ground stay at 0.8 s.
+// BH-023, BH-095
+test("from one flat to another building the flight takes about 1.2 s, to one that shares the ground at most 0.8 s", LIMIT, async (t) => {
+  for (const [id, least, most] of [["b", FLIGHT, 1350], ["c", 0, FLIGHT]]) {
+    const { page, world } = await atHouse(t, { cross: true });
     let landed = null;
     world.flyTo(id).then((yes) => (landed = yes));
-    await page.play(FLIGHT, 20);
-    assert.equal(landed, true, name + ": there after 0.8 s");
-    assert.equal(world.shows(id), true, name);
+    await page.play(least, 20);
+    if (least) assert.equal(landed, null, "to " + id + ": it is still on its way after 0.85 s");
+    await page.play(most - least, 20);
+    assert.equal(landed, true, "to " + id + ": there after " + most + " ms");
+    assert.equal(world.shows(id), true, id);
   }
 });
 
