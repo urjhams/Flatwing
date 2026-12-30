@@ -32,6 +32,7 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 |---|---|
 | `sites/answers/schema.sql` | The table of the answer cards. A wrong change loses cards that owners made |
 | `sites/flatwing/data/owners.json` | The checked list of company sites. A wrong entry makes Flatwing trust a site. Only Quân edits it after the first version |
+| `scripts/waiting.mjs` | The reader of the waiting list. A wrong edit turns failing BH tests green |
 
 ## Task admission
 
