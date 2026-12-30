@@ -62,13 +62,17 @@ export function parts(mask, w, h) {
 
 /** Covers a mask with rectangles, the largest one from each corner first. */
 export function cover(wall, w, h) {
-  const left = wall.slice(), rects = [], full = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!wall[y * w + x]) return false; return true; };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (!left[y * w + x]) continue;
-    const go = (wide) => { let a = x, b = y; if (wide) { while (a + 1 < w && wall[y * w + a + 1]) a++; while (b + 1 < h && full(x, b + 1, a, b + 1)) b++; } else { while (b + 1 < h && wall[(b + 1) * w + x]) b++; while (a + 1 < w && full(a + 1, y, a + 1, b)) a++; } return [x, y, a, b]; };
-    const r = [go(true), go(false)].sort((p, q) => (q[2] - q[0] + 1) * (q[3] - q[1] + 1) - (p[2] - p[0] + 1) * (p[3] - p[1] + 1))[0];
-    for (let b = r[1]; b <= r[3]; b++) for (let a = r[0]; a <= r[2]; a++) left[b * w + a] = 0;
-    if (Math.min(r[2] - r[0], r[3] - r[1]) >= 2) rects.push(r);
+  // how far the wall goes on to the right and down from each pixel, so that a side is checked in one step
+  const left = wall.slice(), rects = [], R = new Int32Array(w * h), D = new Int32Array(w * h);
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1, i = y * w + x; x >= 0; x--, i--) if (wall[i]) { R[i] = (x + 1 < w ? R[i + 1] : 0) + 1; D[i] = (y + 1 < h ? D[i + w] : 0) + 1; }
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    if (!left[i]) continue;
+    const across = R[i], down = D[i]; let tall = 1, broad = 1;
+    while (y + tall < h && R[i + tall * w] >= across) tall++;
+    while (x + broad < w && D[i + broad] >= down) broad++;
+    const [a, b] = broad * down > across * tall ? [broad, down] : [across, tall];
+    for (let q = 0; q < b; q++) left.fill(0, i + q * w, i + q * w + a);
+    if (Math.min(a, b) >= 3) rects.push([x, y, x + a - 1, y + b - 1]);
   }
   return rects;
 }
