@@ -304,7 +304,7 @@ h3{font-size:17px;margin:16px 4px 8px;font-weight:600;letter-spacing:-.02em}.pag
 
 /* judge 2, task B: no broken form, no hidden message, no dead end */
 /* a field for a figure keeps its width beside long words: six digits are read whole */
-.size>span{flex:1}.size input,.pan [data-plan-size]{flex:none;width:96px}
+.size>span{flex:1}.size input,.pan [data-plan-size]{flex:none;width:128px}
 /* the piece of the listing a figure was read from: one line, cut with an ellipsis */
 .size .read{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* the question box grows with a long listing or a line break (dom.js fitBox), empty it is one line as before */

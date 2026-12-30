@@ -199,6 +199,16 @@ const AUDIT = (where) => {
     }
   }
 
+  // a long figure shows whole in its field, the unit after it
+  for (const e of panel.querySelectorAll(".unit input")) {
+    const was = e.value;
+    for (const figure of ["12000", "1085.5", "100.25"]) {
+      e.value = figure;
+      if (e.scrollWidth > e.clientWidth) wrong.push("a figure cut in its field: " + figure + " (" + e.scrollWidth + " in " + e.clientWidth + ") " + name(e));
+    }
+    e.value = was;
+  }
+
   // closed by the × and by nothing else
   const x = [...panel.querySelectorAll(":scope > header > button.x")];
   if (x.length !== 1 || x[0].getAttribute("aria-label") !== "Close" || !x[0].querySelector("svg")) wrong.push("the header has no one × named Close");
