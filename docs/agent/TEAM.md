@@ -26,7 +26,7 @@ Three rules:
 
 ## Spine
 
-A spine path is a class `git revert` cannot undo. A change to one, to an intent file or to a `BH-` tagged test is always a pull request a person rules on. The exceptions: a live delegate grant, and one step of a lane that builds a waiting behaviour: taking its own proved id off the waiting list is the only thing it does without a person. A spine path, an intent file or a `BH-` test still waits for a person.
+A spine path is a class `git revert` cannot undo. A change to one, to an intent file or to a `BH-` tagged test is always a pull request a person rules on. The exceptions are a live delegate grant, and a lane that takes its own proved id off the waiting list: it lands without a person. A spine path, an intent file or a `BH-` test still waits for a person.
 
 | Spine path | What breaks if it goes wrong |
 |---|---|
@@ -36,7 +36,7 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 
 ## Task admission
 
-- Which step of the live demo (DS-01 to DS-08) or which row of the completion bar does this task improve? If none, it goes to the backlog.
+- Which step of the live demo (DS-01 to DS-08) or which row of the completion bar does this task improve? If none, it goes to `PARKED.md`.
 - Work the builder orders himself is admitted by his order: the lead records it with `studio.py decide`.
 
 ## How to wait
