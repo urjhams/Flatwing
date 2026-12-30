@@ -4,6 +4,7 @@
 //   { no, flat | null,
 //     frames: { flat, table, map, north },
 //     rooms: [{ id, names: [], m2, sure }],
+//     roomsComplete: false,   never true: a small room can be missing or merged; sure is for the one room alone
 //     facts: { address, floor, size, rooms, heating },  each { value, reading, join, sure, box }
 //     map: { along, side, houseAxis } | null,
 //     north: { deg, sure } | null }

@@ -1,10 +1,10 @@
 // One picture of a sheet in, the flat, its rooms, the printed facts and the marks out (the contract is in shapes.js). On
 // the device, no AI model. Only this file marks anything sure, and only where two witnesses agree (the lead's ruling):
 // the printed size with the rooms measured by the bar or the printed dimensions, the printed count with the rooms named.
+// A sure room says that this one room is right; the list of rooms is never said to be complete (roomsComplete).
 // The floor, the address, the map and north have their second witness outside the sheet (the house, the city's address
 // lookup, the city outline), so here they are only read.
-import { degrained, resized } from "./find_flat.js";
-import { openings, readPlan, rooms as spaces } from "../read_plan.js";
+import { resized } from "./find_flat.js";
 import { isPlan, readPicture, total, twoLevels } from "../ui/plan_math.js";
 import { checkRooms, checkSize, scaleOf } from "./checks.js";
 import { readFacts } from "./facts.js";
@@ -12,9 +12,9 @@ import { toLines } from "./lines.js";
 import { readMarks } from "./marks.js";
 import { thinWalls } from "./thin_walls.js";
 
-// How far a room may lie under (STAMP) or over (MERGED) its own printed area for the room list to be sure. One-sided,
-// because a room that took in a lost closet is always larger than its print.
-// ponytail: a closet under about MERGED of its neighbour still merges unseen.
+// How far a room may lie under (STAMP) or over (MERGED) its own printed area to be sure. One-sided, because a room that
+// took in a lost closet is always larger than its print.
+// ponytail: a closet under about MERGED of its neighbour merges unseen.
 const STAMP = 0.05, MERGED = 0.015;
 const LABEL = /^(lage|etage|floor|zimmer|rooms|adresse|wohnfläche|fläche):?$/i;
 const AREA = /^(\d{1,3}(?:[.,]\d{1,2})?) ?(?:m²|m2|m\?|qm)$/i;
@@ -88,7 +88,7 @@ function rescaled(flat, ppm) {
 }
 
 export async function readSheet(image, { ocr, listedSize, signal, onStep } = {}) {
-  const out = { no: null, flat: null, frames: { flat: null, table: null, map: null, north: null }, rooms: [], facts: {}, map: null, north: null };
+  const out = { no: null, flat: null, frames: { flat: null, table: null, map: null, north: null }, rooms: [], roomsComplete: false, facts: {}, map: null, north: null };
   // ponytail: the walls are read in one go and cannot be stopped half way. The page runs this in a worker and ends it.
   const step = () => {
     signal?.throwIfAborted();
@@ -154,9 +154,9 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   if (sizeSure) sure("size");
   if (countSure) sure("rooms");
 
-  // The rooms are sure with both (their sum is the printed size and their count the printed one), one name each, and only
-  // where every room's own printed area agrees: the sum says nothing about a single small room.
-  // ponytail: a sheet without an area per room never gets a sure room list, the visitor confirms it.
+  // A room is sure only with size and count sure, one name per room and every room's own printed area agreeing. A small
+  // room without a print can still be missing or merged, so this is never a claim that there is no other room.
+  // ponytail: all or none, and a sheet without an area per room gets no sure room. The visitor confirms them.
   const inside = ([a, b, c, d], [x0, y0, x1, y1]) => (x0 + x1) / 2 >= a && (x0 + x1) / 2 <= c && (y0 + y1) / 2 >= b && (y0 + y1) / 2 <= d;
   const roomAt = (box) => flat.rooms.find((r) => boxes(r).some((b) => inside(b, box)));
   const areas = toLines(words).flat().flatMap(({ text, box }) => {
@@ -164,20 +164,14 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
     return m ? [{ box, id: roomAt(box)?.id, m2: number(m[1]) }] : [];
   });
   const stamps = areas.filter((a) => a.id !== undefined);
-  // A word inside the walls and in no found room, or an enclosed space the finder dropped as too small, is a room it lost.
-  // ponytail: a space under 0.3 m² with nothing printed in it counts as a shaft or a hollow in a wall.
+  // A word inside the walls and in no found room: the rooms found are not the ones drawn.
   const frame = frameOf(flat);
   const stray = () => words.some(({ text, box }) => /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(text) && inside(frame, box) && !roomAt(box));
-  // the walls once more: the finder hands back no space under 1.2 m² (read_plan.js rooms())
-  const dropped = () => {
-    const walls = readPlan(degrained(image)), { ppm } = flat.px;
-    return !walls || spaces(walls, openings(walls, ppm * 3.3), ppm, 0.3).list.some((r) => r.m2 < 1.2 && inside(frame, [...r.at, ...r.at]));
-  };
   const stamped = out.rooms.every(({ id, m2 }) => {
     const own = stamps.filter((t) => t.id === id);
     return own.length && own.every((t) => m2 - t.m2 <= MERGED * t.m2 && t.m2 - m2 <= STAMP * t.m2);
   });
-  if (sizeSure && countSure && stamped && rooms.every((r) => r.names.length === 1) && !stray() && !dropped()) {
+  if (sizeSure && countSure && stamped && rooms.every((r) => r.names.length === 1) && !stray()) {
     for (const r of [...out.rooms, ...flat.rooms]) r.sure = true;
   }
   step();
