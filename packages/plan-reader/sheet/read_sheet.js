@@ -50,16 +50,20 @@ function mended(words) {
  * "4. OG" that still comes back as "4.06" after the OCR's own second look is read once more from a larger copy. The new
  * words stand only where they are a floor: the same number, then OG.
  */
-async function floorAgain(ocr, image, words) {
+async function floorAgain(ocr, image, words, signal) {
   const k = 1.5, out = [];
+  // ponytail: a bound on the work a sheet full of such words can cause; a floor after the tenth stays as first read
+  let left = 10;
   const redone = [];
   let large;
   for (const word of words) {
     const [x0, y0, x1, y1] = word.box, pad = y1 - y0;
-    if (!/^\d\.0[6G]$/.test(word.text)) {
+    if (!/^\d\.0[6G]$/.test(word.text) || !left) {
       out.push(word);
       continue;
     }
+    signal?.throwIfAborted();
+    left--;
     const again = await ocr((large ??= resized(image, k)), [x0 - pad, y0 - pad, x1 + pad, y1 + pad].map((v) => v * k));
     const floor = again.length === 2 && again[0].text === word.text.slice(0, 2) && /^[0O]G$/.test(again[1].text);
     out.push(...(floor ? again.map((w) => ({ ...w, box: w.box.map((v) => Math.round(v / k)) })) : [word]));
@@ -95,7 +99,7 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
     onStep?.(structuredClone(out));
   };
   signal?.throwIfAborted();
-  const words = mended(await floorAgain(ocr, image, await ocr(image)));
+  const words = mended(await floorAgain(ocr, image, await ocr(image), signal));
   const { facts, names } = readFacts(words);
   out.facts = facts;
   step();

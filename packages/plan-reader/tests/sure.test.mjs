@@ -364,6 +364,33 @@ test("one call gives the flat, rooms, facts, map and north, or no flat and the r
   }
 });
 
+/** An OCR that reads 500 words like a floor read badly, and counts how often it is asked. */
+function weakOcr(onCall = () => {}) {
+  const words = Array.from({ length: 500 }, (_, i) => ({ text: "4.06", box: [10, 10 + i * 30, 60, 30 + i * 30], confidence: 30 }));
+  const ocr = async (_, rect) => {
+    ocr.calls++;
+    onCall(ocr.calls);
+    return rect ? [] : words;
+  };
+  return Object.assign(ocr, { calls: 0 });
+}
+const BLANK = { width: 100, height: 100, data: new Uint8ClampedArray(100 * 100 * 4).fill(255) };
+
+test("many weak words: only about 10 are read a second time", async () => {
+  const stub = weakOcr();
+  await readSheet(BLANK, { ocr: stub });
+  assert.equal(stub.calls, 11);
+});
+test("aborted between two second readings: no further one", async () => {
+  const abort = new AbortController(), stub = weakOcr((n) => n === 3 && abort.abort());
+  await assert.rejects(readSheet(BLANK, { ocr: stub, signal: abort.signal }), { name: "AbortError" });
+  assert.equal(stub.calls, 3);
+});
+test("aborted from inside onStep: the reading rejects", async () => {
+  const abort = new AbortController();
+  await assert.rejects(readSheet(BLANK, { ocr: weakOcr(), signal: abort.signal, onStep: () => abort.abort() }), { name: "AbortError" });
+});
+
 test("an aborted reading rejects", async () => {
   const { image } = await draw(SHEETS[0]);
   await assert.rejects(readSheet(image, { ocr, signal: AbortSignal.abort() }));
