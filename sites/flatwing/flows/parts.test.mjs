@@ -140,8 +140,9 @@ const AUDIT = () => {
     }
   }
 
-  const amber = [...document.querySelectorAll("#sheet button, #top button")].filter((e) => seen(e) && rgba(getComputedStyle(e).backgroundColor).join() === "255,181,46,1");
-  if (amber.length > 1) wrong.push(amber.length + " amber buttons: " + amber.map(name).join(", "));
+  // an amber card that holds a button is an amber control too (the wall cards of Night noise)
+  const amber = [...document.querySelectorAll("#sheet *, #top *")].filter((e) => (e.matches("button") || e.querySelector("button")) && seen(e) && rgba(getComputedStyle(e).backgroundColor).join() === "255,181,46,1");
+  if (amber.length > 1) wrong.push(amber.length + " amber controls: " + amber.map(name).join(", "));
 
   // closed by the × and by nothing else
   const x = [...panel.querySelectorAll(":scope > header > button.x")];
