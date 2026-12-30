@@ -125,6 +125,8 @@ for (const sheet of SHEETS) {
     readAs.add(`${sheet.id} sharp`);
     read_(reading, sheet);
     assert.ok(steps.length, "onStep was never called");
+    // no bar and no printed size: the second read with 60 m² finds the walls, the printed sides give the scale
+    if (sheet.id === "s10-coloured-bare") assert.equal(reading.flat?.scale, "dimensions");
     // neither bar nor printed sides: the print is the only witness
     if (sheet.id === "s7-balcony-counted") assert.ok(!isSure(reading.facts.size), "size is sure with one witness");
     if (sheet.id === "s1-everything") {
@@ -386,21 +388,25 @@ function weakOcr(onCall = () => {}) {
 }
 const BLANK = { width: 100, height: 100, data: new Uint8ClampedArray(100 * 100 * 4).fill(255) };
 
+// BH-101
 test("many weak words: only about 10 are read a second time", async () => {
   const stub = weakOcr();
   await readSheet(BLANK, { ocr: stub });
   assert.equal(stub.calls, 11);
 });
+// BH-101
 test("aborted between two second readings: no further one", async () => {
   const abort = new AbortController(), stub = weakOcr((n) => n === 3 && abort.abort());
   await assert.rejects(readSheet(BLANK, { ocr: stub, signal: abort.signal }), { name: "AbortError" });
   assert.equal(stub.calls, 3);
 });
+// BH-101
 test("aborted from inside onStep: the reading rejects", async () => {
   const abort = new AbortController();
   await assert.rejects(readSheet(BLANK, { ocr: weakOcr(), signal: abort.signal, onStep: () => abort.abort() }), { name: "AbortError" });
 });
 
+// BH-101
 test("an aborted reading rejects", async () => {
   const { image } = await draw(SHEETS[0]);
   await assert.rejects(readSheet(image, { ocr, signal: AbortSignal.abort() }));

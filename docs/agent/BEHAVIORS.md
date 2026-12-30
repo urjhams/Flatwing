@@ -842,8 +842,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 
 - Given: a picture of a floor plan sheet
 - When: readSheet is called with an OCR reader
-- Then: it gives the flat, its rooms, the printed facts, the small map and the compass with no AI model, or no flat and the reason
-- Observable: it gives the flat, its rooms, the printed facts, the small map and the compass with no AI model, or no flat and the reason
+- Then: it gives the flat, its rooms, the printed facts, the small map and the compass with no AI model, or no flat and the reason; the reading can be aborted, and the number of second reads is bounded
+- Observable: it gives the flat, its rooms, the printed facts, the small map and the compass with no AI model, or no flat and the reason; the reading can be aborted, and the number of second reads is bounded
 - Hero: no
 - Status: planned
 - Source: floor plan order of 28 December 2026, part 1 and part 6
