@@ -1,4 +1,4 @@
 /* The monthly cost. */
-.stk{display:flex;height:40px;border-radius:13px;overflow:hidden;margin-bottom:9px;gap:2px}
+.stk{display:flex;height:40px;border-radius:var(--r-field);overflow:hidden;margin-bottom:9px;gap:2px}
 .stk i{display:block}
-.key i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px;vertical-align:-1px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:var(--r-pill);margin-right:8px;vertical-align:-1px}

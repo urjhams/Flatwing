@@ -1,6 +1,6 @@
 /* The night panel: the two walls, listening, the choices and the hints. */
-.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
-.side button,.side>div{border-radius:17px;background:var(--fill);padding:11px 13px 12px;text-align:left;min-height:88px;display:flex;flex-direction:column;justify-content:space-between;transition:background .2s,color .2s}
+.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2);margin-top:10px}
+.side button,.side>div{border-radius:var(--r-field);background:var(--fill);padding:11px 13px 12px;text-align:left;/* exception: a wall card with a name and a figure, pressed as a whole */min-height:88px;display:flex;flex-direction:column;justify-content:space-between;transition:background .2s,color .2s}
 .side span{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600}
 .side b{font-size:29px;letter-spacing:-.045em;font-weight:700;line-height:1}
 .side b small{font-size:17px}
@@ -32,8 +32,8 @@
 .side .wall.far>b{font-size:18px;letter-spacing:-.025em;line-height:1.15;font-weight:600}
 .side .wall.far.on :is(em,.at){color:var(--ink2)}
 /* the choices: where one listens from, which wall, which floor. Each is at least 44 px high */
-.pan .sw:is(.through,.pick){border-radius:22px}
-.pan .sw:is(.through,.pick) button{flex:1;width:auto;height:auto;min-height:44px;padding:5px 2px;border-radius:20px;font-size:14px;font-weight:600;line-height:1.15;text-align:center;color:var(--ink)}
+.pan .sw:is(.through,.pick){border-radius:var(--r-field)}
+.pan .sw:is(.through,.pick) button{flex:1;width:auto;height:auto;min-height:44px;padding:5px 2px;border-radius:calc(var(--r-field) - 2px);font-size:14px;font-weight:600;line-height:1.15;text-align:center;color:var(--ink)}
 .pan .sw:is(.through,.pick) button::after{content:none}
 .hints p{font-size:17px}
 .hints .src{display:block;margin-top:2px}
