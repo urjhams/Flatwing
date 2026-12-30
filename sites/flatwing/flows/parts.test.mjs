@@ -1,0 +1,205 @@
+// Lane "L-folds", part "parts" (ORDER-PARTS.md C): "A browser test opens every panel in every state (sample, added flat,
+// no plan, plan read, night) at 390x844, 320x568 and 1280x800. It fails when two controls that are not one group are
+// closer than 8 px, when anything overlaps, when a control has less than 44 px to press, or when a panel closes with
+// something other than the ×." And "Contrast at least 4.5 to 1 for text and 3 to 1 for the edge of a field."
+// From part B: fields 48 px high, 17 px text, radius 16, a number right-aligned; a button has only the fill; no blue
+// action text; selected is black; closed rows 48 px with one arrow; one amber button.
+// One group is what stands in one [role=group], [role=radiogroup], .sw or .seg. A link inside a sentence is not a control.
+// A screen added later (plan-page, furniture) joins PANELS or STATES.
+// RED until the style sheets and controls use the parts of styles/parts.css. Headless Chrome, so run it outside a
+// sandbox: without it every test is skipped and says why.
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { chromePath, openPage, startChrome } from "../scripts/check_view.mjs";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const LIMIT = { timeout: 180_000 };
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const SIZES = [[390, 844], [320, 568], [1280, 800]];
+const PANELS = ["night", "sun", "rooms", "work", "safety", "food", "kids", "green", "money", "rent", "offer", "ask"];
+// invented listing
+const LISTING = "Anbieter: degewo\nKaltmiete: 900 €\nWohnfläche: 60 m²\nZimmer: 2\nEtage: 3. OG\nFernwärme";
+const STATES = [
+  { name: "sample, plan read", added: false },
+  { name: "added flat, no plan", added: true },
+  { name: "added flat, plan read", added: true, plan: true },
+  { name: "sample, night", added: false, night: true },
+  { name: "added flat, night", added: true, night: true },
+];
+
+/** Puts the tour's address with its recorded figures and a listing into the page. Its id. */
+const ADD = (listing, plan) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js"), import("/js/ui/plan.js"), import("/js/world/sample_flat.js"), fetch("/data/baked/tour.json").then((r) => r.json())]).then(([{ page }, store, plans, sample, record]) => {
+  let state = store.addText(page.get(), record.address.label.split(",")[0]);
+  const id = state.waiting;
+  state = store.learned(store.found(state, id, [record.address]), id, record.facts, false, new Date().toISOString().slice(0, 10));
+  state = store.addText(state, listing, { attach: id });
+  if (plan) state = plans.takePlan(state, id, sample.KREUZBERG_FLAT);
+  page.update({ ...state, keep: { ...state.keep, later: true } });
+  return id;
+});
+const SHOW = (at, panel) => Promise.all([import("/agents/page_link.js"), import("/js/ui/store.js")]).then(([{ page }, store]) => {
+  const state = { ...page.get(), at, card: null, notice: null, all: null, after: undefined, desk: null };
+  state.keep = { ...state.keep, later: true };
+  page.update(panel === "offer" || panel === "ask" ? store.openFit(state) : store.openPanel(state, panel));
+});
+
+/** What is wrong with the open panel, one line for each fault. */
+const AUDIT = () => {
+  // a tab that draws no frame leaves the panel's entry at opacity 0, and then nothing of it would be checked
+  for (const a of document.getAnimations()) if (a.effect.getComputedTiming().iterations !== Infinity) a.finish();
+  const wrong = [];
+  const panels = [...document.querySelectorAll("#pages .pan")].filter((p) => p.querySelector(":scope > header") && p.checkVisibility());
+  if (panels.length !== 1) return [panels.length + " panels with a header are open"];
+  const panel = panels[0], seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().height > 1;
+  const name = (e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (e.className && typeof e.className === "string" ? "." + e.className.trim().split(/\s+/).join(".") : "") + " '" + (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30) + "'";
+  const inline = (e) => e.tagName === "A" && getComputedStyle(e).display === "inline" && e.parentElement.textContent.trim() !== e.textContent.trim();
+  const controls = [...panel.querySelectorAll("button, [role=button], input:not([type=hidden]), select, textarea, summary, a[href]")].filter((e) => seen(e) && !inline(e) && !e.matches(".pc-handle"));
+  const group = (e) => e.parentElement.closest("[role=group], [role=radiogroup], .sw, .seg");
+  const box = (e) => e.getBoundingClientRect();
+  const apart = (a, b) => [Math.max(a.left - b.right, b.left - a.right), Math.max(a.top - b.bottom, b.top - a.bottom)];
+
+  // 8 px between two controls that are not one group, and no control on another
+  controls.forEach((a, i) => controls.slice(i + 1).forEach((b) => {
+    if (a.contains(b) || b.contains(a)) return;
+    const [dx, dy] = apart(box(a), box(b)), gap = Math.max(dx, dy);
+    if (gap < -0.5) wrong.push("overlap: " + name(a) + " and " + name(b));
+    else if (gap < 7.5 && !(group(a) && group(a) === group(b))) wrong.push("closer than 8 px (" + gap.toFixed(1) + "): " + name(a) + " and " + name(b));
+  }));
+
+  // words on words, and words under a control
+  const words = [], walk = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const e = n.parentElement;
+    if (!n.data.trim() || e.closest("svg, .vh, option, select, textarea") || !seen(e)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    for (const all of range.getClientRects()) {
+      let { left, right, top, bottom } = all; // only what is painted: an ellipsis cuts the rest off
+      for (let x = e; x && x !== panel; x = x.parentElement) if (getComputedStyle(x).overflowX !== "visible") { const c = x.getBoundingClientRect(); left = Math.max(left, c.left); right = Math.min(right, c.right); }
+      if (right - left > 1) words.push({ e, r: { left, right, top, bottom }, said: n.data.trim().slice(0, 30) });
+    }
+  }
+  if (!words.length || !controls.length) wrong.push("nothing of the panel was seen: " + words.length + " words, " + controls.length + " controls");
+  const on = (a, b) => { const [dx, dy] = apart(a, b); return dx < -1.5 && dy < -3.5; };
+  words.forEach((a, i) => words.slice(i + 1).forEach((b) => { if (a.e !== b.e && on(a.r, b.r)) wrong.push("overlap: words '" + a.said + "' and '" + b.said + "'"); }));
+  for (const c of controls) {
+    const own = box(c), card = box(c.parentElement), covers = Math.abs(own.width - card.width) < 2 && Math.abs(own.height - card.height) < 2; // a button that is its whole card
+    for (const w of words) if (!c.contains(w.e) && !(covers && c.parentElement.contains(w.e)) && on(own, w.r)) wrong.push("overlap: " + name(c) + " and words '" + w.said + "'");
+  }
+
+  // 44 px to press
+  for (const e of controls) {
+    e.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    const r = box(e), x = r.left + r.width / 2, y = r.top + r.height / 2, label = e.closest("label");
+    const short = [[-21.5, 0], [21.5, 0], [0, -21.5], [0, 21.5]].filter(([dx, dy]) => { const hit = document.elementFromPoint(x + dx, y + dy); return !(hit && (e.contains(hit) || label?.contains(hit))); });
+    if (short.length) wrong.push("less than 44 px to press (" + Math.round(r.width) + " x " + Math.round(r.height) + "): " + name(e));
+  }
+
+  // colours, as the browser paints them
+  const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgba = (colour) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = colour; pen.fillRect(0, 0, 1, 1); const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
+  const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+  const night = document.body.classList.contains("night"); // the sheet's own night: All flats and the start
+  const sky = document.querySelector('meta[name="theme-color"]').content; // what stands behind the glass
+  const ground = (e) => {
+    // ponytail: the sheet is glass over the 3D; its sky colour stands for what is behind. A pixel check would be the next step.
+    const layers = [];
+    for (let x = e; x && x !== document.body; x = x.parentElement) layers.push(rgba(getComputedStyle(x).backgroundColor));
+    return layers.reverse().reduce((under, top) => over(top, under), rgba(sky));
+  };
+  const light = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => { const v = c[i] / 255; return sum + k * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
+  const ratio = (a, b) => { const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  for (const { e, said } of words) {
+    if (e.closest("[disabled], [style*='background']")) continue; // a line's badge has the line's own colour
+    const bg = ground(e), k = ratio(over(rgba(getComputedStyle(e).color), bg), bg);
+    if (k < 4.5) wrong.push("contrast " + k.toFixed(2) + ": '" + said + "' in " + name(e));
+  }
+
+  const link = rgba(getComputedStyle(document.body).getPropertyValue("--link"));
+  for (const e of controls) {
+    const s = getComputedStyle(e), r = box(e);
+    if (e.matches("button")) {
+      if (rgba(s.color).slice(0, 3).join() === link.slice(0, 3).join() && e.textContent.trim()) wrong.push("an action in blue text: " + name(e));
+      if (parseFloat(s.borderTopWidth) > 0 && rgba(s.borderTopColor)[3] > 0 || /inset/.test(s.boxShadow)) wrong.push("a button with a line, which is a field's look: " + name(e));
+      if (!night && e.getAttribute("aria-pressed") === "true" && group(e) && light(over(rgba(s.backgroundColor), ground(e.parentElement))) > 0.05) wrong.push("selected is not black: " + name(e));
+    }
+    if (e.matches("summary")) {
+      const arrows = ["::before", "::after"].filter((p) => !["none", "normal"].includes(getComputedStyle(e, p).content)).length + e.querySelectorAll("svg").length + (s.display === "list-item" && s.listStyleType !== "none" ? 1 : 0);
+      if (r.height < 47.5) wrong.push("a closed row under 48 px (" + Math.round(r.height) + "): " + name(e));
+      if (arrows !== 1) wrong.push("a closed row with " + arrows + " arrows: " + name(e));
+    }
+    if (e.matches("input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea")) {
+      if (!e.matches("textarea") && Math.abs(r.height - 48) > 0.5) wrong.push("a field " + Math.round(r.height) + " px high: " + name(e));
+      if (s.fontSize !== "17px") wrong.push("a field with " + s.fontSize + " text: " + name(e));
+      if (s.borderTopLeftRadius !== "16px") wrong.push("a field with radius " + s.borderTopLeftRadius + ": " + name(e));
+      const ring = parseFloat(s.borderTopWidth) > 0 ? s.borderTopColor : /inset/.test(s.boxShadow) ? s.boxShadow.match(/(?:rgba?|color|oklab|oklch)\([^)]*\)/)?.[0] : null;
+      const around = ground(e.parentElement), k = ring ? ratio(over(rgba(ring), around), around) : 1;
+      if (k < 3) wrong.push("a field's edge at " + k.toFixed(2) + " to 1: " + name(e));
+      if (e.matches("[type=number], [inputmode=numeric], [inputmode=decimal]") && !["right", "end"].includes(s.textAlign)) wrong.push("a number that is not right-aligned: " + name(e));
+    }
+  }
+
+  const amber = [...document.querySelectorAll("#sheet button, #top button")].filter((e) => seen(e) && rgba(getComputedStyle(e).backgroundColor).join() === "255,181,46,1");
+  if (amber.length > 1) wrong.push(amber.length + " amber buttons: " + amber.map(name).join(", "));
+
+  // closed by the × and by nothing else
+  const x = [...panel.querySelectorAll(":scope > header > button.x")];
+  if (x.length !== 1 || x[0].getAttribute("aria-label") !== "Close" || !x[0].querySelector("svg")) wrong.push("the header has no one × named Close");
+  for (const e of controls) if (!x.includes(e) && /^(close|done|hide|cancel|×|x)$/i.test((e.getAttribute("aria-label") ?? e.textContent).trim())) wrong.push("closes with something other than the ×: " + name(e));
+  panel.dataset.audited = "1";
+  return [...new Set(wrong)];
+};
+
+let chrome, cannot = "Chrome is not on this machine";
+before(async () => {
+  if (!chromePath()) return;
+  chrome = await startChrome().catch((error) => { cannot = "Chrome cannot start here: " + error.message; });
+}, { timeout: 60_000 });
+after(async () => { await chrome?.stop(); });
+
+for (const [width, height] of SIZES) {
+  for (const state of STATES) {
+    test(width + " x " + height + ", " + state.name + ": every panel holds the rules of the parts", LIMIT, async (t) => {
+      if (!chrome) return void t.skip(cannot);
+      const page = await openPage(chrome, ROOT, { size: width < 860 ? "390" : "1280", less: true });
+      t.after(() => page.close());
+      await page.send("Emulation.setTouchEmulationEnabled", { enabled: width < 860 });
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 860 });
+      await page.load();
+      await sleep(500);
+      const id = state.added ? await page.run(ADD, LISTING, Boolean(state.plan)) : "kreuzberg";
+      const faults = [];
+      for (const panel of PANELS) {
+        await page.run(SHOW, id, panel);
+        await sleep(400);
+        if (panel === "ask") {
+          await page.press('#pages [data-action="ask"]', { wait: 500 }).catch((error) => faults.push("ask: " + error.message));
+        }
+        // the sheet at its full height, so that the whole panel can be pressed
+        if (width < 860) {
+          await page.run(() => document.querySelector("#grab").focus());
+          for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
+          await sleep(500);
+        }
+        // "night" is the light button pressed: the sky behind the glass is dark. The other states stay as the question opens them.
+        const dark = () => page.run(() => document.querySelector('meta[name="theme-color"]').content === "#050a1f");
+        if (state.night && !(await dark())) {
+          await page.run(() => document.querySelector('[data-action="sky"]').click());
+          await sleep(500);
+        }
+        if (state.night) assert.ok(await dark(), panel + ": the sky is at night");
+        for (const fault of await page.run(AUDIT)) faults.push(panel + ": " + fault);
+        const stays = await page.run(() => {
+          const x = document.querySelector('.pan[data-audited] > header > button.x');
+          x?.click();
+          return Boolean(x);
+        });
+        await sleep(300);
+        if (stays && (await page.run(() => Boolean(document.querySelector(".pan[data-audited]"))))) faults.push(panel + ": the × does not close it");
+      }
+      assert.deepEqual(page.errors, [], "no script errors");
+      assert.equal(faults.length, 0, faults.length + " faults:\n" + faults.join("\n"));
+    });
+  }
+}
