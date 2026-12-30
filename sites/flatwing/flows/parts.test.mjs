@@ -99,6 +99,15 @@ const AUDIT = (where) => {
     if (short.length) wrong.push("less than 44 px to press (" + Math.round(r.width) + " x " + Math.round(r.height) + "): " + name(e));
   }
 
+  // a label and its control: 8 px, past the line of help between them
+  for (const label of panel.querySelectorAll(".lab")) {
+    let next = label.nextElementSibling;
+    while (next?.matches(".src")) next = next.nextElementSibling;
+    if (!next?.matches("select, input, textarea, .sw, .floors") || !seen(label) || !seen(next)) continue;
+    const gap = box(next).top - box(next.previousElementSibling).bottom;
+    if (Math.abs(gap - 8) > 0.5) wrong.push("a label " + gap.toFixed(1) + " px from its control: " + name(label));
+  }
+
   // outside a panel: apart and large enough to press
   if (where && where !== ".keep-ask") return [...new Set(wrong)];
 
@@ -259,6 +268,7 @@ const SHEET = (at) => import("/agents/page_link.js").then(({ page }) => {
   state.keep = { ...state.keep, later: true };
   page.update(state);
 });
+const GUIDE = `async () => { await (${SHEET})("list"); await new Promise((done) => setTimeout(done, 600)); for (const d of document.querySelectorAll("#pages details.guide")) d.open = true; }`;
 const FOOT = `(id) => (${SHEET})(id)`, SAMPLE = `() => (${SHEET})("kreuzberg")`, ALL = `() => (${SHEET})("list")`;
 
 outside("the card that asks to remember: one closed row", ".keep-ask", KEEP_CARD);
@@ -266,3 +276,4 @@ outside("the start screen: controls apart and 44 px", "#land", null);
 outside("the page of a sample, to its foot: controls apart and 44 px", OPEN, SAMPLE);
 outside("the page of an added flat, to its foot: controls apart and 44 px", OPEN, FOOT);
 outside("All flats: controls apart and 44 px", OPEN, ALL);
+outside("All flats with the guide unfolded: a label 8 px from its select", OPEN, GUIDE);
