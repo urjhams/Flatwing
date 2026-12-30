@@ -105,6 +105,8 @@ const AUDIT = (where) => {
   for (const e of panel.querySelectorAll(".general, .stop, .heard > p.whole, .side > div, .news, .born, .fresh, .ns-consent")) if (seen(e) && getComputedStyle(e).borderTopLeftRadius !== "20px" && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)") wrong.push("a card with radius " + getComputedStyle(e).borderTopLeftRadius + ": " + name(e));
   for (const e of panel.querySelectorAll("button.big, button.pill, button.lnk, .ps-kinds button, .ps-big, .go, .ns-consent-actions button")) if (seen(e) && parseFloat(getComputedStyle(e).borderTopLeftRadius) < box(e).height / 2 - 0.5) wrong.push("a button whose radius is not half its height (" + getComputedStyle(e).borderTopLeftRadius + " of " + Math.round(box(e).height) + "): " + name(e));
 
+  // the quoted request in the consent card is a box in a card: radius 8 (ruling 3)
+  for (const e of panel.querySelectorAll(".ns-consent-req")) if (seen(e) && getComputedStyle(e).borderTopLeftRadius !== "8px") wrong.push("a request box with radius " + getComputedStyle(e).borderTopLeftRadius + ": " + name(e));
   // the words of "Listed size in m²" stand beside their field, 8 px or more from it
   for (const field of panel.querySelectorAll("[data-plan-size]")) {
     const label = field.closest("label"), range = document.createRange();
