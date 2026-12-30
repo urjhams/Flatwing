@@ -23,7 +23,7 @@ const list = (state, ...wants) => listView({ ...state, at: "list", wants: Object
 
 /* 1. What a person reads to decide */
 
-const CSS = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const CSS = ["page", "night"].map((n) => readFileSync(new URL("../styles/" + n + ".css", import.meta.url), "utf8")).join("").replace(/\/\*[\s\S]*?\*\//g, "");
 const styleOf = (selector) => [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, s]) => s.trim() === selector).map(([, , body]) => body).join(";");
 
 // BH-003

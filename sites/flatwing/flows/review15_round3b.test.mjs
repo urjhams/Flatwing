@@ -14,7 +14,7 @@ registerHooks({
 });
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const css = read("../styles/page.css").replace(/\/\*[^]*?\*\//g, "");
+const css = ["page", "way"].map((n) => read("../styles/" + n + ".css")).join("").replace(/\/\*[^]*?\*\//g, "");
 const LIMIT = { timeout: 5000 };
 
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top });

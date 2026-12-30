@@ -351,7 +351,7 @@ test("at a typed address the name of the goal moves aside for the head of a stop
 });
 
 test("the numbers are at least 14 px", () => {
-  const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+  const css = ["page", "near"].map((n) => readFileSync(new URL("../styles/" + n + ".css", import.meta.url), "utf8")).join("");
   assert.match(css, /\/\* stops and pins \*\/[^/]*\.near \.no\{[^}]*font-size:14px/);
   assert.match(tileWords(sample("kreuzberg"), "work").label, /U8 to Alex/);
 });

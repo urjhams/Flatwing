@@ -92,7 +92,7 @@ test("another question, or the same one opened again, starts with closed folds a
   assert.equal(page.fold(PASTE).open, false);
 });
 
-const css = readFileSync(new URL("../styles/page.css", import.meta.url), "utf8");
+const css = ["page", "night"].map((n) => readFileSync(new URL("../styles/" + n + ".css", import.meta.url), "utf8")).join("");
 
 // BH-021
 test("the selects and labels of a panel are styled as those of a note", () => {
