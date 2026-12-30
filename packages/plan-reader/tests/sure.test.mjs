@@ -110,12 +110,21 @@ function read_(reading, sheet) {
   for (const key of sheet.expected.mustRead) assert.equal(reading.facts[key]?.value, sheet.expected.facts[key], `${key} has to be read`);
 }
 
+// The sheets and what each must give. Neither list shrinks: a sheet or a mustRead that goes fails the last test of this block.
+const ALL = ["floor", "size", "rooms"];
+const KEPT = {
+  "s1-everything": ALL, "s2-two-languages": ALL, "s3-no-floor": ["size"], "s4-turned-north": ALL, "s5-thin-walls": ["floor", "size"],
+  "s6-big-table": ["floor", "size"], "s7-balcony-counted": ["size"], "s8-photo": [], "s9-coloured": ["size"], "s10-coloured-bare": [],
+};
+const readAs = new Set();
+
 // BH-100
 for (const sheet of SHEETS) {
   let drawn;
   const picture = async () => (drawn ??= await draw(sheet)).image;
   test(`${sheet.id}, sharp: nothing sure is wrong, and what must be read is read`, async () => {
     const { reading, steps } = await read(await picture(), truthOf(sheet));
+    readAs.add(`${sheet.id} sharp`);
     read_(reading, sheet);
     assert.ok(steps.length, "onStep was never called");
     // neither bar nor printed sides: the print is the only witness
@@ -128,8 +137,17 @@ for (const sheet of SHEETS) {
   });
   test(`${sheet.id}, scaled 0.6, blurred, noisy: nothing sure is wrong`, async () => {
     await read(softCopy(await picture(), "scale 0.6, box blur, noise 6").image, truthOf(sheet));
+    readAs.add(`${sheet.id} degraded`);
   });
 }
+// BH-100
+test("every sheet was read, sharp and degraded, and still has to give what it gave", () => {
+  assert.deepEqual([...readAs].sort(), Object.keys(KEPT).flatMap((id) => [`${id} degraded`, `${id} sharp`]).sort());
+  for (const [id, keys] of Object.entries(KEPT)) {
+    const { mustRead } = SHEETS.find((s) => s.id === id).expected;
+    assert.deepEqual(keys.filter((k) => !mustRead.includes(k)), [], `${id}: mustRead has shrunk`);
+  }
+});
 
 /** s1 with other rooms or other printed facts. */
 function s1With({ tree = SHEETS[0].plan.tree, facts } = {}) {
