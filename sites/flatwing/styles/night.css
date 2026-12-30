@@ -1,6 +1,6 @@
 /* The night panel: the two walls, listening, the choices and the hints. */
 .side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2);margin-top:10px}
-.side button,.side>div{border-radius:var(--r-field);background:var(--fill);padding:11px 13px 12px;text-align:left;/* exception: a wall card with a name and a figure, pressed as a whole */min-height:88px;display:flex;flex-direction:column;justify-content:space-between;transition:background .2s,color .2s}
+.side button,.side>div{border-radius:var(--r-card);background:var(--fill);padding:11px 13px 12px;text-align:left;/* exception: a wall card with a name and a figure, pressed as a whole */min-height:88px;display:flex;flex-direction:column;justify-content:space-between;transition:background .2s,color .2s}
 .side span{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600}
 .side b{font-size:29px;letter-spacing:-.045em;font-weight:700;line-height:1}
 .side b small{font-size:17px}

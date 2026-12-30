@@ -13,7 +13,7 @@
 .ps-sub{text-wrap:pretty;font-size:15.5px;color:var(--i2);line-height:1.35}
 /* side by side, and below each other when large text needs the width */
 .ps-kinds{display:flex;flex-wrap:wrap;gap:var(--s2,8px);margin-top:12px}
-.ps-kinds button{flex:1 1 calc(50% - 5px);min-width:min-content;min-height:var(--h-field,48px);border-radius:var(--r-card,20px);padding:8px 14px;background:var(--c);font-weight:600;font-size:17px;line-height:1.2;text-align:left;transition:background .2s,color .2s}
+.ps-kinds button{flex:1 1 calc(50% - 5px);min-width:min-content;min-height:var(--h-field,48px);border-radius:var(--r-pill,999px);padding:8px 14px;background:var(--c);font-weight:600;font-size:17px;line-height:1.2;text-align:left;transition:background .2s,color .2s}
 .ps-kinds [aria-pressed=true]{background:var(--i);color:var(--on,#fff)}
 .night .ps-kinds [aria-pressed=true]{color:#111a3c}
 .ps-big{display:flex;align-items:center;justify-content:center;gap:var(--s2,8px);width:100%;min-height:var(--h-field,48px);border-radius:var(--r-pill,999px);padding:8px 20px;font-weight:600!important;font-size:17.5px!important;line-height:1.2!important;background:var(--f)!important;transition:transform .2s}
