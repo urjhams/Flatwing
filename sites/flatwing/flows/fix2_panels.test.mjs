@@ -55,12 +55,15 @@ test("an added address lists the shops its own data holds, nearest first", () =>
 });
 
 // BH-006
-test("the floor plan panel stands where the headline is, above the tiles", () => {
+test("with Rooms open there is one panel, above the city's facts, and the headline stays in the page", () => {
   const s = state("rooms");
   const html = withPlan(flatView(s), s);
   assert.equal(html.match(/class="pan"/g).length, 1);
   assert.ok(html.indexOf('id="planstep"') < html.indexOf("What the city knows"));
-  assert.doesNotMatch(html, /class="lead"/);
+  // Lead's ruling of 28 December 20:52: the headline stays in the page, a plain summary too. A low screen hides that one from view (capsule.css).
+  assert.match(html, /class="lead"/);
+  const plain = { ...state("rooms"), at: "marzahn" };
+  assert.match(withPlan(flatView(plain), plain), /class="lead"/);
   const shut = state(null);
   assert.match(withPlan(flatView(shut), shut), /class="lead"/);
 });

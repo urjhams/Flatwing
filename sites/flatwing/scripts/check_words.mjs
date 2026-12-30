@@ -223,12 +223,12 @@ check("2 the headline says there is one thing to ask about once the desk says so
 check("3 the month is added from the listing's own three lines", async (at, reduced) => {
   const page = await visit(at, reduced);
   await page.add(LISTING);
-  await page.until("document.querySelector('.tile[data-id=money]')");
-  const tile = await page.run(MEASURE + "return seen(document.querySelector('.tile[data-id=money]'))");
-  await page.press('.tile[data-id="money"]');
-  const panel = await page.run(MEASURE + "return seen([...document.querySelectorAll('.page .pan')].find(p=>/Monthly cost/.test(p.innerText)))");
+  // A flat opens on Cost (D-040): its panel is there without a press.
+  const COST = "[...document.querySelectorAll('.page .pan')].find(p=>/Monthly cost/.test(p.innerText))";
+  await page.until(COST);
+  const panel = await page.run(MEASURE + "return seen(" + COST + ")");
   await page.shot("3-cost");
-  need(/900 €/.test(tile.text) && !tile.cut, "the tile", tile);
+  need(/900 €/.test(panel.text) && !panel.cut, "the month", panel);
   need(/Cold rent: 700 €/.test(panel.text) && /Service charges: 120 €/.test(panel.text) && /Heating: 80 €/.test(panel.text), "the parts", panel.text);
   need(/This page: added from the listing you pasted \(not checked\)/.test(panel.text), "whose sum it is", panel.text);
   await page.close();
@@ -252,26 +252,21 @@ check("4 a ruled-out row says why, and who says so", async (at, reduced) => {
   await page.close();
 });
 
-check("5 every tile of the city says what its figure is, and nothing is cut", async (at, reduced) => {
+check("5 every question of the city says its name, and its panel is not cut", async (at, reduced) => {
   for (const id of ["kreuzberg", "marzahn"]) {
     const page = await visit(at, reduced);
     await page.press('[data-action="open"][data-id="' + id + '"]');
-    await page.until("document.querySelector('.tiles [data-id=safety]')");
+    await page.until("document.querySelector('.qrow [data-id=safety]')");
     await sleep(600);
-    const tiles = await page.run(MEASURE + "return [...document.querySelectorAll('.page .tiles:not(.owner) .tile:not(.wide)')].map(t=>({id:t.dataset.id,...seen(t),head:(()=>{const s=getComputedStyle(t,'::before'),pen=document.createElement('canvas').getContext('2d');pen.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;const words=(t.dataset.head??'').split(' ');return{said:s.content.slice(1,-1),fits:words.every(w=>pen.measureText(w).width<=parseFloat(s.width)+0.5)&&parseFloat(s.fontSize)>=14}})(),over:t.scrollHeight>t.clientHeight+1||[...t.querySelectorAll(':scope>*')].some(c=>c.getBoundingClientRect().bottom>t.getBoundingClientRect().bottom-2||c.getBoundingClientRect().right>t.getBoundingClientRect().right-3||c.scrollWidth>c.clientWidth+1&&getComputedStyle(c).textOverflow!=='ellipsis')}))");
-    await page.run("document.querySelector('.tiles').scrollIntoView({block:'start'})");
-    await sleep(300);
-    await page.shot("5-tiles-" + id);
-    const of = (name) => { const t = tiles.find((one) => one.id === name); return t ? (t.head.said + " " + t.text).toLowerCase() : ""; };
-    need(tiles.every((t) => t.head.fits), "a tile's name does not fit beside its icon", tiles.filter((t) => !t.head.fits));
-    need(/street robbery/.test(of("safety")) && /berlin/.test(of("safety")), "the safety tile", of("safety"));
-    need(/sun/.test(of("sun")), "the sun tile", of("sun"));
-    for (const [name, word] of [["night", "noise"], ["food", "groceries"], ["green", "park"], ["money", "month"]]) need(of(name).includes(word), "the " + name + " tile", of(name));
-    const bad = tiles.filter((t) => t.over || !t.fit || !t.shown || (t.cut && !["food", "green"].includes(t.id)));
-    need(!bad.length, "cut or over the edge", bad);
-    // The longest words these two tiles carry for an added address (city.js): a range over all floors, a compass wall.
-    const over = await page.run("return ['night','sun'].map(id=>{const t=document.querySelector('.page .tiles [data-id='+id+']'),b=t.querySelector('b'),e=t.querySelector('em');t.className='tile long named';b.textContent=id==='sun'?'0 to 9.2 h':'46 or 62 dB';e.textContent='south-west wall';return{id,taller:t.scrollHeight>t.clientHeight+1,under:e.getBoundingClientRect().bottom-t.getBoundingClientRect().bottom}})");
-    need(over.every((t) => !t.taller && t.under <= -2), "a long figure under a compass wall leaves the tile", over);
+    const row = await page.run(MEASURE + "return [...document.querySelectorAll('.qrow button')].map(t=>({id:t.dataset.id,size:parseFloat(getComputedStyle(t).fontSize),...seen(t)}))");
+    await page.shot("5-row-" + id);
+    need(row.length === 9 && row.every((b) => b.size >= 14 && b.text && !/…/.test(b.text)), "nine named questions", row);
+    for (const [name, word] of [["night", "noise"], ["food", "groceries"], ["green", "park"], ["money", "cost"]]) need(row.find((b) => b.id === name)?.text.toLowerCase().includes(word), "the " + name + " button", row);
+    for (const name of ["night", "sun", "work", "safety", "food", "kids", "green"]) {
+      await page.press('.qrow [data-id="' + name + '"]');
+      const panel = await page.run(MEASURE + "return seen(document.querySelector('.page .pan'))");
+      need(panel.text && !panel.cut, "the " + name + " panel", panel);
+    }
     await page.close();
   }
 });

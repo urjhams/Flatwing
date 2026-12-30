@@ -217,10 +217,12 @@ test("the way to centre question shows the map, by day, also after the dark", LI
   }
 });
 
-test("as today: every question has its own picture, and a flat without a question shows its house", LIMIT, async (t) => {
+// BH-089
+// changed by the order of 27 December 2026, D-040, and the lead's ruling: a flat opens on Cost.
+test("every question has its own picture, a flat opens with the Cost picture, and closed it shows its house", LIMIT, async (t) => {
   const page = await visit(t);
   await page.press("open", "kreuzberg");
-  assert.equal(page.stand.layer, null);
+  assert.deepEqual([page.panel(), page.stand.layer], ["money", "money"]);
   for (const id of ["night", "sun", "rooms", "work", "food", "kids", "green", "safety", "money"]) {
     await page.ask(id);
     assert.equal(page.stand.layer, id, "the picture of " + id);
@@ -286,15 +288,15 @@ test("as today: the start page is night, also after a flat by day, and All flats
 
 /* One button switches light and dark in a flat */
 
-// BH-088
-test("the light button switches light and dark and nothing else: no question is opened by it", LIMIT, async (t) => {
+// BH-088, BH-089
+test("the light button switches light and dark and nothing else: the open question stays", LIMIT, async (t) => {
   for (const id of ["kreuzberg", "marzahn"]) {
     const page = await visit(t);
     await page.press("open", id);
     await page.press("sky");
-    assert.deepEqual([page.dark(), page.panel()], [true, null], id + ": dark, and no panel came with it");
+    assert.deepEqual([page.dark(), page.panel()], [true, "money"], id + ": dark, and the question is the one it opened with");
     await page.press("sky");
-    assert.deepEqual([page.dark(), page.panel()], [false, null], id + ": light again");
+    assert.deepEqual([page.dark(), page.panel()], [false, "money"], id + ": light again");
   }
 });
 
@@ -439,7 +441,8 @@ test("pressed by hand: the light button darkens the flat and lights it again, an
   assert.equal((await page.seen()).night, false, "as today: the first flat is day");
   await page.light();
   assert.equal((await page.seen()).night, true, "dark");
-  assert.equal(await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.get().panel)), null, "and no panel came with it");
+  // Lead's ruling of 28 December: a flat with no open question opens on Cost.
+  assert.equal(await page.run(() => import("/agents/page_link.js").then(({ page: p }) => p.get().panel)), "money", "and no other panel came with it");
   await page.light();
   assert.equal((await page.seen()).night, false, "light");
   await page.press('#pages [data-action="panel"][data-id="night"]', { wait: 900 });
@@ -500,15 +503,19 @@ test("the first flight from the night city takes at most 0.8 s, to the house tha
   }
 });
 
-// BH-023
-test("from one flat to another the picture has changed after at most 0.8 s, with a flight and with the cross-fade", LIMIT, async (t) => {
-  for (const [name, id, cross] of [["a flight", "b", false], ["the page's cross-fade", "b", true], ["two flats that share the ground", "c", true]]) {
-    const { page, world } = await atHouse(t, { cross });
+// changed by the order of 28 December 2026 (D-058): to another building it is a flight of about 1.2 s, the one
+// exception to the 0.8 s. Two flats that share the ground stay at 0.8 s.
+// BH-023, BH-095
+test("from one flat to another building the flight takes about 1.2 s, to one that shares the ground at most 0.8 s", LIMIT, async (t) => {
+  for (const [id, least, most] of [["b", FLIGHT, 1350], ["c", 0, FLIGHT]]) {
+    const { page, world } = await atHouse(t, { cross: true });
     let landed = null;
     world.flyTo(id).then((yes) => (landed = yes));
-    await page.play(FLIGHT, 20);
-    assert.equal(landed, true, name + ": there after 0.8 s");
-    assert.equal(world.shows(id), true, name);
+    await page.play(least, 20);
+    if (least) assert.equal(landed, null, "to " + id + ": it is still on its way after 0.85 s");
+    await page.play(most - least, 20);
+    assert.equal(landed, true, "to " + id + ": there after " + most + " ms");
+    assert.equal(world.shows(id), true, id);
   }
 });
 

@@ -24,11 +24,17 @@ jobs:
       - name: sites/flatwing
         working-directory: sites/flatwing
         run: npm test && npm test
-  # The floor plan reader's tests take about 40 minutes. They run only when packages/plan-reader or this file
+  # The floor plan reader's tests are the long ones. They run only when packages/plan-reader or this file
   # differs from the base, once (their pictures come from a fixed series), and a pass is remembered by content.
+  # Two machines, each with half of the test files (node's own --test-shard): all cases together take about
+  # 46 minutes of one core here, a machine has four, and the goal is under 8 minutes. No case is left out.
   plan-reader:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -61,7 +67,7 @@ jobs:
         run: |
           # Every tracked file of packages/plan-reader and this file (mode, content hash and path), and the Node version.
           files=$(git ls-files -s -- packages/plan-reader .github/workflows/test.yml | git hash-object --stdin)
-          echo "key=plan-reader-pass-$(node --version)-$files" >> "$GITHUB_OUTPUT"
+          echo "key=plan-reader-pass-$(node --version)-$files-half${{ matrix.half }}of2" >> "$GITHUB_OUTPUT"
       # An exact hit only: no restore-keys, a near hit is no pass.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: pass
@@ -78,7 +84,7 @@ jobs:
       - name: packages/plan-reader
         if: steps.changed.outputs.run == 'yes' && steps.pass.outputs.cache-hit != 'true'
         working-directory: packages/plan-reader
-        run: npm ci && npm test
+        run: npm ci && node --test --test-concurrency=4 --test-shard=${{ matrix.half }}/2 tests/*.test.mjs
       - name: Note the pass
         if: steps.changed.outputs.run == 'yes' && steps.pass.outputs.cache-hit != 'true'
         env:

@@ -8,7 +8,7 @@ import { amount, collect, figuresOn, forCosts, forRents, headOf, warmAfterCosts 
 import { costsIn, readInput } from "../js/read_input.js";
 import { addText, correct, createState, rawFields, setWeight, unclearMonth } from "../js/ui/store.js";
 import { answerTo, askedOf } from "../js/ui/views/answers.js";
-import { cityPanel, cityView } from "../js/ui/views/city.js";
+import { cityPanel, tileWords } from "../js/ui/views/city.js";
 
 const LIMIT = { timeout: 8_000 };
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
@@ -16,7 +16,7 @@ const PLACE = "Karl-Marx-Allee 90, 10243 Berlin\nWohnfläche: 60 m²\n";
 const read = (lines) => { const { rent, service, heat, warm } = readInput(PLACE + lines).flat; return { rent, service, heat, warm }; };
 const month = (lines) => {
   const state = addText(createState(), PLACE + lines), flat = state.flats.at(-1);
-  return { state, flat, value: flat.facts.monthly_eur?.value, range: unclearMonth(flat)?.range, panel: words(cityPanel(flat, "money")), tile: words(cityView(flat, null, null, null).split('data-id="money"')[1].split("</button>")[0]) };
+  return { state, flat, value: flat.facts.monthly_eur?.value, range: unclearMonth(flat)?.range, panel: words(cityPanel(flat, "money")), tile: words(Object.values(tileWords(flat, "money")).join(" ")) };
 };
 /** The page's actions beside a state that can be changed, and the figures that the assistant's card gets. */
 function agent(t) {

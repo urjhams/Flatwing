@@ -15,6 +15,7 @@ import { registerActions } from "../agents/site-actions.js";
 import { url, WFS } from "../js/berlin.js";
 import { isKnown } from "../js/ui/noise.js";
 import { answerTo, askedOf } from "../js/ui/views/answers.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { compass, median, sideOf, wallsOf } from "../js/walls.js";
 import { mapOf } from "../js/world/flat_map.js";
 import { showOf } from "../js/world/shows.js";
@@ -212,7 +213,8 @@ export function collect(address, { fetch, near, limit = 60_000 }) {
     await soon();
 
     const html = () => get("pages").innerHTML;
-    const tile = (name) => words(new RegExp('<button class="tile[^"]*" data-action="panel" data-id="' + name + '"[^>]*>([\\s\\S]*?)</button>').exec(html())?.[1] ?? "");
+    // A question's own words (the capsule and the assistant say them); the row of questions carries only names (D-040).
+    const tile = (name) => words(Object.values(tileWords(flat(), name)).join(" "));
     const panel = () => between(html(), '<div class="pan">', "<h3>What the city knows");
     const listens = (part) => [...part.matchAll(/data-action="listen" data-id="(\w+)"/g)].map((m) => m[1]);
     /** What stands on the page of the flat: its headline, two tiles, the panel of the night. */

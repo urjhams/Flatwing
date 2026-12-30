@@ -21,6 +21,7 @@ import { createBridge } from "../js/ui/world_bridge.js";
 import { KREUZBERG_FLAT } from "../js/world/sample_flat.js";
 import { readCase } from "../tests/noise_sun.mjs";
 import { DIRECTORY } from "./peer_stand_in.mjs";
+import { tileWords } from "../js/ui/views/city.js";
 
 const LIMIT = { timeout: 20_000 }, EM_DASH = String.fromCodePoint(8212);
 let modelCalls = 0;
@@ -566,7 +567,7 @@ test("figures older than 30 days say so, stay until the press, and the press say
   rewrite(page.on, (entry) => void (entry.flats[0].read = old));
   const back = await page.reload({ city: { minutes: 15 } });
   assert.ok(back.shown().includes("These figures are from " + longDay(old) + ". Read them again?"), back.shown());
-  assert.match(back.shown(), /13 min/);
+  assert.equal(tileWords(back.own()[0], "work").value, "13 min");
   assert.deepEqual(back.seen.fetched, []);
   await back.press("keep-again", id);
   await until(() => back.own()[0].read === today(), "the figures are read again");
@@ -574,7 +575,7 @@ test("figures older than 30 days say so, stay until the press, and the press say
   assert.ok(outside(back).length > 0);
   assert.match(back.shown(), /To Alex: 15 min, before 13 min\./);
   assert.doesNotMatch(back.shown(), /These figures are from/);
-  assert.match(back.shown(), /15 min U5 to Alex/);
+  assert.equal(Object.values(tileWords(back.own()[0], "work")).join(" "), "15 min U5 to Alex");
 
   rewrite(back.on, (entry) => void (entry.flats[0].read = old));
   const down = await back.reload({ city: { minutes: 15, down: (url) => url.includes("bvg.transport") } });
@@ -697,7 +698,7 @@ for (const [name, storage] of Object.entries({
     await page.add(KARL);
     assert.ok(page.shown().includes(LOST), page.shown());
     assert.ok(!page.shown().includes(REMEMBER));
-    assert.match(page.shown(), /13 min/);
+    assert.equal(tileWords(page.own()[0], "work").value, "13 min");
     await page.press("list");
     assert.ok(!page.shown().includes(LOST), "once");
     assert.match(page.html(), /data-action="keep-forget"/);

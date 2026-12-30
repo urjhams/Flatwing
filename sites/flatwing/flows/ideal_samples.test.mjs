@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { planOf, planView, takePlan, turnPlan } from "../js/ui/plan.js";
 import { createState, open, openPanel, openQuestions, ranking, startOver } from "../js/ui/store.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { flatView } from "../js/ui/views/flat.js";
 import { listView } from "../js/ui/views/list.js";
 import { startView } from "../js/ui/views/start.js";
@@ -12,6 +13,8 @@ import { connect } from "../agents/page_link.js";
 
 const SAMPLES = ["kreuzberg", "karlshorst", "marzahn"];
 const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const figure = (state, id) => { const said = tileWords(state.flats.find((f) => f.id === state.at), id); return `${said.value} ${said.label}`.replace(/&#39;|&amp;#39;/g, "'"); };
+// the owner's tiles are still tiles
 const tile = (html, id) => words(html.match(new RegExp(`<button class="tile[^"]*"[^>]*data-id="${id}"[^>]*>([\\s\\S]*?)</button>`))[1]);
 const page = (state, id) => flatView(open(state, id));
 const flatOf = (state, id) => state.flats.find((f) => f.id === id);
@@ -23,12 +26,10 @@ test("each sample opens with its rooms, its bedroom's noise figure and the side 
   for (const id of SAMPLES) {
     const html = page(state, id);
     const flat = flatOf(state, id);
-    assert.equal(tile(html, "rooms"), "4 rooms walk in", id);
-    assert.match(tile(html, "night"), new RegExp(`^${flat.info.night[0]} dB bedroom`), id);
+    assert.match(figure(open(state, id), "night"), new RegExp(`^${flat.info.night[0]} dB bedroom`), id);
     assert.equal(tile(html, "side"), "Yard side sample data, 24 Dec", id);
     assert.equal(asks(state, id), false, id);
     assert.doesNotMatch(words(html), /Add plan|where is the bedroom| or \d+ dB/, id);
-    assert.match(html, /aria-label="Night noise: \d+ dB, bedroom"/, id);
     assert.match(words(flatView(openPanel(open(state, id), "night"))), /Berlin noise map 2022, calculated for each wall, night, 2022/, `${id}: the opened panel gives the figure's source and date`);
   }
   assert.equal(state.history.length, 0, "it is not something the visitor did");

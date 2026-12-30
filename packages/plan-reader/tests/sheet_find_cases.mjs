@@ -13,7 +13,7 @@
 // toFlat and { no: "plan" } from readPicture.
 //
 // A test named "as today: ..." passes before the change and has to keep passing.
-import nodeTest from "node:test";
+import nodeTest from "./part.mjs";
 import assert from "node:assert/strict";
 import { SHEETS } from "./sheets/list.mjs";
 import { draw } from "./sheets/draw.mjs";

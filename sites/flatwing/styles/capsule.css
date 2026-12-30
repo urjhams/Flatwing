@@ -1,0 +1,63 @@
+/* The row of questions about a flat, and the capsule of the low stop (order of 27 December, parts 1 and 2). */
+/* from edge to edge of the sheet: the page's 16 px are the row's own room, under which it fades */
+.qrow{position:relative;display:flex;gap:8px;margin:8px -16px 0;padding:4px 16px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none;scroll-padding-inline:24px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--l,0px),#000 calc(100% - var(--r,0px)),transparent)}
+.qrow::-webkit-scrollbar{display:none}
+.qrow button{flex:none;height:44px;border-radius:22px;padding:0 16px;background:var(--card);font-size:15px;font-weight:600;white-space:nowrap}
+.qrow [aria-pressed=true]{background:#111318;color:#fff}
+body.night .qrow [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--rim)}
+/* the rent check, a row of the Cost panel */
+.pan .tile.wide{width:100%;min-height:0;margin-top:12px;background:var(--fill);display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px}.tile.wide svg{grid-row:1/3;margin:0}.tile.wide :is(b,em){margin:0}
+/* as before the row: an open panel stands for the facts, the address stays. A flat with a hard sign keeps them. */
+:not([data-warn])+.lead:has(~.pan) .sub:not(h2+.sub){display:none}
+.lead:has(~.pan) h2{font-size:22px}
+/* only a plain summary of good facts makes room, and only on a low screen: a warning, or what to do, is never taken away */
+@media(max-height:600px){[data-plain]+.lead:has(~.pan) h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* still read out, and found by its heading */
+/* a warning, or what to do, sticks to the top of the sheet's page (order of 27 December, F2). Its .lead gives up its box, so that it
+   sticks as long as the page scrolls; dom.js leaves its room free when it brings something to the top. The ground is the sheet's, opaque */
+[data-says]~.lead{display:contents}
+[data-says]~.lead>h2{position:sticky;top:0;z-index:2;margin:0 -16px;padding:6px 16px;background:#f3f5f8}
+/* A night picture (Night noise, or the light button) turns the day's see-through sheet lavender: the ground follows. Opaque, as what
+   scrolls under it must not show (a blur of its own does nothing inside the sheet's) */
+body:not(.night):has(#sky.night) [data-says]~.lead>h2{background:#c6c9da}
+body.night [data-says]~.lead>h2{background:#111938}
+.page:has([data-says]){scroll-padding-top:64px} /* a focused control is not scrolled under it. 64: a headline of two lines */
+/* a consent card has an opaque ground of the sheet's colour, and goes over the headline where its buttons have no room under it */
+.pan.over{position:relative;z-index:3}
+.pan.over>:is(.sent,.src,.big){margin-top:6px!important} /* and closer set: at 640 x 400 its buttons were 8 px short of the foot */
+.pan:has([data-action$="send"]){background:#f3f5f8}
+body.night .pan:has([data-action$="send"]){background:#111938}
+/* no ask button while a consent card waits for its answer: it lay on "Do not send", and it is no moment to ask something else */
+#sheet:has(#pages :is([data-action$="send"],.ns-consent-actions):not([hidden] *))>#askround{display:none!important}
+/* and no room is kept for it under a scroll (sheet.css, 72 px on a low screen): it pushed a long card's title under the headline.
+   Not while the tour plays: its bar stands there */
+@media(max-height:599px){body:not(:has(#tour:not([hidden]))) #sheet:has(#pages :is([data-action$="send"],.ns-consent-actions):not([hidden] *)) .page{padding-bottom:0;scroll-padding-bottom:0}}
+/* a heading with nothing under it is none */
+.page h3:has(+h3){display:none}
+
+/* page.css gives everything a transition of .01 s under reduce motion: the box would still be hidden when the ask button gives it the keyboard */
+@media(prefers-reduced-motion:reduce){#dock,#dock *{transition-property:none!important}}
+#capsule{display:none}
+@media(orientation:portrait){
+#sheet{--gap:max(12px,env(safe-area-inset-bottom,0px) + 8px);--low:calc(116px + var(--gap))} /* 116: the handle and the capsule */
+/* the sheet is gone but for its handle, the capsule and the ask button: the picture behind it can be used */
+body #sheet.low{height:var(--low);background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+#sheet.low>:is(#grab,#capsule,#askround){pointer-events:auto}
+#sheet.low>:is(#strip,#pages,#dock){visibility:hidden;pointer-events:none}
+#sheet.low>#grab:focus-visible{outline-offset:-3px} /* the sheet cuts an outline outside */
+#sheet.low>#grab i{opacity:1;box-shadow:0 1px 6px rgba(8,14,40,.4)}
+#sheet.low>#capsule{position:absolute;left:12px;right:92px;bottom:var(--gap);height:72px;border-radius:36px;display:flex;align-items:center;gap:12px;padding:0 16px;text-align:left;background:#fff;box-shadow:0 8px 24px rgba(8,14,40,.28)}
+body.night #sheet.low>#capsule{background:#1b2554}
+/* over the rules of a low screen, which hide the button while the box shows itself */
+#sheet.low>#askround{display:grid!important;place-items:center;position:absolute;right:12px;bottom:var(--gap);width:72px;height:72px;border-radius:36px;background:#111318;color:#fff;box-shadow:0 8px 24px rgba(8,14,40,.28)}
+body.night #sheet.low>#askround{background:#fff;color:#111a3c}
+}
+.cap-pic{flex:none;width:36px;display:grid;place-items:center}
+.cap-pic svg{width:36px;height:36px}.cap-pic .ln{font-size:14px;margin:0}
+.cap-words{min-width:0;display:grid}.cap-words b{font-size:19px;letter-spacing:-.025em;line-height:1.2;white-space:nowrap}.cap-words small{font-size:14px;line-height:1.25;color:var(--ink2);white-space:nowrap}
+.cap-donut{width:36px;height:36px;border-radius:18px;-webkit-mask:radial-gradient(circle,transparent 10px,#000 11px);mask:radial-gradient(circle,transparent 10px,#000 11px)}
+.cap-scale,.cap-rate{position:relative;width:36px;height:8px;border-radius:4px}
+.cap-scale{background:linear-gradient(90deg,#d9d2f0,#6b4fb8)}
+.cap-rate{background:var(--fill)}.cap-rate s{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ink2)}
+:is(.cap-scale,.cap-rate) u{position:absolute;top:-4px;bottom:-4px;left:50%;width:4px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.cap-bars{display:flex;align-items:flex-end;gap:8px;height:36px}.cap-bars i{width:12px;min-height:4px;border-radius:4px;background:var(--ink2)}
+.cap-warn{color:var(--bad)}

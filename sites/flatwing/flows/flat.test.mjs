@@ -18,6 +18,7 @@ import { createState, addText, found, open, answer, dismiss } from "../js/ui/sto
 import { settle } from "../js/settle.js";
 import { icon } from "../../../prototype/icons.js";
 import { flatView } from "../js/ui/views/flat.js";
+import { tileWords } from "../js/ui/views/city.js";
 import { takeAllPlans } from "./plans_taken.mjs";
 
 takeAllPlans(); // these tests are about flats whose bedroom question is open
@@ -27,9 +28,13 @@ const words = (html) => html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").re
 const buttons = (html) => [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].map(([, attrs, inside]) => ({ attrs, text: words(inside), label: attrs.match(/aria-label="([^"]*)"/)?.[1] || "" }));
 const attr = (b, name) => b.attrs.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`))?.[1];
 const classes = (b) => (attr(b, "class") || "").split(/\s+/);
-const tiles = (html) => buttons(html).filter((b) => classes(b).includes("tile"));
+// Since the order of 27 December 2026 (D-040) the city's facts are one row of named buttons; their figures are said by
+// tileWords (the capsule, the assistant) and stand in the panel. The owner's questions are tiles as before.
+const ROW = { "Night noise": "night", Sun: "sun", "To Alex": "work", Groceries: "food", Kitas: "kids", Safety: "safety" };
+const tiles = (html) => buttons(html).filter((b) => classes(b).includes("tile") || (attr(b, "data-action") === "panel" && !attr(b, "class")));
+const figures = (state, name) => words(Object.values(tileWords(state.flats.find((f) => f.id === state.at), ROW[name])).join(" "));
 const tile = (html, name) => {
-  const hit = tiles(html).find((b) => `${b.label} ${b.text}`.includes(name));
+  const hit = tiles(html).find((b) => (ROW[name] ? attr(b, "data-id") === ROW[name] : `${b.label} ${b.text}`.includes(name)));
   assert.ok(hit, `a tile for "${name}"`);
   return hit;
 };
@@ -101,7 +106,7 @@ test("every fact is a button: solid when known, dashed when only the owner knows
   for (const [name, value] of [["Night noise", /39.*60/], ["Sun", /6\.8 h/], ["To Alex", /13 min/], ["Groceries", /151 m/], ["Kitas", /19/], ["Safety", /464|6\.3/]]) {
     const b = tile(html, name);
     assert.ok(!classes(b).includes("q"), `${name} is solid`);
-    assert.match(b.text, value, name);
+    assert.match(figures(sample("kreuzberg"), name), value, name);
   }
   assert.match(words(html), /What only the owner knows/);
   for (const name of ["Really on offer?", "Bedroom side", "Pets allowed?", "See it", "Heating works?"]) assert.ok(classes(tile(html, name)).includes("q"), `${name} is dashed`);
@@ -172,7 +177,7 @@ test("a missing figure is named, never guessed", () => {
   const city = CITY();
   city.noise = { value: null, source: "Sample noise map of the city", reason: "the source did not answer in time" };
   const state = added(city);
-  assert.match(tile(flatView(state), "Night noise").text, /no figure/i);
+  assert.match(figures(state, "Night noise"), /no figure/i);
   const { text } = press(state, "Night noise");
   assert.match(text, /did not answer in time/);
   assert.match(text, /Sample noise map of the city/, "the panel still names its source");
@@ -278,17 +283,16 @@ test("one line under the headline: size, floor and the monthly cost, only what i
 });
 
 // BH-003
-test("a city tile is its icon, the figure, and a short label, with its source and date in its panel", () => {
+test("a city question is its button, a short figure with its label, and the icon, with its source and date in its panel", () => {
   const check = (state, rows) => {
     const html = flatView(state);
     for (const [name, glyph, line] of rows) {
-      const b = tile(html, name);
-      const inside = html.match(new RegExp(`<button\\b[^>]*data-id="${attr(b, "data-id")}"[^>]*>([\\s\\S]*?)</button>`))[1];
-      assert.ok(inside.includes(icon(glyph).match(/ d="([^"]+)"/)[1]), `${name}: the icon "${glyph}" of prototype/icons.js`);
-      assert.doesNotMatch(inside, /class="src"/, `${name}: no source line on the tile`);
+      const b = tile(html, name), pan = press(state, name).pan;
+      assert.equal(b.text.replace(/^Way$/, "To Alex"), name, "the button says its name");
+      assert.ok(pan.split("</header>")[0].includes(icon(glyph).match(/ d="([^"]+)"/)[1]), `${name}: the icon "${glyph}" of prototype/icons.js`);
       const lines = [...press(state, name).pan.matchAll(/<(\w+)\b[^>]*class="(?:[^"]*\s)?src(?:\s[^"]*)?"[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => words(m[2]));
       assert.ok(lines.some((source) => line.test(source)), `${name}: ${line} is in the panel's sources: ${lines}`);
-      assert.ok(b.text.length <= 65, `${name}: the tile says too much: "${b.text}"`);
+      assert.ok(figures(state, name).length <= 65, `${name}: the answer says too much: "${figures(state, name)}"`);
     }
   };
   check(sample("kreuzberg"), [

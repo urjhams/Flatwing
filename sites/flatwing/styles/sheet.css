@@ -1,17 +1,18 @@
 /* The sheet by the screen's shape and height (order of 27 December, parts 1 and 7). page.css has its look. */
 
-/* higher than wide: picture on top, sheet below, with a middle stop (the default) and a full one (js/ui/sheet.js) */
+/* higher than wide: picture on top, sheet below, with a low stop, a middle one (the default) and a full one (js/ui/sheet.js) */
+@property --mid{syntax:"<length>";inherits:false;initial-value:0px} /* so that sheet.js reads it in px */
 @media(orientation:portrait){
-#sheet{height:54dvh;min-height:54dvh;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 66px)}
+#sheet{--mid:54dvh;height:var(--mid);min-height:var(--low);max-height:calc(100dvh - env(safe-area-inset-top,0px) - 66px)}
 /* the height moves only for a stop he chose: after a card it is at the middle at once, so that no button moves under a finger */
-#sheet:is(.tall,.short){transition:transform .4s var(--spring),height .4s var(--spring)}
+#sheet:is(.tall,.short,.low){transition:transform .4s var(--spring),height .4s var(--spring)}
 body.work #sheet{--y:0px}
 /* a consent card for all flats and a typed field have the full height at once, unless he draws the sheet down */
-body.work #sheet:is(.typing,:has(#asked)):not(.short){transition:transform .4s var(--spring)}
-#sheet.tall,body.work #sheet:is(.typing,:has(#asked)):not(.short){height:100dvh}
+body.work #sheet:is(.typing,.carded,:has(#asked)):not(.short,.low){transition:transform .4s var(--spring)}
+#sheet.tall,body.work #sheet:is(.typing,.carded,:has(#asked)):not(.short,.low){height:100dvh}
 #sheet.drag{transition:none}
 /* while the tour plays it needs more of its page than the middle shows: its own bar covers the foot */
-body.work:has(#c:not([hidden])) #tour:not([hidden])~#sheet:not(.tall){height:calc(62dvh + 22px)} /* 22: what the 44 px handle takes more than the old bar */
+body.work:has(#c:not([hidden])) #tour:not([hidden])~#sheet:not(.tall,.low){height:calc(62dvh + 22px)} /* 22: what the 44 px handle takes more than the old bar */
 }
 #grab{flex:none;height:44px;width:120px;margin:0 auto;display:grid;place-items:start center;padding-top:9px;touch-action:none;cursor:grab}
 #grab i{width:38px;height:5px;border-radius:3px;background:var(--ink2);opacity:.45}

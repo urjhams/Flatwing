@@ -240,7 +240,8 @@ test("in the running page a typed address has its house in the 3D, its name in t
   assert.deepEqual([flat.name, flat.house.top, flat.house.rest.length], ["Oranienstraße 25", 17.2, 385]);
   assert.equal(page.get("c").hidden, false);
   assert.match(page.shown(), /The houses in the 3D: Berlin city register of buildings \(ALKIS\), read \d{1,2} \w+ 20\d\d\./);
-  assert.match(page.shown(), /Add plan see it in 3D/, "a plan read here is stood up in 3D");
+  await page.press("panel", "rooms");
+  assert.match(words(page.get("capsule").innerHTML), /Add plan see it in 3D/, "a plan read here is stood up in 3D");
   assert.equal(page.said(), "", "nothing says that this is for the samples only");
   const label = { id: "house", title: "Oranienstraße 25", kind: "house", left: 200, top: 300, front: true };
   page.live.labels([label]);

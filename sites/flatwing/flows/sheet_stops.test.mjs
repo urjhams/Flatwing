@@ -5,7 +5,7 @@
 //   the content but stays reachable. At least 290 px of reading space at 844 x 390 and 640 x 400." "Wider than high:
 //   sheet left, picture right. Higher than wide: picture on top, sheet below." "Check 1280x800, 390x844, 320x568,
 //   844x390, 640x400, iPad 1180x820 and 820x1180. No sideways scrolling."
-// The low stop (the capsule) is switched on by the capsule lane: until then a sheet drawn down rests at the middle.
+// The low stop (the capsule) stands under the middle; what it shows is capsule.test.mjs.
 // Tests named "as today" hold before and after. Measured in headless Chrome on the real page (the harness of
 // scripts/check_view.mjs; no port, nothing leaves the machine). Chrome must be able to start, so run this file outside a
 // sandbox: without it every test is skipped and says why.
@@ -292,23 +292,33 @@ test("the handle is dragged with a mouse too", LIMIT, async (t) => {
   isAt(await page.sheet(), middle, "mouse down");
 });
 
-test("the sheet is never closed: pulled or flicked to the bottom of the screen, or with the arrow and Escape keys, it rests at the middle", LIMIT, async (t) => {
+// BH-086
+// changed by the order of 27 December 2026, D-040: the low stop, the capsule, is under the middle.
+test("the sheet is never closed: pulled or flicked to the bottom of the screen, or with the arrow and Escape keys, it rests at the low stop", LIMIT, async (t) => {
   for (const [width, height] of PORTRAIT) {
     const page = await visit(t, { width, height });
     if (!page) return;
-    const middle = await page.sheet(), said = size([width, height]) + ": ";
+    const middle = await page.sheet(), mid = (await page.handle()).y, said = size([width, height]) + ": ";
+    const low = async (where) => {
+      const h = await page.handle();
+      assert.ok(h.seen && h.y > mid + 100 && h.y < height, said + where + ": the low stop, with its handle, at " + Math.round(h.y ?? -1) + " of " + height);
+      return h.y;
+    };
     await tap(page);
     isFull(await page.sheet(), said + "premise");
     await drag(page, height);
-    isAt(await page.sheet(), middle, said + "pulled from full to the bottom");
+    const at = await low("pulled from full to the bottom");
     for (const fast of [false, true]) {
       await drag(page, height, { fast });
-      isAt(await page.sheet(), middle, said + (fast ? "flicked" : "pulled") + " down again");
+      assert.ok(Math.abs((await low(fast ? "flicked down again" : "pulled down again")) - at) <= 3, said + "no lower than the low stop");
     }
     await page.run(() => window.s.grab()?.focus());
     for (const name of ["ArrowDown", "ArrowDown", "Escape"]) await key(page, name);
-    isAt(await page.sheet(), middle, said + "the keys");
-    assert.ok((await page.handle()).seen, said + "the handle is still there");
+    assert.ok((await page.handle()).seen, said + "the handle is still there after the keys");
+    await page.run(() => window.s.grab()?.focus());
+    await key(page, "ArrowDown");
+    await key(page, "ArrowUp");
+    isAt(await page.sheet(), middle, said + "one arrow up from the low stop");
   }
 });
 
@@ -628,8 +638,8 @@ test("the handle's aria-expanded says where the sheet stands, also when somethin
 
 test("the stops of the sheet are one list, and a sheet let go finds its stop among any number of them", async () => {
   const { STOPS, nearestStop } = await import("../js/ui/sheet.js");
-  assert.deepEqual(STOPS.map((stop) => stop.name), ["middle", "full"]);
-  const two = [400, 800], three = [72, 400, 800]; // the third is the capsule lane's low stop
+  assert.deepEqual(STOPS.map((stop) => stop.name), ["low", "middle", "full"]);
+  const two = [400, 800], three = [72, 400, 800]; // low, middle, full
   assert.equal(nearestStop(590, 0, two), 0);
   assert.equal(nearestStop(610, 0, two), 1);
   assert.equal(nearestStop(420, 1, two), 1);
@@ -895,4 +905,16 @@ test("a flick whose events come late under load is still a flick, and a finger t
   isAt(await page.sheet(), middle, "late events, down");
   await flick(page, -120, { gap: 120, rest: 600 });
   isAt(await page.sheet(), middle, "rested, then let go: the nearer stop");
+});
+
+// BH-086
+test("a flick after the finger has gone past a stop rests at that stop, not at the next one", LIMIT, async (t) => {
+  const page = await visit(t);
+  if (!page) return;
+  const middle = await page.sheet();
+  await flick(page, 600); // down to the low stop
+  const low = await page.sheet();
+  assert.ok(low.height < 200, "premise: the low stop");
+  await flick(page, -(low.top - middle.top + 40));
+  isAt(await page.sheet(), middle, "flicked on past the middle");
 });
