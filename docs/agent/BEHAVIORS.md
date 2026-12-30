@@ -851,8 +851,8 @@ This file lists one behavior per state of the hero flow, copied from the complet
 ## BH-102 A printed size far from the rooms is not a fact
 
 - Given: a sheet with a scale bar or printed room sides
-- When: the printed size does not fit the measured rooms and no unmeasured balcony explains it
-- Then: the size is left out of the reading
+- When: the printed size does not fit the measured rooms and no unmeasured balcony explains it, or it is above 1.5 times or under half of their total
+- Then: the size is left out of the reading; it never gives the walls or rooms their scale while a bar or printed sides do
 - Observable: the size is left out of the reading
 - Hero: no
 - Status: planned

@@ -104,37 +104,38 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
   out.facts = facts;
   step();
 
-  const printed = facts.size?.value, listed = listedSize > 0 ? listedSize : printed;
-  let read = readPicture(image, { kind: "scan", size: listed });
-  // neither bar nor size: any size does for finding the walls, and the areas are only kept where printed dimensions scale them.
-  // Not tried first, as a bar that is far from the given size is refused.
-  if (read.no === "size" && !listed) read = readPicture(image, { kind: "scan", size: 60 });
-  // Walls found to the PRINTED size leave a bar unread when the print is far off, and the rooms would be scaled to the
-  // wrong print: read without it, and a bar or dimensions then stand against it. A size the visitor listed stays.
-  if (!(listedSize > 0) && printed && read.flat?.scale === "size") {
-    const bare = readPicture(image, { kind: "scan" });
-    if (bare.flat && bare.flat.scale !== "size") read = bare;
-  }
-  signal?.throwIfAborted();
-  if (!read.flat) {
-    out.no = read.no;
-    step();
-    return out;
-  }
-
-  let { flat, rooms } = thinWalls(image, read.flat, names);
+  const printed = facts.size?.value, listed = listedSize > 0 ? listedSize : undefined;
+  let flat, rooms;
   const boxes = (r) => r.floor.map((b) => inPicture(b, flat.px));
   const named = () => rooms.map((r) => ({ names: r.names, boxes: boxes(flat.rooms.find((q) => q.id === r.id)) }));
-  if (flat.scale === "size") {
-    const scale = scaleOf({ words, rooms: named(), size: listed });
-    if (scale.from === "dimensions") {
-      flat = rescaled(flat, scale.ppm);
-      rooms = rooms.map((r) => ({ ...r, m2: flat.rooms.find((q) => q.id === r.id).m2 }));
-    } else if (!listed) {
-      out.no = "size";
-      step();
-      return out;
+  // The walls, the rooms and, where there is no bar, the scale of the printed room sides. Returns why there is no flat.
+  const find = (size) => {
+    let read = readPicture(image, { kind: "scan", size });
+    // neither bar nor size: any size does for finding the walls. Not tried first, as a bar far from it is refused.
+    if (read.no === "size" && !size) read = readPicture(image, { kind: "scan", size: 60 });
+    signal?.throwIfAborted();
+    if (!read.flat) {
+      flat = null;
+      return read.no;
     }
+    ({ flat, rooms } = thinWalls(image, read.flat, names));
+    if (flat.scale !== "size") return null;
+    const scale = scaleOf({ words, rooms: named() });
+    if (scale.from !== "dimensions") return null;
+    flat = rescaled(flat, scale.ppm);
+    rooms = rooms.map((r) => ({ ...r, m2: flat.rooms.find((q) => q.id === r.id).m2 }));
+    return null;
+  };
+  // The printed size is a witness, never a guide: the walls are read without it, and it gives the scale only where
+  // neither a bar nor printed sides do. A size the visitor listed is used from the start.
+  let no = find(listed);
+  if (!listed && printed && (!flat || flat.scale === "size")) no = find(printed);
+  // the areas of a flat found with the stand-in size mean nothing
+  if (!no && flat.scale === "size" && !listed && !printed) no = "size";
+  if (no) {
+    out.no = no;
+    step();
+    return out;
   }
   // the checks of the plan step once more, on the rooms as they are now
   if (!isPlan(flat) || twoLevels(flat, image)) {
@@ -159,8 +160,11 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
     signal?.throwIfAborted();
     sizeSure = again.some((t) => number(t) === printed);
   }
-  // a printed size that is far from the measured rooms is not read, never a fact
-  if (size.verdict === "differs" && !unmeasured) delete facts.size;
+  // A printed size that is far from the measured rooms is not read, never a fact. Where unnamed or unmeasured rooms
+  // weaken the check, one above 1.5 times or under half of the measured total is still left out.
+  const measured = total(out.rooms);
+  const far = flat.scale !== "size" && (printed > 1.5 * measured || printed < measured / 2);
+  if (size.verdict !== "agrees" && ((size.verdict === "differs" && !unmeasured) || far)) delete facts.size;
   const countSure = checkRooms({ count: facts.rooms?.value, rooms: out.rooms }).verdict === "agrees";
   const sure = (key) => (facts[key] = { ...facts[key], reading: "sure", sure: true });
   if (sizeSure) sure("size");

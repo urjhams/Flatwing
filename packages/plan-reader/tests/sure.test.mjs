@@ -127,8 +127,11 @@ for (const sheet of SHEETS) {
     assert.ok(steps.length, "onStep was never called");
     // no bar and no printed size: the second read with 60 m² finds the walls, the printed sides give the scale
     if (sheet.id === "s10-coloured-bare") assert.equal(reading.flat?.scale, "dimensions");
-    // neither bar nor printed sides: the print is the only witness
-    if (sheet.id === "s7-balcony-counted") assert.ok(!isSure(reading.facts.size), "size is sure with one witness");
+    // neither bar nor printed sides: the print is the only witness, and it gives the scale
+    if (sheet.id === "s7-balcony-counted") {
+      assert.equal(reading.flat?.scale, "size");
+      assert.ok(!isSure(reading.facts.size), "size is sure with one witness");
+    }
     if (sheet.id === "s1-everything") {
       assert.ok(isSure(reading.facts.size), "size has two witnesses and is not sure");
       assert.ok(isSure(reading.facts.rooms), "the count of rooms has two witnesses and is not sure");
@@ -334,13 +337,35 @@ test("a second, wrong area printed inside one room: no sure room", async () => {
   assert.ok(isSure(reading.facts.size) && isSure(reading.facts.rooms), "size and count have two witnesses");
   noRoomSure(reading);
 });
-// BH-102: a balcony outside the walls is not measured, so a size above the rooms proves nothing against the print
-test("a balcony outside the walls and a printed size above the rooms: the size stays, read", async () => {
-  const sheet = s1With({ facts: { size: 90 } }), { image, truth } = await draw(sheet);
-  const [x0, , x1] = truth.rooms[0].boxes[0];
-  // above the flat, between the address and the outer wall
-  const { reading } = await read(written(image, "Balkon", (x0 + x1) / 2, sheet.origin[1] - 25), truthOf(sheet));
-  assert.ok(reading.facts.size?.value === 90 && !isSure(reading.facts.size), "the printed size is gone, or is sure");
+// BH-102: a balcony outside the walls is not measured, so a size somewhat above the rooms proves nothing against the
+// print; one more than 1.5 times the measured 54 m² is left out whatever is written
+for (const [size, stays] of [[70, true], [90, false]]) {
+  test(`a balcony outside the walls and a printed size of ${size}: ${stays ? "stays, read" : "left out"}`, async () => {
+    const sheet = s1With({ facts: { size } }), { image, truth } = await draw(sheet);
+    const [x0, , x1] = truth.rooms[0].boxes[0];
+    // above the flat, between the address and the outer wall
+    const { reading } = await read(written(image, "Balkon", (x0 + x1) / 2, sheet.origin[1] - 25), truthOf(sheet));
+    assert.equal(reading.facts.size?.value, stays ? size : undefined);
+    assert.ok(!isSure(reading.facts.size), "the printed size is sure");
+  });
+}
+// BH-102: no bar, printed room sides: they give the scale, and a wrong print never shapes the walls
+for (const size of [100, 120, 150, 200]) {
+  test(`sheet 10 with a printed size of ${size}: the rooms are read by the printed sides, the size is left out`, async () => {
+    const s10 = SHEETS.find((s) => s.id === "s10-coloured-bare");
+    const sheet = { ...s10, expected: { ...s10.expected, facts: { ...s10.expected.facts, size } } };
+    const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+    assert.equal(reading.flat?.scale, "dimensions", `not read by the sides: ${reading.no}`);
+    assert.equal(reading.facts.size, undefined);
+    const areas = (rooms) => rooms.map((r) => r.m2).sort((a, b) => a - b), got = areas(reading.rooms);
+    assert.ok(got.length === 4 && areas(sheet.expected.rooms).every((m2, i) => Math.abs(got[i] - m2) <= 0.1 * m2), JSON.stringify(got));
+  });
+}
+// BH-102: a size the visitor listed gives the walls their scale, and the sheet's own print is neither sure nor dropped
+test("sheet 1 with a listed size of 150: the listed size is the scale, the printed 54 stays, read", async () => {
+  const { reading } = await read((await draw(SHEETS[0])).image, truthOf(SHEETS[0]), { listedSize: 150 });
+  assert.equal(reading.flat?.scale, "size", `no flat at the listed size: ${reading.no}`);
+  assert.ok(reading.facts.size?.value === 54 && !isSure(reading.facts.size), "the printed size is gone, or is sure");
 });
 
 // BH-101: a bar alone is a scale, however far the flat is from the size the walls are otherwise tried with
