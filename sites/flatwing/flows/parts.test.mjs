@@ -112,9 +112,6 @@ const AUDIT = (where) => {
     if (Math.abs(gap - 8) > 0.5) wrong.push("a label " + gap.toFixed(1) + " px from its control: " + name(label));
   }
 
-  // outside a panel: apart and large enough to press
-  if (where && where !== ".keep-ask") return [...new Set(wrong)];
-
   // colours, as the browser paints them
   const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   const rgba = (colour) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = colour; pen.fillRect(0, 0, 1, 1); const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
@@ -129,6 +126,22 @@ const AUDIT = (where) => {
   };
   const light = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => { const v = c[i] / 255; return sum + k * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
   const ratio = (a, b) => { const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  // an amber card that holds a button is an amber control too (the wall cards of Night noise)
+  const amber = [...document.querySelectorAll("#sheet *, #top *")].filter((e) => (e.matches("button") || e.querySelector("button")) && seen(e) && rgba(getComputedStyle(e).backgroundColor).join() === "255,181,46,1");
+  if (amber.length > 1) wrong.push(amber.length + " amber controls: " + amber.map(name).join(", "));
+
+  if (where) return [...new Set(wrong)];
+
+  // two blocks of a panel: 12 px (8 under a label)
+  const blocks = where ? [] : [...panel.children].filter((e) => e.getClientRects().length && box(e).height > 0.5);
+  blocks.slice(1).forEach((b, i) => {
+    const a = blocks[i], gap = box(b).top - box(a).bottom, want = a.matches(".lab") || (a.matches(".src") && a.previousElementSibling?.matches(".lab")) ? 8 : 12;
+    if (gap > -1 && Math.abs(gap - want) > 0.5) wrong.push("two blocks " + gap.toFixed(1) + " px apart, not " + want + ": " + name(a) + " and " + name(b));
+  });
+
+  // outside a panel: apart and large enough to press
+  if (where && where !== ".keep-ask") return [...new Set(wrong)];
+
   for (const { e, said } of where ? [] : words) {
     if (e.closest("[disabled], [style*='background']")) continue; // a line's badge has the line's own colour
     const bg = ground(e), k = ratio(over(rgba(getComputedStyle(e).color), bg), bg);
@@ -160,12 +173,6 @@ const AUDIT = (where) => {
       if (e.matches("[type=number], [inputmode=numeric], [inputmode=decimal]") && !["right", "end"].includes(s.textAlign)) wrong.push("a number that is not right-aligned: " + name(e));
     }
   }
-
-  // an amber card that holds a button is an amber control too (the wall cards of Night noise)
-  const amber = [...document.querySelectorAll("#sheet *, #top *")].filter((e) => (e.matches("button") || e.querySelector("button")) && seen(e) && rgba(getComputedStyle(e).backgroundColor).join() === "255,181,46,1");
-  if (amber.length > 1) wrong.push(amber.length + " amber controls: " + amber.map(name).join(", "));
-
-  if (where) return [...new Set(wrong)];
 
   // closed by the × and by nothing else
   const x = [...panel.querySelectorAll(":scope > header > button.x")];
@@ -267,6 +274,20 @@ const KEEP_CARD = (id) => import("/agents/page_link.js").then(({ page }) => {
 });
 
 const OPEN = "#pages .page:not(.l,.r)";
+/** A consent card as the assistant leaves it in its panel (capsule.test.mjs). No model runs. */
+const CONSENT = () => Promise.all([import("/agents/page_link.js"), import("/js/ui/assistant.js")]).then(async ([{ page }, { AssistantMount }]) => {
+  page.update({ ...page.get(), at: "kreuzberg", panel: null });
+  // the kit's own sheet, as the runtime puts it into the page when it mounts
+  const [js, { PRESENTATION_CSS }] = await Promise.all([fetch("/runtime/ui.js").then((r) => r.text()), import("/runtime/cruse-render.js")]);
+  document.head.appendChild(document.createElement("style")).textContent = PRESENTATION_CSS + js.match(/const BASE_CSS = PRESENTATION_CSS \+ `([\s\S]*?)`;/)[1];
+  const one = AssistantMount.answers.begin("Is there a lift?"), node = document.createElement("div");
+  node.className = "ns-msg ns-consent";
+  node.innerHTML = '<div class="ns-consent-title">Contact Lindenhof Homes on your behalf?</div><div class="ns-consent-req">Is there a lift?</div><div class="ns-consent-actions"><button data-d="allow">Allow</button><button class="ghost" data-d="decline">Cancel</button></div>';
+  one.host.append(node);
+  one.words = null;
+  AssistantMount.answers.paint();
+  AssistantMount.answers.rest();
+});
 const SHEET = (at) => import("/agents/page_link.js").then(({ page }) => {
   const state = { ...page.get(), at, panel: null, card: null, notice: null, all: null, after: undefined, desk: null };
   state.keep = { ...state.keep, later: true };
@@ -280,4 +301,5 @@ outside("the start screen: controls apart and 44 px", "#land", null);
 outside("the page of a sample, to its foot: controls apart and 44 px", OPEN, SAMPLE);
 outside("the page of an added flat, to its foot: controls apart and 44 px", OPEN, FOOT);
 outside("All flats: controls apart and 44 px", OPEN, ALL);
+outside("a consent card waits: one amber button, controls apart and 44 px", OPEN, `() => (${CONSENT})()`);
 outside("All flats with the guide unfolded: a label 8 px from its select", OPEN, GUIDE);
