@@ -150,6 +150,28 @@ test("a seventh room that the finder drops: no sure room list", async () => {
 
 // BH-100: each guard of the two witnesses, one case that fails without it
 const noRoomSure = (reading) => assert.ok(reading.rooms.length && reading.rooms.every((r) => !r.sure), "a room is sure");
+
+// BH-101: a lost closet, whatever is printed in it. "Bad" beside a WC and, with its own door from the hall, a store.
+for (const [label, door] of [["Abst.", false], ["Schacht", false], [null, false], ["Abst.", true], [null, true]]) {
+  test(`a closet ${door ? "with its own door" : "with no door"}, ${label ?? "nothing"} printed in it: no sure room list`, async () => {
+    const room = (name) => ({ names: name ? [name] : [] }), x = (at, door, a, b) => ({ split: "x", at, door, a, b }), y = (at, door, a, b) => ({ split: "y", at, door, a, b });
+    const store = { ...room(label), size: false }; // no area printed in the closet
+    const tree = door
+      // the store has its own door into the living room, beside which it stands
+      ? y(4, 3.5, x(4.6, 2.4, x(1.05, [0.05, 1.4], y(1.05, [], store, room("WC")), room("Wohnen")), room("Schlafen")), x(3.2, 1.6, room("Küche"), x(2.7, 1.6, room("Flur"), room("Bad"))))
+      : { ...SHEETS[0].plan.tree, b: x(3.2, 1.6, room("Küche"), x(2.7, 0.1, room("Flur"), y(1.4, [], room("Bad"), x(1.2, [], room("WC"), store)))) };
+    const sheet = s1With({ tree, facts: { size: door ? 51 : 54 } });
+    const { reading } = await read((await draw(sheet)).image, truthOf(sheet));
+    assert.ok(reading.rooms.every((r) => !r.sure), "a room is sure");
+  });
+}
+// BH-101: a word inside the walls and in no room, such as on a walled-in shaft
+test("a word inside the walls and in no found room: no sure room list", async () => {
+  const { image, truth } = await draw(SHEETS[0]), [x0, y0] = truth.rooms[0].boxes[0];
+  const extra = { text: "Schacht", box: [x0 - 20, y0 + 40, x0 - 2, y0 + 60], confidence: 90 };
+  const said = async (picture, rect) => [...(await ocr(picture, rect)), ...(!rect && picture === image ? [extra] : [])];
+  noRoomSure((await read(image, truthOf(SHEETS[0]), { ocr: said })).reading);
+});
 test("a count of 3 over 2 rooms: the count and the rooms are not sure", async () => {
   const sheet = s1With({ facts: { rooms: 3 } });
   const { reading } = await read((await draw(sheet)).image, truthOf(sheet));

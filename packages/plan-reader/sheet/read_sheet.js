@@ -3,7 +3,8 @@
 // the printed size with the rooms measured by the bar or the printed dimensions, the printed count with the rooms named.
 // The floor, the address, the map and north have their second witness outside the sheet (the house, the city's address
 // lookup, the city outline), so here they are only read.
-import { resized } from "./find_flat.js";
+import { degrained, resized } from "./find_flat.js";
+import { openings, readPlan, rooms as spaces } from "../read_plan.js";
 import { isPlan, readPicture, total, twoLevels } from "../ui/plan_math.js";
 import { checkRooms, checkSize, scaleOf } from "./checks.js";
 import { readFacts } from "./facts.js";
@@ -161,14 +162,20 @@ export async function readSheet(image, { ocr, listedSize, signal, onStep } = {})
     return m ? [{ box, id: roomAt(box)?.id, m2: number(m[1]) }] : [];
   });
   const stamps = areas.filter((a) => a.id !== undefined);
-  // An area or a room name printed inside the flat and in no found room is a room the finder lost.
-  // ponytail: a lost room with nothing printed in it is not noticed.
-  const lost = [...areas, ...names].some(({ box }) => inside(frameOf(flat), box) && !roomAt(box));
+  // A word inside the walls and in no found room, or an enclosed space the finder dropped as too small, is a room it lost.
+  // ponytail: a space under 0.3 m² with nothing printed in it counts as a shaft or a hollow in a wall.
+  const frame = frameOf(flat);
+  const stray = () => words.some(({ text, box }) => /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(text) && inside(frame, box) && !roomAt(box));
+  // the walls once more: the finder hands back no space under 1.2 m² (read_plan.js rooms())
+  const dropped = () => {
+    const walls = readPlan(degrained(image)), { ppm } = flat.px;
+    return !walls || spaces(walls, openings(walls, ppm * 3.3), ppm, 0.3).list.some((r) => r.m2 < 1.2 && inside(frame, [...r.at, ...r.at]));
+  };
   const stamped = out.rooms.every(({ id, m2 }) => {
     const own = stamps.filter((t) => t.id === id);
     return own.length && own.every((t) => Math.abs(t.m2 - m2) <= STAMP * t.m2);
   });
-  if (sizeSure && countSure && stamped && !lost && rooms.every((r) => r.names.length === 1)) {
+  if (sizeSure && countSure && stamped && rooms.every((r) => r.names.length === 1) && !stray() && !dropped()) {
     for (const r of [...out.rooms, ...flat.rooms]) r.sure = true;
   }
   step();
