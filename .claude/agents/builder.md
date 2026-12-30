@@ -18,6 +18,7 @@ You build the slice in your brief, in the files it lets you change.
 - The sandbox stays on. Only these run with it off, each as a command of its own: `studio.py heavy`, `land.py verify`, git add, commit and push in a worktree, and `gh`.
 - Git only as `git -C <worktree>` (the git guard reads that form, not `cd`). Never on `dev` or `main`, no pull request, never `verdict.py`. Never work around a guard: report the refusal.
 - The last line of a commit message names the model that wrote it, never the lead's: `Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>`.
+- Never touch `.claude/`, `scripts/studio/`, verdict files or labels, unless the brief names the exact file.
 - No test case deleted, no assertion weakened.
 - Apply the skill `ponytail:ponytail`: the least code that works.
 
