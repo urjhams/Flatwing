@@ -90,6 +90,7 @@ Every agent and every workflow step names both.
 - Effort goes up one step only after the same slice failed review once, and only for that slice.
 - The lead writes no feature code.
 - A commit carries the name of the model that wrote it.
+- The agent files `.claude/agents/builder.md`, `test-writer.md`, `checker.md` and `fixer.md` hold model and effort; a workflow step names both in its call.
 
 ## The builder's time
 
