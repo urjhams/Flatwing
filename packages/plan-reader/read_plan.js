@@ -21,7 +21,7 @@ export function straighten({ data, width: w, height: h }) {
 
 /** Which pixels of a straightened picture are ink. `faint` also has the thin and pale lines. */
 export function inkOf({ lum: soft, w, h }) {
-  const N = w * h, lum = Uint8Array.from(soft, (v) => Math.max(0, Math.min(255, v)));
+  const N = w * h, lum = new Uint8Array(N); for (let i = 0; i < N; i++) { const v = soft[i]; lum[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
   // the grey that best splits ink from paper (Otsu)
   const H = new Array(256).fill(0); for (const v of lum) H[v]++;
   let sum = 0; for (let i = 0; i < 256; i++) sum += i * H[i]; let sB = 0, wB = 0, best = 0, cut = 128;
