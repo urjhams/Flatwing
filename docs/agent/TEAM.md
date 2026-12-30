@@ -37,7 +37,8 @@ A spine path is a class `git revert` cannot undo. A change to one, to an intent 
 
 - Never ask for a file again and again with Read, and no sleep loops. A command that needs under 10 minutes runs in the foreground with its timeout set. A longer one runs in the background: the agent hands over and ends, and the lead goes on when it is told that the command is done.
 - While a long run goes, the lead starts another slice.
-- One heavy run at a time on this Mac: a full test set, a mutation drill or a headless Chrome run takes a lock first. Use `python3 scripts/studio/studio.py heavy -- <command>`, with the sandbox off.
+- One heavy run at a time on this Mac: a full test set, a mutation drill or a headless Chrome run takes a lock first. Use `python3 scripts/studio/studio.py heavy -- <command>`.
+- Only that one command, `python3 scripts/studio/studio.py heavy -- <command>`, runs with the sandbox off. Inside the sandbox the lock in `~/.product-studio` cannot be written and `ps` is refused, so the run would share no lock and could not end what it started. Everything else stays inside the sandbox.
 - What a run starts, it ends: `studio.py heavy` does it. After a Chrome run, still look with `ps` (rule in `AGENTS.md`).
 - While a lane works it runs only its own tests. The whole quick suite runs once, at landing.
 
