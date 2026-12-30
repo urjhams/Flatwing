@@ -22,10 +22,10 @@
     "ask": [
       "Bash(scripts/studio/land.py approved:*)",
       "Bash(python3 scripts/studio/land.py approved:*)",
-      "Bash(scripts/studio/studio.py delegate:*)",
-      "Bash(python3 scripts/studio/studio.py delegate:*)",
       "Bash(scripts/studio/land.py promote)",
-      "Bash(python3 scripts/studio/land.py promote)"
+      "Bash(python3 scripts/studio/land.py promote)",
+      "Bash(scripts/studio/studio.py delegate on:*)",
+      "Bash(python3 scripts/studio/studio.py delegate on:*)"
     ],
     "allow": [
       "Bash(python3 scripts/studio/studio.py show:*)",
@@ -43,7 +43,15 @@
       "Bash(scripts/studio/land.py land:*)",
       "Bash(python3 scripts/studio/land.py land:*)",
       "Bash(scripts/studio/land.py checkpoint)",
-      "Bash(python3 scripts/studio/land.py checkpoint)"
+      "Bash(python3 scripts/studio/land.py checkpoint)",
+      "Bash(scripts/studio/studio.py delegate off)",
+      "Bash(python3 scripts/studio/studio.py delegate off)",
+      "Bash(scripts/studio/studio.py delegate request:*)",
+      "Bash(python3 scripts/studio/studio.py delegate request:*)",
+      "Bash(scripts/studio/land.py lenses:*)",
+      "Bash(python3 scripts/studio/land.py lenses:*)",
+      "Bash(scripts/studio/land.py verify:*)",
+      "Bash(python3 scripts/studio/land.py verify:*)"
     ]
   },
   "hooks": {
@@ -127,10 +135,22 @@
           }
         ]
       }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/studio/heavy.py --report",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   },
   "env": {
-    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
+    "CLAUDE_CODE_SUBAGENT_EFFORT": "medium"
   },
   "sandbox": {
     "enabled": true,
