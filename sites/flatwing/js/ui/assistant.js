@@ -288,40 +288,14 @@ function heardBlock({ title, lines, says, from, sources }) {
 const SCROLLS = ["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " ", "Tab"];
 /** A node of the kit that is the answer itself: not its status line, a card that asks, or its private note. */
 /**
- * The visitor reads the exact sentence before it is sent (capsule.css). "flows": the card at the top of its page has no room for
- * the sentence above sticking buttons, so they follow the text. "hides": other text runs under them, and a fade says so.
- */
-function measure(page) {
-  for (const actions of page.querySelectorAll(".ns-consent-actions")) {
-    const card = actions.parentElement, words = card.querySelector(".ns-consent-req");
-    // 6: the card's gap from the top of the page. The buttons stick above the page's bottom padding.
-    const need = words && words.getBoundingClientRect().bottom - card.getBoundingClientRect().top + 6 + actions.offsetHeight + parseFloat(getComputedStyle(page).paddingBottom);
-    card.classList.toggle("flows", need > page.clientHeight);
-    // Once its buttons are scrolled to, the foot's fade goes: it would grey them.
-    card.classList.toggle("reached", actions.getBoundingClientRect().bottom <= page.getBoundingClientRect().bottom);
-    card.classList.toggle("hides", actions.previousElementSibling?.getBoundingClientRect().bottom > actions.getBoundingClientRect().top + 0.5);
-  }
-}
-const remeasure = ({ currentTarget }) => measure(currentTarget);
-const resized = globalThis.ResizeObserver && new ResizeObserver((entries) => entries.forEach(({ target }) => measure(target)));
-/**
  * A consent card's buttons are whole above the question box: where they are not, the sheet takes its whole height (sheet.css,
- * .carded). A card taller than the room under the sticking headline goes over it and stands at its title (capsule.css).
+ * .carded). A card taller than the room under the sticking headline stands at its title, and its buttons follow the text.
  */
 function wholeButtons(card) {
   const buttons = card?.querySelector?.(".ns-consent-actions"), page = card?.closest?.(".page");
-  // the card's end, not its buttons': these stick at the foot and would seem whole on any card
-  if (!buttons || !page || !globalThis.getComputedStyle) return; // no layout, nothing to measure
-  page.addEventListener?.("scroll", remeasure, { passive: true }); // the same function: added once
-  resized?.observe(page);
-  if (!card.classList.contains("over") && card.getBoundingClientRect().bottom <= page.getBoundingClientRect().bottom) return measure(page);
+  if (!buttons || !page || card.getBoundingClientRect().bottom <= page.getBoundingClientRect().bottom) return;
   document.querySelector("#sheet")?.classList.add("carded");
-  const style = getComputedStyle(page);
-  const over = card.offsetHeight > page.clientHeight - (parseFloat(style.scrollPaddingTop) || 0) - parseFloat(style.paddingBottom);
-  card.classList.toggle("over", over);
-  if (over) page.scrollTop += card.getBoundingClientRect().top - page.getBoundingClientRect().top - 6;
-  else card.scrollIntoView({ block: "nearest" });
-  measure(page);
+  card.scrollIntoView({ block: card.offsetHeight > page.clientHeight - parseFloat(getComputedStyle(page).scrollPaddingTop || 0) ? "start" : "nearest" });
 }
 const isWords = (node) => !["ns-turn-status", "ns-consent", "ns-linker", "ns-private-note"].some((name) => node.classList.contains(name));
 

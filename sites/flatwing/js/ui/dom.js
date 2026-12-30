@@ -519,6 +519,7 @@ function placeBox(land) {
 // Only a sheet below the picture covers any of it: on a screen wider than high it stands beside it (sheet.css).
 const tellSheet = () => world.sheet(state.at !== null && !(globalThis.innerWidth > globalThis.innerHeight) ? $("sheet")?.offsetHeight ?? 0 : 0);
 document.addEventListener("pointerdown", (event) => { world.tap(); answers.touched(event ?? {}); });
+$("sheet")?.addEventListener?.("transitionend", () => moreBelow()); // a sheet drawn down hides what was in view, with no scroll
 // The floor plan step (plan.js): its style and code are fetched when it is first opened.
 const loadPlan = () => {
   document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: PLAN_CSS }));
@@ -769,8 +770,10 @@ function render() {
 /** A long answer that goes on below the visible part fades out at the edge (page.css). */
 function moreBelow() {
   const page = $("pages").querySelector?.(".page"), open = page?.querySelector?.("#assistant:not([hidden]), .pan.rent");
-  const end = open?.getBoundingClientRect?.().bottom, edge = page?.getBoundingClientRect?.().bottom;
-  page?.classList?.toggle?.("more", end > edge + 8);
+  const end = open?.getBoundingClientRect?.().bottom, view = page?.getBoundingClientRect?.(), edge = view?.bottom;
+  // A consent card's buttons that are whole in the page are not faded: they are the answer asked for.
+  const asks = open?.querySelector?.('.ns-consent-actions, [data-action$="send"]')?.getBoundingClientRect?.();
+  page?.classList?.toggle?.("more", end > edge + 8 && !(asks?.bottom <= edge && asks.top >= view.top));
 }
 
 // The bedroom's wall, chosen by the visitor or answered by somebody else, stands in the picture while the night panel is open,
