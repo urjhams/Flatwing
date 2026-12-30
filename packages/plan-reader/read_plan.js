@@ -46,8 +46,17 @@ export function solid(ink, w, h, k) {
 
 /** The connected parts of a mask. */
 export function parts(mask, w, h) {
-  const seen = new Uint8Array(w * h), stack = [], out = [];
-  for (let i = 0; i < w * h; i++) { if (!mask[i] || seen[i]) continue; const part = []; stack.push(i); seen[i] = 1; let x0 = w, x1 = 0, y0 = h, y1 = 0; while (stack.length) { const p = stack.pop(), x = p % w, y = (p / w) | 0; part.push(p); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); for (const q of [x && p - 1, x < w - 1 && p + 1, y && p - w, y < h - 1 && p + w]) if (q !== false && q >= 0 && mask[q] && !seen[q]) { seen[q] = 1; stack.push(q); } } out.push({ box: [x0, y0, x1, y1], ink: part.length, part }); }
+  const N = w * h, seen = new Uint8Array(N), stack = new Int32Array(N), out = [];
+  for (let i = 0; i < N; i++) {
+    if (!mask[i] || seen[i]) continue;
+    const part = []; let top = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; stack[top++] = i; seen[i] = 1;
+    while (top) {
+      const p = stack[--top], x = p % w, y = (p / w) | 0; part.push(p); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x && mask[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack[top++] = p - 1; } if (x < w - 1 && mask[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack[top++] = p + 1; }
+      if (y && mask[p - w] && !seen[p - w]) { seen[p - w] = 1; stack[top++] = p - w; } if (y < h - 1 && mask[p + w] && !seen[p + w]) { seen[p + w] = 1; stack[top++] = p + w; }
+    }
+    out.push({ box: [x0, y0, x1, y1], ink: part.length, part });
+  }
   return out;
 }
 
