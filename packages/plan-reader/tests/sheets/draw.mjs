@@ -90,7 +90,7 @@ function drawFlat(p, s) {
     const write = (words) => { p.text(words, cx, line, { size, center: true }); line += size + 8; };
     for (const name of r.names) write(name);
     if (r.english) write(`/ ${r.english}`);
-    if (s.roomSizes) write(`${((r.box[2] - r.box[0]) * (r.box[3] - r.box[1])).toFixed(1).replace(".", ",")} m²`);
+    if (s.roomSizes && r.size !== false) write(`${((r.box[2] - r.box[0]) * (r.box[3] - r.box[1])).toFixed(1).replace(".", ",")} m²`);
     if (s.dimensions) {
       p.text((r.box[2] - r.box[0]).toFixed(2), cx, y0 + 30, { center: true });
       p.text((r.box[3] - r.box[1]).toFixed(2), x0 + 28, y0 + (y1 - y0) * 0.4, { upright: true, center: true });

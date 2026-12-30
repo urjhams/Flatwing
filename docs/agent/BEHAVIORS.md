@@ -928,6 +928,36 @@ This file lists one behavior per state of the hero flow, copied from the complet
 - Status: planned
 - Source: order of 28 December 2026 on the flight (D-058)
 
+## BH-100 Nothing wrong is shown as sure
+
+- Given: a picture of a floor plan sheet
+- When: the reader reads it on the device
+- Then: a floor, size, count of rooms or single room that it marks sure is the one on the sheet; a sure room is one drawn room by its name and area; the list of rooms is never said to be complete, as a small room without a printed area can be missing or merged into its neighbour; a value with one witness only is read and not checked, and what it cannot read is absent
+- Observable: a floor, size, count of rooms or single room that it marks sure is the one on the sheet; a sure room is one drawn room by its name and area; the list of rooms is never said to be complete, as a small room without a printed area can be missing or merged into its neighbour; a value with one witness only is read and not checked, and what it cannot read is absent
+- Hero: no
+- Status: planned
+- Source: floor plan order of 28 December 2026, part 1 and part 6
+
+## BH-101 One call reads the sheet
+
+- Given: a picture of a floor plan sheet
+- When: readSheet is called with an OCR reader
+- Then: it gives the flat, its rooms, the printed facts, the small map and the compass with no AI model, or no flat and the reason; the reading can be aborted, and the number of second reads is bounded
+- Observable: it gives the flat, its rooms, the printed facts, the small map and the compass with no AI model, or no flat and the reason; the reading can be aborted, and the number of second reads is bounded
+- Hero: no
+- Status: planned
+- Source: floor plan order of 28 December 2026, part 1 and part 6
+
+## BH-102 A printed size far from the rooms is not a fact
+
+- Given: a sheet with a scale bar or printed room sides
+- When: the printed size does not fit the measured rooms and no unmeasured balcony explains it, or it is above 1.5 times or under half of their total
+- Then: the size is left out of the reading; it never gives the walls or rooms their scale while a bar or printed sides do
+- Observable: the size is left out of the reading
+- Hero: no
+- Status: planned
+- Source: floor plan order of 28 December 2026, part 1 and part 6
+
 ## BH-120 One set of parts
 - Given: any panel of a flat, by day or by night, at 390x844, 320x568 or 1280x800
 - When: it is shown
