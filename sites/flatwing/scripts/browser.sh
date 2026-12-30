@@ -4,4 +4,5 @@
 # The only place that says how many Chromes run side by side.
 chromes=5
 dir=$(dirname "$1") name=$(basename "$1")
-exec node --test --test-concurrency="${CHROMES:-$chromes}" --test-timeout=900000 "$dir/${name%%.*}".*browser.mjs
+# TAP on stdout, because land.py cannot count the "ℹ pass 3" of the spec reporter; spec on stderr, which names the failures.
+exec node --test --test-reporter=tap --test-reporter-destination=stdout --test-reporter=spec --test-reporter-destination=stderr --test-concurrency="${CHROMES:-$chromes}" --test-timeout=900000 "$dir/${name%%.*}".*browser.mjs
