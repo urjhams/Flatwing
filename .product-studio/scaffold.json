@@ -2,25 +2,26 @@
   "modules": {
     "review-loop": {
       "files": {
-        ".claude/hooks/studio/_common.py": "09e5da1d9cb4f027f43ad136898d7dea9d70cc1110b75731e9dfba93307914f7",
+        ".claude/hooks/studio/_common.py": "986e90409195ebcd9aced58859fde5ea92065ccc89610ee0f45a1f4ecebac2a5",
         ".claude/hooks/studio/guard_git.py": "30e83a2a05d4ac22932fec28df17051e05559480627a2e3b236e3fd15294d47d",
-        ".claude/hooks/studio/guard_merge.py": "4ce028a6f85400b74596bb008acb267aae2c910eabd3ede92c2f088f3ff7ae05",
+        ".claude/hooks/studio/guard_merge.py": "20220d051d1e0d1e6b5aa6f12eeefb97e982d1af06151eaeeac5b8be1de7d497",
         ".claude/hooks/studio/guard_secrets.py": "c0bf22a82bfd98235aedf12fcd13a26f66059dfd687b96e8a50c70b077ce80cf",
-        ".claude/hooks/studio/friction_log.py": "260b57110f94929d9649f2e726826efd09559b7f0e7d499d364810235bfb3ec8",
-        "scripts/studio/merge_policy.py": "19fd5b3d4c060f89080c9ac16286264d956f55275540179e889a7fbb6f440a92",
-        "scripts/studio/verdict.py": "35288ef8b7aa5179d83e8db02c7922cbe0adad80e44d9fbbe59b1b661e9108c7",
-        "scripts/studio/land.py": "a34eea75240b5b05373bc954acb611281647985ece1ae7205616050b2218fed1",
-        "scripts/studio/planted_bugs.py": "6ed41915553e7d336a865a2c152e54af98ce9af3cf58ac1e587503868631bcb0",
-        "scripts/studio/mutation_check.py": "6b593f37e8ec9df04be54739f52fbe0290ba164c3626d7c72cb2b8d3e0aa2d57",
-        ".claude/agents/lens-correctness.md": "6b4cc535423e04eb8f15b00e1ca8f55ab436ea7fa80903849356b6f705534256",
-        ".claude/agents/lens-tests.md": "59816224a5273183aa8b6327edf32c75000e4bb237b62418a55a2f95ef0d6f13",
+        ".claude/hooks/studio/friction_log.py": "cb06b666cbf051768088964616add1d07744af8fe42f9bb5d3e77317011802cf",
+        "scripts/studio/merge_policy.py": "893ac2c93fb70602131f57796e0ff5f2b69743cb60a90810742f4015b18e9ad9",
+        "scripts/studio/verdict.py": "af6d9f8d11252380485fd526b4575f789d1c64bd9f41f5d3f7b2de873848633c",
+        "scripts/studio/land.py": "7b9271c1bd9bb36184e88641a805f4cedd19f6d2df7cd12a6759698c47fc2557",
+        "scripts/studio/planted_bugs.py": "f9b1710317170ff8514ce38353b24f1d3703f7f9b6d57b059272c488b41d9689",
+        "scripts/studio/mutation_check.py": "8e431f4937d3ec9b562d35739b92d82079b9ca1ad8d2482a8e105de6dcd316b4",
+        ".claude/agents/lens-correctness.md": "8d29fe3c728e2d5eec0e33f5838f452bf531fae17ac3ee18f1c27cbbdbf34f70",
+        ".claude/agents/lens-tests.md": "c525d7096b36aa7c48d9071b3dda2c4530113efd63de0a18b51d007c6ea4e454",
         ".claude/agents/lens-security.md": "96d034a6ff54cebf0c58729488ef67f17dfc2cb6d04eaf15aac16aeb60668f11",
-        ".claude/agents/lens-taste.md": "7201070912aed5e327389310293b6a432f37460a3677d0bb2a27c4568a77cb46",
-        ".claude/agents/lens-demo-impact.md": "a149da7130ad1855518416ec79a99bac9028f3e3c7024fff9d263cfe88188ddf",
-        ".claude/agents/lens-correctness-tests.md": "534b6e6751ed6a0958c00580e721d9e67537c5656b4c431a47f9afd579611f5e",
+        ".claude/agents/lens-taste.md": "584acd54cf9ce6cbca1485b98dc9df126111fa7680ed45c05e2a594eb63cd6e6",
+        ".claude/agents/lens-demo-impact.md": "92171e6922477eaabaa0ccc65f4628c9256b4774186c6a15aef702f7b2b503d2",
+        ".claude/agents/lens-correctness-tests.md": "db35cb4bb90ba620929dbcea5c8c8c559f4be1b23a64296ee226eaa808f7f030",
         ".claude/agents/lens-security-scope.md": "71307e7ed577368502b7a7d4ac6fef92269446a77f9000c16ed87486b361061f",
-        ".claude/agents/fixer.md": "3fcae07fa9038c36f75dfc03def0c4a05eb38f944e5e557c384ba015ff553cbe",
-        "docs/agent/pr-body.md": "09b1e739b0c1d81ca330ac45917dbf1e124089b144edec94dcfa9bf90440ab03"
+        ".claude/agents/fixer.md": "f3012f6df45fbac7c862c9b81470e562aebb0ba6d9433cb38c815d6913a63707",
+        "docs/agent/pr-body.md": "09b1e739b0c1d81ca330ac45917dbf1e124089b144edec94dcfa9bf90440ab03",
+        "scripts/studio/heavy.py": "e416ae43f1b316261cb1e26ff8562e7dd9636160a7b8ab2307e33d4b79ec8832"
       },
       "settings": {
         "permissions": {
@@ -46,10 +47,10 @@
           "ask": [
             "Bash(scripts/studio/land.py approved:*)",
             "Bash(python3 scripts/studio/land.py approved:*)",
-            "Bash(scripts/studio/studio.py delegate:*)",
-            "Bash(python3 scripts/studio/studio.py delegate:*)",
             "Bash(scripts/studio/land.py promote)",
-            "Bash(python3 scripts/studio/land.py promote)"
+            "Bash(python3 scripts/studio/land.py promote)",
+            "Bash(scripts/studio/studio.py delegate on:*)",
+            "Bash(python3 scripts/studio/studio.py delegate on:*)"
           ],
           "allow": [
             "Bash(python3 scripts/studio/studio.py show:*)",
@@ -67,7 +68,15 @@
             "Bash(scripts/studio/land.py land:*)",
             "Bash(python3 scripts/studio/land.py land:*)",
             "Bash(scripts/studio/land.py checkpoint)",
-            "Bash(python3 scripts/studio/land.py checkpoint)"
+            "Bash(python3 scripts/studio/land.py checkpoint)",
+            "Bash(scripts/studio/studio.py delegate off)",
+            "Bash(python3 scripts/studio/studio.py delegate off)",
+            "Bash(scripts/studio/studio.py delegate request:*)",
+            "Bash(python3 scripts/studio/studio.py delegate request:*)",
+            "Bash(scripts/studio/land.py lenses:*)",
+            "Bash(python3 scripts/studio/land.py lenses:*)",
+            "Bash(scripts/studio/land.py verify:*)",
+            "Bash(python3 scripts/studio/land.py verify:*)"
           ]
         },
         "hooks": {
@@ -140,10 +149,22 @@
                 }
               ]
             }
+          ],
+          "SubagentStop": [
+            {
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/studio/heavy.py --report",
+                  "timeout": 30
+                }
+              ]
+            }
           ]
         },
         "env": {
-          "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+          "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
+          "CLAUDE_CODE_SUBAGENT_EFFORT": "medium"
         },
         "set": {
           "sandbox": {
@@ -173,7 +194,7 @@
         "docs/agent/CONTRACTS.md": "f4d44a943c261aea922d2e5e8dd009a561b8fc1959390a1a83e295e20dc36dd2",
         "docs/agent/BEHAVIORS.md": "9ee9ba743345b79e1fae7b052cc86a538c6d7c3a24a91df87920b242ff978e27",
         ".claude/agents/researcher.md": "0c46000e45cc87fd12bccfe6b94d86bfcae633f6fb498bb885b54823b6ff3725",
-        "scripts/studio/team_check.py": "314aee3afe5cefd0fdb360b6a8326f4b36ca255b60736f6f4b9403bdef79f565",
+        "scripts/studio/team_check.py": "fc9cd5fe8f61b7a0f54c3ceb19a24ee4c4327597e6c85ea241ec0b6c37a35188",
         ".claude/hooks/studio/task_admission.py": "de39962ea4ceb9bb281e28d09fe933ff59c5f06aafced80f9fbd098a26255766"
       },
       "settings": {

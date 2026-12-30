@@ -7,14 +7,14 @@ request, every write through `gh api` (an agent reads through it), and changing 
 labels that carry a person's decision (`needs-human` and `human-approved`). `studio.py delegate` is asked, never blocked;
 matching command text cannot see every way to run it, so `delegate on` also reads a word from the terminal.
 
-The policy reads review verdicts, so those are guarded too: only a lens agent
+The policy reads review verdicts and the lenses read stored test results (D-094), so those are guarded too: only a lens agent
 (`agent_type` starting with `lens-`) may run `verdict.py record`, and nothing
 touches the verdict store directly, not even by asking git where its directory is or by working from inside it. A session that could record its own pass
 would be reviewing its own work.
 
-It also refuses `land.py auto`, `approved`, `status`, `land` and `checkpoint` while the checkout's `scripts/studio` differs
+It also refuses `land.py auto`, `approved`, `status`, `land`, `checkpoint` and `verify` while the checkout's `scripts/studio` differs
 from `origin/<integration>` (D-005): `land.py` hands a pull request's decision to the base branch's copy, which an edited one may not, and `land`
-and `checkpoint` (which promotes under a delegate grant) decide with the checkout's own.
+and `checkpoint` (which promotes under a delegate grant of scope release) decide with the checkout's own.
 """
 from __future__ import annotations
 
@@ -27,16 +27,17 @@ from _common import (STDIN_SHELL_REASON, api_call, block, command_key, gh_args, 
 
 HUMAN_LABELS = ("needs-human", "human-approved")
 READERS = ("git", "grep", "rg", "cat", "ls", "head", "tail", "wc", "diff", "cd")  # they run no script named in their words
-STORE = re.compile(r"\.git/studio\b|studio/(verdicts|rounds|stacked)\b")
+STORE = re.compile(r"\.git/studio\b|studio/(verdicts|rounds|stacked|results|mutation|checkpoints|flaky)\b")
 GIT_DIR_ASKED = re.compile(r"--(git-common-dir|git-dir|absolute-git-dir)\b")
-STORE_PART = re.compile(r"(?<![\w.-])(verdicts|rounds|stacked)(?![\w.-])")
+STORE_PART = re.compile(r"(?<![\w.-])(verdicts|rounds|stacked|results|mutation|checkpoints|flaky)(?![\w.-])")
 WRITING_TOOLS = ("Bash", "Write", "Edit", "NotebookEdit")
 READ_ONLY = ("gh api is read-only for an agent: it reads through the API (a GET with no fields) and changes "
              "pull requests only through gh pr commands and scripts/studio/land.py")
 LENS_ONLY = ("Blocked by the merge guard: only a review lens records a verdict, for the commit it reviewed. "
              "Spawn the lens agent (lens-<name>) and let it record its own.")
 ADVICE = "Run `scripts/studio/land.py auto <pr>`: it merges when the policy allows and stacks the pull request when it does not."
-DECIDES = {"auto", "approved", "status", "land", "checkpoint"}
+PERSONS = re.compile(r"land\.py .*\b(?:approved|promote)\b")  # their ask rules match the start of a command
+DECIDES = {"auto", "approved", "status", "land", "checkpoint", "verify"}
 
 
 def drifted(root: Path, words: list[str]) -> str:
@@ -78,6 +79,17 @@ def delegates(words: list[str]) -> bool:
     often is the safe side."""
     return "delegate" in words and any(named(word, "studio.py") or word == "studio" or word.startswith("$")
                                        or re.search(r"studio/.*[*?\[]", word) for word in words)
+
+
+def gives_nothing(command: str, parsed: list[list[str]] | None) -> bool:
+    """A line of only `studio.py delegate off`, which takes authority away, or `delegate request`, which opens a pull request
+    that waits for the builder (D-105). Written plainly: anything the shell has yet to expand is asked."""
+    if not parsed or re.search(r"[$`]|[<>]\(", command):
+        return False
+    plain = [words for words in parsed if words[0] != "cd"]
+    runs = [words[1:] if re.fullmatch(r"python[\d.]*", words[0].rsplit("/", 1)[-1]) else words for words in plain]
+    return bool(runs) and all(words and named(words[0], "studio.py") and "delegate" in words
+                              and words[words.index("delegate") + 1:][:1] in (["off"], ["request"]) for words in runs)
 
 
 def names_a_grant(command: str, parsed: list[list[str]] | None) -> bool:
@@ -140,13 +152,14 @@ def main() -> None:
     inside = tool in WRITING_TOOLS and git(hook_cwd(data), "rev-parse", "--is-inside-git-dir") == "true"
     hidden = "sh" in command and reads_stdin_shell(command)
     if not (inside or hidden) and not any(key in (command + target).lower()
-                                          for key in ("gh", "verd", "studio", "merge", "rounds", "stacked", "delegate")):
+                                          for key in ("gh", "verd", "studio", "merge", "rounds", "stacked", "results", "mutation", "checkpoints", "flaky", "delegate")):
         return
     root = project_root(data)
     parsed = segments(command)
     # A person decides this one, whatever else the guard is set to.
-    granting = names_a_grant(command, parsed) or (any(delegates(words) for words in parsed) if parsed is not None
-                                                  else re.search(r"studio\.py\b.*\bdelegate\b", command) is not None)
+    granting = not gives_nothing(command, parsed) and (
+        names_a_grant(command, parsed) or (any(delegates(words) for words in parsed) if parsed is not None
+                                           else re.search(r"studio\.py\b.*\bdelegate\b", command) is not None))
     if profile(root).get("gates", {}).get("merge_guard") is False:
         if granting:
             ask(GRANT)
@@ -158,7 +171,7 @@ def main() -> None:
         block(f"Blocked by the merge guard: {STDIN_SHELL_REASON}.", root=root, tool=tool, key=command_key(command))
     if STORE.search(command) or STORE.search(target) or (GIT_DIR_ASKED.search(command) and STORE_PART.search(command)):
         block("Blocked by the merge guard: the verdict store is written only by scripts/studio/verdict.py. "
-              "Read it with `python3 scripts/studio/verdict.py show`.", root=root, tool=tool, key="verdict store")
+              "Read it with `python3 scripts/studio/verdict.py show` or `python3 scripts/studio/land.py verify --show`.", root=root, tool=tool, key="verdict store")
     # A plugin agent reports `plugin:name`; the name is what counts.
     is_lens = str(data.get("agent_type") or "").rsplit(":", 1)[-1].startswith("lens-")
     if parsed is None:
@@ -170,6 +183,9 @@ def main() -> None:
         if granting:
             ask(GRANT)
         return
+    if any(word.rsplit("/", 1)[-1] in ("heavy", "heavy.py") for words in parsed for word in words) and any(PERSONS.search(" ".join(words)) for words in parsed):
+        block("Blocked by the merge guard: inside `studio.py heavy` no permission rule sees land.py, and this step is a person's. "
+              "Run it on its own, without the wrapper: it takes its own turn.", root=root, tool="Bash", key="land.py in heavy")
     for words in parsed:
         if records_a_verdict(words) and not is_lens:
             block(LENS_ONLY, root=root, tool="Bash", key="verdict.py record")
