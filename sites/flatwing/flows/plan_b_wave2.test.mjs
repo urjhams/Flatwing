@@ -182,7 +182,8 @@ async function visit(t, { hash = "", list = OPEN, replies = {}, blocked = false 
 // ---- 1. the trial way ----
 waiting("the start page offers no trial and asks nobody, and Answer as the owner yourself stands next to an owner's answer (BH-273)", LIMIT, async (t) => {
   const page = await visit(t);
-  assert.doesNotMatch(words(page.start()), /Or visit one of ours|Try it as the owner/);
+  const said = words(page.start());
+  assert.doesNotMatch(said, /Or visit one of ours|Try it as the owner/);
   assert.ok(!said.includes(EM_DASH));
   assert.equal(directory.lines, null, "the directory is read at the press");
   assert.deepEqual([page.seen.fetched, page.seen.went], [[], []]);
@@ -198,7 +199,7 @@ waiting("Answer as the owner yourself leads to the trial form of the answers sit
   assert.equal(trialForm(), FORM);
   await page.type("2 Zimmer\nOranienstraße 25, 10999 Berlin\nKaltmiete 900 €\nWohnfläche 60 m²");
   assert.equal(running.get().flats.length, 4);
-  running.update(answer(running.get(), "added-1", { pets: "yes" }, "Lindenhof Homes"));
+  running.update(answer(open(running.get(), "kreuzberg"), "kreuzberg", { pets: "yes" }, "Lindenhof Homes"));
   await page.press("ask", "pets");
   assert.match(page.shown(), /Answer as the owner yourself/);
   await page.press("trial");
@@ -210,7 +211,7 @@ waiting("Answer as the owner yourself leads to the trial form of the answers sit
 waiting("a blocked tab or a directory without the answers site is said, and nobody leaves the page (BH-273)", LIMIT, async (t) => {
   const page = await visit(t, { blocked: true });
   await page.type("2 Zimmer\nOranienstraße 25, 10999 Berlin\nKaltmiete 900 €\nWohnfläche 60 m²");
-  running.update(answer(running.get(), "added-1", { pets: "yes" }, "Lindenhof Homes"));
+  running.update(answer(open(running.get(), "kreuzberg"), "kreuzberg", { pets: "yes" }, "Lindenhof Homes"));
   await page.press("ask", "pets");
   assert.match(page.shown(), /Answer as the owner yourself/);
   await page.press("trial");
