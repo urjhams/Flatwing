@@ -33,6 +33,7 @@ import { bring, fadeEdges } from "./fade_row.js";
 import { questionOf } from "./views/questions.js";
 import { allCapsule, capsuleView } from "./views/capsule.js";
 import { icon } from "./views/icons.js";
+import { LINK, putInBox, removeRow, search } from "./rows.js";
 import { ASK_FREE, DOCK_BOX, FREE_AGAIN, FREE_OFFER, meantButtons, refusedView, START_BOX, startView, TRIAL_REF, trialForm } from "./views/start.js";
 import { createBridge, pictured } from "./world_bridge.js";
 import { hearWall, stopSound } from "./sound.js";
@@ -412,7 +413,7 @@ function paintGo() {
   const free = offered !== null;
   go.classList?.toggle?.("say", free);
   // The start screen's button holds words; the one at the bottom an arrow, and its name (views/start.js).
-  if (state.at === null) go.textContent = free ? ASK_FREE : $("q").value.trim() ? "Go" : "Paste";
+  if (state.at === null) go.textContent = free ? ASK_FREE : "Search";
   else {
     go.innerHTML = free ? ASK_FREE : icon("up");
     go.setAttribute?.("aria-label", free ? ASK_FREE : "Send");
@@ -509,10 +510,10 @@ function placeBox(land) {
   if (land) {
     docked = false;
     if (dock) dock.innerHTML = "";
-    $("land").innerHTML = startView({ ...state, talked: answers.asked.length > 0 });
+    $("land").innerHTML = startView(state);
   } else if (dock && !docked) {
     docked = true;
-    $("land").innerHTML = startView(state).replace(START_BOX, LEAVING_BOX);
+    $("land").innerHTML = startView({ ...state, rows: [] }).replace(START_BOX, LEAVING_BOX);
     dock.innerHTML = DOCK_BOX;
   }
 }
@@ -668,7 +669,7 @@ function render() {
   const typed = $("q")?.value; // a figure of the city can arrive while the visitor types
   const question = $("all")?.value; // and while the question for all flats is typed
   const picked = ["group", "activity", "free-key", "free-model"].map((id) => [id, $(id)?.value]); // the two choices for the registration guide
-  const own = { open: $("key-line")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open key line and a key that is being typed
+  const own = { open: $("more")?.open, key: $("ai-key")?.value, model: $("ai-model")?.value }; // the open fold "More" and a key that is being typed
   const unfolded = $("free-key-line")?.open; // the key fields at a refusal
   document.body.className = land ? "night land" : "work";
   document.querySelector('meta[name="theme-color"]').content = land ? "#050a1f" : "#e9edf3";
@@ -679,7 +680,7 @@ function render() {
   }
   paintBox();
   if (land && own.open) {
-    $("key-line").open = true;
+    $("more").open = true;
     $("ai-key").value = own.key;
     if (own.model) $("ai-model").value = own.model;
   }
@@ -692,7 +693,7 @@ function render() {
     putStrip(drawnAnew?.querySelector?.("nav"));
   } else {
     const kept = form && drawnForm ? ADD_FIELDS.map((id) => [id, $(id)?.value]) : [];
-    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* Cost is how a flat opens: what stands above a flat stays */}${state.at === "list" ? withGuide(listView(state), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
+    $("pages").innerHTML = land ? "" : form ? `<div class="page">${tabs(state)}${form}</div>` : `<div class="page"><div class="answers"></div>${keepView(state.panel === "money" ? { ...state, panel: null } : state)/* Cost is how a flat opens: what stands above a flat stays */}${state.at === "list" ? withGuide(listView({ ...state, talked: answers.asked.length > 0 }), state) : state.panel === "offer" ? fitView(state) : withGuide(withPlan(flatView({ ...state, no3d: open3d && world.why(open3d) }), state), state)}</div>`;
     putStrip($("pages").querySelector?.(".tabs"));
     slide(move);
     for (const [id, value] of kept) if (value) $(id).value = value;
@@ -1742,7 +1743,7 @@ const AI = ["agent-app", "ai-said"]; // the kit's own place, and the part of the
 
 // "toggle" does not bubble, so it is caught on its way down.
 document.addEventListener("toggle", async ({ target }) => {
-  if (target.id === "key-line" && target.open && !(await AssistantMount.load())) say(AssistantMount.FAILED);
+  if (target.id === "more" && target.open && !(await AssistantMount.load())) say(AssistantMount.FAILED);
 }, true);
 document.addEventListener("submit", (event) => press(() => submitted(event)));
 async function submitted(event) {
@@ -1754,6 +1755,8 @@ async function submitted(event) {
   if (event.target?.id === "add-bar") return addFromForm("street");
   if (event.target?.id === "add-more") return addFromForm("text");
   const box = $("q");
+  // Rows in the box: Search opens them. A question typed beside them still goes to the assistant.
+  if (state.at === null && state.rows?.length && (!box.value.trim() || routeOf(state, typedOrPasted(box.value), streetList()) === "look")) return searchRows();
   if (box.value.trim()) {
     const shown = offered;
     // A pasted listing gets its lines back. A question the page showed on one line goes as it was shown.
@@ -1793,10 +1796,34 @@ async function submitted(event) {
   }
   box.focus();
 }
+/** Search with rows in the box. One row goes the way of a typed text, with all that the box says about it. */
+async function searchRows() {
+  const box = $("q");
+  if (box.value.trim()) {
+    update(putInBox(state, typedOrPasted(box.value)));
+    box.value = "";
+  }
+  const [row, more] = state.rows;
+  if (!more) {
+    if (!row.opens) return box.focus(); // its line says what to do
+    update(removeRow(state, row.id));
+    fill(box, row.text);
+    return add(row.text);
+  }
+  const next = await search(state, { streets: streetList() });
+  if (!next.flying) return update(next);
+  // A bare address opens when the register has answered; a listing opens now. "See this flat" comes with F1 (BH-280).
+  awaited = next.waiting;
+  update(next.waiting ? next : open(next, next.flying));
+  if (!next.waiting) showHeadline();
+}
+// A pasted listing or link on the start page becomes a row; a short line, a question or a card's code stays in the box.
 document.addEventListener("paste", (event) => {
   if (event.target.id !== "q" || event.target.value) return;
   event.preventDefault();
-  fill(event.target, event.clipboardData.getData("text"));
+  const text = event.clipboardData.getData("text"), words = text.trim();
+  if (state.at === null && (words.includes("\n") || LINK.test(words)) && !typedCode(state, words) && routeOf(state, words, streetList()) === "look") return update(putInBox(state, words));
+  fill(event.target, text);
 });
 document.addEventListener("input", (event) => {
   suggest.input(event.target);
@@ -1917,6 +1944,9 @@ function clicked(event) {
   else if (action === "commute-again") askCommute(openFlat());
   else if (action === "trial") openTrial();
   else if (action === "tour") tour.play();
+  else if (action === "remove-row") update(removeRow(state, id));
+  else if (action === "files") say("PDFs cannot be added yet. Paste the text of the listing."); // slice 2 (BH-262, BH-267)
+  else if (action === "samples") update(open(state, "kreuzberg")); // slice 3 puts three rows in the box (BH-272)
   else if (action === "list") {
     update(open(state, "list"));
     // The button beside the box says "What matters to you": the wishes are what it shows. The tab "All" begins at the top.
@@ -1958,7 +1988,8 @@ function clicked(event) {
   else if (action === "home") update(open(state, null)); // the start screen; the flats stay
   else if (action === "restart") {
     leaveAll();
-    update(startOver(state));
+    const next = startOver(state);
+    update(state.at === "list" ? open(next, "list") : next); // on All flats its Undo stands there (BH-276)
   }
   else if (keeping.press(action, id)) return;
   else if (action === "picture") {

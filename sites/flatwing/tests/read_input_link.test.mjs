@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as input from "../js/read_input.js";
 import { test as waiting } from "../../../scripts/waiting.mjs";
 
-const SENTENCE = "I can't open this site. Copy the page and paste it here.";
+const SENTENCE = { other: "I can't open this site. Copy the page and paste it here.", portal: "It does not let me in. Print that page as a PDF and add it here." };
 
 // Fails on this assertion, not on the import, while readLink is not there.
 const readLink = (...args) => {
@@ -14,7 +14,7 @@ const readLink = (...args) => {
 // Every case is compared at once, so a failure shows all the links that are read wrongly.
 const kinds = (kind, links) => {
   const got = links.map((link) => [link, readLink(link)?.kind, readLink(link)?.sentence]);
-  assert.deepEqual(got, links.map((link) => [link, kind, SENTENCE]));
+  assert.deepEqual(got, links.map((link) => [link, kind, SENTENCE[kind]]));
 };
 
 waiting("a portal link is named as a portal and the visitor is told to add the page as a PDF (BH-269)", () => {
@@ -57,7 +57,7 @@ test("nothing is fetched: the fetch that throws is never called", () => {
     for (const link of ["https://www.immobilienscout24.de/expose/1", "https://www.wohnung-berlin.example/a"]) {
       const answer = readLink(link, { fetch });
       assert.equal(typeof answer.then, "undefined", "the answer is there at once");
-      assert.equal(answer.sentence, SENTENCE);
+      assert.equal(answer.sentence, SENTENCE[answer.kind]);
     }
   } finally {
     globalThis.fetch = before;

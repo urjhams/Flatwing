@@ -471,7 +471,7 @@ export function readLink(text) {
   let host;
   try { host = new URL(`https://${link[2]}`).hostname; } catch { return null; }
   const portal = PORTALS.some(([h]) => host === h || host.endsWith(`.${h}`));
-  return { kind: portal ? "portal" : "other", sentence: "I can't open this site. Copy the page and paste it here." };
+  return portal ? { kind: "portal", sentence: "It does not let me in. Print that page as a PDF and add it here." } : { kind: "other", sentence: "I can't open this site. Copy the page and paste it here." };
 }
 
 // "700,- €" and "€700,-" are 700. A price per area keeps its dash, so it is read as it was. Where the euro stands first,

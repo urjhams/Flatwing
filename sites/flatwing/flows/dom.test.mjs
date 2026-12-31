@@ -218,8 +218,8 @@ waiting("a link to a portal is never opened, and its row says what to do (BH-269
 test("a listing pasted into the box keeps its lines, so the address is found", async (t) => {
   const page = await visit(t);
   assert.ok(page.paste(LISTING).prevented);
-  assert.equal(page.q.value, LISTING.replace(/\n/g, " "), "the box shows it on one line");
-  assert.equal(page.go.textContent, "Go");
+  assert.equal(page.q.value, "", "it is a row, and the field takes another (BH-266)");
+  assert.equal(page.land.innerHTML.match(/data-row=/g)?.length, 1);
   await page.submit();
   assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Turmstraße 21<\/span><\/button>/);
 });
@@ -234,6 +234,7 @@ test("when the browser keeps the clipboard shut, the box is ready for the visito
 test("what the visitor changed after pasting is what gets added", async (t) => {
   const page = await visit(t);
   page.paste(LISTING);
+  await page.press(/data-action="remove-row"/); // what was pasted is a row: it is changed by taking it away
   page.type("Sonnenallee 1");
   await page.submit();
   assert.match(page.pages.innerHTML, /aria-current="true"><i>[^<]*<\/i><span>Sonnenallee 1<\/span><\/button>/);
