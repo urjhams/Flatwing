@@ -358,7 +358,8 @@ export function createCamera({ calm = false, state = {} } = {}) {
      * dawn: the night ends during this flight. onHouse(to) is called once, when the next house must be shown.
      * wait: ms the camera stands still first, from the first frame on: the page fades its flat map out meanwhile.
      * held: true while that fade still runs, which a busy machine starts late. After HELD ms the camera goes anyway.
-     * ready: says if that house is built. Until then the camera moves on very slowly around the old one.
+     * ready: says if that house is built. Until then the camera moves on very slowly around the old one, and a camera that
+     * was held that way does not go further out when the house stands.
      * Resolves to true on arrival, to false when another flight takes over or stop() is called.
      */
     fly({ from, to, target, ms = TIMES.between, wait = 0, held = () => false, dawn = false, ready = () => true, onHouse = () => {} }) {
@@ -418,6 +419,13 @@ export function createCamera({ calm = false, state = {} } = {}) {
         const slowing = HOLD * SWAP * flight.ms / 3, left = flight.start + HOLD * SWAP * flight.ms - (clock - step);
         const late = step - clamp(left * Math.min(1, step / slowing), 0, step);
         flight.start += late; flight.drift += late;
+        flight.stayed ||= left < slowing;
+      }
+      // A house that was waited for: further out the old city ends, and it may be dark there. The old picture dissolves
+      // from where the camera was held, and the new house arrives at once.
+      if (flight?.stayed && !flight.shown && flight.ready()) {
+        const skip = flight.start - (clock - SWAP * flight.ms);
+        flight.start -= skip; flight.drift -= skip;
       }
       for (const [key, m] of moves) {
         if (clock < m.start) continue;
@@ -430,7 +438,8 @@ export function createCamera({ calm = false, state = {} } = {}) {
       if (flight) {
         const f = flight, k = clamp((clock - f.start) / f.ms);
         if (!f.shown && k >= SWAP) {
-          if (!f.same) { // the last picture of the old house is one frame further on: it becomes the still, never a picture twice
+          if (f.stayed) s.yaw += (Math.sign(turnTo(f.a.yaw, f.end().yaw) - f.a.yaw) || 1) * (DRIFT / Math.cos(s.pitch)) * (step / 1000); // as goOn() turns, one frame further
+          else if (!f.same) { // the last picture of the old house is one frame further on: it becomes the still, never a picture twice
             const b = f.end();
             Object.assign(s, flightThere(SWAP - 1e-6, f.a, b, f.toward));
             goOn(s, f, b, f.drift + clock - f.start, SWAP * f.ms);
