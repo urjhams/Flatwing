@@ -23,9 +23,9 @@ export const turnTo = (from, to) => from + Math.atan2(Math.sin(to - from), Math.
 /** Milliseconds. */
 // D-040: a change of screen takes about 0.4 s, a long camera flight up to 0.8 s.
 export const TIMES = {
-  arriveHere: 800, // first flight, to the house the start page shows
-  arriveThere: 800, // first flight, to another house
-  between: 1200, // from one building to another (D-058), also 800 or 1600 with ?flight= in the page's address
+  arriveHere: 4000, // first flight, to the house the start page shows
+  arriveThere: 4000, // first flight, to another house
+  between: 2200, // from one building to another (D-078), also 1800 or 2600 with ?flight= in the page's address
   look: 400, layer: 400, city: 400, close: 400, settle: 400, land: 800, plan: 400, sheet: 400,
   sky: 400,
 };
@@ -36,7 +36,8 @@ export const DAWN = { after: 0.44, takes: 0.5 };
 /** How much faster everything moves after a tap. */
 export const RUSH = 3.2;
 /** At this share of a flight between two houses the next house takes the place, and the old picture dissolves for as long again. */
-export const SWAP = 0.32;
+export const SWAP = 0.42;
+const HOLD = 0.65; // share of the leave a flight goes while the next house is not ready
 const DRIFT = 0.028; // share of its distance the camera covers in a second while the next house is being built
 export const GROWN = 900;
 const HELD = 5000; // ms: see fly()
@@ -257,28 +258,28 @@ export function flightHere(k, a, b) {
 }
 
 /**
- * A flight to another house, in one movement without haze (D-058). Up to SWAP the camera pulls away from the old house
- * towards the next one, which stays in the picture. From there it is high above the next house, comes down and slows
- * down softly. toward is that direction as [east, north], of length 1. reach: the distance the shadows are made for
- * (light.js), so that their reach does not change on the way.
+ * A flight to another house, on the old flight's path, never a cut and without haze (D-078). Up to SWAP the camera
+ * leaves 250 m towards the next house and rises, so that the city passes below. There the last picture stays as a still
+ * and dissolves (index.js), while the camera arrives from 310 m before the next house, comes down and slows down softly.
+ * toward is that direction as [east, north], of length 1. reach: the distance the shadows are made for (light.js), so
+ * that their reach does not change on the way. The glass stays as it is, so night stays night, and half glass, where
+ * the faces of an added house fight for depth (city.js), is never drawn.
  */
 export function flightThere(k, a, b, toward) {
   const [east, north] = toward, all = soft(k);
-  const now = { yaw: mix(a.yaw, turnTo(a.yaw, b.yaw), all), offx: mix(a.offx, b.offx, all), offy: mix(a.offy, b.offy, all), haze: 0 };
-  const high = Math.max(a.dist * 1.05, b.dist * 1.3, 330), steep = Math.max(0.8, b.pitch); // where one house changes to the other
+  const now = { yaw: mix(a.yaw, turnTo(a.yaw, b.yaw), all), offx: mix(a.offx, b.offx, all), offy: mix(a.offy, b.offy, all), up: 0 };
+  const high = Math.max(a.dist * 1.05, b.dist, 430); // where one house changes to the other
   if (k < SWAP) {
-    const u = k / SWAP, s = soft(u), ahead = a.dist * 0.1;
+    const u = k / SWAP, s = soft(u);
     return {
-      ...now, reach: a.dist, lx: mix(a.lx, east * ahead, s), lz: mix(a.lz, -north * ahead, s), dist: mix(a.dist, high, s), pitch: mix(a.pitch, steep, s),
-      flat: a.flat * (1 - Math.min(1, u * 2.4)), clear: a.clear * (1 - s), glass: a.glass,
+      ...now, up: a.up, reach: a.dist, lx: a.lx + east * 250 * u * u, lz: a.lz - north * 250 * u * u, dist: mix(a.dist, high, s), pitch: mix(a.pitch, 0.42, s),
+      haze: a.haze * (1 - s), flat: a.flat * (1 - Math.min(1, u * 2.4)), clear: a.clear * (1 - s), glass: a.glass,
     };
   }
-  const u = (k - SWAP) / (1 - SWAP), e = ease(u), back = b.dist * 0.15 * (1 - e);
-  // The next house arrives with its end glass, under the dissolving still: half way from solid to glass the faces of an
-  // added house fight for depth and show a checkerboard (city.js).
+  const u = (k - SWAP) / (1 - SWAP), s = soft(u), left = Math.pow(1 - u, 2.2);
   return {
-    ...now, up: 0, reach: b.dist, lx: b.lx - east * back, lz: b.lz + north * back, dist: mix(high, b.dist, e),
-    pitch: mix(steep, b.pitch, e), flat: 0, clear: b.clear * soft(clamp((u - 0.45) / 0.55)), glass: b.glass,
+    ...now, reach: b.dist, lx: b.lx - east * 310 * left, lz: b.lz + north * 310 * left, dist: mix(high, b.dist, s), pitch: mix(0.42, b.pitch, s),
+    haze: 0, flat: 0, clear: b.clear * soft(clamp((u - 0.45) / 0.55)), glass: b.glass,
   };
 }
 
@@ -357,7 +358,8 @@ export function createCamera({ calm = false, state = {} } = {}) {
      * dawn: the night ends during this flight. onHouse(to) is called once, when the next house must be shown.
      * wait: ms the camera stands still first, from the first frame on: the page fades its flat map out meanwhile.
      * held: true while that fade still runs, which a busy machine starts late. After HELD ms the camera goes anyway.
-     * ready: says if that house is built. Until then the camera moves on very slowly around the old one.
+     * ready: says if that house is built. Until then the camera moves on very slowly around the old one, and a camera that
+     * was held that way does not go further out when the house stands.
      * Resolves to true on arrival, to false when another flight takes over or stop() is called.
      */
     fly({ from, to, target, ms = TIMES.between, wait = 0, held = () => false, dawn = false, ready = () => true, onHouse = () => {} }) {
@@ -405,14 +407,25 @@ export function createCamera({ calm = false, state = {} } = {}) {
     tick(time) {
       const passed = last === null ? 0 : Math.max(0, time - last);
       last = time;
-      clock += passed * (flight && clock >= flight.start ? flight.rush : 1);
+      const step = passed * (flight && clock >= flight.start ? flight.rush : 1);
+      clock += step;
       if (flight?.start === Infinity) {
         const stands = clock - (flight.stood ??= clock);
         if (stands >= flight.wait && (stands >= HELD || !flight.held())) flight.start = clock;
       }
-      if (flight && !flight.shown && clock >= flight.start + SWAP * flight.ms && !flight.ready()) { // the flight stands still, the camera does not
-        const late = clock - flight.start - SWAP * flight.ms + 0.001;
+      // Waiting for the next house: the leave slows down and is held at HOLD of its way, where the old neighbourhood still
+      // fills the picture (further out the built city ends), and it never stops dead.
+      if (flight && !flight.shown && flight.start !== Infinity && !flight.ready()) {
+        const slowing = HOLD * SWAP * flight.ms / 3, left = flight.start + HOLD * SWAP * flight.ms - (clock - step);
+        const late = step - clamp(left * Math.min(1, step / slowing), 0, step);
         flight.start += late; flight.drift += late;
+        flight.stayed ||= left < 1; // really held: within 1 ms of the flight of HOLD. Slowing down alone is not.
+      }
+      // A house that was waited for: further out the old city ends, and it may be dark there. The old picture dissolves
+      // from where the camera was held, and the new house arrives at once.
+      if (flight?.stayed && !flight.shown && flight.ready()) {
+        const skip = flight.start - (clock - SWAP * flight.ms);
+        flight.start -= skip; flight.drift -= skip;
       }
       for (const [key, m] of moves) {
         if (clock < m.start) continue;
@@ -425,7 +438,8 @@ export function createCamera({ calm = false, state = {} } = {}) {
       if (flight) {
         const f = flight, k = clamp((clock - f.start) / f.ms);
         if (!f.shown && k >= SWAP) {
-          if (!f.same) { // the last picture of the old house is one frame further on: it becomes the still, never a picture twice
+          if (f.stayed) s.yaw += (Math.sign(turnTo(f.a.yaw, f.end().yaw) - f.a.yaw) || 1) * (DRIFT / Math.cos(s.pitch)) * (step / 1000); // as goOn() turns, one frame further
+          else if (!f.same) { // the last picture of the old house is one frame further on: it becomes the still, never a picture twice
             const b = f.end();
             Object.assign(s, flightThere(SWAP - 1e-6, f.a, b, f.toward));
             goOn(s, f, b, f.drift + clock - f.start, SWAP * f.ms);

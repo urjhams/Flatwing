@@ -6,7 +6,7 @@ The bar for every screen, as statements a reviewer can answer with yes or no. Th
 
 - [ ] The first flight from the search to the first flat is one movement with no cut and no jump
 - [ ] The picture follows the question: night for Night noise, the start page and All flats; one light button switches light and dark
-- [ ] A flight between two buildings takes about 1.2 s, a change of screen about 0.4 s, another long flight at most 0.8 s
+- [ ] A flight between two buildings takes about 2.2 s, a change of screen about 0.4 s, another long flight at most 0.8 s, the first flight about 4 s (D-078)
 - [ ] Every change on the map starts where the last one ended
 - [ ] With reduced motion, the picture changes without flying and nothing is lost
 

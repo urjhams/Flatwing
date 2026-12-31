@@ -420,6 +420,12 @@ and only with new data. `A-###` entries are assumptions, each with the signal th
 - Commit: fa4bb15e
 - Status: active
 
+## D-078 · 2026-12-31 · The old flight comes back, only faster. Between two buildings: the path of main's flightThere (leave 250 m towards the next building, arrive from 310 m away, at least 430 m camera distance in between, pitch 0.42, so that the city passes below) in 2.2 s instead of 3.0 s; flight= in the address offers 1.8, 2.2 and 2.6. Haze may hide the change of building, but the picture is empty for 0.2 s at most (it was about 0.7 s). The first flight from the start page gets its old movement back, about 4 s, in place of the cross-fade of at most 0.8 s; a tap makes it faster; the listing is read during this flight. Kept: the sheet shows the new flat at once, the last tap wins, night stays night, reduced motion switches at once, a slow device cross-fades, a building that is not ready never leaves an empty or frozen picture, flats in one building keep their short flight, and frames are not slower than before. The numbers D-061 to D-077 belong to the contract pull request 84.
+- Why: Quân, 31 December 2026, after trying dev on his iPhone: "the flight between two houses is wrong: it moves a little and then switches to the next house." and "I want the old flight back, only faster. This replaces the movement of D-058." (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md, part 1)
+- Supersedes: the movement of D-058 (its other rules stay) and, for these two flights, the 0.8 s limit of D-040
+- Affected lanes: world,integration
+- Status: active
+
 ## D-079 · 2026-12-31 · F4 works without the model. The page's own reader knows a word list, and code sets the lines of F4 and "not praised" from it: Ausweiskopie, Personalausweis in Kopie, ID copy, Kopie des Personalausweises and Ausweis vorab stand for a copy of the ID; Selbstauskunft for a self-disclosure form; SCHUFA for a credit report; Gehaltsnachweis for a proof of income. Letter case does not matter, an entry may stand inside a longer word, and in the two entries of three words the middle word is free. The list runs in every call, also beside a model, and when MODEL_READS is false or the cleaning failed it runs alone and nothing is sent. A model of F4 gets only the cleaned text (BH-234, BH-313, BH-226).
 - Why: Quân's rulings of 31 December 2026 on pull request 84, part 2, the five open points, point 1 and point 3, with his five added words (verbatim in .claude/worktrees/_preview-keep/phase/ANSWERS-3.md).
 - Affected lanes: tasks,integration

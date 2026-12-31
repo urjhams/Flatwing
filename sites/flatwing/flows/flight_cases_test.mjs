@@ -1,5 +1,5 @@
-// Quân's order of 28 December 2026 on the flight between two buildings (D-058), on the real page in headless Chrome: a
-// picture every 0.1 s of the whole movement, none empty. The same promises on the fake stage:
+// Quân's order of 31 December 2026 on the flight between two buildings (D-078), on the real page in headless Chrome: a
+// picture every 0.1 s of the whole movement, at most two in a row empty (haze may hide the change of house). The same promises on the fake stage:
 // ../js/world/tests/flight.test.mjs. No port is opened and nothing leaves the machine: the city's data of the added
 // address is the recorded one of the tour (flows/fixtures/recorded_address.json). Run it outside a sandbox: without Chrome every test
 // is skipped and says why. SHOTS=<folder> keeps the pictures.
@@ -113,7 +113,7 @@ const CORNERS = async (id) => {
 };
 
 /** Pictures every 0.1 s of virtual time, the first one before the tap. */
-async function movie(page, name, tap, tenths = 18, steps = [50, 50]) {
+async function movie(page, name, tap, tenths = 26, steps = [50, 50]) {
   await page.run(() => window.__stop());
   const pictures = [await picture(page, name && name + "-00")];
   await tap();
@@ -136,16 +136,22 @@ async function visit(size, { search = "", less = false } = {}) {
   return page;
 }
 
-/** Never an empty frame, and the movement: what every case has to show. until: the tenth at which it has landed. */
-function moves(t, pictures, what, until = 12) {
-  t.diagnostic(what + ", detail: " + pictures.map((p) => p.detail.toFixed(3)).join(" "));
+/** The tenths at which the picture is empty: neither a building nor the flat's place shows. */
+function empties(pictures, what) {
   const least = Math.max(0.002, Math.min(pictures[0].detail, pictures.at(-1).detail) * 0.25);
   assert.ok(pictures[0].detail > 0.002, "premise: a building is seen where the picture stands");
-  for (const [i, p] of pictures.entries()) assert.ok(p.detail >= least, `${what}: at ${i / 10} s neither a building nor the flat's place is in the picture (${p.detail.toFixed(4)})`);
-  for (let i = 1; i <= until - 2; i++) assert.ok(pictures[i].png !== pictures[i - 1].png, `${what}: nothing moved from ${(i - 1) / 10} to ${i / 10} s`);
+  const empty = pictures.map((p) => p.detail < least || p.hidden);
+  assert.ok(!empty.some((e, i) => e && empty[i - 1] && empty[i - 2]), what + ": more than two pictures in a row are empty, at " + empty.map((e, i) => (e ? i / 10 : "")).join(" ").trim() + " s");
+  return empty;
+}
+
+/** At most two empty pictures in a row, and the movement: what every case has to show. until: the tenth at which it has landed. */
+function moves(t, pictures, what, until = 22) {
+  t.diagnostic(what + ", detail: " + pictures.map((p) => p.detail.toFixed(3)).join(" "));
+  const empty = empties(pictures, what);
+  for (let i = 1; i <= until - 2; i++) assert.ok((empty[i] && empty[i - 1]) || pictures[i].png !== pictures[i - 1].png, `${what}: nothing moved from ${(i - 1) / 10} to ${i / 10} s`);
   for (const i of [1, 2]) assert.deepEqual(pictures[i].stills, [], `${what}: at ${i / 10} s the old building is still drawn live, it has not been swapped yet`);
-  assert.ok(pictures.slice(3, 7).some((p) => p.stills.some((o) => o > 0 && o < 1)), what + ": between 0.3 and 0.6 s the old picture dissolves");
-  for (const p of pictures.slice(8)) assert.deepEqual(p.stills, [], what + ": the old picture is gone by 0.8 s");
+  for (const p of pictures.slice(18)) assert.deepEqual(p.stills, [], what + ": the old picture is gone by 1.8 s");
 }
 
 for (const size of [390, 1280]) for (const night of [false, true]) {
@@ -163,7 +169,7 @@ for (const size of [390, 1280]) for (const night of [false, true]) {
   const skyStays = (pictures) => { for (const [i, p] of pictures.entries()) assert.equal(p.sky, pictures[0].sky, `the sky changes at ${i / 10} s`); };
 
   // BH-094
-  test(when + ": sample to sample, no picture of the movement is empty", LIMIT, (t) => run(t, async () => {
+  test(when + ": sample to sample, at most two pictures in a row are empty", LIMIT, (t) => run(t, async () => {
     const page = await start();
     try {
       const pictures = await movie(page, shot("sample-sample"), () => page.run(OPEN, "marzahn"));
@@ -174,7 +180,7 @@ for (const size of [390, 1280]) for (const night of [false, true]) {
   }));
 
   // BH-094
-  test(when + ": sample to an added address, no picture of the movement is empty", LIMIT, (t) => run(t, async () => {
+  test(when + ": sample to an added address, at most two pictures in a row are empty", LIMIT, (t) => run(t, async () => {
     const page = await start();
     try {
       const id = await page.run(ADD, false);
@@ -187,7 +193,7 @@ for (const size of [390, 1280]) for (const night of [false, true]) {
   }));
 
   // BH-097
-  test(when + ": a building that is still being built: the old picture moves on, then the flight, never empty", LIMIT, (t) => run(t, async () => {
+  test(when + ": a building that is still being built: the old picture moves on, then the flight, at most two pictures in a row empty", LIMIT, (t) => run(t, async () => {
     const page = await start();
     try {
       // A house is built in a set number of frames (about 14), whatever its neighbours. With one frame for each picture
@@ -196,9 +202,10 @@ for (const size of [390, 1280]) for (const night of [false, true]) {
       const swap = pictures.findIndex((p) => p.stills.length);
       t.diagnostic("the new picture takes over at " + swap / 10 + " s");
       assert.ok(swap > 8, "premise and step 1: the old picture stays until the new building stands, it took over at " + swap / 10 + " s");
-      for (let i = 1; i <= swap + 6; i++) assert.ok(pictures[i].png !== pictures[i - 1].png, `a frozen picture from ${(i - 1) / 10} to ${i / 10} s`);
-      const least = Math.max(0.002, Math.min(pictures[0].detail, pictures.at(-1).detail) * 0.25);
-      for (const [i, p] of pictures.entries()) assert.ok(p.detail >= least && !p.hidden, `at ${i / 10} s the picture is empty (${p.detail.toFixed(4)})`);
+      const empty = empties(pictures, "not built");
+      for (let i = 1; i <= swap + 6; i++) assert.ok((empty[i] && empty[i - 1]) || pictures[i].png !== pictures[i - 1].png, `a frozen picture from ${(i - 1) / 10} to ${i / 10} s`);
+      // no haze while it waits
+      for (let i = 0; i < swap - 3; i++) assert.ok(!empty[i], `at ${i / 10} s the picture is empty while the building is waited for`);
       assert.deepEqual(pictures.at(-1).stills, [], "and it arrived");
       skyStays(pictures);
       // by day, no step of the wait snaps something in: a shadow that is drawn late stands out from the steady drift
@@ -291,10 +298,10 @@ for (const size of [390, 1280]) test(size + ": the sheet shows the new flat in t
 }));
 
 // BH-095
-for (const [search, tenths] of [["?flight=0.8", 8], ["", 12], ["?flight=1.6", 16]]) test("the preview address \"" + search + "\" moves for " + tenths / 10 + " s", LIMIT, (t) => run(t, async () => {
+for (const [search, tenths] of [["?flight=1.8", 18], ["", 22], ["?flight=2.6", 26]]) test("the preview address \"" + search + "\" moves for " + tenths / 10 + " s", LIMIT, (t) => run(t, async () => {
   const page = await visit(390, { search });
   try {
-    const pictures = await movie(page, null, () => page.run(OPEN, "marzahn"), 20);
+    const pictures = await movie(page, null, () => page.run(OPEN, "marzahn"), 32);
     const last = pictures.findLastIndex((p, i) => i && p.png !== pictures[i - 1].png);
     t.diagnostic("moved until " + last / 10 + " s");
     assert.ok(last >= tenths - 2 && last <= tenths + 2, "moved until " + last / 10 + " s");
