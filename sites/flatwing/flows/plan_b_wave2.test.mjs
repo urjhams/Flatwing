@@ -12,7 +12,7 @@ import { directory } from "../js/directory.js";
 import { LABELS } from "../js/ladder.js";
 import { AssistantMount } from "../js/ui/assistant.js";
 import { partners } from "../js/ui/partners.js";
-import { answer, cardSaid, createState, deskOffers, open, openAsk, ranking, replied, undo } from "../js/ui/store.js";
+import { cardSaid, createState, deskOffers, open, openAsk, ranking, replied, siteSaid, undo } from "../js/ui/store.js";
 import { GUIDE_SAYS, guideChoice, registerPanel } from "../js/ui/views/after.js";
 import { DESK_SAYS, deskAnswer, deskLine, fitView, NOT_PUBLIC } from "../js/ui/views/fit.js";
 import { startView, trialForm } from "../js/ui/views/start.js";
@@ -180,13 +180,16 @@ async function visit(t, { hash = "", list = OPEN, replies = {}, blocked = false 
 }
 
 // ---- 1. the trial way ----
+/** The state with an owner's own answer about pets at the Kreuzberg sample. */
+const owned = (state) => siteSaid(state, "kreuzberg", "pets", { answer: { value: "yes", source: "site", by: "Lindenhof Homes", date: DAY } });
 waiting("the start page offers no trial and asks nobody, and Answer as the owner yourself stands next to an owner's answer (BH-273)", LIMIT, async (t) => {
   const page = await visit(t);
-  assert.doesNotMatch(words(page.start()), /Or visit one of ours|Try it as the owner/);
+  const said = words(page.start());
+  assert.doesNotMatch(said, /Or visit one of ours|Try it as the owner/);
   assert.ok(!said.includes(EM_DASH));
   assert.equal(directory.lines, null, "the directory is read at the press");
   assert.deepEqual([page.seen.fetched, page.seen.went], [[], []]);
-  const flat = answer(open(createState(), "kreuzberg"), "kreuzberg", { pets: "yes" }, "Lindenhof Homes");
+  const flat = owned(open(createState(), "kreuzberg"));
   assert.match(words(ladderView(openAsk(flat, { fact: "pets" }), flat.flats[0])), /Answer as the owner yourself/, "next to an owner's answer");
 });
 
@@ -198,7 +201,7 @@ waiting("Answer as the owner yourself leads to the trial form of the answers sit
   assert.equal(trialForm(), FORM);
   await page.type("2 Zimmer\nOranienstraße 25, 10999 Berlin\nKaltmiete 900 €\nWohnfläche 60 m²");
   assert.equal(running.get().flats.length, 4);
-  running.update(answer(running.get(), "added-1", { pets: "yes" }, "Lindenhof Homes"));
+  running.update(owned(open(open(running.get(), "samples"), "kreuzberg")));
   await page.press("ask", "pets");
   assert.match(page.shown(), /Answer as the owner yourself/);
   await page.press("trial");
@@ -210,7 +213,7 @@ waiting("Answer as the owner yourself leads to the trial form of the answers sit
 waiting("a blocked tab or a directory without the answers site is said, and nobody leaves the page (BH-273)", LIMIT, async (t) => {
   const page = await visit(t, { blocked: true });
   await page.type("2 Zimmer\nOranienstraße 25, 10999 Berlin\nKaltmiete 900 €\nWohnfläche 60 m²");
-  running.update(answer(running.get(), "added-1", { pets: "yes" }, "Lindenhof Homes"));
+  running.update(owned(open(open(running.get(), "samples"), "kreuzberg")));
   await page.press("ask", "pets");
   assert.match(page.shown(), /Answer as the owner yourself/);
   await page.press("trial");

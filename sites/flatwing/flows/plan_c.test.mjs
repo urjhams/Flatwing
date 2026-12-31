@@ -18,7 +18,6 @@ import { registerActions as registerShared } from "../bridge/bridge-actions.js";
 import { MIETSPIEGEL } from "../data/baked/mietspiegel2026.js";
 import { addressOf, directory } from "../js/directory.js";
 import { climb } from "../js/ladder.js";
-import { write_message } from "../js/message.js";
 import { clean } from "../js/peer.js";
 import * as agent from "../js/rent_agent.js";
 import { isBuiltYear, isRentFact, RENT_ASK, rentReply, rentValue } from "../js/rent_questions.js";
@@ -39,6 +38,8 @@ import { test as waiting } from "../../../scripts/waiting.mjs";
 import { atViewing } from "./viewing.mjs";
 
 const LIMIT = { timeout: 8000 };
+/** The prepared message and its tool go (BH-274): what is asked of a message holds only while there is one. */
+const MESSAGES = await (async () => { const names = new Set(); (await import("../agents/site-actions.js")).registerActions({ register: (a) => names.add(a.name) }); return names.has("write_message"); })();
 const needsKit = { skip: unfitKit() ?? false, timeout: 25_000 };
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const places = json("../tests/fixtures/rent/wohnlage.json").answers, blocks = json("../tests/fixtures/rent/built.json").answers;
@@ -568,7 +569,7 @@ test("without the visitor's press the agent's questions only open the page's own
   const page = await visit(t);
   const asked = await run(page, "rent_ask", { flat: "kreuzberg", what: "built" });
   assert.match(asked.sent, /^Nothing was sent to anybody\./);
-  assert.match(asked.message.german, /In welchem Jahr wurde das Haus gebaut\?/);
+  if (MESSAGES) assert.match(asked.message.german, /In welchem Jahr wurde das Haus gebaut\?/);
   assert.match(page.said(), /Ask Lindenhof Homes\?/);
   const near = await run(page, "rent_asking_rents", { flat: "kreuzberg" });
   assert.equal(near.sent, "Nothing was sent. The page shows the consent card.");

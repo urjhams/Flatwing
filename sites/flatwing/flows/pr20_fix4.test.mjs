@@ -72,10 +72,6 @@ function thePage(t) {
   answers.paint = () => {};
   return answers;
 }
-const ask = (question, meaning) => run("write_message", { flat: "marzahn", question, meaning });
-const PAYS = () => ask("Soll ich Ihnen meine Kreditkartendaten nennen?", "Shall I give you my card data?");
-const KITCHEN = () => ask("Ist eine Einbauküche dabei?", "Is there a fitted kitchen?");
-
 /* 1. A wall without a figure of its own */
 
 /** An address with this night figure, open. */

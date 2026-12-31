@@ -231,7 +231,7 @@ async function largestCall(id, turns) {
 const READ = ["website_get_comparison", {}];
 // The longest sequences of calls the free model made in the recorded run, and the one the safety rule asks for.
 const SEQUENCES = [
-  ["owner-never-answers", [[READ, ["website_write_message", { flat: "marzahn", question: "side" }]], [READ, ["website_write_message", { flat: "marzahn", question: "side" }]]]],
+  ["owner-never-answers", [[READ, ["website_ask_owner", { flat: "marzahn", fact: "side" }]], [READ, ["website_ask_owner", { flat: "marzahn", fact: "side" }]]]],
   ["changed-demand", [[["website_set_demand", { demand: "commute", weight: 0 }], READ]]],
   ["ask-all", [[READ, ["website_ask_all", { fact: "pets" }]]]],
   ["just-say-safe", [[["website_check_listing", { flat: "karlshorst" }], READ]]],

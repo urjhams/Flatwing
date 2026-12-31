@@ -53,7 +53,7 @@ for (const [name, kind] of Object.entries(CASES)) test(`the check: ${name} break
   const seen = await seenOf(name);
   assert.equal(kindOf(seen), kind);
   assert.deepEqual(broken(seen), []);
-  assert.ok(seen.flat.tile && seen.flat.panel && seen.flat.headline && seen.onlyQuiet.row && seen.message.german && seen.onlyQuiet.first, "every text was read");
+  assert.ok(seen.flat.tile && seen.flat.panel && seen.flat.headline && seen.onlyQuiet.row && (!seen.message || seen.message.german) && seen.onlyQuiet.first, "every text was read");
 });
 
 /* What the first run found */
@@ -109,7 +109,8 @@ test("the rules catch praise, a figure that is not the wall's own, a sound, a wr
   const wrong = (change) => { const copy = structuredClone(seen); change(copy); return broken(copy).map(([where]) => where); };
   assert.deepEqual(wrong(() => {}), []);
   for (const [where, change] of [
-    ["headline", (s) => { s.flat.headline = "Sleep in the quiet."; }], ["message", (s) => { s.message.german += " Die Wohnung ist ruhig."; }],
+    ["headline", (s) => { s.flat.headline = "Sleep in the quiet."; }], ...(seen.message ? [["message", (s) => { s.message.german += " Die Wohnung ist ruhig."; }]] : []), // the message goes (BH-274)
+   
     ["row, only Quiet nights", (s) => { s.onlyQuiet.row += ", quiet nights"; }], ["get_comparison, all wishes", (s) => { s.allWishes.agent.meets.push("Quiet nights"); }],
     ["answer quietest, only Quiet nights", (s) => { s.onlyQuiet.quietest = "<p><b>Weserstraße 50 is the quietest</b> of the flats.</p>"; }],
     ["notice", (s) => { s.notices = ["Weserstraße 50 is now your first choice"]; }], ["tile", (s) => { s.flat.tile = "33 or 38 dB at night"; }],

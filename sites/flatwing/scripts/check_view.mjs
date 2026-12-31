@@ -4,7 +4,7 @@
 // mouse press, and measures 400 ms later where the first line of what opened stands: inside the visible part of the
 // scrolling sheet, not under the tab strip, the question box or the bar of the tour. Exit 1 when one is not, 2 without Chrome.
 // Nothing leaves the machine: the files come from <folder> (the staged site, or this site after its copy-*.mjs), the city's
-// figures from data/baked/tour.json, and the other sites answer with words of this file.
+// figures from flows/fixtures/recorded_address.json, and the other sites answer with words of this file.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,11 +48,14 @@ const MEASURE = () => {
   window.view = { seen, find, part, line, inside, control };
 };
 
+/** The recorded address of the browser tests: not a file of the site, so it is read here and served under /recorded_address.json. */
+const RECORDED = new URL("../flows/fixtures/recorded_address.json", import.meta.url);
+
 /** Files of the site for the page, with the headers its _headers file gives the page itself. */
 function filesOf(root) {
   const policy = /^\/\n\s+Content-Security-Policy: (.*)$/m.exec(readFileSync(join(root, "_headers"), "utf8"))?.[1];
   return (url) => {
-    const path = normalize(decodeURIComponent(new URL(url).pathname)), file = join(root, path.endsWith("/") ? path + "index.html" : path);
+    const path = normalize(decodeURIComponent(new URL(url).pathname)), file = path === "/recorded_address.json" ? fileURLToPath(RECORDED) : join(root, path.endsWith("/") ? path + "index.html" : path);
     if (!existsSync(file)) return { code: 404, type: "text/plain", body: Buffer.from("no") };
     return { code: 200, type: TYPES[extname(file)] ?? "application/octet-stream", body: readFileSync(file), policy: path === "/" ? policy : undefined };
   };
@@ -172,7 +175,7 @@ const EXAMPLE = "Kontakt der Wohnung\nAnbieter: degewo\nKarl-Marx-Allee 90, 1024
  * sites their words. Each answer takes "late" ms.
  */
 const SETUP = async (listing, late) => {
-  const [{ page }, { partners }, store, record] = await Promise.all([import("/agents/page_link.js"), import("/js/ui/partners.js"), import("/js/ui/store.js"), fetch("/data/baked/tour.json").then((r) => r.json())]);
+  const [{ page }, { partners }, store, record] = await Promise.all([import("/agents/page_link.js"), import("/js/ui/partners.js"), import("/js/ui/store.js"), fetch("/recorded_address.json").then((r) => r.json())]);
   const after = (value) => new Promise((done) => setTimeout(() => done(value), late)), day = record.recorded;
   Object.assign(partners, {
     ask: ({ refs }) => after(refs.map((ref) => ({ ref, known: true, pets: "yes", bedroom: "yard", available: true, as_of: day }))),
@@ -409,19 +412,6 @@ export const SCENES = {
     const then = await page.run(depth);
     report("his own scroll after a press", his > 100 && Math.abs(then - his) <= 1 ? [] : ["he scrolled to " + his + " and the page stands at " + then]);
   },
-  async tour(page, report) {
-    await page.press('#land [data-action="tour"]', { wait: 200 });
-    for (let last = "", end = Date.now() + 60_000; Date.now() < end; await sleep(100)) {
-      const caption = await page.run(() => document.querySelector("#tour-says")?.textContent ?? "");
-      if (caption === last) continue;
-      last = caption;
-      if (/^That was the product/.test(caption)) return;
-      await page.until(() => Boolean(document.querySelector("#pages .page")));
-      await sleep(1500);
-      report("the tour: " + caption.slice(0, 50), await page.run((ranking) => { const { find, inside, line } = window.view, card = find("#pages .pan [data-action=send]"), one = card ? [...card.closest(".pan").querySelectorAll("p > b")].filter((b) => /\?$/.test(b.textContent) && b.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1) : find(ranking ? "#pages .flats" : "#pages .pan") ?? find("#pages .lead"); return one && inside(line(one)) ? [] : ["its first line is not in view"]; }, /last\. The list/.test(caption)));
-    }
-    report("the tour", ["it did not come to its end"]);
-  },
   async assistant(page, report, root) {
     if (!existsSync(join(root, "runtime/index.js"))) return console.log("The runtime of the assistant is not in this folder, so its card was not looked at.");
     page.model.push({ tool: "website_ask_owner", args: { flat: "kreuzberg", fact: "pets" } }, { text: "Sample words." });
@@ -439,10 +429,6 @@ export const SCENES = {
   },
   async start(page, report) {
     const brand = () => { const land = document.querySelector("#land"), { top } = document.querySelector("#land .brand").getBoundingClientRect(); return land.scrollTop <= 1 && top >= 0 ? [] : ["the start screen is scrolled by " + Math.round(land.scrollTop) + " px, its name stands at " + Math.round(top)]; };
-    await page.press('#land [data-action="tour"]', { wait: 6000 });
-    report("the tour > Stop", (await page.run(() => Boolean(window.view.find("#tour-stop")))) ? [] : ["the tour does not play"]);
-    await page.press("#tour-stop", { scroll: null });
-    report("the tour > Stop", await page.run(brand));
     await page.run(SETUP, null, 50);
     await page.run(SHOW, "list", null);
     await sleep(700); // the sheet comes up

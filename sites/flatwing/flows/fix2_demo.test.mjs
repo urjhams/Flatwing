@@ -24,8 +24,9 @@ const soon = async () => {
 const GUIDE = "Ankommen registration guide";
 const QUESTION = /The answer could change which flat is in first place/;
 
-// BH-026, BH-029, BH-003, BH-021
-waiting("DS-05 to DS-08: ask all, an answer card by code, the registration guide, then an added address (BH-026)", async (t) => {
+let demos = 0;
+/** The walk through the running page. viewing: stop at Ms Weber's flat and ask what stands under "Check at the viewing". */
+async function walk(t, { viewing = false } = {}) {
   const element = () => ({ innerHTML: "", textContent: "", value: "", classList: { add() {}, remove() {}, toggle() {} }, focus() {}, querySelector: () => null });
   const elements = {};
   const get = (id) => (elements[id] ||= element());
@@ -54,7 +55,7 @@ waiting("DS-05 to DS-08: ask all, an answer card by code, the registration guide
     sent.push(["register", request]);
     return { ok: true, deadline: { text: "Sample deadline." }, documents: [{ en: "Sample passport" }], sources: [{ title: "Sample law page", url: "https://law.example/anmeldung" }] };
   };
-  await import("../js/ui/dom.js?demo=1");
+  await import("../js/ui/dom.js?demo=" + ++demos);
 
   const html = () => get("pages").innerHTML;
   const shown = () => words(html());
@@ -84,7 +85,7 @@ waiting("DS-05 to DS-08: ask all, an answer card by code, the registration guide
 
   // DS-06: the code from the chat, typed for Ms Weber's listing.
   await click({ action: "open", id: "marzahn" });
-  atViewing(html(), /pets|cat|dog/i);
+  if (viewing) return atViewing(html(), /pets|cat|dog/i);
   await click({ action: "ask", id: "side" });
   get("code").value = "FW-7K2M";
   await press((b) => b.data.action === "code");
@@ -112,4 +113,11 @@ waiting("DS-05 to DS-08: ask all, an answer card by code, the registration guide
   await click({ action: "list" });
   assert.equal(order().length, 1, `his flat stands alone: ${shown()}`);
   assert.match(shown(), /Turmstraße 21 is your first flat\./);
-});
+}
+
+// BH-026
+waiting("DS-05: a flat without an agent has its question under Check at the viewing (BH-026)", (t) => walk(t, { viewing: true }));
+
+// BH-029, BH-021, BH-003
+test("DS-05 to DS-08: ask all, an answer card by code, the registration guide, then an added address", (t) => walk(t));
+

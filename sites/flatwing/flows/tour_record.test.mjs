@@ -1,5 +1,5 @@
 // Two checks of the old flows/tour.test.mjs that hold after the tour is gone (31 December 2026): the recorded
-// address in data/baked/tour.json, which many browser tests use, and what the 3D says about a picture on its way.
+// address in fixtures/recorded_address.json, which many browser tests use, and what the 3D says about a picture on its way.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { createState } from "../js/ui/store.js";
 import { createBridge } from "../js/ui/world_bridge.js";
 
 const LIMIT = { timeout: 20_000 };
-const RECORD = JSON.parse(readFileSync(new URL("../data/baked/tour.json", import.meta.url), "utf8"));
+const RECORD = JSON.parse(readFileSync(new URL("./fixtures/recorded_address.json", import.meta.url), "utf8"));
 /** No wait of a test is for ever: 5 s of the real clock. */
 async function within(promise) {
   let timer;

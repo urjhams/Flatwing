@@ -13,6 +13,8 @@ import { test as waiting } from "../../../scripts/waiting.mjs";
 import { atViewing, noMessage } from "./viewing.mjs";
 
 const LIMIT = { timeout: 5000 };
+/** The prepared message and its tool go (BH-274): what is asked of a message holds only while there is one. */
+const MESSAGES = (() => { const names = new Set(); registerActions({ register: (a) => names.add(a.name) }); return names.has("write_message"); })();
 const LABEL = "Oranienstraße 25, 10999 Kreuzberg";
 const MATCH = { id: "a1", label: LABEL, district: "Kreuzberg", area: "020101", at: [392000, 5818000] };
 const HINT = "Solid buttons show. Dashed ones need the owner. Add the listing text and I can help you ask.";
@@ -142,18 +144,18 @@ test("the agent's owner question on an address-only flat says there is no listin
   const reply = await page.actions.ask_owner({ flat: "added-1", fact: "pets" });
   assert.equal(reply.ok, true);
   assert.equal(reply.sent, "Nothing was sent. Oranienstraße 25 has only an address: there is no listing and no owner to ask yet.");
-  assert.deepEqual([reply.answers, reply.messages], [[], []]);
+  assert.deepEqual([reply.answers, reply.messages ?? []], [[], []]);
   assert.deepEqual(page.shown, [["added-1", "pets"]], "the page shows the same panel");
   assert.equal(page.state(), before);
 
   const all = await page.actions.ask_all({ fact: "pets" });
-  assert.ok(!all.messages.some((m) => m.flat === "added-1"));
-  assert.ok(all.messages.length, "the other flats keep theirs");
+  assert.ok(!(all.messages ?? []).some((m) => m.flat === "added-1"));
+  if (MESSAGES) assert.ok(all.messages.length, "the other flats keep theirs");
   assert.match(all.sent, /Oranienstraße 25 has only an address/);
 
   const sample = await page.actions.ask_owner({ flat: "marzahn", fact: "pets" });
   assert.doesNotMatch(sample.sent, /only an address/);
-  assert.equal(sample.messages.length + sample.answers.length > 0, true);
+  if (MESSAGES) assert.equal(sample.messages.length + sample.answers.length > 0, true);
 });
 
 const FIGURES = "Kaltmiete: 700 €\n60 m²\n3. OG\nAnbieter: Frau Weber, privat\nHaustiere sind erlaubt.";
