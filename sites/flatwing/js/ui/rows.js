@@ -35,11 +35,57 @@ export function putInBox(state, text, { ask } = {}) {
   return push(state, { text: words, label: words.split("\n")[0], ...read(words) });
 }
 
-/** A file that was read (ui/read_file.js). Files are not taken by the page yet: slice 2 adds the buttons and the drop. */
-export function fileRow(state, name, { facts, streets, why }) {
-  const line = why ?? (facts.address ? "Address found" : streets.length ? `Which street is it? ${streets.join(", ")}` : "No address found");
-  return push(state, { label: name, line, opens: false, address: facts.address });
+const NO_PICTURE = "No floor plan picture found. A plan drawn as lines cannot be read: add a screenshot of the plan.";
+// The `why` of read_file.js in words. Any other code of a reader counts only when nothing at all was read.
+const WHY = { password: "This PDF has a password. Add a copy without one.", "pictures cannot be read yet": "Pictures cannot be read yet.", "not a PDF": "This is not a PDF.", "too large": "This file is too large.", "took too long": "Reading took too long.", "could not be read": "This file could not be read." };
+
+/** What one line says about a file that was read (BH-267, BH-254). */
+function lineOf({ facts, unsure, streets, address, plan, pictures, why, read }) {
+  const asks = pictures?.length > 0 && !plan;
+  const nothing = !Object.keys(facts).length && !Object.keys(unsure).length && !streets.length && !address;
+  const said = [WHY[why] ?? (why && nothing && !plan ? WHY["could not be read"] : "")];
+  for (const [name, values] of Object.entries(unsure)) said.push(`${name[0].toUpperCase()}${name.slice(1)} not sure: ${values.join(" or ")}${name === "size" ? " m²" : ""}.`);
+  if (address && plan) said.push("Address and floor plan found");
+  else {
+    if (address) said.push("Address found.");
+    else if (streets.length) said.push(plan ? "Floor plan found. Which address is it?" : "Which address is it?");
+    else said.push("I could not read an address. Add it in the box.");
+    // A picture or a scan on which nothing sure was read: `read`: the file is a PDF with a text layer.
+    if (nothing && !why && !read && (plan || asks)) said.push("The floor plan needs a look.");
+    else if (plan && !address && !streets.length) said.push("Floor plan found.");
+    if (asks) said.push("Which picture is the floor plan?");
+    else if (!plan && !why) said.push(NO_PICTURE);
+  }
+  return said.filter(Boolean).join(" ");
 }
+
+// The facts of a file as the lines of a short listing, so that Search reads them as it reads a pasted one. The file's
+// own words are never in it (BH-255).
+const LINES = { rent: "Kaltmiete: # €", warm: "Warmmiete: # €", service: "Nebenkosten: # €", heat: "Heizkosten: # €", parking: "Stellplatz: # €", size: "Wohnfläche: # m²", rooms: "Zimmer: #", year: "Baujahr: #" };
+function listingOf(address, facts) {
+  const lines = Object.entries(LINES).filter(([name]) => facts[name] !== undefined).map(([name, line]) => line.replace("#", String(facts[name]).replace(".", ",")));
+  if (facts.floor !== undefined) lines.push(`Etage: ${facts.floor || "EG"}${facts.floors ? ` von ${facts.floors}` : ""}`);
+  if (facts.heatingIn === "inside") lines.push("Heizkosten: in den Nebenkosten enthalten");
+  return [address, ...lines].join("\n");
+}
+
+const told = (row) => ({ ...row, line: lineOf(row), opens: Boolean(row.address), listing: row.address && listingOf(row.address, row.facts) });
+const change = (state, rowId, next) => (state.rows?.some((r) => r.id === rowId) ? { ...state, rows: state.rows.map((r) => (r.id === rowId ? next(r) : r)) } : state);
+
+/** A file that is being read: its row says the step and offers "Stop" (BH-252). */
+export const readingRow = (state, name, step) => push(state, { label: name, line: step, reading: true, opens: false });
+export const stepRow = (state, rowId, step) => change(state, rowId, (row) => ({ ...row, line: step }));
+export const stopRow = (state, rowId) => change(state, rowId, ({ id, label }) => ({ id, label, line: "Stopped. Nothing was read.", opens: false }));
+
+/** A file that was read (ui/read_file.js), in place of its reading row `rowId`, or as a new row. */
+export function fileRow(state, name, { facts, unsure = {}, streets, plan, pictures, why, text }, rowId) {
+  const row = told({ label: name, facts, unsure, streets, plan, pictures, why, address: facts.address, read: Boolean(text) });
+  return rowId ? change(state, rowId, () => ({ id: rowId, ...row })) : push(state, row);
+}
+
+export const pickStreet = (state, rowId, street) => change(state, rowId, (row) => told({ ...row, address: street, streets: [] }));
+/** index: the picture among the row's pictures, or null for "None of these" (BH-267). */
+export const pickPlan = (state, rowId, index) => change(state, rowId, (row) => told({ ...row, plan: index === null ? null : row.pictures[index], pictures: undefined }));
 
 export const removeRow = (state, rowId) => ({ ...state, rows: state.rows.filter((r) => r.id !== rowId) });
 
@@ -51,14 +97,15 @@ export async function search(state, { streets } = {}) {
   let next = state, flying = null;
   const kept = [];
   for (const row of state.rows ?? []) {
-    const after = row.opens ? addText(next, row.text, { streets }) : null;
+    const after = row.opens ? addText(next, row.text ?? row.listing, { streets }) : null;
     const id = after && (after.next > next.next ? `added-${next.next}` : after.waiting);
     if (!id) {
       kept.push(after ? { ...row, line: after.notice ?? row.line, opens: false } : row);
       continue;
     }
     flying ??= id;
-    next = after;
+    // the floor plan picture of its file, for the Rooms step of this flat (BH-256)
+    next = row.plan ? { ...after, filePlans: { ...after.filePlans, [id]: row.plan } } : after;
   }
   if (!flying) return { ...state, rows: kept };
   const bare = !next.flats.find((f) => f.id === flying).text;

@@ -34,7 +34,7 @@ test("a deploy folder whose policy does not reach the relay is stopped", { timeo
   const root = mkdtempSync(join(tmpdir(), "flatwing-free-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const file of ["data/directory.json", "agent-manifest.json", "_headers", "404.html"]) cpSync(join(site, file), join(root, file), { recursive: true });
-  for (const file of ["runtime/action-transport.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", ...READERS.map((r) => r.to)]) {
+  for (const file of ["runtime/action-transport.js", "js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", "plan-reader/sheet/read_sheet.js", "plan-reader/sheet/ocr.js", "plan-reader/pdf/read_pdf.js", ...READERS.map((r) => r.to)]) {
     mkdirSync(join(root, file, ".."), { recursive: true });
     writeFileSync(join(root, file), "");
   }

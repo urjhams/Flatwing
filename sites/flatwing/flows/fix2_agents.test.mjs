@@ -99,7 +99,7 @@ function folder(t, { config = read("data/directory.json"), manifest = read("agen
   if (headers !== null) put(root, "_headers", headers);
   for (const path of ["runtime/action-transport.js", "js/vendor/three.module.js", "js/vendor/three.core.js", ...READERS.map((r) => r.to)]) put(root, path);
   // The files of the plan step, as the page reaches them.
-  for (const path of ["ui/plan_step.js", "ui/plan_step.css"]) put(root, `plan-reader/${path}`);
+  for (const path of ["ui/plan_step.js", "ui/plan_step.css", "sheet/read_sheet.js", "sheet/ocr.js", "pdf/read_pdf.js"]) put(root, `plan-reader/${path}`);
   return root;
 }
 

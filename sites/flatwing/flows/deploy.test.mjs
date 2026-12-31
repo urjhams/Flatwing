@@ -89,7 +89,7 @@ function folder(t, { runtime = true, lindenhof = LINDENHOF, answers = ANSWERS, p
   writeFileSync(join(root, "data/directory.json"), replaced(lindenhof, answers));
   writeFileSync(join(root, "agent-manifest.json"), JSON.stringify({ allowed_peers: peers }, null, 2));
   writeFileSync(join(root, "404.html"), "");
-  for (const file of ["js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", ...READERS.map((r) => r.to)]) {
+  for (const file of ["js/vendor/three.module.js", "js/vendor/three.core.js", "plan-reader/ui/plan_step.js", "plan-reader/ui/plan_step.css", "plan-reader/sheet/read_sheet.js", "plan-reader/sheet/ocr.js", "plan-reader/pdf/read_pdf.js", ...READERS.map((r) => r.to)]) {
     mkdirSync(join(root, file, ".."), { recursive: true });
     writeFileSync(join(root, file), "");
   }
