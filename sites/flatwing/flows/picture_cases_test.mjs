@@ -452,8 +452,9 @@ test("pressed by hand: the light button darkens the flat and lights it again, an
 
 /* ---------- how long a change takes, in the real 3D world ---------- */
 
-/** About 0.4 s for a change of screen, and up to 0.8 s for a long camera flight. A frame of the stand is 20 ms. */
-const CHANGE = 500, FLIGHT = 850;
+/** About 0.4 s for a change of screen, and up to 0.8 s for a long camera flight. A frame of the stand is 20 ms.
+ * The first flight from the start page takes about 4 s (BH-002, D-078). */
+const CHANGE = 500, FLIGHT = 850, FIRST = [3600, 4450];
 const square = (x, y, r) => [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
 /** An invented house, 5 floors high, with two others beside it. */
 const invent = (id, east) => houseFrom({ id, centre: [east, 0], outline: [[east - 10, -6], [east + 10, -6], [east + 10, 6], [east - 10, 6]], floors: 5, floor: 2, street: [0, -1],
@@ -490,30 +491,30 @@ async function change(page, act, ms) {
   return [then, poseOf(page)];
 }
 
-// BH-023
-test("the first flight from the night city takes at most 0.8 s, to the house that stands there and to another one", LIMIT, async (t) => {
+// BH-002, BH-023
+test("the first flight from the night city takes about 4 s, to the house that stands there and to another one", LIMIT, async (t) => {
   for (const id of ["a", "b"]) {
     const { page, world, heard } = await stage(t);
     let landed = null;
     world.flyTo(id).then((yes) => (landed = yes));
-    await page.play(200, 20);
-    assert.equal(landed, null, "as today: it is a flight, not a jump");
-    await page.play(FLIGHT - 200, 20);
-    assert.equal(landed, true, "to " + id + ": landed after 0.8 s");
+    await page.play(FIRST[0], 20);
+    assert.equal(landed, null, "to " + id + ": still on its way after 3.6 s");
+    await page.play(FIRST[1] - FIRST[0], 20);
+    assert.equal(landed, true, "to " + id + ": landed after about 4 s");
     assert.equal(heard.sky.at(-1).night, false, "and the day is there");
   }
 });
 
-// changed by the order of 28 December 2026 (D-058): to another building it is a flight of about 1.2 s, the one
-// exception to the 0.8 s. Two flats that share the ground stay at 0.8 s.
+// changed by the order of 31 December 2026 (D-078): to another building it is a flight of about 2.2 s. Two flats that
+// share the ground stay at 0.8 s.
 // BH-023, BH-095
-test("from one flat to another building the flight takes about 1.2 s, to one that shares the ground at most 0.8 s", LIMIT, async (t) => {
-  for (const [id, least, most] of [["b", FLIGHT, 1350], ["c", 0, FLIGHT]]) {
+test("from one flat to another building the flight takes about 2.2 s, to one that shares the ground at most 0.8 s", LIMIT, async (t) => {
+  for (const [id, least, most] of [["b", 1900, 2450], ["c", 0, FLIGHT]]) {
     const { page, world } = await atHouse(t, { cross: true });
     let landed = null;
     world.flyTo(id).then((yes) => (landed = yes));
     await page.play(least, 20);
-    if (least) assert.equal(landed, null, "to " + id + ": it is still on its way after 0.85 s");
+    if (least) assert.equal(landed, null, "to " + id + ": it is still on its way after 1.9 s");
     await page.play(most - least, 20);
     assert.equal(landed, true, "to " + id + ": there after " + most + " ms");
     assert.equal(world.shows(id), true, id);
