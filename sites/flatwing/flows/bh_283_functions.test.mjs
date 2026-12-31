@@ -266,7 +266,11 @@ test("BH-287 step 1 shows its sentence and what the owner said, and a no stands 
   assert.equal(action(hers, "register-owner").length, 0);
   assert.ok(words(flatView(marzahn).match(/<section[^>]*id="viewing-check"[\s\S]*?<\/section>/)?.[0] ?? "").includes(SENTENCE));
 
-  // What the owner said, on the running page: how the flat keeps it is the builder's.
+  const kept = state.flats.find((f) => f.id === "kreuzberg");
+  const signed = words(registerEntryView({ ...kept, signs: SIGNED }, state));
+  for (const part of ["signs it", SIGNED.rule, "Lindenhof", day(DAY)]) assert.ok(signed.includes(part), part);
+
+  // What the owner said, on the running page: the flat keeps it in flat.signs (contract "Can I register here?").
   const asked = async (answer) => {
     const page = await visit(t, { lanes: { askPeer: async () => answer } });
     await page.press("open", "kreuzberg");

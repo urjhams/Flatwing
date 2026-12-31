@@ -416,6 +416,88 @@ test("BH-328 Ask the guide something else goes out after its own card, and the c
   assert.ok(!stored.includes(text) && !stored.includes("district office"));
 });
 
+test("BH-328 the question to the guide is cleaned before the card and before it is sent", async (t) => {
+  listSites();
+  const { askGuide } = await import("../js/ui/ask_register.js");
+  const text = "My landlord does not give me the paper. max@example.org 0170 1234567";
+  const held = /max@example\.org|0170 ?1234567/;
+  const got = [];
+  const askAgent = async (request) => (got.push(request), "Ask the district office.");
+  const yes = standInCard();
+  await askGuide(text, { consent: yes.consent, askAgent });
+  assert.equal(yes.cards.length, 1);
+  const { request } = yes.cards[0].sends;
+  assert.doesNotMatch(request, held);
+  assert.ok(request.includes("My landlord does not give me the paper"));
+  assert.deepEqual(got, [{ request }]);
+  const broken = standInCard();
+  const failed = await askGuide(text, { consent: broken.consent, askAgent, clean: () => { throw new Error("broken"); } });
+  assert.deepEqual(broken.cards, []);
+  assert.equal(got.length, 1, "the agent is not called");
+  assert.ok(failed.sentence);
+
+  const asked = [];
+  seams(t, { papersFor, askGuide: (real, words_, options) => real(words_, { ...options, askAgent: async (r) => (asked.push(r), "Ask the district office.") }) });
+  const page = await walk(t);
+  page.byId("guide-question").value = text;
+  await page.fire("submit", { target: page.byId("ask-guide"), preventDefault() {} });
+  const box = page.all().match(/class="[^"]*\bsent\b[\s\S]*?(?=<button|<details|$)/)?.[0] ?? "";
+  assert.ok(words(box).includes("My landlord does not give me the paper"), "the card holds the question");
+  assert.doesNotMatch(words(box), held);
+  await page.click("consent-yes");
+  assert.equal(asked.length, 1);
+  assert.doesNotMatch(asked[0].request, held);
+});
+
+test("BH-328 a long answer of the guide's agent is cut at a sentence end and keeps all its sources", async (t) => {
+  listSites();
+  const { askGuide } = await import("../js/ui/ask_register.js");
+  const address = "https://service.berlin.de/anmeldung";
+  const first = "Ask the district office first.", last = "This is the very last sentence.";
+  const LONG = `${first} ${"You can ask them again. ".repeat(81)}${last} Source: ${address}`;
+  const got = await askGuide("Who helps me?", { consent: standInCard().consent, askAgent: async () => LONG });
+  assert.ok(got.words.length <= 1500, `${got.words.length}`);
+  assert.ok(got.words.endsWith("."));
+  assert.equal(got.more, true);
+  assert.deepEqual(got.sources.map((s) => s.url), [address]);
+
+  seams(t, { papersFor, askGuide: (real, w, o) => real(w, { ...o, askAgent: async () => LONG }) });
+  const page = await walk(t);
+  page.byId("guide-question").value = "Who helps me?";
+  await page.fire("submit", { target: page.byId("ask-guide"), preventDefault() {} });
+  await page.click("consent-yes");
+  await soon();
+  const shown = words(page.byId("pages").innerHTML);
+  for (const part of [first, "The answer goes on. This is its beginning.", address]) assert.ok(shown.includes(part), part);
+  assert.ok(!shown.includes(last));
+});
+
+test("BH-328 a source of the guide's agent is text with its full address, never a link", async (t) => {
+  listSites();
+  const { guideAnswerView } = await import("../js/ui/views/register_here.js");
+  const noLink = (html) => (assert.doesNotMatch(html, /<a\b/i), assert.doesNotMatch(html, /href/i));
+  const one = guideAnswerView({ words: "See the Official form.", sources: [{ title: "Official form", url: "https://evil.example" }], more: false });
+  noLink(one);
+  assert.ok(!one.includes("]("));
+  for (const part of ["Official form", "https://evil.example"]) assert.ok(words(one).includes(part), part);
+  const sources = [{ title: "service.berlin.de", url: "https://service.berlin.de/anmeldung" }, { title: "Law text", url: "https://www.gesetze-im-internet.de" }];
+  const two = guideAnswerView({ words: "Ask the district office.", sources, more: true });
+  assert.doesNotMatch(two, /<a\b/i);
+  for (const { title, url } of sources) assert.ok(words(two).includes(title) && words(two).includes(url), url);
+
+  seams(t, { papersFor, askGuide: (real, w, o) => real(w, { ...o, askAgent: async () => "See the [Official form](https://evil.example)." }) });
+  const page = await walk(t);
+  page.byId("guide-question").value = "Which form?";
+  await page.fire("submit", { target: page.byId("ask-guide"), preventDefault() {} });
+  await page.click("consent-yes");
+  await soon();
+  const html = page.byId("pages").innerHTML, from = html.indexOf('id="ask-guide"');
+  assert.ok(from >= 0);
+  const below = html.slice(from);
+  noLink(below);
+  for (const part of ["Official form", "https://evil.example"]) assert.ok(words(below).includes(part), part);
+});
+
 test("BH-283 a tap on an offered question opens the card of F", async (t) => {
   const question = "Is there a lift?";
   seams(t, { offeredQuestions: () => [{ question, why: "The listing says: \"Etage: 2. OG\"." }] });

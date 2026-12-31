@@ -28,13 +28,11 @@ test("All flats: one line, the wishes in one row, then the ranking under its hea
   assert.equal(rows.length, 3);
   assert.doesNotMatch(rows[0], /Don't pay yet/);
 });
-test("All flats: the check list of the winner is folded in its line, and the registration step stands after the ranking", () => {
+test("All flats: the check list of the winner is folded in its line", () => {
   const state = createState();
   const won = { ...state, flats: state.flats.map((f) => ({ ...f, open: [] })) };
   const html = listView(won);
-  before(html, "<summary", "See the flat and meet the owner");
-  before(html, 'class="flats"', 'data-action="register"');
-});
+  before(html, "<summary", "See the flat and meet the owner");});
 // Order of 27 December, part 1: All flats stands at one of the three stops, not at a height of its own.
 test("All flats: the styles keep the wishes in one row, the line small and the sheet at its stops", () => {
   assert.match(block, /\.chips\.wishes\{[^}]*flex-wrap:nowrap/);
