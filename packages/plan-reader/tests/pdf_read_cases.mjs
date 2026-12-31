@@ -23,6 +23,7 @@ import { makePdf } from "./sheets/pdf.mjs";
 import { draw } from "./sheets/draw.mjs";
 // only for its check at load: without its sibling file a half of these cases would not run and nothing would fail
 import "./part.mjs";
+import { test as waitingTest } from "../../../scripts/waiting.mjs";
 
 // Two files side by side: pdf_read.1of2 what a PDF gives, pdf_read.2of2 what a hostile one may take. In two blocks, not every
 // other case: the memory cases measure the growth after the cases before them.
@@ -563,7 +564,7 @@ test("a page thinner than a pixel of the picture is drawn one pixel wide", async
   assert.equal(b.image.width, 1);
 });
 
-test("a stamped scan is drawn and keeps its words; a letter with a small picture, or with much text, is not", async () => {
+test("a stamped scan is drawn and keeps its words; a letter with a small picture is not", async () => {
   const scanned = { picture: half, text: [[60, 20, "Scan 1 von 1"]] };
   const [page] = await pagesOf(rawPdf([scanned]), 1);
   assert.deepEqual([page.text, page.words.map((w) => w.text)], [true, ["Scan 1 von 1"]]);
@@ -571,8 +572,11 @@ test("a stamped scan is drawn and keeps its words; a letter with a small picture
   const logo = onePage("/Font << /F 6 0 R >> /XObject << /P 5 0 R >>", ["", bytesOf("BT /F 11 Tf 60 700 Td (Zimmer: 2) Tj ET q 100 0 0 50 0 0 cm /P Do Q")],
     ["/Type /XObject /Subtype /Image /ColorSpace /DeviceGray /BitsPerComponent 8 /Width 2 /Height 2", Buffer.alloc(4)], "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
   assert.equal((await pagesOf(logo, 1))[0].image, null);
+});
+
+if (part === mine) waitingTest("BH-300 a page with much text and a half-page picture gives its picture", async () => {
   const full = { picture: half, text: Array.from({ length: 5 }, (_, i) => [60, 700 - i * 20, "Wohnung mit Balkon und Keller im zweiten Stock"]) };
-  assert.equal((await pagesOf(rawPdf([full]), 1))[0].image, null);
+  assert.ok((await pagesOf(rawPdf([full]), 1))[0].image);
 });
 
 test("only the first three picture pages are drawn", async () => {
