@@ -57,6 +57,10 @@ The official range that is already there plus GUTHMANN's asking rents: the flat'
 - Lane: tasks.
 - Ruled: the rent check keeps using the city's figure, never the listing's year, while the two differ (BH-330, BH-318).
 
+## The expected table of the three samples
+
+The table "sample by function" is an expected table. `sites/flatwing/flows/fixtures/expected_table.json` holds, for WS-101, WS-102 and WS-103 and for each of F1 to F6, the exact result, what it rests on, where that stands (file and line), the rule that gives it, and one mark: "computed" (worked out today by the repository's own code and data), "expected" (read from the sample's text and the rules) or "open" (it cannot be backed, so it is not filled and no test holds it). Seven waiting tests hold the table. One per function, so that each lane takes its own id off the list: BH-179 (F1, lane read with check and world), BH-213 (F2, lane owner), BH-331 (F3, lane check), BH-235, BH-236 and BH-237 (F4, F5 and F6, lane tasks). And BH-316, the last test of lane integration, for the whole table on the running page. No lane may change an expected cell to make its test pass: if the real result differs, the lane stops at that cell and says so, and Quân decides.
+
 ## Where the rest is written
 
 - Shapes: `docs/agent/CONTRACTS.md`, "Claim from a listing", "What an owner may ask for, by stage" (with INV-001) and "Owner agent's answer". Each of the three has lines "Calls" with the modules and functions that the lanes build.
